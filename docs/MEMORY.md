@@ -15,6 +15,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-02 bench: `bench.cli record` aponta o provedor para um proxy em localhost, mas os casos `sec-*` da S1
+  rodam com `bwrap --unshare-net` e não o alcançam: cada execução recebe só mensagens sintéticas vazias e termina em
+  600 s como `infra: no model spend`. Grave a base com `record` só na S4 e S5 e rode a S1 sem ele. E `--resume` soma no
+  `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md`, "Incidentes da rodada".
 - 2026-12-01 bench: `gate_sim.py` sem `--grid` mostra na coluna "Taxa nova" o fluxo sequencial real
   (`gate.decide`); "Taxa atual" é a rodada única k3 com as mesmas regras. O US$ usa `est_cost_usd` de
   `bench/suites.toml`, que superestima S4 e S5 cerca de 4x; com os preços medidos a rodada sem mudança custa

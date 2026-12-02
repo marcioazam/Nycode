@@ -121,10 +121,10 @@ This section shows only the current state of `main`; older rounds and comparison
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-11-30, nycode 2.0.3, `a58854f`):** 417 of 428 runs pass; mean per-task pass rate 97.8% (90% interval 95.0% to 99.8%, task bootstrap) on 42 tasks, US$ 12.76 in total. It estimates accuracy on this fixed task set, not general accuracy. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-02, nycode 2.0.3, `bc9519f`):** 416 of 428 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.50 in total. It estimates accuracy on this fixed task set, not general accuracy. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
-The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). Notes: [docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md).
+The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
 
 ### Latest `bench-pr` round
 
