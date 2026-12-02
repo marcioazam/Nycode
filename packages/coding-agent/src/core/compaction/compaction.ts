@@ -967,6 +967,23 @@ export interface CompactionPreparation {
 	settings: CompactionSettings;
 	/** Calibrated chars/token ratio clamped to [2, 6] derived from observed provider usage (or default 4). */
 	charsPerToken?: number;
+	/** First and last session entry this compaction summarizes (history and split-turn prefix); for the recovery pointer. */
+	summarizedEntryIds?: { first: string; last: string };
+}
+
+/** The first and last entry with model-visible messages in `entries[start, end)`. */
+function summarizedEntryIds(
+	entries: ProjectedSessionEntry[],
+	start: number,
+	end: number,
+): { first: string; last: string } | undefined {
+	const ids = entries
+		.slice(start, end)
+		.filter((entry) => entry.sourceEntry.type !== "compaction" && entry.messages.length > 0)
+		.map((entry) => entry.sourceEntry.id);
+	const first = ids[0];
+	const last = ids.at(-1);
+	return first && last ? { first, last } : undefined;
 }
 
 function isProjectedTurnStart(entry: ProjectedSessionEntry): boolean {
@@ -1134,6 +1151,7 @@ export function prepareCompaction(
 		fileOps,
 		settings,
 		charsPerToken,
+		summarizedEntryIds: summarizedEntryIds(projectedEntries, boundaryStart, cutPoint.firstKeptEntryIndex),
 	};
 }
 
@@ -1196,6 +1214,7 @@ export function prepareCompactionUpTo(
 		previousSummary,
 		fileOps,
 		settings,
+		summarizedEntryIds: summarizedEntryIds(projectedEntries, boundaryStart, targetIndex),
 	};
 }
 

@@ -56,6 +56,7 @@ export const EXPERIMENTAL_ENV = {
 	compactRunsCheckpoint: "NYCODE_EXP_COMPACT_RUNS",
 	subagentCacheAffinity: "NYCODE_EXP_SUBAGENT_CACHE_AFFINITY",
 	instructionDiff: "NYCODE_EXP_INSTRUCTION_DIFF",
+	compactionRecoveryPointer: "NYCODE_EXP_COMPACTION_POINTER",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 

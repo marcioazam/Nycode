@@ -144,6 +144,7 @@ import {
 	shouldPruneReads,
 	toolResultText,
 } from "./compaction/tool-result-pruning.ts";
+import { formatRecoveryPointer } from "./compaction/utils.ts";
 import { archiveNote, archivePath, recordArchive } from "./context-history/archive.ts";
 import { foldBlockText, planFold } from "./context-history/fold.ts";
 import { withPreservationRules } from "./context-history/preservation.ts";
@@ -3884,6 +3885,14 @@ export class AgentSession {
 		return { ...result, summary: `${result.summary}\n\n${archiveNote(outcome)}` };
 	}
 
+	/** experimental.compactionRecoveryPointer: ends a summary with the session log path; unchanged when off or in memory. */
+	private _withRecoveryPointer(summary: string, preparation: CompactionPreparation): string {
+		const sessionFile = this.sessionManager.getSessionFile();
+		const ids = preparation.summarizedEntryIds;
+		if (!sessionFile || !ids || !this._experimental("compactionRecoveryPointer")) return summary;
+		return `${summary}\n\n${formatRecoveryPointer(sessionFile, ids)}`;
+	}
+
 	/** The summary of a compaction, from the cached prefix when that is on and possible, else as text. */
 	private async _summarizeForCompaction(
 		preparation: CompactionPreparation,
@@ -4157,7 +4166,7 @@ export class AgentSession {
 						this._compactionAbortController.signal,
 						"manual",
 					));
-				summary = result.summary;
+				summary = this._withRecoveryPointer(result.summary, preparation);
 				firstKeptEntryId = result.firstKeptEntryId;
 				tokensBefore = result.tokensBefore;
 				usage = result.usage;
@@ -4563,7 +4572,7 @@ export class AgentSession {
 				const compactResult =
 					(reason === "threshold" ? this._precompute.take(this._precomputeHost) : undefined) ??
 					(await this._runDefaultCompaction(preparation, model, undefined, abortController.signal, reason));
-				summary = compactResult.summary;
+				summary = this._withRecoveryPointer(compactResult.summary, preparation);
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
 				usage = compactResult.usage;

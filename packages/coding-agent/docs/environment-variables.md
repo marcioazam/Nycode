@@ -171,6 +171,7 @@ Experimental flags (all off by default; the variable wins over the file; describ
 | `NYCODE_EXP_COMPACT_RUNS` | `experimental.compactRunsCheckpoint` |
 | `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | `experimental.subagentCacheAffinity` |
 | `NYCODE_EXP_INSTRUCTION_DIFF` | `experimental.instructionDiff` |
+| `NYCODE_EXP_COMPACTION_POINTER` | `experimental.compactionRecoveryPointer` |
 
 `NYCODE_DISABLE_TERMINAL_TITLE`, `NYCODE_SUBAGENT`, `NYCODE_SUBAGENT_DEPTH` and `NYCODE_PLAN_READONLY` have no settings key: the first is a switch for automation and the others mark child processes (`NYCODE_PLAN_READONLY=1`: spawned from plan mode, so bash keeps the plan allowlist and edit/write are blocked).
 

@@ -87,6 +87,11 @@ export function formatFileOperations(readFiles: string[], modifiedFiles: string[
 	return `\n\n${sections.join("\n\n")}`;
 }
 
+/** The one-line recovery pointer of experimental.compactionRecoveryPointer (about 45 tokens). */
+export function formatRecoveryPointer(sessionFile: string, ids: { first: string; last: string }): string {
+	return `Session log: ${sessionFile}; summarized entries: ${ids.first}..${ids.last}. Read it for details the summary dropped.`;
+}
+
 // ============================================================================
 // Message Serialization
 // ============================================================================

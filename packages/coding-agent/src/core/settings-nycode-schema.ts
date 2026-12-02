@@ -320,6 +320,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_INSTRUCTION_DIFF",
 		"When project instruction files change mid-session, send the model a unified diff instead of the whole section.",
 	),
+	compactionRecoveryPointer: exp(
+		"compactionRecoveryPointer",
+		"NYCODE_EXP_COMPACTION_POINTER",
+		"End each compaction summary with the session log path and the summarized entry ids, so the model can reread dropped details.",
+	),
 });
 
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));

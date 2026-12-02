@@ -1900,6 +1900,11 @@
           "type": "boolean",
           "description": "When project instruction files change mid-session, send the model a unified diff instead of the whole section. Eval-gated, off by default. NYCODE_EXP_INSTRUCTION_DIFF takes precedence.",
           "default": false
+        },
+        "compactionRecoveryPointer": {
+          "type": "boolean",
+          "description": "End each compaction summary with the session log path and the summarized entry ids, so the model can reread dropped details. Eval-gated, off by default. NYCODE_EXP_COMPACTION_POINTER takes precedence.",
+          "default": false
         }
       }
     },
