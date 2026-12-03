@@ -91,7 +91,10 @@ export function createOutputFileStream(prefix: string, extension: string, dir?: 
 		stream = createWriteStream(path, { mode: OUTPUT_FILE_MODE, flags: "wx" });
 	} catch (cause) {
 		// Like a failed open of the stream below, the failure arrives after this call returns.
-		const failed: OutputFileResult = { kind: "failed", error: cause instanceof Error ? cause.message : String(cause) };
+		const failed: OutputFileResult = {
+			kind: "failed",
+			error: cause instanceof Error ? cause.message : String(cause),
+		};
 		const reported = Promise.resolve().then(() => {
 			result = failed;
 		});

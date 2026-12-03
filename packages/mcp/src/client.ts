@@ -572,8 +572,7 @@ export class McpClient {
 			await this.requestInternal(
 				"initialize",
 				{
-					protocolVersion:
-						this.options.protocolVersion ?? resolveEnvProtocolVersion() ?? LATEST_PROTOCOL_VERSION,
+					protocolVersion: this.options.protocolVersion ?? resolveEnvProtocolVersion() ?? LATEST_PROTOCOL_VERSION,
 					capabilities: this.meta.clientCapabilities,
 					clientInfo: this.meta.clientInfo,
 				},

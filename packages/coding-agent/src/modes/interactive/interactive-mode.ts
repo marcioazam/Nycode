@@ -45,13 +45,13 @@ import type { ThemedText } from "./components/themed-text.ts";
 import type { ToolExecutionComponent } from "./components/tool-execution.ts";
 import {
 	type ActiveEditor,
-	type InteractiveModeOptions,
-	getProgramResumeCommand,
 	BuiltInHeader,
 	type CompactionQueuedMessage,
 	type ExtensionChangelogUpdate,
 	type ExtensionDialogComponent,
+	getProgramResumeCommand,
 	HeldContainer,
+	type InteractiveModeOptions,
 } from "./mode/helpers.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { ProgramResumeReporter } from "./program-resume-reporter.ts";

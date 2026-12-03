@@ -559,12 +559,7 @@ async function globFolders(dir: string, pattern: string, io: DiscoveryIo): Promi
 }
 
 /** The plugin in `dir` (its real path) with its `package.json` read as `manifest`, or `undefined` when it vanished. */
-async function pluginAt(
-	dir: string,
-	manifest: Manifest,
-	at: RootContext,
-	io: DiscoveryIo,
-): Promise<Found | undefined> {
+async function pluginAt(dir: string, manifest: Manifest, at: RootContext, io: DiscoveryIo): Promise<Found | undefined> {
 	const problem = (error: string): Found => ({ kind: "problem", path: dir, error });
 	if (manifest.kind === "missing") return problem("no package.json");
 	if (manifest.kind === "invalid") return problem(manifest.error);
