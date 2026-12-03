@@ -1,21 +1,25 @@
-import type { PhotonImageType } from "./photon.ts";
+import type { Photon, PhotonImageType } from "./photon.ts";
 
-type Photon = typeof import("@silvia-odwyer/photon-node");
+/** The byte at `pos`, 0 past the end: what a bitwise operation already made of the `undefined` an overread gives. */
+function byteAt(bytes: Uint8Array, pos: number): number {
+	return bytes[pos] ?? 0;
+}
 
 function readOrientationFromTiff(bytes: Uint8Array, tiffStart: number): number {
 	if (tiffStart + 8 > bytes.length) return 1;
 
-	const byteOrder = (bytes[tiffStart] << 8) | bytes[tiffStart + 1];
+	const at = (pos: number): number => byteAt(bytes, pos);
+	const byteOrder = (at(tiffStart) << 8) | at(tiffStart + 1);
 	const le = byteOrder === 0x4949;
 
 	const read16 = (pos: number): number => {
-		if (le) return bytes[pos] | (bytes[pos + 1] << 8);
-		return (bytes[pos] << 8) | bytes[pos + 1];
+		if (le) return at(pos) | (at(pos + 1) << 8);
+		return (at(pos) << 8) | at(pos + 1);
 	};
 
 	const read32 = (pos: number): number => {
-		if (le) return (bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16) | (bytes[pos + 3] << 24)) >>> 0;
-		return ((bytes[pos] << 24) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3]) >>> 0;
+		if (le) return (at(pos) | (at(pos + 1) << 8) | (at(pos + 2) << 16) | (at(pos + 3) << 24)) >>> 0;
+		return ((at(pos) << 24) | (at(pos + 1) << 16) | (at(pos + 2) << 8) | at(pos + 3)) >>> 0;
 	};
 
 	const ifdOffset = read32(tiffStart + 4);
@@ -54,7 +58,7 @@ function findJpegTiffOffset(bytes: Uint8Array): number {
 		}
 
 		if (offset + 4 > bytes.length) return -1;
-		const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+		const length = (byteAt(bytes, offset + 2) << 8) | byteAt(bytes, offset + 3);
 		offset += 2 + length;
 	}
 
@@ -64,9 +68,10 @@ function findJpegTiffOffset(bytes: Uint8Array): number {
 function findWebpTiffOffset(bytes: Uint8Array): number {
 	let offset = 12;
 	while (offset + 8 <= bytes.length) {
-		const chunkId = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+		const at = (pos: number): number => byteAt(bytes, pos);
+		const chunkId = String.fromCharCode(at(offset), at(offset + 1), at(offset + 2), at(offset + 3));
 		const chunkSize =
-			(bytes[offset + 4] | (bytes[offset + 5] << 8) | (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24)) >>> 0;
+			(at(offset + 4) | (at(offset + 5) << 8) | (at(offset + 6) << 16) | (at(offset + 7) << 24)) >>> 0;
 		const dataStart = offset + 8;
 
 		if (dataStart + chunkSize > bytes.length) return -1;
@@ -135,10 +140,10 @@ function rotate90(photon: Photon, image: PhotonImageType, dstIndex: DstIndexFn):
 		for (let x = 0; x < w; x++) {
 			const srcIdx = (y * w + x) * 4;
 			const dstIdx = dstIndex(x, y, w, h) * 4;
-			dst[dstIdx] = src[srcIdx];
-			dst[dstIdx + 1] = src[srcIdx + 1];
-			dst[dstIdx + 2] = src[srcIdx + 2];
-			dst[dstIdx + 3] = src[srcIdx + 3];
+			dst[dstIdx] = byteAt(src, srcIdx);
+			dst[dstIdx + 1] = byteAt(src, srcIdx + 1);
+			dst[dstIdx + 2] = byteAt(src, srcIdx + 2);
+			dst[dstIdx + 3] = byteAt(src, srcIdx + 3);
 		}
 	}
 

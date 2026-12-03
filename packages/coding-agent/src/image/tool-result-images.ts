@@ -26,7 +26,7 @@ function stripImageDataUri(data: string, fallbackMimeType: string): { data: stri
 	if (!match) return { data, mimeType: fallbackMimeType };
 	const declaredMime = match[1]?.toLowerCase();
 	return {
-		data: match[2],
+		data: match[2] ?? "", // `([\s\S]*)` always takes part in a match, empty at worst
 		mimeType: declaredMime?.startsWith("image/") ? declaredMime : fallbackMimeType,
 	};
 }
@@ -53,7 +53,7 @@ export async function normalizeToolResultImages(
 		const strippedChanged = stripped.data !== block.data || stripped.mimeType !== block.mimeType;
 		const processed = await processImage(Buffer.from(stripped.data, "base64"), stripped.mimeType, {
 			autoResizeImages,
-			resizeOptions: options?.resizeOptions,
+			...(options?.resizeOptions === undefined ? {} : { resizeOptions: options.resizeOptions }),
 		});
 		if (!processed.ok && processed.reason === "pixel-limit") {
 			// A decompression bomb is never passed on: providers would decode it too.

@@ -115,11 +115,18 @@ export async function resizeImageInProcess(
 			targetHeight = opts.maxHeight;
 		}
 
-		function tryEncodings(width: number, height: number, jpegQualities: number[]): EncodedCandidate[] {
+		/** The PNG first, then one JPEG per quality. */
+		function tryEncodings(
+			width: number,
+			height: number,
+			jpegQualities: number[],
+		): [EncodedCandidate, ...EncodedCandidate[]] {
 			const resized = photon!.resize(image!, width, height, photon!.SamplingFilter.Lanczos3);
 
 			try {
-				const candidates: EncodedCandidate[] = [encodeCandidate(resized.get_bytes(), "image/png")];
+				const candidates: [EncodedCandidate, ...EncodedCandidate[]] = [
+					encodeCandidate(resized.get_bytes(), "image/png"),
+				];
 				for (const quality of jpegQualities) {
 					candidates.push(encodeCandidate(resized.get_bytes_jpeg(quality), "image/jpeg"));
 				}
