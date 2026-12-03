@@ -436,9 +436,9 @@ Pendente da integração:
 | 2 | L07B, L07C, L07D | `packages/chord` node, domínio, testes | `07b`, `07c`, `07d` | movimentos aplicados; relatórios incompletos |
 | 2-3 | L07A | `packages/chord` host, store | `07a-chord-host-store-layout.md` | mapas aplicados pelo orquestrador; fase 2 pendente |
 | 2-3 | L04B, L05B | exemplos e `test/suite` do coding-agent | `04b`, `05b` | mapas aplicados pelo orquestrador |
-| 3 | L01 | `packages/agent` | `10a-agent.md` | **completa** (15 achados corrigidos: 2 altos, 6 médios, 7 baixos; estrutura 0; estrito 57 -> 0; 22 arquivos, 168 testes); pendente só a ripple do `fast-check` |
+| 3 | L01 | `packages/agent` | `10a-agent.md` | **completa** (15 achados corrigidos: 2 altos, 6 médios, 7 baixos; estrutura 0; estrito 57 -> 0; 22 arquivos, 168 testes); `fast-check` declarado em `598b5a56a` |
 | 3 | L02 | `packages/telemetry`, `packages/codemode` | `10b-telemetry-codemode.md` | **completa** |
-| 3-5 | L03 | `packages/env` | `10c-env.md` | **completa** (6 defeitos por TDD; Windows e macOS não verificados; 3 ripples de CI e release para o dono) |
+| 3-5 | L03 | `packages/env` | `10c-env.md` | **verificada** (6 defeitos por TDD, 2 vermelhos reobservados; Windows e macOS não verificados; 3 ripples de CI e release para o dono) |
 | 3 | L04 | `packages/schema` | `10d-schema.md` | **completa** |
 | 3 | L05 | `packages/mcp` | `10e-mcp.md` | **completa** |
 | 3 | L06 | `packages/evals` | `10f-evals.md` | **completa** |
@@ -447,15 +447,53 @@ Pendente da integração:
 | 3 | L06A | `packages/ai/{src,catalog}` layout | `06a-ai-src-layout.md` | entregue em parte: `src` (22) e `src/providers` (96) dependem de decisão do dono |
 | 3 | L08 | `packages/durable` layout (testes; fonte já movida) | `08a`, `08b-durable-test-layout.md` | entregue (fase 2: P1a a P8) |
 | 3-5 | L02A | `packages/coding-agent/src/extensions` nomes | `02a-coding-agent-extensions-names.md` | entregue: 15 de 15 diretórios (lotes 04, 08, 16 e 17 aplicados pelo orquestrador); relatório a fechar |
-| 3-5 | T1, T3, T4, T5, T6 | `packages/tui` fase 2 | `09a`, `09c`, `09d`, `09e`, `09f` | **verificadas** (falta a integração do pacote: ripples entre lanes e CHANGELOG) |
-| 5 | T2 | `packages/tui` fase 2 | `09b` | entregue; conferência pendente |
-| 5 | L05C, L05D, L05E | testes do `coding-agent` (layout) | `05c`, `05d`, `05e` | entregues; conferência pendente; 72 arquivos ainda fora do espelho (orquestrador) |
-| 5 | L06B | testes do `ai` (layout) | `06b` | entregue; conferência pendente |
-| 5 | L14A, L14B | bench núcleo; contratos e métricas | `14a`, `14b` | interrompidas pelo dono; recomeçam do relatório |
-| 5 | CH08, CH10 | chord `host` | `07f-chord-ch08.md`, `07f-chord-ch10.md` | interrompidas pelo dono; recomeçam do relatório |
+| 3-6 | T1 a T6 | `packages/tui` fase 2 | `09a` a `09f` | **verificadas e integradas** (checkpoint 7 `018d373b6`; 25 vermelhos reobservados; pacote 1409/1411, 2 pulados); ficam com o dono as teclas fixas de `editor.ts` e U09E-010 |
+| 5-6 | L05C, L05D, L05E, L05F | testes do `coding-agent` (layout) | `05c` a `05f` | **provadas** pela suíte inteira (940 arquivos, 9353/56 antes e depois); L05F feita pelo orquestrador; `test/harness/` dissolvido |
+| 5 | L06B | testes do `ai` (layout) | `06b` | **provada** pela suíte inteira (2125/880); ripples aplicados |
+| 5-6 | L14A, L14B | bench núcleo; contratos e métricas | `14a`, `14b` | parciais (2 correções em `stats.py`; 6 + 12 suspeitas abertas); relançamento após a volta da conta |
+| 5 | CH08, CH10 | chord `host` | `07f-chord-ch08.md`, `07f-chord-ch10.md` | parciais (3 correções; divisões por fazer); na fila |
+| 6 | F2-A, F2-D, F2-G | fase 2 do `ai` | `06c-ai-f2-{a,d,g}.md` | morreram no 429 da conta das lanes com relatório vazio; relançamento após a volta da conta |
 
-Fila (teto de 5 vivas; produto primeiro), na ordem em que as vagas abrem: fase 2 do `ai` (F2-A a F2-I, brief
-`ai-phase2.md`); bench L14A e L14B (suspeitas abertas) e L14C; fase 2 do `coding-agent` depois da integração dos 72
-testes (L03A F2-1 a F2-7, L01A 11 grupos, extensões); chord CH08, CH10 e o resto de CH01 a CH21; `durable` (P1a a
-P8); scripts L13A, L13B, L13C; unidades W2, W3 e W4; apps; harness do repositório; mapa da raiz de `scripts/`; lane
-de docs (fragmentos de caminho velhos).
+## Lista de tarefas (atualizada em 2026-12-02 23:40)
+
+Em curso:
+
+- [ ] Baseline dos apps (`apps/p3` check e testes, `apps/p2` testes): run `rbf6w4`.
+- [ ] Relógio até a volta da conta das lanes (02:55): run `r87ra3`; depois relançar L14A, L14B, F2-A, F2-D, F2-G.
+
+Fila de lanes (teto de 5 vivas; produto primeiro):
+
+- [ ] `ai` fase 2: F2-A, F2-D, F2-G (relançar), depois F2-B, F2-C, F2-E, F2-F, F2-H, F2-I (brief `ai-phase2.md`).
+- [ ] bench: L14A e L14B (fechar suspeitas), L14C.
+- [ ] `coding-agent` fase 2: L03A F2-1 a F2-7, L01A 11 grupos de `core`, extensões (`partition.py`).
+- [ ] `chord` fase 2: CH08, CH10 (retomar do relatório) e CH01 a CH21.
+- [ ] `durable` fase 2: P1a a P8.
+- [ ] scripts: L13A, L13B, L13C (e o mapa da raiz de `scripts/`).
+- [ ] Unidades das frentes W2 (comandos de SO), W3 (observabilidade), W4 (gaps contra Claude Code e pi vanilla).
+- [ ] Apps (`apps/p2`, `apps/p2-mac`, `apps/p3`), depois da decisão do dono; harness do repositório; lane de docs.
+
+Do orquestrador, entre ondas:
+
+- [ ] Conferir cada handback contra o disco; aplicar ripples; checkpoint por drenagem (`pre-commit.sh`, `./test.sh`).
+- [ ] Fechar o relatório da L02A; destino dos dois arquivos de `packages/ai/test` que não são teste.
+- [ ] Merge de `origin/main` quando ele andar.
+
+Fechamento:
+
+- [ ] Estrutura 0 (hoje 220) e `structure-upstream.txt` apagado (56 linhas), com o ramo de código de
+  `structure_changed.py` que o lê.
+- [ ] knip 0 ou exports públicos documentados (hoje 103 arquivos, 830 exports, 334 tipos); dependency-cruiser 0 ciclos
+  (hoje 32).
+- [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
+  104; os outros pacotes estão em 0).
+- [ ] `any` 1412, `@ts-*` 161, TODO 31 a zerar ou justificar; ligar `noExplicitAny` e `useNodejsImportProtocol`.
+- [ ] Gate final: `npm ci --ignore-scripts`, `npm run check`, `./test.sh`, `apps/p2` check e testes, `apps/p3` testes,
+  `scripts/ci/run-static.sh`; Stryker 10.1.1 nos módulos críticos; `doces-ou-travessuras` no diff.
+- [ ] ADR do épico (mapa de nomes, custo de sincronizar com o upstream, regra de lugar dos testes, regra `node:`).
+- [ ] plan-reviewer `PLAN_REVIEW: complete`; apagar `refs/epic-snapshots/*`; push e PR via `git-delivery`; code review;
+  bench-pr; nunca merge.
+
+Decisões do dono pendentes: os dois diretórios do `ai` que não chegam a 7 arquivos; remover `apps/p2`, `apps/p2-mac`
+e `apps/p3/old/**` ou revisá-los; renomear `apps/p3`; as teclas fixas `shift+backspace`, `shift+delete` e `shift+space`
+em `editor.ts`; U09E-010; release e CI do `env` (daemon fora do pacote, sem `cargo fmt`/`clippy` no CI); variáveis
+novas de W2 e W3; reenviar `GOAL.txt` com `/goal`.
