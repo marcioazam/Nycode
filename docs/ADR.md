@@ -20,6 +20,7 @@ Baseado no MADR 4.0.0 mínimo (<https://adr.github.io/madr/>): título, contexto
 decisão. Uma entrada cabe em poucas linhas; evidência longa vai para um documento próprio, citado na entrada.
 
 ```markdown
+
 ## ADR-NNNN: título curto com o problema e a solução (AAAA-MM-DD, estado)
 
 - Contexto: o problema e a restrição que obriga a decidir.
@@ -341,6 +342,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   em outro momento (fora do escopo: só a divulgação mudou).
 - Consequências: hosts sem sessão (`nycode mcp serve`, a checagem por arquivo do `apply_patch`, `send_message`
   entre sessões) não oferecem a escolha. Detalhes em `packages/coding-agent/docs/settings.md` e `security.md`.
+
 ## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
 
 - Contexto: a extensão pessoal `multi-accounts` do harness precisava migrar para o Core a pedido do dono
