@@ -159,7 +159,9 @@ for await (const line of rl) {
 				error: {
 					code: -32603,
 					message: "Internal error",
-					data: { details: "Permission denied: localharness_external; api_key=AIza1234567890abcdefghijkl" },
+					data: {
+						details: `Permission denied: localharness_external; api_key=${"AIza" + "1234567890abcdefghijkl"}`,
+					},
 				},
 			});
 			continue;

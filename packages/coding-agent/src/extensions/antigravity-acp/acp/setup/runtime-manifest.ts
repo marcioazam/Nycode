@@ -173,8 +173,10 @@ export function validateGoogleArchiveUrl(value: string, version: string): void {
 // "-" or "_" delimited token rather than one exact naming scheme.
 export function archiveNameMatchesVersion(fileName: string, version: string): boolean {
 	versionParts(version);
-	const token = version.replaceAll(".", "\\.");
-	return new RegExp(`(?:^|[-_])${token}(?:[-_]|\\.zip$)`, "u").test(fileName);
+	if (fileName.endsWith(".zip")) {
+		return fileName.slice(0, -4).split(/[-_]/u).includes(version);
+	}
+	return fileName.split(/[-_]/u).slice(0, -1).includes(version);
 }
 
 function versionParts(value: string): [number, number, number] {

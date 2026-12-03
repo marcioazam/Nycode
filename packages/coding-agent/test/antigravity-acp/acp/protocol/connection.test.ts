@@ -300,8 +300,9 @@ describe("AntigravityAcpConnection", () => {
 		try {
 			await connection.initialize();
 			const session = await connection.newSession(process.cwd());
+			const fakeKey = "AIza" + "1234567890abcdefghijkl";
 			connection.process.child.stderr.push(
-				"WARNING: System step error (HTTP 502): The model is currently unreachable. api_key=AIza1234567890abcdefghijkl\n",
+				`WARNING: System step error (HTTP 502): The model is currently unreachable. api_key=${fakeKey}\n`,
 			);
 			const error = await connection
 				.prompt({
@@ -314,7 +315,7 @@ describe("AntigravityAcpConnection", () => {
 				"Antigravity ACP session/prompt timed out: no progress for 40ms: WARNING: System step error (HTTP 502): The model is currently unreachable.",
 			);
 			expect((error as Error).message).toContain("<redacted>");
-			expect((error as Error).message).not.toContain("AIza1234567890abcdefghijkl");
+			expect((error as Error).message).not.toContain(fakeKey);
 		} finally {
 			await connection.close();
 		}

@@ -29,7 +29,12 @@ export function applyAcpProxyEnvironment(
 	} else if (platform === "darwin" && !PROXY_KEYS.some((key) => env[key])) {
 		try {
 			const settings = readSystemProxy();
-			const field = (key: string) => settings.match(new RegExp(`^\\s*${key}\\s*:\\s*(.*?)\\s*$`, "m"))?.[1];
+			const fields = new Map<string, string>();
+			for (const line of settings.split(/\r?\n/u)) {
+				const colon = line.indexOf(":");
+				if (colon > 0) fields.set(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
+			}
+			const field = (key: string) => fields.get(key);
 			for (const kind of ["HTTPS", "HTTP"]) {
 				if (field(`${kind}Enable`) !== "1") continue;
 				const host = field(`${kind}Proxy`);

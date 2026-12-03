@@ -21,7 +21,7 @@ export function resolveConfigRoot(): string {
 	return path.join(getAgentDir(), "antigravity-acp-provider");
 }
 
-// agy writes files (skills/system/…) into the cwd of a session. Sessions that only read
+// agy writes files (skills and system state) into the cwd of a session. Sessions that only read
 // models, quota or auth use this folder, so they do not write into the user's workspace.
 export function resolveUtilityCwd(): string {
 	const dir = path.join(resolveConfigRoot(), "utility-cwd");

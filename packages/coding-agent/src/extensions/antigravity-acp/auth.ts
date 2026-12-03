@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID, scryptSync } from "node:crypto";
 
 import { inspectAntigravityAuth } from "./acp/process/antigravity.ts";
 import { providerAcpDirectory } from "./acp/process/credential-storage.ts";
@@ -19,5 +19,5 @@ export function hasSavedGoogleLogin(home?: string): boolean {
 export function credentialIdentity(apiKey: string | undefined): string {
 	if (!apiKey) return "ambient";
 	if (isGoogleLoginMarker(apiKey)) return apiKey;
-	return `api-key:${createHash("sha256").update(apiKey).digest("hex")}`;
+	return `api-key:${scryptSync(apiKey, "antigravity-acp-credential-identity-v1", 32).toString("hex")}`;
 }
