@@ -611,8 +611,8 @@ Em curso:
   abortado antes de escrever). As lanes esperam o provedor ACP voltar.
   Resolvido às 15:00Z a pedido do dono: o binário `2.0.3-be0f055be-acp` não tinha `antigravity-acp/` (nem
   `builtin-styles/` e `builtin-agents/`) ao lado do executável, porque `scripts/build-binaries.sh` não os copiava;
-  o spawn do supervisor falhava na hora. Instalação reparada e script corrigido no worktree `nycode-acp-core` (sem
-  commit, registro em `docs/harness/antigravity-acp-provider-2026-12-02.md`). Lanes relançadas. O trabalho parcial das quatro lanes segue no disco, sem commit.
+  o spawn do supervisor falhava na hora. Instalação reparada e script corrigido no worktree próprio
+  `~/source/nycode-binary-acp-assets`, branch `fix/binary-acp-assets`, commit `8b368950c` (sobre `be0f055be`). Lanes relançadas. O trabalho parcial das quatro lanes segue no disco, sem commit.
 - [x] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de
@@ -658,8 +658,9 @@ Do orquestrador, entre ondas:
   lido duas vezes, U01-AS-06 (`reload()`), comentários em português em dois arquivos.
 - [ ] Fechar o relatório da L02A; destino dos dois arquivos de `packages/ai/test` que não são teste.
 - [ ] Merge de `origin/main` quando ele andar.
-- [ ] Fora do épico, feito a pedido do dono: o `build-binaries.sh` corrigido no worktree `nycode-acp-core` (assets do
-  ACP, `builtin-styles`, `builtin-agents`) espera commit pela sessão dona daquele worktree.
+- [x] Fora do épico, a pedido do dono: correção do `build-binaries.sh` (assets do ACP, `builtin-styles`,
+  `builtin-agents`) isolada em `~/source/nycode-binary-acp-assets`, branch `fix/binary-acp-assets` (`8b368950c`), sem
+  push.
 
 Fechamento:
 
