@@ -1,185 +1,36 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
+// SqliteStorage: records, prefixes, metadata, documents, transactions and rewindable points across reopen.
+
+import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Context } from "@nycode/chord/context";
-import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
-import type { SqliteDatabase, SqliteValue } from "@nycode/chord/sqlite";
-import { registerStorageConformance } from "@nycode/durable/testing";
-import { afterEach, describe, expect, it } from "vitest";
-import { idFromNumber } from "../../../src/ids.ts";
-import { MemoryStorage } from "../../../src/storage/memory.ts";
-import { type SqliteStorage, SqliteStorage as SqliteStorageClass } from "../../../src/storage/sqlite/index.ts";
-import {
-	type NodeSqliteStorageOptions,
-	openNodeSqliteDatabase,
-	openNodeSqliteStorage,
-} from "../../../src/storage/sqlite/node.ts";
-import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
+import { describe, expect, it } from "vitest";
+import { idFromNumber } from "../../../../src/ids.ts";
+import { MemoryStorage } from "../../../../src/storage/memory.ts";
+import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
+import { commitWrites } from "../../../../src/testing/storage/commit-writes.ts";
 import type {
-	CommitResult,
 	ConversationId,
 	DocumentCreate,
 	DocumentId,
 	EntryId,
-	EntryRecord,
-	Id,
-	Seq,
-	Storage,
-	StorageWrite,
 	SubmissionId,
 	SubmissionRecord,
 	TaskId,
-	TaskRecord,
-} from "../../../src/types.ts";
-import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
-
-const context = BACKGROUND_CONTEXT;
-const openStorages = new Set<SqliteStorage>();
-const tempDirectories = new Set<string>();
-
-afterEach(async () => {
-	for (const storage of openStorages) await storage.close(context);
-	openStorages.clear();
-	for (const directory of tempDirectories) await rm(directory, { recursive: true, force: true });
-	tempDirectories.clear();
-});
-
-async function createSqliteStorage(options: { readonly walAutoCheckpointPages?: number } = {}) {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-sqlite-"));
-	tempDirectories.add(directory);
-	const path = join(directory, "storage.sqlite");
-	const storage = await openNodeSqliteStorage(path, options);
-	openStorages.add(storage);
-	return { storage, path };
-}
-
-class ReopeningStorage implements Storage {
-	private current: SqliteStorage;
-	private readonly path: string;
-	private readonly options: NodeSqliteStorageOptions;
-	private closed = false;
-
-	constructor(current: SqliteStorage, path: string, options: NodeSqliteStorageOptions = {}) {
-		this.current = current;
-		this.path = path;
-		this.options = options;
-	}
-
-	async commit(
-		batches: readonly (readonly StorageWrite[])[],
-		receive: (index: number, seq: Seq) => void,
-		commitContext: Context,
-	): Promise<CommitResult> {
-		if (this.closed) return this.current.commit(batches, receive, commitContext);
-		try {
-			return await this.current.commit(batches, receive, commitContext);
-		} finally {
-			await this.current.close(context);
-			this.current = await openNodeSqliteStorage(this.path, this.options);
-		}
-	}
-
-	mintId<I extends Id<string>>(): Promise<I> {
-		return this.current.mintId<I>();
-	}
-	conversation: Storage["conversation"] = (id, readContext) => this.current.conversation(id, readContext);
-	scanConversations: Storage["scanConversations"] = (query, limit, cursor, readContext) =>
-		this.current.scanConversations(query, limit, cursor, readContext);
-	entry(id: EntryId, readContext: Context): ReturnType<Storage["entry"]>;
-	entry(conversationId: ConversationId, id: EntryId, readContext: Context): ReturnType<Storage["entry"]>;
-	entry(idOrConversationId: EntryId | ConversationId, idOrContext: EntryId | Context, readContext?: Context) {
-		if (readContext === undefined) {
-			return this.current.entry(idFromNumber<EntryId>(idOrConversationId), idOrContext as Context);
-		}
-		if (typeof idOrContext !== "number") throw new TypeError("Storage.entry() requires an entry ID");
-		return this.current.entry(
-			idFromNumber<ConversationId>(idOrConversationId),
-			idFromNumber<EntryId>(idOrContext),
-			readContext,
-		);
-	}
-	findLatestHeadMarker: Storage["findLatestHeadMarker"] = (conversationId, at, readContext) =>
-		this.current.findLatestHeadMarker(conversationId, at, readContext);
-	scanEntries: Storage["scanEntries"] = (query, limit, cursor, readContext) =>
-		this.current.scanEntries(query, limit, cursor, readContext);
-	task: Storage["task"] = (id, readContext) => this.current.task(id, readContext);
-	scanTasks: Storage["scanTasks"] = (query, limit, cursor, readContext) =>
-		this.current.scanTasks(query, limit, cursor, readContext);
-	submission: Storage["submission"] = (id, readContext) => this.current.submission(id, readContext);
-	scanSubmissions: Storage["scanSubmissions"] = (query, limit, cursor, readContext) =>
-		this.current.scanSubmissions(query, limit, cursor, readContext);
-	submissionByRequest: Storage["submissionByRequest"] = (conversationId, requestId, readContext) =>
-		this.current.submissionByRequest(conversationId, requestId, readContext);
-	findDocument: Storage["findDocument"] = (address, at, readContext) =>
-		this.current.findDocument(address, at, readContext);
-	document: Storage["document"] = (id, at, readContext) => this.current.document(id, at, readContext);
-	scanDocuments: Storage["scanDocuments"] = (query, limit, cursor, readContext) =>
-		this.current.scanDocuments(query, limit, cursor, readContext);
-
-	async close(closeContext: Parameters<Storage["close"]>[0]): Promise<void> {
-		if (this.closed) return;
-		this.closed = true;
-		await this.current.close(closeContext);
-	}
-}
-
-registerStorageConformance({ describe, expect, it }, "SqliteStorage", async (use) =>
-	use((await createSqliteStorage()).storage),
-);
-
-registerStorageConformance({ describe, expect, it }, "SqliteStorage across reopen", async (use) => {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-sqlite-conformance-"));
-	const path = join(directory, "storage.sqlite");
-	const created = await openNodeSqliteStorage(path);
-	await created.close(context);
-	const storage = new ReopeningStorage(await openNodeSqliteStorage(path), path);
-	try {
-		await use(storage);
-	} finally {
-		await storage.close(context);
-		await rm(directory, { recursive: true, force: true });
-	}
-});
-
-function entry(id: EntryId, conversationId: ConversationId, data?: JsonValue): EntryRecord {
-	return { id, conversationId, kind: "message", ...(data === undefined ? {} : { data }) };
-}
-
-async function createRoot(storage: Storage): Promise<Seq> {
-	return commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
-}
-
-function pendingTask(id: TaskId<JsonValue>): TaskRecord<JsonValue, JsonValue, JsonValue> {
-	return {
-		id,
-		conversationId: ROOT_CONVERSATION_ID,
-		kind: "test.task",
-		version: 1,
-		input: null,
-		state: { status: "pending", checkpoint: { phase: "ready" } },
-		background: false,
-		abortRequested: false,
-	};
-}
-
-function scalar(db: DatabaseSync, sql: string): number {
-	const row = db.prepare(sql).get() as { readonly value: number };
-	return row.value;
-}
-
-function revisionCount(path: string, documentId: DocumentId): number {
-	const db = new DatabaseSync(path, { readOnly: true });
-	try {
-		const row = db
-			.prepare("SELECT count(*) AS count FROM document_revisions WHERE document_id = ?")
-			.get(documentId) as { readonly count: number };
-		return row.count;
-	} finally {
-		db.close();
-	}
-}
+} from "../../../../src/types.ts";
+import { ROOT_CONVERSATION_ID } from "../../../../src/types.ts";
+import {
+	context,
+	createRoot,
+	createSqliteStorage,
+	entry,
+	openStorages,
+	pendingTask,
+	revisionCount,
+	scalar,
+	tempDirectories,
+} from "./storage-test-support.ts";
 
 describe("Pico SqliteStorage", () => {
 	it("persists records, sequence allocation, and global ID allocation across reopen", async () => {
@@ -775,158 +626,4 @@ describe("Pico SqliteStorage", () => {
 			expect(sqlitePage2.items.map((item) => item.id)).toEqual([earlySubmission.id]);
 		}
 	});
-});
-
-describe("SqliteStorage batches", () => {
-	/** `database` whose transactions' `get` and `all` calls fail where `fail` returns a failure for the call. */
-	function faultyDatabase(
-		database: SqliteDatabase,
-		fail: (method: "get" | "all", sql: string) => (() => Promise<never>) | undefined,
-	): SqliteDatabase {
-		return {
-			exec: (sql) => database.exec(sql),
-			run: (sql, ...params) => database.run(sql, ...params),
-			runCounted: (sql, ...params) => database.runCounted(sql, ...params),
-			get: (sql, ...params) => database.get(sql, ...params),
-			all: (sql, ...params) => database.all(sql, ...params),
-			close: () => database.close(),
-			transaction: (callback) =>
-				database.transaction((transaction) =>
-					callback({
-						exec: (sql) => transaction.exec(sql),
-						run: (sql, ...params) => transaction.run(sql, ...params),
-						runCounted: (sql, ...params) => transaction.runCounted(sql, ...params),
-						get: <T extends object>(sql: string, ...params: SqliteValue[]) => {
-							const failure = fail("get", sql);
-							return failure === undefined ? transaction.get<T>(sql, ...params) : failure();
-						},
-						all: <T extends object>(sql: string, ...params: SqliteValue[]) => {
-							const failure = fail("all", sql);
-							return failure === undefined ? transaction.all<T>(sql, ...params) : failure();
-						},
-					}),
-				),
-		};
-	}
-
-	async function openDatabase(): Promise<SqliteDatabase> {
-		const directory = await mkdtemp(join(tmpdir(), "nycode-durable-sqlite-"));
-		tempDirectories.add(directory);
-		return openNodeSqliteDatabase(join(directory, "storage.sqlite"));
-	}
-
-	for (const mode of ["undefined rejection", "synchronous throw"] as const) {
-		it(`rejects the whole call, the batches written before it included, when a copy's source read fails with a ${mode}`, async () => {
-			// The first batch passes its checks; the second batch's copy reads its source from the database, so the first
-			// is written before that read, which fails.
-			let failCopy = false;
-			const storage = await SqliteStorageClass.open(
-				faultyDatabase(await openDatabase(), (method, sql) => {
-					if (!failCopy || method !== "get" || !sql.includes("SELECT record FROM documents WHERE id = ?")) return;
-					return () => {
-						if (mode === "synchronous throw") throw new Error("sync driver failure");
-						return Promise.reject(undefined);
-					};
-				}),
-			);
-			openStorages.add(storage);
-			await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
-			const record = (id: DocumentId, conversationId: ConversationId): DocumentCreate => ({
-				id,
-				kind: "copied",
-				scope: { kind: "conversation", conversationId },
-				history: "rewindable",
-				fork: "asOf",
-			});
-			const sourceId = await storage.mintId<DocumentId>();
-			await commitWrites(
-				storage,
-				[
-					{
-						type: "document.create",
-						record: record(sourceId, ROOT_CONVERSATION_ID),
-						content: { kind: "base", version: 1, value: { n: 1 } },
-					},
-				],
-				context,
-			);
-			const entryId = await storage.mintId<EntryId>();
-			const childId = await storage.mintId<ConversationId>();
-			const batches: StorageWrite[][] = [
-				[{ type: "entry", value: { id: entryId, conversationId: ROOT_CONVERSATION_ID, kind: "note" } }],
-				[
-					{ type: "conversation", value: { id: childId } },
-					{
-						type: "document.copy",
-						record: record(await storage.mintId<DocumentId>(), childId),
-						source: { id: sourceId, at: "current" },
-					},
-				],
-			];
-			failCopy = true;
-			const receipts: number[] = [];
-			const outcome = await storage
-				.commit(batches, (index) => receipts.push(index), context)
-				.then(
-					() => "resolved",
-					() => "rejected",
-				);
-			failCopy = false;
-			expect(outcome).toBe("rejected");
-			expect(receipts).toEqual([]);
-			expect(await storage.entry(entryId, context)).toBeUndefined();
-			expect(await storage.conversation(childId, context)).toBeUndefined();
-		});
-	}
-
-	/** How a check's read of record types fails in the database. */
-	const failures: Record<string, () => Promise<never>> = {
-		"an Error rejection": () => Promise.reject(new Error("disk I/O error")),
-		"a synchronous throw": () => {
-			throw new Error("disk I/O error");
-		},
-		"a primitive rejection": () => Promise.reject("disk I/O error"),
-		"an undefined rejection": () => Promise.reject(undefined),
-	};
-	for (const [name, fail] of Object.entries(failures)) {
-		it(`rejects a batch call whose check read fails in the database with ${name}, and refuses only for its own checks`, async () => {
-			// A driver failure in the checks' read of record types, armed for the next batch call.
-			let failCheck = false;
-			const storage = await SqliteStorageClass.open(
-				faultyDatabase(await openDatabase(), (_method, sql) =>
-					failCheck && sql.includes("record_type") ? fail : undefined,
-				),
-			);
-			openStorages.add(storage);
-			await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
-			const first = await storage.mintId<EntryId>();
-			const second = await storage.mintId<EntryId>();
-			const batches: StorageWrite[][] = [first, second].map((id) => [
-				{ type: "entry", value: { id, conversationId: ROOT_CONVERSATION_ID, kind: "note" } },
-			]);
-			failCheck = true;
-			const receipts: number[] = [];
-			const outcome = await storage
-				.commit(batches, (index) => receipts.push(index), context)
-				.then(
-					(result) => ({ kind: "resolved", result }),
-					() => ({ kind: "rejected" }),
-				);
-			failCheck = false;
-			// Unknown outcome, rolled back whole: nothing received, nothing stored.
-			expect(outcome).toEqual({ kind: "rejected" });
-			expect(receipts).toEqual([]);
-			expect(await storage.entry(first, context)).toBeUndefined();
-			// Durable's own check still refuses, keeping the batches before it.
-			const refused = await storage.commit(
-				[batches[0]!, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }]],
-				(index) => receipts.push(index),
-				context,
-			);
-			expect(refused.stored).toBe(1);
-			expect(refused.kind === "refused" && String(refused.refused)).toContain("already belongs to conversation");
-			expect(receipts).toEqual([0]);
-			expect(await storage.entry(first, context)).toBeDefined();
-		});
-	}
 });

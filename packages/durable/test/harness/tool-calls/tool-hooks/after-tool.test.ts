@@ -1,136 +1,34 @@
-// `afterTool` runs on every result a tool task writes, also those the Harness decides without executing the tool
-// (#11043).
+// afterTool on results the call phase decides and on results rebuilt from the slot.
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { ToolResultMessage } from "@nycode/ai";
 import {
-	type AssistantMessage,
-	fauxAssistantMessage,
-	fauxText,
-	fauxToolCall,
-	type ToolResultMessage,
-} from "@nycode/ai";
-import type { JsonValue } from "@nycode/chord/json";
-import {
-	defineTool,
-	type EntryRecord,
-	type Harness,
-	LiveDoc,
 	MemoryStorage,
 	type NestedToolExecutionResult,
-	ResetEntry,
-	ROOT_CONVERSATION_ID,
-	type Storage,
-	type TaskId,
-	type ToolExecutionResult,
 	type ToolHookCall,
 	type ToolRegistration,
-	ToolResultEntry,
 	ToolTask,
 } from "@nycode/durable";
-import { bool, obj, opt, str } from "@nycode/schema";
-import { afterEach, describe, expect, it } from "vitest";
-import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
-import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import { allEntries, type ChatSetup, chatSetup, openChat, waitFor } from "../../support/chat-support.ts";
-import { addHooks, addTool } from "../../support/harness-support.ts";
-import { context } from "../../support/session-support.ts";
-import { aborted, deferred } from "../../support/task-support.ts";
-
-const directories = new Set<string>();
-/** Storages of killed Harnesses, never closed by them: closed after each test. */
-const killed = new Set<Storage>();
-
-afterEach(async () => {
-	for (const storage of killed) await storage.close(context).catch(() => {});
-	killed.clear();
-	for (const directory of directories) await rm(directory, { recursive: true, force: true });
-	directories.clear();
-});
-
-async function sqlitePath(): Promise<string> {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-tool-hooks-"));
-	directories.add(directory);
-	return join(directory, "session.sqlite");
-}
-
-/** Open a chat over the SQLite file at `path`; `kill()` simulates a crash: every later storage call hangs. */
-async function open(path: string, setup: ChatSetup) {
-	const inner = await openNodeSqliteStorage(path);
-	let dead = false;
-	const storage = new Proxy(inner, {
-		get(target, property) {
-			const value = Reflect.get(target, property, target);
-			if (typeof value !== "function") return value;
-			return (...args: unknown[]) => (dead ? new Promise(() => {}) : value.apply(target, args));
-		},
-	});
-	const opened = await openChat(storage, setup);
-	opened.harness.resume();
-	const kill = (): void => {
-		dead = true;
-		killed.add(inner);
-	};
-	return { ...opened, kill };
-}
-
-/** Let deferred progress commits (`persistWithinMs: 0`) reach Storage before a crash. */
-function stored(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 50));
-}
-
-const Parameters = obj({ text: opt(str()) });
-
-function tool(
-	name: string,
-	execute: ToolRegistration<typeof Parameters>["execute"],
-	extra: Partial<ToolRegistration<typeof Parameters>> = {},
-): ToolRegistration<typeof Parameters> {
-	return defineTool({ name, description: name, parameters: Parameters, execute, ...extra });
-}
-
-function calls(...list: readonly (readonly [string, Record<string, JsonValue>, string])[]): AssistantMessage {
-	return fauxAssistantMessage(
-		list.map(([name, args, id]) => fauxToolCall(name, args, { id })),
-		{ stopReason: "toolUse" },
-	);
-}
-
-const DONE = fauxAssistantMessage([fauxText("done")]);
-
-function results(entries: readonly EntryRecord[]): Map<string, ToolResultMessage> {
-	const messages = entries
-		.filter((entry) => ToolResultEntry.is(entry))
-		.map((entry) => entry.model![0] as ToolResultMessage);
-	return new Map(messages.map((message) => [message.toolCallId, message]));
-}
-
-function text(message: ToolResultMessage | undefined): string {
-	return (message?.content ?? []).map((item) => (item.type === "text" ? item.text : "")).join("|");
-}
-
-function codes(result: { readonly diagnostics?: readonly { readonly code?: string }[] }): (string | undefined)[] {
-	return (result.diagnostics ?? []).map((diagnostic) => diagnostic.code);
-}
-
-async function diagnosticsOf(entries: readonly EntryRecord[], callId: string): Promise<(string | undefined)[]> {
-	const entry = entries.find(
-		(each) => ToolResultEntry.is(each) && (each.model![0] as ToolResultMessage).toolCallId === callId,
-	);
-	return codes((entry?.data ?? {}) as { diagnostics?: { code?: string }[] });
-}
-
-type Seen = { readonly call: ToolHookCall; readonly result: ToolExecutionResult };
-
-async function toolTaskId(harness: Harness, index = 0): Promise<TaskId> {
-	let id: TaskId | undefined;
-	await waitFor(async () => {
-		id = (await harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context))?.tools?.[index]?.taskId;
-		return id !== undefined;
-	});
-	return id!;
-}
+import { bool, obj } from "@nycode/schema";
+import { describe, expect, it } from "vitest";
+import { allEntries, chatSetup, openChat } from "../../../support/chat-support.ts";
+import { addHooks, addTool } from "../../../support/harness-support.ts";
+import { context } from "../../../support/session-support.ts";
+import { aborted, deferred } from "../../../support/task-support.ts";
+import {
+	calls,
+	codes,
+	DONE,
+	diagnosticsOf,
+	open,
+	type Parameters,
+	results,
+	type Seen,
+	sqlitePath,
+	stored,
+	text,
+	tool,
+	toolTaskId,
+} from "./tool-hooks-test-support.ts";
 
 describe("afterTool on results the call phase decides", () => {
 	// #11043
@@ -625,182 +523,5 @@ describe("afterTool on results rebuilt from the slot", () => {
 			outcome: { status: "failed", error: { detail: { reason: "restart_limit" } } },
 		});
 		await opened.harness.close(context);
-	});
-});
-
-describe("calls to tools the request did not offer", () => {
-	// #11043
-	it("run afterTool inside their own tool task", async () => {
-		const setup = chatSetup();
-		const seen: { readonly id: string; readonly taskId: TaskId }[] = [];
-		addHooks(setup.registry, ToolTask, {
-			afterTool: (call, result, api) => {
-				seen.push({ id: call.id, taskId: api.taskId });
-				return { ...result, output: [{ type: "text", text: "try another tool" }] };
-			},
-		});
-		setup.faux.setResponses([calls(["ghost", {}, "c1"]), DONE]);
-		const { harness, root } = await openChat(new MemoryStorage(), setup);
-		await (await root.submit({ type: "input", content: "go" }, context)).wait(context);
-		expect(seen.map((each) => each.id)).toEqual(["c1"]);
-		expect(await harness.getTask(seen[0]!.taskId, context)).toMatchObject({
-			kind: "nycode.tool",
-			input: { kind: "model", callId: "c1", unoffered: true },
-		});
-		const entries = await allEntries(root);
-		expect(text(results(entries).get("c1")).startsWith("try another tool|")).toBe(true);
-		expect(await diagnosticsOf(entries, "c1")).toEqual(["tool_unavailable"]);
-		await harness.close(context);
-	});
-
-	// #11043
-	it("count toward a round's terminate", async () => {
-		const setup = chatSetup();
-		addTool(
-			setup.registry,
-			tool("echo", async () => ({ output: [] })),
-		);
-		addHooks(setup.registry, ToolTask, {
-			afterTool: (_call, result) => ({ ...result, control: { terminate: true } }),
-		});
-		setup.faux.setResponses([calls(["echo", {}, "c1"], ["ghost", {}, "c2"]), DONE]);
-		const { harness, root } = await openChat(new MemoryStorage(), setup);
-		const settled = await (await root.submit({ type: "input", content: "go" }, context)).wait(context);
-		expect(settled.status).toBe("done");
-		expect(setup.faux.state.callCount).toBe(1);
-		await harness.close(context);
-	});
-
-	// #11043
-	it("take their turn in a sequential round, and the last handoff in call order wins", async () => {
-		const setup = chatSetup();
-		setup.settings.toolExecution = "sequential";
-		const order: string[] = [];
-		for (const name of ["a", "b"]) {
-			addTool(
-				setup.registry,
-				tool(name, async () => {
-					order.push(name);
-					return { output: [] };
-				}),
-			);
-		}
-		addHooks(setup.registry, ToolTask, {
-			afterTool: (call, result) => {
-				order.push(`hook ${call.id}`);
-				return call.id === "c1" ? undefined : { ...result, control: { handoff: `from ${call.id}` } };
-			},
-		});
-		setup.faux.setResponses([calls(["a", {}, "c1"], ["ghost", {}, "c2"], ["b", {}, "c3"]), DONE]);
-		const { harness, root } = await openChat(new MemoryStorage(), setup);
-		await (await root.submit({ type: "input", content: "go" }, context)).wait(context);
-		expect(order).toEqual(["a", "hook c1", "hook c2", "b", "hook c3"]);
-		const resets = (await allEntries(root)).filter((entry) => ResetEntry.is(entry));
-		expect(resets.map((entry) => (entry.model?.[0] as { content: string }).content)).toEqual(["from c3"]);
-		await harness.close(context);
-	});
-
-	// #11043
-	it("each get a tool task in a parallel round of only such calls", async () => {
-		const setup = chatSetup();
-		const seen: string[] = [];
-		addHooks(setup.registry, ToolTask, {
-			afterTool: (call) => {
-				seen.push(call.id);
-				return undefined;
-			},
-		});
-		setup.faux.setResponses([calls(["ghost", {}, "c1"], ["spirit", {}, "c2"], ["ghost", {}, "c3"]), DONE]);
-		const { harness, root } = await openChat(new MemoryStorage(), setup);
-		const settled = await (await root.submit({ type: "input", content: "go" }, context)).wait(context);
-		expect(settled.status).toBe("done");
-		expect(seen.sort()).toEqual(["c1", "c2", "c3"]);
-		const entries = await allEntries(root);
-		for (const id of ["c1", "c2", "c3"]) expect(await diagnosticsOf(entries, id)).toEqual(["tool_unavailable"]);
-		// The round's results go to the next request.
-		expect(setup.faux.state.callCount).toBe(2);
-		await harness.close(context);
-	});
-
-	// #11043
-	it("keep their flag in a version 2 generation's sequential round, also one migrated from version 1", async () => {
-		for (const version of [2, 1]) {
-			const path = await sqlitePath();
-			const setup = chatSetup();
-			setup.settings.toolExecution = "sequential";
-			const started = deferred();
-			let runs = 0;
-			const a = tool(
-				"a",
-				async (_args, _api, callContext) => {
-					runs++;
-					if (runs > 1) return { output: [] };
-					started.resolve();
-					return aborted(callContext.abortSignal!);
-				},
-				{ replay: "safe" },
-			);
-			addTool(setup.registry, a);
-			addTool(
-				setup.registry,
-				tool("ghost", async () => ({ output: [{ type: "text", text: "ran" }] })),
-			);
-			setup.faux.setResponses([calls(["a", {}, "c1"], ["ghost", {}, "c2"]), DONE]);
-			let opened = await open(path, setup);
-			let root = opened.root;
-			// `ghost` is registered, but not offered to this request.
-			await root.configure({ tools: [a] }, context);
-			const id = (await root.submit({ type: "input", content: "go" }, context)).id;
-			await started.promise;
-			const live = (await opened.harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context))!;
-			const generation = live.run!.taskId;
-			expect(live.tools?.map((slot) => [slot.callId, slot.unoffered])).toEqual([
-				["c1", undefined],
-				["c2", true],
-			]);
-			expect((await opened.harness.getTask(generation, context))?.version).toBe(3);
-			// The tools are offered when the round goes on: only the flag keeps `ghost` from running.
-			await root.configure({ tools: null }, context);
-			await opened.harness.close(context);
-			if (version === 1) {
-				const storage = await openNodeSqliteStorage(path);
-				const record = (await storage.task(generation, context))!;
-				await commitWrites(storage, [{ type: "task", value: { ...record, version: 1 } }], context);
-				await storage.close(context);
-			}
-
-			opened = await open(path, setup);
-			root = opened.root;
-			expect((await (await opened.harness.submission(id, context))!.wait(context)).status).toBe("done");
-			expect((await opened.harness.getTask(generation, context))?.version).toBe(3);
-			const entries = await allEntries(root);
-			expect(await diagnosticsOf(entries, "c2")).toEqual(["tool_unavailable"]);
-			expect(text(results(entries).get("c2"))).not.toContain("ran");
-			await opened.harness.close(context);
-		}
-	});
-
-	// #11043
-	it("settle unavailable, not aborted, when their sequential round is aborted before they start", async () => {
-		const setup = chatSetup();
-		setup.settings.toolExecution = "sequential";
-		const started = deferred();
-		addTool(
-			setup.registry,
-			tool("wait", async (_args, _api, callContext) => {
-				started.resolve();
-				return aborted(callContext.abortSignal!);
-			}),
-		);
-		setup.faux.setResponses([calls(["wait", {}, "c1"], ["ghost", {}, "c2"]), DONE]);
-		const { harness, root } = await openChat(new MemoryStorage(), setup);
-		const submission = await root.submit({ type: "input", content: "go" }, context);
-		await started.promise;
-		await root.abort(context);
-		expect((await submission.wait(context)).status).toBe("unanswered");
-		const entries = await allEntries(root);
-		expect(await diagnosticsOf(entries, "c1")).toEqual(["aborted"]);
-		expect(await diagnosticsOf(entries, "c2")).toEqual(["tool_unavailable"]);
-		await harness.close(context);
 	});
 });

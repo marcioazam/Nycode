@@ -153,3 +153,22 @@ O `describe("Durable telemetry")` (1052 linhas) foi cortado na linha 542.
 | `events-and-reports.test.ts` | 579 | eventos de entrada e liquidação, relatórios do runtime, falhas de listener e adaptador, replay |
 
 Prova: 24 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte.
+
+## Arquivos entre 800 e 1020 linhas
+
+Mesmas ferramentas e provas; em cada um, os testes e seus nomes são os mesmos antes e depois. Diferenças de linhas de
+código: só títulos e fechamentos de `describe` cortados, assinaturas que o Biome quebrou depois do `export` e
+separadores `//`.
+
+| Original (linhas) | Diretório | Partes (linhas) |
+| --- | --- | --- |
+| `session/commits/group-commit.test.ts` (1017) | `group-commit/` | apoio 164; `batching-gates-and-interleavings` 350 (lotes, portões, resultados, intercalações aleatórias); `failures` 301 (falhas por parte, publicação que lança, falha entre publicações); `publication-and-upkeep` 226 (commits adiados, publicação e seu escopo, manutenção pelo escritor, contrapressão) |
+| `env/node.test.ts` (1007) | `node/` | apoio 148; `filesystem-and-line-reader` 448; `shell` 444 |
+| `storage/sqlite/storage.test.ts` (932) | `storage/` | apoio 156; `conformance` 27 (as duas `registerStorageConformance`, só aqui); `persistence-and-recovery` 629; `batches` 167 |
+| `harness/failure-recovery/tasks-recovery.test.ts` (914) | `tasks-recovery/` | apoio 97; `recovery-and-crashes` 332; `blocked-handover-and-open` 508 |
+| `session/documents/checkpoints-migrations.test.ts` (872) | `checkpoints-migrations/` | apoio 10; `checkpoints-and-snapshots` 459; `migrations-and-tracker-cache` 420 |
+| `harness/tool-calls/tool-hooks.test.ts` (806) | `tool-hooks/` | apoio 130; `after-tool` 527; `unoffered-tools` 188 |
+| `harness/context/context.test.ts` (990) | `context/` | `describe` de 910 linhas cortado na 434; apoio 73; `view-and-baseline` 359; `reads-and-retention` 578 |
+| `session/documents/watches.test.ts` (861) | `watches/` | `describe` de 793 linhas cortado na 423; apoio 50; `delivery-and-folding` 362; `lifecycle-and-retention` 454 |
+
+Com isso nenhum arquivo de teste de `packages/durable` passa de 800 linhas.
