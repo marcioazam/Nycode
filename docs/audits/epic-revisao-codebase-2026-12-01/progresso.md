@@ -553,7 +553,12 @@ Fechamento:
   privados; 200 em `src` e 16 em `examples`), `ai` 60 (26 em `src`), `agent` 28 (23 em `src`), `schema` 1 (o mapeamento
   `Any: any` do TypeBox, justificado), `durable` 1, `chord` 0. `@ts-*`: 161, todos `@ts-expect-error` com o motivo na
   linha e todos em teste (testes de tipo negativos); nenhum `@ts-ignore` ou `@ts-nocheck` (critério do goal atendido
-  pela evidência do `rg`; confirmar no fim). TODO: 31 (13 reais) a dar dono, issue e prazo. Ligar `noExplicitAny` e
+  pela evidência do `rg`; confirmar no fim). TODO: 12 reais (2026-12-03, `rg` de comentários TODO/FIXME/XXX/HACK
+  fora de docs e de `bench/suites`), a dar dono, issue e prazo (`TODO(dono, #issue, AAAA-MM-DD)`): `apps/p2` 3
+  (`voice-server/supertonic_helper.py:26`, `plugins/subagents/tools.ts:368`, `plugins/subagents/contract.worker.ts:70`;
+  esperam a decisão sobre os apps), `ai/src/api/openai-codex/openai-codex-responses.ts:1525` (lane F2-C) e 8
+  `FIXME(xiaomi)` em `ai/test/provider-conformance/{usage-and-limits/tokens,message-replay/image-tool-result}.test.ts`
+  (defeitos do provedor; a issue é do upstream, o dono e o prazo de revisão são do dono do repositório). Ligar `noExplicitAny` e
   `useNodejsImportProtocol` no fechamento.
 - [ ] Gate final: `npm ci --ignore-scripts`, `npm run check`, `./test.sh`, `apps/p2` check e testes, `apps/p3` testes,
   `scripts/ci/run-static.sh`; Stryker 10.1.1 nos módulos críticos; `doces-ou-travessuras` no diff.
