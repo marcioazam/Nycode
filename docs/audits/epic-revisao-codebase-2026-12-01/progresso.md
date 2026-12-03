@@ -524,7 +524,7 @@ Ripples fora do escopo, para as lanes do `coding-agent`: `test/extensions/transc
 tem comentários e nomes de teste em português (linhas 644-646 e outras; a regra do repositório pede inglês no código);
 `src/core/session/session-manager.ts:582` diz "Exported for compaction.test.ts", e há oito arquivos com esse nome.
 
-## Lista de tarefas (atualizada em 2026-12-02 23:40)
+## Lista de tarefas (atualizada em 2026-12-03 15:35Z)
 
 Em curso:
 
@@ -622,27 +622,49 @@ Em curso:
   F2-A, F2-D, F2-G (Sonnet, só código, textos em `briefs/relaunch-0255.md`). Próximas na fila: unidade 16 (`unit16.md`),
   F2-B/C/E/F/H/I, chord, durable, `coding-agent` fase 2, L13.
 
-Fila de lanes (teto de 5 vivas; produto primeiro):
+Fila de lanes (teto de 5 vivas, no máximo 4 escritores por lote; só os modelos da política de roteamento, nunca
+Claude nem fork; medido em 2026-12-03 15:20Z, linhas de código e teste):
 
-- [ ] `ai` fase 2: F2-A, F2-D, F2-G (relançar), depois F2-B, F2-C, F2-E, F2-F, F2-H, F2-I (brief `ai-phase2.md`).
-- [ ] bench: L14A e L14B (fechar suspeitas), L14C.
-- [ ] `coding-agent` fase 2: L03A F2-1 a F2-7, L01A 11 grupos de `core`, extensões (`partition.py`).
-- [ ] `chord` fase 2: CH08, CH10 (retomar do relatório) e CH01 a CH21.
-- [ ] `durable` fase 2: P1a a P8.
-- [ ] scripts: L13A, L13B, L13C (e o mapa da raiz de `scripts/`).
-- [ ] Unidade 16: revalidar os itens FIXED do plano de remediação (brief `unit16.md`).
+- [x] `ai` fase 2: F2-A a F2-I.
+- [x] `agent`, `telemetry`, `codemode`, `env`, `schema`, `mcp`, `evals`, `tui` (fases 1 e 2).
+- [x] `coding-agent` cli, modes e interativo: F2-1, F2-1b, F2-1c, F2-2 a F2-7.
+- [x] `coding-agent` core: agent-session, permissions (2 rodadas), tools, extensions, session.
+- [ ] `coding-agent` core em curso (Gemini, 15:00Z): CORE-RES (resources e prompts), CORE-CMP (compaction e cache),
+  CORE-SET (sandbox, settings e keybindings; terminou, entrega na volta do lote), CORE-MOD (models, providers, auth e
+  mcp). 53k linhas.
+- [ ] `coding-agent` core "restantes" (plugins, background-sessions, worktree, lifecycle, exec, web, subagent, memory,
+  side-question, lsp, goal, structured-read, codemode, plan, mermaid, content-safety, question, export-html,
+  bug-report, http): 18k linhas, 2 lanes.
+- [ ] `coding-agent/src/extensions/**`: 174k linhas, ~15 lanes (partição por `partition.py`); inclui os renderers do
+  subagent que interpolam texto cru (ripple 4 da CORE-TOOLS).
+- [ ] `coding-agent` testes soltos, `test/suite`, `examples`, `entry-points`: 49k linhas, ~4 lanes.
+- [x] `chord`: CH03, CH08, CH10, CH11, CH19, CH20.
+- [ ] `chord` em curso: CH21 (Gemini, 15:30Z; inclui o suspeito `__proto__` em `COLUMN_NAME`).
+- [ ] `chord` restante: CH01, CH02, CH05, CH07, CH09, CH12, CH13, CH14, CH15, CH16, CH17, CH18 (~115k linhas).
+- [x] `durable`: P1a (3 rodadas), P1b, P2, P3, P5a.
+- [ ] `durable` restante: P4a, P4b, P5b (com os ripples de `test/support/` da P1b), P6a, P6b, P7, P8 (~57k linhas).
+- [ ] bench: L14A e L14B parciais (fechar suspeitas e arquivos não lidos), L14C.
+- [ ] scripts: L13A, L13B, L13C (~70k linhas de scripts e bench juntos).
+- [ ] Continuações registradas: CORE-PERM (testes antigos de `guard/` lidos só por `rg`), P3 (`test/tool-search/*` e
+  testes de generation e compaction lidos em parte), P2 (testes de `tool-calls` e `images` lidos por busca).
 - [ ] Unidades das frentes W2 (comandos de SO), W3 (observabilidade), W4 (gaps contra Claude Code e pi vanilla).
-- [ ] Apps (`apps/p2`, `apps/p2-mac`, `apps/p3`), depois da decisão do dono; harness do repositório; lane de docs.
+- [ ] Apps (`apps/p2`, `apps/p2-mac`, `apps/p3`, 196k linhas): esperam a decisão do dono (remover ou revisar).
 
 Do orquestrador, entre ondas:
 
-- [ ] Conferir cada handback contra o disco; aplicar ripples; checkpoint por drenagem (`pre-commit.sh`, `./test.sh`).
+- [ ] Integrar o lote em curso (CORE-RES, CORE-CMP, CORE-SET, CORE-MOD, CH21) com a lista de checagem: imports
+  nomeados, superfícies públicas, re-exports temporários, asserções removidas, ripples, CHANGELOG, commit.
+- [ ] Pendências das ondas anteriores (seções "Pendências" acima): `atomic-write` com um dono, `NYCODE_GUARD_FAIL_OPEN`
+  lido duas vezes, U01-AS-06 (`reload()`), comentários em português em dois arquivos.
 - [ ] Fechar o relatório da L02A; destino dos dois arquivos de `packages/ai/test` que não são teste.
 - [ ] Merge de `origin/main` quando ele andar.
+- [ ] Fora do épico, feito a pedido do dono: o `build-binaries.sh` corrigido no worktree `nycode-acp-core` (assets do
+  ACP, `builtin-styles`, `builtin-agents`) espera commit pela sessão dona daquele worktree.
 
 Fechamento:
 
-- [ ] Estrutura 0 (hoje 153; 220 antes das divisões de teste); `structure-upstream.txt` já apagado (ADR-0021).
+- [ ] Estrutura 0 (110 em 2026-12-03 15:20Z: 69 arquivos acima de 800 linhas e 41 diretórios acima de 7 arquivos, 76
+  deles nos apps; 153 em 2026-12-03 00:15Z; base 327); `structure-upstream.txt` já apagado (ADR-0021).
 - [ ] knip 0 ou exports públicos documentados (hoje 103 arquivos, 830 exports, 334 tipos); dependency-cruiser 0 ciclos
   (hoje 32).
 - [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
