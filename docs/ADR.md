@@ -315,3 +315,16 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: nenhum código muda. A medida vale para dado que só existe na conversa e não testa SWE, onde a saída
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
+
+## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, proposta)
+
+- Contexto: quando a compactação por LLM falha com erro recuperável (429, estouro, timeout, recusa por política), a
+  sessão segue crescendo sem resumo. Em 2026-12-02 uma compactação bloqueada deixou uma sessão passar de 1M tokens.
+  O resumo algorítmico já existe (`core/compaction`, #8133) e só entrava com `compaction.algorithmicFallback: true`.
+  Candidato N2 da auditoria do harness pessoal (`~/.nycode/agent/docs/records/auditoria-harness-vanilla-2026-12-02.md`).
+- Opções: (a) manter `false` e cada usuário ligar; (b) padrão `true`.
+- Decisão: (b) no PR; o contrato do #6647 continua no nível de `compact()`: sem a chave na preparação, o erro
+  recuperável se propaga. Só o padrão das configurações muda.
+- Consequências: com o padrão novo, uma falha recuperável da compactação por LLM vira um resumo algorítmico em vez de
+  erro. Precondição de merge (regra do dono, nada entra sem ganho medido): medir no bench a qualidade do resumo
+  algorítmico; quem quiser o comportamento antigo define `false`.
