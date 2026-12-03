@@ -43,6 +43,8 @@ export interface GuardCall {
 	child?: boolean;
 	/** The child runs in its own isolated git worktree (NYCODE_SUBAGENT_ISOLATED=1): nothing shared is at risk, so bypass waives CHILD_NON_WAIVABLE. */
 	isolated?: boolean;
+	/** The isolated child's worktree root (NYCODE_SUBAGENT_WORKTREE): Edit/Write outside it are denied. */
+	isolatedWorktreeRoot?: string;
 }
 
 /**
@@ -99,6 +101,7 @@ function findings(call: GuardCall, cwd: string, project: string): Found | GuardV
 			additionalDirectories: call.additionalDirectories,
 			blockWritesOutsideWorkingDirectories: call.blockWritesOutsideWorkingDirectories,
 			workingDirectoriesExclude: call.workingDirectoriesExclude,
+			isolatedWorktreeRoot: call.isolatedWorktreeRoot,
 		});
 	}
 	if (call.tool === "Read") return checkRead(text(call.input.file_path ?? call.input.path), abs);
