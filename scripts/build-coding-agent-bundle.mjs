@@ -25,6 +25,8 @@ const allowedExternalPackages = new Set([
 	"kerberos",
 	// Optional debug output coloring.
 	"supports-color",
+	// unzipper's optional S3 source (Open.s3_v3); the Antigravity setup opens local files only.
+	"@aws-sdk/client-s3",
 ]);
 
 const lazyJitiPlugin = {
@@ -81,7 +83,7 @@ function commonBuildOptions() {
 		banner,
 		bundle: true,
 		define: { NYCODE_BUNDLED_NODE: "true" },
-		external: ["@silvia-odwyer/photon-node"],
+		external: ["@silvia-odwyer/photon-node", "@aws-sdk/client-s3"],
 		format: "esm",
 		legalComments: "none",
 		logLevel: "warning",
