@@ -46,7 +46,9 @@
 				"src/{index,cli,models,session-resources,compat,oauth,bedrock-provider,bun-oauth,lazy-bedrock-provider,lazy-oauth}.ts",
 				"src/{providers,api,utils}/*.ts",
 				// the grouped modules, each behind an explicit "./api/<name>" or "./utils/<name>" exports key
-				"src/{api,utils}/*/*.ts"
+				"src/{api,utils}/*/*.ts",
+				// run by hand to redraw the test/data/red-circle.png fixture; the only user of the `canvas` devDependency
+				"scripts/generate-test-image.ts"
 			],
 			"project": ["{src,test,catalog,scripts}/**/*.ts", "*.ts"],
 			"node": false
