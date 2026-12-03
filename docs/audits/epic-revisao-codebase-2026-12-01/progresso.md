@@ -603,6 +603,16 @@ Em curso:
   CH20: `COLUMN_NAME` aceita `__proto__` e `Editor.add` grava `#schemas[name]` (suspeito para a CH21); `decodeJsonl`
   sem comprimento máximo de linha e `readHostArchive` lendo tudo em memória (dono); CORE-PERM D12 (alvos dinâmicos de
   PowerShell) com o dono; CORE-SESS U01-SESS-015 não reproduzível sem executar.
+- [ ] 2026-12-03 ~14:10Z: bloqueio. A política de subagentes (`~/.nycode/agent/subagent-routing.json`, trocada às
+  13:37Z) só admite `antigravity-acp/gemini-4-neon` e `gemini-4-carbon`; as quatro lanes CORE-RES, CORE-CMP, CORE-SET e
+  CORE-MOD relançadas nesses modelos passaram 30 min em erro `ACP connection closed` (44 turnos cada, nada escrito) e
+  foram paradas; uma sonda de 1 turno falha igual; o último log do servidor ACP é de 2026-12-02 19:13. Diagnosticar o
+  provedor é peça do harness do dono, fora do escopo. Decisão do dono (14:15Z): nenhum Claude como subagente, fork incluído (o fork CORE-SET foi
+  abortado antes de escrever). As lanes esperam o provedor ACP voltar.
+  Resolvido às 15:00Z a pedido do dono: o binário `2.0.3-be0f055be-acp` não tinha `antigravity-acp/` (nem
+  `builtin-styles/` e `builtin-agents/`) ao lado do executável, porque `scripts/build-binaries.sh` não os copiava;
+  o spawn do supervisor falhava na hora. Instalação reparada e script corrigido no worktree `nycode-acp-core` (sem
+  commit, registro em `docs/harness/antigravity-acp-provider-2026-12-02.md`). Lanes relançadas. O trabalho parcial das quatro lanes segue no disco, sem commit.
 - [x] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de
