@@ -476,6 +476,21 @@ export function getBuiltinAgentsDir(): string {
 }
 
 /**
+ * Get path to the Antigravity ACP provider's runtime assets (supervisor.mjs, runtime-manifest.json)
+ * - For Bun binary: antigravity-acp/ next to executable
+ * - For Node.js (dist/): dist/extensions/antigravity-acp/assets/
+ * - For source (src/): src/extensions/antigravity-acp/assets/
+ */
+export function getAntigravityAcpAssetsDir(): string {
+	if (isBunBinary) {
+		return join(getPackageDir(), "antigravity-acp");
+	}
+	const packageDir = getPackageDir();
+	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
+	return join(packageDir, srcOrDist, "extensions", "antigravity-acp", "assets");
+}
+
+/**
  * Get path to HTML export template directory (shipped with package)
  * - For Bun binary: export-html/ next to executable
  * - For Node.js (dist/): dist/core/export-html/
