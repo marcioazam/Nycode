@@ -1,7 +1,7 @@
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAIResponses } from "../../../../../src/api/openai/openai-responses.ts";
-import { processResponsesStream } from "../../../../../src/api/openai/openai-responses-shared.ts";
+import { processResponsesStream } from "../../../../../src/api/openai/responses/process-stream.ts";
 import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "../../../../../src/types.ts";
 import { AssistantMessageEventStream } from "../../../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
@@ -391,6 +391,31 @@ describe("OpenAI Responses terminal event handling", () => {
 			cacheWrite: 3,
 			totalTokens: 27,
 		});
+	});
+
+	// U06-F2D: a provider that omits total_tokens must not report a total of 0.
+	it("sums input and output tokens when the terminal usage omits total_tokens", async () => {
+		const model = createModel();
+		const output = createOutput(model);
+		async function* events(): AsyncIterable<ResponseStreamEvent> {
+			yield {
+				type: "response.completed",
+				sequence_number: 0,
+				response: {
+					id: "resp_no_total",
+					status: "completed",
+					usage: {
+						input_tokens: 20,
+						output_tokens: 7,
+						input_tokens_details: { cached_tokens: 2, cache_write_tokens: 3 },
+					},
+				},
+			} as unknown as ResponseStreamEvent;
+		}
+
+		await processResponsesStream(events(), output, new AssistantMessageEventStream(), model);
+
+		expect(output.usage.totalTokens).toBe(27);
 	});
 
 	it("finalizes incomplete terminal events as length stops", async () => {

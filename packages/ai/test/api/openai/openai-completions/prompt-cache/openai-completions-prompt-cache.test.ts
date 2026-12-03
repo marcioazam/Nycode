@@ -160,7 +160,7 @@ describe("openai-completions prompt caching", () => {
 			baseUrl: "https://proxy.example.com/v1",
 			compat: { promptCacheKeyMode: "enabled", supportsLongCacheRetention: false },
 		});
-		const options = { cacheRetention, sessionId: "session-proxy" };
+		const options = { ...(cacheRetention === undefined ? {} : { cacheRetention }), sessionId: "session-proxy" };
 		const first = await captureRequest(options, model);
 		const repeated = await captureRequest(options, model);
 		const other = await captureRequest({ ...options, sessionId: "other-session" }, model);
@@ -175,7 +175,7 @@ describe("openai-completions prompt caching", () => {
 	it.each([undefined, "auto"] as const)("preserves default proxy behavior with mode %s", async (mode) => {
 		const model = createModel({
 			baseUrl: "https://proxy.example.com/v1",
-			compat: mode ? { promptCacheKeyMode: mode } : undefined,
+			...(mode ? { compat: { promptCacheKeyMode: mode } } : {}),
 		});
 		const short = await captureRequest({ sessionId: "session-proxy" }, model);
 		const long = await captureRequest({ cacheRetention: "long", sessionId: "session-proxy" }, model);

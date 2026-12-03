@@ -7,9 +7,10 @@
 
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText, validateOAuthTokenResponse } from "../token-validation.ts";
 import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
-import { generatePKCE } from "./pkce.ts";
+import { generateOAuthState, generatePKCE } from "./pkce.ts";
 
 const decode = (s: string) => atob(s);
 const CLIENT_ID = decode("OWQxYzI1MGEtZTYxYi00NGQ5LTg4ZWQtNTk0NGQxOTYyZjVl");
@@ -27,7 +28,7 @@ const ANTHROPIC_COPY_CODE_LOGIN_METHOD = "copy_code";
 const SCOPES =
 	"org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload";
 
-function parseAuthorizationInput(input: string): { code?: string; state?: string } {
+function parseAuthorizationInput(input: string): { code?: string | undefined; state?: string | undefined } {
 	const value = input.trim();
 	if (!value) return {};
 
@@ -82,7 +83,7 @@ async function postJson(url: string, body: Record<string, string | number>, sign
 			Accept: "application/json",
 		},
 		body: JSON.stringify(body),
-		signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+		signal: oauthRequestSignal(signal),
 	});
 
 	const responseBody = await response.text();
@@ -147,6 +148,8 @@ async function exchangeAuthorizationCode(
 
 async function loginAnthropic(interaction: ProviderAuthInteraction): Promise<OAuthCredential> {
 	const { verifier, challenge } = await generatePKCE();
+	// Never the verifier: `state` travels in the authorization URL and the redirect; the verifier must stay secret.
+	const state = generateOAuthState();
 	const startCallbackServer = (port: number) =>
 		startOAuthCallbackServer({
 			providerName: "Anthropic",
@@ -154,7 +157,7 @@ async function loginAnthropic(interaction: ProviderAuthInteraction): Promise<OAu
 			port,
 			path: CALLBACK_PATH,
 			redirectHost: "localhost",
-			state: verifier,
+			state,
 			complete: async (code) => code,
 			signal: interaction.signal,
 		});
@@ -173,7 +176,7 @@ async function loginAnthropic(interaction: ProviderAuthInteraction): Promise<OAu
 			scope: SCOPES,
 			code_challenge: challenge,
 			code_challenge_method: "S256",
-			state: verifier,
+			state,
 		});
 		interaction.notify({
 			type: "auth_url",
@@ -187,14 +190,12 @@ async function loginAnthropic(interaction: ProviderAuthInteraction): Promise<OAu
 			placeholder: redirectUri,
 		});
 		let code: string | undefined;
-		let state = verifier;
 		if (result.type === "callback") {
 			code = result.value;
 		} else {
 			const parsed = parseAuthorizationInput(result.input);
-			if (parsed.state && parsed.state !== verifier) throw new Error("OAuth state mismatch");
+			if (parsed.state && parsed.state !== state) throw new Error("OAuth state mismatch");
 			code = parsed.code;
-			state = parsed.state ?? verifier;
 		}
 
 		if (!code) throw new Error("Missing authorization code");
@@ -207,6 +208,7 @@ async function loginAnthropic(interaction: ProviderAuthInteraction): Promise<OAu
 
 async function loginAnthropicCopyCode(interaction: ProviderAuthInteraction): Promise<OAuthCredential> {
 	const { verifier, challenge } = await generatePKCE();
+	const state = generateOAuthState();
 	const authParams = new URLSearchParams({
 		code: "true",
 		client_id: CLIENT_ID,
@@ -215,7 +217,7 @@ async function loginAnthropicCopyCode(interaction: ProviderAuthInteraction): Pro
 		scope: SCOPES,
 		code_challenge: challenge,
 		code_challenge_method: "S256",
-		state: verifier,
+		state,
 	});
 	interaction.notify({
 		type: "auth_url",
@@ -230,16 +232,10 @@ async function loginAnthropicCopyCode(interaction: ProviderAuthInteraction): Pro
 		signal: interaction.signal,
 	});
 	const parsed = parseAuthorizationInput(input);
-	if (parsed.state && parsed.state !== verifier) throw new Error("OAuth state mismatch");
+	if (parsed.state && parsed.state !== state) throw new Error("OAuth state mismatch");
 	if (!parsed.code) throw new Error("Missing authorization code");
 	interaction.notify({ type: "progress", message: "Exchanging authorization code for tokens..." });
-	return await exchangeAuthorizationCode(
-		parsed.code,
-		parsed.state ?? verifier,
-		verifier,
-		COPY_CODE_REDIRECT_URI,
-		interaction.signal,
-	);
+	return await exchangeAuthorizationCode(parsed.code, state, verifier, COPY_CODE_REDIRECT_URI, interaction.signal);
 }
 
 /**

@@ -71,12 +71,12 @@ function selectOneCasePerProvider(cases: AnthropicEagerE2ECase[]): AnthropicEage
 		byProvider.set(testCase.provider, providerCases);
 	}
 
-	return Array.from(byProvider.values()).map(
-		(providerCases) =>
-			providerCases.sort(
-				(a, b) => getProbePriority(a.model) - getProbePriority(b.model) || a.model.id.localeCompare(b.model.id),
-			)[0],
-	);
+	return Array.from(byProvider.values()).flatMap((providerCases) => {
+		const [best] = providerCases.sort(
+			(a, b) => getProbePriority(a.model) - getProbePriority(b.model) || a.model.id.localeCompare(b.model.id),
+		);
+		return best ? [best] : [];
+	});
 }
 
 const generatedCompatCases = selectOneCasePerProvider(anthropicMessagesCases);
@@ -99,7 +99,7 @@ async function expectToolEnabledRequestAccepted(
 	apiKey: string | undefined,
 ): Promise<void> {
 	const options: ProviderStreamOptions = {
-		apiKey,
+		...(apiKey ? { apiKey } : {}),
 		maxTokens: 128,
 		thinkingEnabled: false,
 	};
@@ -146,8 +146,9 @@ describe("Anthropic Messages eager tool input streaming E2E", () => {
 		expect(forcedProviders).toContain("anthropic");
 		expect(forcedProviders).not.toContain("fireworks");
 		const fireworksCase = generatedCompatCases.find((testCase) => testCase.provider === "fireworks");
-		expect(fireworksCase?.model.compat?.supportsEagerToolInputStreaming).toBe(false);
-		expect(withEagerToolInputStreaming(fireworksCase!.model).compat?.supportsEagerToolInputStreaming).toBe(true);
+		if (!fireworksCase) throw new Error("Expected a fireworks probe case");
+		expect(fireworksCase.model.compat?.supportsEagerToolInputStreaming).toBe(false);
+		expect(withEagerToolInputStreaming(fireworksCase.model).compat?.supportsEagerToolInputStreaming).toBe(true);
 	});
 
 	describe("generated compatibility settings", () => {

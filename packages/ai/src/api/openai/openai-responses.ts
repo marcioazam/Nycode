@@ -7,7 +7,6 @@ import type {
 	CacheRetention,
 	Model,
 	OpenAIResponsesCompat,
-	ProviderEnv,
 	ProviderHeaders,
 	SimpleStreamOptions,
 	StreamFunction,
@@ -17,8 +16,8 @@ import type {
 } from "../../types.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
+import { baseUrlHostIs } from "../../utils/http/host.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
-import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
@@ -27,15 +26,16 @@ import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "../github-copilot-headers.ts";
 import { buildBaseOptions, resolveSamplingParams } from "../simple-options.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
+import { resolveTextVerbosity } from "./openai-verbosity.ts";
+import { buildRetryOptions, getClientApiKey, resolveCacheRetention } from "./request/openai-request-options.ts";
+import { convertResponsesMessages } from "./responses/convert-messages.ts";
+import { processResponsesStream } from "./responses/process-stream.ts";
 import {
 	buildResponsesOutputSchemaFormat,
-	convertResponsesMessages,
 	convertResponsesTools,
 	getResponsesToolSupport,
 	orderResponsesRequestPayload,
-	processResponsesStream,
-} from "./openai-responses-shared.ts";
-import { resolveTextVerbosity } from "./openai-verbosity.ts";
+} from "./responses/request-payload.ts";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
 // OpenAI Responses rejects max_output_tokens below 16: https://github.com/earendil-works/pi/issues/6265
@@ -59,37 +59,8 @@ function isChatGPTSignIn(model: Model<"openai-responses">, apiKey: string | unde
 	);
 }
 
-function hasHeader(headers: ProviderHeaders | undefined, name: string): boolean {
-	if (!headers) return false;
-	const expected = name.toLowerCase();
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === expected && value !== null && value.trim().length > 0) return true;
-	}
-	return false;
-}
-
-function getClientApiKey(provider: string, apiKey: string | undefined, headers: ProviderHeaders | undefined): string {
-	if (apiKey) return apiKey;
-	if (hasHeader(headers, "authorization") || hasHeader(headers, "cf-aig-authorization")) return "unused";
-	throw new Error(`No API key for provider: ${provider}`);
-}
-
 function detectSessionAffinityFormat(model: Pick<Model<"openai-responses">, "provider" | "baseUrl">) {
-	return model.provider === "openrouter" || model.baseUrl.includes("openrouter.ai") ? "openrouter" : "openai";
-}
-
-/**
- * Resolve cache retention preference.
- * Defaults to "short" and uses NYCODE_CACHE_RETENTION for backward compatibility.
- */
-function resolveCacheRetention(cacheRetention?: CacheRetention, env?: ProviderEnv): CacheRetention {
-	if (cacheRetention) {
-		return cacheRetention;
-	}
-	if (getProviderEnvValue("NYCODE_CACHE_RETENTION", env) === "long") {
-		return "long";
-	}
-	return "short";
+	return model.provider === "openrouter" || baseUrlHostIs(model.baseUrl, "openrouter.ai") ? "openrouter" : "openai";
 }
 
 function getCompat(model: Model<"openai-responses">): Required<OpenAIResponsesCompat> {
@@ -144,6 +115,8 @@ function getPromptCacheOptions(
 	if (cacheRetention === "long" && compat.supportsLongCacheRetention) return { ttl: "30m" };
 	return undefined;
 }
+
+type ReasoningEffort = NonNullable<NonNullable<ResponseCreateParamsStreaming["reasoning"]>["effort"]>;
 
 // OpenAI Responses-specific options
 export interface OpenAIResponsesOptions extends StreamOptions {
@@ -226,11 +199,9 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 			};
 			const { data: openaiStream, response } = await retryProviderRequest(
 				() => client.responses.create(params, requestOptions).withResponse(),
-				{
-					maxRetries: options?.maxRetries,
-					maxRetryDelayMs: options?.maxRetryDelayMs,
-					signal: options?.signal,
-					onUnauthorized: options?.onUnauthorized
+				buildRetryOptions(
+					options,
+					options?.onUnauthorized
 						? async (retrySignal) => {
 								const recovered = await options.onUnauthorized?.(retrySignal);
 								if (!recovered) return false;
@@ -257,7 +228,7 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 								return true;
 							}
 						: undefined,
-				},
+				),
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
 			stream.push({ type: "start", partial: output });
@@ -320,14 +291,14 @@ export const streamSimple: StreamFunction<"openai-responses", SimpleStreamOption
 
 	const base = {
 		...buildBaseOptions(model, context, options, options?.apiKey),
-		toolChoice: options?.toolChoice,
+		...(options?.toolChoice === undefined ? {} : { toolChoice: options.toolChoice }),
 	} satisfies OpenAIResponsesOptions;
 	const clampedReasoning = options?.reasoning ? clampThinkingLevel(model, options.reasoning) : undefined;
 	const reasoningEffort = clampedReasoning === "off" ? undefined : clampedReasoning;
 
 	return stream(model, context, {
 		...base,
-		reasoningEffort,
+		...(reasoningEffort === undefined ? {} : { reasoningEffort }),
 	} satisfies OpenAIResponsesOptions);
 };
 
@@ -394,20 +365,23 @@ function buildParams(
 			supportsStrictMode: compat.supportsStrictMode,
 			supportsOpenAIGrammarTools: compat.supportsOpenAIGrammarTools,
 		},
-		configurationUpdateEffort,
+		...(configurationUpdateEffort === undefined ? {} : { configurationUpdateEffort }),
 	});
 
 	const cacheRetention = resolveCacheRetention(options?.cacheRetention, options?.env);
 	const sendPromptCacheKey = cacheRetention !== "none" && compat.promptCacheKeyMode !== "disabled";
 	// Sign in with ChatGPT rejects these request fields.
 	const omitUnsupportedFields = isChatGPTSignIn(model, options?.apiKey);
+	const promptCacheKey = sendPromptCacheKey ? clampOpenAIPromptCacheKey(options?.sessionId) : undefined;
+	const promptCacheRetention = omitUnsupportedFields ? undefined : getPromptCacheRetention(compat, cacheRetention);
+	const promptCacheOptions = omitUnsupportedFields ? undefined : getPromptCacheOptions(compat, cacheRetention);
 	const params: ResponseCreateParamsStreaming = {
 		model: model.id,
 		input: messages,
 		stream: true,
-		prompt_cache_key: sendPromptCacheKey ? clampOpenAIPromptCacheKey(options?.sessionId) : undefined,
-		prompt_cache_retention: omitUnsupportedFields ? undefined : getPromptCacheRetention(compat, cacheRetention),
-		prompt_cache_options: omitUnsupportedFields ? undefined : getPromptCacheOptions(compat, cacheRetention),
+		...(promptCacheKey === undefined ? {} : { prompt_cache_key: promptCacheKey }),
+		...(promptCacheRetention === undefined ? {} : { prompt_cache_retention: promptCacheRetention }),
+		...(promptCacheOptions === undefined ? {} : { prompt_cache_options: promptCacheOptions }),
 		store: false,
 	};
 
@@ -442,13 +416,13 @@ function buildParams(
 				: reasoningEffort;
 			const effort = configurationUpdateEffort === undefined ? requestedEffort : CONFIGURATION_UPDATE_REQUEST_EFFORT;
 			params.reasoning = {
-				effort: effort as NonNullable<typeof params.reasoning>["effort"],
+				effort: effort as ReasoningEffort,
 				summary: options?.reasoningSummary || "auto",
 			};
 			params.include = ["reasoning.encrypted_content"];
 		} else if (model.provider !== "github-copilot" && model.thinkingLevelMap?.off !== null) {
 			params.reasoning = {
-				effort: (model.thinkingLevelMap?.off ?? "none") as NonNullable<typeof params.reasoning>["effort"],
+				effort: (model.thinkingLevelMap?.off ?? "none") as ReasoningEffort,
 			};
 		}
 		if (model.provider === "xai") params.include = ["reasoning.encrypted_content"];

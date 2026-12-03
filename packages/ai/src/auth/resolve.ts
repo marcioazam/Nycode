@@ -61,7 +61,7 @@ async function resolveProviderAuthWithSignal(
 			{
 				type: "api_key",
 				key: overrides.apiKey,
-				env: overrides.env,
+				...(overrides.env === undefined ? {} : { env: overrides.env }),
 			},
 			signal,
 		);
@@ -355,7 +355,11 @@ async function resolveApiKey(
 	signal: AbortSignal,
 ): Promise<AuthResult | undefined> {
 	try {
-		return await apiKey.resolve({ ctx: authContext, credential, signal });
+		return await apiKey.resolve({
+			ctx: authContext,
+			...(credential === undefined ? {} : { credential }),
+			signal,
+		});
 	} catch (error) {
 		throw new ModelsError("auth", `API key auth failed for provider ${providerId}`, { cause: error });
 	}

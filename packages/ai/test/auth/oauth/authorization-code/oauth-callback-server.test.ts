@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http";
+import { connect } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	startOAuthCallbackServer,
@@ -16,6 +17,25 @@ function callbackUrl(redirectUri: string, params: Record<string, string>): strin
 
 async function page(response: Response): Promise<{ status: number; contentType: string | null; body: string }> {
 	return { status: response.status, contentType: response.headers.get("content-type"), body: await response.text() };
+}
+
+/** Sends one raw request line (the fetch API normalizes odd targets away) and returns the status line. */
+function rawStatusLine(redirectUri: string, target: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const socket = connect(Number(new URL(redirectUri).port), "127.0.0.1", () => {
+			socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
+		});
+		let received = "";
+		socket.setTimeout(2000, () => {
+			socket.destroy();
+			reject(new Error("the server never answered"));
+		});
+		socket.on("data", (chunk) => {
+			received += chunk.toString();
+		});
+		socket.on("end", () => resolve(received.split("\r\n")[0] ?? ""));
+		socket.on("error", reject);
+	});
 }
 
 function interaction(prompt: (prompt: AuthPrompt) => Promise<string>, signal?: AbortSignal): ProviderAuthInteraction {
@@ -78,6 +98,17 @@ describe.sequential("OAuth callback server", () => {
 		expect(success.body).toContain('fill="#4D9ABF"');
 		expect(success.body).toContain('fill="#F1BE58"');
 		await expect(server.wait()).resolves.toBe("completed:the-code");
+	});
+
+	// U06-F2G-001: `GET //` made `new URL` throw in a detached async handler: an unhandled rejection, no answer.
+	it("answers a request target that is not a URL and keeps serving", async () => {
+		const server = await start<string>();
+		await expect(rawStatusLine(server.redirectUri, "//")).resolves.toBe("HTTP/1.1 400 Bad Request");
+		await expect(rawStatusLine(server.redirectUri, "///")).resolves.toBe("HTTP/1.1 400 Bad Request");
+
+		const success = await nativeFetch(callbackUrl(server.redirectUri, { code: "after", state: "expected-state" }));
+		expect(success.status).toBe(200);
+		await expect(server.wait()).resolves.toBe("completed:after");
 	});
 
 	it("uses the redirect host and skips the state check when none is expected", async () => {

@@ -37,7 +37,7 @@ describe("resolveProviderAuth env overrides", () => {
 				async resolve({ ctx }) {
 					seen.TEST_KEY = await ctx.env("TEST_KEY");
 					seen.OTHER_KEY = await ctx.env("OTHER_KEY");
-					return { auth: { apiKey: seen.TEST_KEY } };
+					return { auth: seen.TEST_KEY === undefined ? {} : { apiKey: seen.TEST_KEY } };
 				},
 			},
 		};
@@ -61,7 +61,7 @@ describe("resolveProviderAuth env overrides", () => {
 				name: "Test API key",
 				async resolve({ ctx }) {
 					value = await ctx.env("toString");
-					return { auth: { apiKey: value } };
+					return { auth: value === undefined ? {} : { apiKey: value } };
 				},
 			},
 		};

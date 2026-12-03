@@ -1,3 +1,5 @@
+import type { AuthEvent } from "../../types.ts";
+
 const CANCEL_MESSAGE = "Login cancelled";
 const TIMEOUT_MESSAGE = "Device flow timed out";
 const SLOW_DOWN_TIMEOUT_MESSAGE =
@@ -10,18 +12,35 @@ const SLOW_DOWN_INTERVAL_INCREMENT_MS = 5000;
 
 type OAuthDeviceCodeIncompletePollResult =
 	| { status: "pending" }
-	| { status: "slow_down"; intervalSeconds?: number }
+	| { status: "slow_down"; intervalSeconds?: number | undefined }
 	| { status: "failed"; message: string };
 
 export type OAuthDeviceCodePollResult<T> = OAuthDeviceCodeIncompletePollResult | { status: "complete"; value: T };
 
 export type OAuthDeviceCodePollOptions<T> = {
-	intervalSeconds?: number;
-	expiresInSeconds?: number;
+	/** Read as absent when undefined or not finite: the RFC 8628 default applies. */
+	intervalSeconds?: number | undefined;
+	expiresInSeconds?: number | undefined;
 	waitBeforeFirstPoll?: boolean;
 	poll: () => Promise<OAuthDeviceCodePollResult<T>>;
 	signal: AbortSignal;
 };
+
+/** The `device_code` login event; optional timing fields are left out when unknown. */
+export function deviceCodeEvent(device: {
+	userCode: string;
+	verificationUri: string;
+	intervalSeconds?: number | undefined;
+	expiresInSeconds?: number | undefined;
+}): Extract<AuthEvent, { type: "device_code" }> {
+	return {
+		type: "device_code",
+		userCode: device.userCode,
+		verificationUri: device.verificationUri,
+		...(device.intervalSeconds === undefined ? {} : { intervalSeconds: device.intervalSeconds }),
+		...(device.expiresInSeconds === undefined ? {} : { expiresInSeconds: device.expiresInSeconds }),
+	};
+}
 
 export function abortableSleep(ms: number, signal: AbortSignal, cancelMessage: string): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -48,10 +67,12 @@ export async function pollOAuthDeviceCodeFlow<T>(options: OAuthDeviceCodePollOpt
 		typeof options.expiresInSeconds === "number"
 			? Date.now() + options.expiresInSeconds * 1000
 			: Number.POSITIVE_INFINITY;
-	let intervalMs = Math.max(
-		MINIMUM_INTERVAL_MS,
-		Math.floor((options.intervalSeconds ?? DEFAULT_POLL_INTERVAL_SECONDS) * 1000),
-	);
+	// A NaN interval would reach `setTimeout` as 1 ms and turn the loop into a request flood.
+	const requestedIntervalSeconds =
+		options.intervalSeconds !== undefined && Number.isFinite(options.intervalSeconds)
+			? options.intervalSeconds
+			: DEFAULT_POLL_INTERVAL_SECONDS;
+	let intervalMs = Math.max(MINIMUM_INTERVAL_MS, Math.floor(requestedIntervalSeconds * 1000));
 
 	let slowDownResponses = 0;
 	if (options.waitBeforeFirstPoll) {

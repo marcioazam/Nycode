@@ -76,7 +76,7 @@ function loginGitHubCopilotForTest(options: {
 		intervalSeconds?: number;
 		expiresInSeconds?: number;
 	}): void;
-	onPrompt(prompt: { message: string; placeholder?: string; allowEmpty?: boolean }): Promise<string>;
+	onPrompt(prompt: { message: string; placeholder?: string | undefined; allowEmpty?: boolean }): Promise<string>;
 	onProgress?(message: string): void;
 	signal?: AbortSignal;
 }) {

@@ -159,6 +159,7 @@ describe("OAuth through Models.getAuth (lazy load chain)", () => {
 		models.setProvider(anthropicProvider());
 
 		const model = models.getModels("anthropic")[0];
+		if (!model) throw new Error("expected an anthropic model");
 		const result = await models.getAuth(model.provider);
 		expect(result?.auth.apiKey).toBe("oauth-access-token");
 		expect(result?.source).toBe("OAuth");
@@ -178,8 +179,31 @@ describe("OAuth through Models.getAuth (lazy load chain)", () => {
 		models.setProvider(githubCopilotProvider());
 
 		const model = models.getModels("github-copilot")[0];
+		if (!model) throw new Error("expected a github-copilot model");
 		const result = await models.getAuth(model.provider);
 		expect(result?.auth.apiKey).toBe(access);
 		expect(result?.auth.baseUrl).toBe("https://api.business.githubcopilot.com");
+	});
+});
+
+describe("GitHub Copilot base URL from the token", () => {
+	const credentialFor = (access: string) => ({ type: "oauth" as const, access, refresh: "r", expires: 0 });
+
+	it("derives the API host from a bare proxy-ep host", async () => {
+		const auth = await githubCopilotOAuth.toAuth(
+			credentialFor("tid=1;proxy-ep=proxy.individual.githubcopilot.com;x=2"),
+		);
+		expect(auth.baseUrl).toBe("https://api.individual.githubcopilot.com");
+	});
+
+	// U06-F2G-009: any proxy-ep text became the URL the bearer token is sent to, userinfo, path and query included.
+	it.each([
+		"proxy-ep=attacker.example/steal?x=1",
+		"proxy-ep=proxy.business.githubcopilot.com@attacker.example",
+		"proxy-ep=attacker.example#frag",
+		"proxy-ep=a b",
+	])("ignores the unsafe token field %s and keeps the default endpoint", async (field) => {
+		const auth = await githubCopilotOAuth.toAuth(credentialFor(`tid=1;${field};x=2`));
+		expect(auth.baseUrl).toBe("https://api.individual.githubcopilot.com");
 	});
 });

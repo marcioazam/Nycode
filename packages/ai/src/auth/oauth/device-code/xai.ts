@@ -3,8 +3,9 @@
  */
 
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText } from "../token-validation.ts";
-import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { deviceCodeEvent, pollOAuthDeviceCodeFlow } from "./device-code.ts";
 
 const XAI_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828";
 const XAI_SCOPE = "openid profile email offline_access grok-cli:access api:access";
@@ -26,8 +27,8 @@ type XaiDeviceCode = {
 	deviceCode: string;
 	userCode: string;
 	verificationUri: string;
-	verificationUriComplete?: string;
-	intervalSeconds?: number;
+	verificationUriComplete?: string | undefined;
+	intervalSeconds?: number | undefined;
 	expiresInSeconds: number;
 };
 
@@ -72,7 +73,7 @@ async function postForm(url: string, fields: Record<string, string>, signal: Abo
 				"Content-Type": "application/x-www-form-urlencoded",
 			},
 			body: new URLSearchParams(fields),
-			signal,
+			signal: oauthRequestSignal(signal),
 		});
 	} catch (error) {
 		if (signal.aborted) {
@@ -203,13 +204,14 @@ async function pollForTokens(device: XaiDeviceCode, signal: AbortSignal): Promis
 
 async function loginXai(interaction: ProviderAuthInteraction): Promise<OAuthCredential> {
 	const device = await requestDeviceCode(interaction.signal);
-	interaction.notify({
-		type: "device_code",
-		userCode: device.userCode,
-		verificationUri: device.verificationUriComplete ?? device.verificationUri,
-		intervalSeconds: device.intervalSeconds,
-		expiresInSeconds: device.expiresInSeconds,
-	});
+	interaction.notify(
+		deviceCodeEvent({
+			userCode: device.userCode,
+			verificationUri: device.verificationUriComplete ?? device.verificationUri,
+			intervalSeconds: device.intervalSeconds,
+			expiresInSeconds: device.expiresInSeconds,
+		}),
+	);
 	return pollForTokens(device, interaction.signal);
 }
 

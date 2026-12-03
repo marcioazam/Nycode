@@ -14,9 +14,10 @@
  */
 
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText, stringifyRedactedOAuthPayload } from "../token-validation.ts";
 import { trustedHttpUrl } from "../trusted-url.ts";
-import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { deviceCodeEvent, pollOAuthDeviceCodeFlow } from "./device-code.ts";
 
 // Muse Code CLI client id.
 const CLIENT_ID = "1031625952748946";
@@ -25,19 +26,14 @@ const DEVICE_AUTHORIZATION_URL = `${AUTH_HOST}/oidc/device/authorization/`;
 const DEVICE_TOKEN_URL = `${AUTH_HOST}/oidc/device/token/`;
 const API_KEY_MINT_URL = "https://api.meta.ai/muse-code/key";
 const API_KEY_LIFETIME_MS = 24 * 60 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 30 * 1000;
 
 type DeviceAuthorization = {
 	deviceCode: string;
 	userCode: string;
 	verificationUri: string;
-	intervalSeconds?: number;
-	expiresInSeconds?: number;
+	intervalSeconds?: number | undefined;
+	expiresInSeconds?: number | undefined;
 };
-
-function requestSignal(signal: AbortSignal): AbortSignal {
-	return AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), signal]);
-}
 
 async function readJson(response: Response): Promise<Record<string, unknown> | null> {
 	try {
@@ -68,7 +64,7 @@ async function startDeviceAuthorization(signal: AbortSignal): Promise<DeviceAuth
 			Accept: "application/json",
 		},
 		body: new URLSearchParams({ client_id: CLIENT_ID }).toString(),
-		signal: requestSignal(signal),
+		signal: oauthRequestSignal(signal),
 	});
 	const json = await readJson(response);
 	if (!response.ok) {
@@ -107,7 +103,7 @@ async function pollForIdentityToken(device: DeviceAuthorization, signal: AbortSi
 					device_code: device.deviceCode,
 					client_id: CLIENT_ID,
 				}).toString(),
-				signal: requestSignal(signal),
+				signal: oauthRequestSignal(signal),
 			});
 			const json = await readJson(response);
 			if (response.ok && typeof json?.access_token === "string" && json.access_token) {
@@ -143,7 +139,7 @@ async function mintApiKey(identityToken: string, signal: AbortSignal): Promise<O
 			"x-api-version": "1.0.0",
 		},
 		body: "{}",
-		signal: requestSignal(signal),
+		signal: oauthRequestSignal(signal),
 	});
 	const json = await readJson(response);
 	if (response.status === 401 || response.status === 403) {
@@ -166,13 +162,7 @@ async function mintApiKey(identityToken: string, signal: AbortSignal): Promise<O
 async function loginMeta(interaction: ProviderAuthInteraction): Promise<OAuthCredential> {
 	try {
 		const device = await startDeviceAuthorization(interaction.signal);
-		interaction.notify({
-			type: "device_code",
-			userCode: device.userCode,
-			verificationUri: device.verificationUri,
-			intervalSeconds: device.intervalSeconds,
-			expiresInSeconds: device.expiresInSeconds,
-		});
+		interaction.notify(deviceCodeEvent(device));
 		const identityToken = await pollForIdentityToken(device, interaction.signal);
 		interaction.notify({ type: "progress", message: "Enabling Meta Model API access..." });
 		return await mintApiKey(identityToken, interaction.signal);

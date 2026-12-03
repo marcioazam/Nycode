@@ -11,14 +11,12 @@ import type {
 	Context,
 	FetchFunction,
 	Model,
-	StreamOptions,
 	Tool,
 	ToolResultMessage,
 	Usage,
 } from "../../../../../src/compat.ts";
 import { complete, getModel } from "../../../../../src/compat.ts";
-
-type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+import type { ProviderStreamOptions } from "../../../../../src/types.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -154,7 +152,8 @@ function buildSyntheticToolResultContext<TApi extends Api>(model: Model<TApi>): 
 
 function assertToolResultImagePayload(payload: CapturedResponsePayload | undefined) {
 	expect(Array.isArray(payload?.input)).toBe(true);
-	const responseInput = payload!.input!;
+	const responseInput = payload?.input;
+	if (!responseInput) throw new Error("Expected a captured request input");
 
 	const functionCallOutputIndex = responseInput.findIndex(
 		(item) => (item as { type?: unknown } | null)?.type === "function_call_output",
@@ -170,8 +169,8 @@ function assertToolResultImagePayload(payload: CapturedResponsePayload | undefin
 
 	expect(textItem).toBeDefined();
 	expect(imageItem).toBeDefined();
-	expect(textItem!.text).toContain(TOOL_TEXT);
-	expect(imageItem!.image_url).toBe(`data:image/png;base64,${BASE64_IMAGE}`);
+	expect(textItem?.text).toContain(TOOL_TEXT);
+	expect(imageItem?.image_url).toBe(`data:image/png;base64,${BASE64_IMAGE}`);
 
 	const laterUserMessages = responseInput
 		.slice(functionCallOutputIndex + 1)
@@ -181,7 +180,7 @@ function assertToolResultImagePayload(payload: CapturedResponsePayload | undefin
 
 async function verifyToolResultImagesStayInFunctionCallOutputOffline<TApi extends Api>(
 	model: Model<TApi>,
-	options: StreamOptionsWithExtras,
+	options: ProviderStreamOptions,
 ) {
 	expect(model.input).toContain("image");
 	let capturedWireBody: CapturedResponsePayload | undefined;

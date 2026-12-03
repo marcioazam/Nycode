@@ -65,6 +65,23 @@ function harness(respond: (payload: MessageCreateParamsStreaming, attempt: numbe
 	return { payloads, options: { apiKey: "test-key", fetch, maxRetries: 0 } satisfies AnthropicOptions };
 }
 
+function nth<T>(items: readonly T[], index: number): T {
+	const item = items[index];
+	if (item === undefined) throw new Error(`Expected an item at index ${index}`);
+	return item;
+}
+
+function toolsOf(payloads: MessageCreateParamsStreaming[], index: number): BetaTool[] {
+	const tools = nth(payloads, index).tools;
+	if (!tools) throw new Error(`Expected tools in payload ${index}`);
+	return tools as BetaTool[];
+}
+
+/** The strict flag of the first tool of each payload. */
+function firstToolStrict(payloads: MessageCreateParamsStreaming[]): Array<boolean | undefined> {
+	return payloads.map((_payload, index) => nth(toolsOf(payloads, index), 0).strict);
+}
+
 // Regression tests for https://github.com/earendil-works/pi/issues/10409.
 describe("Anthropic preferred strict tool fallback", () => {
 	afterEach(() => cleanupSessionResources());
@@ -100,8 +117,8 @@ describe("Anthropic preferred strict tool fallback", () => {
 		expect(payloads).toHaveLength(2);
 		expect(onPayload).toHaveBeenCalledTimes(2);
 		expect(onResponse).toHaveBeenCalledTimes(1);
-		const first = payloads[0].tools as BetaTool[];
-		const second = payloads[1].tools as BetaTool[];
+		const first = toolsOf(payloads, 0);
+		const second = toolsOf(payloads, 1);
 		expect(first[0]).toMatchObject({
 			strict: true,
 			input_schema: {
@@ -109,16 +126,16 @@ describe("Anthropic preferred strict tool fallback", () => {
 				properties: { optional: { anyOf: [{ type: "number" }, { type: "null" }] } },
 			},
 		});
-		expect(second[0].strict).toBeUndefined();
-		expect(second[0].input_schema).toEqual({
+		expect(nth(second, 0).strict).toBeUndefined();
+		expect(nth(second, 0).input_schema).toEqual({
 			type: "object",
 			properties: { value: { type: "string" }, optional: { type: "number" } },
 			required: ["value"],
 		});
 		expect(second[1]).toEqual(first[1]);
-		expect(second[1].strict).toBe(true);
+		expect(nth(second, 1).strict).toBe(true);
 		expect(second[2]).toEqual(first[2]);
-		expect(second[2].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+		expect(nth(second, 2).cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
 		expect(payloads.map((payload) => payload.stream)).toEqual([true, true]);
 		expect(payloads[1]).toMatchObject({ inference_geo: "us" });
 		expect(JSON.stringify(transcript)).toBe(original);
@@ -147,7 +164,7 @@ describe("Anthropic preferred strict tool fallback", () => {
 		).result();
 		expect(result.stopReason).toBe("stop");
 		expect(payloads).toHaveLength(2);
-		expect(payloads[1].tools).toEqual(payloads[0].tools);
+		expect(toolsOf(payloads, 1)).toEqual(toolsOf(payloads, 0));
 		const additions = payloads.map((payload) =>
 			payload.messages.flatMap((message) =>
 				Array.isArray(message.content)
@@ -159,10 +176,11 @@ describe("Anthropic preferred strict tool fallback", () => {
 					: [],
 			),
 		);
-		expect(additions[0].map((definition) => definition.strict)).toEqual([true, true]);
-		expect(additions[1].map((definition) => definition.strict)).toEqual([undefined, true]);
-		expect(additions[1][0].input_schema.required).toEqual(["value"]);
-		expect(additions[1][1]).toEqual(additions[0][1]);
+		const [initialAdditions, fallbackAdditions] = [nth(additions, 0), nth(additions, 1)];
+		expect(initialAdditions.map((definition) => definition.strict)).toEqual([true, true]);
+		expect(fallbackAdditions.map((definition) => definition.strict)).toEqual([undefined, true]);
+		expect(nth(fallbackAdditions, 0).input_schema.required).toEqual(["value"]);
+		expect(nth(fallbackAdditions, 1)).toEqual(nth(initialAdditions, 1));
 	});
 
 	it.each([
@@ -203,7 +221,7 @@ describe("Anthropic preferred strict tool fallback", () => {
 		expect(result.stopReason).toBe("error");
 		expect(result.errorMessage).toContain("Required grammar is still too large");
 		expect(payloads).toHaveLength(2);
-		expect((payloads[1].tools as BetaTool[])[1].strict).toBe(true);
+		expect(nth(toolsOf(payloads, 1), 1).strict).toBe(true);
 	});
 
 	it("does not downgrade a hook exception, even if it looks like the provider rejection", async () => {
@@ -258,7 +276,7 @@ describe("Anthropic preferred strict tool fallback", () => {
 		const transcript = context([tool("lookup", "prefer")]);
 		await streamAnthropic(model, transcript, options).result();
 		await streamAnthropic(model, transcript, options).result();
-		expect(payloads.map((payload) => (payload.tools as BetaTool[])[0].strict)).toEqual([true, undefined, true]);
+		expect(firstToolStrict(payloads)).toEqual([true, undefined, true]);
 	});
 
 	// Regression tests for https://github.com/earendil-works/pi/issues/11626.
@@ -290,7 +308,7 @@ describe("Anthropic preferred strict tool fallback", () => {
 		await streamAnthropic(model, transcript, { ...options, sessionId: "cleaned" }).result();
 		cleanupSessionResources("cleaned");
 		await streamAnthropic(model, transcript, { ...options, sessionId: "cleaned" }).result();
-		expect(payloads.map((payload) => (payload.tools as BetaTool[])[0].strict)).toEqual([true, undefined, true]);
+		expect(firstToolStrict(payloads)).toEqual([true, undefined, true]);
 	});
 
 	it("surfaces a rejection of a remembered session's required tools without retrying", async () => {
@@ -310,12 +328,12 @@ describe("Anthropic preferred strict tool fallback", () => {
 			attempt === 1 ? errorResponse() : successResponse(),
 		);
 		const transcript = context([tool("lookup", "prefer")]);
+		const { compat: _anthropicCompat, ...modelWithoutCompat } = model;
 		const gatewayModel: Model<"nycode-messages"> = {
-			...model,
+			...modelWithoutCompat,
 			api: "nycode-messages",
 			provider: "radius",
 			baseUrl: "https://radius.example/v1",
-			compat: undefined,
 		};
 		const result = await streamNycodeMessages(gatewayModel, transcript, {
 			apiKey: "radius-test",
@@ -330,6 +348,6 @@ describe("Anthropic preferred strict tool fallback", () => {
 			},
 		}).result();
 		expect(result.stopReason).toBe("stop");
-		expect(payloads.map((payload) => (payload.tools as BetaTool[])[0].strict)).toEqual([true, undefined]);
+		expect(firstToolStrict(payloads)).toEqual([true, undefined]);
 	});
 });

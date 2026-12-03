@@ -32,3 +32,8 @@ export async function generatePKCE(): Promise<{ verifier: string; challenge: str
 
 	return { verifier, challenge };
 }
+
+/** Random opaque OAuth `state` (256 bits, base64url). Never derive it from the PKCE verifier: `state` travels in URLs. */
+export function generateOAuthState(): string {
+	return base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+}

@@ -21,7 +21,7 @@ function strictBinding(payload: unknown): unknown {
 
 async function request(context: Context, effort: "low" | "high"): Promise<AssistantMessage> {
 	return stream(model, normalizeContext(context), {
-		apiKey: process.env.ANTHROPIC_API_KEY,
+		...(process.env.ANTHROPIC_API_KEY ? { apiKey: process.env.ANTHROPIC_API_KEY } : {}),
 		cacheRetention: "none",
 		maxTokens: 1536,
 		thinkingEnabled: true,

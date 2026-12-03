@@ -204,6 +204,48 @@ describe("RFC 6749 OAuth validation and token secret redaction (Achado 30)", () 
 		}
 	});
 
+	// U06-F2G-003: a sensitive key holding an object or array kept its contents; the device and PKCE secrets were not keys.
+	it("redacts a sensitive key whatever the type of its value", () => {
+		const serialized = stringifyRedactedOAuthPayload({
+			token: { access_token: "nested_leak_1", extra: "nested_leak_2" },
+			refresh_token: ["array_leak_1"],
+			id_token: 12345,
+			access_token: "",
+			client_secret: null,
+		});
+		for (const leak of ["nested_leak_1", "nested_leak_2", "array_leak_1", "12345"]) {
+			expect(serialized).not.toContain(leak);
+		}
+		expect(JSON.parse(serialized)).toEqual({
+			token: "[REDACTED]",
+			refresh_token: "[REDACTED]",
+			id_token: "[REDACTED]",
+			access_token: "",
+			client_secret: null,
+		});
+	});
+
+	it("redacts authorization codes, PKCE verifiers and device codes in payloads and text", () => {
+		const serialized = stringifyRedactedOAuthPayload({
+			authorization_code: "leak_auth_code",
+			code_verifier: "leak_verifier",
+			device_code: "leak_device_code",
+			device_auth_id: "leak_device_auth_id",
+			user_code: "ABCD-1234",
+		});
+		for (const leak of ["leak_auth_code", "leak_verifier", "leak_device_code", "leak_device_auth_id"]) {
+			expect(serialized).not.toContain(leak);
+		}
+		expect(serialized).toContain("ABCD-1234");
+
+		const json = redactOAuthText('{"authorization_code":"leak_a","code_verifier":"leak_b"} truncated');
+		expect(json).not.toContain("leak_a");
+		expect(json).not.toContain("leak_b");
+		const form = redactOAuthText("code_verifier=leak_c&device_code=leak_d&authorization_code=leak_e&grant_type=x");
+		for (const leak of ["leak_c", "leak_d", "leak_e"]) expect(form).not.toContain(leak);
+		expect(form).toContain("grant_type=x");
+	});
+
 	it("preserves previous refresh_token on RFC 6749 §6 refresh across OpenAI Codex, Anthropic, Radius, Kimi, and xAI", async () => {
 		const signal = new AbortController().signal;
 		const codexJwt = createBase64UrlJwt({

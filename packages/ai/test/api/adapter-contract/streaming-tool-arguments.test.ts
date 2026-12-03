@@ -4,7 +4,7 @@ import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-
 import { stream as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { stream as streamNycodeMessages } from "../../../src/api/nycode/nycode-messages.ts";
 import { stream as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
-import { processResponsesStream } from "../../../src/api/openai/openai-responses-shared.ts";
+import { processResponsesStream } from "../../../src/api/openai/responses/process-stream.ts";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "../../../src/providers/faux.ts";
 import type { AssistantMessage, AssistantMessageEvent, Model, TranscriptContext } from "../../../src/types.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";

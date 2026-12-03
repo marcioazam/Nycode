@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertMessages } from "../../../../src/api/openai/openai-completions.ts";
+import { convertMessages } from "../../../../src/api/openai/completions/convert-messages.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
 import type { AssistantMessage, Model, OpenAICompletionsCompat, Usage } from "../../../../src/types.ts";
 
@@ -88,7 +88,7 @@ describe("requiresNonNullAssistantContent", () => {
 		const messages = convertMessages(model, buildContext(model), baseCompat);
 		const assistantMessages = messages.filter((message) => message.role === "assistant");
 		expect(assistantMessages.length).toBe(1);
-		expect(assistantMessages[0].content).toBe(null);
+		expect(assistantMessages[0]?.content).toBe(null);
 	});
 
 	it("sends empty string content without inserting an assistant message after tool results", () => {
@@ -101,7 +101,7 @@ describe("requiresNonNullAssistantContent", () => {
 		expect(roles).toEqual(["user", "assistant", "tool", "user"]);
 		const assistantMessages = messages.filter((message) => message.role === "assistant");
 		expect(assistantMessages.length).toBe(1);
-		expect(assistantMessages[0].content).toBe("");
+		expect(assistantMessages[0]?.content).toBe("");
 	});
 
 	it("still inserts an assistant message when requiresAssistantAfterToolResult is enabled", () => {
@@ -113,7 +113,7 @@ describe("requiresNonNullAssistantContent", () => {
 		const roles = messages.map((message) => message.role);
 		expect(roles).toEqual(["user", "assistant", "tool", "assistant", "user"]);
 		const assistantMessages = messages.filter((message) => message.role === "assistant");
-		expect(assistantMessages[0].content).toBe("");
-		expect(assistantMessages[1].content).toBe("I have processed the tool results.");
+		expect(assistantMessages[0]?.content).toBe("");
+		expect(assistantMessages[1]?.content).toBe("I have processed the tool results.");
 	});
 });

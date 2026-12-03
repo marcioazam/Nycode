@@ -11,9 +11,10 @@ import {
 	readBoundedResponseJson,
 } from "../../../utils/errors/error-body.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { isPositiveFiniteSeconds, redactOAuthText } from "../token-validation.ts";
 import { trustedHttpUrl } from "../trusted-url.ts";
-import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { deviceCodeEvent, pollOAuthDeviceCodeFlow } from "./device-code.ts";
 
 const decode = (s: string) => atob(s);
 const CLIENT_ID = decode("SXYxLmI1MDdhMDhjODdlY2ZlOTg=");
@@ -30,7 +31,7 @@ type DeviceCodeResponse = {
 	device_code: string;
 	user_code: string;
 	verification_uri: string;
-	interval?: number;
+	interval?: number | undefined;
 	expires_in: number;
 };
 
@@ -75,11 +76,13 @@ function getUrls(domain: string): {
  * Returns API URL like https://api.individual.githubcopilot.com
  */
 function getBaseUrlFromToken(token: string): string | null {
-	const match = token.match(/proxy-ep=([^;]+)/);
-	if (!match) return null;
-	const proxyHost = match[1];
+	const proxyHost = token.match(/proxy-ep=([^;]+)/)?.[1];
+	if (!proxyHost) return null;
 	// Convert proxy.xxx to api.xxx
-	const apiHost = proxyHost.replace(/^proxy\./, "api.");
+	const apiHost = proxyHost.replace(/^proxy\./, "api.").toLowerCase();
+	// The token is stored data that the bearer token is sent to: accept a bare host (and port) only, never userinfo,
+	// a path or a query that would redirect the request.
+	if (!URL.canParse(`https://${apiHost}`) || new URL(`https://${apiHost}`).host !== apiHost) return null;
 	return `https://${apiHost}`;
 }
 
@@ -204,9 +207,10 @@ async function fetchGitHubCopilotModels(
 	return parseGitHubCopilotModelCatalog(rawCatalog, allowPolicyFallback);
 }
 
-async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
-	const response = await fetch(url, init);
-	const signal = init.signal ?? undefined;
+async function fetchJson(url: string, init: RequestInit & { signal: AbortSignal }): Promise<unknown> {
+	// One bounded signal for the request and its body: a stalled endpoint must not hold the login open.
+	const signal = oauthRequestSignal(init.signal);
+	const response = await fetch(url, { ...init, signal });
 	if (!response.ok) {
 		const text = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 		throw new Error(`${response.status} ${response.statusText}: ${text}`);
@@ -411,7 +415,8 @@ async function enableGitHubCopilotModel(
 		return false;
 	}
 	if (response.status === 429) {
-		throw new Error(`${response.status} ${response.statusText}: ${redactOAuthText(await response.text())}`);
+		const text = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
+		throw new Error(`${response.status} ${response.statusText}: ${text}`);
 	}
 	return response.ok;
 }
@@ -454,13 +459,14 @@ async function loginGitHubCopilot(interaction: ProviderAuthInteraction): Promise
 	const domain = enterpriseDomain || "github.com";
 
 	const device = await startDeviceFlow(domain, interaction.signal);
-	interaction.notify({
-		type: "device_code",
-		userCode: device.user_code,
-		verificationUri: device.verification_uri,
-		intervalSeconds: device.interval,
-		expiresInSeconds: device.expires_in,
-	});
+	interaction.notify(
+		deviceCodeEvent({
+			userCode: device.user_code,
+			verificationUri: device.verification_uri,
+			intervalSeconds: device.interval,
+			expiresInSeconds: device.expires_in,
+		}),
+	);
 
 	const githubAccessToken = await pollForGitHubAccessToken(domain, device, interaction.signal);
 	const credentials = await refreshGitHubCopilotAccessToken(

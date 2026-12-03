@@ -6,7 +6,7 @@ import type { GoogleOptions } from "./api/google/google-generative-ai.ts";
 import type { GoogleVertexOptions } from "./api/google/google-vertex.ts";
 import type { MistralOptions } from "./api/mistral/mistral-conversations.ts";
 import type { NycodeMessagesOptions } from "./api/nycode/nycode-messages.ts";
-import type { OpenAICompletionsOptions } from "./api/openai/openai-completions.ts";
+import type { OpenAICompletionsOptions } from "./api/openai/completions/options.ts";
 import type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 import type { OpenAICodexResponsesOptions } from "./api/openai-codex/openai-codex-responses.ts";
 import type {

@@ -132,7 +132,7 @@ async function runToolNormalizationRoundTrip(params: {
 	for await (const event of s) {
 		if (event.type === "toolcall_end") {
 			const toolCall = event.partial.content[event.contentIndex];
-			if (toolCall.type === "toolCall") {
+			if (toolCall?.type === "toolCall") {
 				streamedToolCallName = toolCall.name;
 			}
 		}

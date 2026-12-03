@@ -19,8 +19,8 @@ export interface OAuthCallbackServerOptions<T> {
 	path: string;
 	/** Host in `redirectUri` when it differs from `host`, for example `localhost`. */
 	redirectHost?: string;
-	/** Expected `state` parameter. Omit when the provider does not send one. */
-	state?: string;
+	/** Expected `state` parameter. Omit (or leave undefined) when the provider does not send one. */
+	state?: string | undefined;
 	/**
 	 * Finishes the sign-in with the received code before the browser page is sent, so the page can
 	 * show exchange failures. Pass `async (code) => code` to exchange the code later.
@@ -79,7 +79,14 @@ export async function startOAuthCallbackServer<T>(
 
 	const server = createServer((request, response) => {
 		void (async () => {
-			const url = new URL(request.url ?? "/", "http://localhost");
+			const target = request.url ?? "/";
+			// `//` is a valid HTTP request target but not a URL: `new URL` would throw inside this detached async
+			// function and the unhandled rejection would end the process.
+			if (!URL.canParse(target, "http://localhost")) {
+				sendPage(response, 400, oauthErrorHtml("Malformed request."));
+				return;
+			}
+			const url = new URL(target, "http://localhost");
 			if (request.method !== "GET" || url.pathname !== options.path) {
 				sendPage(response, 404, oauthErrorHtml("Callback route not found."));
 				return;

@@ -85,9 +85,9 @@ async function capture(
 		{ messages: [{ role: "user", content: "Hi", timestamp: Date.now() }] },
 		{
 			apiKey: "test",
-			reasoning: options?.reasoning,
-			thinkingBudgets: options?.thinkingBudgets,
-			maxTokens: options?.maxTokens,
+			...(options?.reasoning === undefined ? {} : { reasoning: options.reasoning }),
+			...(options?.thinkingBudgets === undefined ? {} : { thinkingBudgets: options.thinkingBudgets }),
+			...(options?.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
 			onPayload: (params: unknown) => {
 				payload = params;
 			},

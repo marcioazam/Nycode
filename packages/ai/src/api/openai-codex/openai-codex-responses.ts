@@ -48,14 +48,14 @@ import {
 } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "../openai/openai-prompt-cache.ts";
+import { convertResponsesMessages } from "../openai/responses/convert-messages.ts";
+import { processResponsesStream } from "../openai/responses/process-stream.ts";
 import {
 	buildResponsesOutputSchemaFormat,
-	convertResponsesMessages,
 	convertResponsesTools,
 	getResponsesToolSupport,
 	orderResponsesRequestPayload,
-	processResponsesStream,
-} from "../openai/openai-responses-shared.ts";
+} from "../openai/responses/request-payload.ts";
 import { buildBaseOptions } from "../simple-options.ts";
 
 // ============================================================================

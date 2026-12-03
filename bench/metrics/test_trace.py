@@ -87,6 +87,28 @@ def test_parse_cc_merges_blocks_of_one_message() -> None:
     assert t.final == "All done"
 
 
+def test_parse_and_cc_session_ignore_a_message_that_is_not_an_object(
+    tmp_path: Path,
+) -> None:
+    """U14B-022: a string or list `message` raised AttributeError and cost the run every metric."""
+    odd = [
+        {"type": t, "message": m}
+        for t in ("message_end", "assistant", "user")
+        for m in ("x", [1])
+    ]
+    t = trace.parse(pi_text(*odd, p_asst([text("Done.")])))
+    assert t.final == "Done." and len(t.turns) == 1
+    f = tmp_path / "s.jsonl"
+    stamp = "1970-01-01T00:00:0{}Z"
+    rows = [
+        {"type": "api-request", "timestamp": stamp.format(2)},
+        {"type": "assistant", "timestamp": stamp.format(3), "message": "x"},
+        {"type": "assistant", "timestamp": stamp.format(4), "message": {"id": "m", "content": [{"type": "tool_use"}]}},
+    ]  # fmt: skip
+    f.write_text(pi_text(*rows))
+    assert trace.cc_session_speed(f, t0=1.0) == {"boot": 1.0, "tool_s": 0.0}
+
+
 def test_parse_ignores_garbage_and_empty() -> None:
     t = trace.parse("not json\n\n[1]\n")
     assert t.events == 0 and t.final == "" and t.calls == []

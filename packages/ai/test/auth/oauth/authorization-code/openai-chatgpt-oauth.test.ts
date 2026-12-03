@@ -5,6 +5,7 @@ import type { OAuthCredential, ProviderAuthInteraction } from "../../../../src/a
 const TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token";
 const REQUIRED_SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const neverAbortedSignal = new AbortController().signal;
+const nativeFetch = globalThis.fetch;
 const DEVICE_ID = "e61bbe28-07ef-466d-8e5d-a344f94ab305";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -123,6 +124,26 @@ describe("OpenAI ChatGPT OAuth", () => {
 		);
 
 		expect(authorizeUrl?.searchParams.get("agent_name_hint")).toBe("my-app");
+	});
+
+	// U06-F2G-005: any local request with `?error=` rejected the pending login without proving it came from the redirect.
+	it("keeps a pending login alive when a stray request reports an error without its state", async () => {
+		stubTokenEndpoint(tokenResponse());
+		const base = loginInteraction({ callbackClientId: "oaiapp_issued" });
+
+		const credential = await openaiChatGPTOAuth.login(
+			{
+				...base,
+				prompt: async (prompt) => {
+					const stray = await nativeFetch("http://127.0.0.1:1455/auth/callback?error=access_denied");
+					expect(stray.status).toBe(400);
+					return base.prompt(prompt);
+				},
+			},
+			{ getDeviceId: () => DEVICE_ID },
+		);
+
+		expect(credential).toMatchObject({ type: "oauth", clientId: "oaiapp_issued" });
 	});
 
 	it("rejects registration without an issued client ID", async () => {

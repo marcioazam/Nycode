@@ -145,6 +145,17 @@ bound. The first audit's rows (K3) are superseded by this table.
 - `tokens`, `turns` and `first_request_tokens` null in `runs.jsonl` are filled from the transcript by
   `evidence.collect`; a run with none stays out of the cache and token columns.
 - Claude Code headless runs outside Harbor keep no timestamps: boot, model and tool time are `n/a` for them.
+- Units: times in seconds (transcript `timestamp` and `durationMs` are epoch milliseconds; ISO timestamps without a
+  zone are UTC), tokens and counts as integers.
+- Missing events: no timestamps give no speed numbers; no Harbor window and no `session` event leave `boot` out (never 0);
+  a tool result with no matching call, or a call with no result (`error` None), is not counted as an error or a recovery;
+  a Claude Code session with a different number of `api-request` and assistant events gives no `model_s`.
+- Duplicated events count once: a `tool_execution_end` by `toolCallId`, an assistant `message_end` by (timestamp,
+  duration), a Claude Code message by its id, a tool call by its id. Identical run lines in several `runs.jsonl` files
+  (bench worktrees keep copies of old rounds) are one run in `select-midrange`.
+- Out-of-order events: model replies are sorted by time before boot, model time and the gaps that cap tool time are
+  computed; the counters (calls, errors, turns) follow arrival order, which is the order of the transcript.
+- A line that is not a JSON object, or an event whose `message` is not an object, is skipped.
 - Idle turns are rare by design in headless runs (one prompt, no user turn), so they read near zero.
 
 ## Todo and MCP hybrid A/B (2026-11-25)

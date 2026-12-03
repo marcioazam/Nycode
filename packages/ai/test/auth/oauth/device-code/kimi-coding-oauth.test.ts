@@ -191,6 +191,48 @@ describe("Kimi Code OAuth", () => {
 		]);
 	});
 
+	// U06-F2G-006: the override received the device code and the refresh token over any scheme, credentials included.
+	it.each([
+		"http://auth.example.com",
+		"ftp://auth.example.com",
+		"https://user:secret-password@auth.example.com",
+		"not a url",
+	])("rejects the unsafe host override %s without echoing it", async (override) => {
+		vi.stubEnv("KIMI_CODE_OAUTH_HOST", override);
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+
+		const failure = await kimiCodingOAuth
+			.refresh({ type: "oauth", access: "a", refresh: "r", expires: 0 }, new AbortController().signal)
+			.then(
+				() => undefined,
+				(error: unknown) => error as Error,
+			);
+
+		expect(failure?.message).toContain("must be an https URL");
+		expect(failure?.message).not.toContain("secret-password");
+		expect(failure?.message).not.toContain("auth.example.com");
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("accepts an http host override on loopback", async () => {
+		vi.stubEnv("KIMI_CODE_OAUTH_HOST", "http://localhost:8123/");
+		const urls: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: unknown): Promise<Response> => {
+				urls.push(getUrl(input));
+				return jsonResponse({ access_token: "a", refresh_token: "r", expires_in: 60 });
+			}),
+		);
+
+		await kimiCodingOAuth.refresh(
+			{ type: "oauth", access: "old", refresh: "old", expires: 0 },
+			new AbortController().signal,
+		);
+		expect(urls).toEqual(["http://localhost:8123/api/oauth/token"]);
+	});
+
 	it("refreshes tokens and returns a Bearer header for requests", async () => {
 		vi.stubGlobal(
 			"fetch",

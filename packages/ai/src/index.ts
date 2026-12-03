@@ -56,7 +56,7 @@ export type {
 	NycodeMessagesOptions,
 	NycodeMessagesRewriteImpact,
 } from "./api/nycode/nycode-messages.ts";
-export type { OpenAICompletionsOptions } from "./api/openai/openai-completions.ts";
+export type { OpenAICompletionsOptions } from "./api/openai/completions/options.ts";
 export type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 export type {
 	CodexRateLimitHeaders,

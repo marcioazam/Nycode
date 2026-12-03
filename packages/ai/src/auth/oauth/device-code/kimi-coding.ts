@@ -9,6 +9,7 @@
 import { sleep } from "../../../utils/abort/sleep.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "../token-validation.ts";
 import { trustedHttpUrl } from "../trusted-url.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
@@ -17,7 +18,7 @@ const CLIENT_ID = "17e5f671-d194-4dfb-9706-5516cb48c098";
 const DEFAULT_OAUTH_HOST = "https://auth.kimi.com";
 const DEVICE_CODE_TIMEOUT_SECONDS = 15 * 60;
 const DEFAULT_POLL_INTERVAL_SECONDS = 5;
-const REQUEST_TIMEOUT_MS = 30 * 1000;
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const REFRESH_MAX_RETRIES = 3;
 
 type DeviceAuthorization = {
@@ -35,13 +36,21 @@ type TokenResponse = {
 	expires: number;
 };
 
+/**
+ * The configured host receives the device code and the refresh token, so it must be an https URL (http only on
+ * loopback, for local test servers) without embedded credentials. The value is never echoed: it may carry them.
+ */
 function getOauthHost(): string {
 	const override = getProviderEnvValue("KIMI_CODE_OAUTH_HOST") || getProviderEnvValue("KIMI_OAUTH_HOST");
-	return (override || DEFAULT_OAUTH_HOST).replace(/\/+$/, "");
-}
-
-function requestSignal(signal: AbortSignal): AbortSignal {
-	return AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), signal]);
+	if (!override) return DEFAULT_OAUTH_HOST;
+	const url = URL.canParse(override) ? new URL(override) : undefined;
+	const secure = url?.protocol === "https:" || (url?.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname));
+	if (!url || !secure || url.username || url.password) {
+		throw new Error(
+			"The Kimi Code OAuth host override must be an https URL (http only for localhost) without credentials",
+		);
+	}
+	return override.replace(/\/+$/, "");
 }
 
 function formUrlEncode(fields: Record<string, string>): string {
@@ -65,7 +74,7 @@ async function startDeviceAuthorization(oauthHost: string, signal: AbortSignal):
 			Accept: "application/json",
 		},
 		body: formUrlEncode({ client_id: CLIENT_ID }),
-		signal: requestSignal(signal),
+		signal: oauthRequestSignal(signal),
 	});
 
 	if (!response.ok) {
@@ -139,7 +148,7 @@ async function pollForToken(
 					device_code: device.deviceCode,
 					grant_type: "urn:ietf:params:oauth:grant-type:device_code",
 				}),
-				signal: requestSignal(signal),
+				signal: oauthRequestSignal(signal),
 			});
 
 			if (response.status >= 500) {
@@ -160,7 +169,8 @@ async function pollForToken(
 			}
 
 			const error = json?.error;
-			const description = typeof json?.error_description === "string" ? `: ${json.error_description}` : "";
+			const description =
+				typeof json?.error_description === "string" ? `: ${redactOAuthText(json.error_description)}` : "";
 			if (error === "authorization_pending") {
 				return { status: "pending" };
 			}
@@ -212,7 +222,7 @@ async function refreshToken(oauthHost: string, refreshTokenValue: string, signal
 					grant_type: "refresh_token",
 					refresh_token: refreshTokenValue,
 				}),
-				signal: requestSignal(signal),
+				signal: oauthRequestSignal(signal),
 			});
 		} catch (error) {
 			lastError = error instanceof Error ? error : new Error(String(error));

@@ -14,6 +14,13 @@ function createSseResponse(events: Array<{ event: string; data: string }>): Resp
 	});
 }
 
+/** The event at `index` of a mutable copy of the fixture; fails the test when there is none. */
+function eventAt<T>(events: T[], index: number): T {
+	const event = events[index];
+	if (event === undefined) throw new Error(`Expected an event at index ${index}`);
+	return event;
+}
+
 const minimalAnthropicEvents = [
 	{
 		event: "message_start",
@@ -142,7 +149,7 @@ describe("Anthropic raw SSE parsing", () => {
 	// Regression test for #9980.
 	it("uses the total reported by OpenRouter's Anthropic Messages endpoint", async () => {
 		const events = minimalAnthropicEvents.map((event) => ({ ...event }));
-		const delta = JSON.parse(events[4].data) as {
+		const delta = JSON.parse(eventAt(events, 4).data) as {
 			usage: Record<string, unknown>;
 		};
 		// These fields were captured from a production OpenRouter stream even though its
@@ -153,7 +160,7 @@ describe("Anthropic raw SSE parsing", () => {
 			is_byok: false,
 			cost_details: { upstream_inference_cost: 0.003 },
 		};
-		events[4].data = JSON.stringify(delta);
+		eventAt(events, 4).data = JSON.stringify(delta);
 
 		const model = {
 			...getModel("openrouter", "anthropic/claude-haiku-4.5"),
@@ -352,7 +359,7 @@ describe("Anthropic raw SSE parsing", () => {
 
 	it("uses the serving model input transformations from the final stream event", async () => {
 		const events = minimalAnthropicEvents.map((event) => ({ ...event }));
-		events[0].data = JSON.stringify({
+		eventAt(events, 0).data = JSON.stringify({
 			type: "message_start",
 			message: {
 				id: "msg_transformations",
@@ -363,11 +370,11 @@ describe("Anthropic raw SSE parsing", () => {
 				],
 			},
 		});
-		const delta = JSON.parse(events[4].data) as Record<string, unknown>;
+		const delta = JSON.parse(eventAt(events, 4).data) as Record<string, unknown>;
 		delta.input_transformations = [
 			{ type: "thinking_dropped", path: "messages.3.content.0", reason: "model_binding_mismatch" },
 		];
-		events[4].data = JSON.stringify(delta);
+		eventAt(events, 4).data = JSON.stringify(delta);
 
 		const result = await streamAnthropic(
 			getModel("anthropic", "claude-fable-5-1"),

@@ -44,8 +44,7 @@ describe.sequential("OpenRouter OAuth", () => {
 		models.setProvider(openrouterProvider());
 		const chatModel = models.getModels("openrouter")[0];
 		const imageModel = models.getModelsOfType("image", "openrouter")[0];
-		expect(chatModel).toBeDefined();
-		expect(imageModel).toBeDefined();
+		if (!chatModel || !imageModel) throw new Error("expected openrouter chat and image models");
 
 		expect((await models.getAuth(chatModel))?.auth.apiKey).toBe("sk-or-stored");
 		expect((await models.getAuth(imageModel))?.auth.apiKey).toBe("sk-or-stored");

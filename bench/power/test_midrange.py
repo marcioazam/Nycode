@@ -15,11 +15,11 @@ def rnd(
     model: str = "m",
     meta: bool = True,
 ) -> Path:
-    """runs: task -> (passes, fails); suite s."""
+    """runs: task -> (passes, fails); suite s. Rows carry the round's name: two rounds never share a line."""
     d.mkdir(parents=True)
     if meta:
         (d / "meta.json").write_text(json.dumps({"arm": arm, "model": model}))
-    rows = [{"suite": "s", "task_id": t, "passed": i < p, "error": None} for t, (p, f) in runs.items() for i in range(p + f)]  # fmt: skip
+    rows = [{"suite": "s", "task_id": t, "passed": i < p, "error": None, "round": d.name} for t, (p, f) in runs.items() for i in range(p + f)]  # fmt: skip
     (d / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     return d
 
@@ -108,8 +108,20 @@ def test_meta_in_ancestor_and_pooling_across_files(tmp_path: Path) -> None:
     d = rnd(tmp_path / "a", {"t": (1, 2)})
     sub = d / "ext"
     sub.mkdir()
-    (sub / "runs.jsonl").write_text((d / "runs.jsonl").read_text())
+    own = (d / "runs.jsonl").read_text().replace('"round": "a"', '"round": "ext"')
+    (sub / "runs.jsonl").write_text(own)
     assert "| s | t | 6 | 2 | 0.333 |" in out(tmp_path)
+
+
+def test_copied_round_counts_once(tmp_path: Path) -> None:
+    """U14B-019: bench worktrees keep committed copies of old rounds; the same run lines are one run, not two."""
+    d = rnd(tmp_path / "a", {"t": (3, 3)})
+    copy = tmp_path / "wt" / "a"
+    copy.mkdir(parents=True)
+    (copy / "meta.json").write_text((d / "meta.json").read_text())
+    (copy / "runs.jsonl").write_text((d / "runs.jsonl").read_text())
+    text = out(tmp_path)
+    assert "| s | t | 6 | 3 | 0.500 |" in text and "2 files read" in text
 
 
 def test_glob_and_file_input(tmp_path: Path) -> None:

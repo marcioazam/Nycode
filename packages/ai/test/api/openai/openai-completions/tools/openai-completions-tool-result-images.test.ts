@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertMessages } from "../../../../../src/api/openai/openai-completions.ts";
+import { convertMessages } from "../../../../../src/api/openai/completions/convert-messages.ts";
 import { getModel, normalizeContext } from "../../../../../src/compat.ts";
 import type {
 	AssistantMessage,
@@ -146,10 +146,10 @@ describe("openai-completions convertMessages", () => {
 		expect(roles).toEqual(["user", "assistant", "tool", "tool", "user"]);
 
 		const imageMessage = messages[messages.length - 1];
-		expect(imageMessage.role).toBe("user");
-		expect(Array.isArray(imageMessage.content)).toBe(true);
+		expect(imageMessage?.role).toBe("user");
+		expect(Array.isArray(imageMessage?.content)).toBe(true);
 
-		const imageParts = (imageMessage.content as Array<{ type?: string }>).filter(
+		const imageParts = (imageMessage?.content as Array<{ type?: string }>).filter(
 			(part) => part?.type === "image_url",
 		);
 		expect(imageParts.length).toBe(2);

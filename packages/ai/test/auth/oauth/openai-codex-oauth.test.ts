@@ -455,6 +455,30 @@ describe("OpenAI Codex OAuth", () => {
 		);
 	});
 
+	// U06-F2G-003: the failure message carried the raw body, including the authorization code and its PKCE verifier.
+	it("does not leak a partial device auth token response into the poll failure", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: unknown): Promise<Response> => {
+				const url = getUrl(input);
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/usercode") {
+					return jsonResponse({ device_auth_id: "device-auth-id", user_code: "ABCD-1234", interval: "5" });
+				}
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/token") {
+					return jsonResponse({ authorization_code: "leaked-authorization-code" });
+				}
+				throw new Error(`Unexpected fetch URL: ${url}`);
+			}),
+		);
+
+		const failure = await loginOpenAICodexDeviceCodeForTest({ onDeviceCode: () => {} }).then(
+			() => undefined,
+			(error: unknown) => error as Error,
+		);
+		expect(failure?.message).toContain("Invalid OpenAI Codex device auth token response");
+		expect(failure?.message).not.toContain("leaked-authorization-code");
+	});
+
 	it("does not write token refresh failures to stderr", async () => {
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		vi.stubGlobal(

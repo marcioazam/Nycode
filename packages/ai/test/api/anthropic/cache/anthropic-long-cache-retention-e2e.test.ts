@@ -58,12 +58,12 @@ function selectOneCasePerProvider(cases: AnthropicLongCacheRetentionE2ECase[]): 
 		byProvider.set(testCase.provider, providerCases);
 	}
 
-	return Array.from(byProvider.values()).map(
-		(providerCases) =>
-			providerCases.sort(
-				(a, b) => getProbePriority(a.model) - getProbePriority(b.model) || a.model.id.localeCompare(b.model.id),
-			)[0],
-	);
+	return Array.from(byProvider.values()).flatMap((providerCases) => {
+		const [best] = providerCases.sort(
+			(a, b) => getProbePriority(a.model) - getProbePriority(b.model) || a.model.id.localeCompare(b.model.id),
+		);
+		return best ? [best] : [];
+	});
 }
 
 const probeCases = selectOneCasePerProvider(anthropicMessagesCases);
@@ -83,7 +83,7 @@ async function expectLongCacheRetentionAccepted(
 	apiKey: string | undefined,
 ): Promise<void> {
 	const options: ProviderStreamOptions = {
-		apiKey,
+		...(apiKey ? { apiKey } : {}),
 		cacheRetention: "long",
 		maxTokens: 128,
 		thinkingEnabled: false,
@@ -129,8 +129,9 @@ describe("Anthropic Messages long cache retention E2E", () => {
 		const anthropicCase = probeCases.find((testCase) => testCase.provider === "anthropic");
 		const fireworksCase = probeCases.find((testCase) => testCase.provider === "fireworks");
 		expect(anthropicCase?.model.compat?.supportsLongCacheRetention).not.toBe(false);
-		expect(fireworksCase?.model.compat?.supportsLongCacheRetention).toBe(false);
-		expect(withLongCacheRetention(fireworksCase!.model).compat?.supportsLongCacheRetention).toBe(true);
+		if (!fireworksCase) throw new Error("Expected a fireworks probe case");
+		expect(fireworksCase.model.compat?.supportsLongCacheRetention).toBe(false);
+		expect(withLongCacheRetention(fireworksCase.model).compat?.supportsLongCacheRetention).toBe(true);
 	});
 
 	describe("forced long cache retention probe", () => {

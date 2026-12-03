@@ -5,13 +5,13 @@
  * access token directly to api.openai.com.
  */
 
-import { randomBytes } from "node:crypto";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { oauthErrorHtml, oauthSuccessHtml } from "../../../utils/oauth/oauth-page.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
+import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText } from "../token-validation.ts";
-import { generatePKCE } from "./pkce.ts";
+import { generateOAuthState, generatePKCE } from "./pkce.ts";
 
 // every login registers a new client with this ID; OpenAI returns the issued client ID in the callback
 const DYNAMIC_CLIENT_ID = "dynamic_agent_client";
@@ -46,10 +46,6 @@ type TokenResponse = {
 	id_token?: unknown;
 	scope?: unknown;
 };
-
-function randomValue(): string {
-	return randomBytes(32).toString("base64url");
-}
 
 function authorizationResultFromCallback(url: URL, expectedState: string): AuthorizationResult {
 	const code = url.searchParams.get("code");
@@ -104,6 +100,11 @@ function startCallbackServer(expectedState: string): Promise<CallbackServer> {
 
 				const error = url.searchParams.get("error");
 				if (error) {
+					// Only this login's own redirect carries its state: another local request must not cancel the login.
+					if (url.searchParams.get("state") !== expectedState) {
+						sendHtml(response, 400, oauthErrorHtml("OAuth state mismatch."));
+						return;
+					}
 					sendHtml(response, 400, oauthErrorHtml("ChatGPT was not connected.", `Error: ${error}`));
 					rejectResult(new Error(`ChatGPT authorization failed: ${error}`));
 					return;
@@ -142,7 +143,7 @@ async function requestToken(body: URLSearchParams, signal: AbortSignal): Promise
 			"content-type": "application/x-www-form-urlencoded",
 		},
 		body,
-		signal,
+		signal: oauthRequestSignal(signal),
 	});
 	if (!response.ok) {
 		const responseBody = redactOAuthText(await response.text().catch(() => ""));
@@ -239,8 +240,8 @@ async function loginOpenAIChatGPT(
 ): Promise<OAuthCredential> {
 	const hostId = agentHostId(options?.getDeviceId?.());
 	const { verifier, challenge } = await generatePKCE();
-	const state = randomValue();
-	const nonce = randomValue();
+	const state = generateOAuthState();
+	const nonce = generateOAuthState();
 	// Without this server, the browser's callback would reach whatever else holds the port (another
 	// pending login or the Codex CLI), which rejects it as a state mismatch. Fail with a clear error instead.
 	const callback = await startCallbackServer(state).catch((error: unknown) => {

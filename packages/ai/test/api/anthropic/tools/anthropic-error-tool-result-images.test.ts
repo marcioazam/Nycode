@@ -121,7 +121,7 @@ describe("Anthropic error tool results with images", () => {
 		const payload = await capturePayload({
 			messages: [
 				{ role: "user", content: "Run it", timestamp: Date.now() },
-				{ ...assistant, content: [assistant.content[0]] },
+				{ ...assistant, content: assistant.content.slice(0, 1) },
 				{
 					role: "toolResult",
 					toolCallId: "call-1",

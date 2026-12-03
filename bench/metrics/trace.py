@@ -70,6 +70,12 @@ def _iso(s: str) -> float:
     return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
 
 
+def _message(event: dict[str, Any]) -> dict[str, Any]:
+    """The event's `message` object; a missing or non-object value is an empty message, not a crash."""
+    m = event.get("message")
+    return m if isinstance(m, dict) else {}
+
+
 def _blocks(content: Any) -> list[dict[str, Any]]:
     return (
         [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
@@ -123,7 +129,7 @@ def parse(text: str) -> Trace:
         if not isinstance(e, dict):
             continue
         tr.events += 1
-        kind, m = e.get("type"), e.get("message") or {}
+        kind, m = e.get("type"), _message(e)
         if kind == "session" and e.get("timestamp"):
             tr.session_ts = _iso(e["timestamp"])
         elif kind == "tool_execution_end" and e.get("durationMs") is not None:
@@ -299,13 +305,13 @@ def cc_session_speed(path: Path, t0: float) -> dict[str, float]:
             continue
         if not isinstance(e, dict) or not e.get("timestamp"):
             continue
-        ts, m = _iso(e["timestamp"]), e.get("message") or {}
+        ts, m = _iso(e["timestamp"]), _message(e)
         if e.get("type") == "api-request":
             req.append(ts)
         elif e.get("type") == "assistant":
             ass[str(m.get("id"))] = ts
             started |= {
-                str(b["id"]): ts
+                str(b.get("id")): ts
                 for b in _blocks(m.get("content"))
                 if b.get("type") == "tool_use"
             }

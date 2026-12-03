@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { anthropicOAuth } from "../../../../src/auth/oauth/authorization-code/anthropic.ts";
@@ -128,6 +129,52 @@ describe.sequential("Anthropic OAuth", () => {
 				],
 			},
 		]);
+	});
+
+	// U06-F2G-004: `state` was the PKCE verifier, so the verifier travelled in the authorization URL and the redirect.
+	it("sends a state that is independent of the PKCE verifier", async () => {
+		let authUrl = "";
+		const exchanges: Record<string, string>[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (_input: unknown, init?: RequestInit): Promise<Response> => {
+				exchanges.push(getJsonBody(init));
+				return jsonResponse({ access_token: "access-token", refresh_token: "refresh-token", expires_in: 3600 });
+			}),
+		);
+
+		await anthropicOAuth.login({
+			signal: neverAbortedSignal,
+			notify: (event) => {
+				if (event.type === "auth_url") authUrl = event.url;
+			},
+			prompt: async (prompt) => {
+				if (prompt.type === "select") return "copy_code";
+				return `copied-code#${new URL(authUrl).searchParams.get("state")}`;
+			},
+		});
+
+		const exchange = exchanges[0];
+		if (!exchange) throw new Error("the token exchange was never requested");
+		const params = new URL(authUrl).searchParams;
+		const verifier = exchange.code_verifier ?? "";
+		expect(params.get("code_challenge")).toBe(createHash("sha256").update(verifier).digest("base64url"));
+		expect(params.get("state")).not.toBe(verifier);
+		expect(params.get("state")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+		expect(exchange.state).toBe(params.get("state"));
+	});
+
+	it("rejects a pasted state that is not the one it sent", async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(
+			anthropicOAuth.login({
+				signal: neverAbortedSignal,
+				notify: () => {},
+				prompt: async (prompt) => (prompt.type === "select" ? "copy_code" : "copied-code#another-state"),
+			}),
+		).rejects.toThrow("OAuth state mismatch");
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
 	it("cancels when Anthropic login method selection is cancelled", async () => {

@@ -84,7 +84,7 @@ async function runOpenAI(
 	};
 	const message = await streamOpenAIResponses(options.model ?? openAIModel(), normalizeContext({ messages }), {
 		apiKey: options.apiKey ?? "sk-test",
-		reasoningEffort,
+		...(reasoningEffort === undefined ? {} : { reasoningEffort }),
 		fetch: fetchMock as typeof globalThis.fetch,
 	}).result();
 	if (!payload) throw new Error("Request payload was not captured");

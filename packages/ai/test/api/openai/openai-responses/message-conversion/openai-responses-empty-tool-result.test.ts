@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertResponsesMessages } from "../../../../../src/api/openai/openai-responses-shared.ts";
+import { convertResponsesMessages } from "../../../../../src/api/openai/responses/convert-messages.ts";
 import { getModel, normalizeContext } from "../../../../../src/compat.ts";
 import type { AssistantMessage, ToolResultMessage, Usage } from "../../../../../src/types.ts";
 

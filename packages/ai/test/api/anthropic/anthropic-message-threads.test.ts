@@ -114,7 +114,7 @@ function errorResponse(
 	const type = status === 404 ? "not_found_error" : status === 429 ? "rate_limit_error" : "invalid_request_error";
 	return Response.json(
 		{ type: "error", error: { type, message, ...(errorCode ? { details: { error_code: errorCode } } : {}) } },
-		{ status, headers },
+		{ status, ...(headers ? { headers } : {}) },
 	);
 }
 
@@ -154,7 +154,13 @@ function harness() {
 		return reply(request, { id });
 	};
 	const options: AnthropicOptions = { apiKey: "test-key", fetch, sessionId, maxRetries: 0 };
-	return { requests, queue, fetch, sessionId, options };
+	/** The captured request at `index`; fails the test when there is none. */
+	function request(index: number): CapturedRequest {
+		const captured = requests[index];
+		if (!captured) throw new Error(`Expected a captured request at index ${index}`);
+		return captured;
+	}
+	return { requests, request, queue, fetch, sessionId, options };
 }
 
 const baseModel: Model<"anthropic-messages"> = {
@@ -237,7 +243,8 @@ describe("Anthropic message threads", () => {
 		const result = await say(h, messages);
 
 		expect(result.stopReason).toBe("stop");
-		const [create, next] = h.requests;
+		const create = h.request(0);
+		const next = h.request(1);
 		expect(create.body.thread).toEqual({ type: "create" });
 		expect(create.body.system).toBeDefined();
 		expect(create.body.tools).toBeDefined();
@@ -246,7 +253,7 @@ describe("Anthropic message threads", () => {
 		expect(next.body).not.toHaveProperty("tools");
 		// The first user message had string content turned into a cached block on request 1,
 		// and plain string content on request 2; the cache marker moved to the new message.
-		expect(create.body.messages[0].content).toEqual([
+		expect(create.body.messages[0]?.content).toEqual([
 			{ type: "text", text: "first", cache_control: { type: "ephemeral" } },
 		]);
 		expect(next.body.messages).toEqual([
@@ -267,7 +274,7 @@ describe("Anthropic message threads", () => {
 		messages.push(toolResult("toolu_1", "lookup"));
 		await say(h, messages);
 
-		const next = h.requests[1];
+		const next = h.request(1);
 		expect(next.body.thread).toEqual({ type: "continue", previous_message_id: "msg_tool" });
 		expect(next.body.messages).toHaveLength(1);
 		expect(next.body.messages[0]).toMatchObject({
@@ -289,11 +296,11 @@ describe("Anthropic message threads", () => {
 		messages.push(user("second"));
 		await say(h, messages, { model, options: { thinkingEnabled: true, effort: "low" } });
 
-		expect(h.requests[0].body.messages.map((message) => message.output_config?.effort ?? message.role)).toEqual([
+		expect(h.request(0).body.messages.map((message) => message.output_config?.effort ?? message.role)).toEqual([
 			"user",
 			"high",
 		]);
-		const next = h.requests[1];
+		const next = h.request(1);
 		expect(next.body.thread).toEqual({ type: "continue", previous_message_id: "msg_a" });
 		expect(next.body.messages.map((message) => message.output_config?.effort ?? message.role)).toEqual([
 			"user",
@@ -312,10 +319,10 @@ describe("Anthropic message threads", () => {
 		messages.push({ role: "system", content: "Update", toolsAdded: [tool("other")], timestamp: 2 }, user("second"));
 		await say(h, messages, { model });
 
-		const next = h.requests[1];
+		const next = h.request(1);
 		expect(next.body.thread?.type).toBe("continue");
 		expect(next.body.messages.map((message) => message.role)).toEqual(["user", "system"]);
-		expect(JSON.stringify(next.body.messages[1].content)).toContain("tool_addition");
+		expect(JSON.stringify(next.body.messages[1]?.content)).toContain("tool_addition");
 	});
 
 	it.each<[string, TurnInput, TurnInput]>([
@@ -335,8 +342,8 @@ describe("Anthropic message threads", () => {
 		await say(h, messages, before);
 		messages.push(user("second"));
 		await say(h, messages, after);
-		expect(threadOf(h.requests[1])).toEqual({ type: "create" });
-		expect(h.requests[1].body.messages).toHaveLength(3);
+		expect(threadOf(h.request(1))).toEqual({ type: "create" });
+		expect(h.request(1).body.messages).toHaveLength(3);
 	});
 
 	it("creates a new thread when the request has no messages beyond the stored prefix", async () => {
@@ -344,7 +351,7 @@ describe("Anthropic message threads", () => {
 		const messages = [user("first")];
 		await say(h, messages);
 		await turn(h, messages);
-		expect(threadOf(h.requests[1])).toEqual({ type: "create" });
+		expect(threadOf(h.request(1))).toEqual({ type: "create" });
 	});
 
 	it.each([
@@ -364,21 +371,22 @@ describe("Anthropic message threads", () => {
 		expect(result.stopReason).toBe("stop");
 		expect(onPayload).toHaveBeenCalledTimes(1);
 		expect(h.requests).toHaveLength(3);
-		const [, rejected, resend] = h.requests;
+		const rejected = h.request(1);
+		const resend = h.request(2);
 		expect(rejected.body.thread?.type).toBe("continue");
 		expect(resend.body.thread).toEqual({ type: "create" });
 		expect(resend.body.messages).toHaveLength(3);
 		expect(resend.body.system).toBeDefined();
 		expect(resend.betas).toEqual(rejected.betas);
 		expect(result.diagnostics).toHaveLength(1);
-		expect(result.diagnostics![0]).toMatchObject({
+		expect(result.diagnostics?.[0]).toMatchObject({
 			type: "anthropic_thread_fallback",
 			details: { reason: errorCode },
 		});
 
 		messages.push(user("third"));
 		await say(h, messages);
-		expect(threadOf(h.requests[3])).toEqual({ type: "continue", previous_message_id: "msg_3" });
+		expect(threadOf(h.request(3))).toEqual({ type: "continue", previous_message_id: "msg_3" });
 	});
 
 	it.each([
@@ -399,10 +407,10 @@ describe("Anthropic message threads", () => {
 		});
 		messages.push(user("third"));
 		await say(h, messages);
-		const later = h.requests[3];
+		const later = h.request(3);
 		expect(later.body).not.toHaveProperty("thread");
 		// The resend was accepted with the threads beta, so the beta list stays the same.
-		expect(later.betas).toEqual(h.requests[0].betas);
+		expect(later.betas).toEqual(h.request(0).betas);
 	});
 
 	it("shows the error when the resend fails too and keeps threads on", async () => {
@@ -420,7 +428,7 @@ describe("Anthropic message threads", () => {
 		expect(h.requests).toHaveLength(3);
 
 		await turn(h, messages);
-		expect(threadOf(h.requests[3])).toEqual({ type: "create" });
+		expect(threadOf(h.request(3))).toEqual({ type: "create" });
 	});
 
 	it.each([
@@ -440,7 +448,7 @@ describe("Anthropic message threads", () => {
 
 		// Threads stay on: after a fix such as compaction, the next request starts a new thread.
 		await turn(h, messages);
-		expect(threadOf(h.requests[2])).toEqual({ type: "create" });
+		expect(threadOf(h.request(2))).toEqual({ type: "create" });
 	});
 
 	it("leaves strict tool rejections to the strict tool fallback", async () => {
@@ -517,15 +525,15 @@ describe("Anthropic message threads", () => {
 		});
 		messages.push(first, user("second"));
 		await turn(h, messages);
-		expect(threadOf(h.requests[1])).toEqual({ type: "create" });
+		expect(threadOf(h.request(1))).toEqual({ type: "create" });
 	});
 
 	it("does not use threads with cacheRetention none", async () => {
 		const h = harness();
 		const messages = [user("first")];
 		await say(h, messages, { options: { cacheRetention: "none" } });
-		expect(h.requests[0].body).not.toHaveProperty("thread");
-		expect(h.requests[0].betas).not.toContain(THREADS_BETA);
+		expect(h.request(0).body).not.toHaveProperty("thread");
+		expect(h.request(0).betas).not.toContain(THREADS_BETA);
 	});
 
 	// #11987
@@ -536,13 +544,13 @@ describe("Anthropic message threads", () => {
 		await say(alias, aliasMessages, { model: aliasModel });
 		aliasMessages.push(user("second"));
 		await say(alias, aliasMessages, { model: aliasModel });
-		expect(threadOf(alias.requests[0])).toEqual({ type: "create" });
-		expect(threadOf(alias.requests[1])).toEqual({ type: "continue", previous_message_id: "msg_1" });
+		expect(threadOf(alias.request(0))).toEqual({ type: "create" });
+		expect(threadOf(alias.request(1))).toEqual({ type: "continue", previous_message_id: "msg_1" });
 
 		const gateway = harness();
 		await say(gateway, [user("first")], { model: { ...baseModel, baseUrl: "https://gateway.example.com" } });
-		expect(gateway.requests[0].body).not.toHaveProperty("thread");
-		expect(gateway.requests[0].betas).not.toContain(THREADS_BETA);
+		expect(gateway.request(0).body).not.toHaveProperty("thread");
+		expect(gateway.request(0).betas).not.toContain(THREADS_BETA);
 	});
 
 	it("matches Claude Code tool names across turns with OAuth", async () => {
@@ -556,7 +564,7 @@ describe("Anthropic message threads", () => {
 		expect(first.content.find((block) => block.type === "toolCall")).toMatchObject({ name: "read" });
 		messages.push(toolResult("toolu_1", "read"));
 		await say(h, messages, { tools: [tool("read")], options });
-		expect(threadOf(h.requests[1])).toEqual({ type: "continue", previous_message_id: "msg_oauth" });
+		expect(threadOf(h.request(1))).toEqual({ type: "continue", previous_message_id: "msg_oauth" });
 	});
 
 	it("sends cache warming replays without a thread and keeps the conversation's thread", async () => {
@@ -567,7 +575,9 @@ describe("Anthropic message threads", () => {
 		messages.push(user("second"));
 		await say(h, messages);
 
-		const [real, warm, next] = h.requests;
+		const real = h.request(0);
+		const warm = h.request(1);
+		const next = h.request(2);
 		expect(warm.body).not.toHaveProperty("thread");
 		expect(warm.body.max_tokens).toBe(1);
 		expect(warm.body.messages).toEqual(real.body.messages);

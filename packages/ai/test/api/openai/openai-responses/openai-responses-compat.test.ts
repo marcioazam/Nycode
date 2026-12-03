@@ -405,6 +405,19 @@ describe("openai-responses provider defaults", () => {
 		expect(capturedPayload?.prompt_cache_key).toBe("session-openrouter");
 	});
 
+	// U06-F2D: the host decides the format, not a substring of the whole URL.
+	it("does not treat a proxy path that mentions openrouter.ai as an OpenRouter endpoint", async () => {
+		const proxyModel: Model<"openai-responses"> = {
+			...getModel("openai", "gpt-5.4"),
+			provider: "proxy",
+			baseUrl: "https://proxy.example.com/openrouter.ai/v1",
+		};
+		const captured = await captureOpenAIResponseHeaders({ sessionId: "session-proxy" }, proxyModel);
+
+		expect(captured.sessionId).toBe("session-proxy");
+		expect(captured.xSessionId).toBeNull();
+	});
+
 	it("uses OpenAI no-session format when configured", async () => {
 		const proxyModel: Model<"openai-responses"> = {
 			...getModel("openai", "gpt-5.4"),

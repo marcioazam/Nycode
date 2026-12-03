@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pollOAuthDeviceCodeFlow } from "../../../../src/auth/oauth/device-code/device-code.ts";
+import { deviceCodeEvent, pollOAuthDeviceCodeFlow } from "../../../../src/auth/oauth/device-code/device-code.ts";
 
 const neverAbortedSignal = new AbortController().signal;
 
@@ -141,5 +141,61 @@ describe("OAuth device-code polling", () => {
 
 		controller.abort();
 		await expect(resultPromise).rejects.toThrow("Login cancelled");
+	});
+
+	// U06-F2G-002: a NaN or infinite interval reached setTimeout as 1 ms (NaN) or after the whole deadline (Infinity).
+	it.each([
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+	])("falls back to the 5 second default interval when intervalSeconds is %s", async (intervalSeconds) => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-03-09T00:00:00Z"));
+		const startTime = Date.now();
+
+		const pollTimes: number[] = [];
+		const resultPromise = pollOAuthDeviceCodeFlow({
+			intervalSeconds,
+			expiresInSeconds: 30,
+			poll: async () => {
+				pollTimes.push(Date.now());
+				return pollTimes.length === 1
+					? { status: "pending" as const }
+					: { status: "complete" as const, value: "token" };
+			},
+			signal: neverAbortedSignal,
+		});
+
+		await vi.advanceTimersByTimeAsync(4999);
+		expect(pollTimes).toEqual([startTime]);
+
+		await vi.advanceTimersByTimeAsync(1);
+		await expect(resultPromise).resolves.toBe("token");
+		expect(pollTimes).toEqual([startTime, startTime + 5000]);
+	});
+});
+
+describe("deviceCodeEvent", () => {
+	it("leaves out timing fields that are unknown", () => {
+		const event = deviceCodeEvent({ userCode: "ABCD", verificationUri: "https://example.test/device" });
+		expect(event).toEqual({ type: "device_code", userCode: "ABCD", verificationUri: "https://example.test/device" });
+		expect(Object.keys(event)).not.toContain("intervalSeconds");
+		expect(Object.keys(event)).not.toContain("expiresInSeconds");
+	});
+
+	it("carries the timing fields that are known", () => {
+		expect(
+			deviceCodeEvent({
+				userCode: "ABCD",
+				verificationUri: "https://example.test/device",
+				intervalSeconds: 5,
+				expiresInSeconds: 900,
+			}),
+		).toEqual({
+			type: "device_code",
+			userCode: "ABCD",
+			verificationUri: "https://example.test/device",
+			intervalSeconds: 5,
+			expiresInSeconds: 900,
+		});
 	});
 });

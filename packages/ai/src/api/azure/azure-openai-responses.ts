@@ -18,15 +18,15 @@ import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { getDeclaredTools, resolveTranscript, resolveTranscriptTools } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "../openai/openai-prompt-cache.ts";
+import { resolveTextVerbosity } from "../openai/openai-verbosity.ts";
+import { convertResponsesMessages } from "../openai/responses/convert-messages.ts";
+import { processResponsesStream } from "../openai/responses/process-stream.ts";
 import {
 	buildResponsesOutputSchemaFormat,
-	convertResponsesMessages,
 	convertResponsesTools,
 	getResponsesToolSupport,
 	orderResponsesRequestPayload,
-	processResponsesStream,
-} from "../openai/openai-responses-shared.ts";
-import { resolveTextVerbosity } from "../openai/openai-verbosity.ts";
+} from "../openai/responses/request-payload.ts";
 import { buildBaseOptions, resolveSamplingParams } from "../simple-options.ts";
 import { type AzureEndpointOptions, resolveAzureConfig, resolveDeploymentName } from "./azure-openai-config.ts";
 

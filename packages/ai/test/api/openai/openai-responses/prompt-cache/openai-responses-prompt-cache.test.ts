@@ -14,7 +14,7 @@ function createModel(promptCacheKeyMode?: OpenAIResponsesCompat["promptCacheKeyM
 		api: "openai-responses",
 		provider: "test-proxy",
 		baseUrl: "https://proxy.example.com/v1",
-		compat: { promptCacheKeyMode },
+		compat: promptCacheKeyMode === undefined ? {} : { promptCacheKeyMode },
 		reasoning: false,
 		input: ["text"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -46,7 +46,7 @@ async function capturePayload(
 	await stream(createModel(promptCacheKeyMode), context, {
 		apiKey: "test-key",
 		sessionId: "session-123",
-		cacheRetention,
+		...(cacheRetention === undefined ? {} : { cacheRetention }),
 	}).result();
 
 	if (!payload) throw new Error("Expected request payload");

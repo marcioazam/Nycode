@@ -28,13 +28,13 @@ async function captureAnthropicPayload(
 	let captured: CapturedAnthropicPayload | undefined;
 	const context = normalizeContext({
 		systemPrompt,
-		tools: options.tools,
+		...(options.tools ? { tools: options.tools } : {}),
 		messages,
 	});
 	try {
 		const stream = streamAnthropic(model, context, {
 			apiKey: options.apiKey ?? "sk-ant-api03-fake-key",
-			cacheRetention: options.cacheRetention,
+			...(options.cacheRetention ? { cacheRetention: options.cacheRetention } : {}),
 			onPayload: (payload) => {
 				captured = payload as CapturedAnthropicPayload;
 				throw new PayloadCaptured();

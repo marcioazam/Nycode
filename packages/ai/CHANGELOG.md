@@ -29,6 +29,7 @@
 
 - `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
 - Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
+- Anthropic Messages: an SSE line or event larger than 16 MiB fails the stream instead of growing memory without limit
 
 ### Fixed
 
@@ -37,6 +38,21 @@
 - `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
+- Anthropic Messages: a CRLF split across two network chunks no longer ends an SSE event early
+- Anthropic Messages: the response body is cancelled when the stream ends on an error event, an idle timeout or an abort
+- Anthropic Messages: the stop reasons `model_context_window_exceeded` and `compaction` map to `length` and `stop` instead of failing the reply
+- Anthropic Messages: a `redacted_thinking` block without its payload is no longer replayed
+- OpenAI Responses: session affinity treated any base URL whose path mentions `openrouter.ai` as OpenRouter; only the host counts now
+- OpenAI Responses: usage reported a total of 0 tokens when the provider omits `total_tokens`; the total is now input plus output tokens
+- OAuth callback server no longer crashes the process on a request target such as `//`; it answers 400
+- Anthropic OAuth sends a random `state` instead of the PKCE verifier and checks it on the callback
+- ChatGPT OAuth callback ignores `?error=` redirects that do not carry the login's `state`
+- OAuth redaction also covers object and array values and `authorization_code`, `code_verifier`, `device_code` and `device_auth_id`; a failed Codex device authorization no longer echoes the raw response
+- Kimi Code OAuth host overrides must be `https` (loopback may use `http`) and carry no credentials
+- GitHub Copilot derives its API base URL from the token only when `proxy-ep` is a bare host
+- OAuth token, refresh and device-code requests of Codex, ChatGPT, Radius, xAI and GitHub Copilot time out after 30 s
+- A non-finite device-code `interval` falls back to 5 s instead of flooding the endpoint
+- `lazyOAuth` retries after a failed load; `fileExists("~name")` no longer resolves under the home directory
 
 ## [2.0.3] - 2026-11-26
 
