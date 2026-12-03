@@ -383,6 +383,13 @@ com o teste escrito antes, vermelho e verde na verificação final):
   para a lane do `durable`. Nenhum comportamento muda (mesmas funções, mesmo corpo).
 - Os ciclos do `coding-agent` passam quase todos por `core/extensions/module-loading/virtual-modules.ts`, que importa
   `src/index.ts` do próprio pacote para entregá-lo às extensões: decisão de desenho do upstream, para a lane de `core`.
+  Os outros dois: `extensions/codemode` (`execute.ts` -> `tool.ts` -> `execute.lazy.ts` -> `import("./execute.ts")`): a
+  volta é um `import()` dinâmico de propósito (o runtime do sandbox carrega no primeiro script) e não cria ciclo de
+  inicialização de módulo; decidir no fechamento se a regra `no-runtime-circular` do cruiser ignora arestas
+  dinâmicas (com ADR) ou se o carregador muda. `extensions/subagent` (`nesting/limits.ts` -> `fleet/source.ts` ->
+  `fleet/background.ts` -> `core/run.ts` -> `nesting/limits.ts`): `watchRun` chama `stopRun`; quebrar pede passar o
+  `stopRun` como callback pelas opções da execução (`run.ts` também não pode importar `source.ts`), para a lane do
+  `subagent`.
 
 Medidas na árvore de `598b5a56a` (nenhuma lane viva):
 
