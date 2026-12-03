@@ -206,6 +206,13 @@ def test_duplicate_tool_end_and_out_of_order_replies() -> None:
     assert trace.speed(t, t0=None) == {"boot": 2.0, "model_s": 2.0, "tool_s": 1.0}
 
 
+def test_duplicate_assistant_reply_counts_once() -> None:
+    """U14B-005: the same assistant message_end twice adds one turn, one prompt size and one model interval."""
+    reply = with_usage(p_asst([text("done")], ts=2000, dur=1000), 10, 0, 0)
+    t = trace.parse(pi_text(reply, reply))
+    assert (len(t.turns), t.prompt_tokens, t.model_iv) == (1, [10], [(2.0, 3.0)])
+
+
 def test_cc_session_timing(tmp_path: Any) -> None:
     ev: list[dict[str, Any]] = [
         {"type": "api-request", "timestamp": "1970-01-01T00:00:02Z"},
@@ -228,6 +235,11 @@ def test_cc_session_timing(tmp_path: Any) -> None:
         "tool_s": 1.0,
     }
     assert trace.cc_session_speed(tmp_path / "none.jsonl", t0=1.0) == {}
+    # U14B-006: an extra request would shift every request/reply pair; model time is left out, not miscomputed.
+    f.write_text(
+        pi_text({"type": "api-request", "timestamp": "1970-01-01T00:00:01Z"}, *ev)
+    )
+    assert trace.cc_session_speed(f, t0=1.0) == {"boot": 0.0, "tool_s": 1.0}
 
 
 # --- todo counters ------------------------------------------------------------

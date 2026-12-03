@@ -108,9 +108,9 @@ def _fill(turn: Turn, blocks: list[dict[str, Any]], by_id: dict[str, Call]) -> N
 def parse(text: str) -> Trace:
     tr = Trace()
     by_id: dict[str, Call] = {}
-    ended_tools: set[str] = (
-        set()
-    )  # a repeated tool_execution_end must not add its duration twice
+    # Events delivered twice count once: a tool end by its call id, an assistant reply by (timestamp, duration).
+    ended_tools: set[str] = set()
+    replies: set[tuple[Any, Any]] = set()
     cc_turns: dict[str, Turn] = {}  # Claude Code repeats one message per content block
     for line in text.splitlines():
         if line.startswith(_NOISE):
@@ -135,6 +135,9 @@ def parse(text: str) -> Trace:
         elif kind == "message_end" and m.get("role") == "assistant":
             ts, d = m.get("timestamp"), m.get("durationMs")
             if ts is not None and d is not None:
+                if (ts, d) in replies:
+                    continue  # no second turn, prompt-token entry or model interval
+                replies.add((ts, d))
                 tr.model_iv.append((int(ts) / 1e3, int(ts) / 1e3 + d / 1e3))
             if (n := _prompt_tokens(m.get("usage"))) is not None:
                 tr.prompt_tokens.append(n)
@@ -315,11 +318,12 @@ def cc_session_speed(path: Path, t0: float) -> dict[str, float]:
             ]
     if not req or not ass:
         return {}
-    return {
-        "boot": max(req[0] - t0, 0.0),
-        "model_s": union(list(zip(req, ass.values(), strict=False))),
-        "tool_s": union(tools),
-    }
+    out = {"boot": max(req[0] - t0, 0.0), "tool_s": union(tools)}
+    # Requests and replies pair by position: one extra request (a retry, a model check) shifts every pair after
+    # it, so model time is left out unless the counts match.
+    if len(req) == len(ass):
+        out["model_s"] = union(list(zip(req, ass.values(), strict=True)))
+    return out
 
 
 # --- Todo-list behaviour -------------------------------------------------------------------------
