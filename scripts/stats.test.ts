@@ -37,3 +37,34 @@ test("counts the usage of compaction and usage entries next to assistant message
 		rmSync(dir, { recursive: true });
 	}
 });
+
+// Scripts audit 2026-12-02 (D10): stats.ts looked only in the legacy `--slug--` dir and missed the hashed
+// `--slug-<hash>--` dirs current sessions are written to.
+test("finds sessions in the hashed session dir by the cwd in their header", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-stats-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo-0123456789ab--");
+		mkdirSync(sessionDir, { recursive: true });
+		const entries = [
+			{ type: "session", version: 3, id: "s1", timestamp: new Date().toISOString(), cwd: "/proj/demo" },
+			{
+				type: "message",
+				message: {
+					role: "assistant",
+					provider: "anthropic",
+					timestamp: Date.now(),
+					usage: { input: 10, output: 1, totalTokens: 11, cost: { total: 2 } },
+				},
+			},
+		];
+		writeFileSync(join(sessionDir, "s.jsonl"), entries.map((entry) => JSON.stringify(entry)).join("\n"));
+		const run = spawnSync(process.execPath, [SCRIPT_PATH, "--cwd", "/proj/demo", "--sessions-base", dir], {
+			encoding: "utf8",
+		});
+		assert.equal(run.status, 0, run.stderr);
+		const total = run.stdout.split("\n").find((text) => text.trimStart().startsWith("TOTAL")) ?? "";
+		assert.match(total, /messages: +1 .*cost: +\$2\.0000/);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+});
