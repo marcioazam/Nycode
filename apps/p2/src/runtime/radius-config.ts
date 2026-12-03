@@ -1,6 +1,7 @@
 // This p2's Radius sign-in, `radius.json` in the data directory (0600): written by `npm run radius:login` and the
 // Radius plugin's brain, read by everything that reaches Radius as this p2 or its owner (radius-client.ts).
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { OAuthCredential } from "@nycode/ai";
 
@@ -44,8 +45,16 @@ export async function readRadiusConfig(directory: string): Promise<RadiusBrainCo
 export async function writeRadiusConfig(directory: string, config: RadiusBrainConfig): Promise<void> {
 	secureRadiusGateway(config.gateway);
 	const path = radiusConfigPath(directory);
-	await writeFile(`${path}.tmp`, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
-	await rename(`${path}.tmp`, path);
+	// nycode: a unique temporary file per write, so concurrent writes never rename each other's file away.
+	const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(temporary, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
+		await chmod(temporary, 0o600);
+		await rename(temporary, path);
+	} catch (error) {
+		await unlink(temporary).catch(() => {});
+		throw error;
+	}
 }
 
 /**
