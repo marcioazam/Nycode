@@ -7,7 +7,9 @@
 //   5. Declarative `allow` rules
 //   6. Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`)
 // The agent layer (NYCODE_AGENT_PERMISSIONS) adds rules and may force `dontAsk`/`plan` with bypass off.
-// "Always allow" saves a narrow allow rule (saved.ts) from the final native ask and the classifier fallback only.
+// "Always allow" saves a narrow allow rule (saved.ts) from the final native ask and the classifier fallback only;
+// "allow for this session" keeps the same rule in the session's memory and is consulted at that same ask, so
+// the order is: always-deny > deny > ask > session approval > allow > engine.
 
 import * as os from "node:os";
 import { join } from "node:path";
@@ -29,7 +31,7 @@ import { currentMode } from "./guard/modes/decide.ts";
 import { abspath } from "./guard/py-path.ts";
 import { clearPermissionPolicyCache, type EffectivePermissionPolicy, loadPermissionPolicy } from "./policy.ts";
 import { evaluateDeclarativeRules } from "./rules/evaluate.ts";
-import { persistAllowRule, savedRuleFor } from "./saved.ts";
+import { persistAllowRule, type SessionApprovals, savedRuleFor } from "./saved.ts";
 
 /** Built-in tools judged by the native guard (plus every `mcp__*` tool). */
 const GUARDED_TOOLS = new Set([
@@ -57,6 +59,8 @@ const isGuardedTool = (tool: string): boolean => GUARDED_TOOLS.has(tool) || tool
 /** What the gate needs from the session: a way to reach the UI and project trust state. */
 export interface GateHost {
 	runner: { createContext(): ExtensionContext };
+	/** The session's in-memory approvals; without it the prompt does not offer "this session". */
+	sessionApprovals?: SessionApprovals;
 }
 
 /** Why no engine can decide, or undefined for "native". The removed "script" engine is refused by name: fail closed. */
@@ -136,10 +140,11 @@ export interface GateToolCallOptions {
 }
 
 const ALLOW_ONCE = "Permitir";
+const ALLOW_SESSION = "Permitir nesta sessão";
 const ALLOW_ALWAYS = "Permitir sempre (neste projeto)";
 const DENY = "Negar";
 
-/** The prompt: allow / allow always / deny when a rule can be saved, else the plain confirmation. */
+/** The prompt: allow / allow this session / allow always / deny when a rule can be saved, else the plain confirmation. */
 async function promptAllow(
 	toolName: string,
 	reason: string,
@@ -148,23 +153,23 @@ async function promptAllow(
 ): Promise<boolean> {
 	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`.
 	if (always === undefined || ctx.ui.select === undefined) return ctx.ui.confirm(`Allow ${toolName}?`, reason);
-	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nSaved rule: ${always.rule}`, [
-		ALLOW_ONCE,
-		ALLOW_ALWAYS,
-		DENY,
-	]);
+	const options = always.session ? [ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY] : [ALLOW_ONCE, ALLOW_ALWAYS, DENY];
+	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nRule: ${always.rule}`, options);
+	if (choice === ALLOW_SESSION) always.session?.add(always.rule);
 	if (choice === ALLOW_ALWAYS) {
 		const saved = persistAllowRule(always.cwd, always.rule);
 		if (saved.kind === "failed") ctx.ui.notify(`Could not save ${always.rule}: ${saved.reason}`, "warning");
 		else clearPermissionPolicyCache();
 	}
-	return choice === ALLOW_ONCE || choice === ALLOW_ALWAYS;
+	return choice === ALLOW_ONCE || choice === ALLOW_SESSION || choice === ALLOW_ALWAYS;
 }
 
 /** A rule the prompt may save with "always allow", and the project directory that keeps it. */
 interface SavedRuleOffer {
 	rule: string;
 	cwd: string;
+	/** Where "allow this session" keeps the rule, when the host has a session. */
+	session?: SessionApprovals;
 }
 
 async function resolveAsk(
@@ -302,6 +307,7 @@ async function evaluateGateToolCall(
 						workingDirectoriesExclude: policy.workingDirectoriesExclude,
 						child: process.env.NYCODE_SUBAGENT === "1",
 						isolated: process.env.NYCODE_SUBAGENT_ISOLATED === "1",
+						isolatedWorktreeRoot: process.env.NYCODE_SUBAGENT_WORKTREE || undefined,
 					})
 				: undefined;
 		if (tool !== undefined && native !== undefined && native.modeVerdict.kind !== "allow")
@@ -335,8 +341,10 @@ async function evaluateGateToolCall(
 		}
 
 		// "Always allow" is offered only on the final native ask and the classifier's fallback: a declarative ask
-		// would beat the saved allow.
+		// would beat the saved allow. A session approval is honored at the same point (every deny and ask is behind us),
+		// never in plan mode and never past an agent layer that refuses the call.
 		const askNative = (reason: string) => {
+			if (mode !== "plan" && !agentRefuses && host.sessionApprovals?.allows(ruleCall)) return undefined;
 			const rule =
 				mode === "plan"
 					? undefined
@@ -347,7 +355,12 @@ async function evaluateGateToolCall(
 							projectRoot,
 							projectApproved,
 						});
-			return resolveAsk(toolName, reason, ctx, rule === undefined ? undefined : { rule, cwd });
+			return resolveAsk(
+				toolName,
+				reason,
+				ctx,
+				rule === undefined ? undefined : { rule, cwd, session: host.sessionApprovals },
+			);
 		};
 
 		const isShellCall = tool === "Bash" || tool === "PowerShell" || (tool === "run" && guardInput.action === "start");
