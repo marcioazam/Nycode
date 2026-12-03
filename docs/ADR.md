@@ -317,6 +317,20 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
+## ADR-0028: bypass não pergunta nada nem para no plan mode (2026-12-02, aceita)
+
+- Contexto: com bypass ligado o dono ainda recebia perguntas: a ferramenta `question`, a confirmação do
+  `enter_plan_mode`, o menu "Plan mode - what next?" depois do `plan_mode_complete` e o `ask` de hooks PreToolUse. O
+  bypass só cobria o gate de permissões.
+- Opções: (a) manter o bypass restrito às permissões; (b) bypass vale para toda pergunta que espera o usuário.
+- Decisão: (b), pedido do dono. Sob bypass `question` devolve a decisão ao modelo (resposta `delegated`),
+  `enter_plan_mode` não entra em plan mode, um plano aceito executa na hora (com ou sem UI) e o `ask` de hook é
+  aprovado. Ficam como estavam: regras `deny`, a lista `deny` do guard, `requiresUserInteraction` de MCP (contrato do
+  autor da ferramenta) e as decisões de confiança (projeto, agentes de projeto, imports externos, LSP).
+- Consequências: sob bypass o `/plan` manual ainda entra em plan mode, mas sai sozinho ao aceitar o plano. Testes:
+  `test/harness/question/question-bypass.test.ts`, `test/harness/extensions/plan-mode/skill-path-and-clear.test.ts`,
+  `test/harness/hooks/hooks.test.ts`.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness

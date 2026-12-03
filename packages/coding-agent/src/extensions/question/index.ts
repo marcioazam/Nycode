@@ -12,11 +12,15 @@
 import { Text } from "@nycode/tui";
 import type { Static } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
 import { prepareQuestionArguments } from "../../core/question/normalize.ts";
 import { askReview, runBatch } from "../_shared/ui/question-nav.ts";
 import { askOne } from "./ask.ts";
 import { type QuestionDetails, QuestionParams, type QuestionSpec, questionList, shortHeader } from "./types.ts";
 import { blocks, questionGlyph } from "./view.ts";
+
+const BYPASS_TEXT =
+	"Bypass is on: the user is not asked. Decide yourself (the recommended option, else the safest one), state the choice in your reply and continue.";
 
 export default function questionExtension(nycode: ExtensionAPI) {
 	nycode.registerTool({
@@ -37,6 +41,20 @@ export default function questionExtension(nycode: ExtensionAPI) {
 				return {
 					content: [{ type: "text", text: "Error: No question provided" }],
 					details: { question: "", options: [], answer: null } as QuestionDetails,
+				};
+			}
+			// Bypass: nobody is asked; every question is delegated back to the model.
+			if (isBypassOn()) {
+				const list: QuestionDetails[] = specs.map((s) => ({
+					question: s.question,
+					options: s.options.map((o) => o.label),
+					answer: "",
+					delegated: true,
+					...(s.header ? { header: shortHeader(s.header) } : {}),
+				}));
+				return {
+					content: [{ type: "text", text: BYPASS_TEXT }],
+					details: list.length === 1 ? list[0] : ({ ...list[0], questions: list } as QuestionDetails),
 				};
 			}
 			if (specs.length === 1) {
