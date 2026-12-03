@@ -172,3 +172,12 @@ separadores `//`.
 | `session/documents/watches.test.ts` (861) | `watches/` | `describe` de 793 linhas cortado na 423; apoio 50; `delivery-and-folding` 362; `lifecycle-and-retention` 454 |
 
 Com isso nenhum arquivo de teste de `packages/durable` passa de 800 linhas.
+
+## Ripples
+
+`packages/durable/vitest.store.config.ts` (a execução sobre o store do Chord) listava por caminho exato oito dos
+arquivos divididos; a execução teria perdido esses testes sem erro. Agora são globs de diretório (25 padrões, todos
+casam, 42 arquivos; o alias do opener casa em qualquer profundidade, então os módulos de apoio também passam por ele).
+Busca feita com `git diff --no-renames --name-status`: com a detecção de renomeação, parte das divisões aparece como
+`R` e some da lista de apagados. Quatro referências do chord a arquivos divididos (um nome de teste, três comentários)
+foram atualizadas no mesmo commit.
