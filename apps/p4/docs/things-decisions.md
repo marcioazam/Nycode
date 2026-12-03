@@ -1,6 +1,6 @@
 # Things, workspaces and access: decisions
 
-The decisions behind the target API (`target-api.md`), items 1 to 208, newest last, with who decided and why. Later
+The decisions behind the target API (`target-api.md`), items 1 to 209, newest last, with who decided and why. Later
 items win over earlier ones; `target-api.md` states the result and wins where an old item differs. Items marked
 RECOMMENDED or "main session, reversible" were decided without Mario and stand unless he overturns them. References to
 review notes and scratch files of the time are kept as names only; those files are not in the repo.
@@ -1315,7 +1315,7 @@ problem and recommendation.
        refusing sideways moves.
      - **`session.make`** is `makeAsAgent` over the session's `Workspace` held as its worker, answering once the
        published held list has the new thing; `HarnessSession.makes` and `make`, and notes' `notes_create` built on
-       them, come with the holding (ERNDL-1250), which publishes them.
+       them, come after the holding (ERNDL-1250), with ERNDL-1419 (planned).
 
 ## Interfaces replace families; workspaces leave the things table (ERNDL-1346, 2026-12-01)
 
@@ -1469,7 +1469,8 @@ problem and recommendation.
      with Write given, ✕ on Read leaves Read in effect ("given by Write"). Defaults keep the reading tick beside the
      editing one where withholding the editing tick should leave a reader. Ticks that change plain state or manage (the
      agent thing's Configure and Archive) are not editing ticks of what Read shows and give no Read: the agents' default
-     Configure must not open every session's transcripts to them. Rejected: listing Read's members again under Write
+     Configure must not open every session's transcripts to them (amended by 209: Configure gives Read, as at a session
+     the Agents party is its own agents only). Rejected: listing Read's members again under Write
      (two lists that drift); leaving Write without Read possible (a writer adding notes they can't see).
 
 191. DECIDED (Mario, 2026-12-02, with item 190): **the agent thing's Model & location tick is Configure,
@@ -1584,7 +1585,8 @@ builds it.
 196. DECIDED (Mario, 2026-12-02: "stuff on agent seems fine"; the main session's answers on the plan; built with
      [ERNDL-1250 p4: The agent thing and SessionAgent](https://linear.app/earendil/issue/ERNDL-1250)): **the agent thing
      owns the session's data.** Amends 152's kind name and placement and 161's "the session workspace owns the session
-     row and worker folder".
+     row and worker folder". Amended by 209 (as built: a pass per change of the runner or its wraps, the fence's
+     `behind`, the holding per part and binding).
      - **One plugin owns the session:** the agent kind is `sessions.agent`, declared and served by the sessions plugin
        beside the session workspace kind, the session defaults, the store, the facts, the start pass and the sweep; it
        also serves the base's `SessionAgent`. Rejected: `harness.agent` with a server facet in the harness plugin
@@ -1941,3 +1943,72 @@ builds it.
        principal (`AccessRules.groupAccess`: the server and the manager change, a person present where they meet sees,
        an agent only where it manages). Rejected: members' names as plain text; a person tab not addressed through a
        workspace.
+
+## The agent thing built (ERNDL-1250, 2026-12-03)
+
+209. DECIDED (the main session, reversible; built with [ERNDL-1250 p4: The agent thing and
+     SessionAgent](https://linear.app/earendil/issue/ERNDL-1250), item 196's design): **how the session's work is kept
+     going without a waker, how reports stay ordered, and how the worker holds what its agent is given.**
+     - **A start pass per change of the runner the route uses:** a runner appearing (the server's start, a reload of
+       the runner plugin) or a wrap over it changing runs one pass: the sweep, then every session whose agent thing's
+       row has work or a wake (`pending`, an index column), each once, archived ones skipped, at most four starts at
+       once. One pass at a time; a change abandons the pass under way, and every runner call takes the pass's context
+       (`WorkerRunner.stored(context)`, `remove(id, context)`: an abort lets the caller go while the work goes on, and
+       nothing is deleted after it), so a pass never waits on a replaced runner. A failed pass runs again after its
+       routine's backoff. Rejected: one pass at the runner's appearance only (sessions a wrap added later runs
+       elsewhere were neither swept nor started); a runner call that ignores its caller's abort (a replaced runner held
+       up the next pass).
+     - **No order between starts and sweeps:** the sweep deletes a session's data only when it has no agent thing's
+       row, and every start (a pass's, or the route's for a caller) is of a session with one, written by its `making`
+       before the commit that made the session. So a start the route retries on a new runner before that runner's sweep
+       loses nothing, and a start of a page read before a removal leaves rowless data, which the next sweep deletes.
+       Rejected: a barrier between a runner's sweep and every start on it (turns, a cursor, a per-turn cancel), which
+       guarded an order nothing required.
+     - **The fence's `seq` is the server's:** the current worker's report at or below the row's `seq` is answered
+       `behind` with it, and the reporter goes on after it with a whole report; a report whose answer didn't arrive
+       (applied or not: unknown) makes the next report whole. That covers a reporter restarted on the same worker (a
+       reload of the sessions facet counts from 1 again) and a lost answer, with no state beyond the row's fence; an
+       old reporter's report still under way then arrives behind. Rejected: undoing the count after a lost answer (the
+       server may have applied it).
+     - **One facts publisher** (`FactsPublisher`, a `local` of the host's life): a session's publications run one at a
+       time, each reading the agent thing's row and the World's facts at its own turn and writing only when they
+       differ, so a start pass that compared an older row can't write its facts over a report's, and a failed
+       publication is made by the next. Rejected: the pass writing the facts it compared.
+     - **The base records each session's current worker** (`ServerRuntime.currentWorker`, set at the route's open,
+       cleared at that link's close), which the fence compares a report's incarnation with, and gives the runner the
+       route uses (`ServerRuntime.runner`, the wraps composed over it) for the agent thing's removal and the sweep.
+     - **Archived freezes the work:** `OwnAgent` admits a session's worker while the session is a workspace of the
+       World (the server's `Gives` answer at it), so an archive or a removal denies it and the worker's settings say
+       `ended`; the harness then closes Durable (no invocation runs once that resolved; stopped tasks back to pending,
+       no outcome; queued inputs kept) and stops the worker, and a worker after a restore reopens and resumes where the
+       work was. The end is the worker's, irreversible, called by whoever sees it first (`WorkerRuntime.end`: from the
+       call the worker takes no reload, a restore erases nothing, the harness starts nothing; the steps registered with
+       `atEnd`, the harness's close, run under the worker's own context, then the worker stops). Sends are refused from
+       the end on. Rejected: aborting the top-level conversations (Durable's
+       conversation abort enables scheduling first, so a harness not resumed yet started work at the end; and it
+       left background work running), aborting with background work too (the same, and it ends background subagents),
+       aborting each live task (holds only while scheduling is paused), and closing with abort marks resumed at the
+       restore (it repeats Durable's selection, and the session would come back idle).
+     - **Configure includes Read:** the agent thing's `configure` gives `read` as an editing tick gives the reading one
+       (amends 190); the agents' default stays, since at a session, a leaf, the Agents party is its own agents only.
+     - **The reporter follows the session's settings:** a move changes only them, and the next report reads each
+       conversation's location again.
+     - **The holding per part and binding:** one reference per held thing and selected binding; a kind's part and
+       every interface-wide part selecting the same binding share it, and a part built against an older interface copy
+       gets its own. Each part reads its list at its slot (the kind's name; `<interface>@<plugin>` for an
+       interface-wide part, its install name), and the harness gives an interface-wide part that list. A thing whose
+       reference goes back to loading after it settled (its link lost) is taken away until it is live again. Rejected:
+       the harness listing every held thing implementing the interface at its kind's binding (a part built against an
+       older copy saw newer data under its older type, and each thing came twice).
+     - **The list of what the worker reported is `conversations`** (`ConversationInfo`): the main conversation and the
+       subagents, keyed by conversation.
+     - **The conversations and their choices are whole lists:** the agent thing's `conversations` and `settings`, read
+       with `self.list` without options; `OwnAgent` gives the session's model and location (`settings`) and the
+       choices (`choices`, a whole list the worker follows), so a change of the defaults alone keeps the worker's map
+       of choices and the harness applies no conversation's entry again. Rejected: a huge `first` standing for "no
+       end", and a stated bound (nothing in the design limits a session's conversations).
+     - **The session defaults' form numbers each edit:** a save sends the person's changes over the live value, and its
+       answer clears a field only while its edit is the one that save sent, so an edit made meanwhile stays, also one
+       back to the sent value. Rejected: clearing by value.
+     - **The nearest defaults from the things list:** the session's `making` reads the server's `ThingsList` of the
+       defaults kind at the parent, its last row not hidden there the nearest (201).
