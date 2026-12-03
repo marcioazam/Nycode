@@ -130,7 +130,8 @@ PROCEDURE (in this order)
 TEST SPLIT TOOLKIT (2026-12-03): a test file over 800 lines is split with the tools in
 ~/.local/state/nycode-epic/bin (split-test-file.py with a JSON config, split-test-finish.sh, unwrap-describe.py,
 split-describe.py, lift-describe-preamble.py, assignments-to-setters.py, move-lines.py, split-compare-files.py,
-split-ripples.sh); method, refusals and proofs in 07g-chord-divisoes-de-teste.md and 05g-coding-agent-divisoes-de-teste.md.
+split-ripples.sh; split-module.py + repoint-barrel-imports.py for a non-test module, by explicit name -> module
+assignment); method, refusals and proofs in 07g-chord-divisoes-de-teste.md and 05g-coding-agent-divisoes-de-teste.md.
 Read segment starts from describe-sizes.py, use `set -o pipefail`, and run split-ripples.sh before handing back.
 
 STRICT FLAG RULE (ADR-0023, 2026-12-03): fix an exactOptionalPropertyTypes error by widening the property to
