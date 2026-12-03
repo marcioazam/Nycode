@@ -162,6 +162,7 @@ Experimental flags (all off by default; the variable wins over the file; describ
 | `NYCODE_EXP_OUTPUT_CONTINUE` | `experimental.outputTokenContinue` |
 | `NYCODE_EXP_MAXTURNS_SUMMARY` | `experimental.subagentMaxTurnsSummary` |
 | `NYCODE_EXP_EDIT_MISS_HINT` | `experimental.editMissHint` |
+| `NYCODE_EXP_RUN_WAIT_HANDOFF` | `experimental.runWaitHandoff` |
 | `NYCODE_EXP_HIDE_DENIED_TOOLS` | `experimental.hideDeniedTools` |
 | `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `experimental.openaiLowVerbosity` |
 | `NYCODE_EXP_GPT_PROMPT` | `experimental.gptPrompt` |

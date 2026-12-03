@@ -24,6 +24,7 @@ import type { InteractiveMode } from "../interactive-mode.ts";
 import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode/helpers.ts";
 import { theme } from "../theme/theme.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
+import { cacheLossNotice } from "./selectors.ts";
 
 /** An assistant reply that was aborted before any text or tool call: thinking blocks do not count as an answer. */
 function isEmptyAbortedReply(entry: SessionEntry | undefined): boolean {
@@ -367,7 +368,9 @@ export const lifecycleMethods = {
 				this.updateEditorBorderColor();
 				const thinkingStr =
 					result.model.reasoning && result.thinkingLevel !== "off" ? ` (thinking: ${result.thinkingLevel})` : "";
-				this.showStatus(`Switched to ${result.model.name || result.model.id}${thinkingStr}`);
+				this.showStatus(
+					`Switched to ${result.model.name || result.model.id}${thinkingStr}${cacheLossNotice(this, result.model)}`,
+				);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(result.model);
 			}
 		} catch (error) {

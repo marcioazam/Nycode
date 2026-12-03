@@ -252,3 +252,22 @@ export function detectCacheMiss(
 	if (hasAppliedContextManagementEdits(message)) return undefined;
 	return detectMiss(scan(entries, models).prev, message, models);
 }
+
+/**
+ * Prompt tokens the next request re-reads uncached if the user switches to `nextModelKey`
+ * (`provider/model`) now, or undefined when the switch loses no warm cache. The prompt cache is per model.
+ * The previous request is the miss scan's: after resets, zero-usage messages and cache_warm entries.
+ */
+export function modelSwitchCacheLoss(
+	entries: readonly SessionEntry[],
+	nextModelKey: string,
+	now: number,
+	models: ModelPriceSource,
+): number | undefined {
+	const prev = scan(entries, models).prev;
+	// shortcut: assumes the 5 min TTL, so a cache the provider keeps for 1 h gets no notice after 5 idle minutes; take the TTL from the request's retention if that matters.
+	if (!prev?.reportedCache || prev.modelKey === nextModelKey || now - prev.timestamp >= CACHE_TTL_MS) {
+		return undefined;
+	}
+	return prev.promptTokens > NOISE_FLOOR_TOKENS ? prev.promptTokens : undefined;
+}
