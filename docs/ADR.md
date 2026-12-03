@@ -316,7 +316,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
-## ADR-0020: bypass não pergunta nada nem para no plan mode (2026-12-02, aceita)
+## ADR-0028: bypass não pergunta nada nem para no plan mode (2026-12-02, aceita)
 
 - Contexto: com bypass ligado o dono ainda recebia perguntas: a ferramenta `question`, a confirmação do
   `enter_plan_mode`, o menu "Plan mode - what next?" depois do `plan_mode_complete` e o `ask` de hooks PreToolUse. O
