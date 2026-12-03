@@ -64,11 +64,11 @@ Escrita em `~/.pi/agent/auth.json` com slot sintético/tombstone (`package/dist/
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença do código**: MIT (`package/LICENSE:1-21`).
-- **Viabilidade jurídica e operacional**: **inviável**. Embora o código seja MIT, o propósito funcional do pacote viola os Termos de Serviço do provedor Google (`TOS_VIOLATION`), conforme admitido no próprio `package/README.md:3-11`, expondo usuários do nycode à suspensão definitiva de suas contas Google.
+- **Viabilidade jurídica e operacional**: **inviável**. Embora o código seja MIT, o propósito funcional do pacote viola os Termos de Serviço do provedor Google (`TOS_VIOLATION`), conforme admitido no próprio `package/README.md:3-11`, expondo usuários do Nycode à suspensão definitiva de suas contas Google.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-- **Provedores oficiais Google no nycode (`origin/main`)**:
+- **Provedores oficiais Google no Nycode (`origin/main`)**:
   - `packages/ai/src/providers/google.ts:1-15` (API oficial Gemini via `GEMINI_API_KEY`).
   - `packages/ai/src/providers/google-vertex.ts:1-100` (Google Cloud Vertex AI com credenciais ADC/serviço oficiais).
 - **Armazenamento seguro de credenciais (`origin/main`)**:
@@ -76,7 +76,7 @@ Escrita em `~/.pi/agent/auth.json` com slot sintético/tombstone (`package/dist/
 - **Integrações nativas de cliente/stream (`PR #464`)**:
   - `PR #464 (packages/coding-agent/src/modes/acp/acp-mode.ts:1-565)` oferece integração ACP nativa documentada (Achado 20).
   - `PR #464 (packages/ai/src/utils/stream-watchdog.ts:1-208)` protege streams contra travamentos sem depender de transportes não oficiais.
-- **Verificação de lacuna**: não há lacuna legítima. Mesmo padrão rejeitado na Rodada 1 (`pi-antigravity`): o nycode suporta exclusivamente endpoints oficiais sancionados pelos provedores.
+- **Verificação de lacuna**: não há lacuna legítima. Mesmo padrão rejeitado na Rodada 1 (`pi-antigravity`): o Nycode suporta exclusivamente endpoints oficiais sancionados pelos provedores.
 
 ## 8. Veredito, Ação e Classe
 

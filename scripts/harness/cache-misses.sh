@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Perdas totais de cache (cacheRead == 0) no meio das sessões do nycode, por faixa de pausa, e custo do aquecimento.
+# Perdas totais de cache (cacheRead == 0) no meio das sessões do Nycode, por faixa de pausa, e custo do aquecimento.
 # Uso: cache-misses.sh [desde, ISO; padrão 2026-11-11].
 set -euo pipefail
 SINCE=${1:-2026-11-11}

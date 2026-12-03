@@ -22,7 +22,7 @@ const dir = (name: string, pkg?: string) => {
 	if (pkg) writeFileSync(join(d, "package.json"), pkg);
 	return d;
 };
-const pointer = `nycode docs live in ${getDocsPath()} (README at ${getReadmePath()}, examples at ${getExamplesPath()}); read them only when the task is about nycode itself.`;
+const pointer = `Nycode docs live in ${getDocsPath()} (README at ${getReadmePath()}, examples at ${getExamplesPath()}); read them only when the task is about Nycode itself.`;
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
@@ -64,7 +64,7 @@ describe("wantsFullDocs", () => {
 });
 
 describe("before_agent_start", () => {
-	it("sets the one-line pointer outside nycode work and leaves the full section when asked", () => {
+	it("sets the one-line pointer outside Nycode work and leaves the full section when asked", () => {
 		const { start } = load();
 		expect(start(other)).toBe(pointer);
 		setDocsPointerMode("on");

@@ -77,7 +77,7 @@ Comparação direta com PR #464 (`packages/coding-agent/src/extensions/lsp/actio
 - **Licença**: MIT (`package.json:5`, licenças de terceiros em `gradle-helper/licenses/`).
 - **Viabilidade**: totalmente compatível para adoção *clean-room* dos invariantes de segurança em `applyWorkspaceEdit`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `@mrclrchtr/supi-code-intelligence` 16.0.0 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

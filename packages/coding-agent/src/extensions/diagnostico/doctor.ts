@@ -82,8 +82,8 @@ export function abreviarHome(s: string | undefined, home: string | undefined): s
 function versoes(d: Entrada): Achado[] {
 	const nycode = d.versao ?? d.env.NYCODE_VERSION;
 	const node = d.env.NYCODE_DOCTOR_NODE ?? process.version;
-	const titulo = `nycode ${nycode ?? "?"} · node ${node}`;
-	return [nycode ? ach("versoes", "ok", titulo) : ach("versoes", "aviso", titulo, "versão do nycode não informada")];
+	const titulo = `Nycode ${nycode ?? "?"} · node ${node}`;
+	return [nycode ? ach("versoes", "ok", titulo) : ach("versoes", "aviso", titulo, "versão do Nycode não informada")];
 }
 
 function hooks(d: Entrada): Achado[] {

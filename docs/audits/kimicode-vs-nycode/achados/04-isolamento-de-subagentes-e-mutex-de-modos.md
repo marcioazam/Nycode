@@ -12,7 +12,7 @@
    principal (`packages/agent-core-v2/src/features/tower/towerService.ts:361`, `packages/agent-core-v2/src/features/tower/bashGuard.ts:55-60`).
 3. Mutex central entre `tower` e `plan`/`swarm`/`goal` (`packages/agent-core-v2/src/agent/modeMutex/modeMutexService.ts:19`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 A worktree do subagente parte da branch padrão (`origin/HEAD`), ignora o WIP do pai e documenta que não policia comandos
 que saem dela (`packages/coding-agent/src/extensions/subagent/core/worktree.ts:1-9`). Não há mutex entre `team`,

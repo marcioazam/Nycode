@@ -440,13 +440,13 @@ listas separadas. A implementação (o `.mjs` ler o `.toml`) não foi desenhada 
 
 **Supera** o texto anterior desta seção (publicação por *trusted publishing* no npm, conferida em 2026-10-06), que a D-17
 (2026-11-20) tornou sem objeto: não há organização nem registro npm. O canal é o GitHub Release de
-`marcioazam/nycode`; o passo a passo está em [06, F11](06-guia-de-execucao.md#f11).
+`marcioazam/Nycode`; o passo a passo está em [06, F11](06-guia-de-execucao.md#f11).
 
 - Workflow `publish.yml` por etiqueta `v*`, no executor hospedado pelo GitHub, com `permissions: {}` no topo e
   `id-token: write`, `attestations: write` e `contents: write` só no job `release`; actions por SHA (o `run-security.sh`
   já exige) e nenhum segredo além do `GITHUB_TOKEN`.
 - Atestação por `actions/attest` v4.2.2 (`1e69f48acb82d1966a394da916b4c1698aa569d6`), com `subject-path` nos binários,
-  no código-fonte e no `SHA256SUMS`; verificação por `gh attestation verify <arquivo> -R marcioazam/nycode`
+  no código-fonte e no `SHA256SUMS`; verificação por `gh attestation verify <arquivo> -R marcioazam/Nycode`
   (`gh` 2.49 ou mais novo). Fonte:
   <https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations>
   (2026-11-21). O nível SLSA que a atestação atende: **não verificado**; o plano não alega nível SLSA.
@@ -470,7 +470,7 @@ No Nycode o script ganha dois gates:
 contextos de `--post` seguem os do CI (`test (coding-agent)` etc.) só se o script também particionar; **proposta:** o
 local publica um único `test` e o ruleset aceita o contexto local só em contingência (ver abaixo).
 
-Mudanças de nome: cache `~/.cache/nycode-ci` (**proposta**), `BENCH_REPO` do `--post` aponta para o nycode. O limite de
+Mudanças de nome: cache `~/.cache/nycode-ci` (**proposta**), `BENCH_REPO` do `--post` aponta para o Nycode. O limite de
 900 s pode não caber build mais testes do Nycode: **não medido**.
 
 ### 7.1 Regra "verificar uma vez antes do commit"

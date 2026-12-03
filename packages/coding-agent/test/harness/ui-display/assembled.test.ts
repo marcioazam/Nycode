@@ -1,6 +1,6 @@
 // Display assembled from the REAL registerFleetUi + status-line extensions over a fake widget host
 // (docs/pi-interactive-display-2026-11-13.md):
-// The host copies nycode's InteractiveMode.setExtensionWidget (delete from both maps, then Map.set) and
+// The host copies Nycode's InteractiveMode.setExtensionWidget (delete from both maps, then Map.set) and
 // renderWidgetContainer (iterate insertion order, no sort); it is a model of those 20 lines, not the native TUI.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";

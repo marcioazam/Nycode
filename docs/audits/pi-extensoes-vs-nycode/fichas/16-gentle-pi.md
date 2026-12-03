@@ -116,7 +116,7 @@ if (env.GENTLE_PI_AGENTS_CHILD === "1") return undefined;
   - **LOW — `network-hosts`**: `extensions/gentle-music.ts` acessa streams de radio/musica sob comando explicito do usuario.
   - **Conclusao de seguranca**: nao ha codigo malicioso nem exfiltracao oculta, mas a combinacao de `postinstall` baixando binario externo + mutacao de `settings.json` global + telemetria em binario Go + dependencia `@heyhuynhgiabuu/pi-pretty` torna a **instalacao direta do pacote inaceitavel** para o `nycode`.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 O `nycode` ja possui equivalentes mais enxutos, modulares e sem binario externo para a maioria dos blocos do `gentle-pi`:
 

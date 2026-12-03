@@ -190,7 +190,7 @@ export function utf8Chunks(): (chunk: Buffer | string) => string {
 	return (chunk) => (typeof chunk === "string" ? chunk : decoder.write(chunk));
 }
 
-/** The nycode child, or the error spawning it threw synchronously. Node normally
+/** The Nycode child, or the error spawning it threw synchronously. Node normally
  * reports a spawn failure through the child's async 'error' event, but some
  * failures (confirmed on Linux: posix_spawn detects E2BIG immediately) throw at
  * the spawn() call site instead; catching it here, in one place with an explicit
@@ -217,7 +217,7 @@ export function spawnChild(
 		});
 		// A third failure shape: at the descriptor limit (EMFILE, ENFILE) node returns a child
 		// with no stdio and emits 'error' on the next tick. The callers wire stdout first, so
-		// the deferred event would find no listener, and an unhandled 'error' exits nycode.
+		// the deferred event would find no listener, and an unhandled 'error' exits Nycode.
 		if (!proc.stdout) {
 			proc.on("error", () => {});
 			return { error: new Error("spawn returned no stdio: the file descriptor limit is likely exhausted (EMFILE)") };
@@ -412,7 +412,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	if (fork?.model) args = withForkModel(args, fork.model);
 	let structuredDir: string | undefined;
 	// Claude's subagents run in-process and see the parent's --settings and
-	// --setting-sources; a child nycode process has to be handed them.
+	// --setting-sources; a child Nycode process has to be handed them.
 	args.push(...cliSettings().forwardArgs);
 
 	let tmpPrompt: { dir: string; filePath: string } | undefined;

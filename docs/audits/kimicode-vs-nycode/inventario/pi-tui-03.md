@@ -2,7 +2,7 @@
 
 Raiz `packages/pi-tui` (outro), 28 arquivos, 13993 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/pi-tui/test/alt-screen-large-transcript-bench.ts` | 167 | módulo sem exports nomeados (alt-screen-large-transcript-bench.ts) | `packages/tui` | parcial: testes e benchmarks do fork pi-tui; todo o src/ e native/ foram lidos em pi-tui-01 e pi-tui-02 |
 | `packages/pi-tui/test/autocomplete-skill-slash.test.ts` | 98 | teste: CombinedAutocompleteProvider slash-command filter (7 casos) | `packages/tui` | parcial: testes e benchmarks do fork pi-tui; todo o src/ e native/ foram lidos em pi-tui-01 e pi-tui-02 |

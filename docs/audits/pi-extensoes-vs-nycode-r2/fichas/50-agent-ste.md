@@ -86,7 +86,7 @@ Percorre os diretórios ancestrais a partir de `cwd` carregando `.ste.json` sem 
 
 - Licença **MIT** verificada em `package/package.json:L30` e `package/LICENSE:L1-L21` (`Copyright (c) 2026 Cameron Austgen`). O próprio autor documenta em `package/dist/ste/ste/dictionary.mjs:L420-L427` que a ASD restringe a redistribuição do dicionário completo ASD-STE100, limitando o pacote a um subconjunto curado.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `agent-ste@0.5.4` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 Raiz `apps/vis` (app), 108 arquivos, 14961 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/vis/scripts/copy-web-dist.mjs` | 23 | script executável (copy-web-dist.mjs) | sem equivalente | fora de escopo: superfície de app |
 | `apps/vis/scripts/dev.mjs` | 66 | script executável (dev.mjs) | sem equivalente | fora de escopo: superfície de app |

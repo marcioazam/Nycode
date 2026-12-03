@@ -41,7 +41,7 @@ export const AGENT_HOOK_SYSTEM = [
 ].join("\n");
 
 /** The agent a context: fork skill runs as when it names none: full toolset, no
- * extra system prompt (the child keeps nycode's default), the skill content as the
+ * extra system prompt (the child keeps Nycode's default), the skill content as the
  * task. */
 export function forkAgent(request: Pick<AgentRunRequest, "model" | "systemPrompt">): AgentConfig {
 	return {
@@ -152,8 +152,8 @@ export function setKnownMcpAliases(aliases: ReadonlyArray<{ nycode: string; clau
 	knownMcpAliases = aliases;
 }
 
-/** nycode's built-in ToolName union (core/tools/index.d.ts; the package's export map
- * does not expose allToolNames, so this mirrors it) plus the tools nycode's own
+/** Nycode's built-in ToolName union (core/tools/index.d.ts; the package's export map
+ * does not expose allToolNames, so this mirrors it) plus the tools Nycode's own
  * extensions register in a child. Claude's capitalized spellings fold onto these. */
 const CHILD_TOOL_NAMES = new Set([
 	"read",
@@ -208,7 +208,7 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	// A concrete model wins; otherwise a Claude tier alias resolved against the models
 	// this user can actually run; then CLAUDE_CODE_SUBAGENT_MODEL, per Claude's model
 	// order (invocation model, frontmatter model, this variable, the session model).
-	// nycode reads a thinking level from the model pattern's :suffix when a model is
+	// Nycode reads a thinking level from the model pattern's :suffix when a model is
 	// pinned, and from --thinking otherwise.
 	// Claude exempts the two built-ins from the environment variable: "Setting
 	// CLAUDE_CODE_SUBAGENT_MODEL by itself doesn't change the model the built-in Explore and

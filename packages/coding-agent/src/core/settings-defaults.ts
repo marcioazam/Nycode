@@ -54,7 +54,7 @@ export const SETTINGS_DEFAULTS = {
 	},
 	hideThinkingBlock: false,
 	showCacheMissNotices: false,
-	// nycode: K4 nycode defaults: quietStartup "header", defaultProjectTrust "ask" (owner 2026-11-26: prompt on entering an untrusted repo instead of /trust + restart), retry, permissions and harness blocks
+	// nycode: K4 Nycode defaults: quietStartup "header", defaultProjectTrust "ask" (owner 2026-11-26: prompt on entering an untrusted repo instead of /trust + restart), retry, permissions and harness blocks
 	quietStartup: "header",
 	defaultProjectTrust: "ask",
 	shellCommandPrefix:
@@ -98,7 +98,7 @@ export const SETTINGS_DEFAULTS = {
 	fullscreenScrollbar: "auto",
 	fullscreenCopyOnSelect: true,
 	fullscreenWheelScrollLines: "auto",
-	// nycode keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5); read by the extensions that own them.
+	// Nycode keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5); read by the extensions that own them.
 	permissions: { bypass: false, engine: "native" },
 	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {

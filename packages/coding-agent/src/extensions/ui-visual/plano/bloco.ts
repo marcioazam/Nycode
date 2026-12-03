@@ -1,6 +1,6 @@
 /**
  * Bloco de progresso do plano no chat em "Trilho" sem a barra lateral + "Pulso".
- * O nycode (patch zzzz…-plan-bloco-hook) consulta `globalThis.__nyPlanoBloco(estado)` para cada bloco que desenha (tags [DONE:n],
+ * O Nycode (patch zzzz…-plan-bloco-hook) consulta `globalThis.__nyPlanoBloco(estado)` para cada bloco que desenha (tags [DONE:n],
  * `PLAN WAITING|BLOCKED`, `PLAN CANCELLED`); devolver `undefined` mantém a exibição original. Quatro linhas, sem fundo:
  *   ` <ícone>  plano · <estado> · etapa N de T                      hora`   (hora dim, sem pílula)
  *   `    <barra 12 células> <pct%>`   `    atual: <etapa> · <saldo>`   `    <motivo> · <o que fazer>`
@@ -19,7 +19,7 @@ type Tema = {
 	getBgAnsi?: (c: string) => string;
 };
 type Etapa = { step: number; text: string; completed?: boolean };
-/** Dados do nycode (plan-mode/done-view.ts, `PlanoBloco`). */
+/** Dados do Nycode (plan-mode/done-view.ts, `PlanoBloco`). */
 export type EstadoBloco = {
 	kind: "progresso" | "espera" | "bloqueado" | "cancelado";
 	steps: readonly Etapa[];
@@ -132,7 +132,7 @@ export function pulsar(ls: string[], t: Tema, token: string, ms: number): string
 export type Deps = { agora?: () => number /** Pede redesenho enquanto o Pulso anima. */; animar?: () => void };
 const vistos = new Map<string, number>();
 
-/** O gancho `__nyPlanoBloco`: texto do bloco, ou `undefined` (sem tema, dado insuficiente ou falha) para o nycode desenhar o original. */
+/** O gancho `__nyPlanoBloco`: texto do bloco, ou `undefined` (sem tema, dado insuficiente ou falha) para o Nycode desenhar o original. */
 export function blocoPlano(s: EstadoBloco, d: Deps = {}): string | undefined {
 	const th = s.theme as Tema | undefined;
 	if (!th || typeof th.fg !== "function" || typeof th.bold !== "function") return undefined;

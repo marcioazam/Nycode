@@ -53,7 +53,7 @@ teste que documenta o motivo. Os achados de classe B mudam o comportamento do mo
   primeira chamada aninhada quando o script le um `tools.<nome>` inexistente, vem do precheck lexico.
 - **22 (fallback non-stream)**: a compactacao usa `completeSimple`, que ja agrega o stream; um resumo vazio ou com
   erro e rejeitado e cai no resumo textual (`summary-recovery.ts`). Nao ha caminho non-stream distinto nos
-  provedores do nycode para usar como fallback.
+  provedores do Nycode para usar como fallback.
 - **20 (teste Rust no Windows)**: o teste do Job Object so roda em target Windows; aqui fica `cargo check` e o CI de
   Windows.
 

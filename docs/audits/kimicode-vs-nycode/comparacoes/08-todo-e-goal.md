@@ -1,4 +1,4 @@
-# 08. Todo e goal: Kimi Code x nycode
+# 08. Todo e goal: Kimi Code x Nycode
 
 Escopo: lista de tarefas do modelo (lembretes, dicas) e objetivos longos (quem decide que acabou, orçamentos, fila).
 
@@ -17,7 +17,7 @@ Escopo: lista de tarefas do modelo (lembretes, dicas) e objetivos longos (quem d
    (`apps/kimi-code/src/cli/goal-prompt.ts`).
 4. Fila persistida de próximos goals (`upcoming-goals.json`, `apps/kimi-code/src/tui/goal-queue-store.ts:40`).
 
-## nycode
+## Nycode
 
 1. `todo` (`packages/coding-agent/src/extensions/todo/index.ts:491`): lembrete a cada 10 chamadas (`EVERY`,
    `packages/coding-agent/src/extensions/todo/stale-reminder.ts:32`), modo estrito na UI; sem `nextStepHint` no
@@ -30,11 +30,11 @@ Escopo: lista de tarefas do modelo (lembretes, dicas) e objetivos longos (quem d
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Quem julga o fim | o modelo, via tools | avaliador externo | nycode: juízo independente (codex C-10 já rejeitou auto-avaliação) |
 | Orçamento | turnos, tokens, relógio, passo de graça | tokens, minutos, aviso 80% | empate; o Kimi soma turnos |
-| Custo fixo | ~1.050 tokens (tools + lembrete) quando ativo | 0 no modelo principal | nycode |
+| Custo fixo | ~1.050 tokens (tools + lembrete) quando ativo | 0 no modelo principal | Nycode |
 | Dica no retorno do todo | `nextStepHint` | não | Kimi: corrige `in_progress` duplo sem lembrete extra |
 | Fila de goals | persistida | não | Kimi em fluxo de trabalho; ganho de UX, não de custo |
 | Saída headless | códigos 0/3/6 + JSON | código do processo | Kimi para automação |
@@ -51,5 +51,5 @@ Escopo: lista de tarefas do modelo (lembretes, dicas) e objetivos longos (quem d
 
 ## Veredito
 
-O nycode já tem o essencial (juiz externo e orçamento); faltam só a dica barata no `todo` e o código de saída do goal
+O Nycode já tem o essencial (juiz externo e orçamento); faltam só a dica barata no `todo` e o código de saída do goal
 em modo headless.

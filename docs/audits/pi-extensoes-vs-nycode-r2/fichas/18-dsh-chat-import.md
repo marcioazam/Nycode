@@ -45,11 +45,11 @@
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença:** `MIT` (OSI-aprovada).
-- **Viabilidade:** sem impedimento de licença, mas completamente incompatível arquiteturalmente com o nycode (plugin de outro ecossistema).
+- **Viabilidade:** sem impedimento de licença, mas completamente incompatível arquiteturalmente com o Nycode (plugin de outro ecossistema).
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `dsh-chat-import` | nycode (`origin/main` + PR #464) |
+| Dimensão | `dsh-chat-import` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Ecossistema alvo | DeepSeek Harness (`@deepseek-ai/dsh` / Cordis) — incompatível com Pi/nycode | Nativo `@nycode/*` |
 | Gestão de sessões | Importador cross-agent de 41,8K LOC para DSH | `packages/coding-agent/src/core/session-manager.ts:1-2077` (árvore JSONL versionada, branch/resume/fork) |
@@ -57,6 +57,6 @@
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — não é uma extensão Pi (é um plugin de 41.883 LOC para DeepSeek Harness/Cordis coletado apenas pela keyword `pi-coding-agent`) e manter parsers de bancos internos de 25+ agentes externos é bloat fora do escopo do harness do nycode.
+- **Veredito:** `REJEITAR` — não é uma extensão Pi (é um plugin de 41.883 LOC para DeepSeek Harness/Cordis coletado apenas pela keyword `pi-coding-agent`) e manter parsers de bancos internos de 25+ agentes externos é bloat fora do escopo do harness do Nycode.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

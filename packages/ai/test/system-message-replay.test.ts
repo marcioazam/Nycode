@@ -73,13 +73,13 @@ describe("system message replay", () => {
 				{
 					role: "system",
 					content: "",
-					sections: { preamble: "You are nycode." },
+					sections: { preamble: "You are Nycode." },
 					toolsAdded: [tool("x")],
 					timestamp: 2,
 				},
 			],
 		});
-		expect(getCurrentSystemPrompt(context.messages)).toBe("You are nycode.");
+		expect(getCurrentSystemPrompt(context.messages)).toBe("You are Nycode.");
 		expect(collapseSystemMessages(context).messages[0]).toMatchObject({ role: "system", toolsAdded: [tool("x")] });
 	});
 

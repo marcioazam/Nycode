@@ -4,11 +4,11 @@ disable-model-invocation: true
 argument-hint: "[foco opcional]"
 ---
 
-<!-- Porte para o nycode (2026-11-11) do `revise-claude-md` do plugin claude-md-management (plugin desligado no Claude). Mudanças: o nycode
+<!-- Porte para o Nycode (2026-11-11) do `revise-claude-md` do plugin claude-md-management (plugin desligado no Claude). Mudanças: o Nycode
 lê AGENTS.md e CLAUDE.md (e o CLAUDE.local.md pessoal), então os dois entram; a aprovação usa a ferramenta `question`;
 o original procurava `.claude.local.md`, nome que o Claude Code não lê (o certo é `CLAUDE.local.md`, conferido em
-code.claude.com/docs/en/memory); no nycode, CLAUDE.local.md e .claude/CLAUDE.md só carregam em projeto aprovado
-(extensão context-imports), e o nycode roda com --no-approve. Instruções
+code.claude.com/docs/en/memory); no Nycode, CLAUDE.local.md e .claude/CLAUDE.md só carregam em projeto aprovado
+(extensão context-imports), e o Nycode roda com --no-approve. Instruções
 globais do harness (instruções e regras embutidas) ficam de fora: são mantidas por outro fluxo. -->
 
 Foco pedido: `$ARGUMENTS`
@@ -30,9 +30,9 @@ Ao ler o arquivo-alvo, identifique também linhas obsoletas, contraditas pelo c�
 Onde vai cada acréscimo:
 - `AGENTS.md` / `CLAUDE.md`: compartilhado (versionado). Se os dois existem, o que já for o principal do repositório;
   não duplique a mesma linha nos dois.
-- `CLAUDE.local.md`: pessoal (confira que está no `.gitignore` antes de sugerir). Avise que o nycode só o carrega em
-  projeto aprovado (o nycode roda com `--no-approve`), igual a `./.claude/CLAUDE.md`, e que no Claude Code um
-  `CLAUDE.local.md` faz o `AGENTS.md` deixar de ser lido; o que o nycode precisa ver vai em `AGENTS.md`/`CLAUDE.md`.
+- `CLAUDE.local.md`: pessoal (confira que está no `.gitignore` antes de sugerir). Avise que o Nycode só o carrega em
+  projeto aprovado (o Nycode roda com `--no-approve`), igual a `./.claude/CLAUDE.md`, e que no Claude Code um
+  `CLAUDE.local.md` faz o `AGENTS.md` deixar de ser lido; o que o Nycode precisa ver vai em `AGENTS.md`/`CLAUDE.md`.
 - O do subdiretório quando a regra só vale ali.
 
 ## 3. Rascunhe

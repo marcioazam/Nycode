@@ -151,7 +151,7 @@ const reply = (text: string) => ({ content: [{ type: "text" as const, text }], d
 const show = (r: Result<Record<string, unknown>>, ok: (r: Record<string, unknown>) => string): string =>
 	r.ok ? ok(r) : r.error;
 
-/** Runs one tool call against the fleet dir; pure of nycode so the tests drive it directly. */
+/** Runs one tool call against the fleet dir; pure of Nycode so the tests drive it directly. */
 export function runTeamTool(dir: string, args: Args): string {
 	const self = selfOf(dir);
 	switch (args.action) {

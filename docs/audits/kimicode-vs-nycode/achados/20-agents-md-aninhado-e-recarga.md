@@ -11,7 +11,7 @@
 2. Watcher em `AGENTS.md` e no catálogo de skills; a mudança chega como lembrete incremental sem mexer no system prompt
    (`packages/agent-core-v2/src/agent/changeNotifier/changeNotifierService.ts:164`, `:203`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `context-imports` injeta só `CLAUDE.md` e `CLAUDE.local.md` aninhados e só em tools de arquivo
 (`packages/coding-agent/src/extensions/context-imports/nested.ts:91`). Mudanças viram patch de seções do system

@@ -17,7 +17,7 @@ afterEach(() => {
 // The source tests exercise the modules with partial fakes, without types.
 const __m1: any = __typed1;
 
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
+// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o Nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-editor-test-"));
 // editor.ts importa ../claude-compat/aliases.ts: replica a vizinhança (ui/ e claude-compat/).
 // history.ts importa a folha (teclas) e os ícones: sem eles a cópia não carrega e nenhum teste deste arquivo roda.
@@ -449,7 +449,7 @@ function _withController(cycle: () => unknown, run: () => void) {
 // `❯` no começo da caixa de entrada (antes só o cursor em bloco), alinhado ao `❯` das mensagens enviadas.
 // Cápsula: antes ` ❯ texto` e continuação em 3 colunas; agora `│ ❯ texto`, continuação em 4, `│` no fim.
 
-// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do nycode (magenta).
+// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do Nycode (magenta).
 
 // O ciano marca onde está o foco; a régua só fica ciano com o composer focado e nenhuma tab focada.
 

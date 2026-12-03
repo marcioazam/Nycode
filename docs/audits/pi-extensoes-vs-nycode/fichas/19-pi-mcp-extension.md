@@ -207,7 +207,7 @@ Resultado do scanner `grego.py`: `2` achados `medium` (`pi-package-manifest` em 
 | Telemetria / auto-update | `0` ocorrencias; sem analytics ou verificacao de versao. | Nenhum |
 | Prompt injection | Primeira linha de `instructions` do servidor remoto entra na secao `mcp_servers` do system prompt sem delimitacao de dado nao confiavel quando `config.description` esta ausente (`src/mcp-servers-prompt.ts:132-136`); `tool.description` e textos retornados em `tools/call` e `resources/read` nao tem cap de tamanho (`src/tool-content.ts:34-102`). Ponto positivo: `mcp_connect` (`src/register-tools.ts:57-89`) retorna apenas erros categorizados fixos e `sampling` e desativado (`src/mcp-client.ts:320`). | Medio: ausencia de cap de bytes na saida de `tools/call` e `resources/read` permite context stuffing e injecao de payload extenso. |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-mcp-extension` v1.16.8 | `nycode` (`SHA 34ac275fc`) | Vantagem |
 |---|---|---|---|

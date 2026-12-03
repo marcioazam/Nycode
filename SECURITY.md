@@ -4,7 +4,7 @@ Nycode is in beta. The boundaries below apply during beta.
 
 ## Reporting a Vulnerability
 
-Report a vulnerability in nycode, or in another package in this repository, privately through GitHub Security Advisories. Open the repository's **Security** tab and select **Report a vulnerability** ([direct link](https://github.com/marcioazam/nycode/security/advisories/new)).
+Report a vulnerability in Nycode, or in another package in this repository, privately through GitHub Security Advisories. Open the repository's **Security** tab and select **Report a vulnerability** ([direct link](https://github.com/marcioazam/Nycode/security/advisories/new)).
 
 Include:
 
@@ -63,7 +63,7 @@ Infrastructure operated by the upstream agent project (including `pi.dev`) is ou
 ## Out Of Scope
 
 - Local code execution or sandboxing behavior (the Nycode coding agent intentionally does not have a sandbox)
-- Behavior of nycode extensions or skills installed by the user
+- Behavior of Nycode extensions or skills installed by the user
 - Risks from working in untrusted repositories
 - Risks from installing untrusted extensions, skills, packages, or tools
 - Issues caused by non trustworthy MITM proxies
@@ -72,7 +72,7 @@ Infrastructure operated by the upstream agent project (including `pi.dev`) is ou
 - Exposed secrets that are third-party/user-controlled credentials
 - Reports requiring the ability to create, modify, delete, or replace files, directories, symlinks, environment variables, shell configuration, or other user-controlled local state on the target machine. This includes `~/.nycode`, `~/.nycode/agent/models.json`, workspace files, `AGENTS.md`, skills, extensions, extension configuration, dotfiles, and files synchronized through NFS, roaming profiles, or dotfile managers, unless the report shows how Nycode itself grants that access.
 - Issues caused by intentionally weakened user configuration.
-- Resource/DOS claims that require trusted local input/config against the nycode coding agent.
+- Resource/DOS claims that require trusted local input/config against the Nycode coding agent.
 - Reports about malicious model output.
 - Anything that needs bypass mode you turned on yourself: the "ask" list is auto-approved there by design; the always-deny list still applies.
 - Flaws in the upstream agent project, a model provider or another third party: report them to their owners.

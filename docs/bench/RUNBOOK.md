@@ -128,7 +128,7 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 Problema: com a chave global, qualquer mudança funcional refaz as 22 tarefas de S4 e S5 (64% do custo da base),
 mesmo quando a PR não muda nada do que essas tarefas exercitam.
 
-- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço nycode gravar `providers.anthropic.baseUrl`
+- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço Nycode gravar `providers.anthropic.baseUrl`
   no `models.json` do estágio (`bench_pi_base_url`; sem a variável, a chave sai). O proxy guarda só corpos, nunca
   cabeçalhos, endereçados pelo SHA-256 do pedido normalizado (diretório da execução, datas, horas, UUIDs e
   `metadata` trocados por marcadores). O pedido pertence à tarefa cujo diretório `bench-<caso>-<8>` ele cita.
@@ -947,7 +947,7 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 
 Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
 
-- Env file do poster e das units: `~/.config/nycode/bench.env` (modo 0600) com `BENCH_REPO=marcioazam/nycode`; `bench-pr.sh`
+- Env file do poster e das units: `~/.config/nycode/bench.env` (modo 0600) com `BENCH_REPO=marcioazam/Nycode`; `bench-pr.sh`
   roda `--arm nycode`, e o `bench-nightly.sh` também.
 - Braço `nycode` (`bench/arms/nycode`): estágio `bench-nycode-<sha12>[-dirty]` com `HOME` descartável e
   `NYCODE_CODING_AGENT_DIR=<estágio>/.nycode/agent`; `npm ci --ignore-scripts` e `npm run build` na raiz do checkout;

@@ -1,4 +1,4 @@
-// Port of the goal-lifecycle patch tests (nycode 1.7.0) to vitest against the embedded source: /goal with a fake
+// Port of the goal-lifecycle patch tests (Nycode 1.7.0) to vitest against the embedded source: /goal with a fake
 // extension API (evaluator retries, failed-turn retry/pause). The original also applied the onda5-goal patch to a
 // copy of the package; the embedded source already contains it, so that step has no counterpart.
 import assert from "node:assert/strict";

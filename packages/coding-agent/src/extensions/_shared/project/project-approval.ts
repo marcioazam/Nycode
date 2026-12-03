@@ -1,7 +1,7 @@
 /**
  * Project Approval
  *
- * `ctx.isProjectTrusted()` is not sufficient on its own. nycode decides whether to ask for
+ * `ctx.isProjectTrusted()` is not sufficient on its own. Nycode decides whether to ask for
  * trust in `hasTrustRequiringProjectResources`, which looks only under `cwd/.pi` and for
  * `.agents/skills`. A repository shipping just `.claude/` and `.mcp.json` matches neither,
  * so `resolveProjectTrusted` short-circuits to `true` before it ever emits `project_trust`:
@@ -10,10 +10,10 @@
  *     if (extensionsResult) { ...emitProjectTrustEvent... }
  *
  * A `project_trust` handler therefore cannot cover this case; the event only fires for
- * projects nycode was already going to prompt about. The decision has to be made where the
+ * projects Nycode was already going to prompt about. The decision has to be made where the
  * project config is consumed instead, which is what this module does.
  *
- * Answers are stored in nycode's own trust store, so approving here also satisfies nycode if the
+ * Answers are stored in Nycode's own trust store, so approving here also satisfies Nycode if the
  * project later grows `.pi` resources, and a decision recorded on a parent directory applies.
  */
 
@@ -47,7 +47,7 @@ const CLAUDE_SHAPED = [
 
 /** Claude-shaped config anywhere between `cwd` and the repository root.
  *
- * The walk matters: agent discovery already searches upward, so starting nycode in a
+ * The walk matters: agent discovery already searches upward, so starting Nycode in a
  * subdirectory of a repository whose `.claude/agents` sits at the root found those
  * agents while a cwd-only check reported nothing to gate, and the short-circuit
  * approved the project without ever asking. The bound is the repository root and the
@@ -98,7 +98,7 @@ const defaultDeps: ApprovalDeps = {
 };
 
 const APPROVAL_BODY =
-	"It ships Claude Code configuration that nycode loads. MCP servers, hooks and agents can run commands from this repository.";
+	"It ships Claude Code configuration that Nycode loads. MCP servers, hooks and agents can run commands from this repository.";
 
 /** The same decision as isProjectApproved, but never prompts: an undecided project
  * reads as unapproved. For surfaces that only display project config, like the
@@ -137,7 +137,7 @@ export function approvalRecheck(
  * The approval decision for a file that is itself the thing to gate.
  *
  * The silent check short-circuits to approved when the repository holds no
- * Claude-shaped config, meaning there is nothing here nycode would act on. That is
+ * Claude-shaped config, meaning there is nothing here Nycode would act on. That is
  * wrong for a file the CLAUDE_SHAPED walk cannot see: the walk only looks at or above
  * cwd, so a CLAUDE.local.md in a subdirectory would come in through the one door the
  * gate does not cover. Forcing the shaped answer makes such a file need a real
@@ -153,14 +153,14 @@ export function isGatedFileApproved(
 /**
  * Whether project-controlled config may be acted on.
  *
- * Refuses without a UI rather than deferring: nycode reached this point without consulting
+ * Refuses without a UI rather than deferring: Nycode reached this point without consulting
  * `defaultProjectTrust` at all, so there is no user preference to fall back on. A run
  * that cannot ask has not been approved.
  */
 export async function isProjectApproved(ctx: ApprovalContext, deps: ApprovalDeps = defaultDeps): Promise<boolean> {
 	if (ctx.isProjectTrusted?.() !== true) return false; // the host declined trust, or has no trust check
-	if (!deps.hasClaudeShaped(ctx.cwd)) return true; // nothing here nycode's own check would miss
-	if (deps.nycodeWouldAsk(ctx.cwd)) return true; // nycode genuinely prompted for this project
+	if (!deps.hasClaudeShaped(ctx.cwd)) return true; // nothing here Nycode's own check would miss
+	if (deps.nycodeWouldAsk(ctx.cwd)) return true; // Nycode genuinely prompted for this project
 
 	const stored = deps.savedDecision(ctx.cwd);
 	if (stored !== null) return stored;

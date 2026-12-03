@@ -11,7 +11,7 @@
 2. Mensagens reais do usuário têm orçamento próprio de 20.000 tokens (2.000 de cabeça, o resto de cauda) fora do resumo
    (`packages/agent-core-v2/src/agent/contextMemory/compactionHandoff.ts:10-11`, `:64`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `compact` (`packages/coding-agent/src/core/compaction/compaction.ts:962`) mantém ~20.000 tokens recentes literais
 (`keepRecentTokens`, `:135`) e anexa listas de arquivos lidos e modificados; pedidos antigos do usuário só sobrevivem no

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { ALIASES, resolveAlias } from "../../../../src/extensions/claude-compat/aliases.ts";
 
-test("alias exato reescreve para o comando do nycode", () => {
+test("alias exato reescreve para o comando do Nycode", () => {
 	assert.deepEqual(resolveAlias("/continue"), { kind: "rewrite", text: "/resume", notice: undefined });
 	assert.deepEqual(resolveAlias("  /config  "), { kind: "rewrite", text: "/settings", notice: undefined });
 	assert.deepEqual(resolveAlias("/exit"), { kind: "rewrite", text: "/quit", notice: undefined });
@@ -63,7 +63,7 @@ test("/fork, /share, /bug, /import e /permissions nunca são aliases (semântica
 		assert.equal(Object.hasOwn(ALIASES, n), false, n);
 });
 
-test("todo destino de alias é comando nativo ou do nycode conhecido", () => {
+test("todo destino de alias é comando nativo ou do Nycode conhecido", () => {
 	const known = new Set([
 		"copy-pick",
 		"settings",

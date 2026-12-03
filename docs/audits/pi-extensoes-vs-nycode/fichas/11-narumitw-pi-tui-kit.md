@@ -13,7 +13,7 @@
 | Tarball / SHA-256 | `narumitw-pi-tui-kit-0.75.0.tgz` / `34c230a97d21ac93ea16b6ddc996b75915c9772f9c013a75c5db43a258d9e0a1` |
 | Commit upstream (`git_head`) | `1a970d7af39f8c719d57d2f9b530a6a9884c2e9e` |
 | Diretório auditado | `~/source/pi-ext-ref/11-narumitw-pi-tui-kit/pkg/package/` |
-| Baseline nycode | Worktree limpa no SHA `34ac275fc` |
+| Baseline Nycode | Worktree limpa no SHA `34ac275fc` |
 | Dependências runtime | `diff` (`^9.0.0`), `grok-mermaid` (`0.2.3`), `highlight.js` (`11.12.0`) (`package/package.json:131-135`) |
 | Scripts de lifecycle npm | `prepack: "npm run build"` (`package/package.json:112`); sem `preinstall`/`install`/`postinstall`/`prepare` |
 
@@ -198,11 +198,11 @@ Padroniza a pausa limpa de um TUI pai para abrir uma tela filha dedicada sem per
 
 Classificação de segurança: **limpo / baixo risco** (excelente postura defensiva contra injeção de terminal e controles Bidi).
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 Grande parte da fundação que `@narumitw/pi-tui-kit` constrói sobre `@earendil-works/pi-tui` já tem equivalente maduro no `packages/tui` e nas extensões UI embutidas do nycode:
 
-| Capacidade | `@narumitw/pi-tui-kit` (`v0.75.0`) | nycode (`34ac275fc`) |
+| Capacidade | `@narumitw/pi-tui-kit` (`v0.75.0`) | Nycode (`34ac275fc`) |
 | --- | --- | --- |
 | Primitivas TUI (`ScrollView`, `MouseRegion`, `SelectList`, `SettingsList`, `renderFakeCursor`, `getOsc8LinkAtColumn`, `TuiAltScreen`) | Consome de `@earendil-works/pi-tui` | Já nativos em `packages/tui/src/index.ts:40-207` e `packages/tui/src/tui.ts:28-220` |
 | Busca no texto renderizado | `DocumentSearchController` em `dist/components/document-search.js:27-777` | `packages/tui/src/alt-screen-search.ts:1-327` (corpus indexado por runs ASCII/grafema) |
@@ -212,7 +212,7 @@ Grande parte da fundação que `@narumitw/pi-tui-kit` constrói sobre `@earendil
 | Overlay "folha" reutilizável | `defineMenu` / `runMenu` (`dist/runtime.js:5-491`) | `packages/coding-agent/src/extensions/folha/sheet.ts:1-183` (`Sheet`, `rule`, `teclas`, `bar`) |
 | Sanitização de terminal / a11y | `terminal-text.js` / `terminal-document.js` (VT truncado + Bidi) | `packages/coding-agent/src/extensions/ui/a11y.ts:20-27` (`sanitizarExibicao` + `NO_COLOR` + `movimento()`) |
 | **Input de segredo mascarado** | `MaskedInput` / `runSecretInput` (`dist/secret-input.js:7-488`, recusa RPC plaintext, zera buffers) | **Ausente** como primitiva dedicada |
-| **Diagramas Mermaid no terminal** | `createMermaidMarkdownTransformer` (`dist/components/mermaid.js:7-128`, lazy `grok-mermaid`) | **Ausente** (nycode tem `renderLatex` em `packages/tui/src/latex.ts`, mas não Mermaid) |
+| **Diagramas Mermaid no terminal** | `createMermaidMarkdownTransformer` (`dist/components/mermaid.js:7-128`, lazy `grok-mermaid`) | **Ausente** (Nycode tem `renderLatex` em `packages/tui/src/latex.ts`, mas não Mermaid) |
 | **Janela flutuante movel/redimensionável** | `FloatingFrame` (`dist/floating-frame.js:2-303`) | **Ausente** (overlays em `packages/tui/src/tui.ts:267-337` são estáticos) |
 | **Clique passivo em widgets sem roubar seleção** | `EditorStatusWidget` (`dist/editor-status-widget.js:101-122`) | Parcial (`sticky-prompt/index.ts:48` esconde durante seleção; não há padrão reutilizável de clique passivo em widgets colapsáveis) |
 | **Roteamento de mouse em frames recortados** | `renderBoundedFrameLayout` + `createFramedSettingsMouseRouter` (`dist/bounded-frame.js`, `dist/framed-settings-mouse.js`) | **Ausente** como utilitário reutilizável |
@@ -222,4 +222,4 @@ Grande parte da fundação que `@narumitw/pi-tui-kit` constrói sobre `@earendil
 - **Ação**: `ADOTAR ideia (clean-room)`
 - **Classe**: `B`
 
-**Justificativa**: `@narumitw/pi-tui-kit` tem engenharia TUI de referência, zero sinais de risco de segurança e excelente disciplina de ciclo de vida, mas não faz sentido importá-lo como dependência externa no nycode porque acopla a `@earendil-works/pi-tui` e sobrepõe ~70% de componentes que o nycode já cobre bem ou melhor (`code-blocks`, `ui-visual/diff`, `ui/diff`, `_shared/ui/question-nav`, `folha/sheet`, `alt-screen-search`). As ideias específicas que merecem adoção clean-room em `packages/tui` / `_shared/ui` são: (1) `MaskedInput` com `CURSOR_MARKER`/`renderFakeCursor`, zero fallback plaintext em RPC e limpeza de memória; (2) padrão de clique passivo em widgets colapsáveis preservando seleção nativa e links OSC 8; (3) renderização lazy de blocos `mermaid` com fallback por largura/avisos; e (4) mapeamento explícito `contentRows` para mouse em frames recortados (`renderBoundedFrameLayout`) e `FloatingFrame` quando overlays móveis forem necessários.
+**Justificativa**: `@narumitw/pi-tui-kit` tem engenharia TUI de referência, zero sinais de risco de segurança e excelente disciplina de ciclo de vida, mas não faz sentido importá-lo como dependência externa no Nycode porque acopla a `@earendil-works/pi-tui` e sobrepõe ~70% de componentes que o Nycode já cobre bem ou melhor (`code-blocks`, `ui-visual/diff`, `ui/diff`, `_shared/ui/question-nav`, `folha/sheet`, `alt-screen-search`). As ideias específicas que merecem adoção clean-room em `packages/tui` / `_shared/ui` são: (1) `MaskedInput` com `CURSOR_MARKER`/`renderFakeCursor`, zero fallback plaintext em RPC e limpeza de memória; (2) padrão de clique passivo em widgets colapsáveis preservando seleção nativa e links OSC 8; (3) renderização lazy de blocos `mermaid` com fallback por largura/avisos; e (4) mapeamento explícito `contentRows` para mouse em frames recortados (`renderBoundedFrameLayout`) e `FloatingFrame` quando overlays móveis forem necessários.

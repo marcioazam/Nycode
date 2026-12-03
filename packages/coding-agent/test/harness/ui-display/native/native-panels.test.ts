@@ -1,4 +1,4 @@
-// Native SGR mouse and keyboard acceptance of the Status / Agentes / Plan tabs in the built nycode CLI (tmux, fullscreen):
+// Native SGR mouse and keyboard acceptance of the Status / Agentes / Plan tabs in the built Nycode CLI (tmux, fullscreen):
 // clicks on tab names, wheel scroll of the focused Plan body, PageUp/PageDown ownership, focus return to the editor, the tab
 // focus keys, the fleet stop marker. The fixture is native-entry.ts (real status-line, fleet UI and PlanSection).
 import assert from "node:assert/strict";

@@ -17,7 +17,7 @@ afterEach(() => {
 // The source tests exercise the modules with partial fakes, without types.
 const __m1: any = __typed1;
 
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
+// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o Nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-editor-test-"));
 // editor.ts importa ../claude-compat/aliases.ts: replica a vizinhança (ui/ e claude-compat/).
 // history.ts importa a folha (teclas) e os ícones: sem eles a cópia não carrega e nenhum teste deste arquivo roda.
@@ -258,7 +258,7 @@ test("Ctrl+L redesenha quando não é o seletor de modelo; com a tecla nativa, p
 	assert.deepEqual(renders, [true]); // não redesenhou
 });
 
-test("Ctrl+T vira ctrl+shift+t (atalho do nycode) quando o raciocínio não usa Ctrl+T", () => {
+test("Ctrl+T vira ctrl+shift+t (atalho do Nycode) quando o raciocínio não usa Ctrl+T", () => {
 	const { e } = compatEditor();
 	const got: string[] = [];
 	e.onExtensionShortcut = (d: string) => {
@@ -290,7 +290,7 @@ test("Ctrl+C com agente ocupado interrompe e não toca no rascunho; ocioso segue
 	assert.deepEqual(idle.aborted, []);
 });
 
-test("fábrica liga abort, notify e hasCommand ao contexto atual e ao nycode", () => {
+test("fábrica liga abort, notify e hasCommand ao contexto atual e ao Nycode", () => {
 	const calls: string[] = [];
 	const handlers: Record<string, any> = {};
 	let factory: any;
@@ -404,8 +404,8 @@ test("prompt: ❯ antes do texto na 1ª linha; as demais linhas ficam alinhadas 
 	assert.ok(duas.every((l: string) => [...l].length <= 40));
 });
 
-// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do nycode (magenta).
-test("borda: ciano do ui.cyan; com ! usa a cor que o nycode atribuiu", () => {
+// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do Nycode (magenta).
+test("borda: ciano do ui.cyan; com ! usa a cor que o Nycode atribuiu", () => {
 	const e = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined, {
 		cyan: (s: string) => `<c>${s}</c>`,
 	});
@@ -416,7 +416,7 @@ test("borda: ciano do ui.cyan; com ! usa a cor que o nycode atribuiu", () => {
 	assert.equal(e.borderColor("─"), "<nycode>─</nycode>");
 	const sem = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined);
 	sem.borderColor = (s: string) => `<nycode>${s}</nycode>`;
-	assert.equal(sem.borderColor("─"), "<nycode>─</nycode>"); // sem ui.cyan: comportamento do nycode
+	assert.equal(sem.borderColor("─"), "<nycode>─</nycode>"); // sem ui.cyan: comportamento do Nycode
 });
 
 // O ciano marca onde está o foco; a régua só fica ciano com o composer focado e nenhuma tab focada.

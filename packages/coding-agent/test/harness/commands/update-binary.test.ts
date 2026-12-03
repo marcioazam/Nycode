@@ -41,7 +41,7 @@ describe("nycode update on a standalone binary", () => {
 		expect(await handlePackageCommand(["update", "--self"])).toBe(true);
 
 		const stderr = errorSpy.mock.calls.map(([message]) => String(message)).join("\n");
-		expect(stderr).toContain("Download from: https://github.com/marcioazam/nycode/releases/latest");
+		expect(stderr).toContain("Download from: https://github.com/marcioazam/Nycode/releases/latest");
 		expect(process.exitCode).toBe(1);
 	});
 });

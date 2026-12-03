@@ -1,4 +1,4 @@
-// Port of the plan-state patch tests (nycode 1.7.0, docs/sync-observabilidade.md D1 to D7 and the nycode:plan-state channel) to vitest.
+// Port of the plan-state patch tests (Nycode 1.7.0, docs/sync-observabilidade.md D1 to D7 and the nycode:plan-state channel) to vitest.
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { buildSessionProjection, type SessionEntry } from "../../../../src/core/session-manager.ts";
@@ -21,7 +21,7 @@ const STATE = "nycode:plan-state";
 const say = (text: string) => ({ role: "assistant", content: [{ type: "text", text }] });
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").replace(/\s+/g, " ");
 
-/** Uma instância da extensão com nycode falso; `branch` é o que o gerenciador de sessão devolve (muda entre eventos). */
+/** Uma instância da extensão com Nycode falso; `branch` é o que o gerenciador de sessão devolve (muda entre eventos). */
 function boot(branch: Loose[] = []) {
 	const fake = fakeNycode();
 	const { nycode, handlers: on, bus, cmds, tools, shortcuts, entries, emitted } = fake;

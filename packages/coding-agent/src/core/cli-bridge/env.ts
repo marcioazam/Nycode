@@ -1,5 +1,5 @@
 // The environment a child CLI or MCP server inherits (audit finding 20): without the parent session's markers, without
-// the variables that point it at the parent's storage (so it cannot write into nycode's or Claude's state), and without
+// the variables that point it at the parent's storage (so it cannot write into Nycode's or Claude's state), and without
 // credential-looking variables. What the child's own config passes explicitly is added back by the caller.
 import { withoutSecretEnv } from "../../utils/shell.ts";
 

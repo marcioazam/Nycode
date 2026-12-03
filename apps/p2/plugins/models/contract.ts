@@ -30,7 +30,7 @@ export const EnabledModelsSchema = arr(str({ minLength: 1, maxLength: 300 }), { 
 
 /** Provider models for the picker and the default for new sessions (owner only). */
 export const Models = remote("p2.models", {
-	/** 2: `enabledModels`, `scopedModels` and `setEnabledModels` (nycode's model scope for cycling). */
+	/** 2: `enabledModels`, `scopedModels` and `setEnabledModels` (Nycode's model scope for cycling). */
 	version: 2,
 	params: {},
 	hostAddress: serverHost,

@@ -6,7 +6,7 @@
 - **Tamanho:** `M`
 - **Extensoes de origem:** `pi-goal-x` v0.35.4 (`MIT`, [Ficha 30](../fichas/30-pi-goal-x.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 O `/goal` nativo do `nycode` (`packages/coding-agent/src/extensions/goal/index.ts:1-722`, `session.ts:1-114` e `packages/coding-agent/src/extensions/_shared/goal/goal-evaluator.ts:1-414`) ja e enxuto (~1.300 LOC) e integrado a governanca de hooks (`disableAllHooks`/`allowManagedHooksOnly` em `goal/session.ts:104-114`). Entretanto, cinco pontos fragilizam execucoes autonomas longas:
 

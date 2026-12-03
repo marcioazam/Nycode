@@ -62,7 +62,7 @@ unidas por um script de shell que reaplica patches a cada início.
 | ralph-loop, pr-review-toolkit | claude-plugins-official `893173f` | patch de 26 linhas no primeiro | Laço e revisão de PR |
 | claude-red | git `a8de813` | — | Opcional |
 
-## 4. Contagens do destino (`marcioazam/nycode@fb05db936`)
+## 4. Contagens do destino (`marcioazam/Nycode@fb05db936`)
 
 | Área | Valor |
 |---|---|

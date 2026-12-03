@@ -29,7 +29,7 @@ const expanded = expandCustomCommandTemplate({
 });
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/extensions/commands/expand.ts:165-216`, `packages/coding-agent/src/core/skills.ts:173-275`, `packages/coding-agent/src/extensions/skills-compat/plugin-skills.ts:58-76` e `packages/coding-agent/src/extensions/_shared/settings/plugins.ts:243-253,471-484`.
 - Em `expand.ts:182-210`, `expandCommand` chama `substituteArgsDetailed(parsed.body, ...)` e `substituteVars(...)` primeiro e so passa o resultado combinado para `expandDynamicContent(withVars, ...)`: qualquer ocorrencia de crase com exclamacao em `$ARGUMENTS` acaba capturada por `expandDynamicContent`. Note-se que o mecanismo local `runner.exec` + `disableSkillShellExecution` (`expand.ts:110-131`) do `nycode` e melhor do que o handoff para `Bash` do ZCode (`rejeitados.md`), portanto muda-se apenas a *ordem* de expansao.
@@ -60,7 +60,7 @@ const expanded = expandCustomCommandTemplate({
 
 - Referencia ZCode sob **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao propria no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/extensions/commands/expand.ts:181-215`: executar `expandDynamicContent` antes de `substituteArgsDetailed` (ou extrair spans `!` do template cru, expandir o template restante com args e re-injetar saidas dos spans sem re-varrer `$ARGUMENTS`).
 - `packages/coding-agent/src/core/skills.ts:173-275`: adicionar parametro `{ depth: number, visited: Set<string> }` com `MAX_DEPTH = 8` e checagem `realpathSync` em links de diretorio.

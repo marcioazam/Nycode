@@ -95,7 +95,7 @@ const Live = defineTypedState("p2.conversation.stats", {
 /**
  * The message text with its files in place, marked as Codex marks local images: each `attachment:` reference becomes
  * `<image name=[Image #N] path="…">`, the image itself (when the conversation's model accepts images, fitted to its
- * limits as nycode fits them), then `</image>`; a file of another type becomes `<file name=[File #N] path="…" />`. The
+ * limits as Nycode fits them), then `</image>`; a file of another type becomes `<file name=[File #N] path="…" />`. The
  * path is the file's copy where the conversation's tools run; a later reference to the same file is its name alone.
  * What fitting changed, or why an image is not shown, goes inside its tag. Files the text does not reference (clients
  * without references) follow the text. With a cap, the newest (last) images are inlined; the others are only marked.

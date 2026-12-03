@@ -92,8 +92,8 @@ function controlador(bypass: boolean, result: { ok: boolean } = { ok: true }, mo
 	return { c, selects };
 }
 
-const MSG_ON = "Bypass ligado: o nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga";
-const MSG_OFF = "Bypass desligado: o nycode volta a perguntar";
+const MSG_ON = "Bypass ligado: o Nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga";
+const MSG_OFF = "Bypass desligado: o Nycode volta a perguntar";
 const WARN = `${process.env.NYCODE_ASCII_ICONS || ["dumb", "linux"].includes(process.env.TERM ?? "") ? "!" : "▲"} bypass ligado`; // onda 12, D4: sem emoji
 
 test("registro: comando bypass, Ctrl+Shift+B, session_start e canal do plan mode", () => {

@@ -207,7 +207,7 @@ const OpenAICompletionsCompatProperties = {
 	supportsFinishReason: opt(
 		bool({
 			description:
-				"Whether streamed responses include finish_reason. When false, nycode infers stop or toolUse when the stream ends.",
+				"Whether streamed responses include finish_reason. When false, Nycode infers stop or toolUse when the stream ends.",
 			default: true,
 		}),
 	),

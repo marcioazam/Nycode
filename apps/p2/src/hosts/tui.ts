@@ -64,7 +64,7 @@ try {
 	requireTuiNode();
 	let options = parseTuiArgs(process.argv.slice(2));
 	const config = readConfig();
-	// The visitor's own nycode keybindings/settings/themes and p2 prefs, read here and sent to the worker as data.
+	// The visitor's own Nycode keybindings/settings/themes and p2 prefs, read here and sent to the worker as data.
 	const sources = localPreferenceSources({ theme: options.theme, noThemes: options.noThemes });
 	const current = loadLocalPreferences(sources);
 	const radius = options.radius && (await connectRadius(options.radius.server, stopped.signal));

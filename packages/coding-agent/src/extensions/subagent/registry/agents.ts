@@ -9,7 +9,7 @@ import { CONFIG_DIR_NAME, getBuiltinAgentsDir } from "../../../config.ts";
 import { builtinResourceDir, resolveResourcesMarker } from "../../../core/builtin-resources.ts";
 import { stripFrontmatter } from "../../../utils/frontmatter.ts";
 // The same mapping a command's `allowed-tools` gets: an agent's `tools:` is the same
-// Claude field, and `--tools` is an exact-name allowlist, so a name nycode has no tool for
+// Claude field, and `--tools` is an exact-name allowlist, so a name Nycode has no tool for
 // is not merely ignored, it narrows the child's registry.
 import { coerceGrantItems, parseToolGrants } from "../../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../../_shared/commands/frontmatter.ts";
@@ -35,7 +35,7 @@ import { errorMessage } from "../../_shared/util/values.ts";
 function parseToolsField(raw: unknown, granting: boolean): string[] | undefined | null {
 	if (raw === undefined) return undefined;
 	// Shares the command parser's splitting, so a comma inside an argument scope stays
-	// inside it here too: split naively, `Bash(mv, write, cp)` grants the child nycode's real `write`.
+	// inside it here too: split naively, `Bash(mv, write, cp)` grants the child Nycode's real `write`.
 	if (raw !== null && !Array.isArray(raw) && typeof raw !== "string") return null;
 	if (Array.isArray(raw) && raw.some((item) => typeof item !== "string")) return null;
 	const items = coerceGrantItems(raw);
@@ -48,7 +48,7 @@ function parseToolsField(raw: unknown, granting: boolean): string[] | undefined 
 
 /** Discovery runs on every roster build and every subagent call, and a rejected file
  * is rejected again each time. Each distinct warning is printed once per process so
- * it informs without flooding the terminal. The set lives in a shared slot because nycode
+ * it informs without flooding the terminal. The set lives in a shared slot because Nycode
  * loads a fresh module instance for every session and /reload. */
 const warnedSlot = sharedSlot<Set<string>>("subagent.agent-warnings");
 function warnOnce(message: string): void {
@@ -63,7 +63,7 @@ function warnOnce(message: string): void {
 }
 
 /**
- * Claude Code model aliases name Anthropic tiers. nycode's resolver would partial-match
+ * Claude Code model aliases name Anthropic tiers. Nycode's resolver would partial-match
  * one against an authenticated Anthropic provider, but for every other setup the
  * child exits at boot on an unresolvable --model. Running on the session model
  * (Claude's `inherit`) is the degradation that works everywhere; users who want a
@@ -97,7 +97,7 @@ export function resolveModelAlias(
 	return findModel(alias, available)?.id;
 }
 
-/** nycode's extended thinking levels; Claude's effort values are a subset, so they map 1:1. */
+/** Nycode's extended thinking levels; Claude's effort values are a subset, so they map 1:1. */
 const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
 function parseEffortField(raw: unknown): string | undefined {
@@ -130,7 +130,7 @@ function parseSkillsField(raw: unknown): string[] | undefined {
 }
 
 /** Inline the named skills into an agent's prompt. Claude preloads a subagent's
- * `skills` at startup rather than letting it discover them, and a child nycode process
+ * `skills` at startup rather than letting it discover them, and a child Nycode process
  * does not inherit the parent's skill discovery, so the bodies travel in the prompt.
  * A name that resolves to nothing is reported rather than dropped: a silently missing
  * instruction is worse than a visible gap. */
@@ -193,7 +193,7 @@ function readSkillBody(name: string, skillDirs: string[]): string | undefined {
 	return undefined;
 }
 
-/** permissionMode has no nycode equivalent; 'plan' means a research agent, so translate
+/** permissionMode has no Nycode equivalent; 'plan' means a research agent, so translate
  * the intent into a read-only toolset unless the file pins tools itself. */
 const READ_ONLY_TOOLS = ["read", "grep", "find", "ls"];
 
@@ -214,7 +214,7 @@ function agentName(frontmatter: Record<string, unknown>, filePath: string, plugi
 	return declared;
 }
 
-/** The text after a frontmatter block nycode's parser rejected, so stripFrontmatter throws too. */
+/** The text after a frontmatter block Nycode's parser rejected, so stripFrontmatter throws too. */
 function bodyAfterFrontmatter(content: string): string {
 	return content.slice(content.indexOf("\n---", 3) + 4).trim();
 }
@@ -339,12 +339,12 @@ function parseIsolationField(raw: unknown): "worktree" | undefined | null {
 
 /** Claude's MCP tool entries in agent `tools`/`disallowedTools`:
  * - `mcp__*` covers every MCP tool from any server;
- * - exact tool names (`mcp__<server>__<tool>`) translate to nycode's sanitized/hashed
+ * - exact tool names (`mcp__<server>__<tool>`) translate to Nycode's sanitized/hashed
  *   registered name (literal case-insensitive match first so collision-hashed tools stay
  *   distinct, then dash-folded fallback);
  * - server-wide entries (`mcp__<server>` or `mcp__<server>__*`) cover every tool of that server.
  * Matching folds case and dashes like hook matchers do. An entry that matches nothing is
- * kept verbatim (harmless to nycode's exact-name filter), so a server that failed to
+ * kept verbatim (harmless to Nycode's exact-name filter), so a server that failed to
  * connect is not silently dropped from a deny list. */
 export function expandMcpToolPatterns(
 	entries: string[],
@@ -405,7 +405,7 @@ function parseMaxTurns(raw: unknown): number | undefined {
 const PERMISSION_MODES: readonly string[] = ["default", "dontAsk", "plan"];
 const PERMISSION_RULE_LISTS = ["allow", "ask", "deny"] as const;
 
-/** nycode's `permissions:` frontmatter: rule lists and a mode for this agent's child (env NYCODE_AGENT_PERMISSIONS).
+/** Nycode's `permissions:` frontmatter: rule lists and a mode for this agent's child (env NYCODE_AGENT_PERMISSIONS).
  * Absent or empty is undefined; a malformed value is null so the caller rejects the definition. */
 function parsePermissionsField(raw: unknown): AgentPermissions | undefined | null {
 	if (raw === undefined) return undefined;
@@ -453,9 +453,9 @@ export interface AgentConfig {
 	memory?: AgentMemoryScope;
 	/** Cap on the child's agentic turns, enforced by killing at the turn boundary. */
 	maxTurns?: number;
-	/** nycode's `summarizeOnMaxTurns: true`: one extra tool-less turn at the cap writes a summary. */
+	/** Nycode's `summarizeOnMaxTurns: true`: one extra tool-less turn at the cap writes a summary. */
 	summarizeOnMaxTurns?: true;
-	/** nycode's `permissions:` for the child: `mode` only narrows and never grants bypass; the rule lists carry the trust of the agent file's origin (settings-like). Ignored for plugin agents. */
+	/** Nycode's `permissions:` for the child: `mode` only narrows and never grants bypass; the rule lists carry the trust of the agent file's origin (settings-like). Ignored for plugin agents. */
 	permissions?: AgentPermissions;
 	/** Claude's `isolation: worktree`: run the child in a temporary git worktree. */
 	isolation?: "worktree";

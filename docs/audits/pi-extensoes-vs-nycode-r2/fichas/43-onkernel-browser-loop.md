@@ -98,7 +98,7 @@ Intercepta e reescreve corpos JSON e streams SSE em voo para emular os toolsets 
 - `package/package.json:L5` e `package/README.md:L575-L577` declaram `MIT`, **mas nenhum arquivo `LICENSE` físico existe no tarball** (`package/package.json:L41-L48` omite `LICENSE` em `"files"`).
 - A ausência de texto integral da licença no pacote distribuído reduz a higiene jurídica para reuso direto; somado ao lock-in comercial OnKernel, inviabiliza adoção.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@onkernel/browser-loop@0.12.1` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

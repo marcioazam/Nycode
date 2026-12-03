@@ -49,15 +49,15 @@ Wrapper multi-provedor de geração e edição de imagens raster via APIs extern
 
 - **Licença**: Apache-2.0 (`package/LICENSE:1-201`). Permissiva, sem bloqueio jurídico.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-- **Escopo de produto (`docs/PRD.md:17-44`)**: o nycode é um agente de código no terminal focado em custo x benefício em engenharia de software (benchmarks de 42 tarefas, 12 difíceis e Terminal-Bench 2.0), definindo explicitamente **"Peças de gosto pessoal ou de serviço específico dentro do produto"** como **fora de escopo**.
+- **Escopo de produto (`docs/PRD.md:17-44`)**: o Nycode é um agente de código no terminal focado em custo x benefício em engenharia de software (benchmarks de 42 tarefas, 12 difíceis e Terminal-Bench 2.0), definindo explicitamente **"Peças de gosto pessoal ou de serviço específico dentro do produto"** como **fora de escopo**.
 - **Leitura e inspeção de imagens (o que É núcleo para agentes de código) — já coberto em `origin/main`**:
   - `packages/coding-agent/src/core/tools/read.ts:68-73` + `packages/coding-agent/src/utils/mime.ts:1-116` (detecção de MIME por magic bytes), `packages/coding-agent/src/utils/image-process.ts:1-119`, `packages/coding-agent/src/utils/image-resize.ts:1-124` e `packages/coding-agent/src/utils/clipboard-image.ts:1-240`.
-- **Geração de bitmaps via SaaS externos**: envolve 5 provedores pagos separados (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `DASHSCOPE_API_KEY`, `OPENROUTER_API_KEY`, `ARK_API_KEY`), custa `1.966` tokens de superfície e zero ganho nos benchmarks de código. Usuários que precisem gerar imagens podem acoplar um servidor MCP ou extensão pessoal em `~/.nycode/agent` sem inflar o binário nem o contexto padrão do nycode.
+- **Geração de bitmaps via SaaS externos**: envolve 5 provedores pagos separados (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `DASHSCOPE_API_KEY`, `OPENROUTER_API_KEY`, `ARK_API_KEY`), custa `1.966` tokens de superfície e zero ganho nos benchmarks de código. Usuários que precisem gerar imagens podem acoplar um servidor MCP ou extensão pessoal em `~/.nycode/agent` sem inflar o binário nem o contexto padrão do Nycode.
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito**: **REJEITAR** — apesar da engenharia de segurança exemplar no wrapper, trata-se de um integrador de 5 SaaS pagos de geração de imagens raster fora do escopo do nycode (`docs/PRD.md:39-44`), com custo de `1.966` tokens, catálogo volátil de modelos e dependência externa `@amaster.ai/pi-shared`; a leitura/processamento de imagens já é nativa em `read.ts` + `utils/image-*.ts`.
+- **Veredito**: **REJEITAR** — apesar da engenharia de segurança exemplar no wrapper, trata-se de um integrador de 5 SaaS pagos de geração de imagens raster fora do escopo do Nycode (`docs/PRD.md:39-44`), com custo de `1.966` tokens, catálogo volátil de modelos e dependência externa `@amaster.ai/pi-shared`; a leitura/processamento de imagens já é nativa em `read.ts` + `utils/image-*.ts`.
 - **Ação**: `REJEITAR`
 - **Classe**: `Classe C`

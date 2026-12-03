@@ -2,7 +2,7 @@
 
 Crates de sandbox OS, `execpolicy`, `network-proxy`, `secrets`, `guardian-*`. Total nesta partição: **566** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/bwrap/BUILD.bazel` | `codex-rs/bwrap` | codigo | 72 | `sem equivalente` |
 | `codex-rs/bwrap/build.rs` | `codex-rs/bwrap` | codigo | 106 | `sem equivalente` |

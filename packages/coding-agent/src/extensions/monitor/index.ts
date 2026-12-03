@@ -79,7 +79,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 		const rec = reg.add({ name: `monitor: ${description}`, command, cwd, repeatable: false });
 		rec.logPath = join(runsDir(), `${rec.id}.log`);
 		const log = createWriteStream(rec.logPath, { mode: 0o600 });
-		log.on("error", () => {}); // a full disk must not take nycode down from a stream event
+		log.on("error", () => {}); // a full disk must not take Nycode down from a stream event
 		const name = label(rec.id, description);
 		let endReason: string | undefined;
 		const stop = (reason: string): void => {

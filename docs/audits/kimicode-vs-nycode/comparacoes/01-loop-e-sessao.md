@@ -1,7 +1,7 @@
-# 01. Loop e sessão: Kimi Code x nycode
+# 01. Loop e sessão: Kimi Code x Nycode
 
 Escopo: o ciclo turno → passo → chamadas de ferramenta, filas de entrada (steer, follow-up, lembretes), interrupção e
-proteção contra repetição. Caminhos do Kimi relativos a `~/source/kimi-code-ref`; do nycode, à raiz do repo.
+proteção contra repetição. Caminhos do Kimi relativos a `~/source/kimi-code-ref`; do Nycode, à raiz do repo.
 
 ## Kimi Code
 
@@ -29,7 +29,7 @@ proteção contra repetição. Caminhos do Kimi relativos a `~/source/kimi-code-
    (`packages/agent-core-v2/src/agent/contextMemory/toolResultRender.ts:35`) e vigia de 10 min para turno silencioso
    (`armTurnWatch`, `packages/agent-core-v2/src/agent/loop/turnProjection.ts:778`).
 
-## nycode
+## Nycode
 
 1. `agentLoop` (`packages/agent/src/agent-loop.ts:80`) e a classe `Agent` (`packages/agent/src/agent.ts:194`) rodam o
    ciclo; `AgentSession` (`packages/coding-agent/src/core/agent-session.ts`) adiciona sessão, compactação e extensões.
@@ -50,10 +50,10 @@ proteção contra repetição. Caminhos do Kimi relativos a `~/source/kimi-code-
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Repetição | lembretes escalonados e parada em >12 | lembretes a partir de 3, máx. 3, sem parada | Kimi: a parada corta laço infinito caro; o nycode só avisa |
-| Argumentos inválidos | tentativa descartada, retry com aviso efêmero | erro vira resultado persistido | Kimi em tokens (o erro não fica no prefixo); o nycode é mais simples e auditável |
+| Repetição | lembretes escalonados e parada em >12 | lembretes a partir de 3, máx. 3, sem parada | Kimi: a parada corta laço infinito caro; o Nycode só avisa |
+| Argumentos inválidos | tentativa descartada, retry com aviso efêmero | erro vira resultado persistido | Kimi em tokens (o erro não fica no prefixo); o Nycode é mais simples e auditável |
 | Escalonamento | álgebra de acessos por caminho | modo por ferramenta + fila por arquivo | Kimi em paralelismo seguro de leituras e escritas disjuntas |
 | Segundo plano | desanexar em execução | só antes de iniciar | Kimi: o usuário salva um comando longo sem matá-lo |
 | Caixas de entrada | `normal`, `notify`, `remind` | `steer`, `followUp` | Kimi: lembretes não acordam o loop nem viram turno |
@@ -83,12 +83,12 @@ proteção contra repetição. Caminhos do Kimi relativos a `~/source/kimi-code-
    parte o codex achado 09 (execução híbrida com RwLock); fica como reforço desse achado, não novo.
 5. **KA5. Desanexar ferramenta em execução** (B): mover um `bash` em curso para segundo plano. Custo: M-G
    (`bash.ts`, `extensions/run`). Novo.
-6. **KA6. Caixa `remind`** (C): o nycode injeta lembretes por extensão (`<system-reminder>` via `context`), já cobre o
+6. **KA6. Caixa `remind`** (C): o Nycode injeta lembretes por extensão (`<system-reminder>` via `context`), já cobre o
    caso sem um terceiro canal no loop.
 7. **KA7. `Wall time` e vigia de turno silencioso** (B): mostrar duração de tools lentas ao modelo; vigia de 10 min.
    Custo: P. Novo.
 
 ## Veredito
 
-O loop do nycode é equivalente e mais simples; os ganhos reais do Kimi são a parada por repetição, o retry efêmero
+O loop do Nycode é equivalente e mais simples; os ganhos reais do Kimi são a parada por repetição, o retry efêmero
 de argumentos inválidos e o texto de interrupção, todos classe B.

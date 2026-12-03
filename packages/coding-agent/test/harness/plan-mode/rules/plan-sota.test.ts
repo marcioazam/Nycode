@@ -1,4 +1,4 @@
-// Port of the plan-sota patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-sota patch test (Nycode 1.7.0) to vitest against the embedded source.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -30,7 +30,7 @@ export function evaluateRapidRefill(tracking: CompactLoopTracking | undefined): 
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/agent-session.ts:3232-3260,3294-3328` e `packages/coding-agent/src/core/compaction/compaction.ts:267-270`.
 - `nycode` ja possui trava de **1 tentativa** para recuperacao de overflow (`this._overflowRecoveryAttempted` em `agent-session.ts:3232-3256`) e evita repetir imediatamente usando `usageMsg.timestamp <= compactionEntry.timestamp` (`agent-session.ts:3283-3288`).
@@ -60,7 +60,7 @@ export function evaluateRapidRefill(tracking: CompactLoopTracking | undefined): 
 
 - Ideia e constantes de `~/source/zcode-ref/apps/zcode-cli/packages/core/src/runtime/methods/turn-loop-state.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/agent-session.ts`: adicionar `_consecutiveAutoCompactFailures` e `_rapidRefillCount` / `_toolTurnsSinceCompact` zerados quando `toolTurns >= 3`, em `/compact` manual bem-sucedido ou troca de ramo.
 - Em `_runAutoCompaction("threshold", ...)`: checar os contadores antes de chamar `_runDefaultCompaction` e emitir aviso via `_emitSessionCompactFailed`.

@@ -105,7 +105,7 @@ export function offerRemoteQuestion(
 		if (deliver) deliver(value);
 		else early = { value };
 	};
-	// nycode aborts the turn before a session replacement invalidates ctx, so this is
+	// Nycode aborts the turn before a session replacement invalidates ctx, so this is
 	// also the session-replacement path; ctx is never read after emission.
 	const abort = (): void => settle(null);
 	signal?.addEventListener("abort", abort, { once: true });

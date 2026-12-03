@@ -41,7 +41,7 @@ private consumeStdoutText(text: string): void {
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - `packages/coding-agent/src/modes/rpc/jsonl.ts:29-41`: concatena `buffer += chunk` e busca `"\n"` no buffer completo.
 - `packages/coding-agent/src/modes/rpc/rpc-mode.ts:376-465` e `core/agent-session.ts:2260-2319,2659-2669`: `abort()` nao cancela `_preparePrompt` em andamento (o retorno apos `await _runInputHandlers` ou `checkAuth` nao verifica aborto), e `shutdown` nao tem prazo maximo de `dispose`.
@@ -76,7 +76,7 @@ private consumeStdoutText(text: string): void {
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Correcoes independentes no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/modes/rpc/jsonl.ts:21-49`: buffer em `string[]` com scan linear por chunk.
 - `packages/coding-agent/src/core/agent-session.ts:2260-2320,2659-2669`: rastrear `_preflightAbortController` na sessao e aborta-lo em `abort()`.

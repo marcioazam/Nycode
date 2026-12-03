@@ -2,7 +2,7 @@
 
 Raiz `tests` (outro), 36 arquivos, 4744 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `tests/e2e/playwright.config.ts` | 20 | teste (playwright.config.ts) | `packages/coding-agent/test/suite` | parcial: testes E2E Playwright e cenários integrados do monorepo alvo; contratos já lidos nas suítes de núcleo |
 | `tests/e2e/scenarios/approval/reject-keeps-file.spec.ts` | 23 | teste (reject-keeps-file.spec.ts) | `packages/coding-agent/test/suite` | parcial: testes E2E Playwright e cenários integrados do monorepo alvo; contratos já lidos nas suítes de núcleo |

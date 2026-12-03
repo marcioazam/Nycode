@@ -168,7 +168,7 @@ function pointsBackAt(worktreeDir: string, dotGit: string): boolean {
 }
 
 /** D-62: the home directory is never a project, so a walk that reaches it (a session started there, or a dotfiles
- * repository rooted there) finds no project configuration in it; the user scope is the nycode agent directory. */
+ * repository rooted there) finds no project configuration in it; the user scope is the Nycode agent directory. */
 export function isHome(dir: string): boolean {
 	return path.resolve(dir) === path.resolve(os.homedir());
 }

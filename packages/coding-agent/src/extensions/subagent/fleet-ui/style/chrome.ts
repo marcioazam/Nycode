@@ -58,7 +58,7 @@ export function rule(theme: UiTheme, width: number): string {
 
 const TAB_GAP = "   ";
 
-/** Session thinking level, read when the bar is drawn: nycode paints the editor border with `thinking<Level>`, and the open
+/** Session thinking level, read when the bar is drawn: Nycode paints the editor border with `thinking<Level>`, and the open
  * tab takes that same role so both match (falls back to `text` without a level). Set by status-line.ts. */
 let thinkingLevel: () => string | undefined = () => undefined;
 export const setThinkingSource = (read: () => string | undefined): void => {

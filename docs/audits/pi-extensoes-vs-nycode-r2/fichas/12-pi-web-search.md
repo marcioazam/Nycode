@@ -46,9 +46,9 @@ Extensão que expõe busca web e leitura de URL reutilizando credenciais OAuth/A
 - **Licença:** `MIT` (OSI-aprovada).
 - **Risco jurídico/contratual:** alto risco de violação de ToS e bloqueio de contas de provedores por falsificação deliberada de User-Agent, beta headers e metadados de IDE oficial.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `pi-web-search` | nycode (`origin/main` + PR #464) |
+| Dimensão | `pi-web-search` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Busca web multi-provedor | Grounding via spoofing de `claude-cli`, `antigravity`, `codex_cli_rs` | `packages/coding-agent/src/extensions/web/index.ts:1-539` (DuckDuckGo sem chave) + `PR #464 (packages/coding-agent/src/extensions/web/search-providers.ts:1-513)` (`brave`, `tavily`, `exa`, `searxng`, `duckduckgo`) |
 | Leitura / extração de URL | `url_context` via endpoint interno de LLM | `web_fetch` com conversão HTML-to-Markdown e cap de 30K chars (`packages/coding-agent/src/extensions/web/index.ts:24-35`) + `PR #464 (packages/coding-agent/src/extensions/web/extract.ts:1-456)` e `PR #464 (packages/coding-agent/src/extensions/web/pdf.ts)` |
@@ -57,6 +57,6 @@ Extensão que expõe busca web e leitura de URL reutilizando credenciais OAuth/A
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — já coberto de forma superior e limpa no nycode (`origin/main` + PR #464), enquanto o pacote depende de spoofing de identidade de cliente e endpoints internos não documentados.
+- **Veredito:** `REJEITAR` — já coberto de forma superior e limpa no Nycode (`origin/main` + PR #464), enquanto o pacote depende de spoofing de identidade de cliente e endpoints internos não documentados.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

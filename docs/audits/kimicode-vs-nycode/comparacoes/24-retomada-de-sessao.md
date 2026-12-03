@@ -1,4 +1,4 @@
-# 24. Persistência e retomada de sessão: Kimi Code x nycode
+# 24. Persistência e retomada de sessão: Kimi Code x Nycode
 
 Escopo: o arquivo de sessão (journal), durabilidade, migração de versão, lock entre processos, retomada e importação de
 sessões de outros harnesses.
@@ -20,7 +20,7 @@ sessões de outros harnesses.
    (`.jsonl`, `.jsonl.zst`, `state*.sqlite`) com orçamento abaixo do limiar de compactação do modelo padrão, contrato
    `complete`/`partial`/`unreliable` e imagens por SHA-256; comando `/import-sessions` (CHANGELOG 2.4.0).
 
-## nycode
+## Nycode
 
 1. `SessionManager` (`packages/coding-agent/src/core/session-manager.ts:1000`): JSONL em árvore por `id`/`parentId`,
    migração v1 → v3 em memória.
@@ -29,14 +29,14 @@ sessões de outros harnesses.
 3. Sem lock entre processos por sessão; o codex achado 04 (writer lock + zstd) já propõe isso.
 4. Retomada lê o arquivo inteiro; o codex achado 37 já propõe leitura reversa da cauda.
 5. Goal retomado reinicia os contadores, como o Claude Code (`extensions/goal/index.ts:704-705`).
-6. Sem importação de sessões de outros harnesses; o nycode exporta (`core/session-export.ts:32`).
+6. Sem importação de sessões de outros harnesses; o Nycode exporta (`core/session-export.ts:32`).
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Durabilidade | fsync por lote | sem fsync | Kimi: queda de energia perde menos |
-| Linha corrompida | trunca, `.bak`, trava append | pula a linha | Kimi preserva causalidade; o nycode segue sem travar |
+| Linha corrompida | trunca, `.bak`, trava append | pula a linha | Kimi preserva causalidade; o Nycode segue sem travar |
 | Versão do leitor | mínimo declarado | não | Kimi: versão nova de journal não é lida errado por versão velha |
 | Lock entre processos | sim | não (codex 04) | Kimi |
 | Retomada | cauda reversa | arquivo inteiro (codex 37) | Kimi |
@@ -48,12 +48,12 @@ sessões de outros harnesses.
    Custo: P (`core/session-manager.ts:1200`); medir custo de latência no gate. Novo.
 2. **KA28. Versão mínima do leitor no cabeçalho da sessão** (A): recusar com mensagem clara sessão gravada por versão de
    formato mais nova. Custo: P (`session-manager.ts`). Novo.
-3. **KA29. Importar sessões do Claude Code** (B): converter `~/.claude/projects/*.jsonl` para o formato do nycode com
+3. **KA29. Importar sessões do Claude Code** (B): converter `~/.claude/projects/*.jsonl` para o formato do Nycode com
    orçamento abaixo do limiar de compactação. Custo: M-G (pacote novo ou extensão). Novo; MIT com atribuição se portar.
 4. **KA30. Lock entre processos e leitura reversa na retomada** (C, duplicados): codex achados 04 e 37.
-5. **KA31. Goal sem contar tempo offline** (C): o nycode reinicia como o Claude Code por compatibilidade deliberada.
+5. **KA31. Goal sem contar tempo offline** (C): o Nycode reinicia como o Claude Code por compatibilidade deliberada.
 
 ## Veredito
 
-O formato do nycode é mais simples; faltam durabilidade (fsync) e versão mínima do leitor, ambos classe A. A importação de
+O formato do Nycode é mais simples; faltam durabilidade (fsync) e versão mínima do leitor, ambos classe A. A importação de
 sessões do Claude Code é o único recurso novo com valor de adoção.

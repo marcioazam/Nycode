@@ -25,7 +25,7 @@ export default function (nycode: ExtensionAPI) {
 	// -- setTitle, setWidget, setStatus on session lifecycle --
 
 	nycode.on("session_start", async (event, ctx) => {
-		ctx.ui.setTitle(event.reason === "new" ? "nycode RPC Demo (new session)" : "nycode RPC Demo");
+		ctx.ui.setTitle(event.reason === "new" ? "Nycode RPC Demo (new session)" : "Nycode RPC Demo");
 		ctx.ui.setWidget("rpc-demo", ["--- RPC Extension UI Demo ---", "Loaded and ready."]);
 		ctx.ui.setStatus("rpc-demo", `Turns: ${turnCount}`);
 	});

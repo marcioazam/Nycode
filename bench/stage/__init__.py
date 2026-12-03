@@ -1,4 +1,4 @@
-"""Stage helpers of the staged nycode arms (arms/nycode builds the stage from this checkout)."""
+"""Stage helpers of the staged Nycode arms (arms/nycode builds the stage from this checkout)."""
 
 import os
 from pathlib import Path

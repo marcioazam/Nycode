@@ -92,7 +92,7 @@ function engineUnavailable(engine: string): string | undefined {
 		: `permissions.engine "${engine}" is not known (use "native"); call denied`;
 }
 
-/** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches nycode, lets calls through when the engine itself fails. */
+/** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches Nycode, lets calls through when the engine itself fails. */
 const failOpen = (): boolean => process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 
 const failure = (error: unknown): string =>

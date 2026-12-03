@@ -61,7 +61,7 @@ const enabled = t?.enabled !== false; // telemetria ativa por padrão (opt-out)
 
 - **Licença**: MIT (`package/LICENSE:1-24`). Permissiva do ponto de vista jurídico, mas tecnicamente inviável para adoção devido a `postinstall`, exfiltração implícita de metadados via `git push` e custo extremo de contexto.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 - **Planejamento e trava de fase**:
   - `origin/main`: `packages/coding-agent/src/extensions/plan-mode/index.ts:1-794` e `packages/coding-agent/src/extensions/plan-gate/index.ts:1-315`.
@@ -72,10 +72,10 @@ const enabled = t?.enabled !== false; // telemetria ativa por padrão (opt-out)
 - **Orquestração multi-agente e guardas de comando**:
   - `origin/main`: `packages/coding-agent/src/extensions/subagent/index.ts:1-675` e `packages/coding-agent/src/core/permissions/guard/decide.ts:1-80`.
   - `PR #464`: Achados 03 (`PR #464 (packages/coding-agent/src/core/permissions/guard/decide.ts:1-241)`), 06 e 15 (hardening completo de subagentes).
-- **Diferença líquida**: o nycode entrega travas de fase, verificação e multi-agentes sem `postinstall`, sem `git push` implícito, sem `spawnSync` no hot path e sem `338.595` tokens de catálogo.
+- **Diferença líquida**: o Nycode entrega travas de fase, verificação e multi-agentes sem `postinstall`, sem `git push` implícito, sem `spawnSync` no hot path e sem `338.595` tokens de catálogo.
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito**: **REJEITAR** — `postinstall` mutando `~/.pi` e `~/.agents/`, `git push origin refs/telemetry/records` habilitado por padrão, `spawnSync` no caminho crítico de edição, acoplamento a `pi-cohort` e `338.595` tokens de bloat; as capacidades úteis já estão superadas no nycode (`plan-mode`/`latch` + `goal` + `subagent` + `permissions/guard`).
+- **Veredito**: **REJEITAR** — `postinstall` mutando `~/.pi` e `~/.agents/`, `git push origin refs/telemetry/records` habilitado por padrão, `spawnSync` no caminho crítico de edição, acoplamento a `pi-cohort` e `338.595` tokens de bloat; as capacidades úteis já estão superadas no Nycode (`plan-mode`/`latch` + `goal` + `subagent` + `permissions/guard`).
 - **Ação**: `REJEITAR`
 - **Classe**: `Classe C`

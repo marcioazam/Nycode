@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E2E of the terminal-sota task: the repo's nycode, interactive, in tmux. Data isolated in mktemp.
+# E2E of the terminal-sota task: the repo's Nycode, interactive, in tmux. Data isolated in mktemp.
 # One model call (a reply with a code block for /copy-code) with the Claude account's model: --model
 # $NYCODE_E2E_MODEL (default anthropic/claude-haiku-5-5), not the settings default. Credentials come from
 # $NYCODE_E2E_AUTH_DIR (default ~/.nycode/agent); only auth.json and settings.json are copied (umask 077) into the
@@ -75,7 +75,7 @@ cd "$T/repo" && git init -q && printf 'linha um\nlinha dois\n' >a.txt && git add
   git -c user.name=e2e -c user.email=e2e@x commit -qm base && printf 'linha um\nlinha DOIS\nlinha tres\n' >a.txt
 tmux new-session -d -s $S -x 150 -y 45 "cd $T/repo && HOME=$T/home NYCODE_CODING_AGENT_DIR=$T/agent node $CLI --model $MODEL --session-dir $T/sessions; sleep 30"
 waitfor '─{10}' 40
-chk "0 nycode abriu" $? "$(pane | rg -c '─')"
+chk "0 Nycode abriu" $? "$(pane | rg -c '─')"
 sleep 3
 
 # U1 Ctrl+S: stash, border marks it, gives it back

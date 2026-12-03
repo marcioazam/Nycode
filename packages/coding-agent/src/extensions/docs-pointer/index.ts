@@ -1,6 +1,6 @@
 /**
  * Docs pointer: replaces the system prompt's `docs` section (~1.3 KB) with a one-line pointer outside work on
- * nycode itself. `/docs-pointer on|off|auto` switches it for the session (`on` = full section). The core applies
+ * Nycode itself. `/docs-pointer on|off|auto` switches it for the session (`on` = full section). The core applies
  * `sections.docs` over its default section, so the prefix cache stays valid. Rules live in pointer.ts.
  */
 

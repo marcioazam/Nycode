@@ -4,11 +4,11 @@ argument-hint: "PROMPT [--max-iterations N (padrão 20, 0 = sem limite)] [--comp
 disable-model-invocation: true
 ---
 
-<!-- Porte para o nycode (2026-11-11) do /ralph-loop:ralph-loop (ralph-loop 1.0.1, Apache-2.0). Embutido (D-54, fork
+<!-- Porte para o Nycode (2026-11-11) do /ralph-loop:ralph-loop (ralph-loop 1.0.1, Apache-2.0). Embutido (D-54, fork
 marcioazam/ralph-loop 9e7f895, resources/ralph-loop/): o Stop hook não é padrão; a extensão hooks o registra enquanto
-existir o arquivo de estado criado aqui (o nycode roda Stop hooks com a semântica do Claude: decision block devolve o
+existir o arquivo de estado criado aqui (o Nycode roda Stop hooks com a semântica do Claude: decision block devolve o
 prompt). --max-iterations vale 20 por padrão (o original é ilimitado); 0 pede ilimitado. O hook lê o
-transcript do nycode, que tem o mesmo formato que ele espera
+transcript do Nycode, que tem o mesmo formato que ele espera
 (`"role":"assistant"`, `.message.content[].text`). A sessão vem de ${CLAUDE_SESSION_ID}, porque o span de command não
 exporta CLAUDE_CODE_SESSION_ID. Os argumentos entram por heredoc em start-ralph-loop.sh (shlex), porque o original os
 colava crus no shell: `<promise>X</promise>` no prompt virava redirecionamento. Alternativa nativa do nycode: /goal

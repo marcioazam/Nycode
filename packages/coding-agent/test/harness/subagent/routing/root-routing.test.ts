@@ -1,4 +1,4 @@
-// Real routing of subagent.execute (extensions/subagent/index.ts) in the root TUI with a fake nycode and a fake child:
+// Real routing of subagent.execute (extensions/subagent/index.ts) in the root TUI with a fake Nycode and a fake child:
 // async by default, background:false as the manual bypass, the shared cap of 8 detached batches and singles.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";

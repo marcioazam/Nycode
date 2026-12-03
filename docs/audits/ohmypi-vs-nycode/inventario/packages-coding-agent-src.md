@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/coding-agent/src/activity/index.ts` | codigo | omp-novo | sem equivalente | 499L; Índice reativo `AgentActivityIndex` que faz tail incremental (últimos 256KB) de transcrições locais e remotas, trata rotações/t... |
 | `packages/coding-agent/src/advisor/advise-tool.ts` | codigo | omp-novo | `packages/coding-agent/src/extensions/claude-compat/commands/agents/advisor.ts` | 366L; Implementa a tool `advise` usada pelo agente advisor, incluindo retenção e flush determinístico de notas não-blocker durante tu... |
@@ -614,7 +614,7 @@ Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`)
 | `packages/coding-agent/src/exa/types.ts` | codigo | omp-novo | sem equivalente | 47L; Define interfaces TypeScript para definições de ferramentas MCP (`MCPTool`), configuração do wrapper dinâmico e estruturas de r... |
 | `packages/coding-agent/src/exec/bash-executor.ts` | codigo | omp-novo | sem equivalente | 1183L; Infraestrutura do executor bash: `applyDirenvPreflight` (mescla `direnv` + `unset -v`), retenção de instâncias `Shell` com jobs... |
 | `packages/coding-agent/src/exec/direnv.ts` | codigo | omp-novo | sem equivalente | 397L; Carregador de ambiente `direnv`: busca ascendente por `.envrc`, respeito estrito ao status allow/deny do `direnv`, baseline lim... |
-| `packages/coding-agent/src/exec/exec.ts` | codigo | omp-novo | sem equivalente | 56L; Utilitário fino `execCommand` para hooks/ferramentas sobre `ptree.exec` (equivalente funcional ao `core/exec.ts` do nycode). |
+| `packages/coding-agent/src/exec/exec.ts` | codigo | omp-novo | sem equivalente | 56L; Utilitário fino `execCommand` para hooks/ferramentas sobre `ptree.exec` (equivalente funcional ao `core/exec.ts` do Nycode). |
 | `packages/coding-agent/src/exec/non-interactive-env.ts` | codigo | omp-novo | sem equivalente | 172L; Construtor de ambiente não-interativo para subprocessos: desabilita pagers/editores/prompts de credencial e gerenciadores de pa... |
 | `packages/coding-agent/src/exec/session-processes.ts` | codigo | omp-novo | sem equivalente | 89L; Detecção e limpeza seletiva de processos residuais iniciados por chamadas bash da sessão (`OMP_BASH_SESSION` + `heldProcesses`)... |
 | `packages/coding-agent/src/exec/settings.ts` | codigo | omp-novo | sem equivalente | 332L; Configurações do domínio `exec` (`bash.*`, `bashInterceptor.*`, `shellMinimizer.*`) e regras padrão do interceptor com regexes ... |

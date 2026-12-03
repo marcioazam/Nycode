@@ -2180,7 +2180,7 @@ export class AgentSession {
 		}
 
 		this._extensionRunner.invalidate(
-			"This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+			"This extension ctx is stale after session replacement or reload. Do not use a captured Nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
 		this._unsubscribeWritesLost?.();
@@ -5281,7 +5281,7 @@ export class AgentSession {
 				)
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages, fileReadState: this._fileReadState },
-					// nycode: K8 background-on-timeout comes from the resolved nycode settings
+					// nycode: K8 background-on-timeout comes from the resolved Nycode settings
 					grep: { searchV2: this._experimental("searchV2") },
 					find: { searchV2: this._experimental("searchV2") },
 					bash: {

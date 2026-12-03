@@ -1,4 +1,4 @@
-# Auditoria: economia de contexto (relatório de terceiros x nycode) — STATUS
+# Auditoria: economia de contexto (relatório de terceiros x Nycode) — STATUS
 
 Registro de trabalho (checkpoint). O resultado final fica em `README.md` desta pasta.
 
@@ -8,7 +8,7 @@ Registro de trabalho (checkpoint). O resultado final fica em `README.md` desta p
 - Escopo: somente auditoria e plano. Nenhuma mudança de código do produto nesta tarefa; nada instalado.
 - Worktree: `/home/marcio/source/nycode-context-economy`, branch `feat/context-economy`, base `17d117a78` (main remoto).
 - Aceite: (1) todo item do relatório (princípios P, ferramentas T01-T38, harnesses H, stacks S, riscos Q, protocolo M)
-  tem linha na matriz com fonte verificada, estado no nycode (`arquivo:linha`) e veredito; (2) cada ação tem onde,
+  tem linha na matriz com fonte verificada, estado no Nycode (`arquivo:linha`) e veredito; (2) cada ação tem onde,
   como, teste, risco e rollback; (3) lacunas e itens não verificados listados.
 
 ## Lanes

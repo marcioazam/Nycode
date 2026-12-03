@@ -269,7 +269,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		staticSections.preamble = customPrompt;
 	} else {
 		staticSections.preamble =
-			"You are a coding assistant running inside nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
+			"You are a coding assistant running inside Nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
@@ -279,7 +279,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 - Main documentation: ${getReadmePath()}
 - Additional docs: ${getDocsPath()}
 - Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
-- When reading nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
+- When reading Nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
 	}

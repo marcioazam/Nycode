@@ -147,7 +147,7 @@ test("segurança 12: diretório recusado não derruba o clique nem abre nada", a
 	assert.deepEqual(f.got(), []);
 });
 
-// Nativo: o nycode construído (dist/bundle) em tmux (env -i, CLI direto, provedor falso 127.0.0.1 sem requests, fullscreen). Prova que o Image da extensão
+// Nativo: o Nycode construído (dist/bundle) em tmux (env -i, CLI direto, provedor falso 127.0.0.1 sem requests, fullscreen). Prova que o Image da extensão
 // é o mesmo do bundle e que o clique SGR no transcript chega ao handleMouse.
 // The row is found by the fixture's own text: the footer shows the cwd, whose path (`.../nycode-image-open-.../work`) also
 // contains "image", and a frame drawn before the message made the click land on the footer.
@@ -270,7 +270,7 @@ test("F11: cache miss não grava no clique: handleMouse volta antes do arquivo e
 const tmpdirUid = () => path.join(tmpdir(), `nycode-images-${process.getuid?.() ?? 0}-${process.pid}`);
 
 // Clicar na imagem do chat abre. No core o ToolExecutionComponent com renderShell 'self' (todos os
-// blocos do nycode) só repassa o clique ao próprio conteúdo; as imagens, desenhadas depois dele, nunca recebiam o clique.
+// blocos do Nycode) só repassa o clique ao próprio conteúdo; as imagens, desenhadas depois dele, nunca recebiam o clique.
 test("rotearImagens: clique abaixo do conteúdo self chega à imagem certa, com y local", async () => {
 	const recebidos: any[] = [];
 	const img = (n: number, tag: string) => ({
@@ -304,13 +304,13 @@ test("rotearImagens: clique abaixo do conteúdo self chega à imagem certa, com 
 		["b", 1, 2],
 	]);
 	comp.shell = "default";
-	assert.equal(comp.handleMouse(ev(6)), undefined, "fora do self o nycode já roteia");
+	assert.equal(comp.handleMouse(ev(6)), undefined, "fora do self o Nycode já roteia");
 	const antes = proto.handleMouse;
 	rotearImagens(proto);
 	assert.equal(proto.handleMouse, antes, "embrulho único");
 });
 
-// Cada nycode gravava em os.tmpdir()/nycode-images-<uid> e apagava o diretório inteiro ao sair, levando as imagens
+// Cada Nycode gravava em os.tmpdir()/nycode-images-<uid> e apagava o diretório inteiro ao sair, levando as imagens
 // que outra sessão aberta acabara de gravar para o visualizador (o e2e nativo falhava sob carga por isso). Agora um por processo.
 test("outra sessão saindo não apaga a imagem desta (diretório por processo)", () => {
 	const nosso = writeTemp(PNG, "image/png")!;

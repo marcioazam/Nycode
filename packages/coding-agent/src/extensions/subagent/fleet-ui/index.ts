@@ -18,7 +18,7 @@ const TICK_MS = 250; // spinner pace; idle ticks render once per second (IDLE_EV
 const IDLE_EVERY = 4;
 const CONTEXT_TTL_MS = 1000;
 
-/** nycode's TUI keeps the focused component private: treat the editor (getText + setText) as the
+/** Nycode's TUI keeps the focused component private: treat the editor (getText + setText) as the
  * owner; unknown focus counts as the editor so activation keeps working. */
 function editorOwnsFocus(tui: unknown): boolean {
 	const focused = (tui as { focusedComponent?: unknown } | undefined)?.focusedComponent;

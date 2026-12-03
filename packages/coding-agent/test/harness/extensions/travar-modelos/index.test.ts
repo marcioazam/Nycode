@@ -234,7 +234,7 @@ test("thinking_level_select fora da lista é desfeito", async () => {
 
 test("tool_call: bash com NYCODE_MODEL_LOCK só é bloqueado com a trava", async () => {
 	const t = cria();
-	const ev = { toolName: "bash", input: { command: "unset NYCODE_MODEL_LOCK; nycode" } };
+	const ev = { toolName: "bash", input: { command: "unset NYCODE_MODEL_LOCK; Nycode" } };
 	assert.equal(t.h("tool_call", ev, t.ctx), undefined);
 	await t.cmd("p/a:low");
 	assert.equal(t.h("tool_call", ev, t.ctx).block, true);
@@ -254,16 +254,16 @@ test("S02R1-13: tool_call bloqueia evasão por limpeza de ambiente ou montagem d
 		"/usr/bin/env - nycode -p hi",
 		'V=NYCODE_MODEL_L\\OCK; env -u "$V" nycode -p hi',
 		`V=NYCODE_MODEL_; env -u "\${V}LOCK" nycode -p hi`,
-		`A=NYCODE; B=MODEL_LOCK; unset "\${A}_\${B}"; nycode`,
-		"env -u NYCODE_MODEL_'LOCK' nycode",
+		`A=NYCODE; B=MODEL_LOCK; unset "\${A}_\${B}"; Nycode`,
+		"env -u NYCODE_MODEL_'LOCK' Nycode",
 		"bash -c 'env -i nycode -p hi'",
-		"unset NYCODE_MODEL_LOCK; nycode",
+		"unset NYCODE_MODEL_LOCK; Nycode",
 	];
 	for (const command of blocked) {
 		assert.equal(t.h("tool_call", { toolName: "bash", input: { command } }, t.ctx)?.block, true, command);
 	}
 	assert.equal(
-		t.h("tool_call", { toolName: "run", input: { action: "start", command: "env -i nycode" } }, t.ctx)?.block,
+		t.h("tool_call", { toolName: "run", input: { action: "start", command: "env -i Nycode" } }, t.ctx)?.block,
 		true,
 	);
 	// Benign commands that use env/unset safely must remain allowed.

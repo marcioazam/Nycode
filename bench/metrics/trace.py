@@ -27,7 +27,7 @@ LONG_SLEEP_S = 60.0
 _NOISE = ('{"type":"message_update"', '{"type":"tool_execution_update"')
 # Paths that the shake and prune mechanisms leave in place of removed tool output (core/compaction).
 POINTER_MARKERS = ("nycode-shake", "nycode-pruned")
-# usage keys that count as prompt tokens: pi (nycode) names, then Claude Code names.
+# usage keys that count as prompt tokens: pi (Nycode) names, then Claude Code names.
 _PROMPT_KEYS = (
     ("input", "cacheRead", "cacheWrite"),
     ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"),

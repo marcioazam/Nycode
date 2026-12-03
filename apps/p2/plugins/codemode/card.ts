@@ -43,7 +43,7 @@ function statusIcon(call: NestedCall, theme: Theme): string {
 	}
 }
 
-/** One line of a call's arguments: its JSON (as nycode), or the cut JSON text a settled list keeps. */
+/** One line of a call's arguments: its JSON (as Nycode), or the cut JSON text a settled list keeps. */
 function argsText(args: NestedCall["args"]): string {
 	const text = typeof args === "string" ? args : JSON.stringify(args);
 	return text === "{}" ? "" : lineText(text);

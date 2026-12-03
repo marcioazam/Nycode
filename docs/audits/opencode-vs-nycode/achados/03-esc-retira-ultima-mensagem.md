@@ -26,7 +26,7 @@ O mecanismo é do cliente, sobre a API de revert do core:
    mensagens e a inbox com `seq` maior ou igual ao da mensagem retirada e rebobina o estado de instruções e os blobs
    (`packages/core/src/session/projector.ts:1150-1182`). Ou seja: no OC a retirada é exclusão física no SQLite.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/modes/interactive/mode/resources.ts:240` e `mode/extension-chrome.ts:56`:
 `restoreQueuedMessagesToEditor({ abort: true })` devolve ao editor só mensagens ainda na fila. A mensagem já enviada
@@ -34,7 +34,7 @@ fica no histórico com uma resposta abortada.
 
 ## Diferença
 
-Após Esc sem saída do modelo, o nycode deixa no transcript `user` + `assistant` abortado; reenviar repete o texto. O
+Após Esc sem saída do modelo, o Nycode deixa no transcript `user` + `assistant` abortado; reenviar repete o texto. O
 OC remove o par e devolve o texto ao compositor.
 
 ## Benefício
@@ -51,7 +51,7 @@ append-only): remover exige um ramo novo na árvore, não apagar linhas.
 
 Sessão JSONL é append-only (`core/session-manager.ts`): implementar como navegação para o nó pai (mesmo mecanismo do
 `/tree`), nunca reescrita do arquivo. Diferença deliberada do OC, que apaga as linhas do banco (`projector.ts:1161-1177`):
-no nycode o par abortado fica num ramo morto da árvore, recuperável por `/tree`. Guardas a copiar do OC: segundo Esc não
+no Nycode o par abortado fica num ramo morto da árvore, recuperável por `/tree`. Guardas a copiar do OC: segundo Esc não
 retira (nada interrompido), esperar o assentamento antes de decidir, e tratar `shell`/compactação/mensagem sintética
 como resposta.
 

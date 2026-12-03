@@ -1,5 +1,5 @@
 /**
- * Import a nycode session shared as a gist by the issue-analysis CI workflow
+ * Import a Nycode session shared as a gist by the issue-analysis CI workflow
  * (.github/workflows/issue-analysis.yml), or a .jsonl session file served at a URL,
  * and switch to it.
  *
@@ -105,22 +105,22 @@ function parseSessionJsonl(raw: string): { header: SessionHeader; jsonl: string 
 
 function decodeExportedHtml(html: string): { header: SessionHeader; jsonl: string } {
 	const match = html.match(SESSION_DATA_RE);
-	if (!match) throw new Error("HTML does not contain embedded nycode session data");
+	if (!match) throw new Error("HTML does not contain embedded Nycode session data");
 
 	let data: unknown;
 	try {
 		data = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
 	} catch {
-		throw new Error("embedded nycode session data is not valid JSON");
+		throw new Error("embedded Nycode session data is not valid JSON");
 	}
 
 	const sessionData = data as Partial<ExportedSessionData>;
 	const header = sessionData.header;
 	if (!header || header.type !== "session" || typeof header.id !== "string" || typeof header.cwd !== "string") {
-		throw new Error("embedded nycode session data has no valid session header");
+		throw new Error("embedded Nycode session data has no valid session header");
 	}
 	if (!Array.isArray(sessionData.entries)) {
-		throw new Error("embedded nycode session data has no entries array");
+		throw new Error("embedded Nycode session data has no entries array");
 	}
 
 	const lines = [header, ...sessionData.entries].map((entry) => JSON.stringify(entry));

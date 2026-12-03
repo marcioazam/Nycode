@@ -17,7 +17,7 @@
  * reached through Codex's `list_mcp_resources`, `list_mcp_resource_templates`, and
  * `read_mcp_resource` tools (resources.ts).
  *
- * Every call runs through nycode's tool pipeline, so `tool_call`/`tool_result` hooks and permission
+ * Every call runs through Nycode's tool pipeline, so `tool_call`/`tool_result` hooks and permission
  * extensions apply to MCP tools the same way they do to built-in tools.
  *
  * Problems found at startup (config errors, failed connections, servers that need a sign-in) are
@@ -109,7 +109,7 @@ export interface McpExtensionOptions {
 	startupWaitMs?: number;
 	/**
 	 * File of the tool catalog cache: a server's cached tools register before it connects and the live list replaces
-	 * them. Off when unset; the extension nycode loads uses `mcp-cache.json` in the agent directory.
+	 * them. Off when unset; the extension Nycode loads uses `mcp-cache.json` in the agent directory.
 	 */
 	catalogCachePath?: () => string;
 }
@@ -429,7 +429,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			return serverLog;
 		};
 
-		/** nycode tool name to the `<server>\0<tool>` it was assigned to, so names stay unique and stable. */
+		/** Nycode tool name to the `<server>\0<tool>` it was assigned to, so names stay unique and stable. */
 		const toolOwners = new Map<string, string>();
 		/** Tool names currently offered by each server. */
 		const serverTools = new Map<string, Set<string>>();

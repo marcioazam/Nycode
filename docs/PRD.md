@@ -1,4 +1,4 @@
-# PRD do nycode
+# PRD do Nycode
 
 Documento curto de produto. Detalhes e números ficam nas fontes citadas; aqui ficam o objetivo e os limites que
 decidem o que entra.

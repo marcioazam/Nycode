@@ -4,7 +4,7 @@
  * estado do composer na ponta direita das réguas (rascunho em cima; shell, NORMAL e avisos embaixo),
  * e o setting `editorMode: "vim"` liga a edição modal (normal/insert/visual, claude-compat/vim); `/vim` não existe mais (Claude Code v2.1.92).
  * Compatibilidade Claude Code: aliases de comando no submit (claude-compat/aliases.ts), Ctrl+L redesenha,
- * Ctrl+T alterna a lista de tarefas (ctrl+shift+t do nycode), Ctrl+C interrompe o agente ocupado.
+ * Ctrl+T alterna a lista de tarefas (ctrl+shift+t do Nycode), Ctrl+C interrompe o agente ocupado.
  */
 
 import { readFileSync } from "node:fs";
@@ -64,7 +64,7 @@ export interface VimState {
 	remaps?: readonly string[];
 }
 
-/** Ações semânticas do patch editor-actions (métodos públicos do Editor patchado; ausentes no nycode sem o patch). */
+/** Ações semânticas do patch editor-actions (métodos públicos do Editor patchado; ausentes no Nycode sem o patch). */
 interface EditorActions {
 	runEditorAction(action: EditorAction): void;
 	withUndoGroup<T>(edit: () => T): T;
@@ -80,7 +80,7 @@ export function parseRemaps(v: unknown): string[] {
 
 const settingsPath = () => join(getAgentDir(), "settings.json");
 
-/** Remaps do settings.json do nycode (vence, mesmo vazio); sem a chave, cai no ui-state.json (legado explícito). */
+/** Remaps do settings.json do Nycode (vence, mesmo vazio); sem a chave, cai no ui-state.json (legado explícito). */
 const envStatePath = () => process.env.NYCODE_UI_STATE || STATE_PATH;
 
 export function loadRemaps(settings = settingsPath(), ui = envStatePath()): string[] {
@@ -154,19 +154,19 @@ export function lados(row: string, lado: string): string {
 	return lado + row.slice(1, b.index) + lado + b[1];
 }
 
-/** Uma tab da barra de grupos do nycode está focada (section-nav/nav.ts, instância no slot global): o foco saiu do composer. */
+/** Uma tab da barra de grupos do Nycode está focada (section-nav/nav.ts, instância no slot global): o foco saiu do composer. */
 const tabFocused = (): boolean => {
 	const nav = (globalThis as Record<symbol, any>)[Symbol.for("nycode.group-nav")];
 	return nav?.title !== undefined && nav.isTitle?.(nav.title) === true;
 };
 
-/** Rótulo de modo shell pelo texto (como o nycode decide o modo): `!` roda no contexto, `!!` fora dele. */
+/** Rótulo de modo shell pelo texto (como o Nycode decide o modo): `!` roda no contexto, `!!` fora dele. */
 export function shellLabel(text: string): string | undefined {
 	const t = text.trimStart();
 	return t.startsWith("!!") ? "shell · fora do contexto" : t.startsWith("!") ? "shell" : undefined;
 }
 
-/** Ganchos do editor com o resto do nycode (opcionais; ausentes = comportamento nativo). */
+/** Ganchos do editor com o resto do Nycode (opcionais; ausentes = comportamento nativo). */
 export interface Compat {
 	abort?: () => void;
 	notify?: (message: string, level: "info" | "warning") => void;
@@ -175,7 +175,7 @@ export interface Compat {
 	openShortcuts?: (insert: (s: string) => void) => boolean;
 }
 
-// ctrl+shift+t em CSI-u: o editor o entrega ao atalho de extensão do nycode (alterna a lista de tarefas).
+// ctrl+shift+t em CSI-u: o editor o entrega ao atalho de extensão do Nycode (alterna a lista de tarefas).
 export const CTRL_SHIFT_T = "\x1b[116;6u";
 
 const MODE_LABEL: Record<VimMode, string> = {
@@ -228,7 +228,7 @@ export class UiEditor extends CustomEditor {
 		this.ui = ui;
 		this.vim = vim;
 		// Régua (barra de envio) no ciano do sistema só com o foco no composer: com uma tab da barra de
-		// grupos focada o ciano vai para ela; o modo shell mantém a cor que o nycode atribui.
+		// grupos focada o ciano vai para ela; o modo shell mantém a cor que o Nycode atribui.
 		let piBorder = this.borderColor;
 		Object.defineProperty(this, "borderColor", {
 			configurable: true,
@@ -357,14 +357,14 @@ export class UiEditor extends CustomEditor {
 	handleInput(data: string): void {
 		if (!this.vim.enabled && this.engine.mode !== "insert") this.engine.reset();
 		// O controlador de modos (permissions/slot.ts) é dono do ciclo e notifica pela UI; só `undefined` (sem controlador)
-		// cai no fallback manual/plan do nycode. O rascunho do editor nunca é tocado aqui.
+		// cai no fallback manual/plan do Nycode. O rascunho do editor nunca é tocado aqui.
 		if (matchesKey(data, "shift+tab") && !this.kbm.matches(data, "app.thinking.cycle")) {
 			if (cyclePermissionMode() !== undefined) return;
 			if (!this.compat.hasCommand?.("plan")) {
 				this.compat.notify?.("Plan mode não está carregado nesta sessão.", "warning");
 				return;
 			}
-			super.handleInput("\x1b[112;6u"); // Ctrl+Shift+P: toggle protegido do nycode
+			super.handleInput("\x1b[112;6u"); // Ctrl+Shift+P: toggle protegido do Nycode
 			return;
 		}
 		if (this.mode === "insert" && matchesKey(data, "enter")) {
@@ -375,7 +375,7 @@ export class UiEditor extends CustomEditor {
 				return;
 			}
 		}
-		// Ctrl+L: redesenha (só quando o nycode não o usa como seletor de modelo); Ctrl+T: lista de tarefas (idem para o raciocínio).
+		// Ctrl+L: redesenha (só quando o Nycode não o usa como seletor de modelo); Ctrl+T: lista de tarefas (idem para o raciocínio).
 		if (matchesKey(data, "ctrl+l") && !this.kbm.matches(data, "app.model.select")) {
 			this.tuiRef.requestRender(true);
 			return;
@@ -389,7 +389,7 @@ export class UiEditor extends CustomEditor {
 			super.handleInput(data);
 			return;
 		}
-		// Ctrl+P/N = ↑/↓ nativos (cursor e, no limite, histórico), como no Claude; só quando o nycode não os usa (ciclo de modelo).
+		// Ctrl+P/N = ↑/↓ nativos (cursor e, no limite, histórico), como no Claude; só quando o Nycode não os usa (ciclo de modelo).
 		if (matchesKey(data, "ctrl+p") && !this.kbm.matches(data, "app.model.cycleForward")) {
 			super.handleInput("\x1b[A");
 			return;
@@ -439,11 +439,11 @@ export class UiEditor extends CustomEditor {
 		}
 		const api = this as unknown as Partial<EditorActions>;
 		if (typeof api.runEditorAction !== "function" || typeof api.withUndoGroup !== "function") {
-			// nycode sem o patch editor-actions: o Vim não edita (nada é alterado); a tecla segue o fluxo nativo.
+			// Nycode sem o patch editor-actions: o Vim não edita (nada é alterado); a tecla segue o fluxo nativo.
 			if (!this.apiWarned) {
 				this.apiWarned = true;
 				this.compat.notify?.(
-					"Modo vim inativo: falta o patch editor-actions do nycode (runEditorAction/withUndoGroup).",
+					"Modo vim inativo: falta o patch editor-actions do Nycode (runEditorAction/withUndoGroup).",
 					"warning",
 				);
 			}

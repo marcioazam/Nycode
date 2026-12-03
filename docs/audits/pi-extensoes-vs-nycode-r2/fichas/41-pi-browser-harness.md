@@ -107,7 +107,7 @@ Padrão defensivo bem construído no módulo de receitas (embora contrastado pel
 - `package/package.json:L15-L16` e `package/LICENSE:L1-L21` declaram **MIT** (`Copyright (c) 2025 Pi Browser Harness Contributors`), consistente e permissiva.
 - A viabilidade jurídica de reuso é limpa, mas o pacote é descartado por razões técnicas, arquiteturais e de segurança.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-browser-harness@0.19.2` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|
