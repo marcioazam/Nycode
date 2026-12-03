@@ -30,3 +30,19 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | --- | --- | ---: | --- |
 | `core/models/model-registry.test.ts` (2193) | `model-registry/` | 0 | api-key-resolution 625; base-url-and-merge 634; dynamic-providers 424; model-overrides 466; apoio 102 |
 | `core/resources/package-manager/package-manager.test.ts` (3368) | `package-manager/` | 147 | deduplication-and-installs 343; npm-command 751; offline-and-timeouts 657; apoio 119; pattern-filtering 625; resolve-and-discovery 507; sources-and-paths 551 |
+
+### Lote 2
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `core/tools/tools.test.ts` (2031) | `tools/` | 114 | bash 451; coding-agent-tools-test-support.ts 20; cwd-and-edit-text 584; grep-find-and-ls 501; read-write-and-edit 475; apoio 50 |
+
+`tools.test.ts` tinha quatro `describe`s de coluna 0, cada um com seu preparo; foi dividido em duas passadas: primeiro
+no nível do módulo (o `describe("Coding Agent Tools")` de 1394 linhas numa parte intermediária, e cwd mais as duas de
+texto do edit em `cwd-and-edit-text`), depois o preparo do grande foi levado para `coding-agent-tools-test-support.ts`
+e ele foi desembrulhado e dividido em `read-write-and-edit`, `bash` e `grep-find-and-ls`. A prova compara o original de
+HEAD com tudo em `tools/`: 113 nomes iguais; linhas de código só com os títulos e fechamentos desembrulhados.
+`model-registry` usa `test(` (89 testes, mesmos nomes), por isso 0 na coluna `it(`.
