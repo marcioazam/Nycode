@@ -80,10 +80,10 @@ padrão (`statistics`, `math`, `fractions`).
 | S01 | bench/stats.py:133-136 | índice do percentil do BCa um posto acima (int(adj·B) como índice 0-based) | confirmada: U14A-001 |
 | S02 | bench/stats.py:125 | z0 conta só `b < theta`; empates (dados discretos) ficam fora | falsificada: é a definição de Efron & Tibshirani (z0 = Φ⁻¹(#{θ* < θ̂}/B)); a referência independente coincide. Com empates o z0 desce, o que baixa os dois limites: nunca afrouxa o PASS (limite inferior) |
 | S03 | bench/stats.py:366-368 | pontuação D7 compara taxas médias de conjuntos de tarefas diferentes (não pareadas) | confirmada: U14A-003 |
-| S04 | bench/stats.py:121-122 | uma só tarefa pareada dá IC degenerado e PASS | em análise |
+| S04 | bench/stats.py:121-122 | uma só tarefa pareada dá IC degenerado e PASS | confirmada por leitura: com `max(diffs) == min(diffs)` o IC é `[θ, θ]` e não há mínimo de tarefas pareadas, então 1 tarefa com diferença ≥ −10 pp dá PASS. O mínimo muda quais rodadas podem passar: decisão do dono ("Decisões para o dono") |
 | S05 | bench/gate.py:202-208 | tarefas com recusa saem antes de stats.verdict e não contam no limite de 10% de excluídas | confirmada por leitura: U14A-006 |
 | S06 | bench/gate.py:51-60 | `changed_paths` ignora o código de saída do git | confirmada por leitura: U14A-004 |
-| S07 | bench/stats.py:305-309,354-362 | custo/turnos sem dado (INCONCLUSIVE) não mudam o veredito: candidato sem custo passa | em análise |
+| S07 | bench/stats.py:305-309,354-362 | custo/turnos sem dado (INCONCLUSIVE) não mudam o veredito: candidato sem custo passa | falsificada como defeito: é a decisão D6e escrita no código ("b/c sem dados não alteram o veredito global") e fixada por `test_stats.py:96` e `:220`; os braços OAuth não têm custo por token, então custo ausente é o caso normal deles |
 | S08 | bench/stats.py:195 | razão pula tarefa com custo base 0 e candidato > 0 | em análise |
 | S09 | bench/stats.py:314-320 | tarefa de segurança sem nenhuma repetição válida no candidato escapa da regra de segurança | confirmada por leitura: U14A-005 |
 
@@ -122,6 +122,10 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 
 ## Decisões para o dono
 
+- S04: mínimo de tarefas pareadas para a regra de acurácia decidir. Hoje 1 tarefa basta (IC de largura zero). Proposta:
+  com menos de N tarefas pareadas (N a decidir pelo poder estatístico de `bench/power/sim.py`, por exemplo 10), a
+  regra de acurácia fica INCONCLUSIVE. Muda quais rodadas da `pr` podem passar; nada foi alterado.
+
 ## Ripples fora do escopo
 
 ## Candidatos a teste de propriedade
@@ -146,6 +150,6 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 - 2026-12-02 23:59 (orquestrador, sem lane viva; a execução relançada morreu no 429 da conta): S06 virou U14A-004,
   corrigido com teste escrito antes; vermelho e verde na verificação final (regra do dono: nada roda até o fim). O
   teste `test_coverage_map_suggestions_ac8` passou a usar `extensions/claude-hooks` (dado de entrada renomeado; a
-  asserção não mudou). S09 virou U14A-005 e S05 virou U14A-006. Próximo da lane: S04, S07, S08 (custo base 0 e
+  asserção não mudou). S09 virou U14A-005 e S05 virou U14A-006; S04 confirmada e levada ao dono; S07 falsificada (D6e). Próximo da lane: S08 (custo base 0 e
   candidato > 0: decidir com `evidence.py` o que custo 0 significa antes de mudar a razão); ler tests/arms, tests/api,
   tests/runners.
