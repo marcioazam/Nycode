@@ -316,7 +316,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
-## ADR-0021: aprovação por sessão no gate de permissões e divulgação no trust (2026-12-02, aceita)
+## ADR-0025: aprovação por sessão no gate de permissões e divulgação no trust (2026-12-02, aceita)
 
 - Contexto: o prompt de permissão só oferecia permitir uma vez ou "Permitir sempre (neste projeto)", que grava uma
   regra em `.nycode/settings.local.json`. Quem quer liberar um comando só durante o trabalho atual precisava
