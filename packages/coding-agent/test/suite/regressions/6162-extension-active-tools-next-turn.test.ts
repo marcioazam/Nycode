@@ -112,6 +112,7 @@ describe("extension active tools next-turn refresh", () => {
 		const harness = await createHarness({
 			extensionFactories,
 		});
+		harness.allowPrefixBreak("an extension changes the active tools and system prompt on purpose");
 
 		try {
 			harness.session.setActiveToolsByName(["switch_tools"]);

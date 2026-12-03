@@ -161,9 +161,38 @@ function safeJsonStringify(value: unknown): string {
 	}
 }
 
+interface TextUnits {
+	/** UTF-16 units below U+0800 (ASCII, accented Latin, Greek, Cyrillic), estimated at `charsPerToken`. */
+	ascii: number;
+	/** Code points from U+0800 (CJK, Indic, symbols, astral), estimated at one token each. */
+	wide: number;
+}
+
+function countUnits(text: string, into: TextUnits): void {
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (code < 0x800) {
+			into.ascii++;
+			continue;
+		}
+		into.wide++;
+		// Skip the low half of a surrogate pair so an astral code point counts once.
+		if (code >= 0xd800 && code <= 0xdbff) {
+			const next = text.charCodeAt(i + 1);
+			if (next >= 0xdc00 && next <= 0xdfff) i++;
+		}
+	}
+}
+
+function unitsToTokens(units: TextUnits, divisor: number): number {
+	return Math.ceil(units.ascii / divisor) + units.wide;
+}
+
 export function estimateTextTokens(text: string, charsPerToken = CHARS_PER_TOKEN): number {
 	const divisor = charsPerToken > 0 ? charsPerToken : CHARS_PER_TOKEN;
-	return Math.ceil(text.length / divisor);
+	const units: TextUnits = { ascii: 0, wide: 0 };
+	countUnits(text, units);
+	return unitsToTokens(units, divisor);
 }
 
 export function estimateTextAndImageContentTokens(
@@ -171,24 +200,35 @@ export function estimateTextAndImageContentTokens(
 	options?: TokenEstimateOptions,
 ): number {
 	const divisor = options?.charsPerToken && options.charsPerToken > 0 ? options.charsPerToken : CHARS_PER_TOKEN;
-	if (typeof content === "string") return Math.ceil(content.length / divisor);
-	let chars = 0;
+	if (typeof content === "string") return estimateTextTokens(content, divisor);
+	const units: TextUnits = { ascii: 0, wide: 0 };
 	let explicitImageTokens = 0;
 	for (const block of content) {
 		if (block.type === "text") {
-			chars += block.text.length;
+			countUnits(block.text, units);
 		} else if (options?.imageTokens) {
 			explicitImageTokens += options.imageTokens(block);
 		} else {
-			chars += ESTIMATED_IMAGE_CHARS;
+			units.ascii += ESTIMATED_IMAGE_CHARS;
 		}
 	}
-	return Math.ceil(chars / divisor) + explicitImageTokens;
+	return unitsToTokens(units, divisor) + explicitImageTokens;
 }
 
+// Messages in a request are not mutated once complete, so the default-options estimate is stable per object.
+const messageTokenCache = new WeakMap<object, number>();
+
 export function estimateMessageTokens(message: Message, options?: TokenEstimateOptions): number {
+	if (options) return computeMessageTokens(message, options);
+	const cached = messageTokenCache.get(message);
+	if (cached !== undefined) return cached;
+	const tokens = computeMessageTokens(message, undefined);
+	messageTokenCache.set(message, tokens);
+	return tokens;
+}
+
+function computeMessageTokens(message: Message, options: TokenEstimateOptions | undefined): number {
 	const divisor = options?.charsPerToken && options.charsPerToken > 0 ? options.charsPerToken : CHARS_PER_TOKEN;
-	let chars = 0;
 
 	if (message.role === "system") {
 		return (
@@ -200,16 +240,18 @@ export function estimateMessageTokens(message: Message, options?: TokenEstimateO
 	if (message.role === "user") return estimateTextAndImageContentTokens(message.content, options);
 	if (message.role === "toolResult") return estimateTextAndImageContentTokens(message.content, options);
 
+	const units: TextUnits = { ascii: 0, wide: 0 };
 	for (const block of message.content) {
 		if (block.type === "text") {
-			chars += block.text.length;
+			countUnits(block.text, units);
 		} else if (block.type === "thinking") {
-			chars += block.thinking.length;
+			countUnits(block.thinking, units);
 		} else {
-			chars += block.name.length + safeJsonStringify(block.arguments).length;
+			countUnits(block.name, units);
+			countUnits(safeJsonStringify(block.arguments), units);
 		}
 	}
-	return Math.ceil(chars / divisor);
+	return unitsToTokens(units, divisor);
 }
 
 function getLastAssistantUsageInfo(messages: readonly Message[]): { usage: Usage; index: number } | undefined {
