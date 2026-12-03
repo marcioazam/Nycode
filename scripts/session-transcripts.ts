@@ -13,16 +13,12 @@ import { readFileSync, readdirSync, rmSync, writeFileSync, existsSync, mkdirSync
 import { spawn } from "child_process";
 import { createInterface } from "node:readline";
 import { homedir } from "os";
-import { join, resolve } from "path";
+import { basename, join, resolve } from "path";
 import { parseSessionEntries, type SessionMessageEntry } from "../packages/coding-agent/src/core/session-manager.ts";
 import chalk from "chalk";
+import { findMatchingSessionFiles } from "./cost.ts";
 
 const MAX_CHARS_PER_FILE = 100_000; // ~20k tokens, leaving room for prompt + analysis + output
-
-function cwdToSessionDir(cwd: string): string {
-	const normalized = resolve(cwd).replace(/\//g, "-");
-	return `--${normalized.slice(1)}--`; // Remove leading slash, wrap with --
-}
 
 function extractTextContent(content: string | Array<{ type: string; text?: string }>): string {
 	if (typeof content === "string") return content;
@@ -192,28 +188,25 @@ async function main() {
 
 	mkdirSync(outputDir, { recursive: true });
 	const sessionsBase = join(homedir(), ".nycode/agent/sessions");
-	const sessionDirName = cwdToSessionDir(cwd);
-	const sessionDir = join(sessionsBase, sessionDirName);
+	// Hashed and legacy session dirs, plus any session whose header names this cwd (same lookup as cost.ts).
+	const { files, expectedDir } = findMatchingSessionFiles(sessionsBase, cwd);
+	// File names start with the session timestamp: sort by name so sessions from several dirs stay chronological.
+	const sessionFiles = files.sort((a, b) => basename(a).localeCompare(basename(b)));
 
-	if (!existsSync(sessionDir)) {
+	if (sessionFiles.length === 0) {
 		console.error(`No sessions found for ${cwd}`);
-		console.error(`Expected: ${sessionDir}`);
+		console.error(`Expected: ${expectedDir}`);
 		process.exit(1);
 	}
 
-	const sessionFiles = readdirSync(sessionDir)
-		.filter((f) => f.endsWith(".jsonl"))
-		.sort();
-
-	console.log(`Found ${sessionFiles.length} session files in ${sessionDir}`);
+	console.log(`Found ${sessionFiles.length} session files in ${expectedDir}`);
 
 	// Collect all transcripts
 	const allTranscripts: string[] = [];
-	for (const file of sessionFiles) {
-		const filePath = join(sessionDir, file);
+	for (const filePath of sessionFiles) {
 		const messages = parseSession(filePath);
 		if (messages.length > 0) {
-			allTranscripts.push(`=== SESSION: ${file} ===\n${messages.join("\n---\n")}\n=== END SESSION ===`);
+			allTranscripts.push(`=== SESSION: ${basename(filePath)} ===\n${messages.join("\n---\n")}\n=== END SESSION ===`);
 		}
 	}
 
@@ -446,4 +439,7 @@ Write the final summary to ${finalSummaryPath}`;
 	}
 }
 
-main().catch(console.error);
+main().catch((error: unknown) => {
+	console.error(error);
+	process.exit(1);
+});
