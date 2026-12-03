@@ -45,6 +45,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("discarded response"),
@@ -95,6 +96,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end compaction handoff rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first"),
@@ -161,6 +163,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("threshold compaction rewrites the history");
 		harnesses.push(harness);
 		harness.sessionManager.appendMessage({ role: "user", content: "older input", timestamp: Date.now() - 2 });
 		harness.sessionManager.appendMessage(fauxAssistantMessage("older answer", { timestamp: Date.now() - 1 }));
@@ -215,6 +218,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("threshold compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first"),
@@ -466,6 +470,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end context_edit entries rewrite the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("noop", {}), { stopReason: "toolUse" }),
@@ -802,6 +807,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("length-recovery compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first partial", { stopReason: "length" }),
@@ -850,6 +856,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("length-recovery compaction rewrites the history", 2);
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first partial", { stopReason: "length" }),
@@ -959,6 +966,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("overflow-recovery compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("retained error", { stopReason: "error", errorMessage: "prompt is too long" }),
@@ -1039,6 +1047,7 @@ describe("durable length recovery", () => {
 				retry: { enabled: false, maxRetries: 0, baseDelayMs: 1 },
 			},
 		});
+		harness.allowPrefixBreak("recovery compaction (failing) sends a summarization request");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("partial response", { stopReason: "length" }),

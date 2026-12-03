@@ -13,7 +13,6 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
-import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import {
 	type AfterToolCallContext,
@@ -78,7 +77,6 @@ import {
 } from "../extensions/_shared/seams/rewind-files.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import type { RpcContextUsageBreakdown } from "../modes/rpc/rpc-types.ts";
-import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
 import { writeOutputFile } from "../utils/output-files.ts";
 import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
@@ -88,6 +86,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
+import type { RequestFingerprintPair, RequestFingerprintTracker } from "./cache-stats.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
@@ -226,6 +225,7 @@ import {
 	type SettingsManager,
 } from "./settings-manager.ts";
 import { type ExperimentalFeature, experimentalEnabled } from "./settings-nycode.ts";
+import { expandSkillTokens } from "./skill-expansion.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
@@ -237,6 +237,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
+import { timeRequest } from "./timings.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
 import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
@@ -404,6 +405,8 @@ export interface AgentSessionConfig {
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
+	/** Fingerprints of the session's last requests, used to name the component behind a cache miss. */
+	requestFingerprints?: RequestFingerprintTracker;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**
@@ -717,6 +720,7 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
+	private _requestFingerprints?: RequestFingerprintTracker;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 
@@ -756,6 +760,7 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
+		this._requestFingerprints = config.requestFingerprints;
 		const sessionSelf = this;
 		this._idleCompaction = new IdleCompactionController({
 			get hasUI() {
@@ -1864,6 +1869,7 @@ export class AgentSession {
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this._lastAssistantMessage = assistantMsg;
+				timeRequest(assistantMsg.usage);
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
 				}
@@ -2184,6 +2190,11 @@ export class AgentSession {
 	/** Full agent state */
 	get state(): AgentState {
 		return this.agent.state;
+	}
+
+	/** Fingerprints of the last two session requests (empty before the first request). */
+	get requestFingerprintPair(): RequestFingerprintPair {
+		return this._requestFingerprints?.snapshot() ?? {};
 	}
 
 	/** Current cache-warming state and the policy inputs that produced it. */
@@ -3285,34 +3296,13 @@ export class AgentSession {
 	}
 
 	/**
-	 * Expand skill commands (/skill:name args) to their full content.
-	 * Returns the expanded text, or the original text if not a skill command or skill not found.
-	 * Emits errors via extension runner if file read fails.
+	 * Expand every valid `/skill:name` token (any position, each skill once) to its full content.
+	 * Unknown skills stay as typed. File read errors are emitted via the extension runner.
 	 */
 	private _expandSkillCommand(text: string): string {
-		if (!text.startsWith("/skill:")) return text;
-
-		const spaceIndex = text.indexOf(" ");
-		const skillName = spaceIndex === -1 ? text.slice(7) : text.slice(7, spaceIndex);
-		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1).trim();
-
-		const skill = this.resourceLoader.getSkills().skills.find((s) => s.name === skillName);
-		if (!skill || skill.userInvocable === false) return text; // Unknown or non-user-invocable skill, pass through
-
-		try {
-			const content = readFileSync(skill.filePath, "utf-8");
-			const body = stripFrontmatter(content).trim();
-			const skillBlock = `<skill name="${skill.name}" location="${skill.filePath}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
-			return args ? `${skillBlock}\n\n${args}` : skillBlock;
-		} catch (err) {
-			// Emit error like extension commands do
-			this._extensionRunner.emitError({
-				extensionPath: skill.filePath,
-				event: "skill_expansion",
-				error: err instanceof Error ? err.message : String(err),
-			});
-			return text; // Return original on error
-		}
+		return expandSkillTokens(text, this.resourceLoader.getSkills().skills, (extensionPath, error) =>
+			this._extensionRunner.emitError({ extensionPath, event: "skill_expansion", error }),
+		);
 	}
 
 	private async _queueUserInput(
