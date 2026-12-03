@@ -86,3 +86,22 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 
 Prova: mesmos nomes nas duas partes; linhas de código: 0 faltando (a comparação pelo diretório soma os outros arquivos
 de teste dele).
+
+### Lote 7: `modes/rpc/rpc-prompt-response-semantics.test.ts` (803 linhas)
+
+Quatro `vi.mock` de módulo com estado `vi.hoisted` (`rpcIo`) valem para todos os testes do arquivo, e o vitest só aplica
+um `vi.mock` no arquivo que o declara: as duas partes repetem esse bloco, mais `startRpcMode` (o único ajudante que lê
+`rpcIo`, levado para junto dos mocks antes do corte). É a única duplicação deliberada destas divisões (36 linhas de
+código), e o script recusa se o módulo de apoio usar um nome desse bloco. Os caminhos `.js` dos mocks resolvem para os
+`.ts` do mesmo diretório, por isso as partes ficam em `modes/rpc/` (o script agora também rebaseia um `.js` cujo `.ts`
+existe).
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `rpc-mode-test-support.ts` | 133 | mensagens, leitura das linhas de saída, `createRuntimeHost`, `sleep` |
+| `rpc-prompt-response-semantics.test.ts` | 331 | semântica das respostas a prompt |
+| `rpc-shutdown-and-frame-limit.test.ts` | 401 | pedidos de shutdown de extensão, gatilhos de shutdown, `set_frame_limit` |
+
+Prova: 19 testes, mesmos nomes nas duas partes; linhas de código: 0 faltando, 36 a mais (a segunda cópia do bloco).
+Achado da revisão do script nesta divisão: a decisão de exportar ignorava o texto por arquivo, e `createRuntimeHost`
+(usado só por `startRpcMode`) ficaria sem `export` com as partes importando-o; corrigido antes do commit.
