@@ -29,23 +29,28 @@ export function toFtsQuery(text: string): string {
 		.join(" ");
 }
 
-function entryText(entry: Record<string, unknown>): { role: string; text: string } | undefined {
-	if (entry.type !== "message") return undefined;
-	const message = entry.message as { role?: unknown; content?: unknown } | undefined;
-	const role = message?.role;
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+/** Session files are read back from disk: any line or content block may be null, a number or another shape. */
+function entryText(entry: unknown): { id: string; role: string; text: string } | undefined {
+	if (!isRecord(entry) || entry.type !== "message" || !isRecord(entry.message)) return undefined;
+	const { role, content } = entry.message;
 	if (role !== "user" && role !== "assistant") return undefined;
-	const content = message?.content;
 	let text = "";
 	if (typeof content === "string") text = content;
 	else if (Array.isArray(content)) {
 		text = content
-			.map((block: { type?: unknown; text?: unknown }) =>
-				block.type === "text" && typeof block.text === "string" ? block.text : "",
+			.map((block: unknown) =>
+				isRecord(block) && block.type === "text" && typeof block.text === "string" ? block.text : "",
 			)
 			.filter(Boolean)
 			.join("\n");
 	}
-	return text.trim() ? { role, text: text.slice(0, MAX_TEXT_PER_ENTRY) } : undefined;
+	return text.trim()
+		? { id: typeof entry.id === "string" ? entry.id : "", role, text: text.slice(0, MAX_TEXT_PER_ENTRY) }
+		: undefined;
 }
 
 /** Path prefix of the files directly in `dir`, normalized the way `join` builds their paths. */
@@ -128,14 +133,14 @@ export class SessionSearchIndex {
 				dropEntries.run(file);
 				for (const line of readFileSync(file, "utf8").split("\n")) {
 					if (!line.trim()) continue;
-					let entry: Record<string, unknown>;
+					let entry: unknown;
 					try {
-						entry = JSON.parse(line) as Record<string, unknown>;
+						entry = JSON.parse(line);
 					} catch {
 						continue; // a torn last line
 					}
 					const found = entryText(entry);
-					if (found) insert.run(found.text, file, String(entry.id ?? ""), found.role);
+					if (found) insert.run(found.text, file, found.id, found.role);
 				}
 				upsertFile.run(file, stats.mtimeMs, stats.size);
 				indexed++;

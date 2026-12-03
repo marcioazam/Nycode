@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Key } from "@nycode/tui";
 import { afterEach, beforeEach, test } from "vitest";
+import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import bypass from "../../../src/core/permissions/bypass-command.ts";
 import { isBypassOn, setBypassDisabledByCli, setBypassState } from "../../../src/core/permissions/bypass-state.ts";
 import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
@@ -32,11 +33,11 @@ afterEach(() => {
 });
 
 type Status = [string, string | undefined];
-function ctxFalso(hasUI = true) {
+function fakeContext(hasUI = true) {
 	const notifs: Array<[string, string]> = [];
 	const statuses: Status[] = [];
 	const fgCalls: Array<[string, string]> = [];
-	const ctx: any = {
+	const ctx = {
 		hasUI,
 		ui: {
 			notify: (m: string, l: string) => notifs.push([m, l]),
@@ -48,36 +49,50 @@ function ctxFalso(hasUI = true) {
 				},
 			},
 		},
-	};
+	} as unknown as ExtensionContext;
 	return { ctx, notifs, statuses, fgCalls };
 }
 
-function inicia() {
-	const handlers = new Map<string, (...a: any[]) => any>();
+interface RegisteredCommand {
+	description: string;
+	handler: (args: string | undefined, ctx: ExtensionContext) => unknown;
+}
+interface RegisteredShortcut {
+	handler: (ctx: ExtensionContext) => unknown;
+}
+
+function present<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error("expected a registered entry");
+	return value;
+}
+
+function startBypass() {
+	const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
 	const bus = new Map<string, Array<(d: unknown) => void>>();
-	const commands = new Map<string, any>();
-	const shortcuts = new Map<string, any>();
-	const api: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		events: { on: (n: string, h: any) => bus.set(n, [...(bus.get(n) ?? []), h]) },
-		registerCommand: (n: string, o: any) => commands.set(n, o),
-		registerShortcut: (k: string, o: any) => shortcuts.set(k, o),
-	};
+	const commands = new Map<string, RegisteredCommand>();
+	const shortcuts = new Map<string, RegisteredShortcut>();
+	const api = {
+		on: (n: string, h: (event: unknown, ctx: ExtensionContext) => unknown) => handlers.set(n, h),
+		events: { on: (n: string, h: (d: unknown) => void) => bus.set(n, [...(bus.get(n) ?? []), h]) },
+		registerCommand: (n: string, o: RegisteredCommand) => commands.set(n, o),
+		registerShortcut: (k: string, o: RegisteredShortcut) => shortcuts.set(k, o),
+	} as unknown as ExtensionAPI;
 	bypass(api);
 	return {
 		handlers,
 		bus,
 		commands,
 		shortcuts,
-		cmd: (args: string | undefined, ctx: any) => commands.get("bypass").handler(args, ctx),
+		cmd: (args: string | undefined, ctx: ExtensionContext) => present(commands.get("bypass")).handler(args, ctx),
+		shortcut: (ctx: ExtensionContext) => present(shortcuts.get(Key.ctrlShift("b"))).handler(ctx),
 		plan: (active: unknown) => {
 			for (const h of bus.get("nycode:plan-mode") ?? []) h({ active });
 		},
 	};
 }
 
-// Controlador falso: o bypass é ortogonal ao modo; setBypass registra [on, opts] e só muda o estado se result.ok.
-function controlador(bypass: boolean, result: { ok: boolean } = { ok: true }, mode = "default") {
+// Fake controller: o bypass é ortogonal ao modo; setBypass registra [on, opts] e só muda o estado se result.ok.
+function fakeController(bypass: boolean, result: { ok: boolean } = { ok: true }, mode = "default") {
 	const selects: Array<[boolean, unknown]> = [];
 	const c = {
 		setBypass: (on: boolean, o?: unknown) => {
@@ -97,17 +112,17 @@ const MSG_OFF = "Bypass desligado: o nycode volta a perguntar";
 const WARN = `${process.env.NYCODE_ASCII_ICONS || ["dumb", "linux"].includes(process.env.TERM ?? "") ? "!" : "▲"} bypass ligado`; // onda 12, D4: sem emoji
 
 test("registro: comando bypass, Ctrl+Shift+B, session_start e canal do plan mode", () => {
-	const r = inicia();
+	const r = startBypass();
 	assert.deepEqual([...r.commands.keys()], ["bypass"]);
-	assert.match(r.commands.get("bypass").description, /Bypass Permissions/);
+	assert.match(present(r.commands.get("bypass")).description, /Bypass Permissions/);
 	assert.deepEqual([...r.shortcuts.keys()], [Key.ctrlShift("b")]);
 	assert.ok(r.handlers.has("session_start"));
 	assert.equal(r.bus.get("nycode:plan-mode")?.length, 1);
 });
 
 test("sem controlador: /bypass on e off gravam o env, notificam com nível e pintam o status", async () => {
-	const r = inicia();
-	const { ctx, notifs, statuses } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs, statuses } = fakeContext();
 	await r.cmd("on", ctx);
 	assert.equal(process.env[VAR], "1");
 	assert.deepEqual(notifs.at(-1), [MSG_ON, "warning"]);
@@ -120,8 +135,8 @@ test("sem controlador: /bypass on e off gravam o env, notificam com nível e pin
 });
 
 test("sem controlador: status só informa, sem mudar env nem status; aceita true/yes/on", async () => {
-	const r = inicia();
-	const { ctx, notifs, statuses } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs, statuses } = fakeContext();
 	await r.cmd("status", ctx);
 	assert.deepEqual(notifs.pop(), ["Bypass desligado · /bypass on liga", "info"]);
 	for (const v of ["true", "ON", "Yes", "1"]) {
@@ -139,27 +154,27 @@ test("sem controlador: status só informa, sem mudar env nem status; aceita true
 });
 
 test("toggle: sem argumento (undefined) e argumento desconhecido alternam; atalho também", async () => {
-	const r = inicia();
-	const { ctx } = ctxFalso();
+	const r = startBypass();
+	const { ctx } = fakeContext();
 	await r.cmd(undefined, ctx);
 	assert.equal(process.env[VAR], "1");
 	await r.cmd("qualquer", ctx);
 	assert.equal(process.env[VAR], "0");
 	await r.cmd("", ctx);
 	assert.equal(process.env[VAR], "1");
-	await r.shortcuts.get(Key.ctrlShift("b")).handler(ctx);
+	await r.shortcut(ctx);
 	assert.equal(process.env[VAR], "0");
-	await r.shortcuts.get(Key.ctrlShift("b")).handler(ctx);
+	await r.shortcut(ctx);
 	assert.equal(process.env[VAR], "1");
 });
 
 test("session_start renderiza o estado vindo do env: ligado mostra aviso, desligado limpa", async () => {
-	const r = inicia();
-	const { ctx, statuses } = ctxFalso();
+	const r = startBypass();
+	const { ctx, statuses } = fakeContext();
 	process.env[VAR] = "1";
-	await r.handlers.get("session_start")!({}, ctx);
+	await present(r.handlers.get("session_start"))({}, ctx);
 	process.env[VAR] = "0";
-	await r.handlers.get("session_start")!({}, ctx);
+	await present(r.handlers.get("session_start"))({}, ctx);
 	assert.deepEqual(statuses, [
 		["bypass-permissions", `<error>${WARN}</error>`],
 		["bypass-permissions", undefined],
@@ -167,9 +182,9 @@ test("session_start renderiza o estado vindo do env: ligado mostra aviso, deslig
 });
 
 test("headless: env muda, mas sem notify nem setStatus", async () => {
-	const r = inicia();
-	const { ctx, notifs, statuses } = ctxFalso(false);
-	await r.handlers.get("session_start")!({}, ctx);
+	const r = startBypass();
+	const { ctx, notifs, statuses } = fakeContext(false);
+	await present(r.handlers.get("session_start"))({}, ctx);
 	await r.cmd("on", ctx);
 	assert.equal(process.env[VAR], "1");
 	await r.cmd("off", ctx);
@@ -178,20 +193,20 @@ test("headless: env muda, mas sem notify nem setStatus", async () => {
 });
 
 test('NO_COLOR: texto puro, sem chamar o tema vermelho; sem NO_COLOR usa fg("error")', async () => {
-	const r = inicia();
+	const r = startBypass();
 	process.env.NO_COLOR = "1";
-	const a = ctxFalso();
+	const a = fakeContext();
 	await r.cmd("on", a.ctx);
 	assert.deepEqual(a.statuses.at(-1), ["bypass-permissions", WARN]);
 	assert.deepEqual(a.fgCalls, []);
 	delete process.env.NO_COLOR;
-	const b = ctxFalso();
+	const b = fakeContext();
 	await r.cmd("on", b.ctx);
 	assert.deepEqual(b.fgCalls, [["error", WARN]]);
 });
 
 test("slot inválido (não objeto, select/status ausentes ou não funções) cai no env", async () => {
-	const r = inicia();
+	const r = startBypass();
 	for (const slot of [
 		null,
 		"x",
@@ -203,7 +218,7 @@ test("slot inválido (não objeto, select/status ausentes ou não funções) cai
 	]) {
 		g[SLOT] = slot;
 		process.env[VAR] = "0";
-		const { ctx, notifs } = ctxFalso();
+		const { ctx, notifs } = fakeContext();
 		await r.cmd("on", ctx);
 		assert.equal(process.env[VAR], "1", JSON.stringify(slot));
 		assert.equal(notifs.at(-1)?.[0], MSG_ON);
@@ -212,9 +227,9 @@ test("slot inválido (não objeto, select/status ausentes ou não funções) cai
 
 test("controlador válido: setBypass recebe on/off e explicit:true; sem env, sem notify próprio, status do slot limpo", async () => {
 	process.env[VAR] = "0";
-	const { c, selects } = controlador(false);
-	const r = inicia();
-	const { ctx, notifs, statuses } = ctxFalso();
+	const { c, selects } = fakeController(false);
+	const r = startBypass();
+	const { ctx, notifs, statuses } = fakeContext();
 	await r.cmd("on", ctx);
 	await r.cmd("off", ctx);
 	assert.deepEqual(selects, [
@@ -231,14 +246,14 @@ test("controlador válido: setBypass recebe on/off e explicit:true; sem env, sem
 });
 
 test("controlador: /bypass on em Auto e /bypass off mantêm o modo (só setBypass, nunca select)", async () => {
-	const { c, selects } = controlador(false, { ok: true }, "acceptEdits");
+	const { c, selects } = fakeController(false, { ok: true }, "acceptEdits");
 	let selectCalls = 0;
 	c.select = () => {
 		selectCalls++;
 		return { ok: true };
 	};
-	const r = inicia();
-	const { ctx } = ctxFalso();
+	const r = startBypass();
+	const { ctx } = fakeContext();
 	await r.cmd("on", ctx);
 	await r.cmd("off", ctx);
 	assert.deepEqual(selects, [
@@ -251,26 +266,26 @@ test("controlador: /bypass on em Auto e /bypass off mantêm o modo (só setBypas
 
 test("controlador: toggle e status seguem o bypass do controlador, não o env", async () => {
 	process.env[VAR] = "1";
-	const a = controlador(false);
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const a = fakeController(false);
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("status", ctx);
 	assert.equal(notifs.pop()?.[0], "Bypass desligado · /bypass on liga");
 	await r.cmd(undefined, ctx);
 	assert.deepEqual(a.selects.at(-1), [true, { explicit: true }]);
-	const b = controlador(true);
+	const b = fakeController(true);
 	process.env[VAR] = "0";
 	await r.cmd("status", ctx);
 	assert.equal(notifs.pop()?.[0], "Bypass ligado · /bypass off desliga");
-	await r.shortcuts.get(Key.ctrlShift("b")).handler(ctx);
+	await r.shortcut(ctx);
 	assert.deepEqual(b.selects.at(-1), [false, { explicit: true }]);
 });
 
 test("controlador com setBypass falho: nenhum sucesso fabricado (sem notify, env intacto, status limpo)", async () => {
 	process.env[VAR] = "0";
-	const { selects } = controlador(false, { ok: false });
-	const r = inicia();
-	const { ctx, notifs, statuses } = ctxFalso();
+	const { selects } = fakeController(false, { ok: false });
+	const r = startBypass();
+	const { ctx, notifs, statuses } = fakeContext();
 	await r.cmd("on", ctx);
 	assert.equal(selects.length, 1);
 	assert.equal(process.env[VAR], "0");
@@ -281,8 +296,8 @@ test("controlador com setBypass falho: nenhum sucesso fabricado (sem notify, env
 });
 
 test("plan mode sem controlador: restaura o bypass que estava ligado ao sair, com motivo", async () => {
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("on", ctx);
 	notifs.length = 0;
 	r.plan(true);
@@ -293,8 +308,8 @@ test("plan mode sem controlador: restaura o bypass que estava ligado ao sair, co
 });
 
 test("plan mode: seguro (safe) nunca vira bypass ao sair", async () => {
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("off", ctx); // registra lastCtx
 	notifs.length = 0;
 	r.plan(true);
@@ -303,15 +318,15 @@ test("plan mode: seguro (safe) nunca vira bypass ao sair", async () => {
 	assert.deepEqual(notifs, []);
 	// sem lastCtx, env ausente: também nada
 	delete process.env[VAR];
-	const r2 = inicia();
+	const r2 = startBypass();
 	r2.plan(true);
 	r2.plan(false);
 	assert.equal(process.env[VAR], undefined);
 });
 
 test("plan mode: opt-in feito durante o plano é mantido, sem notificação de restauração", async () => {
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("off", ctx);
 	r.plan(true);
 	await r.cmd("on", ctx);
@@ -322,8 +337,8 @@ test("plan mode: opt-in feito durante o plano é mantido, sem notificação de r
 });
 
 test("plan mode: ligado e ainda ligado ao sair não notifica; evento repetido não regrava o estado prévio", async () => {
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("on", ctx);
 	notifs.length = 0;
 	r.plan(true);
@@ -340,8 +355,8 @@ test("plan mode: ligado e ainda ligado ao sair não notifica; evento repetido n�
 });
 
 test("plan mode: payload inválido é ignorado e não altera o estado", async () => {
-	const r = inicia();
-	const { ctx, notifs } = ctxFalso();
+	const r = startBypass();
+	const { ctx, notifs } = fakeContext();
 	await r.cmd("on", ctx);
 	notifs.length = 0;
 	for (const bad of [undefined, null, "true", 1, {}]) for (const h of r.bus.get("nycode:plan-mode") ?? []) h(bad);
@@ -353,8 +368,8 @@ test("plan mode: payload inválido é ignorado e não altera o estado", async ()
 });
 
 test("plan mode com controlador: a extensão não chama setBypass nem mexe no env", async () => {
-	const { selects } = controlador(false);
-	const r = inicia();
+	const { selects } = fakeController(false);
+	const r = startBypass();
 	process.env[VAR] = "0";
 	r.plan(true);
 	r.plan(false);
@@ -378,8 +393,8 @@ test("disableBypassPermissionsMode: política gerenciada e --restricted bloqueia
 		assert.equal(sm.getBypassPermissions(true), false);
 		assert.equal(sm.getBypassPermissions(), false);
 
-		const r = inicia();
-		const { ctx, notifs } = ctxFalso();
+		const r = startBypass();
+		const { ctx, notifs } = fakeContext();
 		await r.cmd("on", ctx);
 		assert.equal(process.env[VAR], "0");
 		assert.match(notifs.at(-1)?.[0] ?? "", /disableBypassPermissionsMode/);

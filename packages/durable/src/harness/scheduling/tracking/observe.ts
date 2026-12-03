@@ -1,5 +1,5 @@
 /** Commit listener: applies a publication's task, conversation and submission changes to the scheduler. */
-import type { ObservedCommit } from "../../../session/session.ts";
+import type { ObservedCommit } from "../../../session/publication/commit-publisher.ts";
 import type { ConversationId, TaskId } from "../../../types.ts";
 import { settleIdle } from "../contexts/idle-settlement.ts";
 import { advanceContexts } from "../contexts/kept-contexts.ts";

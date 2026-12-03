@@ -14,6 +14,7 @@
 - An admission `allow` value with no canonical JSON (a BigInt, a cycle) breaks the decision instead of leaving an unhandled rejection
 - A relay acknowledged a `bound`/`state` left without entries before the earlier unacknowledged messages of the same upstream link, so a worker could drop a binding fence early and decode calls by the new binding too soon
 - A late result of an aborted call no longer answers, nor removes from the call table, a new call that reused its id (which ran uncounted and unabortable)
+- Decoding a JSONL archive line split across many chunks is linear instead of quadratic
 
 ## [2.0.3] - 2026-11-26
 

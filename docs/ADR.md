@@ -407,3 +407,18 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   (`packages/chord/test/host/object/encapsulation.test.ts`).
 - Consequências: os colaboradores recebem o estado como parâmetro explícito; o custo é um nível de indireção nas
   chamadas internas. A divisão rejeitada fica guardada fora do repositório e descrita em `07f-chord-ch10.md`.
+
+## ADR-0025: módulos grandes do upstream divididos mantêm o caminho antigo como fachada de import (2026-12-03, aceita)
+
+- Contexto: o limite de 800 linhas (ADR-0021) dividiu `coding-agent/src/core/extensions/types.ts` em `types/**` e
+  `core/session/session-manager.ts` em `entries/`, `file/`, `listing/` e `tree/`. Os dois vêm do upstream e têm cerca
+  de 900 e 200 importadores, a maioria também arquivos herdados do upstream.
+- Opções: (a) repontar cada importador para o módulo que define o símbolo e apagar o arquivo antigo; (b) manter o
+  arquivo antigo como fachada que re-exporta os módulos novos.
+- Decisão: (b) para esses dois. Repontar cerca de 1.100 imports em arquivos do upstream criaria conflito em quase todo
+  patch futuro do upstream (o custo que a ADR-0021 manda contar) sem mudar comportamento nem o grafo de import em tempo
+  de execução de quem importa tipos. As demais divisões do épico repontam os importadores e apagam os re-exports
+  temporários; uma nova fachada deste tipo precisa de entrada aqui.
+- Consequências: `types.ts`, `session-manager.ts` (que faz `export * from "./session-api.ts"`) e `session-api.ts`
+  continuam pontos de import; quem cria um símbolo novo nesses domínios o define no módulo dono e o acrescenta à
+  fachada.

@@ -1,5 +1,5 @@
 /** Kept context ranges: advance with commits, expire when idle past `contextRetentionMs`. */
-import type { ObservedCommit } from "../../../session/session.ts";
+import type { ObservedCommit } from "../../../session/publication/commit-publisher.ts";
 import type { ConversationId, EntryRecord } from "../../../types.ts";
 import { advanceRange } from "../../context.ts";
 import { contextRetentionMs } from "../coordination/host-calls.ts";

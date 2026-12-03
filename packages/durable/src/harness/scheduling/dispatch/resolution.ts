@@ -1,6 +1,7 @@
 /** Which definition takes a record: fit, migration, wait and wake decisions, blocked reasons. */
 import { copyJson } from "@nycode/chord/json";
 import { sleepWake } from "../../../definitions/signals.ts";
+import { nonObjectCheckpoint } from "../../../definitions/tasks.ts";
 import type { TaskId } from "../../../types.ts";
 import type { AnyTask, RegistrySnapshot } from "../../types.ts";
 import { readLiveRecord } from "../coordination/decision-region.ts";
@@ -87,6 +88,10 @@ export function resolveDefinition(
 	try {
 		if (definition.migrate === undefined) throw missingMigration(record, definition);
 		const migrated = definition.migrate(record.input, record.state.checkpoint, record.version);
+		const unusable = nonObjectCheckpoint(migrated.checkpoint);
+		if (unusable !== undefined) {
+			throw new TypeError(`Task ${record.kind} migrate() returned a checkpoint that is not an object: ${unusable}`);
+		}
 		const state = { ...record.state, checkpoint: copyJson(migrated.checkpoint) };
 		const migratedRecord = { ...record, version: definition.version, input: copyJson(migrated.input), state };
 		// Cast: a spread of the union record, as in `withState`.

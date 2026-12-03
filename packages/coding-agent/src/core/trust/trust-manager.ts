@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME } from "../../config.ts";
-import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
+import { atomicWriteFileSync } from "../../fs/atomic-write.ts";
 import { canonicalizePath, pathsEqual, resolvePath } from "../../fs/paths.ts";
 import { stripBom } from "../../text/bom.ts";
 
@@ -61,13 +61,7 @@ function normalizeCwd(cwd: string): string {
 	return canonicalizePath(resolvePath(cwd));
 }
 
-function collectDigestFiles(
-	targetPath: string,
-	rootDir: string,
-	out: string[],
-	depth = 0,
-	visited = new Set<string>(),
-): void {
+function collectDigestFiles(targetPath: string, out: string[], depth = 0, visited = new Set<string>()): void {
 	if (depth > MAX_TRUST_SCAN_DEPTH || !existsSync(targetPath)) return;
 	let stats: ReturnType<typeof statSync>;
 	try {
@@ -98,7 +92,7 @@ function collectDigestFiles(
 		if (TRUST_SCAN_SKIP_DIRS.has(name)) continue;
 		const childPath = join(targetPath, name);
 		if (entry.isDirectory() || entry.isSymbolicLink() || entry.isFile()) {
-			collectDigestFiles(childPath, rootDir, out, depth + 1, visited);
+			collectDigestFiles(childPath, out, depth + 1, visited);
 		}
 	}
 }
@@ -116,15 +110,15 @@ export function computeProjectTrustDigest(cwd: string): string {
 
 	const configDir = join(rootDir, CONFIG_DIR_NAME);
 	for (const entry of TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES) {
-		collectDigestFiles(join(configDir, entry), rootDir, files);
+		collectDigestFiles(join(configDir, entry), files);
 	}
 	const claudeDir = join(rootDir, ".claude");
 	for (const entry of CLAUDE_TRUST_RESOURCES) {
-		collectDigestFiles(join(claudeDir, entry), rootDir, files);
+		collectDigestFiles(join(claudeDir, entry), files);
 	}
 	const agentsSkillsDir = join(rootDir, ".agents", "skills");
 	if (!pathsEqual(agentsSkillsDir, userAgentsSkillsDir)) {
-		collectDigestFiles(agentsSkillsDir, rootDir, files);
+		collectDigestFiles(agentsSkillsDir, files);
 	}
 
 	const entries = files
@@ -190,7 +184,11 @@ export function getProjectTrustParentPath(cwd: string): string | undefined {
 	return parentDir === trustPath ? undefined : parentDir;
 }
 
-export function getProjectTrustOptions(cwd: string, options?: { includeSessionOnly?: boolean }): ProjectTrustOption[] {
+export function getProjectTrustOptions(
+	cwd: string,
+	// Read by truthiness: undefined and absent mean the same (ADR-0023).
+	options?: { includeSessionOnly?: boolean | undefined },
+): ProjectTrustOption[] {
 	const trustPath = normalizeCwd(cwd);
 	const trustOptions: ProjectTrustOption[] = [
 		{ label: "Trust", trusted: true, updates: [{ path: trustPath, decision: true }], savedPath: trustPath },
@@ -249,6 +247,12 @@ function readTrustFile(path: string): TrustFile {
 	return data;
 }
 
+/** Owner-only on every write: an existing file keeps its mode through an atomic replace, so a store left wider by an older version is tightened here. */
+function writeTrustStoreFile(path: string, data: object): void {
+	mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+	atomicWriteFileSync(path, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+}
+
 function writeTrustFile(path: string, data: TrustFile): void {
 	const sorted: TrustFile = {};
 	for (const key of Object.keys(data).sort()) {
@@ -257,23 +261,34 @@ function writeTrustFile(path: string, data: TrustFile): void {
 			sorted[key] = value;
 		}
 	}
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
+	writeTrustStoreFile(path, sorted);
 }
 
+/**
+ * A missing file is an empty store. A corrupt one fails like `readTrustFile`: reading it as empty would make every
+ * saved `true` look like a trust saved before digests existed, and `getEntry` would re-bind it to whatever the project
+ * configuration is now.
+ */
 function readTrustDigestFile(path: string): TrustDigestFile {
 	if (!existsSync(path)) return {};
+	let parsed: unknown;
 	try {
-		const parsed: unknown = JSON.parse(stripBom(readFileSync(path, "utf-8")));
-		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
-		const digests: TrustDigestFile = {};
-		for (const [key, value] of Object.entries(parsed)) {
-			if (typeof value === "string") digests[key] = value;
-		}
-		return digests;
-	} catch {
-		return {};
+		parsed = JSON.parse(stripBom(readFileSync(path, "utf-8")));
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		throw new Error(`Failed to read trust digest store ${path}: ${message}`);
 	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		throw new Error(`Invalid trust digest store ${path}: expected an object`);
+	}
+	const digests: TrustDigestFile = {};
+	for (const [key, value] of Object.entries(parsed)) {
+		if (typeof value !== "string") {
+			throw new Error(`Invalid trust digest store ${path}: value for ${JSON.stringify(key)} must be a string`);
+		}
+		digests[key] = value;
+	}
+	return digests;
 }
 
 function writeTrustDigestFile(path: string, digests: TrustDigestFile): void {
@@ -282,13 +297,12 @@ function writeTrustDigestFile(path: string, digests: TrustDigestFile): void {
 		const value = digests[key];
 		if (typeof value === "string") sorted[key] = value;
 	}
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
+	writeTrustStoreFile(path, sorted);
 }
 
 function acquireTrustLockSync(path: string): () => void {
 	const trustDir = dirname(path);
-	mkdirSync(trustDir, { recursive: true });
+	mkdirSync(trustDir, { recursive: true, mode: 0o700 });
 	const maxAttempts = 10;
 	const delayMs = 20;
 	let lastError: unknown;

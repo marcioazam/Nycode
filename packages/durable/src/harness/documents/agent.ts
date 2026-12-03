@@ -1,7 +1,7 @@
 import type { Draft } from "@nycode/chord/delta";
 import { copyJson } from "@nycode/chord/json";
 import { defineDoc } from "../../definitions/documents.ts";
-import { documentRetention, persistWithin } from "../../session/session.ts";
+import { documentRetention, persistWithin } from "../../session/cache/retention.ts";
 import type { ConversationId, ConversationRecord, Tx } from "../../types.ts";
 import { wrapComposite } from "../tool-calls/parks.ts";
 import type {

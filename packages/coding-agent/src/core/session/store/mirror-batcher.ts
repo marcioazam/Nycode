@@ -191,6 +191,7 @@ export class TranscriptMirrorBatcher {
 		let batchBytes = 0;
 		while (state.buffer.length > 0 && batch.length < this.maxBatchEntries) {
 			const next = state.buffer[0];
+			if (!next) break;
 			if (batch.length > 0 && batchBytes + next.byteSize > this.maxBatchBytes) {
 				break;
 			}

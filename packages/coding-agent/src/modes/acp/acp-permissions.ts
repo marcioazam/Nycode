@@ -3,7 +3,7 @@
 // reject-once options. Anything but a selected allow is a denial, and every other dialog (select, input, editor,
 // custom components) answers as a session without a UI does, so nothing is ever approved by default.
 
-import { noOpUIContext } from "../../core/extensions/runner.ts";
+import { noOpUIContext } from "../../core/extensions/runner/no-op-ui.ts";
 import type { ExtensionUIContext } from "../../core/extensions/types.ts";
 
 /** A tool call that started and has not ended, as the permission request names it. */

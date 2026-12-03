@@ -32,7 +32,8 @@ Existing sessions are automatically migrated to the current version (v3) when lo
 ## Source Files
 
 Source on GitHub ([nycode](https://github.com/marcioazam/nycode)):
-- [`packages/coding-agent/src/core/session/session-manager.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/session-manager.ts) - Session entry types and SessionManager
+- [`packages/coding-agent/src/core/session/entries/entry-types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/entries/entry-types.ts) - Session entry types
+- [`packages/coding-agent/src/core/session/session-manager.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/session-manager.ts) - SessionManager
 - [Message Types](message-types.md) - Shared message and content-block reference
 - [`packages/coding-agent/src/core/session/messages.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/messages.ts) - Extended message types
 - [`packages/ai/src/types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/ai/src/types.ts) - Base message and content-block types

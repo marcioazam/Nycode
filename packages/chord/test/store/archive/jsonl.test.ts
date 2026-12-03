@@ -38,6 +38,17 @@ describe("jsonl", () => {
 		expect(await collect(decodeJsonl(from([new TextEncoder().encode(text)])))).toEqual([PARTS[0], PARTS[2]]);
 	});
 
+	// A line spread over many chunks is joined once: re-scanning and re-copying the whole pending text per chunk made a
+	// 20 MB line take minutes (quadratic), the import's trust boundary a way to stall the process.
+	it("reads one very long line from many small chunks in linear time", async () => {
+		const value = "x".repeat(20 * 1024 * 1024);
+		const bytes = new TextEncoder().encode(`${JSON.stringify(value)}\n`);
+		const chunks: Uint8Array[] = [];
+		for (let at = 0; at < bytes.length; at += 1024) chunks.push(bytes.subarray(at, at + 1024));
+		const [decoded] = await collect(decodeJsonl(from(chunks)));
+		expect(decoded).toBe(value);
+	});
+
 	it("refuses a line that is no JSON, naming it", async () => {
 		const text = `${JSON.stringify(PARTS[0])}\n{nope\n`;
 		expect(await rejection(collect(decodeJsonl(from([new TextEncoder().encode(text)]))))).toMatchObject({

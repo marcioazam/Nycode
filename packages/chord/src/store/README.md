@@ -89,7 +89,7 @@ call and at its turn while an owner holds a claim or once the store diverged, an
 
 `ChordStore` (`store.ts`: `commit(staged, fence, ctx)`, `read(fn, ctx)` guarded as Durable's `GuardedStorage`,
 `take()` for an export, `settled()` (every commit queued before the call settled: the workers component waits for it
-before it publishes a worker's exit), the catalog), the commit `Step` and `StagedWrite`s in their `WriteOrder` (`step.ts`), the documents engine
+before it publishes a worker's exit), the catalog; the commit's statements inside the backend transaction are `commit-step/commit-writes.ts`, the `onCommitted` announcement `commit-step/commit-announcer.ts`), the commit `Step` and `StagedWrite`s in their `WriteOrder` (`step.ts`), the documents engine
 (`engine.ts`), the catalog (`catalog.ts`), the write vocabulary (`writes.ts`, `table-writes.ts`), rows and columns
 (`rows.ts`, `columns.ts`, `json-column.ts`), the compiled where/set vocabulary (`expression.ts`) and its JS evaluator (`evaluate.ts`),
 SQL (`sql.ts`), the table handle and a transaction's table changes (`table-handle.ts`, `table-changes.ts`), live
@@ -98,5 +98,5 @@ histories and migrations (`table.ts`, `table-evolve.ts`, `table-history.ts`, `ta
 (`outbox.ts`), archives (`archive.ts`, `export.ts`, `import.ts`, `applier.ts`, `jsonl.ts`), the store's SQL schema
 (`schema.ts`) and backends (`backend.ts`).
 
-Tests: `test/store/` (one file per source); the benchmarks in `test/bench/store/store.ts` and `test/bench/store/live-query.ts`
+Tests: `test/store/` (one file per source; `store.ts`'s in `test/store/store/`, one file per mechanism); the benchmarks in `test/bench/store/store.ts` and `test/bench/store/live-query.ts`
 (results in `docs/benchmarks.md`). Examples: `20-tables.ts`, `22-migrations.ts`, `25-export-import.ts`.

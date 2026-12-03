@@ -17,7 +17,8 @@ import {
 	type Storage,
 	type StorageWrite,
 } from "@nycode/durable";
-import { type ObservedCommit, SessionImpl } from "../../src/session/session.ts";
+import type { ObservedCommit } from "../../src/session/publication/commit-publisher.ts";
+import { SessionImpl } from "../../src/session/session.ts";
 
 export const context: Context = BACKGROUND_CONTEXT;
 

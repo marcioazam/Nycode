@@ -14,7 +14,8 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { SessionImpl, setDefaultDocumentRetention } from "../../../src/session/session.ts";
+import { setDefaultDocumentRetention } from "../../../src/session/cache/retention.ts";
+import { SessionImpl } from "../../../src/session/session.ts";
 import { chatSetup, openChat } from "../../support/chat-support.ts";
 import { addTool } from "../../support/harness-support.ts";
 import { viewHistory } from "../../support/live-support.ts";

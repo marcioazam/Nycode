@@ -27,7 +27,9 @@ export async function* encodeJsonl(parts: AsyncIterable<ArchivePart>): AsyncIter
  */
 export async function* decodeJsonl(bytes: AsyncIterable<Uint8Array>): AsyncIterable<unknown> {
 	const decoder = new TextDecoder("utf-8", { fatal: true });
-	let rest = "";
+	// The unfinished last line as the pieces of the chunks it spans, joined once when it ends: a line over many chunks
+	// costs one copy, not one per chunk.
+	let pending: string[] = [];
 	let line = 0;
 	const parse = (text: string): unknown => {
 		try {
@@ -44,17 +46,20 @@ export async function* decodeJsonl(bytes: AsyncIterable<Uint8Array>): AsyncItera
 		}
 	};
 	for await (const chunk of bytes) {
-		rest += decode(chunk);
+		const text = decode(chunk);
 		let start = 0;
-		for (let end = rest.indexOf("\n"); end >= 0; end = rest.indexOf("\n", start)) {
-			const text = rest.slice(start, end);
+		for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n", start)) {
+			pending.push(text.slice(start, end));
 			start = end + 1;
 			line++;
-			if (text.trim().length > 0) yield parse(text);
+			const whole = pending.join("");
+			pending = [];
+			if (whole.trim().length > 0) yield parse(whole);
 		}
-		rest = rest.slice(start);
+		if (start < text.length) pending.push(text.slice(start));
 	}
-	rest += decode();
+	pending.push(decode());
 	line++;
-	if (rest.trim().length > 0) yield parse(rest);
+	const last = pending.join("");
+	if (last.trim().length > 0) yield parse(last);
 }

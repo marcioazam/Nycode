@@ -19,7 +19,8 @@ import {
 import { ResetEntry } from "../definitions/entries.ts";
 import type { SignalResult, SignalToken } from "../definitions/signals.ts";
 import type { ExecutionEnv } from "../env/index.ts";
-import { contained, SessionImpl } from "../session/session.ts";
+import { contained } from "../session/publication/observer-guards.ts";
+import { SessionImpl } from "../session/session.ts";
 import type { Transaction } from "../session/transaction.ts";
 import { hostTimers } from "../timers.ts";
 import type {

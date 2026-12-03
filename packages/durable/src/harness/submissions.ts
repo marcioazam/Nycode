@@ -8,7 +8,8 @@ import {
 } from "@nycode/telemetry";
 import { isSettled } from "../definitions/signals.ts";
 import { ConversationBusy, ConversationIdle, ReadAfterWrite } from "../errors.ts";
-import type { ObservedCommit, SessionImpl } from "../session/session.ts";
+import type { ObservedCommit } from "../session/publication/commit-publisher.ts";
+import type { SessionImpl } from "../session/session.ts";
 import type { ConversationId, JsonObject, SubmissionId, SubmissionRecord, Tx } from "../types.ts";
 import {
 	appendInput,

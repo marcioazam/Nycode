@@ -17,7 +17,8 @@ import {
 	type StorageWrite,
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
-import { type ObservedCommit, SessionImpl } from "../../../src/session/session.ts";
+import type { ObservedCommit } from "../../../src/session/publication/commit-publisher.ts";
+import { SessionImpl } from "../../../src/session/session.ts";
 import { ControlledStorage, context, createConversation, flush, onValue } from "../../support/session-support.ts";
 
 type Text = { text: string; base?: boolean; explode?: boolean; keys?: Record<string, number> };

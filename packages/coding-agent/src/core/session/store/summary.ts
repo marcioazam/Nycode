@@ -3,8 +3,8 @@
  */
 
 import type { TextContent } from "@nycode/ai";
-import type { SessionMessageEntry } from "../session-manager.ts";
-import type { SessionKey, SessionStoreEntry, SessionSummaryData, SessionSummaryRecord } from "./types.ts";
+import type { SessionMessageEntry } from "../entries/entry-types.ts";
+import type { SessionKey, SessionStore, SessionStoreEntry, SessionSummaryData, SessionSummaryRecord } from "./types.ts";
 
 function extractMessageText(message: SessionMessageEntry["message"]): string {
 	if (message.role !== "user" && message.role !== "assistant") {
@@ -127,4 +127,30 @@ export function foldSessionSummary(
 		mtime: resolvedMtime,
 		data,
 	};
+}
+
+/**
+ * Summaries for `projectKey` from a `SessionStore`, newest first. Uses `listSessionSummaries()` when implemented,
+ * falling back to `listSessions()` + `load()` + `foldSessionSummary()`.
+ */
+export async function listSessionSummariesFromStore(
+	store: SessionStore,
+	projectKey: string,
+): Promise<SessionSummaryRecord[]> {
+	if (store.listSessionSummaries) {
+		const summaries = await store.listSessionSummaries(projectKey);
+		return [...summaries].sort((a, b) => b.mtime - a.mtime);
+	}
+	if (store.listSessions) {
+		const items = await store.listSessions(projectKey);
+		const records: SessionSummaryRecord[] = [];
+		for (const item of items) {
+			const key: SessionKey = { projectKey, sessionId: item.sessionId };
+			const entries = await store.load(key);
+			if (!entries) continue;
+			records.push(foldSessionSummary(undefined, key, entries, item.mtime));
+		}
+		return records.sort((a, b) => b.mtime - a.mtime);
+	}
+	return [];
 }

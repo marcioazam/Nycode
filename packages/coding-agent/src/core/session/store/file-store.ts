@@ -4,8 +4,9 @@
  */
 
 import * as crypto from "node:crypto";
-import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseSessionEntries } from "../entries/entry-parsing.ts";
 import { foldSessionSummary } from "./summary.ts";
 import type { SessionKey, SessionListItem, SessionStore, SessionStoreEntry, SessionSummaryRecord } from "./types.ts";
 
@@ -36,16 +37,6 @@ function isErrnoCode(error: unknown, code: string): boolean {
 	return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === code;
 }
 
-function parseJsonlEntries(raw: string): SessionStoreEntry[] {
-	const entries: SessionStoreEntry[] = [];
-	for (const line of raw.split("\n")) {
-		const trimmed = line.trim();
-		if (!trimmed) continue;
-		entries.push(JSON.parse(trimmed) as SessionStoreEntry);
-	}
-	return entries;
-}
-
 function serializeJsonlEntries(entries: readonly SessionStoreEntry[]): string {
 	let output = "";
 	for (const entry of entries) {
@@ -66,26 +57,49 @@ async function atomicWriteJson(filePath: string, value: unknown): Promise<void> 
 	}
 }
 
+/** The sidecar is a derived cache read back from disk: a record of the wrong shape counts as absent. */
+function isSummaryRecord(value: unknown): value is SessionSummaryRecord {
+	if (typeof value !== "object" || value === null) return false;
+	const { sessionId, projectKey, mtime, data } = value as Record<string, unknown>;
+	if (typeof sessionId !== "string" || typeof projectKey !== "string") return false;
+	if (typeof mtime !== "number" || !Number.isFinite(mtime)) return false;
+	if (typeof data !== "object" || data === null) return false;
+	const { cwd, firstMessage, messageCount, lastActivityMs } = data as Record<string, unknown>;
+	return (
+		typeof cwd === "string" &&
+		typeof firstMessage === "string" &&
+		typeof messageCount === "number" &&
+		typeof lastActivityMs === "number"
+	);
+}
+
 async function readSummarySidecar(filePath: string): Promise<SessionSummaryRecord | undefined> {
 	try {
-		const raw = await readFile(filePath, "utf8");
-		const parsed = JSON.parse(raw) as unknown;
-		if (
-			typeof parsed === "object" &&
-			parsed !== null &&
-			"sessionId" in parsed &&
-			"projectKey" in parsed &&
-			"mtime" in parsed &&
-			"data" in parsed
-		) {
-			return parsed as SessionSummaryRecord;
-		}
+		const parsed: unknown = JSON.parse(await readFile(filePath, "utf8"));
+		return isSummaryRecord(parsed) ? parsed : undefined;
+	} catch {
+		// Missing, unreadable or corrupt: the sidecar is rebuilt from the transcript.
 		return undefined;
+	}
+}
+
+/** True when `filePath` is missing, empty or ends with a newline, so a new line can start at its end. */
+async function endsOnLineBoundary(filePath: string): Promise<boolean> {
+	let handle: Awaited<ReturnType<typeof open>>;
+	try {
+		handle = await open(filePath, "r");
 	} catch (error) {
-		if (isErrnoCode(error, "ENOENT")) {
-			return undefined;
-		}
-		return undefined;
+		if (isErrnoCode(error, "ENOENT")) return true;
+		throw error;
+	}
+	try {
+		const { size } = await handle.stat();
+		if (size === 0) return true;
+		const last = Buffer.alloc(1);
+		await handle.read(last, 0, 1, size - 1);
+		return last[0] === 0x0a;
+	} finally {
+		await handle.close();
 	}
 }
 
@@ -131,14 +145,19 @@ export class LocalFileSessionStore implements Required<SessionStore> {
 			const dir = this.subkeysDir(key.projectKey, key.sessionId);
 			await mkdir(dir, { recursive: true, mode: 0o700 });
 			const filePath = this.subkeyTranscriptPath(key.projectKey, key.sessionId, key.subpath);
-			await appendFile(filePath, serialized, { encoding: "utf8", mode: 0o600 });
+			await appendFile(filePath, (await endsOnLineBoundary(filePath)) ? serialized : `\n${serialized}`, {
+				encoding: "utf8",
+				mode: 0o600,
+			});
 			return;
 		}
 
 		const dir = this.projectDir(key.projectKey);
 		await mkdir(dir, { recursive: true, mode: 0o700 });
 		const transcriptPath = this.mainTranscriptPath(key.projectKey, key.sessionId);
-		await appendFile(transcriptPath, serialized, { encoding: "utf8", mode: 0o600 });
+		// A crash can leave a torn last line without its newline; starting on a fresh line keeps it from swallowing this batch.
+		const payload = (await endsOnLineBoundary(transcriptPath)) ? serialized : `\n${serialized}`;
+		await appendFile(transcriptPath, payload, { encoding: "utf8", mode: 0o600 });
 
 		// Use the transcript file's filesystem mtime so summary.mtime stays on the exact same clock as listSessions().
 		const fileStats = await stat(transcriptPath);
@@ -146,7 +165,12 @@ export class LocalFileSessionStore implements Required<SessionStore> {
 		const sidecarPath = this.summaryPath(key.projectKey, key.sessionId);
 		const prev = await readSummarySidecar(sidecarPath);
 		const summaryMtime = Math.max(mtimeMs, prev?.mtime ?? 0);
-		const nextSummary = foldSessionSummary(prev, key, entries, summaryMtime);
+		// No sidecar but entries before this batch: fold the whole transcript, or the summary would count only this batch.
+		const foldEntries =
+			prev === undefined && fileStats.size > Buffer.byteLength(payload)
+				? ((await this.load(key)) ?? entries)
+				: entries;
+		const nextSummary = foldSessionSummary(prev, key, foldEntries, summaryMtime);
 		await atomicWriteJson(sidecarPath, nextSummary);
 	}
 
@@ -157,7 +181,7 @@ export class LocalFileSessionStore implements Required<SessionStore> {
 				: this.mainTranscriptPath(key.projectKey, key.sessionId);
 		try {
 			const raw = await readFile(filePath, "utf8");
-			return parseJsonlEntries(raw);
+			return parseSessionEntries(raw);
 		} catch (error) {
 			if (isErrnoCode(error, "ENOENT")) {
 				return null;
@@ -228,7 +252,7 @@ export class LocalFileSessionStore implements Required<SessionStore> {
 			const transcriptPath = join(dir, name);
 			try {
 				const [raw, fileStats] = await Promise.all([readFile(transcriptPath, "utf8"), stat(transcriptPath)]);
-				const entries = parseJsonlEntries(raw);
+				const entries = parseSessionEntries(raw);
 				const summary = foldSessionSummary(
 					undefined,
 					{ projectKey, sessionId },

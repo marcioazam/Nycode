@@ -124,9 +124,18 @@
 
 ### Fixed
 
+- Fixed session loading: a line that parses but is not an entry (`123`, `[]`, an object without an id) no longer breaks the index or the leaf, and a cyclic `parentId` chain no longer hangs `evictColdPayloads` or `appendContextEdit`.
+- Fixed `SessionManager.open(..., { readOnly: true })` and `loadEntriesFromFile` writing to the file; a writable session ends an interrupted last line under its lock instead.
+- Fixed session files and directories being created with the process umask: files are now 0600 and new session directories 0700.
+- Fixed `SessionManager.forkFrom` of a v1/v2 session writing a v3 header over entries that were never migrated, and `rehydrateEntry` returning another entry's payload when the file changed under the tracked offsets.
+- Fixed the local file session store failing a whole session on one corrupt transcript line, joining a batch to a torn last line, and trusting a sidecar of the wrong shape or one lost after a crash.
+- Fixed session search failing the whole index on a file with null lines or null content blocks, and the project trust store keeping a world-readable mode or re-binding trust when its digest file was corrupt.
+- Fixed cwd-switch session lookup comparing header cwd paths case-sensitively on Windows.
 - The permission guard reads bash's `$'..'` and `$".."` quoting and brace lists (`{ls,-l,/}`) as the shell builds the words, so `rm $'-rf' /` and a brace-spelled root delete are denied, and an escaped quote inside `$'..'` no longer hides a `$( )` or a newline from the other rules (U01-PERM-001, U01-PERM-002)
 - `notebook_edit` goes through the guard as an Edit of its notebook: sensitive paths, plan mode, acceptEdits and outside-project writes now apply to it (U01-PERM-007)
 - Auto mode no longer classifies a tool input larger than 4000 characters (the model saw only a prefix of what ran); it asks the user instead (U01-PERM-003)
+- The PowerShell guard no longer misses a command by its spelling: `Name(...)`, `&'name'`, here-strings, `$s=...` without spaces, `.exe` names, whitespace in `-EncodedCommand`, a bare `powershell`/`pwsh` argument, `cmd /c` and `wsl` payloads, drive-relative, `\\?\`, admin-share and `::$DATA` paths, secret wildcards, `Set-Location` and code literals given to `[scriptblock]::Create` (U01-PERM-012 to 021)
+- `nycode auto-mode critique` warns when the user settings file cannot be read, and `reset` leaves an unreadable file as it is and exits 1 instead of reporting nothing to remove (U01-PERM-022, U01-PERM-023)
 - The guard denies `curl file:///...` reads of secrets, `git push --force` with a glob destination, downloads piped into `ash`/`csh`/`tcsh`/`mksh`/`rbash`/`posh`, writes to a device named relative to the directory after `cd /dev` and through `<>`, fork bombs with a `function` keyword, extra commands or `f&f&` bodies, and Bash writes to `~/.ssh`, the agent's `settings.json` and the other places the Edit tool hard-denies (U01-PERM-004 to -006 and -008 to -010)
 - Declarative `deny` and `ask` path rules also match the real path of a symlink, so a link cannot walk around them (U01-PERM-011)
 - The edit preview in the terminal refuses device paths (`/dev/zero`), process paths and credential files like the edit itself, and previews UTF-16 LE files with a BOM instead of reporting that the text was not found; `edit` refuses a UTF-16 LE file with an odd byte count instead of dropping its last byte on write
@@ -235,6 +244,12 @@
 - A manual compaction that finished late cleared the abort controller of the compaction that replaced it, which made `isCompacting` false and `abortCompaction()` a no-op
 - A failed session replacement (`/new`, `/resume`, `/fork`, import) left the replacement session file locked
 - A sandbox that fails to close during session teardown or reload no longer ends the process with an unhandled rejection
+- An extension's `registerCommand`, `registerShortcut` and `registerFlag` options can no longer replace the host-set `name`, `sourceInfo`, `shortcut` and `extensionPath` (U01-EXT-001)
+- The function a `registerTool`, `registerCommand`, `registerShortcut` or `registerFlag` call returns no longer removes a later registration of the same name (U01-EXT-002)
+- An isolated extension worker that fails to terminate on reload or shutdown is reported as a `dispose_worker` extension error instead of being dropped (U01-EXT-003)
+- A context an extension created before the session bound its model now reads the current `model` and `scopedModels` (U01-EXT-004)
+- An extensions directory that cannot be read is reported as a warning of `discoverAndLoadExtensions` instead of loading no extension silently (U01-EXT-005)
+- A malformed message from an isolated extension's worker (a tool whose `parameters` is not an object, for example) is ignored and reported as an `isolated_extension_message` error (U01-EXT-006)
 
 ## [2.0.3] - 2026-11-26
 

@@ -15,11 +15,12 @@ export type AppMode = "interactive" | "print" | "json" | "rpc" | "acp";
 export interface ResolveProjectTrustedOptions {
 	cwd: string;
 	trustStore: ProjectTrustStore;
-	trustOverride?: boolean;
-	defaultProjectTrust?: DefaultProjectTrust;
-	extensionsResult?: LoadExtensionsResult;
+	// Every reader tests `=== undefined`, `??` or `?.`, so undefined and absent mean the same (ADR-0023).
+	trustOverride?: boolean | undefined;
+	defaultProjectTrust?: DefaultProjectTrust | undefined;
+	extensionsResult?: LoadExtensionsResult | undefined;
 	projectTrustContext: ProjectTrustContext;
-	onExtensionError?: (message: string) => void;
+	onExtensionError?: ((message: string) => void) | undefined;
 }
 
 function formatProjectTrustPrompt(cwd: string, staleDigest: boolean): string {

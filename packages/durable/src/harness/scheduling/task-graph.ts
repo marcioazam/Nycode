@@ -2,15 +2,15 @@ import { BACKGROUND_CONTEXT, type Context, withoutAbortSignal } from "@nycode/ch
 import { applyImmutable, type Op } from "@nycode/chord/delta";
 import type { JsonValue } from "@nycode/chord/json";
 import { Watch, type WatchCall, type WatchHandle } from "@nycode/chord/watch";
+import type { ObservedCommit } from "../../session/publication/commit-publisher.ts";
 import {
 	closeEndOf,
 	closeEnds,
 	contained,
 	guardObserver,
-	type ObservedCommit,
 	observation,
-	type SessionImpl,
-} from "../../session/session.ts";
+} from "../../session/publication/observer-guards.ts";
+import type { SessionImpl } from "../../session/session.ts";
 import type {
 	ConversationId,
 	JoinPolicy,

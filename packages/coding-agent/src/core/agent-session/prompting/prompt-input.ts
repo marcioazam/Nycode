@@ -11,7 +11,7 @@ import { stripFrontmatter } from "../../../text/frontmatter.ts";
 import { stripInvisibleChars } from "../../../text/sanitize-invisible.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../../auth/auth-guidance.ts";
 import type { InputSource } from "../../extensions/index.ts";
-import type { BeforeAgentStartTrigger } from "../../extensions/runner.ts";
+import type { BeforeAgentStartTrigger } from "../../extensions/runner/dispatch/event-types.ts";
 import { expandPromptTemplate } from "../../prompts/prompt-templates.ts";
 import type { CustomMessage } from "../../session/messages.ts";
 import type { PromptOptions, QueuedInputDisposition } from "../agent-session-types.ts";

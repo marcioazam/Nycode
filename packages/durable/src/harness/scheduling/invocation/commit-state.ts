@@ -1,5 +1,6 @@
 /** Replacing a running task's state with what it committed. */
 import type { JsonValue } from "@nycode/chord/json";
+import { nonObjectCheckpoint } from "../../../definitions/tasks.ts";
 import type { Transaction } from "../../../session/transaction.ts";
 import type { NextTaskState } from "../../../types.ts";
 import { decisionRegion } from "../coordination/decision-region.ts";
@@ -12,15 +13,11 @@ import { loadChain, loadScopes, reloadScopes } from "../ownership/chain-loading.
 import { hasOwnedLive } from "../ownership/walks.ts";
 import { validateWait } from "./wait-validation.ts";
 
-/**
- * A checkpoint is the task's resume state, read back as `checkpoint.phase`: `runtime.commit` declares a JSON object, so
- * another value (`null`, an array, a number) would make every later reservation of the task throw, in a loop (U08-P1A-009).
- */
+/** `runtime.commit` declares a JSON object; task code may still commit any value (U08-P1A-009). */
 function validateCheckpoint(current: ErasedRunningTask, checkpoint: unknown): void {
-	// The state comes from task code, which may return any JSON.
-	if (typeof checkpoint === "object" && checkpoint !== null && !Array.isArray(checkpoint)) return;
-	const found = checkpoint === null ? "null" : Array.isArray(checkpoint) ? "an array" : `a ${typeof checkpoint}`;
-	throw new Error(`Task ${current.id} committed a checkpoint that is not an object: ${found}`);
+	const unusable = nonObjectCheckpoint(checkpoint);
+	if (unusable !== undefined)
+		throw new Error(`Task ${current.id} committed a checkpoint that is not an object: ${unusable}`);
 }
 
 /**

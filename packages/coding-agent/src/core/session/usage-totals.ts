@@ -1,5 +1,5 @@
 import type { Usage } from "@nycode/ai/compat";
-import type { SessionEntry } from "./session-manager.ts";
+import type { SessionEntry } from "./entries/entry-types.ts";
 
 export interface UsageTotals {
 	input: number;

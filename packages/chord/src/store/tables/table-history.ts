@@ -88,7 +88,6 @@ export function planTable(definition: TableDefinition, recorded: TableRecord | u
 	return { kind: "migrate", versions: versions.filter((each) => each.version > version), first: "begin" };
 }
 
-/** Every version of `definition`'s history, the base first. */
 /** The versions of `definition`'s history, oldest (its base) first. */
 export function historyOf(definition: TableDefinition): TableDefinition[] {
 	const versions: TableDefinition[] = [];

@@ -13,7 +13,7 @@ import {
 	type StorageWrite,
 } from "@nycode/durable";
 import { afterEach, vi } from "vitest";
-import type { ObservedCommit } from "../../../../src/session/session.ts";
+import type { ObservedCommit } from "../../../../src/session/publication/commit-publisher.ts";
 import { SessionImpl } from "../../../../src/session/session.ts";
 import { ControlledStorage, context, refusingAt } from "../../../support/session-support.ts";
 import { type Deferred, deferred } from "../../../support/task-support.ts";

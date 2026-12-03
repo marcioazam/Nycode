@@ -6,7 +6,7 @@ This reference describes automatic compaction, branch summarization, persisted e
 - [`packages/coding-agent/src/core/compaction/compaction.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) - Auto-compaction logic
 - [`packages/coding-agent/src/core/compaction/branch-summarization.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/compaction/branch-summarization.ts) - Branch summarization
 - [`packages/coding-agent/src/core/compaction/summary/summarization-input.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/compaction/summary/summarization-input.ts) - Shared utilities (file tracking, serialization)
-- [`packages/coding-agent/src/core/session/session-manager.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/session-manager.ts) - Entry types (`CompactionEntry`, `BranchSummaryEntry`)
+- [`packages/coding-agent/src/core/session/entries/entry-types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/entries/entry-types.ts) - Entry types (`CompactionEntry`, `BranchSummaryEntry`)
 - [`packages/coding-agent/src/core/extensions/types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/extensions/types.ts) - Extension event types
 
 For TypeScript definitions in your project, inspect `node_modules/@nycode/coding-agent/dist/`.
@@ -154,7 +154,7 @@ Preparation advances the kept boundary into a context-invisible suffix only when
 
 ### CompactionEntry Structure
 
-Defined in [`session-manager.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/session-manager.ts):
+Defined in [`entries/entry-types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/entries/entry-types.ts):
 
 ```typescript
 interface CompactionEntry<T = unknown> {
@@ -220,7 +220,7 @@ File tracking therefore accumulates across default compactions and nested defaul
 
 ### BranchSummaryEntry Structure
 
-Defined in [`session-manager.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/session-manager.ts):
+Defined in [`entries/entry-types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/entries/entry-types.ts):
 
 ```typescript
 interface BranchSummaryEntry<T = unknown> {

@@ -583,6 +583,26 @@ Em curso:
   `autoMode` de configuração de projeto, o Claude Code não); P3 leu em parte os testes de `generation`, compaction e
   context e não leu `test/tool-search/*` (continuação), e há um ciclo de runtime residual dentro do ciclo
   `compaction`/`submissions`/`generation`.
+- [x] 2026-12-03 ~14:30Z: integradas CORE-PERM 2 (13 bypasses de PowerShell, `cmd /c`, `wsl`, `-EncodedCommand`,
+  `[scriptblock]::Create`; `powershell.ts` dividido em `guard/ps/`), CORE-EXT (opções de extensão sobrescreviam campos
+  do host, disposers que removiam registros mais novos, mensagens do worker isolado sem validação; `types.ts`,
+  `runner.ts` e `loader.ts` divididos), CORE-SESS (`session-manager.ts` 3079 -> 795; ler sessão escrevia no arquivo,
+  arquivos de sessão com o umask do processo, payload de outra entrada devolvido de cache), P5a (`session.ts` 2109 ->
+  799, `transaction.ts` 1364 -> 359; `initial()` com checkpoint que não é objeto recusado) e CH20 (`store.ts` 1024 ->
+  791; JSONL quadrático). Na integração: ADR-0025 (as fachadas `extensions/types.ts` e `session-manager.ts` ficam,
+  pelo custo de sincronizar com o upstream); a regra "checkpoint é objeto JSON" tinha duas cópias e virou
+  `nonObjectCheckpoint` em `definitions/tasks.ts`, agora também aplicada ao `migrate()` (teste vermelho escrito antes);
+  um import quebrado de `context-projection.ts` corrigido; `ObservedCommit` repontado; mapa de cobertura do bench e docs
+  de sessão atualizados.
+- [ ] Pendências desta onda: o caminho da CLI que carrega extensões de projeto precisa ser conferido quanto ao trust
+  (lane de `resources`; `discoverAndLoadExtensions` é um export do SDK sem trust, documentado para testes); handlers de
+  extensão que não são `tool_call` sem timeout e `dispatchTieredToolCall` sem orçamento de tempo (CORE-EXT, para o
+  dono decidir o limite); `createPrependPolicyGuard`, `canJumpTier`, `collectTieredHandlers` e o re-export
+  `EXTENSION_TIERS` sem uso (remoção pede o dono, `AGENTS.md`); `gate.ts` lê `NYCODE_GUARD_FAIL_OPEN` por conta própria
+  (duplica `runner/dispatch/tool-events.ts`); `core/resources/source-info.ts` grava `baseDir: undefined` (strict);
+  CH20: `COLUMN_NAME` aceita `__proto__` e `Editor.add` grava `#schemas[name]` (suspeito para a CH21); `decodeJsonl`
+  sem comprimento máximo de linha e `readHostArchive` lendo tudo em memória (dono); CORE-PERM D12 (alvos dinâmicos de
+  PowerShell) com o dono; CORE-SESS U01-SESS-015 não reproduzível sem executar.
 - [x] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de

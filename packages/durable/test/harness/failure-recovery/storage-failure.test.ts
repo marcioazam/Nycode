@@ -15,7 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { conversationViews } from "../../../src/harness/conversation-view/view.ts";
 import { safeNow } from "../../../src/harness/harness.ts";
-import { contained } from "../../../src/session/session.ts";
+import { contained } from "../../../src/session/publication/observer-guards.ts";
 import { ControlledStorage, context, onValue } from "../../support/session-support.ts";
 import { aborted, deferred, openTasks } from "../../support/task-support.ts";
 

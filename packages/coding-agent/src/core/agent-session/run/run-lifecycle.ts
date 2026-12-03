@@ -5,7 +5,7 @@
 
 import type { AgentMessage } from "@nycode/agent-core";
 import { readSupersedeEnabled } from "../../compaction/pruning/read-supersede-and-shake.ts";
-import type { BeforeAgentStartTrigger } from "../../extensions/runner.ts";
+import type { BeforeAgentStartTrigger } from "../../extensions/runner/dispatch/event-types.ts";
 import { buildDynamicPromptSections } from "../../prompts/system-prompt.ts";
 import { getTotalSessionUsage } from "../../session/usage-totals.ts";
 import type { SessionState } from "../state/session-state.ts";

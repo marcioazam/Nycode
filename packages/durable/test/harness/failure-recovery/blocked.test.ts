@@ -451,6 +451,44 @@ describe("tasks that cannot run", () => {
 		await opened.harness.close(context);
 	});
 
+	// A migration from extension code can return any value; a checkpoint that is not an object would make every later
+	// reservation throw (U08-P1A-009), so the migration fails instead.
+	it("blocks a task whose migration returns a checkpoint that is not an object", async () => {
+		const path = await sqlitePath();
+		const run = { phases: { run: async () => {} }, abort: async () => {} } as const;
+		const V1 = defineTask<null, { phase: "run" }, null>({
+			name: "test.migrating-bad",
+			version: 1,
+			initial: () => ({ phase: "run" }),
+			...run,
+		});
+		const V2 = defineTask<null, { phase: "run" }, null>({
+			name: "test.migrating-bad",
+			version: 2,
+			initial: () => ({ phase: "run" }),
+			...run,
+			// What a JavaScript extension can return; JSON.parse keeps the test free of a cast.
+			migrate: () => ({ input: null, checkpoint: JSON.parse("null") }),
+		});
+		const first = createRegistry();
+		first.install(defineExtension({ name: "v1", tasks: [V1] }));
+		let opened = await openWith(path, first);
+		const id = await (await opened.harness.root(context)).commit(
+			(tx) => tx.createTask(V1, null, { ownership: { kind: "conversation" } }),
+			context,
+		);
+		await opened.harness.close(context);
+		const second = createRegistry();
+		second.install(defineExtension({ name: "v2", tasks: [V2] }));
+		opened = await openWith(path, second);
+		const graph = await opened.harness.watchTaskGraph(context);
+		graph.start(async () => {});
+		opened.harness.resume();
+		await eventually(() => graph.value.tasks[String(id)]?.blocked === "migration_failed");
+		await graph.stop();
+		await opened.harness.close(context);
+	});
+
 	it("shows an abandoned task waiting for its definition as blocked", async () => {
 		const path = await sqlitePath();
 		const Abandoned = defineTask<null, { phase: "run" }, null>({

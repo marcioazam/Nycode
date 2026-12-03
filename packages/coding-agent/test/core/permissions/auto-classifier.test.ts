@@ -304,3 +304,47 @@ describe("Finding 31: Opt-in auto-mode classifier", () => {
 		expect(afterReset.permissions).toEqual({ engine: "native" });
 	});
 });
+
+// U01-PERM-022/023: a settings file the CLI cannot read was taken for an empty one.
+describe("nycode auto-mode with an unreadable user settings file", () => {
+	it("critique warns that the file is ignored instead of reporting no custom block", async () => {
+		const settingsFile = join(agentDir, "settings.json");
+		writeFileSync(settingsFile, '{"autoMode": {"allow": ["*"]');
+		const outputs: string[] = [];
+		const code = await runAutoModeCommand(["critique", "--json"], {
+			cwd: projectDir,
+			managedFile,
+			settingsFile,
+			stdout: (s) => outputs.push(s),
+		});
+		expect(code).toBe(0);
+		const { findings } = JSON.parse(outputs.at(-1) ?? "{}") as {
+			findings: Array<{ severity: string; message: string }>;
+		};
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toMatchObject({ severity: "warning", message: expect.stringContaining("cannot be read") });
+	});
+
+	it("reset leaves the file as it is and fails", async () => {
+		const settingsFile = join(agentDir, "settings.json");
+		const broken = '{"autoMode": {"allow": ["*"]';
+		writeFileSync(settingsFile, broken);
+		const errors: string[] = [];
+		const code = await runAutoModeCommand(["reset"], {
+			settingsFile,
+			stdout: () => {},
+			stderr: (s) => errors.push(s),
+		});
+		expect(code).toBe(1);
+		expect(errors.join("\n")).toContain("left unchanged");
+		expect(readFileSync(settingsFile, "utf8")).toBe(broken);
+	});
+
+	it("reset on a missing file reports nothing to remove and creates no file", async () => {
+		const settingsFile = join(agentDir, "absent", "settings.json");
+		const outputs: string[] = [];
+		expect(await runAutoModeCommand(["reset"], { settingsFile, stdout: (s) => outputs.push(s) })).toBe(0);
+		expect(outputs.join("\n")).toContain("No custom autoMode settings found");
+		expect(() => readFileSync(settingsFile, "utf8")).toThrow();
+	});
+});

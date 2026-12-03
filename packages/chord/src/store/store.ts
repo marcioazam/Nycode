@@ -14,14 +14,17 @@ import { chordMetrics } from "../telemetry.ts";
 import type { ArchivePart } from "./archive/archive.ts";
 import { StoreExport } from "./archive/export.ts";
 import type { Backend } from "./backend.ts";
-import { readCatalog, type TableRecord, writeCatalog } from "./catalog.ts";
+import { readCatalog, type TableRecord } from "./catalog.ts";
+import { CommitAnnouncer } from "./commit-step/commit-announcer.ts";
+import { CommitWriter, type GroupWritten, type SeriesCommit, type Written } from "./commit-step/commit-writes.ts";
 import { IdAllocator } from "./commits/allocator.ts";
-import { OUTBOX_FORMAT, Outbox } from "./commits/outbox.ts";
-import type { StoreWrite } from "./commits/writes.ts";
+import { Outbox } from "./commits/outbox.ts";
 import { Claims } from "./owners/claims.ts";
 import { Reads } from "./reads/reads.ts";
 import { applyStoreSchema, type MetaRow, TABLES } from "./schema.ts";
-import { type StagedWrite, Step, type WriteOrder } from "./step.ts";
+import type { StagedWrite, Step } from "./step.ts";
+
+export type { SeriesCommit };
 
 /** A store as apps hold it: opened by `openStore`, owned and closed by the app. */
 export interface Store {
@@ -101,58 +104,15 @@ export type CommitFence = {
 	adopt(seq: number, ids: readonly number[], rows: number): void;
 };
 
-/**
- * One commit of a series (`ChordStore.commitSeries`): its own checks, which write nothing, and its writes. The checks
- * read through the commit's step, which sees what the series' earlier commits wrote.
- */
-export type SeriesCommit = {
-	/** Throws to refuse the commit: the series stops before it, the commits before it stand. */
-	check(step: Step): Promise<void>;
-	readonly writes: readonly StagedWrite[];
-};
-
 /** What a series stored: how many of its commits (`stored`: all of them), and, when one was refused (`refused`), why. */
 export type SeriesResult =
 	| { readonly kind: "stored"; readonly stored: number }
 	| { readonly kind: "refused"; readonly stored: number; readonly refused: unknown };
 
-/**
- * The commits of one backend transaction (a series or a group) as it leaves them: each stored commit's seq and created
- * documents; once a commit wrote, the last seq, the allocator's value after it and the table records they changed; the
- * commits that wrote and the statements run.
- */
-type Written = {
-	readonly stored: readonly { readonly seq: number; readonly created: readonly number[] }[];
-	readonly last:
-		| { readonly seq: number; readonly nextId: number; readonly tables: ReadonlyMap<string, TableRecord> }
-		| undefined;
-	readonly written: number;
-	readonly statements: number;
-};
-
-/**
- * The commits of one backend transaction (a series or a group) while it runs: each stored commit's seq and created
- * documents, the last step that wrote, the allocator's value after it, the table records they changed (a copy of the
- * catalog, made once one changed) and the statements run.
- */
-type Progress = {
-	readonly stored: { readonly seq: number; readonly created: readonly number[] }[];
-	last: Step | undefined;
-	nextId: number;
-	changed: Map<string, TableRecord> | undefined;
-	statements: number;
-};
-
 /** What the open host gives the store: its `storage_failed` listener and its batch, in which adapters publish (§1.3). */
 export type Attachment = {
 	readonly failed: (error: unknown) => void;
 	readonly batch: Batch;
-};
-
-/** A group as its transaction leaves it: each commit's step and the allocator's value after it, in order; the whole. */
-type GroupWritten = {
-	readonly steps: readonly { readonly step: Step; readonly nextId: number }[];
-	readonly written: Written;
 };
 
 /** A commit waiting in the commit queue for its group's turn: what `commit` was given, and its caller's promise. */
@@ -177,8 +137,6 @@ type StoreState =
 	| { readonly kind: "failed"; readonly error: unknown }
 	| { readonly kind: "closed" };
 
-const ORDER: readonly WriteOrder[] = ["retire", "create", "write"];
-
 const NOTHING = (): void => {};
 
 /** The step's own error, until its callback throws one: a distinct value no thrown error can be. */
@@ -191,11 +149,13 @@ export class ChordStore implements Store {
 	/** The allocator's value as the last commit persisted it (an export's manifest). */
 	#committedNextId: number;
 	readonly #ids: IdAllocator;
+	/** Writes the commits' statements inside a backend transaction (`commit-step/commit-writes.ts`). */
+	readonly #writer: CommitWriter;
 	/** The claims of its tables and documents (slice 6b). */
 	readonly claims = new Claims();
 	/** Its reads by table and its column-set bindings (slice 14). */
 	readonly reads = new Reads();
-	#outbox: Outbox | undefined;
+	readonly #outbox: Outbox | undefined;
 	#state: StoreState = { kind: "open" };
 	/**
 	 * The backend error that stopped the store, also when it happened while the store was closing (the state stays
@@ -221,9 +181,8 @@ export class ChordStore implements Store {
 	readonly #catalog: Map<string, TableRecord>;
 	/** The ends of the exports holding the queue or waiting for it, which closing the store calls. */
 	readonly #held = new Set<() => void>();
-	/** `onCommitted` listeners, and whether an announcement is queued (one per microtask, with the last `lastSeq`). */
-	readonly #committedListeners = new Map<(lastSeq: number) => void, (error: unknown) => void>();
-	#announcing = false;
+	/** The `onCommitted` listeners and their announcement (one per microtask, with the last `lastSeq`). */
+	readonly #announcer = new CommitAnnouncer(() => this.#lastSeq);
 
 	constructor(db: SqliteDatabase, meta: MetaRow, catalog: Map<string, TableRecord>) {
 		this.#db = db;
@@ -231,6 +190,7 @@ export class ChordStore implements Store {
 		this.#lastSeq = meta.last_seq;
 		this.#committedNextId = meta.next_id;
 		this.#ids = new IdAllocator(meta.next_id);
+		this.#writer = new CommitWriter(this.#ids, catalog, meta.outbox === 1);
 		this.#outbox = meta.outbox === 1 ? new Outbox(this, meta.outbox_floor) : undefined;
 	}
 
@@ -243,26 +203,7 @@ export class ChordStore implements Store {
 	}
 
 	onCommitted(listener: (lastSeq: number) => void, onError: (error: unknown) => void): () => void {
-		this.#committedListeners.set(listener, onError);
-		return () => this.#committedListeners.delete(listener);
-	}
-
-	/** Announces the new `lastSeq` to `onCommitted` listeners in one microtask, however many commits it covers. */
-	#committed(): void {
-		if (this.#announcing || this.#committedListeners.size === 0) return;
-		this.#announcing = true;
-		queueMicrotask(() => {
-			this.#announcing = false;
-			const seq = this.#lastSeq;
-			for (const [listener, onError] of [...this.#committedListeners]) {
-				try {
-					listener(seq);
-				} catch (error) {
-					this.#committedListeners.delete(listener);
-					onError(error);
-				}
-			}
-		});
+		return this.#announcer.add(listener, onError);
 	}
 
 	/** The allocator's value as the last commit persisted it. */
@@ -570,7 +511,7 @@ export class ChordStore implements Store {
 		try {
 			done = await this.#db.transaction(async (executor) => {
 				try {
-					return await this.#writeGroup(admitted, executor);
+					return await this.#writer.group(executor, this.#lastSeq, admitted);
 				} catch (error) {
 					thrown = error;
 					throw error;
@@ -593,24 +534,6 @@ export class ChordStore implements Store {
 		for (const queued of admitted) {
 			await this.#alone(queued, () => this.#admittedStep(queued.writes, queued.fence, queued.context));
 		}
-	}
-
-	/** The admitted commits' writes in their backend transaction, each on its own step, then the metadata once. */
-	async #writeGroup(admitted: readonly QueuedCommit[], executor: SqliteExecutor): Promise<GroupWritten> {
-		const progress: Progress = {
-			stored: [],
-			last: undefined,
-			nextId: this.#ids.value,
-			changed: undefined,
-			statements: 0,
-		};
-		const steps: { step: Step; nextId: number }[] = [];
-		for (const queued of admitted) {
-			// A grouped commit has writes: `commit` never groups an empty one.
-			const step = (await this.#writeCommit(queued.writes, executor, progress))!;
-			steps.push({ step, nextId: progress.nextId });
-		}
-		return { steps, written: await this.#closeWrites(progress) };
 	}
 
 	/**
@@ -643,7 +566,7 @@ export class ChordStore implements Store {
 			for (const rest of admitted.slice(index)) rest.reject(failed);
 		}
 		// Durable either way: the whole group is stored.
-		this.#committed();
+		this.#announcer.announce();
 	}
 
 	/**
@@ -669,10 +592,7 @@ export class ChordStore implements Store {
 		try {
 			done = await this.#db.transaction(async (executor) => {
 				try {
-					const step = new Step(executor, seq, this.#ids, this.#catalog);
-					const nextId = await this.#write(step, writes);
-					await writeMeta(step, nextId);
-					return { step, nextId };
+					return await this.#writer.single(executor, seq, writes);
 				} catch (error) {
 					thrown = error;
 					throw error;
@@ -688,7 +608,7 @@ export class ChordStore implements Store {
 		this.#lastSeq = seq;
 		this.#committedNextId = nextId;
 		for (const [name, record] of step.tables) this.#catalog.set(name, record);
-		this.#committed();
+		this.#announcer.announce();
 		// Anything that throws from here (a metrics adapter, the adoption) leaves the commit durable and unadopted: an
 		// unknown outcome that stops the store.
 		try {
@@ -725,7 +645,7 @@ export class ChordStore implements Store {
 		try {
 			done = await this.#db.transaction(async (executor) => {
 				try {
-					return await this.#writeSeries(executor, commits, (error) => {
+					return await this.#writer.series(executor, this.#lastSeq, commits, (error) => {
 						refused = { error };
 					});
 				} catch (error) {
@@ -744,7 +664,7 @@ export class ChordStore implements Store {
 			this.#lastSeq = last.seq;
 			this.#committedNextId = last.nextId;
 			for (const [name, record] of last.tables) this.#catalog.set(name, record);
-			this.#committed();
+			this.#announcer.announce();
 		}
 		// As after a lone step: a throw from here (a metrics adapter, a receipt) stops the store.
 		try {
@@ -758,132 +678,6 @@ export class ChordStore implements Store {
 		return refused === undefined
 			? { kind: "stored", stored: stored.length }
 			: { kind: "refused", stored: stored.length, refused: refused.error };
-	}
-
-	/**
-	 * The commits of a series in its backend transaction, until one is refused (`refuse`): each commit's check, then its
-	 * writes; the metadata once, at the end.
-	 */
-	async #writeSeries(
-		executor: SqliteExecutor,
-		commits: readonly SeriesCommit[],
-		refuse: (error: unknown) => void,
-	): Promise<Written> {
-		const calls = { failed: false };
-		const watched = watchCalls(executor, calls);
-		const progress: Progress = {
-			stored: [],
-			last: undefined,
-			nextId: this.#ids.value,
-			changed: undefined,
-			statements: 0,
-		};
-		for (const commit of commits) {
-			const refusal = await this.#checkCommit(commit, watched, calls, progress);
-			if (refusal !== undefined) {
-				refuse(refusal.error);
-				break;
-			}
-			await this.#writeCommit(commit.writes, executor, progress);
-		}
-		return this.#closeWrites(progress);
-	}
-
-	/**
-	 * Runs `commit`'s check on a step at the series' next seq whose backend calls are watched; resolves with its refusal,
-	 * if it refused. A check one of whose backend calls failed throws instead: a failure, not a refusal.
-	 */
-	async #checkCommit(
-		commit: SeriesCommit,
-		watched: SqliteExecutor,
-		calls: { failed: boolean },
-		progress: Progress,
-	): Promise<{ readonly error: unknown } | undefined> {
-		const step = new Step(watched, this.#nextSeq(progress), this.#ids, progress.changed ?? this.#catalog);
-		calls.failed = false;
-		try {
-			await commit.check(step);
-			return undefined;
-		} catch (error) {
-			if (calls.failed) throw error;
-			return { error };
-		} finally {
-			progress.statements += step.statements;
-		}
-	}
-
-	/**
-	 * Writes a commit's `writes` on its own step at the series' next seq (`#write`), unwatched, and keeps the table
-	 * records it changed in a copy of the catalog, made only once one changed; resolves with the step. A commit without
-	 * writes takes no seq and no step.
-	 */
-	async #writeCommit(
-		writes: readonly StagedWrite[],
-		executor: SqliteExecutor,
-		progress: Progress,
-	): Promise<Step | undefined> {
-		const seq = this.#nextSeq(progress);
-		if (writes.length === 0) {
-			progress.stored.push({ seq: seq - 1, created: [] });
-			return undefined;
-		}
-		const step = new Step(executor, seq, this.#ids, progress.changed ?? this.#catalog);
-		progress.nextId = await this.#write(step, writes);
-		progress.statements += step.statements;
-		if (step.tables.size > 0) {
-			progress.changed ??= new Map(this.#catalog);
-			for (const [name, record] of step.tables) progress.changed.set(name, record);
-		}
-		progress.last = step;
-		progress.stored.push({ seq, created: step.created });
-		return step;
-	}
-
-	/** The seq the series' next commit takes. */
-	#nextSeq(progress: Progress): number {
-		return (progress.last?.seq ?? this.#lastSeq) + 1;
-	}
-
-	/** Ends a transaction's writes with the metadata once, after its last commit that wrote; returns what memory takes. */
-	async #closeWrites(progress: Progress): Promise<Written> {
-		const { stored, last, nextId, changed, statements } = progress;
-		if (last === undefined) return { stored, last: undefined, written: 0, statements };
-		await writeMeta(last, nextId);
-		return {
-			stored,
-			last: { seq: last.seq, nextId, tables: changed ?? new Map() },
-			written: last.seq - this.#lastSeq,
-			statements: statements + 1,
-		};
-	}
-
-	/**
-	 * The step's writes inside its backend transaction: each staged write in its phase, the catalog, the outbox commit.
-	 * Returns the allocator's value, taken once, after the writes applied (mints meanwhile only raise it); the metadata
-	 * (`writeMeta`) is the caller's.
-	 */
-	async #write(step: Step, writes: readonly StagedWrite[]): Promise<number> {
-		const seq = step.seq;
-		const recorded: StoreWrite[] | undefined = this.#outbox !== undefined ? [] : undefined;
-		for (const order of ORDER) {
-			for (const write of writes) {
-				if (write.order !== order) continue;
-				const done = await write.apply(step);
-				recorded?.push(...done);
-			}
-		}
-		await writeCatalog(step);
-		const nextId = this.#ids.value;
-		if (recorded !== undefined) {
-			await step.run(
-				`INSERT INTO ${TABLES.outbox} (seq, format, next_id, writes) VALUES (?, ?, ?, ?)`,
-				seq,
-				OUTBOX_FORMAT,
-				nextId,
-				JSON.stringify(recorded),
-			);
-		}
-		return nextId;
 	}
 
 	/**
@@ -953,7 +747,7 @@ export class ChordStore implements Store {
 		this.#committedNextId = replayed.nextId;
 		this.#ids.raise(replayed.nextId - 1);
 		for (const [name, record] of replayed.tables) this.#catalog.set(name, record);
-		this.#committed();
+		this.#announcer.announce();
 	}
 
 	/** Whether the store has an outbox, which a replayed batch writes too. */
@@ -981,33 +775,6 @@ export class ChordStore implements Store {
 		}
 		return storageFailed(error);
 	}
-}
-
-/** Records `seq`, the step's, as the store's last, and the allocator's value `nextId`. */
-function writeMeta(step: Step, nextId: number): Promise<void> {
-	return step.run(`UPDATE ${TABLES.meta} SET last_seq = ?, next_id = ? WHERE singleton = 1`, step.seq, nextId);
-}
-
-/**
- * `executor`, setting `calls.failed` when one of its calls throws, synchronously or by rejecting, with any value: a
- * check that throws then failed in the backend, not by its own decision.
- */
-function watchCalls(executor: SqliteExecutor, calls: { failed: boolean }): SqliteExecutor {
-	const watched = async <T>(call: () => Promise<T>): Promise<T> => {
-		try {
-			return await call();
-		} catch (error) {
-			calls.failed = true;
-			throw error;
-		}
-	};
-	return {
-		exec: (sql) => watched(() => executor.exec(sql)),
-		run: (sql, ...params) => watched(() => executor.run(sql, ...params)),
-		runCounted: (sql, ...params) => watched(() => executor.runCounted(sql, ...params)),
-		get: (sql, ...params) => watched(() => executor.get(sql, ...params)),
-		all: (sql, ...params) => watched(() => executor.all(sql, ...params)),
-	};
 }
 
 /** The `released` error of a commit its fence refused at the step's entry: its attempt ended. */

@@ -2,7 +2,7 @@
  * Pluggable SessionStore v1 contract for external / stateless session persistence.
  */
 
-import type { FileEntry } from "../session-manager.ts";
+import type { FileEntry } from "../entries/entry-types.ts";
 
 /** Composite key identifying a session transcript or a subagent/auxiliary subkey under it. */
 export interface SessionKey {

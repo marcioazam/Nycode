@@ -12,7 +12,8 @@ import type {
 	Storage,
 } from "../types.ts";
 
-const SCAN_PAGE_SIZE = 256;
+/** Records read per page when the Session scans documents for itself. */
+export const SCAN_PAGE_SIZE = 256;
 
 type ForkPolicy = "asOf" | "current";
 

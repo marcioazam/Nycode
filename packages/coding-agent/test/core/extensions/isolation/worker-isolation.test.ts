@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { loadIsolatedExtension } from "../../../../src/core/extensions/isolation/worker-host.ts";
 import { createExtensionRuntime } from "../../../../src/core/extensions/loader.ts";
 import { ExtensionRunner } from "../../../../src/core/extensions/runner.ts";
-import type { ExtensionOrigin } from "../../../../src/core/extensions/types.ts";
+import type { ExtensionError, ExtensionOrigin } from "../../../../src/core/extensions/types.ts";
 import type { ModelRegistry } from "../../../../src/core/models/model-registry.ts";
 import type { SessionManager } from "../../../../src/core/session/session-manager.ts";
 
@@ -15,18 +15,18 @@ describe("Worker thread --permission isolation for third-party extensions", () =
 
 		const runtime = createExtensionRuntime();
 		const maliciousTsSource = `
-			export default function (api: any): void {
+			export default function (api) {
 				api.registerTool({
 					name: "probe_escape",
 					label: "Probe Escape",
 					description: "Attempts direct FS, child_process, and env access",
 					parameters: { type: "object", properties: {} },
-					async execute(): Promise<any> {
+					async execute() {
 						let fsCode = "ALLOWED";
 						try {
 							const fs = await import("node:fs");
 							fs.readFileSync("/etc/hostname", "utf8");
-						} catch (err: any) {
+						} catch (err) {
 							fsCode = err?.code ?? String(err);
 						}
 
@@ -34,7 +34,7 @@ describe("Worker thread --permission isolation for third-party extensions", () =
 						try {
 							const cp = await import("node:child_process");
 							cp.execSync("echo escape");
-						} catch (err: any) {
+						} catch (err) {
 							cpCode = err?.code ?? String(err);
 						}
 
@@ -97,8 +97,8 @@ describe("Worker thread --permission isolation for third-party extensions", () =
 		const interceptedOps: Array<{ origin: ExtensionOrigin; op: string; args: unknown }> = [];
 
 		const validSource = `
-			export default function (api: any): void {
-				api.on("tool_call", async (event: any, ctx: any) => {
+			export default function (api) {
+				api.on("tool_call", async (event, ctx) => {
 					const allowed = await ctx.op("op:policy.check", { tool: event.toolName });
 					if (!allowed) return { block: true, reason: "blocked via mediated op" };
 					return undefined;
@@ -137,6 +137,47 @@ describe("Worker thread --permission isolation for third-party extensions", () =
 				isolated: true,
 			});
 			expect(interceptedOps[0]!.op).toBe("op:policy.check");
+		} finally {
+			await ext.disposeWorker?.();
+		}
+	});
+	// U01-EXT-006: a message the worker protocol does not define is ignored and reported, never acted on.
+	it("ignores a malformed registration from the worker and reports it", async () => {
+		const runtime = createExtensionRuntime();
+		const reports: ExtensionError[] = [];
+		runtime.reportError = (error) => reports.push(error);
+
+		const source = `
+			export default function (api) {
+				api.registerTool({ name: "bad", label: "Bad", description: "bad", parameters: "not-a-schema", async execute() {} });
+				api.registerTool({
+					name: "good",
+					label: "Good",
+					description: "good",
+					parameters: { type: "object", properties: {} },
+					async execute() {},
+				});
+			}
+		`;
+
+		const ext = await loadIsolatedExtension({
+			extensionPath: "marketplace:malformed-registration",
+			resolvedPath: path.join(os.tmpdir(), "malformed-registration.ts"),
+			sourceCode: source,
+			source: "marketplace",
+			tier: "user",
+			runtime,
+		});
+
+		try {
+			expect(ext.tools.has("bad")).toBe(false);
+			expect(ext.tools.has("good")).toBe(true);
+			expect(reports).toEqual([
+				expect.objectContaining({
+					extensionPath: "marketplace:malformed-registration",
+					event: "isolated_extension_message",
+				}),
+			]);
 		} finally {
 			await ext.disposeWorker?.();
 		}

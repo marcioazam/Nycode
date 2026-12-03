@@ -65,6 +65,10 @@
       "paths": [
         "packages/coding-agent/src/extensions/auto-resume/**",
         "packages/coding-agent/src/core/session/session-manager.ts",
+        "packages/coding-agent/src/core/session/entries/**",
+        "packages/coding-agent/src/core/session/file/**",
+        "packages/coding-agent/src/core/session/listing/**",
+        "packages/coding-agent/src/core/session/tree/**",
         "packages/coding-agent/src/core/session/store/**"
       ],
       "covered_by_vanilla": false

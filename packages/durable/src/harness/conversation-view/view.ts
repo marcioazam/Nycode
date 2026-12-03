@@ -3,15 +3,15 @@ import { applyImmutable, type NonEmptyPath, type Op, type Path } from "@nycode/c
 import type { JsonValue } from "@nycode/chord/json";
 import { Watch, type WatchCall, type WatchEnd, type WatchHandle } from "@nycode/chord/watch";
 import { idFromNumber } from "../../ids.ts";
+import type { ObservedCommit } from "../../session/publication/commit-publisher.ts";
 import {
 	closeEndOf,
 	closeEnds,
 	contained,
 	guardObserver,
-	type ObservedCommit,
 	observation,
-	type SessionImpl,
-} from "../../session/session.ts";
+} from "../../session/publication/observer-guards.ts";
+import type { SessionImpl } from "../../session/session.ts";
 import type {
 	ConversationDocToken,
 	ConversationId,

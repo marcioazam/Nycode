@@ -9,6 +9,9 @@ import { SessionManager } from "../../../src/core/session/session-manager.ts";
 
 import { createInMemoryModelRegistry } from "../../session-builders/in-memory-model-registry.ts";
 
+// Extensions under test write to globalThis; the probe types that shared slot.
+const probe = globalThis as typeof globalThis & { testVar?: unknown };
+
 describe("Input Event", () => {
 	let tempDir: string;
 	let extensionsDir: string;
@@ -18,7 +21,7 @@ describe("Input Event", () => {
 		extensionsDir = path.join(tempDir, "extensions");
 		fs.mkdirSync(extensionsDir);
 		// Clean globalThis test vars
-		delete (globalThis as any).testVar;
+		delete probe.testVar;
 	});
 
 	afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }));
@@ -76,13 +79,13 @@ describe("Input Event", () => {
 	});
 
 	it("short-circuits on handled and skips subsequent handlers", async () => {
-		(globalThis as any).testVar = false;
+		probe.testVar = false;
 		const r = await createRunner(
 			`export default p => p.on("input", async () => ({ action: "handled" }));`,
 			`export default p => p.on("input", async () => { globalThis.testVar = true; });`,
 		);
 		expect(await r.emitInput("X", undefined, "interactive")).toEqual({ action: "handled" });
-		expect((globalThis as any).testVar).toBe(false);
+		expect(probe.testVar).toBe(false);
 	});
 
 	it("passes source correctly for all source types", async () => {
@@ -91,7 +94,7 @@ describe("Input Event", () => {
 		);
 		for (const source of ["interactive", "rpc", "extension"] as const) {
 			await r.emitInput("x", undefined, source);
-			expect((globalThis as any).testVar).toBe(source);
+			expect(probe.testVar).toBe(source);
 		}
 	});
 
@@ -100,11 +103,11 @@ describe("Input Event", () => {
 			`export default p => p.on("input", async e => { globalThis.testVar = e.streamingBehavior; return { action: "continue" }; });`,
 		);
 		await r.emitInput("x", undefined, "interactive", "steer");
-		expect((globalThis as any).testVar).toBe("steer");
+		expect(probe.testVar).toBe("steer");
 		await r.emitInput("x", undefined, "interactive", "followUp");
-		expect((globalThis as any).testVar).toBe("followUp");
+		expect(probe.testVar).toBe("followUp");
 		await r.emitInput("x", undefined, "interactive");
-		expect((globalThis as any).testVar).toBeUndefined();
+		expect(probe.testVar).toBeUndefined();
 	});
 
 	it("catches handler errors and continues", async () => {

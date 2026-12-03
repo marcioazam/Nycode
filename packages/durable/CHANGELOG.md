@@ -18,6 +18,8 @@
 - A generation no longer hangs forever when a model stream ends without a final event; the attempt ends as a retryable error
 - The summarization request no longer sends `maxTokens: 0` when `reserveTokens` is 0
 - Summarization no longer cuts tool results inside a surrogate pair
+- A task definition whose `initial()` returns a checkpoint that is not an object (null, an array, a number) is refused when the task is created, with a message naming the task
+- A task whose `migrate()` returns a checkpoint that is not an object is blocked as `migration_failed` instead of looping through reservations
 
 ## [2.0.3] - 2026-11-26
 

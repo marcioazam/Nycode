@@ -12,13 +12,13 @@ export {
 } from "./loader.ts";
 export { createManagedTimers, ManagedTimers } from "./managed-timers.ts";
 export type {
-	ExtensionErrorListener,
 	ForkHandler,
 	NavigateTreeHandler,
 	NewSessionHandler,
 	ShutdownHandler,
 	SwitchSessionHandler,
-} from "./runner.ts";
+} from "./runner/state.ts";
+export type { ExtensionErrorListener } from "./runner.ts";
 export { ExtensionRunner } from "./runner.ts";
 export type {
 	AfterProviderResponseEvent,

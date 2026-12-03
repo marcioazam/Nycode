@@ -3,7 +3,7 @@
  */
 
 import { isDeepStrictEqual } from "node:util";
-import type { SessionHeader, SessionInfoEntry, SessionMessageEntry } from "../session-manager.ts";
+import type { SessionHeader, SessionInfoEntry, SessionMessageEntry } from "../entries/entry-types.ts";
 import { foldSessionSummary } from "./summary.ts";
 import type { SessionKey, SessionStore, SessionStoreEntry } from "./types.ts";
 

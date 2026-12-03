@@ -13,7 +13,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FileError, Result } from "../../../src/env/index.ts";
 import { NodeExecutionEnv } from "../../../src/env/node.ts";
-import { type ObservedCommit, SessionImpl } from "../../../src/session/session.ts";
+import type { ObservedCommit } from "../../../src/session/publication/commit-publisher.ts";
+import { SessionImpl } from "../../../src/session/session.ts";
 import { Transaction } from "../../../src/session/transaction.ts";
 import { JsonlStorage } from "../../../src/storage/jsonl/index.ts";
 import { ControlledStorage, context, createConversation, documentValues } from "../../support/session-support.ts";

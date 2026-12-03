@@ -97,25 +97,49 @@ describe("loadEntriesFromFile", () => {
 		expect(entries).toHaveLength(2);
 	});
 
-	it("adds a newline after an unterminated valid record", () => {
+	// Contract (epic 2026-12-01, finding U01-SESS-003): reading never writes. A session opened for writing ends an
+	// interrupted last line under its lock; a read-only open leaves the bytes alone.
+	const V3_HEADER = '{"type":"session","version":3,"id":"abc","timestamp":"2025-01-01T00:00:00Z","cwd":"/tmp"}\n';
+	const USER_LINE =
+		'{"type":"message","id":"1","parentId":null,"timestamp":"2025-01-01T00:00:01Z","message":{"role":"user","content":"hi","timestamp":1}}';
+
+	it("does not write when reading an unterminated valid record", () => {
 		const file = join(tempDir, "unterminated.jsonl");
-		const content =
-			'{"type":"session","id":"abc","timestamp":"2025-01-01T00:00:00Z","cwd":"/tmp"}\n' +
-			'{"type":"message","id":"1","parentId":null,"timestamp":"2025-01-01T00:00:01Z","message":{"role":"user","content":"hi","timestamp":1}}';
-		writeFileSync(file, content);
+		writeFileSync(file, V3_HEADER + USER_LINE);
 
 		expect(loadEntriesFromFile(file)).toHaveLength(2);
-		expect(readFileSync(file, "utf8")).toBe(`${content}\n`);
+		expect(readFileSync(file, "utf8")).toBe(V3_HEADER + USER_LINE);
 	});
 
-	it("adds a newline after an unterminated malformed final fragment", () => {
+	it("does not write when reading an unterminated malformed final fragment", () => {
 		const file = join(tempDir, "malformed-tail.jsonl");
-		const content =
-			'{"type":"session","id":"abc","timestamp":"2025-01-01T00:00:00Z","cwd":"/tmp"}\n' + '{"type":"message"';
-		writeFileSync(file, content);
+		writeFileSync(file, `${V3_HEADER}{"type":"message"`);
 
 		expect(loadEntriesFromFile(file)).toHaveLength(1);
-		expect(readFileSync(file, "utf8")).toBe(`${content}\n`);
+		expect(readFileSync(file, "utf8")).toBe(`${V3_HEADER}{"type":"message"`);
+	});
+
+	it("ends an unterminated last line when a writable session opens the file", () => {
+		const file = join(tempDir, "open-writable.jsonl");
+		writeFileSync(file, V3_HEADER + USER_LINE);
+
+		const session = SessionManager.open(file, tempDir);
+		session.appendMessage(userMsg("next"));
+		session.dispose();
+
+		const lines = readFileSync(file, "utf8").split("\n");
+		expect(lines).toHaveLength(4);
+		expect(lines[1]).toBe(USER_LINE);
+	});
+
+	it("never writes when the session opens read-only", () => {
+		const file = join(tempDir, "open-readonly.jsonl");
+		writeFileSync(file, V3_HEADER + USER_LINE);
+
+		const session = SessionManager.open(file, tempDir, undefined, { readOnly: true });
+		session.dispose();
+
+		expect(readFileSync(file, "utf8")).toBe(V3_HEADER + USER_LINE);
 	});
 
 	it("does not modify an unterminated non-session file", () => {
