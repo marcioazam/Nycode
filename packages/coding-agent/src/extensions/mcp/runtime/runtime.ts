@@ -71,29 +71,19 @@ function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number):
 	return Math.min(requestTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS);
 }
 
-/**
- * Truncate, strip ANSI/VT escapes, drop a cut leading line when truncated, and mask credentials
- * from stdio server stderr before surfacing it in diagnostics.
- */
+/** Truncate, strip ANSI/VT escapes, drop a cut leading line, and mask credentials from stdio stderr. */
 export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_TAIL_CHARS): string | undefined {
 	const cleaned = stripAnsi(rawStderr).trim();
 	if (!cleaned) return undefined;
 	let tail = sliceTail(cleaned, maxChars);
 	if (tail.length < cleaned.length) {
 		const firstNewline = tail.indexOf("\n");
-		if (firstNewline !== -1 && firstNewline + 1 < tail.length) {
-			tail = tail.slice(firstNewline + 1);
-		}
+		if (firstNewline !== -1 && firstNewline + 1 < tail.length) tail = tail.slice(firstNewline + 1);
 	}
 	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
 }
 
-/**
- * True when an MCP call failed because the server session expired (`McpSessionExpiredError`,
- * JSON-RPC `-32001`, `"Session not found"`) or the idle transport dropped (`ECONNRESET`, `EPIPE`,
- * `UND_ERR_SOCKET`, `"Transport is closed"`) before executing the request, making a single
- * transparent reconnect + retry safe.
- */
+/** True when an MCP call failed due to an expired session or dropped idle transport before running the request. */
 export function isRecoverableMcpSessionError(error: unknown): boolean {
 	if (isExpiredMcpSession(error)) return true;
 	const msg = errorMessage(error);
@@ -112,13 +102,7 @@ function isExpiredMcpSession(error: unknown): boolean {
 
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
-/**
- * A server that no call or resource request has used yet is disconnected this long after it connected. Connecting
- * only discovered its tools and instructions, which stay known (the state stays `connected`), and the first use
- * connects again. Most sessions never call most servers: an idle stdio server held a process of ~100 MB, an idle HTTP
- * server an open TLS connection and its client (perf 2026-11-24). A server that was used stays connected, so its own
- * state (an open page, a session) is never lost.
- */
+/** Disconnect an unused server after discovery (tools/instructions stay cached; first use reconnects; used servers stay up). */
 const UNUSED_CLOSE_MS = 30_000;
 /** Coalesce window for bursts of `notifications/tools/list_changed` per client. */
 const DEFAULT_TOOLS_REFRESH_COALESCE_MS = 250;
@@ -134,10 +118,7 @@ interface ToolRefreshState {
 	closed: boolean;
 }
 
-/**
- * `disconnected`: the connection dropped (for example the stdio server exited); the next call
- * reconnects.
- */
+/** `disconnected`: the connection dropped (e.g. stdio exited); the next call reconnects. */
 type ServerState = "connecting" | "connected" | "disconnected" | "needs-auth" | "failed" | "closed";
 
 export type McpTransportFactory = (
@@ -145,6 +126,27 @@ export type McpTransportFactory = (
 	cwd: string,
 	authProvider: AuthProvider | undefined,
 ) => McpTransport;
+
+function canonicalizeJson(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalizeJson);
+	if (value === null || typeof value !== "object") return value;
+	const out: Record<string, unknown> = {};
+	for (const key of Object.keys(value as Record<string, unknown>).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+		const entry = (value as Record<string, unknown>)[key];
+		if (entry !== undefined) out[key] = canonicalizeJson(entry);
+	}
+	return out;
+}
+
+/** Sort MCP tool definitions deterministically by code-unit tool name for prompt-cache prefix stability. */
+export function canonicalizeMcpTools(tools: readonly McpTool[]): McpTool[] {
+	return [...tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** Canonical sorted-key JSON fingerprint of an MCP server's tool definitions. */
+export function mcpToolsFingerprint(tools: readonly McpTool[]): string {
+	return JSON.stringify(canonicalizeJson(canonicalizeMcpTools(tools)));
+}
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -628,7 +630,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					this.handleClientClose(client, stdio);
 				});
 				// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-				return client.serverCapabilities?.tools ? await client.listTools() : [];
+				return client.serverCapabilities?.tools ? canonicalizeMcpTools(await client.listTools()) : [];
 			};
 			const tools = !this.used
 				? await Promise.race([
@@ -717,10 +719,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (state.closed || this.closed) return;
 		state.requestedRevision++;
 		if (state.running || state.timer) return;
-		const now = Date.now();
-		if (now - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) {
-			state.burstCount = 0;
-		}
+		if (Date.now() - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) state.burstCount = 0;
 		if (state.burstCount >= 2 && this.toolsRefreshCoalesceMs > 0) {
 			this.armToolsRefreshTimer(client, state);
 			return;
@@ -734,9 +733,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			state.timer = undefined;
 			state.burstCount = 0;
 			if (state.closed || this.closed || this.client !== client) return;
-			if (state.completedRevision < state.requestedRevision && !state.running) {
-				this.startToolsRefresh(client, state);
-			}
+			if (state.completedRevision < state.requestedRevision && !state.running) this.startToolsRefresh(client, state);
 		}, this.toolsRefreshCoalesceMs);
 		state.timer.unref?.();
 	}
@@ -750,18 +747,18 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			state.lastFinishedAt = Date.now();
 			state.burstCount++;
 			if (state.closed || this.closed || this.client !== client) return;
-			if (state.completedRevision < state.requestedRevision) {
-				if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
-				else this.startToolsRefresh(client, state);
-			}
+			if (state.completedRevision >= state.requestedRevision) return;
+			if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
+			else this.startToolsRefresh(client, state);
 		});
 	}
 
 	private async refreshTools(client: McpClient, state: ToolRefreshState, revision: number): Promise<void> {
 		try {
-			const tools = await client.listTools();
+			const tools = canonicalizeMcpTools(await client.listTools());
 			if (state.closed || this.client !== client || this.closed || revision < state.appliedRevision) return;
 			state.appliedRevision = revision;
+			if (mcpToolsFingerprint(tools) === mcpToolsFingerprint(this.tools)) return;
 			this.tools = tools;
 			this.toolPins.check(tools);
 			this.onTools(this);

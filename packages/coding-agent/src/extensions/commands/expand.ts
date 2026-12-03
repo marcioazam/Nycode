@@ -2,6 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { builtinResourceDir, resolveResourcesMarker } from "../../core/builtin-resources.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
+import { decide as decidePermission } from "../../core/permissions/guard/decide.ts";
 import {
 	type DiscoveredCommand,
 	discoverCommandFiles,
@@ -10,7 +12,7 @@ import {
 	substituteVars,
 } from "../_shared/commands/command-file.ts";
 import { claudeEffortLevel } from "../_shared/model/effort.ts";
-import { ancestorDirs } from "../_shared/project/project-root.ts";
+import { ancestorDirs, checkoutRoot } from "../_shared/project/project-root.ts";
 import { managedSettingsFile, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { type InstalledPlugin, pluginComponentPath } from "../_shared/settings/plugins.ts";
 import { claudeSettingsChain } from "../_shared/settings/settings-chain.ts";
@@ -198,6 +200,20 @@ export async function expandCommand(
 	const exec: CommandExec =
 		(options?.allowShell ?? true)
 			? async (script) => {
+					const guardTool = parsed.shell === "powershell" ? "PowerShell" : "Bash";
+					const verdict = decidePermission({
+						tool: guardTool,
+						input: { command: script },
+						mode: process.env.NYCODE_PERMISSION_MODE,
+						cwd: ctx.cwd,
+						project: checkoutRoot(ctx.cwd),
+						bypass: isBypassOn(),
+					});
+					if (verdict.kind !== "allow") {
+						throw new Error(
+							`Skill shell command blocked by permission guard (${verdict.kind}): ${verdict.reason}`,
+						);
+					}
 					// Hooks get CLAUDE_PROJECT_DIR, and a command's shell span is the same kind of
 					// project-scoped script. nycode.exec takes no env, so it is set in the script.
 					// stderr merges into stdout, as the Bash tool runs these for Claude. The

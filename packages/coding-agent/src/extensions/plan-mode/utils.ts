@@ -19,6 +19,7 @@ import {
 	splitSegments,
 } from "../_shared/shell/shell-split.ts";
 import { type AgentConfig, discoverAgents } from "../subagent/registry/agents.ts";
+import { planDependencyProblems } from "./lint/dependencies.ts";
 
 // Destructive commands blocked in plan mode. Tested against the segment's command word,
 // the one word that runs: an allowlisted head never executes its arguments, so `code`
@@ -423,7 +424,7 @@ function numberedStepText(line: string): string | undefined {
 
 const DESCRIPTION_MAX = 1200;
 
-interface PlanTask {
+export interface PlanTask {
 	item: TodoItem;
 	/** The number written in the plan (lint messages cite it). */
 	num: string;
@@ -437,7 +438,7 @@ interface PlanTask {
  * lines, up to the next numbered line, a heading or a flush-left prose line. A numbered line that is
  * not accepted as a task ends the previous task's description too.
  */
-function planTasks(message: string): PlanTask[] {
+export function planTasks(message: string): PlanTask[] {
 	const tasks: PlanTask[] = [];
 	const headerMatch = PLAN_HEADER.exec(message);
 	if (!headerMatch) return tasks;
@@ -558,6 +559,7 @@ export function lintPlan(plan: string): string[] {
 		if (task.bullets === 0)
 			problems.push(`task ${task.num} has no description (add '-' bullets under it: action, done criterion)`);
 	}
+	problems.push(...planDependencyProblems(tasks));
 	for (const l of lines) {
 		const m = LINT_ASSUMPTION.exec(l);
 		if (m && !LINT_PERCENT.test(l)) problems.push(`assumption A${m[1]} has no confidence %`);

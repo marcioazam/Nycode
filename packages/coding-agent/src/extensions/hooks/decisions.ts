@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { escapeSystemReminderTags, stripInvisibleChars } from "../../utils/sanitize-invisible.ts";
 import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
@@ -73,6 +73,26 @@ export function combinedStopBlock(
 	return reasons.length > 0 ? { block: true, reason: reasons.join("\n\n") } : undefined;
 }
 
+export { MAX_HOOK_CONTEXT_CHARS };
+
+const HOOK_CONTEXT_PREVIEW_CHARS = 2_000;
+const SYSTEM_REMINDER_TAG = /<(\/?system-reminder\b)/gi;
+
+/** Escape `<system-reminder>` spoofing tags and spill oversized model-bound hook context (>10k chars) to disk. */
+export function boundHookContext(text: string, spillDir = tmpdir()): string {
+	const escaped = stripInvisibleChars(text).replace(SYSTEM_REMINDER_TAG, "\\<$1");
+	if (escaped.length <= MAX_HOOK_CONTEXT_CHARS) return escaped;
+	const preview = escaped.slice(0, HOOK_CONTEXT_PREVIEW_CHARS);
+	try {
+		mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+		const filePath = join(spillDir, `nycode-hook-ctx-${randomUUID()}.txt`);
+		writeFileSync(filePath, escaped, { encoding: "utf-8", mode: 0o600, flag: "wx" });
+		return `${preview}\n[Hook output truncated (${escaped.length} chars); full output saved to ${filePath}]`;
+	} catch {
+		return `${preview}\n[Hook output truncated (${escaped.length} chars)]`;
+	}
+}
+
 export interface HookDecision {
 	block: boolean;
 	reason?: string;
@@ -115,6 +135,7 @@ export function tryParseJson(text: string):
 			stopReason?: string;
 			systemMessage?: string;
 			ok?: boolean;
+			impossible?: boolean;
 	  }
 	| undefined {
 	const trimmed = text.trim();
@@ -140,6 +161,7 @@ const OUTPUT_FIELDS = new Set([
 	"suppressOutput",
 	"hookSpecificOutput",
 	"ok",
+	"impossible",
 ]);
 
 /** Claude reports a `<hook> hook error` notice when {..}-shaped stdout cannot be

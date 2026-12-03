@@ -344,3 +344,63 @@ test("S02R1-15: gaps do plan-reviewer e gateComponent expandido removem sequênc
 	assert.ok(!rendered.includes("52;c;QQ=="));
 	assert.ok(rendered.includes("Gap: ok"));
 });
+
+test("WP-11 (#100): 3 revisões incomplete seguidas com mesmos gaps normalizados desistem mesmo com edições intermediárias", () => {
+	const entries: Entry[] = [
+		approve(),
+		call("edit", { path: "src/a.ts" }),
+		call("subagent", { agent: "plan-reviewer", task: "r1" }, "rev1"),
+		result("rev1", "subagent", "- Missing unit tests for edge case\nPLAN_REVIEW: incomplete"),
+		say("tentei 1"),
+	];
+	let d = decidePlanGate(entries);
+	assert.equal(d.action, "block");
+	assert.equal(d.record?.sameGapsStreak, 1);
+
+	entries.push(
+		record(d.record ?? {}),
+		call("edit", { path: "src/a.ts" }),
+		call("subagent", { agent: "plan-reviewer", task: "r2" }, "rev2"),
+		result("rev2", "subagent", "-  missing  unit tests for edge case \nPLAN_REVIEW: incomplete"),
+		say("tentei 2"),
+	);
+	d = decidePlanGate(entries);
+	assert.equal(d.action, "block");
+	assert.equal(d.record?.noProgress, 0);
+	assert.equal(d.record?.sameGapsStreak, 2);
+
+	entries.push(
+		record(d.record ?? {}),
+		call("edit", { path: "src/a.ts" }),
+		call("subagent", { agent: "plan-reviewer", task: "r3" }, "rev3"),
+		result("rev3", "subagent", "- MISSING UNIT TESTS FOR EDGE CASE\nPLAN_REVIEW: incomplete"),
+		say("tentei 3"),
+	);
+	d = decidePlanGate(entries);
+	assert.equal(d.action, "give_up");
+	assert.equal(d.record?.state, "gave_up");
+	assert.equal(d.record?.sameGapsStreak, 3);
+	assert.match(giveUpNotice(0, 2, 3), /3 revisões com os mesmos gaps/);
+});
+
+test("WP-11 (#100): gap diferente zera sameGapsStreak e continua bloqueando normalmente", () => {
+	const entries: Entry[] = [
+		approve(),
+		call("subagent", { agent: "plan-reviewer", task: "r1" }, "rd1"),
+		result("rd1", "subagent", "- missing test A\nPLAN_REVIEW: incomplete"),
+		say("a"),
+	];
+	let d = decidePlanGate(entries);
+	assert.equal(d.record?.sameGapsStreak, 1);
+
+	entries.push(
+		record(d.record ?? {}),
+		call("edit", { path: "src/a.ts" }),
+		call("subagent", { agent: "plan-reviewer", task: "r2" }, "rd2"),
+		result("rd2", "subagent", "- missing doc B\nPLAN_REVIEW: incomplete"),
+		say("b"),
+	);
+	d = decidePlanGate(entries);
+	assert.equal(d.action, "block");
+	assert.equal(d.record?.sameGapsStreak, 1);
+});

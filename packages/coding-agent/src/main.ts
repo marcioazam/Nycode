@@ -87,7 +87,7 @@ import {
 } from "./core/session-cwd.ts";
 import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
-import { SettingsManager } from "./core/settings-manager.ts";
+import { isToolModifier, SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
 import {
@@ -1386,6 +1386,24 @@ export async function main(args: string[], options?: MainOptions) {
 			parsedJsonSchema,
 		);
 		diagnostics.push(...sessionOptionDiagnostics);
+
+		// Propagate root CLI --tools (explicit allowlist only, never +/- modifiers) and --exclude-tools
+		// restrictions monotonically to child subagents (#75).
+		if (
+			sessionOptions.tools &&
+			sessionOptions.tools.length > 0 &&
+			!sessionOptions.tools.some(isToolModifier) &&
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS = sessionOptions.tools.join(",");
+		}
+		if (
+			sessionOptions.excludeTools &&
+			sessionOptions.excludeTools.length > 0 &&
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS = sessionOptions.excludeTools.join(",");
+		}
 
 		if (parsed.apiKey) {
 			if (!sessionOptions.model) {

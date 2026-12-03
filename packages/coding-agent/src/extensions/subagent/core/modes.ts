@@ -44,6 +44,7 @@ import {
 	prepareTaskArg,
 	unresolvedToolsError,
 	withMemoryTools,
+	worktreeIsolationEnv,
 } from "./child.ts";
 import {
 	classifyProviderStopReason,
@@ -323,7 +324,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...childRunEnv(agent), ...routed.env },
+					env: {
+						...agentHooksEnv(agent, presetId),
+						...childRunEnv(agent),
+						...routed.env,
+						...worktreeIsolationEnv(worktree?.dir, runCwd),
+						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
+					},
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: turnKillLimit(agent),
 				},

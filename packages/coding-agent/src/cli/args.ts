@@ -296,13 +296,14 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 				result.messages.push(next);
 				i++;
 			}
-		} else if (arg === "--output-schema") {
-			const path = args[i + 1];
-			if (path === undefined || path.startsWith("-")) {
+		} else if (arg === "--output-schema" || arg.startsWith("--output-schema=")) {
+			const hasEquals = arg.startsWith("--output-schema=");
+			const path = hasEquals ? arg.slice("--output-schema=".length) : args[i + 1];
+			if (!path || (!hasEquals && path.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--output-schema requires a JSON Schema file path" });
 			} else {
 				result.outputSchema = path;
-				i++;
+				if (!hasEquals) i++;
 			}
 		} else if (arg === "--output-last-message" || arg === "-o") {
 			const path = args[i + 1];
@@ -488,13 +489,15 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.forkFromSnapshot = args[++i];
 		} else if (arg === "--managed-only") {
 			result.managedOnly = true;
-		} else if (arg === "--json-schema") {
-			const raw = args[i + 1];
-			if (raw === undefined || raw.startsWith("-")) {
+		} else if (arg === "--json-schema" || arg.startsWith("--json-schema=")) {
+			const hasEquals = arg.startsWith("--json-schema=");
+			const raw = hasEquals ? arg.slice("--json-schema=".length) : args[i + 1];
+			if (!raw || (!hasEquals && raw.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--json-schema requires a JSON schema or @file path" });
 				continue;
 			}
-			result.jsonSchemaRaw = args[++i];
+			result.jsonSchemaRaw = raw;
+			if (!hasEquals) i++;
 		} else if (arg === "--output-format") {
 			const fmt = args[i + 1];
 			if (fmt === undefined || fmt.startsWith("-")) {

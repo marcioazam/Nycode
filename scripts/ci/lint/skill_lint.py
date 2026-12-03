@@ -28,6 +28,33 @@ SECRET_RES = (
 MAX_LINES = 500
 DESC_MIN, DESC_MAX = 20, 1024
 NAME_MAX = 64
+FENCE_BLOCK_RE = re.compile(r"^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$", re.MULTILINE)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)")
+EXTERNAL_OR_ANCHOR_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#)")
+
+
+def lint_relative_links(path: Path, body: str) -> list[str]:
+    """Check relative markdown links inside a skill body (outside fenced/inline code)."""
+    problems: list[str] = []
+    skill_root = path.parent.resolve()
+    stripped = INLINE_CODE_RE.sub("", FENCE_BLOCK_RE.sub("", body))
+    for match in MD_LINK_RE.finditer(stripped):
+        raw = match.group(1).strip()
+        if not raw or EXTERNAL_OR_ANCHOR_RE.match(raw) or "<" in raw or "{" in raw:
+            continue
+        clean = raw.split("#", 1)[0].split("?", 1)[0]
+        if not clean:
+            continue
+        resolved = (skill_root / clean).resolve()
+        try:
+            resolved.relative_to(skill_root)
+        except ValueError:
+            problems.append(f"relative link escapes skill directory: {clean!r}")
+            continue
+        if not resolved.exists():
+            problems.append(f"broken relative link: {clean!r}")
+    return problems
 
 
 def lint_skill(path: Path) -> list[str]:
@@ -66,6 +93,8 @@ def lint_skill(path: Path) -> list[str]:
     for rx in SECRET_RES:
         if rx.search(text):
             problems.append(f"possible secret matching {rx.pattern[:24]}")
+    body = text[match.end() :]
+    problems.extend(lint_relative_links(path, body))
     return problems
 
 

@@ -104,14 +104,31 @@ export function parseAdditionalDirs(flagValue: unknown, home: string, cwd: strin
 		.map((entry) => path.resolve(cwd, expandHome(entry, home)));
 }
 
-/** The memory files Claude loads from one --add-dir directory when the env gate
- * is set: CLAUDE.md, .claude/CLAUDE.md, .claude/rules/*.md and CLAUDE.local.md.
+/** The memory files loaded from one --add-dir directory when the env gate
+ * is set: first non-empty AGENTS.override.md/AGENTS.md/AGENTS.MD, CLAUDE.md,
+ * .claude/CLAUDE.md, .claude/rules/*.md and CLAUDE.local.md.
  * The local file is approval-gated like the session's own CLAUDE.local.md, so
  * `includeLocal` reflects that decision. Missing or unreadable files are skipped. */
 export function additionalDirContextFiles(
 	dir: string,
 	includeLocal: boolean,
 ): Array<{ path: string; content: string }> {
+	const files: Array<{ path: string; content: string }> = [];
+	const seen = new Set<string>();
+	const record = (candidate: string, content: string): void => {
+		const key = realRoots([candidate])[0] ?? candidate;
+		if (seen.has(key)) return;
+		seen.add(key);
+		files.push({ path: candidate, content });
+	};
+	for (const name of ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD"]) {
+		const candidate = path.join(dir, name);
+		const content = readContextFile(candidate);
+		if (content !== undefined && stripBlockComments(content).trim().length > 0) {
+			record(candidate, content);
+			break;
+		}
+	}
 	const candidates = [path.join(dir, "CLAUDE.md"), path.join(dir, ".claude", "CLAUDE.md")];
 	const rulesDir = path.join(dir, ".claude", "rules");
 	try {
@@ -126,10 +143,9 @@ export function additionalDirContextFiles(
 		// no rules directory in this additional dir
 	}
 	if (includeLocal) candidates.push(path.join(dir, "CLAUDE.local.md"));
-	const files: Array<{ path: string; content: string }> = [];
 	for (const candidate of candidates) {
 		const content = readContextFile(candidate);
-		if (content !== undefined) files.push({ path: candidate, content });
+		if (content !== undefined) record(candidate, content);
 	}
 	return files;
 }

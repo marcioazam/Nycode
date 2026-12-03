@@ -105,6 +105,7 @@ import {
 	estimateContextTokens,
 	estimateProjectedContextTokens,
 	estimateTokens,
+	extractCompactInstructions,
 	generateBranchSummary,
 	generateSummary,
 	IdleCompactionController,
@@ -112,6 +113,7 @@ import {
 	type PostCompactSkillInput,
 	type PostCompactTodoItem,
 	planMicrocompaction,
+	planToolResultClearing,
 	prepareCompaction,
 	prepareCompactionUpTo,
 	resolveMicrocompactConfig,
@@ -645,6 +647,11 @@ export class AgentSession {
 	private _imageOffloadAttempted = false;
 	private readonly _toolLoopGuard = new ToolLoopGuard();
 	private readonly _autoCompactBreaker = new AutoCompactBreaker();
+	private _consecutiveThrashCompactions = 0;
+	/** Assistant turns completed in this child session for graceful `NYCODE_SUBAGENT_MAX_TURNS` wrap-up. */
+	private _subagentAssistantTurns = 0;
+	private _subagentWrapUpPending = false;
+	private _subagentWrapUpArmed = false;
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -1013,7 +1020,8 @@ export class AgentSession {
 		}
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
-		const gated = await gateToolCall(toolCall.name, args, { runner });
+		const annotations = this._toolDefinitions.get(toolCall.name)?.definition.annotations;
+		const gated = await gateToolCall(toolCall.name, args, { runner, annotations });
 		if (gated) return gated;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -1032,7 +1040,7 @@ export class AgentSession {
 			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
 			return (
 				this._recheckRewrittenToolCall(toolCall, args) ??
-				(await gateToolCall(toolCall.name, args, { runner })) ??
+				(await gateToolCall(toolCall.name, args, { runner, annotations })) ??
 				result
 			);
 		} catch (err) {
@@ -1316,7 +1324,12 @@ export class AgentSession {
 		if (!model || isVirtualModel(model) || !this._exceedsCompactionThreshold(model, projection)) {
 			return { ...context, messages: projection.messages };
 		}
-		await this._runAutoCompaction("threshold", false);
+		const settings = this.settingsManager.getCompactionSettings(this.model);
+		const effectiveWindow = this._compactionWindow(
+			effectiveContextWindow(this.sessionManager.getBranch(), model),
+			settings.reserveTokens,
+		);
+		await this._runThresholdCompactionGate(effectiveWindow, settings);
 		return { ...context, messages: this.sessionManager.buildSessionProjection().messages };
 	}
 
@@ -1376,7 +1389,12 @@ export class AgentSession {
 			// The route stands: the router already decided this request. The state entry does not change
 			// the projection.
 			if (this._exceedsCompactionThreshold(route.model, projection)) {
-				await this._runAutoCompaction("threshold", false);
+				const settings = this.settingsManager.getCompactionSettings(this.model);
+				const effectiveWindow = this._compactionWindow(
+					effectiveContextWindow(this.sessionManager.getBranch(), route.model),
+					settings.reserveTokens,
+				);
+				await this._runThresholdCompactionGate(effectiveWindow, settings);
 				({ previous, context } = await prepare());
 			}
 			this.sessionManager.flush();
@@ -1863,6 +1881,25 @@ export class AgentSession {
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
 				}
+				// Graceful maxTurns wrap-up: when running as a turn-capped subagent (maxTurns >= 2)
+				// and experimental MaxTurnsSummary is not active, arm wrap-up on the penultimate non-error
+				// toolUse turn to strip tools and steer a final plain-text synthesis turn at turn_end.
+				const maxTurnsRaw = this._maxTurnsSummary ? Number.NaN : Number(process.env.NYCODE_SUBAGENT_MAX_TURNS);
+				if (
+					Number.isSafeInteger(maxTurnsRaw) &&
+					maxTurnsRaw >= 2 &&
+					assistantMsg.stopReason !== "error" &&
+					assistantMsg.stopReason !== "aborted"
+				) {
+					this._subagentAssistantTurns += 1;
+					if (
+						!this._subagentWrapUpArmed &&
+						this._subagentAssistantTurns === maxTurnsRaw - 1 &&
+						assistantMsg.stopReason === "toolUse"
+					) {
+						this._subagentWrapUpPending = true;
+					}
+				}
 
 				// Reset retry counter immediately on successful assistant response
 				// This prevents accumulation across multiple LLM calls within a turn
@@ -1888,6 +1925,23 @@ export class AgentSession {
 		// handlers queued.
 		if (event.type === "turn_end") {
 			this._flushPendingCustomMessages();
+			if (this._subagentWrapUpPending && !this._subagentWrapUpArmed) {
+				this._subagentWrapUpPending = false;
+				this._subagentWrapUpArmed = true;
+				this.setActiveToolsByName([]);
+				// Queue directly on the agent loop (no UserPromptSubmit / input hook dispatch)
+				// after turn N-1's tool calls have completed so turn N runs tool-free.
+				this.agent.steer({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Final turn (maxTurns limit reached): do not call any tools. Summarize your completed work, key findings/paths, and any remaining gaps concisely in plain text.",
+						},
+					],
+					timestamp: Date.now(),
+				});
+			}
 		}
 	};
 
@@ -3149,6 +3203,9 @@ export class AgentSession {
 			this._promptPreflightCount--;
 		}
 		if (!trigger || preflightAbort.signal.aborted) return;
+		if (options?.source !== "extension") {
+			this._consecutiveThrashCompactions = 0;
+		}
 		// Recheck synchronously right before claiming the run: a concurrent idle prompt may have
 		// entered _startRun() while this call awaited preflight hooks or auth checks.
 		if (this.isStreaming) {
@@ -3619,6 +3676,7 @@ export class AgentSession {
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
+		this._consecutiveThrashCompactions = 0;
 		await this._extensionRunner.emit({
 			type: "model_select",
 			model: nextModel,
@@ -4083,6 +4141,22 @@ export class AgentSession {
 	 *
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
+	/** Merge caller custom instructions, PreCompact hook output, and `## Compact Instructions` sections. */
+	private _mergeCompactionInstructions(
+		callerInstructions: string | undefined,
+		extensionInstructions: string | undefined,
+	): string | undefined {
+		const parts: string[] = [];
+		const add = (value: string | undefined): void => {
+			const trimmed = value?.trim();
+			if (trimmed && !parts.includes(trimmed)) parts.push(trimmed);
+		};
+		add(extractCompactInstructions(this._resourceLoader.getAgentsFiles().agentsFiles));
+		add(extensionInstructions);
+		add(callerInstructions);
+		return parts.length > 0 ? parts.join("\n\n") : undefined;
+	}
+
 	async compact(customInstructions?: string): Promise<CompactionResult> {
 		return this._runManualCompaction(customInstructions);
 	}
@@ -4100,6 +4174,7 @@ export class AgentSession {
 		targetFirstKeptEntryId?: string,
 		usePrecomputed = false,
 	): Promise<CompactionResult> {
+		this._consecutiveThrashCompactions = 0;
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -4132,6 +4207,7 @@ export class AgentSession {
 			}
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const result = (await this._extensionRunner.emit({
@@ -4153,6 +4229,9 @@ export class AgentSession {
 					extensionCompaction = result.compaction;
 					fromExtension = true;
 				}
+				if (result?.customInstructions) {
+					extensionInstructions = result.customInstructions;
+				}
 			}
 
 			let summary: string;
@@ -4171,12 +4250,13 @@ export class AgentSession {
 			} else {
 				// Shared default summary generator, also used by automatic compaction. Only the idle path (no custom
 				// instructions, no partial target) may apply the background summary.
+				const mergedInstructions = this._mergeCompactionInstructions(customInstructions, extensionInstructions);
 				const result =
-					(usePrecomputed ? this._precompute.take(this._precomputeHost) : undefined) ??
+					(usePrecomputed && !mergedInstructions ? this._precompute.take(this._precomputeHost) : undefined) ??
 					(await this._runDefaultCompaction(
 						preparation,
 						model,
-						customInstructions,
+						mergedInstructions,
 						this._compactionAbortController.signal,
 						"manual",
 					));
@@ -4204,6 +4284,7 @@ export class AgentSession {
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			this._consecutiveThrashCompactions = 0;
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
@@ -4458,13 +4539,15 @@ export class AgentSession {
 		else if (this._limitReachPending) this._limitOutOfReach = true;
 		this._limitReachPending = false;
 		const observedWindow = messageModel ? effectiveContextWindow(branch, messageModel) : contextWindow;
-		if (shouldCompact(contextTokens, this._compactionWindow(observedWindow, settings.reserveTokens), settings)) {
+		const effectiveWindow = this._compactionWindow(observedWindow, settings.reserveTokens);
+		if (shouldCompact(contextTokens, effectiveWindow, settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
-			return await this._runAutoCompaction("threshold", false);
+			return await this._runThresholdCompactionGate(effectiveWindow, settings);
 		}
 		this._precompute.maybeStart(this._precomputeHost);
+		this._consecutiveThrashCompactions = 0;
 		return false;
 	}
 
@@ -4492,6 +4575,63 @@ export class AgentSession {
 	}
 
 	/**
+	 * Shared threshold-compaction gate used across post-run, mid-run, and virtual-model paths:
+	 * enforces the 3-attempt thrashing breaker and runs deterministic Stage-1 tool-result clearing
+	 * before falling back to LLM summarization.
+	 */
+	private async _runThresholdCompactionGate(contextWindow: number, settings: CompactionSettings): Promise<boolean> {
+		if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
+			return false;
+		}
+		const thresholdTokens = Math.max(1, contextWindow - settings.reserveTokens);
+		if (this._consecutiveThrashCompactions >= 3) {
+			const errorMessage =
+				"Auto-compaction paused after 3 consecutive ineffective compactions. Run /compact <focus>, trim large tool output, or switch to a larger-context model.";
+			this._emit({
+				type: "compaction_end",
+				reason: "threshold",
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage,
+			});
+			await this._emitSessionCompactFailed({
+				reason: "threshold",
+				errorMessage,
+				aborted: false,
+				willRetry: false,
+				fromExtension: false,
+			});
+			return false;
+		}
+		// Stage-1 deterministic pre-compaction tool-result clearing (fires only after threshold is crossed,
+		// preserving 100% prompt-cache prefix on normal turns and avoiding LLM summarization when sufficient).
+		// Defer to main's explicit opt-in shake/pruneToolResults strategies when enabled.
+		if (
+			process.env.NYCODE_COMPACT_CLEAR_TOOLS !== "0" &&
+			!shakeEnabled() &&
+			!this._experimental("pruneToolResults")
+		) {
+			const branch = this.sessionManager.getBranch();
+			const clearPlan = planToolResultClearing(branch, settings, thresholdTokens);
+			if (clearPlan.shouldApply) {
+				this._precompute.invalidate();
+				for (const edit of clearPlan.edits) {
+					const editId = this.sessionManager.appendContextEdit(edit.targetId, edit.replacement);
+					const entry = this.sessionManager.getEntry(editId);
+					if (entry) this._emit({ type: "entry_appended", entry });
+				}
+				this._refreshFinalizedContext();
+				this._consecutiveThrashCompactions = 0;
+				return this.agent.hasQueuedMessages();
+			}
+		}
+		return contextWindow !== this.model?.contextWindow
+			? await this._runAutoCompaction("threshold", false, contextWindow)
+			: await this._runAutoCompaction("threshold", false);
+	}
+
+	/**
 	 * Execute threshold or overflow compaction. Manual compaction uses
 	 * `AgentSession.compact()` instead. Both paths call the lower-level `compact()`
 	 * function imported from `./compaction/index.ts` after preparation and extension
@@ -4499,9 +4639,14 @@ export class AgentSession {
 	 *
 	 * @param reason Automatic trigger selected by `_checkCompaction()`
 	 * @param willRetry Whether to continue the interrupted turn after overflow compaction
+	 * @param contextWindowOverride Optional routed/effective context window for threshold accounting
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
-	private async _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+	private async _runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean> {
 		if (this._isAutoCompactCircuitBreakerTripped(reason)) {
 			return false;
 		}
@@ -4547,6 +4692,7 @@ export class AgentSession {
 			abortController.signal.throwIfAborted();
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const extensionResult = (await this._extensionRunner.emit({
@@ -4568,6 +4714,9 @@ export class AgentSession {
 					extensionCompaction = extensionResult.compaction;
 					fromExtension = true;
 				}
+				if (extensionResult?.customInstructions) {
+					extensionInstructions = extensionResult.customInstructions;
+				}
 			}
 			abortController.signal.throwIfAborted();
 
@@ -4586,10 +4735,19 @@ export class AgentSession {
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by manual compaction. A still-valid background summary
-				// replaces the request; the extension hook above has already had its say.
+				// replaces the request when no custom/extension/AGENTS compact instructions apply.
+				const mergedInstructions = this._mergeCompactionInstructions(undefined, extensionInstructions);
 				const compactResult =
-					(reason === "threshold" ? this._precompute.take(this._precomputeHost) : undefined) ??
-					(await this._runDefaultCompaction(preparation, model, undefined, abortController.signal, reason));
+					(reason === "threshold" && !mergedInstructions
+						? this._precompute.take(this._precomputeHost)
+						: undefined) ??
+					(await this._runDefaultCompaction(
+						preparation,
+						model,
+						mergedInstructions,
+						abortController.signal,
+						reason,
+					));
 				summary = compactResult.summary;
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
@@ -4611,6 +4769,17 @@ export class AgentSession {
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			if (reason === "threshold") {
+				const effectiveWindow =
+					contextWindowOverride ?? this._compactionWindow(model.contextWindow, settings.reserveTokens);
+				const thresholdTokens = Math.max(1, effectiveWindow - settings.reserveTokens);
+				const reducedFraction = tokensBefore > 0 ? (tokensBefore - estimatedTokensAfter) / tokensBefore : 1;
+				if (estimatedTokensAfter >= thresholdTokens || reducedFraction < 0.05) {
+					this._consecutiveThrashCompactions += 1;
+				} else {
+					this._consecutiveThrashCompactions = 0;
+				}
+			}
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
@@ -5606,6 +5775,7 @@ export class AgentSession {
 			return { cancelled: false };
 		}
 		this._autoCompactBreaker.reset();
+		this._consecutiveThrashCompactions = 0;
 
 		// Model required for summarization
 		if (options.summarize && !this.model) {

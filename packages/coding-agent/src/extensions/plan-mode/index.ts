@@ -37,21 +37,31 @@ import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/pla
 import { isGoalActive } from "../_shared/goal/goal-state.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
-import { type PlanActionHost, promptPlanNextAction } from "./actions/clear-context.ts";
+import {
+	CLEAR_CONTEXT_CHOICE,
+	clearContextAndExecute,
+	type PlanActionHost,
+	startExecution,
+} from "./actions/clear-context.ts";
 import { registerEnterPlanModeTool, registerPlanModeCompleteTool } from "./actions/enter-tool.ts";
 import { resolvePlanWorkflowSkillPath } from "./actions/skill-path.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
+	buildPlanResetHandoff,
 	findLast,
 	findLastExecuteIndex,
 	getTextContent,
 	holdOf,
 	isAssistantMessage,
 	isCancelled,
+	PLAN_ACTIVE_SLOT,
 	PLAN_CHILD_ENV,
 	PLAN_ENDED_NOTE,
 	PLAN_MODE_TOOLS,
+	PLAN_RESET_CHOICE,
 	PLAN_STATE_CHANNEL,
+	readPlanFileSafe,
+	registerPlanPermissionController,
 } from "./messages.ts";
 import { PlanModal, planTitle } from "./modal.ts";
 import { donePaint, fmtSent, sentTimestamp } from "./render/done-paint.ts";
@@ -69,8 +79,6 @@ import {
 	todoRowsProgress,
 	todosToItems,
 } from "./utils.ts";
-
-const PLAN_ACTIVE_SLOT = Symbol.for("nycode.plan-mode-active");
 
 export default function planModeExtension(nycode: ExtensionAPI): void {
 	let planModeEnabled = false;
@@ -175,6 +183,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	let planFile = "";
 	/** Lint rejections since the last accepted plan or the last entry into plan mode. */
 	let lintRejections = 0;
+	/** One-shot deterministic handoff summary armed when the user picks fresh-context execution. */
+	let pendingPlanReset: string | undefined;
 
 	function readPlanConfig(): { plansDirectory?: string; showClearContextOnPlanAccept: boolean } {
 		const rawPlan = (nycode.getSettings()?.plan ?? {}) as {
@@ -404,6 +414,45 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		shouldShowClearContext: () => readPlanConfig().showClearContextOnPlanAccept,
 	};
 
+	function startFreshExecution(ctx: ExtensionContext): void {
+		pendingPlanReset = buildPlanResetHandoff(planFile || undefined, readPlanFileSafe(planFile), todoItems);
+		// Append a custom boundary entry so compaction drops prior exploration while keeping plan-gate / /tree intact.
+		nycode.appendEntry("plan-mode-reset", { planFile });
+		let finished = false;
+		const resume = () => {
+			if (finished) return;
+			finished = true;
+			pendingPlanReset = undefined;
+			startExecution(nycode, ctx, planActionHost);
+		};
+		if (typeof ctx.compact === "function") ctx.compact({ onComplete: resume, onError: resume });
+		else resume();
+	}
+
+	async function promptNextAction(ctx: ExtensionContext): Promise<void> {
+		const executeLabel = todoItems.length > 0 ? "Execute the plan (track progress)" : "Execute the plan";
+		const choices = [
+			executeLabel,
+			...(planActionHost.shouldShowClearContext() ? [CLEAR_CONTEXT_CHOICE] : []),
+			"Stay in plan mode",
+			"Refine the plan",
+		];
+		const choice = await ctx.ui.select("Plan mode - what next?", choices);
+		if (choice === PLAN_RESET_CHOICE) {
+			startFreshExecution(ctx);
+		} else if (choice === CLEAR_CONTEXT_CHOICE) {
+			clearContextAndExecute(nycode, ctx, planActionHost);
+		} else if (choice?.startsWith("Execute")) {
+			startExecution(nycode, ctx, planActionHost);
+		} else if (choice === "Refine the plan") {
+			planActionHost.clearPlanFromTool();
+			const refinement = await ctx.ui.editor("Refine the plan:", "");
+			if (refinement?.trim()) {
+				nycode.sendUserMessage(refinement.trim(), ctx.isIdle() ? {} : { deliverAs: "followUp" });
+			}
+		}
+	}
+
 	registerEnterPlanModeTool(nycode, {
 		isActive: () => planModeEnabled,
 		enter: (ctx) => {
@@ -531,6 +580,21 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		}
 	});
 
+	// One-shot zero-LLM compaction handler for "Clear context and execute the plan" (#93).
+	nycode.on("session_before_compact", (event) => {
+		if (pendingPlanReset === undefined) return;
+		const summary = pendingPlanReset;
+		pendingPlanReset = undefined;
+		const latestEntryId = event.branchEntries.at(-1)?.id ?? event.preparation.firstKeptEntryId;
+		return {
+			compaction: {
+				summary,
+				firstKeptEntryId: latestEntryId,
+				tokensBefore: event.preparation.tokensBefore,
+			},
+		};
+	});
+
 	// Plan/execution context, once per phase (FramingLatch), plus a notice when an approved plan file drifted.
 	nycode.on("before_agent_start", (_event, ctx) => {
 		if (hold) {
@@ -595,7 +659,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		// The menu only follows a plan accepted by plan_mode_complete in a run the user did not interrupt.
 		if (!ctx.hasUI || !planFromTool || last?.stopReason === "aborted") return;
 		planFromTool = false;
-		await promptPlanNextAction(nycode, ctx, planActionHost);
+		await promptNextAction(ctx);
 	});
 
 	// Rebuilds the plan from the current branch: session start/resume (`fromFlag`: the --plan flag applies) and /tree or rewind (D6).
@@ -610,6 +674,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		finishedTodos = [];
 		planFromTool = false;
 		planFile = "";
+		pendingPlanReset = undefined;
 		steps.reset();
 
 		hold = undefined;
@@ -707,37 +772,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		persistState();
 	});
 
-	// nycode permission-control BEGIN
 	// Controle semântico para Shift+Tab e /permissions plan (claude-compat).
-	const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
-	let permissionCtx: ExtensionContext | undefined;
-	const planController = {
-		active: (): boolean => planModeEnabled === true,
-		set: (enabled: boolean): boolean => {
-			if (typeof enabled !== "boolean") return false;
-			if (planModeEnabled === enabled) return true;
-			if (!permissionCtx) return false;
-			try {
-				togglePlanMode(permissionCtx);
-			} catch {
-				return false;
-			}
-			return planModeEnabled === enabled;
-		},
-	};
-	nycode.on("session_start", (_event, ctx) => {
-		permissionCtx = ctx;
-		(globalThis as Record<symbol, unknown>)[PLAN_CONTROLLER_SLOT] = planController;
-	});
-	nycode.on("session_shutdown", () => {
-		permissionCtx = undefined;
-		const g = globalThis as Record<symbol, unknown>;
-		if (g[PLAN_CONTROLLER_SLOT] === planController) {
-			delete g[PLAN_CONTROLLER_SLOT];
-			delete g[PLAN_ACTIVE_SLOT];
-		}
-	});
-	// nycode permission-control END
+	registerPlanPermissionController(nycode, () => planModeEnabled === true, togglePlanMode);
 
 	nycode.on("session_shutdown", (_event, ctx) => planSection.shutdown(ctx));
 }

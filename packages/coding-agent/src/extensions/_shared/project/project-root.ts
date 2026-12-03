@@ -110,6 +110,30 @@ function readSmallFirstLine(filePath: string): string | undefined {
 	}
 }
 
+/** Resolved linked-worktree metadata when `root/.git` is a valid back-verified worktree pointer. */
+function resolveLinkedWorktree(root: string): { mainCheckout: string; name: string } | undefined {
+	const dotGit = path.join(root, ".git");
+	const firstLine = readSmallFirstLine(dotGit);
+	if (firstLine === undefined) return undefined;
+	// Parsed rather than matched: the file is one `gitdir: <path>` line, and a regex
+	// over an arbitrary-length path is a backtracking cost for nothing.
+	const prefix = "gitdir:";
+	if (!firstLine.startsWith(prefix)) return undefined;
+	const target = firstLine.slice(prefix.length).trim();
+	if (!target) return undefined;
+	// <main>/.git/worktrees/<name> -> <main>
+	const worktreeDir = path.resolve(root, target);
+	const marker = `${path.sep}.git${path.sep}worktrees${path.sep}`;
+	const cut = worktreeDir.lastIndexOf(marker);
+	if (cut === -1) return undefined;
+	// The .git file is attacker-writable: an unpacked archive can ship one naming any
+	// directory, and following it as text moved the repository root, and with it the
+	// CLAUDE.md import boundary, to wherever it pointed.
+	if (!pointsBackAt(worktreeDir, dotGit)) return undefined;
+	const name = path.basename(worktreeDir);
+	return name ? { mainCheckout: worktreeDir.slice(0, cut), name } : undefined;
+}
+
 /** The main checkout for a git directory.
  *
  * A worktree carries a `.git` FILE holding `gitdir: <main>/.git/worktrees/<name>`, so
@@ -119,25 +143,14 @@ function readSmallFirstLine(filePath: string): string | undefined {
  * so a worktree is not its own project. An unreadable or unexpected `.git` file leaves
  * the directory as its own root, which is the safe direction. */
 function mainCheckout(root: string): string {
-	const dotGit = path.join(root, ".git");
-	const firstLine = readSmallFirstLine(dotGit);
-	if (firstLine === undefined) return root;
-	// Parsed rather than matched: the file is one `gitdir: <path>` line, and a regex
-	// over an arbitrary-length path is a backtracking cost for nothing.
-	const prefix = "gitdir:";
-	if (!firstLine.startsWith(prefix)) return root;
-	const target = firstLine.slice(prefix.length).trim();
-	if (!target) return root;
-	// <main>/.git/worktrees/<name> -> <main>
-	const worktreeDir = path.resolve(root, target);
-	const marker = `${path.sep}.git${path.sep}worktrees${path.sep}`;
-	const cut = worktreeDir.lastIndexOf(marker);
-	if (cut === -1) return root;
-	// The .git file is attacker-writable: an unpacked archive can ship one naming any
-	// directory, and following it as text moved the repository root, and with it the
-	// CLAUDE.md import boundary, to wherever it pointed.
-	if (!pointsBackAt(worktreeDir, dotGit)) return root;
-	return worktreeDir.slice(0, cut);
+	return resolveLinkedWorktree(root)?.mainCheckout ?? root;
+}
+
+/** git's name for the linked worktree `from` sits in, or undefined outside a linked worktree
+ * (main checkouts, git submodules whose `.git` points into `.git/modules/`, and forged pointers). */
+export function linkedWorktreeName(from: string): string | undefined {
+	const root = gitRoot(from);
+	return root === undefined ? undefined : resolveLinkedWorktree(root)?.name;
 }
 
 /** Whether a worktree's admin directory names `dotGit` as its worktree. git writes

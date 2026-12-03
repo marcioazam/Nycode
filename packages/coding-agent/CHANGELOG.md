@@ -4,6 +4,7 @@
 
 ### Added
 
+- Harness hardening WP-01..16 from the 100-resource evaluation (ADR-0029): nested `AGENTS.override.md`/`AGENTS.md` discovery, context limit warnings, non-interactive shell env, `/init` and `/revise-agents-md`, skill budget/Unicode lint, two-stage compaction with secret redaction and a thrashing breaker, hook and `!` sanitization under the permission guard, subagent worktree isolation and `maxTurns` wrap-up, `web_fetch` injection framing, `/goal` turn and stagnation caps plus `--output-schema`, team `blockedBy` DAG and `releaseTask`, plan `after:` dependency lint, memory lockfile and `/memory check|consolidate`, canonical MCP ordering and `destructiveHint` gate
 - MCP tool definitions are pinned by a SHA-256 of the whole definition at the first listing; a tool that changes or appears after it (`notifications/tools/list_changed`) gets one warning per tool per session, in the UI and `mcp.log`, without blocking (quality audit Q-06)
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
@@ -123,6 +124,7 @@
 
 ### Fixed
 
+- Completion gate counts a check inside a subshell (`(cd sub && pytest)`) as a check
 - Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
 - The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
 - `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit

@@ -1,6 +1,13 @@
 // Port of the plan-state patch tests (nycode 1.7.0, docs/sync-observabilidade.md D1 to D7 and the nycode:plan-state channel) to vitest.
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
+import { buildSessionProjection, type SessionEntry } from "../../../../src/core/session-manager.ts";
+import { decidePlanGate } from "../../../../src/extensions/plan-gate/index.ts";
+import {
+	buildPlanNextActionChoices,
+	buildPlanResetHandoff,
+	PLAN_RESET_CHOICE,
+} from "../../../../src/extensions/plan-mode/messages.ts";
 import { renderDoneTags } from "../../../../src/extensions/plan-mode/render/done-view.ts";
 import { fakeNycode, type Loose } from "../support.ts";
 
@@ -289,4 +296,164 @@ test("savedTools is consumed on leave so session_tree preserves later user loado
 	fake.nycode.setActiveTools(["read", "bash", "plan_mode_complete"]);
 	await fire("session_tree");
 	assert.deepEqual(fake.active(), ["read", "bash", "plan_mode_complete"]);
+});
+
+test("WP-15 (#93): buildPlanResetHandoff e menu com opção opt-in de contexto limpo", () => {
+	const choices = buildPlanNextActionChoices(2, true);
+	assert.equal(choices[0], "Execute the plan (track progress)");
+	assert.equal(choices[1], PLAN_RESET_CHOICE);
+	assert.equal(buildPlanNextActionChoices(0, false).includes(PLAN_RESET_CHOICE), false);
+
+	const handoff = buildPlanResetHandoff("/tmp/plan.md", PLAN3, [
+		{ step: 1, text: "Contar a.txt", completed: false, description: "wc -l a.txt" },
+	]);
+	assert.match(handoff, /Plan file: \/tmp\/plan\.md/);
+	assert.match(handoff, /Tier: T0 \(teste\)/);
+	assert.match(handoff, /1\. Contar a\.txt/);
+	assert.match(handoff, /\[DONE:n\]/);
+
+	const noFile = buildPlanResetHandoff(undefined, "", []);
+	assert.doesNotMatch(noFile, /Plan file:/);
+	assert.match(noFile, /Execution Constraints/);
+});
+
+test("WP-15 (#93): escolher 'Clear context and execute the plan' compacta sem LLM, limpa exploração e mantém plan-gate", async () => {
+	const fake = fakeNycode({
+		active: ["read", "bash", "edit", "write", "plan_mode_complete"],
+		allTools: ["read", "bash", "edit", "write", "plan_mode_complete"],
+	});
+	const branch: SessionEntry[] = [
+		{
+			type: "message",
+			id: "e1",
+			parentId: null,
+			timestamp: "2026-12-03T10:00:00.000Z",
+			message: { role: "user", content: "Explore the whole repo first", timestamp: 1 },
+		},
+		{
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			timestamp: "2026-12-03T10:00:01.000Z",
+			message: {
+				role: "assistant",
+				content: [{ type: "text", text: "Giant exploration dump from planning phase" }],
+				api: "anthropic-messages",
+				provider: "anthropic",
+				model: "test",
+				usage: {
+					input: 100,
+					output: 100,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 200,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "stop",
+				timestamp: 2,
+			},
+		},
+	];
+	let nextId = 3;
+	const origAppendEntry = fake.nycode.appendEntry;
+	fake.nycode.appendEntry = (customType: string, data?: unknown) => {
+		origAppendEntry(customType, data);
+		const parentId = branch.at(-1)?.id ?? null;
+		branch.push({
+			type: "custom",
+			id: `e${nextId++}`,
+			parentId,
+			timestamp: "2026-12-03T10:00:02.000Z",
+			customType,
+			data,
+		});
+	};
+	const origSendMessage = fake.nycode.sendMessage;
+	fake.nycode.sendMessage = (msg: Loose, opts?: Loose) => {
+		origSendMessage(msg, opts);
+		const parentId = branch.at(-1)?.id ?? null;
+		branch.push({
+			type: "custom_message",
+			id: `e${nextId++}`,
+			parentId,
+			timestamp: "2026-12-03T10:00:03.000Z",
+			customType: msg.customType,
+			content: msg.content,
+			display: Boolean(msg.display),
+		});
+	};
+
+	let compactInvocations = 0;
+	let llmSummarizerCalls = 0;
+	const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s };
+	const ctx: Loose = {
+		hasUI: true,
+		abort() {},
+		isIdle: () => true,
+		ui: {
+			notify() {},
+			setStatus() {},
+			setWidget() {},
+			select: async () => PLAN_RESET_CHOICE,
+			editor: async () => "",
+			theme,
+		},
+		sessionManager: {
+			getSessionId: () => "wp15test",
+			getEntries: () => branch,
+			getBranch: () => branch,
+		},
+		compact(options?: { onComplete?: () => void; onError?: () => void }) {
+			compactInvocations += 1;
+			let handled: Loose;
+			for (const h of fake.handlers.session_before_compact ?? []) {
+				handled = h(
+					{
+						type: "session_before_compact",
+						preparation: { firstKeptEntryId: "e1", tokensBefore: 5000 },
+						branchEntries: branch,
+					},
+					ctx,
+				);
+			}
+			if (handled?.compaction) {
+				const parentId = branch.at(-1)?.id ?? null;
+				branch.push({
+					type: "compaction",
+					id: `e${nextId++}`,
+					parentId,
+					timestamp: "2026-12-03T10:00:02.500Z",
+					summary: handled.compaction.summary,
+					firstKeptEntryId: handled.compaction.firstKeptEntryId,
+					tokensBefore: handled.compaction.tokensBefore,
+					fromHook: true,
+				});
+			} else {
+				llmSummarizerCalls += 1;
+			}
+			options?.onComplete?.();
+		},
+	};
+
+	await fake.cmds.plan.handler("", ctx);
+	await fake.tools.plan_mode_complete.execute("t1", { plan: PLAN3 }, undefined, undefined, ctx);
+	for (const h of fake.handlers.agent_end ?? []) {
+		await h({ messages: [say("Plan submitted.")] }, ctx);
+	}
+
+	assert.equal(compactInvocations, 1);
+	assert.equal(llmSummarizerCalls, 0);
+	assert.deepEqual(fake.active(), ["read", "bash", "edit", "write", "plan_mode_complete"]);
+
+	// Projected context contains compaction handoff + plan-mode-execute, NOT prior exploration dump.
+	const projection = buildSessionProjection(branch);
+	const serialized = JSON.stringify(projection.messages);
+	assert.doesNotMatch(serialized, /Giant exploration dump/);
+	assert.match(serialized, /Approved Plan Handoff/);
+	assert.match(serialized, /Execute the plan/);
+
+	// plan-gate remains active on the same branch!
+	const gate = decidePlanGate(branch as unknown as Record<string, unknown>[]);
+	assert.equal(gate.action, "block");
+	assert.equal(gate.why, "no_review");
 });

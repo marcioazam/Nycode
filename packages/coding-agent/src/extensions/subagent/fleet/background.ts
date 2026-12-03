@@ -143,7 +143,7 @@ function isParentSend(name: string, args: Record<string, unknown> | undefined): 
  * feeds the partial note of a maxTurns-capped run, matching the foreground path.
  * `onProgress` hears each line that is real progress (message_end, tool_execution_start). */
 export function createJsonlOutputParser(
-	onTurn?: (turns: number) => void,
+	onTurn?: (turns: number, stopReason?: string) => void,
 	onProgress?: () => void,
 ): {
 	push: (chunk: string) => void;
@@ -173,6 +173,7 @@ export function createJsonlOutputParser(
 				role?: string;
 				usage?: { cost?: { total?: unknown } };
 				toolName?: string;
+				stopReason?: string;
 				content?: Array<{ type: string; text?: string; name?: string; arguments?: Record<string, unknown> }>;
 			};
 		};
@@ -192,7 +193,7 @@ export function createJsonlOutputParser(
 		turns++;
 		const turnCost = Number(event.message.usage?.cost?.total);
 		if (Number.isFinite(turnCost) && turnCost > 0) cost += turnCost;
-		onTurn?.(turns);
+		onTurn?.(turns, event.message.stopReason);
 		// The complete text of the last assistant message, matching getFinalOutput on the
 		// foreground path so a multi-part message reads the same in both.
 		const content = event.message.content ?? [];
@@ -553,12 +554,28 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	// That is a clean boundary end (the foreground path treats the same cap as success),
 	// so remember it and do not misreport the run as failed.
 	let cappedByMaxTurns = false;
+	let wrapUpGraceTimer: ReturnType<typeof setTimeout> | undefined;
+	proc.once("close", () => {
+		if (wrapUpGraceTimer) {
+			clearTimeout(wrapUpGraceTimer);
+			wrapUpGraceTimer = undefined;
+		}
+	});
 	const parser = createJsonlOutputParser(
 		maxTurns
-			? (turns) => {
+			? (turns, stopReason) => {
 					if (turns < maxTurns) return;
 					cappedByMaxTurns = true;
-					run.kill?.();
+					if (turns === maxTurns && stopReason === "stop") {
+						wrapUpGraceTimer ??= setTimeout(() => run.kill?.(), 1_500);
+						wrapUpGraceTimer.unref();
+					} else {
+						if (wrapUpGraceTimer) {
+							clearTimeout(wrapUpGraceTimer);
+							wrapUpGraceTimer = undefined;
+						}
+						run.kill?.();
+					}
 				}
 			: undefined,
 		() => {
