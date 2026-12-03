@@ -68,3 +68,12 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | `suite/agent-session/agent-session-boundaries.test.ts` (1064) | `agent-session-boundaries/` | 27 | actionable-boundaries 734; apoio 9; durable-length-recovery 332 |
 | `extensions/mcp/mcp-extension.test.ts` (969) | `mcp-extension/` | 32 | config-and-tools 460; connections-and-resources 513; apoio 5 |
 | `core/models/model-resolver.test.ts` (882) | `model-resolver/` | 0 | default-model-selection 220; apoio 297; references-and-cli-models 375 |
+
+### Lote 5
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `cli/args/args.test.ts` (875) | `cli/args/` (no mesmo diretório; `max-thinking` e `output-schema` já estavam lá) | 104 (`test(`) | session-and-resource-flags 438; tools-messages-and-modes 445 |
