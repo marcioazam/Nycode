@@ -46,7 +46,33 @@ over-800-lines:packages/chord/test/host/object/attempt.test.ts:1123
 over-800-lines:packages/chord/test/host/object/object.test.ts:2421
 ```
 
+Depois da divisão do teste de `object.ts` (orquestrador, 2026-12-02 à noite, com a lane parada pelo dono): sai a linha
+de `test/host/object/object.test.ts` (2421 linhas, já movido pela lane para `object/lifetime.test.ts`). Ficam as três de
+`src/host/object/{attempt,object}.ts` e de `test/host/object/attempt.test.ts`.
+
 ## Mapa de renomeações
+
+`test/host/object/object.test.ts` -> `test/host/object/object/lifetime.test.ts` (mapa `layout-maps/CH10-tests.tsv`,
+aplicado pela lane) e depois dividido por mecanismo, pelo orquestrador, com o script `/tmp/epic-split-object-test.py`
+(corta nas fronteiras de `describe`, leva para um módulo de apoio exportado o que mais de uma parte usa e dá a cada
+parte só os imports que ela usa):
+
+| Arquivo | Linhas | `it(` | Conteúdo |
+| --- | ---: | ---: | --- |
+| `object/object-test-support.ts` | 173 | 0 | fixtures e ajudantes usados por mais de uma parte |
+| `object/lifetime.test.ts` | 190 | 10 | identidade, vida, chamadas por referência, retentativas |
+| `object/parked-dependencies.test.ts` | 217 | 7 | estacionado nas dependências, checagem de ciclo |
+| `object/gc.test.ts` | 143 | 5 | GC: referências soltas, objetos falhos, cadeia estacionada |
+| `object/retry-and-linger.test.ts` | 198 | 10 | `ref.retry()` e `linger` |
+| `object/cross-host-cycles.test.ts` | 160 | 8 | ciclos entre hosts |
+| `object/failures.test.ts` | 213 | 6 | limpeza de ativação falha, objeto vivo falhando |
+| `object/reload/reload-fates.test.ts` | 486 | 14 | reload: destino de cada objeto, prontidão, tentativa velha drenando |
+| `object/reload/reload-old-work.test.ts` | 574 | 19 | reload: trabalho velho no código velho, limite do dreno, GC, troca |
+| `object/reload/restart-edges.test.ts` | 198 | 4 | reloads seguidos, referência soltando, falha viva, estado de job preso |
+
+Prova da divisão sem rodar nada (regra do dono): 83 `it(` antes e depois, os mesmos nomes (`diff` vazio), e o
+multiconjunto das linhas de código do original igual ao das partes (só uma linha quebrada pelo Biome depois do
+`export`). `test/host/object/object/` tem 7 arquivos de código e `reload/` 3. A suite roda na verificação final.
 
 ## Tipagem estrita
 
