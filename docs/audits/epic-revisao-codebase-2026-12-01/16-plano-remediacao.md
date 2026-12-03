@@ -21,3 +21,12 @@ cada um: achar o arquivo no caminho atual (mapas de movimento em `layout-maps/`,
 confirmar que a correção continua lá e que o teste citado existe e cobre o caso; registrar `revalidado` ou um achado
 U16 novo. É trabalho de lane (leitura, sem rodar nada pela regra do dono): brief em
 `~/.local/state/nycode-epic/briefs/unit16.md`.
+
+## Primeira passada mecânica (orquestrador, 2026-12-03)
+
+Os 21 commits citados como `FIXED <sha>` não são ancestrais da cabeça: são os commits de antes do squash. Os PRs #457
+e #458 foram fechados sem merge, e o conteúdo entrou em `main` pelo squash `a58854f91` (#459, "fix: harden security,
+stability and correctness across the codebase", 682 arquivos), que está no ramo do épico. Por isso a revalidação não
+segue os SHAs: confere o conteúdo. `remediation-precheck.py` (diretório de estado) lista, por commit, os arquivos de
+teste que ele adicionou e onde estão hoje (seguindo as renomeações do épico); `remediation-presence.py` mede, por commit,
+a fração das linhas distintivas adicionadas fora de teste que existem em algum arquivo da cabeça.
