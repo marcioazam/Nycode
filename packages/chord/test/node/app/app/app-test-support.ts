@@ -54,8 +54,8 @@ export const META_PLUGIN: Readonly<Record<string, string>> = {
  */
 export async function runStart(dir: string, head: readonly string[], body: readonly string[]): Promise<string[]> {
 	await mkdir(join(dir, "plugins"));
-	const app = fileURLToPath(new URL("../../../src/node/app/index.ts", import.meta.url));
-	const ctx = fileURLToPath(new URL("../../../src/context/index.ts", import.meta.url));
+	const app = fileURLToPath(new URL("../../../../src/node/app/index.ts", import.meta.url));
+	const ctx = fileURLToPath(new URL("../../../../src/context/index.ts", import.meta.url));
 	await writeFile(
 		join(dir, "start.ts"),
 		[

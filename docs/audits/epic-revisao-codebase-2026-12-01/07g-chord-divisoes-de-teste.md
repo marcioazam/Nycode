@@ -191,3 +191,36 @@ Biome e o separador `//`. Com isso a CH08 fica só com `src/host/host.ts` (2042)
 
 Os comentários "while this file runs" dos observadores levados para módulos de apoio (`decisions`, `objects`,
 `started`, `remoteObjects`, `attempted`) passam a dizer "the importing test file", o que eles são agora.
+
+### CH19 `test/remote/provider/hold.test.ts` (2197 linhas) e `relay.test.ts` (1404) -> `hold/`, `relay/`
+
+Cada um tinha um `vi.mock` de módulo inteiro com estado `vi.hoisted` (`encoders` em hold, `parses` em relay), lido
+por um único teste. Antes do corte, `move-lines.py` levou o mock, o estado e o comentário para logo acima do grupo
+desse teste (o vitest iça os dois, a posição no arquivo não muda nada); a parte que tem o teste fica com o mock, e as
+outras não precisam dele (o mock só registra, e devolve o módulo original). O caminho dentro de `vi.mock("...")` foi
+rebaseado um nível acima (`../../../../src/...`); sem isso o mock apontaria para `test/src/...`, que não existe, e as
+sondas parariam de registrar sem erro.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `hold/hold-test-support.ts` | 176 | documentos, contratos, ajudantes de fio, servidores |
+| `hold/parts-failures-and-gc.test.ts` | 275 | partes de um hold, membros falhos, falhas transitórias, GC (com a sonda de encoders) |
+| `hold/notices-and-reconnects.test.ts` | 253 | avisos de objeto falho, holds sem alvo ainda, consumidor reconectando |
+| `hold/retirements-and-retries.test.ts` | 312 | membros aposentados, falhas com a janela cheia, orçamento de saltos |
+| `hold/reloads.test.ts` | 601 | holds em um ou mais reloads, depois de falha viva, mapeamento que falha |
+| `hold/calls-during-restarts.test.ts` | 687 | chamadas enquanto um reinício espera, chamadas em voo num unbind `loading` |
+| `relay/relay-test-support.ts` | 160 | relays, abas, leitores do fio, ajudantes de notas posicionadas |
+| `relay/calls-windows-and-drops.test.ts` | 743 | ids e origens, partes, janelas, respostas, quedas, releases, GC (com a sonda de parse) |
+| `relay/buffers-codecs-and-limits.test.ts` | 238 | buffers recebidos, codecs mistos, limites e compressão |
+| `relay/events-and-real-hosts.test.ts` | 337 | eventos pelo relay e entre hosts reais, chamadas na janela finita de um worker real |
+
+Prova: hold 54 `it(` e relay 46 antes e depois, mesmos nomes; linhas de código: só o caminho rebaseado do `vi.mock`.
+
+### Achado da revisão das divisões: caminho relativo em `new URL(..., import.meta.url)`
+
+`runStart` (de `app.test.ts`, agora em `app/app-test-support.ts`) monta `new URL("../../../src/...", import.meta.url)`;
+um nível abaixo isso apontava para `test/src/...`. Corrigido para `../../../../src/...`. O script de divisão agora
+rebaseia caminhos relativos em `vi.mock`/`vi.doMock`/`vi.unmock`, `import(...)` e `new URL(..., import.meta.url)` quando
+o alvo existe no repositório (as strings `import("./x.mjs")` de código gerado para apps temporários ficam como estão),
+e recusa `import.meta.dirname`/`filename` e `__dirname`. Varredura dos 149 arquivos de teste novos por esses padrões:
+nenhum outro caso.
