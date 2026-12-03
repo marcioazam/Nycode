@@ -150,3 +150,20 @@ depois o preparo deste (`beforeAll`, o substituto de `showLoadedResources`, font
 
 Prova: 39 testes (`test(`), mesmos nomes; linhas de código: só o título e o fechamento do corte e uma chamada que o
 Biome refez depois que o preparo perdeu um tab.
+
+### Lote 11: `suite/mcp/agent-session-mcp.test.ts` (1333 linhas) -> `agent-session-mcp/`
+
+Duas passadas: no nível do módulo (o `describe("AgentSession MCP integration")` de 935 linhas numa parte intermediária;
+servidores de extensões e ferramentas depois de resume e reload em `extension-servers-and-resume`), depois o preparo
+do grande (harnesses, `afterEach`, `setup`, leitores) foi para `integration-test-support.ts` e ele foi cortado na
+linha 549.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `agent-session-mcp-test-support.ts` | 102 | servidores MCP falsos, configs, tipos do harness |
+| `integration-test-support.ts` | 161 | preparo do `describe` de integração |
+| `tool-exposure-and-resources.test.ts` | 394 | filtros de ferramentas, ferramentas só de codemode e diretas, recursos, overrides, descrição do servidor |
+| `activation-and-waits.test.ts` | 418 | listagem, ativação de codemode e tool_search, espera pelos servidores, primeiro prompt, busca por script |
+| `extension-servers-and-resume.test.ts` | 298 | servidores registrados por extensões, ferramentas depois de resume e reload |
+
+Prova: 49 testes, mesmos nomes; linhas de código: só o título e o fechamento do corte.
