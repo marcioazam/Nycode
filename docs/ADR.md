@@ -363,3 +363,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   estava lá de forma transitiva, pelo SDK da AWS). Nenhum script de ciclo de vida novo.
 - Consequências: os imports deixam de depender do içamento. `miniflare` fica numa versão beta porque é a que o
   lockfile resolvia; trocar de versão é outra decisão.
+
+## ADR-0023: uma regra para os erros de `exactOptionalPropertyTypes` (2026-12-03, aceita)
+
+- Contexto: o épico de revisão liga `exactOptionalPropertyTypes` no `tsconfig.base.json` (regra 6 do goal). Com a flag,
+  uma propriedade opcional `x?: T` não aceita `undefined` como valor
+  ([referência do tsconfig](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes)): passar `{ x: v }`
+  com `v: T | undefined` falha. A medição de 2026-12-02 deu ~1.600 erros desse tipo (TS2379, TS2375, TS2412), em
+  vários pacotes e lanes. Sem a flag, `{ ...padroes, ...opcoes }` com `opcoes.x === undefined` troca o padrão por
+  `undefined` sem erro: é essa classe de defeito que a flag existe para pegar.
+- Opções: (a) alargar todo tipo para `x?: T | undefined`, que zera os erros e devolve o defeito; (b) espalhar
+  condicionalmente em toda chamada (`...(v === undefined ? {} : { x: v })`), que é mais ruído onde a diferença não importa;
+  (c) decidir por quem lê a propriedade.
+- Decisão: (c). Alarga-se o tipo (`x?: T | undefined`) quando todo consumidor lê a propriedade por `??`, `=== undefined`
+  ou equivalente, isto é, `undefined` e ausência já significam o mesmo; o comentário do campo diz isso quando não for
+  óbvio. Mantém-se `x?: T` e corrige-se a chamada com espalhamento condicional quando a presença da chave importa: o
+  objeto é espalhado sobre padrões, serializado (JSON, formato de fio ou de sessão, onde `"x": undefined` some ou muda a
+  forma), testado com `in`/`Object.keys`/`hasOwnProperty`, ou é um tipo de contrato público cujos implementadores
+  dependem da forma. Proibido `as` ou `!` para calar o erro. Alargar um tipo exportado de pacote é mudança de contrato
+  público e vai ao relatório da unidade com essa justificativa.
+- Consequências: as lanes aplicam a mesma regra e a registram no relatório (qual dos dois caminhos e por quê, por tipo).
+  Os dois usos já feitos no épico seguem a regra: `GitSource.ref` alargado (lido só por `??`) e `resizeOptions` em
+  `tool-result-images.ts` espalhado condicionalmente (o objeto de opções é repassado).

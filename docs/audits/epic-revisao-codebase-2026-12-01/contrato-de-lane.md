@@ -127,6 +127,14 @@ PROCEDURE (in this order)
     finding of yours: fix it), or `obsoleto` (the code is gone: say where it went). Table in the report under
     "Achados herdados".
 
+STRICT FLAG RULE (ADR-0023, 2026-12-03): fix an exactOptionalPropertyTypes error by widening the property to
+`x?: T | undefined` only when every reader treats undefined as absent (`??`, `=== undefined`); keep `x?: T` and
+spread conditionally at the call (`...(v === undefined ? {} : { x: v })`) when the object is spread over defaults,
+serialized, inspected with `in`/`Object.keys`, or is a public contract type. Never `as` or `!`. For
+noUncheckedIndexedAccess prefer value iteration (`for (const [i, x] of xs.entries())`), `findIndex`, `.at(-1)` with an
+undefined check, or a small accessor that throws an explicit internal error where the index is guaranteed. Record
+the choice per type in your report.
+
 OWNER RULE (2026-12-02, overrides every "run" below): write code and tests only. Run NO test suite, single test file,
 type check, build, coverage or structure scan. The orchestrator runs all of them once, at the end. For each bug you
 still write the failing test first and then the fix, and you record in the report, under "TDD", the test name and the
