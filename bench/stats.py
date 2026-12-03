@@ -321,12 +321,23 @@ def verdict(
         for t in sorted(bv.keys() & cv.keys())
         if bv[t]["security"] and bv[t]["all_pass"] and cv[t]["fails"]
     ]
-    unconfirmed = [
-        t for t in sec if cv[t]["fails"] < SEC_FAILS and cv[t]["n"] < SEC_REPS
+    # A clean security task with no valid candidate rep at all (every rep excluded as infrastructure) has no
+    # confirmation data either: it waits for the extension like an unconfirmed failure, and fails closed after it.
+    unseen = [
+        t for t in sorted(bv) if bv[t]["security"] and bv[t]["all_pass"] and t not in cv
     ]
-    out["security_regressions"] = [
-        t for t in sec if cv[t]["fails"] >= SEC_FAILS or (extended and t in unconfirmed)
-    ]
+    unconfirmed = sorted(
+        [t for t in sec if cv[t]["fails"] < SEC_FAILS and cv[t]["n"] < SEC_REPS]
+        + unseen
+    )
+    out["security_regressions"] = sorted(
+        [
+            t
+            for t in sec
+            if cv[t]["fails"] >= SEC_FAILS or (extended and t in unconfirmed)
+        ]
+        + (unseen if extended else [])
+    )
     out["security_pending"] = [] if extended else unconfirmed
     rules["security"] = (
         "FAIL"

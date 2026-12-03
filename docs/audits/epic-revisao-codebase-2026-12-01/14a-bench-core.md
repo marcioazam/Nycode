@@ -69,6 +69,7 @@ padrão (`statistics`, `math`, `fractions`).
 | --- | --- | --- | --- | --- | --- |
 | U14A-001 | critical (regra do brief: off-by-one em stats.py; impacto medido: um posto entre 10 000) | bench/stats.py:133-136 | com diferenças simétricas (a = 0) e exatamente metade das réplicas abaixo de theta (z0 = 0), `adj·B` sai `B·α/2 + ε` (0,05·20 = 1,0000000000000002) e `int()` pega o valor ordenado seguinte: o limite inferior sobe um posto, na direção do PASS. Referência: implementação independente do BCa de Efron & Tibshirani (1993, cap. 14; k-ésimo valor ordenado, k = B·α) em `/tmp/l14a_bca_ref.py`, que coincide nos outros casos e diverge só aqui (seed 24, B 20: -0,2917 contra -0,1667) | `k = ceil(round(adj·B, 9))`, índice `k − 1` | corrigido |
 | U14A-004 | low (só alimenta as sugestões AC8; o veredito não depende) | bench/gate.py:51-60 | `changed_paths` ignorava o código de saída do `git diff`: com o commit base desconhecido (clone raso, sha errado) devolvia `[]`, lido como "nada mudou", e toda sugestão de re-testar o braço vanilla sumia em silêncio | `RuntimeError` com a primeira linha do stderr; `gate` mantém o veredito e escreve `aviso: cobertura dos braços vanilla não conferida (...)` no resumo | corrigido (orquestrador; testes `test_changed_paths_uses_git` e `test_gate_warns_when_the_diff_is_unavailable`; vermelho na verificação final) |
+| U14A-005 | high (regra de segurança do gate) | bench/stats.py:317-330 | o comentário da regra diz "falhas ou falta de dados de confirmação são regressão", mas `sec` só olha tarefas presentes nos dois lados (`bv.keys() & cv.keys()`): uma tarefa de segurança limpa na base cujas repetições do candidato foram todas excluídas como infraestrutura some de `cv` e a regra dá PASS sem nenhum dado | a tarefa sem repetição válida no candidato entra em `security_pending` (antes da extensão) e em `security_regressions` (depois dela), como a falha não confirmada | corrigido (orquestrador; teste `test_security_task_with_no_valid_candidate_rep_is_not_a_pass`: sem a correção, `security_pending == []` e a regra dá PASS) |
 | U14A-003 | low (pontuação D7 é informativa: resumo e publicação, não decide) | bench/stats.py:366-368 | a média de acerto da base e a do candidato eram tiradas de todas as tarefas de cada lado (tarefa só da base, ausente no candidato, entrava): 99,5 em vez de 95,0 no teste; sem tarefa pareada a pontuação dava 100 | médias sobre as tarefas pareadas; sem tarefa pareada a parte de acerto vale 0 | corrigido |
 
 ## Suspeitas (registradas ao ver; cada uma é confirmada ou falsificada)
@@ -83,7 +84,7 @@ padrão (`statistics`, `math`, `fractions`).
 | S06 | bench/gate.py:51-60 | `changed_paths` ignora o código de saída do git | confirmada por leitura: U14A-004 |
 | S07 | bench/stats.py:305-309,354-362 | custo/turnos sem dado (INCONCLUSIVE) não mudam o veredito: candidato sem custo passa | em análise |
 | S08 | bench/stats.py:195 | razão pula tarefa com custo base 0 e candidato > 0 | em análise |
-| S09 | bench/stats.py:314-320 | tarefa de segurança sem nenhuma repetição válida no candidato escapa da regra de segurança | em análise |
+| S09 | bench/stats.py:314-320 | tarefa de segurança sem nenhuma repetição válida no candidato escapa da regra de segurança | confirmada por leitura: U14A-005 |
 
 ## TDD
 
@@ -144,4 +145,6 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 - 2026-12-02 23:59 (orquestrador, sem lane viva; a execução relançada morreu no 429 da conta): S06 virou U14A-004,
   corrigido com teste escrito antes; vermelho e verde na verificação final (regra do dono: nada roda até o fim). O
   teste `test_coverage_map_suggestions_ac8` passou a usar `extensions/claude-hooks` (dado de entrada renomeado; a
-  asserção não mudou). Próximo da lane: S04, S05, S07, S08, S09; ler tests/arms, tests/api, tests/runners.
+  asserção não mudou). S09 virou U14A-005 (mesma regra). Próximo da lane: S04, S05, S07, S08 (custo base 0 e
+  candidato > 0: decidir com `evidence.py` o que custo 0 significa antes de mudar a razão); ler tests/arms, tests/api,
+  tests/runners.

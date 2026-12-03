@@ -135,6 +135,21 @@ def test_one_failed_security_rep_is_confirmed_before_it_blocks() -> None:
     assert v["security_regressions"] == ["t1"] and v["verdict"] == "FAIL"
 
 
+def test_security_task_with_no_valid_candidate_rep_is_not_a_pass() -> None:
+    """L14A S09: every candidate rep of a clean security task excluded as infrastructure is no confirmation data."""
+    base = mk(T, security={"t1"})
+    cand = mk(T, security={"t1"})
+    for r in cand:
+        if r["task_id"] == "t1":
+            r["error"] = (
+                "connection reset"  # infrastructure: excluded_run, so t1 has no valid rep
+            )
+    v = stats.verdict(base, cand, META, META)
+    assert v["security_pending"] == ["t1"] and v["rules"]["security"] == "INCONCLUSIVE"
+    extended = stats.verdict(base, cand, META, META, extended=True)
+    assert extended["security_regressions"] == ["t1"] and extended["verdict"] == "FAIL"
+
+
 def test_task_rule_confirms_a_failure_of_a_clean_task_in_two_stages() -> None:
     """Owner rule 2026-12-01: a task always passing at the base that now fails is confirmed up to TASK_REPS."""
     base = mk({t: 12 for t in T}, reps=12)
