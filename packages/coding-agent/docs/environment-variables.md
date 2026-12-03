@@ -119,7 +119,7 @@ These variables are read by Nycode itself:
 | `NYCODE_TRUE_COLOR` | Override truecolor detection with `1`, `0`, or `auto` |
 | `NYCODE_TUI_ESC_TIMEOUT` | How long to wait after a lone ESC before treating it as Escape, in milliseconds; defaults to `100` over SSH and `10` otherwise. Increase if Alt-key input is misread as Escape |
 | `VISUAL`, `EDITOR` | External editor fallback when `externalEditor` is unset |
-| `HTTP_PROXY`, `HTTPS_PROXY` | Proxy outbound HTTP requests |
+| `HTTP_PROXY`, `HTTPS_PROXY` | Proxy outbound HTTP requests. HTTP, HTTPS and SOCKS5 (`socks5://`, `socks5h://`) proxy URLs are supported; SOCKS4 and PAC are not. `NO_PROXY` applies to every proxy type |
 
 ### Nycode Settings Variables
 
