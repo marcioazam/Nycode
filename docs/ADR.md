@@ -330,3 +330,19 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   estavam resolvidos com integridade); sem script de ciclo de vida; o install-lock do `coding-agent` não muda.
 - Consequências: os testes de propriedade passam a valer sem o içamento; lanes do épico de revisão podem escrever
   testes de propriedade nesses pacotes (o contrato de lane só permite quando `fast-check` resolve a partir do pacote).
+
+## ADR-0021: limites de estrutura valem para todo código próprio, sem isenção do upstream (2026-12-02, aceita)
+
+- Contexto: `scripts/ci/lint/structure_changed.py` só aplicava os limites (800 linhas por arquivo, 7 arquivos de
+  código por diretório) a caminhos criados pelo Nycode (`OWN_PREFIXES`) e isentava 56 arquivos do upstream acima de
+  800 linhas (`scripts/ci/lint/structure-upstream.txt`). O dono decidiu em 2026-12-01 (goal do épico de revisão, regra
+  3) que os limites valem para todo código próprio e mandou esvaziar e apagar a lista.
+- Opções: (a) manter a isenção e os prefixos; (b) aplicar os limites a todo arquivo de código que uma mudança toca,
+  com exclusão só do que é gerado ou dado provado.
+- Decisão: (b). Excluídos: `packages/ai/src/models.generated.ts` (gerado do catálogo; o `AGENTS.md` proíbe edição à
+  mão) e `bench/suites/` (repositórios de tarefa do benchmark, entregues ao agente como estão). A lista e o código que
+  a lia saíram; o `AGENTS.md` foi reescrito.
+- Consequências: o custo de sincronizar com o upstream sobe: arquivos dele divididos ou renomeados pelo épico deixam
+  de casar com os do upstream, e cada sync passa a pedir que a mudança vinda de lá seja reaplicada na árvore nova (o
+  `scripts/fork/rename.py` só cobre nomes, não divisões). Até o épico dividir os arquivos que ainda passam do limite,
+  qualquer mudança que toque um deles falha no `structure (changed)` do `run-static.sh`, de propósito.

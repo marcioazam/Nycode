@@ -156,36 +156,38 @@ class StructureChangedTest(unittest.TestCase):
             structure_changed.check(self.root, ["d/f0.py"], self.suffixes), []
         )
 
-    def test_upstream_list_exempts_line_limit_only_for_listed_files(self) -> None:
-        self.write("a/up.py", 900)
-        self.write("a/own.py", 900)
+    def test_upstream_derived_file_over_the_limit_is_reported(self) -> None:
+        """Owner decision 2026-12-01: the limits bind all first-party code; no upstream exemption."""
+        self.write("packages/tui/src/editor/editor.ts", 900)
+        self.write("packages/agent/src/agent.ts", 900)
         out = structure_changed.check(
             self.root,
-            ["a/up.py", "a/own.py"],
-            self.suffixes,
-            upstream=frozenset({"a/up.py"}),
+            ["packages/tui/src/editor/editor.ts", "packages/agent/src/agent.ts"],
+            frozenset({".ts"}),
         )
-        self.assertEqual(len(out), 1)
-        self.assertIn("a/own.py", out[0])
-
-    def test_only_nycode_prefixes_are_bound(self) -> None:
-        self.write("upstream/big.py", 900)
-        self.write("scripts/ci/big.py", 900)
-        out = structure_changed.check(
-            self.root,
-            ["upstream/big.py", "scripts/ci/big.py"],
-            self.suffixes,
-            prefixes=structure_changed.OWN_PREFIXES,
+        self.assertEqual(
+            out,
+            [
+                "packages/tui/src/editor/editor.ts: 900 lines > 800",
+                "packages/agent/src/agent.ts: 900 lines > 800",
+            ],
         )
-        self.assertEqual(len(out), 1)
-        self.assertIn("scripts/ci/big.py", out[0])
 
-    def test_upstream_list_file_lists_existing_paths(self) -> None:
+    def test_generated_catalog_and_benchmark_data_are_excluded(self) -> None:
+        self.write("packages/ai/src/models.generated.ts", 5000)
+        for i in range(9):
+            self.write(f"bench/suites/s1/task/repo/f{i}.py", 900)
+        changed = [
+            "packages/ai/src/models.generated.ts",
+            "bench/suites/s1/task/repo/f0.py",
+        ]
+        self.assertEqual(
+            structure_changed.check(self.root, changed, frozenset({".ts", ".py"})), []
+        )
+
+    def test_the_upstream_exemption_list_is_gone(self) -> None:
         repo = Path(__file__).resolve().parents[3]
-        listed = structure_changed.load_upstream()
-        self.assertGreater(len(listed), 0)
-        for rel in listed:
-            self.assertTrue((repo / rel).is_file(), rel)
+        self.assertFalse((repo / "scripts/ci/lint/structure-upstream.txt").exists())
 
     def test_default_suffixes_without_harness_module(self) -> None:
         self.assertEqual(
