@@ -267,7 +267,7 @@ both are landmines for a future synchronous lifecycle transition and contract vi
   events build (`8a88d13ba`): a remote type whose factory pushes `self` into an array of the test, served over
   `rawLinked`; the raw peer holds it, gets `bound` and releases it; `expectCollected` over
   `instancesOf(ProviderSide, "message")` fails while the array holds the `self`, and passes without it. Not covered by
-  any test: the events GC tests clear what they keep of an attempt before collecting (`test/remote/provider/provider.test.ts`,
+  any test: the events GC tests clear what they keep of an attempt before collecting (`test/remote/provider/provider/events.test.ts`,
   "retire a provider side's record only once its event tickets drained"). Whether an ended attempt should cut what it
   reaches (its object, its links' records) is undecided. (Events build reviews.)
 
@@ -300,8 +300,8 @@ Not built yet:
   them so).
 - Examples `73-sidebar.ts`, `74-access.ts` and `75-reload.ts` (§9 items 1, 7, 9, 10, 11); the page, server and
   worker reload suite's cases of tests 17 to 22 (the kernel-level reload tests exist: named queries, column sets and
-  lists in `test/host/queries/query-reader.test.ts`, `named-query.test.ts`, `list.test.ts` and `tiling.test.ts`; admission
-  and route admission in `test/host/admission/admission.test.ts` and `route-admission.test.ts`); a list's re-hold within
+  lists in `test/host/queries/query-reader.test.ts`, `named-query/`, `list.test.ts` and `tiling.test.ts`; admission
+  and route admission in `test/host/admission/admission/` and `route-admission.test.ts`); a list's re-hold within
   `linger` over a link (§9 item 8); "a server restart with a new `admit` uses it" (test 21's integration case).
 
 Left by the second part (admission, route admission, `deleteHostData({ plugin })`; built 2026-11-15):
@@ -325,7 +325,7 @@ Left by the first part itself:
 - **Test files:** `store/reads/read.ts`, `store/queries/open-query.ts` and `store/queries/page.ts` have no test file of their own; they
   are tested in `test/store/reads/reads.test.ts`, `test/store/reads/skip.test.ts` and `test/store/reads/read-plan.test.ts`.
   `host/queries/query-reader.ts` is tested through live queries and lists (`test/host/queries/query-reader.test.ts`,
-  `list.test.ts`, `named-query.test.ts`); `state/sources/framed.ts` and `host/queries/read-declarations.ts` have their own since
+  `list.test.ts`, `named-query/`); `state/sources/framed.ts` and `host/queries/read-declarations.ts` have their own since
   (`test/state/sources/framed.test.ts`, `test/host/queries/read-declarations.test.ts`).
 - **`self.count` has no opt-in** (round 4's decision: the `counts` list is dropped; `slice-14.md` §3.1). Any reader
   may count any named query; the guide says what to count.

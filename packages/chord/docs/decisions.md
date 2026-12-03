@@ -2737,7 +2737,7 @@ validation and copies the v2 kernel added around Delta.
   a link got `member twice in one state` and closed. The rule, as for a framed source: a watched derive is listed by
   its first marking in a batch only, which keeps what its watches have; its one frame is its value (or failure) at
   the end of the batch, diffed from that. Every marking still marks its dependents. (`state/derive.ts`;
-  `test/state/derive.test.ts`, `test/remote/provider/provider.test.ts`.)
+  `test/state/derive.test.ts`, `test/remote/provider/provider/`.)
 - **Swaps: dependents first; calls during a swap never see `not_ready` (owner, 2026-11-04: "if swaps can be invisible
   to dependents that's cool, but I fear correctness bugs"; analysis `/tmp/swap-analysis.md`):** the problem: a reload
   swapping a provider and its pure dependent (61's `todo.store` and `todo.todos(groceries)`) parked the dependent

@@ -126,7 +126,7 @@ A facet's setup declares only `host.serve` and `host.references` (`self.contribu
 (`FacetSelf.on`/`onLive`), the facet's `Documents` and line, the lock order across two lines, `Documents.facet`,
 `Transaction.#facetLine`/`close()`, the facet hydration and routine start in `host.ts#setUp`, the facet drain in
 `#close`, `ChordHost.#facets` beyond the names, and their tests (`facet.test.ts`, the facet cases of
-`routines.test.ts` and `documents`/`transaction` tests, `support.ts` helpers). A facet cannot fail after `load` (a
+`routines/` and `documents`/`transaction` tests, `support.ts` helpers). A facet cannot fail after `load` (a
 throwing setup still rejects `load`, slice 2). A transaction covers only its own object.
 
 ### 1.2 Objects own documents, line and job runs (decisions "Documents and the line belong to the object", "Job runs belong to the object")

@@ -1059,7 +1059,7 @@ mapped value, encoded once for its ten holds; the current version had no holder 
 parses nothing. Per holder about 5.6 µs: one `event` envelope written per link, its decode, the parse of the value at
 the consumer, the listener, and one event ack back (each emit is its own turn here, so every message is acknowledged
 alone; emits in one turn share one message and one ack). No walk, copy or validation per emit (the cost guards in
-`test/remote/provider/provider.test.ts`, "events at the provider"). With the NOOP adapter an emit's metrics are one empty call
+`test/remote/provider/provider/events.test.ts`, "events at the provider"). With the NOOP adapter an emit's metrics are one empty call
 each: the same bench with the provider host on the NOOP adapter (no telemetry) after the review fixes, three runs:
 
 | Holders, NOOP adapter | Per emit, delivered |

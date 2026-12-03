@@ -291,13 +291,13 @@ directory in place and the old one aside. After (4) succeeded, `server.archive` 
 - `documents/handles.test.ts`: a host-keyed handle's `change`/`get`/`keys`/`watch`/`at`/`retire` with addresses (in
   memory); strings, the empty string and an omitted key refused.
 - `documents/slot.test.ts`: re-declaring with another key kind fails.
-- `documents/keyed/keyed-slot.test.ts`: a host data change's documents read in the step (`readChanged`: absent, unchanged,
+- `documents/keyed/keyed-slot/cold-loads-and-eviction.test.ts`: a host data change's documents read in the step (`readChanged`: absent, unchanged,
   present) and adopted (`adoptChanged`: a pinned key's creation and retirement, a resident's); a `failed` one leaves
   the resident and the pinned key at their previous (non-`initial()`) value.
 - `documents/persistence.test.ts`: host-keyed records store `host = key`, string-keyed `NULL`; the discriminator.
 - `host/members/members.test.ts`: a host-keyed member read by address through a same-host reference and pinned by
   `at(address)` in another factory, strings refused; a handle keyed otherwise refused.
-- `store/store.test.ts`: a schema 2 store migrates to 3 with its records.
+- `store/store/lifecycle-and-commits.test.ts`: a schema 2 store migrates to 3 with its records.
 - `store/engine.test.ts`: `host` written, read, listed by host; the partial index.
 - `store/columns/host-column.test.ts`: the helper, encode/decode, the canonical key (lone surrogate, NUL), refusals.
 - `store/tables/table.test.ts`, `store/columns/columns.test.ts`: one host column, no `opt`, the automatic index (and none when the
@@ -323,7 +323,7 @@ directory in place and the old one aside. After (4) succeeded, `server.archive` 
   import, with a queued import seeing the table its successor migrated; activated owners released when the import is
   refused; no store.
 - `node/app/archive/archive.test.ts`: the server part packed and unpacked into staging; refusals leave nothing.
-- `node/app/app.test.ts`: export, import (copy, refuse, replace) and delete carry the server's records and rows; the
+- `node/app/app/installs-and-transfer.test.ts`: export, import (copy, refuse, replace) and delete carry the server's records and rows; the
   ordering (undone before the commit, kept after an unknown outcome, delete on the server first, an orphan directory
   removed by a repeated delete).
 - Example `test/examples/63-68-answers-files-and-events/66-host-data.ts`: a server document and table rows keyed by a worker host address travel
