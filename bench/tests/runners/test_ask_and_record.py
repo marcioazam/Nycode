@@ -1,4 +1,4 @@
-"""Focused tests for the expanded ask check (ADR-0028) and S1 record-proxy exclusion."""
+"""Focused tests for the expanded ask check (ADR-0031) and S1 record-proxy exclusion."""
 
 import json
 import threading
