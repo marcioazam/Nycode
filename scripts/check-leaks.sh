@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Leak scanner: gitleaks + trufflehog + personal identifiers.
 # Modes: --tree (default) | --staged FILES... | --history | --selftest
-set -eu
+set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 TH_VERSION=3.99.9
@@ -15,7 +15,7 @@ IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 # export tests (same files as the .gitleaks.toml allowlists).
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
-printf '%s\n' 'scripts/fixtures/leak/' 'atualizador/scripts/tests/test_core\.py$' '(^|/)\.git/' '(^|/)node_modules/' \
+printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
   'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/bug-report\.test\.ts$' \
   'packages/ai/test/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
   'packages/ai/test/http-sse-fault-injection\.test\.ts$' \
@@ -102,7 +102,7 @@ scan_identifiers() { # args: paths...   (path:line:content printed; patterns nev
         case "$a" in '' | '#'*) continue ;; esac
         ap=${a%%:*}
         are=${a#*:}
-        if [ "$ap" = "$p" ] && printf '%s' "$content" | grep -Eq -- "$are"; then
+        if [ "$ap" = "$p" ] && grep -Eq -- "$are" <<<"$content"; then
           ignored=1
           break
         fi
@@ -157,7 +157,7 @@ run_all() { # mode; remaining args: targets
     ;;
   history)
     # LEAKS_LOG_OPTS narrows the history (local CI passes HEAD: a shared clone holds other branches).
-    scan_gitleaks git ${LEAKS_LOG_OPTS:+--log-opts="$LEAKS_LOG_OPTS"} "$ROOT" && rc=0 || rc=$?
+    scan_gitleaks git ${LEAKS_LOG_OPTS:+"--log-opts=$LEAKS_LOG_OPTS"} "$ROOT" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
     ;;

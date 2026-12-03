@@ -17,17 +17,7 @@ base=$(git rev-parse --verify "${BASE_SHA:-origin/main}^{commit}")
 export TOOLS_BIN=$cache/bin
 mkdir -p "$cache"
 
-need=()
-for t in actionlint gitleaks trufflehog osv-scanner shellcheck shfmt rg; do
-  [[ -x $TOOLS_BIN/$t ]] || need+=("$t")
-done
-if ((${#need[@]})); then bash scripts/ci/install-tools.sh "${need[@]}"; fi
-venv=$cache/venv-$(sha256sum scripts/ci/requirements-ci.txt | cut -c1-16)
-if [[ ! -x $venv/bin/python ]]; then
-  python3 -m venv "$venv"
-  "$venv/bin/pip" install --quiet --require-hashes --no-deps -r scripts/ci/requirements-ci.txt
-fi
-
+# Options first: a typo fails before any download.
 mutation="" post=""
 for arg in "$@"; do
   case $arg in
@@ -39,6 +29,18 @@ for arg in "$@"; do
     ;;
   esac
 done
+
+need=()
+for t in actionlint gitleaks trufflehog osv-scanner shellcheck shfmt rg; do
+  [[ -x $TOOLS_BIN/$t ]] || need+=("$t")
+done
+if ((${#need[@]})); then bash scripts/ci/install-tools.sh "${need[@]}"; fi
+venv=$cache/venv-$(sha256sum scripts/ci/requirements-ci.txt | cut -c1-16)
+if [[ ! -x $venv/bin/python ]]; then
+  python3 -m venv "$venv"
+  "$venv/bin/pip" install --quiet --require-hashes --no-deps -r scripts/ci/requirements-ci.txt
+fi
+
 sha=$(git rev-parse HEAD)
 if [[ -n $post ]]; then
   if [[ -n $(git status --porcelain) ]]; then
