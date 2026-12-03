@@ -214,7 +214,7 @@ for platform in "${PLATFORMS[@]}"; do
     if [[ "$platform" == windows-* ]]; then
         # Windows (zip)
         echo "Creating nycode-$platform.zip..."
-        (cd "$platform" && zip -r ../nycode-$platform.zip .)
+        (cd "$platform" && zip -r "../nycode-$platform.zip" .)
     else
         # Unix platforms (deterministic tar.gz: mtime=0, uid/gid=0, sorted entries)
         echo "Creating nycode-$platform.tar.gz..."
@@ -227,16 +227,16 @@ echo "==> Extracting archives for testing..."
 for platform in "${PLATFORMS[@]}"; do
     rm -rf "$platform"
     if [[ "$platform" == windows-* ]]; then
-        mkdir -p "$platform" && (cd "$platform" && unzip -q ../nycode-$platform.zip)
+        mkdir -p "$platform" && (cd "$platform" && unzip -q "../nycode-$platform.zip")
     else
-        tar -xzf nycode-$platform.tar.gz && mv nycode "$platform"
+        tar -xzf "nycode-$platform.tar.gz" && mv nycode "$platform"
     fi
 done
 
 echo ""
 echo "==> Build complete!"
 echo "Archives available in $OUTPUT_DIR/"
-ls -lh *.tar.gz *.zip 2>/dev/null || true
+ls -lh -- *.tar.gz *.zip 2>/dev/null || true
 echo ""
 echo "Extracted directories for testing:"
 for platform in "${PLATFORMS[@]}"; do

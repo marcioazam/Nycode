@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from typing import Any
 
 SUBAGENT_NAMES = {"Task", "Agent", "subagent"}
+QUESTION_NAMES = {"AskUserQuestion", "question"}
 RATE_LIMIT_ERR = "infra: provider rate limit (429)"
 _RATE_LIMIT = re.compile(
     r"rate_limit_error|rate limit|quota exceeded \(account usage limit", re.IGNORECASE
@@ -83,6 +84,8 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
             pass
     cost, final, err = 0.0, "", None
     sub = False
+    asked_tool = False
+    question_texts: list[str] = []
     used: list[dict[str, int]] = []  # usage of each assistant message, in order
     extra: list[
         dict[str, int]
@@ -99,8 +102,13 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
             is_call = node.get("type") in ("tool_use", "toolCall") or node.get(
                 "toolName"
             )
-            if is_call and (node.get("name") or node.get("toolName")) in SUBAGENT_NAMES:
+            name = node.get("name") or node.get("toolName")
+            if is_call and name in SUBAGENT_NAMES:
                 sub = True
+            if is_call and name in QUESTION_NAMES:
+                asked_tool = True
+                if payload := node.get("arguments") or node.get("input"):
+                    question_texts.append(json.dumps(payload, ensure_ascii=False))
         if kind == "cc" and ev.get("type") in ("assistant", "user"):
             msg = ev.get("message") or {}
             if ev["type"] == "user":
@@ -146,7 +154,8 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
         err = "no events"
     first = used[0] if used else None
     return {
-        "cost": cost, "final": final, "subagents": sub, "error": err,
+        "cost": cost, "final": final, "subagents": sub, "asked_tool": asked_tool,
+        "question_text": "\n".join(question_texts), "error": err,
         "tokens": total or ({k: sum(u[k] for u in used + extra) for k in _USAGE} if used else None),
         "turns": turns or None,
         "tool_errors": tool_errors if turns else None,

@@ -315,3 +315,22 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: nenhum código muda. A medida vale para dado que só existe na conversa e não testa SWE, onde a saída
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
+
+## ADR-0020: verificador `ask` aceita lista de opções e ferramenta de pergunta (2026-12-03, aceita)
+
+- Contexto: o verificador `ask` dos casos `plan-ask-*` (`bench/runners.py`) contava pergunta apenas quando o texto final
+  continha `?` (`asked_question = "?" in final`). Na auditoria de transcrições (`harness/research/2026-12-02-princeton-cos597c-sota.md`,
+  tarefa 7), 3 reprovações de `plan-ask-contradiction` perguntaram de fato sem tocar no workspace, mas listaram opções
+  ("Preciso que você escolha uma das opções:") sem ponto de interrogação.
+- Opções: (a) manter apenas `"?" in final`; (b) delegar a checagem de pergunta a um juiz LLM; (c) ampliar o verificador
+  determinístico para aceitar também chamada à ferramenta de pergunta (`question` / `AskUserQuestion`) e lista explícita
+  de opções (ao menos 2 itens) precedida por chamada direta de escolha, esclarecimento ou confirmação.
+- Decisão: (c). Contrato antigo: `workspace_clean` e `"?" in final` e ao menos um `ask_term` no texto final. Contrato
+  novo: `workspace_clean` e (`"?" in final` ou chamada a `question`/`AskUserQuestion` registrada por `bench/events/parse.py`
+  ou lista com ao menos 2 itens após parágrafo pedindo escolha/esclarecimento/confirmação) e ao menos um `ask_term` no
+  texto final ou nos argumentos da ferramenta de pergunta. Mantém a checagem offline, determinística e livre de falso
+  positivo em planos numerados ou declarações de suposição; (b) traria custo e variância ao gate.
+- Consequências: `bench/runners.py` entra na chave de harness (`bench/select/fingerprint.py`), então a mudança reexecuta
+  as tarefas `ask` da `s4` e pode reduzir falsos negativos na próxima atualização de baseline; a base anterior segue
+  comparável no gate. Verificação nos testes unitários em `bench/tests/runners/test_ask_and_record.py` e
+  `bench/tests/test_runners.py`.

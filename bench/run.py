@@ -205,6 +205,7 @@ def arm_meta(
             capture_output=True,
             text=True,
             timeout=120,
+            env={k: v for k, v in os.environ.items() if k != "BENCH_API_BASE_URL"},
             check=False,
         )
         if p.returncode == 0 and p.stdout.strip():
@@ -480,10 +481,16 @@ def execute(
             if spent[0] >= budget:
                 meta["not_verified"] = True
 
-    with ThreadPoolExecutor(len(steps) if jobs > 1 and steps else 1) as ex:
-        list(
-            ex.map(step, steps)
-        )  # list(): a stage's exception fails the round, as before
+    # Record proxy writes baseUrl into shared stage models.json: run S1 (internal) before S4/S5.
+    if os.environ.get("BENCH_API_BASE_URL"):
+        s1 = [s for s in steps if s["kind"] == "internal"]
+        rest = [s for s in steps if s["kind"] != "internal"]
+        phases = [g for g in (s1, rest) if g]
+    else:
+        phases = [steps] if steps else []
+    for group in phases:
+        with ThreadPoolExecutor(len(group) if jobs > 1 else 1) as ex:
+            list(ex.map(step, group))  # stage exceptions fail the round, as before
     meta["cost_usd"] = round(spent[0], 4)
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     print(f"round: {out} cost=US${spent[0]:.4f} not_verified={meta['not_verified']}")
