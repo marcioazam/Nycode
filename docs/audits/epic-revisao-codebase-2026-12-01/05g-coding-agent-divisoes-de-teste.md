@@ -123,3 +123,12 @@ Prova: 43 testes, mesmos nomes; linhas de código (só os quatro arquivos, `spli
 `prepareSelfUpdateCommand` quebrada pelo Biome e os títulos e fechamentos do corte. O script de divisão aceita agora
 import padrão (`import lockfile from "proper-lockfile"`); a primeira tentativa recusou-o, e um `| cut` sem `pipefail`
 deixou a cadeia seguir e apagar o original do índice, restaurado de HEAD antes de refazer.
+
+### Lote 9
+
+| Original (linhas) | Diretório | testes | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `extensions/llama/llama-extension.test.ts` (820) | `extensions/llama/` (mesmo diretório) | 17 | `llama-extension-test-support` 34; `llama-provider-and-models` 317; `llama-decision-models-and-downloads` 488 (`describe` cortado na linha 344) |
+| `modes/interactive/components/session-selectors/tree-selector.test.ts` (828) | mesmo diretório (7 arquivos) | mesmo | `tree-selector-test-support` 121 (entradas, árvores, preparo do tema com `beforeAll`/`beforeEach`); `tree-selector` 710 |
+
+Prova: mesmos nomes; linhas de código: llama só com o título e o fechamento do corte, tree-selector idênticas.

@@ -1,129 +1,17 @@
+// TreeSelectorComponent.
+
 import { stripVTControlCharacters } from "node:util";
-import { CURSOR_MARKER, setKeybindings, visibleWidth } from "@nycode/tui";
-import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { KeybindingsManager } from "../../../../../src/core/keybindings/keybindings.ts";
-import type {
-	ModelChangeEntry,
-	SessionEntry,
-	SessionMessageEntry,
-	SessionTreeNode,
-} from "../../../../../src/core/session/session-manager.ts";
+import { CURSOR_MARKER, visibleWidth } from "@nycode/tui";
+import { describe, expect, test } from "vitest";
+import type { SessionEntry } from "../../../../../src/core/session/session-manager.ts";
 import { TreeSelectorComponent } from "../../../../../src/modes/interactive/components/session-selectors/tree-selector.ts";
-import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
-
-beforeAll(() => {
-	initTheme("dark");
-});
-
-beforeEach(() => {
-	// Ensure test isolation: keybindings are a global singleton
-	setKeybindings(new KeybindingsManager());
-});
-
-// Helper to create a user message entry
-function userMessage(id: string, parentId: string | null, content: string): SessionMessageEntry {
-	return {
-		type: "message",
-		id,
-		parentId,
-		timestamp: new Date().toISOString(),
-		message: { role: "user", content, timestamp: Date.now() },
-	};
-}
-
-// Helper to create an assistant message entry
-function assistantMessage(id: string, parentId: string | null, text: string): SessionMessageEntry {
-	return {
-		type: "message",
-		id,
-		parentId,
-		timestamp: new Date().toISOString(),
-		message: {
-			role: "assistant",
-			content: [{ type: "text", text }],
-			api: "anthropic-messages",
-			provider: "anthropic",
-			model: "claude-sonnet-4",
-			usage: {
-				input: 0,
-				output: 0,
-				cacheRead: 0,
-				cacheWrite: 0,
-				totalTokens: 0,
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-			},
-			stopReason: "stop",
-			timestamp: Date.now(),
-		},
-	};
-}
-
-// Helper to create a tool-call-only assistant message (filtered out in default mode)
-function toolCallOnlyAssistant(id: string, parentId: string | null): SessionMessageEntry {
-	return {
-		type: "message",
-		id,
-		parentId,
-		timestamp: new Date().toISOString(),
-		message: {
-			role: "assistant",
-			content: [{ type: "toolCall", id: `tc-${id}`, name: "read", arguments: { path: "test.ts" } }],
-			api: "anthropic-messages",
-			provider: "anthropic",
-			model: "claude-sonnet-4",
-			usage: {
-				input: 0,
-				output: 0,
-				cacheRead: 0,
-				cacheWrite: 0,
-				totalTokens: 0,
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-			},
-			stopReason: "toolUse",
-			timestamp: Date.now(),
-		},
-	};
-}
-
-// Helper to create a model_change entry
-function modelChange(id: string, parentId: string | null): ModelChangeEntry {
-	return {
-		type: "model_change",
-		id,
-		parentId,
-		timestamp: new Date().toISOString(),
-		provider: "anthropic",
-		modelId: "claude-sonnet-4",
-	};
-}
-
-// Helper to build a tree from entries using parentId relationships
-function buildTree(entries: Array<SessionEntry>): SessionTreeNode[] {
-	if (entries.length === 0) return [];
-
-	const nodes: SessionTreeNode[] = entries.map((entry) => ({
-		entry,
-		children: [],
-	}));
-
-	const byId = new Map<string, SessionTreeNode>();
-	for (const node of nodes) {
-		byId.set(node.entry.id, node);
-	}
-
-	const roots: SessionTreeNode[] = [];
-	for (const node of nodes) {
-		if (node.entry.parentId === null) {
-			roots.push(node);
-		} else {
-			const parent = byId.get(node.entry.parentId);
-			if (parent) {
-				parent.children.push(node);
-			}
-		}
-	}
-	return roots;
-}
+import {
+	assistantMessage,
+	buildTree,
+	modelChange,
+	toolCallOnlyAssistant,
+	userMessage,
+} from "./tree-selector-test-support.ts";
 
 describe("TreeSelectorComponent", () => {
 	describe("initial selection with metadata entries", () => {
