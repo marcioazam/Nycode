@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
+import { isBypassOn } from "../../../core/permissions/bypass-state.ts";
 import { CANCEL_RULE, DONE_RULE } from "../../../core/plan/framing.ts";
 import { PLAN_ENDED_NOTE } from "../messages.ts";
 import type { TodoItem } from "../utils.ts";
@@ -88,12 +89,16 @@ export function clearContextAndExecute(
 	return { previousLeafId, cleared };
 }
 
-/** Ask the user how to proceed after a plan is ready. */
+/** Ask the user how to proceed after a plan is ready; under bypass nobody is asked and the plan executes at once. */
 export async function promptPlanNextAction(
 	nycode: ExtensionAPI,
 	ctx: ExtensionContext,
 	host: PlanActionHost,
 ): Promise<void> {
+	if (isBypassOn()) {
+		startExecution(nycode, ctx, host);
+		return;
+	}
 	const todoItems = host.getTodoItems();
 	const executeLabel = todoItems.length > 0 ? "Execute the plan (track progress)" : "Execute the plan";
 	const choices = [
