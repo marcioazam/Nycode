@@ -475,6 +475,26 @@ Pendente da integração:
 | 5 | CH08, CH10 | chord `host` | `07f-chord-ch08.md`, `07f-chord-ch10.md` | parciais (3 correções; divisões por fazer); na fila |
 | 6 | F2-A, F2-D, F2-G | fase 2 do `ai` | `06c-ai-f2-{a,d,g}.md` | morreram no 429 da conta das lanes com relatório vazio; relançamento após a volta da conta |
 
+## Divisões de arquivos de teste pelo orquestrador (2026-12-02 23:20 a 2026-12-03)
+
+Com as lanes paradas pela cota e a regra do dono de não rodar nada até o fim, o orquestrador dividiu por mecanismo
+todo arquivo de teste acima de 800 linhas de `packages/chord` e `packages/durable` (40 arquivos), com ferramentas no
+diretório de estado (`split-test-file.py`, `split-test-finish.sh`, `unwrap-describe.py`, `split-describe.py`,
+`move-lines.py`, `privatize-support-exports.py`, `split-ripples.sh`). Registros: `07f-chord-ch08.md`,
+`07f-chord-ch10.md`, `07g-chord-divisoes-de-teste.md`, `08c-durable-divisoes-de-teste.md`. Prova sem rodar: os mesmos
+testes e nomes, o multiconjunto das linhas de código igual (as diferenças estão listadas por arquivo) e o Biome
+limpo (um corte no meio de um bloco seria erro de parse).
+
+Achados no caminho: U07-CH12-T01 (cast mantendo vivo um import morto, corrigido); `vitest.store.config.ts` do durable
+listava oito dos arquivos divididos (a execução sobre o store do Chord os teria perdido sem erro; agora globs);
+`runStart` do app de chord e os `vi.mock` de hold e relay tinham caminhos relativos ao arquivo (rebaseados); referências
+em comentários, num nome de teste e nas docs do pacote chord atualizadas. Ficam fora: `test/support/fixtures.ts` (1288,
+módulo de apoio de todo o pacote) e `test/delta/benchmark/conversation-view-benchmark.worker.ts` (1147), para as lanes.
+
+Ripples fora do escopo, para as lanes do `coding-agent`: `test/extensions/transcript-rendering/tools/tools.test.ts`
+tem comentários e nomes de teste em português (linhas 644-646 e outras; a regra do repositório pede inglês no código);
+`src/core/session/session-manager.ts:582` diz "Exported for compaction.test.ts", e há oito arquivos com esse nome.
+
 ## Lista de tarefas (atualizada em 2026-12-02 23:40)
 
 Em curso:
@@ -501,8 +521,7 @@ Do orquestrador, entre ondas:
 
 Fechamento:
 
-- [ ] Estrutura 0 (hoje 220) e `structure-upstream.txt` apagado (56 linhas), com o ramo de código de
-  `structure_changed.py` que o lê.
+- [ ] Estrutura 0 (220 antes das divisões de teste de chord e durable); `structure-upstream.txt` já apagado (ADR-0021).
 - [ ] knip 0 ou exports públicos documentados (hoje 103 arquivos, 830 exports, 334 tipos); dependency-cruiser 0 ciclos
   (hoje 32).
 - [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
