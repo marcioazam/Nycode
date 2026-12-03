@@ -132,3 +132,21 @@ deixou a cadeia seguir e apagar o original do índice, restaurado de HEAD antes 
 | `modes/interactive/components/session-selectors/tree-selector.test.ts` (828) | mesmo diretório (7 arquivos) | mesmo | `tree-selector-test-support` 121 (entradas, árvores, preparo do tema com `beforeAll`/`beforeEach`); `tree-selector` 710 |
 
 Prova: mesmos nomes; linhas de código: llama só com o título e o fechamento do corte, tree-selector idênticas.
+
+### Lote 10: `modes/interactive/interactive-mode/status-and-notices/status.test.ts` (1540 linhas) -> `status/`
+
+O diretório já tinha 7 arquivos, por isso `status/`. Duas passadas: no nível do módulo (nove `describe`s pequenos em
+`status-and-autocomplete`; o `describe("InteractiveMode.showLoadedResources")` de 781 linhas numa parte intermediária),
+depois o preparo deste (`beforeAll`, o substituto de `showLoadedResources`, fontes e fixtures de extensão) foi para
+`loaded-resources-test-support.ts` e ele foi cortado na linha 566.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `status-test-support.ts` | 67 | substitutos do InteractiveMode, tema |
+| `status-and-autocomplete.test.ts` | 705 | status, ferramentas gerenciadas, expansão, saída de bash pendente, contexto de UI, componentes, autocomplete |
+| `loaded-resources-test-support.ts` | 204 | preparo do `showLoadedResources` |
+| `loaded-resources-listing-and-labels.test.ts` | 367 | listagens compacta e completa, rótulos de extensões locais |
+| `loaded-resources-packages-context-and-quiet.test.ts` | 240 | rótulos de pacotes, caminhos de contexto, início quieto e verboso |
+
+Prova: 39 testes (`test(`), mesmos nomes; linhas de código: só o título e o fechamento do corte e uma chamada que o
+Biome refez depois que o preparo perdeu um tab.
