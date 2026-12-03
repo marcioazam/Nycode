@@ -339,6 +339,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: delta de tokens fixos no orçamento de instruções <= 0 (`1952/1955`); zero texto de terceiros com
   licença incompatível no Core; cobertura de testes determinísticos em cada pacote (sem API paga). Registro completo dos
   100 recursos + Seção 8 e votos dos 18 juízes: `docs/harness/research/avaliacao-100-recursos-harness-2026-12-03.md`.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
