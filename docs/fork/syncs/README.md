@@ -9,6 +9,6 @@ correção vira nota datada no fim do arquivo.
 
 Registros:
 
-- [`2026-12-03-b31a891949ca.md`](2026-12-03-b31a891949ca.md): `v1.8.0` e a ponta de `main` do upstream.
+- [`2026-12-03-b31a891949ca.md`](2026-12-03-b31a891949ca.md): `v1.8.0` e a ponta de `main` do upstream (`e4fb954553cc`).
 
 As sincronizações #254 e #313 (até `9c4652688`, 2026-11-22) foram feitas antes deste formato e não têm arquivo aqui.
