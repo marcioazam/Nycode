@@ -96,7 +96,7 @@ interface ApiProviderInternal {
 
 type RegisteredApiProvider = {
 	provider: ApiProviderInternal;
-	sourceId?: string;
+	sourceId?: string | undefined; // read only by === (ADR-0023)
 };
 
 const apiProviderRegistry = new Map<string, RegisteredApiProvider>();

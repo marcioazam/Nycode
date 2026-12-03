@@ -79,6 +79,15 @@
 - Provider-level retry treats plan, billing and `subscription_sharing_*` limits as fatal, and `classifyAssistantRetry` reads gateway business codes
 - Leaked-thinking healing, context overflow detection and `sanitizeErrorText` scan hostile input in linear time
 - `StringEnum` keeps an empty-string default
+- `catalog/generate.ts --json-output <dir>` no longer deletes the whole directory; it replaces only the catalog JSON files it writes and rejects a flag where the directory belongs
+- Catalog generation upstream fetches stop after 60 seconds instead of hanging the build
+- models.dev `gte` context-size price tiers start one token earlier, matching how nycode applies tiers; a null `when.context` no longer aborts generation
+- Catalog generation rejects two providers with the same id, and model data hydration keeps the current data if the new data cannot be put in place
+- `withReplaySafeStreamRetry` no longer hangs when `produceStream` throws or the stream stops without a final event; it ends with an error message (new optional `model` option for its identity)
+- `loadRadiusGatewayConfig` times out after 15 s instead of hanging on a silent gateway
+- Faux provider messages no longer share one mutable `usage` object
+- The `nycode-ai` CLI no longer discards a corrupt `auth.json` silently, and `saveAuth` writes atomically with mode 0600
+- OpenRouter infinite prices from the catalog response fall back to 0
 
 ## [2.0.3] - 2026-11-26
 

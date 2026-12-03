@@ -21,16 +21,7 @@ import {
 	validateGeneratedModelData,
 	validateModelDataDirectory,
 } from "../scripts/model-data.ts";
-import type {
-	AnyModel,
-	Api,
-	ClassifierApi,
-	ClassifierModel,
-	ImageApi,
-	ImageModel,
-	Model,
-	ModelType,
-} from "../src/types.ts";
+import type { AnyModel, Api, Model, ModelType } from "../src/types.ts";
 import { buildCatalog, type ProviderCatalog } from "./build.ts";
 import { PROVIDERS } from "./providers/index.ts";
 import { loadCatalogSources } from "./sources/index.ts";
@@ -75,7 +66,8 @@ function readGeneratorOptions(args: string[]): GeneratorOptions {
 		}
 		if (arg === "--json-output") {
 			const value = args[++index];
-			if (!value) throw new Error("--json-output requires a directory");
+			// A flag in this position is a forgotten value, not a directory named like a flag.
+			if (!value || value.startsWith("-")) throw new Error("--json-output requires a directory");
 			jsonOutputDir = resolve(value);
 			continue;
 		}
@@ -105,19 +97,20 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 		),
 	);
 
-	const sortedProviderIds = Object.keys(providers).sort();
+	// Default string order (UTF-16 code units): the key order of every generated file.
+	const sortedProviders = Object.entries(providers).sort(([left], [right]) =>
+		left < right ? -1 : left > right ? 1 : 0,
+	);
+	const sortedProviderIds = sortedProviders.map(([providerId]) => providerId);
 	const jsonChatProviders: Record<string, Record<string, Model<Api> & { type: "chat" }>> = {};
-	const jsonImageProviders: Record<string, Record<string, ImageModel<ImageApi>>> = {};
-	const jsonClassifierProviders: Record<string, Record<string, ClassifierModel<ClassifierApi>>> = {};
 	const jsonAllProviders: Record<string, CatalogEntry[]> = {};
-	for (const providerId of sortedProviderIds) {
-		jsonChatProviders[providerId] = Object.fromEntries(sortedById(providers[providerId].chat));
-		jsonImageProviders[providerId] = Object.fromEntries(sortedById(providers[providerId].image));
-		jsonClassifierProviders[providerId] = Object.fromEntries(sortedById(providers[providerId].classifier));
+	for (const [providerId, catalog] of sortedProviders) {
+		const chat = Object.fromEntries(sortedById(catalog.chat));
+		jsonChatProviders[providerId] = chat;
 		jsonAllProviders[providerId] = [
-			...Object.values(jsonChatProviders[providerId]),
-			...Object.values(jsonImageProviders[providerId]),
-			...Object.values(jsonClassifierProviders[providerId]),
+			...Object.values(chat),
+			...sortedById(catalog.image).map(([, model]) => model),
+			...sortedById(catalog.classifier).map(([, model]) => model),
 		];
 	}
 
@@ -127,18 +120,22 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 	const generatedDataProviderIds = generatorOptions.dataOnly
 		? readModelDataProviderIds(packageRoot)
 		: sortedProviderIds;
-	const missingProviderIds = generatedDataProviderIds.filter((providerId) => !jsonAllProviders[providerId]);
-	if (missingProviderIds.length > 0) {
-		throw new Error(`Cannot hydrate missing providers: ${missingProviderIds.join(", ")}`);
-	}
-
 	// Only the ignored internal data is grouped by API for type derivation.
 	const generatedDataProviders: Record<string, Record<string, Record<string, CatalogEntry>>> = {};
 	const modelDataStructure: ModelDataStructure = {};
+	const missingProviderIds: string[] = [];
 	for (const providerId of generatedDataProviderIds) {
-		const { groups, structure } = groupProviderModelData(providerId, jsonAllProviders[providerId]);
+		const entries = jsonAllProviders[providerId];
+		if (entries === undefined) {
+			missingProviderIds.push(providerId);
+			continue;
+		}
+		const { groups, structure } = groupProviderModelData(providerId, entries);
 		generatedDataProviders[providerId] = groups;
 		modelDataStructure[providerId] = structure;
+	}
+	if (missingProviderIds.length > 0) {
+		throw new Error(`Cannot hydrate missing providers: ${missingProviderIds.join(", ")}`);
 	}
 
 	const generatedAt = new Date().toISOString();
@@ -274,8 +271,12 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 		// `models.json` and `providers/{id}.json` retain the legacy keyed chat catalog.
 		// The `.all` variants are arrays so the same upstream id can appear once per type.
 		const providerOutputDir = join(generatorOptions.jsonOutputDir, "providers");
-		rmSync(generatorOptions.jsonOutputDir, { recursive: true, force: true });
 		mkdirSync(providerOutputDir, { recursive: true });
+		// Drop the files of providers that no longer exist. The directory itself may hold other content
+		// (it is a path from the command line), so nothing else in it is touched.
+		for (const entry of readdirSync(providerOutputDir)) {
+			if (entry.endsWith(".json")) rmSync(join(providerOutputDir, entry));
+		}
 		writeJson(join(generatorOptions.jsonOutputDir, "models.json"), jsonChatProviders);
 		writeJson(join(generatorOptions.jsonOutputDir, "models.all.json"), jsonAllProviders);
 		writeJson(join(generatorOptions.jsonOutputDir, "providers.json"), sortedProviderIds);

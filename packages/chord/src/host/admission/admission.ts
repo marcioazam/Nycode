@@ -18,7 +18,7 @@ import type { NativeWatchable, Watchable } from "../../watch.ts";
 import type { Caller } from "../call-context/ctx.ts";
 import type { AnyHost } from "../host.ts";
 import { attachDerives } from "../members/members.ts";
-import type { Self } from "../object/attempt.ts";
+import type { Self } from "../object/attempt/self.ts";
 import {
 	type Blocked,
 	type Check,
@@ -29,7 +29,8 @@ import {
 	pinKeys,
 	waitingOn,
 } from "../object/dependencies.ts";
-import type { ChordObject, Served } from "../object/object.ts";
+import type { Served } from "../object/object/served.ts";
+import type { ChordObject } from "../object/object.ts";
 import type { Reader } from "../queries/query-reader.ts";
 import { openReaders, readerSite, rowsReader } from "../queries/read-declarations.ts";
 import { type Binding, type CheckedParams, type Reference, resolveWatchable } from "../reference/reference.ts";

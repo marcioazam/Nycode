@@ -3,10 +3,13 @@
 
 export { revoked } from "./admission/admission.ts";
 export { CallContext, type Caller, SpanCtx } from "./call-context/ctx.ts";
-export type { AnyHost, ChordHost, Serving } from "./host.ts";
+export type { AnyHost, ChordHost } from "./host.ts";
+export type { Serving } from "./host-types.ts";
 export { type EventEntry, type EventFlush, EventNode, type EventSender, type Tap } from "./members/events.ts";
-export type { Attempt, PinnedKey } from "./object/attempt.ts";
-export type { ChordObject, Holder, Removal } from "./object/object.ts";
+export type { PinnedKey } from "./object/attempt/self.ts";
+export type { Attempt } from "./object/attempt.ts";
+export type { Holder, Removal } from "./object/object/holder.ts";
+export type { ChordObject } from "./object/object.ts";
 export { LIVE, LOADING, type RefState } from "./reference/ref-state.ts";
 export {
 	type Attachable,

@@ -1,6 +1,7 @@
 // Prompt cache warming policy shared by nycode's hosts: when a refresh is due, whether a request can be replayed, and
 // whether a refresh pays for itself. Hosts own the scheduling; this module owns the numbers.
-import { calculateCost } from "./models.ts";
+import { calculateCost } from "./model-runtime/model-cost.ts";
+import { hasApi } from "./model-runtime/model-identity.ts";
 import type { Api, Model, SimpleStreamOptions, Usage } from "./types.ts";
 import { getProviderEnvValue } from "./utils/provider-env.ts";
 
@@ -79,8 +80,8 @@ export function getPromptCacheTtlMs(model: Model<Api>, options: SimpleStreamOpti
  * different budget, which Anthropic keys the message cache on, and the model could still think for thousands of tokens.
  */
 export function isCacheWarmingReplayable(model: Model<Api>, options: SimpleStreamOptions | undefined): boolean {
-	if (!options?.reasoning || model.api !== "anthropic-messages") return true;
-	return (model as Model<"anthropic-messages">).compat?.forceAdaptiveThinking === true;
+	if (!options?.reasoning || !hasApi(model, "anthropic-messages")) return true;
+	return model.compat?.forceAdaptiveThinking === true;
 }
 
 /**

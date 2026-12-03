@@ -19,7 +19,8 @@ import {
 	type WatchEnd,
 } from "../../watch.ts";
 import { CallContext, type Caller, type Ctx } from "../call-context/ctx.ts";
-import type { AnyHost, Position } from "../host.ts";
+import type { AnyHost } from "../host.ts";
+import type { Position } from "../host-types.ts";
 import { resolveWatchable } from "../reference/reference.ts";
 import { nextDelay } from "./backoff.ts";
 import { sleep } from "./sleep.ts";

@@ -172,15 +172,13 @@
 - Atomic writes keep hardlinks (in-place `O_NOFOLLOW` write when `nlink > 1`), fail closed on symlink loops, and reject a commit when another process changed the file since the `edit` read (`FileIdentity`); `lsp_rename`/`lsp_code_action` edits are validated strictly (out-of-bounds, inverted and overlapping `TextEdit`s throw) and applied transactionally with reverse-order rollback
 - Interactive `/handoff [objetivo]` slash command distilling the active branch into a 5-section brief with `content-scanner` validation, mandatory `ctx.ui.editor` human review, and clean `newSession` transfer
 - Opt-in adaptive `charsPerToken` calibration (`compaction.calibrateCharsPerToken`, clamped to `[2, 6]`) and deterministic 0-LLM `compaction.algorithmicFallback` / `compaction.mode: "algorithmic"` compaction recovery (Class B, default off pending paired eval promotion)
-
-### Fixed
-
 - `compaction.algorithmicFallback` also recovers when the summary call is refused by the provider (Terms of Service block) or the plan is spent ("usage limit", "quota exceeded", `RESOURCE_EXHAUSTED`), instead of letting the session grow until it overflows
 - Expanding (Ctrl+O) a finished Read/Write card no longer crashes the TUI with `undefined is not an object (evaluating 'this.cachedLines')`: the framed body called the native component's `render` detached from it
 - Provider failures without an HTTP status (Codex "usage limit", Devin quota/timeouts/`invalid_argument`, Antigravity `RESOURCE_EXHAUSTED`/timeouts, Anthropic Terms of Service blocks) are classified as provider limit, refused request or provider down instead of "falha no nycode · /bug relata ao nycode"
 - `/effort` says the level was raised ("não tem esse nível: aplicado max") when the model lacks the requested level and the next one up is applied, instead of "limita a"
 - Auto-resume no longer takes the account-limit reset time of another provider (anthropic2, anthropic3, ...) from the HUD usage cache, which describes only the `anthropic` account; without reset headers those providers wait the default 15 min
 - Malformed `models-store.json` entries (not an object, or without a `models` array) are dropped on read instead of crashing the provider refresh
+- The claude-compat shortcuts (ctrl+o transcript, ctrl+e diagnostics) were inactive on a fresh install without keybindings.json; they are added in memory at session start and survive /reload
 
 ## [2.0.3] - 2026-11-26
 

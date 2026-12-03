@@ -102,6 +102,20 @@ export function mergeKeybindings(existing: Record<string, unknown>): Record<stri
 	return out;
 }
 
+/**
+ * Só em memória (nunca grava keybindings.json): acrescenta a `user` os atalhos do claude-compat que faltam nele.
+ * Ids que o usuário já definiu ficam como estão; a exceção são os de `KEEP_USER_CUSTOM` com o padrão do nycode,
+ * trocados como em `mergeKeybindings`. Idempotente.
+ */
+export function addMissingClaudeKeybindings(user: Readonly<Record<string, unknown>>): Record<string, unknown> {
+	const merged = mergeKeybindings(user);
+	const out: Record<string, unknown> = { ...user };
+	for (const id of Object.keys(CLAUDE_KEYBINDINGS)) {
+		if (!(id in user) || id in KEEP_USER_CUSTOM) out[id] = merged[id];
+	}
+	return out;
+}
+
 export type Status = "exact" | "alias" | "partial" | "unsupported" | "removed";
 export interface KeyRow {
 	key: string;

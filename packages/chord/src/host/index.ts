@@ -6,23 +6,23 @@ export type { RevokedBy } from "./admission/revocation.ts";
 export type { Ctx } from "./call-context/ctx.ts";
 export type { RootOptions } from "./call-context/root.ts";
 export { defineFacet, type Facet, type FacetHost, type FacetSelf, type ServeOptions } from "./facet.ts";
-export {
-	type CommittedReload,
-	createHost,
-	type GetOptions,
-	type Host,
-	type HostDeleteOptions,
-	type HostError,
-	type HostOptions,
-	type LinkOptions,
-	type LoadReport,
-	type PluginFailure,
-	type Position,
-	type PrincipalAttributes,
-	type ReloadedObject,
-	type ReloadOptions,
-	type ReloadReport,
-} from "./host.ts";
+export { createHost } from "./host.ts";
+export type {
+	CommittedReload,
+	GetOptions,
+	Host,
+	HostDeleteOptions,
+	HostError,
+	HostOptions,
+	LinkOptions,
+	LoadReport,
+	PluginFailure,
+	Position,
+	PrincipalAttributes,
+	ReloadedObject,
+	ReloadOptions,
+	ReloadReport,
+} from "./host-types.ts";
 export type {
 	BuiltQuery,
 	Factory,
@@ -31,7 +31,7 @@ export type {
 	QueryBuilders,
 	Self,
 	StoreSelf,
-} from "./object/attempt.ts";
+} from "./object/attempt/self.ts";
 export type { FollowAttach, FollowAttachment, FollowObserver } from "./object/follow.ts";
 export type { Native, NativeCloseReason, NativeOptions } from "./object/native.ts";
 export type { ListOptions } from "./queries/list.ts";

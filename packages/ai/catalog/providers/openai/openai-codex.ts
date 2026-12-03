@@ -27,20 +27,6 @@ const MODELS = [
 	{ id: "gpt-5.6-terra", name: "GPT-5.6 Terra", contextWindow: 272000 },
 ];
 
-// Codex CLI keeps additional_tools behind its own model list.
-const ADDITIONAL_TOOLS_MODEL_IDS = new Set([
-	"gpt-5.6-sol",
-	"gpt-5.6-terra",
-	"gpt-5.6-luna",
-	"gpt-6-astra",
-	"gpt-6-sol",
-	"gpt-6-luna",
-	"gpt-6.1-sol",
-	"gpt-6.1-terra",
-	"gpt-6.2-astra",
-	"gpt-6.2-sol",
-]);
-
 export default defineProvider({
 	id: "openai-codex",
 	models: () =>
@@ -62,8 +48,9 @@ export default defineProvider({
 		if (supportsOpenAiXhigh(model.id)) mergeThinking(model, { minimal: "low" });
 		enableOpenAiGrammarTools(model);
 		if (OPENAI_TOOL_SEARCH_MODEL_IDS.has(model.id)) {
+			// Codex CLI keeps additional_tools behind the same model list as tool search.
 			mergeCompat(model as Model<"openai-codex-responses">, {
-				...(ADDITIONAL_TOOLS_MODEL_IDS.has(model.id) ? { supportsAdditionalTools: true } : {}),
+				supportsAdditionalTools: true,
 				supportsToolSearch: true,
 			});
 		}

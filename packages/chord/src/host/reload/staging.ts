@@ -25,8 +25,9 @@ import type { TableDefinition } from "../../store/tables/table.ts";
 import type { Watchable } from "../../watch.ts";
 import { type AdmitSelf, refuseAdmittedJob } from "../admission/admission.ts";
 import { type Facet, type FacetContribution, type ServedEntry, setUp } from "../facet.ts";
-import type { StoreSelf } from "../object/attempt.ts";
-import type { ChordObject, LocalContract, RemoteContract, Served, ServedAdmission } from "../object/object.ts";
+import type { StoreSelf } from "../object/attempt/self.ts";
+import type { LocalContract, RemoteContract, Served, ServedAdmission } from "../object/object/served.ts";
+import type { ChordObject } from "../object/object.ts";
 import { retrySource } from "../object/retry-on.ts";
 import {
 	firstOf,

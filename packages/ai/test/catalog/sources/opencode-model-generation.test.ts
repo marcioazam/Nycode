@@ -1,19 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModelsDevV2Model } from "../../../catalog/sources/models-dev.ts";
-import type { Api, Model } from "../../../src/types.ts";
-import { writeUpstreamMock } from "./upstream-catalog-mock.ts";
+import { removeGeneratorRoots, runGenerator } from "./upstream-catalog-mock.ts";
 
-const packageRoot = fileURLToPath(new URL("../../..", import.meta.url));
-const temporaryRoots: string[] = [];
-
-afterEach(() => {
-	for (const root of temporaryRoots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+afterEach(removeGeneratorRoots);
 
 function sourceModel(id: string, api: ModelsDevV2Model["api"]): ModelsDevV2Model {
 	return {
@@ -27,31 +16,11 @@ function sourceModel(id: string, api: ModelsDevV2Model["api"]): ModelsDevV2Model
 }
 
 function generateOpencodeModels(models: ModelsDevV2Model[], strict = false) {
-	const root = mkdtempSync(join(tmpdir(), "nycode-opencode-generation-"));
-	temporaryRoots.push(root);
-	const preloadPath = join(root, "mock-catalog.mjs");
-	const outputPath = join(root, "catalog");
-	writeUpstreamMock(preloadPath, {
-		opencode: { models: Object.fromEntries(models.map((model) => [model.id, model])) },
-	});
-	const result = spawnSync(
-		process.execPath,
-		[
-			"--import",
-			pathToFileURL(preloadPath).href,
-			"catalog/generate.ts",
-			...(strict ? ["--strict"] : []),
-			"--json-only",
-			"--json-output",
-			outputPath,
-		],
-		{ cwd: packageRoot, encoding: "utf8", timeout: 10_000 },
+	const run = runGenerator(
+		{ opencode: { models: Object.fromEntries(models.map((model) => [model.id, model])) } },
+		(outputPath) => [...(strict ? ["--strict"] : []), "--json-only", "--json-output", outputPath],
 	);
-	return {
-		result,
-		models: () =>
-			JSON.parse(readFileSync(join(outputPath, "providers/opencode.json"), "utf8")) as Record<string, Model<Api>>,
-	};
+	return { result: run.result, models: () => run.provider("opencode") };
 }
 
 describe("OpenCode model generation", () => {

@@ -26,8 +26,13 @@ const FALLBACK_THINKING_LEVELS = {
 } as const;
 const REASONING_EFFORT_FALLBACK_MODEL_IDS = new Set(["glm-5", "glm-5.1"]);
 
-export function qwenTokenPlanModels(ctx: ProviderContext, source: string, baseUrl: string, modelIds?: Set<string>) {
-	return modelsDevModels(ctx, source, {
+export function qwenTokenPlanModels(
+	ctx: ProviderContext,
+	sourceProvider: string,
+	baseUrl: string,
+	modelIds?: Set<string>,
+) {
+	return modelsDevModels(ctx, sourceProvider, {
 		api: "openai-completions",
 		baseUrl,
 		recordReasoning: false,

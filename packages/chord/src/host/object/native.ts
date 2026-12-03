@@ -5,7 +5,7 @@ import type { TelemetryContext } from "@nycode/telemetry";
 import { type Context, withAbortSignal, withTelemetry } from "../../context/index.ts";
 import { ChordError } from "../../data/index.ts";
 import { chordSpans, ended, spanFailed, untraced } from "../../telemetry.ts";
-import type { HostError } from "../host.ts";
+import type { HostError } from "../host-types.ts";
 
 /** Why a native closes: its object ended or its attempt failed (`end`), the host closes (`close`), a reload (slice 7). */
 export type NativeCloseReason = { readonly kind: "end" } | { readonly kind: "close" } | { readonly kind: "reload" };

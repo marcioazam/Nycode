@@ -68,8 +68,8 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 			expect(assistantResponse.stopReason, `Copilot error: ${assistantResponse.errorMessage}`).toBe("toolUse");
 
 			const toolCall = assistantResponse.content.find((c) => c.type === "toolCall");
-			expect(toolCall).toBeDefined();
-			expect(toolCall!.type).toBe("toolCall");
+			if (!toolCall) throw new Error("The assistant response has no tool call");
+			expect(toolCall.type).toBe("toolCall");
 
 			// Verify it's a pipe-separated ID (OpenAI Responses format)
 			if (toolCall?.type === "toolCall") {
@@ -80,7 +80,7 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 			// Create tool result
 			const toolResult: ToolResultMessage = {
 				role: "toolResult",
-				toolCallId: (toolCall as any).id,
+				toolCallId: toolCall.id,
 				toolName: "echo",
 				content: [{ type: "text", text: "hello world" }],
 				isError: false,
@@ -138,12 +138,12 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 			expect(assistantResponse.stopReason, `Copilot error: ${assistantResponse.errorMessage}`).toBe("toolUse");
 
 			const toolCall = assistantResponse.content.find((c) => c.type === "toolCall");
-			expect(toolCall).toBeDefined();
+			if (!toolCall) throw new Error("The assistant response has no tool call");
 
 			// Create tool result
 			const toolResult: ToolResultMessage = {
 				role: "toolResult",
-				toolCallId: (toolCall as any).id,
+				toolCallId: toolCall.id,
 				toolName: "echo",
 				content: [{ type: "text", text: "test message" }],
 				isError: false,

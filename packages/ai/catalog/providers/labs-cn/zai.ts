@@ -7,10 +7,10 @@ import { modelsDevChatModels, modelsDevCost } from "../../sources/models-dev.ts"
 const TOOL_STREAM_UNSUPPORTED_MODEL_IDS = new Set(["glm-4.5", "glm-4.5-air", "glm-4.5-flash", "glm-4.5v"]);
 
 /** The Z.AI coding plans. The international and China plans list the same models. */
-export function zaiCodingPlanModels(ctx: ProviderContext, source: string, baseUrl: string) {
+export function zaiCodingPlanModels(ctx: ProviderContext, sourceProvider: string, baseUrl: string) {
 	// Coding-plan entries carry plan prices; show the pay-as-you-go API rates.
 	const apiModels = new Map(modelsDevChatModels(ctx.sources.modelsDev, "zai").map((model) => [model.id, model]));
-	return modelsDevModels(ctx, source, {
+	return modelsDevModels(ctx, sourceProvider, {
 		api: "openai-completions",
 		baseUrl,
 		map: (model, source): Model<"openai-completions"> => {

@@ -22,7 +22,7 @@ export function withLeakHeal(
 	if (FIRST_PARTY_PROVIDERS.has(model.provider) || getProviderEnvValue("NYCODE_LEAK_HEAL", env) !== "1") {
 		return produce(0);
 	}
-	const upstream = withReplaySafeStreamRetry(produce, { signal });
+	const upstream = withReplaySafeStreamRetry(produce, { model, signal });
 	const out = new AssistantMessageEventStream();
 	void (async () => {
 		for await (const event of upstream) out.push(healDoneEvent(event));

@@ -7,6 +7,8 @@ import {
 } from "../utils/errors/error-body.ts";
 import { ownedSlice } from "../utils/text/text.ts";
 
+const RADIUS_CONFIG_TIMEOUT_MS = 15_000;
+
 export type RadiusGatewayModel = {
 	id: string;
 	name: string;
@@ -97,7 +99,12 @@ export async function loadRadiusGatewayConfig(
 ): Promise<RadiusGatewayConfig> {
 	const headers: Record<string, string> = { accept: "application/json" };
 	if (apiKey) headers.authorization = `Bearer ${apiKey}`;
-	const response = await fetch(new URL("/v1/config", gateway), { headers, signal });
+	// A gateway that accepts the connection and never answers must not stall the catalog refresh.
+	const timeout = AbortSignal.timeout(RADIUS_CONFIG_TIMEOUT_MS);
+	const response = await fetch(new URL("/v1/config", gateway), {
+		headers,
+		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+	});
 	if (!response.ok) {
 		const detail = await readBoundedErrorResponse(response, { signal });
 		throw new Error(`Could not load Radius config from ${gateway}: ${response.status}: ${truncateHttpBody(detail)}`);

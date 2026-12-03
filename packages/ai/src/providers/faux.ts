@@ -30,14 +30,17 @@ const DEFAULT_BASE_URL = "http://localhost:0";
 const DEFAULT_MIN_TOKEN_SIZE = 3;
 const DEFAULT_MAX_TOKEN_SIZE = 5;
 
-const DEFAULT_USAGE: Usage = {
-	input: 0,
-	output: 0,
-	cacheRead: 0,
-	cacheWrite: 0,
-	totalTokens: 0,
-	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-};
+// A fresh object per message: `calculateCost` and usage accumulation mutate `usage` in place.
+function emptyUsage(): Usage {
+	return {
+		input: 0,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+		totalTokens: 0,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+	};
+}
 
 export interface FauxModelDefinition {
 	id: string;
@@ -92,7 +95,7 @@ export function fauxAssistantMessage(
 		api: DEFAULT_API,
 		provider: DEFAULT_PROVIDER,
 		model: DEFAULT_MODEL_ID,
-		usage: DEFAULT_USAGE,
+		usage: emptyUsage(),
 		stopReason: options.stopReason ?? "stop",
 		...(options.deferred === undefined ? {} : { deferred: options.deferred }),
 		...(options.errorMessage === undefined ? {} : { errorMessage: options.errorMessage }),
@@ -218,7 +221,7 @@ function messageToText(message: Message): string {
 /** Length of the prompt text that joins `messages` with blank lines. */
 function joinedLength(messages: readonly string[], count = messages.length): number {
 	let length = count > 0 ? (count - 1) * 2 : 0;
-	for (let index = 0; index < count; index++) length += messages[index]!.length;
+	for (const message of messages.slice(0, count)) length += message.length;
 	return length;
 }
 
@@ -306,7 +309,7 @@ function cloneMessage(message: AssistantMessage, api: string, provider: string, 
 		provider,
 		model: modelId,
 		timestamp: cloned.timestamp ?? Date.now(),
-		usage: cloned.usage ?? DEFAULT_USAGE,
+		usage: cloned.usage ?? emptyUsage(),
 	};
 }
 
@@ -317,7 +320,7 @@ function createDeferredMessage(model: Model<string>, handle: DeferredHandle): As
 		api: model.api,
 		provider: model.provider,
 		model: model.id,
-		usage: DEFAULT_USAGE,
+		usage: emptyUsage(),
 		stopReason: "deferred",
 		deferred: handle,
 		timestamp: Date.now(),
@@ -331,7 +334,7 @@ function createErrorMessage(error: unknown, api: string, provider: string, model
 		api,
 		provider,
 		model: modelId,
-		usage: DEFAULT_USAGE,
+		usage: emptyUsage(),
 		stopReason: "error",
 		errorMessage: error instanceof Error ? error.message : String(error),
 		timestamp: Date.now(),
@@ -373,15 +376,13 @@ async function streamWithDeltas(
 
 	stream.push({ type: "start", partial: { ...partial } });
 
-	for (let index = 0; index < message.content.length; index++) {
+	for (const [index, block] of message.content.entries()) {
 		if (signal?.aborted) {
 			const aborted = createAbortedMessage(partial);
 			stream.push({ type: "error", reason: "aborted", error: aborted });
 			stream.end(aborted);
 			return;
 		}
-
-		const block = message.content[index];
 
 		if (block.type === "thinking") {
 			partial.content = [...partial.content, { type: "thinking", thinking: "" }];

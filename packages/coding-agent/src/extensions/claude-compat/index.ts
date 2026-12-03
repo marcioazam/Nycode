@@ -8,6 +8,7 @@ import { ALIASES } from "./aliases.ts";
 import registerLocalCommands from "./commands/index.ts";
 import registerDirectory from "./directory/index.ts";
 import registerInterfaceCommands from "./interface/index.ts";
+import { registerClaudeKeybindings } from "./keybindings.ts";
 import registerLifecycle from "./lifecycle/index.ts";
 import { COMMANDS } from "./matrix.ts";
 import { CLAUDE_KEYBINDINGS } from "./shortcuts.ts";
@@ -58,7 +59,7 @@ export function helpText(): string {
 		"Compatibilidade Claude Code → nycode",
 		`/clear, /reset [nome]: sessão nova sem turno de modelo (= /new). Aliases (só no editor TUI): ${aliases}`,
 		"ATENÇÃO: /fork do nycode ≠ /fork do Claude (cópia em background); /share, /bug e /import do nycode mantêm a semântica do nycode.",
-		`Atalhos em keybindings.json:\n  ${keys}`,
+		`Atalhos aplicados em memória a cada início (o que você definir em keybindings.json vence):\n  ${keys}`,
 		"No editor: Ctrl+L redesenha, Ctrl+T alterna tarefas, Ctrl+P/N = ↑/↓, Ctrl+C interrompe; Shift+Tab alterna manual/plan (não todos os modos do Claude); barra invertida + Enter insere nova linha.",
 		"Ctrl+X Ctrl+E: editor externo; Ctrl+X Enter: follow-up; Ctrl+X Ctrl+B: background de subagentes; Ctrl+X Ctrl+K duas vezes em 3 s: cancelar subagentes da sessão.",
 		"? abre o painel de atalhos e /atalhos lista, busca e muda todos (o /hotkeys nativo não lista estes extras).",
@@ -99,6 +100,7 @@ export default function (nycode: ExtensionAPI) {
 	registerLifecycle(nycode);
 	registerInterfaceCommands(nycode);
 	registerDirectory(nycode);
+	registerClaudeKeybindings(nycode);
 	for (const name of ["clear", "reset"]) {
 		nycode.registerCommand(name, {
 			description: "Inicia uma sessão nova como /new, sem turno de modelo [nome da sessão anterior]",

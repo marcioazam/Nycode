@@ -15,7 +15,7 @@ import type { JsonValue } from "../../json.ts";
 import type { Batch } from "../../state/batch.ts";
 import { Derive, type DeriveSource } from "../../state/internal.ts";
 import type { ChordMetrics } from "../../telemetry.ts";
-import type { Served } from "../object/object.ts";
+import type { Served } from "../object/object/served.ts";
 import { type EventEntry, type EventFlush, EventNode, type Tap } from "./events.ts";
 
 /** A state mapping as an accepts table holds it (checked by `checkAccepts`). */

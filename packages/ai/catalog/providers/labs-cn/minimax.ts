@@ -5,8 +5,8 @@ import { getEffortThinkingLevelMap } from "../../reasoning.ts";
 const HIDDEN_MODEL_IDS = new Set(["MiniMax-M2", "MiniMax-M2.1", "MiniMax-M2.5", "MiniMax-M2.5-highspeed"]);
 
 /** MiniMax's Anthropic-compatible API. The SDK appends /v1/messages. */
-export function minimaxModels(ctx: ProviderContext, source: string, baseUrl: string) {
-	return modelsDevModels(ctx, source, {
+export function minimaxModels(ctx: ProviderContext, sourceProvider: string, baseUrl: string) {
+	return modelsDevModels(ctx, sourceProvider, {
 		api: "anthropic-messages",
 		baseUrl,
 		recordReasoning: false,

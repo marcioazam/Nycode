@@ -4,13 +4,13 @@
 
 - `src/providers/data/<provider>.json`: model values, grouped by API (gitignored)
 - `src/providers/<provider>.models.ts` and `src/models.generated.ts`: typed wrappers (committed)
-- with `--json-output <dir>`: the public catalog JSON for a configured catalog server
+- with `--json-output <dir>`: the public catalog JSON for a configured catalog server. It replaces `models.json`, `models.all.json`, `providers.json` and the `providers/*.json` files and leaves everything else in `<dir>` alone
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `sources/` | Upstream fetchers. `models-dev.ts` normalizes the [models.dev v2](https://models.dev/experimental/v2.0/api.json) catalog; OpenRouter, Vercel AI Gateway, and NVIDIA NIM have their own modules. All sources are fetched before anything is built. |
+| `sources/` | Upstream fetchers. `models-dev.ts` normalizes the [models.dev v2](https://models.dev/experimental/v2.0/api.json) catalog; OpenRouter, Vercel AI Gateway, and NVIDIA NIM have their own modules. All sources are fetched before anything is built, each with a 60 second timeout (`fetch-json.ts`). |
 | `providers/<group>/<id>.ts` | One file per built-in provider: where its models come from, its API and base URL, compat defaults, corrections, and models upstream does not list. Groups: `labs/` and `labs-cn/` (labs serving their own API), `openai/` (OpenAI, Codex, Azure), `clouds/` (cloud platforms), `gateways/` (routers and aggregators), `open-model-hosts/` (hosts of open-weight models), and one directory per vendor with several plans (`moonshot/`, `qwen/`, `xiaomi/`). Register new files in `providers/index.ts`. |
 | `families/` | Facts about a model family that hold on every host, such as Claude effort levels or GPT-6 thinking levels. They apply to every provider's models. |
 | `define.ts` | `defineProvider()` and the helpers provider files use. |

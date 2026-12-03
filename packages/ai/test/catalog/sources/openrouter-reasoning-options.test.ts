@@ -16,7 +16,7 @@ function openRouterModel(thinkingLevelMap?: ThinkingLevelMap): Model<"openai-com
 		provider: "openrouter",
 		baseUrl: "https://example.invalid/v1",
 		reasoning: true,
-		thinkingLevelMap,
+		...(thinkingLevelMap ? { thinkingLevelMap } : {}),
 		input: ["text"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 		contextWindow: 128000,
@@ -29,7 +29,7 @@ async function capturePayload(model: Model<"openai-completions">, reasoning?: "l
 	let payload: { reasoning?: { effort?: string } } | undefined;
 	await streamSimple(model, context, {
 		apiKey: "test",
-		reasoning,
+		...(reasoning ? { reasoning } : {}),
 		onPayload: (request) => {
 			payload = request as { reasoning?: { effort?: string } };
 			throw new Error("payload captured");

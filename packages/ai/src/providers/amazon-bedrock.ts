@@ -59,13 +59,17 @@ const bedrockAuth: ApiKeyAuth = {
 			return value;
 		};
 		if (credential?.key) {
-			return { auth: { apiKey: credential.key }, env: credential.env, source: "stored credential" };
+			return {
+				auth: { apiKey: credential.key },
+				...(credential.env === undefined ? {} : { env: credential.env }),
+				source: "stored credential",
+			};
 		}
 		if (await env("AWS_BEARER_TOKEN_BEDROCK")) return { auth: {}, source: "AWS_BEARER_TOKEN_BEDROCK" };
 		if (credential?.env?.AWS_PROFILE ?? (await env("AWS_PROFILE"))) {
 			return {
 				auth: {},
-				env: credential?.env,
+				...(credential?.env === undefined ? {} : { env: credential.env }),
 				source: credential?.env?.AWS_PROFILE ? "stored credential" : "AWS_PROFILE",
 			};
 		}

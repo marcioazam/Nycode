@@ -69,3 +69,10 @@ describe("clampMaxTokensToContext", () => {
 		expect(clampMaxTokensToContext(modelWith(943_718), contextWithInput(1_050_000), 943_718)).toBe(1);
 	});
 });
+
+describe("prewarm maxTokens:0", () => {
+	it("preserves maxTokens <= 0 for prewarm probes without forcing MIN_MAX_TOKENS", () => {
+		const model = modelWith(8192, 100_000);
+		expect(clampMaxTokensToContext(model, normalizeContext({ messages: [] }), 0)).toBe(0);
+	});
+});

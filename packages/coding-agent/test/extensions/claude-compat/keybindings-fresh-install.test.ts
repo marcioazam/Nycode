@@ -4,11 +4,12 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { getKeybindings, setKeybindings } from "@nycode/tui";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts";
 import claudeCompatExtension from "../../../src/extensions/claude-compat/index.ts";
-import { mergeKeybindings } from "../../../src/extensions/claude-compat/shortcuts.ts";
+import { addMissingClaudeKeybindings, mergeKeybindings } from "../../../src/extensions/claude-compat/shortcuts.ts";
 import diagnosticsExtension from "../../../src/extensions/diagnostics/index.ts";
 import { runMigrations } from "../../../src/migrations.ts";
 import { createHarness, createTestUiContext, type Harness } from "../../suite/harness.ts";
@@ -17,8 +18,10 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 	const tempDirs: string[] = [];
 	const harnesses: Harness[] = [];
 	const previousAgentDir = process.env[ENV_AGENT_DIR];
+	const previousKeybindings = getKeybindings();
 
 	afterEach(() => {
+		setKeybindings(previousKeybindings);
 		if (previousAgentDir === undefined) delete process.env[ENV_AGENT_DIR];
 		else process.env[ENV_AGENT_DIR] = previousAgentDir;
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
@@ -33,7 +36,85 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		return dir;
 	}
 
-	it("does not create keybindings.json on fresh install; once written, ctrl+o and ctrl+e register with zero conflict warnings", async () => {
+	// Boots the app's KeybindingsManager (global, as interactive mode does) and a session with claude-compat + diagnostics.
+	async function startFreshSession(agentDir: string) {
+		process.env[ENV_AGENT_DIR] = agentDir;
+		runMigrations(agentDir);
+		const keybindings = KeybindingsManager.create(agentDir);
+		setKeybindings(keybindings);
+		const harness = await createHarness({ extensionFactories: [claudeCompatExtension, diagnosticsExtension] });
+		harnesses.push(harness);
+		const notifications: string[] = [];
+		await harness.session.bindExtensions({
+			uiContext: createTestUiContext({ notify: (msg) => notifications.push(msg) }),
+		});
+		const runner = harness.session.extensionRunner;
+		expect(runner).toBeDefined();
+		return { keybindings, runner: runner!, notifications };
+	}
+
+	// U16-001: the claude-compat shortcuts were inactive on a fresh install (no keybindings.json, no production caller).
+	it("fresh install without keybindings.json: claude-compat merges its shortcuts in memory, ctrl+o and ctrl+e register with zero warnings", async () => {
+		const agentDir = createEmptyAgentDir();
+		const keybindingsPath = path.join(agentDir, "keybindings.json");
+		expect(fs.existsSync(keybindingsPath)).toBe(false);
+
+		const { keybindings, runner, notifications } = await startFreshSession(agentDir);
+
+		// Never written, and no core default changed.
+		expect(fs.existsSync(keybindingsPath)).toBe(false);
+		expect(KeybindingsManager.create(agentDir).getEffectiveConfig()["app.tools.expand"]).toBe("ctrl+o");
+
+		const effective = keybindings.getEffectiveConfig();
+		expect(effective["app.tools.expand"]).toBe("alt+o"); // red without the fix: "ctrl+o"
+		expect(effective["app.tree.filter.cycleForward"]).toBe("alt+shift+o");
+		expect(keybindings.getKeys("tui.editor.cursorLineEnd")).toEqual(["end"]);
+
+		const shortcuts = runner.getShortcuts(effective);
+		expect(runner.getShortcutDiagnostics()).toEqual([]); // red without the fix: ctrl+o reserved + ctrl+e conflict warnings
+		expect(shortcuts.has("ctrl+o")).toBe(true);
+		expect(shortcuts.has("ctrl+e")).toBe(true);
+
+		await shortcuts.get("ctrl+o")!.handler(runner.createContext());
+		expect(notifications).toContain("A conversa ainda está vazia.");
+	});
+
+	it("in-memory merge keeps what the user set in keybindings.json and leaves the file untouched", async () => {
+		const agentDir = createEmptyAgentDir();
+		const keybindingsPath = path.join(agentDir, "keybindings.json");
+		const userFile = `${JSON.stringify({ "app.model.select": "ctrl+k", "app.tools.expand": "ctrl+x" }, null, 2)}\n`;
+		fs.writeFileSync(keybindingsPath, userFile, "utf-8");
+
+		const { keybindings } = await startFreshSession(agentDir);
+
+		const effective = keybindings.getEffectiveConfig();
+		expect(effective["app.model.select"]).toBe("ctrl+k"); // user wins over the claude-compat alt+p
+		expect(effective["app.tools.expand"]).toBe("ctrl+x");
+		expect(effective["app.tree.filter.cycleForward"]).toBe("alt+shift+o"); // missing id merged
+		expect(fs.readFileSync(keybindingsPath, "utf-8")).toBe(userFile);
+	});
+
+	it("addMissingClaudeKeybindings only adds absent ids, swaps stale nycode defaults and is idempotent", () => {
+		const fresh = addMissingClaudeKeybindings({});
+		expect(fresh).toEqual(mergeKeybindings({}));
+		expect(addMissingClaudeKeybindings(fresh)).toEqual(fresh);
+
+		const user = {
+			"app.model.select": "ctrl+k",
+			"app.exit": "ctrl+q",
+			"app.tools.expand": "ctrl+o",
+			"tui.editor.cursorLineEnd": ["ctrl+shift+e"],
+		};
+		const merged = addMissingClaudeKeybindings(user);
+		expect(merged["app.model.select"]).toBe("ctrl+k");
+		expect(merged["app.exit"]).toBe("ctrl+q");
+		expect(merged["app.tools.expand"]).toBe("alt+o"); // stale nycode default replaced
+		expect(merged["tui.editor.cursorLineEnd"]).toEqual(["ctrl+shift+e"]); // custom kept
+		expect(merged["app.thinking.toggle"]).toBe("alt+t");
+		expect(addMissingClaudeKeybindings(merged)).toEqual(merged);
+	});
+
+	it("a keybindings.json already written by mergeKeybindings: ctrl+o and ctrl+e still register with zero conflict warnings", async () => {
 		const agentDir = createEmptyAgentDir();
 		const keybindingsPath = path.join(agentDir, "keybindings.json");
 		expect(fs.existsSync(keybindingsPath)).toBe(false);

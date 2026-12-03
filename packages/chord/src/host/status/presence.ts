@@ -7,7 +7,8 @@ import type { Principal } from "../../data/index.ts";
 import type { Op } from "../../delta/index.ts";
 import type { JsonValue } from "../../json.ts";
 import { Source } from "../../state/internal.ts";
-import type { ChordObject, Holder } from "../object/object.ts";
+import type { Holder } from "../object/object/holder.ts";
+import type { ChordObject } from "../object/object.ts";
 
 /**
  * One reference to an object of `C`: the object's params, the principal it acts as (for a remote type), and its

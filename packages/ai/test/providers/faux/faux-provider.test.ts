@@ -635,4 +635,19 @@ describe("faux provider", () => {
 			complete(registration.getModel(), { messages: [{ role: "user", content: "hi", timestamp: Date.now() }] }),
 		).rejects.toThrow(`No API provider registered for api: ${registration.api}`);
 	});
+
+	it("gives every message its own usage object", () => {
+		const first = fauxAssistantMessage("a");
+		first.usage.input = 5;
+		first.usage.cost.total = 9;
+
+		expect(fauxAssistantMessage("b").usage).toEqual({
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		});
+	});
 });

@@ -40,7 +40,9 @@ export const OPENAI_STANDARD_COSTS: Record<string, ModelCost> = {
 
 /** The standard price of an OpenAI model with long-context pricing. */
 export function openAiStandardCost(id: string): ModelCost {
-	return withOpenAiLongContextPricing(OPENAI_STANDARD_COSTS[id]);
+	const standard = OPENAI_STANDARD_COSTS[id];
+	if (!standard) throw new Error(`No standard OpenAI price for model ${id}`);
+	return withOpenAiLongContextPricing(standard);
 }
 
 // GPT-5.5 and older put tools loaded through tool search or additional_tools in a namespace named

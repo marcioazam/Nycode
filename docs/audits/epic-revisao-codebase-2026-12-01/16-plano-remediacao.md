@@ -614,3 +614,55 @@ e os itens `T*` (qualidade de teste), conferidos pelos nomes de caso e pelas ass
   já aprovado de s06-001, não produto novo. Teste vermelho antes: HOME vazio, sem `keybindings.json`, `ctrl+o` e `ctrl+e` do
   claude-compat registrados sem aviso. Vai para a lane de extensões do `coding-agent`.
 - U16-002 (low): vai para a lane do chord dona de `test/node/http/**` (CH13).
+
+## Correção U16-001 (2026-12-03)
+
+Escrita por leitura, sem executar nada (regra do dono): o vermelho e o verde ficam com o orquestrador.
+
+### O que mudou
+
+- `packages/coding-agent/src/extensions/claude-compat/keybindings.ts` (novo): no `session_start`, se o gerente global de teclas
+  (`getKeybindings()` do `@nycode/tui`, que o modo interativo preenche com `setKeybindings`) é o `KeybindingsManager` do app,
+  chama `setUserBindings` com `addMissingClaudeKeybindings(getUserBindings())`. Só memória: `keybindings.json` não é criado nem
+  alterado e nenhum padrão do núcleo muda. Em print/RPC/ACP o gerente global é o do tui (não é o do app): no-op. Os valores
+  passam por `KeybindingValueSchema` (mesma checagem de `toKeybindingsConfig`), sem cast.
+- `claude-compat/shortcuts.ts`: `addMissingClaudeKeybindings(user)`: acrescenta os ids de `CLAUDE_KEYBINDINGS` ausentes em
+  `user`; o que o usuário definiu vence; os de `KEEP_USER_CUSTOM` com o padrão antigo do nycode são trocados como em
+  `mergeKeybindings`. Idempotente (o `session_start` roda em `/new`, `/resume`, fork e reload). `mergeKeybindings` passa a ter
+  chamador de produção (indireto).
+- `claude-compat/index.ts`: registra o gancho; o texto de `/compat` não diz mais "em keybindings.json" (agora é "aplicados em
+  memória a cada início; o que você definir em keybindings.json vence").
+- Teste: `test/extensions/claude-compat/keybindings-fresh-install.test.ts`. O caso que escrevia o arquivo ele mesmo foi mantido,
+  renomeado para dizer o que cobre (arquivo já gravado por `mergeKeybindings`); entram três casos novos.
+
+### TDD
+
+| Teste | Falha esperada sem a correção |
+|---|---|
+| `fresh install without keybindings.json: claude-compat merges its shortcuts in memory, ctrl+o and ctrl+e register with zero warnings` | `expect(effective["app.tools.expand"]).toBe("alt+o")` recebe `"ctrl+o"`; sem isso, `getShortcutDiagnostics()` teria os avisos de `ctrl+o` reservado e de conflito de `ctrl+e` |
+| `in-memory merge keeps what the user set in keybindings.json and leaves the file untouched` | `app.tree.filter.cycleForward` fica no padrão `ctrl+o`, não `alt+shift+o` |
+| `addMissingClaudeKeybindings only adds absent ids, swaps stale nycode defaults and is idempotent` | `addMissingClaudeKeybindings` não existe (falha de import/TypeError) |
+
+### Ripples fora do escopo
+
+1. `packages/coding-agent/src/modes/interactive/mode-actions/commands.ts:101-103` | `await this.session.reload({ beforeSessionStart: restoreChatBeforeSessionStart });\n\t\t\trestoreChatBeforeSessionStart();\n\t\t\tthis.keybindings.reload();` | mover `this.keybindings.reload();` para antes de `await this.session.reload(...)` (dentro do mesmo `try`) | `keybindings.reload()` volta as teclas ao arquivo; hoje roda depois do `session_start` do reload e apaga a mescla em memória do claude-compat até o próximo início. Com a ordem trocada, o `session_start` do reload mescla de novo por cima. Sem este ripple o `/reload` (e `/keybindings`, `/atalhos` que recarregam) desativa os atalhos até reiniciar.
+
+### Riscos e o que não foi feito
+
+- A extensão alcança o gerente pelo global do tui (`getKeybindings()`), não por API de extensão. Alternativa mais limpa, que exige
+  núcleo (`core/extensions` + `core/keybindings`): `ExtensionAPI` com um método que registre "padrões de extensão" aplicados
+  abaixo do arquivo do usuário e preservados por `reload()`; aí o ripple 1 e o global somem.
+- A paleta (`command-palette/keybindings.ts:92`) marca como `origem: "seu"` as ações cujo valor mesclado difere do padrão
+  (ex.: `app.tools.expand` = `alt+o`), pois a mescla entra em `userBindings`; antes, com o arquivo gravado, era igual.
+- Não alterei `CHANGELOG.md` (fora dos caminhos do brief): sugestão para `packages/coding-agent/CHANGELOG.md`, `### Fixed`:
+  "Fixed the claude-compat shortcuts (ctrl+o transcript, ctrl+e diagnostics) being inactive on a fresh install without keybindings.json".
+- Nada executado: tsc, vitest e biome de lint não rodei (só `biome check --write` nos 4 arquivos: sem alterações).
+
+## Integração da correção U16-001 (orquestrador, 2026-12-03)
+
+O ripple foi aplicado: em `modes/interactive/mode-actions/commands.ts` o `keybindings.reload()` roda antes do
+`session.reload`, então o `session_start` do reload refaz a mescla em memória. Os comentários de
+`claude-compat/keybindings.ts` estavam em português e passaram para inglês (regra do repositório). Falta o teste do
+caminho do `/reload` (abrir, `/reload`, atalhos do claude-compat ainda registrados): vai para a lane de extensões do
+`coding-agent`. Linha de CHANGELOG do `coding-agent` aplicada; o `[Unreleased]` dele tinha duas subseções `### Fixed`,
+agora uma só, com as mesmas 168 entradas.

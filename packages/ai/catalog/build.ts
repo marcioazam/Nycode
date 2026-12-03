@@ -86,7 +86,12 @@ export function buildCatalog(
 	sources: CatalogSources,
 	strict: boolean,
 ): Record<string, ProviderCatalog> {
-	const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]));
+	const definitionsById = new Map<string, ProviderDefinition>();
+	for (const definition of definitions) {
+		// A second definition would silently replace the first one's catalog.
+		if (definitionsById.has(definition.id)) throw new Error(`Duplicate provider id: ${definition.id}`);
+		definitionsById.set(definition.id, definition);
+	}
 	const modelsDevSources = new Map<string, ModelsDevModel>();
 	const stageOne = new Map<string, ChatModel[]>();
 	const building = new Set<string>();

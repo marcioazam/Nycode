@@ -98,9 +98,11 @@ export const commandMethods = {
 		};
 
 		try {
+			// Keybindings reload from the file first: the reload's session_start lets extensions (claude-compat) add their
+			// missing shortcuts in memory on top, which a later reload() would discard.
+			this.keybindings.reload();
 			await this.session.reload({ beforeSessionStart: restoreChatBeforeSessionStart });
 			restoreChatBeforeSessionStart();
-			this.keybindings.reload();
 			const activeHeader = this.customHeader ?? this.builtInHeader;
 			if (isExpandable(activeHeader)) {
 				activeHeader.setExpanded(this.toolOutputExpanded);

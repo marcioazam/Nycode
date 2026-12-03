@@ -185,7 +185,7 @@ failure (a provider's `failed { broken }` too) before anything is told (teardown
 
 ## 6. Build
 
-- `host/host.ts` `bind`: for a `path` placement without a dependent on a path that is not suspended or unreachable,
+- `host/hosting/placement.ts` `bind`: for a `path` placement without a dependent on a path that is not suspended or unreachable,
   compute the key and look it up in the path's table; join the `RemoteObject` found (and call `path.requested()` if it
   is failed waiting on an unlinked path), else create it, store it, then attach it. Otherwise as today.
 - `remote/path.ts`, `host/routing/route.ts`: `Path.requested()`, a route handles it like an attach; the path tells whether it

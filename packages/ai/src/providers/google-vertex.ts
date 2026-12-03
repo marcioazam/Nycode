@@ -81,7 +81,7 @@ const vertexAuth: ApiKeyAuth = {
 		if (hasCredentials && project && location) {
 			return {
 				auth: {},
-				env: credential?.env,
+				...(credential?.env === undefined ? {} : { env: credential.env }),
 				source: credential ? "stored credential" : "gcloud application default credentials",
 			};
 		}

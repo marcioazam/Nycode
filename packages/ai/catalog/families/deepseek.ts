@@ -8,7 +8,7 @@ export const DEEPSEEK_COMPAT: OpenAICompletionsCompat = {
 	thinkingFormat: "deepseek",
 };
 
-export const DEEPSEEK_V4_THINKING_LEVEL_MAP = {
+const DEEPSEEK_V4_THINKING_LEVEL_MAP = {
 	minimal: null,
 	low: null,
 	medium: null,

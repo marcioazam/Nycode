@@ -18,7 +18,7 @@ interface ImagesApiProviderInternal {
 
 type RegisteredImagesApiProvider = {
 	provider: ImagesApiProviderInternal;
-	sourceId?: string;
+	sourceId?: string | undefined; // read only by === (ADR-0023)
 };
 
 const imagesApiProviderRegistry = new Map<string, RegisteredImagesApiProvider>();
