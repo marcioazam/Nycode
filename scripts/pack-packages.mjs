@@ -11,7 +11,7 @@ Builds every public package and writes one coherent local artifact set.
 
 Options:
   --out <dir>            Output directory; .artifacts/ is ignored by Git
-  --force                Replace an existing output directory
+  --force                Replace an existing artifact output directory
   --offline-model-data   Build with already-hydrated model data
   --skip-build           Pack existing build output without rebuilding
   --help                 Show this help

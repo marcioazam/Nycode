@@ -18,7 +18,7 @@ isolated directories outside the repository for local release testing.
 
 Options:
   --out <dir>          Output directory. Defaults to a new directory under ${tmpdir()}
-  --force              Remove --out first if it already exists
+  --force              Replace --out if it holds only an earlier artifact set
   --skip-check         Do not run npm run check before building
   --skip-test          Do not run ./test.sh after building
   --skip-install       Only create the artifact set; do not create isolated installs

@@ -98,12 +98,8 @@ def parse_table(text: str) -> list[tuple[str, str, str]]:
     return rows
 
 
-def compare(
-    found: set[Piece],
-    rows: list[tuple[str, str, str]],
-    pending: set[Piece] | None = None,
-) -> list[str]:
-    """Return sorted findings for pieces and rows that disagree; `pending` rows are not stale."""
+def compare(found: set[Piece], rows: list[tuple[str, str, str]]) -> list[str]:
+    """Return sorted findings for pieces and rows that disagree."""
     out: list[str] = []
     for (typ, name), n in Counter((t, m) for t, m, _ in rows).items():
         if n > 1:
@@ -116,11 +112,7 @@ def compare(
     listed = {(t, m) for t, m, _ in rows}
     out += [f"missing: {t} {m}" for t, m in found - listed]
     present = {t for t, _ in found}
-    out += [
-        f"stale: {t} {m}"
-        for t, m in listed - found - (pending or set())
-        if t in present
-    ]
+    out += [f"stale: {t} {m}" for t, m in listed - found if t in present]
     return sorted(out)
 
 
