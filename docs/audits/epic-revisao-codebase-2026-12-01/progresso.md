@@ -478,10 +478,15 @@ Pendente da integração:
 ## Divisões de arquivos de teste pelo orquestrador (2026-12-02 23:20 a 2026-12-03)
 
 Com as lanes paradas pela cota e a regra do dono de não rodar nada até o fim, o orquestrador dividiu por mecanismo
-todo arquivo de teste acima de 800 linhas de `packages/chord` e `packages/durable` (40 arquivos), com ferramentas no
-diretório de estado (`split-test-file.py`, `split-test-finish.sh`, `unwrap-describe.py`, `split-describe.py`,
-`move-lines.py`, `privatize-support-exports.py`, `split-ripples.sh`). Registros: `07f-chord-ch08.md`,
-`07f-chord-ch10.md`, `07g-chord-divisoes-de-teste.md`, `08c-durable-divisoes-de-teste.md`. Prova sem rodar: os mesmos
+todo arquivo de teste acima de 800 linhas de `packages/chord`, `packages/durable`, `packages/coding-agent` e
+`packages/ai` (79 arquivos) fora dos caminhos das lanes que voltam às 02:55, com ferramentas no diretório de estado
+(`split-test-file.py`, `split-test-finish.sh`, `unwrap-describe.py`, `split-describe.py`,
+`lift-describe-preamble.py`, `assignments-to-setters.py`, `move-lines.py`, `privatize-support-exports.py`,
+`split-compare-files.py`, `split-ripples.sh`). Registros: `07f-chord-ch08.md`, `07f-chord-ch10.md`,
+`07g-chord-divisoes-de-teste.md`, `08c-durable-divisoes-de-teste.md`, `06d-ai-divisoes-de-teste.md`,
+`05g-coding-agent-divisoes-de-teste.md`. structure.py: 220 -> 153 achados. Ficam acima de 800 linhas em teste só
+`chord/test/support/fixtures.ts` (1288, apoio do pacote inteiro), o worker de benchmark do chord (1147) e
+`ai/test/api/openai/openai-completions/tools/openai-completions-tool-choice.test.ts` (1922, da lane F2-D). Prova sem rodar: os mesmos
 testes e nomes, o multiconjunto das linhas de código igual (as diferenças estão listadas por arquivo) e o Biome
 limpo (um corte no meio de um bloco seria erro de parse).
 
@@ -490,6 +495,13 @@ listava oito dos arquivos divididos (a execução sobre o store do Chord os teri
 `runStart` do app de chord e os `vi.mock` de hold e relay tinham caminhos relativos ao arquivo (rebaseados); referências
 em comentários, num nome de teste e nas docs do pacote chord atualizadas. Ficam fora: `test/support/fixtures.ts` (1288,
 módulo de apoio de todo o pacote) e `test/delta/benchmark/conversation-view-benchmark.worker.ts` (1147), para as lanes.
+
+Mais ripples da segunda metade: a checklist de provedores do `ai` (README seção 5 e a skill `add-llm-provider`), um
+comentário em `codemode/default-activation.test.ts`; corrigidos. O alias `StreamOptionsWithExtras` se repete em dez
+arquivos de teste do `ai` (achado para as lanes do `ai`). Nas divisões de `coding-agent`, o preparo de um `describe`
+externo foi para o módulo de apoio (ganchos de módulo e `let`s exportados como ligações vivas); o único caso de
+reatribuição pelos testes (`package-manager`) usa setters; o único caso de duplicação (os `vi.mock` de
+`rpc-prompt-response-semantics`, que o vitest aplica só no arquivo que os declara) está justificado no registro.
 
 Ripples fora do escopo, para as lanes do `coding-agent`: `test/extensions/transcript-rendering/tools/tools.test.ts`
 tem comentários e nomes de teste em português (linhas 644-646 e outras; a regra do repositório pede inglês no código);
