@@ -1,0 +1,136 @@
+RpcHookEvent:
+  | "PreToolUse"
+  | "PostToolUse"
+  | "SessionStart"
+  | "SessionEnd"
+  | "Stop"
+RpcHookRegistration: callbackId, event, matcher?, onFailure?, timeoutMs?
+RpcInitializeCapabilities: canUseTool?, hooks?
+RpcInitializeData: protocolVersion, capabilities, hookOnFailureSupported, sessionId, model?, commands, activeTools
+RpcMcpServerStatus: name, enabled, status, transport?, toolCount?, error?
+RpcMcpReconnectResult: serverName, reconnected, status?, error?
+RpcMcpToggleResult: serverName, enabled
+RpcStopTaskResult: taskId, stopped, status
+RpcPermissionModeResult: mode, bypass
+RpcContextUsageBreakdown: totalTokens, maxTokens, percentage, categories{system, tools, projectContext, skills, messages, toolResults}, autoCompactThreshold, autoCompactEnabled
+RpcControlRequestPayload:
+  | can_use_tool: kind, toolName, input, toolCallId, reason, blockedPath?
+  | hook_callback: kind, callbackId, event, toolName?, toolCallId?, input?, output?, isError?
+RpcControlRequest: type, request_id, request
+RpcControlResponsePayload:
+  | allow: kind, updatedInput?, additionalContext?
+  | deny: kind, message, interrupt?
+  | hook_result: kind, block?, reason?, updatedInput?, additionalContext?, suppressOutput?
+  | error: kind, error
+RpcControlResponse: type, request_id, response
+RpcControlCancelRequest: id?, type, request_id
+RpcPromptErrorEvent: type, id?, error
+RpcCommand:
+  | initialize: id?, type, capabilities?
+  | control_cancel_request: id?, type, request_id
+  | set_permission_mode: id?, type, mode, bypass?
+  | mcp_status: id?, type
+  | mcp_reconnect: id?, type, serverName
+  | mcp_toggle: id?, type, serverName, enabled
+  | stop_task: id?, type, taskId
+  | get_context_usage: id?, type
+  | prompt: id?, type, message, images?, streamingBehavior?, verbatim?, promptId?
+  | steer: id?, type, message, images?, promptId?
+  | follow_up: id?, type, message, images?, promptId?
+  | wait: id?, type, timeoutMs?
+  | abort: id?, type
+  | clear_queue: id?, type
+  | new_session: id?, type, parentSession?
+  | get_state: id?, type
+  | set_model: id?, type, provider, modelId
+  | cycle_model: id?, type
+  | get_available_models: id?, type
+  | set_thinking_level: id?, type, level
+  | cycle_thinking_level: id?, type
+  | get_available_thinking_levels: id?, type
+  | set_steering_mode: id?, type, mode
+  | set_frame_limit: id?, type, maxBytes
+  | set_follow_up_mode: id?, type, mode
+  | compact: id?, type, customInstructions?
+  | set_auto_compaction: id?, type, enabled
+  | set_auto_retry: id?, type, enabled
+  | abort_retry: id?, type
+  | bash: id?, type, command, excludeFromContext?
+  | abort_bash: id?, type
+  | get_session_stats: id?, type
+  | export_html: id?, type, outputPath?
+  | switch_session: id?, type, sessionPath
+  | fork: id?, type, entryId
+  | clone: id?, type
+  | get_fork_messages: id?, type
+  | get_entries: id?, type, since?
+  | get_tree: id?, type
+  | get_last_assistant_text: id?, type
+  | set_session_name: id?, type, name
+  | rewind_files: id?, type, entryId?, userMessageId?, dryRun?
+  | get_messages: id?, type
+  | get_commands: id?, type
+RpcSlashCommand: name, description?, source, sourceInfo
+RpcSessionState: model?, thinkingLevel, isStreaming, isCompacting, steeringMode, followUpMode, sessionFile?, sessionId, sessionName?, autoCompactionEnabled, messageCount, pendingMessageCount
+RpcResponse:
+  | initialize: id?, type, command, success, data
+  | control_cancel_request: id?, type, command, success, data{cancelled}
+  | set_permission_mode: id?, type, command, success, data
+  | mcp_status: id?, type, command, success, data{servers}
+  | mcp_reconnect: id?, type, command, success, data
+  | mcp_toggle: id?, type, command, success, data
+  | stop_task: id?, type, command, success, data
+  | get_context_usage: id?, type, command, success, data
+  | prompt: id?, type, command, success, data{disposition}, replayed?
+  | steer: id?, type, command, success, data{disposition}, replayed?
+  | follow_up: id?, type, command, success, data{disposition}, replayed?
+  | wait: id?, type, command, success, data{timedOut}
+  | abort: id?, type, command, success
+  | clear_queue: id?, type, command, success, data{steering, followUp}
+  | new_session: id?, type, command, success, data{cancelled}
+  | get_state: id?, type, command, success, data
+  | set_model: id?, type, command, success, data
+  | cycle_model: id?, type, command, success, data{model, thinkingLevel, isScoped}
+  | get_available_models: id?, type, command, success, data{models}
+  | set_thinking_level: id?, type, command, success
+  | cycle_thinking_level: id?, type, command, success, data{level}
+  | get_available_thinking_levels: id?, type, command, success, data{levels}
+  | set_steering_mode: id?, type, command, success
+  | set_frame_limit: id?, type, command, success
+  | set_follow_up_mode: id?, type, command, success
+  | compact: id?, type, command, success, data
+  | set_auto_compaction: id?, type, command, success
+  | set_auto_retry: id?, type, command, success
+  | abort_retry: id?, type, command, success
+  | bash: id?, type, command, success, data
+  | abort_bash: id?, type, command, success
+  | get_session_stats: id?, type, command, success, data
+  | export_html: id?, type, command, success, data{path}
+  | switch_session: id?, type, command, success, data{cancelled}
+  | fork: id?, type, command, success, data{text, cancelled}
+  | clone: id?, type, command, success, data{cancelled}
+  | get_fork_messages: id?, type, command, success, data{messages{entryId, text}}
+  | get_entries: id?, type, command, success, data{entries, leafId}
+  | get_tree: id?, type, command, success, data{tree, leafId}
+  | get_last_assistant_text: id?, type, command, success, data{text}
+  | set_session_name: id?, type, command, success
+  | rewind_files: id?, type, command, success, data
+  | get_messages: id?, type, command, success, data{messages}
+  | get_commands: id?, type, command, success, data{commands}
+  | response: id?, type, command, success, error
+RpcExtensionUIRequest:
+  | select: type, id, method, title, options, timeout?
+  | confirm: type, id, method, title, message, timeout?
+  | input: type, id, method, title, placeholder?, timeout?
+  | editor: type, id, method, title, prefill?, timeout?
+  | notify: type, id, method, message, notifyType?
+  | setStatus: type, id, method, statusKey, statusText
+  | setWidget: type, id, method, widgetKey, widgetLines, widgetPlacement?
+  | setTitle: type, id, method, title
+  | set_editor_text: type, id, method, text
+RpcExtensionUIResponse:
+  | extension_ui_response: type, id, value
+  | extension_ui_response: type, id, confirmed
+  | extension_ui_response: type, id, cancelled
+RpcCommandType:
+  | RpcCommand["type"]

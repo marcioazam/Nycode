@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentMessage, AgentTool } from "@nycode/agent-core";
 import { Agent } from "@nycode/agent-core";
+import type { TranscriptContext } from "@nycode/ai";
 import type {
 	FauxModelDefinition,
 	FauxProviderRegistration,
@@ -30,6 +31,7 @@ import {
 	createTestExtensionsResult,
 	createTestResourceLoader,
 } from "../utilities.ts";
+import { checkPromptTrajectoryContinuity } from "./prefix-continuity.ts";
 
 type MessageTextPart = { type: "text"; text: string };
 
@@ -143,6 +145,15 @@ export interface Harness {
 	events: AgentSessionEvent[];
 	eventsOfType<T extends AgentSessionEvent["type"]>(type: T): Extract<AgentSessionEvent, { type: T }>[];
 	tempDir: string;
+	/**
+	 * Allow `count` (default 1) breaks of the prefix-continuity guard that `cleanup()` applies (every request must
+	 * extend the previous one's system prompt, tools and history); a further break fails the teardown. Use only for
+	 * breaks the test causes on purpose (compaction, model switch, changing system or tools); `reason` is required
+	 * and kept in `prefixBreakReasons`.
+	 */
+	allowPrefixBreak: (reason: string, count?: number) => void;
+	prefixBreakReasons: readonly string[];
+	/** Throws when a request broke the cache prefix of the one before it and no break was allowed. */
 	cleanup: () => void;
 }
 
@@ -158,6 +169,22 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		provider: options.provider,
 		models: options.models,
 	});
+	// Every request that reaches the provider, for the prefix-continuity guard at teardown. Cloned: messages can
+	// mutate later. Recorded by wrapping each queued response step, so tests keep using `harness.faux` unchanged.
+	const requests: TranscriptContext[] = [];
+	const prefixBreakReasons: string[] = [];
+	let allowedPrefixBreaks = 0;
+	const recordRequests = (steps: FauxResponseStep[]): FauxResponseStep[] =>
+		steps.map(
+			(step): FauxResponseStep =>
+				(context, streamOptions, state, requestModel) => {
+					requests.push(structuredClone(context));
+					return typeof step === "function" ? step(context, streamOptions, state, requestModel) : step;
+				},
+		);
+	const { setResponses, appendResponses } = fauxProvider;
+	fauxProvider.setResponses = (steps) => setResponses(recordRequests(steps));
+	fauxProvider.appendResponses = (steps) => appendResponses(recordRequests(steps));
 	fauxProvider.setResponses([]);
 	const model = fauxProvider.getModel();
 	const toolMap = options.tools ? Object.fromEntries(options.tools.map((tool) => [tool.name, tool])) : undefined;
@@ -198,6 +225,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 
 	const agent = new Agent({
 		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
+		// Must stay `streamSimple` itself: the session treats it specially when resolving auth.
 		streamFn: streamSimple,
 		initialState: {
 			model,
@@ -273,11 +301,27 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			return events.filter((event): event is Extract<AgentSessionEvent, { type: T }> => event.type === type);
 		},
 		tempDir,
+		allowPrefixBreak(reason: string, count = 1) {
+			if (reason.trim() === "") throw new Error("allowPrefixBreak needs a reason");
+			if (!Number.isInteger(count) || count < 1)
+				throw new Error("allowPrefixBreak count must be a positive integer");
+			prefixBreakReasons.push(reason);
+			allowedPrefixBreaks += count;
+		},
+		prefixBreakReasons,
 		cleanup() {
 			session.dispose();
 			fauxProvider.unregister();
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
+			}
+			const breaks = checkPromptTrajectoryContinuity(requests);
+			if (breaks.length > allowedPrefixBreaks) {
+				throw new Error(
+					`Prompt cache prefix continuity violated: ${breaks.length} prefix breaks, ${allowedPrefixBreaks} allowed:\n${breaks
+						.map((v) => `req[${v.fromRequestIndex}] -> req[${v.toRequestIndex}]: ${v.reason}`)
+						.join("\n")}`,
+				);
 			}
 		},
 	};

@@ -79,6 +79,9 @@ describe("subagent max-turns summary (finding 10)", () => {
 		process.env[MAX_TURNS_ENV] = "2";
 		process.env[MAX_TURNS_SUMMARY_ENV] = "1";
 		await run(toolTurn(), [fauxAssistantMessage("done")]);
+		harness?.allowPrefixBreak(
+			"the max-turns summary instruction rides one request only and is dropped from the next",
+		);
 		const result = getToolResult(harness as Harness, "echo");
 		expect(result.isError).toBe(true);
 		expect(getMessageText(result)).toContain(TOOLS_DISABLED_REASON);

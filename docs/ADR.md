@@ -301,6 +301,26 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
   TUI e entra só a pedido do dono.
 
+## ADR-0030: idempotência por promptId e comando wait no RPC (2026-12-02, aceita)
+
+- Contexto: um cliente RPC que reenvia `prompt` depois de um pipe caído não sabe se o primeiro chegou; reenviar pode
+  rodar o turno duas vezes (duas chamadas ao provedor). Para saber quando o run acabou, o cliente fazia polling de
+  `get_state`. O `id` do protocolo existe só para correlacionar a resposta (ADR-0005).
+- Opções: (a) deduplicar por `id`; (b) campo opcional `promptId` em `prompt`, `steer` e `follow_up`, mais um comando
+  `wait`.
+- Decisão: (b). Não se deduplica por `id`: clientes reaproveitam `id` (contadores que reiniciam, `id` fixo em scripts)
+  e um comando legítimo seria engolido em silêncio; `id` sem `promptId` continua rodando duas vezes. Com `promptId`,
+  o processo guarda só a resposta de aceitação bem-sucedida, chaveada por comando + `promptId`, em um LRU de 256
+  entradas (em memória, não sobrevive a reinício). Um reenvio recebe a resposta guardada com o novo `id` e
+  `replayed: true`, e não chega ao agente nem ao provedor; um duplicado que chega enquanto o primeiro ainda está sendo
+  aceito espera e recebe a mesma resposta. Erro de preflight não é guardado: reenviar roda de novo. `wait { timeoutMs? }`
+  responde no próximo `agent_end`, quando há interação pendente (diálogo de extensão ou `can_use_tool`) ou de imediato
+  se o agente está ocioso; o teto é `min(timeoutMs ?? 60000, 60000)` com `{ timedOut: true }`, para que um cliente
+  nunca fique preso numa resposta sem fim e a conexão não pareça morta.
+- Consequências: mudança aditiva (campos e comando novos, nada removido). O contrato de tipos de `rpc-types.ts` ganha
+  um snapshot (`test/rpc-golden/`): mudar nome de tipo ou de campo falha o teste, e atualizar o snapshot exige entrada
+  no `CHANGELOG.md`. `agent_end` não é `agent_settled`: retentativas e compactação podem seguir após o `wait`.
+
 ## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
 
 - Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca

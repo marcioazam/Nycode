@@ -34,6 +34,7 @@ import { toJsonEvent } from "../json-event.ts";
 import { MIN_FRAME_LIMIT_BYTES, serializeLimited } from "./frame-limit.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import { collectSlashCommands, RpcControlPlane } from "./rpc-control.ts";
+import { MAX_PROMPT_ID_LENGTH, PromptIdStore } from "./rpc-idempotency.ts";
 import type {
 	RpcCommand,
 	RpcControlCancelRequest,
@@ -45,6 +46,7 @@ import type {
 	RpcResponse,
 	RpcSessionState,
 } from "./rpc-types.ts";
+import { MAX_LIVE_WAITERS, RpcWaiters } from "./rpc-wait.ts";
 
 // Re-export types for consumers
 export type {
@@ -85,8 +87,16 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		writeRawStdout(frameLimit === undefined ? serializeJsonLine(event) : serializeLimited(event, frameLimit));
 	};
 
+	const promptIds = new PromptIdStore();
+	const waiters = new RpcWaiters();
+	// A prompt command is running from its arrival until `session.prompt` settles, before the agent shows as busy.
+	let promptsInFlight = 0;
+	const isBusy = (): boolean => !session.isIdle || promptsInFlight > 0;
+
 	const controlPlane = new RpcControlPlane((req) => {
 		output(req);
+		// A permission prompt waits for the host: `wait` answers so the client can respond.
+		if (req.request.kind === "can_use_tool") waiters.release();
 	});
 
 	const success = <T extends RpcCommand["type"]>(
@@ -169,6 +179,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				abortController,
 			});
 			output({ type: "extension_ui_request", id, ...request } as RpcExtensionUIRequest);
+			waiters.release();
 		});
 	}
 
@@ -371,6 +382,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		async () => {
 			// Stop reading first, so no command starts against a runtime that is being disposed.
 			detachInput();
+			// A pending `wait` answers now instead of when its timer fires after the process is gone.
+			waiters.release();
 			for (const [id, pending] of pendingExtensionRequests) {
 				pendingExtensionRequests.delete(id);
 				pending.abortController.abort();
@@ -428,6 +441,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
 			outputEvent(toJsonEvent(event));
+			if (event.type === "agent_end") waiters.release();
 			if (event.type === "agent_settled") {
 				checkShutdownRequested();
 			}
@@ -496,6 +510,16 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	// Handle a single command
 	const handleCommand = async (command: RpcCommand): Promise<RpcResponse | undefined> => {
 		const id = command.id;
+		// Wire input: a key that is not a non-empty string cannot name a command, and ignoring it would run twice.
+		if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") {
+			const { promptId } = command;
+			if (promptId !== undefined && !(typeof promptId === "string" && promptId)) {
+				return error(id, command.type, "promptId must be a non-empty string");
+			}
+			if (promptId !== undefined && promptId.length > MAX_PROMPT_ID_LENGTH) {
+				return error(id, command.type, `promptId must be at most ${MAX_PROMPT_ID_LENGTH} characters`);
+			}
+		}
 
 		switch (command.type) {
 			// =================================================================
@@ -546,11 +570,15 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "prompt": {
+				const { promptId } = command;
+				const duplicate = promptId === undefined ? undefined : promptIds.claim("prompt", promptId, id);
+				if (duplicate) return duplicate;
 				// Start prompt handling immediately, but emit the authoritative response only after
 				// prompt preflight succeeds. Queued and immediately handled prompts also count as success.
 				let preflightSucceeded = false;
 				// Extension commands run inside prompt(); defer shutdown requests until it settles.
 				activeCommands++;
+				promptsInFlight++;
 				const promptOptions: PromptOptions & { verbatim?: boolean } = {
 					images: command.images,
 					streamingBehavior: command.streamingBehavior,
@@ -558,7 +586,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					...(command.verbatim !== undefined ? { verbatim: command.verbatim } : {}),
 					preflightResult: (disposition) => {
 						preflightSucceeded = true;
-						output(success(id, "prompt", { disposition }));
+						const accepted = success(id, "prompt", { disposition });
+						if (promptId !== undefined) promptIds.accept("prompt", promptId, accepted);
+						output(accepted);
 					},
 				};
 				void session
@@ -566,7 +596,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					.catch((e: unknown) => {
 						const message = e instanceof Error ? e.message : String(e);
 						if (!preflightSucceeded) {
-							output(error(id, "prompt", message));
+							const failed = error(id, "prompt", message);
+							if (promptId !== undefined) promptIds.reject("prompt", promptId, failed);
+							output(failed);
 						} else {
 							const promptError: RpcPromptErrorEvent = {
 								type: "prompt_error",
@@ -577,20 +609,45 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 						}
 					})
 					.finally(() => {
+						// Settled without any answer: free the key so a resend runs and a waiting duplicate answers.
+						if (promptId !== undefined && !preflightSucceeded) {
+							promptIds.reject("prompt", promptId, error(id, "prompt", "Prompt ended without being accepted"));
+						}
 						activeCommands--;
+						promptsInFlight--;
+						if (!isBusy()) waiters.release();
 						checkShutdownRequested();
 					});
 				return undefined;
 			}
 
 			case "steer": {
-				const disposition = await session.steer(command.message, command.images, { source: "rpc" });
-				return success(id, "steer", { disposition });
+				return promptIds.run("steer", command.promptId, id, async () =>
+					success(id, "steer", {
+						disposition: await session.steer(command.message, command.images, { source: "rpc" }),
+					}),
+				);
 			}
 
 			case "follow_up": {
-				const disposition = await session.followUp(command.message, command.images, { source: "rpc" });
-				return success(id, "follow_up", { disposition });
+				return promptIds.run("follow_up", command.promptId, id, async () =>
+					success(id, "follow_up", {
+						disposition: await session.followUp(command.message, command.images, { source: "rpc" }),
+					}),
+				);
+			}
+
+			case "wait": {
+				// Wire input: a non-number would make the timer fire at once or never.
+				if (command.timeoutMs !== undefined && !(Number.isFinite(command.timeoutMs) && command.timeoutMs >= 0)) {
+					return error(id, "wait", "timeoutMs must be a non-negative number");
+				}
+				const interactionPending = pendingExtensionRequests.size > 0 || controlPlane.hasPendingRequests;
+				if (!isBusy() || interactionPending) return success(id, "wait", { timedOut: false });
+				if (waiters.size >= MAX_LIVE_WAITERS) {
+					return error(id, "wait", `too many pending wait commands (max ${MAX_LIVE_WAITERS})`);
+				}
+				return success(id, "wait", await waiters.wait(command.timeoutMs));
 			}
 
 			case "abort": {
@@ -924,7 +981,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		}
 
 		const command = parsed as RpcCommand;
-		activeCommands++;
+		// A pending `wait` holds no work: counting it would delay an extension `ctx.shutdown()` until it answers.
+		const counted = command.type !== "wait";
+		if (counted) activeCommands++;
 		try {
 			let response: RpcResponse | undefined;
 			try {
@@ -939,7 +998,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					response = await handleCommand(command);
 				}
 			} finally {
-				activeCommands--;
+				if (counted) activeCommands--;
 			}
 			if (response) {
 				output(response);

@@ -54,6 +54,8 @@ describe("observed context ceiling (K12 item 1)", () => {
 				},
 			],
 		});
+		// Compaction after an overflow rewrites the history on purpose, so the next request leaves the cached prefix.
+		harness.allowPrefixBreak("compaction after an observed-ceiling overflow rewrites the prefix on purpose", 2);
 		harnesses.push(harness);
 		return harness;
 	}
