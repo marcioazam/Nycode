@@ -149,7 +149,7 @@
         "algorithmicFallback": {
           "type": "boolean",
           "description": "Fall back to algorithmic compaction when LLM compaction fails with a recoverable error.",
-          "default": false
+          "default": true
         },
         "calibrateCharsPerToken": {
           "type": "boolean",

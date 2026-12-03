@@ -89,7 +89,7 @@ describe("AgentSession compaction model overrides", () => {
 			reserveTokens: 2000,
 			keepRecentTokens: 150,
 			mode: "llm",
-			algorithmicFallback: false,
+			algorithmicFallback: true,
 			calibrateCharsPerToken: false,
 		});
 		expect(preparations[0]?.reason).toBe(
