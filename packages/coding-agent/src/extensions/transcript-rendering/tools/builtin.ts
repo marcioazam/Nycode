@@ -104,7 +104,7 @@ export const horaDe = (ctx: Ctx): string => {
 	return s;
 };
 
-// O redesenho das tools vivas (shimmer, tempo, assentamento) mora em motion/vivo.ts; parado custa zero.
+// O redesenho das tools vivas (shimmer, tempo, assentamento) mora em motion/tool-live-state.ts; parado custa zero.
 const corDe = (theme: Theme, token: string, fundo = false): [number, number, number] | undefined =>
 	safeAnsi(() =>
 		fundo ? (theme as AnsiProbeTheme).getBgAnsi?.(token) : (theme as AnsiProbeTheme).getFgAnsi?.(token),
@@ -167,7 +167,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 		const hora = w >= 30 ? horaDe(ctx) : "";
 		const bgToken = ctx.isError ? "toolErrorBg" : ctx.isPartial === false ? "toolSuccessBg" : "toolPendingBg";
 		// Edit no estilo do Read: lápis + `Edit`, `·` entre as partes, régua até a hora. Ícone sempre muted e
-		// fundo igual ao da caixa do diff (antes ícone na cor do estado e cabeçalho sem fundo): read/cabecalho-edit.ts.
+		// fundo igual ao da caixa do diff (antes ícone na cor do estado e cabeçalho sem fundo): tool-headers/edit-header-background.ts.
 		if (name === "edit") {
 			const raw = argsProntos(ctx) ? argPath(ctx.args ?? {}) : undefined;
 			const rel = raw ? relPath(raw, ctx.cwd) : undefined;
@@ -217,7 +217,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 		const marker = live ? "▏▎▍▌▋▊▉"[Math.floor(now / 160) % 7] : icon(name);
 		const titulo = `${card ? "" : LEAD}${theme.fg(live ? "accent" : "muted", marker)}${iconGap()}${theme.fg("toolTitle", theme.bold(name))}`;
 		const token = ctx.isError ? "toolErrorBg" : "customMessageBg";
-		// Read em chips com varredura e transição de estado (read/chips.ts); sem cores no tema, a linha de texto de antes.
+		// Read em chips com varredura e transição de estado (tool-headers/read-chips.ts); sem cores no tema, a linha de texto de antes.
 		let first: string;
 		if (box) {
 			// `Read` com maiúscula e sem pílula (antes `read` numa pílula tingida).
@@ -245,7 +245,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 			const rw = visibleWidth(lado),
 				wl = width + (hora ? HORA_W : 0);
 			const e = rw === 0 || rw > wl / 2 ? "" : fitLine(esq, wl - rw - 4);
-			// Moldura: com corpo embaixo a régua dobra em ╮ (moldura/quadro.ts).
+			// Moldura: com corpo embaixo a régua dobra em ╮ (frame/result-frame.ts).
 			const curva = ctx.state?.uiMoldura === true && molduraOk(theme as never, wl);
 			first = curva
 				? cabecalhoCurvo(esq, lado, wl, theme as never, ctx.isError === true)

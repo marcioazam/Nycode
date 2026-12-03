@@ -360,6 +360,23 @@ describe("lifecycle", () => {
 		await h.close(context);
 	});
 
+	it("a closed host refuses every host data call: the store it shared now serves another host, left as it was", async () => {
+		const store = await memoryStore();
+		const first = await board(store);
+		await first.host.close(context);
+		const { host: h, board: live } = await board(store);
+		await live.write({ id: "S1", title: "one", labels: ["a"] }, context);
+		const before = store.lastSeq;
+		const closed = { code: "released", reason: "closed", message: "the host is closed" };
+		expect(await rejection(first.host.deleteHostData(S1, context))).toMatchObject(closed);
+		expect(() => first.host.exportHostData(S1, context)).toThrow("the host is closed");
+		expect(await rejection(first.host.importHostData([], context))).toMatchObject(closed);
+		expect(store.lastSeq).toBe(before);
+		expect(live.meta.value).toEqual({ title: "one" });
+		expect(await live.title("S1", context)).toBe("one");
+		await h.close(context);
+	});
+
 	it("a host without a store refuses every host data call", async () => {
 		const h = createHost({ onError: () => {} });
 		await h.load([], context);

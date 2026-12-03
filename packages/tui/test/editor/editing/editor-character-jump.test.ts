@@ -251,6 +251,18 @@ describe("Editor component", () => {
 			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: text.length - 1 });
 		});
 
+		it("cancels jump mode on Backspace and deletes the character (U09A-010)", () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.setText("abc");
+
+			editor.handleInput("\x1d"); // Ctrl+]
+			editor.handleInput("\x7f"); // Backspace (DEL) is a control key, not a jump target
+
+			assert.strictEqual(editor.getText(), "ab");
+			editor.handleInput("o"); // jump mode is over: types
+			assert.strictEqual(editor.getText(), "abo");
+		});
+
 		it("does not land inside a paste marker when jumping backward (U09A-003)", () => {
 			const editor = new Editor(createTestTUI(), defaultEditorTheme);
 			editor.handleInput("#");

@@ -5,7 +5,7 @@
  * working indicator shown while nycode is streaming a response.
  *
  * Usage:
- *   nycode --extension examples/extensions/working-indicator.ts
+ *   nycode --extension examples/extensions/status-and-indicators/working-indicator.ts
  *
  * Commands:
  *   /working-indicator           Show current mode

@@ -1,4 +1,8 @@
-import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } from "../model-runtime-test-utils.ts";
+import {
+	createInMemoryModelRegistry,
+	createModelRegistry,
+	getModelRuntime,
+} from "../session-builders/in-memory-model-registry.ts";
 /**
  * Local test harness for the new coding-agent test suite.
  */
@@ -29,7 +33,7 @@ import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
 	createTestResourceLoader,
-} from "../utilities.ts";
+} from "../session-builders/session-builders.ts";
 
 type MessageTextPart = { type: "text"; text: string };
 

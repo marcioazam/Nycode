@@ -1,4 +1,4 @@
-// The sessions screen: nycode's `/resume` session selector (coding-agent interactive/components/session-selector.ts) on
+// The sessions screen: nycode's `/resume` session selector (coding-agent interactive/components/session-selectors/session-selector.ts) on
 // p2's data, with the adaptations of p2-tui-port.md section 1.17:
 // - one line per session (activity marker, title, env:cwd in the "all" scope, age); Tab switches the current env:cwd /
 //   all sessions; the marker is the web drawer's dot: working, a failed worker, else an unread answer (owner); the

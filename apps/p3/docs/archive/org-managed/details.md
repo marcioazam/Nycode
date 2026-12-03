@@ -390,7 +390,7 @@ required, and `layout.plugins`) and loads everything discovered. Discovery alrea
 reports the duplicate (`discover.ts`, `discoverPlugins`), so a plugin in a later root cannot shadow an org plugin.
 
 ```ts
-// PROPOSED · kit change in packages/chord/src/node/app/app.ts. `Plugin` and `PluginRoot` exist in node/plugins/discover.ts.
+// PROPOSED · kit change in packages/chord/src/node/app/app.ts. `Plugin` and `PluginRoot` exist in node/plugins/sources/discover.ts.
 export type AppOptions<P extends Principal> = {
 	// … as today …
 	readonly plugins?: {

@@ -7,6 +7,7 @@ import { CombinedAutocompleteProvider } from "../../src/autocomplete/autocomplet
 import { Loader } from "../../src/components/loader.ts";
 import { Text } from "../../src/components/text.ts";
 import { Editor } from "../../src/editor/editor.ts";
+import { matchesKey } from "../../src/keyboard/keys.ts";
 import { Markdown } from "../../src/markdown/markdown.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
 import type { TUI } from "../../src/tui/tui.ts";
@@ -57,12 +58,8 @@ editor.onSubmit = (value: string) => {
 	// Handle slash commands
 	if (trimmed === "/delete") {
 		const children = tui.children;
-		// Remove component before editor (if there are any besides the initial text)
-		if (children.length > 3) {
-			// children[0] = "Welcome to Simple Chat!"
-			// children[1] = "Type your messages below..."
-			// children[2...n-1] = messages
-			// children[n] = editor
+		// children[0] is the welcome Text, children[1..n-2] the messages, children[n-1] the editor.
+		if (children.length > 2) {
 			children.splice(children.length - 2, 1);
 		}
 		tui.requestRender();
@@ -72,7 +69,7 @@ editor.onSubmit = (value: string) => {
 	if (trimmed === "/clear") {
 		const children = tui.children;
 		// Remove all messages but keep the welcome text and editor
-		children.splice(2, children.length - 3);
+		children.splice(1, children.length - 2);
 		tui.requestRender();
 		return;
 	}
@@ -97,6 +94,7 @@ editor.onSubmit = (value: string) => {
 		tui.requestRender();
 
 		setTimeout(() => {
+			loader.stop();
 			tui.removeChild(loader);
 
 			// Simulate a response
@@ -110,7 +108,7 @@ editor.onSubmit = (value: string) => {
 				"Great point!",
 				"Thanks for sharing that.",
 			];
-			const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+			const randomResponse = responses[Math.floor(Math.random() * responses.length)] ?? "Great point!";
 
 			// Add assistant message with no background (transparent)
 			const botMessage = new Markdown(randomResponse, 1, 1, defaultMarkdownTheme);
@@ -125,6 +123,15 @@ editor.onSubmit = (value: string) => {
 		}, 1000);
 	}
 };
+
+// Raw mode turns Ctrl+C into input instead of SIGINT, and the Editor does not exit on it.
+tui.addInputListener((data) => {
+	if (matchesKey(data, "ctrl+c")) {
+		tui.stop();
+		process.exit(0);
+	}
+	return undefined;
+});
 
 // Start the TUI
 tui.start();

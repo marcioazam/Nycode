@@ -2,7 +2,7 @@
  * Syncs nycode theme with macOS system appearance (dark/light mode).
  *
  * Usage:
- *   nycode -e examples/extensions/mac-system-theme.ts
+ *   nycode -e examples/extensions/terminal-integration/mac-system-theme.ts
  */
 
 import { exec } from "node:child_process";

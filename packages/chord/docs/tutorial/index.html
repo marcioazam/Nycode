@@ -777,7 +777,7 @@ is not cancelled when the handler returns; adding a todo runs in <code>host.root
 makes the click a trace of its own (chapter XI). <code>todos?.variant === &quot;owner&quot;</code> narrows the reference: only the owner&#39;s has
 <code>clear</code>, and TypeScript knows it. The panel&#39;s look reads the active theme&#39;s CSS variables, with class names prefixed
 by the plugin&#39;s name (a <code>*.module.css</code> file would scope them instead):</p>
-<!-- quote: plugins/lists/lists.css -->
+<!-- quote: plugins/lists/styles/lists.css -->
 <pre class="plain"><code>.lists-panel input { width: 100%; box-sizing: border-box; padding: 0.4rem; background: var(--bg); color: var(--fg);
 	border: 1px solid var(--accent); border-radius: var(--radius, 0); }</code></pre>
 <p>The template in <code>start.ts</code> puts the assets the kit made into the app&#39;s own HTML:</p>

@@ -101,8 +101,7 @@ export function parseKey(data: string): string | undefined {
 		if (data === "\x1b\r" || data === "\n") return "shift+enter";
 	}
 
-	const legacySequenceKeyId = LEGACY_SEQUENCE_KEY_IDS[data];
-	if (legacySequenceKeyId) return legacySequenceKeyId;
+	if (Object.hasOwn(LEGACY_SEQUENCE_KEY_IDS, data)) return LEGACY_SEQUENCE_KEY_IDS[data];
 
 	// Legacy sequences (used when Kitty protocol is not active, or for unambiguous sequences)
 	if (data === "\x1b") return "escape";

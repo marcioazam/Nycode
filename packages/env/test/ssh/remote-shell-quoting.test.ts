@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { quotePosix, quotePowerShell } from "../../src/ssh/remote-shell-quoting.ts";
 
@@ -22,5 +23,12 @@ describe("quotePosix", () => {
 	it("closes, escapes and reopens around a single quote", () => {
 		expect(quotePosix("it's")).toBe("'it'\\''s'");
 		expect(quotePosix("\u2019$HOME")).toBe("'\u2019$HOME'");
+	});
+
+	it.skipIf(process.platform === "win32")("reaches a real sh unchanged, whatever the bytes", () => {
+		const hostile = ["", "it's", "'", "''", "$(id)", "`id`", "a\nb", "-n", "\\'\\", `\${HOME}`, "*", "\u2019 é 😀"];
+		for (const value of hostile) {
+			expect(execFileSync("sh", ["-c", `printf %s ${quotePosix(value)}`], { encoding: "utf8" })).toBe(value);
+		}
 	});
 });

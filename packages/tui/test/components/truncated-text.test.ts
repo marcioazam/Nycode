@@ -7,6 +7,13 @@ import { TruncatedText } from "../../src/components/truncated-text.ts";
 // Force full color in CI so ANSI assertions are deterministic
 const chalk = new Chalk({ level: 3 });
 
+/** The line at `index`, failing the test when it is missing. */
+function lineAt(lines: readonly string[], index: number): string {
+	const line = lines[index];
+	assert.ok(line !== undefined, `missing line ${index}`);
+	return line;
+}
+
 describe("TruncatedText component", () => {
 	it("pads output lines to exactly match width", () => {
 		const text = new TruncatedText("Hello world", 1, 0);
@@ -16,7 +23,7 @@ describe("TruncatedText component", () => {
 		assert.strictEqual(lines.length, 1);
 
 		// Line should be exactly 50 visible characters
-		const visibleLen = visibleWidth(lines[0]);
+		const visibleLen = visibleWidth(lineAt(lines, 0));
 		assert.strictEqual(visibleLen, 50);
 	});
 
@@ -41,10 +48,10 @@ describe("TruncatedText component", () => {
 		assert.strictEqual(lines.length, 1);
 
 		// Should be exactly 30 characters
-		assert.strictEqual(visibleWidth(lines[0]), 30);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 30);
 
 		// Should contain ellipsis
-		const stripped = lines[0].replace(/\x1b\[[0-9;]*m/g, "");
+		const stripped = lineAt(lines, 0).replace(/\x1b\[[0-9;]*m/g, "");
 		assert.ok(stripped.includes("..."));
 	});
 
@@ -56,10 +63,10 @@ describe("TruncatedText component", () => {
 		assert.strictEqual(lines.length, 1);
 
 		// Should be exactly 40 visible characters (ANSI codes don't count)
-		assert.strictEqual(visibleWidth(lines[0]), 40);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 40);
 
 		// Should preserve the color codes
-		assert.ok(lines[0].includes("\x1b["));
+		assert.ok(lineAt(lines, 0).includes("\x1b["));
 	});
 
 	it("truncates styled text and adds reset code before ellipsis", () => {
@@ -70,10 +77,10 @@ describe("TruncatedText component", () => {
 		assert.strictEqual(lines.length, 1);
 
 		// Should be exactly 20 visible characters
-		assert.strictEqual(visibleWidth(lines[0]), 20);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 20);
 
 		// Should contain reset code before ellipsis
-		assert.ok(lines[0].includes("\x1b[0m..."));
+		assert.ok(lineAt(lines, 0).includes("\x1b[0m..."));
 	});
 
 	it("handles text that fits exactly", () => {
@@ -83,10 +90,10 @@ describe("TruncatedText component", () => {
 		const lines = text.render(30);
 
 		assert.strictEqual(lines.length, 1);
-		assert.strictEqual(visibleWidth(lines[0]), 30);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 30);
 
 		// Should NOT contain ellipsis
-		const stripped = lines[0].replace(/\x1b\[[0-9;]*m/g, "");
+		const stripped = lineAt(lines, 0).replace(/\x1b\[[0-9;]*m/g, "");
 		assert.ok(!stripped.includes("..."));
 	});
 
@@ -95,7 +102,7 @@ describe("TruncatedText component", () => {
 		const lines = text.render(30);
 
 		assert.strictEqual(lines.length, 1);
-		assert.strictEqual(visibleWidth(lines[0]), 30);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 30);
 	});
 
 	it("stops at newline and only shows first line", () => {
@@ -104,10 +111,12 @@ describe("TruncatedText component", () => {
 		const lines = text.render(40);
 
 		assert.strictEqual(lines.length, 1);
-		assert.strictEqual(visibleWidth(lines[0]), 40);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 40);
 
 		// Should only contain "First line"
-		const stripped = lines[0].replace(/\x1b\[[0-9;]*m/g, "").trim();
+		const stripped = lineAt(lines, 0)
+			.replace(/\x1b\[[0-9;]*m/g, "")
+			.trim();
 		assert.ok(stripped.includes("First line"));
 		assert.ok(!stripped.includes("Second line"));
 		assert.ok(!stripped.includes("Third line"));
@@ -119,11 +128,20 @@ describe("TruncatedText component", () => {
 		const lines = text.render(25);
 
 		assert.strictEqual(lines.length, 1);
-		assert.strictEqual(visibleWidth(lines[0]), 25);
+		assert.strictEqual(visibleWidth(lineAt(lines, 0)), 25);
 
 		// Should contain ellipsis and not second line
-		const stripped = lines[0].replace(/\x1b\[[0-9;]*m/g, "");
+		const stripped = lineAt(lines, 0).replace(/\x1b\[[0-9;]*m/g, "");
 		assert.ok(stripped.includes("..."));
 		assert.ok(!stripped.includes("Second line"));
+	});
+});
+
+describe("TruncatedText at widths narrower than its padding", () => {
+	it("never renders a line wider than the width", () => {
+		for (const width of [1, 2, 3, 4]) {
+			const [line] = new TruncatedText("hello", 2, 0).render(width);
+			assert.strictEqual(visibleWidth(line ?? ""), width, `width ${width}: ${JSON.stringify(line)}`);
+		}
 	});
 });

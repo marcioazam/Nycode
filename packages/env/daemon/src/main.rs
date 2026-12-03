@@ -293,21 +293,8 @@ impl Server {
             _ => return Err(Failure::new("EBADF", "not a directory handle")),
         };
         let mut dir = dir.lock().unwrap();
-        let mut entries = Vec::new();
-        let mut done = false;
-        while entries.len() < max {
-            match dir.entries.next() {
-                None => {
-                    done = true;
-                    break;
-                }
-                Some(Err(error)) => return Err(Failure::io(&error, "readdir", &dir.path)),
-                Some(Ok(entry)) => {
-                    entries.push(operations::dir_entry(&dir.path, &entry.file_name()))
-                }
-            }
-        }
-        Ok(json!({ "entries": entries, "done": done }))
+        let DirHandle { entries, path } = &mut *dir;
+        operations::dir_page(path, entries, max)
     }
 }
 

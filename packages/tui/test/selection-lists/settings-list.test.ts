@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { visibleWidth } from "../../src/ansi-text/ansi-text.ts";
 import { SettingsList, type SettingsListTheme } from "../../src/selection-lists/settings-list.ts";
 
 const testTheme: SettingsListTheme = {
@@ -112,5 +113,48 @@ describe("SettingsList", () => {
 		assert.match(list.render(80).join("\n"), /> Setting 11/);
 		list.handleInput("\x1b[5~");
 		assert.match(list.render(80).join("\n"), /> Setting 6/);
+	});
+
+	it("fits the empty-list message into a narrow width", () => {
+		const list = new SettingsList(
+			[],
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+		for (const line of list.render(8)) assert.ok(visibleWidth(line) <= 8, JSON.stringify(line));
+	});
+
+	it("restores the opener and keeps the submenu closed when navigateTo names no setting", () => {
+		let opened = 0;
+		let close: ((value?: string, options?: { navigateTo?: string }) => void) | undefined;
+		const list = new SettingsList(
+			[
+				{ id: "first", label: "First", currentValue: "a" },
+				{
+					id: "second",
+					label: "Second",
+					currentValue: "b",
+					submenu: (_value, done) => {
+						opened++;
+						close = done;
+						return { render: () => ["SUBMENU"], invalidate() {} };
+					},
+				},
+			],
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+		list.handleInput("\x1b[B");
+		list.handleInput("\r");
+		assert.strictEqual(opened, 1);
+
+		close?.(undefined, { navigateTo: "missing" });
+
+		assert.strictEqual(opened, 1);
+		assert.match(list.render(80).join("\n"), /> Second/);
 	});
 });

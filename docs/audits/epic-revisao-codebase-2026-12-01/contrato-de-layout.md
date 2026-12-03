@@ -71,16 +71,26 @@ d. Move in coherent batches (one area at a time) with the shared tool, never wit
    prints BROKEN, CHECK and MENTIONS lines: fix BROKEN and CHECK at once; MENTIONS inside your paths you fix,
    the others are ripples. It refuses a map whose target exists or whose source is gone, so a batch is applied
    exactly once. After each batch run the plain type check filtered to your paths until it is clean.
+   It also prints REVIEW lines, one for each relative string literal OUTSIDE import position that it rewrote or
+   kept in a moved file, and for each `".."` path segment it left alone. The tool cannot tell a path relative to
+   the file (`join(import.meta.dirname, "../fixtures")`) from test data or a path check
+   (`rel.startsWith("../")`), and a damaged literal leaves the tests green, so the before/after comparison does
+   not show it: read EVERY REVIEW line of every batch and put back each literal that is data or a path check.
 e. Finish: plain tsc prints nothing for your package; `node scripts/check-ts-relative-imports.mjs` passes;
    `node_modules/.bin/biome check --write <package>` is clean; the package tests show the same pass count as the
    baseline; the structure command prints no `over-7-code-files` line for your package (over-800-lines lines
-   remain and are expected).
+   remain and are expected);
+   `python3 ~/.local/state/nycode-epic/bin/audit-path-literal-rewrites.py --all --prefix <each directory you moved files into>`
+   was run and each `CHANGED bare` line read (restore a literal that is data or a path check; keep a path
+   relative to the file whose target exists).
 
 REPORT (pt-BR, at the path of your brief; write the plan early, keep it current)
 - Árvore alvo, with one line per directory saying its responsibility.
 - Mapa de movimentos e renomeações: old -> new (complete, machine-readable: one per line).
 - Estrutura: over-7 findings before and after; list of files still over 800 lines (input for phase 2).
 - Testes: baseline and final pass counts.
+- Literais fora de posição de import: the summary line of the audit command, each literal restored (file:line,
+  before, after) and each `CHANGED bare` literal kept with the reason.
 - Ripples fora do escopo.
 - Partição proposta para a fase 2: groups of directories (source plus its tests) of at most about 10,000 lines
   each, disjoint, each with its line count and the over-800 files it contains.

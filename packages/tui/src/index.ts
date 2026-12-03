@@ -160,7 +160,7 @@ export {
 } from "./layout/v-stack.ts";
 export { Input } from "./line-editing/input.ts";
 // LaTeX rendering
-export { type RenderLatexOptions, renderLatex } from "./markdown/latex.ts";
+export { type RenderLatexOptions, renderLatex } from "./markdown/latex/render-latex.ts";
 export { type DefaultTextStyle, Markdown, type MarkdownOptions, type MarkdownTheme } from "./markdown/markdown.ts";
 // Native platform integration
 export { getNativeClipboard, type NativeClipboard } from "./native-platform.ts";

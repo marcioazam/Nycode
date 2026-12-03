@@ -10,8 +10,8 @@ import { convertToLlm } from "../../../../../src/core/session/messages.ts";
 import { SessionManager } from "../../../../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
-import { createInMemoryModelRegistry, getModelRuntime } from "../../../../model-runtime-test-utils.ts";
-import { createTestResourceLoader } from "../../../../utilities.ts";
+import { createInMemoryModelRegistry, getModelRuntime } from "../../../../session-builders/in-memory-model-registry.ts";
+import { createTestResourceLoader } from "../../../../session-builders/session-builders.ts";
 
 describe("regression #5596: missing configured theme export", () => {
 	const cleanups: Array<() => void> = [];

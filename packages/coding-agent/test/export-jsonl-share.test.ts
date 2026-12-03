@@ -10,7 +10,7 @@ import { defineTool } from "../src/core/extensions/types.ts";
 import { SessionManager } from "../src/core/session/session-manager.ts";
 import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { exportSessionForShare } from "../src/modes/interactive/session-sharing/session-share.ts";
-import { assistantMsg, userMsg } from "./utilities.ts";
+import { assistantMsg, userMsg } from "./session-builders/session-builders.ts";
 
 describe("JSONL share export", () => {
 	const tempDirs: string[] = [];

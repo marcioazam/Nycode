@@ -6,7 +6,7 @@ Example extensions for nycode-coding-agent.
 
 ```bash
 # Load an extension with --extension flag
-nycode --extension examples/extensions/permission-gate.ts
+nycode --extension examples/extensions/safety-gates/permission-gate.ts
 
 # Or copy to extensions directory for auto-discovery
 cp permission-gate.ts ~/.nycode/agent/extensions/

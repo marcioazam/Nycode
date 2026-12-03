@@ -38,6 +38,10 @@ export class Deadline {
 
 	#start(): void {
 		this.#started = Date.now();
-		this.#timer = setTimeout(this.#expired, this.#remaining);
+		this.#timer = setTimeout(() => {
+			// Expired is over: a later pause and resume (a park after the expiry) start no second timer.
+			this.clear();
+			this.#expired();
+		}, this.#remaining);
 	}
 }

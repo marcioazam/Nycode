@@ -1,7 +1,8 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { getCellDimensions, resetCapabilitiesCache, setCellDimensions } from "../../src/image/terminal-image.ts";
-import type { Component, TUI } from "../../src/tui/tui.ts";
+import type { Component } from "../../src/tui/component.ts";
+import type { TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../virtual-terminal.ts";
 

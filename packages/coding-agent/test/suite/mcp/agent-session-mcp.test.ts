@@ -12,7 +12,7 @@ import type { McpExposure, McpServerEntry } from "../../../src/extensions/mcp/co
 import { createMcpExtension, MCP_SERVERS_SECTION } from "../../../src/extensions/mcp/index.ts";
 import { createToolSearchExtension } from "../../../src/extensions/tool-search/index.ts";
 import { TOOL_SEARCH_DESCRIPTION } from "../../../src/extensions/tool-search/tool.ts";
-import { createTestExtensionsResult, createTestResourceLoader } from "../../utilities.ts";
+import { createTestExtensionsResult, createTestResourceLoader } from "../../session-builders/session-builders.ts";
 import {
 	createHarness,
 	createTestUiContext,

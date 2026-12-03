@@ -459,7 +459,7 @@ const [rows, change] = scope.optimistic(() => list() ?? [], (rows, id: string) =
 change(id, store.remove({ id }, ctx)).catch(fail);        // gone at once; back with the error if refused
 ```
 
-`test/examples/63-optimistic-answers.ts` runs this with a stalled terminal client and prints what each redraw showed.
+`test/examples/63-68-answers-files-and-events/63-optimistic-answers.ts` runs this with a stalled terminal client and prints what each redraw showed.
 
 # Plugins {#plugins lede="Move the code into a directory that can be added, edited and removed while the app runs."}
 

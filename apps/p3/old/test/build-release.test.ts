@@ -218,7 +218,7 @@ describe("the build's guards", () => {
 			[[], [`${chord}/node/http/http.ts`], "http/http.ts"],
 			[[], [`${chord}/node/workers/workers.ts`], "workers/workers.ts"],
 			[[], [`${chord}/node/workers/base.ts`], "workers/base.ts"],
-			[[], [`${chord}/node/plugins/build.ts`], "plugins/build.ts"],
+			[[], [`${chord}/node/plugins/scripts/build.ts`], "plugins/scripts/build.ts"],
 		] as const) {
 			assert.throws(
 				() => checkLean(bundle([...imports], [...inputs]), "worker.js"),

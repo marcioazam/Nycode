@@ -44,7 +44,7 @@ import { addDirFlagValue } from "../_shared/seams/add-dir-flag.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
 import { PACKAGE_VERSION } from "../_shared/util/package-version.ts";
 import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
-import { hookFiles, runHookCommand } from "../hooks/index.ts";
+import { hookFiles, runHookCommand } from "../claude-hooks/index.ts";
 import { readActiveStyleName, settingsFiles } from "../output-styles/index.ts";
 import { bridge as sectionBridge } from "../subagent/fleet-ui/section.ts";
 import {

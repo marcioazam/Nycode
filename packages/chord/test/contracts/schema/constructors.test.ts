@@ -121,7 +121,7 @@ describe("the types of a contract's members", () => {
 			symlinkSync(resolve(import.meta.dirname, "../../.."), join(directory, "node_modules", "@nycode", "chord"));
 			writeFileSync(join(directory, "contract.ts"), EVERY_MEMBER_KIND);
 			writeFileSync(join(directory, "tsconfig.json"), JSON.stringify(DECLARATIONS));
-			const tsc = resolve(import.meta.dirname, "../../../../node_modules/typescript/bin/tsc");
+			const tsc = resolve(import.meta.dirname, "../../../../../node_modules/typescript/bin/tsc");
 			const emitted = spawnSync(process.execPath, [tsc, "-p", directory], { encoding: "utf8" });
 			expect([emitted.stdout, emitted.status]).toEqual(["", 0]);
 			const declaration = readFileSync(join(directory, "out", "contract.d.ts"), "utf8");

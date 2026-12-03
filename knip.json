@@ -94,12 +94,12 @@
 				"examples/**/*.ts",
 				// `node --test` of the "test" script
 				"resources/**/*.test.cjs",
-				"test/harness/statusline/*.test.mjs",
+				"test/resources/statusline/*.test.mjs",
 				// shipped programs the agent runs by path
 				"resources/bin/*.mjs",
 				"resources/statusline/*.mjs",
 				// root script "test:mcp-conformance" and the client it spawns
-				"test/mcp-conformance/{run,client}.ts"
+				"test/extensions/mcp/conformance/{run,client}.ts"
 			],
 			"project": ["{src,test,examples,scripts,resources}/**/*.{ts,js,mjs,cjs}", "*.ts"],
 			"ignoreDependencies": [

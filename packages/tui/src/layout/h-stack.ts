@@ -1,5 +1,5 @@
 import { visibleWidth } from "../ansi-text/ansi-text.ts";
-import { compositeTuiLine } from "../tui/tui.ts";
+import { compositeTuiLine } from "../tui/overlay/overlay-compositing.ts";
 import { allocateStackSizes, Stack, type StackChild, type StackOptions, visibleStackEntries } from "./stack.ts";
 
 export class HStack extends Stack {

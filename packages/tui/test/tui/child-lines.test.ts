@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { type Component, renderChildLines } from "../../src/tui/tui.ts";
+import type { Component } from "../../src/tui/component.ts";
+import { renderChildLines } from "../../src/tui/container.ts";
 
 /** A child whose next render returns a fresh array with the given lines. */
 function child(lines: string[]): Component & { lines: string[] } {

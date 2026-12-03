@@ -244,7 +244,7 @@ packages/chord/src/node/tui/launcher.ts   + transport (decision 3; a Chord chang
 - `tuiSurface(server, { kind, plugins, entry, conditions?, tsconfig? })` (`packages/chord/src/node/surfaces/tui.ts`):
   `facet`, `step(name)`, `build()`, `built`; `TuiStart`; `TUI_PREFIX` `/_chord/tui/`.
 - `TuiScripts` (`packages/chord/src/surfaces/plugin-scripts/scripts.ts`), `defineRegistry` (`src/registries/registry.ts`),
-  `defineMessages` (`src/surfaces/messages.ts`), all through `@nycode/p3/v1`'s re-export of Chord's root.
+  `defineMessages` (`src/surfaces/languages/messages.ts`), all through `@nycode/p3/v1`'s re-export of Chord's root.
 - `SessionsList`, `Sessions`, `SessionRow`, `CODING` (`plugins/sessions/contract.ts`), owner variant only.
 - `ask`, `proven` (`src/ask.ts`), `holder` (`src/kit/running.ts`), `IDENTITY_PATH` (`src/kit/identity.ts`).
 

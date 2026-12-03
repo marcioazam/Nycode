@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type CompactionEntry, SessionManager } from "../../../../../src/core/session/session-manager.ts";
-import { userMsg } from "../../../../utilities.ts";
+import { userMsg } from "../../../../session-builders/session-builders.ts";
 
 describe("regression #8989", () => {
 	it("preserves compaction context when a fork removes the boundary label", () => {

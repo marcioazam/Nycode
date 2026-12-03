@@ -909,7 +909,7 @@ function matchesAnyPattern(filePath: string, patterns: string[], baseDir: string
 }
 
 function normalizeExactPattern(pattern: string): string {
-	const normalized = pattern.startsWith("../") || pattern.startsWith(".\\") ? pattern.slice(2) : pattern;
+	const normalized = pattern.startsWith("./") || pattern.startsWith(".\\") ? pattern.slice(2) : pattern;
 	return toPosixPath(normalizePath(normalized));
 }
 

@@ -27,8 +27,9 @@ export class CancellableLoader extends Loader {
 	}
 
 	handleInput(data: string): void {
-		const kb = getKeybindings();
-		if (kb.matches(data, "tui.select.cancel")) {
+		// AbortSignal is one-shot: a later Escape must not run the host's cancel handler again.
+		if (this.aborted) return;
+		if (getKeybindings().matches(data, "tui.select.cancel")) {
 			this.abortController.abort();
 			this.onAbort?.();
 		}

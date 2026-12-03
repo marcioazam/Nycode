@@ -1,7 +1,7 @@
 /**
  * DOOM Overlay Demo - Play DOOM as an overlay
  *
- * Usage: nycode --extension ./examples/extensions/doom-overlay
+ * Usage: nycode --extension ./examples/extensions/overlays/doom-overlay
  *
  * Commands:
  *   /doom-overlay - Play DOOM in an overlay (Q to pause/exit)

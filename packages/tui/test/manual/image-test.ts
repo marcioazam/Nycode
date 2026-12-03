@@ -1,10 +1,11 @@
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
 import { Spacer } from "../../src/components/spacer.ts";
 import { Text } from "../../src/components/text.ts";
 import { Image } from "../../src/image/image.ts";
 import { getCapabilities, getImageDimensions } from "../../src/image/terminal-image.ts";
+import { matchesKey } from "../../src/keyboard/keys.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
-import type { TUI } from "../../src/tui/tui.ts";
+import type { Component, TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 
 const testImagePath = process.argv[2] || "/tmp/test-image.png";
@@ -44,14 +45,17 @@ if (dims) {
 tui.addChild(new Spacer(1));
 tui.addChild(new Text("Press Ctrl+C to exit", 1, 0));
 
-const editor = {
+const exitOnCtrlC: Component = {
+	render: () => [],
+	invalidate() {},
 	handleInput(data: string) {
-		if (data.charCodeAt(0) === 3) {
+		// Raw byte 3 or the Kitty keyboard protocol form.
+		if (matchesKey(data, "ctrl+c")) {
 			tui.stop();
 			process.exit(0);
 		}
 	},
 };
 
-tui.setFocus(editor as any);
+tui.setFocus(exitOnCtrlC);
 tui.start();

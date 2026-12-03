@@ -29,7 +29,8 @@ pub type Groups = Arc<Mutex<HashSet<u32>>>;
 pub enum Message {
     Data(usize, Vec<u8>),
     Eof(usize),
-    Exit(ExitStatus),
+    /// The exit, and the reaped child: on Windows its open handle keeps its pid from naming another process.
+    Exit(ExitStatus, Child),
     WaitFailed(String),
     /// Abort: the command settles as `aborted`.
     Cancel,
@@ -226,7 +227,10 @@ pub fn spawn(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     sys::configure(&mut command, args, launch.env, launch.inherit_env);
-    let child = command.spawn()?;
+    let child = {
+        let _spawning = sys::SPAWNING.read();
+        command.spawn()?
+    };
     sys::after_spawn(&child);
     Ok(child)
 }
@@ -264,7 +268,7 @@ pub fn start_waiter(
             }
         };
         let _ = sender.send(match status {
-            Ok(status) => Message::Exit(status),
+            Ok(status) => Message::Exit(status, child),
             Err(error) => Message::WaitFailed(error.to_string()),
         });
     });
@@ -305,10 +309,10 @@ pub fn running<T>(
     let target = json["target"]
         .as_u64()
         .ok_or_else(|| Failure::new("EINVAL", "missing field target"))?;
-    requests
-        .lock()
-        .unwrap()
-        .get(&(target as u32))
+    let requests = requests.lock().unwrap();
+    u32::try_from(target)
+        .ok()
+        .and_then(|target| requests.get(&target))
         .cloned()
         .ok_or_else(|| Failure::new("EBADF", format!("no running {what} with this id")))
 }
@@ -416,9 +420,6 @@ pub fn run(
         let _ = child.wait();
         return Err(Failure::new("spawn_error", error.to_string()));
     }
-    if let (Some(command), Some(mut stdin)) = (stdin_command, child.stdin.take()) {
-        let _ = stdin.write_all(command.as_bytes());
-    }
     let pid = child.id();
     groups.lock().unwrap().insert(pid);
     let deadline = request.timeout.map(|timeout| Instant::now() + timeout);
@@ -464,6 +465,17 @@ pub fn run(
     ) {
         return Err(abandon(child, error));
     }
+    if let (Some(command), Some(mut stdin)) = (stdin_command, child.stdin.take()) {
+        // After the readers, on a thread of its own: a command larger than the pipe waits for the shell to read it,
+        // and the shell may first wait for its own output to be read.
+        let stop = stop.clone();
+        let started = thread::Builder::new().spawn(move || {
+            sys::write_pipe(&mut stdin, command.as_bytes(), &stop);
+        });
+        if let Err(error) = started {
+            return Err(abandon(child, error));
+        }
+    }
     if let Err((child, error)) = start_waiter(child, None, sender.clone()) {
         return Err(abandon(child, error));
     }
@@ -502,6 +514,8 @@ pub fn run(
     };
     let mut ended = [false, false];
     let mut status: Option<Result<ExitStatus, String>> = None;
+    // Held until the command is out of `groups`, so a kill until then cannot reach a reused pid on Windows.
+    let mut _reaped: Option<Child> = None;
     let mut idle_until: Option<Instant> = None;
     let mut timed_out = false;
     let mut aborted = false;
@@ -571,8 +585,9 @@ pub fn run(
                 }
             }
             Ok(Message::Eof(stream)) => ended[stream] = true,
-            Ok(Message::Exit(exit)) => {
+            Ok(Message::Exit(exit, child)) => {
                 status = Some(Ok(exit));
+                _reaped = Some(child);
                 idle_until = Some(Instant::now() + EXIT_STDIO_GRACE);
             }
             Ok(Message::WaitFailed(error)) => {
@@ -643,6 +658,17 @@ mod tests {
             json.extend(fields.clone());
         }
         ExecRequest::from_json(&json)
+    }
+
+    // Request ids are 32 bits: a larger target names no request, not the one its low bits name.
+    #[test]
+    fn finds_no_request_for_a_target_beyond_request_ids() {
+        let requests = Mutex::new(HashMap::from([(5u32, Arc::new(()))]));
+        let found = running(&requests, &json!({ "target": (1u64 << 32) + 5 }), "process");
+        assert_eq!(
+            found.err().map(|failure| failure.code).as_deref(),
+            Some("EBADF")
+        );
     }
 
     #[test]

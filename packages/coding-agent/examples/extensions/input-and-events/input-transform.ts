@@ -2,7 +2,7 @@
  * Input Transform Example - demonstrates the `input` event for intercepting user input.
  *
  * Start nycode with this extension:
- *   nycode -e ./examples/extensions/input-transform.ts
+ *   nycode -e ./examples/extensions/input-and-events/input-transform.ts
  *
  * Then type these inside nycode:
  *   ?quick What is TypeScript?  → "Respond briefly: What is TypeScript?"

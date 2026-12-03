@@ -4,7 +4,7 @@
  * The watch is a run of the shared run registry: the Run section shows it and task_stop stops it. It ends at its
  * deadline (5 min default, 30 max), on task_stop, on flood, or when the session ends, with one notice.
  *
- * The guard and Bash-matched hooks judge its command as Bash (hooks/claude-tools.ts claudePreCall). Without a UI no
+ * The guard and Bash-matched hooks judge its command as Bash (claude-hooks/claude-tools.ts claudePreCall). Without a UI no
  * later turn could take an event, so the tool refuses; it is dropped from a session whose tools leave bash out.
  * Deviation: Claude's `ws` source is not offered (a polling command covers it).
  */

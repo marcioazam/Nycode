@@ -1,5 +1,5 @@
 /** Mensagens de hook (`claude-stop-hook`, `claude-async-hook` do nycode) no ritmo das tools:
- * `estado ⚑ hook   alvo · quando                 HH:MM` e, embaixo da hora, `ctrl+o abre` (clique também abre e fecha), com o fundo do estado (ui-visual/icons.ts).
+ * `estado ⚑ hook   alvo · quando                 HH:MM` e, embaixo da hora, `ctrl+o abre` (clique também abre e fecha), com o fundo do estado (transcript-rendering/icons.ts).
  * ▲ = o hook pede ação ao agente, ✕ = o hook falhou, ✓ = só executou. Só muda a exibição: o texto enviado ao modelo é o mesmo.
  * Desenho: docs/designs/onda7-tokens/exemplos/sinais-variantes.html#hook. */
 
@@ -17,7 +17,7 @@ type Theme = Parameters<typeof estadoBg>[1] & { bold?: (s: string) => string };
 type Resumo = { alvo: string; quando: string; detalhe: string[]; previa?: string };
 // completion-gate (extensions/completion-gate.ts) no mesmo visual, com rótulo `gate` (variante A).
 // subagent-background (aviso de subagente em segundo plano do nycode) no mesmo visual, com rótulo `subagente` e ícone ⇄.
-// run-finished (aviso do `run start … await` do nycode) no padrão do run em ui-visual/tools.ts (variante B).
+// run-finished (aviso do `run start … await` do nycode) no padrão do run em transcript-rendering/tools.ts (variante B).
 const TIPOS = [
 	"claude-stop-hook",
 	"claude-async-hook",

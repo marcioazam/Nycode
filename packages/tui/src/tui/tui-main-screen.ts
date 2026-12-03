@@ -3,10 +3,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { truncateToWidth, visibleWidth } from "../ansi-text/ansi-text.ts";
 import { deleteKittyImage, isImageLine } from "../image/terminal-image.ts";
-import { type TUI, TuiBase, type TuiStopOptions } from "./tui.ts";
-
-/** OSC 133 prompt markers at the start of a rendered line. Fullscreen uses them for prompt navigation. */
-const OSC133_ZONE_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
+import { OSC133_ZONE_PREFIX } from "./component.ts";
+import type { TUI, TuiStopOptions } from "./tui.ts";
+import { TuiBase } from "./tui-base.ts";
 
 const KITTY_SEQUENCE_PREFIX = "\x1b_G";
 const MAX_RENDER_WRITE_CHARS = 1024 * 1024;
@@ -132,6 +131,8 @@ export class TuiMainScreen extends TuiBase implements TUI {
 	private previousHeight = 0;
 	// The first line wider than the terminal was dumped and reported; later ones are only cut.
 	private renderOverflowLogged = false;
+	// Created on the first crash dump without a log directory: private (0700) and unpredictable, unlike a fixed tmp file.
+	private privateCrashLogDirectory: string | undefined;
 	private cursorRow = 0;
 	private hardwareCursorRow = 0;
 	private maxLinesRendered = 0;
@@ -221,7 +222,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 		let expandedLastChanged = lastChanged;
 		const expandForLines = (lines: string[]): void => {
 			for (let i = 0; i < lines.length; i++) {
-				if (extractKittyImageIds(lines[i]).length === 0) continue;
+				if (extractKittyImageIds(lines[i]!).length === 0) continue;
 				const blockEnd = i + this.getKittyImageReservedRows(lines, i) - 1;
 				if (i <= expandedLastChanged && blockEnd >= expandedFirstChanged) {
 					expandedFirstChanged = Math.min(expandedFirstChanged, i);
@@ -291,7 +292,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			}
 			for (let i = 0; i < newLines.length; i++) {
 				if (i > 0) output.append("\r\n");
-				const line = newLines[i];
+				const line = newLines[i]!;
 				const isImage = isImageLine(line);
 				const imageReservedRows = isImage ? this.getKittyImageReservedRows(newLines, i) : 1;
 				if (imageReservedRows > 1 && imageReservedRows <= height) {
@@ -304,7 +305,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 					i += imageReservedRows - 1;
 					continue;
 				}
-				output.append(line);
+				output.append(this.fitRenderedLine(newLines, i, width));
 			}
 			output.append("\x1b[?2026l"); // End synchronized output
 			output.flush();
@@ -496,7 +497,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 		const renderEnd = Math.min(lastChanged, newLines.length - 1);
 		for (let i = firstChanged; i <= renderEnd; i++) {
 			if (i > firstChanged) output.append("\r\n");
-			const line = newLines[i];
+			const line = newLines[i]!;
 			const isImage = isImageLine(line);
 			const imageReservedRows = isImage ? this.getKittyImageReservedRows(newLines, i, renderEnd) : 1;
 			if (imageReservedRows > 1) {
@@ -521,49 +522,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			}
 
 			output.append("\x1b[2K"); // Clear current line
-			if (!isImage && visibleWidth(line) > width) {
-				// Strict (tests, NYCODE_TUI_STRICT=1) fails loud to catch the component; otherwise one buggy
-				// component must not end the session: cut the line and dump only the first overflowing frame.
-				const strict = process.env.NYCODE_TUI_STRICT === "1";
-				const crashLogPath = path.join(this.logDirectory ?? os.tmpdir(), "nycode-tui-crash.log");
-				if (!strict && this.renderOverflowLogged) {
-					output.append(truncateToWidth(line, width));
-					continue;
-				}
-				const crashData = [
-					`${strict ? "Crash" : "Render overflow"} at ${new Date().toISOString()}`,
-					`Terminal width: ${width}`,
-					`Line ${i} visible width: ${visibleWidth(line)}`,
-					"",
-					"=== All rendered lines ===",
-					...newLines.map((l, idx) => `[${idx}] (w=${visibleWidth(l)}) ${l}`),
-					"",
-				].join("\n");
-				fs.mkdirSync(path.dirname(crashLogPath), { recursive: true });
-				fs.writeFileSync(crashLogPath, crashData);
-				if (!strict) {
-					this.renderOverflowLogged = true;
-					// After the frame: the handler may render (a warning) and must not re-enter this one.
-					const report = this.onRenderOverflow;
-					if (report) queueMicrotask(() => report(crashLogPath));
-					output.append(truncateToWidth(line, width));
-					continue;
-				}
-
-				// Clean up terminal state before throwing
-				this.stop();
-
-				const errorMsg = [
-					`Rendered line ${i} exceeds terminal width (${visibleWidth(line)} > ${width}).`,
-					"",
-					"This is likely caused by a custom TUI component not truncating its output.",
-					"Use visibleWidth() to measure and truncateToWidth() to truncate lines.",
-					"",
-					`Debug log written to: ${crashLogPath}`,
-				].join("\n");
-				throw new Error(errorMsg);
-			}
-			output.append(line);
+			output.append(this.fitRenderedLine(newLines, i, width));
 		}
 
 		// Track where cursor ended up after rendering
@@ -587,10 +546,13 @@ export class TuiMainScreen extends TuiBase implements TUI {
 
 		output.append("\x1b[?2026l"); // End synchronized output
 
-		if (process.env.NYCODE_TUI_DEBUG === "1") {
-			const debugDir = "/tmp/tui";
-			fs.mkdirSync(debugDir, { recursive: true });
-			const debugPath = path.join(debugDir, `render-${Date.now()}-${Math.random().toString(36).slice(2)}.log`);
+		// The dump holds transcript text, so it is written only to the configured log directory.
+		if (process.env.NYCODE_TUI_DEBUG === "1" && this.logDirectory !== undefined) {
+			fs.mkdirSync(this.logDirectory, { recursive: true });
+			const debugPath = path.join(
+				this.logDirectory,
+				`render-${Date.now()}-${Math.random().toString(36).slice(2)}.log`,
+			);
 			const debugData = [
 				`firstChanged: ${firstChanged}`,
 				`viewportTop: ${viewportTop}`,
@@ -637,6 +599,61 @@ export class TuiMainScreen extends TuiBase implements TUI {
 	}
 
 	/**
+	 * Fit one rendered line to the terminal width, in full and differential renders alike. Strict mode (tests,
+	 * NYCODE_TUI_STRICT=1) stops the TUI and throws to catch the component; otherwise one buggy component must not end
+	 * the session: the line is cut, and only the first overflowing frame is dumped and reported.
+	 */
+	private fitRenderedLine(lines: readonly string[], index: number, width: number): string {
+		const line = lines[index] ?? "";
+		if (isImageLine(line)) return line;
+		const lineWidth = visibleWidth(line);
+		if (lineWidth <= width) return line;
+		const strict = process.env.NYCODE_TUI_STRICT === "1";
+		if (!strict && this.renderOverflowLogged) return truncateToWidth(line, width);
+
+		const crashLogPath = path.join(this.crashLogDirectory(), "nycode-tui-crash.log");
+		const crashData = [
+			`${strict ? "Crash" : "Render overflow"} at ${new Date().toISOString()}`,
+			`Terminal width: ${width}`,
+			`Line ${index} visible width: ${lineWidth}`,
+			"",
+			"=== All rendered lines ===",
+			...lines.map((l, idx) => `[${idx}] (w=${visibleWidth(l)}) ${l}`),
+			"",
+		].join("\n");
+		fs.writeFileSync(crashLogPath, crashData, { mode: 0o600 });
+		if (!strict) {
+			this.renderOverflowLogged = true;
+			// After the frame: the handler may render (a warning) and must not re-enter this one.
+			const report = this.onRenderOverflow;
+			if (report) queueMicrotask(() => report(crashLogPath));
+			return truncateToWidth(line, width);
+		}
+
+		// Clean up terminal state before throwing
+		this.stop();
+		throw new Error(
+			[
+				`Rendered line ${index} exceeds terminal width (${lineWidth} > ${width}).`,
+				"",
+				"This is likely caused by a custom TUI component not truncating its output.",
+				"Use visibleWidth() to measure and truncateToWidth() to truncate lines.",
+				"",
+				`Debug log written to: ${crashLogPath}`,
+			].join("\n"),
+		);
+	}
+
+	private crashLogDirectory(): string {
+		if (this.logDirectory === undefined) {
+			this.privateCrashLogDirectory ??= fs.mkdtempSync(path.join(os.tmpdir(), "nycode-tui-"));
+			return this.privateCrashLogDirectory;
+		}
+		fs.mkdirSync(this.logDirectory, { recursive: true });
+		return this.logDirectory;
+	}
+
+	/**
 	 * Position the hardware cursor for IME candidate window.
 	 * @param cursorPos The cursor position extracted from rendered output, or null
 	 * @param totalLines Total number of rendered lines
@@ -661,10 +678,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 		}
 		// Move to absolute column (1-indexed)
 		buffer += `\x1b[${targetCol + 1}G`;
-
-		if (buffer) {
-			this.terminal.write(buffer);
-		}
+		this.terminal.write(buffer);
 
 		this.hardwareCursorRow = targetRow;
 		if (this.getShowHardwareCursor()) {

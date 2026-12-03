@@ -12,8 +12,8 @@ import {
 import { StdinBuffer } from "../../src/terminal/stdin-buffer.ts";
 
 class TestTerminal implements Terminal {
-	private inputHandler?: (data: string) => void;
-	private resizeHandler?: () => void;
+	private inputHandler: ((data: string) => void) | undefined;
+	private resizeHandler: (() => void) | undefined;
 	private readonly columnCount: number;
 	private readonly rowCount: number;
 	readonly writes: string[] = [];

@@ -42,9 +42,12 @@ function checkField(name: string, value: string): void {
 	}
 }
 
-/** A path for an `ssh` option that expands `%` tokens: quoted, with `%` literal. */
+/**
+ * A path for an `ssh` option that expands `%` tokens: quoted, with `%` literal. `${` is refused: OpenSSH expands
+ * `${VAR}` there, even quoted, and has no escape for it.
+ */
 function configPath(name: string, path: string): string {
-	if (path === "" || /["\x00-\x1f\x7f]/.test(path)) throw new Error(`Invalid ${name}: ${JSON.stringify(path)}`);
+	if (path === "" || /["\x00-\x1f\x7f]|\$\{/.test(path)) throw new Error(`Invalid ${name}: ${JSON.stringify(path)}`);
 	return `"${path.replaceAll("%", "%%")}"`;
 }
 

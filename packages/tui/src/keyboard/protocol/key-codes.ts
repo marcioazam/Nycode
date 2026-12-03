@@ -1,6 +1,6 @@
 /** Codepoints, modifier bits and symbol tables shared by the Kitty, modifyOtherKeys and legacy key decoders. */
 
-export const SYMBOL_KEYS = new Set([
+const SYMBOL_KEY_LIST = [
 	"`",
 	"-",
 	"=",
@@ -32,7 +32,11 @@ export const SYMBOL_KEYS = new Set([
 	"<",
 	">",
 	"?",
-]);
+] as const;
+
+export type SymbolKey = (typeof SYMBOL_KEY_LIST)[number];
+
+export const SYMBOL_KEYS: ReadonlySet<string> = new Set(SYMBOL_KEY_LIST);
 
 export const SHIFTED_SYMBOL_KEYS = new Set("~!@#$%^&*()_+|{}:<>?");
 

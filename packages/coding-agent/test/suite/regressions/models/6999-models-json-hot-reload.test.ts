@@ -8,7 +8,7 @@ import { KeybindingsManager } from "../../../../src/core/keybindings/keybindings
 import { ModelSelectorComponent } from "../../../../src/modes/interactive/components/model-selectors/model-selector.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../src/text/ansi.ts";
-import { createModelRegistry, getModelRuntime } from "../../../model-runtime-test-utils.ts";
+import { createModelRegistry, getModelRuntime } from "../../../session-builders/in-memory-model-registry.ts";
 
 function observeRefreshRender(): { tui: TUI; renderedAfterRefresh: Promise<void> } {
 	let renderCount = 0;

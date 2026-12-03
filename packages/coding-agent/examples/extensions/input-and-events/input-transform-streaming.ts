@@ -9,7 +9,7 @@
  * exec call is skipped so the correction reaches the model without delay.
  *
  * Start nycode with this extension:
- *   nycode -e ./examples/extensions/input-transform-streaming.ts
+ *   nycode -e ./examples/extensions/input-and-events/input-transform-streaming.ts
  */
 import type { ExtensionAPI } from "@nycode/coding-agent";
 

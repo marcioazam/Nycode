@@ -11,7 +11,7 @@ import {
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { streamSimple as streamSimpleOpenAICodexResponses } from "../../../ai/src/api/openai-codex/openai-codex-responses.ts";
-import { resolveApiKey } from "../../../ai/test/oauth.ts";
+import { resolveApiKey } from "../../../ai/test/live-credentials/auth-json.ts";
 import { context } from "../support/session-support.ts";
 
 const codexToken = await resolveApiKey("openai-codex");

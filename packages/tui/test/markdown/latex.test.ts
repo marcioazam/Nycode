@@ -507,9 +507,24 @@ R\left(\frac{\pi}{4}\right)
 	});
 
 	it("drops spaces around a script operator without scanning a long space run twice", () => {
-		const started = Date.now();
-		assert.strictEqual(renderLatex(`x^{${" ".repeat(100_000)}2}`), "x²");
-		assert.ok(Date.now() - started < 1000);
+		// Counts the scan primitive (`charAt`) instead of time: a rescan per space would double the count of a run twice as long twice over.
+		const charAt = String.prototype.charAt;
+		const scans = (spaces: number): number => {
+			let calls = 0;
+			String.prototype.charAt = function (this: string, index: number): string {
+				calls++;
+				return charAt.call(this, index);
+			};
+			try {
+				assert.strictEqual(renderLatex(`x^{${" ".repeat(spaces)}2}`), "x²");
+			} finally {
+				String.prototype.charAt = charAt;
+			}
+			return calls;
+		};
+		const small = scans(50_000);
+		const large = scans(100_000);
+		assert.ok(small > 0 && large <= 2.5 * small, `${small} scans for 50000 spaces, ${large} for 100000`);
 	});
 
 	it("returns undefined for malformed groups and environments", () => {

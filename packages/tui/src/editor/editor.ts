@@ -44,6 +44,12 @@ function createScrollBorder(direction: "↑" | "↓", hiddenLineCount: number, w
 	return sliceByColumn(indicator, 0, indicatorWidth, true) + ellipsis;
 }
 
+/** Text a key event types (a decoded CSI-u or modifyOtherKeys key, else the chunk); undefined if it holds a control. */
+function typedText(data: string): string | undefined {
+	const text = decodePrintableKey(data) ?? data;
+	return text && !CONTROL_CHARACTER_REGEX.test(text) ? text : undefined;
+}
+
 /** Horizontal padding: a whole number >= 0, 0 when not finite. */
 function clampPaddingX(padding: number): number {
 	return Number.isFinite(padding) ? Math.max(0, Math.floor(padding)) : 0;
@@ -304,7 +310,7 @@ export class Editor extends EditorTextEdits implements Component, Focusable {
 				return;
 			}
 
-			const printable = decodePrintableKey(data) ?? (data.charCodeAt(0) >= 32 ? data : undefined);
+			const printable = typedText(data);
 			if (printable !== undefined) {
 				// Printable character - perform the jump
 				const direction = this.jumpMode;
@@ -556,9 +562,9 @@ export class Editor extends EditorTextEdits implements Component, Focusable {
 			return;
 		}
 
-		const printable = decodePrintableKey(data) ?? (data.charCodeAt(0) >= 32 ? data : undefined);
 		// Like Input, drop chunks with control bytes (e.g. a paste tail after a spoofed end marker): render emits text raw.
-		if (printable !== undefined && !CONTROL_CHARACTER_REGEX.test(printable)) this.insertCharacter(printable);
+		const printable = typedText(data);
+		if (printable !== undefined) this.insertCharacter(printable);
 	}
 
 	setText(text: string): void {

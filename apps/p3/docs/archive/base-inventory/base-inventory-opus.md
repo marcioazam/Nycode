@@ -26,7 +26,7 @@ Two facts shape almost every answer below:
    design §23 Workers). So a plugin can observe or act inside any session without the session selecting it. This is
    what makes stats, search, memory capture and chat bridges plugins without a central event bus.
 2. **Durable runs only the hooks and wraps of extensions a conversation selects; there is no registry-wide hook or
-   wrapper** (`packages/durable/docs/spec.md:6523`, `harness/agent.ts:217`). A policy that must hold whatever a
+   wrapper** (`packages/durable/docs/spec.md:6523`, `harness/documents/agent.ts:217`). A policy that must hold whatever a
    session selects (Discord lock-down, budgets, approvals, redaction) therefore needs p3 to add "always-on" chains,
    filters and wraps itself. This is the single most important base gap for the owner's "restrictions are plugins".
 
@@ -36,26 +36,26 @@ Two facts shape almost every answer below:
 
 | ID | Piece | Where |
 | --- | --- | --- |
-| X-OBJ | objects, documents, tables, live queries, derives, routines (`self.on`, `self.onLive` + `sleep`), jobs (persisted, `rerun`/`abandon`) | `packages/chord/docs/design.md` §5-§15; `src/jobs/`, `src/store/live-query.ts` |
+| X-OBJ | objects, documents, tables, live queries, derives, routines (`self.on`, `self.onLive` + `sleep`), jobs (persisted, `rerun`/`abandon`) | `packages/chord/docs/design.md` §5-§15; `src/jobs/`, `src/store/queries/live-query.ts` |
 | X-REG | registries, one contribution per contributor, writable contributions, `compose` | design §17; `src/registries/registry.ts` |
 | X-HTTP | `Http` registry: routes (`public`, `page`, `crossSite`), wraps by phase, `sockets`, `relays`, `hosts`, `framers`, `csp`; `bytes` responses with ranges | `src/node/http/router.ts:138`, design §23 HTTP |
-| X-AUTH | `Authenticators` registry (first principal wins) | `src/node/http/authenticate.ts:21` |
+| X-AUTH | `Authenticators` registry (first principal wins) | `src/node/http/request/authenticate.ts:21` |
 | X-SIGNIN | kit `Sessions` (issue/verify/revoke tokens), owner link, owner token file, device pairing, invites, ephemeral login, `defineUsers` | `src/node/app/sessions.ts`, `pairing.ts`, `invite.ts`, `ephemeral.ts`, `users.ts` |
-| X-FILES | `Files` per host: spaces, paths, versions, blobs, live folders (`FilesFolder`), chunked uploads, `copyFiles` | `src/node/app/files.ts`, `uploads.ts`, `files-copy.ts` |
+| X-FILES | `Files` per host: spaces, paths, versions, blobs, live folders (`FilesFolder`), chunked uploads, `copyFiles` | `src/node/app/files/files.ts`, `uploads.ts`, `files-copy.ts` |
 | X-EXPORT | `exportData` / `importData` per host address (store archive plus files) | `src/node/app/app.ts:267-272` |
-| X-SYNC | store outbox and the sync client (upload batches, pull, snapshots, restore from archive) | `src/store/outbox.ts`, `src/sync/client.ts` |
-| X-PLUGINS | plugin roots (app + user), install from git/npm, `applyChanges`, `plugins.state` | `src/node/plugins/install.ts`, `src/node/app/app.ts` (app-level only: no object a plugin can call) |
+| X-SYNC | store outbox and the sync client (upload batches, pull, snapshots, restore from archive) | `src/store/commits/outbox.ts`, `src/sync/client.ts` |
+| X-PLUGINS | plugin roots (app + user), install from git/npm, `applyChanges`, `plugins.state` | `src/node/plugins/sources/install.ts`, `src/node/app/app.ts` (app-level only: no object a plugin can call) |
 | X-WORKERS | a worker starts when something holds an object at its address; idle stop; `workers.state` | `src/node/workers/workers.ts`, design §23 Workers (state is app-level only) |
 | X-PRESENCE | `host.references(Type)` (who looks), `host.activity` | design §19, §3 |
 | X-SURF | page host with `useHold`/`useWatch`/`useRegistry`/`usePageState`; terminal launcher + sandbox + scope (`hold`, `watch`, `optimistic`) | `src/react/`, `src/node/tui/`, `src/tui/`, design §23 Web and TUI |
-| X-I18N | `Themes`, `Translations`, `LocaleChoice` | `src/surfaces/themes.ts`, `src/surfaces/translations.ts` |
+| X-I18N | `Themes`, `Translations`, `LocaleChoice` | `src/surfaces/themes/themes.ts`, `src/surfaces/languages/translations.ts` |
 | X-TEL | telemetry spans and their store | `src/telemetry.ts`, `src/telemetry-sqlite/` |
 | X-REVOKE | per-principal variants, `host.revoke` | design §4, §5 |
 | D-HOOKS | Durable chain hooks: `beforeRequest`, `beforeProviderRequest`, `afterResponse`, `onYield`, `afterTools`, `afterRun` (+ `RunEndTask`), `beforeTool`, `afterTool`, `beforeCompact`; `HookApi.memo` | `packages/durable/src/harness/types.ts` (GenerationHooks, ToolHooks, CompactionHooks); selected extensions only |
 | D-WRAP | `wrapTool`, `wrapSection` | `harness/types.ts` `Wrap`; selected extensions only |
 | D-TASKS | tasks: `sleepUntil`, waits on tasks, background, ownership, `abortTask`, restart limit | `src/types.ts:340-362`, `harness/types.ts` |
 | D-WAKE | `Harness.wake(): { active, at? }`, `onWake` | `harness/types.ts` `Wake`, `HarnessOptions.onWake` |
-| D-OBS | `observeConversation`, `observeTaskGraph`, `observeDoc`, `observeCommits`; `ConversationView`; `nycode.usage` per conversation, `Harness.usage()` | `harness/types.ts`, `src/types.ts:1101-1130`, `harness/usage.ts` |
+| D-OBS | `observeConversation`, `observeTaskGraph`, `observeDoc`, `observeCommits`; `ConversationView`; `nycode.usage` per conversation, `Harness.usage()` | `harness/types.ts`, `src/types.ts:1101-1130`, `harness/documents/usage.ts` |
 | D-CONV | `createConversation({ ownership })`, `fork(at)`, `submit` (`input` with `entry: { kind, data }`, `whenBusy`, `whenIdle: "reject"`; `write`; `continue`), `reset(handoff)`, `compact`, `abort`, `context({ at })`, `inspect()` | `harness/types.ts` |
 | D-AGENT | per-conversation `AgentState`: `extensions`, `tools`, `modelTools`, `instructions`, `cwd`, `maxTurns`, `compaction` | `harness/types.ts` |
 | D-TOOL | `ToolRegistration`: `callers`, `deferred`, `replay`, `structuredOutputSchema`, `executeTool` (nested), `control` (`terminate`, `handoff`, `addTools`), images in results | `harness/types.ts` |

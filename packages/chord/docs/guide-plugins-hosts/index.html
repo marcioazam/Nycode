@@ -452,7 +452,7 @@ call added settles. <code>add</code> returns the call; a rejection is the caller
 
 <span class="tk-k">const</span> [rows, change] = scope.<span class="tk-f">optimistic</span>(() =&gt; <span class="tk-f">list</span>() ?? [], (rows, id: string) =&gt; rows.<span class="tk-f">filter</span>((row) =&gt; row.id !== id));
 <span class="tk-f">change</span>(id, store.<span class="tk-f">remove</span>({ id }, ctx)).<span class="tk-f">catch</span>(fail);        <span class="tk-c">// gone at once; back with the error if refused</span></code></pre>
-<p><code>test/examples/63-optimistic-answers.ts</code> runs this with a stalled terminal client and prints what each redraw showed.</p>
+<p><code>test/examples/63-68-answers-files-and-events/63-optimistic-answers.ts</code> runs this with a stalled terminal client and prints what each redraw showed.</p>
 </section>
 
 <section class="chapter" id="plugins"><header class="opener"><div class="numeral">V</div><h2>Plugins</h2><p class="lede">Move the code into a directory that can be added, edited and removed while the app runs.</p></header>

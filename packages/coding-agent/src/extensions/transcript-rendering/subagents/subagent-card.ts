@@ -425,7 +425,7 @@ export const corpoDeAcao = (
 		st.uiSub = h.texto;
 		const d = desfecho(h.acao, texto, erro);
 		st.uiDir = d ? t.fg(d.tok, d.s) : undefined;
-		// status legível (sub/status.ts): contagem no cabeçalho e um run por linha; o texto não reconhecido fica sob `│`.
+		// status legível (subagents/status.ts): contagem no cabeçalho e um run por linha; o texto não reconhecido fica sob `│`.
 		const s = h.acao === "status" && !erro ? statusDe(texto) : undefined;
 		if (s) {
 			st.uiSub = h.texto + SEP(t) + resumoStatus(t, s, SEP(t));

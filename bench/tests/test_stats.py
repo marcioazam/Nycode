@@ -465,3 +465,23 @@ def test_p_ahead_is_calibrated_under_h0_on_sparse_data() -> None:
         ]
         hits += stats.prob_superior(d, n_boot=500) >= stats.AHEAD_P
     assert hits / sims <= 0.22
+
+
+def test_ci_bound_is_the_b_alpha_th_ordered_value() -> None:
+    """U14A-001: symmetric diffs (a = 0) with exactly half of the replications below theta (z0 = 0) put the lower
+    bound at the B*alpha/2-th ordered value (Efron & Tibshirani 1993, p. 170); float noise picked the next one."""
+    d = [-0.5, 0.5, -0.25, 0.25, 0.0, 0.0]
+    # seed 24, B 20: 10 of 20 means below theta; lower = 1st ordered value, upper = 19th
+    assert stats.paired_ci(d, n_boot=20, seed=24) == (-0.2916666666666667, 0.25)
+
+
+def test_score_compares_accuracy_on_paired_tasks_only() -> None:
+    """U14A-003: a base-only failing task (missing from the candidate) lowered the base mean of the D7 score."""
+    base = mk(dict.fromkeys([f"t{i}" for i in range(10)], 3) | {"x": 0})
+    cand = mk(dict.fromkeys([f"t{i}" for i in range(9)], 3) | {"t9": 0})
+    v = stats.verdict(base, cand, META, META)
+    assert v["missing"] == ["x"] and v["n"] == 10
+    # paired accuracy 0.9 / 1.0: 50 * 0.9 + 20 + 10 + 10 + 10
+    assert v["score"] == 95.0
+    # no paired task: the accuracy part scores 0 (the unpaired means scored 100)
+    assert stats.verdict(mk({"a": 3}), mk({"b": 3}), META, META)["score"] == 50.0

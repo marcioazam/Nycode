@@ -7,7 +7,7 @@
 
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { matchesKey } from "../../src/keyboard/keys.ts";
+import { matchesKey } from "../../src/keyboard/key-matching.ts";
 import { StdinBuffer } from "../../src/terminal/stdin-buffer.ts";
 
 describe("StdinBuffer", () => {
@@ -237,7 +237,7 @@ describe("StdinBuffer", () => {
 			t.mock.timers.tick(100);
 			assert.deepStrictEqual(emittedSequences, []);
 			processInput("\x07");
-			assert.deepStrictEqual(emittedSequences, [replies[0].reply]);
+			assert.deepStrictEqual(emittedSequences, ["\x1b]4;1;rgb:eaea/6c6c/6d6d\x07"]);
 		});
 
 		it("still times out bare string introducers as Alt keys", (t) => {
@@ -300,7 +300,7 @@ describe("StdinBuffer", () => {
 			t.mock.timers.tick(5000);
 			assert.deepStrictEqual(emittedSequences, []);
 			processInput("rgb:ffff/ffff/ffff\x1b\\");
-			assert.deepStrictEqual(emittedSequences, [replies[1].reply]);
+			assert.deepStrictEqual(emittedSequences, ["\x1b]10;rgb:ffff/ffff/ffff\x1b\\"]);
 		});
 
 		it("recovers from an unterminated reply when a new escape sequence arrives", (t) => {
@@ -318,6 +318,17 @@ describe("StdinBuffer", () => {
 				processInput(`\x1b]11;rgb:0000${cancel}x`);
 			}
 			assert.deepStrictEqual(emittedSequences, ["x", "x"]);
+		});
+
+		it("drops an unterminated reply when a control key arrives instead of holding input forever", (t) => {
+			t.mock.timers.enable({ apis: ["setTimeout"] });
+			for (const control of ["\r", "\x03", "\t", "\x7f"]) {
+				processInput("\x1b]11;rgb:0000");
+				t.mock.timers.tick(5000);
+				processInput(`abc${control}x`);
+				assert.strictEqual(buffer.getBuffer(), "");
+			}
+			assert.deepStrictEqual(emittedSequences, ["\r", "x", "\x03", "x", "\t", "x", "\x7f", "x"]);
 		});
 	});
 
@@ -402,6 +413,21 @@ describe("StdinBuffer", () => {
 			// \x1b\x1b alone (no following CSI) stays as-is — e.g. ctrl+alt+[
 			processInput("\x1b\x1b");
 			assert.deepStrictEqual(emittedSequences, ["\x1b\x1b"]);
+		});
+
+		it("emits a character outside the BMP as one sequence", () => {
+			processInput("a😀b");
+			assert.deepStrictEqual(emittedSequences, ["a", "😀", "b"]);
+		});
+
+		it("drops the raw duplicate of an astral Kitty printable sequence", () => {
+			processInput("\x1b[128512u😀");
+			assert.deepStrictEqual(emittedSequences, ["\x1b[128512u"]);
+		});
+
+		it("ignores Kitty printable codepoints beyond Unicode when deduplicating", () => {
+			processInput("\x1b[9999999ux");
+			assert.deepStrictEqual(emittedSequences, ["\x1b[9999999u", "x"]);
 		});
 
 		it("should handle plain characters mixed with Kitty sequences", () => {
@@ -524,6 +550,12 @@ describe("StdinBuffer", () => {
 			assert.deepStrictEqual(emittedSequences, ["\x1b[A"]);
 		});
 
+		it("decodes invalid UTF-8 buffers to U+FFFD and a lone high byte to a Meta key", () => {
+			processInput(Buffer.from([0xff, 0x61]));
+			processInput(Buffer.from([0xe1]));
+			assert.deepStrictEqual(emittedSequences, ["\ufffd", "a", "\x1ba"]);
+		});
+
 		it("should handle very long sequences", () => {
 			const longSeq = `\x1b[${"1;".repeat(50)}H`;
 			processInput(longSeq);
@@ -563,294 +595,6 @@ describe("StdinBuffer", () => {
 			buffer.clear();
 			assert.strictEqual(buffer.getBuffer(), "");
 			assert.deepStrictEqual(emittedSequences, []);
-		});
-	});
-
-	describe("Bracketed Paste", () => {
-		let emittedPaste: string[] = [];
-
-		beforeEach(() => {
-			buffer = new StdinBuffer({ timeout: 10 });
-
-			// Collect emitted sequences
-			emittedSequences = [];
-			buffer.on("data", (sequence) => {
-				emittedSequences.push(sequence);
-			});
-
-			// Collect paste events
-			emittedPaste = [];
-			buffer.on("paste", (data) => {
-				emittedPaste.push(data);
-			});
-		});
-
-		it("should emit paste event for complete bracketed paste", () => {
-			const pasteStart = "\x1b[200~";
-			const pasteEnd = "\x1b[201~";
-			const content = "hello world";
-
-			processInput(pasteStart + content + pasteEnd);
-
-			assert.deepStrictEqual(emittedPaste, ["hello world"]);
-			assert.deepStrictEqual(emittedSequences, []); // No data events during paste
-		});
-
-		it("should handle paste arriving in chunks", () => {
-			processInput("\x1b[200~");
-			assert.deepStrictEqual(emittedPaste, []);
-
-			processInput("hello ");
-			assert.deepStrictEqual(emittedPaste, []);
-
-			processInput("world\x1b[201~");
-			assert.deepStrictEqual(emittedPaste, ["hello world"]);
-			assert.deepStrictEqual(emittedSequences, []);
-		});
-
-		it("should handle paste with input before and after", () => {
-			processInput("a");
-			processInput("\x1b[200~pasted\x1b[201~");
-			processInput("b");
-
-			assert.deepStrictEqual(emittedSequences, ["a", "b"]);
-			assert.deepStrictEqual(emittedPaste, ["pasted"]);
-		});
-
-		it("should handle paste with newlines", () => {
-			processInput("\x1b[200~line1\nline2\nline3\x1b[201~");
-
-			assert.deepStrictEqual(emittedPaste, ["line1\nline2\nline3"]);
-			assert.deepStrictEqual(emittedSequences, []);
-		});
-
-		it("should handle paste with unicode", () => {
-			processInput("\x1b[200~Hello 世界 🎉\x1b[201~");
-
-			assert.deepStrictEqual(emittedPaste, ["Hello 世界 🎉"]);
-			assert.deepStrictEqual(emittedSequences, []);
-		});
-
-		it("should not break out of bracketed paste on embedded end marker (S06R0-8)", () => {
-			processInput("\x1b[200~abc\x1b[201~!x\r\x1b[201~");
-
-			assert.deepStrictEqual(emittedSequences, []);
-			assert.deepStrictEqual(emittedPaste, ["abc!x\r"]);
-		});
-
-		it("should not break out when embedded end marker is followed by embedded start marker (S06R0-8)", () => {
-			processInput("\x1b[200~abc\x1b[201~!x\r\x1b[200~def\x1b[201~");
-
-			assert.deepStrictEqual(emittedSequences, []);
-			assert.deepStrictEqual(emittedPaste, ["abc!x\rdef"]);
-		});
-
-		it("should not break out when embedded end marker arrives split across chunks (S06R0-8)", () => {
-			processInput("\x1b[200~abc\x1b[201~!x\r");
-			assert.deepStrictEqual(emittedSequences, []);
-			assert.deepStrictEqual(emittedPaste, []);
-
-			processInput("tail\x1b[201~");
-			assert.deepStrictEqual(emittedSequences, []);
-			assert.deepStrictEqual(emittedPaste, ["abc!x\rtail"]);
-		});
-
-		it("should preserve back-to-back pastes in a single chunk", () => {
-			processInput("\x1b[200~foo\x1b[201~\x1b[200~bar\x1b[201~");
-
-			assert.deepStrictEqual(emittedPaste, ["foo", "bar"]);
-			assert.deepStrictEqual(emittedSequences, []);
-		});
-
-		it("should emit coalesced trailing typing after paste once timeout elapses", async () => {
-			processInput("\x1b[200~hello\x1b[201~b");
-			await wait(15);
-
-			assert.deepStrictEqual(emittedPaste, ["hello"]);
-			assert.deepStrictEqual(emittedSequences, ["b"]);
-		});
-
-		it("recovers from an unterminated bracketed paste after pasteTimeout and resumes normal input", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ pasteTimeout: 500 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~unterminated payload");
-				t.mock.timers.tick(499);
-				assert.deepStrictEqual(pastes, []);
-				assert.deepStrictEqual(sequences, []);
-
-				t.mock.timers.tick(1);
-				assert.deepStrictEqual(pastes, ["unterminated payload"]);
-
-				// Normal keystrokes (including Ctrl+C) must resume instead of being swallowed.
-				guarded.process("\x03x");
-				assert.deepStrictEqual(sequences, ["\x03", "x"]);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		it("keeps a chunked bracketed paste open while chunks arrive within pasteTimeout", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ pasteTimeout: 500 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~part1 ");
-				t.mock.timers.tick(400);
-				guarded.process("part2 ");
-				t.mock.timers.tick(400);
-				assert.deepStrictEqual(pastes, []);
-
-				guarded.process("part3\x1b[201~");
-				assert.deepStrictEqual(pastes, ["part1 part2 part3"]);
-				assert.deepStrictEqual(sequences, []);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		// PR #459 review: pastejacking after maxPasteSize. Contract change (docs/audits/2026-11-29-pr459-review.md):
-		// input after the cap stays paste content until the real end marker or pasteTimeout.
-		it("caps an unterminated bracketed paste at maxPasteSize and resumes normal input after pasteTimeout", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ maxPasteSize: 16, pasteTimeout: 500 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~0123456789");
-				guarded.process("abcdefghij");
-				guarded.process("\x03z");
-				assert.deepStrictEqual(pastes, []);
-				assert.deepStrictEqual(sequences, []);
-
-				t.mock.timers.tick(500);
-				assert.deepStrictEqual(pastes, ["0123456789abcdef"]);
-				assert.deepStrictEqual(sequences, []);
-
-				guarded.process("\x03z");
-				assert.deepStrictEqual(sequences, ["\x03", "z"]);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		// PR #459 review: pastejacking after maxPasteSize
-		it("keeps chunks after maxPasteSize out of keystrokes until the real end marker", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ maxPasteSize: 10, pasteTimeout: 500, timeout: 10 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~0123456789AB");
-				guarded.process("C\rD");
-				assert.deepStrictEqual(sequences, []);
-				assert.deepStrictEqual(pastes, []);
-
-				guarded.process("E\x1b[201~");
-				assert.deepStrictEqual(pastes, ["0123456789"]);
-				assert.deepStrictEqual(sequences, []);
-
-				guarded.process("x");
-				assert.deepStrictEqual(sequences, ["x"]);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		// PR #459 review: pastejacking after maxPasteSize
-		it("processes bytes after the real end marker of an oversized paste as input", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ maxPasteSize: 10, pasteTimeout: 500, timeout: 10 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~0123456789AB");
-				guarded.process("C\x1b[201~x");
-				assert.deepStrictEqual(sequences, []);
-
-				t.mock.timers.tick(10);
-				assert.deepStrictEqual(pastes, ["0123456789"]);
-				assert.deepStrictEqual(sequences, ["x"]);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		// PR #459 review: pastejacking after maxPasteSize
-		it("bounds memory after maxPasteSize and keeps the first head", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ maxPasteSize: 10, pasteTimeout: 500 });
-			const pastes: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			const sequences: string[] = [];
-			guarded.on("data", (seq) => sequences.push(seq));
-			const internal = guarded as unknown as { pasteBuffer: string };
-
-			try {
-				guarded.process(`\x1b[200~0123456789${"A".repeat(1000)}`);
-				guarded.process("B".repeat(1000));
-				assert.ok(internal.pasteBuffer.length <= 10 + "\x1b[201~".length - 1);
-
-				guarded.process("\x1b[201~");
-				assert.deepStrictEqual(pastes, ["0123456789"]);
-				assert.deepStrictEqual(sequences, []);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		// PR #459 review: pastejacking after maxPasteSize
-		it("ignores a spoofed end marker after maxPasteSize when the real one follows", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ maxPasteSize: 10, pasteTimeout: 500, timeout: 10 });
-			const pastes: string[] = [];
-			const sequences: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-			guarded.on("data", (seq) => sequences.push(seq));
-
-			try {
-				guarded.process("\x1b[200~0123456789AB");
-				guarded.process("x\x1b[201~\r");
-				assert.deepStrictEqual(sequences, []);
-
-				t.mock.timers.tick(5);
-				guarded.process("y\x1b[201~");
-				assert.deepStrictEqual(pastes, ["0123456789"]);
-				assert.deepStrictEqual(sequences, []);
-			} finally {
-				guarded.destroy();
-			}
-		});
-
-		it("cancels pending paste timeout on destroy", (t) => {
-			t.mock.timers.enable({ apis: ["setTimeout"] });
-			const guarded = new StdinBuffer({ pasteTimeout: 500 });
-			const pastes: string[] = [];
-			guarded.on("paste", (data) => pastes.push(data));
-
-			guarded.process("\x1b[200~partial");
-			guarded.destroy();
-			t.mock.timers.tick(1000);
-
-			assert.deepStrictEqual(pastes, []);
 		});
 	});
 

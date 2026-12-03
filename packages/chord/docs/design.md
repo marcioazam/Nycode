@@ -351,7 +351,7 @@ host.route(Session, {
   own and fails `unavailable` (it joins no held object, §7). A network route that wants to reconnect
   keeps its own policy in its `resolve`. The workers component answers a failed address's `resolve` with its stored
   failure at once: workers never restart by themselves (§23).
-- **A route's admission** (slice 14, `slice-14.md` §2.3; `host/route-admission.ts`): with `admit`, the route asks
+- **A route's admission** (slice 14, `slice-14.md` §2.3; `host/admission/route-admission.ts`): with `admit`, the route asks
   before anything starts. One decision per (principal key, address) with holds on the route, asked after
   `authorize`, shared by those holds, released with the last. `admit` declares what it reads as a type's admission
   does (§6: references, registries, derives, live queries; they act as the host) and returns a watchable of
@@ -903,7 +903,7 @@ host.serve(Notes, ({ session }, principal, self) =>
   after `load`: its setup only declares (a throwing setup leaves its plugin out of `load`, reported in `load`'s
   `failed`; decision "Per plugin at startup and reload"; owner, 2026-10-26, 2026-10-30).
 
-### Admission (slice 14; `slice-14.md` §2; `host/admission.ts`)
+### Admission (slice 14; `slice-14.md` §2; `host/admission/admission.ts`)
 
 A factory is synchronous: it cannot read data about its caller before it builds the caller's object. A remote
 type's **admission** does.

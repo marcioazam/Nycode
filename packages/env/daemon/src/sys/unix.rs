@@ -325,12 +325,15 @@ pub fn resolve_program(
 }
 
 fn which_bash() -> Option<String> {
-    let output = Command::new("which")
-        .arg("bash")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+    let output = {
+        let _spawning = super::SPAWNING.read();
+        Command::new("which")
+            .arg("bash")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?
+    };
     if !output.status.success() {
         return None;
     }
@@ -429,12 +432,10 @@ pub fn on_exit_signal(on_signal: impl FnOnce(i32) + Send + 'static) {
 
 /// Kill the command's process group, or the process if the group is gone.
 pub fn kill_tree(pid: u32) {
-    let pid = pid as i32;
+    // Only the group: every program leads one, and a group that is gone means the pid may name another process.
     // SAFETY: plain signal delivery.
     unsafe {
-        if libc::kill(-pid, libc::SIGKILL) != 0 {
-            libc::kill(pid, libc::SIGKILL);
-        }
+        libc::kill(-(pid as i32), libc::SIGKILL);
     }
 }
 
@@ -512,6 +513,21 @@ mod tests {
     use super::*;
     use std::io::Read;
     use std::time::{Duration, Instant};
+
+    // A kill after the program was reaped finds its group gone, and the pid may already name another process.
+    #[test]
+    fn kill_tree_never_kills_a_process_that_leads_no_group() {
+        let mut other = Command::new("sleep").arg("30").spawn().unwrap();
+        kill_tree(other.id());
+        std::thread::sleep(Duration::from_millis(100));
+        let alive = other.try_wait().unwrap().is_none();
+        let _ = other.kill();
+        let _ = other.wait();
+        assert!(
+            alive,
+            "kill_tree killed a process outside the group it names"
+        );
+    }
 
     #[test]
     fn ending_a_group_kills_what_the_program_left_running() {
@@ -618,7 +634,9 @@ mod drain_tests {
     #[test]
     fn drain_returns_what_the_pipe_holds_while_a_writer_keeps_it_open() {
         let (reader, mut writer) = pipe();
-        writer.write_all(&[7u8; 10_000]).unwrap();
+        // At most PIPE_BUF bytes, which every pipe holds: this thread writes before anyone reads, and Linux gives a
+        // new pipe only two pages once the user's pipes pass pipe-user-pages-soft (pipe(7)); more would block here.
+        writer.write_all(&[7u8; libc::PIPE_BUF]).unwrap();
         let (stop, drain) = (AtomicBool::new(false), AtomicBool::new(true));
         let started = Instant::now();
         let mut total = 0;
@@ -626,7 +644,7 @@ mod drain_tests {
             total += bytes.len();
             true
         });
-        assert_eq!(total, 10_000);
+        assert_eq!(total, libc::PIPE_BUF);
         assert!(
             started.elapsed() < Duration::from_millis(500),
             "returns without waiting for the writer"

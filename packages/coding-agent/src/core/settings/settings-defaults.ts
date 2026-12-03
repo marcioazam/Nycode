@@ -6,7 +6,7 @@ import { DEFAULT_MAX_AGENT_RETRY_DELAY_MS } from "@nycode/ai/utils/retry";
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable, expanded when the hook runs
 const RES = "${NYCODE_RESOURCES}";
 
-/** One core hook, run in-process (`src/extensions/hooks/internal/registry.ts`). */
+/** One core hook, run in-process (`src/extensions/claude-hooks/internal/registry.ts`). */
 const core = (name: string) => ({ type: "internal", name, timeout: 10 }) as const;
 const coreNotes = core("core-notes");
 

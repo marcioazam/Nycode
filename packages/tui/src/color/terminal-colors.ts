@@ -9,11 +9,11 @@ export type TerminalColorScheme = "dark" | "light";
 /** Colors the terminal reports for its current theme. */
 export interface TerminalColors {
 	/** Default foreground (OSC 10). */
-	foreground?: RgbColor;
+	foreground?: RgbColor | undefined;
 	/** Default background (OSC 11). */
-	background?: RgbColor;
+	background?: RgbColor | undefined;
 	/** ANSI colors 0-15 (OSC 4). Only set when the terminal reported all 16. */
-	palette?: RgbColor[];
+	palette?: RgbColor[] | undefined;
 }
 
 function hexToRgb(hex: string): RgbColor {
@@ -50,9 +50,11 @@ export function parseOscColorResponse(data: string): { target: OscColorTarget; r
 	if (!match) {
 		return undefined;
 	}
+	// Exactly one of the two target groups matched; the value group always matches.
+	const [, special, paletteIndex = "", value = ""] = match;
 	const target: OscColorTarget =
-		match[1] === "10" ? "foreground" : match[1] === "11" ? "background" : Number.parseInt(match[2], 10);
-	return { target, rgb: parseOscColorValue(match[3]) };
+		special === "10" ? "foreground" : special === "11" ? "background" : Number.parseInt(paletteIndex, 10);
+	return { target, rgb: parseOscColorValue(value) };
 }
 
 function parseOscColorValue(rawValue: string): RgbColor | undefined {

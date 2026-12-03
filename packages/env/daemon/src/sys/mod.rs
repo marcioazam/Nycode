@@ -16,6 +16,10 @@ pub use windows::*;
 /// keep the command from settling.
 pub const DRAIN_LIMIT: usize = 1 << 20;
 
+/// Held shared while a program starts, exclusively while the daemon holds descriptors not yet close-on-exec (a new
+/// terminal's): no program started meanwhile inherits them.
+pub static SPAWNING: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// How a string command runs: the shell, its arguments before the command, and whether the command goes to its
 /// stdin instead of its arguments (legacy WSL `bash.exe`).
 pub struct ShellConfig {

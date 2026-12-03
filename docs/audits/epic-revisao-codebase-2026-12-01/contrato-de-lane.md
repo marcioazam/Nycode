@@ -83,6 +83,13 @@ PROCEDURE (in this order)
    path literal that names them in the whole repository, and prints BROKEN, CHECK and MENTIONS lines: fix BROKEN
    and CHECK at once; MENTIONS outside your paths are ripples. It refuses a map whose source is gone or whose
    target exists, so a batch applies exactly once. Record `old -> new` in the report's rename map.
+   It also prints REVIEW lines, one for each relative string literal OUTSIDE import position that it rewrote or
+   kept in a moved file, and for each `".."` path segment it left alone. The tool cannot tell a path relative to
+   the file (`join(import.meta.dirname, "../fixtures")`) from test data or a path check
+   (`rel.startsWith("../")`), and a damaged literal usually leaves the tests green: read EVERY REVIEW line and put
+   back each literal that is data or a path check. After your last batch run
+   `python3 ~/.local/state/nycode-epic/bin/audit-path-literal-rewrites.py --all --prefix <each directory you moved files into>`,
+   read each `CHANGED bare` line, and put its summary line and what you restored in the report.
    Before renaming, `rg` the old path and symbol across the WHOLE repo: hits outside your paths are ripples.
    Search the BARE old directory or file name as a quoted string too (`rg -n '"<old-name>"|<old-name>[:/,]'`):
    lists keyed by name are not path mentions and no tool rewrites them. Known ones: `EXTENSION_REQUIRES` and

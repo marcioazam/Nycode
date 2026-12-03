@@ -1,4 +1,4 @@
-import type { AutocompleteProvider } from "../autocomplete/autocomplete.ts";
+import type { AutocompleteProvider } from "../autocomplete/autocomplete-types.ts";
 import type { Component } from "../tui/tui.ts";
 
 /**
@@ -23,7 +23,7 @@ export interface EditorComponent extends Component {
 	handleInput(data: string): void;
 
 	// =========================================================================
-	// Callbacks (required)
+	// Callbacks (set by the host)
 	// =========================================================================
 
 	/** Called when user submits (e.g., Enter key); `raw` is the text as shown, paste markers unexpanded. */

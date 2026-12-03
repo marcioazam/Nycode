@@ -8,7 +8,7 @@ import { createAgentSession } from "../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 import { SessionManager } from "../src/core/session/session-manager.ts";
-import { createTestResourceLoader } from "./utilities.ts";
+import { createTestResourceLoader } from "./session-builders/session-builders.ts";
 
 let dir: string;
 

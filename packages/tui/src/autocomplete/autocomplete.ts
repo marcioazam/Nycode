@@ -1,305 +1,32 @@
-import { spawn } from "child_process";
+// Slash-command, argument and file-path completion for the editor.
 import { readdirSync, statSync } from "fs";
 import { homedir } from "os";
 import { basename, dirname, join } from "path";
-import { autocompleteBoundaryRegex, autocompleteSeparatorRegex } from "../ansi-text/ansi-text.ts";
+import type {
+	AutocompleteItem,
+	AutocompleteProvider,
+	AutocompleteSuggestions,
+	SlashCommand,
+} from "./autocomplete-types.ts";
+import { walkDirectoryWithFd } from "./fd-walker.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
+import {
+	buildCompletionValue,
+	extractQuotedPrefix,
+	findLastDelimiter,
+	parsePathPrefix,
+	stripLeadingWrappers,
+	toDisplayPath,
+	tokenStartRegex,
+} from "./path-prefix.ts";
 
-const PATH_DELIMITERS = new Set([" ", "\t", '"', "'", "="]);
-const tokenStartRegex = new RegExp(`${autocompleteBoundaryRegex.source}$`, "u");
-// Opening wrappers that may precede a path in prose, mapped to their closing counterpart.
-const PATH_WRAPPERS: Record<string, string> = { "(": ")", "[": "]", "{": "}", "<": ">", "`": "`" };
-
-function toDisplayPath(value: string): string {
-	return value.replace(/\\/g, "/");
-}
-
-function escapeRegex(value: string): string {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export function buildFdPathQuery(query: string): string {
-	const normalized = toDisplayPath(query);
-	if (!normalized.includes("/")) {
-		return escapeRegex(normalized);
-	}
-
-	const hasTrailingSeparator = normalized.endsWith("/");
-	// Index scan, not /^\/+|\/+$/: that regex backtracks quadratically on long runs of "/" (CodeQL #247).
-	let start = 0;
-	let end = normalized.length;
-	while (start < end && normalized[start] === "/") start++;
-	while (end > start && normalized[end - 1] === "/") end--;
-	const trimmed = normalized.slice(start, end);
-	if (!trimmed) {
-		return normalized;
-	}
-
-	const separatorPattern = "[\\\\/]";
-	const segments = trimmed
-		.split("/")
-		.filter(Boolean)
-		.map((segment) => escapeRegex(segment));
-
-	let pattern = segments.join(separatorPattern);
-	if (hasTrailingSeparator) {
-		pattern += separatorPattern;
-	}
-	return pattern;
-}
-
-function findLastDelimiter(text: string): number {
-	let lastDelimiter = -1;
-	let index = 0;
-	for (const character of text) {
-		index += character.length;
-		if (PATH_DELIMITERS.has(character) || autocompleteSeparatorRegex.test(character)) {
-			lastDelimiter = index - 1;
-		}
-	}
-	return lastDelimiter;
-}
-
-// Strip opening wrappers before a path, e.g. "(~/Dev" -> "~/Dev" or "`src/ma" -> "src/ma".
-// Keep a wrapper if the token also contains its closer, e.g. "app/[slug]/pa" or "(group)/pa".
-function stripLeadingWrappers(token: string): string {
-	let result = token;
-	while (result.length > 0) {
-		const closer = PATH_WRAPPERS[result[0]!];
-		if (!closer || result.includes(closer, 1)) {
-			break;
-		}
-		result = result.slice(1);
-	}
-	return result;
-}
-
-function findUnclosedQuoteStart(text: string): number | null {
-	let inQuotes = false;
-	let quoteStart = -1;
-
-	for (let i = 0; i < text.length; i += 1) {
-		if (text[i] === '"') {
-			inQuotes = !inQuotes;
-			if (inQuotes) {
-				quoteStart = i;
-			}
-		}
-	}
-
-	return inQuotes ? quoteStart : null;
-}
-
-function isTokenStart(text: string, index: number): boolean {
-	let start = index;
-	while (start > 0 && PATH_WRAPPERS[text[start - 1]!]) {
-		start -= 1;
-	}
-	return PATH_DELIMITERS.has(text[start - 1] ?? "") || tokenStartRegex.test(text.slice(0, start));
-}
-
-function extractQuotedPrefix(text: string): string | null {
-	const quoteStart = findUnclosedQuoteStart(text);
-	if (quoteStart === null) {
-		return null;
-	}
-
-	if (quoteStart > 0 && text[quoteStart - 1] === "@") {
-		if (!isTokenStart(text, quoteStart - 1)) {
-			return null;
-		}
-		return text.slice(quoteStart - 1);
-	}
-
-	if (!isTokenStart(text, quoteStart)) {
-		return null;
-	}
-
-	return text.slice(quoteStart);
-}
-
-function parsePathPrefix(prefix: string): { rawPrefix: string; isAtPrefix: boolean; isQuotedPrefix: boolean } {
-	if (prefix.startsWith('@"')) {
-		return { rawPrefix: prefix.slice(2), isAtPrefix: true, isQuotedPrefix: true };
-	}
-	if (prefix.startsWith('"')) {
-		return { rawPrefix: prefix.slice(1), isAtPrefix: false, isQuotedPrefix: true };
-	}
-	if (prefix.startsWith("@")) {
-		return { rawPrefix: prefix.slice(1), isAtPrefix: true, isQuotedPrefix: false };
-	}
-	return { rawPrefix: prefix, isAtPrefix: false, isQuotedPrefix: false };
-}
-
-function buildCompletionValue(
-	path: string,
-	options: { isDirectory: boolean; isAtPrefix: boolean; isQuotedPrefix: boolean },
-): string {
-	const needsQuotes = options.isQuotedPrefix || autocompleteSeparatorRegex.test(path);
-	const prefix = options.isAtPrefix ? "@" : "";
-
-	if (!needsQuotes) {
-		return `${prefix}${path}`;
-	}
-
-	const openQuote = `${prefix}"`;
-	const closeQuote = '"';
-	return `${openQuote}${path}${closeQuote}`;
-}
-
-// Use fd to walk directory tree (fast, respects .gitignore)
-async function walkDirectoryWithFd(
-	baseDir: string,
-	fdPath: string,
-	query: string,
-	maxResults: number,
-	signal: AbortSignal,
-	maxDepth?: number,
-): Promise<Array<{ path: string; isDirectory: boolean }>> {
-	const args = [
-		"--base-directory",
-		baseDir,
-		"--max-results",
-		String(maxResults),
-		"--type",
-		"f",
-		"--type",
-		"d",
-		"--follow",
-		"--hidden",
-		"--exclude",
-		".git",
-		"--exclude",
-		".git/*",
-		"--exclude",
-		".git/**",
-	];
-
-	if (maxDepth !== undefined) {
-		args.push("--max-depth", String(maxDepth));
-	}
-
-	if (toDisplayPath(query).includes("/")) {
-		args.push("--full-path");
-	}
-
-	if (query) {
-		args.push(buildFdPathQuery(query));
-	}
-
-	return await new Promise((resolve) => {
-		if (signal.aborted) {
-			resolve([]);
-			return;
-		}
-
-		const child = spawn(fdPath, args, {
-			stdio: ["ignore", "pipe", "pipe"],
-		});
-		let stdout = "";
-		let resolved = false;
-
-		const finish = (results: Array<{ path: string; isDirectory: boolean }>) => {
-			if (resolved) return;
-			resolved = true;
-			signal.removeEventListener("abort", onAbort);
-			resolve(results);
-		};
-
-		const onAbort = () => {
-			if (child.exitCode === null) {
-				child.kill("SIGKILL");
-			}
-		};
-
-		signal.addEventListener("abort", onAbort, { once: true });
-		child.stdout.setEncoding("utf-8");
-		child.stdout.on("data", (chunk: string) => {
-			stdout += chunk;
-		});
-		child.on("error", () => {
-			finish([]);
-		});
-		child.on("close", (code) => {
-			if (signal.aborted || code !== 0 || !stdout) {
-				finish([]);
-				return;
-			}
-
-			const lines = stdout.trim().split("\n").filter(Boolean);
-			const results: Array<{ path: string; isDirectory: boolean }> = [];
-
-			for (const line of lines) {
-				const displayLine = toDisplayPath(line);
-				const hasTrailingSeparator = displayLine.endsWith("/");
-				const normalizedPath = hasTrailingSeparator ? displayLine.slice(0, -1) : displayLine;
-				if (normalizedPath === ".git" || normalizedPath.startsWith(".git/") || normalizedPath.includes("/.git/")) {
-					continue;
-				}
-
-				results.push({
-					path: displayLine,
-					isDirectory: hasTrailingSeparator,
-				});
-			}
-
-			finish(results);
-		});
-	});
-}
-
-export interface AutocompleteItem {
-	value: string;
-	label: string;
-	description?: string;
-}
-
-type Awaitable<T> = T | Promise<T>;
-
-export interface SlashCommand {
-	name: string;
-	description?: string;
-	argumentHint?: string;
-	// Function to get argument completions for this command
-	// Returns null if no argument completion is available
-	getArgumentCompletions?(argumentPrefix: string): Awaitable<AutocompleteItem[] | null>;
-}
-
-export interface AutocompleteSuggestions {
-	items: AutocompleteItem[];
-	prefix: string; // What we're matching against (e.g., "/" or "src/")
-}
-
-export interface AutocompleteProvider {
-	/** Characters that should naturally trigger this provider at token boundaries. */
-	triggerCharacters?: string[];
-
-	// Get autocomplete suggestions for current text/cursor position
-	// Returns null if no suggestions available
-	getSuggestions(
-		lines: string[],
-		cursorLine: number,
-		cursorCol: number,
-		options: { signal: AbortSignal; force?: boolean },
-	): Promise<AutocompleteSuggestions | null>;
-
-	// Apply the selected item
-	// Returns the new text and cursor position
-	applyCompletion(
-		lines: string[],
-		cursorLine: number,
-		cursorCol: number,
-		item: AutocompleteItem,
-		prefix: string,
-	): {
-		lines: string[];
-		cursorLine: number;
-		cursorCol: number;
-	};
-
-	// Check if file completion should trigger for explicit Tab completion
-	shouldTriggerFileCompletion?(lines: string[], cursorLine: number, cursorCol: number): boolean;
-}
+// epic-integration: importers move to src/autocomplete/autocomplete-types.ts, then this re-export goes
+export type {
+	AutocompleteItem,
+	AutocompleteProvider,
+	AutocompleteSuggestions,
+	SlashCommand,
+} from "./autocomplete-types.ts";
 
 /** A "/word" typed after whitespace, partway through a prompt (group 1: the word, which has no further "/"). */
 export const MID_PROMPT_COMMAND = /\s\/([^\s/]*)$/;
@@ -643,8 +370,9 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 			const { rawPrefix, isAtPrefix, isQuotedPrefix } = parsePathPrefix(prefix);
 			let expandedPrefix = rawPrefix;
 
-			// Handle home directory expansion
-			if (expandedPrefix.startsWith("~")) {
+			// Only "~" and "~/..." name the home directory; "~notes" is a relative name.
+			const isHomePrefix = rawPrefix === "~" || rawPrefix.startsWith("~/");
+			if (isHomePrefix) {
 				expandedPrefix = this.expandHomePath(expandedPrefix);
 			}
 
@@ -659,7 +387,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 
 			if (isRootPrefix) {
 				// Complete from specified position
-				if (rawPrefix.startsWith("~") || expandedPrefix.startsWith("/")) {
+				if (isHomePrefix || expandedPrefix.startsWith("/")) {
 					searchDir = expandedPrefix;
 				} else {
 					searchDir = join(this.basePath, expandedPrefix);
@@ -667,7 +395,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 				searchPrefix = "";
 			} else if (rawPrefix.endsWith("/")) {
 				// If prefix ends with /, show contents of that directory
-				if (rawPrefix.startsWith("~") || expandedPrefix.startsWith("/")) {
+				if (isHomePrefix || expandedPrefix.startsWith("/")) {
 					searchDir = expandedPrefix;
 				} else {
 					searchDir = join(this.basePath, expandedPrefix);
@@ -677,7 +405,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 				// Split into directory and file prefix
 				const dir = dirname(expandedPrefix);
 				const file = basename(expandedPrefix);
-				if (rawPrefix.startsWith("~") || expandedPrefix.startsWith("/")) {
+				if (isHomePrefix || expandedPrefix.startsWith("/")) {
 					searchDir = dir;
 				} else {
 					searchDir = join(this.basePath, dir);
@@ -733,8 +461,8 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 						}
 					}
 				} else {
-					// For standalone entries, preserve ~/ if original prefix was ~/
-					if (displayPrefix.startsWith("~")) {
+					// For standalone entries, preserve ~/ if original prefix was ~
+					if (displayPrefix === "~") {
 						relativePath = `~/${name}`;
 					} else {
 						relativePath = name;

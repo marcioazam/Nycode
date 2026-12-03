@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { type AutocompleteProvider, CombinedAutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
+import { CombinedAutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
+import type { AutocompleteProvider } from "../../../src/autocomplete/autocomplete-types.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { applyCompletion, createTestTUI, flushAutocomplete } from "../support/editor-test-support.ts";
@@ -457,6 +458,25 @@ describe("Editor component", () => {
 			await flushAutocomplete();
 			assert.strictEqual(editor.isShowingAutocomplete(), false);
 			assert.strictEqual(editor.getText(), "/load-skills s");
+		});
+
+		it("drops control bytes from an applied completion and keeps the cursor after it (U09A-009)", async () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			// A file name may hold any byte but "/" and NUL: here an OSC title sequence.
+			editor.setAutocompleteProvider({
+				getSuggestions: async () => ({
+					items: [{ value: "ev\x1b]0;t\x07il.txt", label: "evil.txt" }],
+					prefix: "ev",
+				}),
+				applyCompletion,
+			});
+			editor.setText("see ev");
+
+			editor.handleInput("\t"); // a single forced suggestion is applied at once
+			await flushAutocomplete();
+
+			assert.strictEqual(editor.getText(), "see ev]0;til.txt");
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: "see ev]0;til.txt".length });
 		});
 
 		it("does not show argument completions when command has no argument completer", async () => {

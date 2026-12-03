@@ -1,4 +1,5 @@
-import { type Component, Container } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import { Container } from "../tui/container.ts";
 import { LAYOUT_NODE, type ScrollLayoutNode } from "./layout-node.ts";
 
 export type ScrollViewScrollbar = "hidden" | "auto" | "always";

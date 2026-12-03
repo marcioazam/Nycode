@@ -83,7 +83,7 @@ plus 64 for the two helpers.
 | --- | --- | --- |
 | `memberNames(contract, variant)` (uncommitted, with slice 1) | `src/contracts/contract.ts` (+18), `index.ts` (+2), its test (+34), README, CHANGELOG | `forward` must know which members a view has |
 | `links.opened(request, principal, close)` (uncommitted, with slice 1) | `src/node/http/http.ts`, `upgrades.ts` (about 12 changed lines), its test (+32), README, CHANGELOG | the kit closes the links of a sign-in that ended |
-| a framed source set several times in one commit publishes one frame (`36c709e72`, committed) | `src/state/framed.ts` (51), tests (293) | a list row moving between two loaded pages closed the owner's link |
+| a framed source set several times in one commit publishes one frame (`36c709e72`, committed) | `src/state/sources/framed.ts` (51), tests (293) | a list row moving between two loaded pages closed the owner's link |
 | a watched derive changed twice in one commit publishes one frame (`f6600b58f`, committed) | `src/state/derive.ts` (20), tests (183) | the same protocol error, by another path |
 
 Docs: the brief `docs/slices/01-base-and-sessions.md`, `docs/overview.md`, `README.md`, this walkthrough.
@@ -1905,7 +1905,7 @@ The test forces the order by wrapping the kit's authenticator (`test/kit/sign-in
 state message; the client rejected that as a protocol error and closed the owner's whole link.
 
 The fix is in Chord's `FramedSource` (lists and live queries): however often a commit sets it, it is listed for
-delivery once, and its one frame is the diff from the value before the commit. `src/state/framed.ts`:
+delivery once, and its one frame is the diff from the value before the commit. `src/state/sources/framed.ts`:
 
 ```ts
 	/**

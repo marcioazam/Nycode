@@ -1,7 +1,7 @@
 /**
  * Rainbow Editor - highlights "ultrathink" with animated shine effect
  *
- * Usage: nycode --extension ./examples/extensions/rainbow-editor.ts
+ * Usage: nycode --extension ./examples/extensions/editor-and-chrome/rainbow-editor.ts
  */
 
 import { CustomEditor, type ExtensionAPI } from "@nycode/coding-agent";

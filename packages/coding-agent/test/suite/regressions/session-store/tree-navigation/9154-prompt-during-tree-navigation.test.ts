@@ -1,6 +1,6 @@
 import { fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assistantMsg, userMsg } from "../../../../utilities.ts";
+import { assistantMsg, userMsg } from "../../../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, getUserTexts, type Harness } from "../../../harness.ts";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {

@@ -54,12 +54,3 @@ packages/durable/src/storage/jsonl/storage.ts
 packages/durable/src/storage/memory.ts
 packages/durable/src/testing/storage/storage-conformance.ts
 packages/durable/src/types.ts
-packages/tui/src/autocomplete/autocomplete.ts
-packages/tui/src/editor/editor.ts
-packages/tui/src/markdown/markdown.ts
-packages/tui/src/keyboard/keys.ts
-packages/tui/src/markdown/latex.ts
-packages/tui/src/image/terminal-image.ts
-packages/tui/src/alt-screen/tui-alt-screen.ts
-packages/tui/src/tui/tui.ts
-packages/tui/src/ansi-text/ansi-text.ts

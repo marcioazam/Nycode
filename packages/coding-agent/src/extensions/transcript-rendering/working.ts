@@ -77,7 +77,7 @@ export function quadrosTravados(theme: Fg, mistura: number, agoraMs: number, env
 	return [...base.slice(k), ...base.slice(0, k)].map(pinta);
 }
 
-// ── dicas (P09): só atalhos que o código atende (ui/editor.ts, ui-visual/tools.ts) ──
+// ── dicas (P09): só atalhos que o código atende (ui/editor.ts, transcript-rendering/tools.ts) ──
 export const DICAS = [
 	"ctrl+o abre a saída da tool",
 	"? mostra os atalhos",

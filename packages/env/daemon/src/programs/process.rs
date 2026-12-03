@@ -255,7 +255,7 @@ pub fn run(
                 }
             }
             Ok(Message::Eof(stream)) => ended[stream] = true,
-            Ok(Message::Exit(exit)) => {
+            Ok(Message::Exit(exit, _)) => {
                 // The waiter already ended the group; nothing is left to kill.
                 killed = true;
                 status = Some(Ok(exit));

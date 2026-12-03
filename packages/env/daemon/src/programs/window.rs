@@ -7,6 +7,9 @@ use crate::programs::exec::milliseconds;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
+/// Largest window size kept: any larger holds all output the same way, and the counts on it cannot overflow.
+const LARGEST: u64 = 1 << 60;
+
 #[derive(Clone, Copy)]
 pub struct Window {
     pub max_bytes: usize,
@@ -29,8 +32,8 @@ impl Window {
             return Ok(None);
         };
         Ok(Some(Window {
-            max_bytes: max_bytes as usize,
-            max_lines: max_lines as usize,
+            max_bytes: max_bytes.min(LARGEST) as usize,
+            max_lines: max_lines.min(LARGEST) as usize,
             min_interval: milliseconds(min_interval.max(0.0), "window.minIntervalMs")?,
             bytes_per_second: bytes_per_second.max(1.0),
         }))
@@ -264,6 +267,16 @@ mod tests {
         assert!(full.ends_with(&after));
         assert!(after.len() > 10 || newline_count(&after) > 2);
         assert!(events.iter().any(|event| event.skipped.is_some()));
+    }
+
+    // The window's sizes come from the wire: the largest the client can send must not overflow the counts.
+    #[test]
+    fn takes_the_largest_window_the_wire_holds() {
+        let largest = json!({ "maxBytes": u64::MAX, "maxLines": u64::MAX, "minIntervalMs": 0, "bytesPerSecond": 1 });
+        let mut pending = Pending::new(Window::from_json(&largest).unwrap().unwrap());
+        pending.push("stdout", "a\n".into());
+        let texts: Vec<_> = pending.take().into_iter().map(|event| event.text).collect();
+        assert_eq!(texts, ["a\n"]);
     }
 
     #[test]

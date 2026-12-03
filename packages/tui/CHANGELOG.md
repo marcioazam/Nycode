@@ -11,11 +11,19 @@
 
 - A rendered line wider than the terminal no longer stops the TUI: it is cut to fit, the first overflowing frame is dumped to `nycode-tui-crash.log` and `TUI.onRenderOverflow` is called once. `NYCODE_TUI_STRICT=1` keeps the old stop-and-throw; the package's test script sets it (Kimi Code audit finding 10)
 - Fuzzy search folds diacritics and stroked letters (`ø`, `ł`, `ß`, ...) and scores CJK and Hangul word boundaries
+- Display math in Markdown (`$$...$$`, `\[...\]`), closed or still streaming, is recognized up to 8192 characters; a longer block renders as plain text. Before, every opener searched the rest of the document for its closer, so a long document of short blocks took quadratic time
+- `KillRing` keeps at most 120 entries and `UndoStack` at most 1000 snapshots (constructor argument), dropping the oldest
 
 ### Fixed
 
 - OSC 8 links refuse targets with control characters, over 8 KiB or with a scheme other than http, https, file or mailto (shown as plain text), and window titles drop bidi and zero-width characters and are capped at 240 characters
 - Bracketed paste handles the end marker split across input chunks and a paste that never ends, so pasted text can no longer be read as typed keystrokes
+- `Markdown` removes terminal control sequences (CSI, OSC, DCS, APC, PM, SOS) and control characters from its source, so text from a model or a tool cannot reach the terminal through a rendered line; only the `transform` option may add them
+- `Markdown` renders absurdly deep nesting (quotes, lists, emphasis) as plain wrapped text instead of throwing `RangeError`, no longer overflows the width when `paddingX` does not fit, and no longer splits a paragraph whose second character starts `$$` or `\[`
+- `renderLatex` no longer reads `Object.prototype` members as commands (`\constructor` rendered `function Object() { [native code] }`), rejects sources that hold its private marker characters, and handles environments with very many rows, long runs of operators and deeply nested environments in linear time
+- `Input` places the cursor and maps clicks correctly for a multi-code-unit `mask`, snaps the cursor to a grapheme boundary in `setValue`, shows control characters of a set value as placeholders, records no undo step for a paste that adds nothing, and strips a long run of unterminated C1 string introducers from a paste in linear time
+- `Input` searches for the paste end marker only in the new part of the buffer
+- Markdown links whose target is not opened as an OSC 8 hyperlink (a relative path, `#anchor`, an absolute path or `javascript:`; only http, https, file and mailto are) show `text (target)` on terminals with hyperlink support too; before, only the text stayed and the target was lost
 
 ## [2.0.3] - 2026-11-26
 

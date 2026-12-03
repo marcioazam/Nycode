@@ -9,7 +9,7 @@
  * Also re-sends unresolved conflicts from a previous incomplete merge.
  *
  * Start nycode with this extension:
- *   nycode -e ./examples/extensions/git-merge-and-resolve.ts
+ *   nycode -e ./examples/extensions/git/git-merge-and-resolve.ts
  */
 import { createReadStream } from "node:fs";
 import { join } from "node:path";

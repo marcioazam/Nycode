@@ -57,7 +57,7 @@ await startWorker<P>({ api, kinds, onError });   // reads the start message, ope
 - The app's principal type `P`; the kit needs only `principal.server` and `principal.worker(address)`. The kit adds
   one variant for its owner: `{ kind: "owner" }` must be assignable to `P` (a type check). (Superseded: decision "The
   kit's owner is a principal the app chooses".)
-- **Sign-ins** (`SignIns`, `app/sign-ins.ts`; named `Sessions` until 2026-11-13, decision "Sign-ins, not sessions"; a kit object on the server, persisted in the server store): `issue(principal,
+- **Sign-ins** (`SignIns`, `app/auth/sign-ins.ts`; named `Sessions` until 2026-11-13, decision "Sign-ins, not sessions"; a kit object on the server, persisted in the server store): `issue(principal,
   { label, kind: "browser" | "device" }, ctx)` returns a token; tokens stored hashed; `revoke(id)`; `list` (watchable:
   label, kind, created, last used). The kit's authenticator (contributed to `Authenticators`) reads the sign-in cookie
   (signed, `HttpOnly`, `SameSite=Strict`) or an `Authorization: Bearer` header, and gives its principal.

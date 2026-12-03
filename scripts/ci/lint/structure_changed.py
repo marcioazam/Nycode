@@ -28,7 +28,12 @@ OWN_PREFIXES = (
     "packages/coding-agent/src/core/sandbox/",
     "packages/coding-agent/src/migrations/",
     "packages/coding-agent/resources/",
-    "packages/coding-agent/test/harness/",
+    # Tests mirror src since the 2026-12 layout: the tests of the own source prefixes above.
+    "packages/coding-agent/test/extensions/",
+    "packages/coding-agent/test/core/permissions/",
+    "packages/coding-agent/test/core/sandbox/",
+    "packages/coding-agent/test/migrations/",
+    "packages/coding-agent/test/resources/",
     "scripts/ci/",
     "scripts/harness/",
     "bench/",

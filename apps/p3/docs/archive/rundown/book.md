@@ -831,7 +831,7 @@ host.serve(McpServers, (_params, _principal, self) => {
 
 **What Chord already gives.** Half of "a copy per user" is free: a remote object's identity is (type, params,
 principal key), so `McpServers {}` held by Mario and by Colin are already two objects. Only persisted data needs a
-key, and Chord has keyed documents (design §5 "Keyed state members", example `test/examples/24-keyed-members.ts`).
+key, and Chord has keyed documents (design §5 "Keyed state members", example `test/examples/22-28-migrations-and-keyed-members/24-keyed-members.ts`).
 The factory pins the caller's key synchronously, because the key comes from the principal; Chord loads it during
 activation:
 
@@ -1680,16 +1680,16 @@ Every `PROPOSED · this rundown` block uses only these, checked in `packages/cho
 
 | Call | Where it is defined |
 | --- | --- |
-| `local`, `remote`, `method`, `keyed` | `contracts/declare.ts`, `contracts/schema.ts` |
+| `local`, `remote`, `method`, `keyed` | `contracts/declare.ts`, `contracts/schema/constructors.ts` |
 | `defineState(name, { keyed: true, persist: true, checkpointWhen })` | `documents/definition.ts` |
-| `host.serve(Type, factory)`, `Factory`, `FacetHost` | `host/facet.ts`, `host/attempt.ts` |
-| `self.state`, `self.get`, `self.derive`, `self.registry`, `self.writable`, `self.onLive` | `host/attempt.ts` (`Self`), `host/routines.ts` |
-| `self.contribute` (stores only) | `host/attempt.ts` (`StoreSelf`) |
-| `ref.member.at(key)` (keyed pin in a factory) | design §5; `test/examples/24-keyed-members.ts` |
-| `handle.change(key, fn, ctx)` on a keyed document | `test/examples/24-keyed-members.ts` |
+| `host.serve(Type, factory)`, `Factory`, `FacetHost` | `host/facet.ts`, `host/object/attempt.ts` |
+| `self.state`, `self.get`, `self.derive`, `self.registry`, `self.writable`, `self.onLive` | `host/object/attempt.ts` (`Self`), `host/routines/routines.ts` |
+| `self.contribute` (stores only) | `host/object/attempt.ts` (`StoreSelf`) |
+| `ref.member.at(key)` (keyed pin in a factory) | design §5; `test/examples/22-28-migrations-and-keyed-members/24-keyed-members.ts` |
+| `handle.change(key, fn, ctx)` on a keyed document | `test/examples/22-28-migrations-and-keyed-members/24-keyed-members.ts` |
 | a route's `authorize(principal, address): boolean` | `host/host.ts`, `node/workers/workers.ts` |
 | `host.revoke(revocation, ctx)` with the app's `revokedBy` | design §4; `apps/p2/src/runtime/principals.ts` |
-| `forbidden(message)` | `data/errors.ts` |
+| `forbidden(message)` | `data/errors/chord-error.ts` |
 
 Not Chord, and named as such where used: p2's helpers `contribute`, `workerOf`, `harnessOf`, `expectVariant`,
 `deriveTyped`, `untilAborted`; the p3 contracts `SessionList`, `SessionPeople`, `Policies`, `TodoStore`, `Chat`,

@@ -125,7 +125,7 @@ export function confianca(host: object, t: Theme): Component {
 	return txt;
 }
 
-/** Warning background: same math as ui-visual/icons.ts (warnBgRgb, WARN_TINT 0,20); the core does not import the extension. */
+/** Warning background: same math as transcript-rendering/icons.ts (warnBgRgb, WARN_TINT 0,20); the core does not import the extension. */
 const fundoAviso = (t: Theme): ((x: string) => string) => {
 	const base = bgRgb(t, "customMessageBg");
 	const warn = fgRgb(t, "warning");

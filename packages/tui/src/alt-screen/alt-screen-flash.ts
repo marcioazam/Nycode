@@ -1,7 +1,18 @@
-import { replaceControlCharacters, stripTerminalSequences, truncateToWidth } from "../ansi-text/ansi-text.ts";
-import type { Component } from "../tui/tui.ts";
+import {
+	replaceControlCharacters,
+	stripTerminalSequences,
+	truncateToWidth,
+	visibleWidth,
+} from "../ansi-text/ansi-text.ts";
+import { type Component, compositeTuiLine } from "../tui/tui.ts";
 
 const DEFAULT_DURATION_MS = 1000;
+/** Error flashes stay long enough to read a host error message. */
+export const ERROR_FLASH_DURATION_MS = 5000;
+
+export function describeError(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
 
 interface FlashEntry {
 	id: number;
@@ -48,5 +59,19 @@ export class AltScreenFlashContainer implements Component {
 			const message = truncateToWidth(` ${entry.message} `, width, "");
 			return `\x1b[7m${message}\x1b[27m`;
 		});
+	}
+
+	/** Draws the newest messages right-aligned over the top rows of a composed screen. */
+	composite(screen: string[], width: number, height: number): string[] {
+		const flashLines = this.render(width).slice(-height);
+		if (flashLines.length === 0) return screen;
+		const result = [...screen];
+		while (result.length < height) result.push("");
+		flashLines.forEach((line, row) => {
+			const flashWidth = visibleWidth(line);
+			if (flashWidth === 0) return;
+			result[row] = compositeTuiLine(result[row] ?? "", line, width - flashWidth, flashWidth, width);
+		});
+		return result;
 	}
 }

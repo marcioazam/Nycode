@@ -1,5 +1,5 @@
 // experimental.layeredCompaction wiring: the deferred compaction_archive tool over the session's compaction archive
-// (core/context-history/archive.ts). It searches the archived messages or writes one block to a file for `read`;
+// (core/compaction/layered/archive.ts). It searches the archived messages or writes one block to a file for `read`;
 // nothing goes back into the conversation, so the cached prompt prefix is untouched.
 import { tmpdir } from "node:os";
 import path from "node:path";

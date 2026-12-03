@@ -5,7 +5,7 @@
  * Uses `ctx.ui.setTitle()` to update the terminal title via the extension API.
  *
  * Usage:
- *   nycode --extension examples/extensions/titlebar-spinner.ts
+ *   nycode --extension examples/extensions/status-and-indicators/titlebar-spinner.ts
  */
 
 import path from "node:path";

@@ -63,7 +63,7 @@ function createPlanModeHarness(options: {
 	};
 }
 
-describe("examples/extensions/plan-mode Wave L3-A fixes", () => {
+describe("examples/extensions/agent-workflows/plan-mode Wave L3-A fixes", () => {
 	describe("S02R0-014: --plan CLI flag takes precedence over persisted session state on resume", () => {
 		it("enables plan mode and disables write tools when resuming a session with enabled:false and --plan", async () => {
 			const h = createPlanModeHarness({

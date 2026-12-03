@@ -14,7 +14,7 @@ note: |
   "A reloaded UI part shows its loading state", 2026-11-06). What is left are the three bugs the reviews confirmed,
   with the corrections from the GPT-6 Astra and GPT-6.1 Sol reviews (`/tmp/p3-step0a-astra.md`,
   `/tmp/p3-step0a-sol.md`), each kept as simple as correctness allows.
-colophon: p3 step 0a · spec, third edition (bugs only) · 2026-11-06 · sources: src/surfaces/client.ts, src/web/scripts.ts, src/node/surfaces/bundle.ts, src/node/workers/base.ts, src/node/plugins/watcher.ts, design §21, §23
+colophon: p3 step 0a · spec, third edition (bugs only) · 2026-11-06 · sources: src/surfaces/client.ts, src/web/scripts.ts, src/node/surfaces/serving/bundle.ts, src/node/workers/base.ts, src/node/plugins/sources/watcher.ts, design §21, §23
 ---
 
 # Before we begin {.preface}
@@ -74,7 +74,7 @@ restarts finished" would close it (option B, rejected for now).
 
 # Base Bundles Resolve as the Server Does {#conditions lede="Where the page's Chord comes from."}
 
-**Today** (`src/node/surfaces/bundle.ts`, `buildBase`): esbuild bundles the page's and the terminal's base with its
+**Today** (`src/node/surfaces/serving/bundle.ts`, `buildBase`): esbuild bundles the page's and the terminal's base with its
 default conditions, so in this monorepo `@nycode/chord` resolves to its built `dist/`, while the server,
 started with `--conditions=source`, runs Chord's source. The page may then run other Chord code than the server, and
 every `npm run build` changes files the base was built from. The worker base already resolves as its process will
@@ -88,7 +88,7 @@ helper moves into `bundle.ts`, which the worker base imports; workers keep their
 
 # "Restart Needed" Compares Content {#base lede="A mark that is true exactly while a running base differs from the files."}
 
-**Today** (`src/node/plugins/watcher.ts`): any file event under base code sets `base`, and nothing clears it. A
+**Today** (`src/node/plugins/sources/watcher.ts`): any file event under base code sets `base`, and nothing clears it. A
 formatter rewriting a file unchanged, an editor's swap file, a branch switched and back, an `npm run build`: "restart
 needed" until a restart. And an edit made between a base build and the watcher's start is never seen.
 

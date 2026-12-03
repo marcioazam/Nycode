@@ -19,6 +19,6 @@ The brief is filled out when the slice is next.
 
 **Open or to carry (docs audit):**
 
-- Whether Durable's suspendable work is built: Fable found it built (commit 473515f9c, `src/signals.ts`), Opus read
+- Whether Durable's suspendable work is built: Fable found it built (commit 473515f9c, `src/definitions/signals.ts`), Opus read
   its spec as not built. Verify when detailing.
 - "Approvals stay the owner's" (`archive/sharing.md` 25-26) was a recommendation, never decided: an owner call.

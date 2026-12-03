@@ -294,6 +294,37 @@ describe("Editor component", () => {
 		});
 	});
 
+	describe("Control bytes from callers (U09A-009)", () => {
+		// OSC 52 (clipboard write), BEL, an 8-bit CSI and DEL: render emits editor text raw, so none may be stored.
+		const hostile = "a\x1b]52;c;ZXZpbA==\x07b\u009b31mc\x7fd";
+		const cleaned = "a]52;c;ZXZpbA==b31mcd";
+		const assertNotRendered = (editor: Editor): void => {
+			for (const line of editor.render(60)) assert.ok(!line.includes("\x1b]52"), JSON.stringify(line));
+		};
+
+		it("setText drops control bytes", () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.setText(hostile);
+			assert.strictEqual(editor.getText(), cleaned);
+			assertNotRendered(editor);
+		});
+
+		it("insertTextAtCursor drops control bytes and keeps newlines", () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.insertTextAtCursor(`${hostile}\r\nz`);
+			assert.strictEqual(editor.getText(), `${cleaned}\nz`);
+			assertNotRendered(editor);
+		});
+
+		it("history entries drop control bytes and expand tabs", () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.addToHistory(`${hostile}\tz`);
+			editor.handleInput("\x1b[A"); // Up
+			assert.strictEqual(editor.getText(), `${cleaned}    z`);
+			assertNotRendered(editor);
+		});
+	});
+
 	describe("Backslash+Enter newline workaround", () => {
 		it("inserts backslash immediately (no buffering)", () => {
 			const editor = new Editor(createTestTUI(), defaultEditorTheme);

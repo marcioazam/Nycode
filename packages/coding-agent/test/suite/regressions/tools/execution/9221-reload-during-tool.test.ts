@@ -2,7 +2,7 @@ import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import type { ToolResultMessage } from "@nycode/ai/compat";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assistantMsg, userMsg } from "../../../../utilities.ts";
+import { assistantMsg, userMsg } from "../../../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, type Harness } from "../../../harness.ts";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {

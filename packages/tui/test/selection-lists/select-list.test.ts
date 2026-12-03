@@ -11,6 +11,13 @@ const testTheme = {
 	noMatch: (text: string) => text,
 };
 
+/** The line at `index`, failing the test when it is missing. */
+function lineAt(lines: readonly string[], index: number): string {
+	const line = lines[index];
+	assert.ok(line !== undefined, `missing line ${index}`);
+	return line;
+}
+
 const visibleIndexOf = (line: string, text: string): number => {
 	const index = line.indexOf(text);
 	assert.notEqual(index, -1);
@@ -31,8 +38,8 @@ describe("SelectList", () => {
 		const rendered = list.render(100);
 
 		assert.ok(rendered.length > 0);
-		assert.ok(!rendered[0].includes("\n"));
-		assert.ok(rendered[0].includes("Line one Line two Line three"));
+		assert.ok(!lineAt(rendered, 0).includes("\n"));
+		assert.ok(lineAt(rendered, 0).includes("Line one Line two Line three"));
 	});
 
 	it("keeps descriptions aligned when the primary text is truncated", () => {
@@ -48,7 +55,10 @@ describe("SelectList", () => {
 		const list = new SelectList(items, 5, testTheme);
 		const rendered = list.render(80);
 
-		assert.equal(visibleIndexOf(rendered[0], "short description"), visibleIndexOf(rendered[1], "long description"));
+		assert.equal(
+			visibleIndexOf(lineAt(rendered, 0), "short description"),
+			visibleIndexOf(lineAt(rendered, 1), "long description"),
+		);
 	});
 
 	it("uses the configured minimum primary column width", () => {
@@ -63,8 +73,8 @@ describe("SelectList", () => {
 		});
 		const rendered = list.render(80);
 
-		assert.equal(rendered[0].indexOf("first"), 14);
-		assert.equal(rendered[1].indexOf("second"), 14);
+		assert.equal(lineAt(rendered, 0).indexOf("first"), 14);
+		assert.equal(lineAt(rendered, 1).indexOf("second"), 14);
 	});
 
 	it("uses the configured maximum primary column width", () => {
@@ -83,8 +93,8 @@ describe("SelectList", () => {
 		});
 		const rendered = list.render(80);
 
-		assert.equal(visibleIndexOf(rendered[0], "first"), 22);
-		assert.equal(visibleIndexOf(rendered[1], "second"), 22);
+		assert.equal(visibleIndexOf(lineAt(rendered, 0), "first"), 22);
+		assert.equal(visibleIndexOf(lineAt(rendered, 1), "second"), 22);
 	});
 
 	it("allows overriding primary truncation while preserving description alignment", () => {
@@ -110,8 +120,8 @@ describe("SelectList", () => {
 		});
 		const rendered = list.render(80);
 
-		assert.ok(rendered[0].includes("…"));
-		assert.equal(visibleIndexOf(rendered[0], "first"), visibleIndexOf(rendered[1], "second"));
+		assert.ok(lineAt(rendered, 0).includes("…"));
+		assert.equal(visibleIndexOf(lineAt(rendered, 0), "first"), visibleIndexOf(lineAt(rendered, 1), "second"));
 	});
 
 	it("moves by one visible page with selection page keys (#7629)", () => {
@@ -127,5 +137,12 @@ describe("SelectList", () => {
 		list.setFilter("no match");
 		list.handleInput("\x1b[6~");
 		assert.deepStrictEqual(selections, ["item-5", "item-10", "item-11", "item-6"]);
+	});
+});
+
+describe("SelectList empty state", () => {
+	it("fits the no-match message into a narrow width", () => {
+		const list = new SelectList([], 5, testTheme);
+		for (const line of list.render(8)) assert.ok(visibleWidth(line) <= 8, JSON.stringify(line));
 	});
 });

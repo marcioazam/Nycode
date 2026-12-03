@@ -216,10 +216,10 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e a suíte de sessão longa, e deixar atrás de
   flag tudo o que muda o que o modelo vê.
 - Decisão: (c). Entram como padrão, por serem defeito contra o contrato documentado ou ajuste medido:
-  - a listagem de skills nunca perde o caminho (`core/skills.ts`); o orçamento fica fixo em 8.000 caracteres,
+  - a listagem de skills nunca perde o caminho (`core/prompts/skills.ts`); o orçamento fica fixo em 8.000 caracteres,
     porque fazê-lo seguir a janela somava ~2.600 tokens por requisição em modelo de 1M sem ganho medido;
   - `compaction.maxContextTokens` vale também entre os turnos de uma execução, como diz a documentação da chave, e
-    a compactação em pausa mede contra esse teto (`core/agent-session.ts`);
+    a compactação em pausa mede contra esse teto (`core/agent-session/agent-session.ts`);
   - a chance de continuação do aquecedor de cache em pausa é 0,30 e 0,20 nos dois primeiros refrescos, medida em
     0,33 e 0,21 (`packages/ai/src/cache-warming.ts`);
   - o índice de subagentes do prompt tem orçamento (`extensions/subagent/registry/registry-text.ts`).
@@ -303,7 +303,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 ## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
 
 - Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca
-  de metade do custo em SWE. O core já tem o passe determinístico (`core/compaction/microcompact.ts`, chave
+  de metade do custo em SWE. O core já tem o passe determinístico (`core/compaction/pruning/microcompact.ts`, chave
   `NYCODE_MICROCOMPACT=1`), desligado. A regra D2 do plano
   (`harness/research/2026-12-02-princeton-cos597c-sota.md`) liga o default só com o limite inferior do IC90 do delta
   de acurácia ≥ −3 pp e razão de custo ≤ 0,85.

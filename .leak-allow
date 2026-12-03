@@ -54,9 +54,9 @@ docs/migration/nycode-core/13-fontes.md:marcioazam
 docs/migration/nycode-core/README.md:marcioazam
 docs/migration/nycode-core/anexos/B-mapa-core-nycode.md:marcioazam
 packages/coding-agent/CHANGELOG.md:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/test/harness/extensions/diagnostico/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/test/harness/extensions/diagnostico/obs/correlacao.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/test/harness/extensions/hook-message-view/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
+packages/coding-agent/test/extensions/diagnostics/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
+packages/coding-agent/test/extensions/diagnostics/observability/trace-correlation.test.ts:/home/(u|fulano|me2?|badlogic)/?
+packages/coding-agent/test/extensions/hook-message-view/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
 scripts/ci/lint/residuo/residuo-allow.txt:/home/(u|fulano|me2?|badlogic)/?
 scripts/fork/rename.py:marcioazam
 scripts/fork/tests/test_rename.py:marcioazam
@@ -65,8 +65,8 @@ scripts/fork/tests/test_rename.py:marcioazam
 packages/coding-agent/docs/optional-packages.md:marcioazam
 packages/coding-agent/resources/commands/ralph-loop.md:marcioazam
 packages/coding-agent/schemas/settings.schema.json:marcioazam
-packages/coding-agent/test/harness/permissions/guard/decide-table.test.ts:/home/guard-test-user
-packages/coding-agent/test/harness/core/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
+packages/coding-agent/test/core/permissions/guard/decide-table.test.ts:/home/guard-test-user
+packages/coding-agent/test/core/lifecycle/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
 packages/coding-agent/src/migrations.ts:github\.com/marcioazam/nycode/blob/main/
 packages/ai/CHANGELOG.md:github\.com/marcioazam/nycode
 # 2026-12-02 codebase-review epic (docs/audits/epic-revisao-codebase-2026-12-01): files it moved or edited. Every line
@@ -105,7 +105,7 @@ packages/coding-agent/test/suite/regressions/tools/find/6104-find-root-relativiz
 # benchmark notes; fake home paths (`/home/u`, `/home/me`, `/home/fedora`) of tests. Verified benign, not personal data.
 apps/p3/docs/slices/07-models.md:/home/badlogic/chord-notes/research/
 packages/ai/README.md:url: "https://github\.com/marcioazam/nycode"
-packages/ai/test/identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
+packages/ai/test/utils/identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
 packages/chord/docs/benchmarks.md:/home/badlogic/nycode-[0-9a-z]{2}([^0-9a-z]|$)
 packages/coding-agent/docs/compaction.md:github\.com/marcioazam/nycode(\)|/blob/main/packages/)
 packages/coding-agent/docs/message-types.md:github\.com/marcioazam/nycode/blob/main/packages/
@@ -115,19 +115,19 @@ packages/coding-agent/scripts/generate-schemas.ts:raw\.githubusercontent\.com/ma
 packages/coding-agent/src/config.ts:github\.com/marcioazam/nycode/releases/latest
 packages/coding-agent/src/management-http/version-check.ts:github\.com/(repos/)?marcioazam/nycode/releases
 packages/coding-agent/src/self-update/changelog.ts:GITHUB_REPO = "marcioazam/nycode"
-packages/coding-agent/test/changelog.test.ts:github\.com/marcioazam/nycode/(blob|tree|pull|issues)/
+packages/coding-agent/test/self-update/changelog.test.ts:github\.com/marcioazam/nycode/(blob|tree|pull|issues)/
 packages/coding-agent/test/config-schemas.test.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
-packages/coding-agent/test/context-dedupe-and-deadline.test.ts:"/home/u/\.nycode/agent/AGENTS\.md"
-packages/coding-agent/test/crash-log.test.ts:/home/fedora/\.(nycode|local)/
-packages/coding-agent/test/harness/claude-skills/extended/skill-tool-and-nested.test.ts:"/home/u[/"]
-packages/coding-agent/test/harness/cli-bridge/cli-bridge.test.ts:"/home/u[/"]
-packages/coding-agent/test/harness/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
-packages/coding-agent/test/harness/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
+packages/coding-agent/test/core/resources/resource-loader/context-dedupe-and-deadline.test.ts:"/home/u/\.nycode/agent/AGENTS\.md"
+packages/coding-agent/test/core/bug-report/crash-log.test.ts:/home/fedora/\.(nycode|local)/
+packages/coding-agent/test/extensions/claude-skills/skill-tool-and-nested.test.ts:"/home/u[/"]
+packages/coding-agent/test/core/audit-regressions/cli-bridge.test.ts:"/home/u[/"]
+packages/coding-agent/test/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
+packages/coding-agent/test/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
 packages/coding-agent/test/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/nycode/releases
-packages/coding-agent/test/paths.test.ts:"/home/me[2/"]
-packages/coding-agent/test/sdk-client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
-packages/coding-agent/test/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/nycode
-packages/coding-agent/test/zcode-track2-security-io.test.ts:parseInfo\(renderedBeforeTurn1, "/home/u"\)
+packages/coding-agent/test/fs/paths.test.ts:"/home/me[2/"]
+packages/coding-agent/test/core/agent-session/sdk/models/client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
+packages/coding-agent/test/management-http/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/nycode
+packages/coding-agent/test/core/audit-regressions/security-and-io-hardening.test.ts:parseInfo\(renderedBeforeTurn1, "/home/u"\)
 packages/durable/README.md:github\.com/marcioazam/nycode/blob/main/packages/durable/docs/spec\.md
 # Merge of origin/main ca986040f (#503) into the epic branch: the Kimi audit records came from main unchanged. Public
 # GitHub handle in pull request links and the repository slug; the name of the owner's notes vault with one note path
@@ -135,3 +135,32 @@ packages/durable/README.md:github\.com/marcioazam/nycode/blob/main/packages/dura
 docs/audits/kimicode-vs-nycode/STATUS.md:Repositório: `marcioazam/nycode`
 docs/audits/kimicode-vs-nycode/implementacao.md:github\.com/marcioazam/nycode/pull/[0-9]+\)
 docs/audits/kimicode-vs-nycode/implementacao.md:Captura no IA-Brain: `Projects/nycode/Kimi-Audit-Execution-Lessons-2026-12-02\.md`
+# Epic checkpoint 5: test layout of coding-agent (tests mirror src) and the stale path fragments fixed in docs. Every
+# hit line was already at the base commit in a file that moved or whose other lines changed: the upstream author's
+# public machine paths in design notes and walkthroughs, the public GitHub handle in links to this repository, fake
+# home paths of tests, and (a finding of main, reported to the owner) the vault name in one research record.
+apps/p3/docs/slices/01-base-and-sessions/walkthrough/book.md:PATH=/home/badlogic/node-v24\.4\.1-linux-x64/bin
+apps/p3/docs/slices/01-base-and-sessions/walkthrough/index.html:PATH=/home/badlogic/node-v24\.
+apps/p3/docs/slices/02-apply.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/03-transcript.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/05-people-and-apps.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/12-files.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/17-org.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/26-release/walkthrough/book.md:/home/badlogic/(nycode|node-v24\.4\.1-linux-x64/bin)
+apps/p3/docs/slices/26-release/walkthrough/index.html:/home/badlogic/(nycode|node-v24\.)
+packages/chord/docs/admission/design.md:/home/badlogic/chord-notes/research/
+packages/chord/docs/decisions.md:/home/badlogic/(nycode-telemetry|chord-root-move/report\.md|p2-port/chord-footguns\.md)
+packages/chord/docs/durable-observers/book.md:/home/badlogic/pi-observers
+packages/chord/docs/durable-observers/index.html:/home/badlogic/pi-observers
+packages/coding-agent/docs/custom-provider.md:github\.com/marcioazam/nycode/tree/main/packages/ai/
+packages/coding-agent/docs/rpc-extension-ui.md:github\.com/marcioazam/nycode/blob/main/packages/coding-agent/src/modes/rpc/
+packages/coding-agent/docs/tui.md:github\.com/marcioazam/nycode/blob/main/packages/tui/src/index\.ts
+docs/harness/research/2026-12-02-princeton-cos597c-sota.md:IA-Brain: `Projects/nycode/COS597C-SOTA-Lessons-2026-12-02\.md`|\(memory \+ IA-Brain\)
+packages/coding-agent/test/core/extensions/isolation/managed-policy.test.ts:"/home/user/\.nycode/agent/
+packages/coding-agent/test/core/permissions/guard/adversarial-corpus.test.ts:HOME = "/home/guard-test-user"
+packages/coding-agent/test/core/permissions/guard/guard-bypasses.test.ts:HOME = "/home/guard-test-user"|isProtected\("/home/u/\.
+packages/coding-agent/test/extensions/claude-compat/runbooks/usage.test.ts:"/home/(privado|u/x)"
+packages/coding-agent/test/extensions/completion-gate/index.test.ts:"/home/u/(repo|other/a\.ts)"
+packages/coding-agent/test/extensions/diagnostics/doctor.test.ts:"/home/uu?[/"]
+packages/coding-agent/test/extensions/memory/scanner-standing.test.ts:"/home/u/\.(nycode|claude)/
+packages/tui/test/image/image-fallback-and-hyperlink.test.ts:file:///home/user/README\.md

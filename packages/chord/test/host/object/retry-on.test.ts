@@ -1,3 +1,5 @@
+// Tests of `self.retryOn`: a broken attempt retried when a watched source changes.
+
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, method } from "../../../src/contracts/index.ts";

@@ -77,5 +77,5 @@ Accessibility
 2. `NO_COLOR=1` and `TERM=dumb`: meaning survives without color; no escape sequences in piped output.
 3. Reduced motion (`NYCODE_REDUCED_MOTION=1`): no animation, no repeated redraw.
 4. Drive the real TUI with the `interactive-testing` skill (tmux) and look at the captured pane, not only at tests.
-5. Unit tests beside the code you changed (`packages/tui/test`, `packages/coding-agent/test/harness/extensions/ui*`).
+5. Unit tests beside the code you changed (`packages/tui/test`, `packages/coding-agent/test/extensions/ui*`).
    The full UI gate is `scripts/harness/ui-gates/terminal-sota/gate.sh` (needs `npm run build`).

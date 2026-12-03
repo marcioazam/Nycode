@@ -182,11 +182,21 @@ export function checkPlacement(metafile: Pick<Metafile, "outputs">, input: strin
 /** What a worker's or the supervisor's bundle must not import: the server's packages, and Node's HTTP. */
 const SERVER_IMPORTS = ["esbuild", "http", "https", "node:http", "node:https"];
 
-/** The modules of the server's that a worker's or the supervisor's bundle must not hold. */
-const SERVER_INPUTS = [
-	/\/node_modules\/(ws|esbuild)\//,
-	/\/chord\/src\/node\/(http\/http|http\/upgrades|workers\/workers|workers\/base|plugins\/build)\.ts$/,
-];
+/** The packages of the server's that a worker's or the supervisor's bundle must not hold. */
+const SERVER_PACKAGES = /\/node_modules\/(ws|esbuild)\//;
+
+/**
+ * Chord's modules of the server's that a worker's or the supervisor's bundle must not hold, as paths under
+ * `packages/chord/src/node/`: its HTTP component, the server side of its workers, its plugin builds. A module that
+ * moves or is split takes its entry along; `test/build-release.test.ts` fails while an entry names no file.
+ */
+export const SERVER_MODULES = [
+	"http/http.ts",
+	"http/upgrades.ts",
+	"workers/workers.ts",
+	"workers/base.ts",
+	"plugins/scripts/build.ts",
+] as const;
 
 /**
  * Fails when the build of `output` (`worker.js`, `supervisor.js`), the entry or a chunk it loads lazily, imports or
@@ -199,7 +209,10 @@ export function checkLean(metafile: Pick<Metafile, "outputs">, output: string): 
 	}
 	const server = Object.values(metafile.outputs).flatMap((found) => [
 		...found.imports.filter(({ path }) => SERVER_IMPORTS.includes(path)).map(({ path }) => path),
-		...Object.keys(found.inputs).filter((input) => SERVER_INPUTS.some((pattern) => pattern.test(input))),
+		...Object.keys(found.inputs).filter(
+			(input) =>
+				SERVER_PACKAGES.test(input) || SERVER_MODULES.some((module) => input.endsWith(`/chord/src/node/${module}`)),
+		),
 	]);
 	if (server.length > 0) {
 		throw new Error(`build-release: ${output} holds the server's ${[...new Set(server)].sort().join(", ")}`);

@@ -30,14 +30,14 @@ class KeyLogger implements Component {
 		// Convert to various representations
 		const hex = Buffer.from(data).toString("hex");
 		const charCodes = Array.from(data)
-			.map((c) => c.charCodeAt(0))
+			.map((c) => c.codePointAt(0))
 			.join(", ");
+		// Escape every C0/C1 control so no raw input byte reaches the terminal.
 		const repr = data
-			.replace(/\x1b/g, "\\x1b")
 			.replace(/\r/g, "\\r")
 			.replace(/\n/g, "\\n")
 			.replace(/\t/g, "\\t")
-			.replace(/\x7f/g, "\\x7f");
+			.replace(/[\x00-\x1f\x7f-\x9f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 
 		const logLine = `Hex: ${hex.padEnd(20)} | Chars: [${charCodes.padEnd(15)}] | Repr: "${repr}"`;
 
@@ -63,7 +63,7 @@ class KeyLogger implements Component {
 	}
 
 	private fit(line: string, width: number): string {
-		return truncateToWidth(line, width).padEnd(width);
+		return truncateToWidth(line, width, "...", true);
 	}
 
 	render(width: number): string[] {
@@ -84,7 +84,7 @@ class KeyLogger implements Component {
 		// Fill remaining space
 		const remaining = Math.max(0, 25 - lines.length);
 		for (let i = 0; i < remaining; i++) {
-			lines.push("".padEnd(width));
+			lines.push(" ".repeat(width));
 		}
 
 		// Footer

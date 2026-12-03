@@ -16,10 +16,10 @@ IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' 'atualizador/scripts/tests/test_core\.py$' '(^|/)\.git/' '(^|/)node_modules/' \
-  'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/bug-report\.test\.ts$' \
-  'packages/ai/test/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
-  'packages/ai/test/http-sse-fault-injection\.test\.ts$' \
-  'packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$' >"$TH_EXCL"
+  'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/core/bug-report/bug-report\.test\.ts$' \
+  'packages/ai/test/telemetry/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
+  'packages/ai/test/api/nycode/http-sse-fault-injection\.test\.ts$' \
+  'packages/coding-agent/test/extensions/diagnostics/observability/otlp-export\.test\.ts$' >"$TH_EXCL"
 
 install_trufflehog() {
   command -v trufflehog >/dev/null 2>&1 && return 0

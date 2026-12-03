@@ -2472,7 +2472,7 @@ validation and copies the v2 kernel added around Delta.
   the first catalog (servers, tests, logs); no module-level current locale, since one process may run many hosts and a
   server renders per recipient. Also from the build: the typed message is `MessageData<N, K>` (the link protocol owns
   `Message`), `t.message` takes only keys whose arguments are JSON scalars, and the theme choice and the locale choice
-  share one per-principal preference store (`src/surfaces/preference.ts`).
+  share one per-principal preference store (`src/surfaces/preferences/preference.ts`).
 - **Chord v2 becomes the package's root (owner, 2026-11-03: "src/old", "subpaths", "yes", "yes", "no, chord is
   wip"; for merging nycode-private into nycode this week; trial `/home/badlogic/chord-root-move/report.md`):** `src/next` is
   the package's `src` (its main export), the Node parts `src/next-node` are `src/node` with short subpaths (`/http`,
@@ -2620,7 +2620,7 @@ validation and copies the v2 kernel added around Delta.
   reload's staging compares), the type is served with `{ admit }`, the factory is `(params, principal, admitted,
   self)`. `admit` declares references, registries, derives and live queries; it runs first in every attempt, one
   microtask after its start, without waiting for the previous attempt's teardown. (2) **One decision object
-  (`host/admission.ts`)** per attempt, and per principal and address for a route: what `admit` declared, what it
+  (`host/admission/admission.ts`)** per attempt, and per principal and address for a route: what `admit` declared, what it
   says, its watch. It keeps the last allow or denial as one object while the value stays equal (canonical JSON; a
   denial by its reason), so "nothing changed" is an identity comparison. A source that only loads keeps the last
   decision; a failed or ended one, and a decision that throws when read, do not (fail closed). (3) **The seal**
@@ -2632,7 +2632,7 @@ validation and copies the v2 kernel added around Delta.
   denied (`ReferenceSource.deny`), a consumer drops its replicas; what application code already took stays with
   it. (5) **Admissions' requests are the object's to release:** a sealed attempt's stay until a later attempt's
   admission bound its own (also when that later one never comes: they go with the object). (6) **Wire:** the cause
-  kind `denied` (binary 3, text `d`); **one binding fence per unacknowledged `bound`** in `remote/hold.ts`, and a
+  kind `denied` (binary 3, text `d`); **one binding fence per unacknowledged `bound`** in `remote/provider/hold.ts`, and a
   call sent after its consumer was told a failure is refused with it (before: one previous name table, so a call
   sent with B's indexes could be decoded by A's). `PROTOCOL_VERSION` stays 1 until p3 ships. (7) **A route's
   admission** gates its paths (`remote/path.ts`): a hold is on no link until its decision allows it; a denial
@@ -2726,8 +2726,8 @@ validation and copies the v2 kernel added around Delta.
   again closed the owner's connection). The rule: a framed source is listed in a batch by its first change only,
   which keeps the value its watches have; the batch's one frame is the state the batch left (its last value, or its
   failure), diffed from that kept value. Every change still marks its dependents (a derive may have read the value
-  between two changes). It covers `failWith` and every user of the class (lists, live queries). (`state/framed.ts`;
-  `test/state/framed.test.ts`, `test/host/list.test.ts`.)
+  between two changes). It covers `failWith` and every user of the class (lists, live queries). (`state/sources/framed.ts`;
+  `test/state/sources/framed.test.ts`, `test/host/queries/list.test.ts`.)
 - **A derive read between two changes of its source in one batch publishes one frame (owner, 2026-11-15; found with
   the framed source's fix, reproduced):** the same defect in `Derive.invalidate`. A derive is marked dirty by a
   change of a source; a read inside the batch (a reference of the host keeping or binding the member in that
@@ -2737,7 +2737,7 @@ validation and copies the v2 kernel added around Delta.
   a link got `member twice in one state` and closed. The rule, as for a framed source: a watched derive is listed by
   its first marking in a batch only, which keeps what its watches have; its one frame is its value (or failure) at
   the end of the batch, diffed from that. Every marking still marks its dependents. (`state/derive.ts`;
-  `test/state/derive.test.ts`, `test/remote/provider.test.ts`.)
+  `test/state/derive.test.ts`, `test/remote/provider/provider.test.ts`.)
 - **Swaps: dependents first; calls during a swap never see `not_ready` (owner, 2026-11-04: "if swaps can be invisible
   to dependents that's cool, but I fear correctness bugs"; analysis `/tmp/swap-analysis.md`):** the problem: a reload
   swapping a provider and its pure dependent (61's `todo.store` and `todo.todos(groceries)`) parked the dependent
@@ -3065,7 +3065,7 @@ validation and copies the v2 kernel added around Delta.
   computes where its object lives is `hostAddress: (params) => Address` (it returns the address of the host that serves
   the object, the vocabulary of `createHost({ address })`, routes and holds); supersedes the name of "`placement`, not
   `host`" (2026-10-21). The error reason `invalid/placement` is `invalid/host_address`; the internal module that decides
-  where a request goes (`host/placement.ts`, `Placement`) is `host/destination.ts`, `Destination`. Earlier entries' and
+  where a request goes (`host/placement.ts`, `Placement`) is `host/routing/destination.ts`, `Destination`. Earlier entries' and
   slice specs' "placement" reads "host address"; they keep their wording as history.
 - **Every remote type declares its placement (owner, 2026-10-29: "yes, let's remove it"):** `placement` is required in
   `remote()` (a type error without it, and a declaration error at runtime); a remote type without placement, a leftover
@@ -3322,7 +3322,7 @@ validation and copies the v2 kernel added around Delta.
   by their own `readyTimeout`. (3) A host without an address uses `client` as its host kind in store addresses (owner
   strings, table names), so a browser tab with sqlite-wasm can have a store later.
 - **The commit-step benchmark (owner, 2026-10-26; S3's condition "SQLite must not get slower"):** in 6a
-  `test/bench/store.ts` measures the store without outbox against Durable's `SqliteStorage` per commit on (a) a
+  `test/bench/store/store.ts` measures the store without outbox against Durable's `SqliteStorage` per commit on (a) a
   commit of one document delta, (b) a commit with one table `put`, (c) 1,000 commits back to back, in bursts (median
   and p95 over several runs) with memory after GC; each must be no slower. The outbox's extra cost per commit is
   reported separately. A failed gate goes to the owner with numbers and options before the build continues. 6b repeats

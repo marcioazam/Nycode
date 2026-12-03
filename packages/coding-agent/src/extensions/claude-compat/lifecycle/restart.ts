@@ -56,7 +56,7 @@ export function permissionState(env: Record<string, string | undefined>): Permis
 
 /**
  * Índices (em argv) dos valores de flags de extensão com valor string, separados por espaço: o parser nativo do nycode consome
- * o próximo argumento que não começa com - nem @ (cli/args.js), e getFlag diz o tipo real. Inconsistência → mensagem (aborta).
+ * o próximo argumento que não começa com - nem @ (cli/args/args.js), e getFlag diz o tipo real. Inconsistência → mensagem (aborta).
  */
 export function flagValueIndices(
 	argv: string[],

@@ -1,7 +1,7 @@
 import { deflateSync } from "node:zlib";
 import type { ImageContent, TextContent } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHarness, type Harness } from "./test-harness.ts";
+import { createHarness, type Harness } from "./session-builders/faux-session-harness.ts";
 
 function crc32(data: Buffer): number {
 	let crc = 0xffffffff;

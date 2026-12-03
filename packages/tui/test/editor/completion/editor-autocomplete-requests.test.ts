@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { type AutocompleteProvider, CombinedAutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
+import { CombinedAutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
+import type { AutocompleteProvider } from "../../../src/autocomplete/autocomplete-types.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { applyCompletion, createTestTUI, flushAutocomplete } from "../support/editor-test-support.ts";
@@ -535,6 +536,38 @@ describe("Editor component", () => {
 
 			assert.strictEqual(suggestionCalls, 0);
 			assert.strictEqual(editor.isShowingAutocomplete(), false);
+		});
+
+		it("closes the menu when the provider rejects a newer request (U09A-011)", async (t) => {
+			t.mock.timers.enable({ apis: ["setTimeout"] });
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.setAutocompleteProvider({
+				getSuggestions: async (lines, cursorLine, cursorCol) => {
+					if (lines[cursorLine]!.slice(0, cursorCol) !== "@a") throw new Error("provider failed");
+					return {
+						prefix: "@a",
+						items: [
+							{ value: "@alpha", label: "alpha" },
+							{ value: "@apple", label: "apple" },
+						],
+					};
+				},
+				applyCompletion,
+			});
+			editor.handleInput("@");
+			editor.handleInput("a");
+			t.mock.timers.tick(20);
+			await flushAutocomplete();
+			assert.strictEqual(editor.isShowingAutocomplete(), true);
+
+			editor.handleInput("b");
+			t.mock.timers.tick(20);
+			await flushAutocomplete();
+
+			assert.strictEqual(editor.isShowingAutocomplete(), false);
+			// A stale menu would apply "@alpha" over the old prefix "@a" and leave "@@alpha".
+			editor.handleInput("\t");
+			assert.strictEqual(editor.getText(), "@ab");
 		});
 
 		it("aborts active @ autocomplete when typing continues", async () => {

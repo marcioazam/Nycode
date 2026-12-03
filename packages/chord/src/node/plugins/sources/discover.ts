@@ -293,7 +293,7 @@ async function manifestPlugins(dir: string, listed: unknown, at: RootContext): P
 	return found;
 }
 
-/** `path` with `/` separators and no leading `../` (as manifests and globs write paths). */
+/** `path` with `/` separators and no leading `./` (as manifests and globs write paths). */
 function posix(path: string): string {
 	return path.split(sep).join("/").replace(/^\.\//, "");
 }

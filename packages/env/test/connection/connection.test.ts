@@ -212,4 +212,16 @@ describe("Connection of a ready daemon", () => {
 		// The process the daemon started holds its pipes for 3 s; the request must not wait for them.
 		expect(Date.now() - started).toBeLessThan(2000);
 	});
+
+	it("ends the connection on a frame with a corrupt length instead of waiting for more bytes", async () => {
+		const connection = connectScripted("corrupt-after-hello");
+		await connection.info();
+		const outcome = await connection.request("lstat", { path: "/" }).then(
+			() => undefined,
+			(error: unknown) => error,
+		);
+		if (!(outcome instanceof Error)) throw new Error("The request did not fail");
+		expect(isConnectionLost(outcome)).toBe(true);
+		expect(outcome.message).toBe("Corrupt frame from nycode-env");
+	});
 });

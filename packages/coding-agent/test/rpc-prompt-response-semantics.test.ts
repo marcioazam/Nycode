@@ -13,8 +13,8 @@ import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
 import type * as Shell from "../src/process/shell.ts";
 import { killTrackedDetachedChildren } from "../src/process/shell.ts";
-import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
-import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
+import { createInMemoryModelRegistry, getModelRuntime } from "./session-builders/in-memory-model-registry.ts";
+import { createTestExtensionsResult, createTestResourceLoader } from "./session-builders/session-builders.ts";
 
 const rpcIo = vi.hoisted(() => ({
 	outputLines: [] as string[],

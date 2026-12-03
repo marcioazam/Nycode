@@ -11,8 +11,8 @@ import {
 } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModelFallbackEvent } from "../../../src/core/extensions/types.ts";
-import { criarFio } from "../../../src/extensions/diagnostico/observabilidade/fio.ts";
-import { criarTrilha } from "../../../src/extensions/diagnostico/observabilidade/trilha.ts";
+import { criarTrilha } from "../../../src/extensions/diagnostics/observability/span-trail.ts";
+import { criarFio } from "../../../src/extensions/diagnostics/observability/wire-observer.ts";
 import { createHarness, getAssistantTexts, getMessageText, getToolResult, type Harness } from "../harness.ts";
 
 describe("Wave 1 spine integration: model fallback, cache-safe /btw, dynamic boundary, and FileReadState", () => {

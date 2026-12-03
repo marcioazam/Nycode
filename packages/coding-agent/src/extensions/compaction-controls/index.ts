@@ -1,6 +1,6 @@
 /**
  * `/contexto <N|Nk|padrao>`: raises the compaction limit of the current session, saved in it (custom entry "contexto")
- * and restored on resume/reload. The limit reaches the compaction through core/compaction/session-limit.ts: the
+ * and restored on resume/reload. The limit reaches the compaction through core/compaction/triggers/session-limit.ts: the
  * absolute-size rule (K9) and the native reserve (K18) read it.
  *
  * Lean summary: native recompaction asks to "PRESERVE all existing information from the previous summary", so the

@@ -221,7 +221,7 @@ export const EXT_ACTIONS: ExtAction[] = [
 		origin: "harness",
 		unless: "app.tools.expand",
 	}, // claude-compat/interface/transcript.ts
-	{ id: "ext.diagnostico", label: "Diagnóstico: erros e avisos", keys: ["ctrl+e"], origin: "harness" }, // diagnostico/index.ts (ATALHO)
+	{ id: "ext.diagnostico", label: "Diagnóstico: erros e avisos", keys: ["ctrl+e"], origin: "harness" }, // diagnostics/index.ts (ATALHO)
 ];
 
 /** Alt de paridade com o Claude Code: vale como “intencional”, não !. */

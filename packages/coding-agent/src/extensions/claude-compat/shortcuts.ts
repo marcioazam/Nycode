@@ -13,7 +13,7 @@ export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
 	"app.tools.expand": "alt+o", // Ctrl+O abre o transcript (interface/transcript.ts); a expansão de ferramentas muda de tecla
 	"app.tree.filter.cycleForward": "alt+shift+o", // Ctrl+O é o transcript; sem isto o nycode avisa conflito de atalho a cada início (o filtro da árvore usa ctrl+o por padrão)
 	"app.thinking.save": [], // Ctrl+S já é o rascunho do UiEditor (captura antes); sem isto /atalhos mostra conflito
-	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostico/base.ts); sem isto o nycode avisa conflito a cada início
+	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostics/base.ts); sem isto o nycode avisa conflito a cada início
 };
 
 /** Padrões do nycode 1.5.2 (docs/keybindings.md) das ações de escopo global/editor, para checar colisões. */

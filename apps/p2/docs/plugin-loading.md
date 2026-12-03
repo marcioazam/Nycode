@@ -144,7 +144,7 @@ specifier is a load error for that plugin.
 ### 4.3 Names
 
 Chord binds services and registries **by name**: two contracts named `todo.store` in one host throw `already served`;
-two Durable extensions defining one task name throw at registry construction (`durable/src/harness/registry.ts`),
+two Durable extensions defining one task name throw at registry construction (`durable/src/harness/extensions/registry.ts`),
 and extensions are looked up by name.
 Built-ins use `p2.` names. Rules for external plugins, checked at load (a violation refuses that plugin with a
 notice):
@@ -421,8 +421,8 @@ checkout's `tsconfig.json`), compiled worker and CLI entry points, and plugins t
 
 A plugin leaves a session on relocation, disable, removal from disk, trust revocation, a build or load failure, or an
 offline environment without a cached snapshot. Today Durable silently skips missing selected extensions
-(`durable/src/harness/agent.ts`); pending tasks whose definition is missing stay blocked, and only aborted ones become
-`orphaned` (`durable/src/harness/scheduler.ts`). New work:
+(`durable/src/harness/documents/agent.ts`); pending tasks whose definition is missing stay blocked, and only aborted ones become
+`orphaned` (`durable/src/harness/scheduling/scheduler.ts`). New work:
 
 - **Provenance map:** the per-plugin wrapper records plugin → extensions, task kinds, tools and entry kinds; persisted
   in the session store so a later worker without the plugin can name it.

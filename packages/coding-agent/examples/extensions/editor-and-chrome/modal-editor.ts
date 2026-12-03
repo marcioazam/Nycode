@@ -1,7 +1,7 @@
 /**
  * Modal Editor - vim-like modal editing example
  *
- * Usage: nycode --extension ./examples/extensions/modal-editor.ts
+ * Usage: nycode --extension ./examples/extensions/editor-and-chrome/modal-editor.ts
  *
  * - Escape: insert → normal mode (in normal mode, aborts agent)
  * - i: normal → insert mode

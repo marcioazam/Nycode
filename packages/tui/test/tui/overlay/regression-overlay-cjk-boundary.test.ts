@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { extractSegments, sliceByColumn, visibleWidth } from "../../../src/ansi-text/ansi-text.ts";
-import { compositeTuiLine } from "../../../src/tui/tui.ts";
+import { compositeTuiLine } from "../../../src/tui/overlay/overlay-compositing.ts";
 
 describe("overlay CJK boundary regression", () => {
 	it("excludes a wide grapheme from before when overlay starts inside it", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import type { AutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
+import type { AutocompleteProvider } from "../../../src/autocomplete/autocomplete-types.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { applyCompletion, createTestTUI, flushAutocomplete } from "../support/editor-test-support.ts";

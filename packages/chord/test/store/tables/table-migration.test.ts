@@ -227,7 +227,7 @@ function migrationTimers(): { readonly calls: string[]; restore(): void } {
 	const original = globalThis.setTimeout;
 	const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((...args: Parameters<typeof setTimeout>) => {
 		const stack = new Error().stack ?? "";
-		if (stack.includes("src/store/table-migration.ts")) calls.push(stack);
+		if (stack.includes("src/store/tables/table-migration.ts")) calls.push(stack);
 		return original(...args);
 	}) as typeof setTimeout);
 	return { calls, restore: () => spy.mockRestore() };

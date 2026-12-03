@@ -1,4 +1,5 @@
-import type { Component } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import type { ScrollView } from "./scroll-view.ts";
 
 export const LAYOUT_NODE = Symbol.for("@nycode/tui/layout-node");
 
@@ -24,19 +25,10 @@ export interface StackLayoutNode {
 	align: "stretch" | "start" | "center" | "end";
 }
 
-export interface ScrollLayoutState {
-	readonly scrollTop: number;
-	readonly primary: boolean;
-	readonly overscroll: "chain" | "contain";
-	readonly viewportHeight: number;
-	getContentWidth(width: number): number;
-	updateLayout(contentHeight: number, viewportHeight: number, requestRender: () => void): void;
-}
-
 export interface ScrollLayoutNode {
 	type: "scroll";
 	component: Component;
-	state: ScrollLayoutState;
+	state: ScrollView;
 }
 
 export type LayoutNode = StackLayoutNode | ScrollLayoutNode;

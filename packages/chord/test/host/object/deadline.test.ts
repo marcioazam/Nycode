@@ -30,6 +30,16 @@ describe("deadline", () => {
 		expect(expired).toHaveBeenCalledTimes(1);
 	});
 
+	it("an expired deadline stays expired: a pause and a resume after it do not run it again", () => {
+		const expired = vi.fn();
+		const deadline = new Deadline(100, expired);
+		vi.advanceTimersByTime(100);
+		deadline.pause();
+		deadline.resume();
+		vi.advanceTimersByTime(1_000);
+		expect(expired).toHaveBeenCalledTimes(1);
+	});
+
 	it("a cleared deadline never expires, also when resumed", () => {
 		const expired = vi.fn();
 		const deadline = new Deadline(100, expired);

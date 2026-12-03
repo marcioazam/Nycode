@@ -1,3 +1,6 @@
+// Tests of an attempt's dependencies (dependency model §3, §7; slice 14 §2.2): the dependency check, parked_long,
+// a getter of a parked object and a denied dependency.
+
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, keyed, local, obj, remote } from "../../../src/contracts/index.ts";
@@ -387,9 +390,9 @@ describe("a getter of a parked object (fix round 1, Astra 6)", () => {
 
 describe("a denied dependency (slice 14 §2.2)", () => {
 	/** A client whose `View` declares a remote `Notes`, and the raw parent that answers its hold. */
-	async function viewOverParent(readyTimeout?: number) {
+	async function viewOverParent(options: { readonly readyTimeout?: number } = {}) {
 		const errors: HostError[] = [];
-		const host = createHost<TestPrincipal>({ readyTimeout, onError: (error) => errors.push(error) });
+		const host = createHost<TestPrincipal>({ ...options, onError: (error) => errors.push(error) });
 		const peer = await rawParent(host);
 		const facet = defineFacet<TestPrincipal>((h) =>
 			h.serve(View, (_, self) => ({ n: self.get(Notes, { session: "S1" }).count })),
@@ -423,7 +426,7 @@ describe("a denied dependency (slice 14 §2.2)", () => {
 		fakeTimers();
 
 		it("is no parked_long report, however long it stays denied", async () => {
-			const { host, peer, errors } = await viewOverParent(50);
+			const { host, peer, errors } = await viewOverParent({ readyTimeout: 50 });
 			const view = host.hold(View, { id: 1 }, context);
 			await vi.advanceTimersByTimeAsync(1);
 			const { hold } = await peer.next("hold");

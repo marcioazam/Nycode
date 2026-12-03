@@ -5,7 +5,7 @@
  * when thinking blocks are hidden.
  *
  * Usage:
- *   nycode --extension examples/extensions/hidden-thinking-label.ts
+ *   nycode --extension examples/extensions/status-and-indicators/hidden-thinking-label.ts
  *
  * Test:
  *   1. Load this extension

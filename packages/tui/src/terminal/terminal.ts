@@ -21,9 +21,7 @@ const KEYBOARD_PROTOCOL_RESPONSE_FRAGMENT_TIMEOUT_MS = 150;
 const KITTY_KEYBOARD_PROTOCOL_QUERY = `\x1b[>${DESIRED_KITTY_KEYBOARD_PROTOCOL_FLAGS}u\x1b[?u`;
 const DEVICE_ATTRIBUTES_QUERY = "\x1b[c";
 
-export type KeyboardProtocolNegotiationSequence =
-	| { type: "kitty-flags"; flags: number }
-	| { type: "device-attributes" };
+type KeyboardProtocolNegotiationSequence = { type: "kitty-flags"; flags: number } | { type: "device-attributes" };
 
 const MAX_TITLE_LENGTH = 240;
 // Bidi overrides and isolates, directional marks, zero-width characters and BOM: in a window title they can
@@ -37,9 +35,7 @@ export function sanitizeTitle(title: string): string {
 		.join("");
 }
 
-export function parseKeyboardProtocolNegotiationSequence(
-	sequence: string,
-): KeyboardProtocolNegotiationSequence | undefined {
+function parseKeyboardProtocolNegotiationSequence(sequence: string): KeyboardProtocolNegotiationSequence | undefined {
 	const kittyFlags = sequence.match(/^\x1b\[\?(\d+)u$/);
 	if (kittyFlags) {
 		return { type: "kitty-flags", flags: Number.parseInt(kittyFlags[1]!, 10) };
@@ -52,6 +48,12 @@ export function parseKeyboardProtocolNegotiationSequence(
 
 function isKeyboardProtocolNegotiationSequencePrefix(sequence: string): boolean {
 	return sequence === "\x1b[" || /^\x1b\[\?[\d;]*$/.test(sequence);
+}
+
+/** COLUMNS/LINES are user input: anything but a positive integer is ignored. */
+function positiveInteger(value: string | undefined): number | undefined {
+	const parsed = Number(value);
+	return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 export function isAppleTerminalSession(): boolean {
@@ -175,20 +177,20 @@ export function resolveEscapeTimeoutMs(env: NodeJS.ProcessEnv = process.env): nu
  */
 export class ProcessTerminal implements Terminal {
 	private wasRaw = false;
-	private inputHandler?: (data: string) => void;
-	private resizeHandler?: () => void;
+	private inputHandler?: ((data: string) => void) | undefined;
+	private resizeHandler?: (() => void) | undefined;
 	private _kittyProtocolActive = false;
 	private _modifyOtherKeysActive = false;
 	private keyboardProtocolPushed = false;
 	/** DA1 replies owed to keyboard protocol queries. Later DA1 replies answer other queries and are forwarded. */
 	private pendingKeyboardProtocolDeviceAttributes = 0;
 	private keyboardProtocolNegotiationBuffer = "";
-	private keyboardProtocolBufferFlushTimer?: ReturnType<typeof setTimeout>;
-	private stdinBuffer?: StdinBuffer;
-	private stdinDataHandler?: (data: string) => void;
-	private progressInterval?: ReturnType<typeof setInterval>;
+	private keyboardProtocolBufferFlushTimer?: ReturnType<typeof setTimeout> | undefined;
+	private stdinBuffer?: StdinBuffer | undefined;
+	private stdinDataHandler?: ((data: string) => void) | undefined;
+	private progressInterval?: ReturnType<typeof setInterval> | undefined;
 	/** Latest program status, kept across stop() so start() can report it again. */
-	private programStatus?: ProgramStatus;
+	private programStatus?: ProgramStatus | undefined;
 	/** Whether the terminal confirmed OSC 7501 support since the last start(), or `NYCODE_PROGRAM_STATUS=1`. */
 	private programStatusSupported = false;
 	/** The support query was sent and its DA1 sentinel has not arrived yet. */
@@ -571,11 +573,11 @@ export class ProcessTerminal implements Terminal {
 	}
 
 	get columns(): number {
-		return process.stdout.columns || Number(process.env.COLUMNS) || 80;
+		return process.stdout.columns || positiveInteger(process.env.COLUMNS) || 80;
 	}
 
 	get rows(): number {
-		return process.stdout.rows || Number(process.env.LINES) || 24;
+		return process.stdout.rows || positiveInteger(process.env.LINES) || 24;
 	}
 
 	moveBy(lines: number): void {

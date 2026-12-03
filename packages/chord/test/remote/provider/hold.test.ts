@@ -283,7 +283,7 @@ forEachCodec(() => {
 	});
 
 	// A hold whose object ends sends `gone` and nothing for its pending calls (race 4): through revocation, the path
-	// that ends a held object (`host/revocation.test.ts`, "aborts running calls").
+	// that ends a held object (`host/admission/revocation.test.ts`, "aborts running calls").
 
 	describe("GC", () => {
 		it("a closed link retained by the test keeps no hold, encoder or object", async () => {

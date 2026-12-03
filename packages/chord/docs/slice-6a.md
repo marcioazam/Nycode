@@ -410,7 +410,7 @@ take the object's line
     its indexes, no replay.
   - **Shared with contracts:** `hash64`, L1's `snapshotSchema` normal form per column, `Increment<N>` and the "returns
     the editor it was given" check move into one shared module; the table history is its own concept
-    (`store/table-history.ts`, `store/table-evolve.ts`), not contracts' `Draft`, `Editor` or `checkAccepts`.
+    (`store/tables/table-history.ts`, `store/tables/table-evolve.ts`), not contracts' `Draft`, `Editor` or `checkAccepts`.
 - **Where and when:** at the owning object's activation, after its persisted documents loaded and before its
   references are bound, on the store that owns the data (a replica never migrates). The attempt's `readyTimeout`
   deadline is paused while eager migration work runs and resumed with its remaining budget (one pause scope over the
@@ -495,7 +495,7 @@ take the object's line
 
 ## 14. Benchmarks and tests
 
-- **Benchmarks** (`test/bench/store.ts`, results in `benchmarks.md`), the gate (decision "The commit-step
+- **Benchmarks** (`test/bench/store/store.ts`, results in `benchmarks.md`), the gate (decision "The commit-step
   benchmark"): the store without outbox no slower than Durable's `SqliteStorage` per commit on (a) one document delta,
   (b) one table `put` (against `SqliteStorage`'s entry append), (c) 1,000 commits back to back, with and without a
   watched document; bursts (median and p95 over several runs), memory after GC, the same pragmas and file system. The

@@ -79,12 +79,7 @@ function isCompleteSequence(data: string): "complete" | "incomplete" | "not-esca
 		return afterEsc.length >= 2 ? "complete" : "incomplete";
 	}
 
-	// Meta key sequences: ESC followed by a single character
-	if (afterEsc.length === 1) {
-		return "complete";
-	}
-
-	// Unknown escape sequence - treat as complete
+	// Meta key (ESC followed by a single character) or unknown escape sequence
 	return "complete";
 }
 
@@ -93,10 +88,6 @@ function isCompleteSequence(data: string): "complete" | "incomplete" | "not-esca
  * CSI sequences: ESC [ ... followed by a final byte (0x40-0x7E)
  */
 function isCompleteCsiSequence(data: string): "complete" | "incomplete" {
-	if (!data.startsWith(`${ESC}[`)) {
-		return "complete";
-	}
-
 	// Need at least ESC [ and one more character
 	if (data.length < 3) {
 		return "incomplete";
@@ -106,28 +97,12 @@ function isCompleteCsiSequence(data: string): "complete" | "incomplete" {
 
 	// CSI sequences end with a byte in the range 0x40-0x7E (@-~)
 	// This includes all letters and several special characters
-	const lastChar = payload[payload.length - 1];
-	const lastCharCode = lastChar.charCodeAt(0);
+	const lastCharCode = payload.charCodeAt(payload.length - 1);
 
 	if (lastCharCode >= 0x40 && lastCharCode <= 0x7e) {
-		// Special handling for SGR mouse sequences
-		// Format: ESC[<B;X;Ym or ESC[<B;X;YM
+		// SGR mouse sequences (ESC[<B;X;YM or ESC[<B;X;Ym) are complete only in full form
 		if (payload.startsWith("<")) {
-			// Must have format: <digits;digits;digits[Mm]
-			const mouseMatch = /^<\d+;\d+;\d+[Mm]$/.test(payload);
-			if (mouseMatch) {
-				return "complete";
-			}
-			// If it ends with M or m but doesn't match the pattern, still incomplete
-			if (lastChar === "M" || lastChar === "m") {
-				// Check if we have the right structure
-				const parts = payload.slice(1, -1).split(";");
-				if (parts.length === 3 && parts.every((p) => /^\d+$/.test(p))) {
-					return "complete";
-				}
-			}
-
-			return "incomplete";
+			return /^<\d+;\d+;\d+[Mm]$/.test(payload) ? "complete" : "incomplete";
 		}
 
 		return "complete";
@@ -141,10 +116,6 @@ function isCompleteCsiSequence(data: string): "complete" | "incomplete" {
  * OSC sequences: ESC ] ... ST (where ST is ESC \ or BEL)
  */
 function isCompleteOscSequence(data: string): "complete" | "incomplete" {
-	if (!data.startsWith(`${ESC}]`)) {
-		return "complete";
-	}
-
 	// OSC sequences end with ST (ESC \) or BEL (\x07)
 	if (data.endsWith(`${ESC}\\`) || data.endsWith("\x07")) {
 		return "complete";
@@ -159,10 +130,6 @@ function isCompleteOscSequence(data: string): "complete" | "incomplete" {
  * Used for XTVersion responses like ESC P >| ... ESC \
  */
 function isCompleteDcsSequence(data: string): "complete" | "incomplete" {
-	if (!data.startsWith(`${ESC}P`)) {
-		return "complete";
-	}
-
 	// DCS sequences end with ST (ESC \)
 	if (data.endsWith(`${ESC}\\`)) {
 		return "complete";
@@ -177,10 +144,6 @@ function isCompleteDcsSequence(data: string): "complete" | "incomplete" {
  * Used for Kitty graphics responses like ESC _ G ... ESC \
  */
 function isCompleteApcSequence(data: string): "complete" | "incomplete" {
-	if (!data.startsWith(`${ESC}_`)) {
-		return "complete";
-	}
-
 	// APC sequences end with ST (ESC \)
 	if (data.endsWith(`${ESC}\\`)) {
 		return "complete";
@@ -189,17 +152,17 @@ function isCompleteApcSequence(data: string): "complete" | "incomplete" {
 	return "incomplete";
 }
 
-/**
- * Split accumulated buffer into complete sequences
- */
 function parseUnmodifiedKittyPrintableCodepoint(sequence: string): number | undefined {
 	const match = sequence.match(/^\x1b\[(\d+)(?::\d*)?(?::\d+)?u$/);
 	if (!match) return undefined;
 
 	const codepoint = parseInt(match[1]!, 10);
-	return codepoint >= 32 ? codepoint : undefined;
+	return codepoint >= 32 && codepoint <= 0x10ffff ? codepoint : undefined;
 }
 
+/**
+ * Split accumulated buffer into complete sequences
+ */
 function extractCompleteSequences(buffer: string): { sequences: string[]; remainder: string } {
 	const sequences: string[] = [];
 	let pos = 0;
@@ -214,13 +177,19 @@ function extractCompleteSequences(buffer: string): { sequences: string[]; remain
 			let seqEnd = 1;
 			while (seqEnd <= remaining.length) {
 				if (terminalReply && seqEnd > 2) {
-					const char = remaining[seqEnd - 1];
-					if (char === "\x18" || char === "\x1a") {
+					const code = remaining.charCodeAt(seqEnd - 1);
+					if (code === 0x18 || code === 0x1a) {
 						// CAN and SUB cancel the string, not subsequent keyboard input.
 						pos += seqEnd;
 						break;
 					}
-					if (char === ESC && seqEnd < remaining.length && remaining[seqEnd] !== "\\") {
+					if (code !== 0x1b && code !== 0x07 && (code < 0x20 || code === 0x7f)) {
+						// Terminal replies carry no other C0 or DEL, so this is a key (Enter,
+						// Ctrl+C, Backspace): drop the unterminated reply and keep the key.
+						pos += seqEnd - 1;
+						break;
+					}
+					if (code === 0x1b && seqEnd < remaining.length && remaining[seqEnd] !== "\\") {
 						// A new escape sequence aborts an unterminated reply. Keep a
 						// trailing ESC buffered until we can distinguish it from ST.
 						pos += seqEnd - 1;
@@ -271,9 +240,12 @@ function extractCompleteSequences(buffer: string): { sequences: string[]; remain
 				return { sequences, remainder: remaining };
 			}
 		} else {
-			// Not an escape sequence - take a single character
-			sequences.push(remaining[0]!);
-			pos++;
+			// Not an escape sequence - take one code point, keeping surrogate pairs together
+			const high = remaining.charCodeAt(0);
+			const low = remaining.charCodeAt(1);
+			const width = high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff ? 2 : 1;
+			sequences.push(remaining.slice(0, width));
+			pos += width;
 		}
 	}
 
@@ -502,8 +474,8 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	}
 
 	private emitDataSequence(sequence: string): void {
-		const rawCodepoint = sequence.length === 1 ? sequence.codePointAt(0) : undefined;
-		if (rawCodepoint !== undefined && rawCodepoint === this.pendingKittyPrintableCodepoint) {
+		const pending = this.pendingKittyPrintableCodepoint;
+		if (pending !== undefined && sequence === String.fromCodePoint(pending)) {
 			this.pendingKittyPrintableCodepoint = undefined;
 			return;
 		}

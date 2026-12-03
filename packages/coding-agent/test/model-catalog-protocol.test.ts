@@ -12,7 +12,7 @@ import {
 } from "../../../scripts/model-catalog-protocol.ts";
 import { VERSION } from "../src/config.ts";
 import { ModelRuntime } from "../src/core/models/model-runtime.ts";
-import { allowNetwork } from "./test-network-env.ts";
+import { allowNetwork } from "./vitest-environment/allow-network.ts";
 
 // Runs the current client against the catalog selection a catalog server performs, using
 // the shared protocol in scripts/model-catalog-protocol.ts. Regression test for #9099.

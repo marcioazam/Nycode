@@ -105,4 +105,21 @@ describe("TUI suspend signal handler", () => {
 		tui.setSuspendSignalHandler(() => {});
 		assert.equal(process.listenerCount("SIGTSTP"), baseline);
 	});
+
+	// The alternate screen rethrows a component error from its final render inside stop(). The terminal was
+	// given back all the same, so the listener must go: left behind, it keeps SIGTSTP from stopping the process.
+	it("removes the listener when a stop() hook throws after the terminal was restored", () => {
+		class FailingFinalRender extends TuiMainScreen {
+			protected override afterTerminalStop(): void {
+				throw new Error("final render boom");
+			}
+		}
+		const failing = new FailingFinalRender(new VirtualTerminal(40, 10));
+		failing.setSuspendSignalHandler(() => {});
+		failing.start();
+		assert.equal(process.listenerCount("SIGTSTP"), baseline + 1);
+
+		assert.throws(() => failing.stop(), /final render boom/);
+		assert.equal(process.listenerCount("SIGTSTP"), baseline);
+	});
 });

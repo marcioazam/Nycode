@@ -81,17 +81,17 @@ export class SettingsList implements Component {
 		}
 	}
 
-	/** Move selection to the item with the given id (no-op if not found). */
-	selectItem(id: string): void {
+	/** Move selection to the item with the given id; false (selection unchanged) if it is not shown. */
+	selectItem(id: string): boolean {
 		const items = this.searchEnabled ? this.filteredItems : this.items;
 		const index = items.findIndex((i) => i.id === id);
-		if (index !== -1) {
-			this.selectedIndex = index;
-		}
+		if (index === -1) return false;
+		this.selectedIndex = index;
+		return true;
 	}
 
 	invalidate(): void {
-		this.submenuComponent?.invalidate?.();
+		this.submenuComponent?.invalidate();
 	}
 
 	render(width: number): readonly string[] {
@@ -112,7 +112,7 @@ export class SettingsList implements Component {
 		}
 
 		if (this.items.length === 0) {
-			lines.push(this.theme.hint("  No settings available"));
+			lines.push(truncateToWidth(this.theme.hint("  No settings available"), width));
 			if (this.searchEnabled) {
 				this.addHintLine(lines, width);
 			}
@@ -294,6 +294,7 @@ export class SettingsList implements Component {
 			const currentIndex = item.values.indexOf(item.currentValue);
 			const nextIndex = (currentIndex + 1) % item.values.length;
 			const newValue = item.values[nextIndex];
+			if (newValue === undefined) return;
 			item.currentValue = newValue;
 			this.onChange(item.id, newValue);
 		}
@@ -301,11 +302,10 @@ export class SettingsList implements Component {
 
 	private closeSubmenu(): void {
 		this.submenuComponent = null;
-		if (this.navigateAfterClose !== null) {
-			const id = this.navigateAfterClose;
-			this.navigateAfterClose = null;
+		const navigateTo = this.navigateAfterClose;
+		this.navigateAfterClose = null;
+		if (navigateTo !== null && this.selectItem(navigateTo)) {
 			this.submenuItemIndex = null;
-			this.selectItem(id);
 			// Open the target item's submenu automatically
 			this.activateItem();
 		} else if (this.submenuItemIndex !== null) {

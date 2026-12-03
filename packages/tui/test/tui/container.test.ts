@@ -3,7 +3,8 @@ import { describe, it } from "node:test";
 import { Box } from "../../src/components/box.ts";
 import { Spacer } from "../../src/components/spacer.ts";
 import { Text } from "../../src/components/text.ts";
-import { Container, type TuiMouseEvent } from "../../src/tui/tui.ts";
+import { Container } from "../../src/tui/container.ts";
+import type { TuiMouseEvent } from "../../src/tui/mouse-events.ts";
 
 function wheelAt(y: number, width: number, height: number): TuiMouseEvent {
 	return {

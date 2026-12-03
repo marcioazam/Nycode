@@ -63,7 +63,9 @@ const CORE_ALLOWED_EXTENSION_SEAMS = {
 	"packages/coding-agent/src/core/permissions/bypass-command.ts": [
 		"packages/coding-agent/src/extensions/transcript-rendering/icons.ts",
 	],
-	"packages/coding-agent/src/core/permissions/gate.ts": ["packages/coding-agent/src/extensions/hooks/claude-tools.ts"],
+	"packages/coding-agent/src/core/permissions/gate.ts": [
+		"packages/coding-agent/src/extensions/claude-hooks/claude-tools.ts",
+	],
 	"packages/coding-agent/src/core/providers/radius/radius-mcp.ts": ["packages/coding-agent/src/extensions/mcp/config.ts"],
 };
 
@@ -71,17 +73,17 @@ const CORE_ALLOWED_EXTENSION_SEAMS = {
 const EXTENSION_REQUIRES = {
 	"auto-resume": ["transcript-rendering"],
 	"claude-compat": ["subagent", "transcript-rendering"],
+	"claude-hooks": ["claude-compat", "env-settings"],
 	"claude-rules": ["context-file-imports"],
 	"claude-skills": ["claude-commands"],
 	"code-blocks": ["ui"],
 	codemode: ["tool-search"],
 	"command-palette": ["claude-compat", "dev-commands", "sheet-dialogs", "transcript-rendering"],
-	diagnostico: ["sheet-dialogs", "transcript-rendering"],
+	diagnostics: ["sheet-dialogs", "transcript-rendering"],
 	"effort-sandwich": ["headless-lean"],
 	footer: ["transcript-rendering", "ui"],
-	goal: ["hooks", "plan-mode"],
+	goal: ["claude-hooks", "plan-mode"],
 	"hook-message-view": ["transcript-rendering", "ui"],
-	hooks: ["claude-compat", "env-settings"],
 	"image-open": ["transcript-rendering"],
 	mcp: ["codemode", "run", "tool-search"],
 	"model-lock": ["subagent"],
@@ -92,7 +94,7 @@ const EXTENSION_REQUIRES = {
 	"queued-messages": ["transcript-rendering"],
 	run: ["subagent", "todo"],
 	"sheet-dialogs": ["ui"],
-	"status-line": ["claude-compat", "hooks", "output-styles", "subagent"],
+	"status-line": ["claude-compat", "claude-hooks", "output-styles", "subagent"],
 	subagent: ["claude-skills", "memory", "prefix-cache-1h", "todo", "transcript-rendering"],
 	"transcript-rendering": ["status-line", "todo", "ui"],
 	ui: ["claude-compat", "sheet-dialogs", "transcript-rendering"],

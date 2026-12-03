@@ -16,8 +16,8 @@ rejected (2-4x less disk only at >= 8 streams, no CPU gain, a few ms latency on 
 
 ## Idea
 
-Only the two throttles (the generation's partial throttle in `harness/generation.ts`, the tool output throttle in
-`harness/tool.ts`) mark their commits **deferrable**. Such a commit is adopted in memory and published to watchers
+Only the two throttles (the generation's partial throttle in `harness/model-requests/generation.ts`, the tool output throttle in
+`harness/tool-calls/tool.ts`) mark their commits **deferrable**. Such a commit is adopted in memory and published to watchers
 at once, as today, but not stored: its ops wait, folded, in a `PendingOps` per document (Chord's
 `@nycode/chord/delta`, upstream `d8d99950a`). They are stored by the first of:
 

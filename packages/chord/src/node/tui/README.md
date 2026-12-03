@@ -53,7 +53,7 @@ process.exitCode = await terminal.exited;
 - **The output filter** (`filter.ts`): text and drawing sequences pass (cursor moves, erasing, SGR colours, the alternate
   screen, bracketed paste, sync, mouse reporting); OSC (the clipboard among them), DCS and other control strings,
   other modes and ESC sequences are dropped; an unterminated sequence ends with its frame; frames above 64 KiB are
-  dropped (the sandbox splits a large write into frames between sequences: `src/tui/frames.ts`).
+  dropped (the sandbox splits a large write into frames between sequences: `src/tui/launcher-link/frames.ts`).
 - **Actions** (`actions.ts`), each confirmed on the launcher's prompt (the bottom lines, black on white after a reset
   of all attributes, whatever the sandbox left; `y`): one at a time (a second request is refused at once); from the
   request to the action's end the sandbox's frames are held (1 MiB at most); while the prompt is open its keys go to

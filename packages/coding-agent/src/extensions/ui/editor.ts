@@ -716,7 +716,7 @@ export default function (nycode: ExtensionAPI) {
 				abort: () => current?.abort(),
 				notify: (m, level) => current?.ui.notify(m, level),
 				hasCommand: (n) => nycode.getCommands().some((c) => c.name === n),
-				// Ponte em globalThis (extensions/comandos/index.ts, carregado à parte); ausente com NYCODE_COMANDOS=0.
+				// Ponte em globalThis (extensions/command-palette/index.ts, carregado à parte); ausente com NYCODE_COMANDOS=0.
 				openShortcuts: (insert) => {
 					const open = (globalThis as { __nycodeHarnessComandos?: ComandosBridge }).__nycodeHarnessComandos
 						?.openShortcuts;

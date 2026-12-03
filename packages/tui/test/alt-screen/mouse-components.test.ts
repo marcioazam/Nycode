@@ -7,6 +7,7 @@ import { SelectList, type SelectListTheme } from "../../src/selection-lists/sele
 import { SettingsList, type SettingsListTheme } from "../../src/selection-lists/settings-list.ts";
 import { Container, type TuiMouseEvent, type TuiMouseEventType } from "../../src/tui/tui.ts";
 import { VirtualTerminal } from "../virtual-terminal.ts";
+import { lineAt } from "./tui-alt-screen/alt-screen-test-support.ts";
 
 function mouse(type: TuiMouseEventType, x: number, y: number, width = 80, height = 10): TuiMouseEvent {
 	return {
@@ -154,7 +155,7 @@ describe("mouse-aware components", () => {
 			assert.strictEqual(list.getSelectedItem()?.value, "item-6");
 			assert.deepStrictEqual(changes, ["item-6"]);
 			const before = list.render(80);
-			assert.match(before[row], new RegExp(`Item ${4 + row}$`));
+			assert.match(lineAt(before, row), new RegExp(`Item ${4 + row}$`));
 
 			for (const y of [0, 1, 2, 3, 4, row]) {
 				assert.strictEqual(list.handleMouse({ ...mouse("move", 1, y), button: "none" }), undefined);
@@ -190,8 +191,8 @@ describe("mouse-aware components", () => {
 			list.selectItem("item-5");
 			list.handleMouse({ ...mouse("wheel", 1, row + 2), wheelDelta: 1 });
 			const before = list.render(80);
-			assert.match(before[4], /^> Item 6/);
-			assert.match(before[row + 2], new RegExp(`Item ${4 + row} `));
+			assert.match(lineAt(before, 4), /^> Item 6/);
+			assert.match(lineAt(before, row + 2), new RegExp(`Item ${4 + row} `));
 
 			for (const y of [0, 1, 2, 3, 4, row]) {
 				assert.strictEqual(list.handleMouse({ ...mouse("move", 1, y + 2), button: "none" }), undefined);

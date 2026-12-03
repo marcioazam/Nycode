@@ -283,7 +283,7 @@ export function createGrepToolDefinition(
 						else if (v2 && ignoreCase === undefined) args.push("--smart-case");
 						if (literal) args.push("--fixed-strings");
 						if (type) args.push("--type", type);
-						// rg never matches a leading "../" ("./src/*.ts" finds nothing), so drop it; "!" negates.
+						// rg never matches a leading "./" ("./src/*.ts" finds nothing), so drop it; "!" negates.
 						if (glob) args.push("--glob", glob.replace(/^(!?)(?:\.\/)+/, "$1"));
 						// Exclude universally denied secret filenames after any user glob so later rules override it.
 						for (const denyGlob of GREP_DENY_GLOBS) args.push("--glob", denyGlob);

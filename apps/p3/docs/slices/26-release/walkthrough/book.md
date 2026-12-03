@@ -101,7 +101,7 @@ each and are not listed.
 
 | Change | Files | Why p3 needs it |
 | --- | --- | --- |
-| export the types `Method`, `LiteralsSchema`, `HostKeyed` (decision F) | `src/contracts/index.ts` (+3), README (+4), CHANGELOG, `test/contracts/schema.test.ts` (+77) | a plugin that emits declarations for its contracts must be able to name them |
+| export the types `Method`, `LiteralsSchema`, `HostKeyed` (decision F) | `src/contracts/index.ts` (+3), README (+4), CHANGELOG, `test/contracts/schema/constructors.test.ts` (+77) | a plugin that emits declarations for its contracts must be able to name them |
 | the worker base minified, names kept | `src/node/workers/base.ts` (+4), README, CHANGELOG, `test/node/workers/base.test.ts` (+20) | every worker holds the base's source text |
 
 The other Chord changes in the tree (`memberNames`, `links.opened(…, close)`) are slice 1's.
@@ -1840,7 +1840,7 @@ export {
 `HostKeyed` (a keyed member with a host kind) was found by Chord's own new test, which writes a contract with every
 member kind into a temporary directory, emits its declaration with `tsc` and checks that it names `Method<` and no
 path into `node_modules`: "are all exported, so a contract's emitted declaration names them through Chord's entry
-point" (`test/contracts/schema.test.ts`). `declaration: false` is gone from p3's `tsconfig.json`, so `npm run check`
+point" (`test/contracts/schema/constructors.test.ts`). `declaration: false` is gone from p3's `tsconfig.json`, so `npm run check`
 now fails for any exported contract whose type cannot be named.
 
 ## The acceptance test

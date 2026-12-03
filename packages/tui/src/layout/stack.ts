@@ -1,4 +1,5 @@
-import { type Component, Container } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import { Container } from "../tui/container.ts";
 import { LAYOUT_NODE, type LayoutViewport, type StackLayoutEntry, type StackLayoutNode } from "./layout-node.ts";
 
 export interface StackEntryOptions {
@@ -21,6 +22,7 @@ export interface StackOptions {
 	align?: "stretch" | "start" | "center" | "end";
 }
 
+// `in` on a typed union: StackChild is a public, untagged API (apps/p2, coding-agent pass bare components).
 function isStackEntry(child: StackChild): child is StackEntry {
 	return !("render" in child);
 }

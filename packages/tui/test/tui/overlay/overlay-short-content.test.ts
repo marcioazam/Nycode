@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import type { Component, TUI } from "../../../src/tui/tui.ts";
+import type { Component } from "../../../src/tui/component.ts";
+import type { TUI } from "../../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 
@@ -44,18 +45,7 @@ describe("TUI overlay with short content", () => {
 		const viewport = terminal.getViewport();
 		const hasOverlay = viewport.some((line) => line.includes("OVERLAY"));
 
-		console.log("Terminal rows:", terminal.rows);
-		console.log("Content lines: 3");
-		console.log("Overlay visible:", hasOverlay);
-
-		if (!hasOverlay) {
-			console.log("\nViewport contents:");
-			for (let i = 0; i < viewport.length; i++) {
-				console.log(`  [${i}]: "${viewport[i]}"`);
-			}
-		}
-
-		assert.ok(hasOverlay, "Overlay should be visible when content is shorter than terminal");
+		assert.ok(hasOverlay, `Overlay should be visible when content is shorter than terminal:\n${viewport.join("\n")}`);
 
 		tui.stop();
 	});

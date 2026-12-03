@@ -1,7 +1,18 @@
-import { getGraphemeSegmenter, stripTerminalSequences, truncateToWidth, visibleWidth } from "../ansi-text/ansi-text.ts";
+import {
+	extractAnsiCode,
+	getGraphemeSegmenter,
+	sliceByColumn,
+	stripTerminalSequences,
+	truncateToWidth,
+	visibleWidth,
+} from "../ansi-text/ansi-text.ts";
+import { isImageLine } from "../image/terminal-image.ts";
 import { getKeybindings } from "../keyboard/keybindings.ts";
+import { getScrollbarGeometry, type LayoutBox } from "../layout/layout.ts";
+import type { ScrollView } from "../layout/scroll-view.ts";
 import { Input } from "../line-editing/input.ts";
-import type { Component, Focusable } from "../tui/tui.ts";
+import type { Component, Focusable, OverlayHandle, OverlayOptions } from "../tui/tui.ts";
+import { isPrimaryPress, type SgrMouseEvent } from "./mouse/sgr-mouse.ts";
 
 const segmenter = getGraphemeSegmenter();
 
@@ -183,11 +194,6 @@ export class AltScreenSearchIndex {
 	}
 }
 
-export function findAltScreenSearchMatches(lines: readonly string[], query: string): AltScreenSearchMatch[] {
-	const normalizedQuery = normalizeQuery(query);
-	return normalizedQuery ? findSearchCorpusMatches(buildSearchCorpus(lines), normalizedQuery) : [];
-}
-
 export function getAltScreenSearchMatchKey(match: AltScreenSearchMatch): string {
 	const first = match.segments[0];
 	const last = match.segments[match.segments.length - 1];
@@ -323,5 +329,292 @@ export class AltScreenSearchComponent implements Component, Focusable {
 			`│${content}│`,
 			`└${"─".repeat(leftRuleWidth)}${renderedButtons ? " " : ""}${renderedButtons}${renderedButtons ? " " : ""}${"─".repeat(rightRuleWidth)}┘`,
 		];
+	}
+}
+
+type SearchSelectionMode = "query" | "retain" | "next" | "previous";
+
+interface ActiveSearch {
+	component: AltScreenSearchComponent;
+	index: AltScreenSearchIndex;
+	overlay: OverlayHandle | undefined;
+	query: string;
+	matches: AltScreenSearchMatch[];
+	selectedIndex: number;
+	selectedKey: string | undefined;
+	anchorRow: number;
+	selectionMode: SearchSelectionMode;
+}
+
+interface SearchHighlightRange {
+	startCol: number;
+	endCol: number;
+	current: boolean;
+}
+
+export interface AltScreenSearchStyles {
+	/** Style a non-current match. */
+	match: (text: string) => string;
+	/** Style the current match. */
+	current: (text: string) => string;
+	/** Style a navigation button. */
+	navigationButton: (text: string, hovered: boolean) => string;
+}
+
+export interface AltScreenSearchHost {
+	showOverlay(component: Component, options: OverlayOptions): OverlayHandle;
+	requestRender(): void;
+	/** First visible row of the primary scroll view: a new query selects the first match from there. */
+	getAnchorRow(): number;
+}
+
+/** Index of the first match whose last row is not above `row` (matches are sorted by position). */
+function firstMatchEndingAtOrAfter(matches: readonly AltScreenSearchMatch[], row: number): number {
+	let low = 0;
+	let high = matches.length;
+	while (low < high) {
+		const middle = low + Math.floor((high - low) / 2);
+		const segments = matches[middle]?.segments ?? [];
+		if ((segments[segments.length - 1]?.row ?? -1) < row) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
+
+function styleText(text: string, style: (text: string) => string): string {
+	let result = "";
+	let plainStart = 0;
+	let index = 0;
+	while (index < text.length) {
+		const ansi = extractAnsiCode(text, index);
+		if (!ansi) {
+			index += 1;
+			continue;
+		}
+		if (index > plainStart) result += style(text.slice(plainStart, index));
+		result += ansi.code;
+		index += ansi.length;
+		plainStart = index;
+	}
+	if (plainStart < text.length) result += style(text.slice(plainStart));
+	return result;
+}
+
+/** The transcript search overlay of the alternate screen: query, match navigation, reveal and highlights. */
+export class AltScreenSearchSession {
+	private readonly host: AltScreenSearchHost;
+	private readonly styles: AltScreenSearchStyles;
+	private active: ActiveSearch | undefined;
+
+	constructor(host: AltScreenSearchHost, styles: AltScreenSearchStyles) {
+		this.host = host;
+		this.styles = styles;
+	}
+
+	/** Whether the search overlay is open and has keyboard focus. */
+	get isFocused(): boolean {
+		return this.active?.overlay?.isFocused() === true;
+	}
+
+	toggle(): void {
+		if (this.active) {
+			this.close();
+			return;
+		}
+		const component = new AltScreenSearchComponent((query) => this.updateQuery(query), this.styles.navigationButton);
+		const search: ActiveSearch = {
+			component,
+			index: new AltScreenSearchIndex(),
+			overlay: undefined,
+			query: "",
+			matches: [],
+			selectedIndex: -1,
+			selectedKey: undefined,
+			anchorRow: this.host.getAnchorRow(),
+			selectionMode: "query",
+		};
+		// The search is active before the overlay shows, as code run by showOverlay may already look for it.
+		this.active = search;
+		search.overlay = this.host.showOverlay(component, { anchor: "top-right", width: "40%", minWidth: 32, margin: 1 });
+	}
+
+	close(): void {
+		const search = this.active;
+		if (!search) return;
+		this.active = undefined;
+		search.overlay?.hide();
+		this.host.requestRender();
+	}
+
+	private updateQuery(query: string): void {
+		const search = this.active;
+		if (!search || query === search.query) return;
+		const selected = search.matches[search.selectedIndex];
+		search.anchorRow = selected?.segments[0]?.row ?? this.host.getAnchorRow();
+		search.query = query;
+		search.selectionMode = "query";
+		search.component.setResult(-1, 0);
+		this.host.requestRender();
+	}
+
+	navigate(direction: -1 | 1): void {
+		const search = this.active;
+		if (!search?.query) return;
+		search.selectionMode = direction < 0 ? "previous" : "next";
+		this.host.requestRender();
+	}
+
+	/** Drops the hover highlight of the navigation buttons; true when it was shown. */
+	clearHover(): boolean {
+		return this.active?.component.setHoveredNavigationDirection(undefined) === true;
+	}
+
+	private getNavigationDirectionAt(search: ActiveSearch, x: number, y: number): -1 | 1 | undefined {
+		const bounds = search.overlay?.getBounds();
+		if (!bounds) return undefined;
+		if (x < bounds.col || x >= bounds.col + bounds.width || y < bounds.row || y >= bounds.row + bounds.height) {
+			return undefined;
+		}
+		return search.component.getNavigationDirectionAt(y - bounds.row, x - bounds.col);
+	}
+
+	/** Hover and press handling of the navigation buttons; true when a press navigated. */
+	handleMouseEvent(event: SgrMouseEvent): boolean {
+		const search = this.active;
+		if (!search) return false;
+		const direction = this.getNavigationDirectionAt(search, event.x, event.y);
+		if (search.component.setHoveredNavigationDirection(direction)) this.host.requestRender();
+		if (direction === undefined || !isPrimaryPress(event)) return false;
+		this.navigate(direction);
+		return true;
+	}
+
+	/**
+	 * Searches the primary scroll view's content and selects a match per the pending selection mode.
+	 * Returns true when revealing the selected match scrolled the view, so the frame must be laid out again.
+	 */
+	refresh(box: LayoutBox | undefined, scrollView: ScrollView): boolean {
+		const search = this.active;
+		if (!search) return false;
+		const lines = box?.scrollContentLines;
+		if (!lines || !search.query.trim()) {
+			search.matches = [];
+			search.selectedIndex = -1;
+			search.selectedKey = undefined;
+			search.selectionMode = "retain";
+			search.component.setResult(-1, 0);
+			return false;
+		}
+
+		const shouldRevealSelection = search.selectionMode !== "retain";
+		const result = search.index.search(lines, search.query);
+		const matches = result.matches;
+		search.matches = matches;
+		if (!result.changed && search.selectionMode === "retain") return false;
+
+		const exactIndex = result.changed
+			? search.selectedKey
+				? matches.findIndex((match) => getAltScreenSearchMatchKey(match) === search.selectedKey)
+				: -1
+			: search.selectedIndex;
+		let selectedIndex = -1;
+		if (matches.length > 0) {
+			const baseIndex = exactIndex >= 0 ? exactIndex : Math.min(search.selectedIndex, matches.length - 1);
+			switch (search.selectionMode) {
+				case "query": {
+					let low = 0;
+					let high = matches.length;
+					while (low < high) {
+						const middle = low + Math.floor((high - low) / 2);
+						if ((matches[middle]?.segments[0]?.row ?? 0) < search.anchorRow) low = middle + 1;
+						else high = middle;
+					}
+					selectedIndex = low < matches.length ? low : 0;
+					break;
+				}
+				case "next":
+					selectedIndex = baseIndex < 0 ? 0 : (baseIndex + 1) % matches.length;
+					break;
+				case "previous":
+					selectedIndex = baseIndex < 0 ? matches.length - 1 : (baseIndex - 1 + matches.length) % matches.length;
+					break;
+				case "retain":
+					selectedIndex =
+						exactIndex >= 0 ? exactIndex : Math.min(Math.max(0, search.selectedIndex), matches.length - 1);
+					break;
+			}
+		}
+
+		const selected = matches[selectedIndex];
+		search.selectedIndex = selectedIndex;
+		search.selectedKey = selected ? getAltScreenSearchMatchKey(selected) : undefined;
+		search.selectionMode = "retain";
+		search.component.setResult(selectedIndex, matches.length);
+		if (!shouldRevealSelection) return false;
+
+		const firstSegment = selected?.segments[0];
+		const lastSegment = selected?.segments[selected.segments.length - 1];
+		if (!box || !firstSegment || !lastSegment || scrollView.viewportHeight <= 0) return false;
+		const before = scrollView.scrollTop;
+		const visibleBottom = before + scrollView.viewportHeight - 1;
+		let target = before;
+		if (firstSegment.row < before || lastSegment.row > visibleBottom) {
+			target = firstSegment.row - Math.floor(scrollView.viewportHeight / 3);
+		}
+		scrollView.scrollTo(target, { disableFollow: true });
+		return scrollView.scrollTop !== before;
+	}
+
+	/** Styles the visible matches of the primary scroll view on a composed screen. */
+	applyHighlights(screen: string[], box: LayoutBox | undefined, scrollView: ScrollView, columns: number): string[] {
+		const search = this.active;
+		if (!search || search.selectedIndex < 0 || search.matches.length === 0 || !box) return screen;
+
+		const rangesByRow = new Map<number, SearchHighlightRange[]>();
+		const scrollbarColumn = getScrollbarGeometry(box)?.column;
+		const minRow = Math.max(0, box.rect.y, box.clip.y);
+		const maxRow = Math.min(screen.length, box.rect.y + box.rect.height, box.clip.y + box.clip.height);
+		const minColumn = Math.max(0, box.rect.x, box.clip.x);
+		const maxColumn = Math.min(
+			columns,
+			box.rect.x + box.rect.width,
+			box.clip.x + box.clip.width,
+			scrollbarColumn ?? Number.POSITIVE_INFINITY,
+		);
+		const minContentRow = scrollView.scrollTop + minRow - box.rect.y;
+		const maxContentRow = scrollView.scrollTop + maxRow - box.rect.y - 1;
+		for (let matchIndex = firstMatchEndingAtOrAfter(search.matches, minContentRow); ; matchIndex++) {
+			const match = search.matches[matchIndex];
+			if (!match || (match.segments[0]?.row ?? 0) > maxContentRow) break;
+			for (const segment of match.segments) {
+				const row = box.rect.y + segment.row - scrollView.scrollTop;
+				if (row < minRow || row >= maxRow) continue;
+				const startCol = Math.max(minColumn, box.rect.x + segment.startCol);
+				const endCol = Math.min(maxColumn, box.rect.x + segment.endCol);
+				if (endCol <= startCol) continue;
+				const ranges = rangesByRow.get(row) ?? [];
+				ranges.push({ startCol, endCol, current: matchIndex === search.selectedIndex });
+				rangesByRow.set(row, ranges);
+			}
+		}
+
+		const result = [...screen];
+		for (const [row, ranges] of rangesByRow) {
+			let line = result[row] ?? "";
+			if (isImageLine(line)) continue;
+			const lineWidth = visibleWidth(line);
+			for (const range of ranges.sort((a, b) => b.startCol - a.startCol)) {
+				const startCol = Math.min(range.startCol, lineWidth);
+				const endCol = Math.min(range.endCol, lineWidth);
+				if (endCol <= startCol) continue;
+				const before = sliceByColumn(line, 0, startCol, true);
+				const highlighted = sliceByColumn(line, startCol, endCol - startCol, true);
+				const after = sliceByColumn(line, endCol, Math.max(0, lineWidth - endCol), true);
+				const style = range.current ? this.styles.current : this.styles.match;
+				line = `${before}${styleText(highlighted, style)}${after}`;
+			}
+			result[row] = line;
+		}
+		return result;
 	}
 }

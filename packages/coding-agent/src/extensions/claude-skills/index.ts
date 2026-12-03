@@ -89,7 +89,7 @@ export function skillDirs(cwd: string, _home: string, trusted: boolean): string[
 	return dirs;
 }
 
-/** The name nycode's core loader (`core/skills.ts` `loadSkillFromFile`) assigns to a direct `.md` skill file:
+/** The name nycode's core loader (`core/prompts/skills.ts` `loadSkillFromFile`) assigns to a direct `.md` skill file:
  * frontmatter `name`, else the container directory basename (`path.basename(path.dirname(filePath))`).
  * Returns undefined when the loader would skip the file (unreadable, malformed frontmatter, or a non-SKILL.md
  * file without a non-empty `description`), so non-skill markdown files never shadow real skills. */

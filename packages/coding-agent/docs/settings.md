@@ -303,7 +303,7 @@ When a call needs confirmation, the prompt offers `Permitir`, `Permitir sempre (
 
 ## Experimental flags
 
-Every flag under `experimental` in `settings.json` is eval-gated and off by default. Its variable takes precedence over the file and accepts `1`/`true` and `0`/`false`. A disabled flag adds no tokens to the request. The names come from `EXPERIMENTAL_ENV` in `src/core/settings-nycode.ts`.
+Every flag under `experimental` in `settings.json` is eval-gated and off by default. Its variable takes precedence over the file and accepts `1`/`true` and `0`/`false`. A disabled flag adds no tokens to the request. The names come from `EXPERIMENTAL_ENV` in `src/core/settings/settings-nycode.ts`.
 
 | Key | Variable | Effect |
 |---|---|---|

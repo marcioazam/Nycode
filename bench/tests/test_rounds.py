@@ -208,7 +208,7 @@ def test_suite_ratio_for_plan_and_multi() -> None:
 def test_coverage_map_suggestions_ac8() -> None:
     cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
     ext = "packages/coding-agent/src/extensions"
-    assert bg.suggestions([f"{ext}/hooks/index.ts"], cmap) == [
+    assert bg.suggestions([f"{ext}/claude-hooks/index.ts"], cmap) == [
         "sugestão: re-testar vanilla para hooks"
     ]
     assert bg.suggestions([f"{ext}/plan-mode/index.ts"], cmap) == []  # covered by S4

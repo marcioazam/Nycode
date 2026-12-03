@@ -148,7 +148,7 @@ export class FollowSource extends Source {
 		this.#ops = [];
 		this.#retired = false;
 		this.#listed = false;
-		this.publish(this.#value!, ops.length === 0 ? NO_OPS : ops, retired, context);
+		this.publish(this.value, ops.length === 0 ? NO_OPS : ops, retired, context);
 		if (this.#ending === "frame") {
 			this.#ending = "none";
 			this.endWatchesAfterDelivery();

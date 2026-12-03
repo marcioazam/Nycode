@@ -6,6 +6,7 @@ import bashMainGuardExtension from "./bash-main-guard/index.ts";
 import chatMarginExtension from "./chat-margin/index.ts";
 import claudeCommandsExtension from "./claude-commands/index.ts";
 import claudeCompatExtension from "./claude-compat/index.ts";
+import claudeHooksExtension from "./claude-hooks/index.ts";
 import claudeRulesExtension from "./claude-rules/index.ts";
 import claudeSkillsExtension from "./claude-skills/index.ts";
 import codeBlocksExtension from "./code-blocks/index.ts";
@@ -20,7 +21,7 @@ import crossSessionExtension from "./cross-session/index.ts";
 import dapExtension from "./dap/index.ts";
 import devCommandsExtension from "./dev-commands/index.ts";
 import devinExtension from "./devin/index.ts";
-import diagnosticoExtension from "./diagnostico/index.ts";
+import diagnosticsExtension from "./diagnostics/index.ts";
 import docsPointerExtension from "./docs-pointer/index.ts";
 import effortSandwichExtension from "./effort-sandwich/index.ts";
 import envSettingsExtension from "./env-settings/index.ts";
@@ -32,7 +33,6 @@ import gptBasePromptExtension from "./gpt-base-prompt/index.ts";
 import hashlineEditExtension from "./hashline-edit/index.ts";
 import headlessLeanExtension from "./headless-lean/index.ts";
 import hookMessageViewExtension from "./hook-message-view/index.ts";
-import hooksExtension from "./hooks/index.ts";
 import imageOpenExtension from "./image-open/index.ts";
 import initExtension from "./init/index.ts";
 import llamaExtension from "./llama/index.ts";
@@ -91,7 +91,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "env-settings", factory: envSettingsExtension, builtin: true },
 	{ name: "git-checkpoint", factory: gitCheckpointExtension, builtin: true },
 	{ name: "goal", factory: goalExtension, builtin: true },
-	{ name: "hooks", factory: hooksExtension, builtin: true },
+	{ name: "hooks", factory: claudeHooksExtension, builtin: true },
 	{ name: "init", factory: initExtension, builtin: true },
 	{ name: "memory", factory: memoryExtension, builtin: true },
 	{ name: "monitor", factory: monitorExtension, builtin: true },
@@ -129,7 +129,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "completion-gate", factory: completionGateExtension, builtin: true },
 	{ name: "dap", factory: dapExtension, builtin: true },
 	{ name: "dev-commands", factory: devCommandsExtension, builtin: true },
-	{ name: "diagnostico", factory: diagnosticoExtension, builtin: true },
+	{ name: "diagnostico", factory: diagnosticsExtension, builtin: true },
 	{ name: "effort-sandwich", factory: effortSandwichExtension, builtin: true },
 	{ name: "fallback-chains", factory: fallbackChainsExtension, builtin: true },
 	{ name: "folha", factory: sheetDialogsExtension, builtin: true },

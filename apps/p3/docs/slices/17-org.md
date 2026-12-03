@@ -14,7 +14,7 @@ The brief is filled out when the slice is next.
 
 -  `people/book.md:395-418` (profile JSON); decisions.md:153-174 (withdrawn, but the enrollment specifics
   match book.md) and :207-210 (dates); `research/org-consult-*.md` (adversaries, cache, "needs now"); conflict
-  2.2 #14; `apps/p2/plugins/envs/` (Gondolin), `apps/p2/docs/remote-envs.md`; `src/node/plugins/discover.ts` (first
+  2.2 #14; `apps/p2/plugins/envs/` (Gondolin), `apps/p2/docs/remote-envs.md`; `src/node/plugins/sources/discover.ts` (first
   root wins).
 
 **Open or to carry (docs audit):**

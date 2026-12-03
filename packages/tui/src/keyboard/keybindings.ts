@@ -247,7 +247,7 @@ export class KeybindingsManager {
 
 		const userClaims = new Map<KeyId, Set<Keybinding>>();
 		for (const [keybinding, keys] of Object.entries(this.userBindings)) {
-			if (!(keybinding in this.definitions)) continue;
+			if (!Object.hasOwn(this.definitions, keybinding)) continue;
 			for (const key of normalizeKeys(keys)) {
 				const claimants = userClaims.get(key) ?? new Set<Keybinding>();
 				claimants.add(keybinding as Keybinding);
@@ -281,7 +281,9 @@ export class KeybindingsManager {
 	}
 
 	getDefinition(keybinding: Keybinding): KeybindingDefinition {
-		return this.definitions[keybinding];
+		const definition = this.definitions[keybinding];
+		if (!definition) throw new Error(`Unknown keybinding: ${keybinding}`);
+		return definition;
 	}
 
 	getConflicts(): KeybindingConflict[] {

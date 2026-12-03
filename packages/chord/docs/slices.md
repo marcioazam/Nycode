@@ -30,8 +30,8 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
 - **Slices 1, 2, 3a, 3b, 4a, 4b, 5, 6a, 6b, 8, 7a** (committed; 5 `4a5b45c45`, 6a and 6b 2026-10-27/28, 8 2026-10-28, 7a
   2026-10-29): `src/documents`, `state`, `host`, `jobs`, `link`, `remote`, `store`, `registries`; examples 01-32
   (Durable's 35-37); benchmarks in `benchmarks.md`.
-- **Slice 7b** (built 2026-10-29, `slice-7b.md`): `host.reload`, staging (`host/staging.ts`), fates, adapted members
-  (`host/adapted.ts`), references, jobs and registries across a reload; examples 33-34; `test/bench/reload.ts`.
+- **Slice 7b** (built 2026-10-29, `slice-7b.md`): `host.reload`, staging (`host/reload/staging.ts`), fates, adapted members
+  (`host/members/adapted.ts`), references, jobs and registries across a reload; examples 33-34; `test/bench/node/reload.ts`.
 - **Slice 7c** (committed 2026-10-30, `slice-7c.md`): `src/node/plugins/` (discovery, builds, evaluation,
   `pluginFile`, `mapStack`, `installDependencies`, the watcher, `rollout`), per-plugin `load` and `reload`; examples 35-39.
 - **Slice 10** (built 2026-10-31, `slice-10.md`): `src/node/http/` (a `fetch` core with the security baseline,
@@ -45,35 +45,35 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   connection loop, clients, themes), `src/web/`, `src/react/`, `src/tui/`, `src/node/surfaces/`, `src/node/tui/` (the
   launcher and its child-process sandbox); examples 56-59.
 - **Live queries** (built 2026-11-03, decision "Live queries over an object's own tables"): `self.query` in
-  `src/store/live-query.ts`; examples 59 and 61 use it; `test/bench/live-query.ts`.
+  `src/store/queries/live-query.ts`; examples 59 and 61 use it; `test/bench/store/live-query.ts`.
 - **Slice 9** (built 2026-11-04, `slice-9.md`): telemetry, `src/telemetry.ts` (`CHORD_TELEMETRY_SCHEMA`, the span sites'
   NOOP rule, open spans, typed instruments), spans of calls, methods, relays, holds, activations, natives, loads,
   reloads, resolves, revocations, routines, job phases and HTTP requests, carriers on `hold` and `call`, `ctx.trace`,
   commit events and the host-wide metrics, `telemetry` options of `createHttp`, `startServer` and `startWorker`;
-  example 62; `test/bench/telemetry.ts` (with R24's container width).
+  example 62; `test/bench/remote/telemetry.ts` (with R24's container width).
 - **Reload restarts every affected object** (built 2026-11-05, decision "Reload restarts every affected object; old
-  work finishes on old code"): the pure swap removed; old work through the call chain (`host/old-work.ts`) and
-  `call.old`, a restart's readiness (`host/readiness.ts`), reload cycles (`host/reload-cycle.ts`),
+  work finishes on old code"): the pure swap removed; old work through the call chain (`host/reload/old-work.ts`) and
+  `call.old`, a restart's readiness (`host/reload/readiness.ts`), reload cycles (`host/reload/reload-cycle.ts`),
   `reloadDrainTimeout`; example 64.
 - **Events and call windows by trust** (built 2026-11-11, spec `events/spec.md` §2, §3, §5, §6; decisions "Events:
   fire-and-forget members", "Call windows only for untrusted links"): the third member kind (contracts' `events` and
-  `event(schema)`, edits, `accepts.events`), `host/events.ts` (the emit counter, the event flush, sources,
-  subscriptions), `host/reference-events.ts` (references' event members, re-exposure), event mappings in
-  `host/adapted.ts`, the `event` message and `ack.events` (both codecs), event windows and tickets in
-  `remote/provider.ts`, `useEvents`, `TuiScope.on`; `callWindow` (none announced on trusted links) and relayed calls
-  queued per upstream window; example 67; `test/bench/events.ts`.
+  `event(schema)`, edits, `accepts.events`), `host/members/events.ts` (the emit counter, the event flush, sources,
+  subscriptions), `host/reference/reference-events.ts` (references' event members, re-exposure), event mappings in
+  `host/members/adapted.ts`, the `event` message and `ack.events` (both codecs), event windows and tickets in
+  `remote/provider/provider.ts`, `useEvents`, `TuiScope.on`; `callWindow` (none announced on trusted links) and relayed calls
+  queued per upstream window; example 67; `test/bench/remote/events.ts`.
 - **Slice 14, first part** (built 2026-11-15, `slice-14.md`; committed `92e1db6ca`): column sets (`defineColumns`,
   `exposes`), `exists`, `existsNode`, the one-to-one `join`, conditions as data (`compile`, `whereNode`) in
   `src/store/` (`column-set.ts`, `expression.ts`, `query.ts`, `read-plan.ts`); the store's reads with the skip test
   and the keyed probe (`read.ts`, `reads.ts`, `skip.ts`, `open-query.ts`, `page.ts`), `self.query` rebuilt over
-  them; the `queries` member kind and `self.queries`, `self.liveQuery`, `self.count`, `page` (`host/named-query.ts`,
-  `host/query-reader.ts`, `host/read-declarations.ts`); lists over one source, `self.list` (`host/list.ts`,
-  `host/tiling.ts`; `state/framed.ts`); examples 70, 71 and 72; `test/bench/slice-14.ts`. The rest of the slice is under "Carry-over".
+  them; the `queries` member kind and `self.queries`, `self.liveQuery`, `self.count`, `page` (`host/queries/named-query.ts`,
+  `host/queries/query-reader.ts`, `host/queries/read-declarations.ts`); lists over one source, `self.list` (`host/queries/list.ts`,
+  `host/queries/tiling.ts`; `state/sources/framed.ts`); examples 70, 71 and 72; `test/bench/store/person-screens.ts`. The rest of the slice is under "Carry-over".
 - **Slice 14, second part** (built 2026-11-15, `slice-14.md` §2, §6; not committed): admission with a typed value
-  (`admission` in a remote contract, `host.serve(Type, factory, { admit })`, `host/admission.ts`: the decision an
-  attempt parks on, hands its factory and follows; the seal on a change in `host/object.ts`; staging's rehearsal by
+  (`admission` in a remote contract, `host.serve(Type, factory, { admit })`, `host/admission/admission.ts`: the decision an
+  attempt parks on, hands its factory and follows; the seal on a change in `host/object/object.ts`; staging's rehearsal by
   admission fingerprint), the failure kind `denied` in both codecs, the binding fence per acknowledgement
-  (`remote/hold.ts`), a route's admission (`host/route-admission.ts`, the gated path and its fence in
+  (`remote/provider/hold.ts`), a route's admission (`host/admission/route-admission.ts`, the gated path and its fence in
   `remote/path.ts`, `Channel.fence`, `createWorkers`' `admit`), `deleteHostData(address, ctx, { plugin })`; example
   69.
 - **Chord's shared code** (upstream nycode): `src/watch.ts` (`Watch`, `NativeWatch`, `WatchHandle`, `WatchEnd`,
@@ -249,12 +249,12 @@ deleted (the slice's spec and code are the record). Moved here from `carry-over.
 Latent today (commits are synchronous and lifecycle transitions promise-chained, so neither case is reachable);
 both are landmines for a future synchronous lifecycle transition and contract violations of `design.md` either way:
 
-- **Move diffs are computed from the member's current value, not the last delivered one** (`host/reference-source.ts`,
+- **Move diffs are computed from the member's current value, not the last delivered one** (`host/reference/reference-source.ts`,
   `bind()`): `design.md` (the reference-source move semantics, ~line 1055) has the diff base the value the watches
   last saw. With the base the current value instead, a value changing twice inside one commit window would deliver a
   diff against a state the remote never had, corrupting the replica. Fix direction: track and use the last delivered
   value as the diff base. (Audit finding S04F-DIFFBASE.)
-- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference.ts` `#toldOfInstance`, in
+- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference/reference.ts` `#toldOfInstance`, in
   `retarget()`): the documented contract has move callbacks delivered after the batch. Consumers tolerate both today;
   the contract and the mechanics diverge. Fix direction: defer `moved()` to the batch flush. (Audit finding
   S04F-GIVENQUERY-BATCH.)
@@ -267,7 +267,7 @@ both are landmines for a future synchronous lifecycle transition and contract vi
   events build (`8a88d13ba`): a remote type whose factory pushes `self` into an array of the test, served over
   `rawLinked`; the raw peer holds it, gets `bound` and releases it; `expectCollected` over
   `instancesOf(ProviderSide, "message")` fails while the array holds the `self`, and passes without it. Not covered by
-  any test: the events GC tests clear what they keep of an attempt before collecting (`test/remote/provider.test.ts`,
+  any test: the events GC tests clear what they keep of an attempt before collecting (`test/remote/provider/provider.test.ts`,
   "retire a provider side's record only once its event tickets drained"). Whether an ended attempt should cut what it
   reaches (its object, its links' records) is undecided. (Events build reviews.)
 
@@ -296,12 +296,12 @@ both are landmines for a future synchronous lifecycle transition and contract vi
 Not built yet:
 
 - **Lists over several sources** (§4 "Sources"; a third of the list tests; §9 item 3's merged list). The owner
-  allowed it to wait; until then a sparse person's drivers are separate reads (`test/bench/slice-14.ts` measures
+  allowed it to wait; until then a sparse person's drivers are separate reads (`test/bench/store/person-screens.ts` measures
   them so).
 - Examples `73-sidebar.ts`, `74-access.ts` and `75-reload.ts` (§9 items 1, 7, 9, 10, 11); the page, server and
   worker reload suite's cases of tests 17 to 22 (the kernel-level reload tests exist: named queries, column sets and
-  lists in `test/host/query-reader.test.ts`, `named-query.test.ts`, `list.test.ts` and `tiling.test.ts`; admission
-  and route admission in `test/host/admission.test.ts` and `route-admission.test.ts`); a list's re-hold within
+  lists in `test/host/queries/query-reader.test.ts`, `named-query.test.ts`, `list.test.ts` and `tiling.test.ts`; admission
+  and route admission in `test/host/admission/admission.test.ts` and `route-admission.test.ts`); a list's re-hold within
   `linger` over a link (§9 item 8); "a server restart with a new `admit` uses it" (test 21's integration case).
 
 Left by the second part (admission, route admission, `deleteHostData({ plugin })`; built 2026-11-15):
@@ -322,11 +322,11 @@ Left by the first part itself:
 
 - **A list's bookmarks are kept by its object** (`ChordObject.listMemory`), not in an in-memory document as §4
   says: the same life (across attempts, gone with the object), no document machinery in a read's adoption.
-- **Test files:** `store/read.ts`, `store/open-query.ts` and `store/page.ts` have no test file of their own; they
-  are tested in `test/store/reads.test.ts`, `test/store/skip.test.ts` and `test/store/read-plan.test.ts`.
-  `host/query-reader.ts` is tested through live queries and lists (`test/host/query-reader.test.ts`,
-  `list.test.ts`, `named-query.test.ts`); `state/framed.ts` and `host/read-declarations.ts` have their own since
-  (`test/state/framed.test.ts`, `test/host/read-declarations.test.ts`).
+- **Test files:** `store/reads/read.ts`, `store/queries/open-query.ts` and `store/queries/page.ts` have no test file of their own; they
+  are tested in `test/store/reads/reads.test.ts`, `test/store/reads/skip.test.ts` and `test/store/reads/read-plan.test.ts`.
+  `host/queries/query-reader.ts` is tested through live queries and lists (`test/host/queries/query-reader.test.ts`,
+  `list.test.ts`, `named-query.test.ts`); `state/sources/framed.ts` and `host/queries/read-declarations.ts` have their own since
+  (`test/state/sources/framed.test.ts`, `test/host/queries/read-declarations.test.ts`).
 - **`self.count` has no opt-in** (round 4's decision: the `counts` list is dropped; `slice-14.md` §3.1). Any reader
   may count any named query; the guide says what to count.
 - **A reader's arguments from a followed source or a native** are not available when it opens: readers open before
@@ -339,7 +339,7 @@ Left by the first part itself:
 - **An `exists` inside a condition passed as data** (`compile`, then `whereNode` or `existsNode`) carries no column
   types: its operands are checked against the table bound now, not against the set the condition was written for
   (a typed `exists(Set, …)` is). Conditions are built by server code; a node has no types to carry.
-- **`store/reads.ts` holds three things** (the index of reads, the set bindings with held tables and their
+- **`store/reads/reads.ts` holds three things** (the index of reads, the set bindings with held tables and their
   watchers, `ReadRefresh`): to split into `reads.ts`, `set-bindings.ts` and `read-refresh.ts` with the next change
   there. Not done in code review round 2: `store.reads` is the name the reviews' reproductions use.
 - **Small leftovers of code review round 1:** `QueryPage` (contracts) and `Page` (store) are one shape with two
@@ -378,7 +378,7 @@ Left by the first part itself:
 ### When v2 goes upstream
 
 - `mapShared` lives in `src/state/derive.ts` and moves into Delta. (L2 decisions.)
-- `withLinkedAbortSignal` lives in `src/host/ctx.ts` and moves next to `withAbortSignal` in `src/context` (nycode
+- `withLinkedAbortSignal` lives in `src/host/call-context/ctx.ts` and moves next to `withAbortSignal` in `src/context` (nycode
   first): a call's context linked to long-lived abort signals until the call settles, instead of `AbortSignal.any`,
   which keeps cleanup entries per call while its sources live before Node 24.16.0 (nodejs/node#62367). (Slice 4a.)
 

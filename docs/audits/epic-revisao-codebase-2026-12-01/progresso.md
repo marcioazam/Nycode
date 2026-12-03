@@ -50,8 +50,15 @@ tui 402, scripts 1.
 - Mapas de movimento que uma lane morta deixou escritos são aplicados pelo orquestrador com a ferramenta
   compartilhada (`apply-move-map.py`, `--dry-run` antes), num momento sem lanes.
 - Teto de lanes: 5 vivas (pedido do dono em 2026-12-02, depois de mandar parar e salvar; substitui o teto de 10).
-  Modelos permitidos pela política de roteamento: `anthropic/claude-opus-5-5` (revisão de segurança, refatoração
-  difícil, layout) e `anthropic/claude-sonnet-5-5` (revisão comum, trabalho mecânico); `swarm-worker`, `maxTurns: 200`.
+  Modelos permitidos pela política de roteamento desde 2026-12-02 21:04 (o dono tirou o Opus):
+  `anthropic/claude-sonnet-5-5` e `anthropic/claude-haiku-5-5`, esforços até `max`; `swarm-worker`, `maxTurns: 200`.
+  Sonnet com esforço `max` para segurança e estatística, `xhigh` para o resto. Haiku não é usado em revisão.
+- Movimento só de layout é provado por três coisas juntas: `vitest-file-results.py compare` com `0 differences`,
+  `audit-path-literal-rewrites.py` com cada linha `CHANGED bare` lida, e `audit-anchored-literals.py` sem linha
+  `MOVED`. Comparação verde não mostra literal de dado reescrito nem caminho para diretório ignorado pelo git.
+- Testes do `coding-agent` e do `ai` têm uma regra de lugar: o teste de `src/<caminho>/<arquivo>.ts` mora em
+  `test/<caminho>/<arquivo>.test.ts` (subdiretório por comportamento quando passa de 7). `test/harness/` do
+  `coding-agent` foi dissolvido no espelho; `test/suite/**` e `test/fixtures/**` ficam.
 - Ponto de drenagem (nenhuma lane viva) é o único momento para: `npm run check` (o Biome regrava arquivos),
   `npm run build`, `rewrite-path-mentions.py`, commit de checkpoint, merge de `origin/main`. Com lanes vivas o
   orquestrador só roda o `tsc` do atalho e a ferramenta de movimento.
@@ -119,13 +126,15 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `bf03e74c3` | checkpoint 2: layouts de `tui` e `chord` (node, domínio, testes), revisões em andamento de agent, telemetry, codemode, env, schema, mcp, evals | varredura de vazamentos limpa, `npm run check` 0, check do `apps/p2` 0 |
 | `a2224150a` | merge de `origin/main` (`b03c7d206`, 11 commits), sem conflito | `npm run check` 0, check do `apps/p2` 0 |
 | `ab68d66dd` | checkpoint 3: 453 movimentos dos mapas deixados pelas lanes mortas (chord host/store/node, durable src, exemplos e `test/suite` do coding-agent) | `pre-commit.sh` 0 (vazamentos, `npm run check`, `apps/p2`) |
-| checkpoint 4 (`git log --grep 'checkpoint 4'`) | layouts de `coding-agent` (`src/core`, `src/{cli,modes}`, `src/utils` dissolvido em 12 áreas, 13 extensões renomeadas), de `ai` (`src/api/<grupo>`, `src/utils/<grupo>`, `auth/oauth/<fluxo>`, `catalog/providers/<grupo>`) e dos testes do `durable`; revisões completas de `agent`, `schema`, `mcp`, `telemetry`, `codemode`, `evals`; trabalho em curso de `tui` (editor, teclado, tela alternativa) e `env`; ripples da drenagem 4 | ver "Drenagem 4" |
+| `20d4ef2d9` | checkpoint 4: layouts de `coding-agent` (`src/core`, `src/{cli,modes}`, `src/utils` dissolvido em 12 áreas, 13 extensões renomeadas), de `ai` (`src/api/<grupo>`, `src/utils/<grupo>`, `auth/oauth/<fluxo>`, `catalog/providers/<grupo>`) e dos testes do `durable`; revisões completas de `agent`, `schema`, `mcp`, `telemetry`, `codemode`, `evals`; trabalho em curso de `tui` (editor, teclado, tela alternativa) e `env`; ripples da drenagem 4 | ver "Drenagem 4"; `pre-commit.sh` 0 (vazamentos limpos, `Checked 4070 files ... No fixes applied`, grafos de entrada, check do `apps/p2`, smoke do navegador) |
+| `0ed4c70f8` | merge de `origin/main` (`ca986040f`, PR #503), 2 conflitos em blocos de import | ver "Depois da drenagem 4"; `pre-commit.sh` 0 (`Checked 4080 files ... No fixes applied`) |
 
 Estrutura (sem saída de build): 327 (base) -> 275 -> 257 em `ab68d66dd` -> 236 na drenagem 4 (193 arquivos acima de
 800 linhas, 43 diretórios acima de 7). Acima de 7 arquivos: `apps/p2` 29, `apps/p3` 6, `ai` 3 (`src` 22, `src/providers`
 96, `test` 225), `scripts` 2 (`scripts` 81, `scripts/fork` 8), `coding-agent` 1 (`test` 356), `p2-mac` 1, `bench/suites` 1.
 Acima de 800 linhas: `coding-agent` 47, `chord` 41, `durable` 33, `apps/p2` 27, `ai` 17, `tui` 14, `apps/p3` 13,
-`scripts` 1.
+`scripts` 1. Depois do merge em `0ed4c70f8`: 236, igual (`ai/test` com 227 arquivos diretos, `coding-agent/test`
+com 362).
 
 ## Drenagem 4 (2026-12-02 à noite)
 
@@ -154,8 +163,8 @@ O que as lanes quebraram sem relatar e a drenagem consertou:
 - Linter de camadas: 39 violações (chaves de `EXTENSION_REQUIRES` com os nomes antigos; regra de `src/utils` sem
   diretório). Chaves renomeadas, `LOW_LEVEL_AREAS` criada, espelho no `.dependency-cruiser.cjs`.
 - Classificador do bench (`UI_EXTENSIONS`), gate de UI (`nycode-ui-final-gate.sh`), `knip.json`, `build:binary`,
-  `build-binaries.sh`, `scripts/fork/rename.py`, 5 testes que nomeavam caminho de fonte movido, skill
-  `add-llm-provider`, `packages/ai/README.md`, `docs/MEMORY.md`, skill `terminal-design`.
+  `build-binaries.sh`, `scripts/fork/rename.py`, 5 testes que nomeavam caminho de fonte movido,
+  `.nycode/skills/add-llm-provider.md`, `packages/ai/README.md`, `docs/MEMORY.md`, `.nycode/skills/terminal-design.md`.
 
 Ferramentas novas do orquestrador (`~/.local/state/nycode-epic/bin/`): `check-path-fragments.py [prefixo]` (fragmentos
 de caminho que nomeavam algo na base e não nomeiam mais; 675 restantes, cerca de 650 em `.md`/`.html`, que vão para
@@ -179,7 +188,154 @@ Estado em disco das lanes que morreram sem handback (retomar pelo disco, não pe
 | L03 env | `10c` | 8 achados corrigidos (U10C-001 a 008, TDD); split do daemon Rust feito e compilando; falta `cargo fmt`, testes hostis e o relatório. O `cargo test --locked` da última execução travou num impasse de buffer de pipe do binário de teste |
 | L02A nomes das extensões | `02a` | 13 de 15 diretórios renomeados; faltam os lotes 04 (`diagnostico` -> `diagnostics`), 08 (`hooks` -> `claude-hooks`), 16 (nomes de arquivo em português) e 17 (`ui/btw` -> `ui/side-question`), com os mapas prontos em `layout-maps/L02A-*.tsv`; o orquestrador aplica |
 
+## Depois da drenagem 4: vazamentos, merge e relançamento (2026-12-02, 18:00 a 19:00)
+
+Varredura de vazamentos do checkpoint 4 (o `pre-commit.sh` barrou o commit três vezes; nada foi afrouxado):
+
+- Defeito em `scripts/check-leaks.sh --staged`, corrigido por TDD. O trufflehog 3.99.9 só aplica `--exclude-paths`
+  quando anda num diretório; com arquivos passados como argumento ele ignora a lista. Um arquivo de `TH_EXCL` era
+  varrido no modo `--staged` e não no modo completo. `scan_trufflehog_files()` tira da lista os arquivos que casam
+  `TH_EXCL` antes de chamar o trufflehog. Vermelho: `FAIL trufflehog skips an excluded named file (rc=1)`; verde:
+  `selftest: PASS` (9 linhas `ok`); `shellcheck` e `shfmt -i 2 -d` limpos.
+- `.gitleaks.toml`: uma allowlist nova, por caminho e regex de linha, para as duas chaves públicas ed25519 falsas do
+  teste de injeção de linha em `known_hosts` (`packages/env/test/ssh/host-keys.test.ts`).
+- `.leak-allow`: 26 entradas por caminho, com regex estreita. 78 ocorrências já estavam na base (o arquivo mudou de
+  caminho ou foi editado) e 8 são links cuja parte de caminho mudou: handle público do GitHub, caminhos de máquina
+  do autor do upstream, homes falsos de teste.
+- `06a-ai-src-layout.md:264` citava o caminho real da worktree; reescrito para `<raiz da worktree>`.
+
+Merge de `origin/main` (`ca986040f`, PR #503):
+
+- Conflitos só em blocos de import de `core/agent-session/agent-session.ts` e `test/http-dispatcher.test.ts`
+  (caminhos do ramo mantidos, nomes novos do main acrescentados).
+- O main criou `src/utils/tool-result-cap.ts` num diretório que o épico dissolveu. Destino:
+  `src/core/tools/tool-result-cap.ts` (política de tamanho da saída de ferramenta, ao lado de `truncate.ts`; 7
+  arquivos diretos). A sugestão do git (`src/fs/`) deixaria 8 arquivos lá. Linha acrescentada em `applied-moves.tsv`.
+- `repair-specifiers.py --apply`: 9 especificadores dos arquivos novos do main apontavam para caminhos de antes do
+  layout (`observed-ceiling.ts`, 5 testes novos do `coding-agent`, `openai-codex-websocket-proxy.test.ts` do `ai`).
+- Verificação na árvore do merge: `tsc --noEmit` 0 erros; `layer-boundaries: 1886 files checked, 0 violation(s)`;
+  `Entry point graphs are within budget.`; estrutura 236; Vitest em ambiente limpo: `coding-agent` 11 arquivos / 61
+  testes, `ai` 3 arquivos / 13 testes.
+- Os documentos que vieram do main em `docs/audits/kimicode-vs-nycode/` têm 7 ocorrências da lista de
+  identificadores. Permitidas por caminho e regex estreita (3 entradas) para o merge passar; é achado do main, não
+  deste ramo (ver a seção seguinte).
+- Arquivos de teste editados no merge e por quê (nenhuma asserção mexida): `http-dispatcher.test.ts` (conflito: o
+  import novo do main com o caminho movido); `tool-result-cap.test.ts`, `main-startup-model-fallback.test.ts`,
+  `observed-context-ceiling.test.ts`, `resume-retired-model.test.ts` e `openai-codex-websocket-proxy.test.ts`
+  (especificadores de import de fontes movidas).
+- O `dist/` de `ai` e `coding-agent` ficou velho em relação às fontes do merge: `npm run build` na próxima drenagem,
+  antes dos testes que dependem de `dist/`.
+
+Relançamento das lanes (teto de 5):
+
+- A retomada (`subagent {resume}`) de T1, T3, T4 e L03 morreu no primeiro turno com `429 rate_limit_error`: limite de
+  uso da conta `anthropic3`, espera pedida de 11090 s (volta por volta das 21:50). A retomada reusa os argumentos
+  guardados da execução (o provedor antigo) e ignora o `model` passado na chamada e a política de roteamento atual,
+  que só permite `anthropic/*`. Ids de execução em primeiro plano (`fg-...`) não são retomáveis.
+- Saída: lanes novas na conta `anthropic`, cada uma com as notas recuperadas da transcrição da execução morta
+  (`~/.local/state/nycode-epic/bin/recover-lane-notes.py`: arquivos lidos e escritos, suspeitas e planos que não
+  chegaram ao relatório; os briefs dizem que são dicas não verificadas). Transcrições e notas em
+  `~/.local/state/nycode-epic/recovered/`. Para saber por que uma execução morreu: últimos registros da transcrição
+  (`/tmp/nycode-bg-session-*/*nycode-bg-<id>-*.jsonl`, campo `errorMessage`).
+- Vivas desde 18:50: T5 `bg-4acd69fc`, T1 `bg-0d9ed015`, T3 `bg-2b80e429`, T4 `bg-9d564bf4`, L03 `bg-31d9d1ec`
+  (Opus, esforço alto).
+
+## Drenagem 5 (2026-12-02, 21:55 em diante)
+
+O dono parou à mão as quatro lanes vivas (L14A, L14B, CH08, CH10) e trocou a política de roteamento. A sessão foi
+reiniciada: as transcrições dessas quatro execuções sumiram e os ids antigos não são mais retomáveis; cada lane
+recomeça do próprio relatório. Snapshot antes de mexer: `refs/epic-snapshots/20261202-215829` (`8c51d48e4`).
+
+Entregue desde o checkpoint 4 (o que cada handback diz; a conferência contra o disco está na coluna da direita):
+
+| Lane | Relatório | Entrega | Conferência do orquestrador |
+|------|-----------|---------|-----------------------------|
+| T1 editor | `09a` | 8 achados corrigidos, 1 falsificado; área 237/237 | feita (ripples de `keybindings.ts` esperam o dono) |
+| T3 runtime, layout | `09c` | 5 defeitos por TDD; `tui.ts` dividido | feita (seção no relatório; 3 vermelhos reobservados) |
+| T4 tela alternativa | `09d` | 5 defeitos por TDD; `tui-alt-screen.ts` 1873 -> 776 | feita (3 vermelhos reobservados) |
+| T5 teclado, terminal | `09e` | 13 achados; U09E-010 espera o dono | feita (3 vermelhos reobservados) |
+| T6 texto, imagem, autocomplete | `09f` | 8 achados por TDD | feita (seção no relatório; 10 vermelhos reobservados) |
+| T2 markdown, entrada | `09b` | 27 achados, 25 corrigidos (U09B-027 incluído), 2 registrados | **pendente** |
+| L03 env | `10c` | 6 defeitos por TDD; TS 145 + 1 pulado, cargo 28 | feita |
+| L02A nomes das extensões | `02a` | 15 de 15 diretórios (os 4 lotes finais aplicados pelo orquestrador) | feita; falta fechar o relatório |
+| L05C testes `core` | `05c` | 229 movidos; `compare` `0 differences` (3821/3/21) | **pendente** |
+| L05D testes `extensions` | `05d` | 403 movidos; `compare` `0 differences` (3768/0/2) | **pendente** |
+| L05E testes `modes`, `cli` | `05e` | 148 movidos; `compare` `0 differences` (1164/0/32) | **pendente** |
+| L06B testes do `ai` | `06b` | 224 testes em 79 diretórios; `compare` `0 differences` (2125/0/880) | **pendente** |
+
+Lanes interrompidas pelo dono (estado em disco; `tsc --noEmit` do repositório: 0 erros):
+
+| Lane | Relatório | Em disco | Próximo passo |
+|------|-----------|----------|----------------|
+| L14A bench núcleo | `14a` | U14A-001 (posto do percentil do BCa) e U14A-003 (pontuação D7 sobre tarefas não pareadas) corrigidos por TDD em `bench/stats.py` | fechar as suspeitas S04 a S09; ler `gate.py` em diante |
+| L14B bench contratos, métricas | `14b` | nenhum código alterado; 12 suspeitas (U14B-008 alta) | ler `bench/audit` e `bench/faults`; TDD das 12 |
+| CH08 chord `host/*`, `queries` | `07f-chord-ch08.md` | U07-CH08-001 e 002 corrigidos; fontes lidos, testes não | ler os testes; dividir `host.ts` (2042) e `host.test.ts` (2067) |
+| CH10 chord `host/object`, `status` | `07f-chord-ch10.md` | U07-CH10-001 corrigido; `object.test.ts` movido para `object/lifetime.test.ts` (2479 linhas, ainda inteiro) | suspeitas S2 a S4; dividir `attempt.ts`, `object.ts` e os dois testes |
+
+Defeito das ferramentas de movimento, achado e fechado nesta drenagem:
+
+- `apply-move-map.py` reescrevia literal relativo FORA de posição de import. Quatro linhas estragadas, uma delas
+  código de produto: `normalizeExactPattern` em `core/resources/package-manager.ts` (o `./` de padrão exato virou
+  outro texto no checkpoint 4). Restauradas; teste de regressão novo ("matches force-include and force-exclude
+  patterns written with a ./ prefix": vermelho `expected false to be true`, verde 148/148). A ferramenta agora só
+  mexe em literal de pontos (`./`, `../..`) quando a instrução cita o lugar do arquivo (`__dirname`,
+  `import.meta`, `fileURLToPath` ou variável atribuída de um deles) e imprime `REVIEW` para cada literal fora de
+  import que reescreve ou mantém. Ferramenta nova `audit-path-literal-rewrites.py` compara os literais com as bases.
+- `rewrite-path-mentions.py` tinha o mesmo defeito na segunda passada: ia trocar `"../CHANGELOG.md"` (dado de teste
+  do caso `changelogPath`) em `package-manager.test.ts:748`. Corrigido com a regra da ferramenta de movimento (uma
+  dona: `statement_mentions_location` em `apply-move-map.py`); cada literal sai numa linha `REVIEW`, reescrito ou
+  mantido. Autoteste cobre o caso.
+- Caminho para diretório ignorado pelo git não é reescrito por nenhuma das duas:
+  `packages/chord/test/contracts/schema/constructors.test.ts:124` apontava para `node_modules/typescript/bin/tsc`
+  com um nível a menos desde o layout dos testes do chord (checkpoint 2) e o teste falhava só na suíte inteira
+  (`expected [ '', 1 ] to deeply equal [ '', 0 ]`). Corrigido. Ferramenta nova `audit-anchored-literals.py`: 1 `MOVED`
+  (este), 23 `MISSING` lidos (arquivos que o teste cria, saídas de build, caminhos relativos à raiz do pacote).
+
+Listas por nome e por regex que nenhuma ferramenta vê, corrigidas à mão nesta drenagem:
+
+- `docs/specs/0005-core-scope.md`: 15 linhas de extensão com os nomes de antes da L02A (`core_scope.py` falhava com
+  15 `missing` e 15 `stale`; o teste `test_core_scope.py::test_real_repo` estava vermelho desde o checkpoint 4).
+- `.gitleaks.toml` (5 caminhos em regex) e `scripts/check-leaks.sh` `TH_EXCL` (4): testes movidos.
+- `knip.json` (2 entradas), `scripts/ci/stryker/vitest.stryker.config.ts` (3 caminhos), `AGENTS.md` (2),
+  `scripts/fork/rename.py` (1), cabeçalhos de `resources/bin/usage.mjs` e do transcript do statusline.
+- `scripts/ci/lint/structure_changed.py` `OWN_PREFIXES`: `test/harness/` deixou de existir; entram os diretórios de
+  teste que espelham os prefixos próprios (`test/extensions/`, `test/core/permissions/`, `test/core/sandbox/`,
+  `test/migrations/`, `test/resources/`).
+- `residuo-allow.txt`: fixtures de hooks no caminho novo; `\pi` do LaTeX em `symbol-tables.ts` e
+  `markdown-latex.test.ts` (a ripple R3 da T2 mandava apagar a linha; o caso de teste só mudou de arquivo);
+  entradas novas para o diretório do épico, as duas pesquisas de 2026-12-02 e o nome de pacote em `knip.json`.
+  `criterio2-allow.txt`: fixtures de hooks. `structure-upstream.txt`: saíram as duas linhas de `tui/src/markdown`.
+- `.leak-allow`: 24 entradas por caminho com regex estreita (cada linha já estava na base: caminhos de máquina do
+  autor do upstream, handle público, homes falsos de teste). Três relatórios de lane citavam o home real da máquina:
+  reescritos para `~/.local/state/...`.
+- `bench/tests/test_rounds.py::test_coverage_map_suggestions_ac8`: o dado de entrada nomeava `extensions/hooks`, que
+  a L02A renomeou; passou a `extensions/claude-hooks` (a asserção não mudou). `test_affects.py:29`: caminho de exemplo.
+
+Pendente da integração (fica para depois do checkpoint 5):
+
+- 72 arquivos de teste do `coding-agent` ainda fora do espelho (66 na raiz de `test/`, 5 em `test/harness/`,
+  `test/extensions/ui-handoff.test.ts`): destinos propostos em `05c` e `05e`. Quando `web-fetch-guards.test.ts` sair
+  da raiz, `scripts/check-leaks.sh:20` muda junto (regex, à mão).
+- `scripts/harness/ui-gates/*` (`nycode-ui-final-gate.sh`, `lib.sh`, `terminal-sota/gate.sh`, `README.md`) ainda
+  nomeiam `test/harness` e arquivos de teste renomeados: fora do `pre-commit` e do CI; corrigir arquivo a arquivo.
+- `tui`: R2 (`src/index.ts`), ripples da T1, 37 linhas da T3, 8 da T5, R4 e R6 da T2, remoção das reexportações
+  `// epic-integration:`, linhas de CHANGELOG das lanes.
+- `ai`: seção 5 de `.nycode/skills/add-llm-provider.md` e de `packages/ai/README.md`; destino dos dois arquivos que
+  não são teste.
+- `scripts/fork/rename.py:40-41` nomeia `src/migrations/from-pi` e `test/harness/migrations/from-pi`, que não
+  existem desde antes da base (achado para a lane L13C).
+
 ## Achados que já existiam na base (não causados pelo épico)
+
+- `scripts/check-leaks.sh --staged` não honrava `TH_EXCL` (corrigido no checkpoint 4; ver a seção anterior).
+- Documentos do PR #503 no main (`docs/audits/kimicode-vs-nycode/STATUS.md` e `implementacao.md`) têm ocorrências
+  da lista de identificadores: o handle do GitHub em links de PR e, em `implementacao.md:190`, o nome do cofre de
+  notas do dono com o caminho de uma nota. O `pre-commit` do próprio main barra o próximo commit que tocar esses
+  arquivos. Decisão do dono: se o nome do cofre pode ficar num documento público.
+- Suspeito, para a lane que revisar `src/extensions/subagent`: `resumeBackgroundRun` (`fleet/background.ts`) reusa
+  `run.spawn.args` inteiro, então o `model` passado na retomada e a política de roteamento vigente não se aplicam.
+  Visto em 2026-12-02: retomada pedida com `anthropic/claude-opus-5-5` rodou em `anthropic3` (provedor que a
+  política já não permitia) e a ferramenta respondeu "Resumed". Confirmar com teste vermelho.
 
 - `bash scripts/ci/seams/check-seams.sh` dá `seams 18/25`: K17, K19, K20, K22 e K23 apontam para
   `interactive-mode.ts`, mas os marcadores moram em `mode-actions/*.ts`, `mode/*.ts`, `ui-controls/index.ts`,
@@ -216,7 +372,7 @@ Estado em disco das lanes que morreram sem handback (retomar pelo disco, não pe
 | 2-3 | L04B, L05B | exemplos e `test/suite` do coding-agent | `04b`, `05b` | mapas aplicados pelo orquestrador |
 | 3 | L01 | `packages/agent` | `10a-agent.md` | **completa** (15 achados corrigidos: 2 altos, 6 médios, 7 baixos; estrutura 0; estrito 57 -> 0; 22 arquivos, 168 testes); pendente só a ripple do `fast-check` |
 | 3 | L02 | `packages/telemetry`, `packages/codemode` | `10b-telemetry-codemode.md` | **completa** |
-| 3 | L03 | `packages/env` | `10c-env.md` | morreu sem handback; a relançar (ver "Drenagem 4") |
+| 3-5 | L03 | `packages/env` | `10c-env.md` | **completa** (6 defeitos por TDD; Windows e macOS não verificados; 3 ripples de CI e release para o dono) |
 | 3 | L04 | `packages/schema` | `10d-schema.md` | **completa** |
 | 3 | L05 | `packages/mcp` | `10e-mcp.md` | **completa** |
 | 3 | L06 | `packages/evals` | `10f-evals.md` | **completa** |
@@ -224,11 +380,16 @@ Estado em disco das lanes que morreram sem handback (retomar pelo disco, não pe
 | 3 | L03A | `packages/coding-agent/src/{cli,utils,modes}` layout | `03a-coding-agent-cli-utils-modes-layout.md` | entregue (fase 2: F2-1 a F2-7) |
 | 3 | L06A | `packages/ai/{src,catalog}` layout | `06a-ai-src-layout.md` | entregue em parte: `src` (22) e `src/providers` (96) dependem de decisão do dono |
 | 3 | L08 | `packages/durable` layout (testes; fonte já movida) | `08a`, `08b-durable-test-layout.md` | entregue (fase 2: P1a a P8) |
-| 3 | L02A | `packages/coding-agent/src/extensions` nomes | `02a-coding-agent-extensions-names.md` | 13 de 15 diretórios; resto com o orquestrador |
-| 3-4 | T1 a T5 | `packages/tui` fase 2 | `09a` a `09e` | morreram sem handback; a relançar (T6 ainda não começou) |
+| 3-5 | L02A | `packages/coding-agent/src/extensions` nomes | `02a-coding-agent-extensions-names.md` | entregue: 15 de 15 diretórios (lotes 04, 08, 16 e 17 aplicados pelo orquestrador); relatório a fechar |
+| 3-5 | T1, T3, T4, T5, T6 | `packages/tui` fase 2 | `09a`, `09c`, `09d`, `09e`, `09f` | **verificadas** (falta a integração do pacote: ripples entre lanes e CHANGELOG) |
+| 5 | T2 | `packages/tui` fase 2 | `09b` | entregue; conferência pendente |
+| 5 | L05C, L05D, L05E | testes do `coding-agent` (layout) | `05c`, `05d`, `05e` | entregues; conferência pendente; 72 arquivos ainda fora do espelho (orquestrador) |
+| 5 | L06B | testes do `ai` (layout) | `06b` | entregue; conferência pendente |
+| 5 | L14A, L14B | bench núcleo; contratos e métricas | `14a`, `14b` | interrompidas pelo dono; recomeçam do relatório |
+| 5 | CH08, CH10 | chord `host` | `07f-chord-ch08.md`, `07f-chord-ch10.md` | interrompidas pelo dono; recomeçam do relatório |
 
-Fila (teto de 5 vivas; produto primeiro): `tui` T1, T3, T4, T5 e `env` L03; depois `tui` T2 e T6; fase 2 do
-`coding-agent` (L03A F2-1 a F2-7, L01A 11 grupos, extensões), do `ai`, do `durable` (P1a a P8) e do `chord` (CH01 a
-CH21); layout dos testes do `coding-agent` (raiz com 356 arquivos) e do `ai` (225); revisões de scripts (`13a`, `13b`,
-`13c`) e bench (`14`); unidades W2, W3 e W4; apps; harness do repositório; mapa da raiz de `scripts/`; lane de docs
-(fragmentos de caminho velhos).
+Fila (teto de 5 vivas; produto primeiro), na ordem em que as vagas abrem: fase 2 do `ai` (F2-A a F2-I, brief
+`ai-phase2.md`); bench L14A e L14B (suspeitas abertas) e L14C; fase 2 do `coding-agent` depois da integração dos 72
+testes (L03A F2-1 a F2-7, L01A 11 grupos, extensões); chord CH08, CH10 e o resto de CH01 a CH21; `durable` (P1a a
+P8); scripts L13A, L13B, L13C; unidades W2, W3 e W4; apps; harness do repositório; mapa da raiz de `scripts/`; lane
+de docs (fragmentos de caminho velhos).

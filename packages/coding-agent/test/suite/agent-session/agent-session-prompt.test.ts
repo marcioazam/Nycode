@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BeforeAgentStartEvent, ExtensionAPI, InputEvent } from "../../../src/core/extensions/index.ts";
 import type { PromptTemplate } from "../../../src/core/prompts/prompt-templates.ts";
 import { createSyntheticSourceInfo } from "../../../src/core/resources/source-info.ts";
-import { createTestResourceLoader } from "../../utilities.ts";
+import { createTestResourceLoader } from "../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, type Harness } from "../harness.ts";
 
 const processImage = vi.hoisted(() =>

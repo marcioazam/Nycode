@@ -1,12 +1,13 @@
-import {
-	type AutocompleteItem,
-	type AutocompleteProvider,
-	type AutocompleteSuggestions,
-	MID_PROMPT_COMMAND,
-} from "../../autocomplete/autocomplete.ts";
+import { MID_PROMPT_COMMAND } from "../../autocomplete/autocomplete.ts";
+import type {
+	AutocompleteItem,
+	AutocompleteProvider,
+	AutocompleteSuggestions,
+} from "../../autocomplete/autocomplete-types.ts";
 import { SelectList, type SelectListTheme } from "../../selection-lists/select-list.ts";
 import type { TUI } from "../../tui/tui.ts";
 import { EditorDocument } from "../editor-document.ts";
+import { stripControlCharacters } from "../text/paste-input.ts";
 import {
 	ATTACHMENT_AUTOCOMPLETE_DEBOUNCE_MS,
 	buildDebouncePattern,
@@ -124,9 +125,11 @@ export class EditorAutocomplete extends EditorDocument {
 			item,
 			prefix,
 		);
-		this.state.lines = result.lines;
+		// Completions carry provider text such as file names, which may hold any byte; render emits lines raw.
+		this.state.lines = result.lines.map(stripControlCharacters);
 		this.state.cursorLine = result.cursorLine;
-		this.setCursorCol(result.cursorCol);
+		const cursorLineText = result.lines[result.cursorLine] ?? "";
+		this.setCursorCol(stripControlCharacters(cursorLineText.slice(0, result.cursorCol)).length);
 	}
 
 	/** Apply the highlighted menu item (Tab, or Enter outside a command name); false when nothing was applied. */
@@ -214,7 +217,12 @@ export class EditorAutocomplete extends EditorDocument {
 
 				await this.runAutocompleteRequest(requestId, controller, snapshotText, snapshotLine, snapshotCol, options);
 			} catch {
-				// A rejected provider call ends this request as no-suggestions; the chain survives.
+				// A rejected provider call ends this request as no suggestions and the chain survives. Unless a newer
+				// request took over, close the menu: it was computed for older text and its prefix no longer matches.
+				if (startToken === this.autocompleteStartToken) {
+					this.cancelAutocomplete();
+					this.tui.requestRender();
+				}
 			}
 		})();
 		await this.autocompleteRequestTask;

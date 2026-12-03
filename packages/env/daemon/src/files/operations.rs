@@ -256,3 +256,67 @@ pub fn dir_entry(dir: &str, file_name: &OsStr) -> Value {
     }
     entry
 }
+
+/// JSON of `readdir` entries in one reply, far below the frame limit; the client asks again for the rest.
+const PAGE_BYTES: usize = 1 << 20;
+
+/// One `readdir` reply `{ entries, done }`: up to `max` entries of the directory `path`, fewer once their JSON passes
+/// `PAGE_BYTES`; `done` once it ended.
+pub fn dir_page(path: &str, entries: &mut fs::ReadDir, max: usize) -> Outcome<Value> {
+    let mut page = Vec::new();
+    let mut bytes = 0;
+    let mut done = false;
+    while page.len() < max && bytes < PAGE_BYTES {
+        match entries.next() {
+            None => {
+                done = true;
+                break;
+            }
+            Some(Err(error)) => return Err(Failure::io(&error, "readdir", path)),
+            Some(Ok(entry)) => {
+                let entry = dir_entry(path, &entry.file_name());
+                bytes += entry.to_string().len();
+                page.push(entry);
+            }
+        }
+    }
+    Ok(json!({ "entries": page, "done": done }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::{self, Frame};
+
+    // The entries of a large directory are more JSON than a frame holds: one reply with all of them could not be
+    // sent, and a reply that cannot be written ends the connection.
+    #[test]
+    fn readdir_replies_fit_a_frame() {
+        let dir = std::env::temp_dir().join(format!("nycode-env-readdir-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let long = "x".repeat(240);
+        for index in 0..30_000 {
+            File::create(dir.join(format!("{index:05}{long}"))).unwrap();
+        }
+        let path = dir.to_string_lossy().into_owned();
+        let mut entries = fs::read_dir(&dir).unwrap();
+        let (mut seen, mut fits) = (0, Vec::new());
+        loop {
+            let page = dir_page(&path, &mut entries, usize::MAX).unwrap();
+            seen += page["entries"].as_array().map_or(0, Vec::len);
+            let done = page["done"] == json!(true);
+            fits.push(
+                frame::write_frame(&mut io::sink(), &Frame::new(frame::RESULT, 1, page)).is_ok(),
+            );
+            if done {
+                break;
+            }
+        }
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(seen, 30_000);
+        assert!(
+            fits.iter().all(|fit| *fit),
+            "replies that fit a frame: {fits:?}"
+        );
+    }
+}

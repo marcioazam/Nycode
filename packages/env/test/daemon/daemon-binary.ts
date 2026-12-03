@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
- * The daemon the tests run: `NYCODE_ENV_DAEMON` (CI points it at release builds), else the one `cargo build` built in
+ * The daemon the tests run: `NYCODE_ENV_DAEMON` (for example a release build), else the one `cargo build` built in
  * ../../daemon.
  */
 export const daemon =

@@ -8,6 +8,7 @@
  * - `refuse-hello`: answers `hello` with an error.
  * - `exit-after-hello`: the next request makes it exit while a process it started keeps stdout and stderr open for a
  *   few seconds.
+ * - `corrupt-after-hello`: the next request gets a frame whose length is below the header's, and it keeps running.
  *
  * `--hello <json>` replaces fields of its `hello` answer, to test how the client takes a malformed one.
  */
@@ -64,6 +65,10 @@ process.stdin.on("data", (chunk: Buffer) => {
 			} else send(2, id, info);
 		} else if (behavior === "pre-features") {
 			send(3, id, { code: "EINVAL", message: `unknown operation ${json.op}` });
+		} else if (behavior === "corrupt-after-hello") {
+			const corrupt = Buffer.alloc(13);
+			corrupt.writeUInt32BE(5, 0);
+			process.stdout.write(corrupt);
 		} else if (behavior === "exit-after-hello") {
 			spawn(process.execPath, ["-e", "setTimeout(() => {}, 3000)"], {
 				stdio: ["ignore", "inherit", "inherit"],

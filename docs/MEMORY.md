@@ -55,7 +55,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `packages/coding-agent/src/extensions/subagent/registry/agents.ts:137-185`.
 - 2026-11-26 hooks: hooks do `.claude/settings.json` do projeto somam-se aos padrões embutidos (`core-notes`); só o
   `hooks.<Evento>` de `~/.nycode/agent/settings.json` substitui o padrão daquele evento. Evidência:
-  `packages/coding-agent/src/extensions/hooks/config.ts:123-127` e `:266-267`.
+  `packages/coding-agent/src/extensions/claude-hooks/config.ts:123-127` e `:266-267`.
 - 2026-11-26 rules: uma rule de `.claude/rules/` com `paths:` é anexada quando um read, edit ou write toca um arquivo
   coberto pelos globs; sem `paths:` entra sempre. Evidência:
   `packages/coding-agent/src/extensions/claude-rules/index.ts:11-15`.

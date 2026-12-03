@@ -210,7 +210,7 @@ probes por JSON dos 25 casos (15 novos ou alterados nesta rodada e 10 antigos) c
 
 ## Lacunas e achados fora do escopo
 
-- Núcleo: o campo `skills:` dos agentes não procura em `.nycode/skills` (`skills-compat/index.ts:56-81`). O agente do
+- Núcleo: o campo `skills:` dos agentes não procura em `.nycode/skills` (`claude-skills/index.ts:56-81`). O agente do
   repo contorna lendo a skill pelo caminho; a correção é do produto.
 - `.nycode/extensions/*.ts` não passa por tipo nem formato (fora do `tsconfig.json` e do `biome.json`).
 - As 6 skills de terceiros auditadas (B1, A1-B4) não foram instaladas: falta a aprovação item a item (ADR-0004).

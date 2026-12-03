@@ -1,7 +1,7 @@
 /**
  * Overlay Test - validates overlay compositing with inline text inputs
  *
- * Usage: nycode --extension ./examples/extensions/overlay-test.ts
+ * Usage: nycode --extension ./examples/extensions/overlays/overlay-test.ts
  *
  * Run /overlay-test to show a floating overlay with:
  * - Inline text inputs within menu items

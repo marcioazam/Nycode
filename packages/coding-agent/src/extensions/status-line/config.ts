@@ -1,7 +1,7 @@
 import { SETTINGS_DEFAULTS } from "../../core/settings/settings-defaults.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { readSettingsChain } from "../_shared/settings/settings-chain.ts";
-import { readSettingsDisableAllHooks } from "../hooks/index.ts";
+import { readSettingsDisableAllHooks } from "../claude-hooks/index.ts";
 
 export interface StatusLineConfig {
 	command: string;

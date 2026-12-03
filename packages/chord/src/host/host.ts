@@ -400,7 +400,7 @@ export interface Host<P extends Principal = Principal, R extends JsonValue = Jso
 	/**
 	 * The records and rows of this host's store belonging to `address` (host-keyed documents, `host(...)` cells) as a
 	 * store archive with `host` in its manifest, holding the store's commit queue while it is read. Throws
-	 * `invalid/args` without a store.
+	 * `invalid/args` without a store, `released` once the host closed.
 	 */
 	exportHostData(address: Address, context: Context): AsyncIterableIterator<ArchivePart>;
 	/**
@@ -409,7 +409,7 @@ export interface Host<P extends Principal = Principal, R extends JsonValue = Jso
 	 * "replace"`; older tables' rows migrated through their owners' histories. One operation at a time; activations
 	 * wait while one runs; the live owners' lines are held and what they hold of the address is adopted in one batch
 	 * (spec `docs/host-keyed/spec.md` §5). Rejects `invalid/args` without a store, for a refused archive or existing
-	 * data; `released` once `context` aborted before the commit was admitted.
+	 * data; `released` once `context` aborted before the commit was admitted or once the host closed.
 	 */
 	importHostData(
 		parts: AsyncIterable<unknown> | Iterable<unknown>,
@@ -421,7 +421,7 @@ export interface Host<P extends Principal = Principal, R extends JsonValue = Jso
 	 * `options.plugin` (slice 14 §6), only what that plugin's objects own: the documents and tables of the types it
 	 * serves here now (a session moving to another app drops the old app's data of it). Data under a type the plugin
 	 * served before and serves no more (a renamed type) is not its any more and stays; a plugin not loaded here is
-	 * `invalid/args`.
+	 * `invalid/args`; a closed host rejects `released`.
 	 */
 	deleteHostData(address: Address, context: Context, options?: HostDeleteOptions): Promise<HostDataCounts>;
 	/**
@@ -1254,9 +1254,11 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 		return deleteFrom(site, address, context, owners);
 	}
 
-	/** What a host data operation needs of this host; `invalid/args` without a store. */
+	/** What a host data operation needs of this host; `released/closed` once closed, `invalid/args` without a store. */
 	#dataSite(what: string): HostDataSite {
 		this.batch.assertOutside(what);
+		// A closed host detached its store, which may serve another host by now: its gate and objects are not ours.
+		this.#assertOpen();
 		const { store } = this;
 		if (store === undefined) throw invalid("args", `${what}: the host has no store`);
 		return {

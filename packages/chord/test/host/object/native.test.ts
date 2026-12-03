@@ -1,3 +1,5 @@
+// Tests of an object's natives (`self.open`): opening, closing, facets and their spans (slice 9).
+
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";

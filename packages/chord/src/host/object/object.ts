@@ -1106,7 +1106,8 @@ export class ChordObject implements Target {
 	 */
 	unbindSets(): void {
 		const reads = this.host.store?.reads;
-		for (const set of reads?.boundBy(this) ?? []) reads!.unbind(set, this);
+		if (reads === undefined) return;
+		for (const set of reads.boundBy(this)) reads.unbind(set, this);
 	}
 
 	/** What a reload does to this object, whose type is still served: a live object restarts, any other is retried. */

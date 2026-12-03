@@ -167,7 +167,7 @@ const subAlvo = (a: Record<string, unknown>): string => {
 					? `mensagem para ${a.send}`
 					: "";
 };
-// Card em chips: quem desenha é sub/chips.ts, na linha da chamada;
+// Card em chips: quem desenha é subagents/subagent-card.ts, na linha da chamada;
 // o resultado só decide os dados (st.uiCartao) e a expansão. Antes: árvore `├ agente · concluído · resultado`.
 const subCorpo = (
 	result: unknown,
@@ -296,8 +296,8 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 		renderCall(args, theme, context) {
 			const state = context.state;
 			if (!state) return inner(args, theme, context);
-			// memory: frase compacta sem caixa (memoria/linha.ts); o resultado só entrega os dados.
-			// plan_mode_complete: plano/pronto.ts.
+			// memory: frase compacta sem caixa (memory/memory-line.ts); o resultado só entrega os dados.
+			// plan_mode_complete: plan/plan-complete.ts.
 			if (name === "plan_mode_complete")
 				return {
 					render: (w) =>
@@ -332,7 +332,7 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 				const linha: Component = {
 					render: (w) => {
 						const uw = util(w);
-						// MCP: uma linha, chave colorida pelo estado e barra fina só executando (mcp/linha.ts).
+						// MCP: uma linha, chave colorida pelo estado e barra fina só executando (mcp/mcp-line.ts).
 						if (mcp)
 							return linhaMcp(
 								name,
@@ -387,7 +387,7 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 							];
 						}
 						const visto = name === "run" ? (state as OutroState).uiRun : undefined;
-						// Run reconhecido: a faixa "Uma linha" (run/banda.ts), na largura inteira e sem a caixa.
+						// Run reconhecido: a faixa "Uma linha" (run/run-strip.ts), na largura inteira e sem a caixa.
 						if (visto)
 							return [
 								bandaRun(visto, theme, context, w, {
@@ -534,7 +534,7 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 							},
 							invalidate: () => native.invalidate(),
 						};
-						// question: "Resposta em destaque" (pergunta/bloco.ts) a partir de details; sem details, o desenho do nycode.
+						// question: "Resposta em destaque" (question/answer-block.ts) a partir de details; sem details, o desenho do nycode.
 						const ps = name === "question" ? perguntasDe(result) : undefined;
 						const corpo: Component = ps
 							? perguntaCorpo(ps, theme, context, {

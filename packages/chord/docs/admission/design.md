@@ -62,13 +62,13 @@ type AdmittedFactory<C, P, L extends string> = (params: ParamsOf<C>, principal: 
 The object keeps its identity (type, params, principal key) and lives across attempts as today; each attempt is
 admitted, then built.
 
-1. **Admit.** An attempt of an admitted type runs `admit` first (in `host/attempt.ts #activate`, before `#declare`):
+1. **Admit.** An attempt of an admitted type runs `admit` first (in `host/object/attempt.ts #activate`, before `#declare`):
    its requests are bound and the attempt parks on them with the existing parking (`loading`, `failed { waiting }`,
    `readyTimeout` paused, keyed pins loaded, `parked_long`, cycle edges).
 2. **Decide.** With every admission request live and hydrated, the decision is read:
    - `deny`: the attempt stays parked and the object shows `failed { kind: "denied", error: forbidden(reason) }`, a
      new failure kind: getters (`host.get`, `ctx.get`) reject at once; held references stay; a dependent that
-     declared it stays parked (it does not break: `host/dependencies.ts` treats this kind as healing); a later
+     declared it stays parked (it does not break: `host/object/dependencies.ts` treats this kind as healing); a later
      `allow` wakes the attempt like a recovered dependency;
    - `allow(level)`: the factory runs with `level`, the object activates and goes live as today.
 3. **Watch.** From the read on, the attempt follows the decision and the health of every admission request (state,
@@ -90,7 +90,7 @@ admitted, then built.
 ## 4. Wire
 
 No new message or field. Rapid changes (A → B → C before B is acknowledged) need the per-acknowledgement binding
-fence in `remote/hold.ts #bindTo` (today it keeps one previous name table, so a call sent with B's indexes can be
+fence in `remote/provider/hold.ts #bindTo` (today it keeps one previous name table, so a call sent with B's indexes can be
 decoded by A's): keep one `{ names, until }` per unacknowledged `bound` and decode by the newest acknowledged.
 
 ## 5. Reload and staging

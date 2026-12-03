@@ -13,7 +13,7 @@ import {
 import { obj, str } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
 import { streamSimple as streamSimpleAnthropic } from "../../../ai/src/api/anthropic/anthropic-messages.ts";
-import { resolveApiKey } from "../../../ai/test/oauth.ts";
+import { resolveApiKey } from "../../../ai/test/live-credentials/auth-json.ts";
 import { context } from "../support/session-support.ts";
 
 const anthropicToken = await resolveApiKey("anthropic");

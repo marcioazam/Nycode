@@ -6,7 +6,10 @@ import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { setBuiltinInstructions } from "../../../../src/core/prompts/builtin-instructions.ts";
 import { createBashToolDefinition } from "../../../../src/core/tools/shell/bash.ts";
 import claudeRulesExtension from "../../../../src/extensions/claude-rules/index.ts";
-import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";
+import {
+	createResourcesFixture,
+	type ResourcesFixture,
+} from "../../../core/resources/builtin-resources/package-root-fixture.ts";
 
 let fx: ResourcesFixture;
 beforeEach(() => {

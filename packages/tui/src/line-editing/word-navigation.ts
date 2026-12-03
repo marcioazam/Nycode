@@ -1,6 +1,8 @@
 import { getWordSegmenter, isWhitespaceChar, PUNCTUATION_REGEX } from "../ansi-text/ansi-text.ts";
 
 const wordSegmenter = getWordSegmenter();
+// matchAll copies the expression, so sharing this one is safe.
+const PUNCTUATION_GLOBAL = new RegExp(PUNCTUATION_REGEX, "g");
 
 /**
  * Options for word navigation functions.
@@ -37,9 +39,8 @@ export function findWordBackward(text: string, cursor: number, options?: WordNav
 		newCursor -= segments.pop()?.segment.length || 0;
 	}
 
-	if (segments.length === 0) return newCursor;
-
-	const last = segments[segments.length - 1]!;
+	const last = segments.at(-1);
+	if (!last) return newCursor;
 
 	if (isAtomic?.(last.segment)) {
 		// Skip one atomic segment.
@@ -47,13 +48,8 @@ export function findWordBackward(text: string, cursor: number, options?: WordNav
 	} else if (last.isWordLike) {
 		// Skip inside one word-like segment, preserving ASCII punctuation boundaries.
 		const segment = last.segment;
-		const matches = [...segment.matchAll(new RegExp(PUNCTUATION_REGEX, "g"))];
-		if (matches.length <= 0) {
-			newCursor -= segment.length;
-		} else {
-			const lastMatch = matches[matches.length - 1]!;
-			newCursor -= segment.length - (lastMatch.index + lastMatch[0].length);
-		}
+		const lastMatch = [...segment.matchAll(PUNCTUATION_GLOBAL)].at(-1);
+		newCursor -= lastMatch ? segment.length - (lastMatch.index + lastMatch[0].length) : segment.length;
 	} else {
 		// Skip non-word non-whitespace run (punctuation)
 		while (

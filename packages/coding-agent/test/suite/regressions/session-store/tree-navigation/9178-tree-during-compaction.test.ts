@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { assistantMsg, userMsg } from "../../../../utilities.ts";
+import { assistantMsg, userMsg } from "../../../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, type Harness } from "../../../harness.ts";
 
 function createDeferred(): { promise: Promise<void>; resolve: () => void } {

@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it, mock } from "node:test";
-import { setKittyProtocolActive } from "../../src/keyboard/keys.ts";
+import { setKittyProtocolActive } from "../../src/keyboard/protocol/kitty-protocol.ts";
 import {
 	normalizeAppleTerminalInput,
 	normalizeNativeShiftEnterInput,
@@ -439,6 +439,14 @@ describe("ProcessTerminal dimensions", () => {
 
 			assert.equal(terminal.columns, 123);
 			assert.equal(terminal.rows, 45);
+
+			// Only positive integers are dimensions; a negative width would break line padding.
+			for (const invalid of ["-5", "1.5", "abc", "0"]) {
+				process.env.COLUMNS = invalid;
+				process.env.LINES = invalid;
+				assert.equal(terminal.columns, 80, invalid);
+				assert.equal(terminal.rows, 24, invalid);
+			}
 		} finally {
 			if (previousColumnsDescriptor) {
 				Object.defineProperty(process.stdout, "columns", previousColumnsDescriptor);

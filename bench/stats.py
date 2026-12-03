@@ -133,7 +133,10 @@ def paired_ci(
     def q(p: float) -> float:
         z = ND.inv_cdf(p)
         adj = ND.cdf(z0 + (z0 + z) / (1 - a * (z0 + z)))
-        return boots[min(n_boot - 1, max(0, int(adj * n_boot)))]
+        # the k-th ordered value, k = ceil(B * adj) (Efron & Tibshirani 1993, p. 170); rounding first keeps float
+        # noise (0.05 * 20 = 1.0000000000000002) from moving the bound one rank
+        k = math.ceil(round(adj * n_boot, 9))
+        return boots[min(n_boot, max(1, k)) - 1]
 
     return q(alpha / 2), q(1 - alpha / 2)
 
@@ -363,9 +366,10 @@ def verdict(
     if seen and len(dropped) / len(seen) > MAX_EXCLUDED:
         v = "NOT_VERIFIED"
     out["verdict"] = v
-    mb = statistics.mean(x["rate"] for x in b.values()) if b else 0
-    mc = statistics.mean(x["rate"] for x in c.values()) if c else 0
-    acc = 1.0 if mb == 0 else mc / mb
+    acc: float | None = None  # no paired task: the accuracy part scores 0
+    if tasks:
+        mb = statistics.mean(b[t]["rate"] for t in tasks)
+        acc = 1.0 if mb == 0 else statistics.mean(c[t]["rate"] for t in tasks) / mb
     out["score"] = score(
         acc,
         out["cost_ratio"],

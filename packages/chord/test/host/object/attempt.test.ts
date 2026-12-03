@@ -241,7 +241,7 @@ describe("ending", () => {
 	it("rejects their callers at once; the handler runs on with its context aborted and cannot commit", async () => {
 		const started = Promise.withResolvers<void>();
 		const proceed = Promise.withResolvers<void>();
-		const finished = Promise.withResolvers<{ aborted?: boolean; error?: unknown }>();
+		const finished = Promise.withResolvers<{ aborted: boolean | undefined; error: unknown }>();
 		const { host } = await loaded((h) =>
 			h.serve(Page, (_, self) => {
 				const list = self.state(List);

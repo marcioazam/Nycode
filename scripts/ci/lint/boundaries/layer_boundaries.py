@@ -57,7 +57,7 @@ CORE_ALLOWED_EXTENSION_SEAMS: frozenset[tuple[str, str]] = frozenset(
         ),
         (
             "packages/coding-agent/src/core/permissions/gate.ts",
-            "packages/coding-agent/src/extensions/hooks/claude-tools.ts",
+            "packages/coding-agent/src/extensions/claude-hooks/claude-tools.ts",
         ),
         (
             "packages/coding-agent/src/core/providers/radius/radius-mcp.ts",
@@ -88,6 +88,7 @@ LOW_LEVEL_AREAS: frozenset[str] = frozenset(
 EXTENSION_REQUIRES: dict[str, frozenset[str]] = {
     "auto-resume": frozenset({"transcript-rendering"}),
     "claude-compat": frozenset({"subagent", "transcript-rendering"}),
+    "claude-hooks": frozenset({"claude-compat", "env-settings"}),
     "claude-rules": frozenset({"context-file-imports"}),
     "claude-skills": frozenset({"claude-commands"}),
     "code-blocks": frozenset({"ui"}),
@@ -95,12 +96,11 @@ EXTENSION_REQUIRES: dict[str, frozenset[str]] = {
     "command-palette": frozenset(
         {"claude-compat", "dev-commands", "sheet-dialogs", "transcript-rendering"}
     ),
-    "diagnostico": frozenset({"sheet-dialogs", "transcript-rendering"}),
+    "diagnostics": frozenset({"sheet-dialogs", "transcript-rendering"}),
     "effort-sandwich": frozenset({"headless-lean"}),
     "footer": frozenset({"transcript-rendering", "ui"}),
-    "goal": frozenset({"hooks", "plan-mode"}),
+    "goal": frozenset({"claude-hooks", "plan-mode"}),
     "hook-message-view": frozenset({"transcript-rendering", "ui"}),
-    "hooks": frozenset({"claude-compat", "env-settings"}),
     "image-open": frozenset({"transcript-rendering"}),
     "mcp": frozenset({"codemode", "run", "tool-search"}),
     "model-lock": frozenset({"subagent"}),
@@ -111,7 +111,9 @@ EXTENSION_REQUIRES: dict[str, frozenset[str]] = {
     "queued-messages": frozenset({"transcript-rendering"}),
     "run": frozenset({"subagent", "todo"}),
     "sheet-dialogs": frozenset({"ui"}),
-    "status-line": frozenset({"claude-compat", "hooks", "output-styles", "subagent"}),
+    "status-line": frozenset(
+        {"claude-compat", "claude-hooks", "output-styles", "subagent"}
+    ),
     "subagent": frozenset(
         {"claude-skills", "memory", "prefix-cache-1h", "todo", "transcript-rendering"}
     ),

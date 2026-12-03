@@ -88,7 +88,7 @@ depende de a Cognition manter a rota `/auth/cli/*`.
 
 ## Fuzzing
 
-Os bytes do servidor são uma fronteira de confiança, então os decodificadores têm testes de propriedades com `fast-check` (devDependency 4.11.0, semente fixa e 300 a 400 execuções por propriedade, reproduzível em CI) em `packages/coding-agent/test/devin/fuzz/`:
+Os bytes do servidor são uma fronteira de confiança, então os decodificadores têm testes de propriedades com `fast-check` (devDependency 4.11.0, semente fixa e 300 a 400 execuções por propriedade, reproduzível em CI) em `packages/coding-agent/test/extensions/devin/fuzz/`:
 
 - `proto.fuzz.test.ts`: bytes arbitrários em `decodeVarint` e `iterFields` só retornam ou lançam `Error`; varint de 64 bits faz ida e volta em até 10 bytes; mais de 10 bytes é rejeitado; campos codificados voltam iguais.
 - `frames.fuzz.test.ts`: `ConnectFrameParser` dá os mesmos quadros com qualquer divisão em pedaços (com e sem gzip); cabeçalho acima de `MAX_FRAME_BYTES` lança erro.

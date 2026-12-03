@@ -5,7 +5,7 @@ Play DOOM as an overlay in nycode. Demonstrates that the overlay system can hand
 ## Usage
 
 ```bash
-nycode --extension ./examples/extensions/doom-overlay
+nycode --extension ./examples/extensions/overlays/doom-overlay
 ```
 
 Then run:

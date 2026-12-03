@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generated from src/extensions/claude-compat/runbooks/usage.ts by esbuild (test/harness/core/resource-bin/usage-drift.test.ts keeps it in sync).
+// Generated from src/extensions/claude-compat/runbooks/usage.ts by esbuild (test/core/resources/builtin-resources/embedded-resources/usage-drift.test.ts keeps it in sync).
 import { closeSync, lstatSync, opendirSync, openSync, readSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

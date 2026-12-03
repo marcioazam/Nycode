@@ -44,7 +44,7 @@ nycode/
 │   │   │   ├── rules/          safety.md e rules-ref/
 │   │   │   └── skills/         30 skills
 │   │   ├── src/
-│   │   │   ├── cli/args.ts     + flags do wrapper (N1)
+│   │   │   ├── cli/args/args.ts     + flags do wrapper (N1)
 │   │   │   ├── core/
 │   │   │   │   ├── permissions/   motor nativo de permissão (N1, fase B de F8)
 │   │   │   │   ├── sdk.ts         + piSameContextMessage (N1)
@@ -186,10 +186,10 @@ Lista fechada. Cada linha é uma costura no upstream e entra em [08](08-sincroni
 | K14 | `packages/coding-agent/src/config.ts:605` | Título de reserva "π" vira "nycode" | — | F2 |
 | K15 | `packages/tui/src/index.ts` | Exporta `isImageLine` na API pública do `@nycode/tui` | `chat-margin` | F12 |
 | K16 | `packages/tui/src/editor/editor.ts` | `runEditorAction` e `withUndoGroup` no `Editor` (ações semânticas e grupo de desfazer) | `ui/editor`, `claude-compat/vim` | F12 |
-| K17 | `interactive-mode.ts`, `components/status-indicator.ts`, `components/assistant-message.ts`, `components/compaction-summary-message.ts` (em `modes/interactive`) | Uma chamada ao módulo `modes/interactive/avisos` por ponto de gancho (avisos em pt-BR); `NYCODE_AVISOS=0` devolve os textos do upstream | `avisos` | F12 |
-| K18 | `packages/coding-agent/src/core/settings/settings-manager.ts` | `getCompactionReserveTokens` aplica o limite de compactação por sessão (`/contexto`, módulo `core/compaction/session-limit.ts`) | `compact-at-400k.ts`, patch `contexto-reserve` (D-58) | F12 |
+| K17 | `interactive-mode.ts`, `components/input-area/status-indicator.ts`, `components/messages/assistant-message.ts`, `components/messages/compaction-summary-message.ts` (em `modes/interactive`) | Uma chamada ao módulo `modes/interactive/notices` por ponto de gancho (avisos em pt-BR); `NYCODE_AVISOS=0` devolve os textos do upstream | `avisos` | F12 |
+| K18 | `packages/coding-agent/src/core/settings/settings-manager.ts` | `getCompactionReserveTokens` aplica o limite de compactação por sessão (`/contexto`, módulo `core/compaction/triggers/session-limit.ts`) | `compact-at-400k.ts`, patch `contexto-reserve` (D-58) | F12 |
 | K19 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` | `updateEditorBorderColor()` instala os controles de interface (`/focus`, `/color`; módulo `modes/interactive/ui-controls`) | `claude-compat/interface`, patch `ui-controls` (D-58) | F12 |
-| K20 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` | O `handleResumeSession` mostra o divisor da sessão retomada (módulo `modes/interactive/retomada`) no lugar do `showStatus` | patch `retomada` (D-58) | F12 |
+| K20 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` | O `handleResumeSession` mostra o divisor da sessão retomada (módulo `modes/interactive/resume-divider`) no lugar do `showStatus` | patch `retomada` (D-58) | F12 |
 | K21 | `packages/tui/src/layout/layout.ts` | A célula da barra de rolagem é pintada em linha de imagem kitty (módulo `scrollbar-image.ts`) | patch `scrollbar-imagem` (D-58) | F12 |
 | K22 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` `packages/coding-agent/src/core/keybindings/keybindings.ts` | Enviar agora (`Ctrl+Enter`, `Ctrl+X Ctrl+S`) e as teclas da fila (módulo `modes/interactive/send-now`): duas chamadas em `interactive-mode.ts`, uma linha na ajuda e cinco atalhos em `DEFAULT_APP_KEYBINDINGS` | patch `send-now` (D-58) | F12 |
 | K23 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` `packages/coding-agent/src/core/session/session-manager.ts` | Transição de cwd na mesma sessão (`/cd`; módulo `core/cwd-switch`): `handleResumeSession` desvia quando existe `options.piSessionCwd` e o `SessionManager` ganha os buscadores pelo cwd do cabeçalho | patch `session-cwd` (D-58) | F12 |
@@ -248,7 +248,7 @@ retrocompatibilidade não pedida); a conversão é feita uma vez por `nycode mig
 | `CLAUDE_CONFIG_DIR` | **some**: recursos embarcados + `~/.nycode/agent` | — | — |
 | `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `PI_SESSION_FILE` | — | `NYCODE_CODING_AGENT_DIR`, `NYCODE_CODING_AGENT_SESSION_DIR`, `NYCODE_SESSION_FILE` (já existem) | — |
 | `PI_MCP_CONFIG` | `mcp.configPath` | `NYCODE_MCP_CONFIG` | `~/.nycode/agent/mcp.json` |
-| `PI_LOCAL_ENV` + `local.env` (9 chaves, modo 0600) | ~~**some**: as 9 chaves são chaves de `settings.json`~~ (**superada por D-52**: o carregador volta, `core/local-env.ts`; as 9 chaves seguem também em `settings.json`) | `NYCODE_LOCAL_ENV` (arquivo) | `~/.nycode/agent/local.env` |
+| `PI_LOCAL_ENV` + `local.env` (9 chaves, modo 0600) | ~~**some**: as 9 chaves são chaves de `settings.json`~~ (**superada por D-52**: o carregador volta, `core/lifecycle/local-env.ts`; as 9 chaves seguem também em `settings.json`) | `NYCODE_LOCAL_ENV` (arquivo) | `~/.nycode/agent/local.env` |
 | `PI_HARNESS_*` (instalador, pins) | **some** com o instalador por fora | — | — |
 | `BENCH_*` | iguais (ferramenta do repositório) | `BENCH_*` | — |
 | `hooks`, `statusLine`, `env` de `claude-home/settings.json` | `hooks`, `statusLine`, `env` em `settings.json` do Nycode (lidos pela extensão `hooks`) | — | hooks embarcados da seção 6 |
@@ -279,7 +279,7 @@ Hooks, fase A (F8): os scripts Python e shell rodam como hoje, lançados pela ex
 execução: `python3` e `jq` na máquina. Fase B (F8): `guard.py` ganha equivalente nativo em `core/permissions/`
 (K11), sem Python no caminho de toda chamada de ferramenta; o script fica como referência e oráculo de teste.
 
-Tipo de hook `internal` (D-60): a extensão `hooks` aceita `{ "type": "internal", "name": "graph-context" }`, que roda uma função do core no próprio processo (registro em `src/extensions/hooks/internal/registry.ts`) e devolve o que um hook de comando devolveria (código, stdout, stderr), com `timeout` e `onFailure` como nos outros tipos. Nome desconhecido é erro de configuração (aviso na carga, hook ignorado, nunca silencioso). `graph-context` (SessionStart e SubagentStart) é o primeiro; o `graph_context.py` saiu. Com isso o `python3` deixa de ser necessário para os hooks padrão (restam `jq` e `bash` no `hook-dispatch.sh`); continua necessário para o motor `"script"` opcional (`guard.py`) e para os scripts das skills.
+Tipo de hook `internal` (D-60): a extensão `hooks` aceita `{ "type": "internal", "name": "graph-context" }`, que roda uma função do core no próprio processo (registro em `src/extensions/claude-hooks/internal/registry.ts`) e devolve o que um hook de comando devolveria (código, stdout, stderr), com `timeout` e `onFailure` como nos outros tipos. Nome desconhecido é erro de configuração (aviso na carga, hook ignorado, nunca silencioso). `graph-context` (SessionStart e SubagentStart) é o primeiro; o `graph_context.py` saiu. Com isso o `python3` deixa de ser necessário para os hooks padrão (restam `jq` e `bash` no `hook-dispatch.sh`); continua necessário para o motor `"script"` opcional (`guard.py`) e para os scripts das skills.
 
 ## 7. Pacotes opcionais
 

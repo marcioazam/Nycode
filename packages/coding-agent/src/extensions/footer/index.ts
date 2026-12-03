@@ -7,7 +7,7 @@
  * nycode) mostra na linha de tools as chaves que marca em `absorbed` (o 📋 do plano) e o footer as omite.
  * `folded` (set by the HUD while its widget is folded): the footer then shows nothing.
  * Os status são separados por " · " em dim.
- * Espelha dist/modes/interactive/components/footer.js do upstream 1.5.2; custo e contexto seguem em /session e no HUD.
+ * Espelha dist/modes/interactive/components/input-area/footer.js do upstream 1.5.2; custo e contexto seguem em /session e no HUD.
  */
 import { truncateToWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";

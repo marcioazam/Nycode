@@ -12,7 +12,7 @@ import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
-const examplesDir = join(import.meta.dirname, "../examples/extensions");
+const examplesDir = join(import.meta.dirname, "../examples/extensions/rendering");
 
 describe("tool renderer examples", () => {
 	let tempDir: string;

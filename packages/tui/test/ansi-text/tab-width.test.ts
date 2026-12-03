@@ -6,7 +6,8 @@ import {
 	sliceWithWidth,
 	visibleWidth,
 } from "../../src/ansi-text/ansi-text.ts";
-import { type Component, CURSOR_MARKER, type TUI } from "../../src/tui/tui.ts";
+import { type Component, CURSOR_MARKER } from "../../src/tui/component.ts";
+import type { TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../virtual-terminal.ts";
 

@@ -11,13 +11,12 @@ import {
 	getMaxKittyImageRows,
 	isImageLine,
 } from "../image/terminal-image.ts";
-import { type Component, CURSOR_MARKER, compositeTuiLine } from "../tui/tui.ts";
+import { type Component, CURSOR_MARKER, OSC133_ZONE_PREFIX } from "../tui/component.ts";
+import { compositeTuiLine } from "../tui/overlay/overlay-compositing.ts";
 import { getLayoutNode } from "./layout-node.ts";
 import type { ScrollView } from "./scroll-view.ts";
 import { paintScrollbarOnImageLine } from "./scrollbar-image.ts";
 import { allocateStackSizes, visibleStackEntries } from "./stack.ts";
-
-const OSC133_ZONE_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
 
 export interface LayoutRect {
 	x: number;
@@ -162,8 +161,7 @@ function layoutComponent(
 		const viewportHeight = height === undefined ? contentHeight : Math.max(0, Math.floor(height));
 		node.state.updateLayout(contentHeight, viewportHeight, context.requestRender);
 		translateBox(childBox, previousScrollTop - node.state.scrollTop);
-		const scrollView = node.state as ScrollView;
-		if (node.state.primary || !context.primaryScrollView) context.primaryScrollView = scrollView;
+		if (node.state.primary || !context.primaryScrollView) context.primaryScrollView = node.state;
 		const rect = { x, y, width: safeWidth, height: viewportHeight };
 		const childClip = intersect(clip, rect);
 		const box: LayoutBox = {
@@ -171,7 +169,7 @@ function layoutComponent(
 			rect,
 			clip: childClip,
 			children: [childBox],
-			scrollView,
+			scrollView: node.state,
 			scrollContentLines: renderCached(context, node.component, contentWidth),
 			layer: 0,
 		};

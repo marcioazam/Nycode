@@ -1,0 +1,99 @@
+# CH10: revisão de `host/object/**` e `host/status/**` (packages/chord)
+
+Lane CH10 da fase 2 do épico. Base: `0ed4c70f8`. Prefixo dos achados: `U07-CH10`. Mapas: `layout-maps/CH10-<lote>.tsv`.
+
+## Inventário
+
+| Arquivo | Linhas | Lido | Achados |
+|---------|-------:|------|---------|
+| packages/chord/src/host/object/attempt.ts | 1853 | não | |
+| packages/chord/src/host/object/deadline.ts | 43 | não | |
+| packages/chord/src/host/object/dependencies.ts | 207 | não | |
+| packages/chord/src/host/object/follow.ts | 248 | não | |
+| packages/chord/src/host/object/native.ts | 189 | não | |
+| packages/chord/src/host/object/object.ts | 1687 | não | |
+| packages/chord/src/host/object/retry-on.ts | 55 | não | |
+| packages/chord/src/host/status/activity.ts | 56 | não | |
+| packages/chord/src/host/status/presence.ts | 132 | não | |
+| packages/chord/test/host/object/attempt.test.ts | 1123 | não | |
+| packages/chord/test/host/object/deadline.test.ts | 42 | não | |
+| packages/chord/test/host/object/dependencies.test.ts | 437 | não | |
+| packages/chord/test/host/object/follow.test.ts | 345 | não | |
+| packages/chord/test/host/object/native.test.ts | 333 | não | |
+| packages/chord/test/host/object/object.test.ts | 2421 | não | |
+| packages/chord/test/host/object/retry-on.test.ts | 225 | não | |
+| packages/chord/test/host/status/activity.test.ts | 174 | não | |
+| packages/chord/test/host/status/presence.test.ts | 360 | não | |
+
+## Achados
+
+| id | severidade | arquivo:linha | evidência | correção | status |
+|----|-----------|---------------|-----------|----------|--------|
+| U07-CH10-001 | low | src/host/object/deadline.ts:39 | teste novo `an expired deadline stays expired...`: depois de expirar, `pause()` + `resume()` arma um segundo timer de 0 ms e `expired` roda 2 vezes, contra o doc "calling `expired` once". Em `Attempt` o caminho existe (deadline expira durante a carga, a tentativa estaciona: `#park` pausa e retoma); `abandon` é idempotente e `activate` limpa o timer, então hoje não há efeito visível | o disparo chama `clear()` antes de `expired` | corrigido |
+
+## TDD
+
+- U07-CH10-001 (`test/host/object/deadline.test.ts`): vermelho `AssertionError: expected "vi.fn()" to be called 1 times, but got 2 times` (Tests 1 failed | 3 passed); verde `Tests 4 passed (4)`.
+
+## Estrutura
+
+Antes (structure.py, filtrado para os caminhos da célula):
+
+```text
+over-800-lines:packages/chord/src/host/object/attempt.ts:1853
+over-800-lines:packages/chord/src/host/object/object.ts:1687
+over-800-lines:packages/chord/test/host/object/attempt.test.ts:1123
+over-800-lines:packages/chord/test/host/object/object.test.ts:2421
+```
+
+## Mapa de renomeações
+
+## Tipagem estrita
+
+Antes: tsc plano 0 erros; tsc estrito 2 erros:
+
+```text
+packages/chord/test/host/object/attempt.test.ts(254,24): error TS2345 ('{ aborted: boolean | undefined; error: unknown; }' não atribuível)
+packages/chord/test/host/object/dependencies.test.ts(392,42): error TS2379 (readyTimeout: number | undefined com exactOptionalPropertyTypes)
+```
+
+## Testes
+
+Antes (`test/host/object test/host/status`, ambiente limpo): 9 arquivos, 203 testes, 203 passaram.
+
+## Testes que carregam dist/
+
+Nenhum: `grep -rln "spawn\|fork(\|esbuild\|dist/"` nos testes da célula não acha nada; todos rodam da fonte.
+
+## Achados herdados
+
+| id | marca no plano | veredito | evidência |
+|----|----------------|----------|-----------|
+
+Nenhum: `plano-remediacao-2026-11-27.md` não cita nenhum arquivo da célula, nem pelos caminhos de antes da fase 1
+(`src/host/{object,attempt,deadline,dependencies,retry-on,native,follow,activity,presence}.ts`).
+
+## Ripples fora do escopo
+
+## Linhas de CHANGELOG
+
+## Docs a corrigir
+
+## Candidatos a teste de propriedade
+
+## O que não foi feito e por quê
+
+## Diário
+
+- 2026-12-02: relatório criado; contrato, brief, regras chord-v2 e linha CH10 da partição lidos. Próximo: baseline
+  (testes, tsc plano e estrito, estrutura).
+- 2026-12-02: baseline feito (203/203 verdes, tsc plano 0, estrito 2, 4 arquivos acima de 800). Sem testes de dist/,
+  sem achados herdados. Próximo: leitura integral, começando pelos arquivos pequenos de src, depois object.ts e attempt.ts.
+- 2026-12-02: lidos por inteiro todos os 9 arquivos de src (object.ts e attempt.ts inteiros) e presence.test.ts,
+  deadline.test.ts. U07-CH10-001 corrigido (TDD). Suspeitos abertos: S2 `reload()` de um objeto que terminou
+  sincronamente durante `#startFates` (cast em `#restart`, `attempt()!` em `#retryReloaded`); S3 `#flushHeld` rearma o
+  timer de primeiro plano depois do fim do objeto (await no meio); S4 asserções não nulas (`!`) em object.ts
+  (`store!`, `reads!`, `#wakes!`) e attempt.ts (`#members!`, `principal!`, `#decision!`, `#abandoned!`, `#activation!`,
+  `handles[0]!`, `#adapted!`), follow.ts (`#value!`). Falsificados: rejeição de `host.ending` (todas as peças do
+  teardown capturam: `writeAtClose`/`flushHeld` em jobs/runs/records.ts:556-597, `#closeWithin` em native.ts,
+  `drained` usa `allSettled`, `host.report` captura `onError`). Próximo: ler os testes restantes.

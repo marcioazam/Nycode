@@ -5,7 +5,7 @@ import type { ExtensionContext } from "../../core/extensions/types.ts";
 import { GOAL_ENTRY } from "../_shared/goal/active-goal.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
-import { hookFiles, readSettingsDisableAllHooks } from "../hooks/index.ts";
+import { hookFiles, readSettingsDisableAllHooks } from "../claude-hooks/index.ts";
 
 export { GOAL_ENTRY };
 

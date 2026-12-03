@@ -200,7 +200,7 @@ pub fn run(
         let drain = drain.clone();
         let gate = gate.clone();
         thread::Builder::new().spawn(move || {
-            unix::read(&master, &stop, &drain, |bytes| {
+            crate::sys::read_pipe(master, &stop, &drain, |bytes| {
                 gate.pass(&stop, || {
                     sender.send(Message::Data(0, bytes.to_vec())).is_ok()
                 })
@@ -213,11 +213,11 @@ pub fn run(
         Err(error) => return Err(abandon(child, error)),
     };
     let started = {
-        let master = master.clone();
+        let mut master = master.clone();
         let stop = stop.clone();
         thread::Builder::new().spawn(move || {
             for bytes in inputs {
-                if !unix::write_all(&master, &bytes, &stop) {
+                if !crate::sys::write_pipe(&mut master, &bytes, &stop) {
                     return;
                 }
             }
@@ -279,7 +279,7 @@ pub fn run(
                 }
             }
             Ok(Message::Eof(_)) => ended = true,
-            Ok(Message::Exit(exit)) => {
+            Ok(Message::Exit(exit, _)) => {
                 status = Some(Ok(exit));
                 idle_until = Some(Instant::now() + EXIT_GRACE);
             }
@@ -318,11 +318,10 @@ pub fn run(
 mod unix {
     use super::PtyRequest;
     use std::fs::File;
-    use std::io::{self, Read, Write};
+    use std::io;
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, Stdio};
-    use std::sync::atomic::{AtomicBool, Ordering};
 
     use serde_json::Value;
 
@@ -416,10 +415,17 @@ mod unix {
         }
     }
 
+    /// Tests only: how long a new terminal's descriptors stay without close-on-exec, like a thread the system did not
+    /// run.
+    #[cfg(test)]
+    pub static OPEN_DELAY_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
     pub fn spawn(request: &PtyRequest) -> io::Result<(File, Child)> {
         let mut master: libc::c_int = -1;
         let mut slave: libc::c_int = -1;
         let mut size = winsize(request.cols, request.rows);
+        // No program may start until both descriptors are close-on-exec.
+        let opening = crate::sys::SPAWNING.write();
         // SAFETY: openpty writes two descriptors; the name and termios are not requested.
         check(unsafe {
             libc::openpty(
@@ -433,8 +439,13 @@ mod unix {
         // SAFETY: openpty returned two new descriptors this function now owns.
         let (master, slave) =
             unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        #[cfg(test)]
+        std::thread::sleep(std::time::Duration::from_millis(
+            OPEN_DELAY_MS.load(std::sync::atomic::Ordering::SeqCst),
+        ));
         cloexec(master.as_raw_fd())?;
         cloexec(slave.as_raw_fd())?;
+        drop(opening);
         let slave = File::from(slave);
         let mut command = command(request);
         command
@@ -472,116 +483,64 @@ mod unix {
                 Ok(())
             });
         }
-        let child = command.spawn()?;
+        let child = {
+            let _spawning = crate::sys::SPAWNING.read();
+            command.spawn()?
+        };
         // Only the program holds the terminal now, so reads end once it and its descendants close it.
         drop(slave);
-        let master = File::from(master);
-        // SAFETY: fcntl on the descriptor owned above; reads and writes poll instead of blocking.
-        unsafe {
-            let flags = check(libc::fcntl(master.as_raw_fd(), libc::F_GETFL))?;
-            check(libc::fcntl(
-                master.as_raw_fd(),
-                libc::F_SETFL,
-                flags | libc::O_NONBLOCK,
-            ))?;
-        }
-        Ok((master, child))
+        Ok((File::from(master), child))
     }
+}
 
-    fn poll(fd: libc::c_int, events: libc::c_short) -> io::Result<bool> {
-        let mut poll = libc::pollfd {
-            fd,
-            events,
-            revents: 0,
+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+mod tests {
+    use super::*;
+    use crate::programs::exec::{Launch, spawn};
+    use std::io::Read;
+    use std::process::Stdio;
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    /// The terminal descriptors a program started now inherits, from its own `/proc/self/fd`.
+    fn inherited_terminals() -> usize {
+        let env = Map::new();
+        let launch = Launch {
+            cwd: "/",
+            env: &env,
+            inherit_env: true,
         };
-        // SAFETY: one valid pollfd.
-        let ready = unsafe { libc::poll(&mut poll, 1, 100) };
-        if ready < 0 {
-            let error = io::Error::last_os_error();
-            return if error.kind() == io::ErrorKind::Interrupted {
-                Ok(false)
-            } else {
-                Err(error)
-            };
-        }
-        Ok(ready > 0)
+        let args = ["-l".to_string(), "/proc/self/fd/".to_string()];
+        let mut program = spawn("ls", &args, &launch, Stdio::null()).unwrap();
+        let mut listing = String::new();
+        let _ = program.stdout.take().unwrap().read_to_string(&mut listing);
+        let _ = program.wait();
+        listing
+            .lines()
+            .filter(|line| line.contains("/dev/pts/") || line.contains("/dev/ptmx"))
+            .count()
     }
 
-    /// Read until the terminal closes (Linux reports `EIO` once no program holds it), `on_data` returns false, or
-    /// `stop` is set.
-    /// With `drain` set, it reads what the terminal holds, without waiting, and ends.
-    // nycode: K25 the `drain` parameter
-    pub fn read(
-        master: &File,
-        stop: &AtomicBool,
-        drain: &AtomicBool,
-        mut on_data: impl FnMut(&[u8]) -> bool,
-    ) {
-        let mut buffer = vec![0u8; 64 * 1024];
-        while !stop.load(Ordering::SeqCst) {
-            // nycode: K25
-            if drain.load(Ordering::SeqCst) {
-                return drain_terminal(master, &mut buffer, &mut on_data);
-            }
-            match poll(master.as_raw_fd(), libc::POLLIN) {
-                Ok(false) => continue,
-                Ok(true) => {}
-                Err(_) => return,
-            }
-            match (&*master).read(&mut buffer) {
-                Ok(0) => return,
-                Ok(read) => {
-                    if !on_data(&buffer[..read]) {
-                        return;
-                    }
-                }
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) => {}
-                Err(_) => return,
-            }
-        }
-    }
-
-    // nycode: K25
-    /// Read what the terminal holds, without waiting, until it is empty, closed or `DRAIN_LIMIT` bytes.
-    fn drain_terminal(master: &File, buffer: &mut [u8], on_data: &mut impl FnMut(&[u8]) -> bool) {
-        let mut total = 0;
-        while total < crate::sys::DRAIN_LIMIT {
-            match (&*master).read(buffer) {
-                Ok(0) => return,
-                Ok(read) => {
-                    total += read;
-                    if !on_data(&buffer[..read]) {
-                        return;
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(_) => return,
-            }
-        }
-    }
-
-    /// Write all of `bytes`, waiting while the program does not read its input; false once the terminal is gone.
-    pub fn write_all(master: &File, mut bytes: &[u8], stop: &AtomicBool) -> bool {
-        while !bytes.is_empty() {
-            if stop.load(Ordering::SeqCst) {
-                return false;
-            }
-            match (&*master).write(bytes) {
-                Ok(0) => return false,
-                Ok(written) => bytes = &bytes[written..],
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    if poll(master.as_raw_fd(), libc::POLLOUT).is_err() {
-                        return false;
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(_) => return false,
-            }
-        }
-        true
+    // openpty's descriptors are inheritable until the daemon marks them close-on-exec: a program another request
+    // starts meanwhile must not get the terminal.
+    #[test]
+    fn programs_started_while_a_terminal_opens_do_not_inherit_it() {
+        let before = inherited_terminals();
+        unix::OPEN_DELAY_MS.store(500, Ordering::SeqCst);
+        let request = json!({ "cwd": "/", "argv": ["sleep", "5"], "cols": 80, "rows": 24 });
+        let request = PtyRequest::from_json(&request)
+            .map_err(|failure| failure.message)
+            .unwrap();
+        let opening = std::thread::spawn(move || unix::spawn(&request));
+        std::thread::sleep(Duration::from_millis(150));
+        let during = inherited_terminals();
+        let (_master, mut terminal) = opening.join().unwrap().unwrap();
+        unix::OPEN_DELAY_MS.store(0, Ordering::SeqCst);
+        let _ = terminal.kill();
+        let _ = terminal.wait();
+        assert_eq!(
+            during, before,
+            "terminal descriptors a program started meanwhile inherited"
+        );
     }
 }

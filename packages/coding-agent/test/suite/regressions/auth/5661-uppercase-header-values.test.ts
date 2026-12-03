@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../../src/config.ts";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { runMigrations } from "../../../../src/migrations.ts";
-import { createModelRegistry } from "../../../model-runtime-test-utils.ts";
+import { createModelRegistry } from "../../../session-builders/in-memory-model-registry.ts";
 import { createHarness } from "../../harness.ts";
 
 describe("regression #5661: uppercase models.json header values", () => {

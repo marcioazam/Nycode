@@ -10,7 +10,8 @@ import {
 	resetCapabilitiesCache,
 	setCapabilities,
 } from "../../../src/image/terminal-image.ts";
-import type { Component, OverlayOptions } from "../../../src/tui/tui.ts";
+import type { Component } from "../../../src/tui/component.ts";
+import type { OverlayOptions } from "../../../src/tui/overlay/overlay-types.ts";
 import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 

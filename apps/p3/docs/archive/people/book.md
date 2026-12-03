@@ -53,9 +53,9 @@ To be up to speed on this design (after a compaction or in a new session), read 
 8. **`apps/p3/docs/rundown/book.md`** chapters "The Rule Under Everything", "Resources and Bringing", "Who May",
    "Sharing and Locks", "The Filters".
 9. **Chord:** `packages/chord/docs/design.md` §1, §4 (principals, revocation), §6–§7 (the factory rule), §10 "Data
-   belonging to a host", §16–§18, §21 "The plugin model", §23 "The app kit"; code: `src/node/app/sign-ins.ts`,
-   `pairing.ts`, `invite.ts`, `users.ts`, `worker.ts`, `app.ts`; `src/node/http/authenticate.ts` and `http.ts` (the
-   accept path); `src/host/revocation.ts`; `src/remote/hold.ts` (`#bindTo`, the rebind race).
+   belonging to a host", §16–§18, §21 "The plugin model", §23 "The app kit"; code: `src/node/app/auth/sign-ins.ts`,
+   `pairing.ts`, `invite.ts`, `users.ts`, `worker.ts`, `app.ts`; `src/node/http/request/authenticate.ts` and `http.ts` (the
+   accept path); `src/host/admission/revocation.ts`; `src/remote/provider/hold.ts` (`#bindTo`, the rebind race).
 10. **p2 as precedent** (not reused): `apps/p2/src/runtime/principals.ts` (the guest principal),
     `apps/p2/plugins/sharing/server.ts` and `store.ts` (guests, revisions, Radius email shares),
     `apps/p2/src/runtime/session-lock.ts`, `tool-access.ts`, `durable.ts`, `apps/p2/plugins/envs/schema.ts`,
@@ -434,7 +434,7 @@ Every sheet shows the upper layers' values read-only next to its own.
    identity providers redeem into the common sign-in; a direct Radius authentication, if kept, has a fixed order.
 
 Separately in Chord (found by Sol, needed anyway): a variant change within one round trip (A → B → C before B is
-acknowledged) can decode a call with the wrong method table (`remote/hold.ts #bindTo` keeps one previous binding);
+acknowledged) can decode a call with the wrong method table (`remote/provider/hold.ts #bindTo` keeps one previous binding);
 fence per acknowledgement or do not send the next binding before the previous one is acknowledged.
 
 # One App in Full: the Football Club {#club lede="Roles coach and player, a roster coaches change, match sessions everyone joins, locks for the agent."}

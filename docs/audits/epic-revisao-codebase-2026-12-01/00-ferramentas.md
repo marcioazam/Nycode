@@ -166,7 +166,7 @@ por caminho):
 - 8: `durable/src/storage/sqlite/database.ts`.
 - 9: 6 arquivos de `tui/test/{bench,manual}`, sem script no `package.json`.
 - 10: `@nycode/mcp` e `@nycode/codemode` importados por `agent/examples/mcp-codemode` sem estar no `package.json` de agent.
-- 11: `p2/docs/p3-reviews/session-sync-prototype/{demo,store}.ts`, exemplo `counter` da skill `writing-p2-plugins` (4),
+- 11: `p2/docs/p3-reviews/session-sync-prototype/{demo,store}.ts`, exemplo `counter` de `writing-p2-plugins` (4),
   `p2/scripts/{cloud-bundle,traces}.ts` (rodam à mão, o cabeçalho traz o comando), `p2/src/web/anchor.ts`; dependência
   `@earendil-works/design-tokens` (só citada num comentário de CSS).
 - 12: os 66 arquivos de `apps/p3/old` (código morto: 17 imports apontam para alvos que não existem) mais as dependências

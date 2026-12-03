@@ -318,7 +318,7 @@ host. For a <code>remote</code> type, the consumer computes the address from the
 address, the request goes here; otherwise over the route for that kind, or over the parent link.</p>
 <p>Until 2026-10-29 the code checked something else first: whether the type is registered here. A type placed on this host but not
 registered yet was sent over the parent link, which is wrong twice. Sol&#39;s example: the server has address <code>Server</code>,
-the catalog type is placed on <code>Server</code>, and no facet serves it yet. That code, <code>Placement.reference</code> (<code>host/placement.ts</code>, now <code>host/destination.ts</code>), sent the server&#39;s
+the catalog type is placed on <code>Server</code>, and no facet serves it yet. That code, <code>Placement.reference</code> (<code>host/placement.ts</code>, now <code>host/routing/destination.ts</code>), sent the server&#39;s
 own request over a parent link the server never had, and when the catalog plugin was installed later, nothing woke
 that request, because it was never registered as waiting here. The rename removed the first half; slice 7 builds the
 wait.</p>
@@ -388,7 +388,7 @@ The request is then <strong>bound</strong> (to an object here, or to a hold over
 </tbody></table>
 <p>The reasons that wait for a name (<code>unpublished</code>, <code>not_served</code>, <code>version</code>, <code>compose</code>) are kept in an index under that
 name, on the host that decided them: the consumer&#39;s host for a local request, the provider&#39;s host for a hold that
-arrived over a link. The provider already keeps such holds today as <strong>refused</strong> (<code>remote/hold.ts</code>), and <code>retry</code> re-runs
+arrived over a link. The provider already keeps such holds today as <strong>refused</strong> (<code>remote/provider/hold.ts</code>), and <code>retry</code> re-runs
 them. <code>installing</code> belongs to the provider host&#39;s own install; <code>no_link</code> lives on the path, where the next link holds
 the request again, as today. Every index drops an entry when its request ends, so a released getter, a closed tab or a
 revoked guest leaves nothing behind. A refused request (no authority, bad params) is never indexed: a later
@@ -484,7 +484,7 @@ not served on Session S1&quot;.</p>
 is not resent. When a plugin unloads on the same host, its handlers are drained on the old code (design §21). Location
 decides nothing else.</p>
 <div class="note review"><b class="tag">Review: a third cause kind, or not</b><p>Opus and Fable recommend <code>waiting</code> as above. Astra would keep two kinds and mark event-waited failures as <code>transient</code>
-with no <code>retryAt</code> (today&#39;s wire already carries a <code>transient</code> cause without <code>retryIn</code>, <code>remote/remote-object.ts</code>), so
+with no <code>retryAt</code> (today&#39;s wire already carries a <code>transient</code> cause without <code>retryIn</code>, <code>remote/consumer/remote-object.ts</code>), so
 no kind is added; the cost is that <code>transient</code> then means two things, a backoff under way or an event awaited. Sol would show <code>loading</code> with a diagnostic; that parks every call on a missing plugin for 60
 seconds and spins forever in the UI. The draft recommends <code>waiting</code>. <strong>Owner</strong> decision 3.</p>
 </div>
@@ -1199,7 +1199,7 @@ the first pass is over, and neither shape promises every tool before the first t
 <td>2</td>
 <td>A tab&#39;s request reaches the server before its first facet publication. Catalog is declared by a later setup in that same load.</td>
 <td>The request stays <code>loading</code> behind the publication gate. The complete declaration batch places it; Catalog activation then produces <code>bound</code> and the reference becomes <code>live</code>. Neither (a) nor (b) delays that hold until unrelated eager objects finish.</td>
-<td>Current next&#39;s <code>Hold.start</code> waits for <code>pendingLoad</code>, which includes every eager object&#39;s first outcome (<code>remote/hold.ts</code>). It waits longer than declaration safety requires.</td>
+<td>Current next&#39;s <code>Hold.start</code> waits for <code>pendingLoad</code>, which includes every eager object&#39;s first outcome (<code>remote/provider/hold.ts</code>). It waits longer than declaration safety requires.</td>
 <td>§§1, 4, 6</td>
 </tr>
 <tr>
@@ -1220,7 +1220,7 @@ the first pass is over, and neither shape promises every tool before the first t
 <td>5</td>
 <td>A tab opens Chat for a stopped session. The server starts that session worker, whose Search Indexer needs server SearchFeed.</td>
 <td>Chat remains <code>loading</code> while the route starts the worker. The worker connects and publishes before its application barrier; SearchFeed can bind immediately on the already-published server. Indexer becomes <code>live</code> when its prerequisites are ready, and Chat receives <code>bound</code> once its own prerequisites are ready. Under (a), a still-remote startup blocker can already count as a parked first outcome; neither option guarantees that every remote-backed feature precedes resume.</td>
-<td>p2 connects IPC first but the parent admits it only after <code>control.ready()</code>; Harness resumes before the later <code>host.ready()</code> (<code>src/hosts/worker.ts</code>). Current next gates incoming holds on whole-host load (<code>remote/hold.ts</code>).</td>
+<td>p2 connects IPC first but the parent admits it only after <code>control.ready()</code>; Harness resumes before the later <code>host.ready()</code> (<code>src/hosts/worker.ts</code>). Current next gates incoming holds on whole-host load (<code>remote/provider/hold.ts</code>).</td>
 <td>§§1, 3–4, 6</td>
 </tr>
 <tr>
@@ -1234,14 +1234,14 @@ the first pass is over, and neither shape promises every tool before the first t
 <td>7</td>
 <td>Many tabs open the same stopped session while other tabs open several different sessions.</td>
 <td>Requests to one worker share route resolution and provider identities where their principals match. Each tab&#39;s reference starts <code>loading</code> and becomes <code>live</code> on its own binding. Both barrier options remain per host; a slow worker cannot hold back every other worker&#39;s first turn. The application shows per-session startup status, not one global ready flag.</td>
-<td>Current next shares resolution per route address (<code>host/route.ts</code>). p2&#39;s SessionHosts also serializes starts per session (<code>apps/p2/src/runtime/server.ts</code>).</td>
+<td>Current next shares resolution per route address (<code>host/routing/route.ts</code>). p2&#39;s SessionHosts also serializes starts per session (<code>apps/p2/src/runtime/server.ts</code>).</td>
 <td>§§1, 6</td>
 </tr>
 <tr>
 <td>8</td>
 <td>During server startup, an eager Bootstrap object needs a worker&#39;s Agent. That worker&#39;s eager FeedOwner needs the server&#39;s independent Catalog.</td>
 <td>Server and worker publication happen independently of their first-pass reports. Catalog binds while Bootstrap is still <code>loading</code>; that wakes FeedOwner, then Agent and Bootstrap can become <code>live</code>. Both (a) and (b) avoid a host-ready gate on this dependency traffic. The acyclic object graph needs no timeout to make progress.</td>
-<td>Current next can deadlock its whole-host load gates until activation deadlines fail attempts: the Agent hold waits for worker load, while the Catalog hold waits for server load (<code>host/host.ts</code>, <code>remote/hold.ts</code>). This is an architectural example using p2-style server/worker dependencies, not a claim that p2 has a Bootstrap plugin.</td>
+<td>Current next can deadlock its whole-host load gates until activation deadlines fail attempts: the Agent hold waits for worker load, while the Catalog hold waits for server load (<code>host/host.ts</code>, <code>remote/provider/hold.ts</code>). This is an architectural example using p2-style server/worker dependencies, not a claim that p2 has a Bootstrap plugin.</td>
 <td>§§1, 4, 6</td>
 </tr>
 <tr>
@@ -1311,7 +1311,7 @@ the first pass is over, and neither shape promises every tool before the first t
 <td>18</td>
 <td>A tab starts a worker, but the process crashes while Harness is still opening. The server launches a replacement.</td>
 <td>The tab&#39;s Chat reference remains <code>loading</code> across the lost path and replacement startup. The replacement has its own publication and first-pass cohort; successful binding makes Chat <code>live</code>. Both (a) and (b) must keep transport/start failure distinct from a healthy startup report. A process manager may surface a startup error and require user retry rather than retrying forever.</td>
-<td>p2 records worker startup failures and has an explicit retry path; it does not treat every failed boot as an automatically healing object (<code>src/runtime/server.ts:SessionHosts</code>). Current next&#39;s route layer independently retries failed resolution (<code>host/route.ts</code>).</td>
+<td>p2 records worker startup failures and has an explicit retry path; it does not treat every failed boot as an automatically healing object (<code>src/runtime/server.ts:SessionHosts</code>). Current next&#39;s route layer independently retries failed resolution (<code>host/routing/route.ts</code>).</td>
 <td>§§1–2, 6, 11</td>
 </tr>
 <tr>
@@ -1325,7 +1325,7 @@ the first pass is over, and neither shape promises every tool before the first t
 <td>20</td>
 <td>A startup contributor in a v2 port reads a keyed configuration document from a local store. The store is live, but the first requested key still needs hydration.</td>
 <td>The contributor remains <code>loading</code> until that pin is ready; store-live alone does not make the dependency usable. Under (a), this local key-loading work remains part of the first pass, then the contributor can become <code>live</code> and publish before resume. Under (b), publication returns earlier, so the application must await that readiness if the first turn needs the contribution.</td>
-<td>Current next loads dependency pins before opening the consumer&#39;s natives and before its settled promise completes (<code>host/attempt.ts:pinKeys</code>). Its activation deadline currently also bounds this wait. This is a v2-port example, not an existing p2 keyed API.</td>
+<td>Current next loads dependency pins before opening the consumer&#39;s natives and before its settled promise completes (<code>host/object/attempt.ts:pinKeys</code>). Its activation deadline currently also bounds this wait. This is a v2-port example, not an existing p2 keyed API.</td>
 <td>§§3, 6, 11</td>
 </tr>
 </tbody></table>
@@ -1367,7 +1367,7 @@ does is needed to recover; and an ended holder leaves nothing behind in any inde
 <td>3</td>
 <td>The same, but <code>Catalog</code>&#39;s plugin is not installed on S.</td>
 <td>S indexes the hold <code>not_served</code> under &quot;p2.catalog&quot; and answers <code>failed { waiting, not_served }</code>; <code>ForwardStore</code>&#39;s reference shows <code>failed { waiting }</code>, the object parks <code>failed { waiting, &quot;waiting for p2.catalog: not served&quot; }</code>. A reload on S serving <code>Catalog</code> re-runs the hold: <code>loading</code>, <code>bound</code>; the reference goes live, the dependent wakes. No backoff, no new hold.</td>
-<td>The hold is refused <code>broken</code>; <code>ForwardStore</code> fails <code>transient</code> and re-holds every 1-60 s, refused each time (<code>remote/hold.ts</code> <code>#refuse</code>, <code>object.ts</code> backoff).</td>
+<td>The hold is refused <code>broken</code>; <code>ForwardStore</code> fails <code>transient</code> and re-holds every 1-60 s, refused each time (<code>remote/provider/hold.ts</code> <code>#refuse</code>, <code>object.ts</code> backoff).</td>
 <td>§1, §3.1, §4, §5</td>
 </tr>
 <tr>
@@ -1430,7 +1430,7 @@ does is needed to recover; and an ended holder leaves nothing behind in any inde
 <td>12</td>
 <td>A call <code>notes.add(args, ctx)</code> on a reference whose object is <code>loading</code> (W1 restarting).</td>
 <td>The call parks in the reference&#39;s queue with its own <code>readyTimeout</code>; <code>bound</code> flushes the queue in order; past the deadline it rejects <code>unavailable/park_timeout</code>.</td>
-<td>The same (<code>host/parked.ts</code>).</td>
+<td>The same (<code>host/reference/parked.ts</code>).</td>
 <td>§8</td>
 </tr>
 <tr>
@@ -1548,7 +1548,7 @@ that breaks it.</p>
 <td>3</td>
 <td>Server S has no models plugin. On W1, the models plugin&#39;s host-lifetime ModelRuntime declares <code>self.get(ModelConfig)</code> (placed on S).</td>
 <td>S keeps W1&#39;s hold as refused, <code>not_served</code>. ModelRuntime is <code>failed { waiting }</code>. W1&#39;s <code>load</code> counts it as a first outcome (parked on another host). The harness runs, and its generations report &quot;model unavailable&quot;.</td>
-<td>S refuses <code>broken</code> (<code>remote/hold.ts #refuse</code>). ModelRuntime is <code>transient</code> and polls: each backoff tick (1-60 s) makes a new hold across the link and reports again, for the host&#39;s life.</td>
+<td>S refuses <code>broken</code> (<code>remote/provider/hold.ts #refuse</code>). ModelRuntime is <code>transient</code> and polls: each backoff tick (1-60 s) makes a new hold across the link and reports again, for the host&#39;s life.</td>
 <td>§1, §3, §6.3</td>
 </tr>
 <tr>
@@ -1730,7 +1730,7 @@ host; and a cycle is found by the attempt whose edge closed it.</p>
 <td>2</td>
 <td>A worker&#39;s new search facet makes SearchIndexer depend on SearchFeed v2. The server still serves v1; its search facet installs later.</td>
 <td>SearchFeed&#39;s request is <code>failed { waiting }</code> for the version mismatch. SearchIndexer is also <code>failed { waiting }</code>, without a dependency retry timer. The server&#39;s later publication rechecks the request; SearchFeed becomes <code>live</code> and wakes the indexer.</td>
-<td>A remote mismatch is refused as broken; its dependent fails transient and retries with backoff. See <code>host/attempt.ts</code> and <code>remote/hold.ts</code>; p2&#39;s real indexer declares this server dependency in <code>plugins/search/worker.ts</code>.</td>
+<td>A remote mismatch is refused as broken; its dependent fails transient and retries with backoff. See <code>host/object/attempt.ts</code> and <code>remote/provider/hold.ts</code>; p2&#39;s real indexer declares this server dependency in <code>plugins/search/worker.ts</code>.</td>
 <td>§2–5</td>
 </tr>
 <tr>
@@ -1758,7 +1758,7 @@ host; and a cycle is found by the attempt whose edge closed it.</p>
 <td>6</td>
 <td>The server and tabs already use revision R5 when a route starts a worker from an older plugin set. The worker connects before loading its current facets.</td>
 <td>Business requests stay <code>loading</code> until publication or show <code>failed { waiting }</code> against published incompatible code. The loader installs the desired code set without awaiting activation. Publication then rechecks waiting requests and the actual objects activate; a route must not wait for the worker&#39;s activation barrier before admitting its link.</td>
-<td>p2 sends selected worker facets through WorkerInit and uses a separate control-ready sequence. Next has the publication/activation admission deadlock described in <code>host/host.ts:load</code> and <code>remote/hold.ts:start</code>.</td>
+<td>p2 sends selected worker facets through WorkerInit and uses a separate control-ready sequence. Next has the publication/activation admission deadlock described in <code>host/host.ts:load</code> and <code>remote/provider/hold.ts:start</code>.</td>
 <td>§1, §5–6</td>
 </tr>
 <tr>
@@ -1821,42 +1821,42 @@ host; and a cycle is found by the attempt whose edge closed it.</p>
 <td>15</td>
 <td>A tab Panel depends on a worker SessionView, which depends on a server Catalog view. Catalog&#39;s new facet arrives last.</td>
 <td>Catalog&#39;s missing request is <code>failed { waiting }</code>; SessionView and Panel show waiting with the nearest blocker and root cause. The server publication binds Catalog and makes it <code>live</code>. Its state change wakes SessionView; that provider&#39;s <code>bound</code> then wakes Panel, with no dependent backoff loops.</td>
-<td>R18 retains dependency references but fails dependents transient and uses identity backoff. <code>host/object.ts:dependencyLive</code> already skips that backoff on a live event; registration-based recovery is missing.</td>
+<td>R18 retains dependency references but fails dependents transient and uses identity backoff. <code>host/object/object.ts:dependencyLive</code> already skips that backoff on a live event; registration-based recovery is missing.</td>
 <td>§1–4</td>
 </tr>
 <tr>
 <td>16</td>
 <td>A server Summary waits for views on two workers. Both views reach a shared local CatalogStore on the server, whose own required provider is absent: a diamond, not a cycle.</td>
 <td>CatalogStore is <code>failed { waiting }</code>, and waiting propagates through the views to Summary. Probes reach the common store, but its unavailable request has no target attempt and no edge back to Summary. It must not report <code>invalid/cycle</code>; adding the missing provider later wakes the chain.</td>
-<td>Current local waiting-edge traversal and trusted activation chains distinguish cycles from shared dependencies. Dependency failures still use R18&#39;s transient/backoff path (<code>host/object.ts</code>, <code>host/attempt.ts</code>).</td>
+<td>Current local waiting-edge traversal and trusted activation chains distinguish cycles from shared dependencies. Dependency failures still use R18&#39;s transient/backoff path (<code>host/object/object.ts</code>, <code>host/object/attempt.ts</code>).</td>
 <td>§3–4, §7</td>
 </tr>
 <tr>
 <td>17</td>
 <td>Thirty-three object attempts on trusted server/worker links form a ring and start together. Each reference resolves to the next attempt in that ring.</td>
 <td>All participants stay pre-activation, showing <code>loading</code> or waiting according to their blockers. With answer (A), the attempts waiting across links time out after <code>readyTimeout</code>, retry with backoff, and the activation chains of the later attempts find the ring. With answer (B): the attempt whose edge closed the ring last starts a search; it returns, a check along its recorded path returns, and the initiator fails <code>broken invalid/cycle</code>; propagation breaks the others and the dependents off the ring. The probe carries its trail of 33 hops; no cap cuts it.</td>
-<td>Concurrent cross-host cycles can escape fixed activation chains and rely on readyTimeout/backoff. <code>host/object.ts:assertNoCycle</code> and design §6 document that limitation; next has no probe.</td>
+<td>Concurrent cross-host cycles can escape fixed activation chains and rely on readyTimeout/backoff. <code>host/object/object.ts:assertNoCycle</code> and design §6 document that limitation; next has no probe.</td>
 <td>§3.1, §7</td>
 </tr>
 <tr>
 <td>18</td>
 <td>A ring is being confirmed when one worker reloads its facet and removes its outgoing dependency, repairing the ring. Some probe returns are already in flight.</td>
 <td>With answer (B): New attempts have new ids, and obsolete target ids are discarded. If the check passed before the repair, the ring is reported (it existed when the check began); if the repair came first, the check dies at the replaced attempt and nothing is reported. Unchanged attempts can therefore become <code>broken invalid/cycle</code> and need <code>ref.retry()</code> or their own plugin reload; provider readiness alone does not retry broken objects.</td>
-<td>Next has no probe or reload implementation. Broken cycle failures already require retry, and <code>host/object.ts:retry</code> starts another attempt.</td>
+<td>Next has no probe or reload implementation. Broken cycle failures already require retry, and <code>host/object/object.ts:retry</code> starts another attempt.</td>
 <td>§3.6–9, §7</td>
 </tr>
 <tr>
 <td>19</td>
 <td>A malicious tab learns a worker attempt id and sends a forged probe naming that same attempt as its initiator through the server relay.</td>
 <td>With answer (B): The server drops the probe because it arrives on a child link, before any forwarding. The worker object and legitimate references keep their states. A child link never carries cycle evidence.</td>
-<td>There is no probe message today. <code>remote/provider.ts</code> already strips activation chains from untrusted holds rather than trusting a child to declare ancestry.</td>
+<td>There is no probe message today. <code>remote/provider/provider.ts</code> already strips activation chains from untrusted holds rather than trusting a child to declare ancestry.</td>
 <td>§7.2</td>
 </tr>
 <tr>
 <td>20</td>
 <td>A→B→C wait while C&#39;s return path to A is disconnected. Sixty-five unrelated initiating rounds pass through C before reconnect makes C→A a known edge.</td>
 <td>With answer (B): Found in round 3 against draft 3 (C could have evicted every round from the ring). Under the model the re-hold gives C a new edge token, so C starts its own search; it crosses A and B and returns to C, the check along its path confirms, and C fails <code>broken invalid/cycle</code>. Foreign rounds and evictions play no part.</td>
-<td>Current re-hold carries an activation chain (<code>remote/remote-object.ts:attach</code>), which can detect a small newly reachable ring; otherwise the dependency deadline remains its fallback. No probe-round cache exists today.</td>
+<td>Current re-hold carries an activation chain (<code>remote/consumer/remote-object.ts:attach</code>), which can detect a small newly reachable ring; otherwise the dependency deadline remains its fallback. No probe-round cache exists today.</td>
 <td>§7.2–3</td>
 </tr>
 </tbody></table>
@@ -2158,7 +2158,7 @@ synchronous setups, never for activation, so it cannot deadlock.</p>
 </tbody></table>
 <p>The unbound reasons that wait for a name (<code>unpublished</code>, <code>not_served</code>, <code>version</code>, <code>compose</code>) are indexed under it on
 the host that decided them: the consumer&#39;s host for a local request; the provider&#39;s host for a hold that arrived
-over a link (it already keeps such holds as refused: <code>remote/hold.ts</code>). <code>installing</code> is the provider host&#39;s own,
+over a link (it already keeps such holds as refused: <code>remote/provider/hold.ts</code>). <code>installing</code> is the provider host&#39;s own,
 re-evaluated at its install&#39;s end; <code>no_link</code> lives on the path, where the next link holds it again. Indexes drop an
 entry when its request ends; GC-tested.</p>
 </li>

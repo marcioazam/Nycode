@@ -12,10 +12,10 @@ p3 calls it "slice 0": the Chord changes it needs before its first slice is redo
 
 **Read first, in full:** `design.md` (all), `admission/design.md`, `host-keyed/spec.md`, `slices.md`, the root
 `AGENTS.md` section "Chord v2 Code Style"; the source: `src/store/{query,expression,evaluate,sql,live-query,table,
-table-handle,table-changes,step,store,backend,host-data}.ts`, `src/documents/transaction.ts`, `src/host/{attempt,
+table-handle,table-changes,step,store,backend,host-data}.ts`, `src/documents/transactions/transaction.ts`, `src/host/{attempt,
 object,dependencies,parked,staging,members,reference,reference-source,route,host-data,presence}.ts`,
 `src/remote/{hold,provider,remote-object,relay,path}.ts`, `src/node/workers/workers.ts`, `src/link/{message,binary,
-text}.ts`, `src/data/failure.ts`, `src/contracts/{declare,schema,evolve}.ts`, `src/watch.ts`.
+text}.ts`, `src/data/errors/failure.ts`, `src/contracts/{declare,schema,evolve}.ts`, `src/watch.ts`.
 
 **Done when** every test of §10 passes, the existing tests of `self.query` and p2's own check and suites pass
 unchanged, and every item of the acceptance list (§9) runs as its example and meets its number. An item that misses
@@ -102,7 +102,7 @@ type AdmittedFactory<C, P> = (params: ParamsOf<C>, principal: P, admitted: Admit
    retracted** (a `WatchHandle`'s `value`, a rendered value, a method's answer). A UI hides what `ref.state` says is
    denied.
 6. **Dependents.** An attempt parked on a denied dependency shows `denied`, stays parked, and goes on when access
-   returns (`host/dependencies.ts`: `denied` is checked before `healsNever`'s `forbidden`). `parked_long` does not
+   returns (`host/object/dependencies.ts`: `denied` is checked before `healsNever`'s `forbidden`). `parked_long` does not
    report a denial. `ref.retry()` on a denied object only passes on to the admission's failed dependencies.
 7. **Presence:** a holder is listed from its first allow until a denial or its end. **Linger:** a lingering object
    without holders whose decision changes ends.
@@ -147,9 +147,9 @@ createWorkers(host, Session, { …, admit });        // passed through (src/node
 
 ### 2.4 Wire
 
-`denied` is a new cause kind of `failed` (`data/failure.ts`; both codecs). `PROTOCOL_VERSION` stays 1 until p3
+`denied` is a new cause kind of `failed` (`data/errors/failure.ts`; both codecs). `PROTOCOL_VERSION` stays 1 until p3
 ships (design §22). Getters reject at once for it; a denied hold stays in the sharing table; the waiting index and
-the backoff ignore it. Rapid changes need the binding fence per acknowledgement in `remote/hold.ts`: one `{ names,
+the backoff ignore it. Rapid changes need the binding fence per acknowledgement in `remote/provider/hold.ts`: one `{ names,
 until }` per unacknowledged `bound`.
 
 ### 2.5 Staging and reload
@@ -183,7 +183,7 @@ const sessions = self.queries(rows, { map: rowOf, reads: ["id", "title", "app", 
 self.liveQuery(store.sessions.one, args, { first: 1 })      // Watchable<{ rows: readonly Item[]; more: boolean }>
 self.count(store.sessions.visible, args)                    // Watchable<number>: expensive, see below
 // `args` may be a watchable of the arguments. Anywhere, not live:
-await store.sessions.visible.page(args, n, ctx, { after });  // { items, next? } as TableHandle.page (src/store/table-handle.ts:28)
+await store.sessions.visible.page(args, n, ctx, { after });  // { items, next? } as TableHandle.page (src/store/tables/table-handle.ts:28)
 ```
 
 - **Argument schemas are the contract's.** A reader's arguments are typed, a changed schema changes the fingerprint
@@ -194,7 +194,7 @@ await store.sessions.visible.page(args, n, ctx, { after });  // { items, next? }
 - **Two forms, one mechanism.** `self.query(table, q, limit)` stays as the owner's private unnamed read: range
   `{ first: limit }`, its value the rows as today. It is kept in the same index and maintained like any read, so it
   refuses nothing (`exists` and `join` work in it). p2 and the examples use it unchanged, and its existing tests
-  (`test/store/live-query.test.ts`, the reload cases of `test/host/object.test.ts`) are its acceptance test. `self.liveQuery` reads a named query: another object's through its reference, or the
+  (`test/store/queries/live-query.test.ts`, the reload cases of `test/host/object/object.test.ts`) are its acceptance test. `self.liveQuery` reads a named query: another object's through its reference, or the
   owner's own through the handle `self.queries` returned (a query not listed in the contract is private to its
   owner). An owner's own reads, of either form, open in its activation after its tables are prepared, as today,
   and are no dependency on itself. `self.query` given a named query, or `self.liveQuery` given a table, throws at
@@ -221,13 +221,13 @@ await store.sessions.visible.page(args, n, ctx, { after });  // { items, next? }
   registries and earlier reads have values. The provider checks the arguments, calls the builder, validates and
   compiles (§5, §6). The read is entered into the store's index **before** its first run.
 - **The first run** adopts unless a commit overtook it (the adoption counter of `LiveQuery.load`,
-  `src/store/live-query.ts:212-222`). If it fails (a column set not served, a row the code cannot read), the reader
+  `src/store/queries/live-query.ts:212-222`). If it fails (a column set not served, a row the code cannot read), the reader
   parks `failed { waiting }` on the read and goes on when a later run succeeds. Arguments the contract's schema or
   the builder refuses fail the reader `broken` (its own code).
 - **Re-run.** The store keeps the index from a table's SQL name to the reads over it (the owner's `self.query`
-  windows included; it moves from the table handle's owner, `src/store/table-handle.ts:41-49`). **A commit chooses
+  windows included; it moves from the table handle's owner, `src/store/tables/table-handle.ts:41-49`). **A commit chooses
   the reads it refreshes inside its commit step**, from the index at that moment, not when its transaction staged
-  (today `documents/transaction.ts:553-558`): a read opened while a commit waited in the queue is refreshed by it.
+  (today `documents/transactions/transaction.ts:553-558`): a read opened while a commit waited in the queue is refreshed by it.
   Re-runs happen after the commit's writes and adopt in its batch (design §11, W1).
 - **Arguments that follow a value.** On a change (canonical JSON) the reader opens the read for the new arguments
   and shows the old result until the new one's first run is adopted, then switches in one frame. A failed new read
@@ -334,12 +334,12 @@ host.serve(SessionsList, ({ app }, principal, _admitted, self) => {
   shares, what they created) and applies the person's whole condition to the session (§6). A stale row of a side
   table grants nothing. The guide: an `exists` is never the selective part of a list.
 - **Bookmarks** are values of the order (with the own key last for one source, as cursors today,
-  `src/store/query.ts:83-118`). The object keeps them by the list's name (unique per object) across its attempts,
+  `src/store/queries/query.ts:83-118`). The object keeps them by the list's name (unique per object) across its attempts,
   so they survive a reload and an admission rebuild (built as the object's own memory, not as a document).
 - **Pages.** Page 1 is `(start, b1]`, page 2 `(b1, b2]`, and so on; **the last page has no upper bookmark**. A page
   is one live read per source between its bookmarks, registered with the store with them and shared by nobody
   else; the reads' rows are merged in the adoption. `through` is the inclusive mirror of `after`
-  (`src/store/sql.ts:168-189`). One code path: one source, one page and an empty list are tiled like any.
+  (`src/store/expression/sql.ts:168-189`). One code path: one source, one page and an empty list are tiled like any.
 - **The last page** reads `first + 1` rows per source after the last bookmark and shows the merge up to its
   `first`-th row, never past the last row of a source its limit cut. An empty list and a short one are a last page
   with no or few rows: a row that arrives behind them is in its range. When a run finds a row behind what the page
@@ -431,7 +431,7 @@ query(TeamRows).where((t) => eq(t.team, team)).join(SessionColumns, (t) => ({ id
 ## 6. E. Conditions as data
 
 ```ts
-compile(SessionColumns, condition): WhereNode            // over compileWhere (src/store/expression.ts:218): plain JSON data
+compile(SessionColumns, condition): WhereNode            // over compileWhere (src/store/expression/expression.ts:218): plain JSON data
 query(Table).whereNode(SessionColumns, node)             // in a builder; `SessionColumns` is the query's own table's set or a joined one
 existsNode(SessionColumns, match, node)                  // in a builder: `exists` with a node as its inner condition
 ```
@@ -658,7 +658,7 @@ not a `put`), S on the first page of its team's pages and lists, pinned and unre
 | workers | 20 | 1 run (the others: an `update` of no condition or order column of a row they do not show) |
 | **all** | | **9 runs, 101 probes** |
 
-**Budgets,** on the development server (`test/bench/slice-14.ts` fails when one is missed; a phone is taken as 5
+**Budgets,** on the development server (`test/bench/store/person-screens.ts` fails when one is missed; a phone is taken as 5
 times slower). Two kinds, so a miss says which went wrong:
 - **per run:** the first load or a re-run of a page of 50 rows at most **2 ms**; of a page whose driver has at most
   20 rows at most **0.2 ms**; a probe at most **0.02 ms**;
@@ -832,18 +832,18 @@ design §21): no consumer factory runs again in any of them.
 between; a denied hold joined by a second reference; `host.revoke` of a denied principal.
 
 **Examples:** `69-admission.ts`, `70-named-queries.ts`, `71-lists.ts`, `72-exists-and-joins.ts`, `73-sidebar.ts`,
-`74-access.ts`, `75-reload.ts` (§9 says what each shows). **Benchmark:** `test/bench/slice-14.ts`, results in
+`74-access.ts`, `75-reload.ts` (§9 says what each shows). **Benchmark:** `test/bench/store/person-screens.ts`, results in
 `benchmarks.md`.
 
 ## 11. Where it touches the source
 
-`contracts/schema.ts`, `declare.ts`, `evolve.ts`; a new `contracts/columns.ts`; `store/expression.ts`, `sql.ts`,
-`evaluate.ts`, `query.ts`, `table.ts`; `store/live-query.ts` (named reads, counts, bounds, sharing), a new `store/skip.ts` (the skip test and the
-probe), the index and the set bindings in `store/store.ts`; `documents/transaction.ts` (the refresh chosen in the step); a new
-`host/list.ts`; `host/attempt.ts`, `object.ts`, `dependencies.ts`, `parked.ts`, `staging.ts`, `members.ts`,
-`reference.ts`, `reference-source.ts`, `presence.ts`, `route.ts`, `host-data.ts`; `remote/hold.ts`,
-`remote-object.ts`, `relay.ts`; `node/workers/workers.ts`; `link/message.ts`, `binary.ts`, `text.ts`, `channel.ts` (the fence);
-`data/failure.ts`; `telemetry.ts`; `docs/plugin-authoring.md` and the host and store READMEs. Existing callers of
+`contracts/schema/constructors.ts`, `declare.ts`, `evolve.ts`; a new `contracts/columns.ts`; `store/expression/expression.ts`, `sql.ts`,
+`evaluate.ts`, `query.ts`, `table.ts`; `store/live-query.ts` (named reads, counts, bounds, sharing), a new `store/reads/skip.ts` (the skip test and the
+probe), the index and the set bindings in `store/store.ts`; `documents/transactions/transaction.ts` (the refresh chosen in the step); a new
+`host/queries/list.ts`; `host/object/attempt.ts`, `object.ts`, `dependencies.ts`, `parked.ts`, `staging.ts`, `members.ts`,
+`reference.ts`, `reference-source.ts`, `presence.ts`, `route.ts`, `host-data.ts`; `remote/provider/hold.ts`,
+`remote-object.ts`, `relay.ts`; `node/workers/workers.ts`; `link/protocol/message.ts`, `binary.ts`, `text.ts`, `channel.ts` (the fence);
+`data/errors/failure.ts`; `telemetry.ts`; `docs/plugin-authoring.md` and the host and store READMEs. Existing callers of
 `self.query` do not change.
 
 ## 12. Carry-over entries this slice adds (`slices.md`), each with the case that brings it back

@@ -451,7 +451,6 @@ function matchesKeyUncached(data: string, keyId: KeyId): boolean {
 		const codepoint = key.charCodeAt(0);
 		const rawCtrl = rawCtrlChar(key);
 		const isLetter = key >= "a" && key <= "z";
-		const isDigit = isDigitKey(key);
 
 		if (modifier === MODIFIERS.ctrl + MODIFIERS.alt && !kittyActive && rawCtrl) {
 			// Legacy: ctrl+alt+key is ESC followed by the control character.
@@ -460,7 +459,7 @@ function matchesKeyUncached(data: string, keyId: KeyId): boolean {
 			if (data === `\x1b${rawCtrl}`) return true;
 		}
 
-		if (modifier === MODIFIERS.alt && !kittyActive && (isLetter || isDigit || SYMBOL_KEYS.has(key))) {
+		if (modifier === MODIFIERS.alt && !kittyActive) {
 			// Legacy: alt+printable key is ESC followed by the key
 			if (data === `\x1b${key}`) return true;
 		}

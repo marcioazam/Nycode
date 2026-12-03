@@ -23,7 +23,7 @@ import { main } from "../src/main.ts";
 import { ConfigSelectorComponent } from "../src/modes/interactive/components/settings/config-selector.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { handlePackageCommand } from "../src/package-manager-cli.ts";
-import { allowNetwork } from "./test-network-env.ts";
+import { allowNetwork } from "./vitest-environment/allow-network.ts";
 
 describe("package commands", () => {
 	let tempDir: string;

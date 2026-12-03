@@ -1,6 +1,6 @@
 /**
  * Synchronous atomic write helper for extensions (settings, memory, plugin stores).
- * Delegates to the shared implementation in `src/utils/atomic-write.ts`.
+ * Delegates to the shared implementation in `src/fs/atomic-write.ts`.
  */
 
 export {

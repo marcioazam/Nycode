@@ -27,7 +27,7 @@ the ids change).
 - **research:** `org-session-os-opus.md:6-19` (inventory A-J), `org-session-draft.md` (p2's lock facts).
 - **p2:** `apps/p2/src/runtime/session-lock.ts`, `tool-access.ts`, `apps/p2/plugins/mcp/placement.ts`,
   `prompt/worker.ts`, `envs/schema.ts`, `sessions/` (its locks store), `views/worker.ts` (any pane kind).
-- **Chord:** `src/surfaces/messages.ts` (`renderKey` 124-140, the foreign-namespace report 165-171), design §23
+- **Chord:** `src/surfaces/languages/messages.ts` (`renderKey` 124-140, the foreign-namespace report 165-171), design §23
   "Messages and languages", §17 Registries, `src/registries/entries.ts` (`keyedEntries`).
 - **archive:** `people/book.md:306-308, 334, 392`; `model-stress/report.md:864-886`; `merged.md` §4 Q15 (plugin trust
   in locked sessions); `rundown/book.md` review "plugin tools in a locked session" (The Filters, end).

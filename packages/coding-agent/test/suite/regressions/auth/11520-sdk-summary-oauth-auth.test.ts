@@ -8,7 +8,7 @@ import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../../../../src/core/models/model-runtime.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
-import { assistantMsg, createTestResourceLoader, userMsg } from "../../../utilities.ts";
+import { assistantMsg, createTestResourceLoader, userMsg } from "../../../session-builders/session-builders.ts";
 
 // Issue #11520: summaries in SDK sessions passed the resolved OAuth token back to the
 // ModelRuntime as an explicit API key, so provider auth took the API-key override branch.

@@ -17,10 +17,12 @@ describe("hyperlink targets", () => {
 		assert.strictEqual(hyperlink("x", "https://a.example/p"), "\x1b]8;;https://a.example/p\x1b\\x\x1b]8;;\x1b\\");
 		assert.ok(isSafeHyperlinkTarget("file:///tmp/a.txt"));
 		assert.ok(isSafeHyperlinkTarget("mailto:a@example.com"));
-		assert.ok(isSafeHyperlinkTarget("docs/readme.md"));
 	});
 
-	it("shows plain text for control characters, other schemes and oversized targets", () => {
+	it("shows plain text for control characters, other schemes, targets without a scheme and oversized targets", () => {
+		// A host opener (xdg-open, open, rundll32) reads a bare path as a local file and `-x` as an option.
+		assert.ok(!isSafeHyperlinkTarget("docs/readme.md"));
+		assert.strictEqual(hyperlink("x", "docs/readme.md"), "x");
 		assert.strictEqual(hyperlink("x", "https://a.example/\x1b]0;pwned\x07"), "x");
 		assert.strictEqual(hyperlink("x", "https://a.example/\x07"), "x");
 		assert.strictEqual(hyperlink("x", "javascript:alert(1)"), "x");

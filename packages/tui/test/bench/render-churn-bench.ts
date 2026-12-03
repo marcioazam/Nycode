@@ -38,7 +38,7 @@ class NullTerminal implements Terminal {
 	stop(): void {}
 	async drainInput(): Promise<void> {}
 	write(data: string): void {
-		this.bytesWritten += data.length;
+		this.bytesWritten += Buffer.byteLength(data);
 	}
 	get columns(): number {
 		return COLUMNS;
@@ -63,9 +63,9 @@ class NullTerminal implements Terminal {
 /** Editor stand-in: caches lines per (text, width), re-renders when text changes. */
 class EditorSim implements Component {
 	private text = "";
-	private cachedText?: string;
-	private cachedWidth?: number;
-	private cachedLines?: string[];
+	private cachedText: string | undefined;
+	private cachedWidth: number | undefined;
+	private cachedLines: string[] | undefined;
 
 	append(char: string): void {
 		this.text += char;
@@ -139,7 +139,7 @@ async function runScenario(
 	const elapsedMs = performance.now() - start;
 	const { profile } = await session.post("HeapProfiler.stopSampling");
 	return {
-		allocatedBytes: sumProfile(profile.head as SamplingNode),
+		allocatedBytes: sumProfile(profile.head),
 		elapsedMs,
 		bytesWritten: terminal.bytesWritten - writtenBefore,
 	};

@@ -2,7 +2,7 @@
  * Plugin skills under Claude Code's namespace. The skill loader names a skill by its directory under the fixed
  * `/skill:` prefix, which drops the plugin prefix, so plugin skills are not handed to it: they register here as
  * `/<plugin>:<skill>` commands for the user and through the `plugin_skill` tool for the model, and expand through
- * the same pipeline as every other Claude skill (skills-compat/index.ts).
+ * the same pipeline as every other Claude skill (claude-skills/index.ts).
  */
 
 import * as fs from "node:fs";

@@ -204,7 +204,7 @@ reference to 'Method' from '../../../../node_modules/@nycode/chord/src/contracts
 ```
 
 The cause is not the workspace symlink. Chord declares the types `Method` (what `method(...)` returns) and
-`LiteralsSchema` (what `oneOf(...)` returns) in `src/contracts/schema.ts` and exports neither from its entry point.
+`LiteralsSchema` (what `oneOf(...)` returns) in `src/contracts/schema/constructors.ts` and exports neither from its entry point.
 A contract's type is inferred and contains them, so TypeScript cannot write that type down by any import a consumer
 could use. A third-party plugin that emits declarations would hit the same error in an install (not yet tried
 there; the acceptance test turns declarations on to see it); today's API modules pass only because none of them

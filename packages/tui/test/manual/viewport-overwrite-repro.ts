@@ -1,7 +1,6 @@
 /**
  * TUI viewport overwrite repro
  *
- * Place this file at: packages/tui/test/manual/viewport-overwrite-repro.ts
  * Run from repo root: node packages/tui/test/manual/viewport-overwrite-repro.ts
  *
  * For reliable repro, run in a small terminal (8-12 rows) or a tmux session:
@@ -18,6 +17,7 @@
  *   some earlier PRE-TOOL lines near the bottom are overwritten by POST-TOOL lines.
  */
 
+import { truncateToWidth } from "../../src/ansi-text/ansi-text.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
 import type { Component, TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
@@ -36,10 +36,7 @@ class Lines implements Component {
 	}
 
 	render(width: number): string[] {
-		return this.lines.map((line) => {
-			if (line.length > width) return line.slice(0, width);
-			return line.padEnd(width, " ");
-		});
+		return this.lines.map((line) => truncateToWidth(line, width, "", true));
 	}
 
 	invalidate(): void {}
@@ -53,8 +50,9 @@ async function streamLines(buffer: Lines, label: string, count: number, delayMs:
 	}
 }
 
+const ui: TUI = new TuiMainScreen(new ProcessTerminal());
+
 async function main(): Promise<void> {
-	const ui: TUI = new TuiMainScreen(new ProcessTerminal());
 	const buffer = new Lines();
 	ui.addChild(buffer);
 	ui.start();
@@ -96,12 +94,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-	// Ensure terminal is restored if something goes wrong.
+	// Restore the terminal the repro started; a fresh TUI owns nothing and restores nothing.
 	try {
-		const ui: TUI = new TuiMainScreen(new ProcessTerminal());
 		ui.stop();
-	} catch {
-		// Ignore restore errors.
+	} catch (stopError) {
+		process.stderr.write(`Terminal restore failed: ${String(stopError)}\n`);
 	}
 	process.stderr.write(`${String(error)}\n`);
 	process.exitCode = 1;

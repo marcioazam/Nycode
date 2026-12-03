@@ -45,7 +45,7 @@ interface Target {
 }
 
 // Chosen queue item: index in the displayed list [steering..., followUp...], shared with the queue
-// view (extensions/up-dequeue) through this global; undefined = none (the keys act on the last one).
+// view (extensions/queued-messages) through this global; undefined = none (the keys act on the last one).
 const SEL = "__piFilaSel";
 const globals = globalThis as { __piFilaSel?: number };
 export const getSel = (): number | undefined => (Number.isInteger(globals[SEL]) ? globals[SEL] : undefined);

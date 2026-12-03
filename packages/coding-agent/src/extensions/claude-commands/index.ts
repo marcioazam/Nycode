@@ -234,7 +234,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	// the whole tool; the scope is enforced here instead, when the call arrives. Same
 	// steering-not-sandbox caveat as plan mode's guard.
 	//
-	// PAIRED WITH hooks/matcher.ts's matchesToolPattern, which dispatches the same tools
+	// PAIRED WITH claude-hooks/matcher.ts's matchesToolPattern, which dispatches the same tools
 	// to the same matchers for hook `if` filters. Deliberately not merged: bash differs
 	// (here every segment of a compound command must match a rule; there the filter is
 	// best effort and errs toward running the hook). A new scoped tool must be added in
@@ -267,7 +267,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 		if (!rules) return;
 		// The shared reader takes nycode's `path` (or Claude's `file_path`) and normalises the
 		// value as nycode resolves it. The paired guard in
-		// hooks/matcher.ts judges the same paths against the same rules, so it normalises
+		// claude-hooks/matcher.ts judges the same paths against the same rules, so it normalises
 		// through the same helper rather than only aliasing the two keys.
 		const filePath = fileToolTarget(event) ?? "";
 		const anchors = { cwd: ctx.cwd, projectRoot: checkoutRoot(ctx.cwd), home: os.homedir() };

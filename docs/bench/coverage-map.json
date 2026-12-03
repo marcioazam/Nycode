@@ -19,7 +19,7 @@
     },
     "hooks": {
       "paths": [
-        "packages/coding-agent/src/extensions/hooks/**",
+        "packages/coding-agent/src/extensions/claude-hooks/**",
         "packages/coding-agent/src/extensions/hook-message-view/**"
       ],
       "covered_by_vanilla": false

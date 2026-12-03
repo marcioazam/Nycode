@@ -2,7 +2,7 @@
  * Inline Bash Extension - expands inline bash commands in user prompts.
  *
  * Start nycode with this extension:
- *   nycode -e ./examples/extensions/inline-bash.ts
+ *   nycode -e ./examples/extensions/input-and-events/inline-bash.ts
  *
  * Then type prompts with inline bash:
  *   What's in !{pwd}?

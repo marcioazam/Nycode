@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEventBus } from "../../../../../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../../../../../src/core/extensions/loader.ts";
 import type { ExtensionError, ExtensionFactory } from "../../../../../src/index.ts";
-import { createTestResourceLoader } from "../../../../utilities.ts";
+import { createTestResourceLoader } from "../../../../session-builders/session-builders.ts";
 import { createHarness, type Harness } from "../../../harness.ts";
 
 // #11264: the event bus printed a throwing nycode.events handler with console.error, which draws over the

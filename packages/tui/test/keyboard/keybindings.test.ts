@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import type { KeyId } from "../../src/keyboard/key-ids.ts";
 import { KeybindingsManager, TUI_KEYBINDINGS } from "../../src/keyboard/keybindings.ts";
 
 describe("KeybindingsManager", () => {
@@ -77,5 +78,22 @@ describe("KeybindingsManager", () => {
 			},
 		]);
 		assert.deepStrictEqual(keybindings.getKeys("tui.editor.cursorLeft"), ["left", "ctrl+b"]);
+	});
+
+	it("ignores user bindings named after Object.prototype members", () => {
+		const key: KeyId = "ctrl+x";
+		const keybindings = new KeybindingsManager(TUI_KEYBINDINGS, { constructor: key, "tui.input.submit": key });
+
+		assert.deepStrictEqual(keybindings.getConflicts(), []);
+	});
+
+	it("rejects keybinding ids without a definition in getDefinition", () => {
+		const keybindings = new KeybindingsManager({});
+
+		assert.throws(() => keybindings.getDefinition("tui.input.submit"), /Unknown keybinding: tui.input.submit/);
+		assert.strictEqual(
+			new KeybindingsManager(TUI_KEYBINDINGS).getDefinition("tui.input.submit").defaultKeys,
+			"enter",
+		);
 	});
 });

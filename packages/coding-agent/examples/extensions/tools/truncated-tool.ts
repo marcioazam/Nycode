@@ -11,7 +11,7 @@
  * 4. Custom rendering of tool calls and results
  *
  * The `rg` tool here wraps ripgrep with proper truncation. Compare this to the
- * built-in `grep` tool in src/core/tools/grep.ts for a more complete implementation.
+ * built-in `grep` tool in src/core/tools/search/grep.ts for a more complete implementation.
  */
 
 import { execFileSync } from "node:child_process";

@@ -26,7 +26,7 @@ def verdict(*files: str, files_changes: dict[str, list[str]] | None = None) -> b
         ("LICENSE", "NOTICE", ".gitignore", ".gitattributes", ".editorconfig"),
         (".gitleaks.toml", ".leak-allow", ".gitleaksignore", ".pre-commit-config.yaml"),
         (
-            "packages/ai/test/stream.test.ts",
+            "packages/ai/test/provider-conformance/stream-lifecycle/stream.test.ts",
             "packages/coding-agent/test/suite/x.ts",
             "scripts/check-runtime-deps.test.mjs",
             "bench/tests/test_y.py",

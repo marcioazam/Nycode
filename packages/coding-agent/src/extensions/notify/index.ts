@@ -13,11 +13,11 @@ import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { ligarAvisos } from "../../modes/interactive/notices/index.ts";
 import { todoProgress } from "../todo/status.ts";
 import { type Config, caminhoAvisos, canalEfetivo, carregar, type Evento, gravar } from "./config.ts";
-import { corpo, criarNotificador, type Info } from "./notificar.ts";
-import { type Aviso, adicionar, PainelAvisos } from "./painel.ts";
-import { criarProgresso } from "./progresso.ts";
+import { type Aviso, adicionar, PainelAvisos } from "./notifications-panel.ts";
 import { play } from "./sound.ts";
-import { ausente, causa, desfechoDe, duracao, tituloSessao } from "./turno.ts";
+import { criarProgresso } from "./tab-progress.ts";
+import { corpo, criarNotificador, type Info } from "./turn-notification.ts";
+import { ausente, causa, desfechoDe, duracao, tituloSessao } from "./turn-outcome.ts";
 
 const RETRY_CANCELADO = Symbol.for("nycode:retry-cancelado");
 
@@ -145,7 +145,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		recentes = adicionar(recentes, { hora: agora(), glifo: "▲", texto: `Contexto compactado sozinho${tam}` });
 	});
 	nycode.on("session_shutdown", (e: { reason?: string }) => {
-		// Reload: o core (modes/interactive/avisos) segura os avisos do novo início até o divisor.
+		// Reload: o core (modes/interactive/notices) segura os avisos do novo início até o divisor.
 		if (e?.reason === "reload")
 			(globalThis as Record<symbol, unknown>)[Symbol.for("nycode:recarga")] = {
 				desde: performance.now(),

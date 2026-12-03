@@ -16,12 +16,30 @@ import {
 	type TuiMouseEventResult,
 } from "../tui/tui.ts";
 import { KillRing } from "./kill-ring.ts";
+import { sanitizePaste } from "./paste-sanitize.ts";
 import { UndoStack } from "./undo-stack.ts";
 import { findWordBackward, findWordForward } from "./word-navigation.ts";
 
 const segmenter = getGraphemeSegmenter();
 
 const graphemeCount = (text: string): number => [...segmenter.segment(text)].length;
+
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** One visible cell for a control character, so a set value cannot send a terminal sequence through render. */
+function showControlCharacter(character: string): string {
+	const code = character.charCodeAt(0);
+	if (code < 0x20) return String.fromCharCode(0x2400 + code);
+	return code === 0x7f ? "\u2421" : "\ufffd";
+}
+
+/** The start of the grapheme that holds `index` (`index` itself on a boundary or past the end). */
+function graphemeStart(text: string, index: number): number {
+	for (const { index: start, segment } of segmenter.segment(text)) {
+		if (index < start + segment.length) return start;
+	}
+	return index;
+}
 
 interface InputState {
 	value: string;
@@ -45,7 +63,7 @@ export class Input implements Component, Focusable {
 	private readonly placeholderStyle: (text: string) => string;
 	private renderedStartColumn = 0;
 	/** Render each character as this string (for secrets); the value itself is unchanged. */
-	public mask?: string;
+	public mask?: string | undefined;
 	public onSubmit?: (value: string) => void;
 	public onEscape?: () => void;
 
@@ -75,7 +93,7 @@ export class Input implements Component, Focusable {
 
 	setValue(value: string): void {
 		this.value = value;
-		this.cursor = Math.min(this.cursor, value.length);
+		this.cursor = graphemeStart(value, Math.min(this.cursor, value.length));
 	}
 
 	/**
@@ -105,10 +123,11 @@ export class Input implements Component, Focusable {
 
 		// If we're in a paste, buffer the data
 		if (this.isInPaste) {
-			// Check if this chunk contains the end marker
+			// The marker can straddle two chunks, so the search starts five characters before the new data.
+			const searchFrom = Math.max(0, this.pasteBuffer.length - 5);
 			this.pasteBuffer += data;
 
-			const endIndex = this.pasteBuffer.indexOf("\x1b[201~");
+			const endIndex = this.pasteBuffer.indexOf("\x1b[201~", searchFrom);
 			if (endIndex !== -1) {
 				// Extract the pasted content
 				const pasteContent = this.pasteBuffer.substring(0, endIndex);
@@ -260,10 +279,11 @@ export class Input implements Component, Focusable {
 		if (event.type !== "press" || event.button !== "left" || event.y !== 0) return undefined;
 		const visibleColumn = Math.max(0, event.x - visibleWidth(this.prompt));
 		const targetColumn = this.renderedStartColumn + visibleColumn;
+		const maskWidth = this.mask === undefined ? undefined : visibleWidth(this.mask);
 		let currentColumn = 0;
 		this.cursor = this.value.length;
 		for (const grapheme of segmenter.segment(this.value)) {
-			const nextColumn = currentColumn + visibleWidth(grapheme.segment);
+			const nextColumn = currentColumn + (maskWidth ?? visibleWidth(grapheme.segment));
 			if (targetColumn < nextColumn) {
 				this.cursor = grapheme.index;
 				break;
@@ -425,20 +445,9 @@ export class Input implements Component, Focusable {
 
 	private handlePaste(pastedText: string): void {
 		this.lastAction = null;
+		const cleanText = sanitizePaste(pastedText);
+		if (!cleanText) return;
 		this.pushUndo();
-
-		// Clean the pasted text - remove newlines and carriage returns, expand tabs,
-		// then strip terminal escape sequences (OSC/DCS/CSI/C1) and any remaining C0/C1/DEL controls.
-		const cleanText = pastedText
-			.replace(/\r\n/g, "")
-			.replace(/\r/g, "")
-			.replace(/\n/g, "")
-			.replace(/\t/g, "    ")
-			.replace(
-				/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g,
-				"",
-			)
-			.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
 		// Insert at cursor position
 		this.value = this.value.slice(0, this.cursor) + cleanText + this.value.slice(this.cursor);
@@ -450,9 +459,14 @@ export class Input implements Component, Focusable {
 	}
 
 	render(width: number): string[] {
-		// A masked input (secrets) renders one mask character per grapheme and never the value itself.
-		const value = this.mask === undefined ? this.value : this.mask.repeat(graphemeCount(this.value));
-		const cursor = this.mask === undefined ? this.cursor : graphemeCount(this.value.slice(0, this.cursor));
+		// A masked input (secrets) renders one mask per grapheme and never the value itself. The cursor indexes the
+		// rendered string, so it counts the mask's code units.
+		const { mask } = this;
+		const value =
+			mask === undefined
+				? this.value.replace(CONTROL_CHARACTERS, showControlCharacter)
+				: mask.repeat(graphemeCount(this.value));
+		const cursor = mask === undefined ? this.cursor : graphemeCount(this.value.slice(0, this.cursor)) * mask.length;
 		// Calculate visible window
 		const availableWidth = width - visibleWidth(this.prompt);
 

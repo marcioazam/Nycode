@@ -1,6 +1,6 @@
 // Per-run wiring of experimental.subagentV2 (audit finding 15) for foreground and background runs alike: the
 // `timeout_ms` deadline (steer at 80% through the run's inbox, stop at 100% the way /tasks stops it) and the harness's
-// own record of the files the run changed. The rules live in core/subagents/.
+// own record of the files the run changed. The rules live in core/subagent/.
 import { randomUUID } from "node:crypto";
 import { armDeadline } from "../../../core/subagent/deadline.ts";
 import { changedFiles, childSurfaces, verifiedChangesLine } from "../../../core/subagent/surfaces.ts";

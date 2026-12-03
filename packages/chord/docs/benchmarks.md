@@ -5,8 +5,8 @@ Light benchmarks of hot paths, run by hand (not in CI), recorded per slice for l
 
 ## Slice 3a: remote objects over one link
 
-Script: `test/bench/links.ts`, run from `packages/chord` with
-`node --conditions=source --experimental-strip-types --expose-gc test/bench/links.ts` (about 15 s). Node 24.4.1,
+Script: `test/bench/remote/links.ts`, run from `packages/chord` with
+`node --conditions=source --experimental-strip-types --expose-gc test/bench/remote/links.ts` (about 15 s). Node 24.4.1,
 Intel Core i9-13900, one process: server and client host on one memory link (`queueMicrotask`), every case once per
 codec, side by side.
 
@@ -125,7 +125,7 @@ Observations:
 
 ## Slice 3b: surviving drops
 
-Script and machine as for slice 3a (`test/bench/links.ts` now runs the 3b cases after the 3a ones, about 37 s).
+Script and machine as for slice 3a (`test/bench/remote/links.ts` now runs the 3b cases after the 3a ones, about 37 s).
 
 New cases, both on the 1,000-item notes list view (133.7 KiB snapshot):
 
@@ -174,8 +174,8 @@ Observations:
 
 ## Slice 4a: links and relays
 
-Script: `test/bench/relay.ts`, run from `packages/chord` with
-`node --conditions=source --experimental-strip-types --expose-gc --no-flush-bytecode test/bench/relay.ts` (about
+Script: `test/bench/remote/relay.ts`, run from `packages/chord` with
+`node --conditions=source --experimental-strip-types --expose-gc --no-flush-bytecode test/bench/remote/relay.ts` (about
 5 s; the forked workers are the same file run with the argument `worker`). Machine as for slice 3a. Binary codec
 throughout. The topology is the one of slice 4a's example: a tab (a client host), a server with an address and a
 route for `Session`, and per session a worker host whose `Store` (a local document) backs a remote `View` placed on
@@ -268,8 +268,8 @@ Observations:
 
 ## Slice 4b: authority and housekeeping
 
-Script: `test/bench/compression.ts`, run from `packages/chord` with
-`node --conditions=source --experimental-strip-types --expose-gc test/bench/compression.ts` (about 5 s). Node
+Script: `test/bench/remote/compression.ts`, run from `packages/chord` with
+`node --conditions=source --experimental-strip-types --expose-gc test/bench/remote/compression.ts` (about 5 s). Node
 24.4.1, Intel Core i9-13900, one process.
 
 Payloads: the 500 KB document of slice 3a (500 entries `{ id, text, author, at }` of 960 characters), but with
@@ -317,8 +317,8 @@ Observations:
 
 ## Slice 6a: the store
 
-`test/bench/store.ts` (run by hand: `node --conditions=source --experimental-strip-types --expose-gc
-test/bench/store.ts` from `packages/chord`): Node 24.4.1, `chord/sqlite/node` on a fresh SQLite file per burst
+`test/bench/store/store.ts` (run by hand: `node --conditions=source --experimental-strip-types --expose-gc
+test/bench/store/store.ts` from `packages/chord`): Node 24.4.1, `chord/sqlite/node` on a fresh SQLite file per burst
 for both sides (the same pragmas and file system), 7 bursts of 1,000 commits after a warm-up burst; per commit, the
 median and p95 of single commits and the burst's mean.
 
@@ -456,12 +456,12 @@ The forwarded-link gap is not work or retention in 6a's code. It is a V8 decisio
 - nycode a92283056 ("Delta's tracker holds its one open change without a WeakRef") removed the cause: the numbers above
   it show the forwarded link at HEAD's level with 6-7 MB promoted and 2 mark-compacts on both.
 
-A retirement under a diamond of derives (`test/bench/derives.ts`: 40 derives in 13 layers of two derives joined
+A retirement under a diamond of derives (`test/bench/state/derives.ts`: 40 derives in 13 layers of two derives joined
 by a third, 2^13 paths from top to bottom, the bottom watched; one step retires and recreates the document in one
 transaction): 9.8 µs median, 17.7 µs p95 per step with one visit per derive per batch; 349 µs without the visited set
 (one visit per path).
 
-Binary `state` messages (`test/bench/links.ts`, against HEAD, alternating, pinned): an entry without retirements
+Binary `state` messages (`test/bench/remote/links.ts`, against HEAD, alternating, pinned): an entry without retirements
 costs no extra byte (165 / 27 / 23 B for one appended item, one changed field, one removed item, as at HEAD); encode
 and decode are at HEAD's level (one changed field, 200,000 runs, best of 9: encode 1,167-1,203 ns against
 1,172-1,275 ns, decode 692 against 685-705 ns); heap per encode and decode 1,592 / 1,631 / 1,363 B against 1,684 /
@@ -547,7 +547,7 @@ delta take 4 each (`SqliteStorage`: 5 and about 7).
 a fixed cost of the store (catalog, compiled statements, claims, the store's code), the same at both scales; heap after
 reads 0.13 → 0.16-0.18 MiB. Disk 0.61 → 0.58 MiB (1k), 4.34 → 4.38 MiB (10k).
 
-**Chord's commit gate** (`test/bench/store.ts`), HEAD → build, two alternating runs each, medians:
+**Chord's commit gate** (`test/bench/store/store.ts`), HEAD → build, two alternating runs each, medians:
 
 | Case | HEAD | build |
 | --- | --- | --- |
@@ -563,7 +563,7 @@ entry (the first build's `(document_id, kind, seq)` cost (a) 15%). (d)'s burst i
 1,000 in a fresh process 2.17 vs 2.18-2.38 µs; in the full gate, HEAD's in-memory path runs warm from the persisted
 sections before it, the build's does not share as much of their code (`StoredChange`'s variants).
 
-**Durable's conversation view benchmark** (`test/conversation-view-bench.ts`, `NYCODE_DURABLE_BENCH_STORAGE`), two runs
+**Durable's conversation view benchmark** (`test/benchmarks/harness/conversation-view-bench.ts`, `NYCODE_DURABLE_BENCH_STORAGE`), two runs
 each, `SqliteStorage` → `StoreStorage`: append one entry per commit 56.1-57.2 → 56.2-57.0 µs with one watch, 61.0-62.1
 → 62.7-63.1 µs with four (+2%); bursts of 50 884-888 → 891 µs; `nycode.live` only 62.7-63.0 → 65.1-66.6 µs (+4-6%); a
 long-lived watch over 20,000 appends 0.83-0.85 → 0.84-0.85 s CPU; heaps 21.5 → 21.7 MiB.
@@ -579,7 +579,7 @@ each; the head lookup and scans under it are at parity or faster in the micro-be
 (one invocation per call of `run`, held state folded in a `PendingOps`): start 55.5 → 55.2 µs, immediate state change
 21.3 → 21.2 µs, deferred 3.2 → 3.5 µs (the fold), in memory unchanged.
 
-**Persisted jobs** (`test/bench/jobs.ts`, 7 bursts of 500, medians): a start (resolved after its commit) 8.4 µs in
+**Persisted jobs** (`test/bench/store/jobs.ts`, 7 bursts of 500, medians): a start (resolved after its commit) 8.4 µs in
 memory, 55.5 µs persisted (two commits: the record and state created, then the reservation); a state change inside
 `run` 2.7 µs in memory, 21.3 µs persisted (one delta commit, as the gate's (c)), 3.2 µs deferred (stored with the
 outcome).
@@ -590,7 +590,7 @@ Node 24.4.1, one CPU (`taskset -c 6`), runs alternating. HEAD is `391e83fb1`, ex
 (`/home/badlogic/nycode-h8`); the build was measured in the worktree and, where the worktree itself skewed a result (below),
 in an extract of the same sources at `/home/badlogic/nycode-x8`.
 
-**Paths under every object** (`test/bench/calls.ts`, new: runs on HEAD as it is), median per operation over nine
+**Paths under every object** (`test/bench/remote/calls.ts`, new: runs on HEAD as it is), median per operation over nine
 bursts, heap allocated per operation, three alternating runs each, HEAD → build:
 
 | Case | HEAD | build |
@@ -617,7 +617,7 @@ unchanged; its round trips are one cold burst each and vary as much between HEAD
 µs, text 7.66-7.72 → 7.70-7.83 µs in the extracts; the worktree itself runs the same sources at 7.8-7.9 µs (binary),
 an effect of the tree, not the code.
 
-**Registries and writables** (`test/bench/registries.ts`, new), median over nine bursts: `writable.set` delivered
+**Registries and writables** (`test/bench/state/registries.ts`, new), median over nine bursts: `writable.set` delivered
 to one watch 0.81-0.91 µs (2.9 KB allocated: the batch and the watch's call); a set of the same value 0.008 µs, 0 B
 (one comparison: its batch work is a method of its own, so `set` allocates no closure context); one of 10 contributions
 changed while the registry is watched 0.74-0.77 µs, of 100 1.52-1.59 µs (the table built again over every entry, one
@@ -639,7 +639,7 @@ in six 3.4 µs on either variant tried: JIT).
 Node 24.4.1, one CPU (`taskset -c 6`), runs alternating. HEAD is `babe30a7e`, extracted at a path of the same length
 (`/home/badlogic/nycode-h7`); the build in the worktree (`/home/badlogic/nycode-7a`).
 
-**Paths under every object** (`test/bench/calls.ts`), median per operation over nine bursts, heap allocated per
+**Paths under every object** (`test/bench/remote/calls.ts`), median per operation over nine bursts, heap allocated per
 operation, three alternating runs each, HEAD → build:
 
 | Case | HEAD | build |
@@ -679,7 +679,7 @@ retry's operation id is made per `ref.retry()`, and an object keeps its handled 
 Node 24.4.1, one CPU (`taskset -c 6`), runs alternating. HEAD is `0c3675e64`, extracted at a path of the same length
 (`/home/badlogic/nycode-hb`); the build in the worktree (`/home/badlogic/nycode-7b`).
 
-**Paths under every object** (`test/bench/calls.ts`), median per operation over nine bursts, heap allocated per
+**Paths under every object** (`test/bench/remote/calls.ts`), median per operation over nine bursts, heap allocated per
 operation, alternating runs (the last two after the fixes below), HEAD → build:
 
 | Case | HEAD | build |
@@ -710,7 +710,7 @@ contributions set 0.77-1.05 → 0.69-0.72 µs; of 100 1.57-1.58 → 1.54-3.30 µ
 µs. The store (`store.ts`): every median within 0.3 µs. The relay (`relay.ts`, three runs): tab B alone 0.014 ms both;
 10,000 calls at once 530-723 → 491-785 ms (the spread of either side).
 
-**Reload** (`test/bench/reload.ts`, new): 20 plugins, 1,000 live objects (with params, a document, a derive and a
+**Reload** (`test/bench/node/reload.ts`, new): 20 plugins, 1,000 live objects (with params, a document, a derive and a
 method each), one plugin reloaded 20 times; medians after two warm-up reloads, two runs:
 
 | Case | reload resolves | all live again | heap after 20 reloads, above after the first |
@@ -799,7 +799,7 @@ The binary append differs unpinned (median +11%, p90 +31%) and is equal pinned: 
 section, not per-append work. To compare commit-to-frame across two copies, run both at paths of equal length, pinned
 to one CPU, alternating, with the young generation pinned:
 
-    taskset -c 22 node --min-semi-space-size=16 --max-semi-space-size=16 --conditions=source --expose-gc test/bench/links.ts
+    taskset -c 22 node --min-semi-space-size=16 --max-semi-space-size=16 --conditions=source --expose-gc test/bench/remote/links.ts
 
 Fix round 3 hot paths, `/tmp/s7b-hd-astra` → a build copy at a path of equal length, CPU 22, three alternating runs
 (`calls.ts`): local call 3.69-3.71 → 3.56-3.63 µs (6,894 → 6,660 B), watched derive commit 17.39-17.50 → 17.41-17.53
@@ -883,7 +883,7 @@ not. With text measured first the gap is 22.4-22.5 → 23.0-23.3 µs (+2-3%). V8
 
 ## Slice 7c: plugins (2026-10-30)
 
-**The plugins component** (`test/bench/plugins.ts`, new): 20 plugins, one worker facet each (a store object over a
+**The plugins component** (`test/bench/node/plugins.ts`, new): 20 plugins, one worker facet each (a store object over a
 document, a derive, a method, a helper module and a copied contract; 80.9 KiB of scripts in all), Node 24.4.1. Medians
 of seven runs; three runs pinned to CPU 8, one unpinned:
 
@@ -917,7 +917,7 @@ derive commit 10.34-10.36 → 10.43-10.49 µs (14,899 → 14,901 B), activation 
 
 ## Slice 10: HTTP and workers (2026-10-31)
 
-`test/bench/http.ts` and `test/bench/workers.ts`, Node 24.4.1, CPU 6 (the forked workers inherit the pin).
+`test/bench/node/http.ts` and `test/bench/node/workers.ts`, Node 24.4.1, CPU 6 (the forked workers inherit the pin).
 
 | Measurement | Result |
 | --- | --- |
@@ -939,7 +939,7 @@ it.
 the standard run grew from +4.5 µs to +20-21 µs (+41 µs before the Node fast path: the listener reads Node's parsed
 headers and makes a Web `Request` only when something reads `request.headers` or the body or a relay verifies; whole
 bodies are written as strings, in one write with the head). Warmed, +12-13 µs; a CPU profile of the warmed route path
-(per request, `test/bench/http.ts`'s route): the listener's request function 13.6 µs inclusive against the plain
+(per request, `test/bench/node/http.ts`'s route): the listener's request function 13.6 µs inclusive against the plain
 handler's 8.9 µs, of which writing the answer 8.3 µs (the plain handler's `writeHead` and `end`: 9.1 µs); `serve` 4.2
 µs (the root scope 2.1, the URL parse 0.9, default headers 0.6, admission and routing 1.1, the answer 0.7); the root
 scope's seal in a later microtask 0.9 µs. The baseline's extra headers cost 0.4 µs (a plain handler sending them).
@@ -960,7 +960,7 @@ to frame and encode/decode alike; reconnect of 1 / 100 references 0.94-1.15 / 80
 
 ## Slice 12: the plugin model (2026-11-01)
 
-**The build's checks** (`test/bench/plugins.ts`, the 7c set: 20 plugins, one worker facet each, a copied contract
+**The build's checks** (`test/bench/node/plugins.ts`, the 7c set: 20 plugins, one worker facet each, a copied contract
 by relative path), Node 24.4.1, CPU 8, medians of seven runs, three alternating runs. HEAD `ebce9debd` (its bench
 importing the contract by plugin name, which HEAD resolves) → this build: cold build of the 20 facets 257.6-257.8 →
 257.2-258.8 ms, rebuild of one facet 13.2-13.5 → 13.3-13.9 ms. With the app's API set and the kinds named (every
@@ -975,7 +975,7 @@ machine).
 
 ## Live queries (2026-11-03)
 
-`test/bench/live-query.ts`, Node 24.4.1, CPU 10, a SQLite `:memory:` store, medians and p95 of seven bursts of 2,000
+`test/bench/store/live-query.ts`, Node 24.4.1, CPU 10, a SQLite `:memory:` store, medians and p95 of seven bursts of 2,000
 commits, three runs (equal to 0.5 µs). Each commit appends one row of a chat table (an int key, a short author, an
 80-character text, a number) through a method call; the live query is the newest 100 rows, so every commit shifts the
 window by one row.
@@ -997,7 +997,7 @@ its time in the query.
 
 ## Slice 9: telemetry (2026-11-04)
 
-`test/bench/telemetry.ts`, Node 24.4.1, CPU 10, medians of nine bursts after a warm-up, three runs each; heap
+`test/bench/remote/telemetry.ts`, Node 24.4.1, CPU 10, medians of nine bursts after a warm-up, three runs each; heap
 allocated per operation includes what the collections during a burst freed. "Before" is the same script (`--noop`,
 its imports pointed at a checkout of the commit before slice 9) run alternately with this one.
 
@@ -1037,7 +1037,7 @@ that, keyed documents or a bounded window (design §12) keep commits O(change).
 
 ## Events (2026-11-11)
 
-`test/bench/events.ts` (decision "Events: fire-and-forget members"), Node 24.4.1, CPU 32, medians of seven bursts of
+`test/bench/remote/events.ts` (decision "Events: fire-and-forget members"), Node 24.4.1, CPU 32, medians of seven bursts of
 2,000 steps after a warm-up, two runs (equal within 0.5 µs). A step is one emit of a paddle sample (`{ peer, t, y }`) on
 the server, its event flush, and every holder's listener called; each holder is a client host over its own memory
 link (binary codec). The time includes the turn the step waits for (`setImmediate`: about 2 µs, the 0-holder row) and
@@ -1059,7 +1059,7 @@ mapped value, encoded once for its ten holds; the current version had no holder 
 parses nothing. Per holder about 5.6 µs: one `event` envelope written per link, its decode, the parse of the value at
 the consumer, the listener, and one event ack back (each emit is its own turn here, so every message is acknowledged
 alone; emits in one turn share one message and one ack). No walk, copy or validation per emit (the cost guards in
-`test/remote/provider.test.ts`, "events at the provider"). With the NOOP adapter an emit's metrics are one empty call
+`test/remote/provider/provider.test.ts`, "events at the provider"). With the NOOP adapter an emit's metrics are one empty call
 each: the same bench with the provider host on the NOOP adapter (no telemetry) after the review fixes, three runs:
 
 | Holders, NOOP adapter | Per emit, delivered |
@@ -1073,7 +1073,7 @@ adapter recording its counters. The 10-holder rows run last, after every earlier
 collections of that heap (the in-memory row 61.6-64.2 µs in the same runs); their heap columns are collection noise and
 not reported.
 
-**Contracts without events** (review fix, 2026-11-11): `test/bench/state-binding.ts`, a contract with one state member
+**Contracts without events** (review fix, 2026-11-11): `test/bench/state/state-binding.ts`, a contract with one state member
 and no event members, bursts of 5,000 steps after a warm-up, medians of seven bursts, over untrusted memory links,
 run with `--max-semi-space-size=256` (so no young collection falls in a burst), three runs each, measured at the commit before events (`8a88d13ba`, a temporary worktree
 with the same bench file) and after the review fixes:
@@ -1087,12 +1087,12 @@ with the same bench file) and after the review fixes:
 Time is unchanged. What remains is about 25 B per same-host binding and about 100-130 B per bind over a link (85 B
 with trusted links): the fields events and call windows added to objects every binding makes anyway (a reference's
 event record slot, a hold's taps slot, a remote binding's event nodes slot, per-message fields of the link's sides),
-not attributed further. Nothing event-specific is allocated: no event record, node, tap or names list per binding (`test/host/events.test.ts`, "a contract without event members costs no event bookkeeping per
+not attributed further. Nothing event-specific is allocated: no event record, node, tap or names list per binding (`test/host/members/events.test.ts`, "a contract without event members costs no event bookkeeping per
 binding, here or over a link").
 
 ## Shared holds (2026-11-13)
 
-`test/bench/shared-holds.ts` (decision "References share one wire hold"), Node 24.4.1, CPU 32, medians of seven bursts
+`test/bench/remote/shared-holds.ts` (decision "References share one wire hold"), Node 24.4.1, CPU 32, medians of seven bursts
 of 2,000 steps after a warm-up, a server and a client host over a memory link (binary codec), two runs each, measured
 on the build and on the commit before it (`275dde410`, a temporary worktree with the same bench file). Time and heap
 per step include everything both hosts do (the getter's wait, the hold's `bound` and its `ack`). Heap is the observed
@@ -1112,12 +1112,12 @@ reference object and member records). A commit to ten references is one hold ent
 message instead of ten (one message either way: a commit touching several holds on one link travels as one). A first reference pays the sharing key and its table entry: about 5 µs more (the key, its parts escaped and
 joined, measured at about 1.2 µs per key in the profile; the rest in the binding path, not attributed further). The
 release of a non-final reference makes no `released` error unless it has calls to cancel (an error with its stack is
-the largest single cost of a release). `test/bench/state-binding.ts`'s "over a link: get and release" keeps one
+the largest single cost of a release). `test/bench/state/state-binding.ts`'s "over a link: get and release" keeps one
 reference alive, so it now measures a join.
 
 ## Slice 14: named queries, the skip test and the probe, lists (2026-11-15)
 
-`test/bench/slice-14.ts`, Node 24.4.1 on the development server (slayer), a SQLite `:memory:` store, `slice-14.md`
+`test/bench/store/person-screens.ts`, Node 24.4.1 on the development server (slayer), a SQLite `:memory:` store, `slice-14.md`
 §9's data (10,000 session rows: a club of 3,000 in ten teams of 300 and one of 20, a family of 3,000, 4,000 archived
 elsewhere) and its mix of open reads: 10 family members, 10 club members in two teams each, a guest with 2 shares, a
 member of the team of 20, 20 workers (194 reads: 152 lists with their first page loaded, 21 team counts, 20 workers'

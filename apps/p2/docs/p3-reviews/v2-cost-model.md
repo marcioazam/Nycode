@@ -1,7 +1,7 @@
 # Chord v2: the cost model of the state path (before / after)
 
 Sources: Fable's and Astra's measurements on committed HEAD `c990f587f` (500 KB chat-like value, one small change,
-Node 24 on slayer), Durable's store and view (`packages/durable/src/session/transaction.ts`, `harness/view.ts`) and
+Node 24 on slayer), Durable's store and view (`packages/durable/src/session/transaction.ts`, `harness/conversation-view/view.ts`) and
 Chord Delta (`packages/chord/src/delta/README.md`). "After" is the target; nothing here is built yet.
 
 **Goal:** as little compute and memory as possible while staying correct. Delta was built for exactly this:
@@ -92,7 +92,7 @@ self.derive("public", [notes], ([n]) => ({ list: n.list.map((x) => redacted.get(
 ```
 
 Large combined views (several documents plus entries, as Durable's `ConversationView`) are maintained by re-pathing the
-sources' ops (`harness/view.ts:220-244`), never by recomputing; ops are never interpreted by application code.
+sources' ops (`harness/conversation-view/view.ts:220-244`), never by recomputing; ops are never interpreted by application code.
 
 ## 6. Encoding and sending
 

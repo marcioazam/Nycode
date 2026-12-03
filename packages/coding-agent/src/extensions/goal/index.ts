@@ -52,7 +52,7 @@ import {
 } from "../_shared/goal/goal-ui.ts";
 import { canForceTool, completeText, completeToolCall, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { errorMessage } from "../_shared/util/values.ts";
-import { stopHookBlockCap } from "../hooks/index.ts";
+import { stopHookBlockCap } from "../claude-hooks/index.ts";
 import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.ts";
 import { evaluationSignal, sleep, TruncatedVerdict } from "./evaluator-retry.ts";
 import { interviewGoal } from "./guided.ts";

@@ -19,8 +19,14 @@ import type { RgbColor } from "./terminal-colors.ts";
 type Vector = [number, number, number];
 type Matrix = [Vector, Vector, Vector];
 
-const multiply = (m: Matrix, [x, y, z]: Vector): Vector =>
-	m.map((row) => row[0] * x + row[1] * y + row[2] * z) as Vector;
+const dot = (row: Vector, [x, y, z]: Vector): number => row[0] * x + row[1] * y + row[2] * z;
+const mapVector = ([x, y, z]: Vector, f: (value: number) => number): Vector => [f(x), f(y), f(z)];
+const zipVector = (u: Vector, v: Vector, f: (first: number, second: number) => number): Vector => [
+	f(u[0], v[0]),
+	f(u[1], v[1]),
+	f(u[2], v[2]),
+];
+const multiply = (m: Matrix, v: Vector): Vector => [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
 
 // ============================================================================
 // OKHSL <-> sRGB
@@ -50,7 +56,8 @@ const LMS_TO_LINEAR_SRGB: Matrix = [
  * Per sRGB channel (red, green, blue): the (a, b) half-plane where that channel clips
  * first, and the polynomial approximating the maximum saturation there.
  */
-const SATURATION_FIT: [[number, number], number[]][] = [
+type SaturationFit = [[number, number], [number, number, number, number, number]];
+const SATURATION_FIT: [SaturationFit, SaturationFit, SaturationFit] = [
 	[
 		[-1.8817031, -0.80936501],
 		[1.19086277, 1.76576728, 0.59662641, 0.75515197, 0.56771245],
@@ -82,43 +89,64 @@ const srgbToLinear = (value: number): number => (value <= 0.04045 ? value / 12.9
 
 /** Oklab [L, a, b] to linear sRGB [r, g, b] (0-1, may leave the gamut). */
 export function oklabToLinearSrgb(lab: Vector): Vector {
-	return multiply(LMS_TO_LINEAR_SRGB, multiply(LAB_TO_LMS, lab).map((value) => value ** 3) as Vector);
+	return multiply(
+		LMS_TO_LINEAR_SRGB,
+		mapVector(multiply(LAB_TO_LMS, lab), (value) => value ** 3),
+	);
 }
 
 /** Linear sRGB [r, g, b] (0-1) to Oklab [L, a, b]. */
 function linearSrgbToOklab(rgb: Vector): Vector {
-	return multiply(LMS_TO_LAB, multiply(LINEAR_SRGB_TO_LMS, rgb).map(Math.cbrt) as Vector);
+	return multiply(LMS_TO_LAB, mapVector(multiply(LINEAR_SRGB_TO_LMS, rgb), Math.cbrt));
 }
 
 /** sRGB channels (0-255) to Oklab [L, a, b]. */
 export function rgbToOklab({ r, g, b }: RgbColor): Vector {
-	return linearSrgbToOklab([r / 255, g / 255, b / 255].map(srgbToLinear) as Vector);
+	return linearSrgbToOklab(mapVector([r / 255, g / 255, b / 255], srgbToLinear));
 }
 
 /** Linear sRGB [r, g, b] to sRGB channels (0-255, rounded), clipping out-of-gamut channels. */
 export function linearSrgbToRgb(linear: Vector): RgbColor {
-	const [r, g, b] = linear.map((value) => Math.round(Math.min(1, Math.max(0, linearToSrgb(value))) * 255));
+	const [r, g, b] = mapVector(linear, (value) => Math.round(Math.min(1, Math.max(0, linearToSrgb(value))) * 255));
 	return { r, g, b };
 }
 
 /** Rate of change of each cube-root LMS component along a chroma direction (a, b). */
 function lmsSlopes(a: number, b: number): Vector {
-	return [LAB_TO_LMS[0], LAB_TO_LMS[1], LAB_TO_LMS[2]].map((row) => row[1] * a + row[2] * b) as Vector;
+	const slope = (row: Vector): number => row[1] * a + row[2] * b;
+	return [slope(LAB_TO_LMS[0]), slope(LAB_TO_LMS[1]), slope(LAB_TO_LMS[2])];
+}
+
+/** The sRGB channel (red 0, green 1, blue 2) that clips first for hue (a, b). */
+function clippingChannel(a: number, b: number): 0 | 1 | 2 {
+	for (const channel of [0, 1] as const) {
+		const [x, y] = SATURATION_FIT[channel][0];
+		if (x * a + y * b > 1) return channel;
+	}
+	return 2;
 }
 
 /** Largest saturation (C/L) inside sRGB for hue (a, b): polynomial fit plus one Halley step. */
 function maxSaturation(a: number, b: number): number {
-	const channel = SATURATION_FIT.findIndex(([[x, y]], index) => index === 2 || x * a + y * b > 1);
+	const channel = clippingChannel(a, b);
 	const [k0, k1, k2, k3, k4] = SATURATION_FIT[channel][1];
 	const weights = LMS_TO_LINEAR_SRGB[channel];
 	const saturation = k0 + k1 * a + k2 * b + k3 * a * a + k4 * a * b;
 
 	const slopes = lmsSlopes(a, b);
-	const base = slopes.map((k) => 1 + saturation * k);
-	const dot = (values: number[]) => values.reduce((sum, value, index) => sum + weights[index] * value, 0);
-	const f = dot(base.map((value) => value ** 3));
-	const f1 = dot(base.map((value, index) => 3 * slopes[index] * value ** 2));
-	const f2 = dot(base.map((value, index) => 6 * slopes[index] ** 2 * value));
+	const base = mapVector(slopes, (k) => 1 + saturation * k);
+	const f = dot(
+		weights,
+		mapVector(base, (value) => value ** 3),
+	);
+	const f1 = dot(
+		weights,
+		zipVector(base, slopes, (value, k) => 3 * k * value ** 2),
+	);
+	const f2 = dot(
+		weights,
+		zipVector(base, slopes, (value, k) => 6 * k ** 2 * value),
+	);
 	return saturation - (f * f1) / (f1 * f1 - 0.5 * f * f2);
 }
 
@@ -135,11 +163,10 @@ function maxChroma(a: number, b: number, lightness: number, [cuspL, cuspC]: [num
 	// Upper half: triangle edge, then one Halley step against each channel reaching 1.
 	const t = (cuspC * (lightness - 1)) / (cuspL - 1);
 	const slopes = lmsSlopes(a, b);
-	const lms = slopes.map((k) => lightness + t * k);
-	const cubes = lms.map((value) => value ** 3);
-	const first = lms.map((value, index) => 3 * slopes[index] * value ** 2);
-	const second = lms.map((value, index) => 6 * slopes[index] ** 2 * value);
-	const dot = (row: Vector, values: number[]) => row[0] * values[0] + row[1] * values[1] + row[2] * values[2];
+	const lms = mapVector(slopes, (k) => lightness + t * k);
+	const cubes = mapVector(lms, (value) => value ** 3);
+	const first = zipVector(lms, slopes, (value, k) => 3 * k * value ** 2);
+	const second = zipVector(lms, slopes, (value, k) => 6 * k ** 2 * value);
 	const steps = LMS_TO_LINEAR_SRGB.map((row) => {
 		const f = dot(row, cubes) - 1;
 		const f1 = dot(row, first);

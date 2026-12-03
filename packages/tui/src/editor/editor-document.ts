@@ -76,9 +76,10 @@ export class EditorDocument {
 	/**
 	 * Add a prompt to history for up/down arrow navigation.
 	 * A prompt already in history moves to the most recent position instead of being added twice.
+	 * Stored normalized: entries replayed from a session file reach render like any other text.
 	 */
 	addToHistory(text: string): void {
-		const trimmed = text.trim();
+		const trimmed = normalizeText(text).trim();
 		if (!trimmed) return;
 		// Callers re-add prompts when re-rendering a session (tree navigation, fork, resume).
 		const existing = this.history.indexOf(trimmed);

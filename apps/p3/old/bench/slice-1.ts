@@ -310,7 +310,7 @@ const PARTS: readonly (readonly [string, RegExp])[] = [
 	["SQLite: the statements", /^ (all|get|run|prepare|iterate|exec)$|^node:sqlite/],
 	["the store: reads, row decoding, skip test", /\/chord\/src\/(sqlite|store)\//],
 	["the plugin's mapping of rows", /@nycode\/p3-sessions\//],
-	["the list: pages, bookmarks, readers", /\/host\/(list|tiling|named-query|query-reader|read-declarations)\.ts/],
+	["the list: pages, bookmarks, readers", /\/host\/queries\/(list|tiling|named-query|query-reader|read-declarations)\.ts/],
 	["objects: activation, references, admission", /\/chord\/src\/(host|registries|documents|state|context)\//],
 	[
 		"the link: encoding, decoding, Delta, replicas",

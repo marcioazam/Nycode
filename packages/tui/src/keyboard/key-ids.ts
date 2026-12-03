@@ -1,5 +1,7 @@
 /** Type-safe key identifiers and the `Key` helper for building them with autocomplete. */
 
+import type { SymbolKey } from "./protocol/key-codes.ts";
+
 type Letter =
 	| "a"
 	| "b"
@@ -29,39 +31,6 @@ type Letter =
 	| "z";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
-
-type SymbolKey =
-	| "`"
-	| "-"
-	| "="
-	| "["
-	| "]"
-	| "\\"
-	| ";"
-	| "'"
-	| ","
-	| "."
-	| "/"
-	| "!"
-	| "@"
-	| "#"
-	| "$"
-	| "%"
-	| "^"
-	| "&"
-	| "*"
-	| "("
-	| ")"
-	| "_"
-	| "+"
-	| "|"
-	| "~"
-	| "{"
-	| "}"
-	| ":"
-	| "<"
-	| ">"
-	| "?";
 
 type SpecialKey =
 	| "escape"

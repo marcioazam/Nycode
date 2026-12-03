@@ -39,7 +39,7 @@ SKIP_PATH_PREFIXES = (
     "scripts/ci/lint/residuo/",
     "packages/coding-agent/src/migrations/from-pi",
     "packages/coding-agent/test/harness/migrations/from-pi",
-    "packages/coding-agent/test/harness/hooks/fixtures/",  # payloads captured from a real session
+    "packages/coding-agent/test/extensions/claude-hooks/fixtures/",  # payloads captured from a real session
 )
 
 files = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")

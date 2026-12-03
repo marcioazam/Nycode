@@ -4,16 +4,16 @@
 
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { Key } from "../../src/keyboard/key-ids.ts";
+import { matchesKey } from "../../src/keyboard/key-matching.ts";
+import { parseKey } from "../../src/keyboard/key-parsing.ts";
 import {
 	decodeKittyPrintable,
 	decodePrintableKey,
 	isKeyRelease,
 	isKeyRepeat,
-	Key,
-	matchesKey,
-	parseKey,
 	setKittyProtocolActive,
-} from "../../src/keyboard/keys.ts";
+} from "../../src/keyboard/protocol/kitty-protocol.ts";
 
 function withEnv(name: string, value: string | undefined, fn: () => void): void {
 	const previous = process.env[name];
@@ -681,6 +681,12 @@ describe("parseKey", () => {
 
 		it("should parse double bracket pageUp", () => {
 			assert.strictEqual(parseKey("\x1b[[5~"), "pageUp");
+		});
+
+		it("does not resolve Object.prototype members as legacy sequences", () => {
+			for (const data of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+				assert.strictEqual(parseKey(data), undefined, data);
+			}
 		});
 	});
 });

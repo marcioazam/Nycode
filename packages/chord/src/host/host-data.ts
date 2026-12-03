@@ -241,7 +241,7 @@ async function coordinated<T>(
 			object.documents
 				.hostSlots(kind)
 				.filter((slot) => slot.holds(key))
-				.map((slot) => ({ slot, changed: { kind: "unchanged" } as ChangedDocument })),
+				.map((slot): SlotRead => ({ slot, changed: { kind: "unchanged" } })),
 		);
 		// Every read over a table with a host column of the kind, joined and `exists` tables included (slice 14 §5).
 		const queries: QueryRead[] = site.store.reads.onHostKind(kind).map((read) => ({ read, run: undefined }));

@@ -128,7 +128,7 @@ function parseAgents(message: string, home: string): SheetModel | undefined {
 	return { title: "Agentes", right: n === 1 ? "1 disponível" : `${n} disponíveis`, lines: rows, footer: footer(rows) };
 }
 
-// hooks/config.ts:351 formatHooksSummary
+// claude-hooks/config.ts:351 formatHooksSummary
 function parseHooks(lines: string[]): SheetModel | undefined {
 	const rows: Line[] = [];
 	let n = 0;

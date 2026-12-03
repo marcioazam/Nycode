@@ -1,13 +1,14 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { visibleWidth } from "../../../src/ansi-text/ansi-text.ts";
-import type { Component, TUI } from "../../../src/tui/tui.ts";
+import type { Component } from "../../../src/tui/component.ts";
+import type { TUI } from "../../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 
 class StaticOverlay implements Component {
 	private lines: string[];
-	requestedWidth?: number;
+	requestedWidth: number | undefined;
 
 	constructor(lines: string[], requestedWidth?: number) {
 		this.lines = lines;

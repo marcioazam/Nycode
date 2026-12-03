@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { CancellableLoader } from "../../src/components/cancellable-loader.ts";
 import { Loader } from "../../src/components/loader.ts";
 import type { TUI } from "../../src/tui/tui.ts";
 
@@ -90,5 +91,24 @@ describe("Loader", () => {
 		advance(500);
 		assert.strictEqual(count, 0);
 		assert.strictEqual(frameOf(loader), "●");
+	});
+});
+
+describe("CancellableLoader", () => {
+	it("calls onAbort once even when Escape is pressed again after the abort", () => {
+		const ui = { requestRender: () => {} } as unknown as TUI;
+		const loader = new CancellableLoader(
+			ui,
+			(s) => s,
+			(s) => s,
+			"msg",
+		);
+		let aborts = 0;
+		loader.onAbort = () => aborts++;
+		loader.handleInput("\x1b");
+		loader.handleInput("\x1b");
+		loader.dispose();
+		assert.strictEqual(aborts, 1);
+		assert.strictEqual(loader.signal.aborted, true);
 	});
 });
