@@ -333,13 +333,24 @@ Guarda nova do harness vista nesta rodada: com a trava de modelos ligada, o `bas
 ambiente (`env -i`). O ambiente limpo dos testes passou para `~/.local/state/nycode-epic/bin/clean-env.sh`, que tira
 tudo menos `PATH` e a trava; o contrato de lane e o brief de scripts e bench foram atualizados.
 
-Pendente da integração (fica para depois do checkpoint 5):
+## Drenagem 6 (2026-12-02, 22:25 em diante)
 
-- 72 arquivos de teste do `coding-agent` ainda fora do espelho (66 na raiz de `test/`, 5 em `test/harness/`,
-  `test/extensions/ui-handoff.test.ts`): destinos propostos em `05c` e `05e`. Quando `web-fetch-guards.test.ts` sair
-  da raiz, `scripts/check-leaks.sh:20` muda junto (regex, à mão).
-- `scripts/harness/ui-gates/*` (`nycode-ui-final-gate.sh`, `lib.sh`, `terminal-sota/gate.sh`, `README.md`) ainda
-  nomeiam `test/harness` e arquivos de teste renomeados: fora do `pre-commit` e do CI; corrigir arquivo a arquivo.
+As 5 lanes relançadas depois do checkpoint 5 (L14A, L14B, F2-A, F2-D, F2-G, Sonnet) morreram em 7 a 11 turnos com
+`429 rate_limit_error` da conta das lanes (espera pedida de cerca de 15 900 s; volta por volta das 02:50). Deixaram só
+relatórios vazios (`06c-ai-f2-{a,d,g}.md`) e duas linhas de diário em `14a` e `14b`. Sem lane viva, o orquestrador fez
+a integração:
+
+- **L05F** (`05f-coding-agent-test-layout-remaining.md`, mapa `layout-maps/L05F-remaining.tsv`): os 72 testes do
+  `coding-agent` que estavam fora do espelho, mais 4 que abriram espaço. `test/harness/` não existe mais; a raiz de
+  `test/` não tem arquivo de código. Prova: suíte inteira do pacote igual à de antes (`Test Files 935 passed | 5
+  skipped (940)`, `Tests 9353 passed | 56 skipped (9409)`; `node --test` 129/129); `tsc` do repositório e da config
+  dos exemplos 0; `audit-anchored-literals.py` `0 MOVED`. Um literal de template corrigido à mão
+  (`scripts/generate-schemas.test.ts:43`); o `include` de `examples/tsconfig.json` nomeava o teste do exemplo
+  `subagent` pelo caminho velho e o tirava do `tsc` em silêncio (mesmo defeito da drenagem 4).
+- Consumidores: `tsconfig.json`, `.leak-allow`, `scripts/check-leaks.sh:20`, `scripts/harness/ui-gates/*`, seção 5 de
+  `.nycode/skills/add-llm-provider.md` e de `packages/ai/README.md` (ripples 7 e 8 da L06B).
+
+Pendente da integração:
 - `tui`: R2 (`src/index.ts`), ripples da T1, 37 linhas da T3, 8 da T5, R4 e R6 da T2, remoção das reexportações
   `// epic-integration:`, linhas de CHANGELOG das lanes.
 - `ai`: seção 5 de `.nycode/skills/add-llm-provider.md` e de `packages/ai/README.md`; destino dos dois arquivos que

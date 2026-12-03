@@ -17,7 +17,7 @@ FAIL=0
 # shellcheck source=scripts/harness/ui-gates/lib.sh
 . "$HERE/lib.sh"
 unset NYCODE_SUBAGENT NYCODE_SUBAGENT_DEPTH
-H=test/harness/extensions
+H=test/extensions
 
 r=$(vcov ui $H/ui)
 chk "1 ui (U1+U2) + cobertura>=80" "${r%%|*}" "${r#*|}"

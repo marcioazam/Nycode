@@ -116,14 +116,14 @@ packages/coding-agent/src/config.ts:github\.com/marcioazam/nycode/releases/lates
 packages/coding-agent/src/management-http/version-check.ts:github\.com/(repos/)?marcioazam/nycode/releases
 packages/coding-agent/src/self-update/changelog.ts:GITHUB_REPO = "marcioazam/nycode"
 packages/coding-agent/test/self-update/changelog.test.ts:github\.com/marcioazam/nycode/(blob|tree|pull|issues)/
-packages/coding-agent/test/config-schemas.test.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
+packages/coding-agent/test/scripts/generate-schemas.test.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
 packages/coding-agent/test/core/resources/resource-loader/context-dedupe-and-deadline.test.ts:"/home/u/\.nycode/agent/AGENTS\.md"
 packages/coding-agent/test/core/bug-report/crash-log.test.ts:/home/fedora/\.(nycode|local)/
 packages/coding-agent/test/extensions/claude-skills/skill-tool-and-nested.test.ts:"/home/u[/"]
 packages/coding-agent/test/core/audit-regressions/cli-bridge.test.ts:"/home/u[/"]
 packages/coding-agent/test/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
 packages/coding-agent/test/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
-packages/coding-agent/test/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/nycode/releases
+packages/coding-agent/test/entry-points/package-manager-cli/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/nycode/releases
 packages/coding-agent/test/fs/paths.test.ts:"/home/me[2/"]
 packages/coding-agent/test/core/agent-session/sdk/models/client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
 packages/coding-agent/test/management-http/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/nycode
@@ -164,3 +164,5 @@ packages/coding-agent/test/extensions/completion-gate/index.test.ts:"/home/u/(re
 packages/coding-agent/test/extensions/diagnostics/doctor.test.ts:"/home/uu?[/"]
 packages/coding-agent/test/extensions/memory/scanner-standing.test.ts:"/home/u/\.(nycode|claude)/
 packages/tui/test/image/image-fallback-and-hyperlink.test.ts:file:///home/user/README\.md
+# Epic checkpoint 6 (L05F test moves): the line was at the base commit under test/harness/commands/; public handle in the release URL.
+packages/coding-agent/test/entry-points/package-manager-cli/update-binary.test.ts:github\.com/marcioazam/nycode/releases/latest

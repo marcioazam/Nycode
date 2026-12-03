@@ -17,7 +17,7 @@ TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' 'atualizador/scripts/tests/test_core\.py$' '(^|/)\.git/' '(^|/)node_modules/' \
   'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/core/bug-report/bug-report\.test\.ts$' \
-  'packages/ai/test/telemetry/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
+  'packages/ai/test/telemetry/sanitize-error\.test\.ts$' 'packages/coding-agent/test/extensions/web/web-fetch-guards\.test\.ts$' \
   'packages/ai/test/api/nycode/http-sse-fault-injection\.test\.ts$' \
   'packages/coding-agent/test/extensions/diagnostics/observability/otlp-export\.test\.ts$' >"$TH_EXCL"
 

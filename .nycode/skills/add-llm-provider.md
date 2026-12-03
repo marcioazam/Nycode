@@ -40,10 +40,12 @@ Most providers reuse an existing API such as `openai-completions`; skip this ste
 
 ## 5. Tests (`packages/ai/test/`)
 
-- Always add the provider to `stream.test.ts` with at least one representative model, even if it reuses an existing API impl such as `openai-completions`.
-- Add the provider to the broader matrix where applicable: `tokens.test.ts`, `abort.test.ts`, `empty.test.ts`, `context-overflow.test.ts`, `unicode-surrogate.test.ts`, `tool-call-without-result.test.ts`, `image-tool-result.test.ts`, `total-tokens.test.ts`, `cross-provider-handoff.test.ts`.
-- For `cross-provider-handoff.test.ts`, add at least one provider/model pair. If the provider exposes multiple model families (e.g. GPT and Claude), add at least one pair per family.
-- For non-standard auth, create a utility (e.g. `bedrock-utils.ts`) with credential detection.
+Placement rule: the test of `src/<path>/<file>.ts` lives in `test/<path>/`, in a subdirectory named for the behaviour when that directory would pass 7 code files. A provider's own tests go in `test/providers/<provider id>/`; the cross-provider matrix lives in `test/provider-conformance/`.
+
+- Always add the provider to `test/provider-conformance/stream-lifecycle/stream.test.ts` with at least one representative model, even if it reuses an existing API impl such as `openai-completions`.
+- Add the provider to the broader matrix where applicable, all under `test/provider-conformance/`: `stream-lifecycle/{abort,empty}.test.ts`, `usage-and-limits/{tokens,total-tokens,context-overflow}.test.ts`, `message-replay/{unicode-surrogate,tool-call-without-result,image-tool-result,cross-provider-handoff}.test.ts`.
+- For `message-replay/cross-provider-handoff.test.ts`, add at least one provider/model pair. If the provider exposes multiple model families (e.g. GPT and Claude), add at least one pair per family.
+- For non-standard auth, add a credential-detection module to `test/live-credentials/` (e.g. `bedrock.ts`) and import it from the live tests.
 
 ## 6. Coding Agent (`packages/coding-agent/`)
 

@@ -134,3 +134,9 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 - 2026-12-02: stats.py lido por inteiro; BCa provado contra implementação independente (4 casos iguais, aceleração
   de [0,0,1] = 0,068041 à mão). U14A-001 e U14A-003 corrigidos com vermelho/verde. gate.py lido por inteiro; suspeitas
   S04-S09 abertas. Próximo: evidence.py e runners.py (classificação de erro para S08/S09), depois fechar S04-S09.
+- 2026-12-02 (retomada, HEAD 65618908a, `git status --porcelain -- bench` vazio): estado refeito do disco; U14A-001 e
+  U14A-003 já commitados. Lidos por inteiro nesta retomada: stats.py, gate.py, evidence.py, runners.py, run.py,
+  cli/__init__.py, tests/test_stats.py. Próximo: report.py, events, stage, ledger, arms, demais testes; depois S04-S09.
+- 2026-12-02 (retomada): lidos também report.py, events/parse.py, stage, ledger, cli/__main__.py, os 5 scripts de arms,
+  os 3 .toml, conftest.py, helpers.py, test_cli.py, test_rounds.py, test_runners.py, tests/gate/*, tests/parity/*.
+  Falta ler: tests/arms/*, tests/api/*, tests/runners/*. Depois: S04-S09 e as suspeitas novas (S10+).

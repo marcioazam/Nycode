@@ -26,14 +26,14 @@ nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 
 | Antigo | Novo / motivo |
 | --- | --- |
-| 1 ui + cobertura | `vitest --coverage` nos testes de `test/harness/extensions/ui`, cobertura de linhas ≥ 80 em cada arquivo de `src/extensions/ui/` (1b: o mesmo para `transcript-rendering`) |
+| 1 ui + cobertura | `vitest --coverage` nos testes de `test/extensions/ui`, cobertura de linhas ≥ 80 em cada arquivo de `src/extensions/ui/` (1b: o mesmo para `transcript-rendering`) |
 | 2 patches da tarefa | rewind-tree, todo-collapse e notify-focus são extensões do core: testes de `git-checkpoint`, `todo`, `notify` (a extensão única de avisos, som e notificação) com cobertura ≥ 80 nos arquivos de cada extensão |
-| 3 nycode, todos os testes | `vitest --run test/harness` (pacote coding-agent inteiro de harness) |
+| 3 nycode, todos os testes | `vitest --run test/extensions` (os testes das extensões do pacote; `test/harness` foi dissolvido na árvore espelho em 2026-12) |
 | 4 hud | removido: claude-hud é dependência externa do dono; os testes dele migram na F8 (R13/R14) |
 | 5 syntax-check, nycode-docs | os dois testes vitest (`syntax-check`, `docs-pointer`) com cobertura ≥ 80; o som agora é testado com `notify` (2) |
 | 6 hooks, dispatch | removido: testes python migram na F8 (R10) e rodam no pytest do `run-static.sh` |
 | 7 `bash -n` do wrapper | removido: `bin/nycode` foi absorvido pelo core (K01); o 13 roda o binário |
-| 8 structure.py | `scripts/ci/lint/structure_changed.py` sobre `src/extensions`, `test/harness`, `resources`, `scripts/harness` |
+| 8 structure.py | `scripts/ci/lint/structure_changed.py` sobre `src/extensions`, `test/extensions`, `resources`, `test/resources`, `scripts/harness` |
 | 9 check-instructions | removido: migra na F8 (R15) |
 | 10–12 pilha de patches | removidos: o código agora é fonte (F5/F6); a prova é o próprio git |
 | 13 `nycode -p` sem aviso | binário do repo com HOME e agent dir isolados, offline: `--mode rpc` + `get_commands` responde com sucesso e stderr vazio (sem modelo) |

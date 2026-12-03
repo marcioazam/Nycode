@@ -224,7 +224,7 @@
 		"./extensions/**/*",
 		"../../*/src/**/*.d.ts",
 		"../test/suite/regressions/extensions/runtime-events/8261-subagent-project-trust.test.ts",
-		"../test/subagent-extension.test.ts"
+		"../test/examples/extensions/agent-workflows/subagent.test.ts"
 	],
 	"exclude": [
 		"**/node_modules/**",

@@ -101,3 +101,7 @@ Nenhuma (a lane nao move nem renomeia arquivos de bench/; ver `Propostas de movi
 - 2026-12-02 00:20: li inteiros bench/power/{midrange,sim}.py, bench/metrics/{classify,trace,summary}.py e README,
   bench/contract/{check,contract_rules,fake_api,speed}.py e README. Registrei as suspeitas U14B-002..012 (a maioria
   provada por script em /tmp, falta o teste vermelho). Proximo: ler bench/audit e bench/faults, depois TDD.
+- 2026-12-02 22:25 (segunda execução, retomada): estado reconstruído do disco: HEAD `65618908a`,
+  `git status --porcelain -- bench` vazio, a execução anterior não mudou código. As 12 suspeitas acima são pistas;
+  o inventário volta a "não" até eu ler cada arquivo inteiro. Próximo: baseline dos 5 diretórios, leitura integral
+  (power, metrics, contract, audit, faults e todos os testes), depois TDD de cada suspeita.
