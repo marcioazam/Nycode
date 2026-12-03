@@ -72,7 +72,7 @@ export function flaky(fails: (attempt: number) => boolean, gate?: Promise<void>)
 	return { times, factory };
 }
 
-/** Every object attempted in this file, weakly: the objects of the cycles among them. */
+/** Every object attempted in the importing test file, weakly: the objects of the cycles among them. */
 export const attempted = instancesOf(ChordObject, "attempt");
 
 /** On the server: its activation holds `Far` on the session's worker. */

@@ -105,3 +105,48 @@ A desestruturação de coluna 0 `const { add, fail, wait } = EDITOR.methods …`
 | `events.test.ts` | 310 | eventos no provedor |
 
 Prova: 68 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
+
+### CH11 `test/host/admission/admission.test.ts` (1416 linhas) -> `admission/`
+
+O original tinha efeito de módulo: `ChordObject.prototype.attempt` trocado por uma versão que anota o rótulo em
+`started`. Ele vai para o módulo de apoio, que toda parte importa; o vitest dá a cada arquivo de teste sua instância
+do módulo, então cada parte tem seu `started`. A única asserção sobre `started` (linha 651 do original) filtra
+`test.share(kept)`, que só o próprio teste cria (`rg kept`: linhas 601-651): a divisão não muda o que ela vê. O método
+original guardado (`attempt`) fica local ao apoio, sem `export`.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `admission-test-support.ts` | 308 | contratos, facets, observadores, o patch de `attempt` |
+| `decisions.test.ts` | 244 | negar e depois permitir, tabela de watch, o que uma negação remove |
+| `lifecycle.test.ts` | 279 | objeto admitido falho, pedidos de uma admissão, presença, linger, `parked_long`, retry |
+| `declarations-and-links.test.ts` | 263 | erros de declaração, admissão pelo link |
+| `reload.test.ts` | 286 | reload da fonte de uma admissão e do tipo admitido |
+| `queries-and-commits.test.ts` | 149 | admissão lendo consulta nomeada, commit em voo no corte |
+
+Prova: 43 `it(` antes e depois, mesmos nomes; linhas de código: só as duas assinaturas que o Biome quebrou depois do
+`export` (`accessFacet`, `served`) e o separador `//`.
+
+### CH09 `test/host/routines/routines.test.ts` (1230 linhas) -> `routines/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `routines-test-support.ts` | 127 | documento, contratos, `store`, `bump`, `settled`, `reports`, fontes |
+| `on.test.ts` | 788 | rotinas `on` (um único `describe` de 753 linhas; cabe no limite) |
+| `on-live-end-and-spans.test.ts` | 355 | rotinas `onLive`, rotinas no fim, spans |
+
+Prova: 43 `it(` antes e depois, mesmos nomes; linhas de código: só o separador `//`.
+
+### CH18 `test/remote/consumer/consumer.test.ts` (1184 linhas) -> `consumer/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `consumer-test-support.ts` | 7 | `remoteObjects` |
+| `references-and-protocol.test.ts` | 427 | referências pelo link, corridas, erros de protocolo, formato do hold, custo, GC, estado, `$bytes` |
+| `windows-and-limits.test.ts` | 340 | janela de chamadas, limites por parte |
+| `old-work.test.ts` | 154 | trabalho velho entre hosts |
+| `events-and-cancellation.test.ts` | 305 | eventos, cancelamento das chamadas de uma referência num hold compartilhado |
+
+Prova: 45 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
+
+Os comentários "while this file runs" dos observadores levados para módulos de apoio (`decisions`, `objects`,
+`started`, `remoteObjects`, `attempted`) passam a dizer "the importing test file", o que eles são agora.
