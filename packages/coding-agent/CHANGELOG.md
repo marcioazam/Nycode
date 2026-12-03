@@ -92,6 +92,7 @@
 - SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
 - Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
 - The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
+- Built-in `accounts` extension and `/accounts` command (`list`, `add`, `remove`, `rename`, `enable`, `disable`, `pool on|off <provider> --aceito-tos`): extra `<provider><n>` accounts for Core login providers in `<agentDir>/multi-accounts.json` (v1 keys plus optional `$meta`) with isolated `auth.json` credentials, opt-in `<provider>-pool` providers with session pinning, pre-content failover on 429/401/403/quota/credential errors and header-based cooldowns (`multi-accounts-state.json`), and `readAccounts`/`accountsConfigPath` exports
 
 ### Changed
 
@@ -123,6 +124,7 @@
 
 ### Fixed
 
+- `/resume` of a session another nycode process is writing shows an error and keeps the current session, instead of reporting a crash.
 - `edit` and `write` rewrite an existing file in place when its directory forbids the sibling temp file (EACCES, EPERM, EROFS: a bind-mounted file in a read-only directory) instead of failing; the unused duplicate `core/tools/atomic-write.ts` is removed (dsh audit 03)
 - Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
 - The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
