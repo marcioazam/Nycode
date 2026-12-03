@@ -330,6 +330,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: sob bypass o `/plan` manual ainda entra em plan mode, mas sai sozinho ao aceitar o plano. Testes:
   `test/harness/question/question-bypass.test.ts`, `test/harness/extensions/plan-mode/skill-path-and-clear.test.ts`,
   `test/harness/hooks/hooks.test.ts`.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
