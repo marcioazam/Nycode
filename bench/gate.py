@@ -49,6 +49,7 @@ def suite_ratio(
 
 
 def changed_paths(base_sha: str | None, repo: Path = REPO) -> list[str]:
+    """Files changed since the base round's commit; RuntimeError when git cannot tell (unknown or shallow sha)."""
     if not base_sha:
         return []
     p = subprocess.run(
@@ -57,6 +58,10 @@ def changed_paths(base_sha: str | None, repo: Path = REPO) -> list[str]:
         text=True,
         check=False,
     )
+    if p.returncode != 0:
+        # An empty list here would read as "nothing changed" and hide every coverage suggestion.
+        detail = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[0]
+        raise RuntimeError(f"git diff {base_sha}...HEAD falhou: {detail}")
     return [x for x in p.stdout.splitlines() if x]
 
 
@@ -230,7 +235,10 @@ def gate(
         if held_b and held_c
         else None
     )
-    sugg = suggestions(changed_paths(b_meta.get("git_sha")), cmap or {})
+    try:
+        sugg = suggestions(changed_paths(b_meta.get("git_sha")), cmap or {})
+    except RuntimeError as err:  # advisory only: the verdict stands, the reader learns coverage went unchecked
+        sugg = [f"aviso: cobertura dos braços vanilla não conferida ({err})"]
     md = render_summary(
         v, held, b_runs, c_runs, extended, refused, sugg, b_meta, c_meta
     )

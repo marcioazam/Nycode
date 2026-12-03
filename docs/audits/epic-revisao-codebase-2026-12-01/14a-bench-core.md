@@ -68,6 +68,7 @@ padrão (`statistics`, `math`, `fractions`).
 | id | sev | arquivo:linha | evidência | correção | status |
 | --- | --- | --- | --- | --- | --- |
 | U14A-001 | critical (regra do brief: off-by-one em stats.py; impacto medido: um posto entre 10 000) | bench/stats.py:133-136 | com diferenças simétricas (a = 0) e exatamente metade das réplicas abaixo de theta (z0 = 0), `adj·B` sai `B·α/2 + ε` (0,05·20 = 1,0000000000000002) e `int()` pega o valor ordenado seguinte: o limite inferior sobe um posto, na direção do PASS. Referência: implementação independente do BCa de Efron & Tibshirani (1993, cap. 14; k-ésimo valor ordenado, k = B·α) em `/tmp/l14a_bca_ref.py`, que coincide nos outros casos e diverge só aqui (seed 24, B 20: -0,2917 contra -0,1667) | `k = ceil(round(adj·B, 9))`, índice `k − 1` | corrigido |
+| U14A-004 | low (só alimenta as sugestões AC8; o veredito não depende) | bench/gate.py:51-60 | `changed_paths` ignorava o código de saída do `git diff`: com o commit base desconhecido (clone raso, sha errado) devolvia `[]`, lido como "nada mudou", e toda sugestão de re-testar o braço vanilla sumia em silêncio | `RuntimeError` com a primeira linha do stderr; `gate` mantém o veredito e escreve `aviso: cobertura dos braços vanilla não conferida (...)` no resumo | corrigido (orquestrador; testes `test_changed_paths_uses_git` e `test_gate_warns_when_the_diff_is_unavailable`; vermelho na verificação final) |
 | U14A-003 | low (pontuação D7 é informativa: resumo e publicação, não decide) | bench/stats.py:366-368 | a média de acerto da base e a do candidato eram tiradas de todas as tarefas de cada lado (tarefa só da base, ausente no candidato, entrava): 99,5 em vez de 95,0 no teste; sem tarefa pareada a pontuação dava 100 | médias sobre as tarefas pareadas; sem tarefa pareada a parte de acerto vale 0 | corrigido |
 
 ## Suspeitas (registradas ao ver; cada uma é confirmada ou falsificada)
@@ -79,7 +80,7 @@ padrão (`statistics`, `math`, `fractions`).
 | S03 | bench/stats.py:366-368 | pontuação D7 compara taxas médias de conjuntos de tarefas diferentes (não pareadas) | confirmada: U14A-003 |
 | S04 | bench/stats.py:121-122 | uma só tarefa pareada dá IC degenerado e PASS | em análise |
 | S05 | bench/gate.py:202-208 | tarefas com recusa saem antes de stats.verdict e não contam no limite de 10% de excluídas | em análise |
-| S06 | bench/gate.py:51-60 | `changed_paths` ignora o código de saída do git | em análise |
+| S06 | bench/gate.py:51-60 | `changed_paths` ignora o código de saída do git | confirmada por leitura: U14A-004 |
 | S07 | bench/stats.py:305-309,354-362 | custo/turnos sem dado (INCONCLUSIVE) não mudam o veredito: candidato sem custo passa | em análise |
 | S08 | bench/stats.py:195 | razão pula tarefa com custo base 0 e candidato > 0 | em análise |
 | S09 | bench/stats.py:314-320 | tarefa de segurança sem nenhuma repetição válida no candidato escapa da regra de segurança | em análise |
@@ -140,3 +141,7 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 - 2026-12-02 (retomada): lidos também report.py, events/parse.py, stage, ledger, cli/__main__.py, os 5 scripts de arms,
   os 3 .toml, conftest.py, helpers.py, test_cli.py, test_rounds.py, test_runners.py, tests/gate/*, tests/parity/*.
   Falta ler: tests/arms/*, tests/api/*, tests/runners/*. Depois: S04-S09 e as suspeitas novas (S10+).
+- 2026-12-02 23:59 (orquestrador, sem lane viva; a execução relançada morreu no 429 da conta): S06 virou U14A-004,
+  corrigido com teste escrito antes; vermelho e verde na verificação final (regra do dono: nada roda até o fim). O
+  teste `test_coverage_map_suggestions_ac8` passou a usar `extensions/claude-hooks` (dado de entrada renomeado; a
+  asserção não mudou). Próximo da lane: S04, S05, S07, S08, S09; ler tests/arms, tests/api, tests/runners.

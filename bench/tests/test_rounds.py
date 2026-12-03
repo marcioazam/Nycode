@@ -261,6 +261,21 @@ def test_changed_paths_uses_git(tmp_path: Path) -> None:
     g("commit", "-qm", "2")
     assert bg.changed_paths(base, tmp_path) == ["b"]
     assert bg.changed_paths(None, tmp_path) == []
+    # L14A S06: an unknown base commit is an error, not an empty diff that hides every suggestion.
+    with pytest.raises(RuntimeError, match="git diff"):
+        bg.changed_paths("0" * 40, tmp_path)
+
+
+def test_gate_warns_when_the_diff_is_unavailable(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    def broken(*_: object) -> list[str]:
+        raise RuntimeError("git diff abc...HEAD falhou: bad object")
+
+    monkeypatch.setattr(bg, "changed_paths", broken)
+    base = write_round(tmp_path / "b", tasks(6))
+    _, md, _ = bg.gate(base, write_round(tmp_path / "c", tasks(6)), cmap={})
+    assert "aviso: cobertura dos braços vanilla não conferida" in md
 
 
 def test_post_status_owner_only() -> None:
