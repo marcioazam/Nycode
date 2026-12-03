@@ -1,6 +1,7 @@
 // Tests of old work's bookkeeping (decision "Reload restarts every affected object; old work finishes on old code"):
 // the call chain walk, its guard outside reloads, another host's old work, and the chain's attempts for reload cycles.
-// The behaviour of old work in a reload is tested with the object (object.test.ts) and over links (provider.test.ts).
+// The behaviour of old work in a reload is tested with the object (object/object/reload/) and over links
+// (remote/provider/provider/limits-telemetry-and-old-work.test.ts).
 
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context, withContextValue } from "../../../src/context/index.ts";

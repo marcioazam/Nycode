@@ -1,7 +1,7 @@
 // Tests of `openReaders` (slice 14 §3.2), the step a parked attempt or an admission opens its readers of named
 // queries with: ready once each has a value; parked on the first that has none, saying why (the cause a reload's
 // report waits for); broken for the reader's own code. The declarations' checks and builders are tested through
-// live queries and lists (`query-reader.test.ts`, `named-query.test.ts`, `list.test.ts`).
+// live queries and lists (`query-reader.test.ts`, `named-query/`, `list.test.ts`).
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";

@@ -1,7 +1,7 @@
 // Tests of address archives (slice 13 §4) on their own: pack and unpack round-trip a host directory (its store's
 // export and its files, uploads under way left out) and the server's part, unpacked into a staging directory for the kit to put in place; unpacking refuses what a manifest `accept` refuses, an archive not starting with
 // its manifest, an entry outside the format and an archive past its limits, each leaving nothing behind.
-// The round trip of a live worker's documents, tables and files is in `app.test.ts`.
+// The round trip of a live worker's documents, tables and files is in `app/installs-and-transfer.test.ts`.
 
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";

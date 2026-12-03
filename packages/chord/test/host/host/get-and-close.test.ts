@@ -39,7 +39,7 @@ describe("get", () => {
 describe("deadlines of gets", () => {
 	fakeTimers();
 
-	it("reject with unavailable while no attempt has failed (the last failure: see attempt.test.ts)", async () => {
+	it("reject with unavailable while no attempt has failed (the last failure: see object/attempt/failures-and-ending.test.ts)", async () => {
 		const gate = Promise.withResolvers<void>();
 		const { host } = await loaded((h) => serveGated(h, gate.promise, []));
 		const waiting = rejection(host.get(Svc, { id: 1 }, context, { readyTimeout: 500 }));
