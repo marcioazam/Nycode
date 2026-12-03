@@ -138,6 +138,7 @@ export const SETTINGS_DEFAULTS = {
 		outputTokenContinue: false,
 		subagentMaxTurnsSummary: false,
 		editMissHint: false,
+		runWaitHandoff: false,
 		hideDeniedTools: false,
 		openaiLowVerbosity: false,
 		gptPrompt: false,

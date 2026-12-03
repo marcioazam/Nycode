@@ -1856,6 +1856,11 @@
           "description": "When edit cannot find oldText, add the likely matching lines or note that newText is already present. Eval-gated, off by default. NYCODE_EXP_EDIT_MISS_HINT takes precedence.",
           "default": false
         },
+        "runWaitHandoff": {
+          "type": "boolean",
+          "description": "In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again. Eval-gated, off by default. NYCODE_EXP_RUN_WAIT_HANDOFF takes precedence.",
+          "default": false
+        },
         "hideDeniedTools": {
           "type": "boolean",
           "description": "Leave tools denied by a permissions.deny rule without specifier out of the tools sent to the model. Eval-gated, off by default. NYCODE_EXP_HIDE_DENIED_TOOLS takes precedence.",
