@@ -523,8 +523,11 @@ Em curso:
 - [ ] Baseline dos apps (`apps/p3` check e testes, `apps/p2` testes): run `rbf6w4`.
 - [x] Onda de 2026-12-03 ~00:35 entregue e integrada no commit `2e7ce2a3a`: F2-A, F2-D, F2-G, L14A, L14B (entradas públicas
   `./api/openai-completions` e `./api/openai-responses-shared` preservadas; uma mudança de semântica da F2-D desfeita).
-- [ ] Onda seguinte rodando: unidade 16, F2-B, F2-C, F2-E, F2-F. Depois: F2-H, F2-I, chord, durable, `coding-agent`
-  fase 2, L13.
+- [x] Onda unidade 16, F2-B, F2-C, F2-E, F2-F integrada em `5bd41bc6f`; F2-H, F2-I, CH08, CH10 (parcial) e a correção
+  U16-001 em `79690cf42`. O commit `0641d1143` (duas renomeações de teste da F2-I, feitas por `git mv` com o índice
+  sujo) saiu com a mensagem de `5bd41bc6f`: uma mensagem velha em `/tmp/epic-commit-msg.txt` foi reusada porque a
+  escrita da nova falhou sem que eu conferisse. Regra desde então: `head -1` da mensagem antes de todo commit.
+- [ ] Próxima onda: CH10 (continuação), chord CH01 a CH21, durable P1a a P8, `coding-agent` fase 2 e extensões, L13.
 - [ ] (histórico) Lanes relançadas em 2026-12-03 ~00:35 (a conta voltou antes do previsto, confirmado por uma sonda): L14A, L14B,
   F2-A, F2-D, F2-G (Sonnet, só código, textos em `briefs/relaunch-0255.md`). Próximas na fila: unidade 16 (`unit16.md`),
   F2-B/C/E/F/H/I, chord, durable, `coding-agent` fase 2, L13.
