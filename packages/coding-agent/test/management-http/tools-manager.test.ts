@@ -270,8 +270,14 @@ describe("ensureTool", () => {
 			}
 		});
 
-		vi.mocked(spawnSync).mockImplementation(((command: string, args?: readonly string[]) => {
+		let tarTimeout: number | undefined;
+		vi.mocked(spawnSync).mockImplementation(((
+			command: string,
+			args?: readonly string[],
+			options?: { timeout?: number },
+		) => {
 			if (command === "tar" && args) {
+				tarTimeout = options?.timeout;
 				const [, archivePath, , extractDir] = args;
 				if (archivePath === undefined || extractDir === undefined) throw new Error("unexpected tar arguments");
 				archivePathsSeen.push(archivePath);
@@ -299,6 +305,8 @@ describe("ensureTool", () => {
 		expect(secondResult).toBe(firstResult);
 		expect(archiveDownloadCount).toBe(1);
 		expect(archivePathsSeen).toHaveLength(1);
+		// A hung extractor must not block startup forever.
+		expect(tarTimeout).toBeGreaterThan(0);
 		expect(archivePathsSeen.map((archivePath) => basename(archivePath))).not.toContain(
 			`fd-v${PINNED_TOOL_SHA256.fd.version}-x86_64-unknown-linux-musl.tar.gz`,
 		);

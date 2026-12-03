@@ -120,7 +120,11 @@ ${chalk.bold("Options:")}
   --help, -h                     Show this help
   --version, -v                  Show version number
 
-Extensions can register additional flags (e.g., --plan from plan-mode extension).${extensionFlagsText}
+--mode, --export, --list-models, --worktree and --from-pr also accept --flag=value, which passes a value the
+separate form would not take (for example one that starts with a dash).
+
+Extensions can register additional flags (e.g., --plan from plan-mode extension). They accept
+--flag value or --flag=value.${extensionFlagsText}
 
 ${chalk.bold("Examples:")}
   # Print a provider API key for an external client

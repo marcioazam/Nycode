@@ -7,11 +7,11 @@ import { resolve } from "node:path";
 import type { ImageContent } from "@nycode/ai";
 import chalk from "chalk";
 import { resolveReadPath } from "../core/tools/path-resolution.ts";
-import { escapeXmlAttr } from "../extensions/_shared/util/xml-escape.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../fs/mime.ts";
 import { assertSafeLocalFilePath, readFileWithFifoGuard } from "../fs/safe-file-io.ts";
 import { processImage } from "../image/image-process.ts";
 import { stripBom } from "../text/bom.ts";
+import { escapeXmlAttr } from "../text/xml-escape.ts";
 
 export const MAX_CLI_TEXT_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_CLI_IMAGE_FILE_BYTES = 25 * 1024 * 1024;

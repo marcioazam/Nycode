@@ -8,6 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import { escapeXmlAttr } from "../../../text/xml-escape.ts";
 import { bashBinary } from "./shell-resolve.ts";
 import { splitSegments } from "./shell-split.ts";
 import { type Fence, fenceMarker, stepFence } from "./strip-comments.ts";
@@ -288,7 +289,7 @@ export async function expandDynamicContent(
 				const content = readReference(cwd, expandedReference);
 				if (content === undefined) return apply(whole, "literal");
 				const expandedLead = apply(lead, "literal");
-				return `${expandedLead}\n<file path="${expandedReference}">\n${content.trimEnd()}\n</file>\n`;
+				return `${expandedLead}\n<file path="${escapeXmlAttr(expandedReference)}">\n${content.trimEnd()}\n</file>\n`;
 			},
 		});
 	}

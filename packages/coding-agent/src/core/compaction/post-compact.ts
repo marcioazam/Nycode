@@ -6,6 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { escapeXmlAttr } from "../../text/xml-escape.ts";
 import type { SessionEntry } from "../session/session-manager.ts";
 import { sliceHead } from "../tools/truncate.ts";
 
@@ -191,7 +192,7 @@ export function buildPostCompactionAttachment(options: PostCompactAttachmentOpti
 		}
 		fileTokensUsed += tokens;
 		restoredFiles.push(rawPath);
-		fileBlocks.push(`<file path="${rawPath}">\n${text}\n</file>`);
+		fileBlocks.push(`<file path="${escapeXmlAttr(rawPath)}">\n${text}\n</file>`);
 	}
 	if (fileBlocks.length > 0) sections.push(`<restored-files>\n${fileBlocks.join("\n\n")}\n</restored-files>`);
 

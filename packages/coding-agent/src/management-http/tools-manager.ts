@@ -15,6 +15,8 @@ const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 // A hung `<tool> --version` must not block startup: a healthy tool answers in milliseconds.
 const COMMAND_PROBE_TIMEOUT_MS = 5_000;
+// Extracting a few-MiB archive takes well under a second; a hung tar, unzip or PowerShell must not block startup.
+const EXTRACTION_TIMEOUT_MS = 60_000;
 /**
  * Hard cap on a tool archive download. The pinned fd and ripgrep archives are a few MiB; the cap is far above
  * that yet bounds disk use when NYCODE_TOOLS_BASE_URL or a mirror serves an endless body (the SHA-256 check
@@ -244,7 +246,7 @@ function formatSpawnFailure(result: SpawnSyncReturns<Buffer>): string {
 }
 
 function runExtractionCommand(command: string, args: string[]): string | null {
-	const result = spawnSync(command, args, { stdio: "pipe" });
+	const result = spawnSync(command, args, { stdio: "pipe", timeout: EXTRACTION_TIMEOUT_MS, killSignal: "SIGKILL" });
 	if (!result.error && result.status === 0) {
 		return null;
 	}

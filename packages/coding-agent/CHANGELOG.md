@@ -204,6 +204,9 @@
 - `nycode update` on Windows puts the native addon back when copying it to quarantine fails, instead of leaving the package without it
 - Paths with `"`, `<`, `>` or `&` in `@file` arguments are escaped in the `name` attribute of the `<file>` block sent to the model
 - `--help` lists `host` for `--permission-prompts` and `-y` for `purge`
+- Paths in the `<file path="...">` blocks of the post-compaction attachment and of `@path` command references are escaped, so a quote or an angle bracket in a path cannot close the attribute
+- Extracting a downloaded `fd`/`rg` archive times out after 60 s instead of hanging startup
+- `--help` says which flags accept `--flag=value`
 
 ## [2.0.3] - 2026-11-26
 

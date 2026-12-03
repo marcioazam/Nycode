@@ -11,7 +11,7 @@ import * as crypto from "node:crypto";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext, ExtensionFactory } from "../../core/extensions/types.ts";
 import { gateToolCall } from "../../core/permissions/gate.ts";
-import { escapeXmlAttr } from "../_shared/util/xml-escape.ts";
+import { escapeXmlAttr } from "../../text/xml-escape.ts";
 import type { CrossSessionInboundPolicy, CrossSessionSettings } from "./protocol.ts";
 import {
 	CrossSessionServer,

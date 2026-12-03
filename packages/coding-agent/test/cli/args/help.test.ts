@@ -15,6 +15,14 @@ function captureHelp(): string {
 }
 
 describe("help text documents what the parser accepts", () => {
+	it("names the flags that accept --flag=value", () => {
+		const help = captureHelp();
+		expect(parseArgs(["--mode=json"]).mode).toBe("json");
+		expect(parseArgs(["--worktree=-feature"]).worktree).toBe("-feature");
+		expect(parseArgs(["--from-pr=-x"]).fromPr).toBe("-x");
+		expect(help).toContain("--mode, --export, --list-models, --worktree and --from-pr also accept --flag=value");
+	});
+
 	it("lists every value --permission-prompts accepts", () => {
 		const help = captureHelp();
 		for (const value of ["none", "auto", "host"]) {

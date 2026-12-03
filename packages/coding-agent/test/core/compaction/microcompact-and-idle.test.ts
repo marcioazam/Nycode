@@ -600,6 +600,27 @@ describe("Post-compaction re-injection and CompactionSettingsSchema", () => {
 		}
 	});
 
+	// The path comes from a model's tool call: a quote or an angle bracket must not close the attribute or open a tag.
+	it("escapes the restored file's path in the path attribute", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "post-compact-escape-"));
+		try {
+			const name = 'a"b<c>&d.ts';
+			fs.writeFileSync(path.join(dir, name), "export const a = 1;\n");
+			const sm = SessionManager.inMemory();
+			sm.appendMessage(
+				makeAssistant({ content: [{ type: "toolCall", id: "1", name: "read", arguments: { path: name } }] }),
+			);
+
+			const res = buildPostCompactionAttachment({ entriesBeforeCompact: sm.getBranch(), cwd: dir });
+
+			expect(res.restoredFiles).toEqual([name]);
+			expect(res.content).toContain('<file path="a&quot;b&lt;c&gt;&amp;d.ts">');
+			expect(res.content).not.toContain(name);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("exposes optional microcompact, contextManagement, idleMinutes, idleThresholdRatio on CompactionSettingsSchema", () => {
 		const compactionProps = (SettingsSchema.properties.compaction as { properties: Record<string, unknown> })
 			.properties;

@@ -7,7 +7,7 @@
  * untrusted-data envelope (`<subagent_report ...>`).
  */
 
-import { escapeXmlAttr } from "./xml-escape.ts";
+import { escapeXmlAttr } from "../../../text/xml-escape.ts";
 
 const RESERVED_TAG_RE =
 	/<(\/?)(system-reminder|available-deferred-tools|fast_mode_info|memory|command-message)(\b[^>]*)>/gi;
