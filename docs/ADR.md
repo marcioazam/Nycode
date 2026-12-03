@@ -346,3 +346,20 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   de casar com os do upstream, e cada sync passa a pedir que a mudança vinda de lá seja reaplicada na árvore nova (o
   `scripts/fork/rename.py` só cobre nomes, não divisões). Até o épico dividir os arquivos que ainda passam do limite,
   qualquer mudança que toque um deles falha no `structure (changed)` do `run-static.sh`, de propósito.
+
+## ADR-0022: dependências importadas e não declaradas passam a ser declaradas onde são usadas (2026-12-02, aceita)
+
+- Contexto: depois da ADR-0020, o knip 6.49.0 ainda listava 7 imports de pacotes que o `package.json` do importador
+  não declara e que só resolvem pelo içamento do npm: `@nycode/mcp` e `@nycode/codemode` nos exemplos de
+  `packages/agent`, `@smithy/types` em `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`, `miniflare` num
+  benchmark de `packages/chord/test/bench`, `@earendil-works/gondolin` nos testes do exemplo `gondolin` do
+  `coding-agent` e `chalk` em `scripts/session-transcripts.ts`.
+- Decisão: declarar cada um, fixo na versão que o lockfile já resolvia: `devDependencies` de `agent` (os dois pacotes
+  da workspace, que não dependem de `agent`, então sem ciclo), de `chord` (`miniflare` 5.20261123.0-beta), do
+  `coding-agent` (`@earendil-works/gondolin` 0.14.0, a versão do exemplo) e da raiz (`chalk` 6.0.1, o mesmo do
+  `coding-agent`); `dependencies` do `ai` para `@smithy/types` 4.20.0, porque o import está em código publicado.
+- Revisão de cadeia de suprimentos: nenhum pacote novo baixado; o `package-lock.json` só ganha as seis entradas de
+  declaração e o install-lock do `coding-agent` ganha `@smithy/types` como dependência direta do `@nycode/ai` (já
+  estava lá de forma transitiva, pelo SDK da AWS). Nenhum script de ciclo de vida novo.
+- Consequências: os imports deixam de depender do içamento. `miniflare` fica numa versão beta porque é a que o
+  lockfile resolvia; trocar de versão é outra decisão.
