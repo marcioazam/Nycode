@@ -148,5 +148,46 @@ Prova: 43 `it(` antes e depois, mesmos nomes; linhas de código: só o separador
 
 Prova: 45 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
 
+### CH12 `test/jobs/persistence/persisted.test.ts` (1144 linhas) -> `persisted/`
+
+O `let directory` e o `afterEach` que apaga o diretório temporário vão para o apoio: só `storeFile` (também no apoio)
+e o gancho atribuem `directory`, que fica privado. O gancho registra no suíte do arquivo de teste que importa o apoio
+(o vitest avalia os imports de um arquivo durante a coleta dele); a suíte da verificação final confirma.
+Suspeito anotado para a lane CH12: `storeFile` chamado duas vezes num teste sobrescreve `directory` e o primeiro
+diretório temporário não é apagado.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `persisted-test-support.ts` | 184 | jobs, documentos, arquivo de store temporário e seu gancho, leitores |
+| `records-and-restarts.test.ts` | 143 | registros, quedas e reinícios, trace |
+| `versions.test.ts` | 132 | versões: estado incompatível, sem estado, resolvidas por reload |
+| `seals-and-loading.test.ts` | 327 | selo na reserva, parada limpa e escritor de close, invocações depois do selo, carga |
+| `finish-abort-and-pinning.test.ts` | 142 | falhas de término, abortos e corridas, pinning |
+| `deferred-state-and-gc.test.ts` | 273 | estado adiado, GC |
+
+Prova: 34 `it(` antes e depois, mesmos nomes; linhas de código: só o separador `//`.
+
+### CH13 `test/node/app/app.test.ts` (1086 linhas) -> `app/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `app-test-support.ts` | 84 | `ada`, `Echo`, `MetaStore`, `META_PLUGIN`, `runStart` |
+| `lifecycle-and-workers.test.ts` | 273 | início e fechamento, workers, mudanças aplicadas em sequência |
+| `base-code.test.ts` | 466 | código base, bases construídas depois do listen |
+| `installs-and-transfer.test.ts` | 293 | installs, export e import por endereço |
+
+Prova: 28 `it(` antes e depois, mesmos nomes; linhas de código: só o separador `//`.
+
+### CH08 `test/host/queries/named-query.test.ts` (861 linhas) -> `named-query/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `named-query-test-support.ts` | 163 | tabelas, contratos, `serveSessions`, `serveClub`, `publisher`, `hosted` |
+| `joins-projection-and-staging.test.ts` | 275 | consulta nomeada com join, checagem do membro, projeção do mapeamento, staging |
+| `reloads.test.ts` | 474 | conjunto de colunas nos reloads do publicador, bindings, reinício do provedor sob leitores |
+
+Prova: 18 `it(` antes e depois, mesmos nomes; linhas de código: só a assinatura de `serveSessions` quebrada pelo
+Biome e o separador `//`. Com isso a CH08 fica só com `src/host/host.ts` (2042) acima do limite.
+
 Os comentários "while this file runs" dos observadores levados para módulos de apoio (`decisions`, `objects`,
 `started`, `remoteObjects`, `attempted`) passam a dizer "the importing test file", o que eles são agora.

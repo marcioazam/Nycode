@@ -1,27 +1,16 @@
-// Named queries (slice 14 §3.1, §5, test list 2, 7, 11, 18): what `self.queries` returns implements a `queries`
-// member; a joined query's mapping gets the row and its partner, projected; `page` reads without a live read; the
-// member check and staging; and a column set's binding across its publisher's reloads: unchanged code, a migration,
-// a used column dropped, the set no longer exposed and exposed again, two tables exposing one name.
+// Named queries across their publisher's reloads: column sets, bindings, a provider's restart under its readers.
 
 import { describe, expect, it } from "vitest";
-import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
-import { arr, bool, hostKind, int, local, method, obj, opt, queries, str } from "../../../src/contracts/index.ts";
-import {
-	createHost,
-	defineFacet,
-	type FacetHost,
-	type Host,
-	type HostError,
-	type StoreSelf,
-} from "../../../src/host/index.ts";
-import { ownQueries } from "../../../src/host/queries/named-query.ts";
-import { defineColumns } from "../../../src/store/columns/column-set.ts";
-import { host as hostColumn } from "../../../src/store/columns/host-column.ts";
-import { eq, exists } from "../../../src/store/expression/expression.ts";
-import { query } from "../../../src/store/queries/query.ts";
-import type { ChordStore } from "../../../src/store/store.ts";
-import { defineTable } from "../../../src/store/tables/table.ts";
-import { evolveTable } from "../../../src/store/tables/table-evolve.ts";
+import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
+import { arr, bool, int, local, method, obj, opt, queries, str } from "../../../../src/contracts/index.ts";
+import { createHost, defineFacet, type HostError } from "../../../../src/host/index.ts";
+import { ownQueries } from "../../../../src/host/queries/named-query.ts";
+import { defineColumns } from "../../../../src/store/columns/column-set.ts";
+import { host as hostColumn } from "../../../../src/store/columns/host-column.ts";
+import { exists } from "../../../../src/store/expression/expression.ts";
+import { query } from "../../../../src/store/queries/query.ts";
+import { defineTable } from "../../../../src/store/tables/table.ts";
+import { evolveTable } from "../../../../src/store/tables/table-evolve.ts";
 import {
 	changesOf,
 	delivered,
@@ -30,218 +19,19 @@ import {
 	flushed,
 	memoryStore,
 	metered,
-} from "../../support/fixtures.ts";
-
-const Session = hostKind("session", { id: str() });
-const SessionColumns = defineColumns("sessions.columns", {
-	columns: { id: hostColumn(Session), app: str(), title: str(), lastTouch: int() },
-	key: ["id"],
-});
-const Rows = defineTable("rows", {
-	version: 1,
-	columns: { ...SessionColumns.columns, cwd: str({ default: "/" }) },
-	key: ["id"],
-	exposes: SessionColumns,
-});
-const Sessions = local("app.sessions", {
-	version: 1,
-	params: {},
-	members: {
-		put: method(obj({ id: str(), app: str(), title: str(), lastTouch: int() })),
-		touch: method(obj({ id: str(), at: int() })),
-	},
-});
-
-const TeamRows = defineTable("team-rows", {
-	version: 1,
-	columns: { team: str(), session: hostColumn(Session) },
-	key: ["team", "session"],
-});
-const TeamItem = obj({ session: str(), title: str(), touched: int() });
-const Club = local("app.club", {
-	version: 1,
-	params: {},
-	members: {
-		teams: queries(TeamItem, { ofTeam: obj({ team: str() }) }),
-		add: method(obj({ team: str(), session: str() })),
-	},
-});
-const TeamPage = local("app.team-page", {
-	version: 1,
-	params: { team: str() },
-	members: { sessions: obj({ rows: arr(TeamItem), more: bool() }) },
-});
-
-/**
- * The sessions' store: the publisher of the column set. `table` is the version its code declares; `declare` adds
- * what a test needs of its factory (a native).
- */
-function serveSessions(h: FacetHost, table: typeof Rows = Rows, declare: (self: StoreSelf) => void = () => {}): void {
-	h.serve(Sessions, (_, self) => {
-		declare(self);
-		const rows = self.table(table);
-		return {
-			put: async ({ id, ...rest }, ctx) => {
-				await self.tx(async (tx) => tx.put(rows, { id: Session({ id }), ...rest }), ctx);
-				return null;
-			},
-			touch: async ({ id, at }, ctx) => {
-				await self.tx(async (tx) => tx.update(rows, { id: Session({ id }) }, { lastTouch: at }), ctx);
-				return null;
-			},
-		};
-	});
-}
-
-/** What the club's mapping was handed, by call. */
-type Probe = { partners: string[][] };
-
-/** The club: its team rows joined with the sessions' column set, and a page per team. */
-function serveClub(
-	h: FacetHost,
-	probe: Probe = { partners: [] },
-	set = SessionColumns,
-	sessionsOf: (self: StoreSelf, team: string) => unknown = (self, team) =>
-		self.liveQuery(self.get(Club, {}).teams.ofTeam, { team }, { first: 10 }),
-): void {
-	h.serve(Club, (_, self) => {
-		const table = self.table(TeamRows);
-		return {
-			teams: self.queries(
-				table,
-				{
-					map: (row, session) => {
-						probe.partners.push(Object.keys(session).sort());
-						return {
-							session: row.session.params.id,
-							title: session.title as string,
-							touched: session.lastTouch as number,
-						};
-					},
-					partnerReads: ["title", "lastTouch"],
-				},
-				{
-					ofTeam: ({ team }: { team: string }) =>
-						query(TeamRows)
-							.where((t) => eq(t.team, team))
-							.join(set, (t) => ({ id: t.session }))
-							.where((_t, session) => eq(session.app, "club"))
-							.orderBy((_t, session) => session.lastTouch, "desc"),
-				},
-			),
-			add: async ({ team, session }, ctx) => {
-				await self.tx(async (tx) => tx.put(table, { team, session: Session({ id: session }) }), ctx);
-				return null;
-			},
-		};
-	});
-	// The page's read is the test's to declare wrongly (staging): plugin code is bundled without type checks.
-	h.serve(TeamPage, (({ team }: { team: string }, self: StoreSelf) => ({
-		sessions: sessionsOf(self, team),
-	})) as never);
-}
-
-/** A plugin of a test host. */
-type Plugin = { readonly name: string; readonly facet: ReturnType<typeof defineFacet> };
-
-/** The sessions' plugin at a table version: only the publisher's code changes in these reloads. */
-const publisher = (table = Rows): Plugin => ({
-	name: "@test/sessions",
-	facet: defineFacet((h) => serveSessions(h, table)),
-});
-
-/** A host with both plugins, three sessions (two of the club) and a team of the first two. */
-async function hosted(
-	store: ChordStore,
-	probe?: Probe,
-): Promise<{ readonly host: Host; readonly errors: HostError[]; readonly club: Plugin }> {
-	const errors: HostError[] = [];
-	const host = createHost({ store, onError: (error) => errors.push(error) });
-	const club: Plugin = { name: "@test/club", facet: defineFacet((h) => serveClub(h, probe)) };
-	await host.load([publisher(), club], context);
-	const sessions = await host.get(Sessions, {}, context);
-	const teams = await host.get(Club, {}, context);
-	for (const [index, app] of ["club", "club", "family"].entries()) {
-		await sessions.put({ id: `s${index}`, app, title: `t${index}`, lastTouch: index }, context);
-		await teams.add({ team: "u12", session: `s${index}` }, context);
-	}
-	return { host, errors, club };
-}
-
-describe("a joined named query", () => {
-	it("maps each row with its partner's projected columns, in the partner's order", async () => {
-		const store = await memoryStore();
-		const probe: Probe = { partners: [] };
-		const { host } = await hosted(store, probe);
-		const page = await host.get(TeamPage, { team: "u12" }, context);
-		// The family's session is no club session: its team row is dropped.
-		expect(page.sessions.value.rows).toEqual([
-			{ session: "s1", title: "t1", touched: 1 },
-			{ session: "s0", title: "t0", touched: 0 },
-		]);
-		expect(probe.partners.at(-1)).toEqual(["lastTouch", "title"]);
-		// The sessions' owner commits: the club's read over its table runs in that owner's step.
-		await (await host.get(Sessions, {}, context)).touch({ id: "s0", at: 9 }, context);
-		expect(page.sessions.value.rows.map((row) => row.session)).toEqual(["s0", "s1"]);
-		await host.close(context);
-		await store.close(context);
-	});
-
-	it("reads a page at a time without a live read", async () => {
-		const store = await memoryStore();
-		const { host } = await hosted(store);
-		const club = await host.get(Club, {}, context);
-		const first = await club.teams.ofTeam.page({ team: "u12" }, 1, context);
-		expect(first.items).toEqual([{ session: "s1", title: "t1", touched: 1 }]);
-		const second = await club.teams.ofTeam.page({ team: "u12" }, 1, context, { after: first.next! });
-		expect([second.items.map((item) => item.session), second.next]).toEqual([["s0"], undefined]);
-		await expect(club.teams.ofTeam.page({ team: "u12" }, 1, context, { after: "nope" })).rejects.toMatchObject({
-			code: "invalid",
-			reason: "args",
-		});
-		await host.close(context);
-		await store.close(context);
-	});
-});
-
-describe("the member check", () => {
-	/** The failure of an attempt of `Club` whose factory returns `teams` for its `queries` member. */
-	async function broken(teams: (self: StoreSelf) => unknown): Promise<string[]> {
-		const store = await memoryStore();
-		const errors: HostError[] = [];
-		const host = createHost({ store, onError: (error) => errors.push(error) });
-		const facet = defineFacet((h) => {
-			// Plugin code is bundled without type checks: a wrong member reaches the member check.
-			h.serve(Club, ((_: unknown, self: StoreSelf) => ({ teams: teams(self), add: async () => null })) as never);
-		});
-		await host.load([{ name: "@test/club", facet }], context);
-		await host.get(Club, {}, context).catch(() => {});
-		await host.close(context);
-		await store.close(context);
-		return errors.map((error) =>
-			error.kind === "activation_failed" || error.kind === "object_failed"
-				? error.failure.error.message
-				: error.kind,
-		);
-	}
-
-	it("refuses anything but what self.queries returned, a listed query without a builder, and a second schema", async () => {
-		expect(await broken(() => ({}))).toEqual([
-			expect.stringContaining('teams: no builder for the listed query "ofTeam"'),
-		]);
-		expect(await broken(() => 5)).toEqual([
-			expect.stringContaining("teams: a queries member is what self.queries returned"),
-		]);
-		const twice = await broken((self) =>
-			self.queries(
-				self.table(TeamRows),
-				{ map: () => null },
-				{ ofTeam: [obj({ team: str() }), (_args: { team: string }) => query(TeamRows)] },
-			),
-		);
-		expect(twice).toEqual([expect.stringContaining("the contract has its argument schema; give only the builder")]);
-	});
-});
+} from "../../../support/fixtures.ts";
+import {
+	Club,
+	hosted,
+	type Plugin,
+	publisher,
+	Rows,
+	Session,
+	SessionColumns,
+	Sessions,
+	serveSessions,
+	TeamPage,
+} from "./named-query-test-support.ts";
 
 describe("a column set across its publisher's reloads", () => {
 	it("unchanged code and an unused column added: no reader restarts, equal rows send nothing", async () => {
@@ -335,105 +125,6 @@ describe("a column set across its publisher's reloads", () => {
 			},
 		});
 		expect(page.sessions.value.rows).toHaveLength(2);
-		await host.close(context);
-		await store.close(context);
-	});
-});
-
-describe("the mapping's projection", () => {
-	it("gets only the columns reads and partnerReads list, also when the query orders or matches by others", async () => {
-		// Review round 1 (Sol 7): the statement selects the key, the order and the match columns for the store; the
-		// mapping does not see them.
-		const store = await memoryStore();
-		const seen: string[][] = [];
-		const Plain = defineTable("plain", {
-			version: 1,
-			columns: { id: int(), group: str(), text: str(), session: hostColumn(Session) },
-			key: ["id"],
-		});
-		const Projected = local("app.projected", {
-			version: 1,
-			params: {},
-			members: { rows: queries(obj({ text: str() }), { all: obj({}) }), put: method(int()) },
-		});
-		const host = createHost({ store, onError: () => {} });
-		const projected = defineFacet((h) => {
-			h.serve(Projected, (_, self) => {
-				const table = self.table(Plain);
-				return {
-					rows: self.queries(
-						table,
-						{
-							map: (row, session) => {
-								seen.push([...Object.keys(row).sort(), "|", ...Object.keys(session).sort()]);
-								return { text: row.text };
-							},
-							reads: ["text"],
-							partnerReads: ["title"],
-						},
-						{
-							all: (_args: Record<string, never>) =>
-								query(Plain)
-									.join(SessionColumns, (row) => ({ id: row.session }))
-									.orderBy((row) => row.group)
-									.orderBy((_row, session) => session.lastTouch),
-						},
-					),
-					put: async (id, ctx) => {
-						const row = { id, group: "g", text: "t", session: Session({ id: "s0" }) };
-						await self.tx(async (tx) => tx.put(table, row), ctx);
-						return null;
-					},
-				};
-			});
-		});
-		await host.load([publisher(), { name: "@test/projected", facet: projected }], context);
-		const sessions = await host.get(Sessions, {}, context);
-		await sessions.put({ id: "s0", app: "club", title: "t0", lastTouch: 1 }, context);
-		const rows = await host.get(Projected, {}, context);
-		await rows.put(1, context);
-		expect((await rows.rows.all.page({}, 5, context)).items).toEqual([{ text: "t" }]);
-		expect(seen).toEqual([["text", "|", "title"]]);
-		await host.close(context);
-		await store.close(context);
-	});
-
-	it("refuses an unknown column in reads at declaration instead of failing late in SQLite (S04R2-S3-F)", async () => {
-		const store = await memoryStore();
-		const Plain = defineTable("plain", {
-			version: 1,
-			columns: { id: int(), text: str() },
-			key: ["id"],
-		});
-		const Bad = local("app.bad-reads", {
-			version: 1,
-			params: {},
-			members: { rows: queries(obj({ text: str() }), { all: obj({}) }) },
-		});
-		let declarationError: unknown;
-		const host = createHost({ store, onError: () => {} });
-		const bad = defineFacet((h) => {
-			h.serve(Bad, (_, self) => {
-				const table = self.table(Plain);
-				try {
-					return {
-						rows: self.queries(
-							table,
-							{ map: (row) => ({ text: row.text }), reads: ["naem"] },
-							{ all: (_args: Record<string, never>) => query(Plain) },
-						),
-					};
-				} catch (error) {
-					declarationError = error;
-					throw error;
-				}
-			});
-		});
-		await host.load([{ name: "@test/bad", facet: bad }], context);
-		await expect(host.get(Bad, {}, context)).rejects.toThrow();
-		expect(declarationError).toBeInstanceOf(Error);
-		expect((declarationError as Error).message).toContain('query "all"');
-		expect((declarationError as Error).message).toContain('"naem"');
 		await host.close(context);
 		await store.close(context);
 	});
@@ -779,83 +470,5 @@ describe("a provider's restart under its readers (code review rounds 1 and 2)", 
 		expect(declared).toHaveLength(1);
 		await expectCollected(declared[0]!);
 		await close();
-	});
-});
-
-describe("staging (code review round 1)", () => {
-	it("keeps a plugin on its old code when its new factory declares a read wrongly", async () => {
-		// Opus S7, Fable S10: the checks an attempt makes that need no handle run against the recording `self`.
-		const store = await memoryStore();
-		const { host } = await hosted(store);
-		const page = await host.get(TeamPage, { team: "u12" }, context);
-		const wrong = (declare: (self: StoreSelf) => unknown): Plugin => ({
-			name: "@test/club",
-			facet: defineFacet((h) => serveClub(h, undefined, undefined, declare)),
-		});
-		const teams = (self: StoreSelf) => self.get(Club, {}).teams.ofTeam;
-		// Plugin code is bundled without type checks.
-		const failed = async (declare: (self: StoreSelf) => unknown): Promise<string> => {
-			const report = await host.reload([publisher(), wrong(declare)], context);
-			return report.failed.map((failure) => String(failure.error)).join();
-		};
-		expect(await failed((self) => self.liveQuery(teams(self), { team: "u12" }, {} as never))).toContain(
-			"self.liveQuery: { first: n } is required",
-		);
-		expect(await failed((self) => self.list("", [[teams(self), { team: "u12" }]], { first: 2 }).value)).toContain(
-			"a list has a name",
-		);
-		expect(
-			await failed((self) => {
-				self.list("a", [[teams(self), { team: "u12" }]], { first: 2 });
-				return self.list("a", [[teams(self), { team: "u12" }]], { first: 2 }).value;
-			}),
-		).toContain('list "a" is declared twice');
-		// The old code still serves the page.
-		expect(page.sessions.value.rows.map((row) => row.session)).toEqual(["s1", "s0"]);
-		await host.close(context);
-		await store.close(context);
-	});
-	it("refuses a table given to a reader and a named query given to self.query, as an attempt does", async () => {
-		// Round 2 (Sol S1): a recorded handle says whether it stands for a table or a named query.
-		const store = await memoryStore();
-		const host = createHost({ store, onError: () => {} });
-		const Counted = local("app.counted", { version: 1, params: {}, members: { n: int() } });
-		const Plain = defineTable("plain", { version: 1, columns: { id: int() }, key: ["id"] });
-		const serving = (declare: (self: StoreSelf) => unknown): Plugin => ({
-			name: "@test/counted",
-			facet: defineFacet((h) =>
-				h.serve(Counted, ((_: unknown, self: StoreSelf) => ({ n: declare(self) })) as never),
-			),
-		});
-		await host.load([serving((self) => self.derive([], () => 1))], context);
-		const counted = await host.get(Counted, {}, context);
-		// Plugin code is bundled without type checks.
-		const failed = async (declare: (self: StoreSelf) => unknown): Promise<string> => {
-			const report = await host.reload([serving(declare)], context);
-			return report.failed.map((failure) => String(failure.error)).join();
-		};
-		const named = (self: StoreSelf) =>
-			self.queries(self.table(Plain), { map: (row) => row }, { all: [obj({}), () => query(Plain)] });
-		expect(await failed((self) => self.count(self.table(Plain) as never, {}))).toContain(
-			"self.count reads a named query; a table of this object is read with self.query",
-		);
-		expect(await failed((self) => self.liveQuery(self.table(Plain) as never, {}, { first: 1 }))).toContain(
-			"self.liveQuery reads a named query",
-		);
-		expect(await failed((self) => self.list("l", [["no query" as never, {}]], { first: 1 }).value)).toContain(
-			'self.list "l" reads a named query',
-		);
-		expect(await failed((self) => self.query(named(self).all as never, query(Plain), 5))).toContain(
-			"self.query reads a table of this object; a named query is read with self.liveQuery",
-		);
-		expect(await failed((self) => self.queries({} as never, { map: (row) => row }, {}))).toContain(
-			"self.queries: the table is not one this factory declared",
-		);
-		// What an attempt accepts, staging accepts: the object's own named query, read and counted.
-		expect(await failed((self) => self.count(named(self).all, {}))).toBe("");
-		await flushed();
-		expect(counted.n.value).toBe(0);
-		await host.close(context);
-		await store.close(context);
 	});
 });
