@@ -540,6 +540,12 @@ Em curso:
   F2-1b; barrel `ai/src/types.ts` removido; dois predicados de `retry.ts` que vazavam na raiz do `ai` movidos para
   `error-text.ts`). Checagens novas: `check-named-imports.py` (0 faltas em 1124 arquivos) e `export-surface.py --rev`
   (137 entradas públicas e os curingas do `ai` sem perda contra `5b5f692b1`).
+- [x] Na pausa da conta das lanes (05:29Z a ~08:00Z): F2-1c (`30b9bd248`) e o dono único de `NYCODE_OFFLINE` no `ai`
+  com o ponteiro LFS do `doom.wasm` (`a21751e3a`) pelo orquestrador; durable P1b (`6213613fc`) por um fork da sessão
+  principal. F2-7 e F2-6 feitas por forks e ainda sem commit: importam `mode-ui/display-text/sanitize-display-text.ts`
+  da F2-4 (sem commit), então entram junto com a F2-4. O ripple 1 da F2-7 (`playArmin3d` com fallback em
+  `commands.ts`) está anotado no relatório da F2-4; o ripple 2 (`environmentExternalEditorCommand`) foi aplicado.
+  Ripples 1 a 4 da P1b (espera única e helpers em `test/support/`) vão para a P5b.
 - [ ] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de
