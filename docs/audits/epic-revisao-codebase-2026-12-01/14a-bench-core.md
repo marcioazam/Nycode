@@ -84,7 +84,7 @@ padrão (`statistics`, `math`, `fractions`).
 | S05 | bench/gate.py:202-208 | tarefas com recusa saem antes de stats.verdict e não contam no limite de 10% de excluídas | confirmada por leitura: U14A-006 |
 | S06 | bench/gate.py:51-60 | `changed_paths` ignora o código de saída do git | confirmada por leitura: U14A-004 |
 | S07 | bench/stats.py:305-309,354-362 | custo/turnos sem dado (INCONCLUSIVE) não mudam o veredito: candidato sem custo passa | falsificada como defeito: é a decisão D6e escrita no código ("b/c sem dados não alteram o veredito global") e fixada por `test_stats.py:96` e `:220`; os braços OAuth não têm custo por token, então custo ausente é o caso normal deles |
-| S08 | bench/stats.py:195 | razão pula tarefa com custo base 0 e candidato > 0 | em análise |
+| S08 | bench/stats.py:195 | razão pula tarefa com custo base 0 e candidato > 0 | falsificada: custo 0 é "nada cobrado ou sem preço" (braços OAuth), não "de graça": `runners.make_run` já trata run reprovada com custo 0 como infraestrutura (o modelo não rodou), então uma razão contra 0 não tem informação e ficar fora é coerente; base 0 com candidato > 0 só aparece entre modos de cobrança diferentes |
 | S09 | bench/stats.py:314-320 | tarefa de segurança sem nenhuma repetição válida no candidato escapa da regra de segurança | confirmada por leitura: U14A-005 |
 
 ## TDD
@@ -150,6 +150,6 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 - 2026-12-02 23:59 (orquestrador, sem lane viva; a execução relançada morreu no 429 da conta): S06 virou U14A-004,
   corrigido com teste escrito antes; vermelho e verde na verificação final (regra do dono: nada roda até o fim). O
   teste `test_coverage_map_suggestions_ac8` passou a usar `extensions/claude-hooks` (dado de entrada renomeado; a
-  asserção não mudou). S09 virou U14A-005 e S05 virou U14A-006; S04 confirmada e levada ao dono; S07 falsificada (D6e). Próximo da lane: S08 (custo base 0 e
-  candidato > 0: decidir com `evidence.py` o que custo 0 significa antes de mudar a razão); ler tests/arms, tests/api,
-  tests/runners.
+  asserção não mudou). S09 virou U14A-005 e S05 virou U14A-006; S04 confirmada e levada ao dono; S07 falsificada
+  (D6e); S08 falsificada (custo 0 = sem preço). Sem suspeita aberta. Próximo da lane: ler tests/arms, tests/api e
+  tests/runners por inteiro (suspeitas novas viram S10+), preencher a coluna "lido" do inventário e as seções finais.
