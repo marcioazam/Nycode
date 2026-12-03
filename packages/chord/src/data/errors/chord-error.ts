@@ -107,7 +107,12 @@ export function invalid(
 	details?: JsonValue,
 ): Extract<ChordError, { readonly code: "invalid" }> {
 	// The constructor's return type cannot narrow on its argument.
-	return new ChordError({ code: "invalid", reason, message, details }) as Extract<ChordError, { code: "invalid" }>;
+	return new ChordError({
+		code: "invalid",
+		reason,
+		message,
+		...(details === undefined ? {} : { details }),
+	}) as Extract<ChordError, { code: "invalid" }>;
 }
 
 /**
@@ -115,8 +120,9 @@ export function invalid(
  * Chord's own, for a revoked authority).
  */
 export function forbidden(message: string, details?: JsonValue): Extract<ChordError, { readonly code: "forbidden" }> {
+	const error = new ChordError({ code: "forbidden", message, ...(details === undefined ? {} : { details }) });
 	// The constructor's return type cannot narrow on its argument.
-	return new ChordError({ code: "forbidden", message, details }) as Extract<ChordError, { code: "forbidden" }>;
+	return error as Extract<ChordError, { code: "forbidden" }>;
 }
 
 /** `error` itself when it is a ChordError, otherwise an `unavailable` error naming `label`, with `error` as cause. */

@@ -66,31 +66,32 @@ type ArrayOverlay = {
 	insertLocations: Map<InsertSource, PieceLocation[]> | undefined;
 };
 
+/** The `| undefined` fields are cleared by assigning `undefined`, not `delete`, which would change the node's shape. */
 type OverlayNode = {
 	context: OverlayContext;
 	baseIndex: number;
 	parentIndex: number;
 	parentKind: ParentKind;
 	parentKey: string | number;
-	parentSource?: InsertSource;
+	parentSource?: InsertSource | undefined;
 	parentPlacement: boolean;
 	target: object;
 	proxy: object;
-	writeKey?: string;
-	writeValue?: StoredRef;
-	writes?: Map<string, StoredRef>;
-	deleteKey?: string;
-	deletes?: Set<string>;
-	readded?: Set<string>;
+	writeKey?: string | undefined;
+	writeValue?: StoredRef | undefined;
+	writes?: Map<string, StoredRef> | undefined;
+	deleteKey?: string | undefined;
+	deletes?: Set<string> | undefined;
+	readded?: Set<string> | undefined;
 	/**
 	 * Keys whose only changes in this transaction are `appendText()` calls, with the text appended so far. `prepare()`
 	 * records each as one append op without comparing the old and new strings.
 	 */
 	appends?: Map<string, string>;
-	array?: ArrayOverlay;
+	array?: ArrayOverlay | undefined;
 	dirty?: boolean;
-	subtreeDirty?: boolean;
-	preparedPath?: Path;
+	subtreeDirty?: boolean | undefined;
+	preparedPath?: Path | undefined;
 };
 
 type OverlayContext = {
