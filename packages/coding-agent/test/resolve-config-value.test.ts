@@ -54,12 +54,13 @@ describe("resolveConfigValue", () => {
 		expect(resolveConfigValue("!echo 'hello world' | tr ' ' '-'")).toBe("hello-world");
 	});
 
-	test.each(["!exit 1", "!nonexistent-command-12345", "!printf ''"])(
-		"returns undefined when command resolution fails: %s",
-		(command) => {
-			expect(resolveConfigValue(command)).toBeUndefined();
-		},
-	);
+	test.each([
+		"!exit 1",
+		"!nonexistent-command-12345",
+		"!printf ''",
+	])("returns undefined when command resolution fails: %s", (command) => {
+		expect(resolveConfigValue(command)).toBeUndefined();
+	});
 
 	test("caches successful and failed commands until explicitly cleared", () => {
 		const counterFile = join(tempDir, "counter");
@@ -117,5 +118,19 @@ describe("resolveConfigValue", () => {
 		} finally {
 			if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
 		}
+	});
+
+	// #12340: Git Bash cuts quoted arguments after about 8 KB and splits unquoted ones at newlines.
+	const hostBash = process.platform === "win32" ? `${process.env.ProgramFiles}\\Git\\bin\\bash.exe` : "/bin/bash";
+	test.skipIf(!existsSync(hostBash))("passes the command in an environment variable to Windows bash", () => {
+		const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+		Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
+		const config = shellModule.getShellConfig(hostBash);
+		if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
+		expect(config.commandTransport).toBe("env");
+		vi.spyOn(shellModule, "getShellConfig").mockReturnValue(config);
+
+		expect(resolveConfigValueUncached(`!# ${"a ".repeat(10_000)}\necho value`)).toBe("value");
+		expect(resolveConfigValueUncached("!true\nfalse")).toBeUndefined();
 	});
 });

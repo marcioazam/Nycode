@@ -28,7 +28,7 @@ describe.skipIf(CHROMIUM === undefined)("a rollout across hosts", () => {
 	beforeAll(async () => {
 		browser = await Browser.start();
 		page = new ReloadPage(browser);
-	}, 120_000);
+	});
 
 	afterAll(async () => {
 		await browser?.close();
@@ -71,7 +71,7 @@ describe.skipIf(CHROMIUM === undefined)("a rollout across hosts", () => {
 		} finally {
 			await app.app.close(context);
 		}
-	}, 120_000);
+	});
 
 	it("binds a page that connects while a restart drains to the new code once it is live", async () => {
 		const app = await started(true);
@@ -96,7 +96,7 @@ describe.skipIf(CHROMIUM === undefined)("a rollout across hosts", () => {
 			await second.close();
 			await app.app.close(context);
 		}
-	}, 120_000);
+	});
 
 	it("ends two rollouts back to back on the second's code, the page following without failing", async () => {
 		const app = await started();
@@ -118,7 +118,7 @@ describe.skipIf(CHROMIUM === undefined)("a rollout across hosts", () => {
 		} finally {
 			await app.app.close(context);
 		}
-	}, 120_000);
+	});
 
 	it("brings a page whose link was down during the rollout onto the new scripts and the new code", async () => {
 		const app = await started();
@@ -146,44 +146,40 @@ describe.skipIf(CHROMIUM === undefined)("a rollout across hosts", () => {
 		} finally {
 			await app.app.close(context);
 		}
-	}, 120_000);
+	});
 
 	// A case the table leaves out (the audit's "a contract change between hosts, consumer first"): the counter's
 	// contract moves to v2 without `accepts`, and the server's summary, which holds it, changes with it (it copies the
 	// contract file). The server step runs first: the summary's new request meets the old worker serving v1.
 	// The documented gap (decision "The rollout order stays; no `loading` grace", design §21 "Rollout across hosts"): a
 	// consumer on an earlier step waits for its provider's later step; the recipe is two applies, the provider first.
-	it.fails(
-		"keeps the view of a server consumer bound while its worker provider moves to a new version with it",
-		async () => {
-			const app = await startReloadApp({
-				latch: LATCH_PLUGIN,
-				counter: counterPlugin({ code: "v1", placement: "worker" }),
-				summary: summaryPlugin("s1"),
-				alpha: webPlugin({
-					name: "alpha",
-					code: "1",
-					counter: { placement: "server", contract: "v1" },
-					summary: true,
-				}),
-			});
-			try {
-				await page.signIn(app, ["alpha"]);
-				await page.waitText("alpha", ".label", "s1(0)");
-				const settled = (await page.states("alpha")).length;
-				const result = await editAndApply(
-					app,
-					"counter",
-					counterPlugin({ code: "v2", placement: "worker", contract: "v2" }),
-				);
-				expect(rolloutFailures(result)).toEqual([]);
-				await page.waitText("alpha", ".state", "live");
-				expect(await page.result(await page.call("alpha", "code"))).toEqual(ok("s1"));
-				expect((await page.states("alpha")).slice(settled)).toEqual([]);
-			} finally {
-				await app.app.close(context);
-			}
-		},
-		120_000,
-	);
+	it.fails("keeps the view of a server consumer bound while its worker provider moves to a new version with it", async () => {
+		const app = await startReloadApp({
+			latch: LATCH_PLUGIN,
+			counter: counterPlugin({ code: "v1", placement: "worker" }),
+			summary: summaryPlugin("s1"),
+			alpha: webPlugin({
+				name: "alpha",
+				code: "1",
+				counter: { placement: "server", contract: "v1" },
+				summary: true,
+			}),
+		});
+		try {
+			await page.signIn(app, ["alpha"]);
+			await page.waitText("alpha", ".label", "s1(0)");
+			const settled = (await page.states("alpha")).length;
+			const result = await editAndApply(
+				app,
+				"counter",
+				counterPlugin({ code: "v2", placement: "worker", contract: "v2" }),
+			);
+			expect(rolloutFailures(result)).toEqual([]);
+			await page.waitText("alpha", ".state", "live");
+			expect(await page.result(await page.call("alpha", "code"))).toEqual(ok("s1"));
+			expect((await page.states("alpha")).slice(settled)).toEqual([]);
+		} finally {
+			await app.app.close(context);
+		}
+	});
 });

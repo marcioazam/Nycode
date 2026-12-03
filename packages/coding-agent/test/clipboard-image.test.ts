@@ -1,3 +1,4 @@
+import type * as FsModule from "node:fs";
 import type { NativeClipboard } from "@nycode/tui";
 import { writeFileSync } from "fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -11,6 +12,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/utils/clipboard-command.ts", () => ({ runClipboardCommand: mocks.command }));
 vi.mock("@nycode/tui", () => ({ getNativeClipboard: mocks.getNativeClipboard }));
+// Tests select WSL through its variables; hide the host's /proc/version so a WSL host behaves like any Linux host.
+vi.mock("node:fs", async () => {
+	const actual = await vi.importActual<typeof FsModule>("node:fs");
+	const readFileSync = ((path: FsModule.PathOrFileDescriptor, options?: Parameters<typeof actual.readFileSync>[1]) => {
+		if (path === "/proc/version") throw new Error("ENOENT");
+		return actual.readFileSync(path, options);
+	}) as typeof actual.readFileSync;
+	return { ...actual, readFileSync };
+});
 
 function commandResult(stdout: Buffer, status = 0): Buffer | undefined {
 	return status === 0 ? stdout : undefined;
@@ -137,21 +147,17 @@ describe("readClipboardImage", () => {
 		expect(mocks.getImage).not.toHaveBeenCalled();
 	});
 
-	test.each(["linux", "win32"] as const)(
-		"%s: propagates native transfer errors without fallback",
-		async (platform) => {
-			const error = new Error("Native clipboard operation failed");
-			mocks.getImage.mockImplementation(async () => {
-				throw error;
-			});
-			await expect(readClipboardImage({ platform, env: { WAYLAND_DISPLAY: "1", DISPLAY: ":0" } })).rejects.toBe(
-				error,
-			);
-			expect(mocks.command.mock.calls.map(([name]) => name)).toEqual(
-				platform === "linux" ? ["wl-paste", "xclip"] : [],
-			);
-		},
-	);
+	test.each([
+		"linux",
+		"win32",
+	] as const)("%s: propagates native transfer errors without fallback", async (platform) => {
+		const error = new Error("Native clipboard operation failed");
+		mocks.getImage.mockImplementation(async () => {
+			throw error;
+		});
+		await expect(readClipboardImage({ platform, env: { WAYLAND_DISPLAY: "1", DISPLAY: ":0" } })).rejects.toBe(error);
+		expect(mocks.command.mock.calls.map(([name]) => name)).toEqual(platform === "linux" ? ["wl-paste", "xclip"] : []);
+	});
 
 	test("Termux does not read image clipboards", async () => {
 		expect(await readClipboardImage({ platform: "linux", env: { TERMUX_VERSION: "0.119" } })).toBeNull();

@@ -48,6 +48,7 @@
 			"@nycode/schema": ["./packages/schema/src/index.ts"],
 			"@nycode/schema/formats": ["./packages/schema/src/formats/index.ts"],
 			"@nycode/mcp": ["./packages/mcp/src/index.ts"],
+			"@nycode/mcp/config-schema": ["./packages/mcp/src/config-schema.ts"],
 			"@nycode/mcp/oauth": ["./packages/mcp/src/oauth/index.ts"],
 			"@nycode/mcp/testing": ["./packages/mcp/src/testing/index.ts"],
 			"@nycode/ai": ["./packages/ai/src/index.ts"],

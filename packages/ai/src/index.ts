@@ -11,6 +11,8 @@ export type { GoogleApiThinkingLevel, ResolvedGoogleThinkingLevel } from "./api/
 export type { GoogleVertexOptions } from "./api/google-vertex.ts";
 export * from "./api/lazy.ts";
 export type { MistralOptions } from "./api/mistral-conversations.ts";
+export type { NycodeDecisionOptions, NycodeDecisionRequest, NycodeDecisionResponse } from "./api/nycode-decision.ts";
+export type { NycodeImageOptions, NycodeImageRequest, NycodeImageResponse } from "./api/nycode-image.ts";
 export type { NycodeMessagesEvent, NycodeMessagesOptions, NycodeMessagesRewriteImpact } from "./api/nycode-messages.ts";
 export type { OpenAICodexResponsesOptions, OpenAICodexWebSocketDebugStats } from "./api/openai-codex-responses.ts";
 export type { OpenAICompletionsOptions } from "./api/openai-completions.ts";

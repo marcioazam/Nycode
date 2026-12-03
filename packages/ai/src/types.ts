@@ -77,7 +77,7 @@ export type KnownApi =
 
 export type Api = KnownApi | (string & {});
 
-export type KnownImageApi = "openrouter-images";
+export type KnownImageApi = "openrouter-chat-images" | "openrouter-images" | "nycode-image";
 
 export type ImageApi = KnownImageApi | (string & {});
 
@@ -85,7 +85,8 @@ export type KnownClassifierApi =
 	| "typesafe-system-one"
 	| "cloudflare-workers-ai-system-one"
 	| "llama-cpp-classify"
-	| "openai-decisions";
+	| "openai-decisions"
+	| "nycode-decision";
 
 export type ClassifierApi = KnownClassifierApi | (string & {});
 
@@ -183,7 +184,9 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 	 */
 	onPayload?: (payload: unknown, model: TModel) => unknown | undefined | Promise<unknown | undefined>;
 	/**
-	 * Optional callback invoked after an HTTP response is received.
+	 * Optional callback invoked after each HTTP response is received, including error responses and
+	 * responses to retried attempts. Coverage depends on provider and transport: some report empty headers or
+	 * only some responses.
 	 */
 	onResponse?: (response: ProviderResponse, model: TModel) => void | Promise<void>;
 	/**
@@ -222,8 +225,9 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 
 export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 	/**
-	 * Optional callback invoked after an HTTP response is received and before
-	 * its body stream is consumed.
+	 * Optional callback invoked after each HTTP response is received, including error responses and
+	 * responses to retried attempts. Successful responses are reported before their body stream is consumed.
+	 * Coverage depends on provider and transport: some report empty headers or only some responses.
 	 */
 	onResponse?: (response: ProviderResponse, model: Model<Api>) => void | Promise<void>;
 	/**
@@ -371,9 +375,17 @@ export interface ClassifierOptions extends ProviderRequestOptions<ClassifierMode
 	 * APIs that cannot apply it ignore it.
 	 */
 	temperature?: number;
+	/** Optional session identifier. */
+	sessionId?: string;
 }
 
 export interface ImagesOptions extends ProviderRequestOptions<ImageModel<ImageApi>> {
+	/** Desired aspect ratio, e.g. `"1:1"`, `"16:9"`, `"4:3"`, `"9:16"`. Sent to the provider unchanged; supported values depend on the model. */
+	aspectRatio?: string;
+	/** Desired resolution, e.g. `"1K"`, `"2K"`, `"4K"`. Sent to the provider unchanged; supported values depend on the model. */
+	size?: string;
+	/** Optional session identifier. */
+	sessionId?: string;
 	/**
 	 * Optional metadata to include in API requests.
 	 * Providers extract the fields they understand and ignore the rest.
@@ -479,6 +491,12 @@ export interface Usage {
 	 * providers that expose a reasoning breakdown; left undefined by providers that don't.
 	 */
 	reasoning?: number;
+	/**
+	 * Image output tokens, when the provider reports them. This is a subset of `output`,
+	 * like `reasoning`; the rest of `output` is text and reasoning. Left undefined by
+	 * providers that don't report the split.
+	 */
+	imageOutput?: number;
 	totalTokens: number;
 	cost: {
 		/** Catalog-derived input cost. */
@@ -503,48 +521,51 @@ export type JsonObject = { [key: string]: JsonValue };
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type IsExactlyJsonValue<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : false) : false;
-type IsJsonProperty<T> = IsAny<T> extends true
-	? false
-	: unknown extends T
+type IsJsonProperty<T> =
+	IsAny<T> extends true
 		? false
-		: [Exclude<T, undefined>] extends [never]
-			? true
-			: IsJsonCompatible<Exclude<T, undefined>>;
+		: unknown extends T
+			? false
+			: [Exclude<T, undefined>] extends [never]
+				? true
+				: IsJsonCompatible<Exclude<T, undefined>>;
 type InvalidJsonKeys<T extends object> = {
 	[TKey in keyof T]-?: TKey extends string | number ? (IsJsonProperty<T[TKey]> extends true ? never : TKey) : TKey;
 }[keyof T];
-type IsJsonCompatible<T> = IsAny<T> extends true
-	? false
-	: unknown extends T
+type IsJsonCompatible<T> =
+	IsAny<T> extends true
 		? false
-		: IsExactlyJsonValue<T> extends true
-			? true
-			: T extends null | boolean | number | string
+		: unknown extends T
+			? false
+			: IsExactlyJsonValue<T> extends true
 				? true
-				: T extends undefined
-					? false
-					: T extends readonly (infer TItem)[]
-						? IsJsonCompatible<TItem>
-						: T extends (...args: never[]) => unknown
-							? false
-							: T extends object
-								? [InvalidJsonKeys<T>] extends [never]
-									? true
-									: false
-								: false;
+				: T extends null | boolean | number | string
+					? true
+					: T extends undefined
+						? false
+						: T extends readonly (infer TItem)[]
+							? IsJsonCompatible<TItem>
+							: T extends (...args: never[]) => unknown
+								? false
+								: T extends object
+									? [InvalidJsonKeys<T>] extends [never]
+										? true
+										: false
+									: false;
 
 /** The JSON representation of a typed in-memory value. Optional object properties remain optional. */
-export type JsonRepresentation<T> = IsAny<T> extends true
-	? JsonValue
-	: unknown extends T
+export type JsonRepresentation<T> =
+	IsAny<T> extends true
 		? JsonValue
-		: [T] extends [JsonValue]
-			? T
-			: T extends readonly unknown[]
-				? { [TKey in keyof T]: JsonRepresentation<Exclude<T[TKey], undefined>> }
-				: T extends object
+		: unknown extends T
+			? JsonValue
+			: [T] extends [JsonValue]
+				? T
+				: T extends readonly unknown[]
 					? { [TKey in keyof T]: JsonRepresentation<Exclude<T[TKey], undefined>> }
-					: never;
+					: T extends object
+						? { [TKey in keyof T]: JsonRepresentation<Exclude<T[TKey], undefined>> }
+						: never;
 
 export interface DeferredHandle {
 	provider: string;
@@ -647,24 +668,25 @@ export interface NestedToolCalls {
 	complete: boolean;
 }
 
-export type ToolResultMessage<TDetails = JsonValue> = IsJsonCompatible<TDetails> extends true
-	? {
-			role: "toolResult";
-			toolCallId: string;
-			toolName: string;
-			content: (TextContent | ImageContent)[]; // Supports text and images
-			details?: JsonRepresentation<TDetails>;
-			/** Usage from the tool execution itself, if available. Not part of main LLM context accounting. */
-			usage?: Usage;
-			/** Calls this tool made to other tools. Kept for the session record; not sent to the model. */
-			nestedCalls?: NestedToolCalls;
-			isError: boolean;
-			/** Unix timestamp in milliseconds when the result was created. */
-			timestamp: number;
-			/** Milliseconds the tool's execution took, measured with a monotonic clock. Absent for legacy results. */
-			durationMs?: number;
-		}
-	: never;
+export type ToolResultMessage<TDetails = JsonValue> =
+	IsJsonCompatible<TDetails> extends true
+		? {
+				role: "toolResult";
+				toolCallId: string;
+				toolName: string;
+				content: (TextContent | ImageContent)[]; // Supports text and images
+				details?: JsonRepresentation<TDetails>;
+				/** Usage from the tool execution itself, if available. Not part of main LLM context accounting. */
+				usage?: Usage;
+				/** Calls this tool made to other tools. Kept for the session record; not sent to the model. */
+				nestedCalls?: NestedToolCalls;
+				isError: boolean;
+				/** Unix timestamp in milliseconds when the result was created. */
+				timestamp: number;
+				/** Milliseconds the tool's execution took, measured with a monotonic clock. Absent for legacy results. */
+				durationMs?: number;
+			}
+		: never;
 
 export type Message = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage;
 
@@ -745,8 +767,13 @@ export interface ClassifierResult {
 	provider: ProviderId;
 	model: string;
 	answers: Record<string, ClassifierAnswer>;
-	/** Token usage and its cost at the model's catalog price, when the service reports token counts. */
+	/**
+	 * Token usage and its cost, when the service reports token counts. The cost is the model's catalog price,
+	 * or the billed amount (`cost.totalFromProvider`) when the service reports one, such as OpenRouter.
+	 */
 	usage?: Usage;
+	/** Provider-specific response identifier when the service reports one, such as OpenRouter's generation ID. */
+	responseId?: string;
 	stopReason: ClassifierStopReason;
 	errorMessage?: string;
 	timestamp: number; // Unix timestamp in milliseconds

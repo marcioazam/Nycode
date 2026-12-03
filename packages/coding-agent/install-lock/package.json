@@ -1,10 +1,10 @@
 {
 	"name": "@nycode/coding-agent-install",
-	"version": "1.6.0",
+	"version": "1.8.0",
 	"private": true,
 	"description": "Lockfile root used by the Nycode installer and updater.",
 	"dependencies": {
-		"@nycode/coding-agent": "1.6.0"
+		"@nycode/coding-agent": "1.8.0"
 	},
 	"overrides": {
 		"protobufjs": "7.6.6"

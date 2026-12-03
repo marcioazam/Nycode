@@ -66,6 +66,7 @@ vi.mock("@google/genai", () => {
 			OTHER: "OTHER",
 			LANGUAGE: "LANGUAGE",
 			MALFORMED_FUNCTION_CALL: "MALFORMED_FUNCTION_CALL",
+			MALFORMED_RESPONSE: "MALFORMED_RESPONSE",
 			UNEXPECTED_TOOL_CALL: "UNEXPECTED_TOOL_CALL",
 			NO_IMAGE: "NO_IMAGE",
 		},
@@ -94,6 +95,7 @@ import { stream as streamGoogleVertex } from "../src/api/google-vertex.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { Api, Model, StreamOptions } from "../src/types.ts";
 import { formatUserAgent } from "../src/utils/identity.ts";
+import { isRetryableAssistantError } from "../src/utils/retry.ts";
 
 beforeEach(() => {
 	googleGenAiMock.streamChunks = undefined;
@@ -133,6 +135,7 @@ describe("Google raw stop reasons", () => {
 		expect(message.stopReason).toBe("error");
 		expect(message.rawStopReason).toBe("MALFORMED_FUNCTION_CALL");
 		expect(message.errorMessage).toBe("Provider stopped with: MALFORMED_FUNCTION_CALL");
+		expect(isRetryableAssistantError(message)).toBe(false);
 	});
 
 	it("preserves raw Gemini finish reasons for Google Vertex errors", async () => {
@@ -149,6 +152,7 @@ describe("Google raw stop reasons", () => {
 		expect(message.stopReason).toBe("error");
 		expect(message.rawStopReason).toBe("SAFETY");
 		expect(message.errorMessage).toBe("Provider stopped with: SAFETY");
+		expect(isRetryableAssistantError(message)).toBe(false);
 	});
 
 	const adapters = [
@@ -168,6 +172,19 @@ describe("Google raw stop reasons", () => {
 				}),
 		},
 	];
+
+	// Regression for #12622: native Google MALFORMED_RESPONSE stops are retried like OpenRouter's.
+	it.each(adapters)("marks MALFORMED_RESPONSE as a retryable error for $name", async ({ createStream }) => {
+		googleGenAiMock.finishReason = "MALFORMED_RESPONSE";
+		googleGenAiMock.includeFunctionCall = false;
+
+		const message = await createStream().result();
+
+		expect(message.stopReason).toBe("error");
+		expect(message.rawStopReason).toBe("MALFORMED_RESPONSE");
+		expect(message.errorMessage).toBe("Provider stopped with: MALFORMED_RESPONSE");
+		expect(isRetryableAssistantError(message)).toBe(true);
+	});
 
 	it.each(adapters)("preserves MAX_TOKENS with a tool call as length for $name", async ({ createStream }) => {
 		googleGenAiMock.finishReason = "MAX_TOKENS";
@@ -217,36 +234,36 @@ describe("Google provider stream events", () => {
 		},
 	];
 
-	it.each(adapters)(
-		"forwards each SDK chunk in order before normalizing it for $name",
-		async ({ model, createStream }) => {
-			googleGenAiMock.streamChunks = [
-				{
-					responseId: "resp_google",
-					candidates: [{ content: { parts: [{ text: "hello" }] } }],
-				},
-				{
-					candidates: [{ finishReason: "STOP" }],
-					usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 1, totalTokenCount: 3 },
-				},
-			];
-			const received: unknown[] = [];
-			const eventModels: Model<Api>[] = [];
-			const result = await createStream(async (chunk, eventModel) => {
-				await Promise.resolve();
-				received.push(chunk);
-				eventModels.push(eventModel);
-			}).result();
+	it.each(adapters)("forwards each SDK chunk in order before normalizing it for $name", async ({
+		model,
+		createStream,
+	}) => {
+		googleGenAiMock.streamChunks = [
+			{
+				responseId: "resp_google",
+				candidates: [{ content: { parts: [{ text: "hello" }] } }],
+			},
+			{
+				candidates: [{ finishReason: "STOP" }],
+				usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 1, totalTokenCount: 3 },
+			},
+		];
+		const received: unknown[] = [];
+		const eventModels: Model<Api>[] = [];
+		const result = await createStream(async (chunk, eventModel) => {
+			await Promise.resolve();
+			received.push(chunk);
+			eventModels.push(eventModel);
+		}).result();
 
-			expect(received).toEqual(googleGenAiMock.streamChunks);
-			expect(received[0]).toBe(googleGenAiMock.streamChunks[0]);
-			expect(received[1]).toBe(googleGenAiMock.streamChunks[1]);
-			expect(eventModels).toEqual([model, model]);
-			expect(result.stopReason).toBe("stop");
-			expect(result.responseId).toBe("resp_google");
-			expect(result.content).toEqual([{ type: "text", text: "hello" }]);
-		},
-	);
+		expect(received).toEqual(googleGenAiMock.streamChunks);
+		expect(received[0]).toBe(googleGenAiMock.streamChunks[0]);
+		expect(received[1]).toBe(googleGenAiMock.streamChunks[1]);
+		expect(eventModels).toEqual([model, model]);
+		expect(result.stopReason).toBe("stop");
+		expect(result.responseId).toBe("resp_google");
+		expect(result.content).toEqual([{ type: "text", text: "hello" }]);
+	});
 });
 
 describe("Google Generative AI user agent", () => {

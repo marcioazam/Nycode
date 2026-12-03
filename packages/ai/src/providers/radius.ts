@@ -1,13 +1,16 @@
+import { nycodeDecisionApi } from "../api/nycode-decision.lazy.ts";
+import { nycodeImageApi } from "../api/nycode-image.lazy.ts";
 import { nycodeMessagesApi } from "../api/nycode-messages.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadRadiusOAuth } from "../auth/oauth/load.ts";
 import type { Provider } from "../models.ts";
-import type { Model } from "../types.ts";
-import { RADIUS_MODELS } from "./radius.models.ts";
+import type { ClassifierModel, ImageModel, Model } from "../types.ts";
+import { isModelType } from "../utils/model-operations.ts";
+import { RADIUS_CLASSIFIER_MODELS, RADIUS_IMAGE_MODELS, RADIUS_MODELS } from "./radius.models.ts";
 import {
 	DEFAULT_RADIUS_GATEWAY,
+	getRadiusAllModelsFromConfig,
 	getRadiusModels,
-	getRadiusModelsFromConfig,
 	loadRadiusGatewayConfig,
 	normalizeRadiusGatewayUrl,
 } from "./radius-config.ts";
@@ -18,19 +21,27 @@ export interface RadiusProviderOptions {
 	gateway?: string;
 }
 
+type RadiusModel = Model<"nycode-messages"> | ClassifierModel<"nycode-decision"> | ImageModel<"nycode-image">;
+
 /** Radius gateway provider with a persisted, dynamically refreshed catalog. */
 export function radiusProvider(options: RadiusProviderOptions = {}): Provider<"nycode-messages"> {
 	const id = options.id ?? "radius";
 	const name = options.name ?? "Radius";
 	const gateway = normalizeRadiusGatewayUrl(options.gateway ?? DEFAULT_RADIUS_GATEWAY);
-	const baselineModels: Model<"nycode-messages">[] =
+	const baselineModels: RadiusModel[] =
 		gateway === normalizeRadiusGatewayUrl(DEFAULT_RADIUS_GATEWAY)
-			? Object.values(RADIUS_MODELS).map((model) => ({ ...model, provider: id }))
+			? [
+					...(Object.values(RADIUS_MODELS) as Model<"nycode-messages">[]),
+					...(Object.values(RADIUS_CLASSIFIER_MODELS) as ClassifierModel<"nycode-decision">[]),
+					...(Object.values(RADIUS_IMAGE_MODELS) as ImageModel<"nycode-image">[]),
+				].map((model) => ({ ...model, provider: id }))
 			: [];
 	// Gateway catalog for this account. Radius org owners can disable models, so once known it replaces
 	// the shipped baseline instead of overlaying it. The baseline only covers the time before any catalog exists.
-	let dynamicModels: Model<"nycode-messages">[] | undefined;
+	let dynamicModels: RadiusModel[] | undefined;
 	const streams = nycodeMessagesApi();
+	const classifiers = nycodeDecisionApi();
+	const images = nycodeImageApi();
 
 	return {
 		id,
@@ -39,11 +50,19 @@ export function radiusProvider(options: RadiusProviderOptions = {}): Provider<"n
 			apiKey: envApiKeyAuth("Radius API key", ["RADIUS_API_KEY"]),
 			oauth: lazyOAuth({ name, load: () => loadRadiusOAuth({ name, gateway }) }),
 		},
-		getModels: () => dynamicModels ?? baselineModels,
+		getModels: () =>
+			(dynamicModels ?? baselineModels).filter((model): model is Model<"nycode-messages"> =>
+				isModelType(model, "chat"),
+			),
+		getAllModels: () => dynamicModels ?? baselineModels,
 		refreshModels: async (context) => {
 			const stored = context.stored;
 			if (stored) {
-				const restored = stored.models.filter((model) => model.provider === id) as Model<"nycode-messages">[];
+				const restored = stored.models.filter(
+					(model): model is RadiusModel =>
+						model.provider === id &&
+						(isModelType(model, "chat") || isModelType(model, "classifier") || isModelType(model, "image")),
+				);
 				if (
 					!(await context.publish({
 						update: () => {
@@ -76,7 +95,7 @@ export function radiusProvider(options: RadiusProviderOptions = {}): Provider<"n
 			const apiKey = context.credential?.type === "oauth" ? context.credential.access : context.credential?.key;
 			const config = await loadRadiusGatewayConfig(gateway, apiKey, context.signal);
 			if (context.signal.aborted) return;
-			const refreshed = getRadiusModelsFromConfig(id, config);
+			const refreshed = getRadiusAllModelsFromConfig(id, config);
 			await context.publish({
 				persist: { models: refreshed, checkedAt: Date.now() },
 				update: () => {
@@ -86,5 +105,7 @@ export function radiusProvider(options: RadiusProviderOptions = {}): Provider<"n
 		},
 		stream: (model, context, streamOptions) => streams.stream(model, context, streamOptions),
 		streamSimple: (model, context, streamOptions) => streams.streamSimple(model, context, streamOptions),
+		classify: (model, context, classifyOptions) => classifiers.classify(model, context, classifyOptions),
+		generateImages: (model, context, imageOptions) => images.generateImages(model, context, imageOptions),
 	};
 }
