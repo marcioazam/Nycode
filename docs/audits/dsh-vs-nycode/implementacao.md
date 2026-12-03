@@ -13,7 +13,7 @@ Todos os testes são offline (provedor `faux`, servidores loopback, repositório
 |---|---|---|---|
 | `01` pool de concorrência e barreiras | Feito | `packages/agent/src/agent-loop.ts` (`maxParallelToolCalls = 10`) | `packages/agent/test/agent-loop-concurrency.test.ts` |
 | `02` sandbox de SO | Feito, opt-in (`sandbox.mode`) | `core/permissions/os-sandbox.ts` | `test/shell-pid-proxy-sandbox.test.ts` |
-| `03` escrita atômica | Feito | `core/tools/atomic-write.ts` | `test/atomic-write-and-spill.test.ts` |
+| `03` escrita atômica | Feito | `utils/atomic-write.ts` (o helper duplicado `core/tools/atomic-write.ts`, sem chamadores, saiu em 2026-12-03; o fallback de diretório somente leitura foi portado) | `test/atomic-write-and-spill.test.ts` |
 | `04` lock de sessão, `flush` e tool calls órfãs | Feito | `core/session-manager.ts`, `core/agent-session.ts`, `agent-loop.ts` | `test/session-shutdown-run-hardening.test.ts` |
 | `05` TTL e diretório privado de spill | Feito | `utils/output-files.ts` | `test/atomic-write-and-spill.test.ts` |
 | `06` redação e teto do OTLP | Feito | `extensions/diagnostico/observabilidade/exportar.ts` | `test/harness/extensions/diagnostico/obs/exportar.test.ts` |

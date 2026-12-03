@@ -75,7 +75,7 @@ CLI tool options override this setting for one invocation. `--tools` with only `
 | `compaction.keepRecentTokens` | number | `20000` | Recent tokens retained without summarization. |
 | `compaction.maxContextTokens` | number | `250000` | Absolute context size in tokens that triggers compaction, whatever the model window. `NYCODE_COMPACT_AT` takes precedence. |
 | `compaction.mode` | `"llm" \| "algorithmic"` | `"llm"` | Summarization mode. `llm` asks the model for the summary; `algorithmic` builds it deterministically with no model call. |
-| `compaction.algorithmicFallback` | boolean | `false` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error. |
+| `compaction.algorithmicFallback` | boolean | `true` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error. |
 | `compaction.calibrateCharsPerToken` | boolean | `false` | Calibrate the chars/token ratio used for the compaction cut point from the usage the provider reports. |
 | `compaction.modelOverrides` | object | None | Per-model token settings keyed by exact `provider/modelId`. |
 
