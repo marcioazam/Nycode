@@ -265,3 +265,16 @@ Não escritos nesta execução (fast-check resolve do pacote):
 - 2026-12-02 #9: área gated 227 testes (225 pass, 0 fail, 2 skipped); strict 0 e tsc simples 0 nos meus caminhos;
   estrutura e fragmentos limpos; herdados S06R0-1 e s06-suspect-3-F revalidados (corrigidos de fato); cobertura
   medida; relatório completo (achados, ripples, CHANGELOG). Lane concluída; handback a seguir.
+
+## Verificação do orquestrador (2026-12-02, drenagens 5 e 6)
+
+- Vermelho reobservado numa cópia isolada do pacote (`node-test-red-check.py`): U09E-001 (`parseKey` ignora membros de
+  `Object.prototype`), U09E-003 (tecla de controle descarta resposta sem terminador) e U09E-005 (`COLUMNS` tem de ser
+  inteiro positivo), cada um `OK`; rodada completa do `tui`: `25 proven, 0 not proven`.
+- Ripples aplicados no checkpoint 7 (`018d373b6`): os 8 importadores de `keyboard/keys.ts` (itens 1 a 6) passaram aos
+  módulos donos por `repoint-barrel-imports.py`, `keys.ts` foi apagado (item 7) e a linha dele já não estava em
+  `structure-upstream.txt` (item 8). Linhas de CHANGELOG no `[Unreleased]` (a de `getDefinition` em `### Changed`).
+- Pacote inteiro depois da integração: `tests 1411 / pass 1409 / fail 0 / skipped 2`.
+- Ficam com o dono: U09E-010 (`normalizeAppleTerminalInput` sem uso; remover apaga 4 testes) e o risco de
+  `getDefinition` lançar para extensão de terceiros. O código nativo não foi compilado (macOS e Windows não
+  verificados).

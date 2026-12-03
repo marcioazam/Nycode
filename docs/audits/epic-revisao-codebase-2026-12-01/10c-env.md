@@ -300,3 +300,18 @@ Formato: caminho | antes | depois | por quê. Nenhum foi aplicado (fora dos arqu
 - 2026-12-03 execução 6: checagens finais: TS 13 arquivos/145 ok + 1 pulado (exit 0); tsc simples e estrito 0; biome
   limpo; imports relativos exit 0; structure sem achados em packages/env; fragmentos 0; cargo test 28 passed, fmt
   --check 0, clippy unix e windows limpos. Achados herdados revalidados (4). Relatório completo; suspeitos zerados.
+
+## Verificação do orquestrador (2026-12-02, drenagem 6)
+
+Conferido contra o disco, sem lane viva, na árvore do commit `6dbde09b2`:
+
+- Suíte TS do pacote: `Test Files 13 passed | 1 skipped (14)`, `Tests 145 passed | 1 skipped (146)` (também dentro do
+  `./test.sh` do checkpoint 5). Daemon: `cargo test --locked` `28 passed`, `cargo fmt -- --check` exit 0,
+  `cargo clippy --locked --all-targets -- -D warnings` limpo (alvo do host; o alvo Windows não foi refeito aqui).
+- Vermelho reobservado no lugar (`/tmp/epic-inplace-red-check.py`, correção revertida, teste falha, arquivo
+  restaurado): U10C-017 (`ssh-command.test.ts`, `1 failed | 3 passed`) e U10C-012 (`cargo test
+  finds_no_request_for_a_target_beyond_request_ids`, `0 passed; 1 failed`). Os demais vermelhos ficam com a prova da
+  lane (linhas coladas em "TDD").
+- Ripples: os três (comentário de `scripts/preview-packages.mjs`, release que não preenche `packages/env/bin/`, CI
+  sem `cargo fmt`/`clippy`) mudam release e CI: ficam com o dono (lista de decisões em `progresso.md`).
+- Windows e macOS seguem não verificados (só `cargo check`/`clippy` com `x86_64-pc-windows-gnu`, feito pela lane).

@@ -325,3 +325,15 @@ Benchmarks (não rodados, proibido nesta lane):
   candidatos listados. S9 rebaixado: sem efeito observável (`setFilter` zera o índice). Próximo: seções finais.
 - 2026-12-02 20:50: relatório completo (inventário, achados U09D-007..021, estrutura, mapa, tipagem, testes,
   herdados, ripples, CHANGELOG, candidatos de propriedade, como rodar, pendências). Próximo: handback.
+
+## Verificação do orquestrador (2026-12-02, drenagens 5 e 6)
+
+- Vermelho reobservado numa cópia isolada do pacote (`node-test-red-check.py`): U09D-003 (mensagem de flash saneada),
+  U09D-004 (clique em link só abre alvo seguro) e U09D-011 (`CancellableLoader` aborta uma vez), cada um `OK (with the
+  fix: exit 0; without it: exit 1)`; a rodada com as 25 especificações do `tui` deu `25 proven, 0 not proven`.
+- Pacote inteiro depois da integração (commit `018d373b6`): `tests 1411 / pass 1409 / fail 0 / skipped 2`.
+- Ripples aplicados: `residuo-allow.txt:46` (caminho do teste dividido); a linha de `tui-alt-screen.ts` saiu de
+  `structure-upstream.txt`; o ripple para T3 (`TuiBase.stop` sem `finally`) virou U09C-S12, corrigido por TDD; a nota
+  para T6 sobre `isSafeHyperlinkTarget` foi respondida por U09F-002. Linhas de CHANGELOG entraram no `[Unreleased]`.
+- Ficam: os scripts manuais e os benchmarks do pacote não foram executados (abrem um terminal real; bench fora do
+  escopo de verificação).
