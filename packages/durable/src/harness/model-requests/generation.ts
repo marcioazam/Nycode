@@ -28,7 +28,6 @@ import type {
 	TaskOutcome,
 	TaskRuntime,
 	Tx,
-	TypedEntry,
 } from "../../types.ts";
 import { addTools, agentHooks, sectionExtension } from "../documents/agent.ts";
 import {
@@ -50,7 +49,6 @@ import {
 	type ToolSlot,
 } from "../documents/live.ts";
 import { ensureProviderSessionId } from "../documents/provider.ts";
-import { recordUsage } from "../documents/usage.ts";
 import { endedByCrashes } from "../scheduling/scheduler.ts";
 import { appendToolResult, harnessError, ToolTask, type ToolTaskResult } from "../tool-calls/tool.ts";
 import type {
@@ -69,6 +67,7 @@ import type {
 	UserInput,
 } from "../types.ts";
 import { optionalExtension } from "../util.ts";
+import { appendAssistant, convertPartial } from "./assistant-entries.ts";
 import { compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
 import { PartialChanges, type PartialMessage } from "./partial-changes.ts";
 import { planSystemEntries, renderSections, replaySections } from "./prompt.ts";
@@ -731,17 +730,6 @@ async function endFailedRun(
 	if (users.length > 0) await startRun(tx, conversationId, live, { inputs: users, first }, { keepFailure: true });
 }
 
-/**
- * Append a committed partial left by an interrupted, aborted, faulted, or orphaned attempt as an aborted assistant
- * entry; the caller replaces or removes `generation`.
- */
-export async function convertPartial(tx: Tx, live: Draft<LiveState>, conversationId: ConversationId): Promise<void> {
-	const partial = live.generation?.message;
-	if (partial === undefined) return;
-	const message = copyJson(partial) as unknown as AssistantMessage;
-	await appendAssistant(tx, conversationId, { ...message, stopReason: "aborted" });
-}
-
 /** The `beforeProviderRequest` replacement chain over one provider request body. */
 async function providerPayload(
 	runtime: Runtime,
@@ -1327,19 +1315,6 @@ async function endToolRound(
 		}
 		return { status: "terminal", outcome: { status: "completed", result: { entryId: assistant } } };
 	}, context);
-}
-
-/**
- * Append a provider result and add its usage to `nycode.usage` in the same commit.
- * REMINDER: every built-in writer of assistant entries goes through here, so the usage ledger stays complete.
- */
-async function appendAssistant(
-	tx: Tx,
-	conversationId: ConversationId,
-	message: AssistantMessage,
-): Promise<TypedEntry<never>> {
-	await recordUsage(tx, conversationId, "models", `${message.provider}/${message.model}`, message.usage);
-	return tx.appendEntry(AssistantEntry, conversationId, { model: [message] });
 }
 
 /**

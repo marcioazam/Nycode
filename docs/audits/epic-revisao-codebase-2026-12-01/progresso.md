@@ -370,6 +370,20 @@ a integração:
   `tui` (ADR-0020; lockfile com só as sete entradas de workspace; install-lock sem mudança). Commit `598b5a56a`. As
   lanes desses pacotes passam a poder escrever testes de propriedade.
 
+Código do orquestrador depois da regra do dono "só código agora, testes e gates no fim" (nada rodado; cada correção
+com o teste escrito antes, vermelho e verde na verificação final):
+
+- bench: L14B U14B-001 a 012 e L14A U14A-004 a 006 corrigidos; S04 da L14A vai ao dono (mínimo de tarefas pareadas);
+  S07 e S08 falsificadas. Commits `94bcbb69a`, `c6b26d5f2`, `920797ae7`, `ac25f3ba0`, `d8431ffce`, `024231717` e os
+  registros. Nenhuma suspeita aberta nos relatórios `14a` e `14b`; falta a leitura integral do resto dos arquivos.
+- durable: `appendAssistant` e `convertPartial` saíram de `harness/model-requests/generation.ts` para
+  `harness/model-requests/assistant-entries.ts` (o único escritor de entradas do assistente e o livro de uso).
+  `documents/live.ts` deixa de importar `generation.ts`, o que quebra 4 dos 5 ciclos de runtime do `durable` no
+  dependency-cruiser. Fica um: `generation.ts` -> `compaction.ts` -> `submissions.ts` -> `generation.ts` (`startRun`),
+  para a lane do `durable`. Nenhum comportamento muda (mesmas funções, mesmo corpo).
+- Os ciclos do `coding-agent` passam quase todos por `core/extensions/module-loading/virtual-modules.ts`, que importa
+  `src/index.ts` do próprio pacote para entregá-lo às extensões: decisão de desenho do upstream, para a lane de `core`.
+
 Medidas na árvore de `598b5a56a` (nenhuma lane viva):
 
 | Medida | Comando | Valor (base) |

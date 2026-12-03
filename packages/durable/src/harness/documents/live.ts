@@ -13,7 +13,7 @@ import type {
 	TaskRecord,
 	Tx,
 } from "../../types.ts";
-import { convertPartial } from "../model-requests/generation.ts";
+import { convertPartial } from "../model-requests/assistant-entries.ts";
 import type { SchedulerOutcome } from "../scheduling/scheduler.ts";
 import type { CompactionReason, CompactionResult, ToolDiagnostic } from "../types.ts";
 
