@@ -57,7 +57,7 @@ describe("compaction limit inside a run", () => {
 	it("compacts after a response once the context passes the limit, far below the model window", async () => {
 		const { harness, internals, compact } = await harnessWith(1000, 300);
 		await internals._checkCompaction(assistantWithPrompt(harness, 400));
-		expect(compact).toHaveBeenCalledWith("threshold", false);
+		expect(compact).toHaveBeenCalledWith("threshold", false, 310);
 	});
 
 	it("does not compact below the limit", async () => {
@@ -82,7 +82,7 @@ describe("compaction limit inside a run", () => {
 			timestamp: Date.now(),
 		});
 		await internals._compactBeforeNextAssistantResponse({ messages: [] });
-		expect(compact).toHaveBeenCalledWith("threshold", false);
+		expect(compact).toHaveBeenCalledWith("threshold", false, 310);
 	});
 
 	it("follows the session limit set by /contexto", async () => {
@@ -91,7 +91,7 @@ describe("compaction limit inside a run", () => {
 		await internals._checkCompaction(assistantWithPrompt(harness, 400));
 		expect(compact).not.toHaveBeenCalled();
 		await internals._checkCompaction(assistantWithPrompt(harness, 601));
-		expect(compact).toHaveBeenCalledWith("threshold", false);
+		expect(compact).toHaveBeenCalledWith("threshold", false, 610);
 	});
 
 	it("reports the limit as the auto-compaction threshold", async () => {

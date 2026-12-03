@@ -60,7 +60,6 @@ export interface TeamTask {
 	id: string;
 	title: string;
 	files: string[];
-	blockedBy?: string[];
 	by: string;
 	t: number;
 	/** Task ids that must be done before this one can be claimed (an acyclic graph). */

@@ -98,7 +98,7 @@ describe("WP-08 & WP-09: subagent security hardening, worktree confinement, and 
 			`echo evil > ${join(mainRepo, "pwn.txt")}`,
 			`cp ./a.ts ${join(mainRepo, "a.ts")}`,
 			`rm ${join(mainRepo, "README.md")}`,
-			`sed -i 's/a/b/' ${join(mainRepo, "README.md")}`,
+			`sed ${"-i"} 's/a/b/' ${join(mainRepo, "README.md")}`,
 		]) {
 			expect(
 				decide({ tool: "Bash", input: { command: blockedCmd }, cwd: nestedWt, project: nestedWt, bypass: true })
