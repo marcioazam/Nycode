@@ -65,3 +65,55 @@ só delas: no módulo de apoio, cada parte que o importa registraria a suíte de
 | `batches-and-read-only-open.test.ts` | 207 | lotes, abertura só leitura |
 
 Prova: 29 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte.
+
+## `test/harness/model-requests/compaction.test.ts` (2652 linhas) -> `compaction/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `compaction-test-support.ts` | 246 | chats roteirizados, políticas, entradas, leitores; arquivos SQLite temporários com limpeza |
+| `selection-and-manual.test.ts` | 549 | seleção de faixa, serialização, compactação manual |
+| `outcomes-and-recovery.test.ts` | 455 | resultados, status vivo, recuperação |
+| `thresholds.test.ts` | 650 | limiares em segundo plano, bloqueante, overflow, junto com manual, pinning, política tardia, bloqueada |
+| `estimates-and-edge-cases.test.ts` | 617 | estimativas e interações, inbox, casos de borda |
+| `settings-and-migrations.test.ts` | 298 | contribuições de contexto, overrides por modelo e conversa, migrações de `nycode.live` |
+
+Prova: 102 `it(` antes e depois, mesmos nomes; linhas de código: só `MANUAL` e `BLOCKING`, quebradas pelo Biome depois
+do `export`.
+
+## `test/harness/tool-calls/tools.test.ts` (1322 linhas) -> `tools/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `tools-test-support.ts` | 62 | ferramentas e ajudantes |
+| `rounds-and-results.test.ts` | 658 | rodada de ferramentas, resultados |
+| `hooks-and-apis.test.ts` | 367 | hooks de geração, API de execução, ferramentas de código |
+| `progress-and-lifetime.test.ts` | 280 | progresso e vida |
+
+Prova: 42 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
+
+## `test/harness/tool-calls/nested-tools.test.ts` (1358 linhas) -> `nested-tools/`
+
+O `describe("nested tool calls")` (1153 linhas) foi cortado nas linhas 562 e 845.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `nested-tools-test-support.ts` | 84 | setup com limpeza, ferramentas, ajudantes |
+| `calls-and-keys.test.ts` | 491 | tarefas, hooks, chaves, abortos com o chamador, uso, relatórios |
+| `aborts-and-restarts.test.ts` | 317 | reinício, espera cancelada, chaves concorrentes, chamador interrompido, aninhamento |
+| `output-and-records.test.ts` | 554 | saída, progresso, slots, resultados, registros de tarefa de ferramenta v1 e v2 |
+
+Prova: 35 `it(` antes e depois, mesmos nomes; linhas de código: só os títulos e fechamentos dos cortes.
+
+## `test/harness/run-control/after-run.test.ts` (1212 linhas) -> `after-run/`
+
+O `describe("afterRun")` (1011 linhas) foi cortado na linha 621, que é o comentário `// #11141` do teste da 622 (todos
+os testes do arquivo carregam essa marca). `split-describe.py` passou a subir o corte sobre os comentários logo acima
+dele.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `after-run-test-support.ts` | 169 | setup com limpeza, processo matável, sondas, ajudantes |
+| `hooks-and-run-end.test.ts` | 473 | espera pelas tarefas dos hooks, entrada enfileirada, queda, Stop, tarefa abortada, pedidos quebrados |
+| `tasks-history-and-limits.test.ts` | 630 | tarefas pedidas, leitura de histórico, finish cortado, follow-up, fork, limites; `endRun` |
+
+Prova: 29 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte.
