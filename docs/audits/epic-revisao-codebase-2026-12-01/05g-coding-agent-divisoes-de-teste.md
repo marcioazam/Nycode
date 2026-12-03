@@ -77,3 +77,12 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | Original (linhas) | Diretório | `it(` | Partes (linhas) |
 | --- | --- | ---: | --- |
 | `cli/args/args.test.ts` (875) | `cli/args/` (no mesmo diretório; `max-thinking` e `output-schema` já estavam lá) | 104 (`test(`) | session-and-resource-flags 438; tools-messages-and-modes 445 |
+
+### Lote 6
+
+| Original (linhas) | Diretório | testes | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `suite/compaction/agent-session-compaction.test.ts` (1027) | `suite/compaction/` (no mesmo diretório) | 28 | `agent-session-compaction-test-support` 122 (preparo levado do `describe`: harnesses e o `afterEach` que os fecha); `agent-session-manual-and-auto-compaction` 436; `agent-session-compaction-overflow-and-resume` 477 |
+
+Prova: mesmos nomes nas duas partes; linhas de código: 0 faltando (a comparação pelo diretório soma os outros arquivos
+de teste dele).
