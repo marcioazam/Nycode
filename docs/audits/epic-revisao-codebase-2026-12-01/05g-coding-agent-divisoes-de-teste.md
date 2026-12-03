@@ -56,3 +56,15 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | --- | --- | ---: | --- |
 | `core/extensions/runner.test.ts` (1494) | `runner/` | 52 | chaining-providers-and-events 547; context-errors-and-renderers 435; apoio 105; trust-shortcuts-and-collection 466 |
 | `core/resources/resource-loader/resource-loader.test.ts` (1486) | `resource-loader/` | 57 | conflicts-and-worktrees 482; prompts-and-extensions 388; reload 632; apoio 24 |
+
+### Lote 4
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `suite/codemode/agent-session-codemode.test.ts` (1124) | `agent-session-codemode/` | 27 | apoio 96; codemode-tool 444; options-store-and-models 620 |
+| `suite/agent-session/agent-session-boundaries.test.ts` (1064) | `agent-session-boundaries/` | 27 | actionable-boundaries 734; apoio 9; durable-length-recovery 332 |
+| `extensions/mcp/mcp-extension.test.ts` (969) | `mcp-extension/` | 32 | config-and-tools 460; connections-and-resources 513; apoio 5 |
+| `core/models/model-resolver.test.ts` (882) | `model-resolver/` | 0 | default-model-selection 220; apoio 297; references-and-cli-models 375 |
