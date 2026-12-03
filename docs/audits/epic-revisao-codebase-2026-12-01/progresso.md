@@ -503,6 +503,15 @@ externo foi para o módulo de apoio (ganchos de módulo e `let`s exportados como
 reatribuição pelos testes (`package-manager`) usa setters; o único caso de duplicação (os `vi.mock` de
 `rpc-prompt-response-semantics`, que o vitest aplica só no arquivo que os declara) está justificado no registro.
 
+Suspeito de nomes para as lanes de extensões do `coding-agent` (regra 4 do goal e "code in English" do `AGENTS.md`):
+identificadores em português no código, por exemplo `TODO_VERBO`, `verboTxt` e `acao` em
+`src/extensions/transcript-rendering/motion/chrome.ts:74-96`. Uma busca por palavras comuns (acao, verbo, cartao,
+moldura, linha, texto, cor, fundo, borda, titulo, rotulo...) acha centenas de ocorrências, concentradas em
+`extensions/diagnostics/{panel,issue-log,doctor,index}.ts`, `extensions/transcript-rendering/**`,
+`extensions/command-palette/{catalog,keybindings-editor}.ts`, `extensions/notify/turn-*.ts` e
+`modes/interactive/notices/{reload,causes}.ts`; parte é texto de UI (que pode ser português por decisão), parte é
+identificador. Separar os dois é trabalho da leitura integral de cada unidade.
+
 Ripples fora do escopo, para as lanes do `coding-agent`: `test/extensions/transcript-rendering/tools/tools.test.ts`
 tem comentários e nomes de teste em português (linhas 644-646 e outras; a regra do repositório pede inglês no código);
 `src/core/session/session-manager.ts:582` diz "Exported for compaction.test.ts", e há oito arquivos com esse nome.
