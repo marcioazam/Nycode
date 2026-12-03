@@ -117,3 +117,39 @@ dele.
 | `tasks-history-and-limits.test.ts` | 630 | tarefas pedidas, leitura de histórico, finish cortado, follow-up, fork, limites; `endRun` |
 
 Prova: 29 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte.
+
+## `test/codemode/codemode.test.ts` (1158 linhas) -> `codemode/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `codemode-test-support.ts` | 189 | setup com limpeza, chat de code mode, ajudantes |
+| `execution.test.ts` | 785 | execução, diário, replay e recuperação (um `describe` de 756 linhas; cabe no limite) |
+| `output-and-tool-search.test.ts` | 223 | saída e busca de ferramentas |
+
+Prova: 42 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
+
+## `test/harness/submissions/inbox.test.ts` (1118 linhas) -> `inbox/`
+
+O `describe("inbox")` (847 linhas) foi cortado na linha 555.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `inbox-test-support.ts` | 102 | setup com limpeza, ferramenta que segura, ajudantes |
+| `placement-and-resets.test.ts` | 460 | submissões nas fronteiras, resets, escritas de cabeça obsoletas, handoffs |
+| `queue-lifecycle-and-storage.test.ts` | 445 | retiradas, run falho, reabertura, steers e follow-ups, request ID repetido, bases guardadas |
+| `usage.test.ts` | 172 | registros de uso |
+
+Prova: 37 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte, e a assinatura de
+`gated` quebrada pelo Biome depois do `export`.
+
+## `test/harness/telemetry/telemetry.test.ts` (1098 linhas) -> `telemetry/`
+
+O `describe("Durable telemetry")` (1052 linhas) foi cortado na linha 542.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `telemetry-test-support.ts` | 27 | `openTracked`, `toolReply` |
+| `spans-and-traces.test.ts` | 508 | spans de submit e fase, traces de admissões, entradas enfileiradas, steers, compactação |
+| `events-and-reports.test.ts` | 579 | eventos de entrada e liquidação, relatórios do runtime, falhas de listener e adaptador, replay |
+
+Prova: 24 `it(` antes e depois, mesmos nomes; linhas de código: só o título e o fechamento do corte.
