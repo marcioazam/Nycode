@@ -66,6 +66,20 @@ def test_errors_and_bad_lines_skipped(tmp_path: Path) -> None:
     assert "| s | t | 6 | 3 | 0.500 |" in out(tmp_path)
 
 
+def test_agent_timeout_with_spend_counts_as_failure(tmp_path: Path) -> None:
+    """U14B-001: the gate's rule (stats.excluded_run): a timeout that spent money is the agent's failure, not a skip."""
+    d = rnd(tmp_path / "a", {"t": (3, 2)})
+    with (d / "runs.jsonl").open("a") as f:
+        f.write(
+            '{"suite": "s", "task_id": "t", "passed": true, "error": "timeout", "cost_usd": 1.0}\n'
+        )
+        f.write(
+            '{"suite": "s", "task_id": "t", "passed": false, "error": "timeout", "cost_usd": 0}\n'
+        )
+    # 5 clean runs (3 passed) plus the paid timeout as a failure; the unpaid timeout is infrastructure and leaves.
+    assert "| s | t | 6 | 3 | 0.500 |" in out(tmp_path)
+
+
 def test_arm_and_model_filter(tmp_path: Path) -> None:
     rnd(tmp_path / "a", {"t": (3, 3)})
     rnd(tmp_path / "b", {"u": (3, 3)}, arm="other")

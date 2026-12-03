@@ -1,13 +1,16 @@
 """Mid-difficulty task filter (arXiv 2603.23749): tasks whose pooled pass rate over stored rounds is in [lo, hi].
 
 Such tasks discriminate between arms. It ranks arms only and never gates a change (docs/bench/RUNBOOK.md).
-Reads stored runs.jsonl files; no API call. Stdlib only."""
+Reads stored runs.jsonl files; no API call. Which runs count follows the gate (bench/stats.py): an errored run that
+says nothing about the agent is left out, and an agent timeout that spent money is a failure."""
 
 import glob
 import json
 import os
 from pathlib import Path
 from typing import Any, NamedTuple
+
+from bench import stats
 
 SUGGEST_MIN = 8  # tasks in range before a dedicated tier is worth suggesting
 
@@ -59,11 +62,12 @@ def pool(files: list[Path], arm: str, model: str) -> Pool:
                 r = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if not isinstance(r, dict) or r.get("error"):
+            if not isinstance(r, dict) or stats.excluded_run(r):
                 continue
             key = (str(r.get("suite")), str(r.get("task_id")))
             n, p = tasks.get(key, (0, 0))
-            tasks[key] = (n + 1, p + bool(r.get("passed")))
+            passed = bool(r.get("passed")) and not stats.agent_timeout(r)
+            tasks[key] = (n + 1, p + passed)
     return Pool(tasks, read, skipped)
 
 

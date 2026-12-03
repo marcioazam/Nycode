@@ -2,9 +2,12 @@
 
 import json
 import re
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from bench.metrics import trace
 
@@ -154,7 +157,7 @@ def test_pi_timing() -> None:
             p_asst([text("end")], ts=4000, dur=1000),
         )
     )
-    s = trace.speed(t, t0=None, total=6.0)
+    s = trace.speed(t, t0=None)
     assert s == {
         "boot": 2.0,
         "model_s": 2.0,
@@ -163,9 +166,44 @@ def test_pi_timing() -> None:
 
 
 def test_speed_none_without_timestamps() -> None:
-    assert (
-        trace.speed(trace.parse(pi_text(p_asst([text("x")]))), t0=None, total=1.0) == {}
+    assert trace.speed(trace.parse(pi_text(p_asst([text("x")]))), t0=None) == {}
+
+
+def test_speed_leaves_boot_out_without_a_start() -> None:
+    """U14B-003: no t0 and no session event: boot is unknown, not 0 (a 0 would pull boot_med down)."""
+    t = trace.parse(pi_text(p_asst([text("x")], ts=2000, dur=1000)))
+    assert trace.speed(t, t0=None) == {"model_s": 1.0, "tool_s": 0.0}
+
+
+def test_naive_timestamp_is_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """U14B-004: a session timestamp without a zone means UTC on every machine, not the local zone."""
+    # The test environment runs with TZ=UTC, where the defect cannot show: move the process to UTC-3.
+    monkeypatch.setenv("TZ", "America/Sao_Paulo")
+    time.tzset()
+    try:
+        naive = trace.parse(
+            pi_text({"type": "session", "timestamp": "1970-01-01T00:00:00"})
+        )
+        assert naive.session_ts == 0.0
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_duplicate_tool_end_and_out_of_order_replies() -> None:
+    """U14B-005: a repeated tool_execution_end counts once; replies are taken in time order."""
+    end = {"type": "tool_execution_end", "toolCallId": "1", "durationMs": 1000}
+    t = trace.parse(
+        pi_text(
+            {"type": "session", "timestamp": "1970-01-01T00:00:00Z"},
+            p_asst([text("end")], ts=5000, dur=1000),
+            end,
+            end,
+            p_asst([p_call("1", "bash", command="x")], ts=2000, dur=1000),
+        )
     )
+    assert t.tool_s == [1.0]
+    assert trace.speed(t, t0=None) == {"boot": 2.0, "model_s": 2.0, "tool_s": 1.0}
 
 
 def test_cc_session_timing(tmp_path: Any) -> None:

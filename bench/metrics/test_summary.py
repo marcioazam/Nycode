@@ -93,6 +93,21 @@ def test_arm_aggregates(tmp_path: Path) -> None:
     assert out["arms"]["pi-vanilla@m"]["pass_k"] == 0.5
 
 
+def test_tokens_per_solved_counts_only_runs_with_tokens(tmp_path: Path) -> None:
+    """U14B-002: a solved run with no token record must not dilute the tokens of the runs that have one."""
+    d = make_round(
+        tmp_path,
+        "nycode",
+        [run("t1", 0, True), run("t2", 0, True, tokens=None)],
+        {},
+    )
+    arm = summary.compute([d])["arms"]["nycode@m"]
+    assert (arm["solved"], arm["runs_with_tokens"]) == (2, 1)
+    assert (
+        arm["tokens_per_solved"] == 105
+    )  # 10 + 5 + 80 + 10 of the one solved run that has tokens
+
+
 def test_paired_vs_reference(tmp_path: Path) -> None:
     out = summary.compute(two_arms(tmp_path), focus="nycode")
     rows = {(p["metric"], p["ref"]): p for p in out["paired"]}

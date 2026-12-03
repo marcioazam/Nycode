@@ -127,7 +127,16 @@ PROCEDURE (in this order)
     finding of yours: fix it), or `obsoleto` (the code is gone: say where it went). Table in the report under
     "Achados herdados".
 
-CHECKS YOU MAY RUN (nothing else: no `npm run check`, no `./test.sh`, no `npm test`, no build)
+OWNER RULE (2026-12-02, overrides every "run" below): write code and tests only. Run NO test suite, single test file,
+type check, build, coverage or structure scan. The orchestrator runs all of them once, at the end. For each bug you
+still write the failing test first and then the fix, and you record in the report, under "TDD", the test name and the
+failure you expect without the fix (the assertion that breaks): the orchestrator observes red and green at the final
+verification with the fix reverted. Allowed while you work: reading, `rg`, `codegraph`, `git diff`/`git status`, the
+shared move tool, and `node_modules/.bin/biome check --write <your files>` (formatting only). Your baseline is the
+last verified numbers in progresso.md, not a run of your own. The commands below are the ones the orchestrator
+will run at the end; keep your code compatible with them.
+
+CHECKS THE ORCHESTRATOR RUNS AT THE END (lanes run none of them)
 - Type check, plain and strict (from the root, filter to your paths):
   `node_modules/.bin/tsc --noEmit 2>&1 | grep '^<owned path>'` and the strict command of step 9.
 - Format and lint of your paths (from the root): `node_modules/.bin/biome check --write <owned path>`;

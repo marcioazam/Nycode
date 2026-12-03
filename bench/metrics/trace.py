@@ -5,7 +5,7 @@ import json
 import re
 import statistics
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +65,9 @@ class Trace:
 
 
 def _iso(s: str) -> float:
-    return datetime.fromisoformat(s).timestamp()
+    """Epoch seconds of an ISO 8601 timestamp; one without a zone is UTC, never the machine's local time."""
+    moment = datetime.fromisoformat(s)
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
 
 
 def _blocks(content: Any) -> list[dict[str, Any]]:
@@ -106,6 +108,9 @@ def _fill(turn: Turn, blocks: list[dict[str, Any]], by_id: dict[str, Call]) -> N
 def parse(text: str) -> Trace:
     tr = Trace()
     by_id: dict[str, Call] = {}
+    ended_tools: set[str] = (
+        set()
+    )  # a repeated tool_execution_end must not add its duration twice
     cc_turns: dict[str, Turn] = {}  # Claude Code repeats one message per content block
     for line in text.splitlines():
         if line.startswith(_NOISE):
@@ -122,7 +127,11 @@ def parse(text: str) -> Trace:
         if kind == "session" and e.get("timestamp"):
             tr.session_ts = _iso(e["timestamp"])
         elif kind == "tool_execution_end" and e.get("durationMs") is not None:
-            tr.tool_s.append(e["durationMs"] / 1e3)
+            call_id = e.get("toolCallId")
+            if call_id is None or str(call_id) not in ended_tools:
+                if call_id is not None:
+                    ended_tools.add(str(call_id))
+                tr.tool_s.append(e["durationMs"] / 1e3)
         elif kind == "message_end" and m.get("role") == "assistant":
             ts, d = m.get("timestamp"), m.get("durationMs")
             if ts is not None and d is not None:
@@ -250,22 +259,26 @@ def union(iv: list[tuple[float, float]]) -> float:
     return tot + (cur[1] - cur[0] if cur else 0.0)
 
 
-def speed(tr: Trace, t0: float | None, total: float | None) -> dict[str, float]:
+def speed(tr: Trace, t0: float | None) -> dict[str, float]:
     """Boot (agent start to first model reply), model time and tool time of a pi run, seconds.
 
     Tool time is the sum of tool durations capped by the gaps between model replies, so parallel tools do not
-    double count (same method as the Terminal-Bench time split). {} when the transcript has no timestamps."""
+    double count (same method as the Terminal-Bench time split). Model replies are taken in time order, whatever
+    order the events arrived in. No `boot` key when neither `t0` nor a session event gives the start: an unknown
+    boot is left out, not counted as zero. {} when the transcript has no timestamps."""
     if not tr.model_iv:
         return {}
-    t0 = t0 if t0 is not None else tr.session_ts
-    ends = [b for _, b in tr.model_iv]
-    gaps = [max(0.0, s - e) for e, (s, _) in zip(ends, tr.model_iv[1:], strict=False)]
+    start = t0 if t0 is not None else tr.session_ts
+    replies = sorted(tr.model_iv)
+    ends = [b for _, b in replies]
+    gaps = [max(0.0, s - e) for e, (s, _) in zip(ends, replies[1:], strict=False)]
     out = {
-        "model_s": union(tr.model_iv),
+        "model_s": union(replies),
         "tool_s": min(sum(tr.tool_s), sum(gaps)) if gaps else sum(tr.tool_s),
     }
-    out["boot"] = max(tr.model_iv[0][0] - t0, 0.0) if t0 is not None else 0.0
-    return {"boot": out["boot"], "model_s": out["model_s"], "tool_s": out["tool_s"]}
+    if start is None:
+        return out
+    return {"boot": max(replies[0][0] - start, 0.0), **out}
 
 
 def cc_session_speed(path: Path, t0: float) -> dict[str, float]:

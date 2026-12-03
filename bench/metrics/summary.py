@@ -78,11 +78,7 @@ def _speed(row: dict[str, Any], tr: trace.Trace) -> dict[str, float]:
     trial = row["logs"].get("trial")
     window = _t0_total(trial) if trial else None
     if tr.model_iv:
-        return trace.speed(
-            tr,
-            window[0] if window else None,
-            window[1] if window else row.get("wall_s"),
-        )
+        return trace.speed(tr, window[0] if window else None)
     if trial and window:
         for sess in glob.glob(str(trial / "agent/sessions/projects/*/*.jsonl")):
             return trace.cc_session_speed(Path(sess), window[0])
@@ -184,6 +180,10 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         t.get("input", 0) + t.get("cache_read", 0) + t.get("cache_write", 0) for t in tk
     )
     solved = sum(r["passed"] for r in inc)
+    # Numerator and denominator over the same runs: a solved run without a token record has no tokens to add.
+    solved_with_tokens = sum(
+        r["passed"] for r in inc if r["vals"].get("tokens") is not None
+    )
 
     def cnt(key: str) -> int:
         return sum(r["outcome"] == key for r in seen)
@@ -215,7 +215,7 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         "pointer_reads_per_run": _div(
             sum(col("pointer_reads", seen)), len(col("pointer_reads", seen))
         ),
-        "tokens_per_solved": _div(sum(col("tokens")), solved),
+        "tokens_per_solved": _div(sum(col("tokens")), solved_with_tokens),
         "runs_with_tokens": len(tk),
         "false_success": cnt("false_success"),
         "claimed_failed": sum(r["outcome"] in CLAIMED_FAILED for r in seen),
@@ -248,7 +248,7 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         "boot_med": _med(col("boot")),
         "model_s_med": _med(col("model_s")),
         "tool_s_med": _med(col("tool_s")),
-        "speed_runs": len(col("boot")),
+        "speed_runs": len(col("model_s")),
     }
 
 
