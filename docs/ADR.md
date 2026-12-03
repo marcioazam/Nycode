@@ -336,3 +336,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   próprias extensões; `/accounts` só edita o arquivo e emite `multi-accounts:changed`); juntar contas de assinatura em
   pool traz risco de violação de ToS e bloqueio pelo provedor (por isso desligado por padrão e atrás de `--aceito-tos`);
   o cutover remove a extensão `multi-accounts` do harness pessoal.
+
+## ADR-0027: chaves classe B entram desligadas e saem por medição (2026-12-03, aceita)
+
+- Contexto: as auditorias contra outros harnesses (Codex, dsh, ohmypi, OpenCode, ZCode, extensões upstream) entregaram
+  cerca de 60 mudanças "classe B" atrás de `experimental.*` ou `NYCODE_*`, desligadas, com 0 token a mais no turno 1.
+  Nenhuma tem rodada de bench registrada; a auditoria dsh pedia este registro (`audits/dsh-vs-nycode/implementacao.md`).
+- Opções: (a) ligar o que parece seguro; (b) manter tudo desligado até medir e remover o que não ganhar.
+- Decisão: (b). Uma chave só vira padrão pela regra do ADR-0019 (IC90 do delta de acerto ≥ −3 pp e razão de custo
+  ≤ 0,85). Empate sem ganho de custo remove a chave e o código. A fila, os braços e o custo estimado estão em
+  `bench/plano-evals-flags-2026-12-03.md`.
+- Consequências: o produto padrão não muda. Código desligado acumula até a rodada; o plano prevê cerca de US$ 115 em
+  duas ondas, que só rodam com orçamento aprovado pelo dono.
