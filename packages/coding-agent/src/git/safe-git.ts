@@ -34,12 +34,15 @@ export function buildSafeGitArgs(args: readonly string[]): string[] {
 	let subcommandInjected = false;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) continue; // a hole in a sparse array; never produced by the callers
 		result.push(arg);
 		if (subcommandInjected) continue;
 		// Skip global options before the git subcommand (`-C <dir>`, `-c <k=v>`, `--git-dir <dir>`, `--work-tree <dir>`).
 		if (arg === "-C" || arg === "-c" || arg === "--git-dir" || arg === "--work-tree" || arg === "--namespace") {
-			if (i + 1 < args.length) {
-				result.push(args[++i]);
+			const value = args[i + 1];
+			if (value !== undefined) {
+				result.push(value);
+				i++;
 			}
 			continue;
 		}

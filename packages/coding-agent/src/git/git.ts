@@ -12,13 +12,13 @@ export type GitSource = {
 	host: string;
 	/** Repository path (e.g., "user/repo") */
 	path: string;
-	/** Git ref (branch, tag, commit) if specified */
-	ref?: string;
+	/** Git ref (branch, tag, commit) if specified; the key is present with `undefined` when the source names none */
+	ref?: string | undefined;
 	/** True if ref was specified. `nycode update` reconciles the checkout to the ref but does not move the ref. */
 	pinned: boolean;
 };
 
-function splitRef(url: string): { repo: string; ref?: string } {
+function splitRef(url: string): { repo: string; ref?: string | undefined } {
 	const hashIndex = url.indexOf("#");
 	const withoutFragment = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
 	const fragmentRef = hashIndex >= 0 ? url.slice(hashIndex + 1) || undefined : undefined;
@@ -139,7 +139,12 @@ function hasUnsafeGitInstallPart(value: string, allowSlash: boolean): boolean {
 	return false;
 }
 
-function buildGitSource(args: { repo: string; host: string; path: string; ref?: string }): GitSource | null {
+function buildGitSource(args: {
+	repo: string;
+	host: string;
+	path: string;
+	ref?: string | undefined;
+}): GitSource | null {
 	if (args.path.startsWith("/")) {
 		return null;
 	}
