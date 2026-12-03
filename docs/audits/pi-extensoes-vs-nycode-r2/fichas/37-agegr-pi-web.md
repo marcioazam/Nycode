@@ -42,15 +42,15 @@ Aplicação web local (bind padrão em `127.0.0.1:30141`) construída sobre Next
 
 - **Tokens (`o200k_base`)**: `0` tokens por turno de agente (não injeta ferramentas nem prompts no loop do LLM; é uma UI externa).
 - **Latência**: servidor Next.js 16 + processo `node-pty` local.
-- **Manutenção**: `252.568` LOC (`1.339` arquivos) e `20` dependências pesadas (Next.js, React 19, `node-pty`, `@xterm/*`, `web-push`) totalmente paralelas à pilha first-party do nycode.
+- **Manutenção**: `252.568` LOC (`1.339` arquivos) e `20` dependências pesadas (Next.js, React 19, `node-pty`, `@xterm/*`, `web-push`) totalmente paralelas à pilha first-party do Nycode.
 
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: MIT (`LICENSE:1-21`). Permissiva, sem impedimentos jurídicos.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-O nycode já possui sua própria plataforma web/daemon first-party em `apps/p2` (`origin/main`), arquiteturalmente superior e sem dependência de Next.js:
+O Nycode já possui sua própria plataforma web/daemon first-party em `apps/p2` (`origin/main`), arquiteturalmente superior e sem dependência de Next.js:
 
 - **Aplicação web e runtime nativos (`origin/main`)**:
   - `apps/p2/src/web/` (`34` módulos de interface + `12` sub-módulos de atividade/menu/gestos) e `apps/p2/src/runtime/` (`65` módulos incluindo `access.ts:1-41`, `chord.ts:1-270`, `backup.ts:1-256`, `completion.ts:1-200`).
@@ -60,6 +60,6 @@ O nycode já possui sua própria plataforma web/daemon first-party em `apps/p2` 
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito**: **JÁ COBERTO MELHOR** — apesar da boa higiene de segurança local em `agegr/pi-web`, trata-se de uma aplicação Next.js 16 standalone (`252.568` LOC, `20` deps, `node-pty` com `postinstall`) integralmente superada pela plataforma first-party `apps/p2` do nycode (`packages/durable` + `packages/chord` + `42` plugins nativos).
+- **Veredito**: **JÁ COBERTO MELHOR** — apesar da boa higiene de segurança local em `agegr/pi-web`, trata-se de uma aplicação Next.js 16 standalone (`252.568` LOC, `20` deps, `node-pty` com `postinstall`) integralmente superada pela plataforma first-party `apps/p2` do Nycode (`packages/durable` + `packages/chord` + `42` plugins nativos).
 - **Ação**: `JÁ COBERTO MELHOR`
 - **Classe**: `Classe C`

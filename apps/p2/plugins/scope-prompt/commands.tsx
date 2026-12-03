@@ -11,7 +11,7 @@ export const SCOPE_COMMANDS: Readonly<Record<string, Command>> = {
 		group: "Ask Nycode",
 		order: 70,
 		icon: CommentIcon,
-		keywords: ["point", "scope", "ask nycode", "familiar", "pick"],
+		keywords: ["point", "scope", "ask Nycode", "familiar", "pick"],
 		owner: true,
 		Shown: NotPointing,
 		action: { kind: "run", run: () => setPointing(true) },

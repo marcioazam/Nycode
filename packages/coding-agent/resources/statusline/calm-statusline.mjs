@@ -1,15 +1,15 @@
-// Status line "Calmo" do nycode (docs/designs/statusline): desenho próprio, sem o claude-hud.
+// Status line "Calmo" do Nycode (docs/designs/statusline): desenho próprio, sem o claude-hud.
 // Ligado por "renderer": "calm" em plugins/claude-hud/config.json; "level": "detalhe" abre o painel.
 // Cores e limiares do claude-hud 0.10.0 (substitui as quatro cores 40/60/80 e 50/75/90):
 // contexto verde <70, amarelo 70-85, vermelho ≥85; uso azul <75, roxo 75-90 ou ritmo de alerta, vermelho ≥90 ou ritmo
 // crítico. Ritmo (usage-pace.ts): projeção linear até a renovação ≥90% é alerta, >100% é crítico; ▲ na cor do ritmo.
-// Paleta: a do tema do nycode em uso (settings.json), não a do claude-hud.
+// Paleta: a do tema do Nycode em uso (settings.json), não a do claude-hud.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// Papéis do HUD → cores do tema do nycode; `high` (o magenta do claude-hud) usa mdCode, roxo nos temas nycode-claro/nycode-escuro.
+// Papéis do HUD → cores do tema do Nycode; `high` (o magenta do claude-hud) usa mdCode, roxo nos temas nycode-claro/nycode-escuro.
 const ROLES = { text: 'text', sec: 'dim', track: 'borderMuted', ok: 'success', warn: 'warning', crit: 'error', usage: 'accent', high: 'mdCode' };
 const FALLBACK = { text: '#f5f5f7', sec: '#98989d', track: '#48484a', ok: '#30d158', warn: '#ffd60a', crit: '#ff6961', usage: '#409cff', high: '#da8fff' }; // nycode-escuro
 
@@ -23,8 +23,8 @@ export function resolveAgentDir(env = process.env) {
   return raw;
 }
 
-/** Paleta do tema do nycode. Par "claro/escuro" resolvido como o nycode: COLORFGBG, senão escuro. */
-// ponytail: o nycode também lê o fundo do terminal (OSC 11), que este processo filho não vê; terminal claro sem COLORFGBG pega o escuro.
+/** Paleta do tema do Nycode. Par "claro/escuro" resolvido como o nycode: COLORFGBG, senão escuro. */
+// ponytail: o Nycode também lê o fundo do terminal (OSC 11), que este processo filho não vê; terminal claro sem COLORFGBG pega o escuro.
 export function themePalette(env = process.env, dir = resolveAgentDir(env)) {
   try {
     const setting = String(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).theme ?? '');
@@ -75,7 +75,7 @@ export const LIMITS = { ctx: [70, 85], usage: [75, 90] };
 const CRIT = 85; // ctx: fração do limite de compactação que conta como "compacta em breve"
 const STALE_MS = 10 * 60_000;
 const WINDOW_MS = { five_hour: 5 * 3_600_000, seven_day: 7 * 86_400_000 };
-const NYCODE_RESERVE = 16_384; // padrão do nycode para compaction.reserveTokens
+const NYCODE_RESERVE = 16_384; // padrão do Nycode para compaction.reserveTokens
 
 /** `<1m`, `12m`, `2h 14m`, `1d 6h`: as duas maiores unidades. */
 export function span(ms) {
@@ -144,7 +144,7 @@ export function gitState(cwd, { file, now = Date.now(), ttl = GIT_TTL_MS, run = 
   return value;
 }
 
-/** Tokens reservados antes da compactação automática para o modelo ativo (settings.json do nycode). */
+/** Tokens reservados antes da compactação automática para o modelo ativo (settings.json do Nycode). */
 export function reserveTokens(model, file = path.join(resolveAgentDir(), 'settings.json')) {
   try {
     const c = JSON.parse(fs.readFileSync(file, 'utf8')).compaction ?? {};

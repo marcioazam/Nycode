@@ -1,6 +1,6 @@
 /**
  * Blocos de código sem cerca e sem borda: fundo neutro, rótulo do tipo na cor GitHub Linguist da linguagem
- * (contraste >= 4.5:1 garantido) e botão "⧉ copiar". Lógica pura; index.ts liga ao nycode.
+ * (contraste >= 4.5:1 garantido) e botão "⧉ copiar". Lógica pura; index.ts liga ao Nycode.
  */
 
 import { createHash } from "node:crypto";
@@ -48,14 +48,14 @@ const SHELL_CMDS = new Set(
 		"cd ls ll la pwd git gh npm npx pnpm yarn bun bunx deno node pip pip3 pipx uv uvx poetry python python3 " +
 		"cargo rustup go make cmake curl wget sudo apt apt-get dnf pacman yay brew snap flatpak docker podman kubectl helm terraform " +
 		"ssh scp rsync tmux systemctl journalctl cat less head tail echo printf export source mkdir rmdir rm cp mv ln chmod chown touch " +
-		"grep rg find fd sed awk xargs tar unzip zip jq code cursor nycode claude codex vim nvim nano kill pkill ps top htop which env " +
+		"grep rg find fd sed awk xargs tar unzip zip jq code cursor Nycode claude codex vim nvim nano kill pkill ps top htop which env " +
 		"open xdg-open wl-copy xclip mise asdf nvm sh bash zsh fish"
 	).split(" "),
 );
 
 /**
  * Linguagem provável de um bloco sem etiqueta, só pelo conteúdo (custo zero de tokens). Conservador: na dúvida, texto.
- * Devolve a etiqueta que o realce do nycode entende (`bash`, `python`, ...).
+ * Devolve a etiqueta que o realce do Nycode entende (`bash`, `python`, ...).
  */
 export function detectLang(code: string): string | undefined {
 	const s = code.trim();

@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/utils/CHANGELOG.md` | doc | omp-novo | `packages/coding-agent/src/utils` | 1223L; Primeira metade do changelog de `@oh-my-pi/pi-utils` (v18.0.7 a v19.2.1), documentando adicoes e correcoes criticas em regex, J... |
 | `packages/utils/LICENSE` | codigo | omp-novo | `packages/coding-agent/src/utils` | 22L; Licenca MIT do pacote `@oh-my-pi/pi-utils`. |

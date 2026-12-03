@@ -2,7 +2,7 @@
  * Faixa do run, desenho "Uma linha" com a animação "Barra" (lab /rodando; antes caixa com o
  * fundo do estado, linhas em branco acima e abaixo e `▸ nome · rotulo · tempo · resumo`). Uma linha neutra (vermelha no
  * erro): `▸ nome  [barra] estado · tempo[ · N linhas]` à esquerda, `id[ · tecla abre] · hora` à direita.
- * Enquanto o registro do nycode (Symbol.for('nycode.run.registry')) diz que o run segue rodando, o tempo corre e a barra
+ * Enquanto o registro do Nycode (Symbol.for('nycode.run.registry')) diz que o run segue rodando, o tempo corre e a barra
  * indeterminada do Bash anda; terminado (ou sem registro, ex. histórico), a faixa fica como o texto da tool a deixou.
  */
 import { visibleWidth } from "@nycode/tui";

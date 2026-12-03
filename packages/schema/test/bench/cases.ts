@@ -1,5 +1,5 @@
 // Speed cases: realistic schemas with a valid and an invalid value each. Argument checks shaped like Chord's
-// contracts (closed objects, tagged unions), nycode's built-in tool schemas, and MCP tool schemas with $ref and anyOf.
+// contracts (closed objects, tagged unions), Nycode's built-in tool schemas, and MCP tool schemas with $ref and anyOf.
 
 import type { JsonSchema } from "../../src/index.ts";
 

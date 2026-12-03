@@ -1,4 +1,4 @@
-# Engenharia de harness: pesquisa x nycode (custo x benefício)
+# Engenharia de harness: pesquisa x Nycode (custo x benefício)
 
 Data: 2026-12-01. O retrato do código é o da `main` em `a563d0a25`.
 
@@ -30,7 +30,7 @@ Siglas das auditorias que já cobrem parte dos itens (não duplicar):
 
 IDs por fonte: C-nn (Claude), G-nn (GPT), M-nn (Gemini).
 
-**Fato.** A maior parte do que os três relatórios chamam de P0/P1 já existe no nycode, muitas vezes atrás de flag desligada. O gargalo não é mecanismo, é medição: falta a suíte de sessão longa (ECON F-02/A3), e sem ela as flags de economia não podem ser ligadas com prova de ganho.
+**Fato.** A maior parte do que os três relatórios chamam de P0/P1 já existe no Nycode, muitas vezes atrás de flag desligada. O gargalo não é mecanismo, é medição: falta a suíte de sessão longa (ECON F-02/A3), e sem ela as flags de economia não podem ser ligadas com prova de ganho.
 
 ## Já coberto (não duplicar)
 
@@ -77,6 +77,6 @@ IDs por fonte: C-nn (Claude), G-nn (GPT), M-nn (Gemini).
 
 1. Pesquisa web por item do backlog, com fonte primária. Resultado em `fontes-web.md`.
 2. Plano em ondas (`plano.md`). Itens P (1, 3, 4, 5, 7, 8) em paralelo; flags novas desligadas por padrão.
-3. Verificação única e A/B no bench (RUNBOOK; só nycode contra as referências guardadas). Merge só com ganho medido e sem perda de acerto.
+3. Verificação única e A/B no bench (RUNBOOK; só Nycode contra as referências guardadas). Merge só com ganho medido e sem perda de acerto.
 
 Dependência dura: os itens 1, 2 e 7 precisam da suíte longa (ECON A3) para serem medidos.

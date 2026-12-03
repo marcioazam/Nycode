@@ -79,9 +79,9 @@ const MATHJAX_CDN_URL = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: `MIT` declarada em `package.json:29` (arquivo `LICENSE` não incluído no tarball).
-- **Viabilidade**: permissiva, porém tecnicamente incompatível com o perfil enxuto e offline-first do nycode.
+- **Viabilidade**: permissiva, porém tecnicamente incompatível com o perfil enxuto e offline-first do Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-markdown-preview@0.28.0` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -93,4 +93,4 @@ const MATHJAX_CDN_URL = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js
 
 - **Ação**: **REJEITAR**
 - **Classe**: **C**
-- **Justificativa objetiva**: Ferramenta de nicho acadêmico/editorial (LaTeX/Pandoc/xelatex/PDF) que exige cadeia externa pesada (`pandoc`, Chromium via `puppeteer-core`, TeX Live), carrega JS em runtime de CDNs públicos (`cdn.jsdelivr.net`, `unpkg.com`), expõe um servidor HTTP local com saídas sem redação e ações nativas de abertura de arquivos, e cobra ~356 tokens/turno na ferramenta `preview_export`. O nycode (`main` + PR #464 + `apps/p2`) já cobre renderização de Markdown, Mermaid, diffs, imagens e exportação HTML de forma nativa e offline-first.
+- **Justificativa objetiva**: Ferramenta de nicho acadêmico/editorial (LaTeX/Pandoc/xelatex/PDF) que exige cadeia externa pesada (`pandoc`, Chromium via `puppeteer-core`, TeX Live), carrega JS em runtime de CDNs públicos (`cdn.jsdelivr.net`, `unpkg.com`), expõe um servidor HTTP local com saídas sem redação e ações nativas de abertura de arquivos, e cobra ~356 tokens/turno na ferramenta `preview_export`. O Nycode (`main` + PR #464 + `apps/p2`) já cobre renderização de Markdown, Mermaid, diffs, imagens e exportação HTML de forma nativa e offline-first.

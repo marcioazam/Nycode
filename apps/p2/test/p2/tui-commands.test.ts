@@ -60,10 +60,10 @@ test("when expressions parse, evaluate and detect overlap under exclusive groups
 	assert.throws(() => parseWhen("(chat"), /missing/);
 });
 
-test("privileged keys: same nycode default collision kept (search next), other collisions lose and are reported", () => {
+test("privileged keys: same Nycode default collision kept (search next), other collisions lose and are reported", () => {
 	const definitions = builtinKeybindings();
 	const defaults = resolvePrivilegedKeys(definitions, {});
-	// nycode resolves Ctrl+G (external editor / search next) by mode; the worker suspends interception while searching.
+	// Nycode resolves Ctrl+G (external editor / search next) by mode; the worker suspends interception while searching.
 	assert.deepEqual(defaults.keys["app.editor.external"], ["ctrl+g"]);
 	assert.deepEqual(defaults.keys["app.clipboard.pasteImage"], ["ctrl+v"]);
 	assert.deepEqual(defaults.lost, []);
@@ -85,7 +85,7 @@ test("privileged keys: same nycode default collision kept (search next), other c
 	assert.deepEqual(rebound.keys["app.editor.external"], []);
 });
 
-test("nycode keybindings.json: legacy names migrate, invalid entries are reported, the user override drives dispatch", async (t) => {
+test("Nycode keybindings.json: legacy names migrate, invalid entries are reported, the user override drives dispatch", async (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "p2-tui-keys-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
 	const agentDir = join(directory, "agent");

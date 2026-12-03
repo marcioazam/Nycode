@@ -2,14 +2,14 @@
  * Custom Header Extension
  *
  * Demonstrates ctx.ui.setHeader() for replacing the built-in header
- * (logo + keybinding hints) with a custom component showing the nycode mascot.
+ * (logo + keybinding hints) with a custom component showing the Nycode mascot.
  */
 
 import type { ExtensionAPI, Theme } from "@nycode/coding-agent";
 import { VERSION } from "@nycode/coding-agent";
 
 // --- PI MASCOT ---
-// Based on nycode_mascot.ts - the nycode agent character
+// Based on nycode_mascot.ts - the Nycode agent character
 function getNycodeMascot(theme: Theme): string[] {
 	// --- COLORS ---
 	// 3b1b Blue: R=80, G=180, B=230

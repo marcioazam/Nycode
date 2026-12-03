@@ -1,17 +1,17 @@
 ---
-description: Configura o claude-hud como statusLine do nycode (segmento no rodapé), a partir do plugin em ~/.nycode/agent/plugins/cache
+description: Configura o claude-hud como statusLine do Nycode (segmento no rodapé), a partir do plugin em ~/.nycode/agent/plugins/cache
 allowed-tools: Bash, Read, AskUserQuestion
 disable-model-invocation: true
 ---
 
-<!-- Porte para o nycode (2026-11-11) do /claude-hud:setup (claude-hud 0.10.0). O nycode honra o `statusLine` do
-~/.nycode/agent/settings.json; o launcher do nycode
+<!-- Porte para o Nycode (2026-11-11) do /claude-hud:setup (claude-hud 0.10.0). O Nycode honra o `statusLine` do
+~/.nycode/agent/settings.json; o launcher do Nycode
 (${NYCODE_RESOURCES}/statusline/claude-hud-statusline.mjs) acha o claude-hud só em ~/.nycode/agent/plugins/cache (D-62). Testado em 2026-11-11: o HUD
-roda com o payload do nycode; com 2+ linhas o nycode as mostra acima do rodapé; o launcher traduz a sessão do nycode para o
+roda com o payload do Nycode; com 2+ linhas o Nycode as mostra acima do rodapé; o launcher traduz a sessão do Nycode para o
 formato de transcript do Claude (${NYCODE_RESOURCES}/statusline/claude-hud-nycode-transcript.mjs), então as linhas de atividade (tools,
 agents, todos, skills, MCP) funcionam. -->
 
-Configure o claude-hud como status line do nycode. Tudo fica no diretório do nycode: a config fica em
+Configure o claude-hud como status line do Nycode. Tudo fica no diretório do nycode: a config fica em
 `${NYCODE_RESOURCES}`.
 
 ## Passo 1: runtime e instalação
@@ -20,7 +20,7 @@ Configure o claude-hud como status line do nycode. Tudo fica no diretório do ny
 command -v node; ls -d ~/.nycode/agent/plugins/cache/*/claude-hud/*/scripts/setup.mjs 2>/dev/null | awk -F/ '{print $(NF-2) "\t" \$0}' | sort -V | tail -1 | cut -f2
 ```
 
-- Sem `node`: pare e diga que o nycode precisa do Node.js no PATH para rodar o HUD (Node LTS em <https://nodejs.org>).
+- Sem `node`: pare e diga que o Nycode precisa do Node.js no PATH para rodar o HUD (Node LTS em <https://nodejs.org>).
 - Sem `setup.mjs`: pare e diga que o claude-hud não está em `~/.nycode/agent/plugins/cache/<marketplace>/claude-hud/<versão>/`;
   o renderer padrão (`calm`) não precisa dele. Com o plugin copiado para lá, rode `/claude-hud-setup` de novo.
 
@@ -48,7 +48,7 @@ CLAUDE_CONFIG_DIR="$HOME/.nycode/agent" "{RUNTIME}" "{SETUP}" install --shell po
 ```
 
 O helper faz backup do `settings.json` em `backupPath`, guarda um comando substituído em `previousCommandPath` e grava
-o `statusLine` mantendo o resto (hooks incluídos). O `cp` troca o launcher do plugin pelo do nycode, que acha o claude-hud
+o `statusLine` mantendo o resto (hooks incluídos). O `cp` troca o launcher do plugin pelo do Nycode, que acha o claude-hud
 nos caches do Claude Code.
 
 Teste com uma entrada de exemplo (`{COMMAND}` é o `command` do relatório):
@@ -62,8 +62,8 @@ Deve imprimir duas linhas do HUD em poucos segundos. Se der erro ou nada sair: m
 
 ## Passo 4: fim
 
-O nycode relê o `statusLine` quando o `settings.json` muda, então o HUD já deve aparecer no rodapé. Pergunte com
-`question`: "O HUD apareceu no rodapé do nycode?", opções "Sim" / "Não".
+O Nycode relê o `statusLine` quando o `settings.json` muda, então o HUD já deve aparecer no rodapé. Pergunte com
+`question`: "O HUD apareceu no rodapé do Nycode?", opções "Sim" / "Não".
 
 - **Sim**: diga em uma linha que dá para mudar o layout com `/claude-hud-configure` e que o layout `expanded` mostra as
   linhas acima do rodapé, como no Claude, e o `compact` usa uma linha só.
@@ -72,7 +72,7 @@ O nycode relê o `statusLine` quando o `settings.json` muda, então o HUD já de
   anterior, copie `backupPath` sobre `settingsPath`.
 
 Diga também, em uma linha cada:
-- as linhas de atividade (tools, agents, todos, skills, MCP) vêm da sessão do nycode, traduzida pelo launcher; ligue-as
+- as linhas de atividade (tools, agents, todos, skills, MCP) vêm da sessão do Nycode, traduzida pelo launcher; ligue-as
   com `/claude-hud-configure`;
-- o rodapé nativo do nycode já mostra modelo, contexto e custo; o HUD é um segmento a mais;
+- o rodapé nativo do Nycode já mostra modelo, contexto e custo; o HUD é um segmento a mais;
 - para desfazer: restaurar o backup, ou remover a chave `statusLine` de `~/.nycode/agent/settings.json`.

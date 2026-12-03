@@ -2,7 +2,7 @@
 
 Raiz `packages/app-i18n` (app), 93 arquivos, 7109 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-i18n/src/KimiI18nKey.ts` | 25 | define interface KimiI18nApi, KimiI18nKey, useKimiI18n | sem equivalente | fora de escopo: superfície de app |
 | `packages/app-i18n/src/browser.ts` | 2 | barrel: reexporta locales/en/browser, locales/zh/browser | sem equivalente | fora de escopo: superfície de app |

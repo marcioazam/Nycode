@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `.github/ISSUE_TEMPLATE/bug_report.yml` | config_ou_dado | omp-novo | sem equivalente | 109L; Formulário de GitHub Issue para relatos de bug com campos obrigatórios de descrição, passos, comportamento esperado, plataforma... |
 | `.github/ISSUE_TEMPLATE/config.yml` | config_ou_dado | omp-novo | `.github/ISSUE_TEMPLATE/config.yml` | mesmo caminho; 11L; Configuração de templates de issue do GitHub habilitando issues em branco e links de contato para documentação de modelos, exte... |

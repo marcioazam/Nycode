@@ -1,5 +1,5 @@
 // Remembers how the user signed in and, for a PKCE sign-in, the tenant host. Non-secret: the key itself only lives in
-// nycode's auth store. `<agent dir>/cache/devin/session.json`, mode 0600.
+// Nycode's auth store. `<agent dir>/cache/devin/session.json`, mode 0600.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "../../../../config.ts";

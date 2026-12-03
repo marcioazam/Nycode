@@ -244,7 +244,7 @@ export interface ExtensionUIContext {
 			/** Called with the overlay handle after the overlay is shown. Use to control visibility. */
 			onHandle?: (handle: OverlayHandle) => void;
 			/**
-			 * Report nycode as blocked on user input (OSC 7501 program status) while this component waits for input.
+			 * Report Nycode as blocked on user input (OSC 7501 program status) while this component waits for input.
 			 * Inline components report it while visible. Overlays report it until `done()` is called, also while
 			 * hidden with `setHidden()`.
 			 */
@@ -379,7 +379,7 @@ export interface ExtensionContext {
 	abort(): void;
 	/** Whether there are queued messages waiting */
 	hasPendingMessages(): boolean;
-	/** Gracefully shutdown nycode and exit. Available in all contexts. */
+	/** Gracefully shutdown Nycode and exit. Available in all contexts. */
 	shutdown(): void;
 	/** Get current context usage for the active model. */
 	getContextUsage(): ContextUsage | undefined;
@@ -1238,7 +1238,7 @@ export type InputEventResult =
 interface ToolCallEventBase {
 	type: "tool_call";
 	/**
-	 * The call's id. For calls another tool made (with `parentToolCallId` set), nycode assigns
+	 * The call's id. For calls another tool made (with `parentToolCallId` set), Nycode assigns
 	 * `<parent id>/<n>`; such ids never appear as tool calls or tool results in the transcript, only
 	 * in the parent result's `nestedCalls` record.
 	 */
@@ -2156,7 +2156,7 @@ export interface ProviderChatModelConfig extends ProviderModelConfigBase {
 	api?: Api;
 	/** Whether the model supports extended thinking. */
 	reasoning: boolean;
-	/** Maps nycode thinking levels to provider/model-specific values; null marks a level unsupported. */
+	/** Maps Nycode thinking levels to provider/model-specific values; null marks a level unsupported. */
 	thinkingLevelMap?: Model<Api>["thinkingLevelMap"];
 	/** Best-effort prompt cache lifetime in seconds per retention tier. Unset disables cache warming. */
 	promptCache?: Model<Api>["promptCache"];
@@ -2343,7 +2343,7 @@ export interface ExtensionRuntimeState {
 }
 
 /**
- * Action implementations for nycode.* API methods.
+ * Action implementations for Nycode.* API methods.
  * Provided to runner.initialize(), copied into the shared runtime.
  */
 export interface ExtensionActions {

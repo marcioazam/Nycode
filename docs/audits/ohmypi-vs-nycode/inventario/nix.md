@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `nix/bun-runtime.nix` | codigo | omp-novo | sem equivalente | 21L; Derivação Nix mínima que extrai o binário `bun` para `libexec/bun` a fim de servir como executável alvo de compilação (`BUN_COM... |
 | `nix/bun.nix` | codigo | omp-novo | sem equivalente | 1789L; Arquivo autogerado pelo `bun2nix` (parte 1/3) listando pacotes npm e workspaces locais com URLs e hashes SHA-512 para builds of... |

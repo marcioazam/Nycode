@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `.omp/commands/cleanup.md` | doc | omp-novo | `.nycode` | 103L; Comando autônomo de limpeza TS guiado por `scripts/cleanup-scan.ts`: seleciona 1 cluster preservando comportamento e superfície... |
 | `.omp/commands/fix-issues.md` | doc | omp-novo | `.nycode` | 136L; Comando para corrigir issues do GitHub em paralelo via subagentes: exige reprodução local em `main` antes de criar worktree em ... |

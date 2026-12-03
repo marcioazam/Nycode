@@ -218,7 +218,7 @@ describe("activity", () => {
 	it("says what a collapsed rollup or group hides, and nothing while it shows its sessions", () => {
 		const idle = { working: 0, failed: 0, unread: 0 };
 		const all = { working: 3, failed: 3, unread: 2 };
-		// Every one is in nycode.
+		// Every one is in Nycode.
 		const context = { ...CONTEXT, memberships: Object.fromEntries(states.map((each) => [each.id, "nycode"])) };
 		const open = sectionsOf(ROLLUPS, states, context, VIEW);
 		for (const section of open) if (section.layout !== "link") assert.deepEqual(section.hidden, idle);

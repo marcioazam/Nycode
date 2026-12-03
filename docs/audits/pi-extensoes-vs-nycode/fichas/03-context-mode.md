@@ -92,7 +92,7 @@ function deliver(event, payload) {
 }
 ```
 
-A extensao respeita `systemPromptOptions.sections` (mesmo padrao do `addPromptSection` do nycode) para nao invalidar desnecessariamente a recomposicao de prompt dos provedores. Por outro lado, registra todas as 9 tools com `loadMode: "essential"` (`package/pi/index.js:63223`), mesmo tools administrativas raras como `ctx_upgrade`, `ctx_doctor` e `ctx_purge`.
+A extensao respeita `systemPromptOptions.sections` (mesmo padrao do `addPromptSection` do Nycode) para nao invalidar desnecessariamente a recomposicao de prompt dos provedores. Por outro lado, registra todas as 9 tools com `loadMode: "essential"` (`package/pi/index.js:63223`), mesmo tools administrativas raras como `ctx_upgrade`, `ctx_doctor` e `ctx_purge`.
 
 ### Orcamento fixo com decaimento por secao no snapshot pos-compactacao (`package/pi/index.js:19484-19504`)
 
@@ -131,22 +131,22 @@ Selecao gulosa por razao `score / bytes` com penalizacao exponencial `RATIO_SECT
   - **Risco de licenca e funil comercial:** licenca `Elastic-2.0` (`package/LICENSE:18-20`) impede reutilizacao de codigo em produtos hospedados/gerenciados e requer aviso de modificacao. O README promove "Context Mode Gateway" (servico SaaS pago, `package/README.md:9,603-608`).
   - **Tamanho de bundle:** `pi/index.js` tem 2,27 MB / 63.310 linhas carregadas *in-process* no Pi, dificultando auditoria continua de atualizacoes.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `context-mode` v2.2.4 | `nycode` (SHA `34ac275fc`) | Avaliacao |
 |---|---|---|---|
-| Execucao de scripts para filtrar dados ("Code Mode") | `ctx_execute` em subprocesso sem isolamento real de FS/rede/env (`package/pi/index.js:29272-29328`) | `codemode` em QuickJS WASM isolado com teto de 256 MB de heap, sem FS/rede/Node, roteando chamadas por `ctx.executeTool` com hooks e permissoes (`packages/coding-agent/src/extensions/codemode/tool.ts:123-125`, `execute.ts:56`) | **nycode muito superior em seguranca e integracao** |
-| Indice local FTS5 de saidas grandes | `node:sqlite` WAL com FTS5 duplo (`porter` + `trigram` + `fts5vocab`) + RRF (`package/pi/index.js:16192-16302`, `18578-18630`) | Sem indice SQLite/FTS5 para saidas de ferramentas; truncamento despeja em arquivo temporario (`packages/coding-agent/src/extensions/codemode/execute.ts:30-32`) | **Lacuna real no nycode** |
-| Substituicao pos-execucao de `tool_result` grande | `postReplace()` intercepta `tool_result` > 4 KB, indexa inteiro e devolve trechos ranqueados por prompt/intencao + handle de busca (`package/pi/index.js:20997-21051`) | Sem substituicao indexada automatica em `tool_result` para `bash`/`read` grandes | **Lacuna real no nycode** |
+| Execucao de scripts para filtrar dados ("Code Mode") | `ctx_execute` em subprocesso sem isolamento real de FS/rede/env (`package/pi/index.js:29272-29328`) | `codemode` em QuickJS WASM isolado com teto de 256 MB de heap, sem FS/rede/Node, roteando chamadas por `ctx.executeTool` com hooks e permissoes (`packages/coding-agent/src/extensions/codemode/tool.ts:123-125`, `execute.ts:56`) | **Nycode muito superior em seguranca e integracao** |
+| Indice local FTS5 de saidas grandes | `node:sqlite` WAL com FTS5 duplo (`porter` + `trigram` + `fts5vocab`) + RRF (`package/pi/index.js:16192-16302`, `18578-18630`) | Sem indice SQLite/FTS5 para saidas de ferramentas; truncamento despeja em arquivo temporario (`packages/coding-agent/src/extensions/codemode/execute.ts:30-32`) | **Lacuna real no Nycode** |
+| Substituicao pos-execucao de `tool_result` grande | `postReplace()` intercepta `tool_result` > 4 KB, indexa inteiro e devolve trechos ranqueados por prompt/intencao + handle de busca (`package/pi/index.js:20997-21051`) | Sem substituicao indexada automatica em `tool_result` para `bash`/`read` grandes | **Lacuna real no Nycode** |
 | Continuidade pos-compactacao | Journal de eventos + `<context_mode_state>` deterministico de ate 2 KB com ponteiros `seq` (`package/pi/index.js:19465-19533`); recall por prompt desativado no Pi (`13450`) | Compactacao LLM estruturada (`packages/coding-agent/src/core/compaction/compaction.ts:713-753`), controle `/contexto` + condensacao de resumo > 40k chars (`extensions/contexto/index.ts:35-48`) e regra K9 (`core/compaction/threshold.ts:50-64`) | **Complementares**: nycode resume semanticamente melhor, mas nao tem snapshot deterministico com ponteiros para linhas/erros exatos |
-| Bloqueio preventivo de `read` inteiro grande | Bloqueia `read` sem `offset`/`limit` acima de 16 KB, sugerindo `offset`/`limit` ou script (`package/pi/index.js:15821-15847`) | Nao bloqueia `read` grande em `tool_call` (aplica truncamento na propria tool `read`) | **Ideia util com cuidado** (no nycode, `read` ja trunca com seguranca, mas sugerir leitura em faixa/indice economiza tokens) |
-| Superficie de tools e licenca | 9 tools sempre carregadas (~1.120 tokens/turno), ELv2 | `codemode` com `defaultActive: false` (`extensions/codemode/index.ts:44`), catalogo com `inlineBudget` (`tool.ts:208-225`), open source | **nycode superior em higiene de contexto e licenca** |
+| Bloqueio preventivo de `read` inteiro grande | Bloqueia `read` sem `offset`/`limit` acima de 16 KB, sugerindo `offset`/`limit` ou script (`package/pi/index.js:15821-15847`) | Nao bloqueia `read` grande em `tool_call` (aplica truncamento na propria tool `read`) | **Ideia util com cuidado** (no Nycode, `read` ja trunca com seguranca, mas sugerir leitura em faixa/indice economiza tokens) |
+| Superficie de tools e licenca | 9 tools sempre carregadas (~1.120 tokens/turno), ELv2 | `codemode` com `defaultActive: false` (`extensions/codemode/index.ts:44`), catalogo com `inlineBudget` (`tool.ts:208-225`), open source | **Nycode superior em higiene de contexto e licenca** |
 
 ## 8. Veredito
 
 - **Acao:** `ADOTAR ideia (clean-room)`
 - **Classe:** `A`
-- **Justificativa:** O codigo nao deve ser aproveitado nem instalado por tres motivos objetivos: licenca `Elastic-2.0` nao-OSI, bundle opaco de 2,27 MB *in-process* e um `ctx_execute` sem isolamento real (inferior ao QuickJS WASM do `codemode` do nycode). Porem, tres ideias arquiteturais do nucleo sao de altissimo valor para implementacao *clean-room* no nycode usando `node:sqlite` (zero dependencia nativa):
+- **Justificativa:** O codigo nao deve ser aproveitado nem instalado por tres motivos objetivos: licenca `Elastic-2.0` nao-OSI, bundle opaco de 2,27 MB *in-process* e um `ctx_execute` sem isolamento real (inferior ao QuickJS WASM do `codemode` do Nycode). Porem, tres ideias arquiteturais do nucleo sao de altissimo valor para implementacao *clean-room* no Nycode usando `node:sqlite` (zero dependencia nativa):
   1. **Externalizacao indexada em `tool_result`:** quando uma saida de `bash`/`read`/MCP exceder um limiar configuravel, indexar o bruto em SQLite FTS5 local da sessao (tabelas `porter unicode61` + `trigram` combinadas com RRF) e devolver apenas os trechos de maior relevancia para a intencao/prompt + um handle compacto consultavel.
   2. **Snapshot deterministico pos-compactacao com orcamento fixo e ponteiros:** complementar o resumo LLM de `core/compaction/compaction.ts` com um bloco compacto (~2 KB) de fatos exatos (erros abertos ainda nao resolvidos, arquivos modificados com contagem, ultimo pedido) selecionado por `score / bytes` com decaimento por secao.
-  3. **Contencao SSRF em fetch:** o padrao de `BlockList` + validacao de DNS pos-resolucao + checagem em cada redirect (`package/pi/index.js:29495-29541`) serve de referencia para revisao do `web-transport.ts` do nycode.
+  3. **Contencao SSRF em fetch:** o padrao de `BlockList` + validacao de DNS pos-resolucao + checagem em cada redirect (`package/pi/index.js:29495-29541`) serve de referencia para revisao do `web-transport.ts` do Nycode.

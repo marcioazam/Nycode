@@ -83,7 +83,7 @@ Engenharia limpa de concorrência contra lost updates, reutilizando `withFileMut
 
 - `package/package.json:L5` declara `"license": "MIT"`, mas o tarball **não inclui arquivo `LICENSE` físico**.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@bacnh85/pi-selfskills@0.4.0` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

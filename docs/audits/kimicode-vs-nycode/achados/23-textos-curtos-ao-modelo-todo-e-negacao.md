@@ -10,7 +10,7 @@
 2. Negação de aprovação a subagente acrescenta "tente outra abordagem, não repita a mesma chamada, não contorne a restrição"
    (`packages/agent-core-v2/src/agent/toolApproval/toolApprovalService.ts:257`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 O `todo` (`packages/coding-agent/src/extensions/todo/index.ts:491`) usa lembrete a cada 10 chamadas
 (`extensions/todo/stale-reminder.ts:32`), sem dica no retorno. A negação do gate devolve o motivo, sem instrução de não

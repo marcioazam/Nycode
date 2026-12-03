@@ -15,7 +15,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
-- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do nycode é longo
+- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagents/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
   `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
@@ -67,9 +67,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `files.includes` do `biome.json`.
 - 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
   (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
-- 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do nycode linkam
-  `marcioazam/nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
-- 2026-12-01 bench: o nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
+- 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
+  `marcioazam/Nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
+- 2026-12-01 bench: o Nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
   env-settings); o braço chega a um proxy local pelo `providers.anthropic.baseUrl` do `models.json` do estágio, que
   sobrevive entre rodadas do mesmo sha. Por isso `bench_pi_base_url` remove a chave quando `BENCH_API_BASE_URL` não
   está definido. Evidência: `bench/contract/check.py:351`, `bench/arms/oauth-token.sh`.

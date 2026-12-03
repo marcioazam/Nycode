@@ -9,7 +9,7 @@ already denies `--no-verify` and `gh pr merge --admin` and only asks for `reset 
 git accepts spellings beyond the canonical ones: short-option clusters (`-Af`), unique prefixes of long options
 (`--har` for `--hard`) and equivalent pathspecs (`./`, `:/`). Each check matches those forms too.
 
-Contract (Claude Code hooks, run by nycode's `hooks` extension from `.claude/settings.json`): JSON on stdin with
+Contract (Claude Code hooks, run by Nycode's `hooks` extension from the developer's user settings, ADR-0021): JSON on stdin with
 `tool_name` and `tool_input.command`; a deny prints `hookSpecificOutput.permissionDecision = "deny"` with the reason
 on stdout and exits 0. Anything it cannot parse is allowed: the hook is a guard rail, not a security boundary.
 """

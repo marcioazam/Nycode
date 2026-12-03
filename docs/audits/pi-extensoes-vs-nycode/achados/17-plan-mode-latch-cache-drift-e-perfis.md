@@ -6,7 +6,7 @@
 - **Tamanho:** `P`
 - **Extensoes de origem:** `@plannotator/pi-extension` v0.29.8 (`MIT OR Apache-2.0` declarado em `package.json:7`, [Ficha 06](../fichas/06-plannotator-pi-extension.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 Em seguranca e verificacao de execucao, o `plan-mode` do `nycode` (SHA `34ac275fc`) ja e claramente superior ao `@plannotator/pi-extension`: impoe allowlist estrita de `bash` sem redirecionamento/substituicao (`packages/coding-agent/src/extensions/plan-mode/utils.ts:26-250`), propaga `NYCODE_PLAN_READONLY=1` para subagentes (`plan-mode/index.ts:63,521-536`) e exige revisao pos-execucao via `plan-gate` (`packages/coding-agent/src/extensions/plan-gate/index.ts:83-194`). Contudo, tres fragilidades concretas existem em `packages/coding-agent/src/extensions/plan-mode/index.ts`:
 

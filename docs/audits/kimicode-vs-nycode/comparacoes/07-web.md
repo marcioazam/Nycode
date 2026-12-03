@@ -1,4 +1,4 @@
-# 07. Web (fetch e busca): Kimi Code x nycode
+# 07. Web (fetch e busca): Kimi Code x Nycode
 
 Escopo: buscar páginas e pesquisar na web a partir do agente, com foco em SSRF e custo.
 
@@ -14,7 +14,7 @@ Escopo: buscar páginas e pesquisar na web a partir do agente, com foco em SSRF 
 3. `WebSearch` (`packages/agent-core-v2/src/agent/tools/web-search`, 119 tokens) depende do serviço da Moonshot ou de
    `search_url` em registro customizado (`apps/kimi-code/CHANGELOG.md`, 2.6.2).
 
-## nycode
+## Nycode
 
 1. Extensão `web` (`packages/coding-agent/src/extensions/web/index.ts`): bloqueia IP privado (`isPrivateAddress`, `:168`)
    e fixa o DNS resolvido no socket (`resolveAndPin`, `:196`), reavaliado a cada salto, até 5 redirecionamentos
@@ -25,24 +25,24 @@ Escopo: buscar páginas e pesquisar na web a partir do agente, com foco em SSRF 
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | SSRF | sem bloqueio de privado, sem DNS pinning | bloqueio + pinning por salto | nycode: o Kimi lê metadados de nuvem se o modelo for induzido |
-| Redirecionamentos | 10, segue qualquer host | 5, relata troca de host | nycode |
-| HTTPS | não força | força | nycode |
-| Cache | não | 15 min | nycode em custo |
+| Redirecionamentos | 10, segue qualquer host | 5, relata troca de host | Nycode |
+| HTTPS | não força | força | Nycode |
+| Cache | não | 15 min | Nycode em custo |
 | Busca | serviço do fornecedor | MCP do usuário | empate; o Kimi depende da conta Moonshot |
 
 ## Impacto
 
-Sem ganho a importar. O nycode é mais seguro e mais barato nesta área.
+Sem ganho a importar. O Nycode é mais seguro e mais barato nesta área.
 
 ## Candidatos a achado
 
-1. **KB16. Provedor gerenciado de fetch com recuo local** (C): específico da conta Moonshot; o nycode já tem fetch
+1. **KB16. Provedor gerenciado de fetch com recuo local** (C): específico da conta Moonshot; o Nycode já tem fetch
    próprio mais seguro.
-2. **KB17. Fetch local sem guarda SSRF** (C): pior que o nycode; registrado como contraexemplo.
+2. **KB17. Fetch local sem guarda SSRF** (C): pior que o Nycode; registrado como contraexemplo.
 
 ## Veredito
 
-O nycode faz melhor; nada a portar.
+O Nycode faz melhor; nada a portar.

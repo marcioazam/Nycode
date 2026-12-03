@@ -15,7 +15,7 @@ import {
 } from "./catalog.ts";
 
 type Teclas = string | string[] | undefined;
-/** O que usamos do KeybindingsManager do nycode (injetado em ctx.ui.custom). */
+/** O que usamos do KeybindingsManager do Nycode (injetado em ctx.ui.custom). */
 export interface KbLike {
 	getResolvedBindings(): Record<string, Teclas>;
 	getUserBindings(): Record<string, Teclas>;
@@ -67,7 +67,7 @@ export function canonica(k: string): string {
 	return [...ORDEM.filter((m) => p.includes(m)), ...p.filter((x) => !ORDEM.includes(x))].join("+");
 }
 
-/** Ações do harness que valem agora: as condicionadas somem quando o nycode já usa a tecla (mesma regra do UiEditor). */
+/** Ações do harness que valem agora: as condicionadas somem quando o Nycode já usa a tecla (mesma regra do UiEditor). */
 export function extAtivas(kb: Pick<KbLike, "getResolvedBindings">): ExtAction[] {
 	const r = kb.getResolvedBindings();
 	return EXT_ACTIONS.filter(
@@ -162,7 +162,7 @@ export function gravarMudancas(
 	return { erros: [], avisos: v1.warnings };
 }
 
-// Padrões do nycode das ações que a paleta mostra (a paleta não recebe o KeybindingsManager; lê o arquivo do usuário por cima).
+// Padrões do Nycode das ações que a paleta mostra (a paleta não recebe o KeybindingsManager; lê o arquivo do usuário por cima).
 const PADROES: Record<string, string> = {
 	"app.model.select": "ctrl+l",
 	"app.thinking.cycle": "shift+tab",
@@ -171,7 +171,7 @@ const PADROES: Record<string, string> = {
 	"app.exit": "ctrl+d",
 };
 
-/** Teclas efetivas só das ações da paleta: padrão do nycode sobreposto por keybindings.json (relido a cada chamada). */
+/** Teclas efetivas só das ações da paleta: padrão do Nycode sobreposto por keybindings.json (relido a cada chamada). */
 export function teclasDoArquivo(path: string): Pick<KbLike, "getResolvedBindings"> {
 	return {
 		getResolvedBindings: () => {

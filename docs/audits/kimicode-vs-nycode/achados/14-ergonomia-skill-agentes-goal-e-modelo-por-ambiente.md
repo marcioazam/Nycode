@@ -13,7 +13,7 @@
 4. `KIMI_MODEL_*` cria provedor e modelo efêmeros sem gravar no config
    (`packages/agent-core-v2/src/app/kosongConfig/envOverlay.ts:87`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 1. `/skill:<nome>` só no início (`_expandSkillCommand`, `packages/coding-agent/src/core/agent-session.ts:2535`).
 2. Agente de diretório substitui o embutido por precedência, sem aviso (`packages/coding-agent/src/extensions/subagent/registry/agents.ts:568`).

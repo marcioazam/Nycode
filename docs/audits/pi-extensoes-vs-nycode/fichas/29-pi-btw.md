@@ -13,7 +13,7 @@
 | Tarball / SHA-256 | `pi-btw-0.8.1.tgz` / `30d3e7cdfed56ac7f2c65a95e358e5eecc26910e1d287a61cfc5ce4b83df669c` |
 | Commit upstream (`git_head`) | `374465f0a2bd3df502c4f981405e61567d92046b` |
 | Diretório auditado | `~/source/pi-ext-ref/29-pi-btw/pkg/package/` |
-| Baseline nycode | Worktree limpa no SHA `34ac275fc` |
+| Baseline Nycode | Worktree limpa no SHA `34ac275fc` |
 | Dependências runtime | Nenhuma (`0`); apenas `peerDependencies` em `@earendil-works/pi-{ai,coding-agent,tui}` `>=0.85.1 <2` |
 | Scripts de lifecycle npm | Nenhum (`package/package.json:33-36` contém apenas `test` e `typecheck`) |
 
@@ -194,11 +194,11 @@ Permite gravar notas visíveis no transcript (`--save`) sem poluir o histórico 
 
 Classificação de segurança: **limpo / baixo risco** (sem malícia, zero telemetria, zero scripts de install, código enxuto e legível).
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
-O nycode já embarca o comando `/btw` em `packages/coding-agent/src/extensions/ui/btw.ts:1-136`, mas com escopo muito mais limitado do que `pi-btw`:
+O Nycode já embarca o comando `/btw` em `packages/coding-agent/src/extensions/ui/btw.ts:1-136`, mas com escopo muito mais limitado do que `pi-btw`:
 
-| Capacidade | `pi-btw` (`v0.8.1`) | nycode (`packages/coding-agent/src/extensions/ui/btw.ts`) |
+| Capacidade | `pi-btw` (`v0.8.1`) | Nycode (`packages/coding-agent/src/extensions/ui/btw.ts`) |
 | --- | --- | --- |
 | Modelo de execução | Sub-sessão `AgentSession` persistente em memória (`btw.ts:2099-2208`) | Chamada única `ctx.modelRegistry.complete(...)` com `cacheRetention: "none"` (`ui/btw.ts:79-93`) |
 | Streaming | Streaming ao vivo de thinking, texto e tool calls (`btw.ts:1857-1903`) | Bloqueante com `BorderedLoader` até finalizar (`ui/btw.ts:76-110`) |
@@ -209,7 +209,7 @@ O nycode já embarca o comando `/btw` em `packages/coding-agent/src/extensions/u
 | Override de modelo/thinking | `/btw:model` e `/btw:thinking` com persistência no ramo (`btw.ts:2064-2097`) | Usa sempre `ctx.model` sem override (`ui/btw.ts:67`) |
 | Contexto do ramo | `buildSessionContext` completo filtrando notas BTW (`btw.ts:517-542`) | Transcrição achatada em texto com teto de `200_000` chars e `500` chars por tool result (`ui/btw.ts:14-15, 37-59`) |
 
-Ponto decisivo de engenharia: a infraestrutura TUI necessária para evoluir o `/btw` nativo **já existe** em `packages/tui/src/tui.ts` — `OverlayOptions.nonCapturing` (`tui.ts:302`), `OverlayAnchor` `"top-center"` (`tui.ts:233`), `OverlayHandle.focus()/unfocus()/isFocused()` (`tui.ts:322-337`) e eventos normalizados de mouse (`TuiMouseEvent`, `tui.ts:32-51`), o que inclusive dispensa o hack de `\x1b[?1000h` de `pi-btw`. Além disso, no nycode os atalhos devem viver em `KEYBINDINGS` (`packages/coding-agent/src/core/keybindings.ts`) em vez de variáveis de ambiente hardcoded, e o modo **read-only** (`read`/`grep`/`find`/`ls` ou sem tools) deve ser o padrão para evitar corridas de escrita com o agente principal em paralelo.
+Ponto decisivo de engenharia: a infraestrutura TUI necessária para evoluir o `/btw` nativo **já existe** em `packages/tui/src/tui.ts` — `OverlayOptions.nonCapturing` (`tui.ts:302`), `OverlayAnchor` `"top-center"` (`tui.ts:233`), `OverlayHandle.focus()/unfocus()/isFocused()` (`tui.ts:322-337`) e eventos normalizados de mouse (`TuiMouseEvent`, `tui.ts:32-51`), o que inclusive dispensa o hack de `\x1b[?1000h` de `pi-btw`. Além disso, no Nycode os atalhos devem viver em `KEYBINDINGS` (`packages/coding-agent/src/core/keybindings.ts`) em vez de variáveis de ambiente hardcoded, e o modo **read-only** (`read`/`grep`/`find`/`ls` ou sem tools) deve ser o padrão para evitar corridas de escrita com o agente principal em paralelo.
 
 ## 8. Veredito
 

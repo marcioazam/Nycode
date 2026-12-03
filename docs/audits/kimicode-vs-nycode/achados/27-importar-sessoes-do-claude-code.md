@@ -11,14 +11,14 @@ sessões do Claude Code (`CLAUDE_CONFIG_DIR`, padrão `~/.claude`) e do Codex (`
 SHA-256 e devolve `complete`, `partial` ou `unreliable` com a lista de problemas; `/import-sessions` (CHANGELOG 2.4.0).
 Zero dependências externas.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Não importa sessões de outros harnesses; exporta JSONL e HTML (`packages/coding-agent/src/core/session-export.ts:32`). Já roda
 hooks, skills e comandos no formato do Claude Code (`extensions/claude-compat`).
 
 ## Benefício
 
-Quem migra do Claude Code continua uma conversa em andamento no nycode sem reexplicar o contexto.
+Quem migra do Claude Code continua uma conversa em andamento no Nycode sem reexplicar o contexto.
 
 ## Riscos e tokens
 
@@ -40,7 +40,7 @@ Kimi Code é MIT; portar o conversor exige atribuição e aviso de copyright nos
 
 ## Aceite
 
-Fixtures convertem com estado `complete`; sessão importada abre e responde no nycode.
+Fixtures convertem com estado `complete`; sessão importada abre e responde no Nycode.
 
 ## Rollback
 

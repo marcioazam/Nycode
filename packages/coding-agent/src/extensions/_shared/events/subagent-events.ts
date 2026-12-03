@@ -1,7 +1,7 @@
 /**
  * Channel and payload for subagent lifecycle events the subagent extension publishes
- * on nycode's shared extension event bus. Hooks bridge them to Claude's SubagentStart and
- * SubagentStop; nycode loads extensions without a shared module cache, so state rides the bus.
+ * on Nycode's shared extension event bus. Hooks bridge them to Claude's SubagentStart and
+ * SubagentStop; Nycode loads extensions without a shared module cache, so state rides the bus.
  */
 
 export const SUBAGENT_CHANNEL = "nycode:subagent";

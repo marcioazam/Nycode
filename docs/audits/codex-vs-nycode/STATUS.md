@@ -1,6 +1,6 @@
 # Status de implementação (Codex CLI `rust-v0.172.0` -> nycode)
 
-Atualizado em 2026-11-30. Branch `epic/codex-audit-improvements`, worktree `~/source/nycode-epic-codex`, PR [#460](https://github.com/marcioazam/nycode/pull/460).
+Atualizado em 2026-11-30. Branch `epic/codex-audit-improvements`, worktree `~/source/nycode-epic-codex`, PR [#460](https://github.com/marcioazam/Nycode/pull/460).
 
 Os 39 achados estão fechados: **26 implementados** (inteiros ou em parte, com a parte restante rejeitada com evidência) e **13 rejeitados com evidência**. Mudanças que alteram o que o modelo lê ficaram atrás de uma flag `NYCODE_*` desligada por padrão. O relatório consolidado está em [RELATORIO-FINAL.md](RELATORIO-FINAL.md); as rejeições estão em [rejeitados.md](rejeitados.md#rejeitados-na-implementação-2026-11-30-r-01-a-r-32).
 

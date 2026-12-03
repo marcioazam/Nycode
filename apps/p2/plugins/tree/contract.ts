@@ -55,7 +55,7 @@ const SessionTreeV1 = remote("p2.tree", {
 			methods: {
 				tree: method(undefined, obj({ nodes: arr(obj(NODE_FIELDS)), ...TREE_FIELDS })),
 				/**
-				 * Continues the session at `entry` (nycode's `/tree`): after it for an answer, before it for a user message, whose
+				 * Continues the session at `entry` (Nycode's `/tree`): after it for an answer, before it for a user message, whose
 				 * text comes back for the editor (null otherwise). Switches to the branch ending there, else forks a new one
 				 * (a new empty conversation before the first message), labelled with the chosen message's start. A run of
 				 * the conversation left goes on in the background. Returns the new main conversation.

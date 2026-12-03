@@ -79,7 +79,7 @@ export class BuiltInHeader implements Component {
 
 export type Notice = { kind: "info" | "warning" | "error"; text: string; count: number };
 
-/** Status and error lines (nycode's showStatus/showError); a repeated message collapses into one line with a count. */
+/** Status and error lines (Nycode's showStatus/showError); a repeated message collapses into one line with a count. */
 export class StatusLines implements Component {
 	private ctx: RenderContext;
 	private notices: () => readonly Notice[];

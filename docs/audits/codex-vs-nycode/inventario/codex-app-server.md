@@ -2,7 +2,7 @@
 
 Crates `app-server*`. Total nesta partição: **590** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/app-server-client/BUILD.bazel` | `codex-rs/app-server-client` | codigo | 6 | `packages/chord/` |
 | `codex-rs/app-server-client/src/cloud.rs` | `codex-rs/app-server-client` | codigo | 531 | `packages/chord/` |

@@ -440,7 +440,7 @@ describe("personalized catalog provider", () => {
 		const store = new InMemoryModelsStore();
 		const provider = withPersonalizedCatalog(builtinProvider(), personalize, "https://catalog.example.test");
 
-		// nycode versions before per-key lists stored the plain remote catalog here, and saved an empty list
+		// Nycode versions before per-key lists stored the plain remote catalog here, and saved an empty list
 		// after a missing remote catalog or a failed first request. Only such an entry can be empty.
 		await store.write(provider.id, { models: [], checkedAt: 1 });
 		await refreshProvider(provider, store, { allowNetwork: false });

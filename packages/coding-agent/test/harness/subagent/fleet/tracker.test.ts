@@ -1,4 +1,4 @@
-// Ported from zzzzzzz-subagent-model-effort/tracker.test.ts (nycode patch tests); same cases and expectations.
+// Ported from zzzzzzz-subagent-model-effort/tracker.test.ts (Nycode patch tests); same cases and expectations.
 // Modelo e esforço no registro da frota (docs/subagent-model-effort.md, AC3-AC6)
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -1,6 +1,6 @@
 # Fontes, vetting, ancestral, buscas e lacunas
 
-Data: 2026-11-27. Toda afirmação técnica desta auditoria tem verificação primária no clone somente leitura `~/source/oh-my-pi-ref` (tag `v19.2.1`, SHA `b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac`, commit `chore: bump version to 19.2.1`, 2026-11-25 16:17:40 +0100) e no worktree limpo do nycode `~/source/nycode-audit-ohmypi` (`origin/main` `00fed2ae615016b328ebfb48bfaa49814bf1dbc4`). Exceção única de leitura fora do worktree: os três docs não rastreados `docs/ADR.md`, `docs/MEMORY.md` e `docs/PRD.md` no checkout principal `~/source/nycode`, citados explicitamente com essa ressalva.
+Data: 2026-11-27. Toda afirmação técnica desta auditoria tem verificação primária no clone somente leitura `~/source/oh-my-pi-ref` (tag `v19.2.1`, SHA `b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac`, commit `chore: bump version to 19.2.1`, 2026-11-25 16:17:40 +0100) e no worktree limpo do Nycode `~/source/nycode-audit-ohmypi` (`origin/main` `00fed2ae615016b328ebfb48bfaa49814bf1dbc4`). Exceção única de leitura fora do worktree: os três docs não rastreados `docs/ADR.md`, `docs/MEMORY.md` e `docs/PRD.md` no checkout principal `~/source/nycode`, citados explicitamente com essa ressalva.
 
 ## Obtenção dos códigos e isolamento
 
@@ -42,9 +42,9 @@ Derivação exata por histórico git sem blobs (`/tmp/omp-meta.git` com fetch de
 |---|---|---|---|---|
 | Ancestral comum (`merge-base`) | `v0.9.4` (pi-mono, 2025-11-27) | `15d5120b6a5dc757355b99d20d8d1885143d0865` | 0 | `added support for finding folders as well` |
 | oh-my-pi auditado | `v19.2.1` (2026-11-25) | `b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac` | +41.657 (omp) | Reestruturou caminhos e pacotes |
-| Base do fork do nycode | `earendil-works/pi` (2026-11-20) | `073b0bae8488ee20def26e873b77036dac4e9eea` | +7.624 (Pi) | Base documentada em `docs/fork/2026-11-20-fork-do-pi.md:111` |
+| Base do fork do Nycode | `earendil-works/pi` (2026-11-20) | `073b0bae8488ee20def26e873b77036dac4e9eea` | +7.624 (Pi) | Base documentada em `docs/fork/2026-11-20-fork-do-pi.md:111` |
 | Pi HEAD consultado no fetch | `pi/main` | `22bd36745215f065462394549ac25edf1b5dc671` | +8.498 (Pi) | Referência do fetch |
-| nycode auditado | `origin/main` | `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` | — | 8.722 commits no repo nycode |
+| Nycode auditado | `origin/main` | `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` | — | 8.722 commits no repo Nycode |
 
 Extraídos `/tmp/pi-ancestor` (`15d5120b`, 267 arquivos em `packages/`) e `/tmp/pi-base` (`073b0ba`, 3.313 arquivos em `packages/`) via `git archive` para separar o que já existia no `v0.9.4`, o que entrou no Pi após a divergência (`073b0ba`) e o que é exclusivo do omp.
 
@@ -87,14 +87,14 @@ Regra 6 de `~/.claude/rules/research-and-tools.md`: a busca inicial via Perplexi
 ## Medições (`o200k_base`)
 
 Tokenizer: `tiktoken` `o200k_base` em `/tmp/tokvenv`.
-- **nycode**: execução direta de `buildSystemPrompt` e `createAllToolDefinitions` e registro das extensões `lsp`, `subagent`, `memory`, `web`, `question`, `todo`, `codemode` via `node --experimental-strip-types` sobre `~/source/nycode`, após confirmar `git diff --quiet HEAD` nos arquivos `core/system-prompt.ts`, `core/builtin-instructions.ts` e `core/tools/*.ts`.
+- **Nycode**: execução direta de `buildSystemPrompt` e `createAllToolDefinitions` e registro das extensões `lsp`, `subagent`, `memory`, `web`, `question`, `todo`, `codemode` via `node --experimental-strip-types` sobre `~/source/nycode`, após confirmar `git diff --quiet HEAD` nos arquivos `core/system-prompt.ts`, `core/builtin-instructions.ts` e `core/tools/*.ts`.
 - **omp**: leitura textual dos `.md` em `packages/coding-agent/src/prompts/{system,tools}/`, `crates/edit/prompts/` e `packages/snapcompact/src/prompts/` (nunca executado; contagem inclui variantes brutas e com tags `{{...}}` removidas como piso conservador).
 
 ## Status do `codegraph`
 
 Executado `codegraph sync` e `codegraph status --json ~/source/nycode`:
 - Índice `1.6.4` (`node-sqlite`), 5.598 arquivos, 113.280 nós, 431.010 arestas.
-- Classificação: **degraded** apenas pela presença de mudanças locais não commitadas no checkout principal (`pendingChanges.modified = 1` após sync); por isso **100% das linhas citadas do nycode foram verificadas diretamente no worktree limpo `~/source/nycode-audit-ohmypi`** via `sed -n`/`rg -n`.
+- Classificação: **degraded** apenas pela presença de mudanças locais não commitadas no checkout principal (`pendingChanges.modified = 1` após sync); por isso **100% das linhas citadas do Nycode foram verificadas diretamente no worktree limpo `~/source/nycode-audit-ohmypi`** via `sed -n`/`rg -n`.
 
 ## Lacunas
 

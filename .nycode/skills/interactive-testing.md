@@ -1,9 +1,9 @@
 ---
 name: interactive-testing
-description: Test and debug nycode's interactive mode in a controlled tmux terminal. Use for TUI behavior checks and interactive release smoke tests.
+description: Test and debug Nycode's interactive mode in a controlled tmux terminal. Use for TUI behavior checks and interactive release smoke tests.
 ---
 
-# Testing nycode Interactive Mode with tmux
+# Testing Nycode Interactive Mode with tmux
 
 Run the TUI in a controlled terminal (from the repo root, two directories above this skill):
 

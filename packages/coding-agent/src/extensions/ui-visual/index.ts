@@ -131,7 +131,7 @@ export default function (nycode: ExtensionAPI) {
 	// Chave: o texto; vale a hora da mensagem mais nova com esse texto (um componente novo é outra mensagem, com hora e brilho
 	// próprios). LRU: ao passar de 200 sai só a menos usada (clear() fazia as antigas reganharem a hora de agora).
 	const vistas = new Map<string, { t: number; no: unknown }>();
-	// Um só transformador: o nycode guarda um por extensão (loader.js: `extension.markdownTransformer = …`), o 2º apagaria este.
+	// Um só transformador: o Nycode guarda um por extensão (loader.js: `extension.markdownTransformer = …`), o 2º apagaria este.
 	nycode.registerMarkdownTransformer?.(
 		(md, c) => (c?.messageType === "assistant" ? ligarCaminhos(md, cwd, repo) : doUsuario(md, c)),
 		{ messageTypes: ["user", "assistant"] },
@@ -184,7 +184,7 @@ export default function (nycode: ExtensionAPI) {
 		);
 	};
 
-	// Escrita suavizada com tinta secando e raciocínio recolhido animado; falha aqui deixa o nycode nativo.
+	// Escrita suavizada com tinta secando e raciocínio recolhido animado; falha aqui deixa o Nycode nativo.
 	try {
 		afinarCaixa(CustomMessageComponent.prototype as never);
 		acolchoar(UserMessageComponent.prototype as never, () => rgb("userMessageBg", true));
@@ -210,7 +210,7 @@ export default function (nycode: ExtensionAPI) {
 			redesenha: () => (tuiAtual() as { requestRender?: () => void } | undefined)?.requestRender?.(),
 		});
 	} catch {
-		/* nycode sem esses componentes: escrita nativa */
+		/* Nycode sem esses componentes: escrita nativa */
 	}
 
 	// Caminhos que existem e `#123` do GitHub viram links OSC 8 no texto do assistente (Onda 10, P13): no transformador único acima.

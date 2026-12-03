@@ -20,7 +20,7 @@ Classe: **B**. Prioridade: **P3** (benefício incerto).
 e `plugin/identity.ts:25` o insere como segunda parte do sistema (`event.system.splice(1, 0, ...)`) nos hooks `context`, `compaction` e
 `generate` (`plugin/identity.ts:27-29`). Medido: 35 tok (o200k) com um nome típico.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Não informa: as seções do prompt saem de `packages/coding-agent/src/core/system-prompt.ts:165`
 (`buildSystemPromptSections`) e `rg -n -i 'model\.(name|id)|modelName'` nesse arquivo é vazio. O modelo só sabe quem é
@@ -39,7 +39,7 @@ OC que mostre ganho.
 ## Custo
 
 +35 tok por requisição, no prefixo em cache (~3,5 tok equivalentes por turno com cache a 0,1x). Troca de modelo no
-meio da sessão muda o prefixo e invalida o cache a partir desse ponto (o nycode já invalida ao trocar de modelo, então
+meio da sessão muda o prefixo e invalida o cache a partir desse ponto (o Nycode já invalida ao trocar de modelo, então
 o custo marginal é zero aí).
 
 ## Riscos

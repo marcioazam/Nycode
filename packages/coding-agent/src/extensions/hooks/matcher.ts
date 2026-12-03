@@ -23,7 +23,7 @@ import { internalHook } from "./internal/registry.ts";
 const EXACT_MATCHER = /^[\w\- ,|]*$/;
 
 /** Claude names are PascalCase and keep dashes (`Bash`, `mcp__brave-search__x`);
- * nycode names are lowercase with underscores, so comparison folds both. */
+ * Nycode names are lowercase with underscores, so comparison folds both. */
 function foldName(name: string): string {
 	return name.toLowerCase().replaceAll("-", "_");
 }
@@ -95,7 +95,7 @@ function matcherApplies(matcher: string | undefined, names: readonly string[]): 
 	return names.some((name) => tokens.has(foldName(name)));
 }
 
-/** A hook entry nycode can run: a shell command, an http POST, an in-process
+/** A hook entry Nycode can run: a shell command, an http POST, an in-process
  * prompt, an mcp_tool call, or an agent subagent. An agent hook with no runner
  * registered is still matched here and resolves non-blocking at run time, the same
  * way a prompt hook with no model does. */
@@ -172,7 +172,7 @@ function collectCommands(matchers: HookMatcher[] | undefined, applies: (entry: H
 }
 
 /** Command specs whose matcher applies to any of the given tool/source names.
- * Multiple candidates let one event offer both the nycode name and its Claude alias. */
+ * Multiple candidates let one event offer both the Nycode name and its Claude alias. */
 export function matchingCommands(
 	matchers: HookMatcher[] | undefined,
 	names: string | readonly string[],
@@ -219,7 +219,7 @@ export function passesIfFilter(hook: HookCommand, target: IfFilterTarget | undef
 	if (!toolMatches) return false;
 	const pattern = parsed[2];
 	if (pattern === undefined) return true;
-	// Either spelling can arrive; normalize to the nycode name the specifier engines take.
+	// Either spelling can arrive; normalize to the Nycode name the specifier engines take.
 	const tool =
 		CLAUDE_TOOL_MAP[fold(target.nycodeName)] ??
 		CLAUDE_TOOL_MAP[fold(target.claudeName ?? "")] ??
@@ -260,7 +260,7 @@ function matchesToolPattern(
 			return matchesSkillRules(invocation, [pattern]);
 		}
 		default: {
-			// Normalised as nycode's file tools resolve it (~, a leading @, a file:// URL), because
+			// Normalised as Nycode's file tools resolve it (~, a leading @, a file:// URL), because
 			// the rule side expands ~ against home too: comparing the raw string let an
 			// `if: Edit(~/.ssh/*)` guard miss the very call it names. The value is normalised
 			// rather than routed through fileToolTarget, which would drop every tool outside

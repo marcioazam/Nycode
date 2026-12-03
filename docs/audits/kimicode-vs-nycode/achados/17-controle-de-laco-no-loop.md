@@ -13,7 +13,7 @@
 3. Interrupção pelo usuário vira resultado que proíbe retry automático (`packages/core/src/utils/abort.ts:25`).
 4. `Wall time: X s` em resultados de tools lentas (`packages/agent-core-v2/src/agent/contextMemory/toolResultRender.ts:35`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 1. Aviso de repetição a partir de 3 chamadas idênticas, no máximo 3 avisos, sem parada
    (`packages/agent/src/agent-loop.ts:311-336`).
@@ -32,7 +32,7 @@
 ## Riscos
 
 Mudam o que o modelo vê e quando o turno para: exigem eval. A parada não pode disparar em polling legítimo (já há
-`isExemptFromLoopStreak` no nycode).
+`isExemptFromLoopStreak` no Nycode).
 
 ## Spec de execução
 

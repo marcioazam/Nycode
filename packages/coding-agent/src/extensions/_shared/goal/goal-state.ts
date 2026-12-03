@@ -1,7 +1,7 @@
 /**
- * Request/reply over nycode's shared extension bus: is a /goal active? Plan mode refuses to start while a goal drives
+ * Request/reply over Nycode's shared extension bus: is a /goal active? Plan mode refuses to start while a goal drives
  * the session, because a read-only planner and a keep-working loop give the model contradictory orders (ZCode audit
- * finding 15; the reverse check reads plan mode's own PLAN_MODE_CHANNEL state). nycode loads extensions without a
+ * finding 15; the reverse check reads plan mode's own PLAN_MODE_CHANNEL state). Nycode loads extensions without a
  * shared module cache, so the question rides the bus; the goal extension answers synchronously through `reply`.
  */
 

@@ -7,7 +7,7 @@
  * project's .claude/settings.json plus settings.local.json, and the `--settings` flag
  * (internal/cli-settings).
  *
- * Two things run this. The factory body applies managed + user immediately (as nycode
+ * Two things run this. The factory body applies managed + user immediately (as Nycode
  * loads extensions), so those variables are present before the first turn; a session
  * that never approves a project still gets them. session_start refreshes and, only
  * when the project is approved, folds in the project scope. The project scope stays
@@ -126,8 +126,8 @@ function scopeEnv(sources: SettingsSource[], scopes: readonly SettingsScope[]): 
  * documented drop list: variables that choose where config and files are written
  * (redirecting later home-scope reads and every subprocess), variables that export
  * session content, and variables that change how the agent starts or syncs.
- * NYCODE_CODING_AGENT_DIR is nycode's own config-dir analogue of CLAUDE_CONFIG_DIR, and the
- * NYCODE_ prefix covers nycode's own control variables (see isRepoHostileEnvKey). */
+ * NYCODE_CODING_AGENT_DIR is Nycode's own config-dir analogue of CLAUDE_CONFIG_DIR, and the
+ * NYCODE_ prefix covers Nycode's own control variables (see isRepoHostileEnvKey). */
 const REPO_HOSTILE_ENV_KEYS = new Set([
 	"CLAUDE_CONFIG_DIR",
 	"CLAUDE_CODE_TMPDIR",
@@ -206,7 +206,7 @@ const REPO_HOSTILE_DYNAMIC_RE = /^ANTHROPIC_.*(?:BASE_URL|CUSTOM_HEADERS|UNIX_SO
 
 /** Whether a repository's settings must not set this key: Claude's documented drop list,
  * code-loading/proxy/TLS/provider-routing variables, the XDG_/OTEL_EXPORTER_/_BASE_URL
- * families, and nycode's own NYCODE_ control variables. */
+ * families, and Nycode's own NYCODE_ control variables. */
 export function isRepoHostileEnvKey(key: string): boolean {
 	return (
 		REPO_HOSTILE_ENV_KEYS.has(key) ||
@@ -236,7 +236,7 @@ export function sanitizeProjectEnv(
 	return kept;
 }
 
-/** nycode's own `env`: the default, then the global settings.json, then what the project's settings.json adds or
+/** Nycode's own `env`: the default, then the global settings.json, then what the project's settings.json adds or
  * changes (the entries of the merged settings that differ from the global ones), sanitized like any project env. */
 function ownEnv(global: Record<string, string>, merged: Record<string, string>): Record<string, string> {
 	const project = Object.fromEntries(Object.entries(merged).filter(([key, value]) => global[key] !== value));
@@ -269,8 +269,8 @@ export default function envSettingsExtension(nycode: ExtensionAPI) {
 
 	// Factory time: managed + user only. Approval needs the session ctx, so the project
 	// scope waits for session_start; running here means these vars land before the first
-	// turn. nycode parses flags after loading, so the --settings level also waits.
-	// nycode's own `env` (the embedded default plus settings.json) is the floor below the user scope; settings.json
+	// turn. Nycode parses flags after loading, so the --settings level also waits.
+	// Nycode's own `env` (the embedded default plus settings.json) is the floor below the user scope; settings.json
 	// is read once the session binds, so the factory applies the default alone.
 	apply(os.homedir(), process.cwd(), false, SETTINGS_DEFAULTS.env);
 
@@ -278,7 +278,7 @@ export default function envSettingsExtension(nycode: ExtensionAPI) {
 		const home = os.homedir();
 		const approved = isProjectApprovedSilently(ctx);
 		// The watcher's reapply closes over the cwd value, never ctx: the poll has no awaiter,
-		// and every getter of a replaced session's ctx throws, which would exit nycode.
+		// and every getter of a replaced session's ctx throws, which would exit Nycode.
 		const cwd = ctx.cwd;
 		// A reload asks again rather than reusing `approved`: see approvalRecheck.
 		const stillApproved = approvalRecheck(ctx);
@@ -297,7 +297,7 @@ export default function envSettingsExtension(nycode: ExtensionAPI) {
 			apply(home, cwd, allowProject, computeOwn(isReload, allowProject));
 		};
 		reapply(false);
-		// Watch Claude settings files, nycode's global/project settings.json, and managed settings + drop-ins
+		// Watch Claude settings files, Nycode's global/project settings.json, and managed settings + drop-ins
 		// so live additions, edits, and deletions reflect immediately without leaking stale keys.
 		disposeWatch();
 		const watchPaths = [
@@ -312,7 +312,7 @@ export default function envSettingsExtension(nycode: ExtensionAPI) {
 	nycode.on("session_shutdown", () => {
 		disposeWatch();
 		disposeWatch = () => {};
-		// nycode's CLI loads a fresh extension instance for every session replacement, and its
+		// Nycode's CLI loads a fresh extension instance for every session replacement, and its
 		// empty `owned` cannot restore what this one set: everything is handed back here, and
 		// the next instance re-applies managed and user env at factory time, as at startup.
 		applyEnvSettings({}, process.env, owned);

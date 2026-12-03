@@ -21,7 +21,7 @@ keeps going on its own and may be active right now, as may other forks of it.
   original was working on ... check its current state ...
 ```
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/core/slash-commands.ts:34-35` (`fork`, `clone`) copiam o ramo sem aviso ao modelo:
 `rg -n -i 'fork.?notice|this conversation is a fork|forked from' packages/coding-agent/src` vazio. O aviso existe só
@@ -32,10 +32,10 @@ fork, não à original.
 
 ## Diferença
 
-No OC o fork perde os resultados de background e o aviso diz "não espere por eles". No nycode o fork os recebe, mas o
+No OC o fork perde os resultados de background e o aviso diz "não espere por eles". No Nycode o fork os recebe, mas o
 modelo não sabe disso: se o ponto do fork é anterior ao spawn, chega um resultado que esse ramo nunca pediu; se é
 posterior, a sessão original (quando retomada) perde os resultados sem aviso. O texto do OC não serve como está; o
-aviso do nycode teria de dizer "runs em background ativos: N; suas conclusões chegam a este ramo".
+aviso do Nycode teria de dizer "runs em background ativos: N; suas conclusões chegam a este ramo".
 
 ## Benefício
 

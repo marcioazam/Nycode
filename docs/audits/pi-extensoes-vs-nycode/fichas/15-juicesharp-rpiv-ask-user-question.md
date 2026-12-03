@@ -8,7 +8,7 @@
 - **Diretorio local auditado**: `~/source/pi-ext-ref/15-juicesharp-rpiv-ask-user-question/pkg/package/`
 - **Categoria / Ranking na auditoria**: `plan-goal` — Rank `#15` (score `61.99`, `186.520` downloads/mes, `978` stars, `19` dependentes, `8` mencoes independentes, Pi Gallery `#13`)
 - **Manifesto Pi (`package.json:87-92`)**: `{"extensions": ["./index.ts"]}`; `dependencies` diretas: `1` (`@juicesharp/rpiv-config@^2.16.0`); `peerDependencies`: `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui`, `typebox`, e `@juicesharp/rpiv-i18n` (opcional); `lifecycle_scripts`: nenhum
-- **Baseline nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/question/`, `packages/coding-agent/src/extensions/_shared/ui/question-nav.ts`)
+- **Baseline Nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/question/`, `packages/coding-agent/src/extensions/_shared/ui/question-nav.ts`)
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -131,7 +131,7 @@ Evita saltos visuais ao alternar entre abas de um questionario com multiplos pre
   - **Dependencia externa**: 1 dependencia direta (`@juicesharp/rpiv-config@^2.16.0`, do mesmo monorepo, sem lifecycle scripts).
 - **Veredito de seguranca**: limpo, bem engenheirado, zero sinais de risco.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Recurso | `@juicesharp/rpiv-ask-user-question` (2.16.0) | `nycode` (`34ac275fc`, `extensions/question/` + `_shared/ui/question-nav.ts`) |
 | --- | --- | --- |
@@ -146,6 +146,6 @@ Evita saltos visuais ao alternar entre abas de um questionario com multiplos pre
 
 ## 8. Veredito
 
-- **Acao**: **MELHORAR existente** (adotar ideias em clean-room em `packages/coding-agent/src/extensions/question/` e `_shared/ui/question-nav.ts`; nao substituir a ferramenta nativa do nycode nem adicionar dependencia externa)
+- **Acao**: **MELHORAR existente** (adotar ideias em clean-room em `packages/coding-agent/src/extensions/question/` e `_shared/ui/question-nav.ts`; nao substituir a ferramenta nativa do Nycode nem adicionar dependencia externa)
 - **Classe**: **A**
-- **Justificativa objetiva**: A extensao `question` do nycode ja tem vantagens semanticas importantes (schema plano amigavel a modelos menores, `executionMode: "sequential"`, `askUserQuestionTimeout` com countdown, `"Conversar sobre isto"`, pular/delegar/recomendada, menu de saida no Esc). Porem, `@juicesharp/rpiv-ask-user-question` e referencia de mercado em polish de TUI e traz **5 melhorias cirurgicas de alto retorno** para portar em clean-room ao nycode: (1) esconder a ferramenta `question` da lista ativa em execucoes sem UI (`!ctx.hasUI`), economizando tokens e evitando chamadas fadadas a erro; (2) adicionar `prepareArguments` (decodificacao de JSON double-encoded) + limpeza de `\r` isolado + validacao de rotulos reservados; (3) suportar `options[].preview` com painel markdown lado a lado / empilhado; (4) permitir texto livre (`Type something.`) tambem em `multiSelect` + nota global na revisao de lote; e (5) adicionar atalho configuravel de recolher/expandir o dialogo (ex.: `ctrl+]`) e BEL opcional em TTY para o usuario consultar o transcript enquanto responde.
+- **Justificativa objetiva**: A extensao `question` do Nycode ja tem vantagens semanticas importantes (schema plano amigavel a modelos menores, `executionMode: "sequential"`, `askUserQuestionTimeout` com countdown, `"Conversar sobre isto"`, pular/delegar/recomendada, menu de saida no Esc). Porem, `@juicesharp/rpiv-ask-user-question` e referencia de mercado em polish de TUI e traz **5 melhorias cirurgicas de alto retorno** para portar em clean-room ao nycode: (1) esconder a ferramenta `question` da lista ativa em execucoes sem UI (`!ctx.hasUI`), economizando tokens e evitando chamadas fadadas a erro; (2) adicionar `prepareArguments` (decodificacao de JSON double-encoded) + limpeza de `\r` isolado + validacao de rotulos reservados; (3) suportar `options[].preview` com painel markdown lado a lado / empilhado; (4) permitir texto livre (`Type something.`) tambem em `multiSelect` + nota global na revisao de lote; e (5) adicionar atalho configuravel de recolher/expandir o dialogo (ex.: `ctrl+]`) e BEL opcional em TTY para o usuario consultar o transcript enquanto responde.

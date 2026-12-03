@@ -1,4 +1,4 @@
-// nycode's tool renderer contract (coding-agent core/extensions/types.ts `ToolRenderers`, `ToolRenderContext`,
+// Nycode's tool renderer contract (coding-agent core/extensions/types.ts `ToolRenderers`, `ToolRenderContext`,
 // `ToolRendererResolver`), typed for p2: arguments and details are JSON from the conversation view, the theme is the
 // instance theme (section 5), and the calls a call made to other tools come with the context.
 

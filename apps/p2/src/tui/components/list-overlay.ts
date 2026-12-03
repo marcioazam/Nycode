@@ -1,5 +1,5 @@
 // Overlays for the web-parity panels (p2-tui-port.md P11): a filterable list with per-row actions, in the look of
-// nycode's selectors (borders, `→` cursor, dim hints), and a yes/no confirmation. Rows are server data: callers pass text
+// Nycode's selectors (borders, `→` cursor, dim hints), and a yes/no confirmation. Rows are server data: callers pass text
 // through `lineText`/`safeText`; the overlay sanitizes again.
 import {
 	type Component,

@@ -14,7 +14,7 @@ Em sessoes que alternam modelos ou provedores no meio da conversa (ou sofrem tro
   1. `normalizeReasoningHistory` (`reasoning-history-normalization.ts:50-66`) remove `thinking` assinado/redacted de outros grupos de modelo (`REASONING_PROVIDER_GROUPS`), remove trailing reasoning orfao, evita assistente vazio (`(no content)`) apos filtro, e introduz o marcador **`signedReasoningReset: true`** nas mensagens reparadas (`removeReasoningBeforeRepairMarker`, `:75-86`) para que todo o prefixo anterior ao reparo continue normalizado nos turnos futuros — evitando pagar um `400` repetido em cada turno subsequente.
   2. `canRetryEmptyCompletion` / `scheduleEmptyCompletionRetry` (`empty-completion-retry.ts:14-60`): se uma requisicao termina sem texto, sem tool calls e sem tokens de uso (`EMPTY_COMPLETION_MESSAGE`), agenda automaticamente **1 retry** (`EMPTY_COMPLETION_MAX_RETRIES = 1`) respeitando o cooldown e `maxAttempts`.
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/ai/src/utils/retry.ts:275-315`, `packages/coding-agent/src/extensions/auto-resume/index.ts:36-45`, e `packages/coding-agent/src/core/agent-session.ts:3931-3935`.
 - `nycode` normaliza contexto entre providers em `@nycode/ai` e tem `auto-resume` excelente para mensagens encerradas com `stopReason === "error"`. Porem:
@@ -47,7 +47,7 @@ Em sessoes que alternam modelos ou provedores no meio da conversa (ou sofrem tro
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa no `@nycode/ai` e `@nycode/coding-agent`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/agent-session.ts`: detectar conclusao completamente vazia (`content` sem texto/toolCall e `output === 0`) e disparar 1 retry controlado sem quebrar `auto_retry` existente.
 - Quando erro `400` mencionar assinatura/encrypted reasoning invalido em turnos apos troca de provider/model, emitir `appendContextEdit` limpando blocos de thinking anteriores na branch atual.

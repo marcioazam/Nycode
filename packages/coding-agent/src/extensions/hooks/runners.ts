@@ -680,7 +680,7 @@ export function substituteInputPaths(value: unknown, payload: unknown): unknown 
 
 /**
  * Claude's `type: "mcp_tool"` hook: call a tool on an already-connected MCP server
- * and treat its text output like command stdout. nycode reaches the server through the
+ * and treat its text output like command stdout. Nycode reaches the server through the
  * mcp-call seam the mcp extension registers. Like http, a missing server or a tool
  * error is non-blocking, and the deadline reports `timedOut`, so a gated event fails
  * closed on it.
@@ -724,7 +724,7 @@ export async function runMcpToolHook(hook: HookCommand, payload: unknown, timeou
 /**
  * Claude's experimental `type: "agent"` hook: spawn a subagent (Read/Grep/Glob) to
  * verify a condition, then return its final text as a JSON decision, parsed by the
- * same interpreter as a command hook. nycode reaches the subagent through the agent-run
+ * same interpreter as a command hook. Nycode reaches the subagent through the agent-run
  * seam the subagent extension registers. Like the prompt hook, only an abort at the
  * deadline fails closed; a missing runner or a crashed agent is non-blocking.
  */

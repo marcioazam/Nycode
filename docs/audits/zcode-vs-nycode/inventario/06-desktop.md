@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `packages/desktop/build/installer.nsh` | Script NSIS para atualização seletiva, backup, encerramento de processos e reparo de atalhos. | fora do escopo de harness | fora do escopo de harness |
 | `packages/desktop/electron-builder.config.js` | Configuração do electron-builder com injeção ASAR, limpeza de sourcemaps, assinatura e empacotamento multiplataforma. | fora do escopo de harness | fora do escopo de harness |

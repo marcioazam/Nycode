@@ -312,7 +312,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 
 	// The hooks extension holds Claude's idle_prompt while a background run is live.
 	setBackgroundAgentCounter(() => activeBackgroundRuns());
-	// A background run outlives a session switch, and this instance's nycode throws once its
+	// A background run outlives a session switch, and this instance's Nycode throws once its
 	// session is replaced; completions go to whichever instance's session is current.
 	const results = sessionMailbox("subagent-results");
 	const coalescer = new NotificationCoalescer({
@@ -501,7 +501,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		results.detach(nycode);
 		stopInboxWatcher();
 		stallWatch?.stop();
-		// On quit nycode is exiting, so a detached background child would keep running (and
+		// On quit Nycode is exiting, so a detached background child would keep running (and
 		// spending tokens) with its completion swallowed: SIGTERM every live run, killing the
 		// process group the way a cancel does. On a same-process session switch
 		// (new/resume/fork) the children keep running under the new session, so leave them be

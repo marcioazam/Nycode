@@ -3,7 +3,7 @@
  * Aberto (alt+o): ` <ícone>  Plano · <estado> ──── hora  alt+o recolher`, o tier completo (muted), as etapas numeradas e o arquivo (dim).
  * Recolhido (escolha desta implementação: o lab só define o aberto): a linha do cabeçalho (`alt+o expandir`) e o arquivo. Ícone e `Plano`
  * neutros (muted/text, dois espaços); o estado segue colorido; `·` e hora dim, sem pílula; sem spinner (o ícone respira só enviando).
- * Fonte (nycode plan-mode/index.ts, só leitura): args `{plan}` (texto numerado, 1ª linha `Tier: …`, ou `@file`) e resultado em inglês:
+ * Fonte (Nycode plan-mode/index.ts, só leitura): args `{plan}` (texto numerado, 1ª linha `Tier: …`, ou `@file`) e resultado em inglês:
  * `Plan submitted and saved to <arquivo>.`, `Plan not accepted… saved to <arquivo>…:\n- problema…`, `No plan file…`, `Not in plan mode…`.
  * Aprovado/ajustes pedidos (estados do lab) vêm de ação do usuário depois da chamada e não do resultado: não são desenhados.
  * Entrada Cascata: ao chegar o resultado cada linha se revela da esquerda, 80 ms depois da anterior, 300 ms cada, uma vez.

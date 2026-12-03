@@ -3,7 +3,7 @@
 /** Abaixo disso a margem come espaço demais: o bloco volta a ocupar a largura toda. */
 export const MIN_INNER = 20;
 
-// Marcas OSC no começo da linha (zona OSC 133 da mensagem do usuário) ficam na coluna 0: o sticky-prompt e o nycode as procuram ali.
+// Marcas OSC no começo da linha (zona OSC 133 da mensagem do usuário) ficam na coluna 0: o sticky-prompt e o Nycode as procuram ali.
 const LEAD_OSC = /^(?:\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))*/;
 
 /** Largura interna do bloco com margem `p` de cada lado; estreito demais ou p=0: a largura original. */
@@ -42,7 +42,7 @@ export function lead(lines: readonly string[], n: number, skip: (line: string) =
 	});
 }
 
-/** Margem do componente: o nycode guarda `outputPad` (tools, custom, bash) ou o passa como `paddingX` (Box, Markdown do usuário). */
+/** Margem do componente: o Nycode guarda `outputPad` (tools, custom, bash) ou o passa como `paddingX` (Box, Markdown do usuário). */
 export function padOf(c: { outputPad?: unknown; paddingX?: unknown }): number {
 	const v = typeof c.outputPad === "number" ? c.outputPad : c.paddingX;
 	return typeof v === "number" && v > 0 ? Math.floor(v) : 0;

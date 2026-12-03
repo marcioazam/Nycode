@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Residue gate (D-30, D-45, P-17 R1, C-F12-06): the pi stays out of the nycode internals.
+"""Residue gate (D-30, D-45, P-17 R1, C-F12-06): the pi stays out of the Nycode internals.
 
 The search (rg; git grep when rg is missing, said on stderr) is `-i -w` over PI_WORDS: `pi`, `pi-<x>`, `pi.dev`,
 `earendil`, `mariozechner` and the retired names `nycode-harness` and `ny-pi`. Files the plan keeps on purpose are exempt (EXEMPT_*): LICENSE, NOTICE, every

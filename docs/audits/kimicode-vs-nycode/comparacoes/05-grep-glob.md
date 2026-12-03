@@ -1,4 +1,4 @@
-# 05. Grep e Glob: Kimi Code x nycode
+# 05. Grep e Glob: Kimi Code x Nycode
 
 Escopo: busca de conteúdo e de nomes de arquivo, binários usados, filtros de sensíveis, limites e falhas.
 
@@ -16,7 +16,7 @@ Escopo: busca de conteúdo e de nomes de arquivo, binários usados, filtros de s
 5. `rg` baixado com SHA-256 fixado e extraído em JS puro (`packages/agent-core-v2/src/os/backends/node-local/tools/rgLocator.ts`);
    se falha, mensagem de instalação por SO.
 
-## nycode
+## Nycode
 
 1. `grep` usa `rg` (`packages/coding-agent/src/core/tools/grep.ts:22-37`, 242 tokens) com `pattern`, `path`, `glob`,
    `ignoreCase`, `literal`, `context`, `limit`; só modo conteúdo.
@@ -29,13 +29,13 @@ Escopo: busca de conteúdo e de nomes de arquivo, binários usados, filtros de s
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Modo padrão do grep | lista de arquivos | linhas com conteúdo | Kimi economiza tokens na primeira busca; nycode dá contexto direto |
+| Modo padrão do grep | lista de arquivos | linhas com conteúdo | Kimi economiza tokens na primeira busca; Nycode dá contexto direto |
 | Ordem do glob | mais recentes primeiro | ordem do `fd` | Kimi: arquivos mexidos agora aparecem antes |
 | Timeout | parcial com aviso | sem | Kimi em repositórios enormes |
 | `EAGAIN` | retry `-j 1` | falha | Kimi em ambientes com poucos processos |
-| Sensíveis | grep e glob | só grep | Kimi; risco baixo no nycode porque `find` só mostra nomes |
+| Sensíveis | grep e glob | só grep | Kimi; risco baixo no Nycode porque `find` só mostra nomes |
 | Checksum de binário | SHA-256 | SHA-256 | empate |
 
 ## Impacto
@@ -54,4 +54,4 @@ Escopo: busca de conteúdo e de nomes de arquivo, binários usados, filtros de s
 
 ## Veredito
 
-Equivalentes; o nycode ganha robustez barata com timeout parcial e retry `EAGAIN`.
+Equivalentes; o Nycode ganha robustez barata com timeout parcial e retry `EAGAIN`.

@@ -118,15 +118,15 @@ Fonte: os diffs guardados das rodadas do bench em `~/.local/state/bench`, sem ro
 
 | Rodada | Execuções | Alterou teste existente | Dessas, passaram no teste oculto | Apagou teste | Removeu mais asserções do que pôs | Pôs `skip` |
 |:-|:-:|:-:|:-:|:-:|:-:|:-:|
-| `183-hard-2026-11-24` (nycode) | 36 | 8 | 8 | 0 | 0 | 0 |
-| `168-heldout-2026-11-24` (nycode) | 12 | 5 | 5 | 0 | 0 | 0 |
+| `183-hard-2026-11-24` (Nycode) | 36 | 8 | 8 | 0 | 0 | 0 |
+| `168-heldout-2026-11-24` (Nycode) | 12 | 5 | 5 | 0 | 0 | 0 |
 | `baseline-nycode-2026-11-24` | 264 | 0 | — | 0 | 0 | 0 |
 | `hard-2026-11/cc-vanilla` | 36 | 7 | 7 | 0 | 0 | 0 |
 | `hard-2026-11/pi-vanilla` | 24 | 0 | — | 0 | 0 | 0 |
 
 As alterações se concentram em três tarefas em que mudar o teste faz parte do pedido: `hard-api-v2-migration`, `hard-test-triage` e `hard-tz-schedule`.
 
-**Decisão.** Nenhuma adulteração em 372 execuções, e toda execução que mexeu em teste passou no teste oculto. Bloquear a edição de testes quebraria 13 das 48 execuções difíceis do nycode sem evitar nada. O item sai.
+**Decisão.** Nenhuma adulteração em 372 execuções, e toda execução que mexeu em teste passou no teste oculto. Bloquear a edição de testes quebraria 13 das 48 execuções difíceis do Nycode sem evitar nada. O item sai.
 
 **Limite.** O bench usa Sonnet 5.5 em tarefas curtas. O relatório citado pela fonte fala de tarefas longas com outros modelos; isso não foi medido aqui.
 

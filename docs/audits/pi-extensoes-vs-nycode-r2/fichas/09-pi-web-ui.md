@@ -89,15 +89,15 @@ const proc = spawn(NODE, nodeArgs, {
 - **Licença**: `MIT` declarada em `package.json:5`, mas o tarball redistribui binários e artefatos sob **LGPLv2.1** (`bin/desktop-codec/win32-x64/COPYING.LGPLv2.1`, `ffmpeg.exe`, `libavcodec.a`, `libavutil.a`, `libvpl.a`), exigindo obrigações de relink/LGPL.
 - **Viabilidade**: juridicamente complexa pelos binários LGPL embutidos e tecnicamente inaceitável pela política de segurança/footprint.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-web-ui@0.122.0` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
-| Interface Web para o agente | Aplicativo externo de 272 MB via Express + WS + binários opacos P2P/FFmpeg + `postinstall` elevado. | **Já coberto nativamente no monorepo**: `apps/p2` (`apps/p2/src/web/{AppLayout,Chat,Code,Markdown,Viewer,SidePanel,CostPanel,SessionStats}.tsx` e `apps/p2/src/runtime/worker.ts`) oferece UI web durável integrada ao próprio runtime do nycode, sem binários opacos nem `postinstall` privilegiado. |
+| Interface Web para o agente | Aplicativo externo de 272 MB via Express + WS + binários opacos P2P/FFmpeg + `postinstall` elevado. | **Já coberto nativamente no monorepo**: `apps/p2` (`apps/p2/src/web/{AppLayout,Chat,Code,Markdown,Viewer,SidePanel,CostPanel,SessionStats}.tsx` e `apps/p2/src/runtime/worker.ts`) oferece UI web durável integrada ao próprio runtime do Nycode, sem binários opacos nem `postinstall` privilegiado. |
 | Interoperabilidade headless/remota | Daemon próprio + DSH JSON-RPC + Electron. | **Mais limpo**: `PR #464 (packages/coding-agent/src/modes/acp/)` (`--mode acp`) + `apps/p2` com sandboxes e ambientes remotos controlados. |
 
 ## 8. Veredito, Ação e Classe
 
 - **Ação**: **REJEITAR**
 - **Classe**: **C**
-- **Justificativa objetiva**: Tarball de 272 MB contendo binários nativos opacos (`ffmpeg.exe` 163 MB, 5 binários `device-p2p` ~50 MB, DLL LGPLv2.1), `postinstall` que dispara PowerShell com `ExecutionPolicy Bypass` e elevação UAC para instalar serviço de desktop remoto, e 14 dependências pesadas. O nycode já possui sua própria interface web arquitetada de ponta a ponta em `apps/p2/src/web/`.
+- **Justificativa objetiva**: Tarball de 272 MB contendo binários nativos opacos (`ffmpeg.exe` 163 MB, 5 binários `device-p2p` ~50 MB, DLL LGPLv2.1), `postinstall` que dispara PowerShell com `ExecutionPolicy Bypass` e elevação UAC para instalar serviço de desktop remoto, e 14 dependências pesadas. O Nycode já possui sua própria interface web arquitetada de ponta a ponta em `apps/p2/src/web/`.

@@ -17,7 +17,7 @@ Colocar catalogos mutaveis de habilidades ou metadados volateis dentro do system
   2. `builder.ts:186-192` separa `RUNTIME_ANNOUNCED_SOURCES` (`env_info`, `desktop_context`, `model`, `current_date`) e o catalogo de skills para nao residirem dentro do prefixo fixo cacheado.
   3. `collectSkillsListingAttachment` (`apps/zcode-cli/packages/core/src/skills/listing.ts:21-54`) calcula fingerprint SHA-256 de 16 hex por linha formatada de skill (`formatSkillLine`), inspeciona anexos `skills_listing` ja enviados no historico e **emite apenas o delta** de skills novas ou alteradas (com degradacao automatica para nome+caminho caso exceda `DEFAULT_SKILL_METADATA_BUDGET = 20_000` chars em `apps/zcode-cli/packages/core/src/context/sections/skills.ts:7-25`).
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/system-prompt.ts:165-200,226-238` e `packages/coding-agent/src/core/agent-session.ts:1870-1898`.
 - `nycode` ja tem um system prompt extremamente enxuto (**547 tokens** bare em `o200k_base`: `preamble` 27, `tools` 63, `rules` 167, `docs` 281, `cwd` 9) comparado a **1.706 tokens** base do ZCode!
@@ -49,7 +49,7 @@ Colocar catalogos mutaveis de habilidades ou metadados volateis dentro do system
 
 - Padrao `skills_listing` de `~/source/zcode-ref/apps/zcode-cli/packages/core/src/skills/listing.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`).
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Em `packages/coding-agent/src/core/skills.ts` e `system-prompt.ts:188-191`: emitir catalogo inicial de skills em bloco/anexo estavel indexado por SHA-256 e apenas append de deltas em `/reload` para nao tocar em `SystemPromptSections` apos o turno 1.
 - Em ramo experimental separado: testar condensacao de `promptSections.docs` (`system-prompt.ts:170-176`) de 281 tokens para referencia curta sob demanda.

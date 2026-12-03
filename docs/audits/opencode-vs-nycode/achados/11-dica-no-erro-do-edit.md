@@ -23,10 +23,10 @@ if (replacement.trim().length >= 20 && normalizeForMatch(view).includes(normaliz
 ```
 
 Confirmado por execução (`verificacoes.md`, V4): `oldString` com a indentação errada em 4 linhas devolve, no OC, o
-erro + "The closest lines in the file:" com as 4 linhas numeradas (61 tok); o nycode devolve só o erro (23 tok). Com texto
+erro + "The closest lines in the file:" com as 4 linhas numeradas (61 tok); o Nycode devolve só o erro (23 tok). Com texto
 ausente do arquivo nenhum dos dois dá dica.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/core/tools/edit-diff.ts:299,303`: "Could not find the exact text in ${path}. The old text
 must match exactly including all whitespace and newlines." Sem dica. Os níveis de casamento difuso são equivalentes
@@ -34,7 +34,7 @@ must match exactly including all whitespace and newlines." Sem dica. Os níveis 
 
 ## Diferença
 
-Após um erro de edit, o modelo do nycode costuma fazer um `read` do arquivo (ou trecho) antes de tentar de novo; o OC
+Após um erro de edit, o modelo do Nycode costuma fazer um `read` do arquivo (ou trecho) antes de tentar de novo; o OC
 devolve até 12 linhas x 200 chars ou avisa que o edit já foi aplicado (caso comum em retry após erro de rede).
 
 ## Benefício

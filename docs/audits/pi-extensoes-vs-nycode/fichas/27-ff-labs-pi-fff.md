@@ -94,7 +94,7 @@ ctx.ui.addAutocompleteProvider({
   - **Credenciais / eval**: `0` ocorrencias.
   - **Risco de cadeia de suprimentos (supply chain)**: as dependencias `@ff-labs/fff-node@0.11.0` e `@ff-labs/fff-bun@0.11.0` distribuem binarios nativos Rust+LMDB pre-compilados (`.node`/`.so`) fora do tarball JS auditado, e o tarball publicado de `@ff-labs/pi-fff` omite o arquivo `LICENSE` fisico (apesar de declarar `"license": "MIT"` em `package.json:7`). Qualquer adocao direta do backend nativo exigiria auditoria de release/assinatura dos binarios e revisao de lockfile.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 As ferramentas nativas do `nycode` em `packages/coding-agent/src/core/tools/find.ts` e `packages/coding-agent/src/core/tools/grep.ts` usam `fd` (`find.ts:177,254`) e `rg` (`grep.ts:131,175`) por invocacao, com interfaces plugaveis `FindOperations` (`find.ts:53`) e `GrepOperations` (`grep.ts:57`) que suportam execucao remota/SSH sem depender de indice local nem binarios nativos LMDB.
 

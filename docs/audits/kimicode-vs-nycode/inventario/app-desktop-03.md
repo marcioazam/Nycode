@@ -2,7 +2,7 @@
 
 Raiz `apps/desktop` (app), 189 arquivos, 42095 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/desktop/src/renderer/lib/browserTextHighlight.ts` | 326 | define interface BrowserTextRange, interface BrowserTextSegment, graphemeBrowserTextBoundary, foldBrowserText (+5) | `apps/p2` | fora de escopo: superfície de app |
 | `apps/desktop/src/renderer/lib/browserUiCommandQueue.ts` | 19 | define createBrowserUiCommandQueue, createBrowserUiRequestTracker | `apps/p2` | fora de escopo: superfície de app |

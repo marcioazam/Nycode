@@ -17,7 +17,7 @@
 | Peer dependencies (`package.json:124-128`) | `@earendil-works/pi-ai`, `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui` (`>=1.7.0`) |
 | Lifecycle scripts (`package.json:106-107`) | `prepare: "node ../../scripts/prepare-codex-package.mjs"`, `prepack: "bun run check"` |
 | Origem local inspecionada (read-only) | `~/source/pi-ext-ref/31-howaboua-pi-codex-conversion/pkg/package/` |
-| Baseline nycode comparado | `nycode` SHA `34ac275fc` (`packages/coding-agent/src/core/tools/{edit,edit-diff,read,write}.ts`, `packages/coding-agent/src/extensions/codemode/`, `packages/ai/src/api/openai-codex-responses.ts`) |
+| Baseline Nycode comparado | `nycode` SHA `34ac275fc` (`packages/coding-agent/src/core/tools/{edit,edit-diff,read,write}.ts`, `packages/coding-agent/src/extensions/codemode/`, `packages/ai/src/api/openai-codex-responses.ts`) |
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -120,7 +120,7 @@ Verificacao manual detalhada:
 | `eval` / `new Function` / VM nao isolada | `src/tools/code-mode/content-output.ts:50`, `src/tools/ts-mode/live-evaluator.ts:64`, `src/tools/ts-mode/worker.ts:165, 392`, `README.md:196` | **Medio (esperado para notebook/VM)**: `content-output.ts:50` compila string literal fixa; `ts-mode` usa `node:repl` + `eval`/`AsyncFunction` com acesso pleno ao Node; `vm-mode` documenta explicitamente nao ser sandbox de seguranca. |
 | Rede externa e checagem de versao | `src/adapter/local-version-warning.ts:7-8, 65-71` (`registry.npmjs.org`), `src/tools/code-mode/host-assets.ts:49` (`github.com/openai/codex/releases`), `src/providers/openai-codex/*` (`chatgpt.com`, `api.openai.com`) | **Baixo / benigno**: `local-version-warning.ts` so consulta `registry.npmjs.org` em checkout local fora de `node_modules` (`L20-22`); downloads de runtime usam SHA-256 pinado ou `--ignore-scripts`. Nenhuma exfiltracao de credenciais encontrada (`0 cred_hits`). |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `@howaboua/pi-codex-conversion` v5.1.3 | `nycode` (SHA `34ac275fc`) | Avaliacao |
 |---|---|---|---|

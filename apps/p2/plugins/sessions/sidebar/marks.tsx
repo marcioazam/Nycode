@@ -3,7 +3,7 @@
 // React.
 import { type CSSProperties, type ReactNode, useState } from "react";
 
-/** The frames of nycode's working indicator (the terminal UI's loader, `packages/tui`'s `Loader`). */
+/** The frames of Nycode's working indicator (the terminal UI's loader, `packages/tui`'s `Loader`). */
 const NYCODE_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 /** Where braille dots 1 to 8 (bits 0 to 7 above U+2800) sit in the cell: [column, row], from 1. */
@@ -29,7 +29,7 @@ const NYCODE_CELLS = NYCODE_FRAMES.map((frame) => {
 const NYCODE_CYCLE_MS = 1600;
 
 /**
- * Working, as nycode's terminal UI shows it: its braille frames, each drawn as its cell's dots, stepped by CSS through a
+ * Working, as Nycode's terminal UI shows it: its braille frames, each drawn as its cell's dots, stepped by CSS through a
  * strip of them (one frame shows at a time; no timer per row). Slow and in the secondary colour, so a list of running
  * agents stays calm; still on its first frame with reduced motion. Each starts where the page's clock is in the
  * cycle, so all of them step together.

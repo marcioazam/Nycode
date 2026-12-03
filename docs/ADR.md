@@ -332,6 +332,28 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: quem usava o pacote pessoal perde o `zed` e o `yolo` implícitos e põe `NYCODE_AGY_CLIENT=zed` no
   `local.env` se quiser. O catálogo assinado do runtime segue com a chave do upstream: versão nova do `agy` só entra
   quando o upstream assina. O pacote pessoal sai do harness depois que o build com o core estiver instalado.
+## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
+
+- Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
+  pessoal. O repositório versionava `.claude/settings.json` (hook PreToolUse que roda
+  `scripts/harness/repo/git_guard.py`) e `.claude/rules/chord-v2.md` (rule anexada por caminho).
+- Opções: (a) manter `.claude/`; (b) ensinar o núcleo a ler `.nycode/settings.json` e `.nycode/rules/`; (c) mover a
+  rule para `.nycode/rules/`, apontada pelo `AGENTS.md`, e rodar o guarda de git pelas settings do usuário.
+- Decisão: (c). Nenhuma funcionalidade nova no núcleo. O `AGENTS.md` manda ler a rule do Chord antes de tocar
+  `packages/chord/`; as settings do dono (`~/.nycode/agent/settings.json`) têm um hook PreToolUse de Bash que roda o
+  `git_guard.py` do checkout quando ele existe. `.gitignore` ignora `.claude/` inteiro.
+- Consequências: a rule do Chord deixa de ser anexada automaticamente; quem não tiver o hook nas settings do usuário
+  fica sem o guarda de git (as regras da seção Git do `AGENTS.md` continuam valendo). Registros antigos em
+  `docs/audits/` e `docs/harness/` que citam `.claude/` ficam como histórico.
+
+## ADR-0022: a marca é "Nycode", com N maiúsculo (2026-12-02, aceita)
+
+- Contexto: o dono pediu "Nycode" com N maiúsculo em todo lugar, inclusive no nome do repositório.
+- Decisão: prosa, comentários, textos de UI e de modelo e o título padrão (`APP_TITLE`) dizem "Nycode"; o repositório
+  passa a `marcioazam/Nycode`. Continuam em minúsculas os identificadores: o comando `nycode`, os pacotes npm
+  (`@nycode/*`; o npm exige minúsculas), `NYCODE_*`, os caminhos `~/.nycode` e `.nycode/`, nomes de arquivo, braços
+  do bench e ids gravados (por exemplo o span `invoke_agent nycode`). Seções já lançadas dos CHANGELOGs não mudam.
+- Consequências: mensagens que usam `APP_NAME` continuam com o nome do comando. URLs antigas do GitHub redirecionam.
 
 ## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
 

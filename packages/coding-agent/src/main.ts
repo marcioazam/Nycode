@@ -1173,7 +1173,7 @@ export async function main(args: string[], options?: MainOptions) {
 			? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
 			: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
 	} catch (error: unknown) {
-		// Another nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
+		// Another Nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
 		if (!(error instanceof SessionLockError)) throw error;
 		console.error(chalk.red(`Error: ${error.message}`));
 		process.exit(1);

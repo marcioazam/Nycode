@@ -4,7 +4,7 @@ import { type Block, plainText } from "./transcript-model.ts";
 
 export const COLLAPSED_LINES = 12;
 export const MISSING_SCROLLBACK =
-	"Capacidade ausente: o TUI do nycode não expõe a extensões o despejo no scrollback nativo; nada foi simulado.";
+	"Capacidade ausente: o TUI do Nycode não expõe a extensões o despejo no scrollback nativo; nada foi simulado.";
 export const SNAPSHOT =
 	"instantâneo da conversa ao abrir (não acompanha respostas em andamento; feche e reabra para atualizar)";
 const B = ["\x1b[1m", "\x1b[22m"];

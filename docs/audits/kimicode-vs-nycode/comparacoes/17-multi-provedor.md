@@ -1,4 +1,4 @@
-# 17. Multi-provedor, catálogo e retry: Kimi Code x nycode
+# 17. Multi-provedor, catálogo e retry: Kimi Code x Nycode
 
 Escopo: provedores e protocolos suportados, catálogo de modelos, classificação de erros, retry e proxy.
 
@@ -22,7 +22,7 @@ Escopo: provedores e protocolos suportados, catálogo de modelos, classificaçã
 6. Fixtures de protocolo em três camadas (encode, decode, transporte HTTP falso) e checagem de que stream e replay dão os
    mesmos eventos (`packages/core/test/llm/harness.ts`).
 
-## nycode
+## Nycode
 
 1. Muitos provedores em `packages/ai/src/providers` (Anthropic, OpenAI, Azure, Bedrock, Vertex, Google, Kimi Coding,
    Moonshot, DeepSeek, Fireworks, Groq, Cerebras, Cloudflare e outros), catálogo gerado em `packages/ai/catalog/` e
@@ -36,9 +36,9 @@ Escopo: provedores e protocolos suportados, catálogo de modelos, classificaçã
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Amplitude de provedores | ~7 protocolos | dezenas de provedores | nycode |
+| Amplitude de provedores | ~7 protocolos | dezenas de provedores | Nycode |
 | Aposentadoria de modelo | migra o padrão | não | Kimi: K2 sai em dezembro de 2026, sessões presas a modelo morto |
 | 413 | bytes vs tokens | sempre overflow | Kimi: 413 por bytes (imagem grande) não deve compactar, deve degradar mídia |
 | Tool call inválida do provedor | retry | erro como resultado | Kimi (ligado ao KA2) |
@@ -60,4 +60,4 @@ Escopo: provedores e protocolos suportados, catálogo de modelos, classificaçã
 
 ## Veredito
 
-O nycode cobre mais provedores; os ganhos são a distinção de 413, a migração de modelo retirado e SOCKS, todos classe A.
+O Nycode cobre mais provedores; os ganhos são a distinção de 413, a migração de modelo retirado e SOCKS, todos classe A.

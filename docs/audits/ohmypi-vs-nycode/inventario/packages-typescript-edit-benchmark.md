@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/typescript-edit-benchmark/fixtures.tar.gz` | binario | omp-novo | `packages/evals` | 0L; Binario, fonte bitmap (.bdf) ou vocabulario de tokenizador (excluido de prosa LLM) |
 | `packages/typescript-edit-benchmark/package.json` | config_ou_dado | omp-novo | `packages/evals` | 53L; Manifesto do pacote `@oh-my-pi/typescript-edit-benchmark` com scripts de geracao, estatisticas de edicao e dependencias AST/Pre... |

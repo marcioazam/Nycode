@@ -1,6 +1,6 @@
-// Port of the plan-cache-keep patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-cache-keep patch test (Nycode 1.7.0) to vitest against the embedded source.
 // Bug (2026-11-14): ao sair do modo plano um handler `context` removia as notas [PLAN MODE ACTIVE] do
-// histórico; o nycode então reenviava prompt e ferramentas como cabeçalho novo e o cache de prompt era perdido
+// histórico; o Nycode então reenviava prompt e ferramentas como cabeçalho novo e o cache de prompt era perdido
 // (0 de 35,7k tokens lidos). Agora nada é removido e a saída acrescenta uma nota [PLAN MODE ENDED].
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";

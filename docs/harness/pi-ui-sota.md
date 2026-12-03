@@ -115,7 +115,7 @@ Remover `extensions/ui/`, restaurar `rename.ts`, reverter os três patches (`pat
   dela, `sound-notify.ts` → `sound-notify/index.ts` (conteúdo igual; referências atualizadas em
   `bin/tests/sound-notify.test.ts`, `bin/checks/check-instructions.py`, `docs/pi-hooks-port.md`, `docs/pi-instructions.md`
   e na memória `pi-global-instructions`). `structure.py` → `findings: []`; `check-instructions.py` → 0 problemas;
-  teste do som 1/1; o nycode lista `sound-notify`, `bypass-permissions`, `ui` e `up-dequeue.ts` na partida.
+  teste do som 1/1; o Nycode lista `sound-notify`, `bypass-permissions`, `ui` e `up-dequeue.ts` na partida.
 - Gate intermediário desta etapa: contagens superadas; o estado vale só pela seção "Estado final verificado".
 - **Bug achado na verificação ao vivo, corrigido**: com `NO_COLOR=1` o logo do cabeçalho embutido seguia colorido
   (`48;2;79;142;179`; `pi-logo.js` usa cores fixas da marca, fora do tema, e o pi-tui não tem modo sem cor). `ui/a11y.ts`

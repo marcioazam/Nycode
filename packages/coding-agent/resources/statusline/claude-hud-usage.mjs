@@ -1,9 +1,9 @@
-// Uso de 5h e semanal no HUD, do provedor que o nycode está usando de fato. O nycode só preenche rate_limits com os
+// Uso de 5h e semanal no HUD, do provedor que o Nycode está usando de fato. O Nycode só preenche rate_limits com os
 // headers `anthropic-ratelimit-unified-*` (sempre da Anthropic) e só depois da primeira resposta; por isso aqui:
 //  - o rate_limits do stdin só vale para anthropic; em qualquer outro provedor (ou desconhecido) é descartado;
-//  - na anthropic o header do nycode e a API se juntam (mergeWindows): o header só muda com uma resposta nova, e a API
+//  - na anthropic o header do Nycode e a API se juntam (mergeWindows): o header só muda com uma resposta nova, e a API
 //    (cache de 60 s, comum a todas as sessões) segue o uso da conta inteira mesmo com a sessão parada;
-//  - o provedor ativo (claude-hud-provider.mjs) escolhe a fonte de cota, com o token OAuth do próprio nycode.
+//  - o provedor ativo (claude-hud-provider.mjs) escolhe a fonte de cota, com o token OAuth do próprio Nycode.
 // Provedores com fonte instalada/documentada: anthropic (/api/oauth/usage) e openai-codex (chatgpt.com/backend-api/wham/usage,
 // o endpoint do cliente oficial codex, mesma base do provider de @nycode/ai). Os demais não mostram cota, nunca inventada.
 // Só leitura: nunca renova nem grava o token; o cache guarda só percentuais e resets (e um hash curto da conta).
@@ -180,7 +180,7 @@ const DEFAULT_AUTH = () => path.join(process.env.NYCODE_CODING_AGENT_DIR || path
  * sem cache nenhum ainda busca na hora. Padrão 'inline': espera o fetch (até TIMEOUT_MS). */
 export async function withUsage(payload, { provider, cacheFile, authFile = DEFAULT_AUTH(), now = Date.now(), fetchImpl = fetch, refresh = 'inline', spawnRefreshImpl = spawnRefresh } = {}) {
   if (!payload) return payload;
-  // O que o nycode mandou é sempre Anthropic: só vale com a Anthropic confirmada como provedor, e junto com a API.
+  // O que o Nycode mandou é sempre Anthropic: só vale com a Anthropic confirmada como provedor, e junto com a API.
   const header = provider === 'anthropic' ? payload.rate_limits : undefined;
   delete payload.rate_limits;
   if (header) payload.rate_limits = header;

@@ -1,4 +1,4 @@
-/** Morte do pai: se o supervisor (wrapper) some (SIGKILL), o nycode RAIZ se encerra sozinho em vez de ficar órfão gastando modelo pago. */
+/** Morte do pai: se o supervisor (wrapper) some (SIGKILL), o Nycode RAIZ se encerra sozinho em vez de ficar órfão gastando modelo pago. */
 import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 
 export interface WatchdogDeps {

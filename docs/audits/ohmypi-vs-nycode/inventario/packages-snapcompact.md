@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/snapcompact/.gitignore` | codigo | omp-novo | `packages/coding-agent/src/core/compaction` | 2L; Ignora diretórios locais .cache/ e results/ dos experimentos do snapcompact. |
 | `packages/snapcompact/CHANGELOG.md` | doc | omp-novo | `packages/coding-agent/src/core/compaction` | 348L; Histórico detalhado de evolução do @oh-my-pi/snapcompact (v15.11.0 a v19.1.1), documentando descobertas de limites por provedor... |

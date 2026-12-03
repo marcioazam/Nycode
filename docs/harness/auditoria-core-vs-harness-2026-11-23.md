@@ -122,7 +122,7 @@ usuário são instruções mortas. Concentração por arquivo:
 
 `model-resolver.ts:14-16` (padrão Opus do upstream), `model-complete.ts:94` (nota técnica de modelos), menções a
 `systemd-run` em `run/detect.ts`, `completion-gate/index.ts:86`, `claims/patterns.ere` e `security-audit/WORKFLOW.md`
-(reconhecem ou sugerem o comando, não dependem da sua máquina), `marcioazam/nycode` (é o repositório do produto),
+(reconhecem ou sugerem o comando, não dependem da sua máquina), `marcioazam/Nycode` (é o repositório do produto),
 `blueprint` em `code-blocks/languages.ts` (nome de linguagem), `linear` em sentido matemático.
 
 ## 1. Pacotes e diretórios do monorepo
@@ -132,7 +132,7 @@ usuário são instruções mortas. Concentração por arquivo:
 | `packages/ai`, `agent`, `tui`, `mcp`, `schema`, `env`, `durable`, `telemetry`, `codemode`, `chord`, `evals` | N | Upstream. |
 | `packages/coding-agent/src/core` (upstream) | N | Sessão, tools, compactação, modelos, settings, extensões, SDK, RPC. |
 | `apps/p2`, `apps/p2-mac`, `apps/p3` | N (upstream) | Experimentais do upstream; não são harness. Avaliar à parte se servem ao produto. |
-| `bench/` (≈870 arquivos) | P | Benchmark do dono (arms Pi × Claude Code × nycode). Ferramenta de desenvolvimento, não produto. |
+| `bench/` (≈870 arquivos) | P | Benchmark do dono (arms Pi × Claude Code × Nycode). Ferramenta de desenvolvimento, não produto. |
 | `docs/harness/` (41), `docs/migration/` (267), `docs/bench/` | P | Registros de decisões do dono e da migração. |
 | `scripts/harness/`, `scripts/fork/` | P | Ferramentas da migração e do fork. |
 

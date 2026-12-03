@@ -195,7 +195,7 @@ const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const SESSIONS=[["p3 views proposal","w",1],["kit-owner build","bad"],["astra review","w"],["Discord plugin design","ok"],["Journal",""],["slayer CVE check","ok"]];
 function sidebar(active="p3 views proposal",{kindSelect=true}={}){
   return `<div class="side plo" style="position:relative"><div class="head">${kindSelect?`<select class="sel" data-act="globalkind"><option>Sessions</option><option>Inbox</option><option>Dashboard</option></select>`:"<b>Sessions</b>"}<span style="flex:1"></span><span class="muted">+</span></div>
-  <div class="grp">nycode · slayer:~/nycode</div>
+  <div class="grp">Nycode · slayer:~/nycode</div>
   ${SESSIONS.map(([n,d])=>`<div class="it ${n===active?"on":""}"><span class="dot ${d}"></span>${n}</div>`).join("")}
   <div class="grp">journal · phone</div><div class="it"><span class="dot"></span>Journal: weekly</div>
   <span class="owntag p">Sidebar({}) · global view · plugin sessions</span></div>`;
@@ -276,7 +276,7 @@ const TW={
  transcript:[
  "<span class=\"m\">you</span>  Mock up the views model from views.md.",
  "",
- "<span class=\"k\">nycode</span>   Opened the proposal and the working tree's",
+ "<span class=\"k\">Nycode</span>   Opened the proposal and the working tree's",
  "     changes. Three concepts: view kinds, renderers",
  "     per surface, and slots inside views.",
  "     <span class=\"m\">▸ view open Markdown(views.md)</span>",
@@ -285,7 +285,7 @@ const TW={
  "",
  "<span class=\"m\">you</span>  Why is the session decided by the params?",
  "",
- "<span class=\"k\">nycode</span>   A kind whose params name a session belongs to",
+ "<span class=\"k\">Nycode</span>   A kind whose params name a session belongs to",
  "     that session; without one it is global."],
  changes:[
  "plugins/changes/contract.web.ts  <span class=\"m\">+6 −1</span>",

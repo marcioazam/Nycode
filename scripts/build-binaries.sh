@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build nycode binaries for all platforms locally.
+# Build Nycode binaries for all platforms locally.
 # Mirrors .github/workflows/build-binaries.yml
 #
 # Usage:
@@ -154,8 +154,8 @@ for platform in "${PLATFORMS[@]}"; do
     # for the worker specifiers in the runtime to resolve.
     #
     # Disable cwd bunfig.toml autoload so project preload scripts cannot crash the
-    # standalone binary before nycode starts (see #7684). Disable cwd .env autoload so
-    # project env files do not leak into nycode's environment (see #10473). Enable
+    # standalone binary before Nycode starts (see #7684). Disable cwd .env autoload so
+    # project env files do not leak into Nycode's environment (see #10473). Enable
     # package.json autoload so extension dependencies resolve through their
     # package.json main/exports entries instead of only a root index.* (see #12012).
     #

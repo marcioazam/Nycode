@@ -1,4 +1,4 @@
-/** /list-agents (/peers): agentes definidos + subagentes em execução (fleet do nycode); /stop: interrompe a execução atual, e com `agents` os subagentes desta sessão. */
+/** /list-agents (/peers): agentes definidos + subagentes em execução (fleet do Nycode); /stop: interrompe a execução atual, e com `agents` os subagentes desta sessão. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
