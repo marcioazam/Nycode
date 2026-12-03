@@ -332,6 +332,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: quem usava o pacote pessoal perde o `zed` e o `yolo` implícitos e põe `NYCODE_AGY_CLIENT=zed` no
   `local.env` se quiser. O catálogo assinado do runtime segue com a chave do upstream: versão nova do `agy` só entra
   quando o upstream assina. O pacote pessoal sai do harness depois que o build com o core estiver instalado.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
