@@ -228,6 +228,15 @@ def gate(
         }
     if b_meta.get("not_verified") or c_meta.get("not_verified"):
         v["verdict"] = "NOT_VERIFIED"  # AC6: budget stop is never a pass
+    # Refused tasks left the runs before the verdict (AC10), so its MAX_EXCLUDED share never saw them; the limit
+    # counts every dropped task, refusals included (stats.MAX_EXCLUDED).
+    dropped, seen = v["excluded"] + len(refused), v["tasks_seen"] + len(refused)
+    if (
+        v["verdict"] != "NOT_COMPARABLE"
+        and seen
+        and dropped / seen > stats.MAX_EXCLUDED
+    ):
+        v["verdict"] = "NOT_VERIFIED"
     held_b = [r for r in b_runs if r.get("split") == "heldout"]
     held_c = [r for r in c_runs if r.get("split") == "heldout"]
     held = (

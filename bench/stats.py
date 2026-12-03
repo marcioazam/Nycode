@@ -263,6 +263,7 @@ def verdict(
         "task_pending": [],
         "score": None,
         "excluded": 0,
+        "tasks_seen": 0,
         "missing": [],
     }
     # `jobs`: wall time under a different parallelism is another measurement (rounds before 2026-11-14 ran with 1)
@@ -281,6 +282,9 @@ def verdict(
     out["missing"] = missing
     dropped = errored | set(missing)
     out["excluded"] = len(dropped)
+    out["tasks_seen"] = len(
+        seen
+    )  # denominator of MAX_EXCLUDED; the gate adds the tasks it removed for refusal
     b = _per_task(r for r in base_l if r["task_id"] not in errored)
     c = _per_task(r for r in cand_l if r["task_id"] not in errored)
     tasks = sorted(b.keys() & c.keys())

@@ -197,6 +197,26 @@ def test_gate_not_comparable_and_not_verified_and_refusals(
     assert v["n"] == 6 and "Excluídas por recusa do provedor: ref" in md
 
 
+def test_refused_tasks_count_toward_the_exclusion_limit(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """L14A S05: refusals leave before the verdict, yet they are dropped tasks for stats.MAX_EXCLUDED."""
+    monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
+
+    def round_with(name: str, refusals: int) -> Path:
+        runs = tasks(20) + [
+            mk(f"ref{i}", 0, False, error="refusal") for i in range(refusals)
+        ]
+        return write_round(tmp_path / name, runs)
+
+    v, _, code = bg.gate(
+        round_with("b3", 3), round_with("c3", 3)
+    )  # 3 of 23 dropped: 13 %
+    assert (v["verdict"], code) == ("NOT_VERIFIED", 5)
+    v, _, _ = bg.gate(round_with("b2", 2), round_with("c2", 2))  # 2 of 22 dropped: 9 %
+    assert v["verdict"] != "NOT_VERIFIED"
+
+
 def test_suite_ratio_for_plan_and_multi() -> None:
     b = [mk("p", 0, True, suite="s4"), mk("q", 0, True, suite="s4")]
     c = [mk("p", 0, True, suite="s4"), mk("q", 0, False, suite="s4")]
