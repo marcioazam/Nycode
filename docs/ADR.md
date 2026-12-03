@@ -342,6 +342,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   em outro momento (fora do escopo: só a divulgação mudou).
 - Consequências: hosts sem sessão (`nycode mcp serve`, a checagem por arquivo do `apply_patch`, `send_message`
   entre sessões) não oferecem a escolha. Detalhes em `packages/coding-agent/docs/settings.md` e `security.md`.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
