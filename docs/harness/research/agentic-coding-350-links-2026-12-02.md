@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Agentic Coding — 350 nomes e links
 Curadoria editorial em 02/12/2026. 50 candidatos por categoria. Ordem sugerida, não benchmark SOTA comprovado. Links extraídos de índices e diretórios consultados ou referências conhecidas; alguns caminhos de comandos foram inferidos a partir do layout documentado e não abertos individualmente. Exemplos Pi não equivalem a produtos de produção. Não foram auditados conteúdo, licenças, manutenção, execução ou permissões de todos os itens. Não instale hooks ou extensões sem revisar o código e fixar versão/commit.
 

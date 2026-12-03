@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Avaliação de 100 Recursos de Harness Engineering + Seção 8 no Nycode Core (2026-12-03)
 
 Decisão arquitetural registrada em `docs/ADR.md` (`ADR-0005`).

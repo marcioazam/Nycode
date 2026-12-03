@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Anexo: veredicto por item (520 linhas, 490 itens únicos)
 
 Gerado por `/tmp/skills-intake/judge.py` em 2026-12-02. Os 490 itens únicos foram lidos na íntegra: o arquivo principal de cada um, em 96 blocos (`/tmp/skills-intake/full/c001..c096.md`), com notas por bloco em `fullread-notes.md`. Onde a leitura contrariou a regra automática, vale uma substituição manual em `judge.py` (seção 1.1 do relatório principal). Os demais veredictos seguem, nesta ordem: filtro de stack pelo nome, orquestradores e personas, e mapa de dono por papel. A coluna de evidência traz as linhas do arquivo principal, as flags do scanner e uma nota ou a descrição. Relatório principal: [consolidado-skills-agents-2026-12-02.md](consolidado-skills-agents-2026-12-02.md).

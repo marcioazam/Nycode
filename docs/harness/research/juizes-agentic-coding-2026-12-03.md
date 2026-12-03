@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Juízes imparciais sobre os três relatórios de agentic coding (2026-12-03)
 
 Plano: `~/.nycode/agent/plans/2026-12-03-01a239b7.md`. Rascunho e evidências brutas: `/tmp/juizes-agentic/`.

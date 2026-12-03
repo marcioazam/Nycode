@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Top Skills e Top Agents — links verificados (lote 1 de 2)
 
 > Registro: relatório de pesquisa externa entregue pelo dono em 2026-12-02 e gravado sem alteração de conteúdo.

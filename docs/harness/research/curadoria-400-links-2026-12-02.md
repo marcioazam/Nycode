@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Curadoria CORE — Agent Skills e Agents/Subagents
 **02/12/2026 · 400 candidatos · ranking editorial provisório**
 

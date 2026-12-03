@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Agentic Code Harness CLI — Estado da Arte em Dezembro de 2026: evidências, arquitetura de referência e plano de implementação
 
 Com o mesmo modelo, o harness muda o resultado em 10 a 17 pontos percentuais no Terminal-Bench 2.0. Por isso, o que vale construir em 2026 é um núcleo mínimo e verificável: loop simples, 4 a 7 ferramentas nativas, sandbox no nível do sistema operacional, carregamento sob demanda de skills e ferramentas MCP, e gates de conclusão baseados em evidência executável. A complexidade multiagente só se justifica onde houver ganho medido. No leaderboard oficial (https://www.tbench.ai/leaderboard/terminal-bench/2.0), o Claude Opus 4.6 vai de 66.9% (Crux) a 76.4% (Meta-Harness), e o GPT-5.5 vai de 66.1% (clnkr) a 83.1% (Capy).\[1\] O harness é, portanto, uma alavanca de primeira ordem, mas não substitui o modelo.

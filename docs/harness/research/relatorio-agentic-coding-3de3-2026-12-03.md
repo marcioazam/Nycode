@@ -1,3 +1,5 @@
+<!-- markdownlint-disable -->
+
 # Relatório 3/3 — Plugins, Hooks, Extensões, Módulos, Instruções, Regras e Prompts para Agentic Coding (SOTA dez/2026)
 
 > **Proveniência**: relatório colado pelo dono na sessão de 2026-12-03, salvo sem alteração do texto (sem tradução nem correção; a URL com `∶` (U+2236) no CSV de prompts, linha 7, foi mantida como veio). A ferramenta de origem não foi informada. As afirmações, contagens de estrelas e installs, versões, datas e a coluna "Verif." são do próprio relatório e não foram verificadas aqui; a checagem fica no registro `juizes-agentic-coding-2026-12-03.md`.
