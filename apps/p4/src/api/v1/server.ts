@@ -4,9 +4,10 @@
 // (a plugin's own trust boundary).
 // The built-in plugins' server contracts (target-api.md §2): the things layer's (`thingServer`, `workspaceServer` and
 // their hooks' types, the things a workspace kind is made with and its requirements among them, `Things`, `People`,
-// `OneThing`, `makeThing`, `callerOf`, `callerOfPrincipal`, `givesTo`, `abortWhenLost`, the owner check `OwnerAccess`
-// and `admitOwner`) and the environments plugin's machine rule (`machineTick`, `machineAvailable`, `checkMachine`);
-// later items add theirs.
+// `ThingSecrets`, `SecretVaultKinds`, `OneThing`, `makeThing`, `callerOf`, `callerOfPrincipal`, `givesTo`,
+// `abortWhenLost`, the owner check `OwnerAccess`
+// and `admitOwner`), the environments plugin's machine rule (`machineTick`, `machineAvailable`, `checkMachine`) and
+// the secrets plugin's key-custodian registry (`VaultBackends`); later items add theirs.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
@@ -66,6 +67,8 @@ export {
 } from "../../../plugins/environments/contract.server.ts";
 // The providers plugin's model definitions by kind: where a model provider kind defines its models (target §7).
 export { type ModelDefinitionSource, ModelDefinitions } from "../../../plugins/providers/contract.server.ts";
+export { MAX_SECRET_VALUE_BYTES, Secrets, withSecret } from "../../../plugins/secrets/contract.server.ts";
+export { type VaultBackend, VaultBackends } from "../../../plugins/secrets/vault-backends.ts";
 export {
 	SignInFlow,
 	type SignInProvider,
@@ -80,6 +83,9 @@ export {
 	OneThing,
 	OwnerAccess,
 	People,
+	SecretVaultKinds,
+	ThingSecretCleanup,
+	ThingSecrets,
 	Things,
 } from "../../../plugins/things/contract.server.ts";
 export { AGENTS } from "../../../plugins/things/contract.ts";

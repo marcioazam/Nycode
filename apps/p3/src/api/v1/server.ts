@@ -14,13 +14,17 @@ import type { Session } from "./index.ts";
 
 export * from "@nycode/chord/http";
 export type { PluginScript, RolloutHost, RolloutResult, RolloutStep } from "@nycode/chord/plugins";
-// Chord's sync layer, for the backup plugin's server facet: targets, the relay, and the upload of the server's own store.
+// SQLite opened for a store file of this machine: the backup's restore writes a new Nycode's stores before it starts.
+export { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
+// Chord's sync layer, for the backup plugin's server facet: targets, the relay, the upload of the server's own store,
+// and the restore.
 export {
 	FileSyncStateStore,
 	FileSystemSyncRemote,
 	FlushScheduler,
 	type JsonObject,
 	type PutBatchResult,
+	pullSession,
 	type SessionSyncStore,
 	type SessionSyncUploader,
 	SYNC_PROTOCOL,
@@ -72,6 +76,8 @@ export {
 	type Made,
 	OneThing,
 	type ThingHook,
+	// For a plugin that keeps data per workspace without being a kind (backup): it registers only `workspaceGone`.
+	ThingHooks,
 	ThingRow,
 	ThingsStore,
 	WorkspaceRow,

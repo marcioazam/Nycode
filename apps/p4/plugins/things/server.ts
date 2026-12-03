@@ -5,18 +5,21 @@
 // every installed interface's owner and history), and the registries kinds and admissions meet in: `ThingKinds` (each
 // kind's data), `WorkspaceKinds` (each workspace kind's), `KindHooks` (their hooks), `ThingInterfaces` (each
 // interface's owner registration), `AccessHandles` (the store's index, decision 84) and `SignOuts` (the sign-in
-// plugin's); and the things plugin's workspace kinds `things.nycode` and `things.plain`.
+// plugin's), `ThingSecretCleanup` and `SecretVaultKinds` (the Secrets plugin's cleanup and live key-custodian kinds);
+// and the things plugin's workspace kinds `things.nycode` and `things.plain`.
 
 import { defineFacet, keyedEntries } from "@earendil-works/p4/v1";
 import { serveGives } from "./admission.ts";
 import {
 	AccessHandles,
 	KindHooks,
+	SecretVaultKinds,
 	Selections,
 	SignOuts,
 	ThingInterfaces,
 	ThingKinds,
 	ThingMarks,
+	ThingSecretCleanup,
 	WorkspaceKinds,
 } from "./contract.server.ts";
 import { THINGS_PLUGIN } from "./contract.ts";
@@ -33,6 +36,7 @@ import { servePerson } from "./person-object.ts";
 import { serveSelectionList } from "./selection-list.ts";
 import { serveStore } from "./store.ts";
 import { serveInterfaceReports } from "./thing-interface.ts";
+import { serveThingSecrets } from "./thing-secrets.ts";
 import { workspaceServer } from "./thing-server.ts";
 import { serveThingsObjects } from "./things-object.ts";
 import { Nycode, Plain } from "./workspace.ts";
@@ -60,6 +64,9 @@ export default defineFacet((host) => {
 	// Only the things plugin's own store contributes the index admissions read; any other contribution is ignored.
 	host.serve(AccessHandles, { compose: (table) => table.find(({ plugin }) => plugin === THINGS_PLUGIN)?.value });
 	host.serve(SignOuts, { compose: ([first]) => first?.value });
+	// Things serves these registries even without Secrets; Secrets contributes their values.
+	host.serve(ThingSecretCleanup, { compose: ([first]) => first?.value });
+	host.serve(SecretVaultKinds, { compose: ([first]) => first?.value });
 	// Every kind's and workspace kind's data for workers and pages, following the registries.
 	host.serve(ThingKindsView, (_params, _principal, self) => ({
 		kinds: self.derive([self.registry(ThingKinds), self.registry(ThingInterfaces)], ([table, owners]) =>
@@ -82,6 +89,7 @@ export default defineFacet((host) => {
 	workspaceServer(host, Nycode, {});
 	workspaceServer(host, Plain, {});
 	serveStore(host);
+	serveThingSecrets(host);
 	serveInterfaceReports(host);
 	serveGives(host);
 	serveLists(host);

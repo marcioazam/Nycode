@@ -6,8 +6,8 @@
 // instance in. Browser-safe: no Node module. The built-in plugins' promised declarations
 // (target-api.md §2): the things layer's shared names and kinds (`defineThing`, `defineInterface`, `defineWorkspace`,
 // `Workspace`, the shared types), every built-in kind and interface (`NotesKind`, the environments plugin's `MachineV1`,
-// `ThisDevice` and its picker `Machines`) and the control plugin's `ControlPlugins`; later items add theirs. Their files
-// are base files.
+// `ThisDevice` and its picker `Machines`, the secrets plugin's `VaultV1` and `FileVaultKind`) and the control plugin's
+// `ControlPlugins`; later items add theirs. Their files are base files.
 // Those files import this module in turn: what they use of it at their top level is Chord's (a re-export, evaluated
 // first), never a name this module defines itself.
 
@@ -304,3 +304,4 @@ export {
 	ProviderRows,
 	SessionModels,
 } from "../../../plugins/providers/contract.ts";
+export { FileVaultKind, VaultV1 } from "../../../plugins/secrets/contract.ts";

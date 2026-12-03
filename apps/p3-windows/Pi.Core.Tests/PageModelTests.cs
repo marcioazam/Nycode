@@ -1,17 +1,21 @@
 // The window's model of its page (PageModel.cs), driven as PageHost drives it, with WebView2's events in the orders
 // WebView2 raises them: it signs in and loads the owner link once the window is measured; a channel that answers after
 // the window closed, or whose own timeout ends a try, changes nothing more, or asks again (a close while it waits ends
-// the asking); a document a replaced navigation committed is asked again once the latest navigation ended without a
-// document of its own (a download), in either order of that end and the commit, and shown on its answer, but an error
-// page or an earlier sign-in's document is not; a document cut off before it said ready signs in once no navigation is
-// under way, in either order of its failure and the end of a navigation away from it, and a Nycode gone again before a page
-// was shown is asked for after the wait for a Nycode; the page's messages are taken from the Nycode's origin only; only a
-// person opens another app; a failed call into the web view is dropped for a closed model or a document a commit or a
-// sign-in replaced, retires the model once when the browser process ended (before or after WebView2 said so), and
-// otherwise signs in again; a failed install loads nothing; after the page's process ended the owner link waits for no
-// install until a navigation started since committed; each recovery is made once until a page is shown, across web
-// views, then the app ends; a redirect is no new navigation. The work the model goes on with later runs on the test's
-// own thread (TestThread), when the test drains it.
+// the asking); each commit and each page hello in the app's version is answered with the app's hello, and the page
+// shown on a ready to the latest; a bye and a hello in another version cover and ask nothing; the page's appearance is
+// followed, its answers about the pointer handed on and the pointer given again after each hello, a message that does
+// not fit reported, a route dropped; a document a replaced navigation committed is the window's once the latest
+// navigation ended without a document of its own (a download), in either order of that end and the commit, and shown on
+// its answer to the hello it was asked, also once the latest failed, or when it answered before; once the page ended
+// the handshake (a bye), nothing asks it again, not an adoption, a script missed nor a failure; as is one an earlier
+// sign-in's navigation commits, but an error page is not; a document cut off before it said ready signs in once no
+// navigation is under way, in either order of its failure and the end of a navigation away from it, and a Nycode gone again
+// before a page was shown is asked for after the wait for a Nycode; the page's messages are taken from the Nycode's origin
+// only; only a person opens another app; a failed call into the web view is dropped for a closed model or a document a
+// commit or a sign-in replaced, retires the model once when the browser process ended (before or after WebView2 said
+// so), and otherwise signs in again; after the page's process ended the window signs in again and loads at once; each
+// recovery is made once until a page is shown, across web views, then the app ends; a redirect is no new navigation.
+// The work the model goes on with later runs on the test's own thread (TestThread), when the test drains it.
 using Nycode.Core;
 
 namespace Nycode.Core.Tests;
@@ -22,9 +26,11 @@ public sealed class PageModelTests
 	static readonly Uri Nycode = new("https://nycode-stand-in.example");
 	static readonly Uri Link = LinkOf(1);
 
+	/// <summary>A document of the Nycode, as WebView2 gives its address at the commit.</summary>
+	static readonly string NycodePage = Nycode + "stand-in.html";
+
 	/// <summary>The owner link of the <paramref name="signIn"/>-th sign-in.</summary>
-	static Uri LinkOf(int signIn) => new($"https://nycode-stand-in.example/index.html?sign-in={signIn}");
-	static readonly CssRect[] Tabs = [new(100, 8, 80, 28)];
+	static Uri LinkOf(int signIn) => new($"https://nycode-stand-in.example/stand-in.html?sign-in={signIn}");
 
 	/// <summary>A navigation the page started (a script, or a link the page itself followed).</summary>
 	static readonly NavigationCause ByPage = new(UserInitiated: false, Redirected: false);
@@ -37,29 +43,28 @@ public sealed class PageModelTests
 	{
 		public bool BrowserGone { get; set; }
 
-		/// <summary>
-		/// The origin the first values' script in place serves; the Nycode's, unless a test says otherwise.
-		/// </summary>
-		public Uri? Served { get; set; } = Nycode;
-
-		/// <summary>Why the web view was done, each time.</summary>
-		public List<WebViewEnd> Ends { get; } = [];
+		/// <summary>How many times the web view was done (its browser ended).</summary>
+		public int Gone { get; private set; }
 		public List<WindowState> Shown { get; } = [];
-		public List<IReadOnlyList<CssRect>> Controls { get; } = [];
 		public List<Uri> Navigated { get; } = [];
 		public Uri? Trusted { get; private set; }
-		/// <summary>The number of the show sent last: what a document there can answer.</summary>
+		/// <summary>The number of the hello sent last: what a document there can answer.</summary>
 		public long Sequence { get; private set; }
-		/// <summary>What the install gives each wait for it, the first wait first.</summary>
-		public Queue<Task> Installed { get; } = [];
+		/// <summary>The numbers of the hellos sent, in order.</summary>
+		public List<long> Hellos { get; } = [];
+		/// <summary>How many times the pointer was given again.</summary>
+		public int GivenAgain { get; private set; }
+		public List<PageMessage.Pointer> Answers { get; } = [];
+		public List<Appearance> Followed { get; } = [];
+		public List<string> Reports { get; } = [];
+		/// <summary>What each load throws, the first load first; a load with none left loads.</summary>
+		public Queue<Exception> LoadFailures { get; } = [];
 
 		public void Show(WindowState state) => Shown.Add(state);
 
-		void IPageView.Controls(IReadOnlyList<CssRect> controls) => Controls.Add(controls);
-
 		public void Trust(Uri? origin) => Trusted = origin;
 
-		/// <summary>What the model says each show is sent to, while <see cref="Stamp"/> is set.</summary>
+		/// <summary>What the model says each hello is sent to, while <see cref="Stamp"/> is set.</summary>
 		public List<ScriptSent> Asked { get; } = [];
 
 		/// <summary>
@@ -72,31 +77,37 @@ public sealed class PageModelTests
 
 		public long? TakeNumber() => Trusted is null ? null : ++taken;
 
-		public void AskForReady(long number)
+		public void SendHello(long number)
 		{
 			Sequence = number;
+			Hellos.Add(number);
 			if (Stamp is { } stamp) Asked.Add(stamp());
 		}
 
-		public Task InstalledAsync() => Installed.TryDequeue(out var next) ? next : Task.CompletedTask;
+		public void GiveAgain() => GivenAgain++;
+
+		public void Answered(PageMessage.Pointer answer) => Answers.Add(answer);
+
+		public void Follow(Appearance preference) => Followed.Add(preference);
+
+		public void Report(string why) => Reports.Add(why);
 
 		/// <summary>The addresses loaded, as the web view got them.</summary>
 		public List<string> Addresses { get; } = [];
 
 		public void Navigate(string link)
 		{
+			if (LoadFailures.TryDequeue(out var failure)) throw failure;
 			Addresses.Add(link);
 			Navigated.Add(new Uri(link));
 		}
-
-		public bool ScriptServes(Uri origin) => Served == origin;
 
 		/// <summary>The errors the app was ended with.</summary>
 		public List<Exception> Ended { get; } = [];
 
 		public void EndApp(Exception error) => Ended.Add(error);
 
-		void IPageView.Gone(WebViewEnd reason) => Ends.Add(reason);
+		void IPageView.Gone() => Gone++;
 	}
 
 	/// <summary>A channel that answers as <see cref="Answer"/> says, counting the asks.</summary>
@@ -160,7 +171,7 @@ public sealed class PageModelTests
 	void SignInAndShow()
 	{
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
 		Assert.IsInstanceOfType<WindowState.Shown>(model.State);
@@ -173,12 +184,16 @@ public sealed class PageModelTests
 		model.ScriptFailed(error, model.Sending);
 	}
 
-	static WindowState Loading(long? document, bool navigating = false) =>
-		new WindowState.Loading(Nycode, document,
+	/// <summary>A loading state: the window's document if <paramref name="counts"/>, the hello awaited.</summary>
+	static WindowState Loading(bool counts, long? asked, bool navigating = false) =>
+		new WindowState.Loading(Nycode, counts, asked,
 			navigating ? new NavigationState.UnderWay(false) : new NavigationState.None());
 
 	static string Ready(long sequence) =>
 		$$"""{"kind":"ready","version":{{HostBridge.Version}},"sequence":{{sequence}}}""";
+
+	static string Message(string kind, string fields = "") =>
+		$$"""{"kind":"{{kind}}","version":{{HostBridge.Version}}{{fields}}}""";
 
 	[TestMethod]
 	public void ItSignsInAndLoadsTheOwnerLinkOnceTheWindowIsMeasured()
@@ -189,12 +204,13 @@ public sealed class PageModelTests
 		CollectionAssert.AreEqual(Array.Empty<Uri>(), view.Navigated);
 		model.Measured();
 		CollectionAssert.AreEqual(new[] { Link }, view.Navigated);
-		Assert.AreEqual(Loading(null, navigating: true), model.State);
+		Assert.AreEqual(Loading(false, null, navigating: true), model.State);
 		model.NavigationStarting(1, Link.ToString(), ByPage);
-		model.ContentLoading(1, errorPage: false);
-		Assert.AreEqual(Loading(1), model.State);
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		Assert.AreEqual(Loading(true, 1), model.State);
+		CollectionAssert.AreEqual(new long[] { 1 }, view.Hellos, "asked with the app's hello");
 		model.Message(Nycode.ToString(), Ready(1));
-		Assert.AreEqual(new WindowState.Shown(Nycode, 1, false), model.State);
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
 	}
 
 	[TestMethod]
@@ -256,49 +272,151 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void ADocumentAReplacedNavigationLeftIsAskedAgainWhenTheLatestEndsWithoutADocumentInEitherOrder()
+	public void ADocumentAReplacedNavigationLeftIsShownWhenTheLatestEndsWithoutADocumentInEitherOrder()
 	{
 		// Astra, review round 1: navigation 1 commits while 2 is the latest, then 2 ends as a download; 1's document
 		// stayed covered for good at "loading: no document".
 		SignInAndLoad();
 		model.NavigationStarting(2, Link.ToString(), ByPage);
-		model.ContentLoading(1, errorPage: false);
-		Assert.AreEqual(Loading(null, navigating: true), model.State);
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		Assert.AreEqual(Loading(false, view.Sequence, navigating: true), model.State, "asked, not the window's");
+		long first = view.Sequence;
 		model.NavigationCompleted(2, unreachable: false);
-		var asked = (WindowState.Loading)model.State;
-		Assert.AreEqual(view.Sequence, asked.Document, "asked with a new show");
-		Assert.AreEqual(new NavigationState.None(), asked.Navigation);
+		// Adopted, its ask kept: nothing asked anew (Astra, review of the migration, round 4).
+		Assert.AreEqual(Loading(true, first), model.State, "the window's, its ask kept");
+		CollectionAssert.AreEqual(new[] { first }, view.Hellos);
 		model.NavigationCompleted(1, unreachable: false);
-		model.Message(Nycode.ToString(), Ready(view.Sequence));
-		Assert.AreEqual(new WindowState.Shown(Nycode, view.Sequence, false), model.State);
+		model.Message(Nycode.ToString(), Ready(first));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
 
 		// The download's end first, then the replaced navigation's commit.
 		Make();
 		SignInAndLoad();
 		model.NavigationStarting(2, Link.ToString(), ByPage);
 		model.NavigationCompleted(2, unreachable: false);
-		Assert.AreEqual(Loading(null), model.State, "nothing to ask yet");
-		model.ContentLoading(1, errorPage: false);
-		Assert.AreEqual(Loading(view.Sequence), model.State);
+		Assert.AreEqual(Loading(false, null), model.State, "nothing to ask yet");
+		int givenAgain = view.GivenAgain;
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		Assert.AreEqual(Loading(true, view.Sequence), model.State);
+		// The window's at its commit, asked once by the commit's own hello (Astra, review of the migration, round 1: a
+		// second hello and pointer right after it).
+		CollectionAssert.AreEqual(new long[] { 1 }, view.Hellos);
+		Assert.AreEqual(givenAgain + 1, view.GivenAgain);
+		model.Message(Nycode.ToString(), Ready(1));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
 	}
 
 	[TestMethod]
-	public void AnErrorPageOrADocumentOfAnEarlierSignInIsNotAskedAgain()
+	public void AReplacedNavigationsDocumentThatSaidReadyIsShownWhenTheLatestEndsWithoutADocumentFailedOrNot()
+	{
+		// Astra, review of the migration, round 3: its ready was dropped; the latest navigation failing then signed in
+		// again and navigated away from a ready page, and its cancel asked the page once more.
+		foreach (bool unreachable in new[] { true, false })
+		{
+			Make();
+			SignInAndLoad();
+			model.NavigationStarting(2, Link.ToString(), ByPage);
+			model.ContentLoading(1, errorPage: false, NycodePage);
+			model.Message(Nycode.ToString(), Ready(view.Sequence));
+			model.NavigationCompleted(2, unreachable);
+			Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State, $"unreachable: {unreachable}");
+			Assert.AreEqual(1, view.Hellos.Count, $"asked once (unreachable: {unreachable})");
+			Assert.AreEqual(1, channel.Asked, $"no sign-in (unreachable: {unreachable})");
+		}
+	}
+
+	[TestMethod]
+	public void AReplacedNavigationsDocumentIsAdoptedWhenTheLatestFailsBeforeItsReady()
+	{
+		// Astra, review of the migration, round 3: the latest navigation failing as if the Nycode were gone signed in again
+		// and navigated away from it.
+		SignInAndLoad();
+		model.NavigationStarting(2, Link.ToString(), ByPage);
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		model.NavigationCompleted(2, unreachable: true);
+		Assert.AreEqual(1, channel.Asked, "no sign-in");
+		Assert.AreEqual(1, view.Hellos.Count, "adopted, its ask kept");
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
+	}
+
+	[TestMethod]
+	public void AnAboutPageAReplacedNavigationLeftIsNoDocumentOfTheNycode()
+	{
+		// Astra, review of the migration, round 3: an `about:blank` the window let load was adopted when the latest
+		// navigation failed, and the window stayed covered instead of signing in again.
+		SignInAndLoad();
+		model.NavigationStarting(2, Link.ToString(), ByPage);
+		model.ContentLoading(1, errorPage: false, "about:blank");
+		model.NavigationCompleted(2, unreachable: true);
+		Assert.AreEqual(2, channel.Asked, "signed in again");
+		// Its own latest navigation's commit makes it no document of the window's either.
+		Make();
+		SignInAndLoad();
+		model.ContentLoading(1, errorPage: false, "about:blank");
+		Assert.AreEqual(Loading(false, view.Sequence, navigating: true), model.State);
+	}
+
+	[TestMethod]
+	public void NothingAsksADocumentAgainOnceItSaidBye() => TestThread.Run(thread =>
+	{
+		// Astra, review of the migration, round 4: adopting it at the latest navigation's end, a script it missed and a
+		// failure heard after its bye each sent a hello it never asked for.
+		SignInAndLoad();
+		view.Stamp = () => model.Sending;
+		model.NavigationStarting(2, Link.ToString(), ByPage);
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		model.ScriptFailed(new OperationCanceledException("aborted"), view.Asked[^1]);
+		model.Message(Nycode.ToString(), Message("bye"));
+		model.NavigationCompleted(2, unreachable: false);
+		Assert.AreEqual(Loading(true, null), model.State, "adopted, nothing asked");
+		model.ScriptFailed(new InvalidOperationException("a change after the bye"), model.Sending);
+		model.ScriptFailed(new InvalidOperationException("another"), model.Sending);
+		thread.Drain();
+		CollectionAssert.AreEqual(new long[] { 1 }, view.Hellos, "no hello since the commit's");
+		Assert.AreEqual(1, channel.Asked, "no sign-in");
+		// Its bridge back (an apply of the plugin): its hello is answered, and the page shown on its ready.
+		model.Message(Nycode.ToString(), Message("hello", ",\"appearance\":\"system\""));
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
+	});
+
+	[TestMethod]
+	public void TheDocumentBeforeASignInIsNotShownByItsReady() => TestThread.Run(thread =>
+	{
+		// Astra, review of the migration, round 3: the owner link's load ended without a document, and the document of
+		// the sign-in before, still there, said hello and ready.
+		SignInAndShow();
+		FailTwice(new InvalidOperationException("failed"));
+		thread.Drain();
+		Assert.AreEqual(2, channel.Asked, "signed in again");
+		model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
+		model.NavigationCompleted(2, unreachable: false);
+		model.Message(Nycode.ToString(), Message("hello", ",\"appearance\":\"system\""));
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		Assert.IsInstanceOfType<WindowState.Loading>(model.State, "covered");
+	});
+
+	[TestMethod]
+	public void AnErrorPageIsNotAskedAgainButADocumentAnEarlierSignInsNavigationCommitsIsShown()
 	{
 		SignInAndLoad();
 		model.NavigationStarting(2, Link.ToString(), ByPage);
-		model.ContentLoading(1, errorPage: true);
+		model.ContentLoading(1, errorPage: true, NycodePage);
 		long sequence = view.Sequence;
 		model.NavigationCompleted(2, unreachable: false);
-		Assert.AreEqual(Loading(null), model.State);
-		Assert.AreEqual(sequence, view.Sequence, "no show sent");
+		Assert.AreEqual(Loading(false, sequence), model.State);
+		Assert.AreEqual(sequence, view.Sequence, "no hello sent again");
 
-		// Navigation 9 started before this sign-in (the page's process ended under it).
+		// Navigation 9 started before this sign-in, and commits on the Nycode after the owner link's load ended without a
+		// document: the window's, else it stayed covered for good (Astra, review of the migration, round 2).
 		Make();
 		SignInAndLoad();
 		model.NavigationCompleted(1, unreachable: false);
-		model.ContentLoading(9, errorPage: false);
-		Assert.AreEqual(Loading(null), model.State);
+		model.ContentLoading(9, errorPage: false, NycodePage);
+		Assert.AreEqual(Loading(true, view.Sequence), model.State);
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
 	}
 
 	[TestMethod]
@@ -311,7 +429,7 @@ public sealed class PageModelTests
 		{
 			Make();
 			SignInAndLoad();
-			model.ContentLoading(1, errorPage: false);
+			model.ContentLoading(1, errorPage: false, NycodePage);
 			model.NavigationStarting(2, Link.ToString(), ByPage);
 		}
 
@@ -346,7 +464,7 @@ public sealed class PageModelTests
 	public void TheLatestNavigationFailingAsIfTheNycodeWereGoneWithNoDocumentSignsIn()
 	{
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: true);
+		model.ContentLoading(1, errorPage: true, NycodePage);
 		model.NavigationCompleted(1, unreachable: true);
 		Assert.AreEqual(2, channel.Asked);
 		// Cancelled: no sign of a Nycode gone.
@@ -361,12 +479,12 @@ public sealed class PageModelTests
 	{
 		// Astra, review round 3: each failed load asked for a fresh owner link at once.
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: true);
+		model.ContentLoading(1, errorPage: true, NycodePage);
 		model.NavigationCompleted(1, unreachable: true);
 		thread.Drain();
 		Assert.AreEqual(2, channel.Asked, "the first time at once");
 		model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
-		model.ContentLoading(2, errorPage: true);
+		model.ContentLoading(2, errorPage: true, NycodePage);
 		var third = channel.Reached(3);
 		model.NavigationCompleted(2, unreachable: true);
 		// Before the test's thread runs anything the wait's timer queued (Opus, Astra, the fixes' review: a drain here
@@ -376,27 +494,6 @@ public sealed class PageModelTests
 		await third.Task;
 		CollectionAssert.AreEqual(new[] { LinkOf(1), LinkOf(2), LinkOf(3) }, view.Navigated, "after the wait");
 	});
-
-	[TestMethod]
-	public void ThePagesMessagesAreTakenFromThePisOriginOnly()
-	{
-		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
-		model.Message("about:blank", Ready(view.Sequence));
-		model.Message("https://elsewhere.example/", Ready(view.Sequence));
-		model.Message("https://nycode-stand-in.example:444/", Ready(view.Sequence));
-		Assert.AreEqual(Loading(view.Sequence), model.State);
-		string controls = $$"""
-			{"kind":"controls","version":{{HostBridge.Version}},"sequence":{{view.Sequence}},
-			"controls":[{"x":100,"y":8,"width":80,"height":28}]}
-			""";
-		model.Message("about:blank", controls);
-		Assert.IsFalse(view.Controls.Any(list => list.Count > 0));
-		model.Message(Nycode + "index.html", controls);
-		CollectionAssert.AreEqual(Tabs, view.Controls[^1].ToArray());
-		model.Message(Nycode + "index.html", Ready(view.Sequence));
-		Assert.IsInstanceOfType<WindowState.Shown>(model.State);
-	}
 
 	[TestMethod]
 	public void OnlyAPersonOpensAnotherApp()
@@ -425,7 +522,7 @@ public sealed class PageModelTests
 		model.BrowserExited();
 		view.BrowserGone = true;
 		model.ScriptFailed(new InvalidOperationException("the browser ended"), model.Sending);
-		CollectionAssert.AreEqual(new[] { WebViewEnd.BrowserEnded }, view.Ends);
+		Assert.AreEqual(1, view.Gone);
 		Assert.IsTrue(model.Closed);
 	}
 
@@ -437,28 +534,40 @@ public sealed class PageModelTests
 		model.Start();
 		model.ScriptFailed(new InvalidOperationException("the browser ended"), model.Sending);
 		model.BrowserExited();
-		CollectionAssert.AreEqual(new[] { WebViewEnd.BrowserEnded }, view.Ends);
+		Assert.AreEqual(1, view.Gone);
 	}
 
 	[TestMethod]
-	public void AnInstallTheLoadWaitedForFailingWithTheBrowserGoneRetiresTheModel()
+	public void ALoadRefusedWithTheBrowserGoneRetiresTheModel()
 	{
 		view.BrowserGone = true;
-		view.Installed.Enqueue(Task.FromException(new InvalidOperationException("the browser ended")));
+		view.LoadFailures.Enqueue(new InvalidOperationException("the browser ended"));
 		model.Start();
 		model.Measured();
-		CollectionAssert.AreEqual(new[] { WebViewEnd.BrowserEnded }, view.Ends);
+		Assert.AreEqual(1, view.Gone);
 		Assert.AreEqual(0, view.Ended.Count);
 	}
+
+	[TestMethod]
+	public void ARefusedLoadSignsInAgain() => TestThread.Run(thread =>
+	{
+		// Here the second load goes through; refused again before a page was shown, the app would end.
+		view.LoadFailures.Enqueue(new InvalidOperationException("refused"));
+		model.Start();
+		model.Measured();
+		CollectionAssert.AreEqual(Array.Empty<Uri>(), view.Navigated);
+		thread.Drain();
+		CollectionAssert.AreEqual(new[] { LinkOf(2) }, view.Navigated);
+	});
 
 	[TestMethod]
 	public void AFailedScriptForADocumentACommitOrASignInReplacedIsDropped() => TestThread.Run(thread =>
 	{
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		var sentTo = model.Sending;
 		model.NavigationStarting(2, Link.ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.ScriptFailed(new InvalidOperationException("gone with its document"), sentTo);
 		// A sign-in since (the page's process ended): a script sent before it is the document before's (Astra, review
 		// round 2).
@@ -467,17 +576,17 @@ public sealed class PageModelTests
 		model.ScriptFailed(new InvalidOperationException("gone with its document"), sentTo);
 		thread.Drain();
 		Assert.AreEqual(2, channel.Asked, "the renderer's sign-in only");
-		Assert.AreEqual(0, view.Ends.Count);
+		Assert.AreEqual(0, view.Gone);
 		Assert.AreEqual(0, view.Ended.Count);
 	});
 
 	[TestMethod]
 	public void ACurrentFailureIsAskedAgainThenSignsInOnce() => TestThread.Run(thread =>
 	{
-		// The document is asked again with a new show (Opus, the Polish review); a second failure for the same document
+		// The document is asked again with a new hello (Opus, the Polish review); a second failure for the same document
 		// signs in again, which loads the page anew (Astra, the Polish review).
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		var current = new InvalidOperationException("the current document's");
 		long sequence = view.Sequence;
@@ -495,9 +604,9 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void AnOlderFailureTheRecoveryShowSupersededSignsNothingIn() => TestThread.Run(thread =>
+	public void AnOlderFailureTheRecoveryHelloSupersededSignsNothingIn() => TestThread.Run(thread =>
 	{
-		// Astra, review round 5: two changes in flight; the first one's failure was answered by a fresh show the page
+		// Astra, review round 5: two changes in flight; the first one's failure was answered by a fresh hello the page
 		// said ready to, and the second, older failure then signed in again and replaced the healthy page.
 		SignInAndShow();
 		view.Stamp = () => model.Sending;
@@ -508,17 +617,17 @@ public sealed class PageModelTests
 		model.ScriptFailed(new InvalidOperationException("the second change"), second);
 		thread.Drain();
 		Assert.AreEqual(1, channel.Asked, "the page stays");
-		// The recovery show's own failure is the document's.
-		model.ScriptFailed(new InvalidOperationException("the show"), view.Asked[^1]);
+		// The recovery hello's own failure is the document's.
+		model.ScriptFailed(new InvalidOperationException("the hello"), view.Asked[^1]);
 		thread.Drain();
 		Assert.AreEqual(2, channel.Asked);
 	});
 
 	[TestMethod]
-	public void AnOlderFailureTheRecoveryShowSupersededSendsNothingAcrossADownload() => TestThread.Run(thread =>
+	public void AnOlderFailureTheRecoveryHelloSupersededSendsNothingAcrossADownload() => TestThread.Run(thread =>
 	{
-		// Astra, the fixes' review of round 5: a navigation's free show came before the check, and its failure would have
-		// reloaded the page. The older failures come during a download and after one.
+		// Astra, the fixes' review of round 5: a navigation's free hello came before the check, and its failure would
+		// have reloaded the page. The older failures come during a download and after one.
 		SignInAndShow();
 		view.Stamp = () => model.Sending;
 		var first = model.Sending;
@@ -534,15 +643,15 @@ public sealed class PageModelTests
 		model.NavigationCompleted(3, unreachable: false);
 		model.ScriptFailed(new InvalidOperationException("the third change"), third);
 		thread.Drain();
-		Assert.AreEqual(asked, view.Asked.Count, "no show sent");
+		Assert.AreEqual(asked, view.Asked.Count, "no hello sent");
 		Assert.AreEqual(1, channel.Asked);
 	});
 
 	[TestMethod]
-	public void AFailureAnyLaterShowSupersededSignsNothingIn() => TestThread.Run(thread =>
+	public void AFailureAnyLaterHelloSupersededSignsNothingIn() => TestThread.Run(thread =>
 	{
 		// Astra, review round 6: the document's retry spent, a change sent during a download and one after it; the first
-		// one's failure got a free show, which carried the second one's values and was answered, and the second one's
+		// one's failure got a free hello, which carried the second one's values and was answered, and the second one's
 		// failure then signed in again.
 		SignInAndShow();
 		model.ScriptFailed(new InvalidOperationException("a failure"), model.Sending);
@@ -553,7 +662,7 @@ public sealed class PageModelTests
 		var after = model.Sending;
 		long sequence = view.Sequence;
 		model.ScriptFailed(new InvalidOperationException("the change during the download"), during);
-		Assert.AreEqual(sequence + 1, view.Sequence, "a fresh show");
+		Assert.AreEqual(sequence + 1, view.Sequence, "a fresh hello");
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
 		model.ScriptFailed(new InvalidOperationException("the change after it"), after);
 		thread.Drain();
@@ -562,15 +671,15 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void AShowSentSinceAnswersAMissedScriptToo() => TestThread.Run(thread =>
+	public void AHelloSentSinceAnswersAMissedScriptToo() => TestThread.Run(thread =>
 	{
-		// Astra, the fixes' review of round 6: navigation 2 commits while 3 is under way and its show fails (missed); 3
-		// ends as a download and the show that asks 2's document again is answered; the next download sent one more.
+		// Astra, the fixes' review of round 6: navigation 2 commits while 3 is under way and its hello fails (missed); 3
+		// ends as a download and the hello that asks 2's document again is answered; the next download sent one more.
 		SignInAndShow();
 		view.Stamp = () => model.Sending;
 		model.NavigationStarting(2, Link.ToString(), ByPage);
 		model.NavigationStarting(3, Link.ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.ScriptFailed(new OperationCanceledException("aborted"), view.Asked[^1]);
 		model.NavigationCompleted(3, unreachable: false);
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
@@ -579,18 +688,18 @@ public sealed class PageModelTests
 		model.NavigationStarting(4, Link.ToString(), ByPage);
 		model.NavigationCompleted(4, unreachable: false);
 		thread.Drain();
-		Assert.AreEqual(asked, view.Asked.Count, "no show for a script the show since answered");
+		Assert.AreEqual(asked, view.Asked.Count, "no hello for a script the hello since answered");
 	});
 
 	[TestMethod]
 	public void ARecoveryANewDocumentOvertookIsDropped() => TestThread.Run(thread =>
 	{
 		// Astra, review round 7: the document's script and its retry failed, and before the queued sign-in ran a new
-		// document committed with its own show; the sign-in then spent an owner link and navigated away from it.
+		// document committed with its own hello; the sign-in then spent an owner link and navigated away from it.
 		SignInAndShow();
 		FailTwice(new InvalidOperationException("the first document's"));
 		model.NavigationStarting(2, Link.ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		thread.Drain();
 		Assert.AreEqual(1, channel.Asked, "no sign-in");
 		CollectionAssert.AreEqual(new[] { LinkOf(1) }, view.Navigated);
@@ -604,6 +713,23 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
+	public void ARecoveryADocumentThatBecameTheWindowsByItsReadyOvertookIsDropped() => TestThread.Run(thread =>
+	{
+		// Opus, review of the migration, round 3: a replaced navigation's document said ready while the latest was under
+		// way, and the recovery queued for the document before still signed in and navigated away from it.
+		SignInAndShow();
+		FailTwice(new InvalidOperationException("the first document's"));
+		model.NavigationStarting(2, Link.ToString(), ByPage);
+		model.NavigationStarting(3, Link.ToString(), ByPage);
+		model.ContentLoading(2, errorPage: false, NycodePage);
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		thread.Drain();
+		Assert.AreEqual(1, channel.Asked, "no sign-in");
+		model.NavigationCompleted(3, unreachable: false);
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
+	});
+
+	[TestMethod]
 	public void ANewDocumentsFailureReplacesTheRecoveryStillPendingForTheOneBefore() => TestThread.Run(thread =>
 	{
 		// Astra, the fixes' re-review of round 7: document A fails twice, B commits and fails twice before A's recovery
@@ -611,7 +737,7 @@ public sealed class PageModelTests
 		SignInAndShow();
 		FailTwice(new InvalidOperationException("A's"));
 		model.NavigationStarting(2, Link.ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.NavigationCompleted(2, unreachable: false);
 		FailTwice(new InvalidOperationException("B's"));
 		thread.Drain();
@@ -623,12 +749,13 @@ public sealed class PageModelTests
 	public void ARecoveryADocumentAReplacedNavigationLeftOvertookIsDropped() => TestThread.Run(thread =>
 	{
 		// Astra, the fixes' review of round 7: navigation 2 commits while 3 is under way, 3 ends as a download, and 2's
-		// document becomes the window's through a fresh show; the recovery queued before still navigated away from it.
+		// document becomes the window's (then through a fresh hello, now adopted with its ask); the recovery queued
+		// before still navigated away from it.
 		SignInAndShow();
 		FailTwice(new InvalidOperationException("the first document's"));
 		model.NavigationStarting(2, Link.ToString(), ByPage);
 		model.NavigationStarting(3, Link.ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.NavigationCompleted(3, unreachable: false);
 		thread.Drain();
 		Assert.AreEqual(1, channel.Asked, "no sign-in");
@@ -640,12 +767,12 @@ public sealed class PageModelTests
 		// No loop of sign-ins; the app ends through the view (Opus, the Polish re-review: thrown into WebView2's
 		// handler, it was lost).
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		FailTwice(new InvalidOperationException("the first"));
 		thread.Drain();
 		model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.NavigationCompleted(2, unreachable: false);
 		var again = new InvalidOperationException("again");
 		FailTwice(again);
@@ -661,7 +788,7 @@ public sealed class PageModelTests
 		FailTwice(new InvalidOperationException("the first"));
 		thread.Drain();
 		model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
-		model.ContentLoading(2, errorPage: false);
+		model.ContentLoading(2, errorPage: false, NycodePage);
 		model.NavigationCompleted(2, unreachable: false);
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
 		Assert.IsInstanceOfType<WindowState.Shown>(model.State);
@@ -683,38 +810,10 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void AFailedInstallLoadsNothingAndTheWindowSignsInAgain() => TestThread.Run(thread =>
-	{
-		// It fails while the load waits for it; the sign-in again installs anew (here it succeeds; failing again before a
-		// page was shown would end the app).
-		var installed = new TaskCompletionSource();
-		view.Installed.Enqueue(installed.Task);
-		model.Start();
-		model.Measured();
-		installed.SetException(new InvalidOperationException("the install failed"));
-		CollectionAssert.AreEqual(Array.Empty<Uri>(), view.Navigated);
-		thread.Drain();
-		CollectionAssert.AreEqual(new[] { LinkOf(2) }, view.Navigated);
-	});
-
-	[TestMethod]
-	public void AnInstallFinishingAfterANewerSignInLoadsNoOlderLink() => TestThread.Run(thread =>
-	{
-		var installed = new TaskCompletionSource();
-		view.Installed.Enqueue(installed.Task);
-		SignInAndLoad();
-		// The page's process ended under the install: the newer sign-in loads at once, the older one's wait ends later.
-		model.RendererExited();
-		installed.SetResult();
-		thread.Drain();
-		CollectionAssert.AreEqual(new[] { LinkOf(2) }, view.Navigated, "the newer sign-in's load only");
-	});
-
-	[TestMethod]
 	public void AScriptANavigationAbortedIsTheNextDocumentsBusinessOrAskedAgainWhenNoneCame()
 	{
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
 		// A change in flight when a navigation starts: WebView2 aborts it (Opus, the Polish review).
 		model.NavigationStarting(2, Link.ToString(), ByPage);
@@ -728,7 +827,7 @@ public sealed class PageModelTests
 		// One that commits asks its own document; the failure is forgotten.
 		model.NavigationStarting(3, Link.ToString(), ByPage);
 		model.ScriptFailed(new OperationCanceledException("aborted"), model.Sending);
-		model.ContentLoading(3, errorPage: false);
+		model.ContentLoading(3, errorPage: false, NycodePage);
 		sequence = view.Sequence;
 		model.NavigationCompleted(3, unreachable: false);
 		Assert.AreEqual(sequence, view.Sequence);
@@ -755,28 +854,28 @@ public sealed class PageModelTests
 					if (failureFirst) model.ScriptFailed(new OperationCanceledException("aborted"), sent);
 					model.NavigationCompleted(download, unreachable: false);
 					if (!failureFirst) model.ScriptFailed(new OperationCanceledException("aborted"), sent);
-					Assert.AreEqual(sequence + 1, view.Sequence, $"a fresh show after download {download}");
+					Assert.AreEqual(sequence + 1, view.Sequence, $"a fresh hello after download {download}");
 					model.Message(Nycode.ToString(), Ready(view.Sequence));
 					Assert.IsInstanceOfType<WindowState.Shown>(model.State);
 				}
 			}
 			thread.Drain();
 			Assert.AreEqual(1, channel.Asked, "no sign-in");
-			// That show failing is the document's own failure: asked again once, then a sign-in.
-			FailTwice(new InvalidOperationException("the show failed"));
+			// That hello failing is the document's own failure: asked again once, then a sign-in.
+			FailTwice(new InvalidOperationException("the hello failed"));
 			thread.Drain();
 			Assert.AreEqual(2, channel.Asked);
 		});
 
 	[TestMethod]
-	public void ACommitsOwnShowFailingIsTheDocumentsFailure() => TestThread.Run(thread =>
+	public void ACommitsOwnHelloFailingIsTheDocumentsFailure() => TestThread.Run(thread =>
 	{
-		// Astra, the fixes' reviews: sent before the state machine heard of the commit, the show was stamped as sent
+		// Astra, the fixes' reviews: sent before the state machine heard of the commit, the hello was stamped as sent
 		// during the navigation, and its failure got a free retry.
 		SignInAndLoad();
 		view.Stamp = () => model.Sending;
-		model.ContentLoading(1, errorPage: false);
-		var failed = new InvalidOperationException("the show failed");
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		var failed = new InvalidOperationException("the hello failed");
 		model.ScriptFailed(failed, view.Asked[^1]);
 		Assert.AreEqual(2, view.Asked.Count, "asked again once");
 		model.ScriptFailed(failed, view.Asked[^1]);
@@ -788,7 +887,7 @@ public sealed class PageModelTests
 	public void ASignInThatStartedWhileARecoveryWaitedIsTheRecovery() => TestThread.Run(thread =>
 	{
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		FailTwice(new InvalidOperationException("the current document's"));
 		// The page's process ended: that sign-in loads the page anew (Opus, the Polish re-review: the recovery signed
@@ -800,74 +899,12 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void AfterThePagesProcessEndedTheOwnerLinkLoadsWithoutWaitingForAnInstall()
-	{
-		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
-		// An install that cannot finish until a document loads (Astra, the Polish re-review: the window resized while
-		// the page's process was gone).
-		view.Installed.Enqueue(new TaskCompletionSource().Task);
-		model.RendererExited();
-		CollectionAssert.AreEqual(new[] { LinkOf(1), LinkOf(2) }, view.Navigated);
-	}
-
-	[TestMethod]
-	public void AfterThePagesProcessEndedOnlyACommitOfANavigationStartedSinceLetsALoadWaitForAnInstall() =>
-		TestThread.Run(thread =>
-		{
-			// Astra, review round 2: a commit the ended process had queued made the load wait for an install WebView2
-			// holds until a document loads, and the window stayed covered for good.
-			SignInAndLoad();
-			var answer = new TaskCompletionSource<NycodeConnection>();
-			channel.Answer = _ => answer.Task;
-			model.RendererExited();
-			model.ContentLoading(1, errorPage: false);
-			view.Installed.Enqueue(new TaskCompletionSource().Task);
-			answer.SetResult(new NycodeConnection(Nycode, LinkOf(2)));
-			thread.Drain();
-			CollectionAssert.AreEqual(new[] { LinkOf(1), LinkOf(2) }, view.Navigated);
-			Assert.AreEqual(0, view.Ends.Count);
-			// The owner link's own commit is a document loaded since: the next sign-in's load waits for its install.
-			channel.Answer = _ => Task.FromResult(new NycodeConnection(Nycode, LinkOf(3)));
-			model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
-			model.ContentLoading(2, errorPage: false);
-			model.NavigationCompleted(2, unreachable: true);
-			thread.Drain();
-			Assert.AreEqual(3, channel.Asked);
-			CollectionAssert.AreEqual(new[] { LinkOf(1), LinkOf(2) }, view.Navigated, "waiting for the install");
-		});
-
-	[TestMethod]
-	public void AfterThePagesProcessEndedAnotherNycodeGetsANewWebView()
-	{
-		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
-		// The Nycode started again on another port: no script in place serves it (Opus, the Polish re-review).
-		channel.Answer = _ => Task.FromResult(
-			new NycodeConnection(new Uri("https://nycode-stand-in.example:8443"), new Uri("https://nycode-stand-in.example:8443/")));
-		model.RendererExited();
-		CollectionAssert.AreEqual(new[] { WebViewEnd.NoScriptInPlace }, view.Ends);
-		CollectionAssert.AreEqual(new[] { LinkOf(1) }, view.Navigated);
-	}
-
-	[TestMethod]
-	public void APageProcessThatEndedBeforeTheFirstScriptWasInPlaceGetsANewWebView()
-	{
-		// No script registered yet for the Nycode (its first add under way): the document would start without
-		// `window.nycodeHost` and never say ready (Astra, the Polish re-review).
-		view.Served = null;
-		SignInAndLoad();
-		model.RendererExited();
-		CollectionAssert.AreEqual(new[] { WebViewEnd.NoScriptInPlace }, view.Ends);
-	}
-
-	[TestMethod]
 	public void ARecoveryPendingWhenAPageComesOnScreenOrStaysShownStillSignsIn() => TestThread.Run(thread =>
 	{
 		// The document's script fails twice while it loads; then it says ready (Astra, the Polish re-review: showing it
 		// repairs nothing the failure broke).
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		FailTwice(new InvalidOperationException("failed"));
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
@@ -886,30 +923,13 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void APageProcessThatEndedWhileSignedOutIsDecidedByTheScriptInPlace() => TestThread.Run(thread =>
-	{
-		// Waiting for a Nycode when the page's process ended, then a resize (Opus, the Polish re-review: the load waited for
-		// an install WebView2 held).
-		var answer = new TaskCompletionSource<NycodeConnection>();
-		channel.Answer = _ => answer.Task;
-		model.Start();
-		model.Measured();
-		model.RendererExited();
-		view.Installed.Enqueue(new TaskCompletionSource().Task);
-		answer.SetResult(new NycodeConnection(Nycode, LinkOf(1)));
-		thread.Drain();
-		CollectionAssert.AreEqual(new[] { LinkOf(1) }, view.Navigated);
-		Assert.AreEqual(0, view.Ends.Count);
-	});
-
-	[TestMethod]
 	public void ThePagesProcessEndingAgainBeforeAPageWasShownEndsTheApp()
 	{
 		SignInAndLoad();
 		model.RendererExited();
 		// A page shown since: the next end signs in again.
 		model.NavigationStarting(5, LinkOf(2).ToString(), ByPage);
-		model.ContentLoading(5, errorPage: false);
+		model.ContentLoading(5, errorPage: false, NycodePage);
 		model.Message(Nycode.ToString(), Ready(view.Sequence));
 		model.RendererExited();
 		Assert.AreEqual(3, channel.Asked);
@@ -938,7 +958,7 @@ public sealed class PageModelTests
 		// Astra, review round 2: a spent sign-in retry did not survive a replacement. The retry is spent once its sign-in
 		// started (a recovery that never ran spends nothing: Astra, the fixes' review of round 7).
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		FailTwice(new InvalidOperationException("failed"));
 		thread.Drain();
@@ -946,7 +966,7 @@ public sealed class PageModelTests
 		model.BrowserExited();
 		model = Next();
 		SignInAndLoad();
-		model.ContentLoading(1, errorPage: false);
+		model.ContentLoading(1, errorPage: false, NycodePage);
 		model.NavigationCompleted(1, unreachable: false);
 		var again = new InvalidOperationException("failed again");
 		FailTwice(again);
@@ -955,26 +975,113 @@ public sealed class PageModelTests
 	});
 
 	[TestMethod]
-	public void WebViewsReplacedInALoopEndTheAppAndAPageShownGivesEachReplacementBack()
+	public void BrowsersEndingInALoopEndTheAppAndAPageShownGivesTheReplacementBack()
 	{
-		// The browser ending in the next web view before a page was shown ends the app; another reason is no loop; a
-		// page shown gives each back.
+		// The browser ending again in the next web view before a page was shown ends the app; a page shown between gives
+		// the replacement back.
 		SignInAndLoad();
 		model.BrowserExited();
-		model = Next();
-		view.Served = null;
-		SignInAndLoad();
-		model.RendererExited();
-		CollectionAssert.AreEqual(new[] { WebViewEnd.BrowserEnded, WebViewEnd.NoScriptInPlace }, view.Ends);
-		view.Served = Nycode;
 		model = Next();
 		SignInAndShow();
 		model.BrowserExited();
 		model = Next();
 		SignInAndLoad();
 		model.BrowserExited();
-		Assert.AreEqual(3, view.Ends.Count);
+		Assert.AreEqual(2, view.Gone);
 		Assert.IsInstanceOfType<AppEndException>(view.Ended.Single());
+	}
+
+	[TestMethod]
+	public void AfterThePagesProcessEndedTheWindowSignsInAgainAndLoadsAtOnce()
+	{
+		// Nothing is put in the page before its own scripts run any more, so nothing is waited for (Astra, the Polish
+		// re-review: the load waited for an install WebView2 held after the process ended).
+		SignInAndShow();
+		model.RendererExited();
+		CollectionAssert.AreEqual(new[] { LinkOf(1), LinkOf(2) }, view.Navigated);
+		Assert.AreEqual(0, view.Gone);
+		model.NavigationStarting(2, LinkOf(2).ToString(), ByPage);
+		model.ContentLoading(2, errorPage: false, NycodePage);
+		model.Message(Nycode.ToString(), Ready(view.Sequence));
+		Assert.IsInstanceOfType<WindowState.Shown>(model.State);
+	}
+
+	[TestMethod]
+	public void APageHelloIsAnsweredWithTheAppsHelloAndCoversUntilItsReady()
+	{
+		SignInAndShow();
+		long before = view.Sequence;
+		int again = view.GivenAgain;
+		model.Message(Nycode.ToString(), Message("hello", ",\"appearance\":\"dark\""));
+		Assert.AreEqual(before + 1, view.Sequence, "answered with a new number");
+		Assert.AreEqual(Loading(true, before + 1), model.State);
+		Assert.AreEqual(again + 1, view.GivenAgain, "the pointer given again after the hello");
+		CollectionAssert.AreEqual(new[] { Appearance.Dark }, view.Followed);
+		model.Message(Nycode.ToString(), Ready(before));
+		Assert.AreEqual(Loading(true, before + 1), model.State, "a ready to the hello before");
+		model.Message(Nycode.ToString(), Ready(before + 1));
+		Assert.AreEqual(new WindowState.Shown(Nycode, false), model.State);
+	}
+
+	[TestMethod]
+	public void AByeOrAHelloInAnotherVersionCoversAndAsksNothing()
+	{
+		foreach (string message in new[] { Message("bye"), "{\"kind\":\"hello\",\"version\":2}" })
+		{
+			Make();
+			SignInAndShow();
+			long sequence = view.Sequence;
+			int again = view.GivenAgain;
+			model.Message(Nycode.ToString(), message);
+			Assert.AreEqual(Loading(true, null), model.State, message);
+			Assert.AreEqual(sequence, view.Sequence, $"nothing asked: {message}");
+			Assert.AreEqual(again + 1, view.GivenAgain, $"the pointer given again: {message}");
+			// The leaving document's ready counts for nothing; only one to a later hello does.
+			model.Message(Nycode.ToString(), Ready(sequence));
+			Assert.AreEqual(Loading(true, null), model.State, message);
+			model.Message(Nycode.ToString(), Message("hello", ",\"appearance\":\"system\""));
+			model.Message(Nycode.ToString(), Ready(view.Sequence));
+			Assert.IsInstanceOfType<WindowState.Shown>(model.State, message);
+		}
+	}
+
+	[TestMethod]
+	public void TheWindowFollowsTheAppearanceTakesThePointersAnswersAndReportsWhatDoesNotFit()
+	{
+		SignInAndShow();
+		model.Message(Nycode.ToString(), Message("appearance", ",\"preference\":\"light\""));
+		model.Message(Nycode.ToString(), Message("appearance", ",\"preference\":\"system\""));
+		CollectionAssert.AreEqual(new[] { Appearance.Light, Appearance.System }, view.Followed);
+		model.Message(Nycode.ToString(), Message("pointer", ",\"sequence\":3,\"ask\":7,\"control\":null"));
+		CollectionAssert.AreEqual(new[] { new PageMessage.Pointer(3, 7, null) }, view.Answers);
+		var state = model.State;
+		// A route, which the app does not speak, is dropped; a kind the spec does not name is ignored quietly; a known
+		// kind that does not fit is reported, and changes nothing.
+		model.Message(Nycode.ToString(), Message("route", ",\"key\":\"/\",\"title\":\"\",\"entry\":\"push\""));
+		model.Message(Nycode.ToString(), Message("controls", ",\"sequence\":1,\"controls\":[]"));
+		Assert.AreEqual(0, view.Reports.Count);
+		model.Message(Nycode.ToString(), Message("ready", ",\"sequence\":-1"));
+		Assert.AreEqual(1, view.Reports.Count);
+		Assert.AreEqual(state, model.State);
+	}
+
+	[TestMethod]
+	public void ThePagesMessagesAreTakenFromThePisOriginOnly()
+	{
+		SignInAndLoad();
+		model.ContentLoading(1, errorPage: false, NycodePage);
+		string[] elsewhere = ["about:blank", "https://elsewhere.example/", "https://nycode-stand-in.example:444/"];
+		foreach (string source in elsewhere)
+		{
+			model.Message(source, Ready(view.Sequence));
+			model.Message(source, Message("pointer", ",\"sequence\":1,\"ask\":1,\"control\":null"));
+			model.Message(source, Message("hello", ",\"appearance\":\"dark\""));
+			model.Message(source, Message("ready", ",\"sequence\":-1"));
+		}
+		Assert.AreEqual(Loading(true, view.Sequence), model.State);
+		Assert.AreEqual(0, view.Answers.Count + view.Followed.Count + view.Reports.Count);
+		model.Message(Nycode + "stand-in.html", Ready(view.Sequence));
+		Assert.IsInstanceOfType<WindowState.Shown>(model.State);
 	}
 
 	[TestMethod]
@@ -985,8 +1092,8 @@ public sealed class PageModelTests
 		model.NavigationStarting(2, Link.ToString(), ByPage);
 		var redirect = new NavigationCause(UserInitiated: false, Redirected: true);
 		Assert.AreEqual(new Navigation.Allow(), model.NavigationStarting(1, LinkOf(5).ToString(), redirect));
-		model.ContentLoading(2, errorPage: false);
-		Assert.AreEqual(Loading(view.Sequence), model.State, "2 is still the latest");
+		model.ContentLoading(2, errorPage: false, NycodePage);
+		Assert.AreEqual(Loading(true, view.Sequence), model.State, "2 is still the latest");
 	}
 
 	[TestMethod]

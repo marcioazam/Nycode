@@ -25,7 +25,7 @@ import {
 } from "@nycode/p3/v1/web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SessionModels } from "../providers/contract.ts";
-import type { ComposerHandle, ComposerProps } from "../transcript/contract.web.tsx";
+import { type ComposerHandle, type ComposerProps, usePersonNames } from "../transcript/contract.web.tsx";
 import { ConversationStatus, ModelPickers } from "./actions.tsx";
 import styles from "./chat/chat.module.css";
 import { ChatView } from "./chat/chat-view.tsx";
@@ -141,6 +141,7 @@ export function RoamSessionView(props: {
 	);
 	const earlier = useEarlier(read, view ?? undefined);
 	const me = useWatch(useLive(useHold(Me, {}))?.me);
+	const personNames = usePersonNames(session);
 	// The first message of a session made on the new-session screen, sent once: a later mount reuses `first.sent`. The
 	// composer shows a refusal (`sending`). The send is kept in state as well as reported: it may settle before
 	// `firstMessage` comes back with it.
@@ -183,15 +184,7 @@ export function RoamSessionView(props: {
 		[transcript.items, transcript.working],
 	);
 	const queued = useMemo<readonly Queued[]>(
-		() =>
-			transcript.queued.map((entry) => ({
-				key: `queued:${entry.id}`,
-				mode: entry.mode,
-				text: entry.text,
-				// PORT: p3 writes no author on queued inputs; a person's own queue reads as theirs.
-				author: entry.author ?? { kind: "owner", id: "owner", name: "" },
-				...(entry.agent === undefined ? {} : { agent: entry.agent }),
-			})),
+		() => transcript.queued.map((entry) => ({ ...entry, key: `queued:${entry.id}` })),
 		[transcript.queued],
 	);
 
@@ -356,7 +349,8 @@ export function RoamSessionView(props: {
 				working={transcript.working}
 				retrying={transcript.retry}
 				tools={toolActivities}
-				owner={me?.kind === "person"}
+				reader={me?.kind === "person" ? me.id : undefined}
+				names={personNames}
 				list={list}
 				heights={heightsOf(session)}
 				detail={detail}
