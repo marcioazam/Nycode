@@ -45,6 +45,24 @@ Lane CH08 do épico de revisão. Caminhos próprios: `packages/chord/src/host/*`
 - S6 `host.ts` reload em corrida com `close` ficaria pendurado (`#report` esperando `attempt.checked`): falsificado; a sonda pendurava em `host.load` porque `Dep` com params vazios é objeto de vida do host e `load` espera a primeira abertura dele (barreira de início, por desenho). Com `Dep` parametrizado, o reload resolve e o close fecha. Outras sondas que passaram: intervalo de heartbeat limpo no close; `revoke` depois do close não lança; `#report` só vê abortos (`attempt.checked` nunca rejeita); em `untilUsable` e `registry()` o close aborta pelo listener de `#routing`. Sonda apagada.
 - S5 `named-query.ts` `partnerReads` desconhecido só falharia no SQLite: falsificado; `joinedUse` (read-plan.ts 284-296) checa cada coluna de `partnerReads` contra o conjunto antes de montar o SQL, e o conjunto só existe depois do builder.
 
+## Estrutura
+
+`test/host/host.test.ts` (2067 linhas) dividido pelo orquestrador (2026-12-02 à noite, lane parada pela cota) com
+`split-test-file.py` (configuração `/tmp/epic-split-host.json`) em `test/host/host/`, por mecanismo; faixas não
+contíguas do original vão para o mesmo arquivo na ordem de origem:
+
+| Arquivo | Linhas | `it(` | Conteúdo |
+| --- | ---: | ---: | --- |
+| `host/host-test-support.ts` | 27 | 0 | contratos `Info`, `Counter`, `Page`, `Svc`, `Core`, `noErrors`, `serveGated` |
+| `host/load-and-startup.test.ts` | 483 | 16 | load, barreira de início, início entre hosts, load cujo setup lança |
+| `host/get-and-close.test.ts` | 342 | 15 | get e seus prazos, close e sua ordem, getters, `host.registry` no close |
+| `host/references.test.ts` | 510 | 25 | principais e destino de referências, checagens do provedor, aquisição, reconexão |
+| `host/store-and-reload.test.ts` | 377 | 13 | store do host; reload: API, commit, leitores antigos, ordem entre hosts, aborto |
+| `host/spans-and-bind.test.ts` | 412 | 15 | spans e seu principal; referências remotas dividindo um hold |
+
+Prova sem rodar nada (regra do dono): 84 testes antes e depois, mesmos nomes; multiconjunto das linhas de código igual
+(0 faltando, 0 a mais). Ficam `src/host/host.ts` (2042) e `test/host/queries/named-query.test.ts` (861) para a lane.
+
 ## Diário
 
 - 2026-12-02: relatório criado; contrato, brief, regras chord-v2 e linha CH08 da partição lidos. Próximo: baseline.
