@@ -356,6 +356,22 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   comparável no gate. Verificação nos testes unitários em `bench/tests/runners/test_ask_and_record.py` e
   `bench/tests/test_runners.py`.
 
+## ADR-0023: provider Antigravity ACP no core, com padrões seguros (2026-12-02, aceita)
+
+- Contexto: o provider do Google Antigravity vivia num pacote pessoal (`~/.nycode/agent/packages/antigravity-acp`,
+  porte de zacbemis/pi-antigravity-acp-provider@755259c9, MIT) com padrões do dono: identidade de cliente `zed`,
+  `yolo` sempre e checagem de atualização na inicialização. Os termos do Antigravity (§6, 2026-11-30) permitem embrulhar
+  o `agy` sem modificação via ACP; declarar outra superfície para liberar modelos é desaconselhado.
+- Opções: (a) manter no harness pessoal; (b) levar ao core com os padrões do dono; (c) levar ao core com padrões
+  seguros e os do dono como opt-in.
+- Decisão: (c). Extensão interna `antigravity-acp`, classe `core`: identidade `honest` por padrão
+  (`NYCODE_AGY_CLIENT` opta por superfície parceira), permissões do agy `default` (`yolo` só sob bypass), atualização
+  do runtime `manual`, nada de rede nem processo no início, tool de permissão só com modelo `antigravity-acp`,
+  variáveis `NYCODE_ANTIGRAVITY_ACP_*` sem fallback. Registro: `docs/harness/antigravity-acp-provider-2026-12-02.md`.
+- Consequências: quem usava o pacote pessoal perde o `zed` e o `yolo` implícitos e põe `NYCODE_AGY_CLIENT=zed` no
+  `local.env` se quiser. O catálogo assinado do runtime segue com a chave do upstream: versão nova do `agy` só entra
+  quando o upstream assina. O pacote pessoal sai do harness depois que o build com o core estiver instalado.
+
 ## ADR-0025: aprovação por sessão no gate de permissões e divulgação no trust (2026-12-02, aceita)
 
 - Contexto: o prompt de permissão só oferecia permitir uma vez ou "Permitir sempre (neste projeto)", que grava uma
