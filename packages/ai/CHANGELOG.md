@@ -37,6 +37,7 @@
 - `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
+- Anthropic (`anthropic-messages`) now calls `onResponse` with HTTP status and headers on HTTP errors (such as 429), and the `"Server requested Ns retry delay"` error keeps the provider error as `cause`
 
 ## [2.0.3] - 2026-11-26
 

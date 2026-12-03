@@ -35,7 +35,7 @@ describe("#6647 compaction retries transient summarization failures", () => {
 	}
 
 	function seedCompactableSession(harness: Harness): void {
-		harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
+		harness.settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1, algorithmicFallback: false } });
 		const now = Date.now();
 		harness.sessionManager.appendMessage({
 			role: "user",
