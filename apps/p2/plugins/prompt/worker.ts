@@ -456,12 +456,9 @@ export default defineFacet((host) => {
 			};
 		});
 		return {
-			variant: "participant",
-			members: {
-				templates: deriveTyped(self, [listed], ([value]) => value.templates),
-				skills: deriveTyped(self, [listed], ([value]) => value.skills),
-				expand: ({ text }, ctx) => prompt.expand({ text, conversation }, ctx),
-			},
+			templates: deriveTyped(self, [listed], ([value]) => value.templates),
+			skills: deriveTyped(self, [listed], ([value]) => value.skills),
+			expand: ({ text }, ctx) => prompt.expand({ text, conversation }, ctx),
 		};
 	});
 });

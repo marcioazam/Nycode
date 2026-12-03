@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Provider } from "@nycode/ai";
+import type { Provider, Usage } from "@nycode/ai";
 import { mcpNamespace } from "@nycode/mcp";
 import type { KeyId } from "@nycode/tui";
 import type { createJiti } from "jiti";
@@ -54,6 +54,7 @@ import type {
 	RegisteredCommand,
 	ToolDefinition,
 	ToolRendererResolver,
+	UsageRecord,
 } from "./types.ts";
 
 const require = createRequire(import.meta.url);
@@ -183,7 +184,7 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		sendMessage: notInitialized,
 		sendUserMessage: notInitialized,
 		appendEntry: notInitialized,
-		appendUsage: () => {},
+		appendUsage: notInitialized,
 		setSessionName: notInitialized,
 		getSessionName: notInitialized,
 		setLabel: notInitialized,
@@ -481,9 +482,25 @@ function createExtensionAPI(
 			runtime.appendEntry(customType, data);
 		},
 
-		appendUsage(kind, provider, model, usage, note): void {
+		appendUsage(
+			recordOrKind: UsageRecord | string,
+			provider?: string,
+			model?: string,
+			usage?: Usage,
+			note?: string,
+		): void {
 			assertActive();
-			runtime.appendUsage?.(kind, provider, model, usage, note);
+			if (typeof recordOrKind === "string") {
+				runtime.appendUsage({
+					kind: recordOrKind,
+					provider: provider!,
+					model: model!,
+					usage: usage!,
+					...(note !== undefined ? { note } : {}),
+				});
+				return;
+			}
+			runtime.appendUsage(recordOrKind);
 		},
 
 		setSessionName(name: string, options?: { source?: "auto" | "user" }): void {

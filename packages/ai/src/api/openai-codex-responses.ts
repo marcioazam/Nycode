@@ -33,18 +33,18 @@ import { getIdentityHeaders } from "../utils/identity.ts";
 import { extractOpenAICodexAccountId } from "../utils/jwt.ts";
 import { resolveHttpProxyUrlForTarget } from "../utils/node-http-proxy.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
+import { SseDecoder } from "../utils/sse.ts";
 import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { stripTrailingSlashes } from "../utils/text.ts";
-import { getDeclaredTools, normalizeContext, resolveTranscript, resolveTranscriptTools } from "../utils/transcript.ts";
+import { getDeclaredTools, normalizeContext, resolveTranscript } from "../utils/transcript.ts";
 import { uuidv7 } from "../utils/uuid.ts";
 import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
 import {
 	buildResponsesOutputSchemaFormat,
 	convertResponsesMessages,
-	convertResponsesTools,
-	getResponsesToolSupport,
 	orderResponsesRequestPayload,
+	prepareResponsesPrompt,
 	processResponsesStream,
 } from "./openai-responses-shared.ts";
 import { buildBaseOptions } from "./simple-options.ts";
@@ -71,8 +71,6 @@ const WEBSOCKET_CONNECTION_LIMIT_REACHED_CODE = "websocket_connection_limit_reac
 const PREVIOUS_RESPONSE_NOT_FOUND_CODE = "previous_response_not_found";
 // The Responses API rejects max_output_tokens below 16: https://github.com/earendil-works/pi/issues/6265
 const MIN_OUTPUT_TOKENS = 16;
-// Fixed reasoning.effort while configuration_update items carry the thinking level.
-const CONFIGURATION_UPDATE_REQUEST_EFFORT = "medium";
 
 const CODEX_RESPONSE_STATUSES = new Set<CodexResponseStatus>([
 	"completed",
@@ -720,31 +718,30 @@ function buildRequestBody(
 	const supportsOpenAIGrammarTools = model.compat?.supportsOpenAIGrammarTools ?? false;
 	const supportsAdditionalTools = model.compat?.supportsAdditionalTools ?? false;
 	const supportsToolSearch = model.compat?.supportsToolSearch ?? false;
-	const transcriptTools = resolveTranscriptTools(
-		context.messages,
-		getResponsesToolSupport({
+	// Keep the system prompt in a leading developer item, not top-level instructions: GPT-6.2+
+	// appends instructions after input, preventing cache reuse across turns (#12273).
+	// On the Codex backend, medium + a high update can reason less than request-level high (#12361).
+	// Pin the initial effort instead. The public OpenAI Responses API was not implicated.
+	const { input, requestTools, requestEffortBaseline } = prepareResponsesPrompt(
+		model,
+		context,
+		CODEX_TOOL_CALL_PROVIDERS,
+		{
+			grammarToolInputProperties,
 			supportsMidConvoSystemMessages: model.compat?.supportsMidConvoSystemMessages ?? false,
 			supportsAdditionalTools,
 			supportsToolSearch,
-		}),
+			toolOptions: { strict: null, supportsStrictMode, supportsOpenAIGrammarTools },
+			configurationUpdateEffort,
+			effortBaseline: "initial",
+		},
 	);
-	// The system prompt goes into a leading developer item, not top-level `instructions`, as in Codex.
-	// From GPT-6.2 on, the backend appends `instructions` after `input`, so every new turn changed the
-	// prompt before the system prompt and it was never served from the prompt cache (#12273).
-	const messages = convertResponsesMessages(model, context, CODEX_TOOL_CALL_PROVIDERS, {
-		grammarToolInputProperties,
-		supportsMidConvoSystemMessages: model.compat?.supportsMidConvoSystemMessages ?? false,
-		supportsAdditionalTools,
-		supportsToolSearch,
-		toolOptions: { strict: null, supportsStrictMode, supportsOpenAIGrammarTools },
-		configurationUpdateEffort,
-	});
 
 	const body: RequestBody = {
 		model: model.id,
 		store: false,
 		stream: true,
-		input: messages,
+		input,
 		text: {
 			verbosity: options?.textVerbosity || "low",
 			...(options?.outputSchema ? { format: buildResponsesOutputSchemaFormat(options.outputSchema) } : {}),
@@ -767,19 +764,10 @@ function buildRequestBody(
 		body.service_tier = options.serviceTier;
 	}
 
-	if (transcriptTools.requestTools.length > 0) {
-		body.tools = convertResponsesTools(transcriptTools.requestTools, {
-			strict: null,
-			supportsStrictMode,
-			supportsOpenAIGrammarTools,
-		});
-	}
+	if (requestTools.length > 0) body.tools = requestTools;
 
 	if (options?.reasoningEffort !== undefined) {
-		const effort =
-			configurationUpdateEffort === undefined
-				? resolveReasoningEffort(model, options.reasoningEffort)
-				: CONFIGURATION_UPDATE_REQUEST_EFFORT;
+		const effort = requestEffortBaseline ?? resolveReasoningEffort(model, options.reasoningEffort);
 		if (effort !== null) {
 			body.reasoning = {
 				effort,
@@ -1225,43 +1213,11 @@ function normalizeCodexStatus(status: unknown): CodexResponseStatus | undefined 
 // SSE Parsing
 // ============================================================================
 
-const SSE_EVENT_BOUNDARY = /\r\n\r\n|\r\n\r|\r\n\n|\r\r\n|\n\r\n|\r\r|\n\r|\n\n/u;
-const SSE_LINE_BREAK = /\r\n|\r|\n/u;
-
-function findSSEEventBoundary(buffer: string, done: boolean): { index: number; length: number } | undefined {
-	const match = SSE_EVENT_BOUNDARY.exec(buffer);
-	if (match?.index === undefined) return undefined;
-	// A trailing CR may be the first byte of a CRLF sequence split across chunks.
-	if (!done && match.index + match[0].length === buffer.length && buffer.endsWith("\r")) {
-		return undefined;
-	}
-	return { index: match.index, length: match[0].length };
-}
-
-function parseSSEChunk(chunk: string): Record<string, unknown> | undefined {
-	const dataLines = chunk
-		.split(SSE_LINE_BREAK)
-		.filter((l) => l.startsWith("data:"))
-		.map((l) => l.slice(5).trim());
-	if (dataLines.length === 0) return undefined;
-	const data = dataLines.join("\n").trim();
-	if (!data || data === "[DONE]") return undefined;
-	try {
-		return JSON.parse(data) as Record<string, unknown>;
-	} catch (cause) {
-		throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
-			cause,
-			payload: data,
-		});
-	}
-}
-
 async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerator<Record<string, unknown>> {
 	if (!response.body) return;
 
 	const reader = response.body.getReader();
-	const decoder = new TextDecoder();
-	let buffer = "";
+	const sse = new SseDecoder();
 	const onAbort = () => {
 		void reader.cancel().catch(() => {});
 	};
@@ -1276,22 +1232,23 @@ async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerat
 			if (signal?.aborted) {
 				throw new Error("Request was aborted");
 			}
-			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+			const events = done ? sse.end() : sse.push(value);
 
-			let boundary = findSSEEventBoundary(buffer, done);
-			while (boundary) {
-				const chunk = buffer.slice(0, boundary.index);
-				buffer = buffer.slice(boundary.index + boundary.length);
-				const parsed = parseSSEChunk(chunk);
-				if (parsed) yield parsed;
-				boundary = findSSEEventBoundary(buffer, done);
+			for (const event of events) {
+				const data = event.data.trim();
+				if (data && data !== "[DONE]") {
+					try {
+						yield JSON.parse(data) as Record<string, unknown>;
+					} catch (cause) {
+						throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
+							cause,
+							payload: data,
+						});
+					}
+				}
 			}
 
 			if (done) {
-				if (buffer.trim()) {
-					const parsed = parseSSEChunk(buffer);
-					if (parsed) yield parsed;
-				}
 				break;
 			}
 		}
@@ -2198,8 +2155,15 @@ async function* parseWebSocket(
 	}
 }
 
+// max_output_tokens only limits the new response: the clamp to the context window changes it as the input grows,
+// and OpenAI applies a changed limit to a continued response (#12444).
 function requestBodyWithoutInput(body: RequestBody): RequestBody {
-	const { input: _input, previous_response_id: _previousResponseId, ...rest } = body;
+	const {
+		input: _input,
+		previous_response_id: _previousResponseId,
+		max_output_tokens: _maxOutputTokens,
+		...rest
+	} = body;
 	return rest;
 }
 

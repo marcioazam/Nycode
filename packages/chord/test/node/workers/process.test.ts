@@ -69,7 +69,7 @@ describe("a worker process", () => {
 		child.kill();
 		expect(killSpy).toHaveBeenCalledWith(-child.pid, "SIGKILL");
 		expect(await child.exited).toEqual({ code: null, signal: "SIGKILL" });
-		await until(() => !alive(grandchild), 2_000);
+		await until(() => !alive(grandchild));
 	});
 
 	it("closes its link at its exit, before the exit is told, as neither a lost nor a closed link", async () => {

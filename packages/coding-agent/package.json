@@ -46,6 +46,7 @@
 		"@nycode/ai": "2.0.3",
 		"@nycode/codemode": "2.0.3",
 		"@nycode/mcp": "2.0.3",
+		"@nycode/schema": "2.0.3",
 		"@nycode/tui": "2.0.3",
 		"@silvia-odwyer/photon-node": "0.3.4",
 		"@vscode/tree-sitter-wasm": "0.3.1",

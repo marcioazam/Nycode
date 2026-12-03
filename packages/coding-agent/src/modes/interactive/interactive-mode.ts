@@ -45,14 +45,16 @@ import type { ThemedText } from "./components/themed-text.ts";
 import type { ToolExecutionComponent } from "./components/tool-execution.ts";
 import {
 	type ActiveEditor,
+	type InteractiveModeOptions,
+	getProgramResumeCommand,
 	BuiltInHeader,
 	type CompactionQueuedMessage,
 	type ExtensionChangelogUpdate,
 	type ExtensionDialogComponent,
 	HeldContainer,
-	type InteractiveModeOptions,
 } from "./mode/helpers.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
+import { ProgramResumeReporter } from "./program-resume-reporter.ts";
 import { type BlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
 import { initialThemeSetting } from "./theme/nycode-themes.ts";
 import { getEditorTheme, onThemeChange, setRegisteredThemes, theme } from "./theme/theme.ts";
@@ -76,6 +78,7 @@ export {
 	BuiltInHeader,
 	formatCrashExtensionHint,
 	formatResumeCommand,
+	getProgramResumeCommand,
 	HeldContainer,
 	type InteractiveModeOptions,
 } from "./mode/helpers.ts";
@@ -189,6 +192,9 @@ export class InteractiveMode {
 		() => this.sessionManager.getSessionName(),
 	);
 
+	/** Reports how to resume the session to terminals that support OSC 7577. Undefined without a token. */
+	readonly programResume: ProgramResumeReporter | undefined;
+
 	/** The `/bug` hint is shown at most once per session so error output stays readable. */
 	bugReportHintShown = false;
 	installChangeWarningShown = false;
@@ -256,6 +262,13 @@ export class InteractiveMode {
 		const tuiMode = options.tuiMode ?? this.settingsManager.getTuiMode();
 		this.options = { ...options, tuiMode };
 		this.autoTrustOnReloadCwd = options.autoTrustOnReloadCwd;
+		if (options.programResumeToken) {
+			this.programResume = new ProgramResumeReporter(
+				options.programResumeToken,
+				() => this.ui.terminal,
+				() => getProgramResumeCommand(this.sessionManager, options.programResumeFlags ?? []),
+			);
+		}
 		this.runtimeHost.setBeforeSessionInvalidate(() => {
 			this.resetExtensionUI();
 			// Session switch (/clear, /new, /resume, /fork): blank until the new session's extensions set their
@@ -383,6 +396,7 @@ export class InteractiveMode {
 		this.ui.start();
 		this.isInitialized = true;
 		this.programStatus.report();
+		this.programResume?.report();
 		this.ensurePngTranscoder();
 
 		this.themeController.applyFromSettings();
@@ -590,11 +604,6 @@ export class InteractiveMode {
 			this.showWarning(`Migrated credentials to auth.json: ${migratedProviders.join(", ")}`);
 		}
 
-		const modelsJsonError = this.session.modelRuntime.getError();
-		if (modelsJsonError) {
-			this.showError(`models.json error: ${modelsJsonError}`);
-		}
-
 		if (modelFallbackMessage) {
 			this.showWarning(modelFallbackMessage);
 		}
@@ -603,7 +612,9 @@ export class InteractiveMode {
 		if (crash) {
 			const when = new Date(crash.timestamp).toLocaleString();
 			this.showWarning(
-				`${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.`,
+				crash.kind === "terminal_lost"
+					? `${APP_NAME} exited on ${when} because its terminal went away (${crash.message}). Use /resume to continue that session.`
+					: `${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.`,
 			);
 		}
 
@@ -648,6 +659,7 @@ export class InteractiveMode {
 	 * repaint the final frame while the process is exiting.
 	 */
 	isShuttingDown = false;
+	terminalLost = false;
 
 	stop(fullscreenExitOutput = this.settingsManager.getFullscreenExitOutput()): void {
 		this.disposeActiveSelector();

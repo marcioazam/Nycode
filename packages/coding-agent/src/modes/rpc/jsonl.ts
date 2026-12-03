@@ -20,7 +20,7 @@ export function serializeJsonLine(value: unknown): string {
  */
 export function attachJsonlLineReader(stream: Readable, onLine: (line: string) => void): () => void {
 	const decoder = new StringDecoder("utf8");
-	let pendingChunks: string[] = [];
+	let buffer = "";
 
 	const emitLine = (line: string) => {
 		onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
@@ -28,41 +28,21 @@ export function attachJsonlLineReader(stream: Readable, onLine: (line: string) =
 
 	const onData = (chunk: string | Buffer) => {
 		const text = typeof chunk === "string" ? chunk : decoder.write(chunk);
-		if (text.length === 0) return;
-
-		let newlineIndex = text.indexOf("\n");
-		if (newlineIndex === -1) {
-			pendingChunks.push(text);
-			return;
-		}
-
-		const prefix = pendingChunks.length > 0 ? pendingChunks.join("") : "";
-		pendingChunks = [];
-		emitLine(prefix + text.slice(0, newlineIndex));
-
-		let start = newlineIndex + 1;
-		while (true) {
-			newlineIndex = text.indexOf("\n", start);
-			if (newlineIndex === -1) break;
-			emitLine(text.slice(start, newlineIndex));
+		// Only the new text is scanned, so a long line arriving in many chunks is not rescanned per chunk.
+		let start = 0;
+		for (let newlineIndex = text.indexOf("\n"); newlineIndex !== -1; newlineIndex = text.indexOf("\n", start)) {
+			const line = buffer + text.slice(start, newlineIndex);
+			buffer = "";
 			start = newlineIndex + 1;
+			emitLine(line);
 		}
-
-		if (start < text.length) {
-			pendingChunks.push(text.slice(start));
-		}
+		buffer += text.slice(start);
 	};
 
 	const onEnd = () => {
-		const tail = decoder.end();
-		if (tail.length > 0) pendingChunks.push(tail);
-		if (pendingChunks.length > 0) {
-			const finalLine = pendingChunks.join("");
-			pendingChunks = [];
-			if (finalLine.length > 0) {
-				emitLine(finalLine);
-			}
-		}
+		const line = buffer + decoder.end();
+		buffer = "";
+		if (line.length > 0) emitLine(line);
 	};
 
 	stream.on("data", onData);

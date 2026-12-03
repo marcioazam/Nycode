@@ -127,8 +127,8 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		capped.finish();
 		const snap = capped.snapshot({ persistIfTruncated: true });
 		await capped.closeTempFile();
-		expect(snap.fullOutputPath).toBeDefined();
-		const spilledText = readFileSync(snap.fullOutputPath!, "utf-8");
+		expect(snap.fullOutputFile?.kind).toBe("saved");
+		const spilledText = readFileSync(snap.fullOutputFile?.kind === "saved" ? snap.fullOutputFile.path : "", "utf-8");
 		expect(spilledText).toContain("[nycode: disk spill truncated at 2048 bytes]");
 		expect(Buffer.byteLength(spilledText, "utf-8")).toBeLessThan(2200);
 
@@ -147,7 +147,7 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		const degradedSnap = resilient.snapshot({ persistIfTruncated: true });
 		await resilient.closeTempFile();
 		expect(degradedSnap.truncation.truncated).toBe(true);
-		expect(degradedSnap.fullOutputPath).toBeUndefined();
+		expect(degradedSnap.fullOutputFile?.kind).not.toBe("saved");
 	});
 
 	it("spills full untruncated find output to disk when byte cap is exceeded", async () => {

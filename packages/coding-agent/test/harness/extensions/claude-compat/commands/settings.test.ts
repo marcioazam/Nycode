@@ -81,7 +81,7 @@ test("store: chave fora da lista, valores inválidos: nada é gravado", async ()
 		["theme", "../../x y"],
 		["quietStartup", "maybe"],
 		["defaultThinkingLevel", "ultra"],
-		["showCacheMissNotices", "2"],
+		["notices.cacheMisses", "2"],
 	];
 	for (const [k, v] of bad) assert.equal((await setSetting(e.open, e.dir, k, v)).ok, false, `${k}=${v}`);
 	assert.equal(e.raw(), '{"a":1}');
@@ -90,7 +90,7 @@ test("store: chave fora da lista, valores inválidos: nada é gravado", async ()
 		["quietStartup", "true"],
 		["theme", "nycode-claro/nycode-escuro"],
 		["defaultThinkingLevel", "max"],
-		["showCacheMissNotices", "on"],
+		["notices.cacheMisses", "on"],
 		["tuiMode", "regular"],
 		["editorPaddingX", "3"],
 	] as const)
@@ -118,7 +118,7 @@ test("store: settings.json corrompido é recusado em toda chave e fica intacto",
 									? "true"
 									: k === "defaultThinkingLevel"
 										? "low"
-										: k === "showCacheMissNotices"
+										: k === "notices.cacheMisses"
 											? "true"
 											: k === "viewMode"
 												? "focus"

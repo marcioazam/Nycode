@@ -3,14 +3,7 @@
 // It shows launcher-known facts and explicit data as data; control characters are made visible, never interpreted.
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import {
-	decodeKittyPrintable,
-	fuzzyFilter,
-	isKeyRelease,
-	matchesKey,
-	truncateToWidth,
-	visibleWidth,
-} from "@nycode/tui";
+import { decodePrintableKey, fuzzyFilter, isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 
 /** What a consent screen shows. Facts are launcher-known (origin, action, path, size); `preview` is the exact data. */
 export type ConsentRequest = {
@@ -183,7 +176,7 @@ export class TrustedUi {
 		} else {
 			const code = data.charCodeAt(0);
 			const text =
-				decodeKittyPrintable(data) ?? (data.length === 1 && code >= 0x20 && code !== 0x7f ? data : undefined);
+				decodePrintableKey(data) ?? (data.length === 1 && code >= 0x20 && code !== 0x7f ? data : undefined);
 			if (!text) return;
 			current.filter += text;
 			current.selected = 0;

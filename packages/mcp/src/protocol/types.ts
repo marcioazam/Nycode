@@ -1,19 +1,28 @@
 import type { BlobResourceContents, ContentAnnotations, ContentBlock, TextResourceContents } from "./content.ts";
 import type { JsonRpcId } from "./jsonrpc.ts";
 
-export const LATEST_PROTOCOL_VERSION = "2026-07-28";
+export const LATEST_PROTOCOL_VERSION = "2025-11-25";
 /**
  * Versions the client accepts from a server. Servers that do not support the requested version answer
  * with their own latest one, so older versions stay accepted for servers built on older SDKs.
  */
-export const SUPPORTED_PROTOCOL_VERSIONS = [
-	LATEST_PROTOCOL_VERSION,
-	"2025-11-25",
-	"2025-06-18",
-	"2025-03-26",
-	"2024-11-05",
-] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 export type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
+
+/**
+ * The stateless protocol revision: no `initialize` handshake and no session; every request carries the
+ * protocol version and the client's info and capabilities in `_meta`.
+ */
+export const STATELESS_PROTOCOL_VERSION = "2026-07-28";
+
+/**
+ * How a client picks the protocol. `auto`: `initialize` first, as servers of every earlier revision
+ * expect; only when the server rejects it, `server/discover` for the stateless revision. A version
+ * (`2026-07-28`) speaks only that revision.
+ */
+export type McpProtocolMode = "auto" | typeof STATELESS_PROTOCOL_VERSION;
+
+export type LoggingLevel = "debug" | "info" | "notice" | "warning" | "error" | "critical" | "alert" | "emergency";
 
 export interface Implementation {
 	name: string;
@@ -28,6 +37,7 @@ export interface Root {
 
 export interface ClientCapabilities {
 	experimental?: Record<string, unknown>;
+	extensions?: Record<string, Record<string, unknown>>;
 	roots?: { listChanged?: boolean };
 	sampling?: Record<string, unknown>;
 	elicitation?: { form?: Record<string, unknown>; url?: Record<string, unknown> } | Record<string, unknown>;
@@ -36,6 +46,7 @@ export interface ClientCapabilities {
 
 export interface ServerCapabilities {
 	experimental?: Record<string, unknown>;
+	extensions?: Record<string, Record<string, unknown>>;
 	logging?: Record<string, unknown>;
 	prompts?: { listChanged?: boolean };
 	resources?: { subscribe?: boolean; listChanged?: boolean };
@@ -55,6 +66,28 @@ export interface InitializeResult {
 	capabilities: ServerCapabilities;
 	serverInfo: Implementation;
 	instructions?: string;
+}
+
+/** The answer to `server/discover` (MCP 2026-07-28). */
+export interface DiscoverResult {
+	supportedVersions: string[];
+	capabilities: ServerCapabilities;
+	instructions?: string;
+	_meta?: Record<string, unknown>;
+}
+
+/** Notification types a `subscriptions/listen` stream delivers (MCP 2026-07-28). */
+export interface SubscriptionFilter {
+	toolsListChanged?: boolean;
+	promptsListChanged?: boolean;
+	resourcesListChanged?: boolean;
+	resourceSubscriptions?: string[];
+}
+
+/** A request the server needs answered before it can complete a request (MCP 2026-07-28). */
+export interface InputRequest {
+	method: string;
+	params?: Record<string, unknown>;
 }
 
 export interface ProgressNotification {

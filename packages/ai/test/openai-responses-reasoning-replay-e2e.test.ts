@@ -386,8 +386,15 @@ describe.skipIf(!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)(
 			expect(responseText).toContain("42");
 		});
 
-		it("handles cross-provider handoff from Anthropic to OpenAI Codex", async () => {
-			const anthropicModel = getModel("anthropic", "claude-haiku-4-5");
+		it("handles cross-provider handoff from Anthropic to OpenAI Codex", { retry: 2 }, async () => {
+			// This tests cross-provider handoff:
+			// 1. Anthropic model generates thinking + function_call (toolu_xxx ID)
+			// 2. User switches to OpenAI Codex
+			// 3. transform-messages: isSameModel=false, thinking dropped
+			// 4. Tool call ID is Anthropic format (toolu_xxx), no OpenAI pairing history
+			// 5. Should work because foreign IDs have no pairing expectation
+
+			const anthropicModel = getModel("anthropic", "claude-sonnet-4-6");
 			const codexModel = getModel("openai", "gpt-5.5");
 
 			const anthropicApiKey = getEnvApiKey("anthropic");

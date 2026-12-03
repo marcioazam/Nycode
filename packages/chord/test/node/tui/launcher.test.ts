@@ -15,6 +15,8 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { SignIns } from "../../../src/node/app/index.ts";
 import { requireSandboxNode, terminalFile } from "../../../src/node/tui/index.ts";
 import { send } from "../http/support.ts";
+import { until } from "../workers/support.ts";
+import { HoldingProxy } from "./proxy.ts";
 import { Launched, linesPlugin, TUI_NODE, tuiApp } from "./support.ts";
 
 /** The terminal's modes back to the shell's, the scroll region and autowrap included (Opus E11). */
@@ -90,7 +92,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("holds the sandbox's frames while its prompt is open, and refuses a second request meanwhile (Fable H1, Opus M1)", async () => {
 		const { app, port } = await tuiApp();
@@ -115,7 +117,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("draws its prompt in its own colours and ignores keys typed before it appeared (Opus E4)", async () => {
 		const { app, port } = await tuiApp();
@@ -139,7 +141,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("survives what the sandbox sends to break it, and gives the terminal back when the sandbox dies (Opus E3)", async () => {
 		const { app, port } = await tuiApp();
@@ -161,24 +163,31 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
-	it("answers eight requests at once, refuses more, and ignores SIGUSR1 (Opus E10, E8)", async () => {
+	it("answers eight requests at once, refuses more, and ignores SIGUSR1 (Opus E10, E8; ERNDL-1319)", async () => {
 		const { app, port } = await tuiApp();
-		const launched = new Launched([`http://127.0.0.1:${port}`, "token", app.ownerTokenFile]);
+		// The launcher's base requests wait at the proxy while the test holds them: none is answered before the launcher
+		// has taken all twelve, whatever the load (ERNDL-1319: under load one could come back before the next arrived).
+		const proxy = await HoldingProxy.start(port, "/_chord/tui/base");
+		const launched = new Launched([proxy.url, "token", app.ownerTokenFile]);
 		try {
 			await launched.waitFor(/lines: \[/);
-			// Twelve sent at once: the first eight answered, the rest refused (one answered before the next arrives counts
-			// as answered).
+			// Twelve sent at once: the first eight wait at the proxy, the rest are refused at once. The launcher takes them
+			// in order, so the last one's refusal means it took all twelve; the GETs reach the proxy on their own
+			// connections, maybe later, so the eight held are awaited too.
 			const flood = async (): Promise<void> => {
 				const mark = launched.output.length;
+				proxy.hold();
 				launched.type("f");
-				const [line] = await launched.waitFor(/requests: [^\r]*\r\n/, mark);
-				const [, answered, refused] = /^requests: (\d+) answered, (\d+) terminal: too many requests at once/.exec(
-					line,
-				)!;
-				expect(Number(answered)).toBeGreaterThanOrEqual(8);
-				expect(Number(answered) + Number(refused)).toBe(12);
+				await launched.waitFor(/request 1011: [^\r]*\r\n/, mark);
+				await until(() => proxy.held === 8);
+				const outcomes = launched.output.slice(mark).matchAll(/request (\d+): ([^\r]*)\r\n/g);
+				expect([...outcomes].map(([, id, said]) => `${id} ${said}`)).toEqual(
+					[1008, 1009, 1010, 1011].map((id) => `${id} terminal: too many requests at once`),
+				);
+				proxy.release();
+				await launched.waitFor(/requests: 8 answered, 4 terminal: too many requests at once\r\n/, mark);
 			};
 			await flood();
 			// A signal the sandbox may send its launcher opens no inspector.
@@ -190,9 +199,10 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			expect(await launched.exited).toBe(3);
 		} finally {
 			launched.kill();
+			await proxy.close();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("ends on Ctrl-C while its prompt is open, whatever the sandbox asks (Opus E11)", async () => {
 		const { app, port } = await tuiApp();
@@ -208,37 +218,38 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("ends on three Ctrl-C within a second, though the sandbox ignores them (Opus R2)", async () => {
 		const { app, port } = await tuiApp();
 		const launched = new Launched([`http://127.0.0.1:${port}`, "token", app.ownerTokenFile]);
-		const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 		try {
 			await launched.waitFor(/lines: \[/);
-			// The fixture's terminal code does nothing with Ctrl-C. One, then two more over a second later: still running.
+			// The fixture's terminal code ends nothing on Ctrl-C (it says `ctrl-c` for each it gets). One, then two more
+			// over a second after the launcher passed the first on: over a second apart on the launcher's clock too,
+			// however late a loaded machine lets it read them (ERNDL-1412: paced on the test's clock alone, a late read put
+			// all three within the launcher's second, and it ended).
+			const interrupts = () => launched.output.split("ctrl-c\r\n").length - 1;
 			launched.type("\x03");
-			await pause(1100);
+			await until(() => interrupts() === 1);
+			await new Promise((resolve) => setTimeout(resolve, 1_100));
 			launched.type("\x03");
-			await pause(50);
 			launched.type("\x03");
-			await pause(300);
+			await until(() => interrupts() === 3);
+			// Still running: a prompt opens and is answered.
 			launched.type("o");
 			await launched.waitFor(/Open example\.com in the browser\?/);
 			await launched.answer("n");
 			await launched.waitFor(/opened false/);
-			// Three within a second: the client ends, the terminal reset.
-			for (let index = 0; index < 3; index++) {
-				launched.type("\x03");
-				await pause(50);
-			}
+			// Three within a second, in one write: the client ends, the terminal reset.
+			launched.type("\x03\x03\x03");
 			expect(await launched.exited).toBe(130);
 			expect(launched.output.endsWith(RESET)).toBe(true);
 		} finally {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("pairs with the server: the code shown, approved by the owner, then the client runs", async () => {
 		const { app, port } = await tuiApp();
@@ -264,7 +275,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			launched.kill();
 			await app.close(context);
 		}
-	}, 60_000);
+	});
 
 	it("refuses 3xx redirects when fetching terminal files and never contacts the target (S04G3R2-001)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-redir-"));
@@ -328,7 +339,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(sentinel.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 
 	it("rejects cross-origin TuiStart script and combined URLs before contacting the other origin (S04G3R2-001)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-origin-"));
@@ -373,7 +384,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 		}
 		await closeServer(other.server);
 		await rm(root, { recursive: true, force: true });
-	}, 30_000);
+	});
 
 	it("rejects duplicate socket_open for an open id without opening a second connection (S04G3R2-002)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-dup-sock-"));
@@ -432,7 +443,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 
 	it("drops late bytes from sockets abandoned by a restart before close finishes (S04G3R2-002)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-stale-sock-"));
@@ -515,7 +526,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 
 	it("cancels an in-flight outdated check on exit without starting a sandbox after finish (S04G3R2-003)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-outdated-exit-"));
@@ -578,7 +589,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 
 	it("serializes concurrent outdated messages so only one replacement sandbox starts (S04G3R2-003)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-outdated-race-"));
@@ -644,7 +655,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 
 	it("bounds terminal output queueing under backpressure and resumes after drain (S04G3R2-004)", async () => {
 		const root = await mkdtemp(join(tmpdir(), "chord-tui-backpressure-"));
@@ -750,7 +761,7 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}
-	}, 30_000);
+	});
 });
 
 async function listenServer(handler: RequestListener): Promise<{ readonly server: Server; readonly port: number }> {

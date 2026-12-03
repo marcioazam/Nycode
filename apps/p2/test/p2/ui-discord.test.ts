@@ -8,10 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
 import { processLogs } from "../../src/runtime/logs.ts";
 import { Browser, browserTests } from "./browser.ts";
-import { holdIn, poll, startFixture } from "./helpers.ts";
+import { holdWith, poll, startFixture } from "./helpers.ts";
 import { jsLiteral } from "./js-literal.ts";
 
 const LEGACY = "MTIzNDU2Nzg5MDEyMzQ1Njc4.legacy-0.discord-token-sentinel";
@@ -38,7 +38,7 @@ test(
 		assert.equal(statSync(path).mode & 0o777, 0o600);
 		const session = (
 			await (
-				await holdIn(fixture.browser(), Sessions, {}, "owner")
+				await holdWith(fixture.browser(), Sessions, {}, ...SESSIONS_OWNER)
 			).create({ cwd: fixture.workspace, title: "Listener" }, BACKGROUND_CONTEXT)
 		).id;
 		const browser = await Browser.start();
@@ -102,7 +102,7 @@ test(
 
 test(
 	"a linked session's Discord sheet: fixed bot, channel and sandbox; who may wake Nycode and resources saved in place",
-	{ skip: !browserTests, timeout: 90_000 },
+	{ skip: !browserTests },
 	async (t) => {
 		const fixture = await startFixture({ web: true });
 		t.after(() => fixture.close());

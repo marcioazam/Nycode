@@ -29,6 +29,7 @@ import { AssistantMessageEventStream } from "../utils/event-stream.ts";
 import { headersToRecord, providerHeadersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
+import { SseDecoder } from "../utils/sse.ts";
 import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
 import { ownedSlice } from "../utils/text.ts";
@@ -292,91 +293,26 @@ function createEventConverter(model: Model<"nycode-messages">) {
 	};
 }
 
-function consumeSseLine(buffer: string, final: boolean): { line: string; rest: string } | null {
-	const crIndex = buffer.indexOf("\r");
-	const lfIndex = buffer.indexOf("\n");
-	const breakIndex = crIndex === -1 ? lfIndex : lfIndex === -1 ? crIndex : Math.min(crIndex, lfIndex);
-	if (breakIndex === -1) {
-		return null;
-	}
-	if (buffer[breakIndex] === "\r") {
-		if (breakIndex + 1 === buffer.length) {
-			if (!final) {
-				return null;
-			}
-			return { line: buffer.slice(0, breakIndex), rest: "" };
-		}
-		const nextIndex = buffer[breakIndex + 1] === "\n" ? breakIndex + 2 : breakIndex + 1;
-		return { line: buffer.slice(0, breakIndex), rest: buffer.slice(nextIndex) };
-	}
-	return { line: buffer.slice(0, breakIndex), rest: buffer.slice(breakIndex + 1) };
-}
-
-function flushNycodeMessagesEvent(dataLines: string[]): NycodeMessagesEvent | undefined {
-	if (dataLines.length === 0) {
-		return undefined;
-	}
-	const data = dataLines.join("\n");
-	dataLines.length = 0;
-	const trimmed = data.trim();
-	return trimmed && trimmed !== "[DONE]" ? (JSON.parse(data) as NycodeMessagesEvent) : undefined;
-}
-
-function parseSseLine(line: string, dataLines: string[]): NycodeMessagesEvent | undefined {
-	if (line === "") {
-		return flushNycodeMessagesEvent(dataLines);
-	}
-	if (line.startsWith(":")) {
-		return undefined;
-	}
-	const colonIndex = line.indexOf(":");
-	const field = colonIndex === -1 ? line : line.slice(0, colonIndex);
-	if (field !== "data") {
-		return undefined;
-	}
-	let value = colonIndex === -1 ? "" : line.slice(colonIndex + 1);
-	if (value.startsWith(" ")) {
-		value = value.slice(1);
-	}
-	dataLines.push(value);
-	return undefined;
-}
-
 async function* readNycodeMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncGenerator<NycodeMessagesEvent> {
-	const decoder = new TextDecoder();
 	const reader = stream.getReader();
-	const dataLines: string[] = [];
-	let buffer = "";
+	const sse = new SseDecoder();
 
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
-			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+			const events = done ? sse.end() : sse.push(value);
 
-			let consumed = consumeSseLine(buffer, done);
-			while (consumed) {
-				buffer = consumed.rest;
-				const event = parseSseLine(consumed.line, dataLines);
+			for (const { data } of events) {
+				const text = data.trim();
+				const event = text && text !== "[DONE]" ? (JSON.parse(text) as NycodeMessagesEvent | null) : undefined;
 				if (event) {
 					yield event;
 				}
-				consumed = consumeSseLine(buffer, done);
 			}
 
 			if (done) {
 				break;
 			}
-		}
-
-		if (buffer.length > 0) {
-			const event = parseSseLine(buffer, dataLines);
-			if (event) {
-				yield event;
-			}
-		}
-		const trailing = flushNycodeMessagesEvent(dataLines);
-		if (trailing) {
-			yield trailing;
 		}
 	} finally {
 		reader.releaseLock();

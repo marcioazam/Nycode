@@ -138,6 +138,7 @@ export class RouteAdmission {
 				// The admission's references act as the host.
 				caller: { principal: this.#host.principal, incarnation: this.#host.incarnation },
 				dependent: undefined,
+				version: undefined,
 				moved: () => this.#moved(made),
 			}),
 			path,

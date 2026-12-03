@@ -14,7 +14,7 @@ import { writeFileAtomicSync } from "../utils/atomic-write.ts";
 import { getFileRevision, normalizePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { credentialPinHash } from "./credential-pin.ts";
-import { isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
+import { clearConfigValueCacheEntry, isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
 
 export interface CredentialPoolAccountMeta {
 	label?: string;
@@ -594,6 +594,7 @@ export class AuthStorage implements CredentialStore {
 	): Promise<Credential | undefined> {
 		let latestData = this.readState.data;
 		let revision: string | undefined;
+		let written: Credential | undefined;
 		const result = await this.storage.withLockAsync(async (content) => {
 			const currentData = this.parseStorageData(content);
 			const currentEntry = currentData[provider];
@@ -613,6 +614,7 @@ export class AuthStorage implements CredentialStore {
 					[provider]: { type: "pool", accounts: nextAccounts },
 				};
 				latestData = merged;
+				written = next;
 				this.setSessionPinHash(provider, credentialPinHash(provider, next));
 				return { result: next, next: JSON.stringify(merged, null, 2) };
 			}
@@ -626,9 +628,13 @@ export class AuthStorage implements CredentialStore {
 
 			const merged: AuthStorageData = { ...currentData, [provider]: next };
 			latestData = merged;
+			written = next;
 			return { result: next, next: JSON.stringify(merged, null, 2) };
 		}, options);
 		this.updateReadState(latestData, revision);
+		// Command results are cached for the process. Saving a `!command` key, even the same one, runs it
+		// again, so signing in to a secrets manager and saving the key again recovers from a failure.
+		if (written?.type === "api_key" && written.key) clearConfigValueCacheEntry(written.key);
 		return result;
 	}
 
