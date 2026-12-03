@@ -329,3 +329,48 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: sob bypass o `/plan` manual ainda entra em plan mode, mas sai sozinho ao aceitar o plano. Testes:
   `test/harness/question/question-bypass.test.ts`, `test/harness/extensions/plan-mode/skill-path-and-clear.test.ts`,
   `test/harness/hooks/hooks.test.ts`.
+## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
+
+- Contexto: a extensão pessoal `multi-accounts` do harness precisava migrar para o Core a pedido do dono
+  (`docs/specs/0012-accounts.md`), preservando os arquivos já gravados do usuário; além disso, o HTTP 429 da Anthropic
+  (inclusive quando `retry-after` excedia `maxRetryDelayMs` e virava erro de retry) não chegava ao `onResponse`, sem os
+  headers de rate limit para o cooldown do pool.
+- Opções: (a) manter no harness pessoal; (b) coexistir com a extensão do harness via `replaceable`; (c) reescrever o
+  registry de providers com contas como cidadãs de primeira classe; (d) extensão embutida `accounts` no Core com o
+  formato atual e `onResponse` também em erro HTTP na Anthropic.
+- Decisão: (d). Extensão embutida `accounts` (`packages/coding-agent/src/extensions/accounts/`), mantendo
+  `<agentDir>/multi-accounts.json` no formato v1 mais `$meta` opcional (`labels`, `disabled`, `pools`) sem migração,
+  provider `<base>-pool` opt-in com `--aceito-tos` e estado em `multi-accounts-state.json`; na Anthropic
+  (`anthropic-messages.ts`), `onResponse` é chamado também em erro HTTP (`APIError` direto ou em `cause`), e o erro
+  `"Server requested Ns retry delay"` (`provider-retry.ts`) preserva o erro do provider em `cause`. (a) contraria o
+  pedido do dono de levar multi-account ao Core; (b) `replaceable` não remove providers já registrados; (c) reescrever
+  o registry de providers com contas como cidadãs de primeira classe seria maior e invasivo sem ganho funcional.
+- Consequências: contas extras de `devin` e `antigravity-acp` continuam fora do registro do Core (registradas pelas
+  próprias extensões; `/accounts` só edita o arquivo e emite `multi-accounts:changed`); juntar contas de assinatura em
+  pool traz risco de violação de ToS e bloqueio pelo provedor (por isso desligado por padrão e atrás de `--aceito-tos`);
+  o cutover remove a extensão `multi-accounts` do harness pessoal.
+
+## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, proposta)
+
+- Contexto: quando a compactação por LLM falha com erro recuperável (429, estouro, timeout, recusa por política), a
+  sessão segue crescendo sem resumo. Em 2026-12-02 uma compactação bloqueada deixou uma sessão passar de 1M tokens.
+  O resumo algorítmico já existe (`core/compaction`, #8133) e só entrava com `compaction.algorithmicFallback: true`.
+  Candidato N2 da auditoria do harness pessoal (`~/.nycode/agent/docs/records/auditoria-harness-vanilla-2026-12-02.md`).
+- Opções: (a) manter `false` e cada usuário ligar; (b) padrão `true`.
+- Decisão: (b) no PR; o contrato do #6647 continua no nível de `compact()`: sem a chave na preparação, o erro
+  recuperável se propaga. Só o padrão das configurações muda.
+- Consequências: com o padrão novo, uma falha recuperável da compactação por LLM vira um resumo algorítmico em vez de
+  erro. Precondição de merge (regra do dono, nada entra sem ganho medido): medir no bench a qualidade do resumo
+  algorítmico; quem quiser o comportamento antigo define `false`.
+
+## ADR-0027: chaves classe B entram desligadas e saem por medição (2026-12-03, aceita)
+
+- Contexto: as auditorias contra outros harnesses (Codex, dsh, ohmypi, OpenCode, ZCode, extensões upstream) entregaram
+  cerca de 60 mudanças "classe B" atrás de `experimental.*` ou `NYCODE_*`, desligadas, com 0 token a mais no turno 1.
+  Nenhuma tem rodada de bench registrada; a auditoria dsh pedia este registro (`audits/dsh-vs-nycode/implementacao.md`).
+- Opções: (a) ligar o que parece seguro; (b) manter tudo desligado até medir e remover o que não ganhar.
+- Decisão: (b). Uma chave só vira padrão pela regra do ADR-0019 (IC90 do delta de acerto ≥ −3 pp e razão de custo
+  ≤ 0,85). Empate sem ganho de custo remove a chave e o código. A fila, os braços e o custo estimado estão em
+  `bench/plano-evals-flags-2026-12-03.md`.
+- Consequências: o produto padrão não muda. Código desligado acumula até a rodada; o plano prevê cerca de US$ 115 em
+  duas ondas, que só rodam com orçamento aprovado pelo dono.
