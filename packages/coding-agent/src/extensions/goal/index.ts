@@ -746,33 +746,24 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	nycode.on("agent_start", () => {
 		turnUsedTools = false;
 	});
-
 	nycode.on("tool_execution_start", () => {
 		turnUsedTools = true;
 	});
 
 	nycode.on("input", (event) => {
-		// Only genuine user input is progress: a goal continuation or a subagent prompt
-		// arrives with source 'extension'. Claude resets the block cap and the idle
-		// check-in allowance on the user's next prompt.
+		// Only genuine user input resets streaks/check-ins and cancels any pending auto-retry.
 		if (event.source === "extension") return;
 		resetStreaks();
 		idleCheckins = 0;
-		// The user's prompt starts the next turn itself; a pending automatic retry would
-		// only stack another one behind it.
 		stopRetry();
 	});
 
-	// On agent_end rather than agent_settled, for the reason hooks.ts gives: a peer
-	// extension can hold its agent_end handler on a dialog, which would starve a settle-
-	// based evaluation; and a continuation sent here is picked up as the run's own
-	// continuation rather than a fresh prompt.
+	// On agent_end (not agent_settled) so peer dialogs cannot starve evaluation and continuations stay in-run.
 	nycode.on("agent_end", async (event, ctx) => {
 		sessionCtx = ctx;
 		const last = lastAssistant(event.messages);
 		lastTurnError = last?.stopReason === "error" ? (last.errorMessage ?? "unknown error") : undefined;
-		// Claude runs no Stop evaluation after a user interrupt; a failed turn is judged once
-		// the run settles, so neither is evaluated here and the goal stays set.
+		// Skip evaluation on user abort or turn error (handled in agent_settled); keep goal active.
 		if (!goal || last?.stopReason === "aborted" || lastTurnError !== undefined) return;
 		if (running.size > 0) {
 			deferEvaluation();
