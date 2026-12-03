@@ -2,7 +2,8 @@
 // `autoEnableCodemode`), the same rule pre-migration Nycode ran on upstream 1.5.2 (mcp/index.ts there, line 61 and 411). A server without an
 // `exposure` therefore turns it on, a `deferred` server turns on `tool_search` instead, and with no server neither is
 // active. Covered upstream and not repeated here: explicit `codemode` exposure and `autoEnableCodemode: false`
-// (test/suite/mcp/agent-session-mcp.test.ts, "exposes codemode-only MCP tools..." and "does not activate codemode...").
+// (test/suite/mcp/agent-session-mcp/: "exposes codemode-only MCP tools..." in tool-exposure-and-resources.test.ts,
+// "does not activate codemode..." in activation-and-waits.test.ts).
 import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
