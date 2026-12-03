@@ -30,6 +30,8 @@ import type { P4Principal } from "../../app.ts";
 // Chord's.
 export * from "@nycode/chord";
 export {
+	/** Waits for `promise` until it settles or `context` aborts (the abort rejects this wait only; the work goes on). */
+	awaitWithContext,
 	BACKGROUND_CONTEXT,
 	type Context,
 	/** A child of a context that also aborts with `signal` (a deadline: `AbortSignal.timeout(ms)`). */
@@ -214,7 +216,7 @@ export async function until<T>(source: NativeWatchable<T>, done: (value: T) => b
 
 /**
  * Reports `error` of `what` (who failed doing what: "p4 runner: s1: worker"), a failure nobody awaits (a worker that
- * crashed, a start the waker could not make), in `context`'s work. For now one line on stderr, which reaches
+ * crashed, a start the sessions plugin could not make), in `context`'s work. For now one line on stderr, which reaches
  * `logs/server.log` for a background server (a worker's stderr is the server's); with the telemetry package
  * (ERNDL-715) it records the failure on `context`'s telemetry instead, and call sites stay as they are. It never
  * throws: any value is a valid `error`, a cyclic object or a BigInt included.
@@ -305,3 +307,15 @@ export {
 	SessionModels,
 } from "../../../plugins/providers/contract.ts";
 export { FileVaultKind, VaultV1 } from "../../../plugins/secrets/contract.ts";
+// The sessions plugin's shared names (target §9): the agent thing, the session workspace kind and its summary, the
+// session defaults, a conversation's run, where a session starts, and the nullable choices.
+export {
+	AgentKind,
+	LocationOrNull,
+	ModelChoiceOrNull,
+	RunState,
+	SessionDefaultsKind,
+	SessionSummary,
+	SessionWorkspace,
+	StartLocation,
+} from "../../../plugins/sessions/contract.ts";

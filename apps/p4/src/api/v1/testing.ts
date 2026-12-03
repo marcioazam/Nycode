@@ -44,8 +44,9 @@ import {
 	type ServerError,
 	serverCoreFacet,
 	startServer,
+	usedRunner,
 } from "../../server.ts";
-import { WORKER_MODULES, workerCoreFacet } from "../../worker.ts";
+import { WORKER_MODULES, workerCoreFacet, workerEnding } from "../../worker.ts";
 import { testSignIns } from "./test-sign-in.ts";
 
 export type { TestedPlugin } from "@nycode/chord/plugins";
@@ -173,6 +174,7 @@ function serverStubs(host: Host<P4Principal>, store: ChordStore, dataDir: string
 		context,
 	);
 	const failures = new PluginFailures();
+	const used = usedRunner(host, context);
 	const runtime: ServerRuntime = {
 		dataDir,
 		workRoot,
@@ -187,6 +189,9 @@ function serverStubs(host: Host<P4Principal>, store: ChordStore, dataDir: string
 		apply: () => Promise.reject(new Error("testPlugin: the plugin tier applies nothing")),
 		plugins: idlePluginsView(failures),
 		workerReported: (session, report) => failures.worker(session, report),
+		// The plugin tier starts no session worker: none is current.
+		currentWorker: () => undefined,
+		runner: (ctx) => used.now(ctx),
 		stop: () => {},
 		// The plugin tier opens no link.
 		closeLinks: () => {},
@@ -202,6 +207,8 @@ function workerStubs(
 	dir: string,
 	images: ImageProcessor,
 ) {
+	const close = facet.close ?? (() => {});
+	const ending = workerEnding(facet.session, close);
 	const runtime = {
 		session: facet.session,
 		host,
@@ -211,7 +218,12 @@ function workerStubs(
 		images,
 		// From source and from an install's compiled API alike, nycode-codemode finds its own worker file.
 		codemode: { worker: undefined },
-		close: facet.close ?? (() => {}),
+		close,
+		end: ending.end,
+		atEnd: ending.atEnd,
+		get ending() {
+			return ending.ending;
+		},
 	};
 	return [{ name: "p4.worker", facet: workerCoreFacet(runtime) }];
 }

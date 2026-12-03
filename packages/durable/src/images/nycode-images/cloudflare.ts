@@ -1,7 +1,7 @@
 // `@nycode/durable/images/nycode-images/cloudflare`. Wrangler's default `CompiledWasm` rule turns this import
 // into a `WebAssembly.Module`; Workers cannot compile WebAssembly from bytes at runtime. Other bundlers do not support
 // it: use `createNycodeImages()` there.
-import nycodeImagesWasm from "@earendil-works/pi-images/nycode-images.wasm";
+import nycodeImagesWasm from "@earendil-works/pi-images/pi-images.wasm";
 import type { ImageProcessor } from "../../tools/image-processor.ts";
 import { createNycodeImages } from "./index.ts";
 

@@ -16,7 +16,7 @@ export function installedNycodeImages(lifetime: InstanceLifetime, onDropped?: ()
 	return {
 		prepare(bytes, mimeType, limits) {
 			if (images === undefined) {
-				const path = createRequire(import.meta.url).resolve("@earendil-works/pi-images/nycode-images.wasm");
+				const path = createRequire(import.meta.url).resolve("@earendil-works/pi-images/pi-images.wasm");
 				images = new NycodeImages(
 					readFile(path).then((wasm) => compileImages(wasm)),
 					lifetime,

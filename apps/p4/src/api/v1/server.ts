@@ -62,11 +62,14 @@ export { createModels, ModelsError } from "@nycode/ai";
 export {
 	checkMachine,
 	type MachineAnswer,
+	machineAnswer,
 	machineAvailable,
 	machineTick,
 } from "../../../plugins/environments/contract.server.ts";
 // The providers plugin's model definitions by kind: where a model provider kind defines its models (target §7).
 export { type ModelDefinitionSource, ModelDefinitions } from "../../../plugins/providers/contract.server.ts";
+// Whether a model provider list offers a model: the things layer's `model` requirement, the sessions plugin's choices.
+export { listOffers } from "../../../plugins/providers/list-offers.ts";
 export { MAX_SECRET_VALUE_BYTES, Secrets, withSecret } from "../../../plugins/secrets/contract.server.ts";
 export { type VaultBackend, VaultBackends } from "../../../plugins/secrets/vault-backends.ts";
 export {
@@ -168,6 +171,19 @@ export type ServerRuntime = {
 	 * wrap that runs workers elsewhere reports its own the same way.
 	 */
 	workerReported(session: string, report: WorkerPluginsReport): void;
+	/**
+	 * The Chord incarnation of session `session`'s current worker (its calls' `ctx.incarnation`): the worker whose link
+	 * the route greeted last, until that link closes; `undefined` while none is. Chord's incarnation is an identity, not
+	 * an order: a report of a worker that was replaced carries its own, which this tells apart (the sessions plugin's
+	 * report fence, target §9).
+	 */
+	currentWorker(session: string): string | undefined;
+	/**
+	 * The runner the route starts workers with now: the one runner with the wraps composed over it
+	 * (`WorkerRunnerWraps`; `undefined` while no runner is contributed). A plugin removing a session's worker data or
+	 * sweeping it goes through it, so a wrap running a worker elsewhere removes and lists its own.
+	 */
+	runner(context: Context): Promise<WorkerRunner | undefined>;
 	/** Stops the server, as `SIGTERM` does (the control plugin's command `stop`). */
 	stop(): void;
 	/**
@@ -263,14 +279,17 @@ export type WorkerRunner = {
 	/**
 	 * Stops session `id`'s worker, if one runs, and deletes what its workers keep here (their directory): the session
 	 * is gone. Resolves once it is deleted; a failure rejects, and the caller tries again. An id that names no session
-	 * (empty, a path) is refused (`invalid`) before anything stops or is deleted.
+	 * (empty, a path) is refused (`invalid`) before anything stops or is deleted. `context`'s abort rejects at once (the
+	 * stop goes on without the caller) and nothing is deleted after it; a deletion begun before it finishes, and the call
+	 * resolves.
 	 */
-	remove(id: string): Promise<void>;
+	remove(id: string, context: Context): Promise<void>;
 	/**
 	 * The ids of the sessions whose workers keep something here (a directory each, named by a session id): what a sweep
-	 * of sessions gone reads.
+	 * of sessions gone reads. `context`'s abort rejects (a runner whose storage is remote never keeps its caller
+	 * waiting past it).
 	 */
-	stored(): Promise<readonly string[]>;
+	stored(context: Context): Promise<readonly string[]>;
 	/** What runs: each session's worker by id, `running` or `failed` with the reason. */
 	state(): Readonly<Record<string, WorkerState>>;
 	/**
