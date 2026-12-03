@@ -280,3 +280,23 @@ para `observation.ts`.
 Prova: multiconjunto das linhas de código do original igual ao dos cinco módulos (0 faltando, 0 a mais); os 80
 símbolos exportados continuam com os mesmos nomes; todos os specifiers `support/*.ts` resolvem; Biome limpo nos 203
 arquivos tocados.
+
+### CH03 `test/delta/benchmark/conversation-view-benchmark.worker.ts` (1147 linhas) -> `conversation-view/`
+
+É um script (o worker de um benchmark): estado de módulo lido de `process.argv` e `let`s mutáveis, instruções no nível
+do módulo e um relatório final. `split-module.py` no modo em que a fonte continua módulo (sem barril) levou para
+`conversation-view-model.ts` só declarações que não leem estado do worker: tipos, constantes, construtores puros e
+`planCommit`, que lia só `scenario` (constante do argv) e passou a recebê-lo como parâmetro `scenarioName` (mesma
+chamada única, mesmo valor). O script recusa mover declaração que leve junto uma instrução executada antes dela (pegou
+`samplePeak();` antes de `replayWatch`, que ficou no worker) e mantém no worker o que vem depois da última declaração
+(o relatório `console.log(JSON.stringify(...))`: a primeira versão do script o perdia, e a comparação de linhas acusou
+52 faltando antes de qualquer commit). Os três arquivos foram para `benchmark/conversation-view/` (o diretório passaria
+de 7 arquivos), pelo `apply-move-map.py`, que reescreveu os `../` e a URL da raiz do repositório no executor.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `conversation-view/conversation-view-benchmark.ts` | 337 | o executor (inalterado salvo a URL da raiz) |
+| `conversation-view/conversation-view-benchmark.worker.ts` | 699 | o worker: argv, estado, fases, relatório |
+| `conversation-view/conversation-view-model.ts` | 572 | tipos dos documentos e do transcript, cenários, construtores puros, `planCommit` |
+
+Prova: linhas de código iguais às do original, salvo as três do parâmetro de `planCommit`; Biome limpo.
