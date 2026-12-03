@@ -47,7 +47,7 @@ files = [f for f in files if f and os.path.isfile(f) and not os.path.islink(f)]
 WORKSPACE_PI = "agent-core|ai|codemode|coding-agent-install|coding-agent|durable|env|evals|mcp|schema|telemetry|tui"
 KEEP_SCOPE = (
     r"@earendil-works/(?:gondolin[\w./-]*|elanor[\w./-]*|design-tokens|dev-probe|p2-contracts|p2\b|"
-    r"pi-agent-old|pi-images|pi-server|pi-client|pi-protocol|schema\b|x\b|undeclared)"
+    r"pi-agent-old|pi-images[\w./-]*|pi-server|pi-client|pi-protocol|schema\b|x\b|undeclared)"
 )
 
 FORK_HEAD_MASKS = [

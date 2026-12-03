@@ -25,7 +25,7 @@ export type NycodeImagesOptions = {
 
 /**
  * An `ImageProcessor` on nycode-images, for `createCodingTools({ images })` and `/images/fit`. `module` is
- * `@earendil-works/pi-images/nycode-images.wasm` compiled, or a promise of it: `/images/nycode-images/node` reads and compiles
+ * `@earendil-works/pi-images/pi-images.wasm` compiled, or a promise of it: `/images/nycode-images/node` reads and compiles
  * it, `/images/nycode-images/cloudflare` imports it as a Workers module; a browser passes
  * `WebAssembly.compileStreaming(fetch(url))`.
  *

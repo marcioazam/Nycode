@@ -19,7 +19,7 @@ export type NodeNycodeImagesOptions =
 /**
  * `createNycodeImages()` for Node and Bun, by default in a worker thread that keeps the process alive only while it
  * prepares an image; a worker that cannot start falls back to the calling thread. A single-file binary cannot resolve
- * the package: compile its own copy of `nycode-images.wasm` and call `createNycodeImages()`. In a worker, the thread holds the
+ * the package: compile its own copy of the package's wasm and call `createNycodeImages()`. In a worker, the thread holds the
  * library's instance until it exits.
  */
 export async function createNodeNycodeImages(options: NodeNycodeImagesOptions = {}): Promise<ImageProcessor> {

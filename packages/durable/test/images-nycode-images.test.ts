@@ -21,7 +21,7 @@ let module: WebAssembly.Module;
 beforeAll(async () => {
 	initPhoton();
 	module = await compileImages(
-		await readFile(createRequire(import.meta.url).resolve("@earendil-works/pi-images/nycode-images.wasm")),
+		await readFile(createRequire(import.meta.url).resolve("@earendil-works/pi-images/pi-images.wasm")),
 	);
 });
 
@@ -111,7 +111,7 @@ describe("one instance per burst", () => {
 			import { readFileSync } from "node:fs";
 			import { compileImages } from "@earendil-works/pi-images";
 			import { createNycodeImages } from "@nycode/durable/images/nycode-images";
-			const wasm = readFileSync(${JSON.stringify(createRequire(import.meta.url).resolve("@earendil-works/pi-images/nycode-images.wasm"))});
+			const wasm = readFileSync(${JSON.stringify(createRequire(import.meta.url).resolve("@earendil-works/pi-images/pi-images.wasm"))});
 			const images = createNycodeImages(compileImages(wasm), { idleMs: 3_600_000 });
 			const gif = Uint8Array.from(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
 			console.log((await images.prepare(gif, "image/gif", { maxWidth: 10, maxHeight: 10, maxBytes: 1000 }))?.mimeType);
