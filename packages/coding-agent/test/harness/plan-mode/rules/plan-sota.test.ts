@@ -552,7 +552,7 @@ test("lintPlan: P1 plano limpo passa (AC ubíquo sem gatilho, todo minúsculo, T
 test("lintPlan: P1 placeholder literal é rejeitado", () => {
 	for (const ph of ["TBD", "TODO: decidir", "XXX", "???"])
 		assert.deepEqual(lint(P1.replace("a fila cabe", `${ph} a fila cabe`)), [
-			`line 2 has placeholder "${ph.replace(/\s*:.*$/, "")}" (decide it or state an A# assumption)`,
+			`line 2 has placeholder "${ph.replace(/\s*:.*$/, "")}" (decide it, state an A# assumption, or wrap a literal mention in backticks)`,
 		]);
 });
 
@@ -567,4 +567,23 @@ test("lintPlan: P1 cada AC precisa de SHALL", () => {
 	assert.deepEqual(lint(P1.replace("- AC2: THE SYSTEM SHALL c", "- AC2: o sistema fica rápido")), [
 		"AC2 has no SHALL (EARS: [WHEN …] THE SYSTEM SHALL …)",
 	]);
+});
+
+test("lintPlan: P1 sem falso positivo nas formas que o plan-workflow gera (review do #510)", () => {
+	// AC quebrado na linha de baixo; AC e A# citados em bullets de tarefa; TODO em bloco cercado e "TBD" entre aspas.
+	const p = [
+		"Tier: T1 (teste)",
+		"- A1 (~90%): a fila cabe em memória",
+		"- AC1: WHEN a chega,",
+		"  THE SYSTEM SHALL gravar b",
+		'- AC2: QUANDO c O SISTEMA DEVERÁ rejeitar "TBD"',
+		"1. Implementar a regra nova",
+		"   - AC1: teste passa",
+		"   - A1 vale (~90%)",
+		"   - check: `npm test` (AC2)",
+		"```",
+		"// TODO: exemplo de código, XXX ???",
+		"```",
+	].join("\n");
+	assert.deepEqual(lint(p), []);
 });

@@ -10,9 +10,23 @@ const LINT_ASSUMPTION = /^\s*[-*]?\s*A(\d+)\b/;
 const LINT_PERCENT = /(?<!\d)\d{1,3}%/;
 const LINT_AC_DEF = /^\s*[-*]?\s*AC(\d+)\s*[:(]/;
 const LINT_EARS_TRIGGER = /\b(WHEN|IF|WHILE|WHERE|QUANDO|SE|ENQUANTO)\b/i;
-const LINT_EARS_RESPONSE = /\b(SHALL|DEVE)\b/i;
-// Case-sensitive: lowercase "todo" is the todo tool; quoted `code` spans are removed before the test.
+const LINT_EARS_RESPONSE = /\b(?:SHALL|DEVE|DEVEM|DEVER[ÁA])(?![\p{L}\d_])/iu;
+// Case-sensitive: lowercase "todo" is the todo tool; `code` spans, "quoted" terms and fenced blocks are skipped.
 const LINT_PLACEHOLDER = /\bTBD\b|\bTODO\s*:|\bXXX\b|\?{3}/;
+const LINT_FENCE = /^\s*(```|~~~)/;
+
+const indent = (l: string): number => l.length - l.trimStart().length;
+
+/** An AC wrapped onto more-indented, non-bullet lines below it reads as one criterion (at most 5 lines). */
+function acText(lines: string[], i: number): string {
+	let text = lines[i];
+	for (let j = i + 1; j < lines.length && j <= i + 5; j++) {
+		const l = lines[j];
+		if (!l.trim() || indent(l) <= indent(lines[i]) || /^\s*([-*#]|\d+[.)])/.test(l)) break;
+		text += ` ${l.trim()}`;
+	}
+	return text;
+}
 
 /**
  * Check the shape of a submitted plan: tier line, tasks, assumption confidence, placeholders, duplicate ids,
@@ -42,14 +56,19 @@ export function lintPlan(plan: string): string[] {
 		const m = LINT_ASSUMPTION.exec(l);
 		if (!m) continue;
 		if (!LINT_PERCENT.test(l)) problems.push(`assumption A${m[1]} has no confidence %`);
+		// Only top-level A# lines define; an indented one (a task bullet) cites it.
+		if (indent(l) > 0) continue;
 		if (assumptions.has(m[1])) problems.push(`assumption A${m[1]} is defined twice`);
 		assumptions.add(m[1]);
 	}
+	let fenced = false;
 	lines.forEach((l, i) => {
-		const m = LINT_PLACEHOLDER.exec(l.replace(/`[^`]*`/g, ""));
+		if (LINT_FENCE.test(l)) fenced = !fenced;
+		if (fenced || LINT_FENCE.test(l)) return;
+		const m = LINT_PLACEHOLDER.exec(l.replace(/`[^`]*`|"[^"]*"/g, ""));
 		if (m)
 			problems.push(
-				`line ${i + 1} has placeholder "${m[0].replace(/\s*:$/, "")}" (decide it or state an A# assumption)`,
+				`line ${i + 1} has placeholder "${m[0].replace(/\s*:$/, "")}" (decide it, state an A# assumption, or wrap a literal mention in backticks)`,
 			);
 	});
 	for (const l of lines) {
@@ -69,11 +88,16 @@ export function lintPlan(plan: string): string[] {
 		lines.forEach((l, i) => {
 			const m = LINT_AC_DEF.exec(l);
 			if (!m) return;
-			if (defs.has(m[1])) problems.push(`AC${m[1]} is defined twice`);
-			else defs.set(m[1], i);
-			const shall = LINT_EARS_RESPONSE.exec(l);
+			const text = acText(lines, i);
+			const shall = LINT_EARS_RESPONSE.exec(text);
+			if (defs.has(m[1])) {
+				// A task bullet restating "AC1: test passes" cites the criterion; only a second SHALL line redefines it.
+				if (shall) problems.push(`AC${m[1]} is defined twice`);
+				return;
+			}
+			defs.set(m[1], i);
 			if (!shall) problems.push(`AC${m[1]} has no SHALL (EARS: [WHEN …] THE SYSTEM SHALL …)`);
-			else if (LINT_EARS_TRIGGER.test(l.slice(0, shall.index))) ears = true;
+			else if (LINT_EARS_TRIGGER.test(text.slice(0, shall.index))) ears = true;
 		});
 		if (!ears) problems.push("no EARS acceptance criterion (AC1: WHEN … THE SYSTEM SHALL …)");
 		// Ids a line cites, a range such as AC1–AC4 included (bounded: at most 200 ids per range).
