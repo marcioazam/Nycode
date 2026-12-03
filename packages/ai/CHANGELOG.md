@@ -2,6 +2,77 @@
 
 ## [Unreleased]
 
+### Added
+
+- SOCKS5 proxy URLs (`socks5://`, `socks5h://`, `socks://`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`, routed through undici's `Socks5ProxyAgent`; SOCKS4 and PAC stay refused; the OpenAI Codex WebSocket transport connects directly when the proxy is SOCKS
+- `getIdleContinuationProbability` and an optional `sinceRequestMs` argument of `evaluateCacheWarming`: the idle chance that a request follows a cache refresh is 0.30 and 0.20 for the first two refreshes after a request (measured 0.33 and 0.21), then the constant 0.15
+- Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
+- Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
+- Re-exported `@nycode/telemetry` and `@nycode/telemetry/render` OTLP serializers from `@nycode/ai`
+- DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
+- `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
+- `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)
+- Base64URL/UTF-8 JWT decoding (`decodeJwtPayload`) replacing `atob()`, so tokens with `-`/`_` or non-ASCII claims no longer fail ([#456 audit](docs/audits/codex-vs-nycode/achados/23-jwt-base64url-e-escrita-atomica-auth-settings.md))
+- Bounded response readers (`readBoundedResponseText`/`readBoundedResponseJson`/`readBoundedErrorResponse`) with Cloudflare HTML error detection, used by the OpenRouter and Radius catalog fetches
+- OAuth token-response validation and secret redaction (`validateOAuthTokenResponse`, `redactOAuthText`, `stringifyRedactedOAuthPayload`) shared by the Codex, Kimi, xAI, OpenRouter and Radius flows
+- `x-codex-turn-state` sticky routing and front-ordered `model`/`stream`/`service_tier` keys in the Responses payload (`orderResponsesRequestPayload`)
+- WebSocket prewarm (`prewarmOpenAICodexSession`), zstd SSE fallback for a single 1009 message-too-large, and non-permanent WebSocket demotion
+- 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
+- Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
+- Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
+- Every streaming adapter honors the stream idle timeout from the environment (`withEnvStreamIdleTimeout`), so a provider stream that goes silent ends with an error instead of hanging (extensions audit, finding 09)
+- `parseToolCallArguments` unwraps tool arguments that arrive as a JSON string holding an object (a root string), so the call is validated instead of rejected (OpenCode audit finding 01)
+- `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
+- `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
+
+### Changed
+
+- `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
+- Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
+
+### Fixed
+
+- Bedrock reports a refused proxy URL (SOCKS, or a scheme the proxy policy rejects) as an error event; before, the stream rejected unhandled and never ended
+- Models models.dev stopped listing on 2026-12-01 (Claude Sonnet 4.5, Vertex Gemini 2.5 Flash, Groq Qwen3.6 27B, Z.ai China GLM-4.6V and GLM-5.3 Highspeed) stay in the built-in catalog with their last definition
+- `nycode-messages` refuses redirects and base URLs with embedded credentials
+- Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
+- A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
+
+## [2.0.3] - 2026-11-26
+
+### Fixed
+
+- Fixed Claude Opus 5.5 and Sonnet 5.5 offering thinking "off" on Bedrock, Cloudflare AI Gateway, GitHub Copilot and Vercel AI Gateway: a Claude model now loses "off" whenever Anthropic's own models.dev entry lists no thinking toggle, on every host (same rule as upstream pi).
+- Fixed provider host detection that treated a base URL as a match when the host name appeared anywhere in the URL, and the Cerebras bodyless-overflow check that could backtrack on a long run of spaces
+- Fixed OAuth callback pages so provider error text is escaped before it is written as HTML
+- Qwen Token Plan Individual lists `qwen4-max` instead of `qwen4-max-preview`, which Qwen retired on 2026-11-25 (the model catalog no longer carries the preview id)
+
+## [2.0.2] - 2026-11-23
+
+## [2.0.1] - 2026-11-23
+
+## [2.0.0] - 2026-11-21
+
+### Breaking Changes
+
+- Removed `DEFAULT_RADIUS_GATEWAY`, the shipped Radius catalog (`radius.models.ts`) and the Radius source of the catalog build. `radiusProvider()` now requires `gateway`, and `radiusProvider` is no longer part of `builtinProviders()`; add it with the configured gateway.
+- Changed the provider attribution URL (`NYCODE_ATTRIBUTION`) to `https://github.com/marcioazam/nycode`.
+
+### Added
+
+- Added `compat.supportsStrictMode` to the `google-generative-ai` and `google-vertex` APIs, so Gemini 3+ models served under IDs without the version can use strict tools (`VALIDATED` function calling); unset keeps the model ID detection ([#12321](https://github.com/earendil-works/pi/issues/12321))
+
+### Fixed
+
+- Fixed Gemini 3+ models whose IDs carry a prefix, such as `vendor-gemini-4-argon`, being treated as older Gemini models in the `google-generative-ai` and `google-vertex` APIs: they now get strict tools, tool-call IDs, and images inside function responses ([#12321](https://github.com/earendil-works/pi/issues/12321))
+- Fixed `retryAssistantCall()` retaining an abort listener after each completed backoff, causing listener buildup across repeated retries ([#10506](https://github.com/earendil-works/pi/issues/10506))
+- Fixed Cloudflare's HTTP 525 (SSL handshake failed) not being retried like its 520 and 524 errors
+- Fixed gateway errors such as "The provider is temporarily unavailable. Retry shortly.", "The provider ended the response before it was complete.", "The connection to the provider was reset.", and "The provider reported a failure while generating the response." not being retried ([#12227](https://github.com/earendil-works/pi/issues/12227))
+- Fixed temporary provider failures not being retried automatically: Anthropic `api_error` events during streaming, OpenRouter's "Provider returned an empty response" and "stopped before completing the response", streams that end with `finish_reason: "error"`, and "Repeat the request later" and "admission ceiling" responses
+- Fixed Amazon Bedrock requests hanging behind `HTTPS_PROXY` with AWS SSO profiles: SSO credential and token requests now go through the proxy like the Bedrock request ([#12353](https://github.com/earendil-works/pi/issues/12353))
+- Fixed OpenAI Decisions (`gpt-6-luna` classifier) usage dropping `cached_tokens` and `cache_write_tokens`: they are now reported as `cacheRead` and `cacheWrite` and no longer counted in `input`, and the catalog prices them at the input rate so the cost estimate is unchanged ([#12264](https://github.com/earendil-works/pi/issues/12264))
+- Fixed `createProvider` providers with `fetchModels` re-merging the whole model catalog on every `getModels()`/`getAllModels()` call, which made `getModel()` quadratic in catalog size and blocked the event loop for about a second with ~10k models. The merge now runs once per published refresh ([#12311](https://github.com/earendil-works/pi/issues/12311))
+
 ## [1.8.0] - 2026-12-03
 
 ### Breaking Changes
@@ -62,62 +133,6 @@
 - Fixed `openrouter-images` reporting success when OpenRouter returned no choices, a provider error, or an unsuccessful finish reason. Image generation now also uses OpenRouter's reported cost when available
 
 ## [1.6.1] - 2026-11-25
-
-### Added
-
-- SOCKS5 proxy URLs (`socks5://`, `socks5h://`, `socks://`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`, routed through undici's `Socks5ProxyAgent`; SOCKS4 and PAC stay refused; the OpenAI Codex WebSocket transport connects directly when the proxy is SOCKS
-- `getIdleContinuationProbability` and an optional `sinceRequestMs` argument of `evaluateCacheWarming`: the idle chance that a request follows a cache refresh is 0.30 and 0.20 for the first two refreshes after a request (measured 0.33 and 0.21), then the constant 0.15
-- Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
-- Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
-- Re-exported `@nycode/telemetry` and `@nycode/telemetry/render` OTLP serializers from `@nycode/ai`
-- DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
-- `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
-- `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)
-- Base64URL/UTF-8 JWT decoding (`decodeJwtPayload`) replacing `atob()`, so tokens with `-`/`_` or non-ASCII claims no longer fail ([#456 audit](docs/audits/codex-vs-nycode/achados/23-jwt-base64url-e-escrita-atomica-auth-settings.md))
-- Bounded response readers (`readBoundedResponseText`/`readBoundedResponseJson`/`readBoundedErrorResponse`) with Cloudflare HTML error detection, used by the OpenRouter and Radius catalog fetches
-- OAuth token-response validation and secret redaction (`validateOAuthTokenResponse`, `redactOAuthText`, `stringifyRedactedOAuthPayload`) shared by the Codex, Kimi, xAI, OpenRouter and Radius flows
-- `x-codex-turn-state` sticky routing and front-ordered `model`/`stream`/`service_tier` keys in the Responses payload (`orderResponsesRequestPayload`)
-- WebSocket prewarm (`prewarmOpenAICodexSession`), zstd SSE fallback for a single 1009 message-too-large, and non-permanent WebSocket demotion
-- 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
-- Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
-- Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
-- Every streaming adapter honors the stream idle timeout from the environment (`withEnvStreamIdleTimeout`), so a provider stream that goes silent ends with an error instead of hanging (extensions audit, finding 09)
-- `parseToolCallArguments` unwraps tool arguments that arrive as a JSON string holding an object (a root string), so the call is validated instead of rejected (OpenCode audit finding 01)
-- `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
-- `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
-
-### Changed
-
-- `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
-- Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
-
-### Fixed
-
-- Bedrock reports a refused proxy URL (SOCKS, or a scheme the proxy policy rejects) as an error event; before, the stream rejected unhandled and never ended
-- Models models.dev stopped listing on 2026-12-01 (Claude Sonnet 4.5, Vertex Gemini 2.5 Flash, Groq Qwen3.6 27B, Z.ai China GLM-4.6V and GLM-5.3 Highspeed) stay in the built-in catalog with their last definition
-- `nycode-messages` refuses redirects and base URLs with embedded credentials
-- Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
-- A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
-
-## [2.0.3] - 2026-11-26
-
-### Fixed
-
-- Fixed Claude Opus 5.5 and Sonnet 5.5 offering thinking "off" on Bedrock, Cloudflare AI Gateway, GitHub Copilot and Vercel AI Gateway: a Claude model now loses "off" whenever Anthropic's own models.dev entry lists no thinking toggle, on every host (same rule as upstream pi).
-- Fixed provider host detection that treated a base URL as a match when the host name appeared anywhere in the URL, and the Cerebras bodyless-overflow check that could backtrack on a long run of spaces
-- Fixed OAuth callback pages so provider error text is escaped before it is written as HTML
-- Qwen Token Plan Individual lists `qwen4-max` instead of `qwen4-max-preview`, which Qwen retired on 2026-11-25 (the model catalog no longer carries the preview id)
-
-## [2.0.2] - 2026-11-23
-
-## [2.0.1] - 2026-11-23
-
-## [2.0.0] - 2026-11-21
-
-### Breaking Changes
-
-- Removed `DEFAULT_RADIUS_GATEWAY`, the shipped Radius catalog (`radius.models.ts`) and the Radius source of the catalog build. `radiusProvider()` now requires `gateway`, and `radiusProvider` is no longer part of `builtinProviders()`; add it with the configured gateway.
-- Changed the provider attribution URL (`NYCODE_ATTRIBUTION`) to `https://github.com/marcioazam/nycode`.
 
 ### Added
 

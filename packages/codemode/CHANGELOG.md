@@ -2,16 +2,6 @@
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-03
-
-### Fixed
-
-- Fixed scripts that declare `const` or `let` named `tools` or `console` (`const tools = await searchTools(...)`) failing with `SyntaxError: invalid redefinition of parameter name` before they ran; a local declaration now shadows the global like any other name ([#11878](https://github.com/earendil-works/pi/pull/11878) by [@arajkumar](https://github.com/arajkumar))
-
-## [1.7.0] - 2026-11-27
-
-## [1.6.1] - 2026-11-25
-
 ### Added
 
 - Added optional `forbidNondeterministicGlobals` deterministic-workflow mode throwing `DeterministicWorkflowError` on wall-clock `Date.now()` / `Date()` / `new Date()` / `Math.random()` / `performance.now()` while preserving explicit `new Date(ms)`
@@ -27,6 +17,16 @@
 ## [2.0.1] - 2026-11-23
 
 ## [2.0.0] - 2026-11-21
+
+## [1.8.0] - 2026-12-03
+
+### Fixed
+
+- Fixed scripts that declare `const` or `let` named `tools` or `console` (`const tools = await searchTools(...)`) failing with `SyntaxError: invalid redefinition of parameter name` before they ran; a local declaration now shadows the global like any other name ([#11878](https://github.com/earendil-works/pi/pull/11878) by [@arajkumar](https://github.com/arajkumar))
+
+## [1.7.0] - 2026-11-27
+
+## [1.6.1] - 2026-11-25
 
 ## [1.6.0] - 2026-11-20
 

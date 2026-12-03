@@ -6,6 +6,11 @@
 
 - The link protocol is version 5: a `hold` may carry `rebind: true`, which a relay sets on its upstream re-hold of a hold whose first `bound` it forwarded downstream, even empty (a route admitting it again, the path's next link); the provider binds such a hold as a push, under the flow-control window. Hosts of version 4 are refused at their `hello` ([ERNDL-1477 Chord: a hold's first answer goes past the flow-control window](https://linear.app/earendil/issue/ERNDL-1477)).
 
+### Added
+
+- SQLite resilience: header validation before `DatabaseSync` opens `-wal`/`-shm`, `quick_check(1)` health probe, NFS/FUSE detection, WAL autocheckpoint, and sidecar snapshot/restore around close
+- SQLite telemetry store with batched ingest, retention and a physical byte budget with incremental vacuum and passive WAL checkpoints
+
 ### Changed
 
 - A hold's first `bound` goes past the flow-control window: sent at the end of the turn its object went live for it (one message for every hold of an origin that binds for the first time in that turn), after the origin's waiting state, counted and acknowledged as before; everything else (commits' `state`, rebindings after a reload, a failure, an admission's change or a relay's re-hold marked `hold.rebind`, the rows of members followed later) waits until fewer than two messages are unacknowledged, as before. A page opening several holds and following their lists no longer waits a round trip for an `ack` per wave (two on a workspace open, three on a deep link at a 100 ms round trip) ([ERNDL-1477 Chord: a hold's first answer goes past the flow-control window](https://linear.app/earendil/issue/ERNDL-1477)).
@@ -13,6 +18,24 @@
 ### Fixed
 
 - A relay forwards a `bound` or `state` it filtered down to no entry (its holds released or not relayed over that link) empty, as it forwards a filtered `event`, instead of acknowledging it upstream at once: behind another relay that `ack` credited the oldest message of the origin there, another provider's, which then pushed past its window ([ERNDL-1477 Chord: a hold's first answer goes past the flow-control window](https://linear.app/earendil/issue/ERNDL-1477)).
+
+## [2.0.3] - 2026-11-26
+
+### Fixed
+
+- Fixed plugin install names and stack-position mapping so a long run of `/` or `!` cannot make those scans take polynomial time
+
+## [2.0.2] - 2026-11-23
+
+## [2.0.1] - 2026-11-23
+
+## [2.0.0] - 2026-11-21
+
+### Breaking Changes
+
+- `RolloutHost` is a tagged union: `{ kind: "reloaded", host, report }`, `{ kind: "stopped", host }` or `{ kind: "failed", host, error }` (was `{ host, report }`, `{ host, stopped: true }`, `{ host, error }`). Migration: a rollout step's `reload` returns entries with `kind`; readers switch on `kind` instead of `"report" in entry`. A worker's reply to a reload is `reloaded` (with its report) or `reload_failed` (with its error).
+- `PluginSource` (`installPlugin`, the app kit's `plugins.install`) is tagged: `{ kind: "git", git, ref }` or `{ kind: "npm", npm, version }`. Migration: add the `kind`.
+- `SeriesResult` (`ChordStore.commitSeries`) is tagged: `{ kind: "stored", stored }` or `{ kind: "refused", stored, refused }` (was `{ stored, refused? }`). Migration: read `refused` after checking `result.kind === "refused"`.
 
 ## [1.8.0] - 2026-12-03
 
@@ -180,23 +203,6 @@
 - `FileSystemSyncRemote` creates a slot once when two uploads of a session race (each session's creations are queued in the instance; one process writes a directory), flushes every file to disk before renaming it into place, and finds a session's head from a `head.json` written after each slot instead of reading every slot per upload.
 
 ## [1.6.1] - 2026-11-25
-
-### Added
-
-- SQLite resilience: header validation before `DatabaseSync` opens `-wal`/`-shm`, `quick_check(1)` health probe, NFS/FUSE detection, WAL autocheckpoint, and sidecar snapshot/restore around close
-- SQLite telemetry store with batched ingest, retention and a physical byte budget with incremental vacuum and passive WAL checkpoints
-
-## [2.0.3] - 2026-11-26
-
-### Fixed
-
-- Fixed plugin install names and stack-position mapping so a long run of `/` or `!` cannot make those scans take polynomial time
-
-## [2.0.2] - 2026-11-23
-
-## [2.0.1] - 2026-11-23
-
-## [2.0.0] - 2026-11-21
 
 ### Breaking Changes
 

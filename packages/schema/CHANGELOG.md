@@ -2,12 +2,6 @@
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-03
-
-## [1.7.0] - 2026-11-27
-
-## [1.6.1] - 2026-11-25
-
 ### Added
 
 - `coerce` repairs structural mistakes before its three passes: a JSON string where the schema wants an object or an array is parsed, and keys that an explicitly closed object (`additionalProperties: false`) does not name are dropped. A repair is kept only when the repaired value validates against the node it repairs, so a wrong guess never replaces what the model sent (OpenCode audit finding 01)
@@ -19,6 +13,12 @@
 ## [2.0.1] - 2026-11-23
 
 ## [2.0.0] - 2026-11-21
+
+## [1.8.0] - 2026-12-03
+
+## [1.7.0] - 2026-11-27
+
+## [1.6.1] - 2026-11-25
 
 ## [1.6.0] - 2026-11-20
 

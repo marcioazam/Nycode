@@ -2,12 +2,6 @@
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-03
-
-## [1.7.0] - 2026-11-27
-
-## [1.6.1] - 2026-11-25
-
 ### Added
 
 - Added OTLP/HTTP JSON serializers (`toOtlpTraces`, `toOtlpMetrics`, `toOtlpLogs`, `parseOtelResourceAttributes`, `parseOtelHeaders`) re-exported from `@nycode/telemetry/render`
@@ -20,6 +14,12 @@
 ## [2.0.1] - 2026-11-23
 
 ## [2.0.0] - 2026-11-21
+
+## [1.8.0] - 2026-12-03
+
+## [1.7.0] - 2026-11-27
+
+## [1.6.1] - 2026-11-25
 
 ## [1.6.0] - 2026-11-20
 
