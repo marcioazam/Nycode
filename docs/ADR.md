@@ -316,7 +316,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
-## ADR-0020: verificador `ask` aceita lista de opções e ferramenta de pergunta (2026-12-03, aceita)
+## ADR-0028: verificador `ask` aceita lista de opções e ferramenta de pergunta (2026-12-03, aceita)
 
 - Contexto: o verificador `ask` dos casos `plan-ask-*` (`bench/runners.py`) contava pergunta apenas quando o texto final
   continha `?` (`asked_question = "?" in final`). Na auditoria de transcrições (`harness/research/2026-12-02-princeton-cos597c-sota.md`,
