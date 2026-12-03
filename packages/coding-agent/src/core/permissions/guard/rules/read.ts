@@ -55,7 +55,11 @@ function agentDirs(): string[] {
 }
 
 export function inside(path: string, root: string): boolean {
-	return root !== "" && (path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`));
+	if (root === "") return false;
+	if (path === root) return true;
+	let end = root.length;
+	while (end > 0 && root.charCodeAt(end - 1) === 47) end--;
+	return path.startsWith(`${root.slice(0, end)}/`);
 }
 
 /** Writing to /dev/* is denied outside null, zero, full, stdout, stderr, stdin, tty and fd, pts and shm entries. */
