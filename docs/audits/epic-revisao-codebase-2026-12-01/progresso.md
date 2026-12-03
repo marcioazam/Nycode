@@ -565,6 +565,24 @@ Em curso:
   `test/modes/interactive/ui-controls/index.test.ts:229` e em `extensions/chat-margin/index.ts:138`; (6) dono: F2-6
   U03-F26-038 (regex do próprio usuário) e U03-F26-042 (cursor do renomear), F2-7 teclas fixas dos diálogos de extensão
   e "nycode" minúsculo no anúncio.
+- [x] 2026-12-03 ~13:30Z: integradas CORE-AS (`agent-session.ts` 6096 -> 657 por composição, 84 membros públicos
+  iguais, 4 defeitos), CORE-PERM (11 achados, 4 altos: `$'..'` e chaves escondiam comandos do guard, truncamento do
+  classificador do modo auto, `notebook_edit` sem guard), CORE-TOOLS (6 defeitos, cabeçalhos dos renderers saneados,
+  `edit-diff.ts` dividido), P3 (travamento de geração sem evento final, `generation.ts` 1352 -> 395) e CH19 (resposta
+  tardia de chamada abortada, ordem dos acks do relay). Na integração: `generation.ts` da P3 tinha os 13 imports do topo
+  com um `../` a mais (escritos como se estivesse em `generation/`), corrigidos; a causa raiz do travamento estava em
+  `ai/src/api/lazy.ts` (`forwardStream` terminava sem mensagem final) e foi corrigida com teste; o ripple que alargava
+  `CompactionSettings` foi recusado (ADR-0023: `documents/agent.ts:75` espalha sobre padrões) e o teste passou a usar
+  `withUndefinedKey`, movido para `test/support/`; `seams.txt` K8, K9 e K11 apontam os arquivos novos.
+- [ ] Pendências desta onda: CORE-TOOLS ripple 3 (`fs/atomic-write.ts` sem o fallback de diretório só leitura que a
+  cópia morta `core/tools/file-mutation/atomic-write.ts` tem: levar o fallback ao dono e apagar a cópia) e ripple 4 (os
+  renderers do subagent interpolam texto do modelo cru: lane de extensões); U01-AS-06 (`reload()` invalida o runner
+  antes de recarregar settings e recursos: investigar, não decisão do dono) e U01-AS-07 (`any` em
+  `nycodeSameContextMessage`); CORE-PERM leu só em parte `guard/powershell.ts`, `auto-classifier/cli.ts` e a maioria
+  dos testes (lane de continuação) e deixou D1 a D11 para o dono (principal: D4, o classificador do modo auto lê
+  `autoMode` de configuração de projeto, o Claude Code não); P3 leu em parte os testes de `generation`, compaction e
+  context e não leu `test/tool-search/*` (continuação), e há um ciclo de runtime residual dentro do ciclo
+  `compaction`/`submissions`/`generation`.
 - [x] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de

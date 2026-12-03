@@ -1,6 +1,6 @@
 import { fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
-import type { PromptDisposition } from "../../../../../src/core/agent-session/agent-session.ts";
+import type { PromptDisposition } from "../../../../../src/core/agent-session/agent-session-types.ts";
 import { createHarness, getMessageText, getUserTexts, type Harness } from "../../../harness.ts";
 
 describe("issue #7150: RPC prompt during manual compaction", () => {

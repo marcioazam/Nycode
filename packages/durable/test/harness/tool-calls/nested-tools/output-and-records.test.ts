@@ -25,7 +25,7 @@ import { addHooks, addTool } from "../../../support/harness-support.ts";
 import { nestedResultOf, nestedResults, viewHistory } from "../../../support/live-support.ts";
 import { context, onValue } from "../../../support/session-support.ts";
 import { aborted, deferred, eventually } from "../../../support/task-support.ts";
-import { withUndefinedKey } from "../undefined-key.ts";
+import { withUndefinedKey } from "../../../support/undefined-key.ts";
 import {
 	call,
 	DONE,

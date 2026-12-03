@@ -10,8 +10,8 @@
 
 import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:fs";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
-import type { PromptOptions } from "../core/agent-session/agent-session.ts";
 import type { AgentSessionRuntime } from "../core/agent-session/agent-session-runtime.ts";
+import type { PromptOptions } from "../core/agent-session/agent-session-types.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/lifecycle/output-guard.ts";
 import { createProcessShutdown } from "../core/lifecycle/process-shutdown.ts";
 import { killTrackedDetachedChildren } from "../process/shell.ts";

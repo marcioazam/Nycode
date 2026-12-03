@@ -20,11 +20,13 @@ export const findTool = createFindTool(process.cwd());
 export const lsTool = createLsTool(process.cwd());
 
 // Helper to extract text from content blocks
-export function getTextOutput(result: any): string {
+export function getTextOutput(result: {
+	content?: ReadonlyArray<{ type: string; text?: string | undefined }>;
+}): string {
 	return (
 		result.content
-			?.filter((c: any) => c.type === "text")
-			.map((c: any) => c.text)
+			?.filter((c) => c.type === "text")
+			.map((c) => c.text)
 			.join("\n") || ""
 	);
 }

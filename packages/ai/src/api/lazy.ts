@@ -55,6 +55,8 @@ async function forwardStream(
 		else if (event.type === "error") result = event.error;
 	}
 	if (hasResult(source)) result = await source.result();
+	// Without a final message `result()` would never settle: the caller's catch ends the stream with an error instead.
+	if (result === undefined) throw new Error("The provider stream ended without a final message");
 	target.end(result);
 	observeResult(result);
 }

@@ -21,8 +21,8 @@ import type {
 	TuiAltScreen,
 	TuiMainScreen,
 } from "@nycode/tui";
-import type { AgentSessionEvent } from "../../../core/agent-session/agent-session.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../../core/agent-session/agent-session-services.ts";
+import type { AgentSessionEvent } from "../../../core/agent-session/agent-session-types.ts";
 import type {
 	EditorFactory,
 	ExtensionCommandContext,

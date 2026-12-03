@@ -6,7 +6,7 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai/compat";
 import { type Component, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME } from "../../../config.ts";
-import type { PromptDisposition } from "../../../core/agent-session/agent-session.ts";
+import type { PromptDisposition } from "../../../core/agent-session/agent-session-types.ts";
 import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../../core/http/http-dispatcher.ts";
 import { findExactModelReferenceMatch } from "../../../core/models/model-resolver.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../../core/models/thinking-levels.ts";

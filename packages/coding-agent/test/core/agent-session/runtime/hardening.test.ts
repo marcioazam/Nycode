@@ -237,4 +237,32 @@ describe("AgentSessionRuntime hardening (S01R0-002, S01R0-003)", () => {
 		await expect(runtime.importFromJsonl(orphanPath)).rejects.toBeInstanceOf(MissingSessionCwdError);
 		expect(existsSync(join(sessionDir, "orphan.jsonl"))).toBe(false);
 	});
+
+	// U01-AS-03: the session manager prepared for a replacement holds the target's write lock; when the factory
+	// fails after the old session was torn down, nothing else would ever release it.
+	it("disposes the replacement session manager when the runtime factory fails (U01-AS-03)", async () => {
+		const cwd = createTempDir("nycode-u01-as-03");
+		const stubSession = {
+			sessionFile: undefined,
+			sessionManager: SessionManager.inMemory(cwd),
+			extensionRunner: { hasHandlers: () => false, emit: async () => undefined },
+			abort: async () => {},
+			dispose: () => {},
+		} as unknown as AgentSession;
+		const stubServices = { cwd, agentDir: cwd } as unknown as AgentSessionServices;
+		const offered: SessionManager[] = [];
+		const createRuntime: CreateAgentSessionRuntimeFactory = async ({ sessionManager }) => {
+			offered.push(sessionManager);
+			throw new Error("factory failed");
+		};
+		const runtime = new AgentSessionRuntime(stubSession, stubServices, createRuntime);
+		const disposeSpy = vi.spyOn(SessionManager.prototype, "dispose");
+		cleanups.push(() => disposeSpy.mockRestore());
+
+		await expect(runtime.newSession()).rejects.toThrow("factory failed");
+
+		expect(offered).toHaveLength(1);
+		expect(disposeSpy).toHaveBeenCalledTimes(1);
+		expect(disposeSpy.mock.contexts[0]).toBe(offered[0]);
+	});
 });

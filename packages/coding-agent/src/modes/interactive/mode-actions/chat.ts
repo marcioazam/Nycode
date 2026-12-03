@@ -6,7 +6,7 @@ import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai/compat";
 import { Spacer, TuiAltScreen } from "@nycode/tui";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
-import { parseSkillBlock } from "../../../core/agent-session/agent-session.ts";
+import { parseSkillBlock } from "../../../core/agent-session/prompting/skill-block.ts";
 import {
 	CACHE_TTL_MS,
 	type CacheMiss,

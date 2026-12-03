@@ -7,6 +7,29 @@ import { stripAnsi } from "../../../text/ansi.ts";
 import { sanitizeBinaryOutput } from "../../../text/sanitize-invisible.ts";
 import type { ToolRenderContext } from "../../extensions/types.ts";
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+/**
+ * Model-controlled text for a one-line header, without terminal escape sequences or control characters: an OSC 52
+ * or title sequence in a path, pattern or command would otherwise reach the terminal (S01R0-018).
+ */
+export function sanitizeInline(value: string): string {
+	return value
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
+/** Like {@link sanitizeInline}, but keeps line feeds and tabs, for text shown over several lines. */
+export function sanitizeMultiline(value: string): string {
+	return value
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
 export function shortenPath(path: unknown): string {
 	if (typeof path !== "string") return "";
 	return shortenHomePath(path);
@@ -47,7 +70,7 @@ export function replaceTabs(text: string): string {
 }
 
 export function normalizeDisplayText(text: string): string {
-	return text.replace(/\r/g, "");
+	return sanitizeMultiline(text);
 }
 
 export function getTextOutput(
@@ -100,11 +123,13 @@ export function formatToolCallWithArgs(title: string, args: unknown, theme: Them
 	if (expanded) {
 		const lines = entries.map(([key, value]) => {
 			const text = typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value));
-			return `  ${key}: ${replaceTabs(text).replace(/\r/g, "").split("\n").join("\n    ")}`;
+			return `  ${sanitizeInline(key)}: ${replaceTabs(sanitizeMultiline(text)).split("\n").join("\n    ")}`;
 		});
 		return `${header}\n${theme.fg("muted", lines.join("\n"))}`;
 	}
-	const pairs = entries.map(([key, value]) => `${key}=${JSON.stringify(value) ?? String(value)}`).join(" ");
+	const pairs = entries
+		.map(([key, value]) => sanitizeInline(`${key}=${JSON.stringify(value) ?? String(value)}`))
+		.join(" ");
 	const preview = pairs.length > COLLAPSED_ARGS_CHARS ? `${pairs.slice(0, COLLAPSED_ARGS_CHARS - 3)}...` : pairs;
 	return `${header} ${theme.fg("muted", preview)}`;
 }
@@ -124,9 +149,9 @@ export function formatToolDuration(ms: number): string {
 
 /** Renderer state of {@link startToolTimer} and {@link toolTimerText}, kept in `ToolRenderContext.state`. */
 interface ToolTimerState {
-	startedAt?: number;
-	endedAt?: number;
-	interval?: ReturnType<typeof setInterval>;
+	startedAt?: number | undefined;
+	endedAt?: number | undefined;
+	interval?: ReturnType<typeof setInterval> | undefined;
 }
 
 /** Start the row's clock once execution starts. Call from `renderCall`. */
@@ -176,5 +201,5 @@ export function renderToolPath(
 	if (rawPath === null) return invalidArgText(theme);
 	const value = rawPath || options?.emptyFallback;
 	if (!value) return theme.fg("toolOutput", "...");
-	return linkPath(theme.fg("accent", shortenPath(value)), value, cwd);
+	return linkPath(theme.fg("accent", sanitizeInline(shortenPath(value))), value, cwd);
 }

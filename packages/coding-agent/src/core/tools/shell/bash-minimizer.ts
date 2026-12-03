@@ -1,5 +1,7 @@
 // Condenses verbose output of common dev commands while keeping every failure line (audit finding 9).
 
+import { stripAnsi } from "../../../text/ansi.ts";
+
 /** Output shorter than this is returned as is. */
 export const MIN_MINIMIZE_CHARS = 1500;
 
@@ -95,21 +97,16 @@ export function minimizeBashOutput(command: string, output: string): MinimizedOu
 
 /** Runs of the same line (progress spinners, retries) collapse to one line plus a count. */
 function collapseRepeats(lines: string[]): string[] {
+	const runs: { line: string; count: number }[] = [];
+	for (const line of lines) {
+		const last = runs.at(-1);
+		if (last?.line === line) last.count++;
+		else runs.push({ line, count: 1 });
+	}
 	const out: string[] = [];
-	let i = 0;
-	while (i < lines.length) {
-		let j = i + 1;
-		while (j < lines.length && lines[j] === lines[i]) j++;
-		const run = j - i;
-		out.push(run > 2 ? `${lines[i]}  [repeated ${run} times]` : lines[i]);
-		if (run === 2) out.push(lines[i]);
-		i = j;
+	for (const { line, count } of runs) {
+		out.push(count > 2 ? `${line}  [repeated ${count} times]` : line);
+		if (count === 2) out.push(line);
 	}
 	return out;
-}
-
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
-
-function stripAnsi(text: string): string {
-	return text.replace(ANSI, "");
 }

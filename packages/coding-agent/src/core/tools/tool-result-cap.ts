@@ -6,6 +6,7 @@
 import { writeOutputFile } from "../../fs/output-files.ts";
 import type { ToolResultContent } from "../../image/tool-result-images.ts";
 import { allToolNames } from "./index.ts";
+import { sliceHead, sliceTail } from "./truncate.ts";
 
 const CAP_THRESHOLD_CHARS = 50_000;
 const EDGE_CHARS = 20_000;
@@ -26,20 +27,23 @@ export async function capToolResultContent(
 	content: ToolResultContent[],
 	writeFile: typeof writeOutputFile = writeOutputFile,
 ): Promise<ToolResultContent[]> {
-	if ((allToolNames as Set<string>).has(toolName)) return content;
+	if ([...allToolNames].some((name) => name === toolName)) return content;
 	const firstText = content.findIndex((block) => block.type === "text");
 	if (firstText === -1) return content;
 	const text = content.map((block) => (block.type === "text" ? block.text : "")).join("");
 	if (text.length <= CAP_THRESHOLD_CHARS || hasTruncationMarker(text)) return content;
 
-	const omitted = text.length - 2 * EDGE_CHARS;
+	// Cut at code points: a lone surrogate at an edge is invalid UTF-16 that providers reject.
+	const head = sliceHead(text, EDGE_CHARS);
+	const tail = sliceTail(text, EDGE_CHARS);
+	const omitted = text.length - head.length - tail.length;
 	let saved: string;
 	try {
 		saved = `full output saved to ${await writeFile("nycode-tool-output", ".txt", text)}`;
 	} catch (error) {
 		saved = `full output could not be saved: ${error instanceof Error ? error.message : String(error)}`;
 	}
-	const capped = `${text.slice(0, EDGE_CHARS)}\n\n[... ${omitted} characters omitted; ${saved}]\n\n${text.slice(-EDGE_CHARS)}`;
+	const capped = `${head}\n\n[... ${omitted} characters omitted; ${saved}]\n\n${tail}`;
 	// The capped text replaces the first text block; other text blocks are folded into it, images stay.
 	return content.flatMap((block, index): ToolResultContent[] =>
 		block.type !== "text" ? [block] : index === firstText ? [{ ...block, text: capped }] : [],

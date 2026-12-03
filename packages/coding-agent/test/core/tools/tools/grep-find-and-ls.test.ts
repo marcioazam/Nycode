@@ -1,5 +1,6 @@
 // Built-in tools: grep, find and ls.
 
+import { getEventListeners } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
@@ -396,7 +397,7 @@ describe("Coding Agent Tools", () => {
 				limit: 2,
 			});
 			const [listing, notice] = getTextOutput(over).split("\n\n");
-			expect(listing.split("\n")).toHaveLength(2);
+			expect(listing?.split("\n")).toHaveLength(2);
 			expect(notice).toBe("[2 results limit reached. Use limit=4 for more, or refine pattern]");
 			expect(over.details).toEqual({ resultLimitReached: 2 });
 		});
@@ -411,7 +412,7 @@ describe("Coding Agent Tools", () => {
 					limit,
 				});
 				const [listing, notice] = getTextOutput(result).split("\n\n");
-				expect(listing.split("\n")).toHaveLength(1);
+				expect(listing?.split("\n")).toHaveLength(1);
 				expect(notice).toBe("[1 results limit reached. Use limit=2 for more, or refine pattern]");
 				expect(result.details).toEqual({ resultLimitReached: 1 });
 			}
@@ -496,6 +497,16 @@ describe("Coding Agent Tools", () => {
 			const result = await lsTool.execute("test-call-ls-exact-limit", { path: testDir, limit: 3 });
 			expect(getTextOutput(result)).toBe("a.txt\nb.txt\nc.txt");
 			expect(result.details).toBeUndefined();
+		});
+
+		it("should remove its abort listener when it fails early", async () => {
+			const controller = new AbortController();
+
+			await expect(
+				lsTool.execute("test-call-ls-missing", { path: join(testDir, "missing") }, controller.signal),
+			).rejects.toThrow("Path not found");
+
+			expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
 		});
 	});
 });

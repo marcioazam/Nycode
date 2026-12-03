@@ -61,20 +61,19 @@ export function decodeSearchCursor(cursor: string, hash: string): DecodedCursor 
 		return { kind: "invalid", reason: "malformed" };
 	}
 	if (typeof raw !== "object" || raw === null) return { kind: "invalid", reason: "malformed" };
-	const p = raw as Record<string, unknown>;
+	const { v, queryHash: cursorHash, offset, limit } = Object.fromEntries(Object.entries(raw));
 	if (
-		p.v !== 1 ||
-		typeof p.queryHash !== "string" ||
-		!Number.isSafeInteger(p.offset) ||
-		!Number.isSafeInteger(p.limit)
+		v !== 1 ||
+		typeof cursorHash !== "string" ||
+		typeof offset !== "number" ||
+		!Number.isSafeInteger(offset) ||
+		typeof limit !== "number" ||
+		!Number.isSafeInteger(limit)
 	)
 		return { kind: "invalid", reason: "malformed" };
-	if ((p.offset as number) < 0 || (p.limit as number) < 1) return { kind: "invalid", reason: "malformed" };
-	if (p.queryHash !== hash) return { kind: "invalid", reason: "query_mismatch" };
-	return {
-		kind: "valid",
-		payload: { v: 1, queryHash: p.queryHash, offset: p.offset as number, limit: p.limit as number },
-	};
+	if (offset < 0 || limit < 1) return { kind: "invalid", reason: "malformed" };
+	if (cursorHash !== hash) return { kind: "invalid", reason: "query_mismatch" };
+	return { kind: "valid", payload: { v: 1, queryHash: cursorHash, offset, limit } };
 }
 
 const GIT_CACHE_MS = 2000;

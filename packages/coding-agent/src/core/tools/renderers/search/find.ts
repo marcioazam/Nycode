@@ -9,21 +9,10 @@
 import { Text } from "@nycode/tui";
 import { keyHint } from "../../../../modes/interactive/components/widgets/keybinding-hints.ts";
 import type { Theme } from "../../../../modes/interactive/theme/theme.ts";
-import type { ToolDefinition, ToolRenderResultOptions } from "../../../extensions/types.ts";
+import type { ToolRenderers, ToolRenderResultOptions } from "../../../extensions/types.ts";
 import type { FindToolDetails } from "../../search/find.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../../truncate.ts";
-import { getTextOutput, invalidArgText, shortenPath, str } from "../format.ts";
-
-const TERMINAL_SEQ_RE =
-	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
-
-function sanitizeInline(value: string): string {
-	return value
-		.replace(TERMINAL_SEQ_RE, "")
-		.replace(/\r/g, "")
-		.replace(/[\n\t]+/g, " ")
-		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
-}
+import { getTextOutput, invalidArgText, sanitizeInline, shortenPath, str } from "../format.ts";
 
 function formatFindCall(args: { pattern: string; path?: string; limit?: number } | undefined, theme: Theme): string {
 	const rawPattern = str(args?.pattern);
@@ -75,15 +64,15 @@ function formatFindResult(
 	return text;
 }
 
-export const findRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "renderResult"> = {
+export const findRenderers: ToolRenderers = {
 	renderCall(args, theme, context) {
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatFindCall(args as any, theme));
+		text.setText(formatFindCall(args, theme));
 		return text;
 	},
 	renderResult(result, options, theme, context) {
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatFindResult(result as any, options, theme, context.showImages));
+		text.setText(formatFindResult(result, options, theme, context.showImages));
 		return text;
 	},
 };

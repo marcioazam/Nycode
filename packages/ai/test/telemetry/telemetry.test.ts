@@ -429,6 +429,17 @@ describe("lazyStream observation", () => {
 		expect(observed).toEqual([result]);
 	});
 
+	// A source that stopped without a done or error event (and without a result method) left result() pending forever.
+	it("ends with an error when the source stops without a final event", async () => {
+		const observed: Array<AssistantMessage | undefined> = [];
+		const source = { async *[Symbol.asyncIterator]() {} };
+		const stream = lazyStream(model, async () => source, { onResult: (value) => observed.push(value) });
+		const result = await stream.result();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe("The provider stream ended without a final message");
+		expect(observed).toEqual([result]);
+	});
+
 	it("reports setup failure events and the result once", async () => {
 		const observed: string[] = [];
 		const stream = lazyStream(

@@ -15,6 +15,7 @@ import {
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { context } from "../../../support/session-support.ts";
+import { withUndefinedKey } from "../../../support/undefined-key.ts";
 import {
 	answer,
 	BLOCKING,
@@ -120,6 +121,8 @@ describe("per-conversation compaction settings", () => {
 			readonly maxTokens: number;
 		}[] = [
 			{ harness: {}, conversation: { reserveTokens: 500 }, maxTokens: 400 },
+			// A reserve of 0 is valid: the summary may use the model's whole output limit, not 0 tokens.
+			{ harness: {}, conversation: { reserveTokens: 0 }, maxTokens: 900 },
 			{
 				harness: { modelOverrides: { "faux/faux-1": { reserveTokens: 250 } } },
 				conversation: { reserveTokens: 500 },
@@ -185,11 +188,11 @@ describe("per-conversation compaction settings", () => {
 
 	it("drops undefined fields, rejects token counts that are not integers 0 or more, and clears on null", async () => {
 		const chat = await open();
-		const settings: CompactionSettings = {
-			keepRecentTokens: 0,
-			enabled: undefined,
-			modelOverrides: { "faux/faux-1": { reserveTokens: 10 } },
-		};
+		// A JavaScript caller can send `enabled: undefined`; the type forbids writing it in a literal.
+		const settings: CompactionSettings = withUndefinedKey(
+			{ keepRecentTokens: 0, modelOverrides: { "faux/faux-1": { reserveTokens: 10 } } },
+			"enabled",
+		);
 		await chat.root.configure({ compaction: settings }, context);
 		const stored = async () => (await chat.harness.snapshot(AgentDoc, chat.root.id, context))?.compaction;
 		const expected = { keepRecentTokens: 0, modelOverrides: { "faux/faux-1": { reserveTokens: 10 } } };

@@ -1,13 +1,15 @@
 /**
- * Shared diff computation utilities for the edit and similar tools.
+ * Matching of edits against a file's text, and the preview of an edit for the TUI.
  */
 
-import * as Diff from "diff";
 import { constants } from "fs";
 import { access, readFile } from "fs/promises";
+import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";
 import { splitBom } from "../../../text/bom.ts";
 import { resolveToCwd } from "../path-resolution.ts";
+import { generateEditDiff, type TextReplacement } from "./diff/edit-diff-windows.ts";
 import { missHint } from "./edit-miss-hint.ts";
+import { decodeEditableBuffer } from "./encoding/editable-text.ts";
 
 export function normalizeToLF(text: string): string {
 	return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -107,15 +109,15 @@ interface LineSpan {
 	end: number;
 }
 
-interface MatchedEdit {
+interface MatchedEdit extends TextReplacement {
 	editIndex: number;
-	matchIndex: number;
-	matchLength: number;
-	newText: string;
 }
 
-/** Replacement of `matchLength` characters at `matchIndex` with `newText`. */
-export type TextReplacement = Pick<MatchedEdit, "matchIndex" | "matchLength" | "newText">;
+function spanAt(lines: LineSpan[], index: number): LineSpan {
+	const line = lines[index];
+	if (line === undefined) throw new Error("Replacement range is outside the base content.");
+	return line;
+}
 
 function getLineSpans(content: string): LineSpan[] {
 	let offset = 0;
@@ -130,24 +132,14 @@ function getReplacementLineRange(lines: LineSpan[], replacement: TextReplacement
 	const replacementStart = replacement.matchIndex;
 	const replacementEnd = replacement.matchIndex + replacement.matchLength;
 
-	let startLine = -1;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		if (replacementStart >= line.start && replacementStart < line.end) {
-			startLine = i;
-			break;
-		}
-	}
+	const startLine = lines.findIndex((line) => replacementStart >= line.start && replacementStart < line.end);
 	if (startLine === -1) {
 		throw new Error("Replacement range is outside the base content.");
 	}
 
 	let endLine = startLine;
-	while (endLine < lines.length && lines[endLine].end < replacementEnd) {
+	while (spanAt(lines, endLine).end < replacementEnd) {
 		endLine++;
-	}
-	if (endLine >= lines.length) {
-		throw new Error("Replacement range is outside the base content.");
 	}
 
 	return { startLine, endLine: endLine + 1 };
@@ -155,8 +147,7 @@ function getReplacementLineRange(lines: LineSpan[], replacement: TextReplacement
 
 function applyReplacements(content: string, replacements: TextReplacement[], offset = 0): string {
 	let result = content;
-	for (let i = replacements.length - 1; i >= 0; i--) {
-		const replacement = replacements[i];
+	for (const replacement of replacements.toReversed()) {
 		const matchIndex = replacement.matchIndex - offset;
 		result =
 			result.substring(0, matchIndex) + replacement.newText + result.substring(matchIndex + replacement.matchLength);
@@ -185,7 +176,7 @@ function widenReplacementsToLines(
 		throw new Error("Cannot preserve unchanged lines because the base content has a different line count.");
 	}
 
-	const groups: Array<{ startLine: number; endLine: number; replacements: MatchedEdit[] }> = [];
+	const groups: Array<{ startLine: number; endLine: number; replacements: [MatchedEdit, ...MatchedEdit[]] }> = [];
 	const sortedReplacements = [...replacements].sort((a, b) => a.matchIndex - b.matchIndex);
 	for (const replacement of sortedReplacements) {
 		const range = getReplacementLineRange(baseLines, replacement);
@@ -199,13 +190,13 @@ function widenReplacementsToLines(
 	}
 
 	return groups.map((group) => {
-		const groupStartOffset = baseLines[group.startLine].start;
-		const groupEndOffset = baseLines[group.endLine - 1].end;
-		const originalStart = originalLines[group.startLine].start;
+		const groupStartOffset = spanAt(baseLines, group.startLine).start;
+		const groupEndOffset = spanAt(baseLines, group.endLine - 1).end;
+		const originalStart = spanAt(originalLines, group.startLine).start;
 		return {
 			editIndex: group.replacements[0].editIndex,
 			matchIndex: originalStart,
-			matchLength: originalLines[group.endLine - 1].end - originalStart,
+			matchLength: spanAt(originalLines, group.endLine - 1).end - originalStart,
 			newText: applyReplacements(
 				baseContent.slice(groupStartOffset, groupEndOffset),
 				group.replacements,
@@ -343,14 +334,14 @@ function getNoChangeError(path: string, totalEdits: number): Error {
 
 function assertNonOverlapping(matches: MatchedEdit[], path: string): void {
 	matches.sort((a, b) => a.matchIndex - b.matchIndex);
-	for (let i = 1; i < matches.length; i++) {
-		const previous = matches[i - 1];
-		const current = matches[i];
-		if (previous.matchIndex + previous.matchLength > current.matchIndex) {
+	let previous: MatchedEdit | undefined;
+	for (const current of matches) {
+		if (previous && previous.matchIndex + previous.matchLength > current.matchIndex) {
 			throw new Error(
 				`edits[${previous.editIndex}] and edits[${current.editIndex}] overlap in ${path}. Merge them into one edit or target disjoint regions.`,
 			);
 		}
+		previous = current;
 	}
 }
 
@@ -373,21 +364,19 @@ export function applyEditsToNormalizedContent(
 		replaceAll: edit.replaceAll === true,
 	}));
 
-	for (let i = 0; i < normalizedEdits.length; i++) {
-		if (normalizedEdits[i].oldText.length === 0) {
+	for (const [i, edit] of normalizedEdits.entries()) {
+		if (edit.oldText.length === 0) {
 			throw getEmptyOldTextError(path, i, normalizedEdits.length);
 		}
 	}
 
 	// experimental.editMissHint: what the model needs to retry without re-reading the file.
-	const notFound = (i: number): Error =>
+	const notFound = (i: number, edit: { oldText: string; newText: string }): Error =>
 		getNotFoundError(
 			path,
 			i,
 			normalizedEdits.length,
-			options?.missHint
-				? missHint(normalizedContent, normalizedEdits[i].oldText, normalizedEdits[i].newText)
-				: undefined,
+			options?.missHint ? missHint(normalizedContent, edit.oldText, edit.newText) : undefined,
 		);
 
 	let cachedFuzzyContent: string | undefined;
@@ -399,8 +388,7 @@ export function applyEditsToNormalizedContent(
 	const exactMatched: MatchedEdit[] = [];
 	const fuzzyMatched: MatchedEdit[] = [];
 
-	for (let i = 0; i < normalizedEdits.length; i++) {
-		const edit = normalizedEdits[i];
+	for (const [i, edit] of normalizedEdits.entries()) {
 		const exactHits = findAllOccurrences(normalizedContent, edit.oldText);
 		if (exactHits.length > 0) {
 			if (!edit.replaceAll && exactHits.length > 1) {
@@ -415,11 +403,11 @@ export function applyEditsToNormalizedContent(
 		const fuzzyContent = getFuzzyContent();
 		const fuzzyOldText = normalizeForFuzzyMatch(edit.oldText);
 		if (fuzzyOldText.length === 0) {
-			throw notFound(i);
+			throw notFound(i, edit);
 		}
 		const fuzzyHits = findAllOccurrences(fuzzyContent, fuzzyOldText);
 		if (fuzzyHits.length === 0) {
-			throw notFound(i);
+			throw notFound(i, edit);
 		}
 		if (!edit.replaceAll && fuzzyHits.length > 1) {
 			throw getDuplicateError(path, i, normalizedEdits.length, fuzzyHits.length);
@@ -448,287 +436,6 @@ export function applyEditsToNormalizedContent(
 	return { baseContent, newContent, replacements };
 }
 
-/** Generate a standard unified patch. */
-export function generateUnifiedPatch(path: string, oldContent: string, newContent: string, contextLines = 4): string {
-	return Diff.createTwoFilesPatch(path, path, oldContent, newContent, undefined, undefined, {
-		context: contextLines,
-		headerOptions: Diff.FILE_HEADERS_ONLY,
-	});
-}
-
-/**
- * Generate a display-oriented diff string with line numbers and context.
- * Returns both the diff string and the first changed line number (in the new file).
- */
-export function generateDiffString(
-	oldContent: string,
-	newContent: string,
-	contextLines = 4,
-): { diff: string; firstChangedLine: number | undefined } {
-	const lineNumWidth = String(Math.max(countLines(oldContent), countLines(newContent))).length;
-	const { output, firstChangedLine } = formatDisplayDiff(
-		Diff.diffLines(oldContent, newContent),
-		1,
-		1,
-		lineNumWidth,
-		contextLines,
-	);
-	return { diff: output.join("\n"), firstChangedLine };
-}
-
-/** Number of lines as `text.split("\n").length` counts them, without building the array. */
-function countLines(text: string): number {
-	return countLineFeeds(text, 0, text.length) + 1;
-}
-
-function countLineFeeds(text: string, start: number, end: number): number {
-	let count = 0;
-	for (let index = text.indexOf("\n", start); index !== -1 && index < end; index = text.indexOf("\n", index + 1)) {
-		count++;
-	}
-	return count;
-}
-
-/** Format jsdiff line parts as display diff lines, numbering from the given 1-based old and new lines. */
-function formatDisplayDiff(
-	parts: Diff.ChangeObject<string>[],
-	oldStartLine: number,
-	newStartLine: number,
-	lineNumWidth: number,
-	contextLines: number,
-): { output: string[]; firstChangedLine: number | undefined } {
-	const output: string[] = [];
-
-	let oldLineNum = oldStartLine;
-	let newLineNum = newStartLine;
-	let lastWasChange = false;
-	let firstChangedLine: number | undefined;
-
-	for (let i = 0; i < parts.length; i++) {
-		const part = parts[i];
-		const raw = part.value.split("\n");
-		if (raw[raw.length - 1] === "") {
-			raw.pop();
-		}
-
-		if (part.added || part.removed) {
-			// Capture the first changed line (in the new file)
-			if (firstChangedLine === undefined) {
-				firstChangedLine = newLineNum;
-			}
-
-			// Show the change
-			for (const line of raw) {
-				if (part.added) {
-					const lineNum = String(newLineNum).padStart(lineNumWidth, " ");
-					output.push(`+${lineNum} ${line}`);
-					newLineNum++;
-				} else {
-					// removed
-					const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-					output.push(`-${lineNum} ${line}`);
-					oldLineNum++;
-				}
-			}
-			lastWasChange = true;
-		} else {
-			// Context lines - only show a few before/after changes
-			const nextPartIsChange = i < parts.length - 1 && (parts[i + 1].added || parts[i + 1].removed);
-			const hasLeadingChange = lastWasChange;
-			const hasTrailingChange = nextPartIsChange;
-
-			if (hasLeadingChange && hasTrailingChange) {
-				if (raw.length <= contextLines * 2) {
-					for (const line of raw) {
-						const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-						output.push(` ${lineNum} ${line}`);
-						oldLineNum++;
-						newLineNum++;
-					}
-				} else {
-					const leadingLines = raw.slice(0, contextLines);
-					const trailingLines = raw.slice(raw.length - contextLines);
-					const skippedLines = raw.length - leadingLines.length - trailingLines.length;
-
-					for (const line of leadingLines) {
-						const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-						output.push(` ${lineNum} ${line}`);
-						oldLineNum++;
-						newLineNum++;
-					}
-
-					output.push(` ${"".padStart(lineNumWidth, " ")} ...`);
-					oldLineNum += skippedLines;
-					newLineNum += skippedLines;
-
-					for (const line of trailingLines) {
-						const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-						output.push(` ${lineNum} ${line}`);
-						oldLineNum++;
-						newLineNum++;
-					}
-				}
-			} else if (hasLeadingChange) {
-				const shownLines = raw.slice(0, contextLines);
-				const skippedLines = raw.length - shownLines.length;
-
-				for (const line of shownLines) {
-					const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-					output.push(` ${lineNum} ${line}`);
-					oldLineNum++;
-					newLineNum++;
-				}
-
-				if (skippedLines > 0) {
-					output.push(` ${"".padStart(lineNumWidth, " ")} ...`);
-					oldLineNum += skippedLines;
-					newLineNum += skippedLines;
-				}
-			} else if (hasTrailingChange) {
-				const skippedLines = Math.max(0, raw.length - contextLines);
-				if (skippedLines > 0) {
-					output.push(` ${"".padStart(lineNumWidth, " ")} ...`);
-					oldLineNum += skippedLines;
-					newLineNum += skippedLines;
-				}
-
-				for (const line of raw.slice(skippedLines)) {
-					const lineNum = String(oldLineNum).padStart(lineNumWidth, " ");
-					output.push(` ${lineNum} ${line}`);
-					oldLineNum++;
-					newLineNum++;
-				}
-			} else {
-				// Skip these context lines entirely
-				oldLineNum += raw.length;
-				newLineNum += raw.length;
-			}
-
-			lastWasChange = false;
-		}
-	}
-
-	return { output, firstChangedLine };
-}
-
-/** Display diff and unified patch of an edit, as returned in the edit tool's details. */
-export interface EditDiff {
-	diff: string;
-	patch: string;
-	firstChangedLine: number | undefined;
-}
-
-/**
- * Unchanged lines diffed on each side of a replacement. Well above the 4 context lines shown, so jsdiff
- * aligns a change within its window as it would over the whole file.
- */
-const DIFF_WINDOW_MARGIN_LINES = 32;
-
-/**
- * Diff an edit only around its replacements, so time and memory follow the size of the change instead of
- * the file. The result matches generateDiffString and generateUnifiedPatch over the whole contents, except
- * that jsdiff may align runs of repeated lines differently within a window.
- */
-export function generateEditDiff(
-	path: string,
-	baseContent: string,
-	newContent: string,
-	replacements: TextReplacement[],
-	contextLines = 4,
-): EditDiff {
-	const lineNumWidth = String(Math.max(countLines(baseContent), countLines(newContent))).length;
-	const skipMarker = ` ${"".padStart(lineNumWidth, " ")} ...`;
-	const output: string[] = [];
-	const hunks: Diff.StructuredPatchHunk[] = [];
-	let firstChangedLine: number | undefined;
-	for (const window of getDiffWindows(baseContent, replacements)) {
-		const oldText = baseContent.slice(window.oldStart, window.oldEnd);
-		const newText = newContent.slice(window.newStart, window.newEnd);
-		const shown = formatDisplayDiff(
-			Diff.diffLines(oldText, newText),
-			window.oldLine + 1,
-			window.newLine + 1,
-			lineNumWidth,
-			contextLines,
-		);
-		firstChangedLine ??= shown.firstChangedLine;
-		// Both windows around a run of unchanged lines mark it as skipped; the whole-file diff shows one marker.
-		if (output.at(-1) === skipMarker && shown.output[0] === skipMarker) shown.output.shift();
-		// A loop, not push(...lines): spreading a replacement of many lines overflows the call stack.
-		for (const line of shown.output) output.push(line);
-		const patch = Diff.structuredPatch(path, path, oldText, newText, undefined, undefined, { context: contextLines });
-		for (const hunk of patch.hunks) {
-			hunks.push({ ...hunk, oldStart: hunk.oldStart + window.oldLine, newStart: hunk.newStart + window.newLine });
-		}
-	}
-	const patch = Diff.formatPatch(
-		{ oldFileName: path, newFileName: path, oldHeader: undefined, newHeader: undefined, hunks },
-		Diff.FILE_HEADERS_ONLY,
-	);
-	return { diff: output.join("\n"), patch, firstChangedLine };
-}
-
-/** Matching ranges of the old and new contents around one or more replacements: offsets and 0-based first lines. */
-interface DiffWindow {
-	oldStart: number;
-	oldEnd: number;
-	oldLine: number;
-	newStart: number;
-	newEnd: number;
-	newLine: number;
-}
-
-/** Start of the line that contains `offset`. */
-function lineStartBefore(text: string, offset: number): number {
-	// lastIndexOf treats a negative position as 0 and would find a line feed at offset 0.
-	return offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
-}
-
-/** Whole-line windows with margin around the replacements, which are sorted and disjoint; overlapping windows merge. */
-function getDiffWindows(baseContent: string, replacements: TextReplacement[]): DiffWindow[] {
-	const windows: DiffWindow[] = [];
-	// Offset and line deltas of the replacements before the current one, and a line-counting cursor.
-	let offsetDelta = 0;
-	let lineDelta = 0;
-	let cursorOffset = 0;
-	let cursorLine = 0;
-	for (const replacement of replacements) {
-		const matchEnd = replacement.matchIndex + replacement.matchLength;
-		let start = lineStartBefore(baseContent, replacement.matchIndex);
-		for (let i = 0; i < DIFF_WINDOW_MARGIN_LINES && start > 0; i++) {
-			start = lineStartBefore(baseContent, start - 1);
-		}
-		let end = matchEnd;
-		for (let i = 0; i <= DIFF_WINDOW_MARGIN_LINES && end < baseContent.length; i++) {
-			const lineFeed = baseContent.indexOf("\n", i === 0 ? Math.max(matchEnd - 1, replacement.matchIndex) : end);
-			end = lineFeed === -1 ? baseContent.length : lineFeed + 1;
-		}
-		const replacementOffsetDelta = replacement.newText.length - replacement.matchLength;
-		const replacementLineDelta =
-			countLineFeeds(replacement.newText, 0, replacement.newText.length) -
-			countLineFeeds(baseContent, replacement.matchIndex, matchEnd);
-		const previous = windows.at(-1);
-		if (previous && start <= previous.oldEnd) {
-			previous.oldEnd = Math.max(previous.oldEnd, end);
-			previous.newEnd = previous.oldEnd + offsetDelta + replacementOffsetDelta;
-		} else {
-			cursorLine += countLineFeeds(baseContent, cursorOffset, start);
-			cursorOffset = start;
-			windows.push({
-				oldStart: start,
-				oldEnd: end,
-				oldLine: cursorLine,
-				newStart: start + offsetDelta,
-				newEnd: end + offsetDelta + replacementOffsetDelta,
-				newLine: cursorLine + lineDelta,
-			});
-		}
-		offsetDelta += replacementOffsetDelta;
-		lineDelta += replacementLineDelta;
-	}
-	return windows;
-}
-
 export interface EditDiffResult {
 	diff: string;
 	firstChangedLine: number | undefined;
@@ -750,6 +457,10 @@ export async function computeEditsDiff(
 	const absolutePath = resolveToCwd(path, cwd);
 
 	try {
+		// The preview reads what the edit would read, so it takes the same path guard: a model-supplied
+		// /dev/zero or named pipe must not hang or exhaust the TUI before the edit even runs.
+		assertSafeLocalFilePath(absolutePath, "write");
+
 		// Check if file exists and is readable
 		try {
 			await access(absolutePath, constants.R_OK);
@@ -758,8 +469,8 @@ export async function computeEditsDiff(
 			return { error: `Could not edit file: ${path}. ${errorMessage}.` };
 		}
 
-		// Read the file
-		const rawContent = await readFile(absolutePath, "utf-8");
+		// Read the file the way the edit does, so a UTF-16 file previews instead of failing to match
+		const { rawContent } = decodeEditableBuffer(await readFile(absolutePath), path);
 
 		// Strip BOM before matching (LLM won't include invisible BOM in oldText)
 		const { text: content } = splitBom(rawContent);
@@ -772,17 +483,4 @@ export async function computeEditsDiff(
 	} catch (err) {
 		return { error: err instanceof Error ? err.message : String(err) };
 	}
-}
-
-/**
- * Compute the diff for a single edit operation without applying it.
- * Kept as a convenience wrapper for single-edit callers.
- */
-export async function computeEditDiff(
-	path: string,
-	oldText: string,
-	newText: string,
-	cwd: string,
-): Promise<EditDiffResult | EditDiffError> {
-	return computeEditsDiff(path, [{ oldText, newText }], cwd);
 }

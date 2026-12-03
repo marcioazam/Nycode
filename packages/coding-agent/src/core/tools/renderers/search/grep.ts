@@ -9,10 +9,10 @@
 import { Text } from "@nycode/tui";
 import { keyHint } from "../../../../modes/interactive/components/widgets/keybinding-hints.ts";
 import type { Theme } from "../../../../modes/interactive/theme/theme.ts";
-import type { ToolDefinition, ToolRenderResultOptions } from "../../../extensions/types.ts";
+import type { ToolRenderers, ToolRenderResultOptions } from "../../../extensions/types.ts";
 import type { GrepToolDetails } from "../../search/grep.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../../truncate.ts";
-import { getTextOutput, invalidArgText, shortenPath, str } from "../format.ts";
+import { getTextOutput, invalidArgText, sanitizeInline, shortenPath, str } from "../format.ts";
 
 function formatGrepCall(
 	args: { pattern: string; path?: string; glob?: string; limit?: number } | undefined,
@@ -20,17 +20,17 @@ function formatGrepCall(
 ): string {
 	const pattern = str(args?.pattern);
 	const rawPath = str(args?.path);
-	const path = rawPath !== null ? shortenPath(rawPath || ".") : null;
+	const path = rawPath !== null ? sanitizeInline(shortenPath(rawPath || ".")) : null;
 	const glob = str(args?.glob);
 	const limit = args?.limit;
 	const invalidArg = invalidArgText(theme);
 	let text =
 		theme.fg("toolTitle", theme.bold("grep")) +
 		" " +
-		(pattern === null ? invalidArg : theme.fg("accent", `/${pattern || ""}/`)) +
+		(pattern === null ? invalidArg : theme.fg("accent", `/${sanitizeInline(pattern || "")}/`)) +
 		theme.fg("toolOutput", ` in ${path === null ? invalidArg : path}`);
-	if (glob) text += theme.fg("toolOutput", ` (${glob})`);
-	if (limit !== undefined) text += theme.fg("toolOutput", ` limit ${limit}`);
+	if (glob) text += theme.fg("toolOutput", ` (${sanitizeInline(glob)})`);
+	if (limit !== undefined) text += theme.fg("toolOutput", ` limit ${sanitizeInline(String(limit))}`);
 	return text;
 }
 function formatGrepResult(
@@ -68,15 +68,15 @@ function formatGrepResult(
 	return text;
 }
 
-export const grepRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "renderResult"> = {
+export const grepRenderers: ToolRenderers = {
 	renderCall(args, theme, context) {
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatGrepCall(args as any, theme));
+		text.setText(formatGrepCall(args, theme));
 		return text;
 	},
 	renderResult(result, options, theme, context) {
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatGrepResult(result as any, options, theme, context.showImages));
+		text.setText(formatGrepResult(result, options, theme, context.showImages));
 		return text;
 	},
 };

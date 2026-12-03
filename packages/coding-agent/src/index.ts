@@ -13,17 +13,16 @@ export {
 	getReadmePath,
 	VERSION,
 } from "./config.ts";
-export {
-	AgentSession,
-	type AgentSessionConfig,
-	type AgentSessionEvent,
-	type AgentSessionEventListener,
-	type ModelCycleResult,
-	type ParsedSkillBlock,
-	type PromptOptions,
-	parseSkillBlock,
-	type SessionStats,
-} from "./core/agent-session/agent-session.ts";
+export { AgentSession } from "./core/agent-session/agent-session.ts";
+export type {
+	AgentSessionConfig,
+	AgentSessionEvent,
+	AgentSessionEventListener,
+	ModelCycleResult,
+	PromptOptions,
+	SessionStats,
+} from "./core/agent-session/agent-session-types.ts";
+export { type ParsedSkillBlock, parseSkillBlock } from "./core/agent-session/prompting/skill-block.ts";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
@@ -393,7 +392,8 @@ export {
 	type SettingsManagerCreateOptions,
 	type TuiMode,
 } from "./core/settings/settings-manager.ts";
-export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/file-mutation/edit-diff.ts";
+export { generateDiffString, generateUnifiedPatch } from "./core/tools/file-mutation/diff/display-diff.ts";
+export type { EditDiffResult } from "./core/tools/file-mutation/edit-diff.ts";
 // Tools
 export {
 	type BashOperations,

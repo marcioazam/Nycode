@@ -15,6 +15,9 @@
 - `edit` no longer treats whitespace-only `oldText` as a match at the start of the file
 - `edit` fails instead of writing back a file that changed while it was read
 - A task that commits a checkpoint that is not an object (null, an array, a number) faults with a message naming it instead of looping through reservations
+- A generation no longer hangs forever when a model stream ends without a final event; the attempt ends as a retryable error
+- The summarization request no longer sends `maxTokens: 0` when `reserveTokens` is 0
+- Summarization no longer cuts tool results inside a surrogate pair
 
 ## [2.0.3] - 2026-11-26
 

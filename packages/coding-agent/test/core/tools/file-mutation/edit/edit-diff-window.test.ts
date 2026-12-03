@@ -5,10 +5,12 @@ import { pathToFileURL } from "url";
 import { describe, expect, it } from "vitest";
 import {
 	generateDiffString,
-	generateEditDiff,
 	generateUnifiedPatch,
+} from "../../../../../src/core/tools/file-mutation/diff/display-diff.ts";
+import {
+	generateEditDiff,
 	type TextReplacement,
-} from "../../../../../src/core/tools/file-mutation/edit-diff.ts";
+} from "../../../../../src/core/tools/file-mutation/diff/edit-diff-windows.ts";
 
 /** Small deterministic generator (mulberry32), using the high bits. */
 function createRandom(seed: number): (max: number) => number {
@@ -90,7 +92,7 @@ describe("generateEditDiff", () => {
 			resolve(__dirname, "../../../../../src/experimental/source-resolver.ts"),
 		).href;
 		const editDiffUrl = pathToFileURL(
-			resolve(__dirname, "../../../../../src/core/tools/file-mutation/edit-diff.ts"),
+			resolve(__dirname, "../../../../../src/core/tools/file-mutation/diff/edit-diff-windows.ts"),
 		).href;
 		const script = `
 			import { generateEditDiff } from ${JSON.stringify(editDiffUrl)};

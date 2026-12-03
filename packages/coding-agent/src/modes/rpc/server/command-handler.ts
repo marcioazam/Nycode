@@ -1,6 +1,7 @@
 // Executes the parsed commands of RPC mode against the live session.
-import type { AgentSession, PromptOptions } from "../../../core/agent-session/agent-session.ts";
+import type { AgentSession } from "../../../core/agent-session/agent-session.ts";
 import type { AgentSessionRuntime } from "../../../core/agent-session/agent-session-runtime.ts";
+import type { PromptOptions } from "../../../core/agent-session/agent-session-types.ts";
 import { MIN_FRAME_LIMIT_BYTES } from "../frame-limit.ts";
 import { collectSlashCommands, type RpcControlPlane } from "../rpc-control.ts";
 import type { RpcCommand, RpcPromptErrorEvent, RpcResponse, RpcSessionState } from "../rpc-types.ts";

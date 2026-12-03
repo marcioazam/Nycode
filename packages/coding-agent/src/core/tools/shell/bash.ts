@@ -114,6 +114,11 @@ export interface BashToolDetails {
 	fullOutputPath?: string;
 }
 
+/** Details without `undefined` values: the object is stored in the session and the optional keys stay absent. */
+function toBashDetails(truncation: TruncationResult | undefined, fullOutputPath: string | undefined): BashToolDetails {
+	return { ...(truncation ? { truncation } : {}), ...(fullOutputPath === undefined ? {} : { fullOutputPath }) };
+}
+
 /**
  * Pluggable operations for the bash tool.
  * Override these to delegate command execution to remote systems (for example SSH).
@@ -393,8 +398,14 @@ export function createShellToolDefinition(
 	config: ShellToolConfig,
 	options?: BashToolOptions,
 ): ToolDefinition<typeof bashSchema, BashToolDetails | undefined, BashRenderState> {
+	const shellPath = options?.shellPath;
+	const sandbox = options?.sandbox;
 	const ops =
-		options?.operations ?? createLocalBashOperations({ shellPath: options?.shellPath, sandbox: options?.sandbox });
+		options?.operations ??
+		createLocalBashOperations({
+			...(shellPath === undefined ? {} : { shellPath }),
+			...(sandbox === undefined ? {} : { sandbox }),
+		});
 	const commandPrefix = options?.commandPrefix;
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
@@ -407,7 +418,9 @@ export function createShellToolDefinition(
 		label: config.label,
 		description: `Execute a ${config.shellName} command in the current working directory. Returns stdout and stderr. Output is truncated to last ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.`,
 		promptSnippet: config.promptSnippet,
-		promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
+		...(exposeSessionEnvironment && config.promptGuidelines
+			? { promptGuidelines: [...config.promptGuidelines] }
+			: {}),
 		parameters: bashSchema,
 		outputSchema: bashOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
@@ -449,16 +462,13 @@ export function createShellToolDefinition(
 			const useShellTrapFallback =
 				eligibleForBg && (ctx === undefined || backgroundAllowed(ctx.hasUI)) && !adoptHook && shellKind === "bash";
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
-			const { command, timeout } =
-				shellKind === "bash" || shellKind === "powershell"
-					? applyBashTimeout(
-							requestedCommand,
-							requestedTimeout,
-							toolCallId,
-							useShellTrapFallback,
-							defaultTimeoutSeconds,
-						)
-					: { command: requestedCommand, timeout: requestedTimeout };
+			const { command, timeout } = applyBashTimeout(
+				requestedCommand,
+				requestedTimeout,
+				toolCallId,
+				useShellTrapFallback,
+				defaultTimeoutSeconds,
+			);
 			const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
 			const spawnContext = resolveSpawnContext(
 				resolvedCommand,
@@ -480,10 +490,10 @@ export function createShellToolDefinition(
 				const snapshot = output.snapshot({ persistIfTruncated: true });
 				onUpdate({
 					content: [{ type: "text", text: snapshot.content || "" }],
-					details: {
-						truncation: snapshot.truncation.truncated ? snapshot.truncation : undefined,
-						fullOutputPath: snapshot.fullOutputPath,
-					},
+					details: toBashDetails(
+						snapshot.truncation.truncated ? snapshot.truncation : undefined,
+						snapshot.fullOutputPath,
+					),
 				});
 			};
 
@@ -534,7 +544,7 @@ export function createShellToolDefinition(
 				let text = snapshot.content || emptyText;
 				let details: BashToolDetails | undefined;
 				if (truncation.truncated) {
-					details = { truncation, fullOutputPath: snapshot.fullOutputPath };
+					details = toBashDetails(truncation, snapshot.fullOutputPath);
 					const startLine = truncation.totalLines - truncation.outputLines + 1;
 					const endLine = truncation.totalLines;
 					if (truncation.lastLinePartial) {
@@ -559,8 +569,8 @@ export function createShellToolDefinition(
 				try {
 					const result = await ops.exec(spawnContext.command, spawnContext.cwd, {
 						onData: handleData,
-						signal,
-						timeout,
+						...(signal === undefined ? {} : { signal }),
+						...(timeout === undefined ? {} : { timeout }),
 						env: spawnContext.env,
 						...(adoptHook
 							? {
@@ -571,7 +581,7 @@ export function createShellToolDefinition(
 											command: requestedCommand,
 											cwd: spawnContext.cwd,
 											shell: shellKind,
-											initialOutput: initialSnapshot.content || undefined,
+											...(initialSnapshot.content ? { initialOutput: initialSnapshot.content } : {}),
 										});
 									},
 								}

@@ -30,7 +30,7 @@ export async function countingSetup(
 ) {
 	const scanned = { rows: 0 };
 	/** When set, the next range scan waits for it; bounds probes (one row, on the Session line) do not. */
-	const hold: { scan?: Promise<void> } = {};
+	const hold: { scan?: Promise<void> | undefined } = {};
 	const memory = new MemoryStorage();
 	const storage = new Proxy<Storage>(memory, {
 		get(target, key) {

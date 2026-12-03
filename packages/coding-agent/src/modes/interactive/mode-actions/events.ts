@@ -4,7 +4,7 @@
 
 import type { Message } from "@nycode/ai/compat";
 import { Spacer } from "@nycode/tui";
-import type { AgentSessionEvent } from "../../../core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../../core/agent-session/agent-session-types.ts";
 import { createCompactionSummaryMessage, createCustomMessage } from "../../../core/session/messages.ts";
 import type { SessionEntry } from "../../../core/session/session-manager.ts";
 import type { ToolStatus } from "../../../management-http/tools-manager.ts";

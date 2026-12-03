@@ -53,7 +53,7 @@ export function rankDocuments(query: string, documents: readonly SearchDocument[
 				(document.namespaceTerms.has(term) ? NAMESPACE_WEIGHT : 0) +
 				(count * (K1 + 1)) / (count + norm);
 			if (weight > 0) covered++;
-			score += idf.get(term)! * weight;
+			score += (idf.get(term) ?? 0) * weight;
 		}
 		if (score === 0) continue;
 		const local = document.localNameTerms;
@@ -104,7 +104,7 @@ function indexDocument(document: SearchDocument): IndexedDocument {
 	return {
 		name: document.name,
 		nameTerms: new Set(tokenize(document.name)),
-		localNameTerms: [...new Set(tokenize(segments[segments.length - 1]!))],
+		localNameTerms: [...new Set(tokenize(segments.at(-1) ?? ""))],
 		textCounts,
 		textLength: [...textCounts.values()].reduce((sum, count) => sum + count, 0),
 		namespaceTerms: new Set(tokenize(document.namespaceText ?? "")),

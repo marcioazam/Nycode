@@ -1,8 +1,7 @@
 import { constants } from "fs";
 import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "fs/promises";
 import { type Static, Type } from "typebox";
-import { TextDecoder } from "util";
-import { atomicWriteFile, captureFileIdentity } from "../../../fs/atomic-write.ts";
+import { type AtomicWriteOptions, atomicWriteFile, captureFileIdentity } from "../../../fs/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";
 import { splitBom } from "../../../text/bom.ts";
 import type { ExtensionContext, ToolDefinition } from "../../extensions/types.ts";
@@ -12,14 +11,10 @@ import type { FileReadState, ReadBeforeEditMode } from "../read/file-read-state.
 import { type FileStamp, readBeforeEditEnabled, recordWrite, staleReadReason } from "../read/file-read-state.ts";
 import { type EditRenderState, editRenderers } from "../renderers/edit.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "../tool-definition-wrapper.ts";
-import {
-	applyEditsToNormalizedContent,
-	applyReplacementsToOriginal,
-	type Edit,
-	generateEditDiff,
-	normalizeToLF,
-} from "./edit-diff.ts";
+import { generateEditDiff } from "./diff/edit-diff-windows.ts";
+import { applyEditsToNormalizedContent, applyReplacementsToOriginal, type Edit, normalizeToLF } from "./edit-diff.ts";
 import { stripLineNumberPrefixes } from "./edit-line-prefix.ts";
+import { decodeEditableBuffer } from "./encoding/editable-text.ts";
 import { withFileMutationQueue } from "./file-mutation-queue.ts";
 
 const replaceEditSchema = Type.Object(
@@ -259,34 +254,6 @@ function validateEditInput(input: EditToolInput): { path: string; edits: Edit[] 
 	return { path: input.path, edits: input.edits };
 }
 
-type DecodedEditableFile = { encoding: "utf8" | "utf16le"; rawContent: string };
-
-function decodeEditableBuffer(buffer: Buffer, path: string): DecodedEditableFile {
-	if (buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xfe && buffer[2] === 0x00 && buffer[3] === 0x00) {
-		throw new Error(`Cannot edit binary file ${path} (UTF-32 LE encoding).`);
-	}
-	if (buffer.length >= 4 && buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0xfe && buffer[3] === 0xff) {
-		throw new Error(`Cannot edit binary file ${path} (UTF-32 BE encoding).`);
-	}
-	if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
-		return { encoding: "utf16le", rawContent: buffer.subarray(2).toString("utf16le") };
-	}
-	if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
-		throw new Error("File uses UTF-16 BE encoding; convert to UTF-8 before editing.");
-	}
-	if (buffer.includes(0x00)) {
-		throw new Error(`Cannot edit binary file ${path} (contains null bytes).`);
-	}
-	try {
-		return {
-			encoding: "utf8",
-			rawContent: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer),
-		};
-	} catch {
-		throw new Error(`Cannot edit non-UTF-8 file: ${path}`);
-	}
-}
-
 export function createEditToolDefinition(
 	cwd: string,
 	options?: EditToolOptions,
@@ -361,9 +328,10 @@ export function createEditToolDefinition(
 
 				// Snapshot the on-disk identity before reading: the commit fails if another process changed the file since.
 				const identity = ops === defaultEditOperations ? await captureFileIdentity(absolutePath) : undefined;
-				const commit = {
-					expectedIdentity: identity,
-					beforeRename: options?.beforeCommit ? () => options.beforeCommit?.(absolutePath) : undefined,
+				const beforeCommit = options?.beforeCommit;
+				const commit: AtomicWriteOptions = {
+					...(identity === undefined ? {} : { expectedIdentity: identity }),
+					...(beforeCommit === undefined ? {} : { beforeRename: () => beforeCommit(absolutePath) }),
 				};
 
 				// Read the file.

@@ -16,7 +16,7 @@ import { allEntries, chatSetup, openChat } from "../../../support/chat-support.t
 import { addHooks, addTool } from "../../../support/harness-support.ts";
 import { context } from "../../../support/session-support.ts";
 import { aborted, deferred } from "../../../support/task-support.ts";
-import { withUndefinedKey } from "../undefined-key.ts";
+import { withUndefinedKey } from "../../../support/undefined-key.ts";
 import { calls, DONE, results, resultText, run, tool } from "./tools-test-support.ts";
 
 describe("tool progress and lifetime", () => {

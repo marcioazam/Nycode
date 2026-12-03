@@ -11,8 +11,8 @@ import { keyHint } from "../../../modes/interactive/components/widgets/keybindin
 import { CodeHighlighter, highlightCode } from "../../../modes/interactive/theme/highlight/code-highlight.ts";
 import { getLanguageFromPath } from "../../../modes/interactive/theme/highlight/language-from-path.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
-import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import { normalizeDisplayText, renderToolPath, replaceTabs, str } from "./format.ts";
+import type { ToolRenderers, ToolRenderResultOptions } from "../../extensions/types.ts";
+import { normalizeDisplayText, renderToolPath, replaceTabs, sanitizeMultiline, str } from "./format.ts";
 
 type WriteHighlightCache = {
 	rawPath: string | null;
@@ -23,7 +23,7 @@ type WriteHighlightCache = {
 };
 class WriteCallRenderComponent extends Text {
 	// Line by line highlighting of a call whose content is still streaming.
-	cache?: WriteHighlightCache;
+	cache?: WriteHighlightCache | undefined;
 	// A streamed call highlights its first lines on every delta, which stop changing once the file is longer, and a
 	// complete call highlights the whole file on every update and expand toggle. Either way the row reuses the last
 	// highlighting; it also holds the only copy of a complete call's displayed source.
@@ -84,13 +84,14 @@ function updateWriteHighlightCacheIncremental(
 		cache.highlightedLines.push("");
 	}
 
-	const segments = deltaNormalized.split("\n");
+	const [firstSegment = "", ...nextSegments] = deltaNormalized.split("\n");
 	const lastIndex = cache.normalizedLines.length - 1;
-	cache.normalizedLines[lastIndex] += segments[0];
-	cache.highlightedLines[lastIndex] = highlightSingleLine(cache.normalizedLines[lastIndex], cache.lang);
-	for (let i = 1; i < segments.length; i++) {
-		cache.normalizedLines.push(segments[i]);
-		cache.highlightedLines.push(highlightSingleLine(segments[i], cache.lang));
+	const lastLine = (cache.normalizedLines[lastIndex] ?? "") + firstSegment;
+	cache.normalizedLines[lastIndex] = lastLine;
+	cache.highlightedLines[lastIndex] = highlightSingleLine(lastLine, cache.lang);
+	for (const segment of nextSegments) {
+		cache.normalizedLines.push(segment);
+		cache.highlightedLines.push(highlightSingleLine(segment, cache.lang));
 	}
 	refreshWriteHighlightPrefix(cache, highlighter);
 	return cache;
@@ -149,10 +150,10 @@ function formatWriteResult(
 	if (!output) {
 		return undefined;
 	}
-	return `\n${theme.fg("error", output)}`;
+	return `\n${theme.fg("error", sanitizeMultiline(output))}`;
 }
 
-export const writeRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "renderResult"> = {
+export const writeRenderers: ToolRenderers = {
 	renderCall(args, theme, context) {
 		const renderArgs = args as { path?: string; file_path?: string; content?: string } | undefined;
 		const rawPath = str(renderArgs?.file_path ?? renderArgs?.path);

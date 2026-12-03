@@ -1,6 +1,6 @@
 import type { ProgramStatus, Terminal } from "@nycode/tui";
 import { APP_NAME } from "../../config.ts";
-import type { AgentSessionEvent } from "../../core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../core/agent-session/agent-session-types.ts";
 
 export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
 

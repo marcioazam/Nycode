@@ -247,7 +247,7 @@ function selectLinesFromText(
 	const allLines = text.split("\n");
 	const endLine = limit === undefined ? undefined : Math.min(startLine + limit, allLines.length);
 	const truncation = truncateHead(allLines.slice(startLine, endLine).join("\n"), truncationOptions);
-	const firstLineBytes = truncation.firstLineExceedsLimit ? Buffer.byteLength(allLines[startLine], "utf-8") : 0;
+	const firstLineBytes = truncation.firstLineExceedsLimit ? Buffer.byteLength(allLines[startLine] ?? "", "utf-8") : 0;
 	return { totalFileLines: allLines.length, truncation, firstLineBytes };
 }
 
@@ -339,21 +339,22 @@ async function selectLinesFromStream(
 		if (selectionStart !== -1) selectedBytes += Buffer.byteLength(text.slice(selectionStart), "utf-8");
 	};
 
-	let sniffedFirst = !sniffFirstChunk;
+	let pendingSniff = sniffFirstChunk;
 	for await (const chunk of chunks) {
 		// Leaving the loop closes the stream.
 		if (signal?.aborted) throw new Error("Operation aborted");
-		if (!sniffedFirst && chunk.length > 0) {
-			sniffedFirst = true;
+		if (pendingSniff && chunk.length > 0) {
+			const { path } = pendingSniff;
+			pendingSniff = undefined;
 			if (chunk.length >= 4 || chunk.includes(0)) {
 				const kind = sniffBufferKind(chunk.subarray(0, 8192));
 				if (kind.kind === "binary") {
 					throw new Error(
-						`Cannot read binary file "${sniffFirstChunk!.path}" (${kind.reason}). Use a dedicated tool or bash to inspect it.`,
+						`Cannot read binary file "${path}" (${kind.reason}). Use a dedicated tool or bash to inspect it.`,
 					);
 				}
 				if (kind.kind === "pdf") {
-					throw new Error(`Cannot read PDF file "${sniffFirstChunk!.path}" through streaming operations.`);
+					throw new Error(`Cannot read PDF file "${path}" through streaming operations.`);
 				}
 			}
 		}
@@ -418,8 +419,8 @@ export function createReadToolDefinition(
 						// db.sqlite:table, data.json?q=.path, pkg.zip:member (audit finding 23, opt-in).
 						const structured = structuredReadEnabled()
 							? await readStructured(path, (file) => resolveReadPathAsync(file, ctx?.cwd || cwd), {
-									offset,
-									limit,
+									...(offset === undefined ? {} : { offset }),
+									...(limit === undefined ? {} : { limit }),
 								})
 							: undefined;
 						if (structured !== undefined) {
@@ -497,6 +498,8 @@ export function createReadToolDefinition(
 							return;
 						}
 
+						const resizeOptions = ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions;
+						const resizeOption = resizeOptions === undefined ? {} : { resizeOptions };
 						let content: (TextContent | ImageContent)[];
 						let details: ReadToolDetails | undefined;
 						let structuredContent: ReadToolOutput;
@@ -506,7 +509,7 @@ export function createReadToolDefinition(
 							const buffer = await ops.readFile(absolutePath);
 							const processed = await processImage(buffer, detectedImageMime, {
 								autoResizeImages,
-								resizeOptions: ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions,
+								...resizeOption,
 							});
 							if (!processed.ok) {
 								const textNote = `Read image file [${detectedImageMime}]\n${processed.message}`;
@@ -525,10 +528,10 @@ export function createReadToolDefinition(
 							structuredContent = toReadOutput(content);
 						} else if (detectedPdf) {
 							const pdfResult = await readPdfFile(absolutePath, path, {
-								pages,
-								signal,
+								...(pages === undefined ? {} : { pages }),
+								...(signal === undefined ? {} : { signal }),
 								autoResizeImages,
-								resizeOptions: ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions,
+								...resizeOption,
 								modelSupportsImages: ctx?.model ? ctx.model.input.includes("image") : true,
 							});
 							content = pdfResult.content;
@@ -554,7 +557,10 @@ export function createReadToolDefinition(
 							let decodedEncoding = detectedTextEncoding;
 
 							if (isFifo) {
-								const buffer = await readFileWithFifoGuard(absolutePath, { signal, fifoTimeoutMs });
+								const buffer = await readFileWithFifoGuard(absolutePath, {
+									...(signal === undefined ? {} : { signal }),
+									...(fifoTimeoutMs === undefined ? {} : { fifoTimeoutMs }),
+								});
 								const fifoKind = sniffBufferKind(buffer.subarray(0, 8192));
 								if (fifoKind.kind === "binary") {
 									throw new Error(
@@ -570,7 +576,7 @@ export function createReadToolDefinition(
 								isStreamableRange(offset, limit)
 							) {
 								selected = await selectLinesFromStream(
-									ops.createReadStream(absolutePath, { signal }),
+									ops.createReadStream(absolutePath, signal === undefined ? {} : { signal }),
 									startLine,
 									limit,
 									signal,
@@ -679,7 +685,7 @@ export function createReadToolDefinition(
 						}
 						signal?.removeEventListener("abort", onAbort);
 						resolve({ content, details, structuredContent });
-					} catch (error: any) {
+					} catch (error: unknown) {
 						signal?.removeEventListener("abort", onAbort);
 						if (!aborted) reject(error);
 					}

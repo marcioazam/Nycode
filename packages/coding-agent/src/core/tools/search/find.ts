@@ -62,7 +62,7 @@ const MAX_STAT_CANDIDATES = 5000;
 const STAT_BATCH_SIZE = 32;
 
 async function sortCandidatesByMtime(searchPath: string, candidates: string[]): Promise<string[]> {
-	const entries: Array<{ rel: string; mtimeMs: number }> = new Array(candidates.length);
+	const entries: Array<{ rel: string; mtimeMs: number }> = [];
 	for (let i = 0; i < candidates.length; i += STAT_BATCH_SIZE) {
 		const slice = candidates.slice(i, i + STAT_BATCH_SIZE);
 		const stats = await Promise.all(
@@ -76,7 +76,7 @@ async function sortCandidatesByMtime(searchPath: string, candidates: string[]): 
 				}
 			}),
 		);
-		for (let j = 0; j < stats.length; j++) entries[i + j] = stats[j];
+		entries.push(...stats);
 	}
 	entries.sort((a, b) => b.mtimeMs - a.mtimeMs || a.rel.localeCompare(b.rel));
 	return entries.map((e) => e.rel);

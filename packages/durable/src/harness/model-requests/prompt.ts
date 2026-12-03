@@ -106,7 +106,7 @@ function planTools(offered: readonly Tool[], desired: readonly Tool[]): ToolChan
 	const keptNames = new Set(kept.map((tool) => tool.name));
 	const added = desired.filter((tool) => !keptNames.has(tool.name));
 	const replayed = [...kept, ...added];
-	if (replayed.some((tool, index) => tool.name !== desired[index]!.name)) {
+	if (replayed.some((tool, index) => tool.name !== desired[index]?.name)) {
 		return {
 			toolsRemoved: offered.map((tool) => ({ name: tool.name })),
 			toolsAdded: desired.map(toToolDeclaration),

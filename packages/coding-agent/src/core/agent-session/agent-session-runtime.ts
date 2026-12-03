@@ -219,6 +219,21 @@ export class AgentSessionRuntime {
 		this.session.dispose();
 	}
 
+	/**
+	 * Creates the runtime of a replacement. The session manager was prepared for it (an opened target holds its
+	 * write lock) and the previous session is already torn down, so a failed factory must release it here.
+	 */
+	private async createReplacement(
+		options: Parameters<CreateAgentSessionRuntimeFactory>[0],
+	): Promise<CreateAgentSessionRuntimeResult> {
+		try {
+			return await this.createRuntime(options);
+		} catch (error) {
+			options.sessionManager.dispose();
+			throw error;
+		}
+	}
+
 	private apply(result: CreateAgentSessionRuntimeResult): void {
 		this._session = result.session;
 		this._services = result.services;
@@ -270,7 +285,7 @@ export class AgentSessionRuntime {
 		}
 		await this.teardownCurrent("resume", sessionManager.getSessionFile());
 		this.apply(
-			await this.createRuntime({
+			await this.createReplacement({
 				cwd: sessionManager.getCwd(),
 				agentDir: this.services.agentDir,
 				sessionManager,
@@ -311,7 +326,7 @@ export class AgentSessionRuntime {
 
 		await this.teardownCurrent("new", sessionManager.getSessionFile());
 		this.apply(
-			await this.createRuntime({
+			await this.createReplacement({
 				cwd: this.cwd,
 				agentDir: this.services.agentDir,
 				sessionManager,
@@ -372,7 +387,7 @@ export class AgentSessionRuntime {
 				sessionManager.newSession({ parentSession: currentSessionFile });
 				await this.teardownCurrent("fork", sessionManager.getSessionFile());
 				this.apply(
-					await this.createRuntime({
+					await this.createReplacement({
 						cwd: this.cwd,
 						agentDir: this.services.agentDir,
 						sessionManager,
@@ -393,7 +408,7 @@ export class AgentSessionRuntime {
 			}
 			await this.teardownCurrent("fork", sessionManager.getSessionFile());
 			this.apply(
-				await this.createRuntime({
+				await this.createReplacement({
 					cwd: sessionManager.getCwd(),
 					agentDir: this.services.agentDir,
 					sessionManager,
@@ -412,7 +427,7 @@ export class AgentSessionRuntime {
 			sessionManager.createBranchedSession(targetLeafId);
 		}
 		this.apply(
-			await this.createRuntime({
+			await this.createReplacement({
 				cwd: this.cwd,
 				agentDir: this.services.agentDir,
 				sessionManager,
@@ -476,7 +491,7 @@ export class AgentSessionRuntime {
 		}
 		await this.teardownCurrent("resume", sessionManager.getSessionFile());
 		this.apply(
-			await this.createRuntime({
+			await this.createReplacement({
 				cwd: sessionManager.getCwd(),
 				agentDir: this.services.agentDir,
 				sessionManager,

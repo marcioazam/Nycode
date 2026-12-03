@@ -76,12 +76,12 @@ export {
 	CompactionTask,
 	type SummaryRequest,
 } from "./harness/model-requests/compaction.ts";
-export {
-	type GenerationCheckpoint,
-	type GenerationInput,
-	type GenerationResult,
-	GenerationTask,
-} from "./harness/model-requests/generation.ts";
+export type {
+	GenerationCheckpoint,
+	GenerationInput,
+	GenerationResult,
+} from "./harness/model-requests/generation/types.ts";
+export { GenerationTask } from "./harness/model-requests/generation.ts";
 export type { BlockedReason } from "./harness/scheduling/model/types.ts";
 export type { TaskGraph, TaskGraphNode, TaskGraphState, TaskGraphWatch } from "./harness/scheduling/task-graph.ts";
 export { DURABLE_TELEMETRY_SCHEMA } from "./harness/telemetry.ts";

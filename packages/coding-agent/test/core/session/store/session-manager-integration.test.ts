@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getModel } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AgentSessionEvent } from "../../../../src/core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../../../src/core/agent-session/agent-session-types.ts";
 import { createAgentSession } from "../../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";

@@ -34,7 +34,7 @@ describe("decideTimeout", () => {
 
 /** Records the timeout and command the tool hands to the operations; optionally throws a timeout like the shell does. */
 function fakeTool(opts: { backgroundOnTimeout?: boolean; throwTimeout?: number } = {}) {
-	const seen: { command?: string; timeout?: number } = {};
+	const seen: { command?: string; timeout?: number | undefined } = {};
 	const operations: BashOperations = {
 		exec: async (command, _cwd, { timeout }) => {
 			seen.command = command;
@@ -43,7 +43,10 @@ function fakeTool(opts: { backgroundOnTimeout?: boolean; throwTimeout?: number }
 			return { exitCode: 0 };
 		},
 	};
-	const tool = createBashTool(tmpdir(), { operations, backgroundOnTimeout: opts.backgroundOnTimeout });
+	const tool = createBashTool(tmpdir(), {
+		...(opts.backgroundOnTimeout === undefined ? {} : { backgroundOnTimeout: opts.backgroundOnTimeout }),
+		operations,
+	});
 	return { tool, seen };
 }
 
@@ -148,9 +151,9 @@ describe("background mode", () => {
 				expect(w, r.stdout).not.toBeNull();
 				if (!w) return;
 				const t1 = Date.now();
-				expect(sh(shell, w[1]).status).toBe(0);
+				expect(sh(shell, w[1] ?? "").status).toBe(0);
 				expect(Date.now() - t1).toBeLessThan(4000);
-				expect(readFileSync(m[2], "utf8")).toMatch(/start\ndone\n/);
+				expect(readFileSync(m[2] ?? "", "utf8")).toMatch(/start\ndone\n/);
 			} finally {
 				try {
 					process.kill(pid);

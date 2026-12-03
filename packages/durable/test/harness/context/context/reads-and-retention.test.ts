@@ -34,7 +34,7 @@ describe("conversation context", () => {
 						}, taskContext);
 					const read = async (at?: EntryId): Promise<{ view: ContextView; rows: number }> => {
 						const before = scanned.rows;
-						const view = await runtime.context(root.id, taskContext, { at });
+						const view = await runtime.context(root.id, taskContext, at === undefined ? {} : { at });
 						return { view, rows: scanned.rows - before };
 					};
 					const initial = await read();

@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllEnvs());
 /** Run the edit tool against `content` in memory; `missHint` undefined leaves the default (env) in charge. */
 async function edit(content: string, oldText: string, newText: string, hint?: boolean): Promise<string> {
 	const tool = createEditTool(process.cwd(), {
-		missHint: hint,
+		...(hint === undefined ? {} : { missHint: hint }),
 		operations: {
 			access: async () => {},
 			readFile: async () => Buffer.from(content),

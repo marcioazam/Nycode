@@ -3,12 +3,10 @@
 // (none on a trusted link), relayed ones waiting for their upstream link's window; the window: at most K
 // unacknowledged `bound` and `state` messages of this host's own, with what waits meanwhile (a call's answer sends the
 // waiting state first, past the window), and the sender of every message in flight, so each `ack` reaches the host
-// that sent its message; and events (decision "Events: fire-and-forget members"), with a window of their own: at most `eventWindow`
-// of this host's `event` messages unacknowledged (a full window drops a flush's events) and a FIFO of tickets naming
-// each message's sender. A served call's method runs under the call's carrier (slice 9).
+// that sent its message; and events, with a window of their own (`EventWindow`). A served call's method runs under the
+// call's carrier (`runServed`).
 
-import type { TelemetryContext } from "@nycode/telemetry";
-import { type Context, withAbortSignal } from "../../context/index.ts";
+import type { Context } from "../../context/index.ts";
 import { ChordError, type FailureCause, isChordError, type Principal } from "../../data/index.ts";
 import { asChordError } from "../../data/internal.ts";
 import {
@@ -24,43 +22,38 @@ import {
 	type ConsumerMessage,
 	DeflatedPart,
 	errorFromWire,
-	jsonPart,
 	type Message,
 	type OriginMessage,
 	oversized,
 	type ProviderMessage,
 	parsePayload,
-	payloadPart,
 	type StateEntry,
-	type WireEvent,
 	wireError,
 } from "../../link/internal.ts";
 import { parentOf } from "../../telemetry.ts";
 import type { HostLink } from "../host-link.ts";
+import { EventWindow } from "./events.ts";
 import { Hold } from "./hold.ts";
 import { endAll, RelayedCall, type RelayedHold } from "./relay.ts";
+import { type Reply, runServed, type ServedCall } from "./served-call.ts";
+
+/** A call being handled: served here, or relayed (waiting for or forwarded to its upstream link, its reply forwarded). */
+type RunningCall = ServedCall | RelayedCall;
 
 /**
- * A call being handled: on a hold served here, with whether its result carries byte segments and the abort of its
- * handler's context; or relayed, waiting for or forwarded to its upstream link, its reply forwarded from there.
- */
-type RunningCall =
-	| { readonly kind: "served"; readonly hold: Hold; readonly bytes: boolean; readonly abort: AbortController }
-	| RelayedCall;
-
-/**
- * Who sent a `bound` or `state` message in flight: this host, the upstream link a relay forwarded a `state` from, or
- * for a relayed `bound` that link and the holds it bound (their queued calls go before its `ack` does: `#ack`).
+ * Who sent a `bound` or `state` message in flight: this host, the upstream link a relay forwarded it from, or for a
+ * relayed `bound` that link and the holds it bound (their queued calls go before its `ack` does: `#ack`). `owed` counts
+ * the messages of that link left without entries behind it, whose `ack`s follow its own (`forward`).
  */
 type Sender =
 	| { readonly kind: "local" }
-	| { readonly kind: "state"; readonly from: HostLink }
-	| { readonly kind: "bound"; readonly from: HostLink; readonly holds: readonly number[] };
+	| { readonly kind: "state"; readonly from: HostLink; owed: number }
+	| { readonly kind: "bound"; readonly from: HostLink; readonly holds: readonly number[]; owed: number };
 
-/** Who sent an `event` message in flight (its ticket): this host, or the upstream link a relay forwarded it from. */
-type EventTicket = { readonly kind: "local" } | { readonly kind: "relayed"; readonly from: HostLink };
+/** A sender that is an upstream link. */
+type Relayed = Exclude<Sender, { readonly kind: "local" }>;
 
-/** This host's own message in flight, a sender and a ticket alike: shared. */
+/** This host's own message in flight: shared. */
 const LOCAL = { kind: "local" } as const;
 
 /** A relaying origin: its number on upstream links, and the open upstream links it relayed holds to. */
@@ -113,12 +106,7 @@ export class ProviderSide implements EventSender {
 	#relay: Relay | undefined;
 	/** When state began waiting for a slot (`performance.now()`), while some waits: `chord.backpressure.wait`. */
 	#waitingSince: number | undefined;
-	/** The event flush's entries for this origin's holds served here, until it sends them (`sendEvents`). */
-	#events: WireEvent[] = [];
-	/** The sender of each `event` message of this origin in flight, in order: an event `ack` consumes the first ones. */
-	readonly #tickets: EventTicket[] = [];
-	/** This host's own `event` messages in flight: at most the host's `eventWindow`. */
-	#eventsInFlight = 0;
+	readonly #events = new EventWindow(this);
 
 	constructor(link: HostLink, origin: number, limit: number | undefined) {
 		this.link = link;
@@ -177,7 +165,7 @@ export class ProviderSide implements EventSender {
 		}
 		// A batch or an event flush running later finds nothing of this side.
 		this.#touched = [];
-		this.#events = [];
+		this.#events.clear();
 		const relay = this.#relay;
 		if (relay === undefined) return;
 		this.link.host.relays.delete(relay.origin);
@@ -228,8 +216,9 @@ export class ProviderSide implements EventSender {
 	 * before its `loading` (`unavailable`: they carry the old variant's method indexes; its forwarded ones are kept),
 	 * `failed` or `gone` (with that cause) is forwarded. A link answers only for what was relayed over it: an entry, a
 	 * notice or a reply naming a hold (or a call) this origin did not relay over `from` is dropped (Q1); a `bound` or
-	 * `state` left without entries is acknowledged to `from` at once. Parts travel unchecked and unparsed: the end that
-	 * parses a part checks it against its own link's limits.
+	 * `state` left without entries is acknowledged to `from` at once, or after the last earlier message of `from` still
+	 * unacknowledged downstream (acks answer in order: an earlier `bound`'s fence must not be dropped early). Parts travel
+	 * unchecked and unparsed: the end that parses a part checks it against its own link's limits.
 	 */
 	forward(message: ConsumerMessage, from: HostLink): void {
 		const relay = this.#relay;
@@ -240,13 +229,17 @@ export class ProviderSide implements EventSender {
 			case "state": {
 				const holds = this.#relayedOver<BoundEntry | StateEntry>(forwarded.holds, from);
 				if (holds.length === 0) {
-					from.send({ kind: "ack", origin: relay.origin });
+					const earlier = this.#sent.findLast(
+						(sent): sent is Relayed => sent.kind !== "local" && sent.from === from,
+					);
+					if (earlier === undefined) from.send({ kind: "ack", origin: relay.origin });
+					else earlier.owed++;
 					return;
 				}
 				const sender: Sender =
 					forwarded.kind === "bound"
-						? { kind: "bound", from, holds: holds.map(({ hold }) => hold) }
-						: { kind: "state", from };
+						? { kind: "bound", from, holds: holds.map(({ hold }) => hold), owed: 0 }
+						: { kind: "state", from, owed: 0 };
 				this.#sent.push(sender);
 				// The entries of the message's own kind.
 				this.send(holds === forwarded.holds ? forwarded : ({ ...forwarded, holds } as typeof forwarded));
@@ -262,7 +255,7 @@ export class ProviderSide implements EventSender {
 				// Forwarded at once, never dropped for congestion and never acknowledged here, also with no entry left: the
 				// downstream's acks, in order, return each ticket to its sender.
 				const events = this.#relayedOver(forwarded.events, from);
-				this.#tickets.push({ kind: "relayed", from });
+				this.#events.relayed(from);
 				// The entries of the message's own kind.
 				this.send(events === forwarded.events ? forwarded : ({ ...forwarded, events } as typeof forwarded));
 				return;
@@ -372,7 +365,7 @@ export class ProviderSide implements EventSender {
 	 * call's answer follows its state"): when the call settles at the consumer, every change this host committed before
 	 * answering is applied there.
 	 */
-	reply(id: number, reply: Extract<OriginMessage, { readonly kind: "result" | "error" }>): void {
+	reply(id: number, reply: Reply): void {
 		const call = this.#calls.get(id);
 		if (call === undefined) return;
 		this.#calls.delete(id);
@@ -390,42 +383,19 @@ export class ProviderSide implements EventSender {
 	 * work.
 	 */
 	#settle(): void {
-		if (this.#entries.size === 0 && this.#calls.size === 0 && this.#sent.length === 0 && this.#tickets.length === 0) {
+		if (this.#entries.size === 0 && this.#calls.size === 0 && this.#sent.length === 0 && this.#events.drained) {
 			this.link.drop(this);
 		}
 	}
 
-	/**
-	 * An event flush's entry for served hold `hold`'s event member `member` (an index into its bound variant's). While
-	 * this host's event window is full for this origin it is dropped as visited (counted), before anything is encoded:
-	 * nothing waits for a slow consumer, and no value is encoded only to be dropped (the window cannot change during a
-	 * flush: acks arrive in other turns, and this side sends one message per flush). Otherwise it is queued for this
-	 * flush's message of this origin, its value encoded once for every hold and link of the host (`part`).
-	 */
+	/** An event flush's entry for served hold `hold`'s event member `member`: dropped while the event window is full. */
 	queueEvent(hold: number, member: number, entry: EventEntry, flush: EventFlush): void {
-		const { metrics, eventWindow } = this.link.host;
-		if (this.#eventsInFlight >= eventWindow) {
-			metrics.counter("chord.events.dropped").add(1, { reason: "window" });
-			return;
-		}
-		if (this.#events.length === 0) flush.sending(this);
-		if (entry.part === undefined) {
-			entry.part = this.link.part(jsonPart(entry.value), this.link.context);
-			metrics.counter("chord.events.encodes").add(1);
-		}
-		this.#events.push({ hold, member, at: entry.at, value: entry.part });
+		this.#events.queue(hold, member, entry, flush);
 	}
 
-	/** The event flush visited every entry: this origin's admitted entries go as one `event` message, taking a slot. */
+	/** The event flush visited every entry: this origin's admitted entries go as one `event` message. */
 	sendEvents(): void {
-		const events = this.#events;
-		this.#events = [];
-		// The side closed during the flush.
-		if (events.length === 0) return;
-		this.#eventsInFlight++;
-		this.#tickets.push(LOCAL);
-		this.link.host.metrics.counter("chord.events.sent").add(events.length);
-		this.send({ kind: "event", events });
+		this.#events.send();
 	}
 
 	/** A hold's object is live: its `bound` goes now when a slot is free, else with the next free slot's bindings. */
@@ -601,7 +571,7 @@ export class ProviderSide implements EventSender {
 			return;
 		}
 		const args = json === undefined ? null : parsePayload(json, segments);
-		const call = { kind: "served", hold, bytes: method.resultBytes, abort: new AbortController() } as const;
+		const call: ServedCall = { kind: "served", hold, bytes: method.resultBytes, abort: new AbortController() };
 		this.#calls.set(message.call, call);
 		// The caller's span over the link: its carrier with this host's adapter (absent or unknown: the adapter's root).
 		const parent = parentOf(message.trace, this.link.host.telemetry);
@@ -611,51 +581,21 @@ export class ProviderSide implements EventSender {
 			const { oldWork } = this.link.host;
 			oldWork.open();
 			const close = (): void => oldWork.close();
-			this.#run(message.call, call, method.name, args, parent, asRemoteOldWork(this.link.context)).then(
+			runServed(this, message.call, call, method.name, args, parent, asRemoteOldWork(this.link.context)).then(
 				close,
 				close,
 			);
 			return;
 		}
-		this.#run(message.call, call, method.name, args, parent, this.link.context);
+		runServed(this, message.call, call, method.name, args, parent, this.link.context);
 	}
 
 	/**
-	 * Runs a call under `scope` (the link's context, marked when it is another host's old work) and sends its result
-	 * (absent when `null`) or error, unless it was aborted, released or gone meanwhile. A result that cannot be encoded
-	 * is sent as its error. Returns the handler's settling.
+	 * Ends served call `id` with `reply` unless `call` left the table meanwhile (aborted, released or gone): the id may
+	 * name another call by now, which a late result must neither answer nor remove.
 	 */
-	#run(
-		id: number,
-		call: Extract<RunningCall, { readonly kind: "served" }>,
-		method: string,
-		args: unknown,
-		parent: TelemetryContext,
-		scope: Context,
-	): Promise<unknown> {
-		const context = withAbortSignal(call.abort.signal, scope);
-		let running: Promise<unknown>;
-		try {
-			running = call.hold.call(method, args, parent, context);
-		} catch (error) {
-			running = Promise.reject(error);
-		}
-		running.then(
-			(result) => {
-				let reply: Extract<OriginMessage, { readonly kind: "result" | "error" }>;
-				try {
-					reply =
-						result === null || result === undefined
-							? { kind: "result", call: id }
-							: this.#result(id, result, call.bytes, this.link.context);
-				} catch (error) {
-					reply = { kind: "error", call: id, error: wireError(error) };
-				}
-				this.reply(id, reply);
-			},
-			(error: unknown) => this.reply(id, { kind: "error", call: id, error: wireError(error) }),
-		);
-		return running;
+	answer(id: number, call: ServedCall, reply: Reply): void {
+		if (this.#calls.get(id) === call) this.reply(id, reply);
 	}
 
 	/** Answers call `id` with `error` before it was admitted: it took no slot. */
@@ -706,29 +646,19 @@ export class ProviderSide implements EventSender {
 			case "state":
 				break;
 		}
-		// A relayed message implies the relay's number.
-		sender.from.send({ kind: "ack", origin: this.#relay!.origin });
+		// A relayed message implies the relay's number; the ones left empty behind it follow its ack.
+		for (let acks = 0; acks <= sender.owed; acks++) sender.from.send({ kind: "ack", origin: this.#relay!.origin });
 	}
 
 	/**
-	 * An event `ack`: its consumer consumed `count` more `event` messages of this origin, the first tickets: this host's
-	 * own free slots of its event window, a relayed one is returned to its upstream link (summed per link into one ack;
-	 * a link closed meanwhile takes nothing). Separate from the state window and its fence.
+	 * An event `ack`: its consumer consumed `count` more `event` messages of this origin; a relayed ticket returns to its
+	 * upstream link (summed per link into one ack; a link closed meanwhile takes nothing). Separate from the state window.
 	 */
 	#eventAck(count: number): void {
-		let returned: Map<HostLink, number> | undefined;
-		for (let consumed = 0; consumed < count; consumed++) {
-			const ticket = this.#tickets.shift();
-			if (ticket === undefined) break;
-			if (ticket.kind === "local") {
-				this.#eventsInFlight--;
-				continue;
-			}
-			returned ??= new Map();
-			returned.set(ticket.from, (returned.get(ticket.from) ?? 0) + 1);
-		}
 		// A relayed ticket implies the relay's number.
-		for (const [link, events] of returned ?? []) link.send({ kind: "ack", origin: this.#relay!.origin, events });
+		for (const [link, events] of this.#events.ack(count) ?? []) {
+			link.send({ kind: "ack", origin: this.#relay!.origin, events });
+		}
 	}
 
 	/**
@@ -814,21 +744,6 @@ export class ProviderSide implements EventSender {
 		this.#waited();
 		this.#bindingTurn = this.#binding.size > 0;
 		this.#sendOwn({ kind: "state", holds: holds.map((hold) => hold.pendingEntry(context)) });
-	}
-
-	/**
-	 * A call's result message, its part deflated above the threshold when this host compresses; with byte segments when
-	 * its method's result schema has a `bytes()` leaf.
-	 */
-	#result(
-		id: number,
-		result: unknown,
-		bytes: boolean,
-		context: Context,
-	): Extract<OriginMessage, { readonly kind: "result" }> {
-		const { json, segments } = payloadPart(result, bytes);
-		const value = this.link.part(json, context);
-		return { kind: "result", call: id, value, ...(segments === undefined ? {} : { segments }) };
 	}
 
 	/** The waiting state went out (or its holds left): how long it waited for its slot is recorded. */

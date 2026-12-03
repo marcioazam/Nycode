@@ -232,7 +232,7 @@ describe("Coding Agent Tools", () => {
 			const output = getTextOutput(result);
 
 			expect(output).toContain("definitely not a png");
-			expect(result.content.some((c: any) => c.type === "image")).toBe(false);
+			expect(result.content.some((c) => c.type === "image")).toBe(false);
 		});
 	});
 });
@@ -470,6 +470,36 @@ describe("Coding Agent Tools", () => {
 			const result = await computeEditsDiff(unreadableFile, [{ oldText: "hello", newText: "world" }], testDir);
 
 			expect(result).toEqual({ error: `Could not edit file: ${unreadableFile}. Error code: EACCES.` });
+		});
+
+		it("should refuse a device path in the diff preview, as the edit does", async () => {
+			const result = await computeEditsDiff("/dev/null", [{ oldText: "a", newText: "b" }], testDir);
+
+			expect(result).toEqual({ error: expect.stringMatching(/Refusing to write device or process path/) });
+		});
+
+		it("should preview an edit of a UTF-16 LE file with a BOM", async () => {
+			const utf16File = join(testDir, "utf16-preview.txt");
+			writeFileSync(utf16File, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("hello\nworld\n", "utf16le")]));
+
+			const result = await computeEditsDiff(utf16File, [{ oldText: "world", newText: "there" }], testDir);
+
+			expect(result).toMatchObject({ diff: expect.stringContaining("+2 there") });
+		});
+
+		it("should refuse a UTF-16 LE file with an odd byte count and leave it unchanged", async () => {
+			const oddFile = join(testDir, "utf16-odd.txt");
+			const bytes = Buffer.concat([
+				Buffer.from([0xff, 0xfe]),
+				Buffer.from("hello\n", "utf16le"),
+				Buffer.from([0x41]),
+			]);
+			writeFileSync(oddFile, bytes);
+
+			await expect(
+				editTool.execute("test-odd-utf16", { path: oddFile, edits: [{ oldText: "hello", newText: "HELLO" }] }),
+			).rejects.toThrow("odd number of bytes");
+			expect(readFileSync(oddFile)).toEqual(bytes);
 		});
 	});
 });

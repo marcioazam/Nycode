@@ -242,6 +242,32 @@ describe("Finding 31: Opt-in auto-mode classifier", () => {
 		expect(spy).not.toHaveBeenCalled();
 	});
 
+	// U01-PERM-003: the model saw only the first 4000 characters of the input while the whole input ran.
+	it("does not classify an input larger than the preview: it asks instead of approving unseen text", async () => {
+		const policy = resolveAutoModePolicy({ cwd: projectDir, projectApproved: true, managedFile });
+		const completeFn = vi.fn(async () => mockAssistant('{"decision":"allow","reason":"ok"}'));
+		const padded = `echo ${"a".repeat(5000)}; node build.mjs`;
+		const verdict = await classifyPermissionAsk({
+			toolName: "Bash",
+			input: { command: padded },
+			cwd: projectDir,
+			askReason: "unverified",
+			policy,
+			completeFn,
+		});
+		expect(verdict).toMatchObject({ kind: "fallback_ask", reason: expect.stringContaining("too large to classify") });
+		expect(completeFn).not.toHaveBeenCalled();
+		const small = await classifyPermissionAsk({
+			toolName: "Bash",
+			input: { command: "node build.mjs" },
+			cwd: projectDir,
+			askReason: "unverified",
+			policy,
+			completeFn,
+		});
+		expect(small.kind).toBe("allow");
+	});
+
 	it("expands $defaults and supports nycode auto-mode defaults|config|critique|reset CLI", async () => {
 		expect(expandAutoModeList(["$defaults", "Allow custom tool"], DEFAULT_AUTO_MODE_ALLOW)).toEqual([
 			...DEFAULT_AUTO_MODE_ALLOW,

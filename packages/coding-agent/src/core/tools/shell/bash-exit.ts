@@ -27,11 +27,13 @@ const GIT_GLOBAL_VALUE_OPTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "
 function hasStrictShellOption(allSegments: ReturnType<typeof segments>): boolean {
 	for (const [argv] of allSegments) {
 		const [real] = stripPrefixes(argv);
-		if (real.length === 0 || basename(real[0]) !== "set") continue;
-		for (let i = 1; i < real.length; i++) {
-			const arg = real[i];
-			if (arg === "-o" && i + 1 < real.length) {
-				const opt = real[i + 1];
+		const [command, ...setArgs] = real;
+		if (command === undefined || basename(command) !== "set") continue;
+		for (let i = 0; i < setArgs.length; i++) {
+			const arg = setArgs[i];
+			if (arg === undefined) break;
+			if (arg === "-o" && i + 1 < setArgs.length) {
+				const opt = setArgs[i + 1];
 				if (opt === "errexit" || opt === "pipefail") return true;
 				i++;
 				continue;
@@ -44,10 +46,9 @@ function hasStrictShellOption(allSegments: ReturnType<typeof segments>): boolean
 	return false;
 }
 
-function resolveGitSubcommand(args: string[]): { subcommand?: string; subArgs: string[] } {
+function resolveGitSubcommand(args: string[]): { subcommand: string | undefined; subArgs: string[] } {
 	let i = 0;
-	while (i < args.length && args[i].startsWith("-")) {
-		const opt = args[i];
+	for (let opt = args[i]; opt?.startsWith("-"); opt = args[i]) {
 		i++;
 		if (GIT_GLOBAL_VALUE_OPTS.has(opt) && i < args.length) i++;
 	}
@@ -55,9 +56,9 @@ function resolveGitSubcommand(args: string[]): { subcommand?: string; subArgs: s
 }
 
 function classifySingleCommand(real: string[]): BashExitClassification | undefined {
-	if (real.length === 0) return undefined;
-	const cmd = basename(real[0]);
-	const args = real.slice(1);
+	const [first, ...args] = real;
+	if (first === undefined) return undefined;
+	const cmd = basename(first);
 
 	if (MATCH_SEARCH_COMMANDS.has(cmd)) {
 		return { isError: false, semanticNote: "[Exit code 1: no matches found]" };
@@ -102,23 +103,25 @@ export function classifyBashExit(
 	if (tokens[tokens.length - 1] === "&") return { isError: true };
 
 	const parsedSegments = segments(tokens);
-	if (parsedSegments.length === 0) return { isError: true };
 	if (hasStrictShellOption(parsedSegments)) return { isError: true };
 
 	// When compound short-circuit operators (`&&` / `||`) precede the final segment, an earlier
 	// mutator or failing command may have caused exit code 1 before the final command even ran.
 	const hasShortCircuit = tokens.includes("&&") || tokens.includes("||");
 	if (hasShortCircuit && parsedSegments.length > 1) {
-		for (let i = 0; i < parsedSegments.length - 1; i++) {
-			const [prevReal] = stripPrefixes(parsedSegments[i][0]);
-			const prevCmd = prevReal.length > 0 ? basename(prevReal[0]) : "";
+		for (const [argv] of parsedSegments.slice(0, -1)) {
+			const [prevReal] = stripPrefixes(argv);
+			const [prevFirst] = prevReal;
+			const prevCmd = prevFirst === undefined ? "" : basename(prevFirst);
 			if (!HARMLESS_PRECEDING_COMMANDS.has(prevCmd)) {
 				return { isError: true };
 			}
 		}
 	}
 
-	const [lastArgv] = parsedSegments[parsedSegments.length - 1];
+	const lastSegment = parsedSegments.at(-1);
+	if (lastSegment === undefined) return { isError: true };
+	const [lastArgv] = lastSegment;
 	const [realLast] = stripPrefixes(lastArgv);
 	return classifySingleCommand(realLast) ?? { isError: true };
 }

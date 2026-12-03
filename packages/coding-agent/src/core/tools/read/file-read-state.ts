@@ -163,13 +163,13 @@ function canonicalKey(absolutePath: string): string {
 }
 
 export class FileReadState {
-	private readonly records = new Map<string, FileReadRecord>();
+	readonly #records = new Map<string, FileReadRecord>();
 
 	recordRead(absolutePath: string, mtimeMs: number, fullRead: boolean): void {
 		const key = canonicalKey(absolutePath);
-		const existing = this.records.get(key);
+		const existing = this.#records.get(key);
 		const preserveFull = Boolean(existing?.fullRead && Math.abs(existing.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS);
-		this.records.set(key, {
+		this.#records.set(key, {
 			mtimeMs,
 			fullRead: fullRead || preserveFull,
 			updatedAt: Date.now(),
@@ -178,7 +178,7 @@ export class FileReadState {
 
 	recordWrite(absolutePath: string, mtimeMs: number): void {
 		const key = canonicalKey(absolutePath);
-		this.records.set(key, {
+		this.#records.set(key, {
 			mtimeMs,
 			fullRead: true,
 			updatedAt: Date.now(),
@@ -186,11 +186,11 @@ export class FileReadState {
 	}
 
 	has(absolutePath: string): boolean {
-		return this.records.has(canonicalKey(absolutePath));
+		return this.#records.has(canonicalKey(absolutePath));
 	}
 
 	clear(): void {
-		this.records.clear();
+		this.#records.clear();
 	}
 
 	validateBeforeEdit(
@@ -203,7 +203,7 @@ export class FileReadState {
 		}
 
 		const key = canonicalKey(absolutePath);
-		const record = this.records.get(key);
+		const record = this.#records.get(key);
 		if (!record) {
 			if (mode === "strict") {
 				return {

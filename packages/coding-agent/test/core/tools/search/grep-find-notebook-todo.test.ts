@@ -164,23 +164,25 @@ describe("Finding 35: grep, find, notebook_edit, and adaptive todo gating", () =
 		).rejects.toThrow(/maximum size/);
 
 		// Extension registers with exposure: "deferred" and auto-activates when read touches .ipynb.
-		let registered: any;
-		let toolResultHandler: ((ev: any) => void) | undefined;
+		let registered: { name: string; exposure: string } | undefined;
+		let toolResultHandler:
+			| ((ev: { toolName: string; input: object; content: []; isError: boolean }) => void)
+			| undefined;
 		let activeTools = ["read", "bash"];
 		notebookEditExtension({
-			registerTool: (t: any) => {
+			registerTool: (t: NonNullable<typeof registered>) => {
 				registered = t;
 			},
-			on: (ev: string, fn: any) => {
+			on: (ev: string, fn: NonNullable<typeof toolResultHandler>) => {
 				if (ev === "tool_result") toolResultHandler = fn;
 			},
 			getActiveTools: () => activeTools,
 			setActiveTools: (next: string[]) => {
 				activeTools = next;
 			},
-		} as any);
-		expect(registered.name).toBe("notebook_edit");
-		expect(registered.exposure).toBe("deferred");
+		} as never); // a partial ExtensionAPI: the extension registers its tool and one handler
+		expect(registered?.name).toBe("notebook_edit");
+		expect(registered?.exposure).toBe("deferred");
 		expect(activeTools).not.toContain("notebook_edit");
 
 		toolResultHandler?.({ toolName: "read", input: { path: "demo.ipynb" }, content: [], isError: false });
@@ -206,7 +208,7 @@ describe("Finding 35: grep, find, notebook_edit, and adaptive todo gating", () =
 		expect(shouldExposeTodoTool({ mode: "auto", modelId: "claude-sonnet-5-5", planExecuting: true, env: {} })).toBe(
 			true,
 		);
-		expect(shouldExposeTodoTool({ mode: "auto", modelId: undefined, planExecuting: false, env: {} })).toBe(true);
+		expect(shouldExposeTodoTool({ mode: "auto", planExecuting: false, env: {} })).toBe(true);
 		expect(
 			shouldExposeTodoTool({ mode: "always", modelId: "claude-sonnet-5-5", planExecuting: false, env: {} }),
 		).toBe(true);
@@ -223,21 +225,26 @@ describe("Finding 35: grep, find, notebook_edit, and adaptive todo gating", () =
 		expect(readTodoMode({}, {})).toBe("auto");
 
 		// Stale reminder must not fire when `todo` is not in active tools.
-		let toolResultHandler: ((ev: any, ctx: any) => any) | undefined;
+		let staleHandler:
+			| ((
+					ev: { toolName: string; input: object; content: object[] },
+					ctx: { hasUI: boolean; cwd: string },
+			  ) => unknown)
+			| undefined;
 		const setItems = registerStaleReminder(
 			{
-				on: (ev: string, fn: any) => {
-					if (ev === "tool_result") toolResultHandler = fn;
+				on: (ev: string, fn: NonNullable<typeof staleHandler>) => {
+					if (ev === "tool_result") staleHandler = fn;
 				},
 				getSettings: () => ({}),
 				getActiveTools: () => ["read", "bash"],
-			} as any,
+			} as never,
 			() => true,
 			() => false,
 		);
 		setItems([{ id: 1, text: "open task", status: "pending" }]);
 		for (let i = 0; i < 15; i++) {
-			const res = toolResultHandler?.(
+			const res = staleHandler?.(
 				{ toolName: "bash", input: {}, content: [{ type: "text", text: "ok" }] },
 				{ hasUI: true, cwd: tmpDir },
 			);

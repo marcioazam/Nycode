@@ -108,6 +108,7 @@ import {
 	type PowerShellToolOptions,
 } from "./shell/powershell.ts";
 
+// `any` erases the per-tool parameter and details types so one list or record can hold every built-in tool.
 export type Tool = AgentTool<any>;
 export type ToolDef = ToolDefinition<any, any>;
 export type ToolName = "read" | "bash" | "powershell" | "edit" | "write" | "grep" | "find" | "ls";

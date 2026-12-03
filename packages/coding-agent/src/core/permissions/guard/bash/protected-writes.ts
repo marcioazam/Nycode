@@ -1,9 +1,10 @@
-// Bash commands that write a path the Edit tool protects: git's own metadata (`.git/hooks`, `.git/config`, refs, HEAD)
-// and the user-only STANDING.md of the memory store. `echo x > .git/hooks/pre-commit` is denied as
+// Bash commands that write a path the Edit tool protects: git's own metadata (`.git/hooks`, `.git/config`, refs, HEAD),
+// the user-only STANDING.md of the memory store, and the fixed credential and control places (`~/.ssh`, the agent's
+// settings.json, managed policy). `echo x > .git/hooks/pre-commit` is denied as
 // `Write .git/hooks/pre-commit` is.
 import type { Finding } from "../lex/tokens.ts";
-import { abspath, expanduser, isabs, join } from "../py-path.ts";
-import { gitMetadataFinding, standingFinding } from "../rules/edit.ts";
+import { abspath, expanduser, isabs, join, realpath } from "../py-path.ts";
+import { gitMetadataFinding, protectedPlaceFinding, standingFinding } from "../rules/edit.ts";
 import { stripRedirects, targetDirs } from "./commands.ts";
 
 const WRITE_REDIRECTS = new Set([">", ">>", ">|", "&>", "&>>", "<>"]);
@@ -22,13 +23,23 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 		const dirs = targetDirs(args);
 		targets.push(...(dirs.length > 0 ? dirs : operands.slice(-1)));
 	}
+	// `chmod` changes a mode, not content: `chmod 600 ~/.ssh/config` stays allowed (git metadata still is not).
+	const modeOnly = new Set(name === "chmod" ? operands : []);
 	const found: Finding[] = [];
 	for (const target of targets) {
-		if (!target.includes(".git") && !target.includes("STANDING")) continue;
 		const raw = expanduser(target);
 		const p = abspath(isabs(raw) ? raw : join(cwd || process.cwd(), raw));
-		const hit = gitMetadataFinding(p) ?? standingFinding(p);
-		if (hit) found.push(hit);
+		// The real path too: a symlink to the credentials folder is the same write.
+		for (const form of new Set([p, realpath(p)])) {
+			const hit =
+				gitMetadataFinding(form) ??
+				standingFinding(form) ??
+				(modeOnly.has(target) ? undefined : protectedPlaceFinding(form));
+			if (hit) {
+				found.push(hit);
+				break;
+			}
+		}
 	}
 	return found;
 }

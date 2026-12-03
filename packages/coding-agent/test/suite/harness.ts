@@ -20,7 +20,8 @@ import type {
 	ToolResultMessage,
 } from "@nycode/ai/compat";
 import { registerFauxProvider, streamSimple } from "@nycode/ai/compat";
-import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session/agent-session.ts";
+import { AgentSession } from "../../src/core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../src/core/agent-session/agent-session-types.ts";
 import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import type { ExtensionRunner, ExtensionUIContext } from "../../src/core/extensions/index.ts";
 import { convertToLlm } from "../../src/core/session/messages.ts";

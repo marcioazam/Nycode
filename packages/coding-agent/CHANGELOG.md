@@ -124,6 +124,15 @@
 
 ### Fixed
 
+- The permission guard reads bash's `$'..'` and `$".."` quoting and brace lists (`{ls,-l,/}`) as the shell builds the words, so `rm $'-rf' /` and a brace-spelled root delete are denied, and an escaped quote inside `$'..'` no longer hides a `$( )` or a newline from the other rules (U01-PERM-001, U01-PERM-002)
+- `notebook_edit` goes through the guard as an Edit of its notebook: sensitive paths, plan mode, acceptEdits and outside-project writes now apply to it (U01-PERM-007)
+- Auto mode no longer classifies a tool input larger than 4000 characters (the model saw only a prefix of what ran); it asks the user instead (U01-PERM-003)
+- The guard denies `curl file:///...` reads of secrets, `git push --force` with a glob destination, downloads piped into `ash`/`csh`/`tcsh`/`mksh`/`rbash`/`posh`, writes to a device named relative to the directory after `cd /dev` and through `<>`, fork bombs with a `function` keyword, extra commands or `f&f&` bodies, and Bash writes to `~/.ssh`, the agent's `settings.json` and the other places the Edit tool hard-denies (U01-PERM-004 to -006 and -008 to -010)
+- Declarative `deny` and `ask` path rules also match the real path of a symlink, so a link cannot walk around them (U01-PERM-011)
+- The edit preview in the terminal refuses device paths (`/dev/zero`), process paths and credential files like the edit itself, and previews UTF-16 LE files with a BOM instead of reporting that the text was not found; `edit` refuses a UTF-16 LE file with an odd byte count instead of dropping its last byte on write
+- Call headers and error text of `grep`, `ls`, `read`, `write`, `edit`, `bash` and of the generic tool-call fallback (MCP tools) drop terminal escape sequences and control characters from model-controlled text, as the `find` header already did
+- `ls` removes its abort listener when it fails early (path not found, not a directory, unreadable), so a long-lived signal no longer collects one listener per call
+- The central cap on extension and MCP tool results no longer cuts a surrogate pair in half at the head or tail of the kept text
 - Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
 - The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
 - `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit
@@ -223,6 +232,9 @@
 - Directory, branch and session names in the footer, provider error messages and `!` command output returned by extensions or restored from a session no longer pass escape sequences or control characters to the terminal
 - A custom message whose extension renderer throws shows the error above its default rendering
 - The Armin easter egg's closing line no longer overflows terminals narrower than 14 columns
+- A manual compaction that finished late cleared the abort controller of the compaction that replaced it, which made `isCompacting` false and `abortCompaction()` a no-op
+- A failed session replacement (`/new`, `/resume`, `/fork`, import) left the replacement session file locked
+- A sandbox that fails to close during session teardown or reload no longer ends the process with an unhandled rejection
 
 ## [2.0.3] - 2026-11-26
 

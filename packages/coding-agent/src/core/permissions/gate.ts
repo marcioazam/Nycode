@@ -288,11 +288,18 @@ async function evaluateGateToolCall(
 
 		// Step 3: Native guard `deny` findings (immune to bypass and declarative allow).
 		const bypass = requiresInteraction || policy.agent.mode !== undefined ? false : isBypassOn();
+		// NotebookEdit rewrites a file: the native guard judges it as an Edit of its notebook (sensitive paths, plan and
+		// acceptEdits modes, outside-project writes). Declarative rules keep its own name.
+		const nativeTool = tool === "NotebookEdit" ? "Edit" : tool;
+		const nativeInput =
+			tool === "NotebookEdit" && typeof guardInput.notebook_path === "string"
+				? { ...guardInput, file_path: guardInput.notebook_path }
+				: guardInput;
 		const native =
-			tool !== undefined && isGuardedTool(tool)
+			nativeTool !== undefined && isGuardedTool(nativeTool)
 				? evaluateNativeGuard({
-						tool,
-						input: guardInput,
+						tool: nativeTool,
+						input: nativeInput,
 						mode: rawMode,
 						cwd,
 						project: projectRoot,

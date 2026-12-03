@@ -17,7 +17,7 @@ describe("read: UTF-16 decoding note (K01)", () => {
 	async function readText(file: string): Promise<string> {
 		const result = await createReadTool(dir).execute("call", { path: file });
 		const block = result.content[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		return block.text;
 	}
 

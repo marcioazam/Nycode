@@ -108,8 +108,15 @@ const defaultGrepOperations: GrepOperations = {
 	isDirectory: async (p) => (await fsStat(p)).isDirectory(),
 };
 
+/** A ripgrep `--json` event; only the fields read here, all unchecked until narrowed. */
+interface RgEvent {
+	type?: unknown;
+	data?: { path?: RgText; line_number?: unknown; lines?: RgText };
+}
+type RgText = { text?: string; bytes?: string };
+
 /** Decode a ripgrep JSON text field (path or line). Non-UTF-8 data arrives base64-encoded in `bytes`. */
-function decodeRgText(data: { text?: string; bytes?: string } | undefined): string {
+function decodeRgText(data: RgText | undefined): string {
 	if (typeof data?.text === "string") return data.text;
 	if (typeof data?.bytes === "string") return Buffer.from(data.bytes, "base64").toString("utf-8");
 	return "";
@@ -153,7 +160,12 @@ export function createGrepToolDefinition(
 		parameters: v2 ? grepSchemaV2 : (grepSchema as typeof grepSchemaV2),
 		async execute(
 			_toolCallId,
-			{
+			params: Static<typeof grepSchemaV2>,
+			signal?: AbortSignal,
+			_onUpdate?,
+			ctx?: ExtensionContext,
+		) {
+			const {
 				pattern,
 				path: searchDir,
 				glob,
@@ -169,11 +181,7 @@ export function createGrepToolDefinition(
 				limit,
 				exclude,
 				cursor,
-			}: Static<typeof grepSchemaV2>,
-			signal?: AbortSignal,
-			_onUpdate?,
-			ctx?: ExtensionContext,
-		) {
+			} = params;
 			return new Promise((resolve, reject) => {
 				if (signal?.aborted) {
 					reject(new Error("Operation aborted"));
@@ -387,8 +395,8 @@ export function createGrepToolDefinition(
 								// Strip only the line terminator: a lone CR inside a line is content, as in the read tool.
 								const sanitized = lineText.replace(/\r?\n?$/, "");
 								const parts = multiline ? sanitized.split(/\r?\n/) : [sanitized];
-								for (let i = 0; i < parts.length; i++) {
-									const { text: truncatedText, wasTruncated } = truncateLine(parts[i]);
+								for (const [i, part] of parts.entries()) {
+									const { text: truncatedText, wasTruncated } = truncateLine(part);
 									if (wasTruncated) linesTruncated = true;
 									const num = lineNumber + i;
 									const line = isMatch
@@ -432,12 +440,14 @@ export function createGrepToolDefinition(
 									appendRawOutputLine(formatted);
 									return;
 								}
-								let event: any;
+								let event: RgEvent | null;
 								try {
 									event = JSON.parse(line);
 								} catch {
 									return;
 								}
+								// rg's output is a trust boundary: a line such as `null` parses but is no event.
+								if (typeof event !== "object" || event === null) return;
 								const isMatch = event.type === "match";
 								if (!isMatch && event.type !== "context") return;
 								const filePath = decodeRgText(event.data?.path);
@@ -447,9 +457,8 @@ export function createGrepToolDefinition(
 								const lineText = decodeRgText(event.data?.lines);
 								if (effectiveOffset > 0 && seenMatches < effectiveOffset) {
 									if (!isMatch) {
-										if (pendingContext.length > 0 && pendingContext[0].filePath !== filePath) {
-											pendingContext = [];
-										}
+										const firstPending = pendingContext[0];
+										if (firstPending && firstPending.filePath !== filePath) pendingContext = [];
 										pendingContext.push({ filePath, lineNumber, lineText });
 										return;
 									}
@@ -526,10 +535,12 @@ export function createGrepToolDefinition(
 										FALLBACK_WORD.test(pattern);
 									if (fallback) {
 										const flexible = pattern.replace(/[-_]/g, "").split("").join("[-_]?");
+										// A cursor is bound to the first query's hash, so the retry must not carry it.
+										const { cursor: _cursor, ...withoutCursor } = params;
 										const retry = definition.execute(
 											_toolCallId,
 											{
-												...query,
+												...withoutCursor,
 												pattern: flexible,
 												ignoreCase: true,
 												literal: false,
@@ -625,7 +636,7 @@ export function createGrepToolDefinition(
 						};
 						runRg(false);
 					} catch (err) {
-						settle(() => reject(err as Error));
+						settle(() => reject(err instanceof Error ? err : new Error(String(err))));
 					}
 				})();
 			});

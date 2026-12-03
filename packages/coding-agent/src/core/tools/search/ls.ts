@@ -100,8 +100,8 @@ export function createLsToolDefinition(
 						let entries: string[];
 						try {
 							entries = await ops.readdir(dirPath);
-						} catch (e: any) {
-							reject(new Error(`Cannot read directory: ${e.message}`));
+						} catch (e: unknown) {
+							reject(new Error(`Cannot read directory: ${e instanceof Error ? e.message : String(e)}`));
 							return;
 						}
 
@@ -128,8 +128,6 @@ export function createLsToolDefinition(
 							}
 							results.push(entry + suffix);
 						}
-
-						signal?.removeEventListener("abort", onAbort);
 
 						if (results.length === 0) {
 							resolve({ content: [{ type: "text", text: "(empty directory)" }], details: undefined });
@@ -159,9 +157,11 @@ export function createLsToolDefinition(
 							content: [{ type: "text", text: output }],
 							details: Object.keys(details).length > 0 ? details : undefined,
 						});
-					} catch (e: any) {
-						signal?.removeEventListener("abort", onAbort);
+					} catch (e: unknown) {
 						reject(e);
+					} finally {
+						// Every exit, early rejections included, so a long-lived signal does not keep one listener per call.
+						signal?.removeEventListener("abort", onAbort);
 					}
 				})();
 			});

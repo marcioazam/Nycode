@@ -25,15 +25,17 @@ export function stripLineNumberPrefixes(normalizedContent: string, edits: Edit[]
 		const oldText = normalizeToLF(edit.oldText);
 		if (fuzzyFindText(normalizedContent, oldText).found) return edit;
 		const prefixedOld = parsePrefixedLines(oldText);
-		const consecutive = prefixedOld?.numbers.every(
-			(value, index, all) => index === 0 || value === all[index - 1] + 1,
-		);
-		if (!prefixedOld || !consecutive) return edit;
+		if (!prefixedOld || !areConsecutive(prefixedOld.numbers)) return edit;
 		const strippedOld = joinLines(prefixedOld);
 		if (!fuzzyFindText(normalizedContent, strippedOld).found) return edit;
 		const prefixedNew = parsePrefixedLines(normalizeToLF(edit.newText));
 		return { oldText: strippedOld, newText: prefixedNew ? joinLines(prefixedNew) : edit.newText };
 	});
+}
+
+function areConsecutive(numbers: number[]): boolean {
+	const first = numbers.at(0);
+	return first !== undefined && numbers.every((value, index) => value === first + index);
 }
 
 const LINE_NUMBER_PREFIX = /^ *(\d+)(\t|→|\|)/;

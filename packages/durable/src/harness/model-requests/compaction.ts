@@ -153,10 +153,7 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 				model: ref,
 				thinkingLevel: agent.thinkingLevel,
 				streamOptions: settings.stream,
-				maxTokens: Math.min(
-					Math.floor(0.8 * policy.reserveTokens),
-					model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY,
-				),
+				maxTokens: summaryMaxTokens(policy.reserveTokens, model.maxTokens),
 				tail: view.entries.reduce((tail, entry) => (entry.id > tail ? entry.id : tail), firstKept),
 				firstKept,
 			};
@@ -248,6 +245,16 @@ export const CompactionTask = defineTask<CompactionInput, CompactionCheckpoint, 
 		}, context);
 	},
 });
+
+/**
+ * Output cap of the summary request: 80% of the room reserved for answers, within the model's own limit (`0` when the
+ * model states none). A reserve of `0` is valid and leaves the model's limit, since a cap of `0` tokens is no request.
+ * shortcut: with neither a reserve nor a model limit the cap stays `0`; give the model a `maxTokens` or a reserve.
+ */
+function summaryMaxTokens(reserveTokens: number, modelMaxTokens: number): number {
+	const reserved = Math.floor(0.8 * reserveTokens);
+	return reserved > 0 && modelMaxTokens > 0 ? Math.min(reserved, modelMaxTokens) : Math.max(reserved, modelMaxTokens);
+}
 
 /**
  * Create a compaction task with its status in this commit. `owner` is the generation that waits for it (a blocking
@@ -440,7 +447,10 @@ function contentText(content: string | readonly { readonly type: string; readonl
 
 function truncate(text: string, maxChars: number): string {
 	if (text.length <= maxChars) return text;
-	return `${text.slice(0, maxChars)}\n\n[... ${text.length - maxChars} more characters truncated]`;
+	// Never end on the first half of a surrogate pair: providers reject a request with a lone surrogate.
+	const last = text.charCodeAt(maxChars - 1);
+	const end = last >= 0xd800 && last <= 0xdbff ? maxChars - 1 : maxChars;
+	return `${text.slice(0, end)}\n\n[... ${text.length - end} more characters truncated]`;
 }
 
 /** Place a summary supplied by a hook in its own commit. */

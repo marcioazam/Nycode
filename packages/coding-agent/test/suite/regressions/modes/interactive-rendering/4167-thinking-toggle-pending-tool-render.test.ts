@@ -2,7 +2,7 @@ import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@nycode/ai";
 import { Container, Text, type TUI } from "@nycode/tui";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import type { AgentSessionEvent } from "../../../../../src/core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../../../../src/core/agent-session/agent-session-types.ts";
 import type { SessionEntry } from "../../../../../src/core/session/session-manager.ts";
 import type { ToolExecutionComponent } from "../../../../../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";

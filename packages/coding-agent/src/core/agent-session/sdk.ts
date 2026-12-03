@@ -43,7 +43,8 @@ import {
 	createWriteTool,
 	withFileMutationQueue,
 } from "../tools/index.ts";
-import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
+import { AgentSession } from "./agent-session.ts";
+import { markRuntimeStreamFunction } from "./compaction/summarization.ts";
 import { withoutDeniedTools } from "./hide-denied-tools.ts";
 import { resolveAnthropicServerFallbackIds } from "./turn/model-fallback.ts";
 

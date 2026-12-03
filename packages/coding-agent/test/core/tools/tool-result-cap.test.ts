@@ -35,7 +35,7 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 		const content = getToolResult(harness, name).content;
 		expect(content).toHaveLength(1);
 		const block = content[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		return block.text;
 	}
 
@@ -106,7 +106,7 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 		]);
 		await harness.session.prompt("go");
 		const block = getToolResult(harness, "ext_caller").content[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		expect(block.text).toBe("nested length 60000");
 	});
 
@@ -116,7 +116,7 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 		const out = await capToolResultContent("ext", [{ type: "text", text }]);
 		expect(performance.now() - start).toBeLessThan(200);
 		const block = out[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		expect(block.text.length).toBeLessThan(41_000);
 	});
 
@@ -124,8 +124,19 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 		const text = `${"a".repeat(30_000)} see the full output below ${"b".repeat(30_000)}`;
 		const out = await capToolResultContent("ext", [{ type: "text", text }]);
 		const block = out[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		expect(block.text).toContain("characters omitted; full output saved to ");
+	});
+
+	it("cuts head and tail at code points, never inside a surrogate pair", async () => {
+		// "a" shifts every pair to start at an odd index, so both 20,000-unit cuts fall between a pair's two halves.
+		const text = `a${"\u{1F600}".repeat(30_000)}a`;
+		const out = await capToolResultContent("ext", [{ type: "text", text }], async () => "/tmp/saved.txt");
+		const block = out[0];
+		if (block?.type !== "text") throw new Error("expected text");
+		expect(block.text.isWellFormed()).toBe(true);
+		const omitted = Number(/\[\.\.\. (\d+) characters omitted/.exec(block.text)?.[1]);
+		expect(omitted).toBe(text.length - 39_998);
 	});
 
 	it("falls back to head + tail when the output file cannot be written", async () => {
@@ -134,7 +145,7 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 			throw new Error("disk full");
 		});
 		const block = out[0];
-		if (block.type !== "text") throw new Error("expected text");
+		if (block?.type !== "text") throw new Error("expected text");
 		expect(block.text).toContain("[... 20000 characters omitted; full output could not be saved: disk full]");
 		expect(block.text.startsWith("a".repeat(20_000))).toBe(true);
 		expect(block.text.endsWith("b".repeat(20_000))).toBe(true);

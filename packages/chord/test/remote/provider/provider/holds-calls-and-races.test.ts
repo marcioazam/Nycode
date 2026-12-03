@@ -21,6 +21,7 @@ import {
 	serveNotes,
 	testCodec,
 	transported,
+	wireNames,
 } from "../../../support/links.ts";
 import { metered } from "../../../support/observation.ts";
 import { addNote } from "../../../support/test-contracts.ts";
@@ -168,6 +169,50 @@ forEachCodec(() => {
 			await transported();
 			expect(probe.waits[0]!.abortSignal?.aborted).toBe(true);
 			expect(peer.kinds()).toEqual(["hello"]);
+		});
+
+		it("the late result of an aborted call neither answers nor removes a new call that reused its id", async () => {
+			const Gated = remote("app.gated", {
+				version: 1,
+				params: {},
+				hostAddress: () => Server(),
+				variants: { v: { state: { n: int() }, methods: { run: method(undefined, int()) } } },
+			});
+			const gates: PromiseWithResolvers<void>[] = [];
+			const signals: (AbortSignal | undefined)[] = [];
+			const { peer } = await rawLinked((h) =>
+				h.serve(Gated, () => ({
+					variant: "v",
+					members: {
+						n: constant(0),
+						run: async (ctx) => {
+							signals.push(ctx.abortSignal);
+							const gate = Promise.withResolvers<void>();
+							gates.push(gate);
+							await gate.promise;
+							return 7;
+						},
+					},
+				})),
+			);
+			const run = wireNames(Gated, "v").methods.run!;
+			hold(peer, 0, Gated, {});
+			await peer.next("bound");
+			// Call 0, its abort, and call 0 again (a hostile or buggy peer: honest ones never reuse an id).
+			call(peer, 0, 0, run);
+			peer.send({ kind: "abort", call: 0 });
+			call(peer, 0, 0, run);
+			await transported();
+			expect(gates).toHaveLength(2);
+			// The first handler settles late: its result answers nobody.
+			gates[0]!.resolve();
+			await transported();
+			expect(peer.kinds()).toEqual(["hello"]);
+			// The new call is still registered: its abort reaches its handler.
+			peer.send({ kind: "abort", call: 0 });
+			await transported();
+			expect(signals[1]?.aborted).toBe(true);
+			gates[1]!.resolve();
 		});
 	});
 

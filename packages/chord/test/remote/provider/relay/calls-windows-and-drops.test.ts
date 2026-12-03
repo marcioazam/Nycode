@@ -210,6 +210,26 @@ forEachCodec(() => {
 			]);
 		});
 
+		it("acknowledges a message left empty after the earlier ones of its worker, never before", async () => {
+			const workers: RawPeer[] = [];
+			const relay = await relayed({ resolve: rawWorkers(workers, { ack: false }) });
+			const [a, b] = memoryLinkPair();
+			relay.server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
+			const tab = new RawPeer(b, { ack: false });
+			holdPlaced(tab, 0);
+			const worker = await workerAt(workers);
+			const held = await worker.next("hold");
+			// A bound in flight at the tab, then a state naming no hold of this origin: its ack waits for the bound's (the
+			// worker keeps the binding's fence until then).
+			bindPlaced(worker, held);
+			worker.send(countState([{ hold: 99, ...originOf(held) }], 1));
+			await transported();
+			expect(worker.kinds().filter((kind) => kind === "ack")).toEqual([]);
+			tab.ack();
+			await transported();
+			expect(worker.kinds().filter((kind) => kind === "ack")).toEqual(["ack", "ack"]);
+		});
+
 		it("acknowledges to the right worker in order: two workers sharing one tab", async () => {
 			const workers: RawPeer[] = [];
 			const relay = await relayed({ resolve: rawWorkers(workers, { ack: false }) });

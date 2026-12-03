@@ -12,6 +12,8 @@
 - Host data operations (export, import, delete) refuse a closed host instead of writing to a store that may already serve another host
 - A reload no longer throws when an object's fate starts after plugin code of an earlier fate released its last reference: it reports the object `ended`
 - An admission `allow` value with no canonical JSON (a BigInt, a cycle) breaks the decision instead of leaving an unhandled rejection
+- A relay acknowledged a `bound`/`state` left without entries before the earlier unacknowledged messages of the same upstream link, so a worker could drop a binding fence early and decode calls by the new binding too soon
+- A late result of an aborted call no longer answers, nor removes from the call table, a new call that reused its id (which ran uncounted and unabortable)
 
 ## [2.0.3] - 2026-11-26
 

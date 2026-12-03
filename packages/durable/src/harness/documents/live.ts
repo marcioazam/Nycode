@@ -14,8 +14,8 @@ import type {
 	Tx,
 } from "../../types.ts";
 import { convertPartial } from "../model-requests/assistant-entries.ts";
-import { TOOL_TASK_NAME } from "../tool-calls/task-types.ts";
 import type { SchedulerOutcome } from "../scheduling/model/types.ts";
+import { TOOL_TASK_NAME } from "../tool-calls/task-types.ts";
 import type { CompactionReason, CompactionResult, ToolDiagnostic } from "../types.ts";
 
 /** What a running tool call publishes, shared by model-issued and nested calls. */

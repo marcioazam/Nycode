@@ -23,7 +23,7 @@ import {
 	removeInboxItem,
 } from "./documents/inbox.ts";
 import { LiveDoc } from "./documents/live.ts";
-import { startRun } from "./model-requests/generation.ts";
+import { startRun } from "./model-requests/generation/run.ts";
 import { DURABLE_TELEMETRY_SCHEMA } from "./telemetry.ts";
 import type { InputEntry, SettledSubmissionRecord, Submission, SubmissionDraft, UserInput } from "./types.ts";
 import { closedError, Waiters } from "./util.ts";

@@ -203,6 +203,16 @@ describe("gateToolCall", () => {
 		const inside = { ...outside, path: "src/a.ts" };
 		expect(await gateToolCall("edit_lines", inside, native)).toBeUndefined();
 	});
+
+	// U01-PERM-007: NotebookEdit was not a guarded tool, so the native guard never saw it.
+	it("judges notebook_edit as an Edit of its notebook", async () => {
+		const native = host("native", { hasUI: false });
+		const edit = (notebook_path: string) => ({ notebook_path, new_source: "x", edit_mode: "replace" });
+		expect((await gateToolCall("notebook_edit", edit("/etc/x.ipynb"), native))?.block).toBe(true);
+		expect(await gateToolCall("notebook_edit", edit("nb/a.ipynb"), native)).toBeUndefined();
+		setBypassState(true);
+		expect((await gateToolCall("notebook_edit", edit(join(agentDir, "settings.json")), native))?.block).toBe(true);
+	});
 });
 
 describe("global settings engine", () => {

@@ -89,6 +89,7 @@
 - The `nycode-ai` CLI no longer discards a corrupt `auth.json` silently, and `saveAuth` writes atomically with mode 0600
 - OpenRouter infinite prices from the catalog response fall back to 0
 - `NYCODE_OFFLINE=true` or `yes` now also turns off retries and WebSocket prewarming (only `1` did); `isOfflineEnvValue` in `utils/provider-env` is the one reading of the variable
+- A lazily loaded provider stream that ends without a done or error event (and without a result) ends with an error message instead of leaving `result()` pending forever
 
 ## [2.0.3] - 2026-11-26
 

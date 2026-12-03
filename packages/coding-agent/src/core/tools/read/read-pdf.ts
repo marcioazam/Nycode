@@ -40,7 +40,19 @@ export interface ReadPdfResult {
 type SpawnResult = { ok: true; stdout: Buffer } | { ok: false; notFound: boolean; message: string };
 interface PdfObj {
 	dict: string;
-	stream?: Buffer;
+	stream: Buffer | undefined;
+}
+
+interface PureTsPages {
+	pageTexts: string[];
+	totalPages: number | undefined;
+}
+
+/** A capture group the pattern cannot skip; a missing one means the pattern changed, so fail loudly. */
+function group(match: RegExpExecArray, index: number): string {
+	const value = match[index];
+	if (value === undefined) throw new Error(`PDF pattern group ${index} did not match.`);
+	return value;
 }
 
 const popplerAvailable = new Map<string, boolean>();
@@ -49,7 +61,7 @@ const PDF_ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f:
 export function parsePageRange(spec: string, totalPages?: number): { startPage: number; endPage: number } {
 	const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(spec.trim());
 	if (!m) throw new Error(`Invalid pages range "${spec}". Use a single page (e.g. "3") or range (e.g. "1-5").`);
-	const startPage = Number.parseInt(m[1], 10);
+	const startPage = Number.parseInt(group(m, 1), 10);
 	const rawEnd = m[2] !== undefined ? Number.parseInt(m[2], 10) : startPage;
 	if (!Number.isSafeInteger(startPage) || !Number.isSafeInteger(rawEnd) || startPage < 1 || rawEnd < 1) {
 		throw new Error(`Invalid pages range "${spec}": page numbers must be 1-indexed positive integers.`);
@@ -78,13 +90,13 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 		const chunks: Buffer[] = [];
 		let stderr = "";
 		let settled = false;
-		const done = (err?: Error, res?: SpawnResult) => {
+		const done = (outcome: SpawnResult | Error) => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
 			signal?.removeEventListener("abort", onAbort);
-			if (err) reject(err);
-			else resolve(res!);
+			if (outcome instanceof Error) reject(outcome);
+			else resolve(outcome);
 		};
 		const onAbort = () => {
 			child.kill("SIGKILL");
@@ -92,7 +104,7 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 		};
 		const timer = setTimeout(() => {
 			child.kill("SIGKILL");
-			done(undefined, { ok: false, notFound: false, message: `${cmd} timed out` });
+			done({ ok: false, notFound: false, message: `${cmd} timed out` });
 		}, PDF_CMD_TIMEOUT_MS);
 		signal?.addEventListener("abort", onAbort, { once: true });
 		child.stdout?.on("data", (c: Buffer) => chunks.push(c));
@@ -101,13 +113,13 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 		});
 		child.once("error", (err: NodeJS.ErrnoException) => {
 			if (err.code === "ENOENT") popplerAvailable.set(cmd, false);
-			done(undefined, { ok: false, notFound: err.code === "ENOENT", message: err.message });
+			done({ ok: false, notFound: err.code === "ENOENT", message: err.message });
 		});
 		child.once("close", (code) => {
 			if (code === 0) {
 				popplerAvailable.set(cmd, true);
-				done(undefined, { ok: true, stdout: Buffer.concat(chunks) });
-			} else done(undefined, { ok: false, notFound: false, message: stderr.trim() || `${cmd} exited ${code}` });
+				done({ ok: true, stdout: Buffer.concat(chunks) });
+			} else done({ ok: false, notFound: false, message: stderr.trim() || `${cmd} exited ${code}` });
 		});
 	});
 }
@@ -125,7 +137,8 @@ function decodePdfString(tok: string): string {
 	}
 	return tok.slice(1, -1).replace(/\\(\r\n|\r|\n|[0-7]{1,3}|.)/g, (_m, s: string) => {
 		if (s === "\r\n" || s === "\r" || s === "\n") return "";
-		if (s in PDF_ESC) return PDF_ESC[s];
+		const escaped = PDF_ESC[s];
+		if (escaped !== undefined) return escaped;
 		return /^[0-7]{1,3}$/.test(s) ? String.fromCharCode(Number.parseInt(s, 8) & 0xff) : s;
 	});
 }
@@ -185,7 +198,7 @@ function decodePdfStream(obj: PdfObj, budget: { remaining: number }): string {
 	return inflated.toString("latin1");
 }
 
-function extractPureTsPages(buf: Buffer): { pageTexts: string[]; totalPages?: number } {
+function extractPureTsPages(buf: Buffer): PureTsPages {
 	const latin1 = buf.toString("latin1");
 	const objects = new Map<number, PdfObj>();
 	const pageIds: number[] = [];
@@ -210,14 +223,15 @@ function extractPureTsPages(buf: Buffer): { pageTexts: string[]; totalPages?: nu
 				stream = buf.subarray(start, end);
 			}
 		}
-		const num = Number.parseInt(m[1], 10);
+		const num = Number.parseInt(group(m, 1), 10);
 		objects.set(num, { dict, stream });
 		if (/\/Type\s*\/Page\b(?!s)/.test(dict)) pageIds.push(num);
 		objRe.lastIndex = endObjIdx + 6;
 	}
 
 	const countMatch = pageIds.length === 0 ? /\/Type\s*\/Pages\b[\s\S]*?\/Count\s+(\d+)/.exec(latin1) : null;
-	const totalPages = pageIds.length > 0 ? pageIds.length : countMatch ? Number.parseInt(countMatch[1], 10) : undefined;
+	const totalPages =
+		pageIds.length > 0 ? pageIds.length : countMatch ? Number.parseInt(group(countMatch, 1), 10) : undefined;
 	const budget = { remaining: MAX_TOTAL_INFLATE_BYTES };
 	const readObj = (o: PdfObj | undefined) => (o?.stream ? extractStreamText(decodePdfStream(o, budget)) : "");
 
@@ -231,9 +245,9 @@ function extractPureTsPages(buf: Buffer): { pageTexts: string[]; totalPages?: nu
 		const arr = /\/Contents\s*\[([^\]]*)\]/.exec(dict);
 		const one = arr ? null : /\/Contents\s+(\d+)\s+\d+\s+R/.exec(dict);
 		const refs = arr
-			? [...arr[1].matchAll(/(\d+)\s+\d+\s+R/g)].map((r) => Number.parseInt(r[1], 10))
+			? [...group(arr, 1).matchAll(/(\d+)\s+\d+\s+R/g)].map((r) => Number.parseInt(group(r, 1), 10))
 			: one
-				? [Number.parseInt(one[1], 10)]
+				? [Number.parseInt(group(one, 1), 10)]
 				: [];
 		return refs
 			.map((id) => readObj(objects.get(id)))
@@ -259,7 +273,7 @@ async function renderPopplerImages(
 			if (options.signal?.aborted) throw new Error("Operation aborted");
 			const processed = await processImage(await readFile(join(dir, file)), "image/png", {
 				autoResizeImages: options.autoResizeImages ?? true,
-				resizeOptions: options.resizeOptions,
+				...(options.resizeOptions === undefined ? {} : { resizeOptions: options.resizeOptions }),
 			});
 			if (processed.ok) images.push({ type: "image", data: processed.data, mimeType: processed.mimeType });
 		}
@@ -279,10 +293,10 @@ export async function readPdfFile(
 	if (usePoppler) {
 		const info = await runPoppler("pdfinfo", [absolutePath], options.signal);
 		const m = info.ok ? /^Pages:\s*(\d+)/m.exec(info.stdout.toString("utf-8")) : null;
-		if (m) totalPages = Number.parseInt(m[1], 10);
+		if (m) totalPages = Number.parseInt(group(m, 1), 10);
 	}
 
-	let pureTs: { pageTexts: string[]; totalPages?: number } | undefined;
+	let pureTs: PureTsPages | undefined;
 	const loadPureTs = async () => {
 		if (pureTs) return pureTs;
 		const st = await stat(absolutePath);
@@ -344,7 +358,7 @@ export async function readPdfFile(
 	return {
 		content: [{ type: "text", text: combinedText }, ...images],
 		structuredText: combinedText,
-		totalPages,
+		...(totalPages === undefined ? {} : { totalPages }),
 		startPage,
 		endPage,
 	};

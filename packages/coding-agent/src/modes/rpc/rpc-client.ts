@@ -13,7 +13,7 @@ import type {
 	PromptDisposition,
 	QueuedInputDisposition,
 	SessionStats,
-} from "../../core/agent-session/agent-session.ts";
+} from "../../core/agent-session/agent-session-types.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { BashResult } from "../../core/exec/bash-executor.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session/session-manager.ts";

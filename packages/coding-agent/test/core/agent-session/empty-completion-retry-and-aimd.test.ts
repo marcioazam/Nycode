@@ -1,6 +1,6 @@
 import { type AssistantMessage, fauxAssistantMessage, type Model } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { isInvalidSignedReasoningText } from "../../../src/core/agent-session/agent-session.ts";
+import { isInvalidSignedReasoningText } from "../../../src/core/agent-session/turn/signed-reasoning.ts";
 import { resolveModelReference } from "../../../src/core/models/model-resolver.ts";
 import {
 	AimdConcurrencyController,

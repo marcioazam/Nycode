@@ -543,7 +543,7 @@ drops, folds or resets.
   (owner, 2026-10-24): every entry of a `bound` or `state`, every `failed`, `loading` and `gone` by its hold, every
   `result` and `error` by its call is checked against the relay's table; an answer for a hold or call not relayed over
   the link it came from is dropped (Q1: also one crossing a release). A `bound` or `state` left with some entries is
-  forwarded with those; left with none, it is acknowledged to that link at once. A message for an origin from a link
+  forwarded with those; left with none, it is acknowledged to that link at once, or right after the ack of the last earlier message of that link still in flight downstream. A message for an origin from a link
   the origin relayed nothing to is ignored whole. A `result` or `error` forwarded goes after the relay's own waiting
   state for that origin (the rule above: a worker's answer whose effect the worker pushed to the server arrives after
   that server state); the upstream host sent its own waiting state before its answer, and the relay forwarded that at

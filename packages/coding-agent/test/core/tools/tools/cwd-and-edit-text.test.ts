@@ -570,7 +570,7 @@ describe("edit tool CRLF handling", () => {
 			const normalized = normalizeToLF(original);
 			const start = random(normalized.length);
 			const oldText = normalized.slice(start, start + 1 + random(12));
-			const newText = ["", "\n", "X\n", "\nY", "\r", "Z"][random(6)];
+			const newText = ["", "\n", "X\n", "\nY", "\r", "Z"][random(6)] ?? "";
 			let applied: ReturnType<typeof applyEditsToNormalizedContent>;
 			try {
 				applied = applyEditsToNormalizedContent(normalized, [{ oldText, newText }], "f.txt");

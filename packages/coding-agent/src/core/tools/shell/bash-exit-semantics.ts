@@ -14,9 +14,12 @@
 export function exitOneMeaning(command: string, allowPipeline: boolean): string | undefined {
 	const segments = splitPlainPipeline(command.trim());
 	if (!segments || (segments.length > 1 && !allowPipeline)) return undefined;
-	const words = segments[segments.length - 1].trim().split(/\s+/);
+	const lastSegment = segments.at(-1);
+	if (lastSegment === undefined) return undefined;
+	const words = lastSegment.trim().split(/\s+/);
 	// Leading assignments (`LC_ALL=C grep ...`) do not change which command runs.
-	while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+	for (let word = words[0]; word !== undefined && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word); word = words[0])
+		words.shift();
 	const name = (words[0] ?? "").split("/").pop();
 	switch (name) {
 		case "grep":

@@ -1,3 +1,5 @@
+// The call window of an origin on a link: the calls it runs, the ones it queues, and the ones it ends.
+
 import { describe, expect, it } from "vitest";
 import { CallWindow, type QueuedCall } from "../../../src/remote/provider/calls.ts";
 import { expectCollected } from "../../support/observation.ts";

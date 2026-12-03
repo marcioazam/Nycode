@@ -1,5 +1,5 @@
 import { Box, Container, Markdown, type MarkdownTheme, MouseRegion, Text } from "@nycode/tui";
-import type { ParsedSkillBlock } from "../../../../core/agent-session/agent-session.ts";
+import type { ParsedSkillBlock } from "../../../../core/agent-session/prompting/skill-block.ts";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 import { getMarkdownTheme } from "../../theme/theme.ts";

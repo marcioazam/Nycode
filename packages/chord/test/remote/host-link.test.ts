@@ -1,3 +1,5 @@
+// Two-sided links, principals on holds, call windows by trust, part compression and limits, and origins only from relays.
+
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../src/context/index.ts";
 import { int, local, method, remote, str } from "../../src/contracts/index.ts";

@@ -170,6 +170,13 @@ describe("serialization", () => {
 		expect(serialized).toContain('[Assistant tool calls]: read(path="a.ts")');
 		expect(serialized).toContain(`[Tool result]: ${"y".repeat(2000)}\n\n[... 500 more characters truncated]`);
 	});
+
+	it("never cuts a tool result inside a surrogate pair", () => {
+		// The limit falls between the two halves of the emoji; a lone surrogate makes a provider reject the request.
+		const serialized = serializeConversation([toolResult("c", `${"y".repeat(1999)}😀${"z".repeat(10)}`)]);
+		expect(() => encodeURIComponent(serialized)).not.toThrow();
+		expect(serialized).toContain(`[Tool result]: ${"y".repeat(1999)}\n\n[... 12 more characters truncated]`);
+	});
 });
 
 // ─── Manual compaction ────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import type { AssistantMessage, Usage } from "@nycode/ai";
-import type { AgentSessionEvent } from "../core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../core/agent-session/agent-session-types.ts";
 
 export type { SessionWritesLostEvent } from "../core/session/store/types.ts";
 

@@ -28,7 +28,8 @@ import type {
 	Usage,
 } from "@nycode/ai";
 import { createAssistantMessageEventStream } from "@nycode/ai";
-import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session/agent-session.ts";
+import { AgentSession } from "../../src/core/agent-session/agent-session.ts";
+import type { AgentSessionEvent } from "../../src/core/agent-session/agent-session-types.ts";
 import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../src/core/session/session-manager.ts";
 import type { Settings } from "../../src/core/settings/settings-manager.ts";

@@ -108,12 +108,14 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 		);
 
 		while (!fs.existsSync(readyFile)) await new Promise((r) => setTimeout(r, 15));
-		await killProcessTreeGraceful(child.pid!, 1500);
+		const pid = child.pid;
+		if (pid === undefined) throw new Error("child did not start");
+		await killProcessTreeGraceful(pid, 1500);
 		expect(fs.existsSync(lockFile)).toBe(false);
 	});
 
 	it("adopts timed-out foreground bash ONLY in interactive UI and never in headless -p", async () => {
-		const adopted: Array<{ command: string; shell?: string }> = [];
+		const adopted: Array<{ command: string; shell?: string | undefined }> = [];
 		backgroundShellAdopt.set((input) => {
 			adopted.push({ command: input.command, shell: input.shell });
 			input.child.kill("SIGKILL");
@@ -133,7 +135,7 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 					hasUI: false,
 					cwd: tmpDir,
 					sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-				} as any,
+				} as never,
 			),
 		).rejects.toThrow(/Command timed out/);
 		expect(adopted).toHaveLength(0);
@@ -148,15 +150,15 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 				hasUI: true,
 				cwd: tmpDir,
 				sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-			} as any,
+			} as never,
 		);
 		expect(adopted).toHaveLength(1);
-		expect(adopted[0].shell).toBe("bash");
+		expect(adopted[0]?.shell).toBe("bash");
 		expect((interactiveRes.content[0] as { text: string }).text).toContain("bg-adopted-1");
 	});
 
 	it("passes shell: powershell on run_in_background and enforces bash-main-guard on powershell", async () => {
-		const started: Array<{ command: string; shell?: string }> = [];
+		const started: Array<{ command: string; shell?: string | undefined }> = [];
 		backgroundShell.set((command, _cwd, opts) => {
 			started.push({ command, shell: opts?.shell });
 			return { id: "ps-1", logPath: "/tmp/ps-1.log" };
@@ -167,18 +169,20 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 			hasUI: true,
 			cwd: tmpDir,
 			sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-		} as any);
+		} as never);
 		expect(started).toEqual([{ command: "Get-Date", shell: "powershell" }]);
 		expect((res.content[0] as { text: string }).text).toContain("ps-1");
 
-		let toolCallHandler: ((event: any, ctx: any) => any) | undefined;
+		let toolCallHandler:
+			| ((event: { toolName: string; input: object }, ctx: { hasUI: boolean }) => unknown)
+			| undefined;
 		bashMainGuardExtension(
 			{
-				on: (ev: string, fn: any) => {
+				on: (ev: string, fn: NonNullable<typeof toolCallHandler>) => {
 					if (ev === "tool_call") toolCallHandler = fn;
 				},
 				getSettings: () => ({}),
-			} as any,
+			} as never,
 			{},
 		);
 		const psInput: { command: string; timeout?: number } = { command: "Get-Process" };
@@ -203,7 +207,7 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 			return true;
 		});
 
-		const host: any = {
+		const host = {
 			session: {
 				agent: {
 					steeringQueue: { messages: [] },
@@ -233,7 +237,7 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 			getAllQueuedMessages: () => ({ steering: [], followUp: [] }),
 			clearAllQueues: () => {},
 			addExtensionTerminalInputListener: () => () => {},
-		};
+		} as never; // a partial host: sendNow reads only the members above
 
 		await sendNow(host, 2000, { detach: detachSpy });
 		expect(detachSpy).toHaveBeenCalledOnce();

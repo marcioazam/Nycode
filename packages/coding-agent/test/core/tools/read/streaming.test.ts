@@ -70,7 +70,7 @@ function referenceRead(
 	let outputText: string;
 	let details: { truncation?: TruncationResult; range?: ReadRange } | undefined;
 	if (truncation.firstLineExceedsLimit) {
-		const firstLineSize = formatSize(Buffer.byteLength(allLines[startLine], "utf-8"));
+		const firstLineSize = formatSize(Buffer.byteLength(allLines[startLine] ?? "", "utf-8"));
 		const quotedPath = `'${path.replace(/'/g, "'\\''")}'`;
 		outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${quotedPath} | head -c ${DEFAULT_MAX_BYTES}]`;
 		details = { truncation };
@@ -121,7 +121,7 @@ async function outcome(
 ): Promise<ReadOutcome> {
 	try {
 		const result = await run();
-		return { text: result.content[0].text ?? "", details: result.details };
+		return { text: result.content[0]?.text ?? "", details: result.details };
 	} catch (error) {
 		return { error: (error as Error).message };
 	}
@@ -144,10 +144,15 @@ function streamingOps(bytes: Buffer, chunkSize: number): ReadOperations {
 	};
 }
 
+/** Read arguments without `undefined` values: the schema's optional keys stay absent. */
+function readArgs(path: string, offset: number | undefined, limit: number | undefined) {
+	return { path, ...(offset === undefined ? {} : { offset }), ...(limit === undefined ? {} : { limit }) };
+}
+
 function readWith(ops: ReadOperations, offset: number | undefined, limit: number | undefined): Promise<ReadOutcome> {
 	const tool = createReadToolDefinition(process.cwd(), { operations: ops });
 	return outcome(() =>
-		tool.execute("call", { path: FILE_PATH, offset, limit }, undefined, undefined, undefined as never),
+		tool.execute("call", readArgs(FILE_PATH, offset, limit), undefined, undefined, undefined as never),
 	);
 }
 
@@ -196,7 +201,7 @@ describe("read tool streaming", () => {
 	});
 
 	it("keeps details key order, which session files serialize", async () => {
-		const text = TEXT_CASES["2001 lines"];
+		const text = TEXT_CASES["2001 lines"] ?? "";
 		const streamed = (await readWith(streamingOps(Buffer.from(text), 4096), 1, undefined)) as { details: unknown };
 		const expected = referenceOutcome(text, 1, undefined) as { details: unknown };
 		expect(JSON.stringify(streamed.details)).toBe(JSON.stringify(expected.details));
@@ -245,7 +250,7 @@ describe("read tool streaming", () => {
 			[1500, 10],
 		] as const) {
 			const result = await outcome(() =>
-				tool.execute("call", { path, offset, limit }, undefined, undefined, undefined as never),
+				tool.execute("call", readArgs(path, offset, limit), undefined, undefined, undefined as never),
 			);
 			expect(result).toEqual(referenceRead(text, path, offset, limit));
 		}
