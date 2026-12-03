@@ -2,9 +2,9 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { completeSimple, getModel } from "../../../src/compat.ts";
 import { getEnvApiKey } from "../../../src/env-api-keys.ts";
+import type { StopReason, ToolCall, ToolResultMessage } from "../../../src/types/messages.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
-import type { StopReason, ToolCall, ToolResultMessage } from "../../../src/types/messages.ts";
 import { StringEnum } from "../../../src/utils/string-enum.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
 

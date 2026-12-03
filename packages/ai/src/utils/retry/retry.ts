@@ -1,6 +1,7 @@
 import type { AssistantMessage } from "../../types/messages.ts";
 import { operationSignal } from "../abort/abort.ts";
 import { sleep } from "../abort/sleep.ts";
+import { isOfflineEnvValue } from "../provider-env.ts";
 import {
 	buildProviderErrorPattern,
 	isNonRetryableProviderErrorText,
@@ -221,7 +222,7 @@ export function getContentFilterGuidance(errorMessage?: string): string | undefi
 
 export function isOfflineRetryDisabled(signal?: AbortSignal): boolean {
 	if (signal?.aborted) return true;
-	return typeof process === "object" && process !== null && process.env?.NYCODE_OFFLINE === "1";
+	return typeof process === "object" && process !== null && isOfflineEnvValue(process.env?.NYCODE_OFFLINE);
 }
 
 export function isPureConnectionErrorText(errorMessage: string): boolean {

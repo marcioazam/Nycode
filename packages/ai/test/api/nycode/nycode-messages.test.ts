@@ -2,8 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { afterEach, describe, expect, it } from "vitest";
 import { type NycodeMessagesOptions, stream, streamSimple } from "../../../src/api/nycode/nycode-messages.ts";
 import { complete as compatComplete, getApiProvider } from "../../../src/compat.ts";
-import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { AssistantMessageEvent, StopReason } from "../../../src/types/messages.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

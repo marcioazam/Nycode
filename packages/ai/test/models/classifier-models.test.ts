@@ -7,8 +7,8 @@ import {
 	getBuiltinClassifierModel,
 	getBuiltinClassifierModels,
 } from "../../src/providers/all.ts";
-import type { Api, ClassifierApi, ClassifierModel, Model } from "../../src/types/model-types.ts";
 import type { ClassifierContext, ClassifierResult } from "../../src/types/images-and-classifiers.ts";
+import type { Api, ClassifierApi, ClassifierModel, Model } from "../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 
 function classifierModel(provider: string, id: string): ClassifierModel<ClassifierApi> {

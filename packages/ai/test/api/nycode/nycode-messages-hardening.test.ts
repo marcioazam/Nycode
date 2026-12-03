@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { stream } from "../../../src/api/nycode/nycode-messages.ts";
-import type { FetchFunction } from "../../../src/types/request-options.ts";
 import type { Model } from "../../../src/types/model-types.ts";
+import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 // U06-F2B: a nycode-messages stream that misbehaves must end in an explicit error that keeps what already streamed,

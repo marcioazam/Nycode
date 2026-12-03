@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { InMemoryCredentialStore } from "../../../src/auth/credential-store.ts";
 import { calculateCost, createModels, createProvider, hasApi, type Provider } from "../../../src/models.ts";
 import { InMemoryModelsStore, type ModelsStore, type ModelsStoreEntry } from "../../../src/models-store.ts";
-import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Usage } from "../../../src/types/messages.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 import { envKeyAuth, testModel, testProvider } from "./models-runtime-test-support.ts";
 

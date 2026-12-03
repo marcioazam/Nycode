@@ -1,8 +1,8 @@
 // Service tier resolution and cost multipliers.
 
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
-import type { Model } from "../../../types/model-types.ts";
 import type { Usage } from "../../../types/messages.ts";
+import type { Model } from "../../../types/model-types.ts";
 
 function getServiceTierCostMultiplier(
 	model: Pick<Model<"openai-codex-responses">, "id">,

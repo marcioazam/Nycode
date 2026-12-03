@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getModel, getModels, stream } from "../../../src/compat.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
 import type { StreamOptions } from "../../../src/types/request-options.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 

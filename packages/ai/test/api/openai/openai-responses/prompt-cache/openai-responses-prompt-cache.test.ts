@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stream } from "../../../../../src/api/openai/openai-responses.ts";
 import { normalizeContext } from "../../../../../src/compat.ts";
-import type { Model } from "../../../../../src/types/model-types.ts";
 import type { OpenAIResponsesCompat } from "../../../../../src/providers/compat-schema.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
 
 const context = normalizeContext({
 	messages: [{ role: "user", content: "hello", timestamp: 1 }],

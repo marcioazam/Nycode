@@ -1,6 +1,6 @@
 import { clampThinkingLevel } from "../../models.ts";
-import type { Api, Model } from "../../types/model-types.ts";
 import type { AssistantMessage } from "../../types/messages.ts";
+import type { Api, Model } from "../../types/model-types.ts";
 import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
 import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { combineAbortSignals } from "../../utils/abort/abort-signals.ts";

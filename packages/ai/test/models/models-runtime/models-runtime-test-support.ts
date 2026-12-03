@@ -2,10 +2,10 @@
 
 import type { ApiKeyAuth, OAuthAuth, ProviderAuth } from "../../../src/auth/types.ts";
 import type { Provider } from "../../../src/models.ts";
-import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { AssistantMessage } from "../../../src/types/messages.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { SimpleStreamOptions, StreamOptions } from "../../../src/types/request-options.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 
 export function testModel(provider: string, id: string): Model<Api> {

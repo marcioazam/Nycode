@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { streamSimple } from "../../../../src/compat.ts";
 import type { AssistantMessage } from "../../../../src/types/messages.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 
 interface AnthropicPayload {
 	messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }>;

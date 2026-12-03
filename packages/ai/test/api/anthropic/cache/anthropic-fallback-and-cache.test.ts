@@ -5,8 +5,8 @@ import { type AnthropicOptions, stream as streamAnthropic } from "../../../../sr
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../../../../src/index.ts";
 import type { AssistantStopDetails, ToolResultMessage } from "../../../../src/types/messages.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 
 interface SystemTextBlock {
 	type: "text";

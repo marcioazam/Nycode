@@ -1,5 +1,5 @@
-import type { Api, ClassifierModel, Model } from "../../../src/types/model-types.ts";
 import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
+import type { Api, ClassifierModel, Model } from "../../../src/types/model-types.ts";
 import {
 	addMissing,
 	type ChatModel,

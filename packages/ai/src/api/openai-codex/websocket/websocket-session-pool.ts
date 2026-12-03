@@ -6,7 +6,7 @@ import type { Api, Model } from "../../../types/model-types.ts";
 import type { ProviderEnv } from "../../../types/request-options.ts";
 import { getIdentityHeaders } from "../../../utils/identity.ts";
 import { uuidv7 } from "../../../utils/ids/uuid.ts";
-import { getProviderEnvValue } from "../../../utils/provider-env.ts";
+import { getProviderEnvValue, isOfflineEnvValue } from "../../../utils/provider-env.ts";
 import { clampOpenAIPromptCacheKey } from "../../openai/openai-prompt-cache.ts";
 import type { PrewarmOpenAICodexSessionOptions, RequestBody } from "../codex-types.ts";
 import { buildWebSocketHeaders, computeAuthRevision, extractAccountId } from "../request/request-auth-headers.ts";
@@ -232,7 +232,7 @@ export async function acquireWebSocket(
 function isPrewarmOffline(env?: ProviderEnv, signal?: AbortSignal): boolean {
 	if (signal?.aborted) return true;
 	const offlineVal = env?.NYCODE_OFFLINE ?? getProviderEnvValue("NYCODE_OFFLINE", env);
-	return offlineVal === "1";
+	return isOfflineEnvValue(offlineVal);
 }
 
 /**

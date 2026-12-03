@@ -88,6 +88,7 @@
 - Faux provider messages no longer share one mutable `usage` object
 - The `nycode-ai` CLI no longer discards a corrupt `auth.json` silently, and `saveAuth` writes atomically with mode 0600
 - OpenRouter infinite prices from the catalog response fall back to 0
+- `NYCODE_OFFLINE=true` or `yes` now also turns off retries and WebSocket prewarming (only `1` did); `isOfflineEnvValue` in `utils/provider-env` is the one reading of the variable
 
 ## [2.0.3] - 2026-11-26
 

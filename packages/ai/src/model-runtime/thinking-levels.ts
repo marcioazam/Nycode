@@ -1,5 +1,5 @@
-import type { Api, Model } from "../types/model-types.ts";
 import type { ModelThinkingLevel } from "../providers/model-schema.ts";
+import type { Api, Model } from "../types/model-types.ts";
 
 const EXTENDED_THINKING_LEVELS: ModelThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 

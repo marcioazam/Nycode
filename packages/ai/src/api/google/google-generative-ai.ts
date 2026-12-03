@@ -6,9 +6,15 @@ import {
 	type ThinkingConfig,
 } from "@google/genai";
 import { clampThinkingLevel } from "../../models.ts";
-import type { Api, Model } from "../../types/model-types.ts";
 import type { AssistantMessage } from "../../types/messages.ts";
-import type { FetchFunction, ProviderHeaders, SimpleStreamOptions, StreamFunction, StreamOptions } from "../../types/request-options.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type {
+	FetchFunction,
+	ProviderHeaders,
+	SimpleStreamOptions,
+	StreamFunction,
+	StreamOptions,
+} from "../../types/request-options.ts";
 import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { providerHeadersToRecord } from "../../utils/http/headers.ts";

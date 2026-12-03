@@ -1,6 +1,7 @@
 // Opt-in stream guard for open-weight gateways: replay-safe retry plus healing of leaked reasoning markup.
-import type { Api, Model } from "./types/model-types.ts";
+
 import type { AssistantMessage, AssistantMessageEvent, ThinkingContent } from "./types/messages.ts";
+import type { Api, Model } from "./types/model-types.ts";
 import type { ProviderEnv } from "./types/request-options.ts";
 import { getProviderEnvValue } from "./utils/provider-env.ts";
 import { withReplaySafeStreamRetry } from "./utils/retry/stream-replay-retry.ts";

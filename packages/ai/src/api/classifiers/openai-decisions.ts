@@ -1,4 +1,9 @@
-import type { ClassifierAnswer, ClassifierContext, ClassifierQuestion, ClassifierResult } from "../../types/images-and-classifiers.ts";
+import type {
+	ClassifierAnswer,
+	ClassifierContext,
+	ClassifierQuestion,
+	ClassifierResult,
+} from "../../types/images-and-classifiers.ts";
 import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { stripTrailingSlashes } from "../../utils/text/text.ts";

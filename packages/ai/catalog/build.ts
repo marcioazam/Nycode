@@ -1,5 +1,14 @@
-import type { AnyModel, Api, ClassifierApi, ClassifierModel, ImageApi, ImageModel, KnownApi, Model } from "../src/types/model-types.ts";
 import type { OpenAICompletionsCompat } from "../src/providers/compat-schema.ts";
+import type {
+	AnyModel,
+	Api,
+	ClassifierApi,
+	ClassifierModel,
+	ImageApi,
+	ImageModel,
+	KnownApi,
+	Model,
+} from "../src/types/model-types.ts";
 import type { ApiCompatDefaults, ChatModel, ProviderContext, ProviderDefinition } from "./define.ts";
 import { mergeThinking } from "./define.ts";
 import { applyClaudeFamilyRules } from "./families/anthropic.ts";

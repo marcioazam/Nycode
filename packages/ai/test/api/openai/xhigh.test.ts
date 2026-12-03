@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getModel, stream } from "../../../src/compat.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../src/types/model-types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 
 function makeContext(): Context {
 	return {

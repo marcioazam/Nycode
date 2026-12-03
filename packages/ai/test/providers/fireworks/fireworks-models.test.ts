@@ -6,8 +6,8 @@ import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-
 import { getModel, normalizeContext, streamSimple } from "../../../src/compat.ts";
 import { findEnvKeys, getEnvApiKey } from "../../../src/env-api-keys.ts";
 import { getSupportedThinkingLevels } from "../../../src/models.ts";
-import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../src/types/model-types.ts";
+import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 
 const originalFireworksApiKey = process.env.FIREWORKS_API_KEY;
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { complete } from "../../../src/compat.ts";
 import { MODELS } from "../../../src/models.generated.ts";
-import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { AssistantMessage } from "../../../src/types/messages.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 
 function assertSmokeResponse(response: Pick<AssistantMessage, "content" | "stopReason">): void {
 	expect(response.stopReason).toBe("stop");

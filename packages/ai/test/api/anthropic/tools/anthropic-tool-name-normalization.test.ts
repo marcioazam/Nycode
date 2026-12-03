@@ -2,8 +2,8 @@ import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
 import { getModel, stream } from "../../../../src/compat.ts";
 import type { AssistantMessage, Usage } from "../../../../src/types/messages.ts";
-import type { Context, Tool } from "../../../../src/types/tools-and-context.ts";
 import type { FetchFunction } from "../../../../src/types/request-options.ts";
+import type { Context, Tool } from "../../../../src/types/tools-and-context.ts";
 
 const OAUTH_TEST_TOKEN = "sk-ant-oat-test-token";
 const API_KEY_TEST_TOKEN = "sk-ant-api-test-token";

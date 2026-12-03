@@ -1,5 +1,5 @@
-import type { Api, Model } from "../types/model-types.ts";
 import type { AssistantMessage, AssistantMessageEvent } from "../types/messages.ts";
+import type { Api, Model } from "../types/model-types.ts";
 import type { ProviderStreams } from "../types/request-options.ts";
 import { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
 

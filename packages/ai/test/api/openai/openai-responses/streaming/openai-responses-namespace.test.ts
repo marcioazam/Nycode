@@ -2,8 +2,8 @@ import type { ResponseStreamEvent } from "openai/resources/responses/responses.j
 import { describe, expect, it } from "vitest";
 import { convertResponsesMessages } from "../../../../../src/api/openai/responses/convert-messages.ts";
 import { processResponsesStream } from "../../../../../src/api/openai/responses/process-stream.ts";
-import type { Api, Model } from "../../../../../src/types/model-types.ts";
 import type { AssistantMessage, ToolCall } from "../../../../../src/types/messages.ts";
+import type { Api, Model } from "../../../../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 

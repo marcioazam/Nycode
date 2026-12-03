@@ -1,5 +1,15 @@
-import type { AnyModel, Api, ClassifierApi, ClassifierModel, ImageApi, ImageModel, Model, ModelType, ModelTypeMap } from "../types/model-types.ts";
 import type { AssistantImages, ClassifierContext, ClassifierResult } from "../types/images-and-classifiers.ts";
+import type {
+	AnyModel,
+	Api,
+	ClassifierApi,
+	ClassifierModel,
+	ImageApi,
+	ImageModel,
+	Model,
+	ModelType,
+	ModelTypeMap,
+} from "../types/model-types.ts";
 import { ModelsError } from "./errors/models-error.ts";
 
 /** The type of a model. Models without `type` are chat models. */

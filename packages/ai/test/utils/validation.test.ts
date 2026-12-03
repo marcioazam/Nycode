@@ -1,8 +1,8 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import type { JsonValue } from "../../src/types/json.ts";
-import type { Tool } from "../../src/types/tools-and-context.ts";
 import type { ToolCall } from "../../src/types/messages.ts";
+import type { Tool } from "../../src/types/tools-and-context.ts";
 import { validateToolArguments } from "../../src/utils/validation.ts";
 
 function createToolCallWithPlainSchema(

@@ -9,8 +9,8 @@ import {
 	stream as streamOpenAICodexResponses,
 	streamSimple as streamSimpleOpenAICodexResponses,
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 import {
 	buildCodexModel,

@@ -11,10 +11,10 @@ import {
 	type ThinkingConfig,
 } from "@google/genai";
 import { clampThinkingLevel } from "../../models.ts";
+import type { ThinkingLevel } from "../../providers/model-schema.ts";
 import type { ImageContent, StopReason, TextContent, ThinkingContent } from "../../types/messages.ts";
 import type { Model } from "../../types/model-types.ts";
 import type { StreamOptions, ThinkingBudgets } from "../../types/request-options.ts";
-import type { ThinkingLevel } from "../../providers/model-schema.ts";
 import type { Tool, TranscriptContext } from "../../types/tools-and-context.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";

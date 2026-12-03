@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { classify } from "../../../src/api/classifiers/openai-decisions.ts";
 import { getBuiltinClassifierModel } from "../../../src/providers/all.ts";
 import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
-import type { ClassifierModel } from "../../../src/types/model-types.ts";
 import type { ImageContent } from "../../../src/types/messages.ts";
+import type { ClassifierModel } from "../../../src/types/model-types.ts";
 
 const model: ClassifierModel<"openai-decisions"> = {
 	type: "classifier",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { convertMessages } from "../../../../src/api/google/google-shared.ts";
 import type { AssistantMessage } from "../../../../src/types/messages.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 // Gemini can attach `thoughtSignature` to a response part whose visible text is empty (e.g. a

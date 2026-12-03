@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Context } from "../src/types/tools-and-context.ts";
 import type { JsonValue } from "../src/types/json.ts";
 import type { Message, ToolResultMessage } from "../src/types/messages.ts";
+import type { Context } from "../src/types/tools-and-context.ts";
 
 const base = {
 	role: "toolResult" as const,

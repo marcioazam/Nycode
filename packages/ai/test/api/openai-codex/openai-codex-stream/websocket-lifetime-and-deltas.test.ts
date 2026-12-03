@@ -7,8 +7,8 @@ import {
 	stream as streamOpenAICodexResponses,
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
 import type { AssistantMessage } from "../../../../src/types/messages.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { retryAssistantCall } from "../../../../src/utils/retry/retry.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 import { buildCodexModel, buildSSEPayload, mockToken, summarizeInput } from "./openai-codex-stream-test-support.ts";

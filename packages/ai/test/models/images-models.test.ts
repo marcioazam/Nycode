@@ -19,8 +19,8 @@ import {
 	getBuiltinImageModels,
 	getBuiltinModels,
 } from "../../src/providers/all.ts";
-import type { AnyModel, Api, ImageApi, ImageModel, Model } from "../../src/types/model-types.ts";
 import type { AssistantImages, ImagesContext } from "../../src/types/images-and-classifiers.ts";
+import type { AnyModel, Api, ImageApi, ImageModel, Model } from "../../src/types/model-types.ts";
 import type { ImagesOptions } from "../../src/types/request-options.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 

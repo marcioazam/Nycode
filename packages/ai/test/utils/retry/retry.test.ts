@@ -5,6 +5,7 @@ import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "../../
 import {
 	classifyAssistantRetry,
 	extractRetryAfterMs,
+	isOfflineRetryDisabled,
 	isRetryableAssistantError,
 	type RetryPolicy,
 	retryAssistantCall,
@@ -507,6 +508,24 @@ describe("classifyAssistantRetry gateway business codes", () => {
 			kind: "never",
 			reason: "non-retryable",
 		});
+	});
+});
+
+describe("isOfflineRetryDisabled", () => {
+	// NYCODE_OFFLINE means offline for 1, true or yes in any case (utils/provider-env.ts), as the CLI's --help says.
+	it("disables retries for every offline value and keeps them for any other", () => {
+		try {
+			for (const value of ["1", "true", "TRUE", "yes"]) {
+				vi.stubEnv("NYCODE_OFFLINE", value);
+				expect(isOfflineRetryDisabled(), value).toBe(true);
+			}
+			for (const value of ["", "0", "false", "no"]) {
+				vi.stubEnv("NYCODE_OFFLINE", value);
+				expect(isOfflineRetryDisabled(), value).toBe(false);
+			}
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 

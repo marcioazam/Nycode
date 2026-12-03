@@ -57,8 +57,8 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 
 import { stream as streamBedrock } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
 import type { AssistantMessage, Message, UserMessage } from "../../../../src/types/messages.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 const baseModel: Model<"bedrock-converse-stream"> = {

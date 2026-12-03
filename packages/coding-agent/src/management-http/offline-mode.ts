@@ -1,9 +1,6 @@
-/**
- * Whether `NYCODE_OFFLINE` asks for offline mode: "1", "true" or "yes" in any case. Any other value, "0" and "false"
- * included, leaves the network on, as `--help` documents.
- */
+import { isOfflineEnvValue } from "@nycode/ai/utils/provider-env";
+
+/** Whether `NYCODE_OFFLINE` asks for offline mode (the rule lives in nycode-ai's `isOfflineEnvValue`; `--help` documents it). */
 export function isOfflineModeEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
-	const value = env.NYCODE_OFFLINE;
-	if (!value) return false;
-	return value === "1" || value.toLowerCase() === "true" || value.toLowerCase() === "yes";
+	return isOfflineEnvValue(env.NYCODE_OFFLINE);
 }

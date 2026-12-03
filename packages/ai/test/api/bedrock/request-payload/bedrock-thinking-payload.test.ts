@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type BedrockOptions, stream as streamBedrock } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { Context } from "../../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { hasBedrockCredentials } from "../../../live-credentials/bedrock.ts";
 
 interface BedrockThinkingPayload {

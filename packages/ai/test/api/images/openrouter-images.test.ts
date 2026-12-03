@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateImages } from "../../../src/images.ts";
-import type { ImageModel } from "../../../src/types/model-types.ts";
 import type { ImagesContext } from "../../../src/types/images-and-classifiers.ts";
+import type { ImageModel } from "../../../src/types/model-types.ts";
 
 const mockState = vi.hoisted(() => ({
 	lastParams: undefined as unknown,

@@ -1,5 +1,5 @@
-import type { Model } from "../../../src/types/model-types.ts";
 import type { ModelCost } from "../../../src/providers/model-schema.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { defineProvider, modelsDevModels } from "../../define.ts";
 import { KIMI_K3_COST, KIMI_K3_OPENAI_COMPAT, KIMI_OPENAI_COMPAT } from "../../families/kimi.ts";
 import { getEffortThinkingLevelMap } from "../../reasoning.ts";

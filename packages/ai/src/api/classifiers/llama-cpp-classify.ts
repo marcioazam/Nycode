@@ -1,7 +1,12 @@
-import type { ClassifierAnswer, ClassifierContext, ClassifierQuestion, ClassifierResult } from "../../types/images-and-classifiers.ts";
+import type {
+	ClassifierAnswer,
+	ClassifierContext,
+	ClassifierQuestion,
+	ClassifierResult,
+} from "../../types/images-and-classifiers.ts";
+import type { JsonObject } from "../../types/json.ts";
 import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
 import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
-import type { JsonObject } from "../../types/json.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";

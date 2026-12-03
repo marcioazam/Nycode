@@ -1,5 +1,5 @@
-import type { Model } from "../../../src/types/model-types.ts";
 import type { OpenAICompletionsCompat } from "../../../src/providers/compat-schema.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { addMissing, type ChatModel, defineProvider, mergeCompat, mergeThinking } from "../../define.ts";
 import { enableClaudeMidConvoEffort, supportsClaudeMidConvoEffort } from "../../families/anthropic.ts";
 import { isKimiK3FamilyId, KIMI_K3_MAX_TOKENS } from "../../families/kimi.ts";

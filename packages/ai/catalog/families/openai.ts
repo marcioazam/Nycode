@@ -1,7 +1,7 @@
 // OpenAI GPT models: facts that hold on every host that serves them.
 
-import type { Api, Model } from "../../src/types/model-types.ts";
 import type { ModelCost } from "../../src/providers/model-schema.ts";
+import type { Api, Model } from "../../src/types/model-types.ts";
 import { type ChatModel, mergeCompat, mergeThinking } from "../define.ts";
 import { roundCost } from "../sources/models-dev.ts";
 

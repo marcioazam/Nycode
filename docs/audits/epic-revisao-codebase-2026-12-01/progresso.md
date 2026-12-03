@@ -411,6 +411,14 @@ Pendente da integração:
 - `scripts/fork/rename.py:40-41` nomeia `src/migrations/from-pi` e `test/harness/migrations/from-pi`, que não
   existem desde antes da base (achado para a lane L13C).
 
+## Defeitos causados pelo próprio épico e corrigidos
+
+- `doom.wasm` gravado como binário em vez de ponteiro LFS no checkpoint 3 (`ab68d66dd`); visto pelo aviso do
+  `git archive` em 2026-12-03, regravado como ponteiro (mesmo `oid`), entrada em `docs/MEMORY.md`.
+- U08-P1A-008: import de nome não exportado criado pela divisão da P1a; corrigido pela P1a-2; levou ao
+  `check-named-imports.py`.
+- Dois predicados de `retry.ts` expostos na raiz do `ai` pela F2-F (via `export *`); movidos para `error-text.ts`.
+
 ## Achados que já existiam na base (não causados pelo épico)
 
 - `scripts/check-leaks.sh --staged` não honrava `TH_EXCL` (corrigido no checkpoint 4; ver a seção anterior).
@@ -583,6 +591,14 @@ Fechamento:
 - [ ] Vermelho e verde de cada correção feita sob a regra "só código" (teste escrito antes, nada rodado): bench
   U14B-001 a 012 e U14A-004 a 006, `structure_changed` (ADR-0021), durable U08-ORQ-001 (`test/truncate.test.ts`), e as
   dos handbacks seguintes; o `vitest.store.config.ts` do durable com os globs novos (25 padrões) roda também.
+- [ ] Tetos de `scripts/check-entry-graphs.mjs` (medido em 2026-12-03 ~06:00Z, base `5b5f692b1` limpa; subir só pela
+  contagem medida na verificação final, com o motivo no comentário, `forbid` intacto): `ai ./models` 20 -> 26
+  (`model-runtime/*` da divisão F2-I e `utils/ids/hash.ts` do `sha256Hex` de `models-store.ts`); `ai
+  ./utils/retry` 3 -> 5, `./utils/provider-retry` 3 -> 6 e `./utils/stream-replay-retry` 3 -> 7 (`error-text.ts` da
+  divisão de `retry.ts`, `provider-env.ts` do dono único de `NYCODE_OFFLINE`, e `stream-replay-retry` agora classifica
+  erros com `retry.ts`); `durable .` 123 -> 174 e `./images/fit` 100 -> 131 (divisões de `scheduler.ts`, de
+  `chord/delta` pela CH03, ainda em curso, e o `assistant-entries.ts` que quebrou ciclos). Comparação de arquivos por
+  `/tmp/epic-entry-graph-diff.mjs` contra a base extraída em `/tmp/eg-base-eD16`.
 - [ ] ADR do épico (mapa de nomes, custo de sincronizar com o upstream, regra de lugar dos testes, regra `node:`).
 - [ ] plan-reviewer `PLAN_REVIEW: complete`; apagar `refs/epic-snapshots/*`; push e PR via `git-delivery`; code review;
   bench-pr; nunca merge.

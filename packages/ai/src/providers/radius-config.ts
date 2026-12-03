@@ -1,12 +1,12 @@
 import type { OAuthCredential } from "../auth/types.ts";
 import type { Model } from "../types/model-types.ts";
-import type { ThinkingLevelMap } from "./model-schema.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,
 	readBoundedErrorResponse,
 	readBoundedResponseJson,
 } from "../utils/errors/error-body.ts";
 import { ownedSlice } from "../utils/text/text.ts";
+import type { ThinkingLevelMap } from "./model-schema.ts";
 
 const RADIUS_CONFIG_TIMEOUT_MS = 15_000;
 

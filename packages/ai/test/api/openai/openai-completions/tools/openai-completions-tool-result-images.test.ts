@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { convertMessages } from "../../../../../src/api/openai/completions/convert-messages.ts";
 import { getModel, normalizeContext } from "../../../../../src/compat.ts";
+import type { OpenAICompletionsCompat } from "../../../../../src/providers/compat-schema.ts";
 import type { AssistantMessage, ToolResultMessage, Usage } from "../../../../../src/types/messages.ts";
 import type { Model } from "../../../../../src/types/model-types.ts";
-import type { OpenAICompletionsCompat } from "../../../../../src/providers/compat-schema.ts";
 
 const emptyUsage: Usage = {
 	input: 0,

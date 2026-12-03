@@ -1,8 +1,8 @@
 // Model family checks (thinking, caching, signatures) and the model-specific thinking request fields.
 
+import type { ThinkingLevel } from "../../providers/model-schema.ts";
 import type { Model } from "../../types/model-types.ts";
 import type { ProviderEnv, SimpleStreamOptions } from "../../types/request-options.ts";
-import type { ThinkingLevel } from "../../providers/model-schema.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { isGovCloudBedrockTarget } from "./bedrock-client-config.ts";
 import type { BedrockOptions } from "./bedrock-options.ts";

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { completeSimple, getEnvApiKey, streamSimple } from "../../../src/compat.ts";
 import type { AssistantMessage } from "../../../src/types/messages.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
 import type { Model } from "../../../src/types/model-types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 
 const provider = "xiaomi-token-plan-ams";
 const apiKey = getEnvApiKey(provider);

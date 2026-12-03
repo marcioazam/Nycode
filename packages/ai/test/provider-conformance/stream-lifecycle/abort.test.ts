@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { complete, getModel, registerApiProvider, stream, unregisterApiProviders } from "../../../src/compat.ts";
-import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { AssistantMessage, Usage } from "../../../src/types/messages.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { StreamOptions } from "../../../src/types/request-options.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;

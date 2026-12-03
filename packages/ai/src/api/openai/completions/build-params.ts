@@ -1,6 +1,6 @@
 import type OpenAI from "openai";
-import type { CacheRetention } from "../../../providers/model-schema.ts";
 import type { ChatTemplateKwargValue, ThinkingTokenBudgetField } from "../../../providers/compat-schema.ts";
+import type { CacheRetention } from "../../../providers/model-schema.ts";
 import type { Model } from "../../../types/model-types.ts";
 import { baseUrlHostIs } from "../../../utils/http/host.ts";
 import { getDeclaredTools, resolveTranscriptTools, type TranscriptContext } from "../../../utils/transcript.ts";
