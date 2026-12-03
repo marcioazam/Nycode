@@ -59,7 +59,7 @@ The format matches other MCP clients:
 }
 ```
 
-Add `"$schema": "https://pi.dev/schemas/mcp.schema.json"` to `mcp.json` for editor validation and completion. Nycode keeps unknown fields at load time, so a mistyped field name changes behavior silently; the schema flags it in the editor.
+Add `"$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/mcp.schema.json"` to `mcp.json` for editor validation and completion. Nycode keeps unknown fields at load time, so a mistyped field name changes behavior silently; the schema flags it in the editor.
 
 Stdio servers use `command`, `args`, `env`, and `cwd`. Relative `cwd` values resolve against the session directory. A leading `~/` in `command`, an argument, or `cwd` names the home directory.
 

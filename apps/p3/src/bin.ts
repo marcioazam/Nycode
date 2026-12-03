@@ -67,12 +67,6 @@ const STOP_MS = 10_000;
 /** How long an apply may take: it builds every changed plugin and reloads every running worker. */
 const APPLY_MS = 5 * 60_000;
 
-/**
- * Where the providers' types request their model catalogs: pi.dev, unless `P3_CATALOG_URL` names another place, or
- * is empty or `off` (no catalog request leaves the server: the shipped models only).
- */
-const CATALOG_URL = "https://pi.dev";
-
 /** No holder of a socket (also for a data directory that does not exist). */
 const NONE = { kind: "none" } as const;
 
@@ -186,10 +180,13 @@ async function serve(path: string, port: number | undefined): Promise<void> {
 	process.send?.("listening");
 }
 
-/** The catalog address `P3_CATALOG_URL` names (`value`): pi.dev when unset, none when empty or `off`. */
+/**
+ * The catalog address `P3_CATALOG_URL` names (`value`); none when unset, empty or `off`: no catalog request leaves the
+ * server, the shipped models only.
+ */
+// nycode: K15 no default catalog server.
 function catalogUrlOf(value: string | undefined): string | undefined {
-	if (value === undefined) return CATALOG_URL;
-	return value === "" || value === "off" ? undefined : value;
+	return value === undefined || value === "" || value === "off" ? undefined : value;
 }
 
 /** Starts the server in the background under its supervisor unless it runs, and prints its port and an owner link. */

@@ -200,7 +200,7 @@ export type Launched = {
 
 /**
  * `env` with the providers' catalog requests off (`P3_CATALOG_URL=off`), whatever the shell set: a test's p3 never
- * reaches pi.dev (Astra, round 2 of the catalog).
+ * reaches a catalog server (Astra, round 2 of the catalog).
  */
 export function offline(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	return { ...env, P3_CATALOG_URL: "off" };

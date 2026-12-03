@@ -36,10 +36,10 @@ async function launched(t: TestContext, catalog: string | undefined) {
 		].join("\n"),
 	);
 	await writeFile(log, "");
-	// As if the shell named pi.dev: the test's own setting wins.
+	// As if the shell named a catalog server: the test's own setting wins.
 	const env = {
 		...process.env,
-		P3_CATALOG_URL: "https://pi.dev",
+		P3_CATALOG_URL: "https://catalog.example.test",
 		NODE_OPTIONS: `--import ${pathToFileURL(hook).href}`,
 	};
 	let stderr = "";
