@@ -7,4 +7,8 @@ do [08](../../migration/nycode-core/08-sincronizacao-upstream.md), o resultado d
 O arquivo entra no próprio PR da sincronização, depois da fusão e das correções. Registros antigos não se editam: uma
 correção vira nota datada no fim do arquivo.
 
-Ainda não há registros: nenhuma sincronização foi concluída desde a base do fork (`073b0bae8`).
+Registros:
+
+- [`2026-12-03-b31a891949ca.md`](2026-12-03-b31a891949ca.md): `v1.8.0` e a ponta de `main` do upstream.
+
+As sincronizações #254 e #313 (até `9c4652688`, 2026-11-22) foram feitas antes deste formato e não têm arquivo aqui.
