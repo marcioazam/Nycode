@@ -30,3 +30,73 @@ stability and correctness across the codebase", 682 arquivos), que está no ramo
 segue os SHAs: confere o conteúdo. `remediation-precheck.py` (diretório de estado) lista, por commit, os arquivos de
 teste que ele adicionou e onde estão hoje (seguindo as renomeações do épico); `remediation-presence.py` mede, por commit,
 a fração das linhas distintivas adicionadas fora de teste que existem em algum arquivo da cabeça.
+
+### Resultado da presença (`remediation-presence.py`, 21 commits, até 60 linhas distintivas por commit, 2026-12-03)
+
+Linhas distintivas adicionadas fora de teste que existem na cabeça, por commit:
+
+```text
+971531dd0 checked=60 present=60 share=100%
+4836b205a checked=60 present=60 share=100%
+49b11cf02 checked=60 present=60 share=100%
+542be5641 checked=60 present=59 share=98%
+    absent: ].map((pattern) => new RegExp(`^\\s*(?:${pattern.source})`, pattern.flags));
+936ed01cf checked=60 present=60 share=100%
+9a0f2de87 checked=60 present=60 share=100%
+12ec167c2 checked=60 present=59 share=98%
+    absent: def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_rule() -> (
+1a5feb4f5 checked=60 present=58 share=97%
+    absent: for (const [name, config] of Object.entries(resolved.servers)) servers[name] = config;
+    absent: "/doctor (extensions/diagnostico/index.ts) e /checkup (commands/skills/doctor.ts); checks locais em resources/
+9b3008773 checked=60 present=60 share=100%
+9b93bc2d6 checked=60 present=58 share=97%
+    absent: proc = subprocess.run([interp, str(script)], capture_output=True, text=True, check=False)
+    absent: assert proc.returncode == 0, f"Harbor contract check failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+a1f0edad2 checked=60 present=60 share=100%
+bd84331d0 checked=60 present=58 share=97%
+    absent: cmd = [*harbor_bin(), "run", "-d", dataset, *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    absent: def _pi_msg_cost(msg: dict[str, Any]) -> float:
+d87580e76 checked=60 present=57 share=95%
+    absent: const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep"]);
+    absent: const tool = toolName === "powershell" ? "PowerShell" : (call.name ?? (toolName === "run" ? "run" : undefined)
+    absent: const ENV_GLOB_RE = /^\.env(?=[*?[])/;
+f3e3432f9 checked=60 present=60 share=100%
+f5cdf8387 checked=60 present=54 share=90%
+    absent: export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, Pick<ExtensionFlag, "type">>): 
+    absent: const knownFlag = extensionFlags?.get(flagName);
+    absent: const isBooleanFlag = knownFlag
+f38e37d18 checked=23 present=23 share=100%
+6ac2b7b09 checked=60 present=60 share=100%
+e53e66b49 checked=22 present=21 share=95%
+    absent: const response = await fetch(new URL(path, this.#url), { headers: this.#headers, redirect: "manual" });
+2c32a6fa0 checked=60 present=55 share=92%
+    absent: c_runs, look = extend(tasks, LOOK2_REPS), 2
+    absent: c_runs = extend(tasks, EXTEND_REPS)
+    absent: ["bash", "-c", case["test_cmd"]], cwd=wd, capture_output=True, text=True, timeout=600, check=False)  # fmt: sk
+4d2f565d9 checked=20 present=19 share=95%
+    absent: const pastedContent = this.pasteBuffer
+d54842e06 checked=26 present=17 share=65%
+    absent: export function decodeJwtPayload(token: string): Record<string, unknown> | null {
+    absent: if (parts.length !== 3) return null;
+    absent: if (unpadded.length === 0 || padLength > 2 || unpadded.length % 4 === 1) return null;
+```
+
+Conferência das ausências de código de produção (orquestrador):
+
+- `f5cdf8387` (S01R0-001, flags booleanas de extensão): refeito; `cli/args/args.ts:554-575` consulta
+  `extensionFlags?.get(flagName)` (tipo `RegisteredExtensionFlagMap`). Presente.
+- `d87580e76` (S01-00x, regras do guard): `GUARDED_TOOLS` e o mapeamento de `powershell` estão em
+  `core/permissions/gate.ts:35-55,204` em várias linhas (só formatação). `ENV_GLOB_RE`: a lane confere a regra de
+  `.env` com curinga.
+- `d54842e06` (S03B0-002, decodificador base64url de JWT; S06R1-6, erro de renomear sessão): o decodificador foi
+  substituído por `ai/src/utils/oauth/jwt.ts` (base64url com recuo para `atob`): a lane confere que a validação de
+  preenchimento malformado do original continua; S06R1-6 presente em `session-selector.ts:962`.
+- `4d2f565d9` (S06R0-8, pastejacking): presente, refeito em `tui/src/terminal/stdin-buffer.ts` (`findPasteEndIndex`).
+- `e53e66b49` (S04G3R2-001/005): presente em `chord/src/node/tui/launcher.ts:527-531` (`redirect: "manual"`, só
+  formatação).
+- `542be5641`, `1a5feb4f5`: uma regex de prefixo e um laço de servidores MCP; a lane confere.
+- `bench` (`12ec167c2`, `9b93bc2d6`, `bd84331d0`, `2c32a6fa0`): código do bench que as lanes L14A/L14B mudaram nesta
+  noite; a lane confere item a item contra o código atual.
+
+Conclusão desta passada: nenhuma correção de código de produção comprovadamente perdida; as ausências acima são a
+lista inicial da lane da unidade 16, que ainda confere item a item (código e teste) os ~400 itens.
