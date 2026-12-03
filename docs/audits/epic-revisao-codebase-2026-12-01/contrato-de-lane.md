@@ -127,6 +127,12 @@ PROCEDURE (in this order)
     finding of yours: fix it), or `obsoleto` (the code is gone: say where it went). Table in the report under
     "Achados herdados".
 
+TEST SPLIT TOOLKIT (2026-12-03): a test file over 800 lines is split with the tools in
+~/.local/state/nycode-epic/bin (split-test-file.py with a JSON config, split-test-finish.sh, unwrap-describe.py,
+split-describe.py, lift-describe-preamble.py, assignments-to-setters.py, move-lines.py, split-compare-files.py,
+split-ripples.sh); method, refusals and proofs in 07g-chord-divisoes-de-teste.md and 05g-coding-agent-divisoes-de-teste.md.
+Read segment starts from describe-sizes.py, use `set -o pipefail`, and run split-ripples.sh before handing back.
+
 STRICT FLAG RULE (ADR-0023, 2026-12-03): fix an exactOptionalPropertyTypes error by widening the property to
 `x?: T | undefined` only when every reader treats undefined as absent (`??`, `=== undefined`); keep `x?: T` and
 spread conditionally at the call (`...(v === undefined ? {} : { x: v })`) when the object is spread over defaults,
