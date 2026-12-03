@@ -802,7 +802,8 @@ for await (const line of createInterface({ input: process.stdin })) {
 		const ignoring = connect({ name: "fake", config: { command: "unused", timeout: 0.05 }, source: "test" }, [
 			() => createStatelessTransport(requests, "ignore"),
 		]);
-		await expect(ignoring.connection.getClient()).rejects.toThrow("MCP request timed out after 50ms");
+		// nycode: the startup budget (min of the request timeout and the startup default) fires with the request timer.
+		await expect(ignoring.connection.getClient()).rejects.toThrow(/MCP (request|startup) timed out after 50ms/);
 		expect(ignoring.opened()).toBe(1);
 	});
 

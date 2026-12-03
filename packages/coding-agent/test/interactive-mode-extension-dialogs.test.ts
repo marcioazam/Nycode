@@ -160,7 +160,8 @@ describe("InteractiveMode extension dialogs", () => {
 			message: "Deploy to production?",
 		});
 
-		context.focused?.handleInput?.("\r");
+		// nycode: a selector with several options ignores input until its guard delay passes.
+		answerAfterGuard(context);
 		await expect(choice).resolves.toBe("Deploy");
 	});
 

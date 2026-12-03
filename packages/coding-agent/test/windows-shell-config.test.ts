@@ -144,12 +144,10 @@ describe("Git Bash discovery through git on PATH", () => {
 		});
 	}
 
+	// nycode: PATH is searched in-process (no `where`), so git.exe and bash.exe are found through PATH.
 	function onPath(gitShellPath: string | null): void {
+		vi.stubEnv("PATH", "G:\\Programmi Aggiuntivi\\Git\\cmd;C:\\Windows\\System32");
 		spawnSyncMock.mockImplementation((command: string, args: string[]) => {
-			if (command === "where") {
-				const found = { "git.exe": git, "bash.exe": wslBash }[args[0]];
-				return found ? { status: 0, stdout: `${found}\r\n` } : { status: 1, stdout: "" };
-			}
 			if (command === git && args.join(" ") === "var GIT_SHELL_PATH") {
 				return gitShellPath === null ? { status: 1, stdout: "" } : { status: 0, stdout: `${gitShellPath}\n` };
 			}

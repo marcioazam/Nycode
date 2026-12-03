@@ -147,7 +147,8 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		const degradedSnap = resilient.snapshot({ persistIfTruncated: true });
 		await resilient.closeTempFile();
 		expect(degradedSnap.truncation.truncated).toBe(true);
-		expect(degradedSnap.fullOutputFile?.kind).not.toBe("saved");
+		// The open failure arrives asynchronously; once the file is closed the result reports it.
+		expect(resilient.snapshot().fullOutputFile?.kind).toBe("failed");
 	});
 
 	it("spills full untruncated find output to disk when byte cap is exceeded", async () => {
