@@ -1,0 +1,32 @@
+# coding-agent: divisões de arquivos de teste feitas pelo orquestrador
+
+Arquivos de teste de `packages/coding-agent` acima de 800 linhas divididos por mecanismo em 2026-12-03, com as
+ferramentas e provas de `07g-chord-divisoes-de-teste.md`. Nada roda (regra do dono). A revisão linha a linha continua
+com as lanes do `coding-agent` (L01A, L03A, extensões).
+
+## O padrão destes arquivos: um `describe` externo com estado
+
+Os arquivos grandes daqui são um `describe` externo cujo nível 1 tem `let`s, `beforeEach`/`afterEach` e ajudantes, e
+depois `describe`s internos. `lift-describe-preamble.py` leva esse preparo para o nível do módulo, um tab a menos (recusa
+se o arquivo tiver outro grupo de coluna 0, se um nome já existir no módulo, ou se não souber classificar uma
+instrução). Isso mantém o comportamento: ganchos de módulo rodam em todo teste do arquivo, antes dos ganchos de
+`describe`, que é quando os do `describe` externo rodavam, e o arquivo só tem esse `describe`. Na divisão, o preparo
+vai para o módulo de apoio: os ganchos registram no suíte do arquivo que o importa, e os `let`s são exportados como
+ligações vivas do ESM (as partes leem o valor que o `beforeEach` atribui).
+
+Uma parte não pode atribuir uma ligação importada; o script recusa. Onde testes reatribuem o estado (`package-manager`:
+25 reatribuições de `settingsManager` e `packageManager`, todas no grupo `npmCommand`), `assignments-to-setters.py`
+troca cada `nome = EXPR;` por `setNome(EXPR);`, com um setter ao lado do `let`: a mesma ligação de módulo muda, então
+ajudantes que a leem no meio do teste veem o mesmo valor de antes.
+
+## Divisões
+
+### Lote 1
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `core/models/model-registry.test.ts` (2193) | `model-registry/` | 0 | api-key-resolution 625; base-url-and-merge 634; dynamic-providers 424; model-overrides 466; apoio 102 |
+| `core/resources/package-manager/package-manager.test.ts` (3368) | `package-manager/` | 147 | deduplication-and-installs 343; npm-command 751; offline-and-timeouts 657; apoio 119; pattern-filtering 625; resolve-and-discovery 507; sources-and-paths 551 |
