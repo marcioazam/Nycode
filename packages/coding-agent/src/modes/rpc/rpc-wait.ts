@@ -1,4 +1,4 @@
-/** `wait` command (ADR-0029): holds a response until the run ends or an interaction is pending, with a hard cap. */
+/** `wait` command (ADR-0030): holds a response until the run ends or an interaction is pending, with a hard cap. */
 
 export const MAX_WAIT_MS = 60_000;
 /** Live `wait` commands per process: each holds a timer, so a client cannot open them without bound. */

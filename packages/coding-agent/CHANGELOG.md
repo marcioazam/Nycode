@@ -4,7 +4,7 @@
 
 ### Added
 
-- RPC: optional `promptId` on `prompt`, `steer` and `follow_up` makes a resend idempotent (the stored response comes back with `replayed: true` and the agent never sees it; `id` stays correlation-only), and the new `wait { timeoutMs? }` command answers at the end of the run or when an interaction is pending, capped at 60 s; the wire types are pinned by a golden snapshot (`test/rpc-golden/`, ADR-0029)
+- RPC: optional `promptId` on `prompt`, `steer` and `follow_up` makes a resend idempotent (the stored response comes back with `replayed: true` and the agent never sees it; `id` stays correlation-only), and the new `wait { timeoutMs? }` command answers at the end of the run or when an interaction is pending, capped at 60 s; the wire types are pinned by a golden snapshot (`test/rpc-golden/`, ADR-0030)
 - MCP: when a tool call fails on a transport error before any response, the runtime pings the server (5 s) and retries the call once if it answers; otherwise the original error surfaces and the server is marked down
 - `/skill:<name>` is expanded anywhere in a prompt (each skill once, unknown names stay as typed); a user or project agent that replaces a built-in agent of the same name logs one warning unless its frontmatter sets `override: true`; `nycode -p "/goal ..."` exits 3 when the goal is impossible or blocked and 6 when its budget or time runs out, and `--mode json` ends with a `goal_result` line
 - MCP tool definitions are pinned by a SHA-256 of the whole definition at the first listing; a tool that changes or appears after it (`notifications/tools/list_changed`) gets one warning per tool per session, in the UI and `mcp.log`, without blocking (quality audit Q-06)

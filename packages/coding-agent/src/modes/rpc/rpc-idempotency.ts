@@ -1,5 +1,5 @@
 /**
- * `promptId` idempotency for `prompt`, `steer` and `follow_up` (ADR-0029). `id` stays correlation-only: a client
+ * `promptId` idempotency for `prompt`, `steer` and `follow_up` (ADR-0030). `id` stays correlation-only: a client
  * that resends after a dropped pipe sets the same `promptId`, and the agent never sees the command twice.
  */
 

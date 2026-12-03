@@ -300,7 +300,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
   TUI e entra só a pedido do dono.
 
-## ADR-0029: idempotência por promptId e comando wait no RPC (2026-12-02, aceita)
+## ADR-0030: idempotência por promptId e comando wait no RPC (2026-12-02, aceita)
 
 - Contexto: um cliente RPC que reenvia `prompt` depois de um pipe caído não sabe se o primeiro chegou; reenviar pode
   rodar o turno duas vezes (duas chamadas ao provedor). Para saber quando o run acabou, o cliente fazia polling de
