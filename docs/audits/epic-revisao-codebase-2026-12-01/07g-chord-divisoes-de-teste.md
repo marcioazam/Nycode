@@ -244,3 +244,18 @@ Prova: 50 `it(` antes e depois, mesmos nomes; linhas de código: só a troca das
 O script de divisão passou a recusar um segmento que não comece numa linha de coluna 0 que abre bloco (um número de
 linha errado na configuração desta divisão foi pego assim). As divisões anteriores não têm esse erro: um corte no meio
 de um bloco deixa chaves desbalanceadas, que o Biome acusa como erro de parse, e todas passaram limpas no Biome.
+
+### Lote de 2026-12-03: watch, http, sync, workers, keyed-slot, plugins, record
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `watch.test.ts` (1118) | `watch/` | 46 | calls-ends-and-references 342; delivery-and-overflow 222; native-watch 181; retirement-and-failures 332; apoio 96 |
+| `node/http/http.test.ts` (1046) | `http/` | 36 | answers-gc-and-spans 246; cancellation 291; apoio 36; routes-and-reloads 211; startup-and-principals 287 |
+| `sync/sync.test.ts` (1020) | `sync/` | 30 | batches-history-and-sessions 520; bodies-memory-hosts-and-flush 331; apoio 244 |
+| `node/workers/workers.test.ts` (986) | `workers/` | 42 | lifecycle 414; rollout-exit-and-fixes 484; apoio 107 |
+| `documents/keyed/keyed-slot.test.ts` (863) | `keyed-slot/` | 28 | cold-loads-and-eviction 515; apoio 82; reads-keys-and-watches 283 |
+| `node/plugins/plugins.test.ts` (861) | `plugins/` | 26 | installs-and-end-to-end 479; apoio 66; startup-reload-and-rollout 332 |
+| `registries/record.test.ts` (818) | `record/` | 27 | contributions-and-reloads 491; apoio 37; table-and-compose 293 |
