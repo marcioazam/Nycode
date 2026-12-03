@@ -50,6 +50,9 @@ Depois da divisão do teste de `object.ts` (orquestrador, 2026-12-02 à noite, c
 de `test/host/object/object.test.ts` (2421 linhas, já movido pela lane para `object/lifetime.test.ts`). Ficam as três de
 `src/host/object/{attempt,object}.ts` e de `test/host/object/attempt.test.ts`.
 
+Depois da divisão de `test/host/object/attempt.test.ts` (1123 linhas, orquestrador, mesma noite): sai a linha dele.
+Ficam só as duas de `src/host/object/{attempt,object}.ts` (a divisão delas é código de produção e volta para a lane).
+
 ## Mapa de renomeações
 
 `test/host/object/object.test.ts` -> `test/host/object/object/lifetime.test.ts` (mapa `layout-maps/CH10-tests.tsv`,
@@ -69,6 +72,21 @@ parte só os imports que ela usa):
 | `object/reload/reload-fates.test.ts` | 486 | 14 | reload: destino de cada objeto, prontidão, tentativa velha drenando |
 | `object/reload/reload-old-work.test.ts` | 574 | 19 | reload: trabalho velho no código velho, limite do dreno, GC, troca |
 | `object/reload/restart-edges.test.ts` | 198 | 4 | reloads seguidos, referência soltando, falha viva, estado de job preso |
+
+`test/host/object/attempt.test.ts` -> `test/host/object/attempt/`, com o script geral
+`split-test-file.py` (configuração `/tmp/epic-split-attempt.json`, a mesma lógica do script acima, com os specifiers
+relativos rebaseados para o diretório de cada saída):
+
+| Arquivo | Linhas | `it(` | Conteúdo |
+| --- | ---: | ---: | --- |
+| `attempt/attempt-test-support.ts` | 15 | 0 | `objects`, `List`, `Page` |
+| `attempt/failures-and-ending.test.ts` | 389 | 12 | tipos de falha, fim |
+| `attempt/declarations-and-calls.test.ts` | 222 | 9 | declarações, chamadas, custo do caminho de chamada, variantes remotas |
+| `attempt/tables-and-migrations.test.ts` | 281 | 5 | tabelas, migrações ansiosas na ativação |
+| `attempt/parked-and-spans.test.ts` | 237 | 7 | tentativas estacionadas, spans de ativação |
+
+Prova da divisão de `attempt.test.ts`: 33 testes antes e depois, mesmos nomes, mesmas linhas de código (só `List`
+quebrada pelo Biome). `test/host/object/` passa a ter 5 arquivos de código e os diretórios `object/` e `attempt/`.
 
 Prova da divisão sem rodar nada (regra do dono): 83 `it(` antes e depois, os mesmos nomes (`diff` vazio), e o
 multiconjunto das linhas de código do original igual ao das partes (só uma linha quebrada pelo Biome depois do
