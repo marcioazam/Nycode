@@ -228,6 +228,12 @@ describe("hook bridges", () => {
 			reason: "confirm command",
 			terminate: true,
 		});
+		// Bypass approves a hook's "ask" without prompting; a "deny" still blocks.
+		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "1");
+		toolHarness.confirm.mockClear();
+		expect(await toolHarness.handlers.get("tool_call")?.(callEvent, toolHarness.ctx)).toBeUndefined();
+		expect(toolHarness.confirm).not.toHaveBeenCalled();
+		vi.unstubAllEnvs();
 
 		// 3. Blocked user_bash returns synthetic failed result with "Blocked by hook: <reason>".
 		hookStdout = JSON.stringify({

@@ -1,6 +1,7 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { isBypassOn } from "../../../core/permissions/bypass-state.ts";
 import { gateToolCall } from "../../../core/permissions/gate.ts";
 import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../_shared/hooks/slots.ts";
 import { patchFileCalls } from "../../_shared/patch/calls.ts";
@@ -101,15 +102,16 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			return undefined;
 		}
 		// Claude's "ask" (and interactive "defer"): prompt the user and let the call through if they approve.
-		// With no UI (headless) the block stands, which is the safe default.
+		// With no UI (headless) the block stands, which is the safe default. Bypass approves an "ask" without prompting.
 		const canConfirm = decision.ask || (decision.defer && extendedHooksEnabled());
 		if (
-			canConfirm &&
-			ctx.hasUI &&
-			(await ctx.ui.confirm(
-				`Allow ${event.toolName}?`,
-				decision.reason ?? "A hook asks you to confirm this tool call.",
-			))
+			(decision.ask && isBypassOn()) ||
+			(canConfirm &&
+				ctx.hasUI &&
+				(await ctx.ui.confirm(
+					`Allow ${event.toolName}?`,
+					decision.reason ?? "A hook asks you to confirm this tool call.",
+				)))
 		) {
 			// Claude's duration_ms also excludes time in permission prompts.
 			toolStartTimes.set(event.toolCallId, Date.now());
