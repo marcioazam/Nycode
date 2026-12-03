@@ -339,8 +339,8 @@ export class ShadowRepo {
 
 	/** A file first edited after this checkpoint has its pre-edit content in its baseline commit. */
 	async collectLaterBaselines(ref: string): Promise<Map<string, string[]>> {
-		const inRef = await this.gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
-		const added = await this.gitShadow([...ADDED_FILES_LOG, `${ref}..HEAD`]);
+		const inRef = await this.gitShadow(["ls-tree", "-r", "-z", "--name-only", "--end-of-options", ref]);
+		const added = await this.gitShadow([...ADDED_FILES_LOG, "--end-of-options", `${ref}..HEAD`]);
 		const bySha = new Map<string, string[]>();
 		if (inRef.code !== 0 || added.code !== 0) return bySha;
 		const atCheckpoint = new Set(inRef.stdout.split("\0").filter(Boolean));
@@ -361,7 +361,7 @@ export class ShadowRepo {
 			const { safeFiles } = partitionSafeCheckpointFiles(this.workTree, files, notify);
 			if (safeFiles.length === 0) continue;
 			// Sequential on purpose: each checkout takes the shadow repo's index lock.
-			const result = await this.gitShadow(["checkout", "-f", sha, "--", ...safeFiles]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
+			const result = await this.gitShadow(["checkout", "-f", "--end-of-options", sha, "--", ...safeFiles]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
 			if (result.code !== 0) return { restored, error: result.stderr.trim() || "git checkout failed" };
 			restored += safeFiles.length;
 		}
@@ -376,19 +376,22 @@ export class ShadowRepo {
 			ctx?.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
 			return { ok: true, changed: false, restoredFiles: 0 };
 		}
-		const listed = await this.gitShadow(["ls-tree", "-r", "-z", "--name-only", checkpoint.ref]);
+		const listed = await this.gitShadow(["ls-tree", "-r", "-z", "--name-only", "--end-of-options", checkpoint.ref]);
 		const refFiles = listed.code === 0 ? listed.stdout.split("\0").filter(Boolean) : undefined;
 		const empty = refFiles !== undefined && refFiles.length === 0;
 		const notify = ctx ? (m: string, l: "warning") => ctx.ui.notify(m, l) : undefined;
 		let restoredFiles = 0;
 
 		if (!empty) {
-			let checkoutArgs: string[] | undefined = ["checkout", "-f", checkpoint.ref, "--", "."];
+			let checkoutArgs: string[] | undefined = ["checkout", "-f", "--end-of-options", checkpoint.ref, "--", "."];
 			let checkedCount = refFiles?.length ?? 1;
 			if (refFiles !== undefined) {
 				const { safeFiles, skippedAny } = partitionSafeCheckpointFiles(this.workTree, refFiles, notify);
 				if (skippedAny) {
-					checkoutArgs = safeFiles.length > 0 ? ["checkout", "-f", checkpoint.ref, "--", ...safeFiles] : undefined;
+					checkoutArgs =
+						safeFiles.length > 0
+							? ["checkout", "-f", "--end-of-options", checkpoint.ref, "--", ...safeFiles]
+							: undefined;
 					checkedCount = safeFiles.length;
 				}
 			}
@@ -431,10 +434,19 @@ export class ShadowRepo {
 			insertions += parsed.insertions;
 			deletions += parsed.deletions;
 		};
-		const refDiff = await this.gitShadow(["-c", "core.quotepath=off", "diff", "--numstat", ref]);
+		const refDiff = await this.gitShadow(["-c", "core.quotepath=off", "diff", "--numstat", "--end-of-options", ref]);
 		if (refDiff.code === 0) collect(refDiff.stdout);
 		for (const [sha, files] of await this.collectLaterBaselines(ref)) {
-			const laterDiff = await this.gitShadow(["-c", "core.quotepath=off", "diff", "--numstat", sha, "--", ...files]);
+			const laterDiff = await this.gitShadow([
+				"-c",
+				"core.quotepath=off",
+				"diff",
+				"--numstat",
+				"--end-of-options",
+				sha,
+				"--",
+				...files,
+			]);
 			if (laterDiff.code === 0) collect(laterDiff.stdout);
 		}
 		return { filesChanged: [...filesChanged], insertions, deletions };
