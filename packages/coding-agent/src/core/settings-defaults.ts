@@ -36,7 +36,7 @@ export const SETTINGS_DEFAULTS = {
 		keepRecentTokens: 20000,
 		maxContextTokens: 250000,
 		mode: "llm",
-		algorithmicFallback: false,
+		algorithmicFallback: true,
 		calibrateCharsPerToken: false,
 	},
 	branchSummary: {
