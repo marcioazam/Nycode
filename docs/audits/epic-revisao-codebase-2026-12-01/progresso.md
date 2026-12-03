@@ -521,7 +521,9 @@ tem comentários e nomes de teste em português (linhas 644-646 e outras; a regr
 Em curso:
 
 - [ ] Baseline dos apps (`apps/p3` check e testes, `apps/p2` testes): run `rbf6w4`.
-- [ ] Relógio até a volta da conta das lanes (02:55): run `r87ra3`; depois relançar L14A, L14B, F2-A, F2-D, F2-G.
+- [ ] Lanes relançadas em 2026-12-03 ~00:35 (a conta voltou antes do previsto, confirmado por uma sonda): L14A, L14B,
+  F2-A, F2-D, F2-G (Sonnet, só código, textos em `briefs/relaunch-0255.md`). Próximas na fila: unidade 16 (`unit16.md`),
+  F2-B/C/E/F/H/I, chord, durable, `coding-agent` fase 2, L13.
 
 Fila de lanes (teto de 5 vivas; produto primeiro):
 
