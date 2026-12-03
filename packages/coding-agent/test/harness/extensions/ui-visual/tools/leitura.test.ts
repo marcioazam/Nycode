@@ -158,7 +158,7 @@ test("transição: no erro o verbo funde ao vermelho; não há fundo de cartão 
 });
 
 // Lab /rwerro desenho 1 + "Pulso", também para aviso: depois da transição a cor do erro (Read, Write) e
-// do aviso (truncado) pulsa duas vezes e assenta; sucesso não pulsa. Args estáveis, como no nycode real (o desenho do erro era
+// do aviso (truncado) pulsa duas vezes e assenta; sucesso não pulsa. Args estáveis, como no Nycode real (o desenho do erro era
 // guardado no 1º quadro).
 test("pulso: erro e aviso clareiam e voltam à cor depois da transição; sucesso não pulsa", () => {
 	vi.useFakeTimers();

@@ -2,7 +2,7 @@
 
 Raiz `packages/acp-server` (nucleo), 47 arquivos, 8679 linhas. Lidos inteiros na sessão principal em 2026-11-29.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/acp-server/tsdown.config.ts` | 9 | config de build ESM com d.ts a partir de src/index.ts | sem equivalente | lido |
 | `packages/acp-server/vitest.config.ts` | 43 | config do vitest: resolve imports '#/' para src e carrega texto cru | sem equivalente | lido |
@@ -54,10 +54,10 @@ Raiz `packages/acp-server` (nucleo), 47 arquivos, 8679 linhas. Lidos inteiros na
 
 ## Notas da lane
 
-- O nycode não tem ACP. O mais próximo é o modo RPC (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:55`), JSONL em stdio com protocolo próprio. O Kimi expõe o mesmo motor por ACP v1 (`packages/acp-server/src/version.ts:7`) e anuncia carregar, retomar, listar, fechar, apagar e bifurcar sessão (`src/server.ts:136-151`).
+- O Nycode não tem ACP. O mais próximo é o modo RPC (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:55`), JSONL em stdio com protocolo próprio. O Kimi expõe o mesmo motor por ACP v1 (`packages/acp-server/src/version.ts:7`) e anuncia carregar, retomar, listar, fechar, apagar e bifurcar sessão (`src/server.ts:136-151`).
 - Edição pelo editor: com a capacidade `fs` do cliente, a leitura e a escrita de texto passam pelo editor (buffers não salvos) e não pelo disco (`src/acp-fs/acpFsService.ts:46`). Bytes que não são UTF-8 continuam no disco.
 - Terminal no editor: com a capacidade `terminal`, só a tool Bash vira `terminal/create` do cliente. A chamada é reconhecida pela forma: `-c`, `NO_COLOR=1`, `TERM=dumb` (`src/acp-terminal/acpTerminalRunner.ts:21`). A saída é lida por polling a cada 250 ms (`:19`).
-- Os modos ACP juntam plan e permissão em 4 valores: default, plan, auto e yolo (`src/modes.ts:4-25`). No nycode, plan (`extensions/plan-mode`) e bypass (`core/permissions/bypass-state.ts`) são controles separados.
+- Os modos ACP juntam plan e permissão em 4 valores: default, plan, auto e yolo (`src/modes.ts:4-25`). No Nycode, plan (`extensions/plan-mode`) e bypass (`core/permissions/bypass-state.ts`) são controles separados.
 - Uma pergunta ao usuário vira formulário (elicitation) quando o cliente suporta. Senão degrada para `request_permission` só com a primeira pergunta e registra as outras como perdidas (`src/interaction-bridge.ts:156`). Uma falha de RPC numa aprovação vira rejeição (`:91`).
 - A falha de lançamento de turno sai como erro interno fixo, sem a mensagem do motor (`src/session.ts:81-117`), e há teste de que não vaza (`test/e2e-turn.test.ts`, "never leaks the engine message").
 - Paridade KAP x ACP é testada por um ledger de cenários e capacidades anunciadas (`test/kap-parity.test.ts`, ledger em `tests/scenarios/capabilities/conversation.json`). Um teste falha se o cliente anuncia uma capacidade que não tem cenário nem exceção justificada.

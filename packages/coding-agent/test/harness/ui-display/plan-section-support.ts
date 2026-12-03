@@ -25,7 +25,7 @@ export const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s 
 export const items = (n: number, done = 0) =>
 	Array.from({ length: n }, (_, i) => ({ step: i + 1, text: `item ${i + 1} ${"x".repeat(30)}`, completed: i < done }));
 
-/** Fake TUI with nycode's focus semantics: setFocus flips `focused` on both components. */
+/** Fake TUI with Nycode's focus semantics: setFocus flips `focused` on both components. */
 export function fakeTui(editor: any, rows = 24) {
 	const tui: any = {
 		focusedComponent: editor,
@@ -79,7 +79,7 @@ export const CLICK = (x: number, y: number) => `\x1b[<0;${x};${y}M`;
 export const WHEEL_DOWN = (x: number, y: number) => `\x1b[<65;${x};${y}M`;
 export const WHEEL_UP = (x: number, y: number) => `\x1b[<64;${x};${y}M`;
 
-/** Widget host copying nycode's setExtensionWidget/renderWidgetContainer (delete then set; insertion order). */
+/** Widget host copying Nycode's setExtensionWidget/renderWidgetContainer (delete then set; insertion order). */
 export function host(editor: any, rows = 24) {
 	nav.resetTabs(); // the tab state is shared by the whole process: every test starts with Status open
 	const transcriptKeys: string[] = [];
@@ -131,7 +131,7 @@ export function host(editor: any, rows = 24) {
 		setEditorText: (t: string) => {
 			editorText = t;
 		},
-		// nycode order: extension listeners; then the fullscreen viewport takes PageUp/PageDown/Home/End for the transcript unless
+		// Nycode order: extension listeners; then the fullscreen viewport takes PageUp/PageDown/Home/End for the transcript unless
 		// the focused component says `capturesViewportInput`; then the focused component. Editor stub: not captured, no handler here.
 		key: (d: string) => {
 			for (const l of [...inputs]) {
@@ -206,7 +206,7 @@ export async function boot(command: string | undefined, records: any[]) {
 		on: (n: string, f: any) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
 		events: { on: () => () => {} },
 		registerCommand() {},
-		// "built-in" is the segment with no script: nycode's own empty statusLine command turns the default launcher off.
+		// "built-in" is the segment with no script: Nycode's own empty statusLine command turns the default launcher off.
 		// With none, the default launcher ran the real calm script, and the case only held while the first run sat behind
 		// the 300 ms debounce; the first run is immediate since 2026-11-24 (no startup layout jump), so it is off explicitly.
 		getSettings: () => (command ? {} : { statusLine: { type: "command", command: "" } }),

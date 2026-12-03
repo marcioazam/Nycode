@@ -25,7 +25,7 @@ Tema/skin visual para a TUI do Pi inspirada no OpenCode: substitui cabeçalho, r
 - **Monkey-patching de protótipos e streams do processo (`package/extensions/open-tui/`):** altera diretamente `Markdown.prototype`, `UserMessageComponent.prototype`, `TuiAltScreen.prototype`, `container.addChild` e intercepta `process.stderr.write` em runtime para redesenhar componentes internos do Pi.
 - **Sondagem de 50+ binários locais (`package/extensions/open-tui/runtime.ts:125`):** invoca `execFile` sobre uma lista extensa de runtimes (`node`, `python3`, `rustc`, `go`, etc.) para exibir versões detectadas no header/dashboard.
 - **Sondagem git sem proteção contra lock (`package/extensions/open-tui/git.ts:45`):** executa `git` sem `GIT_OPTIONAL_LOCKS=0` nem `--no-optional-locks`, podendo disputar `.git/index.lock` durante operações concorrentes.
-- **Telemetria de streaming e peek de thinking (`telemetry.ts`, `peek.ts`, `copy-buttons.ts`):** recursos puramente visuais de custo `0` tok, porém que adicionam churn de redraw durante streaming e poluem o rodapé em desacordo com o design calmo do nycode.
+- **Telemetria de streaming e peek de thinking (`telemetry.ts`, `peek.ts`, `copy-buttons.ts`):** recursos puramente visuais de custo `0` tok, porém que adicionam churn de redraw durante streaming e poluem o rodapé em desacordo com o design calmo do Nycode.
 
 ## 4. Vetting de Segurança
 
@@ -44,9 +44,9 @@ Tema/skin visual para a TUI do Pi inspirada no OpenCode: substitui cabeçalho, r
 - **Licença:** `MIT` (OSI-aprovada).
 - **Viabilidade:** sem restrição jurídica, mas sem justificativa técnica para adoção ou replicação.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `pi-open-tui` | nycode (`origin/main` + PR #464) |
+| Dimensão | `pi-open-tui` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Rodapé e linha de status | Dashboard denso (TTFT/TPS/stalls/`$/M`) via monkey-patch | Rodapé calmo e modular em `packages/coding-agent/src/extensions/footer/index.ts:1-153`, `footer/stats.ts:1-30`, `status-line/index.ts:1-682` e `resources/statusline/calm-statusline.mjs` |
 | Thinking colapsado | `peek.ts` com monkey-patch de render | Clique para alternar visibilidade nativo em `packages/coding-agent/src/modes/interactive/components/assistant-message.ts:190-230` (sem churn extra no streaming) |
@@ -55,6 +55,6 @@ Tema/skin visual para a TUI do Pi inspirada no OpenCode: substitui cabeçalho, r
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `JÁ COBERTO MELHOR` — skin TUI cosmética com monkey-patches frágeis de protótipos e `process.stderr.write`, `execFile` em dezenas de binários e `git` sem `--no-optional-locks`; o nycode já entrega footer/status-line calmos, thinking colapsável, `/copy` e `/diff` via arquitetura limpa e nativa.
+- **Veredito:** `JÁ COBERTO MELHOR` — skin TUI cosmética com monkey-patches frágeis de protótipos e `process.stderr.write`, `execFile` em dezenas de binários e `git` sem `--no-optional-locks`; o Nycode já entrega footer/status-line calmos, thinking colapsável, `/copy` e `/diff` via arquitetura limpa e nativa.
 - **Ação:** `JÁ COBERTO MELHOR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

@@ -18,7 +18,7 @@ Política por modelo (achada na leitura de 2026-11-30, `leitura.md`): `packages/
 `edit` e `write` dos modelos GPT-5+ e `patch` de todos os outros, então o OC já faz o que a proposta abaixo descreve
 (alternativa, não ferramenta adicional).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/core/tools/edit.ts:34` com `edits[]` múltiplos num arquivo por chamada (schema medido 239 tok);
 criação por `write` (`packages/coding-agent/src/core/tools/write.ts:12-13`, 85 tok). Sem formato de patch multi-arquivo (`rg -n apply_patch packages/coding-agent/src/core/tools`

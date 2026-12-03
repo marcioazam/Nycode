@@ -142,7 +142,7 @@ const statusNome = (ctx: Ctx, theme: Theme, nome?: string): string => {
 	return runTextoVivo(nome ?? "executando", theme, ctx);
 };
 
-/** Tecla de abrir/fechar a tool, a configurada pelo usuário quando o nycode a informa. */
+/** Tecla de abrir/fechar a tool, a configurada pelo usuário quando o Nycode a informa. */
 export const teclaDe = (ctx: Ctx): string =>
 	(ctx as { keyText?: (id: string) => string | undefined }).keyText?.("app.tools.expand") || "ctrl+o";
 
@@ -383,7 +383,7 @@ const errorComponent = (_name: ToolName, result: Result, theme: Theme, _ctx: Ctx
 	return first ? detail([theme.fg("error", first)], theme) : empty();
 };
 
-/** Caixa do edit (renderShell 'self') imitando o Box do nycode, mas com fundo NEUTRO depois de terminar (customMessageBg; verde confundiria com linha adicionada),
+/** Caixa do edit (renderShell 'self') imitando o Box do Nycode, mas com fundo NEUTRO depois de terminar (customMessageBg; verde confundiria com linha adicionada),
  * ciano enquanto executa (toolPendingBg) e toolErrorBg em erro:
  * linhas preenchidas na largura, recuo outputPad, linha em branco acima (`top`) e/ou abaixo (`bottom`).
  * `pending`: abaixo só enquanto não há resultado final (args sendo escritos ou execução); depois quem fecha é o resultado.
@@ -504,7 +504,7 @@ export const wrap = (name: ToolName, base: Renderers): Renderers => ({
 		}
 	},
 	renderResult(result, options, theme, context) {
-		// Os renderers nativos reaproveitam context.lastComponent (setText/clear); o nycode põe ali o que NÓS devolvemos
+		// Os renderers nativos reaproveitam context.lastComponent (setText/clear); o Nycode põe ali o que NÓS devolvemos
 		// por último. Entregamos ao nativo o componente que ele mesmo criou, guardado no estado da chamada.
 		const native = (cru = false) => {
 			if (!base.renderResult) return empty();
@@ -551,7 +551,7 @@ export const wrap = (name: ToolName, base: Renderers): Renderers => ({
 				return detail([linhaSintaxe(sintaxe, theme as never)], theme);
 			if (options.expanded) return finish(native(), partial);
 			if (partial) return empty();
-			// Imagem lida: uma linha a mais entre o cabeçalho e a imagem (antes só o espaçador do nycode).
+			// Imagem lida: uma linha a mais entre o cabeçalho e a imagem (antes só o espaçador do Nycode).
 			if (name === "read" && !context.isError && context.state?.uiLeitura?.img)
 				return { render: () => [""], invalidate() {} };
 			if (context.isError) return finish(errorComponent(name, result, theme, context), partial);

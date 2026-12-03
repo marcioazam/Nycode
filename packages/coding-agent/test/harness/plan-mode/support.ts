@@ -1,4 +1,4 @@
-// Shared fake ExtensionAPI for the plan-mode tests (ported from the nycode patch tests, which each inlined this fake).
+// Shared fake ExtensionAPI for the plan-mode tests (ported from the Nycode patch tests, which each inlined this fake).
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import planMode from "../../../src/extensions/plan-mode/index.ts";
 

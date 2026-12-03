@@ -81,7 +81,7 @@ Além de gerar N processos `git` simultâneos sem `GIT_OPTIONAL_LOCKS=0`, não p
 - **Licença**: `MIT` declarada em `package.json:6` (arquivo `LICENSE` ausente no tarball publicado).
 - **Viabilidade**: permissiva, sem necessidade de reaproveitamento.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-simplify@0.2.3` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -93,4 +93,4 @@ Além de gerar N processos `git` simultâneos sem `GIT_OPTIONAL_LOCKS=0`, não p
 
 - **Ação**: **JÁ COBERTO MELHOR**
 - **Classe**: **C**
-- **Justificativa objetiva**: `pi-simplify` é um wrapper trivial de 246 LOC sem qualquer AST real, apenas injetando um prompt estático com faixas de `git diff`. O nycode já entrega cobertura superior na raiz do produto com a habilidade `code-simplification` (`packages/coding-agent/resources/skills/code-simplification/SKILL.md:1-39`), integrada a `rg`/`lsp_references`, além de `code-review` e `code-reviewer`.
+- **Justificativa objetiva**: `pi-simplify` é um wrapper trivial de 246 LOC sem qualquer AST real, apenas injetando um prompt estático com faixas de `git diff`. O Nycode já entrega cobertura superior na raiz do produto com a habilidade `code-simplification` (`packages/coding-agent/resources/skills/code-simplification/SKILL.md:1-39`), integrada a `rg`/`lsp_references`, além de `code-review` e `code-reviewer`.

@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 131 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/schema/script/build.ts` | 9 | codigo | `packages/schema/src/` | schemas |
 | `packages/schema/script/config-schema.ts` | 86 | codigo | `packages/schema/src/` | schemas |

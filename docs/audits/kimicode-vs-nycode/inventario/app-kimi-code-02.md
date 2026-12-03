@@ -2,7 +2,7 @@
 
 Raiz `apps/kimi-code` (nucleo), 63 arquivos, 13546 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/kimi-code/src/tui/banner/audience.ts` | 115 | público dos banners remotos: login, nível do usuário, versão do plano e região da conta obtidos em /me | sem equivalente | lido |
 | `apps/kimi-code/src/tui/banner/banner-config.ts` | 20 | busca a configuração remota de banners (client\_banner) | sem equivalente | lido |
@@ -70,7 +70,7 @@ Raiz `apps/kimi-code` (nucleo), 63 arquivos, 13546 linhas. Lidos inteiros na ses
 
 ## Notas da lane
 
-1. Aviso de cache expirado (`src/tui/components/dialogs/cache-hint-dialog.ts`): depois de inatividade, a TUI mostra tempo ocioso e tokens da sessão e oferece compactar e continuar, nova sessão, continuar com custo cheio ou nunca mais perguntar. Abordagem diferente do nycode, que estende o TTL do prefixo para 1 h (`packages/coding-agent/src/extensions/prefix-cache-1h/index.ts:8`) em vez de avisar o usuário. Classe C provável (as duas abordagens atacam o mesmo problema; escolha de produto).
+1. Aviso de cache expirado (`src/tui/components/dialogs/cache-hint-dialog.ts`): depois de inatividade, a TUI mostra tempo ocioso e tokens da sessão e oferece compactar e continuar, nova sessão, continuar com custo cheio ou nunca mais perguntar. Abordagem diferente do Nycode, que estende o TTL do prefixo para 1 h (`packages/coding-agent/src/extensions/prefix-cache-1h/index.ts:8`) em vez de avisar o usuário. Classe C provável (as duas abordagens atacam o mesmo problema; escolha de produto).
 2. Confirmação de troca de modelo com compactação (`src/tui/commands/config.ts`, `compactForModelSwitch`): em sessão com histórico, a troca oferece "Compact and continue" (menor custo, melhor qualidade) ou continuar com perda de cache; a compactação espera o evento `compaction.completed` com timeout de 10 min e o modelo só troca se ela concluir. Também vale para trocar esforço de thinking, com aviso de invalidação de cache. Par no nycode: troca de modelo em `packages/coding-agent/src/modes/interactive/components/model-selector.ts` (sem oferta de compactar). Candidato a classe B.
 3. `/undo` por contagem com fronteira de compactação (`src/tui/commands/undo.ts`): retira os últimos N prompts (seletor interativo ou `/undo 3`), limitado ao contexto ativo após a última compactação, remove os componentes da transcrição e devolve o texto ao editor; sessão ocupada ou alterada por outro cliente é tratada. Par no nycode: `packages/coding-agent/src/modes/interactive/components/tree-selector.ts`.
 4. `/btw` (`src/tui/commands/btw.ts`): painel de conversa paralela com um agente separado sem interromper o turno principal. Par aproximado no nycode: subagentes (`packages/coding-agent/src/extensions/subagent`), mas sem painel de pergunta lateral.

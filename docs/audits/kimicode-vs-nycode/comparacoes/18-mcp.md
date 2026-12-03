@@ -1,4 +1,4 @@
-# 18. MCP: Kimi Code x nycode
+# 18. MCP: Kimi Code x Nycode
 
 Escopo: configuração, conexão, autenticação, nomes e conversão de resultados de servidores MCP.
 
@@ -17,7 +17,7 @@ Escopo: configuração, conexão, autenticação, nomes e conversão de resultad
    (`agent/mcp/mcpService.ts:276`, `:441`). Desde a 2.8.0, criar ou retomar sessão espera as conexões iniciais
    (CHANGELOG 2.8.0).
 
-## nycode
+## Nycode
 
 1. Cliente `McpClient` (`packages/mcp/src/client.ts`) e runtime da extensão
    (`packages/coding-agent/src/extensions/mcp/runtime/runtime.ts`): fecha servidores ociosos após 30 s
@@ -32,14 +32,14 @@ Escopo: configuração, conexão, autenticação, nomes e conversão de resultad
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Login pelo modelo | tool `authenticate` | usuário roda `/mcp login` | Kimi em sessões longas; nycode evita que o modelo dispare OAuth sozinho |
-| Queda de conexão | sonda + backoff em segundo plano | reconexão na próxima chamada | Kimi em servidores instáveis; nycode economiza processos ociosos |
+| Login pelo modelo | tool `authenticate` | usuário roda `/mcp login` | Kimi em sessões longas; Nycode evita que o modelo dispare OAuth sozinho |
+| Queda de conexão | sonda + backoff em segundo plano | reconexão na próxima chamada | Kimi em servidores instáveis; Nycode economiza processos ociosos |
 | SSE legado | suportado | recusado | Kimi em compatibilidade; o transporte está depreciado na especificação |
 | `_meta` e `structuredContent` | em `<mcp-result-extras>` | descartados para o modelo | Kimi quando o servidor põe dado útil só no estruturado |
 | Redação de segredos na config | sim | não verificado | Kimi |
-| Espera das conexões iniciais | sim | preguiçoso | depende: o nycode abre conexão sob demanda |
+| Espera das conexões iniciais | sim | preguiçoso | depende: o Nycode abre conexão sob demanda |
 
 ## Candidatos a achado
 
@@ -49,9 +49,9 @@ Escopo: configuração, conexão, autenticação, nomes e conversão de resultad
    confirmação do usuário. Custo: M (`extensions/mcp/index.ts`, `runtime.ts`). Novo.
 3. **KD12. Sonda `ping` antes de declarar queda** (A): numa falha de transporte, `ping` e uma nova tentativa antes de
    devolver erro. Custo: P (`runtime.ts`). Novo.
-4. **KD13. SSE legado** (C): transporte depreciado; recusar é escolha deliberada do nycode.
+4. **KD13. SSE legado** (C): transporte depreciado; recusar é escolha deliberada do Nycode.
 
 ## Veredito
 
-Equivalentes; o Kimi é mais resiliente e expõe mais do resultado, o nycode é mais enxuto em processos e segurança de
+Equivalentes; o Kimi é mais resiliente e expõe mais do resultado, o Nycode é mais enxuto em processos e segurança de
 OAuth.

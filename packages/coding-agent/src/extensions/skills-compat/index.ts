@@ -1,19 +1,19 @@
 /**
  * Claude Skills Extension
  *
- * Bridges Claude Code's skills into nycode. On resources_discover it hands nycode the
+ * Bridges Claude Code's skills into Nycode. On resources_discover it hands Nycode the
  * existing `.claude/skills` directories (user then project) as skill paths, so
- * nycode discovers Claude Code skills the same way it loads its own `.pi/skills`.
- * nycode implements the Agent Skills standard, so `SKILL.md` directories work
+ * Nycode discovers Claude Code skills the same way it loads its own `.pi/skills`.
+ * Nycode implements the Agent Skills standard, so `SKILL.md` directories work
  * unchanged and register as `/skill:<name>`.
  *
  * Claude documents that a command file and a skill "work the same way", so a
  * SKILL.md body carries the dynamic features command bodies do: `` !`cmd` ``
  * spans, `@file` references, `$ARGUMENTS`/positional substitution and
- * `${CLAUDE_*}` variables. nycode's loader delivers the raw text, so this extension
+ * `${CLAUDE_*}` variables. Nycode's loader delivers the raw text, so this extension
  * intercepts `/skill:<name>` input for the skills it contributed, expands the body
- * through the shared command pipeline, and hands nycode the already-expanded content
- * in nycode's own skill-block format (nycode emits the input event before its own
+ * through the shared command pipeline, and hands Nycode the already-expanded content
+ * in Nycode's own skill-block format (Nycode emits the input event before its own
  * expansion, and skips text that no longer starts with `/`).
  *
  * Docs: https://code.claude.com/docs/en/skills.md, https://agentskills.io
@@ -58,7 +58,7 @@ import {
 } from "./skill-tool.ts";
 
 /** Existing `.claude/skills` directories, user first then project. The project
- * directory is included only for approved projects: nycode's loader surfaces every skill's
+ * directory is included only for approved projects: Nycode's loader surfaces every skill's
  * name and description to the model, so an untrusted repository would otherwise get
  * text into the prompt without the user ever agreeing to load its config. Plugin skills
  * are not here: they register as `/<plugin>:<skill>` (plugin-skills.ts). */
@@ -77,7 +77,7 @@ export function skillDirs(cwd: string, _home: string, trusted: boolean): string[
 	const candidates = [...enterprise, path.join(userConfigDir(), "skills")];
 	// Claude loads skills from every .claude/skills between cwd and the repository
 	// root; the list goes nearest-first so findClaudeSkill's first match is the
-	// closest definition (nycode's loader receives the same order).
+	// closest definition (Nycode's loader receives the same order).
 	if (trusted) candidates.push(...ancestorDirs(cwd, path.join(".claude", "skills")));
 	// K6: the embedded skills come last, the lowest precedence of this first-match list.
 	const embedded = builtinResourceDir("skills");
@@ -89,7 +89,7 @@ export function skillDirs(cwd: string, _home: string, trusted: boolean): string[
 	return dirs;
 }
 
-/** The name nycode's core loader (`core/skills.ts` `loadSkillFromFile`) assigns to a direct `.md` skill file:
+/** The name Nycode's core loader (`core/skills.ts` `loadSkillFromFile`) assigns to a direct `.md` skill file:
  * frontmatter `name`, else the container directory basename (`path.basename(path.dirname(filePath))`).
  * Returns undefined when the loader would skip the file (unreadable, malformed frontmatter, or a non-SKILL.md
  * file without a non-empty `description`), so non-skill markdown files never shadow real skills. */
@@ -202,10 +202,10 @@ export function discoverableSkillPaths(dirs: string[], shadowedRoots: string[] =
 	return paths;
 }
 
-/** What nycode's own loader reads before the paths this extension hands over: the agentDir skill directory, the
+/** What Nycode's own loader reads before the paths this extension hands over: the agentDir skill directory, the
  * project's `.nycode/skills` and `.agents/skills` when trusted, and the plain `skills` entries of the
  * global and (trusted) project settings.json, resolved as the loader resolves them. A scope whose list carries a
- * pattern is left out: the pattern may disable an entry, and shadowing a skill nycode did not load would drop the
+ * pattern is left out: the pattern may disable an entry, and shadowing a skill Nycode did not load would drop the
  * Claude copy instead of a duplicate. */
 export function shadowingSkillPaths(cwd: string, trusted: boolean): string[] {
 	const home = os.homedir();
@@ -232,7 +232,7 @@ interface FoundSkill {
 	baseDir: string;
 }
 
-/** The skill a directory entry holds, named as nycode's loader names it (frontmatter
+/** The skill a directory entry holds, named as Nycode's loader names it (frontmatter
  * `name`, else the directory name); undefined without a readable SKILL.md. */
 function skillAt(root: string, dirName: string): { name: string; filePath: string } | undefined {
 	const filePath = path.join(root, dirName, "SKILL.md");
@@ -247,12 +247,12 @@ function skillAt(root: string, dirName: string): { name: string; filePath: strin
 		const declared = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter.name;
 		if (typeof declared === "string" && declared.trim()) name = declared.trim();
 	} catch {
-		// Malformed frontmatter: nycode's loader falls back to the directory name too.
+		// Malformed frontmatter: Nycode's loader falls back to the directory name too.
 	}
 	return { name, filePath };
 }
 
-/** A Claude-contributed skill by the name nycode's loader gives it. Matches both
+/** A Claude-contributed skill by the name Nycode's loader gives it. Matches both
  * directory skills (`<root>/<dir>/SKILL.md`) and direct `.md` files (`<root>/<file>.md`). */
 function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined {
 	for (const root of roots) {
@@ -314,7 +314,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	nycode.on("session_shutdown", () => forkResults.detach(nycode));
 
 	nycode.on("resources_discover", (_event, ctx) => {
-		// nycode's --no-skills does not cover paths an extension hands over here; a routed subagent has no skill catalog.
+		// Nycode's --no-skills does not cover paths an extension hands over here; a routed subagent has no skill catalog.
 		if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return undefined;
 		// resources_discover fires after session_start, so the approval is already
 		// resolved; reading it silently keeps a second trust dialog off the screen.
@@ -326,8 +326,8 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 		return skillPaths.length > 0 ? { skillPaths } : undefined;
 	});
 
-	// The dynamic-content shim: only for skills this extension contributed; nycode's own
-	// `.pi/skills` (or an unknown name) pass through to nycode's plain expansion.
+	// The dynamic-content shim: only for skills this extension contributed; Nycode's own
+	// `.pi/skills` (or an unknown name) pass through to Nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
 		if (event.source === "extension") return;
 		return expand(event.text, ctx);
@@ -375,12 +375,12 @@ function forkWaits(name: string, frontmatter: Record<string, unknown>, ctx: Exte
 }
 
 /** Where a forked skill's result goes: the session current when it completes, which after
- * a /new, /resume, /fork or /reload is not the one whose nycode started it. */
+ * a /new, /resume, /fork or /reload is not the one whose Nycode started it. */
 const forkResults = sessionMailbox("skill-fork-results");
 
 /** Start a forked skill in the background and hand its result to the conversation when it
  * completes. The promise has no awaiter, so the catch keeps a delivery that throws from
- * surfacing as an unhandled rejection, which exits nycode. */
+ * surfacing as an unhandled rejection, which exits Nycode. */
 function startForkedSkill(
 	ctx: ExtensionContext,
 	fork: { name: string; filePath: string; expanded: string; agentName: string | undefined },
@@ -438,12 +438,12 @@ async function runForkedSkill(
 }
 
 /** A `/skill:<name> args` invocation into its expanded skill block, or undefined to
- * pass the input through to nycode untouched. The expanded body is wrapped in nycode's
+ * pass the input through to Nycode untouched. The expanded body is wrapped in Nycode's
  * skill-block format so downstream behavior (the baseDir note for relative
  * references) matches an untouched invocation. */
-/** Whether nycode resolved this skill name to another file: nycode loads its own skill directories
+/** Whether Nycode resolved this skill name to another file: Nycode loads its own skill directories
  * ahead of the ones this extension adds and the first name wins, so its listing then
- * shows that skill, and the invocation is left to nycode's own expansion of it. */
+ * shows that skill, and the invocation is left to Nycode's own expansion of it. */
 function shadowedByNycode(nycode: ExtensionAPI, name: string, filePath: string): boolean {
 	const loaded = nycode
 		.getCommands?.()
@@ -500,7 +500,7 @@ async function expandSkillInvocation(
 		content = fs.readFileSync(found.filePath, "utf-8");
 		parsed = parseCommandFile(content);
 	} catch {
-		// Unreadable, or malformed frontmatter: pass through to nycode's plain expansion
+		// Unreadable, or malformed frontmatter: pass through to Nycode's plain expansion
 		// (the loader registered the skill and delivers the raw body), rather than
 		// failing the invocation over the dynamic features it cannot have.
 		return;

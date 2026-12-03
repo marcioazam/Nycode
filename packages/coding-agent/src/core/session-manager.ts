@@ -1631,7 +1631,7 @@ export class SessionManager {
 			const entries = loaded.entries;
 
 			// If file was empty, initialize it with a valid session header. If it was
-			// non-empty but did not parse as a nycode session, fail without modifying it.
+			// non-empty but did not parse as a Nycode session, fail without modifying it.
 			if (entries.length === 0) {
 				const explicitPath = this.sessionFile;
 				if (statSync(explicitPath).size > 0) {
@@ -1823,7 +1823,7 @@ export class SessionManager {
 	/**
 	 * A new session file is created only once the session contains a user or assistant message.
 	 * Setup entries alone (model, thinking level, system prompt) stay in memory so opening and
-	 * closing nycode without chatting leaves no file behind. Starting at the user message (not the
+	 * closing Nycode without chatting leaves no file behind. Starting at the user message (not the
 	 * first assistant reply) keeps the prompt on disk if the first turn never completes (#10000).
 	 */
 	private _hasConversation(): boolean {

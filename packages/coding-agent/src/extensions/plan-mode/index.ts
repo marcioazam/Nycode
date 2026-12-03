@@ -169,8 +169,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	);
 	let planFromTool = false;
 	let savedTools: string[] = [];
-	/** Every tool nycode had registered when the set was saved, active or not: a tool outside it
-	 * was registered later, and nycode activated it on top of whatever set was in force. */
+	/** Every tool Nycode had registered when the set was saved, active or not: a tool outside it
+	 * was registered later, and Nycode activated it on top of whatever set was in force. */
 	let toolsAtSave = new Set<string>();
 	/** Plan file of this session, fixed when plan mode is entered. */
 	let planFile = "";
@@ -225,7 +225,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		return [...PLAN_MODE_TOOLS.filter((t) => savedTools.includes(t)), ...mcp];
 	}
 
-	/** Put back the saved set, plus any tool registered since: nycode activates a late one (an MCP
+	/** Put back the saved set, plus any tool registered since: Nycode activates a late one (an MCP
 	 * server past its connect window) on top of the restricted set, and overwriting with the
 	 * snapshot dropped it for the rest of the session. A tool that was registered but not
 	 * active at entry is not late, and stays out. */
@@ -331,7 +331,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			// The exact plan text approved, to report a plan file edited after approval.
 			...(approved ? { approved } : {}),
 			// The pre-plan tool set has to survive with the state that caused it to shrink.
-			// /reload rebuilds this extension with an empty snapshot while nycode carries the
+			// /reload rebuilds this extension with an empty snapshot while Nycode carries the
 			// restricted tools into the new runtime, so a restore has no way to work out
 			// what was active before plan mode unless it was written down here.
 			savedTools,
@@ -431,7 +431,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		handler: async (
 			args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			const task = args.trim();
 			if (!planModeEnabled) togglePlanMode(ctx);
 			// Claude's wording with no plan yet; with one, only the first sentence applies.
@@ -468,7 +468,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		handler: async (
 			_args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			if (todoItems.length === 0) {
 				ctx.ui.notify("No todos. Create a plan first with /plan", "info");
 				return;
@@ -482,10 +482,10 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 
 	nycode.registerShortcut(Key.ctrlShift("p"), {
 		description: "Toggle plan mode",
-		handler: async (ctx) => togglePlanMode(ctx), // NOSONAR typescript:S7503 - nycode catches only a rejected promise from a shortcut handler (Promise.resolve(handler()).catch)
+		handler: async (ctx) => togglePlanMode(ctx), // NOSONAR typescript:S7503 - Nycode catches only a rejected promise from a shortcut handler (Promise.resolve(handler()).catch)
 	});
 
-	// Enforce plan mode at call time, not only through the active-tool set: nycode
+	// Enforce plan mode at call time, not only through the active-tool set: Nycode
 	// activates tools registered after the restriction was applied (an MCP server
 	// connecting during session_start, or a mid-session list_changed refresh), so the
 	// set alone leaks write-capable tools into plan mode.
@@ -602,7 +602,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 
 	// Rebuilds the plan from the current branch: session start/resume (`fromFlag`: the --plan flag applies) and /tree or rewind (D6).
 	function restoreFromBranch(ctx: ExtensionContext, fromFlag: boolean): void {
-		// nycode's CLI builds a fresh extension instance per session replacement; RPC mode can reuse
+		// Nycode's CLI builds a fresh extension instance per session replacement; RPC mode can reuse
 		// one across sessions, so clear prior state first there too: a fresh
 		// session (/new, no plan entry) must not inherit the last session's plan or execution.
 		planModeEnabled = false;
@@ -666,10 +666,10 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		if (planModeEnabled) {
 			ensurePlanFile(ctx);
 			// Restoring into plan mode is the only case the recorded snapshot is for.
-			// Re-reading the active set here would capture the restriction nycode carried
+			// Re-reading the active set here would capture the restriction Nycode carried
 			// across /reload and cost the session edit and write for good; applying the
 			// snapshot when plan mode is off would instead push a stale set over whatever
-			// nycode has registered since, so it stays scoped to this branch.
+			// Nycode has registered since, so it stays scoped to this branch.
 			savedTools = restored.savedTools ?? nycode.getActiveTools();
 			toolsAtSave = registeredTools();
 			nycode.setActiveTools(planActiveTools(ctx));
@@ -709,7 +709,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		persistState();
 	});
 
-	// nycode permission-control BEGIN
+	// Nycode permission-control BEGIN
 	// Controle semântico para Shift+Tab e /permissions plan (claude-compat).
 	const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
 	let permissionCtx: ExtensionContext | undefined;
@@ -739,7 +739,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			delete g[PLAN_ACTIVE_SLOT];
 		}
 	});
-	// nycode permission-control END
+	// Nycode permission-control END
 
 	nycode.on("session_shutdown", (_event, ctx) => planSection.shutdown(ctx));
 }

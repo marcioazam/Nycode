@@ -79,7 +79,7 @@ export interface CreateAgentSessionOptions {
 	/**
 	 * Optional allowlist of tool names or patterns, where `*` matches any characters.
 	 *
-	 * When omitted, nycode uses the resolved `defaultTools` setting for the initial
+	 * When omitted, Nycode uses the resolved `defaultTools` setting for the initial
 	 * selection when configured. Otherwise it enables the default built-in tools
 	 * (read, bash, edit, write). Extension/custom tools remain enabled unless
 	 * `noTools` changes that default. When provided, only matching tools are

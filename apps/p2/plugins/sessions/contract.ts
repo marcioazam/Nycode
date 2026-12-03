@@ -261,12 +261,12 @@ const SessionsV3 = remote("p2.sessions", {
 				archive: method(Id),
 				restore: method(Id),
 				/**
-				 * A copy of the session as it is now (nycode's `/clone`): its store with every conversation, and its artifacts,
+				 * A copy of the session as it is now (Nycode's `/clone`): its store with every conversation, and its artifacts,
 				 * downloads and uploads, under a new ID. Refused while the session's worker has work running.
 				 */
 				clone: method(Id, SessionSchemaV3),
 				/**
-				 * A new session holding the active context of `conversation` before the entry `before` (nycode's `/fork` from a
+				 * A new session holding the active context of `conversation` before the entry `before` (Nycode's `/fork` from a
 				 * user message: that message is not part of it). The main conversation or one of its `/tree` branches.
 				 */
 				fork: method(

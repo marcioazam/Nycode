@@ -33,7 +33,7 @@ CLI standalone para Atlassian Confluence (Cloud e Server/DC) que empacota uma ex
 
 - **Resultado `grego.py`:** `0H / 3M / 0L` (`pi-extension-code`, `pi-package-manifest`, `credential-path` em `package/plugins/confluence/skills/confluence/SKILL.md:68` referenciando fallback no macOS Keychain).
 - **Auditoria manual:** engenharia defensiva acima da média para um wrapper SaaS (allowlist de env, redação, preflight + token 5 min + anti-TOCTOU, prefixo untrusted). Ainda assim, acessa Keychain (`/usr/bin/security`), `~/.netrc`, depende de 10 pacotes npm transitivos e conecta-se exclusivamente à API externa da Atlassian.
-- **Classificação de segurança:** `OK COM RESTRIÇÕES` como ferramenta externa opcional, mas fora do escopo do core do nycode.
+- **Classificação de segurança:** `OK COM RESTRIÇÕES` como ferramenta externa opcional, mas fora do escopo do core do Nycode.
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
@@ -46,9 +46,9 @@ CLI standalone para Atlassian Confluence (Cloud e Server/DC) que empacota uma ex
 - **Licença:** `MIT` (OSI-aprovada).
 - **Viabilidade:** sem impedimento de licença, mas sem justificativa arquitetural para embutir wrapper específico de Confluence no harness.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `confluence-cli` | nycode (`origin/main` + PR #464) |
+| Dimensão | `confluence-cli` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Integração com SaaS (Confluence) | Wrapper CLI dedicado (14,7K LOC, 10 deps, 9.081 tok) | MCP genérico (`packages/coding-agent/src/extensions/mcp/index.ts:1-1367`) + busca sob demanda (`extensions/tool-search/`) com 0 deps específicas |
 | Sanitização de bridge CLI | Allowlist de env + limites em `lib/pi/command-runner.js` | `PR #464 (packages/coding-agent/src/extensions/_shared/cli-bridge/env.ts:1-78)` e `PR #464 (packages/coding-agent/src/extensions/_shared/cli-bridge/limits.ts:1-138)` |
@@ -57,6 +57,6 @@ CLI standalone para Atlassian Confluence (Cloud e Server/DC) que empacota uma ex
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — wrapper de SaaS específico (Confluence) com 10 dependências npm e 9.081 tokens de schema; seus bons padrões de segurança (sanitização de subprocessos CLI e guarda de conteúdo não confiável) já estão implementados de forma genérica no nycode (PR #464).
+- **Veredito:** `REJEITAR` — wrapper de SaaS específico (Confluence) com 10 dependências npm e 9.081 tokens de schema; seus bons padrões de segurança (sanitização de subprocessos CLI e guarda de conteúdo não confiável) já estão implementados de forma genérica no Nycode (PR #464).
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

@@ -1,4 +1,4 @@
-# 22. Wire, KAP, SDK e execução remota: Kimi Code x nycode
+# 22. Wire, KAP, SDK e execução remota: Kimi Code x Nycode
 
 Escopo: como clientes externos dirigem o motor (servidor REST/WS, SDK, RPC), execução remota e acesso remoto.
 
@@ -18,7 +18,7 @@ Escopo: como clientes externos dirigem o motor (servidor REST/WS, SDK, RPC), exe
    (`remote/client/sshAskpass.ts:21`), filas de controle e dados com marca d'água de 8 MiB.
 6. `packages/remote-control`: túnel reverso por relay em nuvem para expor a UI local (`packages/remote-control/src/remote-control.ts:30-37`).
 
-## nycode
+## Nycode
 
 1. Modo RPC JSONL por stdio (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:60`) com comandos `prompt`, `steer`,
    `follow_up`, `abort`, `compact`, `fork`, `clone`, `switch_session`, `get_tree`, `bash` e outros
@@ -31,9 +31,9 @@ Escopo: como clientes externos dirigem o motor (servidor REST/WS, SDK, RPC), exe
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Servidor de rede | KAP no núcleo | só `apps/p2` | Kimi em alcance; nycode em superfície de ataque menor |
+| Servidor de rede | KAP no núcleo | só `apps/p2` | Kimi em alcance; Nycode em superfície de ataque menor |
 | Idempotência de prompt | `prompt_id` | não | Kimi: reenvio após queda de conexão não duplica turno |
 | Contrato | golden + nível de API | tipos TS | Kimi: mudança acidental quebra teste |
 | Remoto na CLI | ssh, docker, command | não na CLI | Kimi |
@@ -53,4 +53,4 @@ Escopo: como clientes externos dirigem o motor (servidor REST/WS, SDK, RPC), exe
 
 ## Veredito
 
-O nycode mantém o núcleo menor por escolha; vale trazer idempotência e golden de contrato para o RPC.
+O Nycode mantém o núcleo menor por escolha; vale trazer idempotência e golden de contrato para o RPC.

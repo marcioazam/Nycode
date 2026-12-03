@@ -1,4 +1,4 @@
-// Prompt cache warming policy shared by nycode's hosts: when a refresh is due, whether a request can be replayed, and
+// Prompt cache warming policy shared by Nycode's hosts: when a refresh is due, whether a request can be replayed, and
 // whether a refresh pays for itself. Hosts own the scheduling; this module owns the numbers.
 import { calculateCost } from "./models.ts";
 import type { Api, Model, SimpleStreamOptions, Usage } from "./types.ts";

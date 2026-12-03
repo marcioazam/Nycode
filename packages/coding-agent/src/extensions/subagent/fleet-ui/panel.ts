@@ -17,7 +17,7 @@ import { buildRows, finishedCount, QUIET_MS, runningCount } from "./view-model.t
 
 const singleLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
 
-/** The part of nycode's Theme the fleet UI uses. */
+/** The part of Nycode's Theme the fleet UI uses. */
 export interface UiTheme {
 	fg(color: string, text: string): string;
 	bold(text: string): string;

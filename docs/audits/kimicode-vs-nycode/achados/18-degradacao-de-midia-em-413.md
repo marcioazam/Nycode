@@ -11,7 +11,7 @@ remove todas (`:26`). A reescrita fica lembrada por provedor, modelo e base URL 
 na compactação, para não repetir o erro e não quebrar o prefixo de novo (`packages/agent-core-v2/src/agent/loop/mediaPolicy.ts:95`).
 O placeholder pede para reler o arquivo se for preciso.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `transformMessages` só degrada imagens para modelos sem visão (`packages/ai/src/api/transform-messages.ts:62`); 413 vira
 overflow e dispara compactação (achado 07), que não remove as imagens.

@@ -11,7 +11,7 @@
 - **Metricas de ecossistema (2026-11-29):** 1.342.815 downloads/mes, 799 stars, 226 forks, 14 commits/90d, ultimo push `2026-11-21T02:38:25Z`
 - **Artefato auditado:** `~/source/pi-ext-ref/09-pi-acp/pkg/package/`
 - **Tarball / integridade:** <https://registry.npmjs.org/pi-acp/-/pi-acp-0.0.35.tgz> (SHA-1 `6d5f9de50f680356145a15e33e819523241eb264`, git HEAD `41fb17a54f4599a0ca4723887cce0f40aaea325a`, tag `v0.0.35`)
-- **Base nycode comparada:** SHA `34ac275fc`
+- **Base Nycode comparada:** SHA `34ac275fc`
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -150,7 +150,7 @@ Achados da auditoria manual (nao capturados pelo scanner estatico):
 - **Ausencia de sandbox ACP:** nao delega `fs/*` nem `terminal/*` ao cliente; todas as tools rodam com privilegios do processo `pi` filho (`package/README.md:201`).
 - **Nenhum `eval`, nenhuma exfiltracao de credenciais, nenhuma telemetria oculta.**
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-acp` (0.0.35) | `nycode` (SHA `34ac275fc`) |
 | --- | --- | --- |

@@ -183,7 +183,7 @@ Também fixa `MISE_*` no `HOME` real (os shims do mise recusam o `HOME` do está
 
 ### 2.2 Novo braço `nycode` (implementado em F3, `bench/arms/nycode`)
 
-O nycode não tem instalador, patch nem wrapper; o braço passa a construir o monorepo e rodar o binário:
+O Nycode não tem instalador, patch nem wrapper; o braço passa a construir o monorepo e rodar o binário:
 
 1. Estágio `bench-nycode-<sha12>[-dirty]` com `HOME` descartável e `NYCODE_CODING_AGENT_DIR=<estágio>/.nycode/agent`
    (a variável já existe: 02, seção 5).
@@ -286,7 +286,7 @@ camadas diferem em arquivos).
 - **Arquivo de ambiente**. De: `~/.config/<origem>/bench.env`. Para: `~/.config/nycode/bench.env` (modo 0600).
 - **`bench-pr.service`**. De: `EnvironmentFile=%h/.config/Nycode pré-migração/bench.env`. Para: `%h/.config/nycode/bench.env`.
 - **`bench-nightly.service`**. De: **não verificado** se usa o mesmo arquivo. Para: idem, se usar.
-- **`BENCH_REPO`**. De: Nycode pré-migração (obrigatória). Para: `marcioazam/nycode`; a URL padrão deriva dela.
+- **`BENCH_REPO`**. De: Nycode pré-migração (obrigatória). Para: `marcioazam/Nycode`; a URL padrão deriva dela.
 - **Cache do CI local**. De: `~/.cache/<origem>-ci`. Para: `~/.cache/nycode-ci` (07, seção 7).
 - **Overlay**. De: `bench/arms/overlay.list`. Para: nova lista (seção 2.2); `overlay-sha.sh` não muda (recebe o
   diretório e a lista).
@@ -567,7 +567,7 @@ C), 2 linhas de infraestrutura descartadas. O `verdict.json` do baseline contra 
 1. Congelar a camada do dono: `. bench/arms/overlay-sha.sh; overlay_freeze ~/.nycode/agent <destino>
    "$PWD/bench/arms/overlay.list"`
    (cópia com modo 700, fora do repositório, porque contém segredos) e registrar `BENCH_OVERLAY_DIR` no env file.
-2. Na `main` do nycode, com o checkout limpo: `python3 bench/run.py run --arm nycode --tier baseline --model <modelo>
+2. Na `main` do Nycode, com o checkout limpo: `python3 bench/run.py run --arm nycode --tier baseline --model <modelo>
    --budget-usd <teto> --out <dir>` (usar o teto do `meta.json` anterior, US$ 60, como referência).
 3. Abrir PR que regrava `docs/bench/baseline-main/`. Esse PR só toca `docs/**`, então o classificador o trata como não
    funcional e o `bench-pr` publica `success` ("sem mudança funcional", D-21).

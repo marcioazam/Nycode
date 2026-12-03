@@ -1,4 +1,4 @@
-# 09. Subagentes, swarm e Tower: Kimi Code x nycode
+# 09. Subagentes, swarm e Tower: Kimi Code x Nycode
 
 Escopo: delegação a subagentes, fan-out paralelo, controle de rate limit, worktrees e o modo experimental Tower.
 
@@ -22,7 +22,7 @@ Escopo: delegação a subagentes, fan-out paralelo, controle de rate limit, work
 6. Desde a 2.3.2 o agente não delega por iniciativa própria; só quando o usuário, o `AGENTS.md`, uma skill ou um modo
    pede (CHANGELOG 2.3.2). A 2.8.0 removeu o parâmetro experimental `fork` (herdar a conversa do pai).
 
-## nycode
+## Nycode
 
 1. Extensão `subagent` (`packages/coding-agent/src/extensions/subagent/index.ts:275`): modos `single`/`parallel`/`chain`,
    `background`, `send`, `resume`; cada filho é um processo separado (`core/run.ts`) com cauda parcial e transcript.
@@ -39,22 +39,22 @@ Escopo: delegação a subagentes, fan-out paralelo, controle de rate limit, work
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Execução do filho | no processo | processo separado | Kimi em latência de partida; nycode em isolamento e falha contida |
+| Execução do filho | no processo | processo separado | Kimi em latência de partida; Nycode em isolamento e falha contida |
 | Escolha de modelo | pool exposto ao modelo | roteador determinístico | nycode: não gasta tokens nem depende do modelo escolher bem |
 | 429 | rampa, suspensão, requeue | AIMD + ProviderStop | empate funcional |
-| Fan-out por template | `AgentSwarm` 128 itens, XML | `parallel` até 8 | Kimi em escala; nycode em custo |
+| Fan-out por template | `AgentSwarm` 128 itens, XML | `parallel` até 8 | Kimi em escala; Nycode em custo |
 | Worktree com WIP | snapshot da base | branch padrão | Kimi: o filho vê o trabalho não commitado do pai |
 | Fuga da worktree | vetada | só documentada | Kimi |
-| Merge gate | revisor no SHA exato | não há | Kimi; no nycode o gate fica no orquestrador e no `git-delivery` |
+| Merge gate | revisor no SHA exato | não há | Kimi; no Nycode o gate fica no orquestrador e no `git-delivery` |
 | Mutex de modos | central | não há | Kimi; risco real só com `team` + `goal` |
 
 ## Impacto
 
 - Tokens: Tower custa milhares de tokens fixos quando ligado; swarm do Kimi é declaradamente caro.
 - Assertividade: snapshot de WIP evita subagente trabalhando sobre base velha.
-- Manutenção: Tower é enorme (store, gate, rate limit); fora de proporção para o nycode.
+- Manutenção: Tower é enorme (store, gate, rate limit); fora de proporção para o Nycode.
 
 ## Candidatos a achado
 
@@ -66,11 +66,11 @@ Escopo: delegação a subagentes, fan-out paralelo, controle de rate limit, work
 3. **KC5. Mutex entre `team`, `plan-mode` e `goal`** (A): recusar ou pausar combinações conflitantes. Custo: P. Novo.
 4. **KC6. Tower** (C): custo fixo alto, experimental no próprio Kimi; o fluxo de lanes + `git-delivery` do harness já
    cobre a orquestração.
-5. **KC7. Pool de modelos exposto ao modelo** (C): o roteador determinístico do nycode é mais barato e previsível.
+5. **KC7. Pool de modelos exposto ao modelo** (C): o roteador determinístico do Nycode é mais barato e previsível.
 6. **KC8. Subagente no mesmo processo** (C, duplicado): já avaliado no codex achado 15.
 7. **KC9. `AgentSwarm` por template com 128 itens** (C): codex C-11 já rejeitou fan-out por CSV; mesmo motivo.
 
 ## Veredito
 
-O nycode cobre rate limit e roteamento melhor; os ganhos baratos são snapshot do WIP, veto de fuga da worktree e mutex
+O Nycode cobre rate limit e roteamento melhor; os ganhos baratos são snapshot do WIP, veto de fuga da worktree e mutex
 de modos, todos classe A.

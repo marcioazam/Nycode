@@ -608,7 +608,7 @@ describe("isToolFullyDenied", () => {
 	const denied = (rules: { deny?: string[]; allow?: string[] }, nycodeName: string, claudeName?: string) =>
 		isToolFullyDenied(compilePermissionRules(rules), { nycodeName, claudeName });
 
-	it("hides a tool denied without a specifier, by nycode or Claude spelling", () => {
+	it("hides a tool denied without a specifier, by Nycode or Claude spelling", () => {
 		expect(denied({ deny: ["Edit"] }, "edit", "Edit")).toBe(true);
 		expect(denied({ deny: ["edit"] }, "edit")).toBe(true);
 		expect(denied({ deny: ["Edit"] }, "edit", "MultiEdit")).toBe(true);

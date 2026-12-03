@@ -1,4 +1,4 @@
-// Port of the todo-active patch tests (nycode 1.7.0) to vitest against the embedded source.
+// Port of the todo-active patch tests (Nycode 1.7.0) to vitest against the embedded source.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { activeStep, PlanTimes } from "../../../../src/extensions/plan-mode/table.ts";

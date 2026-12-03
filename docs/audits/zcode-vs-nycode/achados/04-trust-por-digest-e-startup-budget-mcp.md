@@ -21,7 +21,7 @@ decide(serverName: string, declarationDigest: string, trusted: boolean): Promise
 allows(serverName: string, config: McpServerConfig): Promise<boolean>;
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/project-trust.ts:47-97` e `packages/mcp/src/client.ts` / `packages/coding-agent/src/core/mcp-servers.ts`.
 - `resolveProjectTrusted(options)` armazena e consulta `options.trustStore.get(options.cwd)` (`boolean` puro indexado pelo caminho `cwd`). Uma vez aprovado `cwd`, alteracoes posteriores em `.claude/settings.json`, extensoes locais ou `.mcp.json` herdam a confianca binaria do diretorio sem revalidar o hash do manifesto executado.
@@ -51,7 +51,7 @@ allows(serverName: string, config: McpServerConfig): Promise<boolean>;
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode` sobre `node:crypto` ja usado em `packages/coding-agent/`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/trust-manager.ts` e `packages/coding-agent/src/core/project-trust.ts:73-96`: adicionar `computeProjectTrustDigest(cwd)` e comparar digest no `resolveProjectTrusted`.
 - `packages/coding-agent/src/core/mcp-servers.ts` / `extensions/mcp/`: encapsular conexao startup de cada MCP com budget configuravel + log estruturado de timeout degradado.

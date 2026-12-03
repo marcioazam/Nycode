@@ -12,7 +12,7 @@
 3. Estimativa conta ASCII a 4 caracteres por token e cada code point não-ASCII como 1 token
    (`packages/agent-core-v2/src/llm-adapter/contract/tokens.ts:10`), com cache por mensagem.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `detectCacheMiss` mede tokens e custo perdidos e atribui a ociosidade ou troca de modelo
 (`packages/coding-agent/src/core/cache-stats.ts:168`), sem apontar o componente. `core/timings.ts` mede só a partida.

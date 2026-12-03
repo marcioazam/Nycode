@@ -31,7 +31,7 @@ if (!IsProcessInJob(root.value, job.value, &assigned) || !assigned) {
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/env/daemon/src/sys/windows.rs:754-798`, `packages/coding-agent/src/extensions/_shared/shell/process-tree.ts:12-47` e `packages/coding-agent/src/extensions/context-usage/index.ts:19-48`.
 - `windows.rs:757-781` cria o Job e chama `AssignProcessToJobObject` *depois* de o `Child` ter sido criado por `Command::spawn`.
@@ -65,7 +65,7 @@ if (!IsProcessInJob(root.value, job.value, &assigned) || !assigned) {
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao independente no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/env/daemon/src/sys/windows.rs:754-782`: iniciar filho com `CREATE_SUSPENDED`, atribuir ao Job e resumir a thread principal (usando `creation_flags` + Win32 `ResumeThread`).
 - `packages/coding-agent/src/extensions/_shared/shell/process-tree.ts`: helper opcional para capturar e conferir `startTime` antes de sinal tardio.

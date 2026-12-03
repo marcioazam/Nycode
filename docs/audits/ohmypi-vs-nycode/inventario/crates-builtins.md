@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/builtins/BUILD.bazel` | codigo | omp-novo | `packages/coding-agent/src/core/bash-executor.ts` | 149L; Definição Bazel da biblioteca `omp_builtins` e seus testes, espelhando todas as features `util.*`, dados embutidos (`file/magic... |
 | `crates/builtins/Cargo.toml` | config_ou_dado | omp-novo | `packages/coding-agent/src/core/bash-executor.ts` | 474L; Manifesto Cargo da crate `omp-builtins`, listando ~70 utilitários em processo isolados por feature (`util.*`), dependências com... |

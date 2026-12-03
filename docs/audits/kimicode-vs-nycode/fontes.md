@@ -8,7 +8,7 @@
 | Changelog das últimas 20 releases da CLI | `apps/kimi-code/CHANGELOG.md:1-690` no clone (2.8.1 → 2.1.1) | comportamentos recentes citados como "CHANGELOG x.y.z" |
 | Docs do produto no clone | `docs/en/{configuration,customization,guides,reference}` | conferência de nomes de recursos |
 | Clone histórico do kimi-cli | `~/source/kimi-cli-ref`, tag `1.52.0`, SHA `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82` | delta kimi-cli → kimi-code em `arquitetura.md` |
-| nycode | esta worktree, branch da PR #461 com `origin/main` integrada em 2026-11-30 (inclui #460 e o merge do zcode) | todo `arquivo:linha` do lado nycode |
+| Nycode | esta worktree, branch da PR #461 com `origin/main` integrada em 2026-11-30 (inclui #460 e o merge do zcode) | todo `arquivo:linha` do lado Nycode |
 | Auditorias irmãs | `origin/main:docs/audits/codex-vs-nycode/`, `origin/main:docs/audits/zcode-vs-nycode/` | cruzamento de duplicados; `opencode-vs-nycode` e `ohmypi-vs-nycode` não existem na `origin/main` |
 
 ## Pesquisa web (2026-11-30)
@@ -39,7 +39,7 @@ reforça a decisão desta auditoria de importar só peças de robustez e custo, 
 
 `o200k_base` via `tiktoken` num venv descartável em `/tmp/kfase2/venv`.
 
-| Medida | nycode | Kimi Code |
+| Medida | Nycode | Kimi Code |
 |---|---:|---:|
 | Prompt de sistema base | 415 (sem a lista de tools; gerado por `buildSystemPrompt`) | 1.563 (template `system.md` + `coding.md` + `delivering-work.md` + `project-information.md`, antes de skills e `AGENTS.md`) |
 | `read` + `bash` + `edit` + `write` | 618 (nome, descrição e schema JSON completos; a auditoria codex mediu 619) | 921 (só descrições `.md`; o schema Zod não entra, então é piso) |
@@ -54,7 +54,7 @@ Textos que os achados B acrescentam ao modelo: aviso de interrupção 52 (contra
 argumento inválido 28, `Wall time` 9, `nextStepHint` 33, negação com instrução 33, rodapé `## Context Recovery` do Kimi 485
 (versão curta proposta ~60).
 
-Lado nycode medido com um script descartável que importa `buildSystemPrompt` e `create*Tool` da worktree e serializa
+Lado Nycode medido com um script descartável que importa `buildSystemPrompt` e `create*Tool` da worktree e serializa
 `{name, description, parameters}`; o `node_modules` foi emprestado por symlink temporário do checkout principal e removido
 em seguida.
 
@@ -71,7 +71,7 @@ em seguida.
 ## Lacunas
 
 1. As notas da Fase 1 foram lidas antes do #460; seis estavam desatualizadas e foram corrigidas (lista em
-   `rejeitados.md`). Os números de linha do nycode dentro de `inventario/*.md` refletem a `origin/main` anterior ao #460 (os
+   `rejeitados.md`). Os números de linha do Nycode dentro de `inventario/*.md` refletem a `origin/main` anterior ao #460 (os
    caminhos continuam existindo, `check.py` com `erros=0`); nas comparações, na matriz, nos achados e na `arquitetura.md`
    as âncoras foram atualizadas: 45 citações em arquivos alterados desde a Fase 1 revisadas uma a uma, 3 corrigidas, mais
    26 âncoras da `arquitetura.md`.

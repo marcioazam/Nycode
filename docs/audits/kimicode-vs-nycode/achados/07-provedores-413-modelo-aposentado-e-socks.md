@@ -12,7 +12,7 @@
 3. Proxy HTTP, HTTPS e SOCKS4/5, loopback sempre em `NO_PROXY`, propagação para filhos
    (`packages/agent-core-v2/src/_base/utils/proxy.ts:20`, `:56`, `:182`, `:228`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 1. Todo 413 é overflow de contexto (`packages/ai/src/utils/overflow.ts:42`, `:66`): uma imagem de 20 MB que estoura o corpo
    dispara compactação, que não resolve, e a sessão segue falhando.

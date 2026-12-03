@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import * as __m1 from "../../../../src/extensions/ui/history.ts";
 
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
+// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o Nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-history-test-"));
 // history.ts importa folha/sheet.ts e ui-visual/icons.ts: a cópia mantém o layout de extensions/.
 delete process.env.NYCODE_ASCII_ICONS; // glifos (⌕ ❯ ⏎) só fora do modo ASCII

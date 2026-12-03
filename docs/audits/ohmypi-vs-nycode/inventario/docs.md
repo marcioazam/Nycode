@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `docs/ERRATA-GPT5-HARMONY.md` | doc | omp-novo | `docs` | 251L; Nota técnica e estatística sobre vazamento de cabeçalhos de roteamento Harmony em GPT-5/Codex (`to=functions.X` + spam após tok... |
 | `docs/adding-a-provider.md` | doc | omp-novo | `docs` | 162L; Documenta como adicionar um provedor e fluxo de auth via arquivos KDL compilados (`gen:compat`, `gen:models`), referência compl... |

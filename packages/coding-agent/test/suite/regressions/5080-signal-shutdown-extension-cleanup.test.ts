@@ -196,7 +196,7 @@ describe("InteractiveMode.shutdown ordering (#5080)", () => {
 
 // Regression for the `read EIO` crash reports (crash_tty_read_eio).
 //
-// When the terminal goes away, stdin reads and setRawMode fail with EIO (nycode is
+// When the terminal goes away, stdin reads and setRawMode fail with EIO (Nycode is
 // left in an orphaned background process group) or ENOTTY (macOS revoked the
 // tty). Node emits these as `error` events on process.stdin. Without a stdin
 // listener they became uncaught exceptions that were recorded as crashes and

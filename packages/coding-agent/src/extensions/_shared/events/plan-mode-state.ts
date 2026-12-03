@@ -1,7 +1,7 @@
 /**
  * Channel and payload for the plan-mode state the plan-mode extension publishes on
- * nycode's shared extension event bus. Hooks report Claude's permission_mode from it;
- * nycode loads extensions without a shared module cache, so state rides the bus.
+ * Nycode's shared extension event bus. Hooks report Claude's permission_mode from it;
+ * Nycode loads extensions without a shared module cache, so state rides the bus.
  */
 
 export const PLAN_MODE_CHANNEL = "nycode:plan-mode";

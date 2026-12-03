@@ -176,7 +176,7 @@ export function tableDetail(item: TodoItem, theme: UiTheme, width: number, activ
 	return truncateToWidth(indent + theme.fg(role, `↳ ${note}`), width, theme.fg(role, "…"));
 }
 
-/** Tokens and dollars the session spent since `since` (ms): assistant messages of the branch, as nycode records them. */
+/** Tokens and dollars the session spent since `since` (ms): assistant messages of the branch, as Nycode records them. */
 export function spendSince(
 	entries: readonly unknown[],
 	since: number,

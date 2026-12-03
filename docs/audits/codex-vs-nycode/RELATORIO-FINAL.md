@@ -1,6 +1,6 @@
-# Relatório final — auditoria Codex CLI `rust-v0.172.0` vs nycode
+# Relatório final — auditoria Codex CLI `rust-v0.172.0` vs Nycode
 
-Data: 2026-11-30. Branch `epic/codex-audit-improvements`, PR [#460](https://github.com/marcioazam/nycode/pull/460). Estado por achado: [STATUS.md](STATUS.md). Rejeições: [rejeitados.md](rejeitados.md).
+Data: 2026-11-30. Branch `epic/codex-audit-improvements`, PR [#460](https://github.com/marcioazam/Nycode/pull/460). Estado por achado: [STATUS.md](STATUS.md). Rejeições: [rejeitados.md](rejeitados.md).
 
 ## Resumo
 

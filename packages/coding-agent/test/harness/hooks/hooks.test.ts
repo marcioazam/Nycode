@@ -1,4 +1,4 @@
-// Ported from zzzzzzzzzzzzzz-onda5/hooks.test.ts (nycode patch tests).
+// Ported from zzzzzzzzzzzzzz-onda5/hooks.test.ts (Nycode patch tests).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { registerCompactionEvents } from "../../../src/extensions/hooks/bridge/compaction-events.ts";

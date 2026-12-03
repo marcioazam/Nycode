@@ -46,13 +46,13 @@ describe("version checks", () => {
 		await expect(checkForNewNycodeVersion("1.2.2")).resolves.toEqual({ version: "1.2.3" });
 	});
 
-	it("uses the GitHub Releases latest-release api of marcioazam/nycode with a nycode user agent", async () => {
+	it("uses the GitHub Releases latest-release api of marcioazam/Nycode with a Nycode user agent", async () => {
 		const fetchMock = vi.fn(async () => Response.json({ tag_name: "v1.2.4" }));
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(getLatestNycodeVersion("1.2.3")).resolves.toBe("1.2.4");
 		expect(fetchMock).toHaveBeenCalledWith(
-			"https://api.github.com/repos/marcioazam/nycode/releases/latest",
+			"https://api.github.com/repos/marcioazam/Nycode/releases/latest",
 			expect.objectContaining({
 				headers: expect.objectContaining({
 					"User-Agent": expect.stringMatching(/^nycode\/1\.2\.3 /),

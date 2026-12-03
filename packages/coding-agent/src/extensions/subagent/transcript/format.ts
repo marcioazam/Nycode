@@ -69,7 +69,7 @@ const str = (v: unknown, fallback: string): string => (typeof v === "string" && 
 const pathOf = (a: Record<string, unknown>, fallback: string): string =>
 	shortenPath(str(a.file_path ?? a.path, fallback));
 
-/** A range only when nycode was asked for one: both offset and limit, or an open-ended offset. */
+/** A range only when Nycode was asked for one: both offset and limit, or an open-ended offset. */
 function readArg(a: Record<string, unknown>): string {
 	const offset = typeof a.offset === "number" ? a.offset : undefined;
 	const limit = typeof a.limit === "number" && a.limit > 0 ? a.limit : undefined;

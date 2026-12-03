@@ -167,7 +167,7 @@ export const lifecycleMethods = {
 	 * paste / Kitty / modifyOtherKeys sequences.
 	 */
 	uncaughtCrash(this: InteractiveMode, error: Error): never {
-		// A dead terminal is not a nycode crash. Do not try to restore it or record it.
+		// A dead terminal is not a Nycode crash. Do not try to restore it or record it.
 		if (isDeadTerminalError(error)) {
 			this.emergencyTerminalExit();
 		}
@@ -242,7 +242,7 @@ export const lifecycleMethods = {
 
 		// Restore the terminal before the process dies on any uncaught throw.
 		// Without this, an unhandled exception from extension code (or anywhere
-		// in nycode) leaves the terminal in raw mode with no cursor.
+		// in Nycode) leaves the terminal in raw mode with no cursor.
 		const uncaughtExceptionHandler = (error: Error) => this.uncaughtCrash(error);
 		process.prependListener("uncaughtException", uncaughtExceptionHandler);
 		this.signalCleanupHandlers.push(() => process.off("uncaughtException", uncaughtExceptionHandler));

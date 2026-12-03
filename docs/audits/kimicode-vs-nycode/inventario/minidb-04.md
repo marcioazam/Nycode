@@ -2,7 +2,7 @@
 
 Raiz `packages/minidb` (outro), 53 arquivos, 15751 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/minidb/test/batch.test.ts` | 112 | teste: batch applies multiple ops atomically (5 casos) | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |
 | `packages/minidb/test/bench-json.test.ts` | 180 | teste: bench --quick emits a JSON report with a stable schema (2 casos) | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |

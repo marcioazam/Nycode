@@ -142,7 +142,7 @@ Riscos residuais registrados, sem correção nesta entrega:
 
 ## Estado do git
 
-- Branch `feat/ohmypi-audit-epic` (squash rebaseado sobre `main`), PR novo que fecha o épico [#469](https://github.com/marcioazam/nycode/issues/469); o PR #452 foi fechado apontando para ele.
+- Branch `feat/ohmypi-audit-epic` (squash rebaseado sobre `main`), PR novo que fecha o épico [#469](https://github.com/marcioazam/Nycode/issues/469); o PR #452 foi fechado apontando para ele.
 - Hooks de commit: `check-lockfile-commit` (com `NYCODE_ALLOW_LOCKFILE_CHANGE=1`, linha do `typebox` em `packages/evals`), `check-leaks.sh --staged` e `npm run check`.
 - Para o leak scan passar, três docs perderam identificadores pessoais que já estavam em `main`: `docs/rpc.md` (links relativos para `../src/modes/rpc/`), `docs/cli.md` ("the project's GitHub Releases") e `docs/rpc-commands.md` (exemplo `/path/to/project`).
 

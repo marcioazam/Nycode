@@ -1,4 +1,4 @@
-// Port of the todo-collapse patch tests (nycode 1.7.0) to vitest against the embedded source. The widget and
+// Port of the todo-collapse patch tests (Nycode 1.7.0) to vitest against the embedded source. The widget and
 // collapse cases are gone with the widget they tested (03 §2.3).
 import assert from "node:assert/strict";
 import { test } from "vitest";

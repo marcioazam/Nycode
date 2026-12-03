@@ -14,7 +14,7 @@
    não começa no usuário, funde assistentes consecutivos e remove ids duplicados
    (`packages/agent-core-v2/src/agent/loop/projection.ts:65`, `projectionPolicy.ts:42`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `grep` e `find` não têm timeout próprio nem retry `EAGAIN` (`packages/coding-agent/src/core/tools/grep.ts`, `find.ts`). O teto
 de resultado é por ferramenta (`truncateHead`, `packages/coding-agent/src/core/tools/truncate.ts:82`); uma tool de extensão

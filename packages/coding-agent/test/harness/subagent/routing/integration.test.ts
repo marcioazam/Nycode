@@ -1,4 +1,4 @@
-// Fiação do roteamento no ponto de entrada do subagente (docs/subagent-routing-2026-11-13.md, AC1-AC7), com nycode e filho falsos (vitest port)
+// Fiação do roteamento no ponto de entrada do subagente (docs/subagent-routing-2026-11-13.md, AC1-AC7), com Nycode e filho falsos (vitest port)
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

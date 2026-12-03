@@ -24,7 +24,7 @@ o main só acrescentou a checagem estática prévia de scripts (`packages/coding
   read/edit/write/shell no catálogo e a requisição cai de 6203 para 4242 tok. Ou seja: no padrão de release o Code Mode
   do OC soma custo fixo; a economia só aparece com catálogos MCP grandes, que é o caso que este achado propõe medir.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 - `packages/coding-agent/src/extensions/codemode/index.ts:5,44`: `codemode` registrado inativo (`defaultActive:
   false`); ativa por `--tools`/`defaultTools`.
@@ -34,8 +34,8 @@ o main só acrescentou a checagem estática prévia de scripts (`packages/coding
 
 ## Diferença
 
-O nycode já tem os dois mecanismos; falta o diff de catálogo e o A/B. O diff de catálogo é o único item novo: hoje uma
-mudança de tools MCP no meio da sessão no nycode passa por `declareToolChanges` (`packages/agent/src/agent-loop.ts:515`)
+O Nycode já tem os dois mecanismos; falta o diff de catálogo e o A/B. O diff de catálogo é o único item novo: hoje uma
+mudança de tools MCP no meio da sessão no Nycode passa por `declareToolChanges` (`packages/agent/src/agent-loop.ts:515`)
 com as definições completas das tools adicionadas.
 
 ## Benefício

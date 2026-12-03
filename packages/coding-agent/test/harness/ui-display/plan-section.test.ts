@@ -143,7 +143,7 @@ test("click on the body focuses Plan natively (focus:true), remembers the editor
 	assert.equal(p.offset, 0);
 	const click = comp.handleMouse(sgr(CLICK(5, top + 4), top, 80, 8));
 	assert.equal(click.focus, true);
-	h.tui.setFocus(comp); // what nycode does for focus:true
+	h.tui.setFocus(comp); // what Nycode does for focus:true
 	assert.equal(comp.focused, true);
 	for (let i = 0; i < 4; i++) assert.equal(comp.handleMouse(sgr(WHEEL_DOWN(5, top + 4), top, 80, 8)).handled, true);
 	assert.equal(p.offset, 6, "clamped at the last page");
@@ -346,7 +346,7 @@ for (const [name, cmd] of [
 		assert.ok(!f.some((l) => /^ [▾▸] |PLAN|STATUS LINE|SUB AGENTS/.test(l)), "no chip titles");
 		assert.match(f[3]!, /^#\s+estado\s+tarefa/, "the open Plan body starts right below the bar");
 		assert.ok(!f.some((l) => /gate-runner|medium/.test(l)), "the closed tabs show no body");
-		const per = [...h.below.values()].map((w) => w.render(100).map(strip)); // one pass in widget order, as nycode renders
+		const per = [...h.below.values()].map((w) => w.render(100).map(strip)); // one pass in widget order, as Nycode renders
 		for (const g of per) assert.notEqual(g.at(-1), "", "no group ends blank");
 		assert.ok(
 			per.at(-1)!.length > 0 && per.at(-1)!.every((l: string) => !BAR.test(l) && l !== ""),

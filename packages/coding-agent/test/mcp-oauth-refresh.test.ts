@@ -30,7 +30,7 @@ describe("MCP OAuth refresh", () => {
 		cleanups.push(server.close);
 		const lockDir = mkdtempSync(join(tmpdir(), "nycode-mcp-refresh-"));
 		cleanups.push(() => rmSync(lockDir, { recursive: true, force: true }));
-		// Stores sharing the credential file and lock directory stand in for separate nycode processes.
+		// Stores sharing the credential file and lock directory stand in for separate Nycode processes.
 		const backend = new InMemoryAuthStorageBackend();
 		const process = () => {
 			const store = new McpOAuthCredentialStore(backend, lockDir).forServer("test", server.url);
@@ -203,7 +203,7 @@ describe("MCP OAuth sign-in", () => {
 	});
 });
 
-// nycode publishes no Client ID Metadata Documents (no default document): it always registers.
+// Nycode publishes no Client ID Metadata Documents (no default document): it always registers.
 describe("MCP OAuth client registration", () => {
 	const cleanups: (() => Promise<void>)[] = [];
 	const cimd: McpOAuthSettings = { clientRegistration: "cimd" };
@@ -276,7 +276,7 @@ describe("MCP OAuth client registration", () => {
 		expect((await store.load())?.clientInformation?.client_id).toBe("client-1");
 	});
 
-	it("fails instead of registering with cimd, because nycode has no documents", async () => {
+	it("fails instead of registering with cimd, because Nycode has no documents", async () => {
 		const { server, signIn } = await startServer({ cimd: true, issParameter: true });
 		await expect(signIn(cimd)).rejects.toThrow("needs Client ID Metadata Documents");
 		expect(server.registrations).toEqual([]);

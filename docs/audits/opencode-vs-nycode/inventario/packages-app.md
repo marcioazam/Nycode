@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1291 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/app/component-tests/activity-chips.spec.ts` | 47 | teste | `apps/p2/` | UI web (fora de packages/*) |
 | `packages/app/component-tests/browser-pane-restore.spec.ts` | 1294 | teste | `apps/p2/` | UI web (fora de packages/*) |

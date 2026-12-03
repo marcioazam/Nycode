@@ -10,7 +10,7 @@
   - `gentle-pi` v5.1.0 (`MIT`, [Ficha 16](../fichas/16-gentle-pi.md))
   - `@quintinshaw/pi-dynamic-workflows` v3.15.3 (`MIT`, [Ficha 24](../fichas/24-quintinshaw-pi-dynamic-workflows.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 O subsistema `packages/coding-agent/src/extensions/subagent/` do `nycode` (SHA `34ac275fc`, 49 arquivos / 10.428 LOC) ja supera as extensoes Pi em isolamento de processo (`spawnChild` em process group proprio em `core/run.ts:204-234`, `core/child.ts:189-216`), coordenacao `team` (`team/tasks.ts:69-163`), steering com acks (`fleet/inbox.ts:25-65`) e roteamento deterministico (`routing/route.ts:68-167`). Ainda assim, seis lacunas reais emergem em delegacoes paralelas e aninhadas:
 

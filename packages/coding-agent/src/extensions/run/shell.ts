@@ -1,6 +1,6 @@
 /**
  * Process control of the Run section (local patch): start a detached shell (own process group, output straight to
- * a log file so it outlives nycode), follow a log incrementally, watch the liveness of detected pids and stop with the
+ * a log file so it outlives Nycode), follow a log incrementally, watch the liveness of detected pids and stop with the
  * staged signals SIGINT → SIGTERM (7.5 s) → SIGKILL (+2.5 s). Linux (/proc) for the descendant walk.
  */
 import { type ChildProcess, spawn } from "node:child_process";

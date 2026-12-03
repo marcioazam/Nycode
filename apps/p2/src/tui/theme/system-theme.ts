@@ -1,6 +1,6 @@
 // Copied unchanged from coding-agent src/modes/interactive/theme/system-theme.ts (p2-tui-port.md section 5.3).
 /**
- * The `system` theme: nycode's colors derived from the terminal's own theme.
+ * The `system` theme: Nycode's colors derived from the terminal's own theme.
  *
  * Every token belongs to a color family (its hue) and has contrast rules: it must reach a contrast level
  * on the background and on the panels it is drawn on. Hue and saturation come from the terminal's palette

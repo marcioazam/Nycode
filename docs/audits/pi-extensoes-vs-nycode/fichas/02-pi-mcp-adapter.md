@@ -164,7 +164,7 @@ Resultado do scanner `grego.py`: `1` achado `high` (`npm-lifecycle-script` — `
 | Telemetria / auto-update | `0` ocorrencias; `upgrade-notice.ts` e 100% local e `mcp-trace.ts` e opt-in local sem payloads. | Nenhum |
 | Prompt injection e MCP Apps | Boas defesas em `project-server-trust.ts`, `approveTools` com hash de definicao+args, sanitizacao ANSI/OSC (`utils.ts:327-357`) e bloqueio de auto-resume pelo modelo no Executor (`executor-pauses.ts`). Lacunas: MCP Apps podem disparar `triggerTurn: true` (`ui-session.ts:358-409`), `/proxy/ui/open-link` aceita qualquer esquema (`ui-server.ts:625-639`) e inner iframe compartilha origem com `/sandbox` (`sandbox-proxy-template.ts:8,39`). | Medio |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-mcp-adapter` v7.0.1 | `nycode` (`SHA 34ac275fc`) | Vantagem |
 |---|---|---|---|

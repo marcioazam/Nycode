@@ -1,23 +1,23 @@
 /**
  * Which file a tool call touched.
  *
- * nycode's read, edit and write tools take `path`; `file_path`, Claude's name for it, is
+ * Nycode's read, edit and write tools take `path`; `file_path`, Claude's name for it, is
  * read too when `path` is absent. This is the one reader (claude-rules, context-imports,
  * declarative permission rules and the command path-scope guard all go through it), and
- * it resolves the value the way nycode's tools do before opening the file.
+ * it resolves the value the way Nycode's tools do before opening the file.
  */
 
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The tools that name a file nycode acts on. */
+/** The tools that name a file Nycode acts on. */
 const FILE_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "write", "notebook_edit"]);
 
-/** The spaces nycode folds to a plain one before resolving (nycode dist/utils/paths). */
+/** The spaces Nycode folds to a plain one before resolving (Nycode dist/utils/paths). */
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
-/** `target` as nycode's file tools read it before resolving against cwd: a leading @ (which
+/** `target` as Nycode's file tools read it before resolving against cwd: a leading @ (which
  * some models add) stripped, ~ expanded, a file:// URL decoded, unicode spaces folded. */
 export function asNycodeReadsIt(target: string): string {
 	const folded = target.replace(UNICODE_SPACES, " ");
@@ -34,7 +34,7 @@ export function asNycodeReadsIt(target: string): string {
 }
 
 /** The path a file tool call named, or undefined for any other tool, an errored call,
- * or a call that named none. Normalised as nycode normalises it, and still relative when
+ * or a call that named none. Normalised as Nycode normalises it, and still relative when
  * the model gave a relative path: callers resolve it against their own cwd. */
 export function fileToolTarget(event: { toolName: string; input?: unknown; isError?: boolean }): string | undefined {
 	if (event.isError === true) return undefined;

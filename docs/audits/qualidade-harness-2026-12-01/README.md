@@ -1,4 +1,4 @@
-# Auditoria: engenharia de qualidade (relatório de terceiros x nycode)
+# Auditoria: engenharia de qualidade (relatório de terceiros x Nycode)
 
 Data: 2026-12-01. Base: `main` em `17d117a78` no início; achados e referências reconferidos em `cff75d524` (`main`
 às 15:20, 8 commits depois). Relatório auditado: [`relatorio-origem.md`](relatorio-origem.md)
@@ -15,7 +15,7 @@ Escopo: somente auditoria e plano. Nenhum código do produto foi alterado, nada 
    (sandbox do sistema operacional). Das 12 regras da política, 6 estão cobertas e 6 em parte: 4 viraram achado
    (R1, R8, R9, R10) e 2 ficam como estão de propósito (R2, R12).
 2. **Nenhuma ferramenta de terceiros é adoção recomendada.** As 23 da tabela principal ou já estão em uso
-   (Semgrep, CodeQL, Playwright, Context7, tree-sitter), ou duplicam o que o nycode tem (LSP próprio, bench próprio
+   (Semgrep, CodeQL, Playwright, Context7, tree-sitter), ou duplicam o que o Nycode tem (LSP próprio, bench próprio
    com intervalo de confiança, exportação OTLP), ou são bibliotecas Python para quem constrói um harness do zero.
 3. **O achado principal é a trava de conclusão (`completion-gate`) aceitar status em vez de evidência.** Ela lê só
    `isError` do resultado. Quatro caminhos liberam o turno com a verificação vermelha ou ausente, reproduzidos com a
@@ -93,7 +93,7 @@ escopo do núcleo). Fonte: **ok** (confirmada em fonte primária), **div** (dive
 
 ### 4.1 Princípios
 
-| id | item do relatório | fonte | estado no nycode | veredito |
+| id | item do relatório | fonte | estado no Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | P1 | prevenir e corrigir é diferente de detectar e medir | ok (OpenAI Structured Outputs: "can still contain mistakes") | existe: travas determinísticas antes de juiz (`extensions/completion-gate/index.ts:2-4`, `extensions/plan-gate/index.ts:2`) | nada a fazer |
 | P2 | compactação não é memória; usar artefatos persistentes | ok (Anthropic, 2025-11-26) | existe: `todo` com estados (`extensions/todo/index.ts`), plano em arquivo, reinjeção pós-compactação (`core/compaction/post-compact.ts`), `docs/` como registro | nada a fazer |
@@ -105,7 +105,7 @@ escopo do núcleo). Fonte: **ok** (confirmada em fonte primária), **div** (dive
 
 ### 4.2 Camadas da arquitetura
 
-| id | camada | estado no nycode | onde | veredito |
+| id | camada | estado no Nycode | onde | veredito |
 |:-|:-|:-|:-|:-|
 | L1 | especificação e definição de pronto | existe | modo plano e `plan-gate` (`extensions/plan-gate/index.ts:2-12`); `/goal` com condição (`extensions/goal/index.ts:4-10`); `/verify` (`resources/commands/verify.md`) | nada a fazer |
 | L2 | grounding (fonte primária, citações) | parcial | `web_search` e `web_fetch` (`extensions/web/index.ts:488, 569`); sem livro de alegações no núcleo | fora do núcleo (G1) |
@@ -120,7 +120,7 @@ escopo do núcleo). Fonte: **ok** (confirmada em fonte primária), **div** (dive
 
 ### 4.3 Especificação, grounding e contexto de código
 
-| id | item | fonte | estado no nycode | veredito |
+| id | item | fonte | estado no Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | E1 | lista de funcionalidades marcada como falhando no início | ok (Anthropic: "initially marked as 'failing'") | parcial: `todo` nasce `pending`; o plano tem aceite por passo; não há lista "falhando" com teste por item | não fazer: TDD do contrato já cobre o caso de bug |
 | E2 | "pronto" exige evidência separada da declaração | ok | parcial: a trava aceita status, não evidência | Q-01, B1 |
@@ -137,10 +137,10 @@ escopo do núcleo). Fonte: **ok** (confirmada em fonte primária), **div** (dive
 
 Licença e release lidas na API do GitHub em 2026-12-01 (`fontes.md`, tabela 1).
 
-| id | ferramenta | fonte | relação com o nycode | veredito |
+| id | ferramenta | fonte | relação com o Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | T01 | DSPy | ok (MIT, 3.5.0) | biblioteca Python de otimização de prompt | não adotar: o bench já faz A/B por braço (`bench/arms.toml`) |
-| T02 | Instructor | ok (MIT, v1.18.0) | validação com nova tentativa; o nycode tem a sua (`modes/structured-output.ts`) | não adotar |
+| T02 | Instructor | ok (MIT, v1.18.0) | validação com nova tentativa; o Nycode tem a sua (`modes/structured-output.ts`) | não adotar |
 | T03 | PydanticAI | ok, defasado: v2.77.0 (2026-11-27); v2.0.0 em 2026-06-23 | framework de agente em Python | não se aplica |
 | T04 | Guardrails AI | ok (Apache-2.0, v0.11.0 de 2026-08) | validadores em Python | não adotar |
 | T05 | Guidance / llguidance | ok; Guidance sem release desde 2026-03 | geração restrita em runtime local | não se aplica a provedores remotos |
@@ -156,8 +156,8 @@ Licença e release lidas na API do GitHub em 2026-12-01 (`fontes.md`, tabela 1).
 | T15 | promptfoo | ok (MIT, 0.126.0 em 2026-11-18) | o bench próprio tem gate pareado e poder estatístico (`bench/stats.py:26-32`, `bench/power/`) | não adotar |
 | T16 | DeepEval | ok (Apache-2.0) | métricas por juiz LLM | não adotar |
 | T17 | Ragas | ok (v0.4.4, 2026-11-14; repositório agora `vibrantlabsai/ragas`) | avaliação de RAG | fora do escopo |
-| T18 | Inspect AI | ok (MIT, 0.3.292) | harness de avaliação; o nycode usa Harbor e casos próprios | não adotar |
-| T19 | Langfuse | ok; preço nv | o nycode exporta OTLP | configuração, não código (seção 7) |
+| T18 | Inspect AI | ok (MIT, 0.3.292) | harness de avaliação; o Nycode usa Harbor e casos próprios | não adotar |
+| T19 | Langfuse | ok; preço nv | o Nycode exporta OTLP | configuração, não código (seção 7) |
 | T20 | Arize Phoenix | ok (v22.1.0) | idem | idem |
 | T21 | Braintrust | nv (SaaS) | idem | não adotar |
 | T22 | OpenAI Evals | ok: aviso em 2026-06-03, desligamento em 2026-11-30, substituto Promptfoo | não usado (sem ocorrência no repositório) | nada a fazer |
@@ -174,7 +174,7 @@ Licença e release lidas na API do GitHub em 2026-12-01 (`fontes.md`, tabela 1).
 
 ### 4.5 Verificação de código
 
-| id | item | fonte | estado no nycode | veredito |
+| id | item | fonte | estado no Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | V1 | ordem: compilador, lint, testes, propriedade, E2E, análise estática, mutação, revisão LLM | ok | existe: `npm run check`, `./test.sh`, `run-security.sh`, depois revisor | nada a fazer |
 | V2 | teste por propriedade contra casos que o modelo imaginou | ok (método G, evidência parcial) | parcial (T30) | Q-07 |
@@ -208,7 +208,7 @@ Licença e release lidas na API do GitHub em 2026-12-01 (`fontes.md`, tabela 1).
 
 ### 4.7 Cenários e harnesses
 
-| id | item | estado no nycode | veredito |
+| id | item | estado no Nycode | veredito |
 |:-|:-|:-|:-|
 | S1 | código: testes, LSP, docs por versão; depois Semgrep, Playwright; depois revisor e mutação | existe (mutação parcial) | Q-07 |
 | S2 | pesquisa: fonte primária, livro de alegações, verificador | fora do núcleo; skills pessoais | manter |
@@ -217,17 +217,17 @@ Licença e release lidas na API do GitHub em 2026-12-01 (`fontes.md`, tabela 1).
 | S5 | UI: Playwright, acessibilidade, captura | existe por MCP; agente `tui-design-reviewer` para o terminal | nada a fazer |
 | S6 | tarefas longas: registro persistente, pontos limpos, verificador de conclusão | existe: `todo`, plano, `/goal`, `plan-reviewer` | nada a fazer |
 
-| id | item | fonte | estado no nycode | veredito |
+| id | item | fonte | estado no Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | H1 | Codex: skills, MCP e hooks em plugin; gate antes de encerrar | ok: eventos de hook incluem `Stop`; plugin traz hooks. Se o `Stop` bloqueia o encerramento: nv | equivalente no nycode: evento `agent_before_settle` | nada a fazer |
-| H2 | Claude Code: `CLAUDE.md`, hooks, registro de progresso; MCP remoto como risco de cadeia | ok em parte ("Verify you trust each server"); a mudança depois da aprovação está no OWASP MCP Security Cheat Sheet, não em página da Anthropic | hooks do Claude rodam no nycode (`extensions/hooks/index.ts`) | Q-06 |
+| H2 | Claude Code: `CLAUDE.md`, hooks, registro de progresso; MCP remoto como risco de cadeia | ok em parte ("Verify you trust each server"); a mudança depois da aprovação está no OWASP MCP Security Cheat Sheet, não em página da Anthropic | hooks do Claude rodam no Nycode (`extensions/hooks/index.ts`) | Q-06 |
 | H3 | Cursor, OpenCode, Gemini CLI: manter o gate no repositório e no CI | ok | existe: `bench-pr` e gates no repositório | nada a fazer |
 | H4 | harness próprio: separar gerador, executor, verificador e juiz | ok | existe: o gerador não se aprova (`plan-gate` exige veredito do `plan-reviewer`; `completion-gate` exige verificação executada) | Q-01 fecha a brecha |
 | H5 | ChatGPT nativo: limites de MCP por plano | nv | não se aplica | nada a fazer |
 
 ### 4.8 Política de gates (12 regras) e segurança
 
-| id | regra | estado no nycode | veredito |
+| id | regra | estado no Nycode | veredito |
 |:-|:-|:-|:-|
 | R1 | nenhuma conclusão sem evidência | parcial | Q-01 |
 | R2 | falhar fechado | parcial: a trava falha aberta por desenho (`extensions/completion-gate/index.ts:168`) e bloqueia uma vez | manter: prender a sessão custa mais que o ganho |
@@ -334,7 +334,7 @@ mudanças, sem ablação).
   "Separate and clearly label tool data in the model context". A especificação MCP
   2025-11-25 pede: "Validate tool results before passing to LLM".
 - Custo de escapar em `read`: o texto mostrado deixa de ser igual ao arquivo, e um `edit` com esse trecho falha.
-  O código do próprio nycode contém a marca.
+  O código do próprio Nycode contém a marca.
 
 ### Q-03. `s3` sobre um conjunto com tarefas quebradas
 
@@ -351,7 +351,7 @@ reservada). Continuar na V2 não quer dizer igual: a maioria dos enunciados mudo
 
 ### Q-04. Sem poder para medir qualidade
 
-Acerto de 95,6% (base) e 97,2% (difícil) no nycode, com os três braços dentro do ruído
+Acerto de 95,6% (base) e 97,2% (difícil) no Nycode, com os três braços dentro do ruído
 (`docs/bench/sota-2026-11-25.md`). Só 3 execuções reprovadas são "falso sucesso" em todas as rodadas guardadas, e
 o classificador é limite inferior. Qualquer ação desta auditoria que prometa "menos falsa conclusão" não é
 mensurável nas suítes atuais com k3. É o mesmo problema estrutural do achado F-02 da auditoria de contexto.
@@ -490,9 +490,9 @@ falha com frequência: a suíte de sessão longa (ação A3 da auditoria de cont
 | proposta do relatório | motivo |
 |:-|:-|
 | adotar Serena | duplica `lsp_*`; aplicação sob GPL-3.0-or-later desde a v2.0.0 (2026-10-13) |
-| adotar PydanticAI, DSPy, Instructor, Guardrails, Guidance, Outlines, LMQL, NeMo | bibliotecas Python para construir um harness; o nycode é o harness, em TypeScript, com validação própria |
+| adotar PydanticAI, DSPy, Instructor, Guardrails, Guidance, Outlines, LMQL, NeMo | bibliotecas Python para construir um harness; o Nycode é o harness, em TypeScript, com validação própria |
 | adotar promptfoo, Inspect AI, DeepEval, Ragas | o bench próprio já tem gate pareado, poder, falhas injetadas e 11 dimensões; trocar custa a comparabilidade com as referências guardadas |
-| embutir Langfuse, Phoenix ou Braintrust | o nycode exporta OTLP; apontar para um coletor é configuração do usuário |
+| embutir Langfuse, Phoenix ou Braintrust | o Nycode exporta OTLP; apontar para um coletor é configuração do usuário |
 | mais revisores LLM em leque | revisores de modelos diferentes acharam em grande parte os mesmos bugs (arXiv 2606.15689, com ressalva na seção 9; o blog do GitHub de 2026-11-30 diz o contrário para modelos complementares); debate custa 2 a 3,4 vezes os tokens sem ganho; já é a regra em `ref/research-and-tools.md` |
 | laço de autocrítica sem sinal externo | não melhora e pode piorar (Huang et al., ICLR 2024; Kamoi et al., TACL 2024) |
 | SelfCheckGPT e detector de texto de IA | alucinação estável passa; o relatório também desaconselha o detector |

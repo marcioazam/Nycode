@@ -357,7 +357,7 @@ Content`,
 			expect(skill?.metadata.baseDir).toBe(projectBaseDir);
 		});
 
-		// D-62: nycode reads no other tool's home directory; the user skills live in the agent directory.
+		// D-62: Nycode reads no other tool's home directory; the user skills live in the agent directory.
 		it("does not load skills from the home directory's .agents", async () => {
 			const previousHome = process.env.HOME;
 			process.env.HOME = tempDir;
@@ -603,7 +603,7 @@ Content`,
 			expect(result.extensions.some((r) => r.path === extPath && r.enabled)).toBe(true);
 		});
 
-		it("should handle directories with nycode manifest", async () => {
+		it("should handle directories with Nycode manifest", async () => {
 			const pkgDir = join(tempDir, "my-package");
 			mkdirSync(pkgDir, { recursive: true });
 			writeFileSync(
@@ -632,7 +632,7 @@ Content`,
 			);
 		});
 
-		it("should keep nycode manifest entries with leading tilde package-relative", async () => {
+		it("should keep Nycode manifest entries with leading tilde package-relative", async () => {
 			const pkgDir = join(tempDir, "tilde-manifest-package");
 			const directExtensionPath = join(pkgDir, "~extensions", "main.ts");
 			const slashExtensionPath = join(pkgDir, "~", "extensions", "alt.ts");
@@ -705,7 +705,7 @@ Content`,
 			expect(extension?.metadata.changelogPath).toBe(changelogPath);
 		});
 
-		it("should still auto-discover resources when nycode manifest only declares changelogPath", async () => {
+		it("should still auto-discover resources when Nycode manifest only declares changelogPath", async () => {
 			const pkgDir = join(tempDir, "changelog-only-manifest-package");
 			const extensionPath = join(pkgDir, "extensions", "index.ts");
 			const changelogPath = join(pkgDir, "CHANGELOG.md");
@@ -1907,7 +1907,7 @@ Content`,
 		});
 	});
 
-	describe("pattern filtering in nycode manifest", () => {
+	describe("pattern filtering in Nycode manifest", () => {
 		it("should support glob patterns in manifest extensions", async () => {
 			const pkgDir = join(tempDir, "manifest-pkg");
 			mkdirSync(join(pkgDir, "extensions"), { recursive: true });

@@ -1,4 +1,4 @@
-"""Testes do verificador estrutural do nycode (em processo, para o tracer medir)."""
+"""Testes do verificador estrutural do Nycode (em processo, para o tracer medir)."""
 
 import contextlib
 import importlib.util

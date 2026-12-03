@@ -4,7 +4,7 @@ Nycode is in beta. The latest GitHub Release is the current beta, and that is th
 
 | You want to | Do this |
 | --- | --- |
-| Ask a question | Use [Discussions](https://github.com/marcioazam/nycode/discussions) (Q&A). |
+| Ask a question | Use [Discussions](https://github.com/marcioazam/Nycode/discussions) (Q&A). |
 | Propose an idea | Use Discussions (Ideas); open a feature request issue once it is concrete. |
 | Report a bug | Open an issue with the **Bug report** form. |
 | Report a security vulnerability | Follow [SECURITY.md](SECURITY.md). Never use a public issue. |
@@ -12,7 +12,7 @@ Nycode is in beta. The latest GitHub Release is the current beta, and that is th
 
 Search existing issues and discussions first. Remove secrets, tokens and personal data from anything you paste.
 
-nycode is maintained by one person: replies are best effort, with no response-time guarantee outside
+Nycode is maintained by one person: replies are best effort, with no response-time guarantee outside
 [SECURITY.md](SECURITY.md).
 
 ## Not supported

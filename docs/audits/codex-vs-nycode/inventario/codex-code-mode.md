@@ -2,7 +2,7 @@
 
 Crates `code-mode*` e `v8-poc`. Total nesta partição: **126** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/code-mode-host/BUILD.bazel` | `codex-rs/code-mode-host` | codigo | 13 | `packages/codemode/` |
 | `codex-rs/code-mode-host/src/grpc/capacity_tests.rs` | `codex-rs/code-mode-host` | teste | 78 | `packages/codemode/` |

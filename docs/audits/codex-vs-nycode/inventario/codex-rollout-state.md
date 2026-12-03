@@ -2,7 +2,7 @@
 
 Crates `rollout*`, `state`, `thread-store`, `history`, `git-utils`, `worktree`. Total nesta partição: **387** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/git-utils/BUILD.bazel` | `codex-rs/git-utils` | codigo | 6 | `packages/coding-agent/src/extensions/git-checkpoint/` |
 | `codex-rs/git-utils/src/apply.rs` | `codex-rs/git-utils` | codigo | 855 | `packages/coding-agent/src/extensions/git-checkpoint/` |

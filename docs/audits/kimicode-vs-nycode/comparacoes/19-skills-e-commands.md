@@ -1,4 +1,4 @@
-# 19. Skills e comandos: Kimi Code x nycode
+# 19. Skills e comandos: Kimi Code x Nycode
 
 Escopo: descoberta, carga e invocação de skills; comandos de barra; segurança de executáveis chamados pelo harness.
 
@@ -17,7 +17,7 @@ Escopo: descoberta, carga e invocação de skills; comandos de barra; segurança
 5. Executáveis auxiliares resolvidos no `PATH` excluindo qualquer candidato dentro do `cwd`
    (`apps/kimi-code/src/utils/process/resolve-command.ts:55`).
 
-## nycode
+## Nycode
 
 1. `loadSkills` (`packages/coding-agent/src/core/skills.ts:470`) lista as skills no prompt; o modelo lê o `SKILL.md`
    com `read`. Só skills de plugin têm tool (`plugin_skill`,
@@ -30,11 +30,11 @@ Escopo: descoberta, carga e invocação de skills; comandos de barra; segurança
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Invocação pelo modelo | tool `Skill` | `read` do `SKILL.md` | empate funcional; a tool do Kimi custa 164 tokens fixos e o nycode usa o `read` que já existe |
+| Invocação pelo modelo | tool `Skill` | `read` do `SKILL.md` | empate funcional; a tool do Kimi custa 164 tokens fixos e o Nycode usa o `read` que já existe |
 | Skill no meio do prompt | sim, várias | só no início | Kimi em ergonomia |
-| Recarga | watcher | `/reload` | Kimi; o nycode evita watcher em árvores grandes |
+| Recarga | watcher | `/reload` | Kimi; o Nycode evita watcher em árvores grandes |
 | Executável plantado no repo | excluído | coberto pelo zcode 16 | empate após o zcode 16 |
 
 ## Candidatos a achado
