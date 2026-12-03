@@ -46,3 +46,13 @@ texto do edit em `cwd-and-edit-text`), depois o preparo do grande foi levado par
 e ele foi desembrulhado e dividido em `read-write-and-edit`, `bash` e `grep-find-and-ls`. A prova compara o original de
 HEAD com tudo em `tools/`: 113 nomes iguais; linhas de código só com os títulos e fechamentos desembrulhados.
 `model-registry` usa `test(` (89 testes, mesmos nomes), por isso 0 na coluna `it(`.
+
+### Lote 3
+
+Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
+separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
+
+| Original (linhas) | Diretório | `it(` | Partes (linhas) |
+| --- | --- | ---: | --- |
+| `core/extensions/runner.test.ts` (1494) | `runner/` | 52 | chaining-providers-and-events 547; context-errors-and-renderers 435; apoio 105; trust-shortcuts-and-collection 466 |
+| `core/resources/resource-loader/resource-loader.test.ts` (1486) | `resource-loader/` | 57 | conflicts-and-worktrees 482; prompts-and-extensions 388; reload 632; apoio 24 |
