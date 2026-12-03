@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
+import { findMatchingSessionFiles } from "./cost.ts";
 
 interface UsageCost {
 	input?: number;
@@ -102,11 +103,6 @@ function addUsage(totals: Totals, usage: Usage, sessionFile: string, isMessage: 
 	totals.sessions.add(sessionFile);
 }
 
-function encodeSessionDir(cwd: string): string {
-	const normalized = cwd.startsWith("/") ? cwd.slice(1) : cwd;
-	return `--${normalized.replace(/\//g, "-")}--`;
-}
-
 function localDayKey(date: Date): string {
 	const year = date.getFullYear();
 	const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -165,9 +161,10 @@ function printTotals(label: string, totals: Totals): void {
 }
 
 const { days, cwd, sessionsBase } = parseArgs();
-const sessionsDir = join(sessionsBase, encodeSessionDir(cwd));
+// Hashed and legacy session dirs, plus any session whose header names this cwd (same lookup as cost.ts).
+const { files: sessionFiles, hasAnyDir, expectedDir: sessionsDir } = findMatchingSessionFiles(sessionsBase, cwd);
 
-if (!existsSync(sessionsDir)) {
+if (sessionFiles.length === 0 && !hasAnyDir) {
 	throw new Error(`Sessions directory not found: ${sessionsDir}`);
 }
 
@@ -179,10 +176,8 @@ const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 const stats = new Map<string, DayStats>();
 const grandTotal = createTotals();
 
-for (const file of readdirSync(sessionsDir)) {
-	if (!file.endsWith(".jsonl")) continue;
-
-	const path = join(sessionsDir, file);
+for (const path of sessionFiles) {
+	const file = basename(path);
 	const lines = readFileSync(path, "utf8").split("\n");
 	for (const line of lines) {
 		if (!line.trim()) continue;
