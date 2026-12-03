@@ -96,6 +96,7 @@
 
 ### Changed
 
+- `compaction.algorithmicFallback` defaults to `true`: a recoverable failure of LLM compaction (429, overflow, timeout, refusal) falls back to the algorithmic summary instead of leaving the session uncompacted; set it to `false` for the old behavior (ADR-0026)
 - The completion gate judges a check by its evidence: a check whose exit status is masked (pipe without `pipefail`, `|| true`, `$?`) and whose output shows a failure line, or a `gate-runner` report with a non-zero exit, no longer counts as passing, and the block message names the check and the reason. Code files in a temp directory outside the session directory are not counted as edits (quality audit Q-01)
 - MCP tool results (text and structured content), `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder; text without the tag is unchanged (quality audit Q-02)
 - Manual and threshold compaction summarize over the session's cached prefix by default (`NYCODE_COMPACT_CACHE_REUSE=0` turns it off). In the long-session suite (`s10`, k=3) it passed 26 of 27 runs against 21 of 27 with the textual summary, for about 9% more tokens. A cache-reuse summary that cannot be used (a tool call, an empty or truncated answer, a rejected request) falls back to the textual one and the compaction entry keeps the reason in `details.cacheReuseFallback`, its `usage` including the failed attempt; a transient provider error that outlived the retries fails the compaction instead of retrying it again as text (context-economy audit A4, F-09)
