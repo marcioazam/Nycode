@@ -90,12 +90,13 @@ function mentionsWebSocket1009(message: string): boolean {
 function validateServerRetryDelayMs(
 	delayMs: number,
 	maxRetryDelayMs: number | undefined,
-	providerErrorMessage: string,
+	providerError: ProviderError,
 ): number {
 	const maxDelayMs = maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
 	if (maxDelayMs > 0 && delayMs > maxDelayMs) {
 		throw new Error(
-			`Server requested ${Math.ceil(delayMs / 1000)}s retry delay (max: ${Math.ceil(maxDelayMs / 1000)}s). ${providerErrorMessage}`,
+			`Server requested ${Math.ceil(delayMs / 1000)}s retry delay (max: ${Math.ceil(maxDelayMs / 1000)}s). ${providerError.message}`,
+			{ cause: providerError },
 		);
 	}
 	return Math.max(0, delayMs);
@@ -113,22 +114,18 @@ function computeBackoffDelayMs(retryIndex: number, capSeconds: number = 8): numb
 	return exponentialDelay * (1 - Math.random() * 0.25);
 }
 
-function readServerRetryDelayMs(
-	headers: Headers | undefined,
-	maxRetryDelayMs: number | undefined,
-	providerErrorMessage: string,
-): number | undefined {
-	const retryAfterMs = headers?.get("retry-after-ms");
+function readServerRetryDelayMs(error: ProviderError, maxRetryDelayMs: number | undefined): number | undefined {
+	const retryAfterMs = error.headers?.get("retry-after-ms");
 	if (retryAfterMs) {
 		const value = Number.parseFloat(retryAfterMs);
-		if (Number.isFinite(value)) return validateServerRetryDelayMs(value, maxRetryDelayMs, providerErrorMessage);
+		if (Number.isFinite(value)) return validateServerRetryDelayMs(value, maxRetryDelayMs, error);
 	}
 
-	const retryAfter = headers?.get("retry-after");
+	const retryAfter = error.headers?.get("retry-after");
 	if (retryAfter) {
 		const seconds = Number.parseFloat(retryAfter);
 		const delayMs = Number.isNaN(seconds) ? Date.parse(retryAfter) - Date.now() : seconds * 1000;
-		if (Number.isFinite(delayMs)) return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, providerErrorMessage);
+		if (Number.isFinite(delayMs)) return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, error);
 	}
 
 	return undefined;
@@ -187,7 +184,7 @@ export function classifyProviderError(error: unknown, options?: ClassifyProvider
 		return { kind: "never", reason: error.status !== undefined ? `http-${error.status}` : "non-retryable" };
 	}
 
-	const serverDelayMs = readServerRetryDelayMs(error.headers, options?.maxRetryDelayMs, error.message);
+	const serverDelayMs = readServerRetryDelayMs(error, options?.maxRetryDelayMs);
 	if (serverDelayMs !== undefined) {
 		return { kind: "server-directed", delayMs: serverDelayMs };
 	}
