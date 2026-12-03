@@ -52,35 +52,18 @@ function generateTogetherModels(entries: Record<string, boolean>): Record<string
 }
 
 describe("Together model generation", () => {
-	it("models Together reasoning controls from the Together API surface", () => {
+	// Upstream dropped the effort-controlled Together models (gpt-oss, DeepSeek V4 Pro 0813): every reasoning model
+	// Together lists takes the thinking toggle, whatever effort levels models.dev reports.
+	it("gives every Together reasoning model the thinking toggle, effort levels included", () => {
 		const models = generateTogetherModels({
 			"openai/gpt-oss-120b": true,
 			"deepseek-ai/DeepSeek-V4-Pro-0813": true,
-			"acme/generic-reasoner": true,
-			"acme/plain-chat": false,
 		});
 
-		const gptOss = models["openai/gpt-oss-120b"];
-		expect(gptOss.thinkingLevelMap).toEqual({
-			off: null,
-			minimal: null,
-			low: "low",
-			medium: "medium",
-			high: "high",
-			max: null,
-			xhigh: null,
-		});
-		expect(gptOss.compat).toMatchObject({ supportsReasoningEffort: true, thinkingFormat: "openai" });
-
-		const deepSeekV4 = models["deepseek-ai/DeepSeek-V4-Pro-0813"];
-		expect(deepSeekV4.thinkingLevelMap).toEqual({
-			minimal: null,
-			low: null,
-			medium: null,
-			high: "high",
-			xhigh: null,
-		});
-		expect(deepSeekV4.compat).toMatchObject({ supportsReasoningEffort: true, thinkingFormat: "together" });
+		for (const id of ["openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V4-Pro-0813"]) {
+			expect(models[id].thinkingLevelMap, id).toEqual({ minimal: null, low: null, medium: null });
+			expect(models[id].compat, id).toMatchObject({ supportsReasoningEffort: false, thinkingFormat: "together" });
+		}
 	});
 
 	it("defaults other reasoning models to the toggle format and non-reasoning models to the base compat", () => {
