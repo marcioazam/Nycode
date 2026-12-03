@@ -20,14 +20,6 @@ import {
 	tokenStartRegex,
 } from "./path-prefix.ts";
 
-// epic-integration: importers move to src/autocomplete/autocomplete-types.ts, then this re-export goes
-export type {
-	AutocompleteItem,
-	AutocompleteProvider,
-	AutocompleteSuggestions,
-	SlashCommand,
-} from "./autocomplete-types.ts";
-
 /** A "/word" typed after whitespace, partway through a prompt (group 1: the word, which has no further "/"). */
 export const MID_PROMPT_COMMAND = /\s\/([^\s/]*)$/;
 

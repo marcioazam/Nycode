@@ -22,9 +22,10 @@ import { TuiAltScreen } from "../../src/alt-screen/tui-alt-screen.ts";
 import { Text } from "../../src/components/text.ts";
 import { ScrollView } from "../../src/layout/scroll-view.ts";
 import { VStack } from "../../src/layout/v-stack.ts";
-import { Markdown, type MarkdownTheme } from "../../src/markdown/markdown.ts";
+import { Markdown } from "../../src/markdown/markdown.ts";
+import type { MarkdownTheme } from "../../src/markdown/markdown-types.ts";
 import type { Terminal } from "../../src/terminal/terminal.ts";
-import { Container } from "../../src/tui/tui.ts";
+import { Container } from "../../src/tui/container.ts";
 
 const COLUMNS = 80;
 const ROWS = 50;

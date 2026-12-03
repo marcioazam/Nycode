@@ -1,6 +1,7 @@
 import { truncateToWidth, visibleWidth } from "../ansi-text/ansi-text.ts";
 import { getKeybindings, getSelectPageIndex } from "../keyboard/keybindings.ts";
-import type { Component, TuiMouseEvent, TuiMouseEventResult } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import type { TuiMouseEvent, TuiMouseEventResult } from "../tui/mouse-events.ts";
 
 const DEFAULT_PRIMARY_COLUMN_WIDTH = 32;
 const PRIMARY_COLUMN_GAP = 2;

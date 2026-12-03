@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { truncateToWidth } from "../../src/ansi-text/ansi-text.ts";
-import { matchesKey } from "../../src/keyboard/keys.ts";
+import { matchesKey } from "../../src/keyboard/key-matching.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
-import type { Component, TUI } from "../../src/tui/tui.ts";
+import type { Component } from "../../src/tui/component.ts";
+import type { TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 
 /**

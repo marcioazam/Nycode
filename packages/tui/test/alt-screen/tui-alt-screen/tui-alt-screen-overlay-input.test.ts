@@ -6,7 +6,7 @@ import { Text } from "../../../src/components/text.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { ScrollView } from "../../../src/layout/scroll-view.ts";
 import { SelectList } from "../../../src/selection-lists/select-list.ts";
-import type { TuiMouseEvent } from "../../../src/tui/tui.ts";
+import type { TuiMouseEvent } from "../../../src/tui/mouse-events.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 import { InputOverlay, RecordingTerminal } from "./alt-screen-test-support.ts";

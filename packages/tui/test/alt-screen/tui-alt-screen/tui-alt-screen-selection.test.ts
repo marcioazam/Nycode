@@ -4,7 +4,7 @@ import { TuiAltScreen } from "../../../src/alt-screen/tui-alt-screen.ts";
 import { MouseRegion } from "../../../src/components/mouse-region.ts";
 import { Text } from "../../../src/components/text.ts";
 import { hyperlink } from "../../../src/image/terminal-image.ts";
-import { renderFakeCursor } from "../../../src/tui/tui.ts";
+import { renderFakeCursor } from "../../../src/tui/component.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 import { RecordingTerminal } from "./alt-screen-test-support.ts";
 

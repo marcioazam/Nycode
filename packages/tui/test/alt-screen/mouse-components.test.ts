@@ -5,7 +5,8 @@ import { Editor, type EditorTheme } from "../../src/editor/editor.ts";
 import { Input } from "../../src/line-editing/input.ts";
 import { SelectList, type SelectListTheme } from "../../src/selection-lists/select-list.ts";
 import { SettingsList, type SettingsListTheme } from "../../src/selection-lists/settings-list.ts";
-import { Container, type TuiMouseEvent, type TuiMouseEventType } from "../../src/tui/tui.ts";
+import { Container } from "../../src/tui/container.ts";
+import type { TuiMouseEvent, TuiMouseEventType } from "../../src/tui/mouse-events.ts";
 import { VirtualTerminal } from "../virtual-terminal.ts";
 import { lineAt } from "./tui-alt-screen/alt-screen-test-support.ts";
 

@@ -4,7 +4,8 @@ import {
 	truncateToWidth,
 	visibleWidth,
 } from "../ansi-text/ansi-text.ts";
-import { type Component, compositeTuiLine } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import { compositeTuiLine } from "../tui/overlay/overlay-compositing.ts";
 
 const DEFAULT_DURATION_MS = 1000;
 /** Error flashes stay long enough to read a host error message. */

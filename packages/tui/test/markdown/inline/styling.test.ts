@@ -1,7 +1,9 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { Markdown, type MarkdownTheme } from "../../../src/markdown/markdown.ts";
-import type { Component, TUI } from "../../../src/tui/tui.ts";
+import { Markdown } from "../../../src/markdown/markdown.ts";
+import type { MarkdownTheme } from "../../../src/markdown/markdown-types.ts";
+import type { Component } from "../../../src/tui/component.ts";
+import type { TUI } from "../../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { defaultMarkdownTheme } from "../../test-themes.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";

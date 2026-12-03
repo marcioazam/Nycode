@@ -348,7 +348,24 @@ a integração:
   (`scripts/generate-schemas.test.ts:43`); o `include` de `examples/tsconfig.json` nomeava o teste do exemplo
   `subagent` pelo caminho velho e o tirava do `tsc` em silêncio (mesmo defeito da drenagem 4).
 - Consumidores: `tsconfig.json`, `.leak-allow`, `scripts/check-leaks.sh:20`, `scripts/harness/ui-gates/*`, seção 5 de
-  `.nycode/skills/add-llm-provider.md` e de `packages/ai/README.md` (ripples 7 e 8 da L06B).
+  `.nycode/skills/add-llm-provider.md` e de `packages/ai/README.md` (ripples 7 e 8 da L06B). Commit `9ceda4e77`.
+- **Integração do `tui`** (checkpoint 7): ferramenta nova `repoint-barrel-imports.py <barril> [--apply]`, que lê as
+  reexportações temporárias de um arquivo dividido e aponta cada importador para o módulo dono de cada símbolo. Aplicada a
+  `keyboard/keys.ts` (8 importadores; o arquivo foi apagado), `autocomplete/autocomplete.ts`, `markdown/markdown.ts` e
+  `tui/tui.ts` (37 arquivos, entre eles `src/index.ts` e um teste do `coding-agent`). Saiu também o `export { visibleWidth }`
+  de `tui.ts` (nenhum importador) e a cópia de `OSC133_ZONE_PREFIX` em `tui-alt-screen.ts` (ripple da T3; agora importa
+  de `tui/component.ts`). Nenhum marcador `// epic-integration:` resta no repositório. CHANGELOG do `tui`: as linhas das
+  lanes T1, T3, T4, T5 e T6 entraram em `[Unreleased]` (duas em `### Changed`: `getDefinition` lança; o editor tira
+  bytes de controle de texto programático). Prova: `tsc` 0; pacote `tui` inteiro `tests 1411 / pass 1409 / fail 0 /
+  skipped 2`; `node-test-red-check.py` com as 25 especificações: `25 proven, 0 not proven`; teste do `coding-agent`
+  com import mudado 41/41.
+- Ripples do `tui` decididos sem mudar código: (a) T1 pedia exportar `findPasteEndIndex` de `stdin-buffer.ts` para o
+  Editor; falsificado como defeito: no caminho real o terminal reembrulha a colagem e `takePasteContent` tira os dois
+  marcadores do conteúdo, então um marcador falso colado nunca chega ao Editor como fim de colagem. (b) T1 pedia
+  `shift+backspace` e `shift+delete` como teclas padrão de `tui.editor.deleteChar{Backward,Forward}`: `shift+backspace`
+  já é o padrão de `app.queue.drop` no `coding-agent` (`core/keybindings/keybindings.ts:89`), então o padrão novo
+  cria conflito de atalho: decisão do dono, junto com `shift+space` (id novo). As três teclas fixas em `editor.ts`
+  continuam e são achado aberto contra a regra do `AGENTS.md`.
 
 Pendente da integração:
 - `tui`: R2 (`src/index.ts`), ripples da T1, 37 linhas da T3, 8 da T5, R4 e R6 da T2, remoção das reexportações

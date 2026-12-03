@@ -2,7 +2,7 @@ import { truncateToWidth, visibleWidth } from "../ansi-text/ansi-text.ts";
 import { isImageLine } from "../image/terminal-image.ts";
 import { getScrollbarGeometry, getScrollViewBox, type LayoutFrame } from "../layout/layout.ts";
 import type { ScrollView } from "../layout/scroll-view.ts";
-import { compositeTuiLine } from "../tui/tui.ts";
+import { compositeTuiLine } from "../tui/overlay/overlay-compositing.ts";
 import { isPrimaryPress, type SgrMouseEvent } from "./mouse/sgr-mouse.ts";
 
 /** Screen cells of the drawn jump-to-end label. */

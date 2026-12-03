@@ -2,7 +2,8 @@ import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../ansi-text/an
 import { fuzzyFilter } from "../autocomplete/fuzzy.ts";
 import { getKeybindings, getSelectPageIndex } from "../keyboard/keybindings.ts";
 import { Input } from "../line-editing/input.ts";
-import type { Component, TuiMouseEvent, TuiMouseEventResult } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
+import type { TuiMouseEvent, TuiMouseEventResult } from "../tui/mouse-events.ts";
 
 export interface SettingItem {
 	/** Unique identifier for this setting */

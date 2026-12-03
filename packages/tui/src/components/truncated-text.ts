@@ -1,5 +1,5 @@
 import { truncateToWidth, visibleWidth } from "../ansi-text/ansi-text.ts";
-import type { Component } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
 
 /**
  * Text component that truncates to fit viewport width

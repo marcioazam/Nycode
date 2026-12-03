@@ -1,7 +1,7 @@
 import type { Token, Tokens, TokensList } from "marked";
 import { applyBackgroundToLine, flattenLines, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
 import { isImageLine } from "../image/terminal-image.ts";
-import type { Component } from "../tui/tui.ts";
+import type { Component } from "../tui/component.ts";
 import { renderInlineTokens } from "./blocks/markdown-inline.ts";
 import { renderList } from "./blocks/markdown-lists.ts";
 import { renderTable } from "./blocks/markdown-tables.ts";
@@ -17,9 +17,6 @@ import type {
 } from "./markdown-types.ts";
 import { sanitizeMarkdownSource } from "./source-sanitizer.ts";
 import { stripHtmlComments } from "./token-cleanup.ts";
-
-// epic-integration: importers move to ./markdown-types.ts, then this re-export goes
-export type { DefaultTextStyle, MarkdownOptions, MarkdownTheme } from "./markdown-types.ts";
 
 /** A top-level block of the last render, keyed by its source, reused by the next render. */
 interface RenderedBlock {

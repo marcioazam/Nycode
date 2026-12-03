@@ -23,13 +23,13 @@ export {
 	wrapTextWithAnsi,
 } from "./ansi-text/ansi-text.ts";
 // Autocomplete support
-export {
-	type AutocompleteItem,
-	type AutocompleteProvider,
-	type AutocompleteSuggestions,
-	CombinedAutocompleteProvider,
-	type SlashCommand,
-} from "./autocomplete/autocomplete.ts";
+export { CombinedAutocompleteProvider } from "./autocomplete/autocomplete.ts";
+export type {
+	AutocompleteItem,
+	AutocompleteProvider,
+	AutocompleteSuggestions,
+	SlashCommand,
+} from "./autocomplete/autocomplete-types.ts";
 // Fuzzy matching
 export { type FuzzyMatch, fuzzyFilter, fuzzyMatch } from "./autocomplete/fuzzy.ts";
 // Colors and styling
@@ -117,6 +117,9 @@ export {
 	setCellDimensions,
 	type TerminalCapabilities,
 } from "./image/terminal-image.ts";
+export { Key, type KeyId } from "./keyboard/key-ids.ts";
+export { matchesKey } from "./keyboard/key-matching.ts";
+export { parseKey } from "./keyboard/key-parsing.ts";
 // Keybindings
 export {
 	getKeybindings,
@@ -137,13 +140,9 @@ export {
 	isKeyRelease,
 	isKeyRepeat,
 	isKittyProtocolActive,
-	Key,
 	type KeyEventType,
-	type KeyId,
-	matchesKey,
-	parseKey,
 	setKittyProtocolActive,
-} from "./keyboard/keys.ts";
+} from "./keyboard/protocol/kitty-protocol.ts";
 export { HStack } from "./layout/h-stack.ts";
 export {
 	ScrollView,
@@ -161,7 +160,8 @@ export {
 export { Input } from "./line-editing/input.ts";
 // LaTeX rendering
 export { type RenderLatexOptions, renderLatex } from "./markdown/latex/render-latex.ts";
-export { type DefaultTextStyle, Markdown, type MarkdownOptions, type MarkdownTheme } from "./markdown/markdown.ts";
+export { Markdown } from "./markdown/markdown.ts";
+export type { DefaultTextStyle, MarkdownOptions, MarkdownTheme } from "./markdown/markdown-types.ts";
 // Native platform integration
 export { getNativeClipboard, type NativeClipboard } from "./native-platform.ts";
 export {
@@ -180,29 +180,24 @@ export { StdinBuffer, type StdinBufferEventMap, type StdinBufferOptions } from "
 export { isAppleTerminalSession, ProcessTerminal, type Terminal } from "./terminal/terminal.ts";
 export {
 	type Component,
-	Container,
 	CURSOR_MARKER,
-	compositeTuiLine,
 	type Focusable,
 	isFocusable,
-	isViewportTUI,
-	type OverlayAnchor,
-	type OverlayBounds,
-	type OverlayHandle,
-	type OverlayMargin,
-	type OverlayOptions,
-	type OverlayUnfocusOptions,
 	renderFakeCursor,
-	type SizeValue,
-	type TUI,
 	type TuiInputListener,
 	type TuiInputListenerResult,
-	type TuiMode,
-	type TuiMouseButton,
-	type TuiMouseEvent,
-	type TuiMouseEventResult,
-	type TuiMouseEventType,
-	type TuiStopOptions,
-	type ViewportTUI,
-} from "./tui/tui.ts";
+} from "./tui/component.ts";
+export { Container } from "./tui/container.ts";
+export type { TuiMouseButton, TuiMouseEvent, TuiMouseEventResult, TuiMouseEventType } from "./tui/mouse-events.ts";
+export { compositeTuiLine } from "./tui/overlay/overlay-compositing.ts";
+export type {
+	OverlayAnchor,
+	OverlayBounds,
+	OverlayHandle,
+	OverlayMargin,
+	OverlayOptions,
+	OverlayUnfocusOptions,
+	SizeValue,
+} from "./tui/overlay/overlay-types.ts";
+export { isViewportTUI, type TUI, type TuiMode, type TuiStopOptions, type ViewportTUI } from "./tui/tui.ts";
 export { TuiMainScreen, type TuiMainScreenRenderState } from "./tui/tui-main-screen.ts";

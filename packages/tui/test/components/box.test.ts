@@ -3,7 +3,8 @@ import { describe, it } from "node:test";
 import { visibleWidth } from "../../src/ansi-text/ansi-text.ts";
 import { Box } from "../../src/components/box.ts";
 import { Text } from "../../src/components/text.ts";
-import type { Component, TuiMouseEvent } from "../../src/tui/tui.ts";
+import type { Component } from "../../src/tui/component.ts";
+import type { TuiMouseEvent } from "../../src/tui/mouse-events.ts";
 
 describe("Box", () => {
 	it("keeps every line within the width when the padding leaves no content column", () => {

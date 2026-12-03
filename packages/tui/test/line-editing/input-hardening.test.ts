@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { Input } from "../../src/index.ts";
 import { KillRing } from "../../src/line-editing/kill-ring.ts";
 import { UndoStack } from "../../src/line-editing/undo-stack.ts";
-import { CURSOR_MARKER, FAKE_CURSOR_END, FAKE_CURSOR_START } from "../../src/tui/tui.ts";
+import { CURSOR_MARKER, FAKE_CURSOR_END, FAKE_CURSOR_START } from "../../src/tui/component.ts";
 
 const LEFT = "\x1b[D";
 const UNDO = "\x1b[45;5u"; // Ctrl+-

@@ -3,7 +3,8 @@ import { afterEach, describe, it } from "node:test";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { resetCapabilitiesCache, setCapabilities } from "../../src/image/terminal-image.ts";
-import { Markdown, type MarkdownTheme } from "../../src/markdown/markdown.ts";
+import { Markdown } from "../../src/markdown/markdown.ts";
+import type { MarkdownTheme } from "../../src/markdown/markdown-types.ts";
 import { defaultMarkdownTheme } from "../test-themes.ts";
 import { chalk, stripAnsi } from "./support/markdown-test-support.ts";
 

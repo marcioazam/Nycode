@@ -4,7 +4,7 @@ import { stripVTControlCharacters } from "node:util";
 import { stripTerminalSequences, visibleWidth } from "../../../src/ansi-text/ansi-text.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { wordWrapLine } from "../../../src/editor/text/word-wrap-line.ts";
-import { FAKE_CURSOR_START, renderFakeCursor } from "../../../src/tui/tui.ts";
+import { FAKE_CURSOR_START, renderFakeCursor } from "../../../src/tui/component.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { createTestTUI } from "../support/editor-test-support.ts";
 

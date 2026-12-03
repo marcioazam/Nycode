@@ -7,7 +7,7 @@ import { CombinedAutocompleteProvider } from "../../src/autocomplete/autocomplet
 import { Loader } from "../../src/components/loader.ts";
 import { Text } from "../../src/components/text.ts";
 import { Editor } from "../../src/editor/editor.ts";
-import { matchesKey } from "../../src/keyboard/keys.ts";
+import { matchesKey } from "../../src/keyboard/key-matching.ts";
 import { Markdown } from "../../src/markdown/markdown.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
 import type { TUI } from "../../src/tui/tui.ts";

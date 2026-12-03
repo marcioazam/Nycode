@@ -3,9 +3,10 @@ import { Spacer } from "../../src/components/spacer.ts";
 import { Text } from "../../src/components/text.ts";
 import { Image } from "../../src/image/image.ts";
 import { getCapabilities, getImageDimensions } from "../../src/image/terminal-image.ts";
-import { matchesKey } from "../../src/keyboard/keys.ts";
+import { matchesKey } from "../../src/keyboard/key-matching.ts";
 import { ProcessTerminal } from "../../src/terminal/terminal.ts";
-import type { Component, TUI } from "../../src/tui/tui.ts";
+import type { Component } from "../../src/tui/component.ts";
+import type { TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 
 const testImagePath = process.argv[2] || "/tmp/test-image.png";

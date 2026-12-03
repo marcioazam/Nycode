@@ -1,16 +1,11 @@
 import { sliceByColumn, visibleWidth } from "../ansi-text/ansi-text.ts";
+import { matchesKey } from "../keyboard/key-matching.ts";
 import { getKeybindings } from "../keyboard/keybindings.ts";
-import { decodePrintableKey, matchesKey } from "../keyboard/keys.ts";
+import { decodePrintableKey } from "../keyboard/protocol/kitty-protocol.ts";
 import type { SelectListTheme } from "../selection-lists/select-list.ts";
-import {
-	type Component,
-	CURSOR_MARKER,
-	type Focusable,
-	renderFakeCursor,
-	type TUI,
-	type TuiMouseEvent,
-	type TuiMouseEventResult,
-} from "../tui/tui.ts";
+import { type Component, CURSOR_MARKER, type Focusable, renderFakeCursor } from "../tui/component.ts";
+import type { TuiMouseEvent, TuiMouseEventResult } from "../tui/mouse-events.ts";
+import type { TUI } from "../tui/tui.ts";
 import { EditorTextEdits } from "./editing/text-edits.ts";
 import { CONTROL_CHARACTER_REGEX, normalizeText } from "./text/paste-input.ts";
 import { expandPasteMarkers } from "./text/paste-markers.ts";

@@ -23,7 +23,8 @@ import { Text } from "../../src/components/text.ts";
 import { ScrollView } from "../../src/layout/scroll-view.ts";
 import { VStack } from "../../src/layout/v-stack.ts";
 import type { Terminal } from "../../src/terminal/terminal.ts";
-import { type Component, Container, CURSOR_MARKER } from "../../src/tui/tui.ts";
+import { type Component, CURSOR_MARKER } from "../../src/tui/component.ts";
+import { Container } from "../../src/tui/container.ts";
 
 const COLUMNS = 100;
 const ROWS = 30;

@@ -7,7 +7,7 @@ import {
 	type TerminalCapabilities,
 } from "../image/terminal-image.ts";
 import { getKeybindings, type Keybinding } from "../keyboard/keybindings.ts";
-import { isKeyRelease } from "../keyboard/keys.ts";
+import { isKeyRelease } from "../keyboard/protocol/kitty-protocol.ts";
 import {
 	getLayoutBoxesAt,
 	getScrollViewBox,
@@ -18,22 +18,18 @@ import {
 import { getLayoutNode } from "../layout/layout-node.ts";
 import { ScrollView } from "../layout/scroll-view.ts";
 import type { Terminal } from "../terminal/terminal.ts";
+import { type Component, CURSOR_MARKER, OSC133_ZONE_PREFIX } from "../tui/component.ts";
+import { Container } from "../tui/container.ts";
 import {
-	type Component,
-	Container,
-	CURSOR_MARKER,
 	dispatchMouseEvent,
-	type OverlayHandle,
-	type OverlayOptions,
 	retargetMouseEvent,
-	TuiBase,
 	type TuiMouseDispatchResult,
 	type TuiMouseDispatchTarget,
 	type TuiMouseEvent,
-	type TuiStopOptions,
-	VIEWPORT_TUI,
-	type ViewportTUI,
-} from "../tui/tui.ts";
+} from "../tui/mouse-events.ts";
+import type { OverlayHandle, OverlayOptions } from "../tui/overlay/overlay-types.ts";
+import { type TuiStopOptions, VIEWPORT_TUI, type ViewportTUI } from "../tui/tui.ts";
+import { TuiBase } from "../tui/tui-base.ts";
 import { AltScreenFlashContainer, describeError, ERROR_FLASH_DURATION_MS } from "./alt-screen-flash.ts";
 import {
 	BEGIN_SYNCHRONIZED_OUTPUT,
@@ -72,7 +68,6 @@ const ENABLE_ALL_MOTION_MOUSE = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1
 const DISABLE_MOUSE = "\x1b[?1006l\x1b[?1004l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 const FOCUS_IN = "\x1b[I";
 const FOCUS_OUT = "\x1b[O";
-const OSC133_ZONE_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
 const OSC133_PROMPT_START = /^\x1b\]133;A(?:\x07|\x1b\\)/;
 const PAGE_SCROLL_OVERLAP = 4;
 const ALT_WHEEL_SCROLL_MULTIPLIER = 5;

@@ -13,6 +13,8 @@
 - Fuzzy search folds diacritics and stroked letters (`ø`, `ł`, `ß`, ...) and scores CJK and Hangul word boundaries
 - Display math in Markdown (`$$...$$`, `\[...\]`), closed or still streaming, is recognized up to 8192 characters; a longer block renders as plain text. Before, every opener searched the rest of the document for its closer, so a long document of short blocks took quadratic time
 - `KillRing` keeps at most 120 entries and `UndoStack` at most 1000 snapshots (constructor argument), dropping the oldest
+- `KeybindingsManager.getDefinition` throws for an id without a definition instead of returning `undefined`
+- The editor drops escape, C1 and DEL bytes from text set through `setText`, `insertTextAtCursor`, prompt history and autocomplete completions; a tab in history becomes four spaces
 
 ### Fixed
 
@@ -24,6 +26,31 @@
 - `Input` places the cursor and maps clicks correctly for a multi-code-unit `mask`, snaps the cursor to a grapheme boundary in `setValue`, shows control characters of a set value as placeholders, records no undo step for a paste that adds nothing, and strips a long run of unterminated C1 string introducers from a paste in linear time
 - `Input` searches for the paste end marker only in the new part of the buffer
 - Markdown links whose target is not opened as an OSC 8 hyperlink (a relative path, `#anchor`, an absolute path or `javascript:`; only http, https, file and mailto are) show `text (target)` on terminals with hyperlink support too; before, only the text stayed and the target was lost
+- Fixed the editor storing and rendering control bytes passed through `setText`, `insertTextAtCursor`, prompt history or autocomplete completions (an OSC sequence in a file name or a replayed prompt reached the terminal)
+- Fixed Backspace being swallowed as a target in character-jump mode; it now cancels the jump and deletes
+- Fixed a stale autocomplete menu staying open when the provider rejects a newer request
+- Fixed a line wider than the terminal passing uncut in a full render (the differential render already cut it)
+- Fixed the overflow crash dump without `logDirectory` being written with a predictable name readable by every user; it now goes to a private directory (0700) under the system temporary directory, as a 0600 file
+- Fixed `NYCODE_TUI_DEBUG=1` render dumps being written to `/tmp/tui`; they go only to `logDirectory`
+- Fixed color-scheme reports (`?2031h`) being enabled before `start()`, and `stop()` leaving pending terminal color queries unsettled
+- Fixed `stop()` keeping the terminal and the suspend listener when an `afterTerminalStop` hook throws
+- Fixed the alternate screen staying active when the final document render throws during `stop()`
+- Fixed fullscreen copy, link-open and right-click paste errors being swallowed or leaking as unhandled rejections; they now show an error flash
+- Fixed flash messages passing terminal control sequences from the host to the terminal
+- Fixed fullscreen OSC 8 link clicks opening unsafe targets such as `javascript:` URLs
+- Fixed `Box` and `TruncatedText` rendering wider than the requested width when padding exceeds it
+- Fixed `SelectList` and `SettingsList` empty-list messages exceeding narrow widths
+- Fixed `SettingsList` reopening the current submenu when `navigateTo` names an unknown item
+- Fixed `CancellableLoader` calling `onAbort` again on each Escape after it was aborted
+- Fixed emoji and other characters outside the Basic Multilingual Plane being split into lone surrogates by `StdinBuffer`, which also duplicated them under the Kitty keyboard protocol
+- Fixed an unterminated terminal reply (color, version or graphics query) holding all later input, including Enter and Ctrl+C; a control key now drops the partial reply
+- Fixed `parseKey` and `KeybindingsManager` treating `Object.prototype` member names such as `constructor` as key sequences or keybinding ids
+- Fixed negative or fractional `COLUMNS`/`LINES` values being used as terminal dimensions
+- Fixed `visibleWidth` and `stripTerminalSequences` swallowing visible text after an OSC/APC string interrupted by another escape sequence, and their quadratic time on unterminated OSC strings
+- Fixed `@` file suggestions hanging when fd writes a lot to stderr, and passing a query that starts with `-` to fd as an option
+- Fixed path completion treating `~name` as the home directory
+- Fixed PNG and WebP dimension parsing accepting corrupt headers, and JPEG dimension parsing missing SOF3-SOF15 frames, fill bytes and standalone markers
+- Fixed `stripTerminalSequences` keeping a stray ESC that could join the following text into a new escape sequence
 
 ## [2.0.3] - 2026-11-26
 

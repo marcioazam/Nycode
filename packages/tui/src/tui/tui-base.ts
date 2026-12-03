@@ -6,7 +6,8 @@ import {
 	type TerminalColors,
 } from "../color/terminal-colors.ts";
 import { getCapabilities, isImageLine, setCellDimensions } from "../image/terminal-image.ts";
-import { isKeyRelease, matchesKey } from "../keyboard/keys.ts";
+import { matchesKey } from "../keyboard/key-matching.ts";
+import { isKeyRelease } from "../keyboard/protocol/kitty-protocol.ts";
 import type { Terminal } from "../terminal/terminal.ts";
 import {
 	CURSOR_MARKER,

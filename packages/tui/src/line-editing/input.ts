@@ -6,15 +6,9 @@ import {
 	visibleWidth,
 } from "../ansi-text/ansi-text.ts";
 import { getKeybindings } from "../keyboard/keybindings.ts";
-import { decodeKittyPrintable } from "../keyboard/keys.ts";
-import {
-	type Component,
-	CURSOR_MARKER,
-	type Focusable,
-	renderFakeCursor,
-	type TuiMouseEvent,
-	type TuiMouseEventResult,
-} from "../tui/tui.ts";
+import { decodeKittyPrintable } from "../keyboard/protocol/kitty-protocol.ts";
+import { type Component, CURSOR_MARKER, type Focusable, renderFakeCursor } from "../tui/component.ts";
+import type { TuiMouseEvent, TuiMouseEventResult } from "../tui/mouse-events.ts";
 import { KillRing } from "./kill-ring.ts";
 import { sanitizePaste } from "./paste-sanitize.ts";
 import { UndoStack } from "./undo-stack.ts";

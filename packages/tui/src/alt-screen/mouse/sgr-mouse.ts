@@ -1,4 +1,4 @@
-import type { TuiMouseButton, TuiMouseEvent } from "../../tui/tui.ts";
+import type { TuiMouseButton, TuiMouseEvent } from "../../tui/mouse-events.ts";
 
 /** One SGR (1006) mouse report with 0-based cell coordinates. */
 export interface SgrMouseEvent {

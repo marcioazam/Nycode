@@ -1,7 +1,8 @@
 import assert from "node:assert";
 import { afterEach, describe, it } from "node:test";
 import { resetCapabilitiesCache, setCapabilities } from "../../../src/image/terminal-image.ts";
-import { Markdown, type MarkdownTheme } from "../../../src/markdown/markdown.ts";
+import { Markdown } from "../../../src/markdown/markdown.ts";
+import type { MarkdownTheme } from "../../../src/markdown/markdown-types.ts";
 import type { TUI } from "../../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { defaultMarkdownTheme } from "../../test-themes.ts";

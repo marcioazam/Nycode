@@ -2,52 +2,10 @@
  * The TUI contract shared by the regular (TuiMainScreen) and fullscreen (TuiAltScreen) renderers.
  */
 
-import { visibleWidth } from "../ansi-text/ansi-text.ts";
 import type { TerminalColorScheme, TerminalColors } from "../color/terminal-colors.ts";
 import type { Terminal } from "../terminal/terminal.ts";
 import type { Component, TuiInputListener } from "./component.ts";
 import type { OverlayHandle, OverlayOptions } from "./overlay/overlay-types.ts";
-
-// epic-integration: importers move to src/tui/component.ts, then this re-export goes
-export {
-	type Component,
-	CURSOR_MARKER,
-	FAKE_CURSOR_END,
-	FAKE_CURSOR_START,
-	type Focusable,
-	isFocusable,
-	renderFakeCursor,
-	type TuiInputListener,
-	type TuiInputListenerResult,
-} from "./component.ts";
-// epic-integration: importers move to src/tui/container.ts, then this re-export goes
-export { type ChildLines, Container, dispatchMouseToChildLines, renderChildLines } from "./container.ts";
-// epic-integration: importers move to src/tui/mouse-events.ts, then this re-export goes
-export {
-	dispatchMouseEvent,
-	retargetMouseEvent,
-	type TuiMouseButton,
-	type TuiMouseDispatchResult,
-	type TuiMouseDispatchTarget,
-	type TuiMouseEvent,
-	type TuiMouseEventResult,
-	type TuiMouseEventType,
-} from "./mouse-events.ts";
-// epic-integration: importers move to src/tui/overlay/overlay-compositing.ts, then this re-export goes
-export { compositeTuiLine } from "./overlay/overlay-compositing.ts";
-// epic-integration: importers move to src/tui/overlay/overlay-types.ts, then this re-export goes
-export type {
-	OverlayAnchor,
-	OverlayBounds,
-	OverlayHandle,
-	OverlayMargin,
-	OverlayOptions,
-	OverlayUnfocusOptions,
-	SizeValue,
-} from "./overlay/overlay-types.ts";
-// epic-integration: importers move to src/tui/tui-base.ts, then this re-export goes
-export { TuiBase } from "./tui-base.ts";
-export { visibleWidth };
 
 export type TuiMode = "regular" | "fullscreen";
 

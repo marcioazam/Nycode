@@ -11,7 +11,8 @@ import { getKeybindings } from "../keyboard/keybindings.ts";
 import { getScrollbarGeometry, type LayoutBox } from "../layout/layout.ts";
 import type { ScrollView } from "../layout/scroll-view.ts";
 import { Input } from "../line-editing/input.ts";
-import type { Component, Focusable, OverlayHandle, OverlayOptions } from "../tui/tui.ts";
+import type { Component, Focusable } from "../tui/component.ts";
+import type { OverlayHandle, OverlayOptions } from "../tui/overlay/overlay-types.ts";
 import { isPrimaryPress, type SgrMouseEvent } from "./mouse/sgr-mouse.ts";
 
 const segmenter = getGraphemeSegmenter();

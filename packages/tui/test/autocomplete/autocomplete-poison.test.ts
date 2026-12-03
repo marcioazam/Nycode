@@ -2,7 +2,7 @@
 // nor poison the serialized request chain — later keystrokes still get their suggestions.
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import type { AutocompleteProvider } from "../../src/autocomplete/autocomplete.ts";
+import type { AutocompleteProvider } from "../../src/autocomplete/autocomplete-types.ts";
 import { Editor } from "../../src/editor/editor.ts";
 import type { TUI } from "../../src/tui/tui.ts";
 import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";

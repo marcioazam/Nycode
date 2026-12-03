@@ -4,7 +4,7 @@ import { TuiAltScreen } from "../../../src/alt-screen/tui-alt-screen.ts";
 import { Text } from "../../../src/components/text.ts";
 import { ScrollView } from "../../../src/layout/scroll-view.ts";
 import { VStack } from "../../../src/layout/v-stack.ts";
-import { CURSOR_MARKER } from "../../../src/tui/tui.ts";
+import { CURSOR_MARKER } from "../../../src/tui/component.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 import { lineAt, RecordingTerminal } from "./alt-screen-test-support.ts";
 

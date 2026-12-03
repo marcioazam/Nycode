@@ -2,13 +2,10 @@ import { homedir } from "node:os";
 import * as path from "node:path";
 import { type AutocompleteProvider, CombinedAutocompleteProvider } from "@nycode/tui";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import {
-	type Component,
-	Container,
-	type Focusable,
-	type OverlayHandle,
-	type TUI,
-} from "../../../../../../tui/src/tui/tui.ts";
+import type { Component, Focusable } from "../../../../../../tui/src/tui/component.ts";
+import { Container } from "../../../../../../tui/src/tui/container.ts";
+import type { OverlayHandle } from "../../../../../../tui/src/tui/overlay/overlay-types.ts";
+import type { TUI } from "../../../../../../tui/src/tui/tui.ts";
 import { TuiMainScreen } from "../../../../../../tui/src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../../../../../tui/test/virtual-terminal.ts";
 import type { AutocompleteProviderFactory } from "../../../../../src/core/extensions/types.ts";
