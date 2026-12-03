@@ -253,8 +253,8 @@ describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage
 			label: "dump_big",
 			description: "Return large or medium payload.",
 			parameters: Type.Object({ chars: Type.Number() }),
-			execute: async (_id: string, params: { chars: number }) => ({
-				content: [{ type: "text" as const, text: "x".repeat(params.chars) }],
+			execute: async (_id: string, params: unknown) => ({
+				content: [{ type: "text" as const, text: "x".repeat((params as { chars: number }).chars) }],
 				details: undefined,
 			}),
 		};
@@ -273,8 +273,8 @@ describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage
 			// _compactBeforeNextAssistantResponse must run Stage-1 clearing on turn 1 with 0 LLM compactions.
 			harness.setResponses([
 				fauxAssistantMessage([fauxToolCall("dump_big", { chars: 26_000 })], { stopReason: "toolUse" }),
-				fauxAssistantMessage([fauxToolCall("dump_big", { chars: 12_000 })], {
-					stopReason: "toolUse",
+				{
+					...fauxAssistantMessage([fauxToolCall("dump_big", { chars: 12_000 })], { stopReason: "toolUse" }),
 					usage: {
 						input: 6_800,
 						output: 50,
@@ -283,7 +283,7 @@ describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage
 						totalTokens: 6_850,
 						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 					},
-				}),
+				},
 				fauxAssistantMessage("done after mid-run stage-1 clear"),
 			]);
 			await harness.session.prompt("run tools");
