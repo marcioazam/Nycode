@@ -8,6 +8,7 @@ import { worktreeHooksSlot } from "../../extensions/_shared/hooks/slots.ts";
 import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { git, localFilterOverrides, runGit } from "./git.ts";
 import { copyWorktreeIncludes } from "./include.ts";
+import { snapshotParentWorkingTree } from "./parent-wip.ts";
 import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
 
 export { matchesPrRef, type PrProvider, type PrRef, parsePrRef };
@@ -56,6 +57,8 @@ export interface CreateWorktreeOptions {
 	projectTrusted?: boolean;
 	useTempDir?: boolean;
 	branchPrefix?: string;
+	/** Start from a commit of the parent's working tree (uncommitted and untracked files) when it has changes. */
+	fromParentWorkingTree?: boolean;
 }
 
 export interface PrSessionCandidate {
@@ -169,9 +172,11 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 			: path.join(repoRoot, ".nycode", "worktrees", `${safeName}-${suffix}`);
 	const branchPrefix = opts.branchPrefix ?? "worktree/";
 	const branch = `${branchPrefix}${safeName}-${suffix}`;
-	const baseRef = await resolveDefaultBaseRef(repoRoot, opts.baseRef);
 
 	try {
+		const baseRef =
+			(opts.fromParentWorkingTree ? await snapshotParentWorkingTree(repoRoot) : undefined) ??
+			(await resolveDefaultBaseRef(repoRoot, opts.baseRef));
 		fs.mkdirSync(path.dirname(dir), { recursive: true });
 		// Create without checkout, then populate with repo-local filter drivers neutralized so none runs while files
 		// are written (hooks are off for every call).

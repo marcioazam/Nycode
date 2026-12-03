@@ -54,6 +54,8 @@ Granting project trust allows Nycode to load:
 - missing packages configured through project settings
 - project-local and project-package extensions
 
+The trust prompt lists what granting trust would activate: project MCP servers (stdio command line or URL), hooks (event and command), skills, and the context and configuration files. Each section shows at most 20 entries followed by "... and N more", and command lines are cut at 200 characters. A config file that cannot be parsed is listed as "(unreadable)".
+
 Declining project trust skips those protected resources, except for the initial `sessionDir` lookup described above.
 
 Context files such as `AGENTS.override.md`, `AGENTS.md`, and `CLAUDE.md` load regardless of project trust unless you disable context loading. Treat instructions in a folder as untrusted input even when you decline project trust.

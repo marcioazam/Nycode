@@ -17,6 +17,8 @@ export interface FileCheckOptions {
 	additionalDirectories?: string[];
 	blockWritesOutsideWorkingDirectories?: boolean;
 	workingDirectoriesExclude?: string[];
+	/** An isolated subagent's worktree root: any write whose path or real path leaves it is denied (also under bypass). */
+	isolatedWorktreeRoot?: string;
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
@@ -211,6 +213,15 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 		.flatMap((c) => [gitMetadataFinding(c), standingFinding(c), sensitiveFile(c, bypass)])
 		.filter((hit): hit is Finding => hit !== undefined);
 	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
+
+	// Only edit/write tools are bounded: a bash command that writes elsewhere cannot be proven, so it is out of scope here.
+	const worktreeRoot = options.isolatedWorktreeRoot;
+	if (worktreeRoot) {
+		const roots = [...new Set([abspath(worktreeRoot), realpath(worktreeRoot)])];
+		if (!candidates.every((c) => roots.some((r) => inside(c, r)))) {
+			return [["deny", `subagente isolado só escreve dentro da worktree (${worktreeRoot}): ${p}`]];
+		}
+	}
 
 	const excludes = options.workingDirectoriesExclude ?? [];
 	const blockOutside = options.blockWritesOutsideWorkingDirectories === true;
