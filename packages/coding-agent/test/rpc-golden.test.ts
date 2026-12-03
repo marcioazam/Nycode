@@ -1,4 +1,4 @@
-// Golden of the RPC wire contract (ADR-0005, ADR-0020): every exported type of rpc-types.ts, with the members of each
+// Golden of the RPC wire contract (ADR-0005, ADR-0029): every exported type of rpc-types.ts, with the members of each
 // union (named by their `type`, `command`, `kind` or `method` tag) and their field names. Renaming, adding or removing
 // a field changes the snapshot and fails this test; update it with `-u` and add a CHANGELOG entry (docs/rpc.md).
 

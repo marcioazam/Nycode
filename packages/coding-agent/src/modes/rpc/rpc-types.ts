@@ -191,7 +191,7 @@ export type RpcCommand =
 			images?: ImageContent[];
 			streamingBehavior?: "steer" | "followUp";
 			verbatim?: boolean;
-			/** Idempotency key (ADR-0020): a repeat of an accepted `promptId` replays the response and runs nothing. */
+			/** Idempotency key (ADR-0029): a repeat of an accepted `promptId` replays the response and runs nothing. */
 			promptId?: string;
 	  }
 	| { id?: string; type: "steer"; message: string; images?: ImageContent[]; promptId?: string }
