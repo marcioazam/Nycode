@@ -3,7 +3,7 @@
 import type { ConversationId, Harness, MemoryStorage, StorageWrite, TaskId } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { ControlledStorage, context, refusingAt } from "../../../support/session-support.ts";
-import { aborted } from "../../../support/task-support.ts";
+import { aborted, eventually } from "../../../support/task-support.ts";
 import {
 	gate,
 	log,
@@ -19,7 +19,6 @@ import {
 	start,
 	state,
 	Unregistered,
-	until,
 	waitOn,
 } from "./structured-concurrency-test-support.ts";
 
@@ -48,8 +47,8 @@ describe("abort order", () => {
 		opened = await openNodes();
 		const { harness, root } = opened;
 		const a = await start(root, "a");
-		await until(() => log.includes("run:c"));
-		await until(async () => (await state(harness, c.id!)).status === "running");
+		await eventually(() => log.includes("run:c"));
+		await eventually(async () => (await state(harness, c.id!)).status === "running");
 		expect(await harness.abortTask(a, context)).toBe("marked");
 		expect(await outcomeOf(harness, a)).toBe("aborted");
 		expect(log.filter((line) => line.startsWith("abort:") || line.includes(" saw "))).toEqual([
@@ -68,7 +67,7 @@ describe("abort order", () => {
 		const other = await start(root, "other");
 		script("parent", { run: (runtime, ctx) => runtime.commit(() => waitOn([other], "allSettled"), ctx) });
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "waiting");
+		await eventually(async () => (await state(harness, parent)).status === "waiting");
 		await harness.abortTask(parent, context);
 		expect(await outcomeOf(harness, parent)).toBe("aborted");
 		expect((await state(harness, other)).status).toBe("running");
@@ -93,9 +92,9 @@ describe("abort order", () => {
 				}, ctx),
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "waiting");
+		await eventually(async () => (await state(harness, parent)).status === "waiting");
 		await harness.abortTask(parent, context);
-		await until(() => log.includes("abort:child"));
+		await eventually(() => log.includes("abort:child"));
 		const inspected = (await harness.inspect(context)).tasks.find((task) => task.record.id === parent);
 		expect(inspected?.state).toEqual({ kind: "waiting", on: [child] });
 		open("abort.child");
@@ -107,7 +106,7 @@ describe("abort order", () => {
 		const { harness, root } = await openNodes();
 		script("parent", { abort: (runtime, ctx) => runtime.commit(() => waitOn([], "allSettled"), ctx) });
 		const parent = await start(root, "parent");
-		await until(() => log.includes("run:parent"));
+		await eventually(() => log.includes("run:parent"));
 		await harness.abortTask(parent, context);
 		expect((await harness.waitForTask(parent, context)).state.outcome).toMatchObject({
 			status: "faulted",
@@ -122,7 +121,7 @@ describe("abort order", () => {
 			const owner = await tx.createTask(Unregistered, { name: "owner" }, OWN_CONVERSATION);
 			return { owner, child: await spawn(tx, owner, "child") };
 		}, context);
-		await until(() => log.includes("run:child"));
+		await eventually(() => log.includes("run:child"));
 		expect(await harness.abortTask(owner, context)).toBe("marked");
 		expect(await outcomeOf(harness, child)).toBe("aborted");
 		expect((await harness.waitForTask(owner, context)).state.outcome).toEqual({
@@ -158,7 +157,7 @@ describe("abort order", () => {
 			},
 		});
 		const a = await start(root, "a");
-		await until(() => log.includes("run:x"));
+		await eventually(() => log.includes("run:x"));
 		await harness.abortTask(a, context);
 		expect(await outcomeOf(harness, a)).toBe("aborted");
 		expect(await outcomeOf(harness, x!)).toBe("aborted");
@@ -192,7 +191,7 @@ describe("boundaries", () => {
 			},
 		});
 		const background = await start(root, "background", { ...OWN_CONVERSATION, background: true });
-		await until(() => log.includes("run:below") && log.includes("run:child"));
+		await eventually(() => log.includes("run:below") && log.includes("run:child"));
 		await root.abort(context);
 		expect(await outcomeOf(harness, foreground)).toBe("aborted");
 		for (const id of [background, child!, below!]) expect((await state(harness, id)).status).not.toBe("terminal");
@@ -216,7 +215,7 @@ describe("boundaries", () => {
 			},
 		});
 		const agent = await start(root, "agent");
-		await until(() => log.includes("resume:agent"));
+		await eventually(() => log.includes("resume:agent"));
 		await harness.abortTask(agent, context);
 		expect(await outcomeOf(harness, agent)).toBe("aborted");
 		const child = (await harness.conversation(conversation!, context))!;
@@ -232,7 +231,7 @@ describe("conversation abort and boundaries", () => {
 		const { harness, root } = await openNodes();
 		const child = spawnAndFinish("held", "child");
 		const held = await start(root, "held");
-		await until(async () => (await state(harness, held)).status === "completing");
+		await eventually(async () => (await state(harness, held)).status === "completing");
 		await root.abort(context);
 		expect(await outcomeOf(harness, child.id!)).toBe("aborted");
 		const record = await harness.waitForTask(held, context);
@@ -251,9 +250,9 @@ describe("conversation abort and boundaries", () => {
 		});
 		const background = { ...OWN_CONVERSATION, background: true };
 		const first = await start(root, "first", background);
-		await until(() => log.includes("run:first"));
+		await eventually(() => log.includes("run:first"));
 		const aborting = root.abort(context, { background: true });
-		await until(async () => (await harness.getTask(first, context))!.abortRequested);
+		await eventually(async () => (await harness.getTask(first, context))!.abortRequested);
 		const later = await start(root, "later", background);
 		open("abort.first");
 		await aborting;
@@ -282,10 +281,10 @@ describe("conversation abort and boundaries", () => {
 			const inner = await tx.createConversation({ ownership: { kind: "task", taskId: background } });
 			return { owner, outer: outer.id, background, inner: inner.id };
 		}, context);
-		await until(() => log.includes("run:owner") && log.includes("run:background"));
+		await eventually(() => log.includes("run:owner") && log.includes("run:background"));
 		// The owner's abort handler starts at once: background work is not its ordinary owned work.
 		await harness.abortTask(tree.owner, context);
-		await until(() => log.includes("abort:owner"));
+		await eventually(() => log.includes("abort:owner"));
 		const inner = (await harness.conversation(tree.inner, context))!;
 		const outer = (await harness.conversation(tree.outer, context))!;
 		const shielded = await start(inner, "shielded");
@@ -325,7 +324,7 @@ describe("conversation abort and boundaries", () => {
 		const { harness, root, reports } = await openNodes(storage);
 		spawnAndFinish("parent", "child");
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		reject = parent;
 		open("child");
 		expect(await harness.closed).toEqual({ kind: "failed", error: failure });

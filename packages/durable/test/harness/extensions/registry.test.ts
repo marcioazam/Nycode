@@ -124,6 +124,35 @@ describe("registry", () => {
 		expect(registry.snapshot().task("app.index")?.definition.version).toBe(2);
 	});
 
+	// A registry is the application's and can wake several Harnesses: one failing listener must not leave the others
+	// asleep, and the install it reports as failed has been published.
+	it("tells every listener of a publication even when one throws, then throws the failure", () => {
+		const registry = createRegistry();
+		const woken: string[] = [];
+		registry.subscribe(() => {
+			throw new Error("broken listener");
+		});
+		registry.subscribe(() => woken.push(names(registry.snapshot().installed()).join(",")));
+		expect(() => registry.install(defineExtension({ name: "a" }))).toThrow("broken listener");
+		expect(woken).toEqual(["a"]);
+		expect(names(registry.snapshot().installed())).toEqual(["a"]);
+
+		registry.subscribe(() => {
+			throw new Error("second broken listener");
+		});
+		let thrown: unknown;
+		try {
+			registry.uninstall(defineExtension({ name: "a" }));
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(AggregateError);
+		expect(thrown).toMatchObject({
+			errors: [{ message: "broken listener" }, { message: "second broken listener" }],
+		});
+		expect(woken).toEqual(["a", ""]);
+	});
+
 	it("always holds the built-in tasks, which are not an extension", () => {
 		const registry = createRegistry();
 		expect(registry.snapshot().installed()).toEqual([]);

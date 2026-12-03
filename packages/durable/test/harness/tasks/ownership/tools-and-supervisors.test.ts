@@ -30,7 +30,8 @@ describe("owned conversations from tools and supervisors", () => {
 	it("gives a tool an invocation-bound handle whose submissions stay durable after the call ends", async () => {
 		const setup = chatSetup();
 		let handle: ConversationHandle | undefined;
-		let missing: ConversationHandle | undefined = {} as ConversationHandle;
+		// "unset" until the tool asks for a conversation that does not exist.
+		let missing: ConversationHandle | undefined | "unset" = "unset";
 		let submission: Submission | undefined;
 		addTool(
 			setup.registry,
@@ -86,7 +87,7 @@ describe("owned conversations from tools and supervisors", () => {
 		const setup = chatSetup();
 		const ready = deferred<{ child: ConversationId; taskId: TaskId }>();
 		const go = deferred();
-		const queued = deferred<{ submitting: Promise<unknown> }>();
+		const queued = deferred<{ submitting: Promise<Submission> }>();
 		addTool(
 			setup.registry,
 			defineTool({
@@ -152,7 +153,7 @@ describe("owned conversations from tools and supervisors", () => {
 		await aborting;
 		// Cancellation is checked when a job starts: the submit touches nothing the mark writes, so it starts before the
 		// mark is published and lands. The mark's cascade then aborts the run it started in the owned conversation.
-		const submission = (await submitting) as Submission;
+		const submission = await submitting;
 		const childConversation = (await harness.conversation(child, context))!;
 		await childConversation.waitForIdle(context);
 		expect(await (await harness.submission(submission.id, context))!.status(context)).toMatchObject({
@@ -191,7 +192,7 @@ describe("owned conversations from tools and supervisors", () => {
 					try {
 						return { output: [{ type: "text", text: (await submission.wait(callContext)).status }] };
 					} catch (error) {
-						toolWait.resolve((error as Error).message);
+						toolWait.resolve(error instanceof Error ? error.message : String(error));
 						throw error;
 					}
 				},

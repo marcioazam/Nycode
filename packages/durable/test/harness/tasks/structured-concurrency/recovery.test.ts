@@ -4,7 +4,7 @@ import { type ConversationId, createSession, type TaskId } from "@nycode/durable
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { context } from "../../../support/session-support.ts";
-import { openTasks, settled } from "../../../support/task-support.ts";
+import { eventually, openTasks, settled } from "../../../support/task-support.ts";
 import {
 	COMPLETED,
 	FAILED,
@@ -20,7 +20,6 @@ import {
 	sqlitePath,
 	start,
 	state,
-	until,
 } from "./structured-concurrency-test-support.ts";
 
 describe("recovery", () => {
@@ -61,7 +60,7 @@ describe("recovery", () => {
 			await set(parent, { state: held });
 		});
 		let opened = await openNodes(await openNodeSqliteStorage(path));
-		await until(() => log.includes("run:c1"));
+		await eventually(() => log.includes("run:c1"));
 		expect(await state(opened.harness, parent)).toEqual(held);
 		await opened.harness.close(context);
 
@@ -101,8 +100,8 @@ describe("recovery", () => {
 		const found = parentOf("checkout", ["p1", "p2"], "failFast");
 		let opened = await openNodes(await openNodeSqliteStorage(path));
 		const parent = await start(opened.root, "checkout");
-		await until(async () => (await state(opened.harness, parent)).status === "waiting");
-		await until(() => log.includes("run:p1") && log.includes("run:p2"));
+		await eventually(async () => (await state(opened.harness, parent)).status === "waiting");
+		await eventually(() => log.includes("run:p1") && log.includes("run:p2"));
 		await opened.harness.close(context);
 
 		opened = await openNodes(await openNodeSqliteStorage(path));
@@ -170,7 +169,7 @@ describe("recovery through ownership edges", () => {
 		parentOf("parent", ["child"], "allSettled");
 		let opened = await openNodes(await openNodeSqliteStorage(path));
 		const parent = await start(opened.root, "parent");
-		await until(() => log.includes("run:inner"));
+		await eventually(() => log.includes("run:inner"));
 		await opened.harness.close(context);
 
 		opened = await openNodes(await openNodeSqliteStorage(path));
@@ -201,7 +200,7 @@ describe("recovery through ownership edges", () => {
 
 		opened = await openNodes(await openNodeSqliteStorage(path));
 		const below = await start((await opened.harness.conversation(conversation!, context))!, "below");
-		await until(() => log.includes("run:below"));
+		await eventually(() => log.includes("run:below"));
 		await opened.root.waitForIdle(context);
 		await opened.root.abort(context);
 		expect((await state(opened.harness, below)).status).toBe("running");

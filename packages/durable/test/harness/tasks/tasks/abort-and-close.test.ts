@@ -192,7 +192,7 @@ describe("task abort", () => {
 		// This caller gives up while joining; the mark and the abort invocation are unaffected.
 		const controller = new AbortController();
 		const cancelled = harness.abortTask(id, withSignal(controller.signal));
-		while (!(await harness.getTask(id, context))?.abortRequested) await flush();
+		await eventually(async () => (await harness.getTask(id, context))?.abortRequested === true);
 		controller.abort(new Error("caller gave up"));
 		await expect(cancelled).rejects.toThrow("caller gave up");
 		runRelease.resolve();

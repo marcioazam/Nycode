@@ -16,11 +16,11 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
-import { allEntries, chatSetup, openChat, waitFor } from "../../../support/chat-support.ts";
+import { allEntries, chatSetup, openChat } from "../../../support/chat-support.ts";
 import { addHooks, addTask, addTool } from "../../../support/harness-support.ts";
 import { generations, graphHistory, slotsOf, viewHistory } from "../../../support/live-support.ts";
 import { ControlledStorage, context, refusingAt } from "../../../support/session-support.ts";
-import { settled } from "../../../support/task-support.ts";
+import { eventually, settled } from "../../../support/task-support.ts";
 import {
 	blockingTool,
 	gate,
@@ -154,7 +154,7 @@ describe("tool rounds", () => {
 		expect(history.live().some((live) => live.run?.taskId === successor!.id)).toBe(true);
 		open("hooked");
 		expect(await outcomeOf(harness, first.id)).toBe("completed");
-		await waitFor(() => graph.graphs.at(-1)!.tasks[String(first.id)] === undefined);
+		await eventually(() => graph.graphs.at(-1)!.tasks[String(first.id)] === undefined);
 		graph.detach();
 		history.detach();
 		await harness.close(context);
@@ -210,7 +210,7 @@ describe("tool rounds", () => {
 		const { harness, root } = await openChat(storage, setup);
 		opened = harness;
 		const submission = await root.submit({ type: "input", content: "hi" }, context);
-		await waitFor(async () => {
+		await eventually(async () => {
 			const generation = (await harness.snapshot(LiveDoc, root.id, context))?.run?.taskId;
 			return generation !== undefined && (await state(harness, generation)).status === "completing";
 		});
@@ -219,7 +219,7 @@ describe("tool rounds", () => {
 		expect(await settled(submission.wait(context))).toBe(false);
 		expect((await harness.snapshot(LiveDoc, root.id, context))!.run?.taskId).toBe(generation);
 		// The faulted outcome is cancellation intent: the hooked work is aborted, then the run settles.
-		await waitFor(() => log.includes("abort:hooked"));
+		await eventually(() => log.includes("abort:hooked"));
 		reject = generation;
 		open("abort.hooked");
 		// The final commit, with the run's cleanup, fails: nothing of the cleanup lands, and the Harness fails.
@@ -285,10 +285,10 @@ describe("tool rounds as the view shows them", () => {
 		const c1Done = slotsOf(states, "c1").find((slot) => slot?.status === "done");
 		const last = history.views.at(-1)!;
 		expect(resultsOf(last)).toEqual(["c1", "c2", "c3"]);
-		const c1Result = last.entries.find(
-			(entry) =>
-				entry.model?.[0]?.role === "toolResult" && (entry.model[0] as ToolResultMessage).toolCallId === "c1",
-		);
+		const c1Result = last.entries.find((entry) => {
+			const message = entry.model?.[0];
+			return message?.role === "toolResult" && message.toolCallId === "c1";
+		});
 		expect(c1Done?.entry).toBe(c1Result?.id);
 		const ending = history.views.findIndex((view) => resultsOf(view).includes("c2"));
 		expect(resultsOf(history.views[ending]!)).toEqual(["c1", "c2", "c3"]);
@@ -363,7 +363,7 @@ describe("tool rounds as the view shows them", () => {
 		setup.faux.setResponses([toolCalls(["delegate", "c1"]), fauxAssistantMessage([fauxText("done")])]);
 		const { harness, root } = await openChat(new MemoryStorage(), setup);
 		const submission = await root.submit({ type: "input", content: "go" }, context);
-		await waitFor(async () => (await harness.snapshot(LiveDoc, root.id, context))?.tools?.[0]?.status === "done");
+		await eventually(async () => (await harness.snapshot(LiveDoc, root.id, context))?.tools?.[0]?.status === "done");
 		const live = (await harness.snapshot(LiveDoc, root.id, context))!;
 		const tool = live.tools![0]!.taskId!;
 		expect(live.tools![0]!.entry).toBeDefined();
@@ -402,7 +402,7 @@ describe("tool rounds as the view shows them", () => {
 		const history = await viewHistory(harness, root.id);
 		const graph = await graphHistory(harness);
 		const submission = await root.submit({ type: "input", content: "go" }, context);
-		await waitFor(() => log.includes("abort:held"));
+		await eventually(() => log.includes("abort:held"));
 		const live = (await harness.snapshot(LiveDoc, root.id, context))!;
 		const tool = live.tools![0]!.taskId!;
 		expect(await state(harness, tool)).toMatchObject({ status: "completing", outcome: { status: "faulted" } });
@@ -412,7 +412,7 @@ describe("tool rounds as the view shows them", () => {
 		open("abort.held");
 		expect((await submission.wait(context)).status).toBe("done");
 		expect(await outcomeOf(harness, tool)).toBe("faulted");
-		await waitFor(() => graph.graphs.at(-1)!.tasks[String(tool)] === undefined);
+		await eventually(() => graph.graphs.at(-1)!.tasks[String(tool)] === undefined);
 		// The slot ends done without a result entry.
 		const done = slotsOf(history.live(), "c1").find((slot) => slot?.status === "done");
 		expect(done).toBeDefined();

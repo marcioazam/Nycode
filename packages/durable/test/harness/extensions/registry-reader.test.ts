@@ -5,6 +5,7 @@ import {
 	defineFacet,
 	defineRegistry,
 	type FacetHost,
+	isChordError,
 	local,
 	method,
 	type Native,
@@ -35,7 +36,7 @@ function compose(table: RegistryTable<Extension>, report: (conflict: { message: 
 		try {
 			registry.install(value);
 		} catch (error) {
-			report({ message: (error as Error).message, plugins: [plugin] });
+			report({ message: error instanceof Error ? error.message : String(error), plugins: [plugin] });
 		}
 	}
 	return registry.snapshot();
@@ -87,7 +88,7 @@ describe("registryReader", () => {
 				value.observe({ advance: () => {}, end: () => {} }, context);
 				calls.push("outside");
 			} catch (error) {
-				calls.push((error as { reason?: string }).reason ?? "other");
+				calls.push(isChordError(error) ? (error.reason ?? "other") : "other");
 			}
 		});
 		const plugin = await host.get(Plugin, {}, context);

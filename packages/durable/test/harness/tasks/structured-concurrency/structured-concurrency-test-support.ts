@@ -26,7 +26,6 @@ import {
 import { obj } from "@nycode/schema";
 import { afterEach } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
-import { waitFor } from "../../../support/chat-support.ts";
 import { context } from "../../../support/session-support.ts";
 import { aborted, type Deferred, deferred, openTasks } from "../../../support/task-support.ts";
 
@@ -165,10 +164,6 @@ export async function outcomeOf(harness: Harness, id: TaskId): Promise<string> {
 	return (await harness.waitForTask(id, context)).state.outcome.status;
 }
 
-export async function until(check: () => boolean | Promise<boolean>): Promise<void> {
-	await waitFor(check);
-}
-
 const directories = new Set<string>();
 
 export async function sqlitePath(): Promise<string> {
@@ -184,8 +179,6 @@ afterEach(async () => {
 	for (const directory of directories) await rm(directory, { recursive: true, force: true });
 	directories.clear();
 });
-
-// ─── Ownership ──────────────────────────────────────────────────────────────
 
 // ─── Waiting ────────────────────────────────────────────────────────────────
 

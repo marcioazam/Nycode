@@ -4,7 +4,7 @@ import { type ConversationId, defineTask, type JoinPolicy, type TaskId } from "@
 import { describe, expect, it } from "vitest";
 import { addTask } from "../../../support/harness-support.ts";
 import { context } from "../../../support/session-support.ts";
-import { deferred, settled } from "../../../support/task-support.ts";
+import { deferred, eventually, settled } from "../../../support/task-support.ts";
 import {
 	end,
 	gate,
@@ -24,7 +24,6 @@ import {
 	state,
 	TaskNotes,
 	Unregistered,
-	until,
 	versioned,
 	waitOn,
 } from "./structured-concurrency-test-support.ts";
@@ -47,8 +46,8 @@ describe("waiting", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(() => found.ids.length === 5);
-		await until(async () => (await state(harness, parent)).status === "waiting");
+		await eventually(() => found.ids.length === 5);
+		await eventually(async () => (await state(harness, parent)).status === "waiting");
 		open("ok");
 		open("fails", "failed");
 		open("throws", "throw");
@@ -66,7 +65,7 @@ describe("waiting", () => {
 			const { harness, root } = await openNodes();
 			const found = parentOf("checkout", ["p1", "p2", "p3", "p4"], "failFast");
 			const parent = await start(root, "checkout");
-			await until(async () => (await state(harness, parent)).status === "waiting");
+			await eventually(async () => (await state(harness, parent)).status === "waiting");
 			open("p2", ending);
 			expect(await outcomeOf(harness, parent)).toBe("completed");
 			expect(found.outcomes).toEqual(["aborted", ending === "throw" ? "faulted" : "failed", "aborted", "aborted"]);
@@ -104,7 +103,7 @@ describe("waiting", () => {
 				}, ctx),
 		});
 		const parent = await start(root, "parent");
-		await until(() => found.ids.length === 2);
+		await eventually(() => found.ids.length === 2);
 		// p1 holds `failed` while its grandchild's abort handler runs; p2 is already aborted.
 		expect(await outcomeOf(harness, found.ids[1]!)).toBe("aborted");
 		expect(await state(harness, found.ids[0]!)).toMatchObject({
@@ -113,7 +112,7 @@ describe("waiting", () => {
 		});
 		expect((await state(harness, parent)).status).toBe("waiting");
 		open("abort.grandchild");
-		await until(() => log.includes("resume:parent"));
+		await eventually(() => log.includes("resume:parent"));
 		// Only the other tasks in `on` are marked: not the failed one, not the parent, not a child outside `on`.
 		const marked = async (id: TaskId) => (await harness.getTask(id, context))!.abortRequested;
 		expect(await outcomeOf(harness, found.ids[0]!)).toBe("failed");
@@ -125,7 +124,7 @@ describe("waiting", () => {
 		expect(await marked(parent)).toBe(false);
 		expect((await state(harness, outside!)).status).toBe("running");
 		// Finished, the parent holds for the child outside `on`.
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		open("outside");
 		expect(await outcomeOf(harness, parent)).toBe("completed");
 		await harness.close(context);
@@ -146,7 +145,7 @@ describe("waiting", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "waiting");
+		await eventually(async () => (await state(harness, parent)).status === "waiting");
 		// A task it does not own is not its work: the parent may finish while it lives, but here it waits for it.
 		open("live", "failed");
 		expect(await outcomeOf(harness, parent)).toBe("completed");
@@ -241,7 +240,7 @@ describe("waiting", () => {
 			other = await tx.createTask(Node, { name: "other" }, OWN_CONVERSATION);
 		}, context);
 		// held -> child -> grandchild are holds; grandchild -> other -> held are waits.
-		await until(() => grandchild.id !== undefined);
+		await eventually(() => grandchild.id !== undefined);
 		const outcomes = await Promise.all([outcomeOf(harness, grandchild.id!), outcomeOf(harness, other!)]);
 		expect(outcomes.sort()).toEqual(["completed", "faulted"]);
 		expect(await outcomeOf(harness, child.id!)).toBe("completed");
@@ -260,7 +259,7 @@ describe("waiting", () => {
 			return tx.createTask(Node, { name: "background" }, options);
 		}, context);
 		// background -> owner is a wait but owner -> background is no hold, so there is no cycle.
-		await until(async () => (await state(harness, background)).status === "waiting");
+		await eventually(async () => (await state(harness, background)).status === "waiting");
 		open("owner");
 		expect(await outcomeOf(harness, background)).toBe("completed");
 		await harness.close(context);
@@ -294,7 +293,7 @@ describe("waiting", () => {
 			},
 		});
 		ids.orchestrator = await start(root, "orchestrator");
-		await until(async () => (await state(harness, ids.orchestrator!)).status === "completing");
+		await eventually(async () => (await state(harness, ids.orchestrator!)).status === "completing");
 		ids.reviewer = await start(root, "reviewer");
 		const outcomes = await Promise.all(
 			["orchestrator", "worker", "reviewer"].map((name) => outcomeOf(harness, ids[name]!)),
@@ -359,12 +358,12 @@ describe("waiting", () => {
 			ids.a = await tx.createTask(Node, { name: "a" }, OWN_CONVERSATION);
 			ids.b = await tx.createTask(Node, { name: "b" }, OWN_CONVERSATION);
 		}, context);
-		await until(async () => (await state(harness, ids.b!)).status === "waiting");
+		await eventually(async () => (await state(harness, ids.b!)).status === "waiting");
 		expect(await harness.abortTask(ids.b!, context)).toBe("marked");
-		await until(() => log.includes("abort:c"));
+		await eventually(() => log.includes("abort:c"));
 		// a -> b would close a -> b -> a through b's stale wait; b now waits only for c.
 		aWaits.resolve();
-		await until(async () => (await state(harness, ids.a!)).status === "waiting");
+		await eventually(async () => (await state(harness, ids.a!)).status === "waiting");
 		cleanup.resolve();
 		expect(await outcomeOf(harness, ids.b!)).toBe("aborted");
 		expect(await outcomeOf(harness, ids.a!)).toBe("completed");
@@ -415,13 +414,13 @@ describe("waiting", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(() => log.includes("round:0"));
-		await until(async () => (await state(harness, parent)).status === "waiting");
+		await eventually(() => log.includes("round:0"));
+		await eventually(async () => (await state(harness, parent)).status === "waiting");
 		open("b");
 		expect(await settled(harness.waitForTask(ids[1]!, context))).toBe(true);
 		expect((await state(harness, parent)).status).toBe("waiting");
 		open("a");
-		await until(() => log.includes("round:1"));
+		await eventually(() => log.includes("round:1"));
 		open("c");
 		expect(await outcomeOf(harness, parent)).toBe("completed");
 		expect(log.filter((line) => line.startsWith("round:"))).toEqual(["round:0", "round:1", "round:2"]);
@@ -445,7 +444,7 @@ describe("completing", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		expect(await state(harness, parent)).toEqual({
 			status: "completing",
 			outcome: { status: "completed", result: "parent" },
@@ -478,11 +477,11 @@ describe("completing", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		const child = (await harness.conversation(conversation!, context))!;
 		await start(child, "second");
 		open("first");
-		await until(() => log.includes("run:second"));
+		await eventually(() => log.includes("run:second"));
 		expect((await state(harness, parent)).status).toBe("completing");
 		open("second");
 		expect(await outcomeOf(harness, parent)).toBe("completed");
@@ -509,7 +508,7 @@ describe("completing", () => {
 				},
 			});
 			const parent = await start(root, "parent");
-			await until(() => child !== undefined);
+			await eventually(() => child !== undefined);
 			expect(await outcomeOf(harness, child!)).toBe("aborted");
 			expect(await outcomeOf(harness, parent)).toBe(ending === "throw" ? "faulted" : "failed");
 			await harness.close(context);
@@ -528,7 +527,7 @@ describe("completing", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		expect(await harness.abortTask(parent, context)).toBe("marked");
 		expect(await outcomeOf(harness, child!)).toBe("aborted");
 		const settledParent = await harness.waitForTask(parent, context);
@@ -540,15 +539,13 @@ describe("completing", () => {
 	});
 });
 
-// ─── Abort order ────────────────────────────────────────────────────────────
-
 describe("definitions and waits", () => {
 	it("keeps a waiting task blocked without its definition and resumes it migrated under a newer one", async () => {
 		const { harness, root, registry } = await openNodes();
 		const registration = addTask(registry, versioned(1));
 		const other = await start(root, "other");
 		const waiter = await root.commit((tx) => tx.createTask(versioned(1), { on: [other] }, OWN_CONVERSATION), context);
-		await until(async () => (await state(harness, waiter)).status === "waiting");
+		await eventually(async () => (await state(harness, waiter)).status === "waiting");
 		registration.dispose();
 		open("other");
 		await harness.waitForTask(other, context);
@@ -566,7 +563,7 @@ describe("definitions and waits", () => {
 		const registration = addTask(registry, versioned(1));
 		const other = await start(root, "other");
 		const waiter = await root.commit((tx) => tx.createTask(versioned(1), { on: [other] }, OWN_CONVERSATION), context);
-		await until(async () => (await state(harness, waiter)).status === "waiting");
+		await eventually(async () => (await state(harness, waiter)).status === "waiting");
 		registration.dispose();
 		expect(await harness.abortTask(waiter, context)).toBe("marked");
 		expect((await state(harness, waiter)).outcome).toEqual({ status: "orphaned", reason: "missing_task" });
@@ -602,7 +599,7 @@ describe("definitions and waits", () => {
 			});
 		addTask(registry, holder(1));
 		const parent = await root.commit((tx) => tx.createTask(holder(1), null, OWN_CONVERSATION), context);
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		// The same extension name replaces the old one in place.
 		addTask(registry, holder(2));
 		open("child");
@@ -617,7 +614,7 @@ describe("definitions and waits", () => {
 		const { harness, root } = await openNodes();
 		spawnAndFinish("held", "child");
 		const held = await start(root, "held");
-		await until(async () => (await state(harness, held)).status === "completing");
+		await eventually(async () => (await state(harness, held)).status === "completing");
 		let rejection = "";
 		script("reader", {
 			run: async (runtime, ctx) => {
@@ -629,7 +626,7 @@ describe("definitions and waits", () => {
 			},
 		});
 		const reader = await start(root, "reader");
-		await until(async () => (await state(harness, reader)).status === "waiting");
+		await eventually(async () => (await state(harness, reader)).status === "waiting");
 		expect(rejection).toBe(`Task ${held} is not terminal`);
 		open("child");
 		expect(await outcomeOf(harness, reader)).toBe("completed");

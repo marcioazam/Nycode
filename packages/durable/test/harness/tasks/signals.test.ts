@@ -520,8 +520,10 @@ async function startParent(harness: Awaited<ReturnType<typeof openTasks>>["harne
 	const id = await root.commit((tx) => tx.createTask(Parent, null, { ownership: { kind: "conversation" } }), context);
 	harness.resume();
 	await eventually(async () => (await statusOf(harness, id)) === "waiting");
-	const record = await harness.getTask(id, context);
-	const [first, second] = (record!.state as { readonly on: readonly TaskId[] }).on as [TaskId, TaskId];
+	const state = (await harness.getTask(id, context))?.state;
+	if (state?.status !== "waiting") throw new Error(`Parent ${id} is not waiting`);
+	const [first, second] = state.on;
+	if (first === undefined || second === undefined) throw new Error(`Parent ${id} waits on fewer than two tasks`);
 	await eventually(async () => (await statusOf(harness, first)) === "sleeping");
 	await eventually(async () => (await statusOf(harness, second)) === "sleeping");
 	return { id, first, second };

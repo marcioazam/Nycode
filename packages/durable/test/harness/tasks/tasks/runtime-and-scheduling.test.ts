@@ -1,7 +1,7 @@
 // The task runtime and task scheduling.
 
 import type { Context } from "@nycode/chord/context";
-import { defineDoc, defineTask, type StorageWrite, type TaskId } from "@nycode/durable";
+import { defineDoc, defineTask, type Storage, type StorageWrite, type TaskId } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import type { SessionImpl } from "../../../../src/session/session.ts";
 import { user } from "../../../support/harness-support.ts";
@@ -190,6 +190,8 @@ describe("task scheduling", () => {
 	// #11892
 	it("finalizes a holder whose last child is published while a finalize pass plans other holders", async () => {
 		const storage = new ControlledStorage();
+		// `publishing` is an optional Storage hook MemoryStorage leaves out; the test installs one.
+		const hookable: Storage = storage;
 		const gate = deferred();
 		const holder = (name: string, child: ReturnType<typeof gated>) =>
 			oneStep(name, async (task, runtime, ctx) => {
@@ -221,7 +223,7 @@ describe("task scheduling", () => {
 			);
 		let publication: (() => void) | undefined;
 		let released = false;
-		(storage as { publishing?: (publish: () => void, context: Context) => void }).publishing = (publish) => {
+		hookable.publishing = (publish) => {
 			if (!released && publication === undefined && heldChildEnded(storage.commits.at(-1)!)) publication = publish;
 			else publish();
 		};
@@ -245,6 +247,8 @@ describe("task scheduling", () => {
 	// #11892
 	it("runs a waiter whose last dependency is published while a reservation pass plans", async () => {
 		const storage = new ControlledStorage();
+		// `publishing` is an optional Storage hook MemoryStorage leaves out; the test installs one.
+		const hookable: Storage = storage;
 		const gate = deferred();
 		let on: TaskId[] = [];
 		const Child = gated("test.held-child", gate.promise);
@@ -290,7 +294,7 @@ describe("task scheduling", () => {
 			);
 		let held: (() => void) | undefined;
 		let released = false;
-		(storage as { publishing?: (publish: () => void, context: Context) => void }).publishing = (publish) => {
+		hookable.publishing = (publish) => {
 			if (!released && held === undefined && parentEnded()) held = publish;
 			else publish();
 		};

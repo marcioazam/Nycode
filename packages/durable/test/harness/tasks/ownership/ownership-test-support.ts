@@ -154,13 +154,6 @@ export function gated(message: AssistantMessage) {
 	return { step, reached: reached.promise, release: () => gate.resolve() };
 }
 
-export async function waitUntil(check: () => Promise<boolean>): Promise<void> {
-	for (let attempt = 0; attempt < 500 && !(await check()); attempt++) {
-		await new Promise((resolve) => setTimeout(resolve, 5));
-	}
-	if (!(await check())) throw new Error("Condition was not reached");
-}
-
 /** Mark a conversation busy with `task` standing in for its run, so submissions queue. */
 export async function busy(conversation: Conversation, task: TaskId): Promise<void> {
 	await conversation.commit(async (tx) => {

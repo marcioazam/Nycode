@@ -3,8 +3,8 @@
 import type { Context } from "@nycode/chord/context";
 import { withAbortSignal } from "@nycode/chord/context";
 import { type Conversation, defineTask, MemoryStorage, type TaskId, type TaskRuntime } from "@nycode/durable";
-import { context, flush } from "../../../support/session-support.ts";
-import { abortedWith, completed, deferred, openTasks } from "../../../support/task-support.ts";
+import { context } from "../../../support/session-support.ts";
+import { abortedWith, completed, deferred, eventually, openTasks } from "../../../support/task-support.ts";
 
 type Step = { phase: "run" };
 export type StepRuntime<R> = TaskRuntime<null, Step, R, object>;
@@ -59,7 +59,7 @@ export async function markDurably(
 	id: TaskId,
 ): Promise<{ readonly aborting: Promise<unknown> }> {
 	const aborting = harness.abortTask(id, context);
-	while (!(await harness.getTask(id, context))?.abortRequested) await flush();
+	await eventually(async () => (await harness.getTask(id, context))?.abortRequested === true);
 	return { aborting };
 }
 

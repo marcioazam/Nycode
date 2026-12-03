@@ -7,7 +7,7 @@ import { createSession, type MemoryStorage, type Storage, type StorageWrite, typ
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { ControlledStorage, context, refusingAt } from "../../../support/session-support.ts";
-import { settled } from "../../../support/task-support.ts";
+import { eventually, settled } from "../../../support/task-support.ts";
 import {
 	busy,
 	directories,
@@ -20,7 +20,6 @@ import {
 	status,
 	Unregistered,
 	Waiter,
-	waitUntil,
 } from "./ownership-test-support.ts";
 
 describe("ownership", () => {
@@ -56,7 +55,7 @@ describe("ownership", () => {
 		open("done", "completed");
 		expect((await harness.waitForTask(failed.inner, context)).state.outcome.status).toBe("aborted");
 		expect((await harness.waitForTask(failed.owner, context)).state.outcome.status).toBe("failed");
-		await waitUntil(async () => (await status(harness, completedTree.owner)).status === "completing");
+		await eventually(async () => (await status(harness, completedTree.owner)).status === "completing");
 		expect((await status(harness, completedTree.inner)).status).not.toBe("terminal");
 		open("done.inner", "completed");
 		expect((await harness.waitForTask(completedTree.owner, context)).state.outcome.status).toBe("completed");
@@ -94,7 +93,7 @@ describe("ownership", () => {
 		const { harness, root } = await openHarness();
 		const tree = await ownedChild(root, "owner", { slowInner: true });
 		open("owner", "failed");
-		await waitUntil(async () => (await harness.getTask(tree.inner, context))!.abortRequested);
+		await eventually(async () => (await harness.getTask(tree.inner, context))!.abortRequested);
 		expect((await status(harness, tree.owner)).status).toBe("completing");
 		const child = (await harness.conversation(tree.child, context))!;
 		const create = (name: string) =>
@@ -154,8 +153,8 @@ describe("ownership", () => {
 		open("fg", "completed");
 		open("fg2", "completed");
 		// Both owners hold their outcomes while the work below them runs.
-		await waitUntil(async () => (await status(opened.harness, foreground.owner)).status === "completing");
-		await waitUntil(async () => (await status(opened.harness, deeper.owner)).status === "completing");
+		await eventually(async () => (await status(opened.harness, foreground.owner)).status === "completing");
+		await eventually(async () => (await status(opened.harness, deeper.owner)).status === "completing");
 		await opened.harness.close(context);
 
 		opened = await openHarness(await openNodeSqliteStorage(path));
@@ -226,7 +225,7 @@ describe("ownership", () => {
 		// The inner task stands in for the child's run, which stays busy after the cascade.
 		await busy(child, tree.inner);
 		open("owner", "failed");
-		await waitUntil(async () => (await harness.getTask(tree.inner, context))!.abortRequested);
+		await eventually(async () => (await harness.getTask(tree.inner, context))!.abortRequested);
 		const late = await child.submit({ type: "input", content: "late" }, context);
 		expect(await late.wait(context)).toMatchObject({ status: "unanswered", reason: "aborted" });
 		open("abort.owner.inner", "completed");
@@ -306,7 +305,7 @@ describe("ownership", () => {
 		}, context);
 		const aborting = new AbortController();
 		const abort = root.abort({ ...context, abortSignal: aborting.signal });
-		await waitUntil(async () => (await harness.getTask(slow.owner, context))!.abortRequested);
+		await eventually(async () => (await harness.getTask(slow.owner, context))!.abortRequested);
 		aborting.abort(new Error("stop aborting"));
 		await expect(abort).rejects.toThrow("stop aborting");
 		open("abort.slow", "completed");
@@ -329,8 +328,8 @@ describe("ownership", () => {
 			);
 			return { owner, dependency, blocked };
 		}, context);
-		await waitUntil(async () => runs.get("dependency") === 1 && runs.get("owner") === 1);
-		await waitUntil(async () => (await status(harness, blocked)).status === "waiting");
+		await eventually(async () => runs.get("dependency") === 1 && runs.get("owner") === 1);
+		await eventually(async () => (await status(harness, blocked)).status === "waiting");
 		// One commit completes the dependency and marks the owner.
 		await root.commit(async (tx) => {
 			const setTask = (value: unknown) => (tx as unknown as { setTask(value: unknown): void }).setTask(value);

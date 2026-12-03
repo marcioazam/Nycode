@@ -7,24 +7,15 @@ import type { TaskId } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { context } from "../../../support/session-support.ts";
-import { settled } from "../../../support/task-support.ts";
-import {
-	directories,
-	Hold,
-	open,
-	openHarness,
-	ownedChild,
-	Spawner,
-	status,
-	waitUntil,
-} from "./ownership-test-support.ts";
+import { eventually, settled } from "../../../support/task-support.ts";
+import { directories, Hold, open, openHarness, ownedChild, Spawner, status } from "./ownership-test-support.ts";
 
 describe("ownership", () => {
 	it("keeps a conversation busy while its owned foreground subtree has live work, holding the completed owner", async () => {
 		const { harness, root } = await openHarness();
 		const tree = await ownedChild(root, "owner");
 		open("owner", "completed");
-		await waitUntil(async () => (await status(harness, tree.owner)).status === "completing");
+		await eventually(async () => (await status(harness, tree.owner)).status === "completing");
 		const idle = root.waitForIdle(context);
 		expect(await settled(idle)).toBe(false);
 		expect(await settled(harness.waitForIdle(context))).toBe(false);
@@ -52,7 +43,7 @@ describe("ownership", () => {
 			context,
 		);
 		open("owner", "completed");
-		await waitUntil(async () => (await status(harness, owner)).status === "completing");
+		await eventually(async () => (await status(harness, owner)).status === "completing");
 		open("late", "completed");
 		expect((await harness.waitForTask(owner, context)).state.outcome.status).toBe("completed");
 		await harness.close(context);
@@ -151,7 +142,7 @@ describe("ownership", () => {
 		}, context);
 		for (let n = 0; n < depth; n++) open(`link${n}`, "completed");
 		open("top", "completed");
-		await waitUntil(async () => (await status(harness, top)).status === "completing");
+		await eventually(async () => (await status(harness, top)).status === "completing");
 		open("leaf", "completed");
 		expect((await harness.waitForTask(leaf, context)).state.outcome.status).toBe("completed");
 		expect((await harness.waitForTask(top, context)).state.outcome.status).toBe("completed");
@@ -184,7 +175,7 @@ describe("ownership", () => {
 			context,
 		);
 		open("p", "completed");
-		await waitUntil(async () => (await status(opened.harness, tree.p)).status === "completing");
+		await eventually(async () => (await status(opened.harness, tree.p)).status === "completing");
 		open("d", "completed");
 		expect((await opened.harness.waitForTask(d, context)).state.outcome.status).toBe("completed");
 		expect((await opened.harness.waitForTask(tree.p, context)).state.outcome.status).toBe("completed");
@@ -210,7 +201,7 @@ describe("ownership", () => {
 			context,
 		);
 		open("p", "completed");
-		await waitUntil(async () => (await status(harness, tree.p)).status === "completing");
+		await eventually(async () => (await status(harness, tree.p)).status === "completing");
 		open("d", "completed");
 		expect((await harness.waitForTask(d, context)).state.outcome.status).toBe("completed");
 		expect((await harness.waitForTask(tree.p, context)).state.outcome.status).toBe("completed");
@@ -295,7 +286,7 @@ describe("ownership", () => {
 			context,
 		);
 		open("p", "completed");
-		await waitUntil(async () => (await status(harness, tree.p)).status === "completing");
+		await eventually(async () => (await status(harness, tree.p)).status === "completing");
 		expect(await settled(root.waitForIdle(context))).toBe(false);
 		await root.abort(context);
 		expect((await harness.waitForTask(d, context)).state.outcome.status).toBe("aborted");
@@ -329,11 +320,11 @@ describe("ownership", () => {
 			);
 			if (ending === "completes") {
 				open("p", "completed");
-				await waitUntil(async () => (await status(harness, tree.p)).status === "completing");
+				await eventually(async () => (await status(harness, tree.p)).status === "completing");
 			} else {
 				// P waits for D's abort before its own abort handler runs.
 				await harness.abortTask(tree.p, context);
-				await waitUntil(async () => (await harness.getTask(d, context))!.abortRequested);
+				await eventually(async () => (await harness.getTask(d, context))!.abortRequested);
 			}
 			// Z ends first, D last.
 			open("z", "completed");
@@ -368,7 +359,7 @@ describe("ownership", () => {
 		}, context);
 		for (let n = 0; n < count; n++) open(`s${n}`, "completed");
 		open("top", "completed");
-		await waitUntil(async () => (await status(harness, top)).status === "completing");
+		await eventually(async () => (await status(harness, top)).status === "completing");
 		await root.commit(async (tx) => {
 			// Reads before the first write. Ended last to first, so a holder checked after each sibling would scan the ones
 			// already finalized every time.

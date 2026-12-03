@@ -85,10 +85,23 @@ class RegistryImpl<Tool extends ToolRegistration> implements Registry<Tool> {
 		this.#publish(current.filter((installed) => installed.name !== extension.name));
 	}
 
-	/** Build and validate the next state, which throws on a task name collision, then publish it synchronously. */
+	/**
+	 * Build and validate the next state, which throws on a task name collision, then publish it synchronously. Every
+	 * listener runs even when one throws (each may wake another Harness); the publication stands and the failure is
+	 * thrown after the last listener: the error itself, or an `AggregateError` when several failed.
+	 */
 	#publish(extensions: readonly Extension<Tool>[]): void {
 		this.#current = new RegistryState(extensions);
-		for (const listener of [...this.#listeners]) listener();
+		const errors: unknown[] = [];
+		for (const listener of [...this.#listeners]) {
+			try {
+				listener();
+			} catch (error) {
+				errors.push(error);
+			}
+		}
+		if (errors.length === 1) throw errors[0];
+		if (errors.length > 1) throw new AggregateError(errors, "Registry listeners failed");
 	}
 }
 

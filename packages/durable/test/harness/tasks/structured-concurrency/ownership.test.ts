@@ -3,7 +3,7 @@
 import type { ConversationId, TaskId, TaskOptions } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { context } from "../../../support/session-support.ts";
-import { settled } from "../../../support/task-support.ts";
+import { eventually, settled } from "../../../support/task-support.ts";
 import {
 	end,
 	gate,
@@ -19,7 +19,6 @@ import {
 	spawn,
 	start,
 	state,
-	until,
 	waitOn,
 } from "./structured-concurrency-test-support.ts";
 
@@ -35,7 +34,7 @@ describe("task ownership", () => {
 				}, ctx),
 		});
 		const parent = await start(root, "parent");
-		await until(() => child !== undefined);
+		await eventually(() => child !== undefined);
 		const record = (await harness.getTask(child!, context))!;
 		expect(record).toMatchObject({ owner: parent, conversationId: root.id, background: false });
 		expect((await harness.getTask(parent, context))!.owner).toBeUndefined();
@@ -74,7 +73,7 @@ describe("task ownership", () => {
 			},
 		});
 		const parent = await start(root, "parent");
-		await until(async () => (await state(harness, parent)).status === "completing");
+		await eventually(async () => (await state(harness, parent)).status === "completing");
 		const createChild = () => root.commit((tx) => spawn(tx, parent, "late"), context);
 		const createConversation = () =>
 			root.commit((tx) => tx.createConversation({ ownership: { kind: "task", taskId: parent } }), context);
@@ -92,7 +91,7 @@ describe("task ownership", () => {
 			},
 		});
 		const slow = await start(root, "slow");
-		await until(() => log.includes("run:slow"));
+		await eventually(() => log.includes("run:slow"));
 		await harness.abortTask(slow, context);
 		await expect(root.commit((tx) => spawn(tx, slow, "late"), context)).rejects.toThrow("is abort-marked");
 		open("abort.slow");
@@ -132,7 +131,7 @@ describe("task ownership", () => {
 				}, ctx),
 		});
 		const host = await start(root, "host");
-		await until(async () => (await state(harness, host)).status === "completing");
+		await eventually(async () => (await state(harness, host)).status === "completing");
 		expect(await settled(harness.waitForTask(host, context))).toBe(false);
 		open("inner");
 		expect(await outcomeOf(harness, host)).toBe("completed");

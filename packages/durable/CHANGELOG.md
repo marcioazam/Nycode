@@ -9,6 +9,7 @@
 ### Fixed
 
 - A task whose checkpoint names a phase its definition does not have faults with `Task <kind> has no phase "<phase>"` instead of a `TypeError` (or running an inherited `Object.prototype` method)
+- A registry listener that throws no longer keeps the other listeners (other Harnesses' schedulers) from being woken; the install or uninstall is published and the failure is thrown after every listener ran
 
 ## [2.0.3] - 2026-11-26
 
