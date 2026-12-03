@@ -538,7 +538,13 @@ Fechamento:
   (hoje 32).
 - [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
   104; os outros pacotes estão em 0).
-- [ ] `any` 1412, `@ts-*` 161, TODO 31 a zerar ou justificar; ligar `noExplicitAny` e `useNodejsImportProtocol`.
+- [ ] `any` explícito (medido em 2026-12-03 pelo Biome, `lint/suspicious/noExplicitAny`, que lê a árvore e não conta
+  comentários): 1.629, dos quais `coding-agent` 1.539 (1.323 em teste, quase todos `as any` para espiar métodos
+  privados; 200 em `src` e 16 em `examples`), `ai` 60 (26 em `src`), `agent` 28 (23 em `src`), `schema` 1 (o mapeamento
+  `Any: any` do TypeBox, justificado), `durable` 1, `chord` 0. `@ts-*`: 161, todos `@ts-expect-error` com o motivo na
+  linha e todos em teste (testes de tipo negativos); nenhum `@ts-ignore` ou `@ts-nocheck` (critério do goal atendido
+  pela evidência do `rg`; confirmar no fim). TODO: 31 (13 reais) a dar dono, issue e prazo. Ligar `noExplicitAny` e
+  `useNodejsImportProtocol` no fechamento.
 - [ ] Gate final: `npm ci --ignore-scripts`, `npm run check`, `./test.sh`, `apps/p2` check e testes, `apps/p3` testes,
   `scripts/ci/run-static.sh`; Stryker 10.1.1 nos módulos críticos; `doces-ou-travessuras` no diff.
 - [ ] Vermelho e verde de cada correção feita sob a regra "só código" (teste escrito antes, nada rodado): bench
