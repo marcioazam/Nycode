@@ -195,7 +195,10 @@ const lazyEntryPoints = {
 // Every OAuth flow loaded through importOAuthModule() must have a lazy entry,
 // otherwise the flow fails at runtime with a missing module error.
 const oauthLoadSource = readFileSync(join(repoRoot, "packages", "ai", "src", "auth", "oauth", "load.ts"), "utf8");
-for (const match of oauthLoadSource.matchAll(/importOAuthModule\("\.\/([^"]+)\.ts"\)/g)) {
+const oauthImports = [...oauthLoadSource.matchAll(/importOAuthModule\("\.\/([^"]+)\.ts"\)/g)];
+// Zero matches means load.ts changed shape and this check would pass without checking anything.
+if (oauthImports.length === 0) throw new Error("No importOAuthModule(\"./x.ts\") call found in load.ts: update this check");
+for (const match of oauthImports) {
 	if (!(match[1] in lazyEntryPoints)) {
 		throw new Error(`OAuth flow "${match[1]}" is lazily imported but has no lazy bundle entry`);
 	}
