@@ -2,16 +2,11 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { MarkdownTheme } from "@nycode/tui";
 import { Spacer } from "@nycode/tui";
-import { spawn } from "child_process";
 import { getAgentDir, VERSION } from "../../../config.ts";
 import { DefaultPackageManager } from "../../../core/resources/package-manager.ts";
 import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
@@ -29,8 +24,15 @@ import { stripBom } from "../../../text/bom.ts";
 import { formatKeyText } from "../components/widgets/keybinding-hints.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { getMarkdownTheme, theme } from "../theme/theme.ts";
-import type { ExtensionChangelogUpdate } from "./helpers.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../theme/theme.ts";
+import { sanitizeDisplayLine } from "./display-text/sanitize-display-text.ts";
+
+export interface ExtensionChangelogUpdate {
+	name: string;
+	version: string;
+	markdown: string;
+}
 
 /** Startup information: package updates, tmux keys, changelogs, display paths and resource diagnostics. */
 export const startupInfoMethods = {
@@ -185,7 +187,10 @@ export const startupInfoMethods = {
 		return updates;
 	},
 
-	readPackageJson(this: InteractiveMode, packageRoot: string): { name?: string; version?: string } | undefined {
+	readPackageJson(
+		this: InteractiveMode,
+		packageRoot: string,
+	): { name?: string | undefined; version?: string | undefined } | undefined {
 		try {
 			const pkg = JSON.parse(stripBom(fs.readFileSync(path.join(packageRoot, "package.json"), "utf-8"))) as {
 				name?: unknown;
@@ -212,7 +217,8 @@ export const startupInfoMethods = {
 	// =========================================================================
 
 	formatDisplayPath(this: InteractiveMode, p: string): string {
-		return shortenHomePath(p);
+		// File names come from the project and its packages: they may hold terminal escape sequences.
+		return sanitizeDisplayLine(shortenHomePath(p));
 	},
 
 	formatExtensionDisplayPath(this: InteractiveMode, path: string): string {
@@ -286,7 +292,7 @@ export const startupInfoMethods = {
 			if (
 				relativePath &&
 				relativePath !== "." &&
-				!relativePath.startsWith("..") &&
+				relativePath !== ".." &&
 				!relativePath.startsWith(`..${path.sep}`) &&
 				!path.isAbsolute(relativePath)
 			) {
@@ -295,14 +301,14 @@ export const startupInfoMethods = {
 		}
 
 		const source = sourceInfo?.source ?? "";
-		const npmMatch = normalizedFullPath.match(/node_modules\/(@?[^/]+(?:\/[^/]+)?)\/(.*)/);
-		if (npmMatch && source.startsWith("npm:")) {
-			return npmMatch[2];
+		const npmPath = normalizedFullPath.match(/node_modules\/(@?[^/]+(?:\/[^/]+)?)\/(.*)/)?.[2];
+		if (npmPath !== undefined && source.startsWith("npm:")) {
+			return npmPath;
 		}
 
-		const gitMatch = normalizedFullPath.match(/git\/[^/]+\/[^/]+\/(.*)/);
-		if (gitMatch && source.startsWith("git:")) {
-			return gitMatch[1];
+		const gitPath = normalizedFullPath.match(/git\/[^/]+\/[^/]+\/(.*)/)?.[1];
+		if (gitPath !== undefined && source.startsWith("git:")) {
+			return gitPath;
 		}
 
 		return this.formatDisplayPath(fullPath);
@@ -312,10 +318,7 @@ export const startupInfoMethods = {
 		const shortPath = this.getShortPath(resourcePath, sourceInfo);
 		const normalizedPath = shortPath.replace(/\\/g, "/");
 		const segments = normalizedPath.split("/").filter((segment) => segment.length > 0 && segment !== "~");
-		if (segments.length > 0) {
-			return segments[segments.length - 1]!;
-		}
-		return shortPath;
+		return segments.at(-1) ?? shortPath;
 	},
 
 	getCompactPackageSourceLabel(this: InteractiveMode, sourceInfo?: SourceInfo): string {
@@ -426,7 +429,7 @@ export const startupInfoMethods = {
 		sourceInfo?: SourceInfo,
 	): {
 		label: string;
-		scopeLabel?: string;
+		scopeLabel?: string | undefined;
 		color: "accent" | "muted";
 	} {
 		const source = sourceInfo?.source ?? "local";
@@ -526,15 +529,15 @@ export const startupInfoMethods = {
 
 			const sortedPaths = [...group.paths].sort((a, b) => a.path.localeCompare(b.path));
 			for (const item of sortedPaths) {
-				lines.push(theme.fg("dim", `    ${options.formatPath(item)}`));
+				lines.push(theme.fg("dim", `    ${sanitizeDisplayLine(options.formatPath(item))}`));
 			}
 
 			const sortedPackages = Array.from(group.packages.entries()).sort(([a], [b]) => a.localeCompare(b));
 			for (const [source, items] of sortedPackages) {
-				lines.push(`    ${theme.fg("mdLink", source)}`);
+				lines.push(`    ${theme.fg("mdLink", sanitizeDisplayLine(source))}`);
 				const sortedPackagePaths = [...items].sort((a, b) => a.path.localeCompare(b.path));
 				for (const item of sortedPackagePaths) {
-					lines.push(theme.fg("dim", `      ${options.formatPackagePath(item, source)}`));
+					lines.push(theme.fg("dim", `      ${sanitizeDisplayLine(options.formatPackagePath(item, source))}`));
 				}
 			}
 		}
@@ -565,7 +568,7 @@ export const startupInfoMethods = {
 			const shortPath = this.getShortPath(p, sourceInfo);
 			const { label, scopeLabel } = this.getDisplaySourceInfo(sourceInfo);
 			const labelText = scopeLabel ? `${label} (${scopeLabel})` : label;
-			return `${labelText} ${shortPath}`;
+			return sanitizeDisplayLine(`${labelText} ${shortPath}`);
 		}
 		return this.formatDisplayPath(p);
 	},
@@ -595,7 +598,7 @@ export const startupInfoMethods = {
 		for (const [name, collisionList] of collisions) {
 			const first = collisionList[0]?.collision;
 			if (!first) continue;
-			lines.push(theme.fg("warning", `  "${name}" collision:`));
+			lines.push(theme.fg("warning", `  "${sanitizeDisplayLine(name)}" collision:`));
 			lines.push(
 				theme.fg(
 					"dim",
@@ -618,9 +621,9 @@ export const startupInfoMethods = {
 			if (d.path) {
 				const formattedPath = this.formatPathWithSource(d.path, this.findSourceInfoForPath(d.path, sourceInfos));
 				lines.push(theme.fg(d.type === "error" ? "error" : "warning", `  ${formattedPath}`));
-				lines.push(theme.fg(d.type === "error" ? "error" : "warning", `    ${d.message}`));
+				lines.push(theme.fg(d.type === "error" ? "error" : "warning", `    ${sanitizeDisplayLine(d.message)}`));
 			} else {
-				lines.push(theme.fg(d.type === "error" ? "error" : "warning", `  ${d.message}`));
+				lines.push(theme.fg(d.type === "error" ? "error" : "warning", `  ${sanitizeDisplayLine(d.message)}`));
 			}
 		}
 

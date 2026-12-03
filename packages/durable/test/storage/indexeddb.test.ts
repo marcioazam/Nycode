@@ -1,104 +1,30 @@
 /// <reference lib="dom" />
 
-import type { Context } from "@nycode/chord/context";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { registerStorageConformance } from "@nycode/durable/testing";
 import { IDBKeyRange as FakeIDBKeyRange, IDBObjectStore as FakeIDBObjectStore, IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
-import { idFromNumber } from "../../src/ids.ts";
 import { IndexedDbStorage } from "../../src/storage/indexeddb.ts";
 import { commitWrites } from "../../src/testing/storage/commit-writes.ts";
 import type {
-	CommitResult,
 	ConversationId,
 	DocumentCreate,
 	DocumentId,
 	EntryId,
-	Id,
 	Seq,
 	Storage,
 	StorageWrite,
 	SubmissionId,
 	TaskId,
-	TaskRecord,
 } from "../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../src/types.ts";
+import { ReopeningStorage } from "./reopening-storage.ts";
+import { createRoot, pendingTask } from "./storage-fixtures.ts";
 
 Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: FakeIDBKeyRange });
 
 const context = BACKGROUND_CONTEXT;
-type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;
-
-class ReopeningStorage implements Storage {
-	private current: IndexedDbStorage;
-	private readonly name: string;
-	private readonly indexedDB: IDBFactory;
-	private closed = false;
-
-	constructor(current: IndexedDbStorage, name: string, indexedDB: IDBFactory) {
-		this.current = current;
-		this.name = name;
-		this.indexedDB = indexedDB;
-	}
-
-	async commit(
-		batches: readonly (readonly StorageWrite[])[],
-		receive: (index: number, seq: Seq) => void,
-		commitContext: Context,
-	): Promise<CommitResult> {
-		if (this.closed) return this.current.commit(batches, receive, commitContext);
-		try {
-			return await this.current.commit(batches, receive, commitContext);
-		} finally {
-			await this.current.close(context);
-			this.current = await IndexedDbStorage.open(this.name, { indexedDB: this.indexedDB });
-		}
-	}
-
-	mintId<I extends Id<string>>(): Promise<I> {
-		return this.current.mintId<I>();
-	}
-	conversation: Storage["conversation"] = (id, readContext) => this.current.conversation(id, readContext);
-	scanConversations: Storage["scanConversations"] = (query, limit, cursor, readContext) =>
-		this.current.scanConversations(query, limit, cursor, readContext);
-	entry(id: EntryId, readContext: Context): ReturnType<Storage["entry"]>;
-	entry(conversationId: ConversationId, id: EntryId, readContext: Context): ReturnType<Storage["entry"]>;
-	entry(idOrConversationId: EntryId | ConversationId, idOrContext: EntryId | Context, readContext?: Context) {
-		if (readContext === undefined) {
-			return this.current.entry(idFromNumber<EntryId>(idOrConversationId), idOrContext as Context);
-		}
-		if (typeof idOrContext !== "number") throw new TypeError("Storage.entry() requires an entry ID");
-		return this.current.entry(
-			idFromNumber<ConversationId>(idOrConversationId),
-			idFromNumber<EntryId>(idOrContext),
-			readContext,
-		);
-	}
-	findLatestHeadMarker: Storage["findLatestHeadMarker"] = (conversationId, at, readContext) =>
-		this.current.findLatestHeadMarker(conversationId, at, readContext);
-	scanEntries: Storage["scanEntries"] = (query, limit, cursor, readContext) =>
-		this.current.scanEntries(query, limit, cursor, readContext);
-	task: Storage["task"] = (id, readContext) => this.current.task(id, readContext);
-	scanTasks: Storage["scanTasks"] = (query, limit, cursor, readContext) =>
-		this.current.scanTasks(query, limit, cursor, readContext);
-	submission: Storage["submission"] = (id, readContext) => this.current.submission(id, readContext);
-	scanSubmissions: Storage["scanSubmissions"] = (query, limit, cursor, readContext) =>
-		this.current.scanSubmissions(query, limit, cursor, readContext);
-	submissionByRequest: Storage["submissionByRequest"] = (conversationId, requestId, readContext) =>
-		this.current.submissionByRequest(conversationId, requestId, readContext);
-	findDocument: Storage["findDocument"] = (address, at, readContext) =>
-		this.current.findDocument(address, at, readContext);
-	document: Storage["document"] = (id, at, readContext) => this.current.document(id, at, readContext);
-	scanDocuments: Storage["scanDocuments"] = (query, limit, cursor, readContext) =>
-		this.current.scanDocuments(query, limit, cursor, readContext);
-
-	async close(closeContext: Context): Promise<void> {
-		if (this.closed) return;
-		this.closed = true;
-		await this.current.close(closeContext);
-	}
-}
 
 async function withStorage(use: (storage: Storage) => Promise<void>): Promise<void> {
 	const indexedDB = new IDBFactory();
@@ -117,30 +43,14 @@ registerStorageConformance({ describe, expect, it }, "IndexedDbStorage across re
 	const name = "reopening-conformance";
 	const created = await IndexedDbStorage.open(name, { indexedDB });
 	await created.close(context);
-	const storage = new ReopeningStorage(await IndexedDbStorage.open(name, { indexedDB }), name, indexedDB);
+	const reopen = () => IndexedDbStorage.open(name, { indexedDB });
+	const storage = new ReopeningStorage(await reopen(), reopen);
 	try {
 		await use(storage);
 	} finally {
 		await storage.close(context);
 	}
 });
-
-function pendingTask(id: TaskId<JsonValue>, conversationId = ROOT_CONVERSATION_ID): StoredTask {
-	return {
-		id,
-		conversationId,
-		kind: "test.task",
-		version: 1,
-		input: null,
-		state: { status: "pending", checkpoint: { phase: "ready" } },
-		background: false,
-		abortRequested: false,
-	};
-}
-
-async function createRoot(storage: Storage): Promise<void> {
-	await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
-}
 
 it("persists minted IDs across reopen", async () => {
 	const indexedDB = new IDBFactory();
@@ -308,7 +218,7 @@ describe("commit", () => {
 	});
 
 	/** Opens a storage with its root conversation, runs `test` on it, closes it. */
-	async function withStorage(name: string, test: (storage: IndexedDbStorage) => Promise<void>): Promise<void> {
+	async function withRootedStorage(name: string, test: (storage: IndexedDbStorage) => Promise<void>): Promise<void> {
 		const storage = await IndexedDbStorage.open(name, { indexedDB: new IDBFactory() });
 		try {
 			await createRoot(storage);
@@ -319,7 +229,7 @@ describe("commit", () => {
 	}
 
 	it("stores the batches before a refused one, and the storage goes on", () =>
-		withStorage("batch-prefix", async (storage) => {
+		withRootedStorage("batch-prefix", async (storage) => {
 			const first = await storage.mintId<EntryId>();
 			const after = await storage.mintId<EntryId>();
 			const receipts: [number, Seq][] = [];
@@ -341,7 +251,7 @@ describe("commit", () => {
 		}));
 
 	it("resolves a copy against the state an earlier batch of the call left", () =>
-		withStorage("batch-copy", async (storage) => {
+		withRootedStorage("batch-copy", async (storage) => {
 			const sourceId = await storage.mintId<DocumentId>();
 			const childId = await storage.mintId<ConversationId>();
 			const copyId = await storage.mintId<DocumentId>();
@@ -378,7 +288,7 @@ describe("commit", () => {
 		}));
 
 	it("refuses a batch whose copy fails before it writes anything, keeping the batches before it", () =>
-		withStorage("batch-copy-refused", async (storage) => {
+		withRootedStorage("batch-copy-refused", async (storage) => {
 			const sourceId = await storage.mintId<DocumentId>();
 			await commitWrites(
 				storage,
@@ -418,7 +328,7 @@ describe("commit", () => {
 		}));
 
 	it("rejects with nothing stored when IndexedDB fails during a batch's checks", () =>
-		withStorage("batch-check-failure", async (storage) => {
+		withRootedStorage("batch-check-failure", async (storage) => {
 			const first = await storage.mintId<EntryId>();
 			const second = await storage.mintId<EntryId>();
 			const get = FakeIDBObjectStore.prototype.get;
@@ -445,7 +355,7 @@ describe("commit", () => {
 		}));
 
 	it("rejects with nothing stored when IndexedDB fails during a batch's writes", () =>
-		withStorage("batch-write-failure", async (storage) => {
+		withRootedStorage("batch-write-failure", async (storage) => {
 			const first = await storage.mintId<EntryId>();
 			const second = await storage.mintId<EntryId>();
 			// A function cannot be stored: the put throws IndexedDB's `DataCloneError`.

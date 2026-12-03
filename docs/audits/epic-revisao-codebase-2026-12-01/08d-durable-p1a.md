@@ -10,10 +10,10 @@ Lane P1a (prefixo U08-P1A). Regra do dono: nada foi executado (sem testes, tsc, 
 | `src/harness/scheduling/task-graph.ts` | 325 | sim | U08-P1A-002 |
 | `test/harness/scheduling/cancellation-barrier.test.ts` | 243 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
 | `test/harness/scheduling/group-commit.test.ts` | 796 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
-| `test/harness/scheduling/idle-scopes.test.ts` | 641 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
+| `test/harness/scheduling/idle-scopes.test.ts` | 641 | sim (linha a linha, 3ª execução) | U08-P1A-013 (falsificada) |
 | `test/harness/scheduling/scheduler-indexes.test.ts` | 262 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
-| `test/harness/scheduling/scheduler-retention.test.ts` | 566 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
-| `test/harness/scheduling/task-graph.test.ts` | 392 | sim (imports, grep de caminhos e nomes privados; sem mudança) | nenhum |
+| `test/harness/scheduling/scheduler-retention.test.ts` | 568 | sim (linha a linha, 3ª execução) | U08-P1A-011, 012 |
+| `test/harness/scheduling/task-graph.test.ts` | 397 | sim (linha a linha, 3ª execução) | U08-P1A-010, 014 (falsificada) |
 
 ## Diário
 
@@ -55,7 +55,12 @@ Todos de severidade baixa. Não encontrei defeito de execução (cancelamento, r
 | U08-P1A-006 | média (robustez) | `runInvocation` chamava `phases[checkpoint.phase]!(...)`. O checkpoint é dado da tarefa, gravado como JSON: uma fase sem handler (definição que removeu a fase sem subir a versão) dava `TypeError: ... is not a function`, sem tarefa nem fase; um nome herdado de `Object.prototype` (`toString`) chamava a função errada e a tarefa falhava por "returned without durable progress". Confirmado por traço do código. | Corrigido em `invocation/run.ts`: `Object.hasOwn` e erro `Task <kind> has no phase "<fase>"` dentro do `try`, que vira falha da tarefa com a mensagem nomeada. Teste novo `unknown-phase.test.ts`. |
 | U08-P1A-007 | falsificada | `reservePass` deixa um `registry.snapshot()` que lança derrubar a Session (`failSession`), enquanto `runsNow` e `blockedReasonOf` só reportam. É intencional e dito no código: `drain.ts:15` ("as in `reconcilePass()`: the reservation commit runs no extension code") e `reconcile.ts:43-45` ("a throw is a storage failure, a host callback, or a bug … fails the Session"). Também é coerente: `applyProgress` (dentro de `decideStep`) falha a Session do mesmo modo, e `abortTask` deixa a rejeição com o chamador. Só `runsNow` e `blockedReasonOf` (diagnóstico e getters) reportam como `host_error`, porque não escrevem. | Sem defeito, sem teste, sem ação. |
 | U08-P1A-008 | alta (ligação) | Defeito da reescrita mecânica: `runtime/task-runtime.ts` importa `endedByCrashesStates` de `model/task-records.ts`, que o declarava sem `export` (a limpeza de exports sem uso tirou o `export`, mas o uso existia). Falharia no `tsc` e na carga do módulo. Achado por `/tmp/p1a/check_imports.py`, que confere cada import nomeado em `scheduling/` contra os exports. | Corrigido: `export const endedByCrashesStates`. Nenhum outro import quebrado (0 de 0). |
-| U08-P1A-009 | baixa (confirmada por traço, não corrigida) | Um checkpoint que não é objeto (por exemplo `null`) gravado por uma fase passa em `commitTaskState` sem validação; `runPhase` lê `checkpoint.phase` fora do `try` e lança, e a tarefa é reservada de novo em laço. Corrigir exige validar o checkpoint na gravação, o que muda o contrato de `runtime.commit`. | Aberta, decisão do dono. |
+| U08-P1A-009 | média (robustez) | Um checkpoint que não é objeto (`null`, array, número) gravado por `runtime.commit` ou `sleepUntil` passava em `commitTaskState` sem validação; `runPhase` lê `checkpoint.phase` fora do `try` e lançava, e a tarefa era reservada de novo em laço. Defeito, não decisão do dono: `runtime.commit` declara um objeto JSON, então recusar outro valor na fronteira não muda o contrato. | Corrigido: `validateCheckpoint` em `invocation/commit-state.ts`, chamado por `commitTaskState` para todo estado que não seja `terminal` (running, waiting, sleeping); lança `Task <id> committed a checkpoint that is not an object: <null\|an array\|a number>` dentro da transação, que rejeita o commit; a fase lança e a tarefa falha (`decideStep`, regra 4) com a mensagem nomeada. Testes novos em `unknown-phase.test.ts`. |
+| U08-P1A-010 | baixa (teste) | `task-graph.test.ts` (caso com SQLite): o diretório temporário só era removido na última linha do caso; um caso que falha antes deixava o diretório. | Corrigido: `afterEach` remove os diretórios registrados (como `scheduler-retention.test.ts`). |
+| U08-P1A-011 | baixa (teste) | `scheduler-retention.test.ts` (caso "drops what a rejected commit's chain load read"): esperava só `rejections.length > 0`; qualquer outra rejeição do commit passaria e o resto do caso (`dropQueue`, tamanhos) mediria outra coisa. | Corrigido: afirma a razão (`Task owner <id> is (terminal\|completing)`, de `#validateOwners`, `transaction.ts:1143`). Não executado: o regex é a leitura do código, não observação. |
+| U08-P1A-012 | baixa (estilo) | `scheduler-retention.test.ts`: `Waiter` definido depois do `describe` que o usa (funciona porque o uso é adiado, mas lê-se ao contrário das outras definições). | Corrigido: movido para junto de `Hold`, `Spawner` e `Rejected`. |
+| U08-P1A-013 | falsificada | `idle-scopes.test.ts`, `seeded()`: `state * 1103515245` passa de 2^53 e perde bits em ponto flutuante. É determinístico em qualquer plataforma (IEEE 754) e a qualidade do gerador só afeta a variedade do passeio; as afirmações finais (`contexts > 5`, `0 < idleContexts < contexts`, `fullChecks === 0`) o guardam. Trocar o gerador mudaria a sequência sem poder rodar o caso. | Sem ação. |
+| U08-P1A-014 | falsificada | `task-graph.test.ts`, "lists owned conversations in ID order whatever order one commit creates them in": parecia não forçar a ordem inversa. Traço: `forkConversation` e `createConversation` mintam o ID na ordem da chamada (fork primeiro, ID menor), mas o fork espera `prepareForkDocumentCopies`, então o `createConversation` empurra a escrita antes: a ordem das escritas é `[fresh, forked]` e a dos IDs `[forked, fresh]`. O caso exercita a inversão. | Sem ação. |
 
 Casts `as` e `!` que já existiam foram movidos como estavam (os que têm invariante óbvia: `s.live.get(id)!` sobre conjuntos espelhados, `progress!` no passo `progress`); não os reescrevi para não mudar comportamento sem compilador.
 
@@ -66,7 +71,7 @@ Casts `as` e `!` que já existiam foram movidos como estavam (os que têm invari
 | U08-P1A-001 a 005 | n/a: refatoração sem mudança de comportamento; os seis arquivos de teste existentes são a caracterização (cancelamento, group commit, ociosidade, índices, retenção, grafo). | Orquestrador roda no fim. |
 | U08-P1A-006 | `test/harness/scheduling/unknown-phase.test.ts`, casos `faults the task naming the phase missing` e `... toString`. Vermelho esperado sem a correção em `invocation/run.ts`: `expect(JSON.stringify(done.state.outcome)).toContain('Task <nome> has no phase "<fase>"')` falha, pois a mensagem é um `TypeError` (`missing`) ou "returned without durable progress" (`toString`). Não observado: a regra do dono proíbe rodar. | Orquestrador observa o vermelho com a correção revertida e o verde no fim. |
 | U08-P1A-007, 008 | n/a: 007 falsificada por leitura; 008 é erro de ligação que o `tsc` e qualquer teste de carga pegam (não há teste vermelho útil além do próprio gate). | Gate. |
-| U08-P1A-009 | não escrito: aberta, aguarda decisão do contrato. | n/a |
+| U08-P1A-009 | `unknown-phase.test.ts`, `describe("a checkpoint that is not an object")`: `it.each` `faults the task that commits null/an array/a number as its checkpoint` e `faults the task that sleeps on null instead of reserving it again in a loop`. Vermelho esperado sem a correção: `expect(JSON.stringify(done.state.outcome)).toContain("Task <id> committed a checkpoint that is not an object: <found>")` falha (a tarefa falha com `TypeError` para `null`, com `has no phase "undefined"` para array e número; no caso do sono, `waitForTask` não resolve e o caso estoura o tempo). Não observado (regra do dono). | Orquestrador observa o vermelho com a correção revertida e o verde. |
 
 ## Estrutura
 
@@ -94,7 +99,7 @@ Nada rodado (regra do dono). Os seis arquivos existentes foram lidos contra a á
 
 - `cancellation-barrier.test.ts`, `group-commit.test.ts`: lidos por inteiro; passam por `harness.ts` e pela API pública. Sem achados. `group-commit` faz `harness as unknown as SessionImpl` (cast do teste, não achado).
 - `scheduler-indexes.test.ts`: lido por inteiro; só API pública (`ownedTasks`, `waitForIdle`). Sem achados.
-- `idle-scopes.test.ts`, `scheduler-retention.test.ts`, `task-graph.test.ts`: lidos por estrutura (cabeçalho de cada caso, imports, acessos a símbolos e formas); usam `SCHEDULER_INDEX_SIZES` e `SCHEDULER_IDLE_STATE` de `harness.ts`, e `measureIndexSizes`/`measureIdleState` (`operations/inspection.ts`) devolvem as chaves lidas (`live settled edges below roots unloaded dropQueue pins`; `contexts idleContexts idleMismatches fullIdleChecks`). Sem achados. Não os reli linha a linha nesta execução: é limite declarado.
+- `idle-scopes.test.ts`, `scheduler-retention.test.ts`, `task-graph.test.ts`: lidos por estrutura (cabeçalho de cada caso, imports, acessos a símbolos e formas); usam `SCHEDULER_INDEX_SIZES` e `SCHEDULER_IDLE_STATE` de `harness.ts`, e `measureIndexSizes`/`measureIdleState` (`operations/inspection.ts`) devolvem as chaves lidas (`live settled edges below roots unloaded dropQueue pins`; `contexts idleContexts idleMismatches fullIdleChecks`). Sem achados. Relidos linha a linha na terceira execução (ver "Diário (terceira execução)" e U08-P1A-010 a 014).
 - Novo: `unknown-phase.test.ts` (U08-P1A-006). O diretório chega a 7 arquivos de código (limite 7).
 
 ## Achados herdados
@@ -130,9 +135,9 @@ Para o dono (`packages/durable/CHANGELOG.md` não é desta fase), em `### Fixed`
 ## O que não foi feito e por quê
 
 - Nada foi compilado nem executado (regra do dono): tipos, ligação e o teste novo só serão verificados no gate; o vermelho de U08-P1A-006 é esperado, não observado.
-- U08-P1A-009 (checkpoint que não é objeto) não foi corrigido: exige validar em `commitTaskState`, mudando o contrato.
+- Checkpoint devolvido por `definition.migrate` (`dispatch/resolution.ts:89`) e `initial()` (`session/transaction.ts:508`, fora da lane) não passam por `validateCheckpoint`: só a fronteira `runtime.commit`/`sleepUntil` foi fechada (o brief pede esse ponto). Um `migrate` que devolve `null` leva ao mesmo laço de reservas; ficou como Follow-up (validar em `resolveDefinition`, que já converte lançamento em `migration_failed`).
 - Casts em fronteiras de apagamento de tipo ficam (lista em "Tipagem estrita"); trocá-los exige mudar `ErasedRuntime`/`Session`, fora desta lane.
-- `idle-scopes`, `scheduler-retention` e `task-graph` lidos por estrutura, não linha a linha.
+- Nada rodado na terceira execução (regra do dono): U08-P1A-009 e 010 a 012 só serão observados no gate.
 - `runInvocation`/`runAbortInvocation`: o abort agora retorna cedo se o registro não está `running` (inalcançável hoje; aperto de tipo, não de comportamento).
 - Nenhuma separação de módulo foi necessária (maiores arquivos abaixo de 800 linhas).
 
@@ -166,3 +171,17 @@ checagem nova do orquestrador, `check-named-imports.py`: os 1124 arquivos `.ts` 
 outro import nomeado sem export. CHANGELOG do durable aplicado. U08-P1A-009 (checkpoint que não é objeto faz a tarefa
 girar entre reservas) é defeito, não decisão do dono: `runtime.commit` declara um objeto JSON, então recusar outro
 valor na fronteira não muda o contrato; vai para a próxima lane do durable que tocar `commitTaskState`.
+
+## Diário (terceira execução, 2026-12-03)
+
+- Estado recuperado do disco: a execução anterior (morta por limite de uso) já tinha escrito `validateCheckpoint` em `invocation/commit-state.ts` e os casos de U08-P1A-009 em `unknown-phase.test.ts`; lidos e conferidos nesta execução. Nesta execução: o auxiliar `commits` do teste foi simplificado para `commitsRunning` (sem `as never`).
+- Próximo: leitura linha a linha de `idle-scopes`, `scheduler-retention`, `task-graph`; depois fechar o relatório.
+- (2) Feito: U08-P1A-009 fechado (código `commit-state.ts`, testes em `unknown-phase.test.ts`, TDD acima). Leitura linha a linha dos três testes: U08-P1A-010 a 012 corrigidos, 013 e 014 falsificados. `biome check --write` limpo em `test/harness/scheduling`. Nada executado. Diretório de testes com 7 arquivos de código (limite 7); nenhum arquivo acima de 800 linhas (maior: `group-commit.test.ts`, 796).
+
+## Linhas de CHANGELOG (acréscimo da terceira execução)
+
+Em `### Fixed` de `## [Unreleased]` de `packages/durable/CHANGELOG.md`: "A task that commits a checkpoint that is not an object (`null`, an array, a number) now faults with `Task <id> committed a checkpoint that is not an object` instead of being reserved again in a loop."
+
+## Follow-ups
+
+- Validar também o checkpoint que `definition.migrate` devolve (`dispatch/resolution.ts`), no mesmo formato, reportando `migration_failed`; e o de `initial()` em `session/transaction.ts` (P-lane dona de `session/`).

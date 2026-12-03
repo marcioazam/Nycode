@@ -63,6 +63,24 @@ const Spawner = defineTask<{ name: string; into: number }, { phase: "hold" }, nu
 		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), ctx),
 });
 
+/** Waits on the tasks in its input, then completes. */
+const Waiter = defineTask<{ on: TaskId[] }, { phase: "wait" } | { phase: "done" }, null>({
+	name: "test.retention.waiter",
+	version: 1,
+	initial: () => ({ phase: "wait" }),
+	phases: {
+		wait: async (task, runtime, ctx) =>
+			runtime.commit(
+				() => ({ status: "waiting", checkpoint: { phase: "done" }, on: task.input.on, policy: "allSettled" }),
+				ctx,
+			),
+		done: async (_task, runtime, ctx) =>
+			runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: null } }), ctx),
+	},
+	abort: async (_task, runtime, ctx) =>
+		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), ctx),
+});
+
 /** Rejected commits it caught. */
 const rejections: unknown[] = [];
 
@@ -383,6 +401,8 @@ describe("scheduler retention", () => {
 		const baseline = sizes(harness);
 		gate("rejected").resolve();
 		await eventually(() => rejections.length > 0);
+		// The Transaction refuses the child of a task that is ending (`#validateOwners`), nothing else.
+		expect(String(rejections[0])).toMatch(/Task owner \S+ is (terminal|completing)/);
 		// The rejected commit published nothing; the sweep job still cleans up what its chain load read.
 		await eventually(() => sizes(harness).dropQueue === 0);
 		expect(sizes(harness)).toEqual(baseline);
@@ -545,22 +565,4 @@ describe("scheduler retention", () => {
 		expect(outcome).toMatchObject({ status: "completed" });
 		await opened.harness.close(context);
 	});
-});
-
-/** Waits on the tasks in its input, then completes. */
-const Waiter = defineTask<{ on: TaskId[] }, { phase: "wait" } | { phase: "done" }, null>({
-	name: "test.retention.waiter",
-	version: 1,
-	initial: () => ({ phase: "wait" }),
-	phases: {
-		wait: async (task, runtime, ctx) =>
-			runtime.commit(
-				() => ({ status: "waiting", checkpoint: { phase: "done" }, on: task.input.on, policy: "allSettled" }),
-				ctx,
-			),
-		done: async (_task, runtime, ctx) =>
-			runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: null } }), ctx),
-	},
-	abort: async (_task, runtime, ctx) =>
-		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), ctx),
 });

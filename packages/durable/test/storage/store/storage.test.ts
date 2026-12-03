@@ -23,7 +23,6 @@ import {
 	sqliteBackend,
 	str,
 } from "@nycode/chord";
-import type { Context } from "@nycode/chord/context";
 import { BACKGROUND_CONTEXT, withTelemetry } from "@nycode/chord/context";
 import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { registerStorageConformance } from "@nycode/durable/testing";
@@ -35,77 +34,13 @@ import { type CompactionResult, createRegistry, Harness, LiveDoc, type Tx } from
 import { SessionImpl } from "../../../src/session/session.ts";
 import { StoreStorage } from "../../../src/storage/store/index.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import type {
-	CommitResult,
-	ConversationId,
-	DocumentId,
-	EntryId,
-	Id,
-	Seq,
-	Storage,
-	StorageWrite,
-	TaskId,
-} from "../../../src/types.ts";
+import type { ConversationId, DocumentId, EntryId, Seq, Storage, TaskId } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
+import { eventually } from "../../support/task-support.ts";
+import { ReopeningStorage } from "../reopening-storage.ts";
 import { openStoreStorage } from "./store-storage-support.ts";
 
 const context = BACKGROUND_CONTEXT;
-/** A storage that closes and reopens its store file after every commit (Durable's reopen harness). */
-class ReopeningStorage implements Storage {
-	#current: Storage;
-	readonly #path: string;
-	#closed = false;
-
-	constructor(current: Storage, path: string) {
-		this.#current = current;
-		this.#path = path;
-	}
-
-	async commit(
-		batches: readonly (readonly StorageWrite[])[],
-		receive: (index: number, seq: Seq) => void,
-		commitContext: Context,
-	): Promise<CommitResult> {
-		if (this.#closed) return this.#current.commit(batches, receive, commitContext);
-		try {
-			return await this.#current.commit(batches, receive, commitContext);
-		} finally {
-			await this.#current.close(context);
-			this.#current = await openStoreStorage(this.#path);
-		}
-	}
-
-	mintId<I extends Id<string>>(): Promise<I> {
-		return this.#current.mintId<I>();
-	}
-	conversation: Storage["conversation"] = (id, c) => this.#current.conversation(id, c);
-	scanConversations: Storage["scanConversations"] = (q, l, cursor, c) =>
-		this.#current.scanConversations(q, l, cursor, c);
-	entry(id: EntryId, c: Context): ReturnType<Storage["entry"]>;
-	entry(conversationId: ConversationId, id: EntryId, c: Context): ReturnType<Storage["entry"]>;
-	entry(first: EntryId | ConversationId, second: EntryId | Context, third?: Context) {
-		if (third === undefined) return this.#current.entry(idFromNumber<EntryId>(first), second as Context);
-		return this.#current.entry(idFromNumber<ConversationId>(first), second as EntryId, third);
-	}
-	findLatestHeadMarker: Storage["findLatestHeadMarker"] = (id, at, c) => this.#current.findLatestHeadMarker(id, at, c);
-	scanEntries: Storage["scanEntries"] = (q, l, cursor, c) => this.#current.scanEntries(q, l, cursor, c);
-	task: Storage["task"] = (id, c) => this.#current.task(id, c);
-	scanTasks: Storage["scanTasks"] = (q, l, cursor, c) => this.#current.scanTasks(q, l, cursor, c);
-	submission: Storage["submission"] = (id, c) => this.#current.submission(id, c);
-	scanSubmissions: Storage["scanSubmissions"] = (q, l, cursor, c) => this.#current.scanSubmissions(q, l, cursor, c);
-	submissionByRequest: Storage["submissionByRequest"] = (id, request, c) =>
-		this.#current.submissionByRequest(id, request, c);
-	findDocument: Storage["findDocument"] = (address, at, c) => this.#current.findDocument(address, at, c);
-	document: Storage["document"] = (id, at, c) => this.#current.document(id, at, c);
-	scanDocuments: Storage["scanDocuments"] = (q, l, cursor, c) => this.#current.scanDocuments(q, l, cursor, c);
-
-	async close(closeContext: Context): Promise<void> {
-		if (this.#closed) return;
-		this.#closed = true;
-		await this.#current.close(closeContext);
-	}
-}
-
 registerStorageConformance({ describe, expect, it }, "StoreStorage", async (use) => {
 	const storage = await openStoreStorage(":memory:");
 	try {
@@ -118,7 +53,7 @@ registerStorageConformance({ describe, expect, it }, "StoreStorage", async (use)
 registerStorageConformance({ describe, expect, it }, "StoreStorage across reopen", async (use) => {
 	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-store-conformance-"));
 	const path = join(directory, "store.sqlite");
-	const storage = new ReopeningStorage(await openStoreStorage(path), path);
+	const storage = new ReopeningStorage(await openStoreStorage(path), () => openStoreStorage(path));
 	try {
 		await use(storage);
 	} finally {
@@ -333,43 +268,51 @@ describe("head markers (the entry_heads table)", () => {
 	it("a head entry is found after reopen, in an imported archive and in a replayed outbox", async () => {
 		const directory = await mkdtemp(join(tmpdir(), "nycode-durable-store-heads-"));
 		const path = join(directory, "store.sqlite");
-		const open = async () =>
-			(await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context, { outbox: true })) as ChordStore;
-		let store = await open();
-		let storage = await StoreStorage.open(store, "harness", context);
-		await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
-		const entry = async (head?: EntryId): Promise<EntryId> => {
-			const id = await storage.mintId<EntryId>();
-			const value = { id, conversationId: ROOT_CONVERSATION_ID, kind: "k", data: {}, ...(head ? { head } : {}) };
-			await commitWrites(storage, [{ type: "entry", value }], context);
-			return id;
-		};
-		const first = await entry();
-		const marker = await entry(first);
-		await entry();
-		/** The newest head marker, and the one at or before the first entry (none). */
-		const heads = async (of: Storage) => [
-			(await of.findLatestHeadMarker(ROOT_CONVERSATION_ID, undefined, context))?.id,
-			(await of.findLatestHeadMarker(ROOT_CONVERSATION_ID, first, context))?.id,
-		];
-		expect(await heads(storage)).toEqual([marker, undefined]);
-		await storage.close(context);
-		await store.close(context);
-		store = await open();
-		storage = await StoreStorage.open(store, "harness", context);
-		expect(await heads(storage)).toEqual([marker, undefined]);
-		const parts = [];
-		for await (const part of store.export(context)) parts.push(part);
-		expect(parts.filter((part) => part.kind === "put" && part.table === "harness:entry_heads")).toEqual([
-			expect.objectContaining({ row: { id: marker, conversation_id: ROOT_CONVERSATION_ID } }),
-		]);
-		const copy = await importStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), parts, context);
-		expect(await heads(await StoreStorage.open(copy, "harness", context))).toEqual([marker, undefined]);
-		const replica = (await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), context)) as ChordStore;
-		await applyBatch(replica, await store.outbox!.read(0, 1_000, context), context);
-		expect(await heads(await StoreStorage.open(replica, "harness", context))).toEqual([marker, undefined]);
-		for (const each of [copy, replica, store]) await each.close(context);
-		await rm(directory, { recursive: true, force: true });
+		try {
+			const open = async () =>
+				(await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context, {
+					outbox: true,
+				})) as ChordStore;
+			let store = await open();
+			let storage = await StoreStorage.open(store, "harness", context);
+			await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
+			const entry = async (head?: EntryId): Promise<EntryId> => {
+				const id = await storage.mintId<EntryId>();
+				const value = { id, conversationId: ROOT_CONVERSATION_ID, kind: "k", data: {}, ...(head ? { head } : {}) };
+				await commitWrites(storage, [{ type: "entry", value }], context);
+				return id;
+			};
+			const first = await entry();
+			const marker = await entry(first);
+			await entry();
+			/** The newest head marker, and the one at or before the first entry (none). */
+			const heads = async (of: Storage) => [
+				(await of.findLatestHeadMarker(ROOT_CONVERSATION_ID, undefined, context))?.id,
+				(await of.findLatestHeadMarker(ROOT_CONVERSATION_ID, first, context))?.id,
+			];
+			expect(await heads(storage)).toEqual([marker, undefined]);
+			await storage.close(context);
+			await store.close(context);
+			store = await open();
+			storage = await StoreStorage.open(store, "harness", context);
+			expect(await heads(storage)).toEqual([marker, undefined]);
+			const parts = [];
+			for await (const part of store.export(context)) parts.push(part);
+			expect(parts.filter((part) => part.kind === "put" && part.table === "harness:entry_heads")).toEqual([
+				expect.objectContaining({ row: { id: marker, conversation_id: ROOT_CONVERSATION_ID } }),
+			]);
+			const copy = await importStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), parts, context);
+			expect(await heads(await StoreStorage.open(copy, "harness", context))).toEqual([marker, undefined]);
+			const replica = (await openStore(
+				sqliteBackend(await openNodeSqliteDatabase(":memory:")),
+				context,
+			)) as ChordStore;
+			await applyBatch(replica, await store.outbox!.read(0, 1_000, context), context);
+			expect(await heads(await StoreStorage.open(replica, "harness", context))).toEqual([marker, undefined]);
+			for (const each of [copy, replica, store]) await each.close(context);
+		} finally {
+			await rm(directory, { recursive: true, force: true });
+		}
 	});
 });
 
@@ -499,6 +442,8 @@ describe("Durable's views as Chord sources on the store (slice 6b §3)", () => {
 		watch.start(async (call) => void calls.push(call.kind === "value" ? call.value : call.kind));
 		const before = computes;
 		await chat.note({ kind: "test.note" }, context);
+		// The frame arrives asynchronously; the 10 ms after it is the window for a second, unwanted one.
+		await eventually(() => calls.length > 0);
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(chat.entries.value).toBeGreaterThan(0);
 		expect(calls).toEqual([chat.entries.value]);
@@ -557,6 +502,8 @@ describe("Durable's views as Chord sources on the store (slice 6b §3)", () => {
 		const watch = await live.n.watch(context);
 		watch.start(async (call) => void seen.push(call.kind === "value" ? call.value : call.kind));
 		await live.bump(context);
+		// The frames arrive asynchronously; the 20 ms after the last is the window for an out-of-order one.
+		await eventually(() => seen.at(-1) === 2);
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(live.n.value).toBe(2);
 		expect(seen.at(-1)).toBe(2);

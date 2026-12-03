@@ -88,4 +88,21 @@ describe("TrustSelectorComponent", () => {
 			],
 		});
 	});
+
+	// A cloned repository names its own directories: an OSC 52 sequence in one would write the clipboard.
+	it("drops terminal sequences from the directory, the saved path and the option labels", () => {
+		const cwd = "/repo\x1b]52;c;ZXZpbA==\x07/project";
+		const selector = new TrustSelectorComponent({
+			cwd,
+			savedDecision: { path: cwd, decision: true },
+			projectTrusted: false,
+			onSelect: () => {},
+			onCancel: () => {},
+		});
+
+		const output = selector.render(160).join("\n");
+
+		expect(output).not.toContain("\x1b]52");
+		expect(output).toContain("/project");
+	});
 });

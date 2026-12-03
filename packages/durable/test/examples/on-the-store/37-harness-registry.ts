@@ -50,7 +50,7 @@ function snapshotOf(
 		try {
 			registry.install(value);
 		} catch (error) {
-			report({ message: (error as Error).message, plugins: [plugin] });
+			report({ message: error instanceof Error ? error.message : String(error), plugins: [plugin] });
 		}
 	}
 	return registry.snapshot();

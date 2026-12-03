@@ -1,5 +1,4 @@
 import * as path from "node:path";
-import type { Container, EditorComponent, TUI } from "@nycode/tui";
 import { getAuthCredential } from "../../../cli/auth/auth-command.ts";
 import type { AgentSession } from "../../../core/agent-session/agent-session.ts";
 import {
@@ -20,27 +19,23 @@ import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
 import { ExtensionEditorComponent } from "../components/extension-dialogs/extension-editor.ts";
 import { ExtensionSelectorComponent } from "../components/extension-dialogs/extension-selector.ts";
 import { BorderedLoader } from "../components/widgets/bordered-loader.ts";
-import { theme } from "../theme/theme.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import { errorMessage, type OverlayContext, restoreEditor, showOverlay } from "./flow-ui.ts";
 import { createShareTrailingEntries } from "./session-share.ts";
 
-interface BugReportContext {
+interface BugReportContext extends OverlayContext {
 	session: AgentSession;
-	ui: TUI;
-	editorContainer: Container;
-	editor: EditorComponent;
 	keybindings: KeybindingsManager;
 	showStatus: (message: string) => void;
 	showError: (message: string) => void;
 }
 
 interface BugReportOptions {
-	hint?: string;
+	hint?: string | undefined;
 	includeSession: boolean;
 	includeSummary: boolean;
 	delivery: "upload" | "zip";
 }
-
-type Overlay = Container & { dispose?: () => void };
 
 const DISCLAIMER =
 	"This report goes to the Nycode developers (Earendil) and is not shared publicly. It includes your nycode version, operating system, the current model and provider configuration (without API keys), loaded extensions, settings, and provider error diagnostics from this session.";
@@ -66,7 +61,10 @@ export async function reportBug(context: BugReportContext, initialHint?: string)
 			`Writing summary with ${context.session.model?.name ?? "the current model"}...`,
 		);
 		try {
-			summary = await context.session.summarizeForBugReport({ hint: options.hint, signal: loader.signal });
+			summary = await context.session.summarizeForBugReport({
+				signal: loader.signal,
+				...(options.hint === undefined ? {} : { hint: options.hint }),
+			});
 		} catch (error: unknown) {
 			restoreEditor(context, loader);
 			if (loader.signal.aborted) context.showStatus("Bug report cancelled");
@@ -133,17 +131,7 @@ async function promptForOptions(
 	}
 	const description = hint.trim();
 	const gatewayUrl = getRadiusGatewayUrl();
-	let gatewayHost: string | undefined;
-	if (gatewayUrl) {
-		try {
-			const parsed = new URL(gatewayUrl);
-			if (parsed.host) {
-				gatewayHost = parsed.host;
-			}
-		} catch {
-			gatewayHost = undefined;
-		}
-	}
+	const gatewayHost = gatewayUrl && URL.canParse(gatewayUrl) ? new URL(gatewayUrl).host || undefined : undefined;
 	const exportNote = "Export writes a zip archive to the current directory";
 	const deliveryNote = gatewayHost
 		? `Upload sends the report to ${gatewayHost}. ${exportNote} instead.`
@@ -169,27 +157,29 @@ function buildBundle(session: AgentSession, options: BugReportOptions, summary: 
 	const extensions = session.resourceLoader.getExtensions();
 	return {
 		metadata: collectBugReportMetadata({
-			hint: options.hint,
 			sessionId: session.sessionId,
 			cwd: session.sessionManager.getCwd(),
 			includeSession: options.includeSession,
 			includeSummary: summary !== undefined,
 			messageCount: session.messages.length,
-			model: session.model,
 			modelRuntime: session.modelRuntime,
 			thinkingLevel: session.thinkingLevel,
 			extensions: extensions.extensions,
 			extensionErrors: extensions.errors,
 			globalSettings: session.settingsManager.getGlobalSettings(),
 			projectSettings: session.settingsManager.getProjectSettings(),
+			...(options.hint === undefined ? {} : { hint: options.hint }),
+			...(session.model === undefined ? {} : { model: session.model }),
 		}),
 		diagnostics: collectBugReportDiagnostics(session.sessionManager, readCrashLog()),
-		summary,
-		sessionJsonl: options.includeSession
-			? serializeSessionBranch(session.sessionManager, (parentId, timestamp) =>
-					createShareTrailingEntries(session, parentId, timestamp),
-				)
-			: undefined,
+		...(summary === undefined ? {} : { summary }),
+		...(options.includeSession
+			? {
+					sessionJsonl: serializeSessionBranch(session.sessionManager, (parentId, timestamp) =>
+						createShareTrailingEntries(session, parentId, timestamp),
+					),
+				}
+			: {}),
 	};
 }
 
@@ -202,7 +192,10 @@ async function upload(context: BugReportContext, bundle: BugReportBundle): Promi
 					await context.session.modelRuntime.getAuth(RADIUS_PROVIDER_ID, { minOAuthValidityMs: 5 * 60_000 }),
 				)
 			: undefined;
-		const result = await uploadBugReport(bundle, { token, signal: loader.signal });
+		const result = await uploadBugReport(bundle, {
+			signal: loader.signal,
+			...(token === undefined ? {} : { token }),
+		});
 		restoreEditor(context, loader);
 		recordInSession(context.session, bundle, { delivery: "upload" });
 		context.showStatus(`Bug report uploaded. Report ID: ${result.id}`);
@@ -285,7 +278,7 @@ function choose(
 		};
 		component = new ExtensionSelectorComponent(title, options, finish, () => finish(), {
 			tui: context.ui,
-			description,
+			...(description === undefined ? {} : { description }),
 		});
 		showOverlay(context, component);
 	});
@@ -295,23 +288,4 @@ function showLoader(context: BugReportContext, message: string): BorderedLoader 
 	const loader = new BorderedLoader(context.ui, theme, message);
 	showOverlay(context, loader);
 	return loader;
-}
-
-function showOverlay(context: BugReportContext, component: Overlay): void {
-	context.editorContainer.clear();
-	context.editorContainer.addChild(component);
-	context.ui.setFocus(component);
-	context.ui.requestRender();
-}
-
-function restoreEditor(context: BugReportContext, component: Overlay): void {
-	component.dispose?.();
-	context.editorContainer.clear();
-	context.editorContainer.addChild(context.editor);
-	context.ui.setFocus(context.editor);
-	context.ui.requestRender();
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : "Unknown error";
 }

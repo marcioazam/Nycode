@@ -12,7 +12,8 @@ import type { ToolDefinition } from "../../core/extensions/types.ts";
 import { getTextOutput, replaceTabs, startToolTimer, str, toolTimerText } from "../../core/tools/renderers/format.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/tool-output/visual-truncate.ts";
 import { keyHint } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
-import { CodeHighlighter, type Theme } from "../../modes/interactive/theme/theme.ts";
+import { CodeHighlighter } from "../../modes/interactive/theme/highlight/code-highlight.ts";
+import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { CodemodeNestedCall, CodemodeToolDetails } from "./tool.ts";
 
 const CODE_PREVIEW_LINES = 10;

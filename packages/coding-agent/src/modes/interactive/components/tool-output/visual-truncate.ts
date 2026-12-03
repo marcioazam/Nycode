@@ -45,7 +45,10 @@ export function truncateToVisualLines(
 	}
 
 	const truncatedLines =
-		keep === "start" ? allVisualLines.slice(0, maxVisualLines) : allVisualLines.slice(-maxVisualLines);
+		keep === "start"
+			? allVisualLines.slice(0, maxVisualLines)
+			: // Not slice(-maxVisualLines): slice(-0) would keep every line.
+				allVisualLines.slice(allVisualLines.length - maxVisualLines);
 	const skippedCount = allVisualLines.length - maxVisualLines;
 
 	return { visualLines: truncatedLines, skippedCount };

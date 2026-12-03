@@ -1,6 +1,7 @@
 import { Container, Markdown, type MarkdownTheme } from "@nycode/tui";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
-import { getMarkdownTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
 
 const OSC133_ZONE_START = "\x1b]133;A\x07";
@@ -15,8 +16,8 @@ export class UserMessageComponent extends Container {
 	private markdownTheme: MarkdownTheme;
 	private outputPad: number;
 	private markdownTransformers: readonly MarkdownTransformer[];
-	private messageId?: string;
-	private timestamp?: string;
+	private messageId: string | undefined;
+	private timestamp: string | undefined;
 	private zoneLines?: { source: readonly string[]; lines: string[] };
 
 	constructor(

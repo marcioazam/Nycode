@@ -20,7 +20,7 @@ import {
 	getTextOutput as getRenderedTextOutput,
 } from "../../../../core/tools/renderers/format.ts";
 import { ensurePngTranscoder } from "../../../../image/image-convert.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 
 const FALLBACK_PREVIEW_LINES = 10;
@@ -37,22 +37,22 @@ export class ToolExecutionComponent extends Container {
 	private contentTextRegion: MouseRegion;
 	private selfRenderContainer: Container;
 	private selfRenderHeight = 0;
-	private callRendererComponent?: Component;
-	private resultRendererComponent?: Component;
-	private rendererState: any = {};
+	private callRendererComponent: Component | undefined;
+	private resultRendererComponent: Component | undefined;
+	private rendererState: unknown = {};
 	private imageComponents: Image[] = [];
 	/** Inputs of imageComponents, so updateDisplay can reuse images and keep their converted PNG data. */
 	private imageSources: Array<{ data: string; mimeType: string; widthCells: number }> = [];
 	private imageSpacers: Spacer[] = [];
 	private toolName: string;
 	private toolCallId: string;
-	private args: any;
+	private args: unknown;
 	private expanded = false;
 	private showImages: boolean;
 	private imageWidthCells: number;
 	private outputPad: number;
 	private isPartial = true;
-	private toolDefinition?: ToolRenderers;
+	private toolDefinition: ToolRenderers | undefined;
 	private ui: TUI;
 	private cwd: string;
 	private executionStarted = false;
@@ -62,7 +62,7 @@ export class ToolExecutionComponent extends Container {
 	private result?: {
 		content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
 		isError: boolean;
-		details?: any;
+		details?: unknown;
 		durationMs?: number;
 	};
 	private hideComponent = false;
@@ -70,8 +70,10 @@ export class ToolExecutionComponent extends Container {
 	constructor(
 		toolName: string,
 		toolCallId: string,
-		args: any,
+		args: unknown,
 		options: ToolExecutionOptions = {},
+		// Public constructor: callers pass full definitions, also as object literals, so the type names them. any: a
+		// definition of any parameter schema fits only with any generics (its renderers' parameters are contravariant).
 		toolDefinition: ToolRenderers | ToolDefinition<any, any, any> | undefined,
 		ui: TUI,
 		cwd: string,
@@ -106,11 +108,11 @@ export class ToolExecutionComponent extends Container {
 		this.updateDisplay();
 	}
 
-	private getCallRenderer(): ToolDefinition<any, any>["renderCall"] | undefined {
+	private getCallRenderer(): ToolRenderers["renderCall"] | undefined {
 		return this.toolDefinition?.renderCall;
 	}
 
-	private getResultRenderer(): ToolDefinition<any, any>["renderResult"] | undefined {
+	private getResultRenderer(): ToolRenderers["renderResult"] | undefined {
 		return this.toolDefinition?.renderResult;
 	}
 
@@ -178,7 +180,7 @@ export class ToolExecutionComponent extends Container {
 	 * Show new partial arguments. Applied at the next render, so a call streaming many argument deltas between two
 	 * frames runs its renderer once per frame, not once per delta (#9265).
 	 */
-	updateArgs(args: any): void {
+	updateArgs(args: unknown): void {
 		this.args = args;
 		this.argsPending = true;
 		this.ui.requestRender();
@@ -199,7 +201,7 @@ export class ToolExecutionComponent extends Container {
 	updateResult(
 		result: {
 			content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
-			details?: any;
+			details?: unknown;
 			isError: boolean;
 			/** Execution time of a final result. */
 			durationMs?: number;
@@ -327,6 +329,8 @@ export class ToolExecutionComponent extends Container {
 				} else {
 					try {
 						const component = resultRenderer(
+							// any: updateResult takes the loose public content shape (SDK API); callers inside Nycode always pass the
+							// agent's content union, which is what renderers expect.
 							{ content: this.result.content as any, details: this.result.details },
 							{ expanded: this.expanded, isPartial: this.isPartial },
 							theme,
@@ -375,11 +379,13 @@ export class ToolExecutionComponent extends Container {
 					const source = { data: img.data, mimeType: img.mimeType, widthCells: this.imageWidthCells };
 					const index = this.imageComponents.length;
 					const previous = previousSources[index];
+					const previousImage = previousImages[index];
 					const imageComponent =
+						previousImage !== undefined &&
 						previous?.data === source.data &&
 						previous.mimeType === source.mimeType &&
 						previous.widthCells === source.widthCells
-							? previousImages[index]
+							? previousImage
 							: new Image(
 									source.data,
 									source.mimeType,

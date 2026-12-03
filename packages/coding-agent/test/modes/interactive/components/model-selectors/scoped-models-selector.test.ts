@@ -21,6 +21,13 @@ function getMarkerStates(selector: ScopedModelsSelectorComponent, models: ModelS
 	});
 }
 
+/** The provider of the harness's first model (the harness registers every model under one provider). */
+function firstProvider(active: Harness | undefined): string {
+	const [first] = active?.models ?? [];
+	if (!first) throw new Error("the harness registers models");
+	return first.provider;
+}
+
 describe("scoped models selector", () => {
 	let harness: Harness | undefined;
 
@@ -39,7 +46,7 @@ describe("scoped models selector", () => {
 
 	async function createSelector(models: ModelState[]) {
 		harness = await createHarness({ models });
-		const provider = harness.models[0].provider;
+		const provider = firstProvider(harness);
 		const selector = new ScopedModelsSelectorComponent(
 			{
 				allModels: [...harness.models],
@@ -64,7 +71,7 @@ describe("scoped models selector", () => {
 			{ id: "model-a", name: "Model A", enabled: true },
 			{ id: "model-b", name: "Renamed B", enabled: true },
 		]);
-		const provider = harness!.models[0].provider;
+		const provider = firstProvider(harness);
 
 		const rows = stripAnsi(selector.render(120).join("\n"))
 			.split("\n")
@@ -179,7 +186,7 @@ describe("scoped models selector", () => {
 			{ id: "needle", name: "Needle Model", enabled: true },
 		];
 		harness = await createHarness({ models });
-		const provider = harness.models[0].provider;
+		const provider = firstProvider(harness);
 		let latestEnabled: string[] | null = models.map((model) => `${provider}/${model.id}`);
 		const selector = new ScopedModelsSelectorComponent(
 			{
@@ -202,5 +209,17 @@ describe("scoped models selector", () => {
 		const rendered = stripAnsi(selector.render(120).join("\n"));
 		expect(rendered).toContain("→ ✓ needle");
 		expect(rendered).toContain("Model Name: Needle Model");
+	});
+
+	// Ids, names and the saved enabled-model list are not ours to trust: an OSC 52 sequence would write the clipboard.
+	it("drops terminal sequences from model ids, names and unavailable saved ids", async () => {
+		const osc52 = "\x1b]52;c;ZXZpbA==\x07";
+		const selector = await createSelector([{ id: `model${osc52}`, name: `Name${osc52}`, enabled: true }]);
+		selector.updateModels(harness?.models ?? [], [`ghost/saved${osc52}`]);
+
+		const out = selector.render(160).join("\n");
+
+		expect(out).not.toContain("\x1b]52");
+		expect(out).toContain("saved");
 	});
 });

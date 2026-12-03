@@ -20,13 +20,12 @@ import type {
 	TaskId,
 } from "../../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../../src/types.ts";
+import { createRoot, pendingTask } from "../../storage-fixtures.ts";
 import {
 	context,
-	createRoot,
 	createSqliteStorage,
 	entry,
 	openStorages,
-	pendingTask,
 	revisionCount,
 	scalar,
 	tempDirectories,

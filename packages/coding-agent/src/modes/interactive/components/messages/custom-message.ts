@@ -3,7 +3,8 @@ import type { Component } from "@nycode/tui";
 import { Box, Container, Markdown, type MarkdownTheme, Spacer, Text } from "@nycode/tui";
 import type { MarkdownTransformer, MessageRenderer } from "../../../../core/extensions/types.ts";
 import type { CustomMessage } from "../../../../core/session/messages.ts";
-import { getMarkdownTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 
@@ -13,15 +14,15 @@ import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
  */
 export class CustomMessageComponent extends Container {
 	private message: CustomMessage<unknown>;
-	private customRenderer?: MessageRenderer;
+	private customRenderer: MessageRenderer | undefined;
 	private box: Box;
-	private customComponent?: Component;
+	private customComponent: Component | undefined;
 	private markdownTheme: MarkdownTheme;
 	private _expanded = false;
 	private outputPad: number;
 	private markdownTransformers: readonly MarkdownTransformer[];
-	private messageId?: string;
-	private timestamp?: string;
+	private messageId: string | undefined;
+	private timestamp: string | undefined;
 
 	constructor(
 		message: CustomMessage<unknown>,
@@ -77,6 +78,7 @@ export class CustomMessageComponent extends Container {
 		this.removeChild(this.box);
 
 		// Try custom renderer first - it handles its own styling
+		let rendererError: string | undefined;
 		if (this.customRenderer) {
 			try {
 				const component = this.customRenderer(
@@ -90,8 +92,9 @@ export class CustomMessageComponent extends Container {
 					this.addChild(component);
 					return;
 				}
-			} catch {
-				// Fall through to default rendering
+			} catch (error) {
+				// Fall through to default rendering, and say why, as CustomEntryComponent does.
+				rendererError = error instanceof Error ? error.message : String(error);
 			}
 		}
 
@@ -103,6 +106,10 @@ export class CustomMessageComponent extends Container {
 		// Default rendering: label + content
 		const label = theme.fg("customMessageLabel", `\x1b[1m[${this.message.customType}]\x1b[22m`);
 		this.box.addChild(new Text(label, 0, 0));
+		if (rendererError !== undefined) {
+			const failure = `[${this.message.customType}] renderer failed: ${rendererError}`;
+			this.box.addChild(new Text(theme.fg("error", failure), 0, 0));
+		}
 		this.box.addChild(new Spacer(1));
 
 		// Extract text content

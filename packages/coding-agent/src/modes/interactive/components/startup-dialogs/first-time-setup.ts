@@ -1,7 +1,7 @@
 import { Container, getKeybindings, Spacer, Text } from "@nycode/tui";
 import { APP_NAME } from "../../../../config.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { SYSTEM_THEME_NAME } from "../../theme/system-theme.ts";
-import { theme } from "../../theme/theme.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, rawKeyHint } from "../widgets/keybinding-hints.ts";
 
@@ -104,12 +104,17 @@ export class FirstTimeSetupComponent extends Container {
 	}
 
 	private addOptionList(labels: string[], selectedIndex: number): void {
-		for (let i = 0; i < labels.length; i++) {
+		labels.forEach((text, i) => {
 			const isSelected = i === selectedIndex;
 			const prefix = isSelected ? theme.fg("accent", "→ ") : "  ";
-			const label = isSelected ? theme.fg("accent", labels[i]) : theme.fg("text", labels[i]);
+			const label = isSelected ? theme.fg("accent", text) : theme.fg("text", text);
 			this.addChild(new Text(`${prefix}${label}`, 1, 0));
-		}
+		});
+	}
+
+	/** The theme under the cursor; the index stays within the options (the first is the fallback). */
+	private selectedTheme(): string {
+		return THEME_OPTIONS[this.themeIndex]?.value ?? SYSTEM_THEME_NAME;
 	}
 
 	private moveSelection(delta: number): void {
@@ -117,7 +122,7 @@ export class FirstTimeSetupComponent extends Container {
 			const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, this.themeIndex + delta));
 			if (next !== this.themeIndex) {
 				this.themeIndex = next;
-				this.options.onThemePreview(THEME_OPTIONS[this.themeIndex].value);
+				this.options.onThemePreview(this.selectedTheme());
 			}
 		} else {
 			this.analyticsIndex = Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, this.analyticsIndex + delta));
@@ -137,8 +142,9 @@ export class FirstTimeSetupComponent extends Container {
 				this.update();
 			} else {
 				this.options.onSubmit({
-					theme: THEME_OPTIONS[this.themeIndex].value,
-					shareAnalytics: ANALYTICS_OPTIONS[this.analyticsIndex].value,
+					theme: this.selectedTheme(),
+					// The index stays within the options; an impossible miss must not opt the user in.
+					shareAnalytics: ANALYTICS_OPTIONS[this.analyticsIndex]?.value ?? false,
 				});
 			}
 		} else if (kb.matches(keyData, "tui.select.cancel")) {

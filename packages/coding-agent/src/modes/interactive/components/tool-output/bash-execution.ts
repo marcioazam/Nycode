@@ -10,7 +10,8 @@ import {
 	truncateTail,
 } from "../../../../core/tools/truncate.ts";
 import { stripAnsi } from "../../../../text/ansi.ts";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeBinaryOutput } from "../../../../text/sanitize-invisible.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 import { truncateToVisualLines } from "./visual-truncate.ts";
@@ -24,8 +25,8 @@ export class BashExecutionComponent extends Container {
 	private status: "running" | "complete" | "cancelled" | "error" = "running";
 	private exitCode: number | undefined = undefined;
 	private loader: Loader;
-	private truncationResult?: TruncationResult;
-	private fullOutputPath?: string;
+	private truncationResult: TruncationResult | undefined;
+	private fullOutputPath: string | undefined;
 	private expanded = false;
 	private contentContainer: Container;
 	/** `dim` marks `!!` commands, whose output is excluded from the model context. */
@@ -81,9 +82,9 @@ export class BashExecutionComponent extends Container {
 	}
 
 	appendOutput(chunk: string): void {
-		// Strip ANSI codes and normalize line endings
-		// Note: binary data is already sanitized in tui-renderer.ts executeBashCommand
-		const clean = stripAnsi(chunk).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+		// Strip ANSI codes and other control characters, and normalize line endings. The bash executor sanitizes its
+		// chunks the same way, but output an extension returns or a session restores reaches this point unsanitized.
+		const clean = sanitizeBinaryOutput(stripAnsi(chunk)).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
 		// Append to output lines
 		const newLines = clean.split("\n");
@@ -105,11 +106,7 @@ export class BashExecutionComponent extends Container {
 		fullOutputPath?: string,
 	): void {
 		this.exitCode = exitCode;
-		this.status = cancelled
-			? "cancelled"
-			: exitCode !== 0 && exitCode !== undefined && exitCode !== null
-				? "error"
-				: "complete";
+		this.status = cancelled ? "cancelled" : exitCode !== 0 && exitCode !== undefined ? "error" : "complete";
 		this.truncationResult = truncationResult;
 		this.fullOutputPath = fullOutputPath;
 

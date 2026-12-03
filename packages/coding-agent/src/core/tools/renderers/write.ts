@@ -8,12 +8,9 @@
 
 import { Container, Text } from "@nycode/tui";
 import { keyHint } from "../../../modes/interactive/components/widgets/keybinding-hints.ts";
-import {
-	CodeHighlighter,
-	getLanguageFromPath,
-	highlightCode,
-	type Theme,
-} from "../../../modes/interactive/theme/theme.ts";
+import { CodeHighlighter, highlightCode } from "../../../modes/interactive/theme/highlight/code-highlight.ts";
+import { getLanguageFromPath } from "../../../modes/interactive/theme/highlight/language-from-path.ts";
+import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import { normalizeDisplayText, renderToolPath, replaceTabs, str } from "./format.ts";
 

@@ -16,6 +16,7 @@ import { allEntries, chatSetup, openChat } from "../../../support/chat-support.t
 import { addHooks, addTool } from "../../../support/harness-support.ts";
 import { context } from "../../../support/session-support.ts";
 import { aborted, deferred } from "../../../support/task-support.ts";
+import { withUndefinedKey } from "../undefined-key.ts";
 import { calls, DONE, results, resultText, run, tool } from "./tools-test-support.ts";
 
 describe("tool progress and lifetime", () => {
@@ -67,7 +68,7 @@ describe("tool progress and lifetime", () => {
 		const setup = chatSetup();
 		addTool(
 			setup.registry,
-			tool("grow", async () => ({ output: [], control: { addTools: ["extra"], terminate: undefined } })),
+			tool("grow", async () => ({ output: [], control: withUndefinedKey({ addTools: ["extra"] }, "terminate") })),
 		);
 		const extra = tool("extra", async () => ({ output: [] }));
 		addTool(setup.registry, extra);

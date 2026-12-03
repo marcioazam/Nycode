@@ -25,7 +25,27 @@ export function editorCommandWords(command: string): string[] {
 	}
 }
 
+/**
+ * With `shell: true` (Windows) Node joins the arguments with spaces and does not quote them, so a temp path with a
+ * space (a user name such as "Jane Doe") would split into two arguments.
+ */
+export function editorFileArgument(filePath: string, platform: NodeJS.Platform = process.platform): string {
+	return platform === "win32" ? `"${filePath}"` : filePath;
+}
+
+/** A failure of the temp file itself (disk full, editor deleted the file) is a failed edit, never a rejection. */
 export async function editInExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
+	try {
+		return await runExternalEditor(options);
+	} catch (error) {
+		return {
+			status: "failed",
+			message: `External editor failed: ${error instanceof Error ? error.message : String(error)}`,
+		};
+	}
+}
+
+async function runExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
 	const directory = mkdtempSync(join(tmpdir(), "nycode-editor-"));
 	const filePath = join(directory, "prompt.md");
 	try {
@@ -45,7 +65,7 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
 			// Windows rejects working directories over MAX_PATH, and WSL launches Windows
 			// editors (code, notepad.exe) from the cwd's \\wsl.localhost\... path (#11592).
 			// The cwd is intentionally not changed; failures are reported to the user instead.
-			const child = spawn(editor, [...editorArgs, filePath], {
+			const child = spawn(editor, [...editorArgs, editorFileArgument(filePath)], {
 				stdio: "inherit",
 				shell: process.platform === "win32",
 			});

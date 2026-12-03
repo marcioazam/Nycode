@@ -4,11 +4,6 @@
  * objects is circular: their `this` is InteractiveMode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import type { AgentMessage, ThinkingLevel } from "@nycode/agent-core";
 import type { AuthEvent, AuthPrompt } from "@nycode/ai";
 import type { AssistantMessage, Message, Model } from "@nycode/ai/compat";
@@ -55,12 +50,10 @@ import type { LoginDialogComponent } from "../components/login/login-dialog.ts";
 import type { AuthSelectorProvider } from "../components/login/oauth-selector.ts";
 import type { BlockedStatus } from "../program-status-reporter.ts";
 import type { Theme } from "../theme/theme.ts";
-import type {
-	CompactionCostNotice,
-	ExtensionChangelogUpdate,
-	ExtensionDialogComponent,
-	RenderSessionItem,
-} from "./helpers.ts";
+import type { ExtensionDialogComponent } from "./extension-dialogs.ts";
+import type { ExtensionChangelogUpdate } from "./startup-info.ts";
+import type { CompactionCostNotice } from "./transcript-items/compaction-types.ts";
+import type { RenderSessionItem } from "./transcript-items/render-items.ts";
 
 declare module "../interactive-mode.ts" {
 	interface InteractiveMode {
@@ -77,7 +70,7 @@ declare module "../interactive-mode.ts" {
 		checkTmuxKeyboardSetup(): Promise<string | undefined>;
 		getChangelogForDisplay(): string | undefined;
 		getExtensionChangelogUpdates(): ExtensionChangelogUpdate[];
-		readPackageJson(packageRoot: string): { name?: string; version?: string } | undefined;
+		readPackageJson(packageRoot: string): { name?: string | undefined; version?: string | undefined } | undefined;
 		getMarkdownThemeWithSettings(): MarkdownTheme;
 		formatDisplayPath(p: string): string;
 		formatExtensionDisplayPath(path: string): string;
@@ -100,7 +93,7 @@ declare module "../interactive-mode.ts" {
 		getCompactExtensionLabels(extensions: Array<{ path: string; sourceInfo?: SourceInfo }>): string[];
 		getDisplaySourceInfo(sourceInfo?: SourceInfo): {
 			label: string;
-			scopeLabel?: string;
+			scopeLabel?: string | undefined;
 			color: "accent" | "muted";
 		};
 		getScopeGroup(sourceInfo?: SourceInfo): "user" | "project" | "path";
@@ -235,7 +228,7 @@ declare module "../interactive-mode.ts" {
 		addCustomEntryToChat(entry: Extract<SessionEntry, { type: "custom" }>): void;
 		addMessageToChat(
 			message: AgentMessage,
-			options?: { populateHistory?: boolean; messageId?: string; timestamp?: string },
+			options?: { populateHistory?: boolean; messageId?: string | undefined; timestamp?: string | undefined },
 		): void;
 		renderSessionItems(
 			items: readonly RenderSessionItem[],

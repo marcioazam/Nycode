@@ -4,7 +4,7 @@
  */
 
 import { Container, getKeybindings, Spacer, Text, type TUI } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { CountdownTimer } from "../widgets/countdown-timer.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, rawKeyHint } from "../widgets/keybinding-hints.ts";

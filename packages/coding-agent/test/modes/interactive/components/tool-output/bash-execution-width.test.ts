@@ -2,13 +2,13 @@
  * Test that BashExecutionComponent's collapsed output respects the render-time width,
  * not a stale captured width. Regression test for #2569.
  */
-import { visibleWidth } from "@nycode/tui";
+import { type TUI, visibleWidth } from "@nycode/tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BashExecutionComponent } from "../../../../../src/modes/interactive/components/tool-output/bash-execution.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 
 /** Minimal TUI stub that only exposes terminal.columns */
-function createTuiStub(columns: number): { columns: number; stub: any } {
+function createTuiStub(columns: number): { columns: number; stub: TUI } {
 	const state = { columns };
 	const stub = {
 		terminal: {
@@ -24,7 +24,8 @@ function createTuiStub(columns: number): { columns: number; stub: any } {
 		removeInterval: () => {},
 		requestRender: () => {},
 	};
-	return { columns: state.columns, stub };
+	// Only the members BashExecutionComponent and its Loader read; the rest of the TUI is not needed.
+	return { columns: state.columns, stub: stub as unknown as TUI };
 }
 
 describe("BashExecutionComponent width handling (#2569)", () => {
@@ -50,8 +51,8 @@ describe("BashExecutionComponent width handling (#2569)", () => {
 		const lines = component.render(narrowWidth);
 
 		// Every rendered line must fit within the narrow width
-		for (let i = 0; i < lines.length; i++) {
-			const w = visibleWidth(lines[i]);
+		for (const [i, line] of lines.entries()) {
+			const w = visibleWidth(line);
 			expect(w, `Line ${i} visibleWidth=${w} > ${narrowWidth}`).toBeLessThanOrEqual(narrowWidth);
 		}
 	});
@@ -72,9 +73,27 @@ describe("BashExecutionComponent width handling (#2569)", () => {
 
 		// Second render at width 60 (split pane scenario)
 		const lines60 = component.render(60);
-		for (let i = 0; i < lines60.length; i++) {
-			const w = visibleWidth(lines60[i]);
+		for (const [i, line] of lines60.entries()) {
+			const w = visibleWidth(line);
 			expect(w, `Line ${i} visibleWidth=${w} > 60`).toBeLessThanOrEqual(60);
 		}
+	});
+});
+
+describe("BashExecutionComponent output sanitization", () => {
+	beforeAll(() => {
+		initTheme("dark");
+	});
+
+	// Output returned by an extension or restored from a session does not pass through the bash executor's sanitizer.
+	it("drops escape sequences and control characters from appended output", () => {
+		const component = new BashExecutionComponent("cmd", createTuiStub(80).stub);
+		component.appendOutput("a\x07b\x1b]52;c;ZXZpbA==\x07c\x1b[2Jd\x08e\n");
+		component.setComplete(0, false);
+		expect(component.getOutput()).toBe("abcde\n");
+		const output = component.render(80).join("\n");
+		expect(output).not.toContain("\x1b]52");
+		expect(output).not.toContain("\x07");
+		expect(output).not.toContain("\x08");
 	});
 });

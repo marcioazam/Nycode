@@ -102,7 +102,8 @@ const Reporter = defineTask<ReporterInput, ReporterState, null>({
 				const agent = (await tx.doc(Subagents, runtime.conversationId)).agents[name]!;
 				if (agent.reported.includes(settled.answer)) return next();
 				agent.reported.push(settled.answer);
-				const answer = (await tx.entry(AssistantEntry, settled.answer))?.model?.[0] as AssistantMessage;
+				const answer = (await tx.entry(AssistantEntry, settled.answer))?.model?.[0];
+				if (answer?.role !== "assistant") throw new Error("the answer entry holds no assistant message");
 				return next(`[subagent ${name} answered, no reply needed] ${textOf(answer)}`);
 			}, taskContext);
 		},

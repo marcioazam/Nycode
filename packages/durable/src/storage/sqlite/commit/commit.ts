@@ -225,7 +225,10 @@ export class CommitState {
 				this.#documents.set(id, record);
 				if (!action.retire) this.#current.set(addressKey(record), id);
 			} else if (action.retire) {
-				const record = { ...this.#documents.get(id)!, retiredAt: seq };
+				const stored = this.#documents.get(id);
+				// The batch's checks found it: a retirement names a stored document.
+				if (stored === undefined) throw new Error(`Internal error: no document ${id}`);
+				const record = { ...stored, retiredAt: seq };
 				this.#documents.set(id, record);
 				// The batch may have created the address's next incarnation already: only this one leaves.
 				const key = addressKey(record);
@@ -268,7 +271,8 @@ export class CommitState {
 				throw new Error(`Document copy ${id} source is changed in the copy batch`);
 			}
 			const existing = this.#documents.get(id);
-			if (action.create === undefined && existing === undefined) throw new Error(`Unknown document: ${id}`);
+			const addressed = action.create ?? existing;
+			if (addressed === undefined) throw new Error(`Unknown document: ${id}`);
 			if (action.create !== undefined && existing !== undefined) throw new Error(`Document ${id} already exists`);
 			if (existing?.retiredAt !== undefined) throw new Error(`Document ${id} is retired`);
 			if (action.content?.kind === "delta") {
@@ -279,7 +283,7 @@ export class CommitState {
 			}
 			// A plain change keeps its address's live count: only creations and retirements are counted.
 			if (action.create === undefined && !action.retire) continue;
-			const key = addressKey(action.create ?? existing!);
+			const key = addressKey(addressed);
 			let live = liveCounts.get(key);
 			// Only created addresses were read: an address no batch creates only loses incarnations, never exceeds one.
 			if (live === undefined) live = this.#current.get(key) === undefined ? 0 : 1;
@@ -346,7 +350,12 @@ export class PendingWrites {
 		state: CommitState,
 	): void {
 		for (const write of writes) this.#addWrite(write, seq);
-		for (const [id, action] of actions) this.#addDocument(id, action, seq, state.document(id)!);
+		for (const [id, action] of actions) {
+			const record = state.document(id);
+			// `state` applied the batch: each document of its actions has a record.
+			if (record === undefined) throw new Error(`Internal error: no document ${id}`);
+			this.#addDocument(id, action, seq, record);
+		}
 	}
 
 	#addWrite(write: StorageWrite, seq: Seq): void {

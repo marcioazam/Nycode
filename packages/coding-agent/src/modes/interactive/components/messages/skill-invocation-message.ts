@@ -1,7 +1,8 @@
 import { Box, Container, Markdown, type MarkdownTheme, MouseRegion, Text } from "@nycode/tui";
 import type { ParsedSkillBlock } from "../../../../core/agent-session/agent-session.ts";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
-import { getMarkdownTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
 import { keyText } from "../widgets/keybinding-hints.ts";
 
@@ -15,8 +16,8 @@ export class SkillInvocationMessageComponent extends Box {
 	private skillBlock: ParsedSkillBlock;
 	private markdownTheme: MarkdownTheme;
 	private markdownTransformers: readonly MarkdownTransformer[];
-	private messageId?: string;
-	private timestamp?: string;
+	private messageId: string | undefined;
+	private timestamp: string | undefined;
 
 	constructor(
 		skillBlock: ParsedSkillBlock,

@@ -1,8 +1,9 @@
 import { Box, Container, Markdown, type MarkdownTheme, MouseRegion, Spacer, Text } from "@nycode/tui";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
 import type { CompactionSummaryMessage } from "../../../../core/session/messages.ts";
-import * as avisos from "../../notices/index.ts";
-import { getMarkdownTheme, theme } from "../../theme/theme.ts";
+import * as notices from "../../notices/index.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
 import { keyText } from "../widgets/keybinding-hints.ts";
 
@@ -15,8 +16,8 @@ export class CompactionSummaryMessageComponent extends Box {
 	private message: CompactionSummaryMessage;
 	private markdownTheme: MarkdownTheme;
 	private markdownTransformers: readonly MarkdownTransformer[];
-	private messageId?: string;
-	private timestamp?: string;
+	private messageId: string | undefined;
+	private timestamp: string | undefined;
 
 	constructor(
 		message: CompactionSummaryMessage,
@@ -90,7 +91,7 @@ export class CompactionSummaryMessageComponent extends Box {
 			);
 		}
 
-		avisos.compactacao(content, this); // nycode: K17
+		notices.compactionLine(content, this); // nycode: K17
 		this.addChild(
 			new MouseRegion(content, (event) => {
 				if (event.type !== "click" || event.button !== "left") return undefined;

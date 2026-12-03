@@ -5,7 +5,7 @@
 
 import { type Color, foregroundAnsi, mixColors, parseColor, type TUI } from "@nycode/tui";
 import { RADIUS_PROVIDER_ID } from "../../../../core/providers/radius/radius.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 
 /** Colors `text` for animation time `elapsedMs`. */
 export type ProviderBrandStyle = (text: string, elapsedMs: number) => string;
@@ -19,6 +19,13 @@ export function getProviderBrandStyle(providerId: string): ProviderBrandStyle | 
 
 /** The four colors of the Radius logo, in the order they stream across the text. */
 const RADIUS_COLORS: readonly Color[] = ["#4d9abf", "#83ccd2", "#f1be57", "#f09082"].map((hex) => parseColor(hex));
+/** The Radius color at `index` (taken modulo the palette, so any band index is valid). */
+function radiusColor(index: number): Color {
+	const color = RADIUS_COLORS[index % RADIUS_COLORS.length];
+	if (color === undefined) throw new Error("The Radius palette is empty");
+	return color;
+}
+
 /** Width of each color band, in characters. */
 const CHARS_PER_COLOR = 4;
 const CHARS_PER_SECOND = 10;
@@ -36,8 +43,8 @@ export function radiusShimmer(text: string, elapsedMs: number): string {
 		const t = position / CHARS_PER_COLOR - band;
 		// Smoothstep keeps each band recognizable while still blending into the next one.
 		const amount = t * t * (3 - 2 * t);
-		const from = RADIUS_COLORS[band] as Color;
-		const to = RADIUS_COLORS[(band + 1) % RADIUS_COLORS.length] as Color;
+		const from = radiusColor(band);
+		const to = radiusColor(band + 1);
 		result += foregroundAnsi(mixColors(from, to, amount, "srgb"), mode) + char;
 		index++;
 	}

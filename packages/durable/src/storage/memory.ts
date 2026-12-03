@@ -1,5 +1,5 @@
 import type { Context } from "@nycode/chord/context";
-import { applyImmutableBatches, type Op } from "@nycode/chord/delta";
+import { applyImmutableBatches } from "@nycode/chord/delta";
 import type { JsonValue } from "@nycode/chord/json";
 import { StorageRequestError } from "../errors.ts";
 import { idFromNumber, seqFromNumber } from "../ids.ts";
@@ -34,13 +34,31 @@ import type {
 	TaskQuery,
 	TaskRecord,
 } from "../types.ts";
-import { nextCursor, type ScanStart, scanStart } from "./scan.ts";
+import { isAliveAt, isCurrentOnly } from "./document-rules.ts";
+import { clone, freeze } from "./memory/detached.ts";
+import {
+	addressKey,
+	type DocumentRevision,
+	documentDeltaBatches,
+	recordAddressKey,
+	scopeKey,
+} from "./memory/document-keys.ts";
+import { lookup } from "./memory/lookup.ts";
+import {
+	idAt,
+	insertMapId,
+	insertSorted,
+	lowerBound,
+	removeSorted,
+	scanIndexes,
+	upperBound,
+} from "./memory/sorted-ids.ts";
+import { cursorId, scanLimit, scanPage, scanStart } from "./scan.ts";
 
 type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;
 type TaskStatus = StoredTask["state"]["status"];
 type SubmissionStatus = SubmissionRecord["status"];
 type TableName = "conversation" | "entry" | "task" | "submission" | "document";
-type DocumentRevision = DocumentContent & { readonly seq: Seq };
 type StoredDocumentState = {
 	record: DocumentRecord;
 	revisions: DocumentRevision[];
@@ -50,21 +68,6 @@ type DocumentAction = {
 	content?: DocumentContent;
 	retire: boolean;
 };
-
-function* documentDeltaBatches(
-	id: DocumentId,
-	version: number,
-	revisions: readonly DocumentRevision[],
-	start: number,
-): Generator<readonly Op[]> {
-	for (let index = start; index < revisions.length; index++) {
-		const revision = revisions[index]!;
-		if (revision.kind !== "delta" || revision.version !== version) {
-			throw new Error(`Document ${id} crosses a stored version boundary without a base`);
-		}
-		yield revision.ops;
-	}
-}
 
 type DocumentAddressIndex = {
 	ids: DocumentId[];
@@ -93,120 +96,6 @@ type State = {
 	documentIdsByScope: Map<string, DocumentId[]>;
 };
 
-const clone = <T>(value: T): T => {
-	if (value === null || typeof value !== "object") return value;
-	if (Array.isArray(value)) return value.map((item) => clone(item)) as T;
-	const source = value as Record<string, unknown>;
-	const nullPrototype = Object.getPrototypeOf(value) === null;
-	const result = (nullPrototype ? Object.create(null) : {}) as Record<string, unknown>;
-	for (const key of Object.keys(source)) {
-		const copied = clone(source[key]);
-		if (!nullPrototype && key in result) {
-			Object.defineProperty(result, key, {
-				value: copied,
-				writable: true,
-				enumerable: true,
-				configurable: true,
-			});
-		} else {
-			result[key] = copied;
-		}
-	}
-	return result as T;
-};
-
-const freeze = <T>(value: T): T => {
-	if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
-	for (const child of Object.values(value)) freeze(child);
-	return Object.freeze(value);
-};
-
-const cursorId = <I extends Id<string>>(cursor: Readonly<Record<string, JsonValue>> | undefined): I | undefined => {
-	const after = cursor?.after;
-	if (after === undefined) return undefined;
-	if (typeof after !== "number" || !Number.isSafeInteger(after))
-		throw new StorageRequestError("Invalid storage cursor");
-	return idFromNumber<I>(after);
-};
-
-/** The id at `index` of a sorted id list; the binary searches and their callers stay inside the list. */
-const idAt = <I extends Id<string>>(ids: readonly I[], index: number): I => {
-	const id = ids[index];
-	if (id === undefined) throw new Error(`Internal error: index ${index} is outside ${ids.length} sorted ids`);
-	return id;
-};
-
-const lowerBound = <I extends Id<string>>(ids: readonly I[], target: number): number => {
-	let low = 0;
-	let high = ids.length;
-	while (low < high) {
-		const middle = (low + high) >>> 1;
-		if (idAt(ids, middle) < target) low = middle + 1;
-		else high = middle;
-	}
-	return low;
-};
-
-const upperBound = <I extends Id<string>>(ids: readonly I[], target: number): number => {
-	let low = 0;
-	let high = ids.length;
-	while (low < high) {
-		const middle = (low + high) >>> 1;
-		if (idAt(ids, middle) <= target) low = middle + 1;
-		else high = middle;
-	}
-	return low;
-};
-
-const insertSorted = <I extends Id<string>>(ids: I[], id: I): void => {
-	const last = ids.at(-1);
-	if (last === undefined || last < id) ids.push(id);
-	else ids.splice(lowerBound(ids, id), 0, id);
-};
-
-const removeSorted = <I extends Id<string>>(ids: I[], id: I): void => {
-	const index = lowerBound(ids, id);
-	if (ids[index] === id) ids.splice(index, 1);
-};
-
-const insertMapId = <K, I extends Id<string>>(index: Map<K, I[]>, key: K, id: I): void => {
-	let ids = index.get(key);
-	if (ids === undefined) {
-		ids = [];
-		index.set(key, ids);
-	}
-	insertSorted(ids, id);
-};
-
-const scopeKey = (scope: DocumentRecord["scope"]): string => {
-	switch (scope.kind) {
-		case "session":
-			return JSON.stringify(["session"]);
-		case "conversation":
-			return JSON.stringify(["conversation", scope.conversationId]);
-		case "task":
-			return JSON.stringify(["task", scope.taskId]);
-	}
-};
-
-const addressKey = (address: DocumentAddress): string =>
-	JSON.stringify([
-		address.kind,
-		scopeKey(address.scope),
-		address.key === undefined ? ["singleton"] : ["family", address.key],
-	]);
-
-const recordAddressKey = (record: DocumentRecord | DocumentCreate): string =>
-	addressKey({ kind: record.kind, scope: record.scope, key: record.key });
-
-const isAliveAt = (record: DocumentRecord, at: DocumentPoint): boolean => {
-	if (at === "current") return record.retiredAt === undefined;
-	return record.createdAt <= at && (record.retiredAt === undefined || at < record.retiredAt);
-};
-
-const isCurrentOnly = (record: DocumentRecord): boolean =>
-	record.scope.kind !== "conversation" || record.history === "latest";
-
 const tableContaining = (state: State, id: Id<string>): TableName | undefined => state.recordTypes.get(id);
 
 const page = <T extends { readonly id: Id<string> }>(
@@ -214,21 +103,9 @@ const page = <T extends { readonly id: Id<string> }>(
 	limit: number,
 	order: ScanOrder = "ascending",
 ): Page<T, Cursor> => {
-	const items = values.slice(0, limit);
-	if (values.length <= limit) return { items: clone(items) };
-	return { items: clone(items), next: nextCursor(items.at(-1)!.id, order) };
+	const result = scanPage(values, limit, order);
+	return { ...result, items: clone(result.items) };
 };
-
-/** Indexes of sorted `ids` in scan order, after the cursor's ID when there is one. */
-function* scanIndexes(ids: readonly Id<string>[], start: ScanStart): Generator<number> {
-	if (start.order === "ascending") {
-		const first = start.after === undefined ? 0 : upperBound(ids, start.after);
-		for (let index = first; index < ids.length; index++) yield index;
-	} else {
-		const end = start.after === undefined ? ids.length : lowerBound(ids, start.after);
-		for (let index = end - 1; index >= 0; index--) yield index;
-	}
-}
 
 /** A fully validated, detached state mutation whose application performs no fallible preparation. */
 export interface PreparedMemoryCommit {
@@ -481,6 +358,7 @@ export class MemoryStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<ConversationRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const ids =
 			query.ownerTaskId !== undefined
@@ -492,7 +370,7 @@ export class MemoryStorage implements Storage {
 		const values: ConversationRecord[] = [];
 		for (const index of scanIndexes(ids, start)) {
 			if (values.length > limit) break;
-			const value = this.state.conversations.get(ids[index]!)!;
+			const value = lookup(this.state.conversations, idAt(ids, index), "conversation");
 			if (query.ownerConversationId !== undefined && value.owner?.conversationId !== query.ownerConversationId) {
 				continue;
 			}
@@ -517,14 +395,14 @@ export class MemoryStorage implements Storage {
 			const id = idFromNumber<EntryId>(idOrConversationId);
 			const entry = this.state.entries.get(id);
 			if (entry === undefined) return undefined;
-			return { entry: clone(entry), commitSeq: this.state.entryCommitSeqs.get(id)! };
+			return { entry: clone(entry), commitSeq: lookup(this.state.entryCommitSeqs, id, "entry commit seq") };
 		}
 		if (typeof idOrContext !== "number") throw new StorageRequestError("Storage.entry() requires an entry ID");
 		const conversationId = idFromNumber<ConversationId>(idOrConversationId);
 		const id = idFromNumber<EntryId>(idOrContext);
 		const entry = this.visibleEntries(conversationId, id, id).next().value;
 		if (entry === undefined) return undefined;
-		return { entry: clone(entry), commitSeq: this.state.entryCommitSeqs.get(id)! };
+		return { entry: clone(entry), commitSeq: lookup(this.state.entryCommitSeqs, id, "entry commit seq") };
 	}
 
 	async findLatestHeadMarker(
@@ -542,10 +420,12 @@ export class MemoryStorage implements Storage {
 			const ids = this.state.headEntryIds.get(currentId) ?? [];
 			const index = upperBound(ids, upperEntryId) - 1;
 			if (index >= 0) {
-				const entry = this.state.entries.get(idAt(ids, index))!;
-				return clone({ ...entry, head: entry.head! });
+				const entry = lookup(this.state.entries, idAt(ids, index), "entry");
+				const { head } = entry;
+				if (head === undefined) throw new Error(`Internal error: head-marked entry ${entry.id} has no head`);
+				return clone({ ...entry, head });
 			}
-			const conversation = this.state.conversations.get(currentId)!;
+			const conversation = lookup(this.state.conversations, currentId, "conversation");
 			if (conversation.parent === undefined) return undefined;
 			upperEntryId = Math.min(upperEntryId, conversation.parent.at);
 			currentId = conversation.parent.conversationId;
@@ -558,6 +438,7 @@ export class MemoryStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<EntryRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const { order, after } = scanStart(query.order, cursor, "descending");
 		// The cursor narrows the bound on the side the scan moves away from.
@@ -589,13 +470,14 @@ export class MemoryStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<StoredTask, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const start = scanStart(query.order, cursor, "ascending");
 		const ids = query.status === undefined ? this.state.taskIds : this.state.taskIdsByStatus[query.status];
 		const values: StoredTask[] = [];
 		for (const index of scanIndexes(ids, start)) {
 			if (values.length > limit) break;
-			const value = this.state.tasks.get(ids[index]!)!;
+			const value = lookup(this.state.tasks, idAt(ids, index), "task");
 			if (query.conversationId !== undefined && value.conversationId !== query.conversationId) continue;
 			if (query.kind !== undefined && value.kind !== query.kind) continue;
 			if (query.abortRequested !== undefined && value.abortRequested !== query.abortRequested) continue;
@@ -617,6 +499,7 @@ export class MemoryStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<SubmissionRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const start = scanStart(query.order, cursor, "ascending");
 		const ids =
@@ -624,7 +507,7 @@ export class MemoryStorage implements Storage {
 		const values: SubmissionRecord[] = [];
 		for (const index of scanIndexes(ids, start)) {
 			if (values.length > limit) break;
-			const value = this.state.submissions.get(ids[index]!)!;
+			const value = lookup(this.state.submissions, idAt(ids, index), "submission");
 			if (query.conversationId !== undefined && value.conversationId !== query.conversationId) continue;
 			values.push(value);
 		}
@@ -639,7 +522,7 @@ export class MemoryStorage implements Storage {
 		this.assertOpen();
 		const id = this.state.submissionIdsByRequest.get(conversationId)?.get(requestId);
 		if (id === undefined) return undefined;
-		return clone(this.state.submissions.get(id)!);
+		return clone(lookup(this.state.submissions, id, "submission"));
 	}
 
 	async findDocument(
@@ -650,10 +533,12 @@ export class MemoryStorage implements Storage {
 		this.assertOpen();
 		const index = this.state.documentAddresses.get(addressKey(address));
 		if (at === "current") {
-			return index?.currentId === undefined ? undefined : clone(this.state.documents.get(index.currentId)!.record);
+			return index?.currentId === undefined
+				? undefined
+				: clone(lookup(this.state.documents, index.currentId, "document").record);
 		}
 		for (const id of index?.ids ?? []) {
-			const record = this.state.documents.get(id)!.record;
+			const record = lookup(this.state.documents, id, "document").record;
 			if (isAliveAt(record, at)) return clone(record);
 		}
 		return undefined;
@@ -678,13 +563,14 @@ export class MemoryStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<DocumentRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const ids = this.state.documentIdsByScope.get(scopeKey(query.scope)) ?? [];
 		const after = cursorId(cursor);
 		const start = after === undefined ? 0 : upperBound(ids, after);
 		const values: DocumentRecord[] = [];
 		for (let index = start; index < ids.length && values.length <= limit; index++) {
-			const record = this.state.documents.get(ids[index]!)!.record;
+			const record = lookup(this.state.documents, idAt(ids, index), "document").record;
 			if (query.kind !== undefined && record.kind !== query.kind) continue;
 			if (isAliveAt(record, query.at)) values.push(record);
 		}
@@ -704,7 +590,7 @@ export class MemoryStorage implements Storage {
 		if (!isAliveAt(stored.record, at)) return undefined;
 		const revisions = at === "current" ? stored.revisions : stored.revisions.filter((revision) => revision.seq <= at);
 		let baseIndex = revisions.length - 1;
-		while (baseIndex >= 0 && revisions[baseIndex]!.kind !== "base") baseIndex--;
+		while (baseIndex >= 0 && revisions[baseIndex]?.kind !== "base") baseIndex--;
 		const base = revisions[baseIndex];
 		if (base?.kind !== "base") throw new Error(`Document ${id} is missing a required base`);
 		const value = applyImmutableBatches(
@@ -729,9 +615,9 @@ export class MemoryStorage implements Storage {
 			for (let index = upperBound(ids, upperEntryId) - 1; index >= 0; index--) {
 				const id = idAt(ids, index);
 				if (id < minEntryId) break;
-				yield this.state.entries.get(id)!;
+				yield lookup(this.state.entries, id, "entry");
 			}
-			const conversation = this.state.conversations.get(currentId)!;
+			const conversation = lookup(this.state.conversations, currentId, "conversation");
 			if (conversation.parent === undefined) break;
 			upperEntryId = Math.min(upperEntryId, conversation.parent.at);
 			if (upperEntryId < minEntryId) break;
@@ -753,7 +639,7 @@ export class MemoryStorage implements Storage {
 		let upperEntryId = maxEntryId;
 		while (true) {
 			segments.push({ conversationId: currentId, upper: upperEntryId });
-			const conversation = this.state.conversations.get(currentId)!;
+			const conversation = lookup(this.state.conversations, currentId, "conversation");
 			if (conversation.parent === undefined) break;
 			upperEntryId = Math.min(upperEntryId, conversation.parent.at);
 			if (upperEntryId < minEntryId) break;
@@ -762,9 +648,9 @@ export class MemoryStorage implements Storage {
 		for (const segment of segments.reverse()) {
 			const ids = this.state.entryIds.get(segment.conversationId) ?? [];
 			for (let index = lowerBound(ids, minEntryId); index < ids.length; index++) {
-				const id = ids[index]!;
+				const id = idAt(ids, index);
 				if (id > segment.upper) break;
-				yield this.state.entries.get(id)!;
+				yield lookup(this.state.entries, id, "entry");
 			}
 		}
 	}
@@ -828,7 +714,8 @@ export class MemoryStorage implements Storage {
 		const liveCounts = new Map<string, number>();
 		for (const [id, action] of actions) {
 			const existing = this.state.documents.get(id);
-			if (action.create === undefined && existing === undefined) throw new Error(`Unknown document: ${id}`);
+			const addressed = action.create ?? existing?.record;
+			if (addressed === undefined) throw new Error(`Unknown document: ${id}`);
 			if (action.create !== undefined && existing !== undefined) throw new Error(`Document ${id} already exists`);
 			if (existing?.record.retiredAt !== undefined) throw new Error(`Document ${id} is retired`);
 			const previous = existing?.revisions.at(-1);
@@ -839,7 +726,7 @@ export class MemoryStorage implements Storage {
 				}
 			}
 
-			const key = action.create === undefined ? recordAddressKey(existing!.record) : recordAddressKey(action.create);
+			const key = recordAddressKey(addressed);
 			const currentId = this.state.documentAddresses.get(key)?.currentId;
 			let live = liveCounts.get(key);
 			if (live === undefined) live = currentId === undefined ? 0 : 1;
@@ -855,14 +742,16 @@ export class MemoryStorage implements Storage {
 
 	private applyDocumentActions(actions: ReadonlyMap<DocumentId, DocumentAction>, seq: Seq): void {
 		for (const [id, action] of actions) {
-			let stored = this.state.documents.get(id);
+			let stored: StoredDocumentState;
 			if (action.create !== undefined) {
+				// Staging gives a creation its base, or the copy check its source's.
+				if (action.content === undefined) throw new Error(`Internal error: document ${id} has no base`);
 				const record: DocumentRecord = {
 					...action.create,
 					createdAt: seq,
 					...(action.retire ? { retiredAt: seq } : {}),
 				};
-				stored = { record, revisions: [{ ...action.content!, seq }] };
+				stored = { record, revisions: [{ ...action.content, seq }] };
 				this.state.recordTypes.set(id, "document");
 				this.state.documents.set(id, stored);
 
@@ -881,16 +770,19 @@ export class MemoryStorage implements Storage {
 				}
 				insertSorted(scopeIds, id);
 				this.nextId = Math.max(this.nextId, id + 1);
-			} else if (action.content !== undefined) {
-				const revision = { ...action.content, seq } as DocumentRevision;
-				if (revision.kind === "base" && isCurrentOnly(stored!.record)) stored!.revisions = [revision];
-				else stored!.revisions.push(revision);
+			} else {
+				stored = lookup(this.state.documents, id, "document");
+				if (action.content !== undefined) {
+					const revision = { ...action.content, seq } as DocumentRevision;
+					if (revision.kind === "base" && isCurrentOnly(stored.record)) stored.revisions = [revision];
+					else stored.revisions.push(revision);
+				}
 			}
 
-			if (action.retire && action.create === undefined) stored!.record = { ...stored!.record, retiredAt: seq };
-			if (action.retire && isCurrentOnly(stored!.record)) stored!.revisions = [];
+			if (action.retire && action.create === undefined) stored.record = { ...stored.record, retiredAt: seq };
+			if (action.retire && isCurrentOnly(stored.record)) stored.revisions = [];
 			if (action.create !== undefined || action.retire) {
-				const address = this.state.documentAddresses.get(recordAddressKey(stored!.record))!;
+				const address = lookup(this.state.documentAddresses, recordAddressKey(stored.record), "document address");
 				if (action.retire && address.currentId === id) delete address.currentId;
 				if (action.create !== undefined && !action.retire) address.currentId = id;
 			}

@@ -11,7 +11,8 @@ import {
 	type ProviderHeaders,
 } from "@nycode/ai";
 import type { KeyId } from "@nycode/tui";
-import { type Theme, theme } from "../../modes/interactive/theme/theme.ts";
+import { theme } from "../../modes/interactive/theme/instance/theme-instance.ts";
+import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { KeybindingsConfig } from "../keybindings/keybindings.ts";
 import type { ModelRegistry } from "../models/model-registry.ts";
 import type { ScopedModel } from "../models/model-resolver.ts";

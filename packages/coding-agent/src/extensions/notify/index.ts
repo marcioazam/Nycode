@@ -10,7 +10,7 @@
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
-import { ligarAvisos } from "../../modes/interactive/notices/index.ts";
+import { setNoticesActive } from "../../modes/interactive/notices/index.ts";
 import { todoProgress } from "../todo/status.ts";
 import { type Config, caminhoAvisos, canalEfetivo, carregar, type Evento, gravar } from "./config.ts";
 import { type Aviso, adicionar, PainelAvisos } from "./notifications-panel.ts";
@@ -197,6 +197,6 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 
 export default function (nycode: ExtensionAPI) {
 	if (process.env.NYCODE_AVISOS === "0") return;
-	ligarAvisos(true);
+	setNoticesActive(true);
 	montar(nycode);
 }

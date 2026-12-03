@@ -1,4 +1,4 @@
-import type { Model } from "@nycode/ai";
+import type { Api, Model } from "@nycode/ai";
 import {
 	Container,
 	type Focusable,
@@ -6,13 +6,12 @@ import {
 	getKeybindings,
 	getSelectPageIndex,
 	Input,
-	Key,
-	matchesKey,
 	Spacer,
 	Text,
 } from "@nycode/tui";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { getDistinctModelName, getModelSearchText } from "../../model-search.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyDisplayText } from "../widgets/keybinding-hints.ts";
 
@@ -61,7 +60,11 @@ function move(enabledIds: EnabledIds, id: string, delta: number): EnabledIds {
 	const newIndex = index + delta;
 	if (newIndex < 0 || newIndex >= list.length) return list;
 	const result = [...list];
-	[result[index], result[newIndex]] = [result[newIndex], result[index]];
+	const moved = result[index];
+	const other = result[newIndex];
+	if (moved === undefined || other === undefined) return result;
+	result[index] = other;
+	result[newIndex] = moved;
 	return result;
 }
 
@@ -73,12 +76,12 @@ function getSortedIds(enabledIds: EnabledIds, allIds: string[]): string[] {
 
 interface ModelItem {
 	fullId: string;
-	model: Model<any> | undefined;
+	model: Model<Api> | undefined;
 	enabled: boolean;
 }
 
 export interface ModelsConfig {
-	allModels: Model<any>[];
+	allModels: Model<Api>[];
 	enabledModelIds: string[] | null;
 	refreshStatus?: string;
 }
@@ -97,7 +100,7 @@ export interface ModelsCallbacks {
  */
 export class ScopedModelsSelectorComponent extends Container implements Focusable {
 	readonly capturesViewportInput: boolean = true;
-	private modelsById: Map<string, Model<any>> = new Map();
+	private modelsById: Map<string, Model<Api>> = new Map();
 	private allIds: string[] = [];
 	private enabledIds: EnabledIds = null;
 	private filteredItems: ModelItem[] = [];
@@ -154,7 +157,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 		// Footer hint
 		this.addChild(new Spacer(1));
 		if (config.refreshStatus) {
-			this.refreshStatusText = new Text(theme.fg("muted", `  ${config.refreshStatus}`), 0, 0);
+			this.refreshStatusText = new Text(theme.fg("muted", `  ${sanitizeDisplayLine(config.refreshStatus)}`), 0, 0);
 			this.addChild(this.refreshStatusText);
 		}
 		this.footerText = new Text(this.getFooterText(), 0, 0);
@@ -164,7 +167,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 		this.updateList();
 	}
 
-	updateModels(models: readonly Model<any>[], enabledModelIds?: string[] | null): void {
+	updateModels(models: readonly Model<Api>[], enabledModelIds?: string[] | null): void {
 		const selectedId = this.filteredItems[this.selectedIndex]?.fullId;
 		if (enabledModelIds !== undefined) this.enabledIds = enabledModelIds === null ? null : [...enabledModelIds];
 		this.modelsById.clear();
@@ -178,7 +181,8 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 	}
 
 	setRefreshStatus(message: string, kind: "muted" | "success" | "warning"): void {
-		this.refreshStatusText?.setText(theme.fg(kind, `  ${message}`));
+		// Refresh status messages carry provider names and errors from the network.
+		this.refreshStatusText?.setText(theme.fg(kind, `  ${sanitizeDisplayLine(message)}`));
 	}
 
 	private buildItems(): ModelItem[] {
@@ -247,16 +251,20 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			Math.min(this.selectedIndex - Math.floor(this.maxVisible / 2), this.filteredItems.length - this.maxVisible),
 		);
 		const endIndex = Math.min(startIndex + this.maxVisible, this.filteredItems.length);
-		for (let i = startIndex; i < endIndex; i++) {
-			const item = this.filteredItems[i]!;
+		for (const [offset, item] of this.filteredItems.slice(startIndex, endIndex).entries()) {
+			const i = startIndex + offset;
 			const isSelected = i === this.selectedIndex;
 			const prefix = isSelected ? theme.fg("accent", "→ ") : "  ";
-			const id = item.model?.id ?? item.fullId;
+			// Ids, names and providers come from catalogs, custom providers and the saved enabled-model list.
+			const id = sanitizeDisplayLine(item.model?.id ?? item.fullId);
 			const styledId = item.model ? id : theme.strikethrough(id);
 			const modelText = isSelected ? theme.fg("accent", styledId) : styledId;
 			const name = item.model ? getDistinctModelName(item.model) : undefined;
-			const nameText = name ? theme.fg("muted", ` (${name})`) : "";
-			const providerBadge = theme.fg("muted", item.model ? ` [${item.model.provider}]` : " [unavailable]");
+			const nameText = name ? theme.fg("muted", ` (${sanitizeDisplayLine(name)})`) : "";
+			const providerBadge = theme.fg(
+				"muted",
+				item.model ? ` [${sanitizeDisplayLine(item.model.provider)}]` : " [unavailable]",
+			);
 			const status = item.model && item.enabled ? theme.fg("accent", "✓ ") : "  ";
 			this.listContainer.addChild(new Text(`${prefix}${status}${modelText}${nameText}${providerBadge}`, 0, 0));
 		}
@@ -273,7 +281,10 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			this.listContainer.addChild(new Spacer(1));
 			this.listContainer.addChild(
 				new Text(
-					theme.fg("muted", `  ${selected.model ? `Model Name: ${selected.model.name}` : "Model unavailable"}`),
+					theme.fg(
+						"muted",
+						`  ${selected.model ? `Model Name: ${sanitizeDisplayLine(selected.model.name)}` : "Model unavailable"}`,
+					),
 					0,
 					0,
 				),
@@ -363,7 +374,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			const item = this.filteredItems[this.selectedIndex];
 			if (item?.model) {
 				const provider = item.model.provider;
-				const providerIds = this.allIds.filter((id) => this.modelsById.get(id)!.provider === provider);
+				const providerIds = this.allIds.filter((id) => this.modelsById.get(id)?.provider === provider);
 				const allEnabled = providerIds.every((id) => isEnabled(this.enabledIds, id));
 				this.enabledIds = allEnabled
 					? clearAll(this.enabledIds, this.allIds, providerIds)
@@ -383,8 +394,8 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 			return;
 		}
 
-		// Ctrl+C - clear search or cancel if empty
-		if (matchesKey(data, Key.ctrl("c"))) {
+		// app.clear (ctrl+c) - clear search or cancel if empty; before tui.select.cancel, which also has ctrl+c
+		if (kb.matches(data, "app.clear")) {
 			if (this.searchInput.getValue()) {
 				this.searchInput.setValue("");
 				this.refresh();
@@ -395,7 +406,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 		}
 
 		// Escape - cancel
-		if (matchesKey(data, Key.escape)) {
+		if (kb.matches(data, "tui.select.cancel")) {
 			this.callbacks.onCancel();
 			return;
 		}

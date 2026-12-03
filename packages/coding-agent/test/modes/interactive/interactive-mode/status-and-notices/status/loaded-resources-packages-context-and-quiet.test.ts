@@ -3,7 +3,7 @@
 import { homedir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, test } from "vitest";
-import { InteractiveMode } from "../../../../../../src/modes/interactive/interactive-mode.ts";
+import { interactiveModeMethod } from "./interactive-mode-method.ts";
 import {
 	createExtensionFixtures,
 	createShowLoadedResourcesThis,
@@ -40,7 +40,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -80,7 +80,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -97,7 +97,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -131,7 +131,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -151,7 +151,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			contextFiles: [{ path: path.join(cwd, "AGENTS.md") }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -173,7 +173,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -190,7 +190,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			extensions: [{ path: "/tmp/ext/index.ts" }],
 			force: false,
 			showDiagnosticsWhenQuiet: true,
@@ -205,20 +205,20 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
 		expect(fakeThis.loadedResourcesContainer.children).toHaveLength(0);
-		expect((InteractiveMode as any).prototype.shouldShowStartupHeader.call(fakeThis)).toBe(true);
-		expect((InteractiveMode as any).prototype.shouldShowStartupDetails.call(fakeThis)).toBe(false);
+		expect(interactiveModeMethod("shouldShowStartupHeader").call(fakeThis)).toBe(true);
+		expect(interactiveModeMethod("shouldShowStartupDetails").call(fakeThis)).toBe(false);
 	});
 
 	test("hides the startup header with full quiet startup unless verbose", () => {
 		const quiet = createShowLoadedResourcesThis({ quietStartup: true });
-		expect((InteractiveMode as any).prototype.shouldShowStartupHeader.call(quiet)).toBe(false);
+		expect(interactiveModeMethod("shouldShowStartupHeader").call(quiet)).toBe(false);
 		const verbose = createShowLoadedResourcesThis({ quietStartup: "header", verbose: true });
-		expect((InteractiveMode as any).prototype.shouldShowStartupDetails.call(verbose)).toBe(true);
+		expect(interactiveModeMethod("shouldShowStartupDetails").call(verbose)).toBe(true);
 	});
 
 	test("still shows diagnostics on quiet startup when requested", () => {
@@ -228,7 +228,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skillDiagnostics: [{ type: "warning", message: "duplicate skill name" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 			showDiagnosticsWhenQuiet: true,
 		});

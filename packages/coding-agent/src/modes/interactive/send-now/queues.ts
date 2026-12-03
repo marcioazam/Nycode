@@ -138,12 +138,12 @@ export function dropLastQueued(host: QueueHost): boolean {
 	const total = queued.steering.length + queued.followUp.length;
 	if (!total) return false;
 	const sel = getSel();
-	const alvo = where(
+	const target = where(
 		queued,
 		sel !== undefined && sel < total ? sel : queued.followUp.length ? total - 1 : queued.steering.length - 1,
 	);
-	if (!alvo) return false;
-	const msgText = removeQueued(host, alvo.mode, alvo.k, alvo.text);
+	if (!target) return false;
+	const msgText = removeQueued(host, target.mode, target.k, target.text);
 	if (msgText === null) {
 		host.showError?.("Excluir da fila falhou (forma das filas do core mudou); nada foi retirado.");
 		return true;
@@ -160,12 +160,12 @@ export function editSelected(host: QueueHost): boolean {
 	if (sel === undefined) return false;
 	const queued = readQueues(host, "Editar da fila");
 	if (!queued) return true;
-	const alvo = where(queued, sel);
-	if (!alvo) {
+	const target = where(queued, sel);
+	if (!target) {
 		setSel(undefined);
 		return false;
 	}
-	const msgText = removeQueued(host, alvo.mode, alvo.k, alvo.text);
+	const msgText = removeQueued(host, target.mode, target.k, target.text);
 	if (msgText === null) {
 		host.showError?.("Editar da fila falhou (forma das filas do core mudou); nada foi retirado.");
 		return true;

@@ -74,7 +74,7 @@ describe("AssistantMessageComponent", () => {
 
 		expect(lines).not.toHaveLength(0);
 		expect(lines[0]).toContain(OSC133_ZONE_START);
-		expect(lines[lines.length - 1].startsWith(OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
+		expect((lines.at(-1) ?? "").startsWith(OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
 	});
 
 	test("keeps OSC 133 zone markers in A -> B -> C order on single-line renders", () => {
@@ -91,7 +91,7 @@ describe("AssistantMessageComponent", () => {
 		const lines = component.render(40);
 
 		expect(lines).toHaveLength(1);
-		expect(lines[0].startsWith(OSC133_ZONE_START + OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
+		expect((lines[0] ?? "").startsWith(OSC133_ZONE_START + OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
 	});
 
 	// #9549: container output is reused across frames, so markers must not be added to it in place.
@@ -103,8 +103,8 @@ describe("AssistantMessageComponent", () => {
 		const second = component.render(40);
 
 		expect(second).toBe(first);
-		expect(second[0]!.split(OSC133_ZONE_START)).toHaveLength(2);
-		expect(second[second.length - 1]!.split(OSC133_ZONE_END)).toHaveLength(2);
+		expect((second[0] ?? "").split(OSC133_ZONE_START)).toHaveLength(2);
+		expect((second[second.length - 1] ?? "").split(OSC133_ZONE_END)).toHaveLength(2);
 	});
 
 	test("does not add OSC 133 zone markers when assistant message contains tool calls", () => {
@@ -377,5 +377,21 @@ describe("AssistantMessageComponent", () => {
 		const unpaddedComponent = new UserMessageComponent("hello", undefined, 0);
 		const unpaddedLines = unpaddedComponent.render(40).map((line) => stripAnsi(line));
 		expect(unpaddedLines.some((line) => line.startsWith("hello"))).toBe(true);
+	});
+
+	// errorMessage comes from a provider response or a thrown error: its escape sequences must not reach the terminal.
+	test("drops terminal sequences from the error and abort messages it shows, keeping line breaks", () => {
+		initTheme("dark");
+		for (const stopReason of ["error", "aborted"] as const) {
+			const message: AssistantMessage = {
+				...createAssistantMessage([], { stopReason }),
+				errorMessage: "bad\x1b]52;c;ZXZpbA==\x07\x1b[2J gateway\nsecond line",
+			};
+			const output = new AssistantMessageComponent(message).render(80).join("\n");
+			expect(output, stopReason).not.toContain("\x1b]52");
+			expect(output, stopReason).not.toContain("\x1b[2J");
+			expect(stripAnsi(output), stopReason).toContain("bad gateway");
+			expect(stripAnsi(output), stopReason).toContain("second line");
+		}
 	});
 });

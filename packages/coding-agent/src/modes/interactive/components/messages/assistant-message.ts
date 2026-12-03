@@ -1,8 +1,10 @@
 import type { AssistantMessage } from "@nycode/ai";
 import { type Component, Container, Markdown, type MarkdownTheme, MouseRegion, Spacer, Text } from "@nycode/tui";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
-import * as avisos from "../../notices/index.ts";
-import { getMarkdownTheme, theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLines } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import * as notices from "../../notices/index.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
 
 const OSC133_ZONE_START = "\x1b]133;A\x07";
@@ -28,11 +30,11 @@ export class AssistantMessageComponent extends Container {
 	private hiddenThinkingLabel: string;
 	private outputPad: number;
 	private markdownTransformers: readonly MarkdownTransformer[];
-	private lastMessage?: AssistantMessage;
+	private lastMessage: AssistantMessage | undefined;
 	private hasToolCalls = false;
 	private isStreaming = false;
-	private messageId?: string;
-	private timestamp?: string;
+	private messageId: string | undefined;
+	private timestamp: string | undefined;
 	private thinkingVisibilityOverrides = new Map<number, boolean>();
 	private markdownSlots: MarkdownSlot[] = [];
 	private zoneLines?: { source: readonly string[]; lines: string[] };
@@ -145,10 +147,65 @@ export class AssistantMessageComponent extends Container {
 			this.contentContainer.addChild(child);
 		};
 
-		// Render content in order
+		// Render content in order. Consecutive thinking blocks form one run, shown (or hidden) as one block.
 		let thinkingRunIndex = 0;
-		for (let i = 0; i < message.content.length; i++) {
-			const content = message.content[i];
+		let thinkingRun: string[] | undefined;
+		const endThinkingRun = () => {
+			const thinkingBlocks = thinkingRun;
+			thinkingRun = undefined;
+			if (!thinkingBlocks || thinkingBlocks.length === 0) return;
+
+			const runIndex = thinkingRunIndex++;
+			const hidden = this.thinkingVisibilityOverrides.get(runIndex) ?? this.hideThinkingBlock;
+			// A hidden run with an empty label renders nothing, including no spacing.
+			if (hidden && !this.hiddenThinkingLabel.trim()) return;
+			const thinking = thinkingBlocks.join("\n\n");
+			const thinkingComponent = hidden
+				? new Text(theme.italic(theme.fg("thinkingText", this.hiddenThinkingLabel)), this.outputPad, 0)
+				: markdownBlock(
+						"thinking",
+						thinking,
+						() =>
+							new Markdown(
+								thinking,
+								this.outputPad,
+								0,
+								this.markdownTheme,
+								{
+									color: (text: string) => theme.fg("thinkingText", text),
+									italic: true,
+								},
+								{
+									transform: createMarkdownTransform(
+										"assistant-thinking",
+										() => this.isStreaming,
+										this.markdownTransformers,
+										this.messageId,
+										this.timestamp,
+									),
+								},
+							),
+					);
+			addVisibleChild(
+				new MouseRegion(thinkingComponent, (event) => {
+					if (event.type !== "click" || event.button !== "left") return undefined;
+					this.thinkingVisibilityOverrides.set(runIndex, !hidden);
+					if (this.lastMessage) this.updateContent(this.lastMessage);
+					return { handled: true };
+				}),
+			);
+			// Add spacing only when another visible assistant content block follows.
+			// This avoids a superfluous blank line before separately-rendered tool execution blocks.
+			needsSpacer = true;
+		};
+		for (const content of message.content) {
+			if (content.type === "thinking") {
+				thinkingRun ??= [];
+				const thinking = content.thinking.trim();
+				if (thinking) thinkingRun.push(thinking);
+				continue;
+			}
+			endThinkingRun();
 			if (content.type === "text" && content.text.trim()) {
 				// Assistant text messages with no background - trim the text
 				// Set paddingY=0 to avoid extra spacing before tool executions
@@ -169,70 +226,9 @@ export class AssistantMessageComponent extends Container {
 							}),
 					),
 				);
-			} else if (content.type === "thinking") {
-				const thinkingBlocks: string[] = [];
-				for (; i < message.content.length; i++) {
-					const thinkingContent = message.content[i];
-					if (thinkingContent.type !== "thinking") {
-						break;
-					}
-					const thinking = thinkingContent.thinking.trim();
-					if (thinking) {
-						thinkingBlocks.push(thinking);
-					}
-				}
-				i--;
-
-				if (thinkingBlocks.length === 0) {
-					continue;
-				}
-
-				const runIndex = thinkingRunIndex++;
-				const hidden = this.thinkingVisibilityOverrides.get(runIndex) ?? this.hideThinkingBlock;
-				// A hidden run with an empty label renders nothing, including no spacing.
-				if (hidden && !this.hiddenThinkingLabel.trim()) {
-					continue;
-				}
-				const thinking = thinkingBlocks.join("\n\n");
-				const thinkingComponent = hidden
-					? new Text(theme.italic(theme.fg("thinkingText", this.hiddenThinkingLabel)), this.outputPad, 0)
-					: markdownBlock(
-							"thinking",
-							thinking,
-							() =>
-								new Markdown(
-									thinking,
-									this.outputPad,
-									0,
-									this.markdownTheme,
-									{
-										color: (text: string) => theme.fg("thinkingText", text),
-										italic: true,
-									},
-									{
-										transform: createMarkdownTransform(
-											"assistant-thinking",
-											() => this.isStreaming,
-											this.markdownTransformers,
-											this.messageId,
-											this.timestamp,
-										),
-									},
-								),
-						);
-				addVisibleChild(
-					new MouseRegion(thinkingComponent, (event) => {
-						if (event.type !== "click" || event.button !== "left") return undefined;
-						this.thinkingVisibilityOverrides.set(runIndex, !hidden);
-						if (this.lastMessage) this.updateContent(this.lastMessage);
-						return { handled: true };
-					}),
-				);
-				// Add spacing only when another visible assistant content block follows.
-				// This avoids a superfluous blank line before separately-rendered tool execution blocks.
-				needsSpacer = true;
 			}
 		}
+		endThinkingRun();
 
 		// Check if incomplete/failed - show after partial content.
 		// For aborted/error tool calls, tool execution components show the error.
@@ -246,16 +242,17 @@ export class AssistantMessageComponent extends Container {
 			);
 		} else if (!hasToolCalls) {
 			if (message.stopReason === "aborted") {
+				// errorMessage comes from a provider response or a thrown error: no escape sequence reaches the terminal.
 				const abortMessage =
 					message.errorMessage && message.errorMessage !== "Request was aborted"
-						? message.errorMessage
+						? sanitizeDisplayLines(message.errorMessage)
 						: "Operation aborted";
-				if (avisos.interrompido(this.contentContainer, abortMessage, this.outputPad)) return; // nycode: K17
+				if (notices.interrupted(this.contentContainer, abortMessage, this.outputPad)) return; // nycode: K17
 				this.contentContainer.addChild(new Spacer(1));
 				this.contentContainer.addChild(new Text(theme.fg("error", abortMessage), this.outputPad, 0));
 			} else if (message.stopReason === "error") {
-				const errorMsg = message.errorMessage || "Unknown error";
-				if (avisos.erro(this.contentContainer, errorMsg, this.outputPad)) return; // nycode: K17
+				const errorMsg = message.errorMessage ? sanitizeDisplayLines(message.errorMessage) : "Unknown error";
+				if (notices.assistantError(this.contentContainer, errorMsg, this.outputPad)) return; // nycode: K17
 				this.contentContainer.addChild(new Spacer(1));
 				this.contentContainer.addChild(new Text(theme.fg("error", `Error: ${errorMsg}`), this.outputPad, 0));
 			}

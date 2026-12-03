@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import { type AssistantMessage, isRetryableAssistantError } from "@nycode/ai/compat";
 import { type DefaultTextStyle, Markdown, Spacer, setCapabilityOverrides, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME, detectInstallChange, VERSION } from "../../../config.ts";
@@ -23,9 +18,14 @@ import { flushStdout } from "../../../terminal/flush-stdout.ts";
 import { createMarkdownTransform } from "../components/markdown/markdown-transform.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import * as avisos from "../notices/index.ts";
-import { setRegisteredThemes, stopThemeWatcher, type ThemeColor, theme } from "../theme/theme.ts";
-import { ExpandableText, formatCrashExtensionHint, formatResumeCommand } from "./helpers.ts";
+import * as notices from "../notices/index.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import { setRegisteredThemes, stopThemeWatcher } from "../theme/theme.ts";
+import type { ThemeColor } from "../theme/theme-tokens.ts";
+import { ExpandableText } from "./chrome-components/expandable-text.ts";
+import { formatResumeCommand } from "./command-text/resume-command.ts";
+import { formatCrashExtensionHint } from "./crash/crash-diagnostics.ts";
+import { sanitizeDisplayLine } from "./display-text/sanitize-display-text.ts";
 
 /** Loaded resources, session binding, runtime settings and crash reporting. */
 export const resourcesMethods = {
@@ -48,7 +48,7 @@ export const resourcesMethods = {
 
 		const sectionHeader = (name: string, color: ThemeColor = "mdHeading") => theme.fg(color, `[${name}]`);
 		const formatCompactList = (items: string[], options?: { sort?: boolean }): string => {
-			const labels = items.map((item) => item.trim()).filter((item) => item.length > 0);
+			const labels = items.map((item) => sanitizeDisplayLine(item).trim()).filter((item) => item.length > 0);
 			if (options?.sort !== false) {
 				labels.sort((a, b) => a.localeCompare(b));
 			}
@@ -262,11 +262,16 @@ export const resourcesMethods = {
 					}
 				},
 				navigateTree: async (targetId, options) => {
+					// Only these four keys cross from the extension: `reason` and the like are not its to set.
 					const result = await this.session.navigateTree(targetId, {
-						summarize: options?.summarize,
-						customInstructions: options?.customInstructions,
-						replaceInstructions: options?.replaceInstructions,
-						label: options?.label,
+						...(options?.summarize === undefined ? {} : { summarize: options.summarize }),
+						...(options?.customInstructions === undefined
+							? {}
+							: { customInstructions: options.customInstructions }),
+						...(options?.replaceInstructions === undefined
+							? {}
+							: { replaceInstructions: options.replaceInstructions }),
+						...(options?.label === undefined ? {} : { label: options.label }),
 					});
 					if (result.cancelled) {
 						return { cancelled: true };
@@ -445,7 +450,7 @@ export const resourcesMethods = {
 	},
 
 	suggestBugReport(this: InteractiveMode): void {
-		if (avisos.semSugestaoDeBug()) return; // nycode: K17
+		if (notices.hidesBugHint()) return; // nycode: K17
 		if (this.bugReportHintShown) return;
 		this.bugReportHintShown = true;
 		this.chatContainer.addChild(
@@ -499,9 +504,6 @@ export const resourcesMethods = {
 		this.renderInitialMessages();
 	},
 
-	/**
-	 * Get a registered tool definition by name (for custom rendering).
-	 */
 	/**
 	 * Extension-registered definition, falling back to the built-in one. The renderer components take
 	 * whatever this returns, so they never reach into the tool registry themselves.

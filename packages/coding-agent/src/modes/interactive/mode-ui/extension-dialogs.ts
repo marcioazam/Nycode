@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import type { Component, OverlayHandle, OverlayOptions, TUI } from "@nycode/tui";
 import type { EditorFactory, ExtensionUIContext, ExtensionUIDialogOptions } from "../../../core/extensions/index.ts";
 import type { KeybindingsManager } from "../../../core/keybindings/keybindings.ts";
@@ -21,10 +16,13 @@ import { ExtensionInputComponent } from "../components/extension-dialogs/extensi
 import { ExtensionSelectorComponent } from "../components/extension-dialogs/extension-selector.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import * as avisos from "../notices/index.ts";
+import * as notices from "../notices/index.ts";
 import type { BlockedStatus } from "../program-status-reporter.ts";
-import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme, theme } from "../theme/theme.ts";
-import type { ExtensionDialogComponent } from "./helpers.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme } from "../theme/theme.ts";
+import { sanitizeDisplayLine, sanitizeDisplayLines } from "./display-text/sanitize-display-text.ts";
+
+export type ExtensionDialogComponent = Component & { dispose?(): void };
 
 // Long enough to swallow an Enter already in flight when a permission prompt opens, short enough not to be noticed.
 const PERMISSION_CONFIRM_GUARD_MS = 400;
@@ -153,7 +151,7 @@ export const extensionDialogMethods = {
 				() => finish(undefined),
 				{
 					tui: this.ui,
-					timeout: opts?.timeout,
+					...(opts?.timeout === undefined ? {} : { timeout: opts.timeout }),
 					onToggleToolsExpanded: () => this.toggleToolOutputExpansion(),
 					// Permission prompts open while the user may still be typing: typeahead must not answer them.
 					confirmGuardMs: blocked.kind === "permission" ? PERMISSION_CONFIRM_GUARD_MS : 0,
@@ -220,7 +218,7 @@ export const extensionDialogMethods = {
 				placeholder,
 				(value) => finish(value),
 				() => finish(undefined),
-				{ tui: this.ui, timeout: opts?.timeout },
+				{ tui: this.ui, ...(opts?.timeout === undefined ? {} : { timeout: opts.timeout }) },
 			);
 			this.pushExtensionDialog(input, { kind: "question", message: title });
 		});
@@ -271,8 +269,8 @@ export const extensionDialogMethods = {
 			const newEditor = factory(this.ui, getEditorTheme(), this.keybindings);
 
 			// Wire up callbacks from the default editor
-			newEditor.onSubmit = this.defaultEditor.onSubmit;
-			newEditor.onChange = this.defaultEditor.onChange;
+			if (this.defaultEditor.onSubmit) newEditor.onSubmit = this.defaultEditor.onSubmit;
+			if (this.defaultEditor.onChange) newEditor.onChange = this.defaultEditor.onChange;
 
 			// Copy text from previous editor
 			newEditor.setText(currentText);
@@ -338,7 +336,7 @@ export const extensionDialogMethods = {
 	 * Show a notification for extensions.
 	 */
 	showExtensionNotify(this: InteractiveMode, message: string, type?: "info" | "warning" | "error"): void {
-		if (avisos.caixaNeutra(this, message, type)) return; // nycode: K17
+		if (notices.neutralBox(this, message, type)) return; // nycode: K17
 		if (type === "error") {
 			this.showError(message);
 		} else if (type === "warning") {
@@ -456,12 +454,13 @@ export const extensionDialogMethods = {
 	 * Show an extension error in the UI.
 	 */
 	showExtensionError(this: InteractiveMode, extensionPath: string, error: string, stack?: string): void {
-		const errorMsg = `Extension "${extensionPath}" error: ${error}`;
+		// Extension code and what it throws are not trusted to be free of terminal escape sequences.
+		const errorMsg = `Extension "${sanitizeDisplayLine(extensionPath)}" error: ${sanitizeDisplayLines(error)}`;
 		const errorText = new ThemedText(() => theme.fg("error", errorMsg), 1, 0);
 		this.chatContainer.addChild(errorText);
 		if (stack) {
 			// Show stack trace in dim color, indented
-			const stackLines = stack.split("\n").slice(1); // Skip first line (duplicates error message)
+			const stackLines = sanitizeDisplayLines(stack).split("\n").slice(1); // Skip first line (duplicates error message)
 			if (stackLines.length > 0) {
 				const renderStack = () => stackLines.map((line) => theme.fg("dim", `  ${line.trim()}`)).join("\n");
 				this.chatContainer.addChild(new ThemedText(renderStack, 1, 0));

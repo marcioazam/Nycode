@@ -11,7 +11,8 @@ import {
 	type TUI,
 } from "@nycode/tui";
 import { isPreferredProvider } from "../../../../core/providers/preferred-providers.ts";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { getProviderBrandStyle, type ProviderBrandStyle, startBrandAnimation } from "./provider-brand.ts";
 
@@ -53,7 +54,8 @@ export function formatAuthSelectorProviderStatus(provider: AuthSelectorProvider)
 	const source = /^[A-Z][A-Z0-9_]*(?:, [A-Z][A-Z0-9_]*)*$/.test(provider.status.source)
 		? `env: ${provider.status.source}`
 		: provider.status.source;
-	return theme.fg("success", ` ✓ ${source}`);
+	// Auth checks of extension providers name their own source.
+	return theme.fg("success", ` ✓ ${sanitizeDisplayLine(source)}`);
 }
 
 const MAX_VISIBLE = 8;
@@ -192,16 +194,18 @@ export class OAuthSelectorComponent extends Container implements Focusable {
 			const authTypeLabel = this.showAuthTypeLabels
 				? theme.fg("muted", ` [${formatAuthSelectorProviderType(provider.authType, provider.subscription)}]`)
 				: "";
+			// Provider names come from the providers extensions register.
+			const name = sanitizeDisplayLine(provider.name);
 			let line = "";
 			if (isSelected) {
 				const prefix = theme.fg("accent", "→ ");
 				const brandStyle = this.stopAnimation && getProviderBrandStyle(provider.id);
 				const text = brandStyle
-					? brandStyle(provider.name, performance.now() - this.animationStart)
-					: theme.fg("accent", provider.name);
+					? brandStyle(name, performance.now() - this.animationStart)
+					: theme.fg("accent", name);
 				line = prefix + text + partnerMarker + authTypeLabel + statusIndicator;
 			} else {
-				const text = `  ${theme.fg("text", provider.name)}`;
+				const text = `  ${theme.fg("text", name)}`;
 				line = text + partnerMarker + authTypeLabel + statusIndicator;
 			}
 

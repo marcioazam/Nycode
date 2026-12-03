@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { registerStorageConformance } from "@nycode/durable/testing";
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
-import { context, createSqliteStorage, ReopeningStorage } from "./storage-test-support.ts";
+import { ReopeningStorage } from "../../reopening-storage.ts";
+import { context, createSqliteStorage } from "./storage-test-support.ts";
 
 registerStorageConformance({ describe, expect, it }, "SqliteStorage", async (use) =>
 	use((await createSqliteStorage()).storage),
@@ -17,7 +18,7 @@ registerStorageConformance({ describe, expect, it }, "SqliteStorage across reope
 	const path = join(directory, "storage.sqlite");
 	const created = await openNodeSqliteStorage(path);
 	await created.close(context);
-	const storage = new ReopeningStorage(await openNodeSqliteStorage(path), path);
+	const storage = new ReopeningStorage(await openNodeSqliteStorage(path), () => openNodeSqliteStorage(path));
 	try {
 		await use(storage);
 	} finally {

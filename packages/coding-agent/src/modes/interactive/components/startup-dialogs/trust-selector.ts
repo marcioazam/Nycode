@@ -4,7 +4,8 @@ import {
 	type ProjectTrustOption,
 	type ProjectTrustStoreEntry,
 } from "../../../../core/trust/trust-manager.ts";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, rawKeyHint } from "../widgets/keybinding-hints.ts";
 
@@ -52,13 +53,14 @@ export class TrustSelectorComponent extends Container {
 		this.addChild(new DynamicBorder());
 		this.addChild(new Spacer(1));
 		this.addChild(new Text(theme.fg("accent", theme.bold("Project trust")), 1, 0));
-		this.addChild(new Text(theme.fg("muted", options.cwd), 1, 0));
+		// The directory, saved paths and option labels name directories, which may carry terminal sequences.
+		this.addChild(new Text(theme.fg("muted", sanitizeDisplayLine(options.cwd)), 1, 0));
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
 				theme.fg(
 					"muted",
-					`Saved decision: ${formatDecision(this.trustOptions[0]?.savedPath, options.savedDecision)}`,
+					`Saved decision: ${sanitizeDisplayLine(formatDecision(this.trustOptions[0]?.savedPath, options.savedDecision))}`,
 				),
 				1,
 				0,
@@ -109,7 +111,8 @@ export class TrustSelectorComponent extends Container {
 			const isCurrent = this.isSavedOption(option);
 			const currentMarker = isCurrent ? theme.fg("accent", "✓ ") : "  ";
 			const prefix = isSelected ? theme.fg("accent", "→ ") : "  ";
-			const label = isSelected ? theme.fg("accent", option.label) : theme.fg("text", option.label);
+			const text = sanitizeDisplayLine(option.label);
+			const label = isSelected ? theme.fg("accent", text) : theme.fg("text", text);
 			this.listContainer.addChild(new Text(`${prefix}${currentMarker}${label}`, 1, 0));
 		}
 	}

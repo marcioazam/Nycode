@@ -1,4 +1,4 @@
-import type { TUI } from "@nycode/tui";
+import { type TUI, visibleWidth } from "@nycode/tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ArminComponent } from "../../../../../src/modes/interactive/components/easter-eggs/armin.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
@@ -30,6 +30,25 @@ describe("ArminComponent rain animation", () => {
 			// Once settled, the interval must be cleared so no further renders occur.
 			vi.advanceTimersByTime(5_000);
 			expect(requestRender.mock.calls.length).toBe(rendersAfterSettle);
+		} finally {
+			component.dispose();
+		}
+	});
+});
+
+describe("ArminComponent width", () => {
+	beforeAll(() => {
+		initTheme("dark");
+	});
+
+	// The TUI cuts and reports a line wider than the terminal (and throws under NYCODE_TUI_STRICT=1).
+	it("keeps every line, the closing message included, within a narrow width", () => {
+		const component = new ArminComponent({ requestRender: vi.fn() } as unknown as TUI);
+		try {
+			for (const width of [1, 5, 10, 13]) {
+				for (const line of component.render(width))
+					expect(visibleWidth(line), `width ${width}`).toBeLessThanOrEqual(width);
+			}
 		} finally {
 			component.dispose();
 		}

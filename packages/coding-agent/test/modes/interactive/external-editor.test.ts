@@ -7,6 +7,7 @@ import {
 	type ExternalEditorResult,
 	editInExternalEditor,
 	editorCommandWords,
+	editorFileArgument,
 } from "../../../src/modes/interactive/external-editor.ts";
 
 const editorFixturePath = fileURLToPath(new URL("../../fixtures/fake-external-editor.mjs", import.meta.url));
@@ -72,6 +73,29 @@ describe("editInExternalEditor", () => {
 			status: "failed",
 			message: `Failed to launch external editor: ${command}`,
 		});
+	});
+
+	// An editor that deletes the prompt file (or a vanished temp file) must not reject: the caller runs from a key handler.
+	it.skipIf(process.platform === "win32")(
+		"reports a prompt file the editor removed instead of rejecting",
+		async () => {
+			const result = await editInExternalEditor({ command: "rm", content: "original" });
+
+			expect(result.status).toBe("failed");
+			expect(result.status === "failed" ? result.message : "").toMatch(/^External editor failed: ENOENT/);
+		},
+	);
+});
+
+describe("editorFileArgument", () => {
+	it("quotes the path for the Windows shell, which splits arguments on spaces", () => {
+		expect(editorFileArgument("C:\\Users\\Jane Doe\\Temp\\prompt.md", "win32")).toBe(
+			'"C:\\Users\\Jane Doe\\Temp\\prompt.md"',
+		);
+	});
+
+	it("passes the path unchanged elsewhere, where spawn needs no quoting", () => {
+		expect(editorFileArgument("/tmp/My Dir/prompt.md", "linux")).toBe("/tmp/My Dir/prompt.md");
 	});
 });
 

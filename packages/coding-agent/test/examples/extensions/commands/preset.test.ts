@@ -10,7 +10,8 @@ import type {
 	ExtensionContext,
 	RegisteredCommand,
 } from "../../../../src/core/extensions/types.ts";
-import { initTheme, type Theme, theme } from "../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme, type Theme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const SGR_RE = /\x1b\[[0-9;:]*m/g;
 const CONTROL_RE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;

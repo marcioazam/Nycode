@@ -5,7 +5,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolResultMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -90,7 +89,8 @@ const python = await harness.createConversation(
 async function probeBash(conversation: Conversation): Promise<string> {
 	await (await conversation.submit({ type: "input", content: "Which venv?" }, context)).wait(context);
 	const page = await conversation.entries({}, 10, undefined, context);
-	const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0] as ToolResultMessage;
+	const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0];
+	if (result?.role !== "toolResult") throw new Error("no tool result was written");
 	return result.content.map((part) => (part.type === "text" ? part.text.trim() : "")).join("");
 }
 

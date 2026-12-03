@@ -10,9 +10,11 @@ import {
 	Spacer,
 	Text,
 } from "@nycode/tui";
-import { getSelectListTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getSelectListTheme } from "../../theme/theme.ts";
 
-const SUBMENU_SELECT_LIST_LAYOUT: SelectListLayoutOptions = {
+/** Column widths of the settings select lists (submenus, theme and image pickers). */
+export const SUBMENU_SELECT_LIST_LAYOUT: SelectListLayoutOptions = {
 	minPrimaryColumnWidth: 12,
 	maxPrimaryColumnWidth: 32,
 };
@@ -36,7 +38,7 @@ export class SelectSubmenu extends Container {
 	private searchInput: Input | undefined;
 	private onSelectCb: (value: string) => void;
 	private onCancelCb: () => void;
-	private onSelectionChangeCb?: (value: string) => void;
+	private onSelectionChangeCb: ((value: string) => void) | undefined;
 
 	constructor(
 		title: string,
@@ -208,6 +210,8 @@ export class SteppedSubmenu extends Container {
 
 	private buildStep(stepIndex: number): Component {
 		const step = this.steps[stepIndex];
+		// Callers pass 0, a configured start step, or a neighbor of the current step.
+		if (!step) throw new Error(`SteppedSubmenu has no step ${stepIndex} (it has ${this.steps.length})`);
 		const total = this.steps.length;
 		const stepLabel = total > 1 ? `Step ${stepIndex + 1}/${total} \u00b7 ` : "";
 
@@ -251,7 +255,10 @@ export class SteppedSubmenu extends Container {
 				}
 			},
 			undefined,
-			step.searchable || step.layout ? { searchable: step.searchable, layout: step.layout } : undefined,
+			{
+				...(step.searchable === undefined ? {} : { searchable: step.searchable }),
+				...(step.layout === undefined ? {} : { layout: step.layout }),
+			},
 		);
 	}
 

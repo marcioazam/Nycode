@@ -6,7 +6,8 @@
 
 import type { Component, TuiMouseEvent, TuiMouseEventResult } from "@nycode/tui";
 import { decodeKittyPrintable, isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
-import type { Theme, ThemeColor } from "../../../modes/interactive/theme/theme.ts";
+import type { Theme } from "../../../modes/interactive/theme/theme.ts";
+import type { ThemeColor } from "../../../modes/interactive/theme/theme-tokens.ts";
 import { NASCE_MS, nasce } from "../../transcript-rendering/frame/rise-in.ts";
 import { anima, assinarQuadro } from "../../transcript-rendering/motion/motion.ts";
 import { EFFORTS, type Effort, type RoutingPolicy } from "./policy.ts";

@@ -50,7 +50,9 @@ import {
 } from "../documents/live.ts";
 import { ensureProviderSessionId } from "../documents/provider.ts";
 import { endedByCrashes } from "../scheduling/model/task-records.ts";
-import { appendToolResult, harnessError, ToolTask, type ToolTaskResult } from "../tool-calls/tool.ts";
+import { appendToolResult, harnessError } from "../tool-calls/results.ts";
+import type { ToolTaskResult } from "../tool-calls/task-types.ts";
+import { ToolTask } from "../tool-calls/tool.ts";
 import type {
 	AfterFailedRun,
 	AfterToolsDecision,

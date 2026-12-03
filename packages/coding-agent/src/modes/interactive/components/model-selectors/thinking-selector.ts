@@ -7,28 +7,15 @@ import {
 	Input,
 	type SelectItem,
 	SelectList,
-	type SelectListLayoutOptions,
 	Spacer,
 	Text,
 } from "@nycode/tui";
-import { getSelectListTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getSelectListTheme } from "../../theme/theme.ts";
+import { SUBMENU_SELECT_LIST_LAYOUT } from "../settings/settings-submenu.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyDisplayText } from "../widgets/keybinding-hints.ts";
-
-const THINKING_SELECT_LIST_LAYOUT: SelectListLayoutOptions = {
-	minPrimaryColumnWidth: 12,
-	maxPrimaryColumnWidth: 32,
-};
-
-const LEVEL_DESCRIPTIONS: Record<ThinkingLevel, string> = {
-	off: "No reasoning",
-	minimal: "Very brief reasoning (~1k tokens)",
-	low: "Light reasoning (~2k tokens)",
-	medium: "Moderate reasoning (~8k tokens)",
-	high: "Deep reasoning (~16k tokens)",
-	xhigh: "Extra-high reasoning (~32k tokens)",
-	max: "Maximum reasoning",
-};
+import { isThinkingLevel, THINKING_LEVEL_DESCRIPTIONS } from "./thinking-levels.ts";
 
 /**
  * Component that renders a thinking level selector with borders
@@ -40,7 +27,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 	private allItems: SelectItem[];
 	private onSelect: (level: ThinkingLevel) => void;
 	private onCancel: () => void;
-	private onSelectAsDefault?: (level: ThinkingLevel) => void;
+	private onSelectAsDefault: ((level: ThinkingLevel) => void) | undefined;
 	private _focused = false;
 
 	get focused(): boolean {
@@ -69,7 +56,9 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 			value: level,
 			label: `${level === currentLevel ? "✓ " : "  "}${level}`,
 			description:
-				level === defaultThinkingLevel ? `${LEVEL_DESCRIPTIONS[level]} · default` : LEVEL_DESCRIPTIONS[level],
+				level === defaultThinkingLevel
+					? `${THINKING_LEVEL_DESCRIPTIONS[level]} · default`
+					: THINKING_LEVEL_DESCRIPTIONS[level],
 		}));
 
 		// Add top border
@@ -83,7 +72,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 		this.searchInput = new Input();
 		this.searchInput.onSubmit = () => {
 			const selected = this.selectList.getSelectedItem();
-			if (selected) this.onSelect(selected.value as ThinkingLevel);
+			if (selected && isThinkingLevel(selected.value)) this.onSelect(selected.value);
 		};
 		this.addChild(this.searchInput);
 		this.addChild(new Spacer(1));
@@ -109,12 +98,14 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 	}
 
 	private buildSelectList(items: SelectItem[], preselect?: ThinkingLevel): SelectList {
-		const list = new SelectList(items, Math.max(1, items.length), getSelectListTheme(), THINKING_SELECT_LIST_LAYOUT);
+		const list = new SelectList(items, Math.max(1, items.length), getSelectListTheme(), SUBMENU_SELECT_LIST_LAYOUT);
 		const currentIndex = items.findIndex((item) => item.value === preselect);
 		if (currentIndex !== -1) {
 			list.setSelectedIndex(currentIndex);
 		}
-		list.onSelect = (item) => this.onSelect(item.value as ThinkingLevel);
+		list.onSelect = (item) => {
+			if (isThinkingLevel(item.value)) this.onSelect(item.value);
+		};
 		list.onCancel = () => this.onCancel();
 		return list;
 	}
@@ -123,7 +114,8 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 		const filtered = query
 			? fuzzyFilter(this.allItems, query, (item) => `${item.value} ${item.description ?? ""}`)
 			: this.allItems;
-		const selectedValue = this.selectList.getSelectedItem()?.value as ThinkingLevel | undefined;
+		const selected = this.selectList.getSelectedItem()?.value;
+		const selectedValue = selected !== undefined && isThinkingLevel(selected) ? selected : undefined;
 		const newList = this.buildSelectList(filtered, selectedValue);
 		this.children[this.selectListChildIndex] = newList;
 		this.selectList = newList;
@@ -133,7 +125,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 		const kb = getKeybindings();
 		if (kb.matches(keyData, "app.thinking.save") && this.onSelectAsDefault) {
 			const item = this.selectList.getSelectedItem();
-			if (item) this.onSelectAsDefault(item.value as ThinkingLevel);
+			if (item && isThinkingLevel(item.value)) this.onSelectAsDefault(item.value);
 			return;
 		}
 

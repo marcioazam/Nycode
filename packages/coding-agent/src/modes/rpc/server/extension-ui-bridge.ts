@@ -7,7 +7,8 @@ import type {
 	ExtensionWidgetOptions,
 	WorkingIndicatorOptions,
 } from "../../../core/extensions/index.ts";
-import { type Theme, theme } from "../../interactive/theme/theme.ts";
+import { theme } from "../../interactive/theme/instance/theme-instance.ts";
+import type { Theme } from "../../interactive/theme/theme.ts";
 import type { RpcControlPlane } from "../rpc-control.ts";
 import type { RpcExtensionUIRequest, RpcExtensionUIResponse } from "../rpc-types.ts";
 

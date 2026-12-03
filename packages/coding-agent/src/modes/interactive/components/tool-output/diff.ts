@@ -1,6 +1,6 @@
 import * as Diff from "diff";
 import { sanitizeDiffDisplayText } from "../../../../text/ansi.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 
 /**
  * Parse diff line to extract prefix, line number, and content.
@@ -8,14 +8,15 @@ import { theme } from "../../theme/theme.ts";
  */
 function parseDiffLine(line: string): { prefix: string; lineNum: string; content: string } | null {
 	// `(\s*\d*)\s` backtracks on a long run of spaces. Scan the line once.
-	const prefix = line[0];
-	if (prefix === undefined || (prefix !== "+" && prefix !== "-" && !isDiffSpace(prefix))) return null;
+	// charAt is "" past the end, which is neither a space nor a digit.
+	const prefix = line.charAt(0);
+	if (prefix !== "+" && prefix !== "-" && !isDiffSpace(prefix)) return null;
 	let index = 1;
 	const numberStart = index;
-	while (index < line.length && isDiffSpace(line[index]!)) index++;
+	while (isDiffSpace(line.charAt(index))) index++;
 	const digitsStart = index;
-	while (index < line.length && line[index]! >= "0" && line[index]! <= "9") index++;
-	if (index < line.length && isDiffSpace(line[index]!)) {
+	while (line.charAt(index) >= "0" && line.charAt(index) <= "9" && index < line.length) index++;
+	if (isDiffSpace(line.charAt(index))) {
 		return { prefix, lineNum: line.slice(numberStart, index), content: line.slice(index + 1) };
 	}
 	// No digits: the last whitespace of the run is the separator, and the earlier ones are the line number.
@@ -39,7 +40,7 @@ function isDiffSpace(character: string): boolean {
 /**
  * Sanitize untrusted diff text (ANSI, bidi controls, C0/C1, invisible tags) and replace tabs with spaces.
  */
-function replaceTabs(text: string): string {
+function sanitizeDiffLine(text: string): string {
 	return sanitizeDiffDisplayText(text).replace(/\t/g, "   ");
 }
 
@@ -52,7 +53,7 @@ function renderIntraLineDiff(oldContent: string, newContent: string): { removedL
 	while (
 		commonIndentLength < oldContent.length &&
 		oldContent[commonIndentLength] === newContent[commonIndentLength] &&
-		/\s/.test(oldContent[commonIndentLength])
+		/\s/.test(oldContent.charAt(commonIndentLength))
 	) {
 		commonIndentLength++;
 	}
@@ -99,8 +100,8 @@ function renderIntraLineDiff(oldContent: string, newContent: string): { removedL
 }
 
 export interface RenderDiffOptions {
-	/** File path (unused, kept for API compatibility) */
-	filePath?: string;
+	/** File path (unused, kept for API compatibility). Callers pass a possibly missing path as is. */
+	filePath?: string | undefined;
 }
 
 /**
@@ -110,68 +111,57 @@ export interface RenderDiffOptions {
  * - Added lines: green, with inverse on changed tokens
  */
 export function renderDiff(diffText: string, _options: RenderDiffOptions = {}): string {
-	const lines = diffText.split("\n");
+	const lines = diffText.split("\n").map((line) => ({ line, parsed: parseDiffLine(line) }));
 	const result: string[] = [];
 
+	// `lines[i]` is undefined past the end, which ends each loop.
 	let i = 0;
-	while (i < lines.length) {
-		const line = lines[i];
-		const parsed = parseDiffLine(line);
+	for (let entry = lines[i]; entry !== undefined; entry = lines[i]) {
+		const { line, parsed } = entry;
 
 		if (!parsed) {
-			result.push(theme.fg("toolDiffContext", replaceTabs(line)));
+			result.push(theme.fg("toolDiffContext", sanitizeDiffLine(line)));
 			i++;
 			continue;
 		}
 
 		if (parsed.prefix === "-") {
-			// Collect consecutive removed lines
+			// Collect consecutive removed lines, then the added lines right after them
 			const removedLines: { lineNum: string; content: string }[] = [];
-			while (i < lines.length) {
-				const p = parseDiffLine(lines[i]);
-				if (!p || p.prefix !== "-") break;
-				removedLines.push({ lineNum: p.lineNum, content: p.content });
-				i++;
-			}
-
-			// Collect consecutive added lines
+			for (let next = lines[i]; next?.parsed?.prefix === "-"; next = lines[++i]) removedLines.push(next.parsed);
 			const addedLines: { lineNum: string; content: string }[] = [];
-			while (i < lines.length) {
-				const p = parseDiffLine(lines[i]);
-				if (!p || p.prefix !== "+") break;
-				addedLines.push({ lineNum: p.lineNum, content: p.content });
-				i++;
-			}
+			for (let next = lines[i]; next?.parsed?.prefix === "+"; next = lines[++i]) addedLines.push(next.parsed);
 
 			// Only do intra-line diffing when there's exactly one removed and one added line
 			// (indicating a single line modification). Otherwise, show lines as-is.
-			if (removedLines.length === 1 && addedLines.length === 1) {
-				const removed = removedLines[0];
-				const added = addedLines[0];
-
+			const [removed, ...moreRemoved] = removedLines;
+			const [added, ...moreAdded] = addedLines;
+			if (removed && added && moreRemoved.length === 0 && moreAdded.length === 0) {
 				const { removedLine, addedLine } = renderIntraLineDiff(
-					replaceTabs(removed.content),
-					replaceTabs(added.content),
+					sanitizeDiffLine(removed.content),
+					sanitizeDiffLine(added.content),
 				);
 
 				result.push(theme.fg("toolDiffRemoved", `-${removed.lineNum} ${removedLine}`));
 				result.push(theme.fg("toolDiffAdded", `+${added.lineNum} ${addedLine}`));
 			} else {
 				// Show all removed lines first, then all added lines
-				for (const removed of removedLines) {
-					result.push(theme.fg("toolDiffRemoved", `-${removed.lineNum} ${replaceTabs(removed.content)}`));
+				for (const removedEntry of removedLines) {
+					result.push(
+						theme.fg("toolDiffRemoved", `-${removedEntry.lineNum} ${sanitizeDiffLine(removedEntry.content)}`),
+					);
 				}
-				for (const added of addedLines) {
-					result.push(theme.fg("toolDiffAdded", `+${added.lineNum} ${replaceTabs(added.content)}`));
+				for (const addedEntry of addedLines) {
+					result.push(theme.fg("toolDiffAdded", `+${addedEntry.lineNum} ${sanitizeDiffLine(addedEntry.content)}`));
 				}
 			}
 		} else if (parsed.prefix === "+") {
 			// Standalone added line
-			result.push(theme.fg("toolDiffAdded", `+${parsed.lineNum} ${replaceTabs(parsed.content)}`));
+			result.push(theme.fg("toolDiffAdded", `+${parsed.lineNum} ${sanitizeDiffLine(parsed.content)}`));
 			i++;
 		} else {
 			// Context line
-			result.push(theme.fg("toolDiffContext", ` ${parsed.lineNum} ${replaceTabs(parsed.content)}`));
+			result.push(theme.fg("toolDiffContext", ` ${parsed.lineNum} ${sanitizeDiffLine(parsed.content)}`));
 			i++;
 		}
 	}

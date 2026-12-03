@@ -3,7 +3,8 @@
  */
 
 import type { Component, TUI } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { valueAt } from "./value-at.ts";
 
 // XBM image: 31x36 pixels, LSB first, 1=background, 0=foreground
 export const ARMIN_WIDTH = 31;
@@ -23,17 +24,30 @@ const BITS = [
 
 const BYTES_PER_ROW = Math.ceil(WIDTH / 8);
 const DISPLAY_HEIGHT = Math.ceil(HEIGHT / 2); // Half-block rendering
+const MESSAGE = "ARMIN SAYS HI";
 
 type Effect = "typewriter" | "scanline" | "rain" | "fade" | "crt" | "glitch" | "dissolve";
 
 const EFFECTS: Effect[] = ["typewriter", "scanline", "rain", "fade", "crt", "glitch", "dissolve"];
 
-// Get pixel at (x, y): true = foreground, false = background
+/** Grid position: display row and column. */
+type Position = [number, number];
+
+/** Each effect's progress, tagged by the effect. */
+type EffectState =
+	| { kind: "typewriter"; pos: number }
+	| { kind: "scanline"; row: number }
+	| { kind: "rain"; drops: { y: number; settled: number }[] }
+	| { kind: "fade" | "dissolve"; positions: Position[]; idx: number }
+	| { kind: "crt"; expansion: number }
+	| { kind: "glitch"; phase: number; glitchFrames: number };
+
+// Get pixel at (x, y): true = foreground, false = background. Callers keep x below ARMIN_WIDTH.
 export function isArminPixel(x: number, y: number): boolean {
 	if (y >= HEIGHT) return false;
 	const byteIndex = y * BYTES_PER_ROW + Math.floor(x / 8);
 	const bitIndex = x % 8;
-	return ((BITS[byteIndex] >> bitIndex) & 1) === 0;
+	return ((valueAt(BITS, byteIndex) >> bitIndex) & 1) === 0;
 }
 
 // Get the character for a cell (2 vertical pixels packed)
@@ -59,13 +73,29 @@ function buildFinalGrid(): string[][] {
 	return grid;
 }
 
+/** Every grid position in a random order (Fisher-Yates). */
+function shuffledPositions(): Position[] {
+	const positions: Position[] = [];
+	for (let row = 0; row < DISPLAY_HEIGHT; row++) {
+		for (let x = 0; x < WIDTH; x++) {
+			positions.push([row, x]);
+		}
+	}
+	for (let i = positions.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		const swapped = valueAt(positions, i);
+		positions[i] = valueAt(positions, j);
+		positions[j] = swapped;
+	}
+	return positions;
+}
+
 export class ArminComponent implements Component {
 	private ui: TUI;
 	private interval: ReturnType<typeof setInterval> | null = null;
-	private effect: Effect;
+	private state: EffectState;
 	private finalGrid: string[][];
 	private currentGrid: string[][];
-	private effectState: Record<string, unknown> = {};
 	private cachedLines: string[] = [];
 	private cachedWidth = 0;
 	private gridVersion = 0;
@@ -73,11 +103,9 @@ export class ArminComponent implements Component {
 
 	constructor(ui: TUI) {
 		this.ui = ui;
-		this.effect = EFFECTS[Math.floor(Math.random() * EFFECTS.length)];
 		this.finalGrid = buildFinalGrid();
 		this.currentGrid = this.createEmptyGrid();
-
-		this.initEffect();
+		this.state = this.initEffect(valueAt(EFFECTS, Math.floor(Math.random() * EFFECTS.length)));
 		this.startAnimation();
 	}
 
@@ -91,18 +119,18 @@ export class ArminComponent implements Component {
 		}
 
 		const padding = 1;
-		const availableWidth = width - padding;
+		const availableWidth = Math.max(0, width - padding);
 
 		this.cachedLines = this.currentGrid.map((row) => {
 			// Clip row to available width before applying color
 			const clipped = row.slice(0, availableWidth).join("");
-			const padRight = Math.max(0, width - padding - clipped.length);
+			const padRight = Math.max(0, availableWidth - clipped.length);
 			return ` ${theme.fg("accent", clipped)}${" ".repeat(padRight)}`;
 		});
 
-		// Add "ARMIN SAYS HI" at the end
-		const message = "ARMIN SAYS HI";
-		const msgPadRight = Math.max(0, width - padding - message.length);
+		// Add "ARMIN SAYS HI" at the end, clipped like the rows: the TUI cuts a line wider than the terminal.
+		const message = MESSAGE.slice(0, availableWidth);
+		const msgPadRight = Math.max(0, availableWidth - message.length);
 		this.cachedLines.push(` ${theme.fg("accent", message)}${" ".repeat(msgPadRight)}`);
 
 		this.cachedWidth = width;
@@ -112,24 +140,32 @@ export class ArminComponent implements Component {
 	}
 
 	private createEmptyGrid(): string[][] {
-		return Array.from({ length: DISPLAY_HEIGHT }, () => Array(WIDTH).fill(" "));
+		return Array.from({ length: DISPLAY_HEIGHT }, () => Array<string>(WIDTH).fill(" "));
 	}
 
-	private initEffect(): void {
-		switch (this.effect) {
+	private finalPixel(row: number, x: number): string {
+		return valueAt(valueAt(this.finalGrid, row), x);
+	}
+
+	/** Show the final image's character at a grid position. */
+	private reveal(row: number, x: number): void {
+		valueAt(this.currentGrid, row)[x] = this.finalPixel(row, x);
+	}
+
+	private initEffect(effect: Effect): EffectState {
+		switch (effect) {
 			case "typewriter":
-				this.effectState = { pos: 0 };
-				break;
+				return { kind: "typewriter", pos: 0 };
 			case "scanline":
-				this.effectState = { row: 0 };
-				break;
+				return { kind: "scanline", row: 0 };
 			case "rain":
 				// Track falling position for each column; columns without visible pixels are already settled.
-				this.effectState = {
+				return {
+					kind: "rain",
 					drops: Array.from({ length: WIDTH }, (_, x) => {
 						let hasPixel = false;
 						for (let row = 0; row < DISPLAY_HEIGHT; row++) {
-							if (this.finalGrid[row][x] !== " ") {
+							if (this.finalPixel(row, x) !== " ") {
 								hasPixel = true;
 								break;
 							}
@@ -140,56 +176,26 @@ export class ArminComponent implements Component {
 						};
 					}),
 				};
-				break;
-			case "fade": {
-				// Shuffle all pixel positions
-				const positions: [number, number][] = [];
-				for (let row = 0; row < DISPLAY_HEIGHT; row++) {
-					for (let x = 0; x < WIDTH; x++) {
-						positions.push([row, x]);
-					}
-				}
-				// Fisher-Yates shuffle
-				for (let i = positions.length - 1; i > 0; i--) {
-					const j = Math.floor(Math.random() * (i + 1));
-					[positions[i], positions[j]] = [positions[j], positions[i]];
-				}
-				this.effectState = { positions, idx: 0 };
-				break;
-			}
+			case "fade":
+				return { kind: "fade", positions: shuffledPositions(), idx: 0 };
 			case "crt":
-				this.effectState = { expansion: 0 };
-				break;
+				return { kind: "crt", expansion: 0 };
 			case "glitch":
-				this.effectState = { phase: 0, glitchFrames: 8 };
-				break;
+				return { kind: "glitch", phase: 0, glitchFrames: 8 };
 			case "dissolve": {
 				// Start with random noise
+				const chars = [" ", "░", "▒", "▓", "█", "▀", "▄"];
 				this.currentGrid = Array.from({ length: DISPLAY_HEIGHT }, () =>
-					Array.from({ length: WIDTH }, () => {
-						const chars = [" ", "░", "▒", "▓", "█", "▀", "▄"];
-						return chars[Math.floor(Math.random() * chars.length)];
-					}),
+					Array.from({ length: WIDTH }, () => valueAt(chars, Math.floor(Math.random() * chars.length))),
 				);
 				// Shuffle positions for gradual resolve
-				const dissolvePositions: [number, number][] = [];
-				for (let row = 0; row < DISPLAY_HEIGHT; row++) {
-					for (let x = 0; x < WIDTH; x++) {
-						dissolvePositions.push([row, x]);
-					}
-				}
-				for (let i = dissolvePositions.length - 1; i > 0; i--) {
-					const j = Math.floor(Math.random() * (i + 1));
-					[dissolvePositions[i], dissolvePositions[j]] = [dissolvePositions[j], dissolvePositions[i]];
-				}
-				this.effectState = { positions: dissolvePositions, idx: 0 };
-				break;
+				return { kind: "dissolve", positions: shuffledPositions(), idx: 0 };
 			}
 		}
 	}
 
 	private startAnimation(): void {
-		const fps = this.effect === "glitch" ? 60 : 30;
+		const fps = this.state.kind === "glitch" ? 60 : 30;
 		this.interval = setInterval(() => {
 			const done = this.tickEffect();
 			this.updateDisplay();
@@ -209,67 +215,58 @@ export class ArminComponent implements Component {
 	}
 
 	private tickEffect(): boolean {
-		switch (this.effect) {
+		const state = this.state;
+		switch (state.kind) {
 			case "typewriter":
-				return this.tickTypewriter();
+				return this.tickTypewriter(state);
 			case "scanline":
-				return this.tickScanline();
+				return this.tickScanline(state);
 			case "rain":
-				return this.tickRain();
+				return this.tickRain(state);
 			case "fade":
-				return this.tickFade();
+				return this.tickReveal(state, 15);
 			case "crt":
-				return this.tickCrt();
+				return this.tickCrt(state);
 			case "glitch":
-				return this.tickGlitch();
+				return this.tickGlitch(state);
 			case "dissolve":
-				return this.tickDissolve();
-			default:
-				return true;
+				return this.tickReveal(state, 20);
 		}
 	}
 
-	private tickTypewriter(): boolean {
-		const state = this.effectState as { pos: number };
+	private tickTypewriter(state: { pos: number }): boolean {
 		const pixelsPerFrame = 3;
 
 		for (let i = 0; i < pixelsPerFrame; i++) {
 			const row = Math.floor(state.pos / WIDTH);
 			const x = state.pos % WIDTH;
 			if (row >= DISPLAY_HEIGHT) return true;
-			this.currentGrid[row][x] = this.finalGrid[row][x];
+			this.reveal(row, x);
 			state.pos++;
 		}
 		return false;
 	}
 
-	private tickScanline(): boolean {
-		const state = this.effectState as { row: number };
+	private tickScanline(state: { row: number }): boolean {
 		if (state.row >= DISPLAY_HEIGHT) return true;
 
 		// Copy row
 		for (let x = 0; x < WIDTH; x++) {
-			this.currentGrid[state.row][x] = this.finalGrid[state.row][x];
+			this.reveal(state.row, x);
 		}
 		state.row++;
 		return false;
 	}
 
-	private tickRain(): boolean {
-		const state = this.effectState as {
-			drops: { y: number; settled: number }[];
-		};
-
+	private tickRain(state: { drops: { y: number; settled: number }[] }): boolean {
 		let allSettled = true;
 		this.currentGrid = this.createEmptyGrid();
 
-		for (let x = 0; x < WIDTH; x++) {
-			const drop = state.drops[x];
-
+		for (const [x, drop] of state.drops.entries()) {
 			// Draw settled pixels
 			for (let row = DISPLAY_HEIGHT - 1; row >= DISPLAY_HEIGHT - drop.settled; row--) {
 				if (row >= 0) {
-					this.currentGrid[row][x] = this.finalGrid[row][x];
+					this.reveal(row, x);
 				}
 			}
 
@@ -279,7 +276,7 @@ export class ArminComponent implements Component {
 			// Find the target row for this column (lowest unsettled non-space pixel)
 			let targetRow = -1;
 			for (let row = DISPLAY_HEIGHT - 1 - drop.settled; row >= 0; row--) {
-				if (this.finalGrid[row][x] !== " ") {
+				if (this.finalPixel(row, x) !== " ") {
 					targetRow = row;
 					break;
 				}
@@ -303,7 +300,7 @@ export class ArminComponent implements Component {
 					drop.y = -Math.floor(Math.random() * 5) - 1;
 				} else {
 					// Still falling
-					this.currentGrid[drop.y][x] = "▓";
+					valueAt(this.currentGrid, drop.y)[x] = "▓";
 				}
 			}
 		}
@@ -311,21 +308,18 @@ export class ArminComponent implements Component {
 		return allSettled;
 	}
 
-	private tickFade(): boolean {
-		const state = this.effectState as { positions: [number, number][]; idx: number };
-		const pixelsPerFrame = 15;
-
+	/** Fade and dissolve: reveal `pixelsPerFrame` positions per frame in the shuffled order. */
+	private tickReveal(state: { positions: Position[]; idx: number }, pixelsPerFrame: number): boolean {
 		for (let i = 0; i < pixelsPerFrame; i++) {
 			if (state.idx >= state.positions.length) return true;
-			const [row, x] = state.positions[state.idx];
-			this.currentGrid[row][x] = this.finalGrid[row][x];
+			const [row, x] = valueAt(state.positions, state.idx);
+			this.reveal(row, x);
 			state.idx++;
 		}
 		return false;
 	}
 
-	private tickCrt(): boolean {
-		const state = this.effectState as { expansion: number };
+	private tickCrt(state: { expansion: number }): boolean {
 		const midRow = Math.floor(DISPLAY_HEIGHT / 2);
 
 		this.currentGrid = this.createEmptyGrid();
@@ -336,7 +330,7 @@ export class ArminComponent implements Component {
 
 		for (let row = Math.max(0, top); row <= Math.min(DISPLAY_HEIGHT - 1, bottom); row++) {
 			for (let x = 0; x < WIDTH; x++) {
-				this.currentGrid[row][x] = this.finalGrid[row][x];
+				this.reveal(row, x);
 			}
 		}
 
@@ -344,9 +338,7 @@ export class ArminComponent implements Component {
 		return state.expansion > DISPLAY_HEIGHT;
 	}
 
-	private tickGlitch(): boolean {
-		const state = this.effectState as { phase: number; glitchFrames: number };
-
+	private tickGlitch(state: { phase: number; glitchFrames: number }): boolean {
 		if (state.phase < state.glitchFrames) {
 			// Glitch phase: show corrupted version
 			this.currentGrid = this.finalGrid.map((row) => {
@@ -362,7 +354,7 @@ export class ArminComponent implements Component {
 				// Random vertical swap
 				if (Math.random() < 0.2) {
 					const swapRow = Math.floor(Math.random() * DISPLAY_HEIGHT);
-					return [...this.finalGrid[swapRow]];
+					return [...valueAt(this.finalGrid, swapRow)];
 				}
 
 				return glitchRow;
@@ -374,19 +366,6 @@ export class ArminComponent implements Component {
 		// Final frame: show clean image
 		this.currentGrid = this.finalGrid.map((row) => [...row]);
 		return true;
-	}
-
-	private tickDissolve(): boolean {
-		const state = this.effectState as { positions: [number, number][]; idx: number };
-		const pixelsPerFrame = 20;
-
-		for (let i = 0; i < pixelsPerFrame; i++) {
-			if (state.idx >= state.positions.length) return true;
-			const [row, x] = state.positions[state.idx];
-			this.currentGrid[row][x] = this.finalGrid[row][x];
-			state.idx++;
-		}
-		return false;
 	}
 
 	private updateDisplay(): void {

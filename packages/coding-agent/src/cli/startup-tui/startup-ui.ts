@@ -14,12 +14,14 @@ import {
 import { SYSTEM_THEME_NAME } from "../../modes/interactive/theme/system-theme.ts";
 import {
 	getTerminalTheme,
+	markTerminalColorsPending,
+	setTerminalColors,
+} from "../../modes/interactive/theme/terminal/terminal-colors.ts";
+import {
 	initTheme,
 	loadThemeFromPath,
-	markTerminalColorsPending,
 	resolveThemeSetting,
 	setRegisteredThemes,
-	setTerminalColors,
 	setTheme,
 	type Theme,
 } from "../../modes/interactive/theme/theme.ts";

@@ -34,7 +34,7 @@ import type {
 	TaskQuery,
 	TaskRecord,
 } from "../../types.ts";
-import { nextCursor, type ScanStart, scanStart } from "../scan.ts";
+import { cursorId, type ScanStart, scanLimit, scanPage, scanStart } from "../scan.ts";
 import { CommitState, claimOf, type DocumentAction, PendingWrites, prepareDocumentActions } from "./commit/commit.ts";
 import { applySqliteMigrationsForSchema } from "./schema/migrations.ts";
 import { addressParts, encodeIndexedString, isCurrentOnly, parseJson, scopeColumns } from "./schema/rows.ts";
@@ -59,23 +59,11 @@ export type SqliteStorageOptions = {
 	readonly prefix?: string;
 };
 
-const cursorId = <I extends Id<string>>(cursor: Cursor | undefined): I | undefined => {
-	const after = cursor?.after;
-	if (after === undefined) return undefined;
-	if (typeof after !== "number" || !Number.isSafeInteger(after))
-		throw new StorageRequestError("Invalid storage cursor");
-	return idFromNumber<I>(after);
-};
-
 const page = <T extends { readonly id: Id<string> }>(
 	values: readonly T[],
 	limit: number,
 	order: ScanOrder = "ascending",
-): Page<T, Cursor> => {
-	const items = values.slice(0, limit);
-	if (values.length <= limit) return { items };
-	return { items, next: nextCursor(items.at(-1)!.id, order) };
-};
+): Page<T, Cursor> => scanPage(values, limit, order);
 
 /** The ID condition, its parameter, and the `ORDER BY` direction of a table scan. */
 const scanSql = (start: ScanStart): { readonly clause: string; readonly param: number; readonly direction: string } =>
@@ -267,6 +255,7 @@ export class SqliteStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<ConversationRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const start = scanStart(query.order, cursor, "ascending");
 		const scan = scanSql(start);
@@ -352,7 +341,7 @@ export class SqliteStorage implements Storage {
 			while (conversation.id !== entry.conversationId) {
 				if (conversation.parent === undefined) return undefined;
 				upperEntryId = Math.min(upperEntryId, conversation.parent.at);
-				conversation = (await this.readConversation(conversation.parent.conversationId))!;
+				conversation = await this.readParent(conversation.parent.conversationId);
 			}
 			if (entry.id > upperEntryId) return undefined;
 		}
@@ -381,7 +370,7 @@ export class SqliteStorage implements Storage {
 			if (row !== undefined) return parseJson<EntryRecord & { readonly head: EntryId }>(row.record);
 			if (conversation.parent === undefined) return undefined;
 			upper = upper === undefined ? conversation.parent.at : Math.min(upper, conversation.parent.at);
-			conversation = (await this.readConversation(conversation.parent.conversationId))!;
+			conversation = await this.readParent(conversation.parent.conversationId);
 		}
 	}
 
@@ -390,6 +379,7 @@ export class SqliteStorage implements Storage {
 		limit: number,
 		cursor: Cursor | undefined,
 	): Promise<Page<EntryRecord, Cursor>> {
+		scanLimit(limit);
 		const { order, after } = scanStart(query.order, cursor, "descending");
 		if (order === "ascending") return this.readEntriesAscending(query, limit, after);
 		let conversation = await this.readConversation(query.conversationId);
@@ -417,7 +407,7 @@ export class SqliteStorage implements Storage {
 			if (values.length > limit || conversation.parent === undefined) break;
 			upper = upper === undefined ? conversation.parent.at : Math.min(upper, conversation.parent.at);
 			if (query.minEntryId !== undefined && upper < query.minEntryId) break;
-			conversation = (await this.readConversation(conversation.parent.conversationId))!;
+			conversation = await this.readParent(conversation.parent.conversationId);
 		}
 		return page(values, limit, "descending");
 	}
@@ -437,7 +427,7 @@ export class SqliteStorage implements Storage {
 			if (conversation.parent === undefined) break;
 			upper = upper === undefined ? conversation.parent.at : Math.min(upper, conversation.parent.at);
 			if (query.minEntryId !== undefined && upper < query.minEntryId) break;
-			conversation = (await this.readConversation(conversation.parent.conversationId))!;
+			conversation = await this.readParent(conversation.parent.conversationId);
 		}
 		let lower: number | undefined = query.minEntryId;
 		if (after !== undefined) lower = Math.max(lower ?? after + 1, after + 1);
@@ -476,6 +466,7 @@ export class SqliteStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<StoredTask, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const start = scanStart(query.order, cursor, "ascending");
 		const scan = scanSql(start);
@@ -525,6 +516,7 @@ export class SqliteStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<SubmissionRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const start = scanStart(query.order, cursor, "ascending");
 		const scan = scanSql(start);
@@ -598,6 +590,7 @@ export class SqliteStorage implements Storage {
 		cursor: Cursor | undefined,
 		_context: Context,
 	): Promise<Page<DocumentRecord, Cursor>> {
+		scanLimit(limit);
 		this.assertOpen();
 		const scope = scopeColumns(query.scope);
 		const clauses = ["scope_kind = ?", "owner_id = ?", "id > ?"];
@@ -654,6 +647,13 @@ export class SqliteStorage implements Storage {
 		}
 	}
 
+	/** A fork's parent conversation: committed before the fork, so its absence is a damaged database. */
+	private async readParent(id: ConversationId): Promise<ConversationRecord> {
+		const parent = await this.readConversation(id);
+		if (parent === undefined) throw new Error(`Missing parent conversation: ${id}`);
+		return parent;
+	}
+
 	private async readConversation(id: ConversationId): Promise<ConversationRecord | undefined> {
 		const row = await this.db.get<JsonRow>(`SELECT record FROM ${this.schema.tables.conversations} WHERE id = ?`, id);
 		return row === undefined ? undefined : parseJson<ConversationRecord>(row.record);
@@ -708,11 +708,12 @@ export class SqliteStorage implements Storage {
 	/** Resolve each copy to a base of its source's state before this batch, which may not change the source. */
 	private async resolveCopies(executor: SqliteExecutor, actions: Map<DocumentId, DocumentAction>): Promise<void> {
 		for (const [id, action] of actions) {
-			if (action.copy === undefined) continue;
+			const { copy, create } = action;
+			// Staging sets a copy's creation with its source.
+			if (copy === undefined || create === undefined) continue;
 			try {
-				const stored = await this.materializeDocument(executor, action.copy.id, action.copy.at);
-				if (stored === undefined) throw new Error(`Fork source document ${action.copy.id} cannot be read`);
-				const create = action.create!;
+				const stored = await this.materializeDocument(executor, copy.id, copy.at);
+				if (stored === undefined) throw new Error(`Fork source document ${copy.id} cannot be read`);
 				if (
 					stored.record.scope.kind !== "conversation" ||
 					create.scope.kind !== "conversation" ||
@@ -721,7 +722,7 @@ export class SqliteStorage implements Storage {
 					stored.record.history !== create.history ||
 					stored.record.fork !== create.fork
 				) {
-					throw new Error(`Fork source document ${action.copy.id} does not match the copied record`);
+					throw new Error(`Fork source document ${copy.id} does not match the copied record`);
 				}
 				action.content = { kind: "base", version: stored.version, value: stored.value };
 			} catch (error) {

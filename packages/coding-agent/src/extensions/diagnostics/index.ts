@@ -15,7 +15,7 @@ import { visibleWidth } from "@nycode/tui";
 import { copyToClipboard } from "../../clipboard/clipboard.ts";
 import { getAgentDir, VERSION } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { ThemeColor } from "../../modes/interactive/theme/theme.ts";
+import type { ThemeColor } from "../../modes/interactive/theme/theme-tokens.ts";
 import { icon } from "../transcript-rendering/icons.ts";
 import {
 	ATALHO,

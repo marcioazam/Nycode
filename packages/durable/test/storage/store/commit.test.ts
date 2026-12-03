@@ -30,6 +30,7 @@ import type {
 	StorageWrite,
 } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
+import { flush } from "../../support/session-support.ts";
 import { openStoreStorage } from "./store-storage-support.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -115,9 +116,6 @@ const entryWrite = (id: EntryId, kind = "m"): StorageWrite => ({
 	type: "entry",
 	value: { id, conversationId: ROOT_CONVERSATION_ID, kind },
 });
-
-/** One macrotask: what can run before it has run. */
-const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** The store's outbox commits, by seq. */
 async function outboxSeqs(store: ChordStore): Promise<number[]> {
@@ -231,22 +229,22 @@ describe("refusals: the batches before the refused one stand", () => {
 	it.each([
 		[
 			"a duplicate retirement",
-			[
-				{ type: "document.retire", id: 101 },
-				{ type: "document.retire", id: 101 },
+			(id: DocumentId): StorageWrite[] => [
+				{ type: "document.retire", id },
+				{ type: "document.retire", id },
 			],
 		],
 		[
 			"a duplicate content command",
-			[
-				{ type: "document.change", id: 101, content: { kind: "base", version: 1, value: {} } },
-				{ type: "document.change", id: 101, content: { kind: "base", version: 1, value: {} } },
+			(id: DocumentId): StorageWrite[] => [
+				{ type: "document.change", id, content: { kind: "base", version: 1, value: {} } },
+				{ type: "document.change", id, content: { kind: "base", version: 1, value: {} } },
 			],
 		],
 	] as const)("refuses a later batch with %s as Memory does, keeping the prefix (review)", async (_name, malformed) => {
 		const batches: StorageWrite[][] = [
 			[{ type: "conversation", value: { id: idFromNumber<ConversationId>(100) } }],
-			malformed.map((write) => ({ ...write, id: idFromNumber<DocumentId>(write.id) })) as StorageWrite[],
+			malformed(idFromNumber<DocumentId>(101)),
 		];
 		const outcomes = [];
 		for (const storage of [new MemoryStorage(), await openStoreStorage(":memory:")]) {
@@ -494,6 +492,8 @@ describe("failures: a rollback rejects, an unknown outcome stops the store", () 
 		return messages;
 	}
 
+	// About 30 on-disk open, commit, close and reopen cycles: ~100 ms locally, ~400 ms on CI, past vitest's 5 s default
+	// when a shared runner starves the CPU (P-15). 30 s still fails a hang.
 	it.each([
 		"valid",
 		"refused",
@@ -552,7 +552,7 @@ describe("failures: a rollback rejects, an unknown outcome stops the store", () 
 			expect(await outboxSeqs(again.store)).toEqual([...outbox, ...expected.seqs.map((seq) => last + seq)]);
 			await again.store.close(context);
 		}
-	}, 30_000); // when a shared runner starves the CPU (P-15). 30 s still fails a hang. // About 30 on-disk open, commit, close and reopen cycles: ~100 ms locally, ~400 ms on CI, past vitest's 5 s default
+	}, 30_000);
 
 	it("a call on a closed storage, or on a stopped store, rejects and stores nothing", async () => {
 		const { store, storage, faults } = await counted();
@@ -655,11 +655,11 @@ describe("publication", () => {
 			return commit(batches, receive, ctx);
 		};
 		const first = session.commit((tx) => tx.appendEntry(ROOT_CONVERSATION_ID, { kind: "a" }), context);
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await flush();
 		const rest = [1, 2, 3].map((n) =>
 			session.commit((tx) => tx.appendEntry(ROOT_CONVERSATION_ID, { kind: `b${n}` }), context),
 		);
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await flush();
 		const before = counts.transactions;
 		gate.resolve();
 		await Promise.all([first, ...rest]);
@@ -699,7 +699,7 @@ describe("other users of the store", () => {
 			(index, seq) => events.push(`other ${index} ${seq}`),
 			context,
 		);
-		await macrotask();
+		await flush();
 		expect(events).toEqual([]);
 		const last = store.lastSeq;
 		release.resolve();
@@ -725,7 +725,7 @@ describe("other users of the store", () => {
 		const series = storage.commit([[entryWrite(first)], [entryWrite(second)]], () => {}, context);
 		await entered.promise;
 		const read = Promise.all([storage.entry(first, context), storage.entry(second, context)]);
-		await macrotask();
+		await flush();
 		release.resolve();
 		await series;
 		const [one, two] = await read;
@@ -746,7 +746,7 @@ describe("other users of the store", () => {
 			.finally(() => {
 				settled = true;
 			});
-		await macrotask();
+		await flush();
 		expect(settled).toBe(false);
 		await parts.return?.();
 		expect(await series).toEqual({ kind: "stored", stored: 1 });

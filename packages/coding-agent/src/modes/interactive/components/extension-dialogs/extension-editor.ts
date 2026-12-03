@@ -14,8 +14,10 @@ import {
 	type TUI,
 } from "@nycode/tui";
 import type { KeybindingsManager } from "../../../../core/keybindings/keybindings.ts";
+import { environmentExternalEditorCommand } from "../../../../core/settings/settings-manager.ts";
 import { editInExternalEditor } from "../../external-editor.ts";
-import { getEditorTheme, theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
+import { getEditorTheme } from "../../theme/theme.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint } from "../widgets/keybinding-hints.ts";
 
@@ -56,11 +58,7 @@ export class ExtensionEditorComponent extends Container implements Focusable {
 
 		this.tui = tui;
 		this.keybindings = keybindings;
-		this.externalEditorCommand =
-			externalEditorCommand ||
-			process.env.VISUAL ||
-			process.env.EDITOR ||
-			(process.platform === "win32" ? "notepad" : "nano");
+		this.externalEditorCommand = externalEditorCommand || environmentExternalEditorCommand();
 		this.onSubmitCallback = onSubmit;
 		this.onCancelCallback = onCancel;
 		const { description, ...editorOptions } = options ?? {};

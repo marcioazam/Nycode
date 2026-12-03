@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import * as fs from "node:fs";
 import type { Model } from "@nycode/ai/compat";
 import { Spacer } from "@nycode/tui";
@@ -23,7 +18,14 @@ import { TreeSelectorComponent } from "../components/session-selectors/tree-sele
 import { UserMessageSelectorComponent } from "../components/session-selectors/user-message-selector.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import { refreshModelCatalogs } from "../model-catalog-refresh.ts";
-import { mostrarRetomada, type ResumeHost } from "../resume-divider/index.ts";
+import { type ResumeHost, showResumeDivider } from "../resume-divider/index.ts";
+
+type SwitchSessionOptions = Parameters<ExtensionCommandContext["switchSession"]>[1];
+
+/** The `withSession` callback to forward, if any: an absent one must stay absent (exactOptionalPropertyTypes). */
+function withSessionOption(options: SwitchSessionOptions) {
+	return options?.withSession === undefined ? {} : { withSession: options.withSession };
+}
 
 /** Model, message, tree and session selectors; resume and fork. */
 export const sessionSelectorMethods = {
@@ -55,12 +57,7 @@ export const sessionSelectorMethods = {
 				enabledIds !== null && [...availableModelIds].every((id) => enabledIds.includes(id));
 			if (enabledIds && hasEnabledAvailableModel && !allAvailableModelsEnabled) {
 				const newScopedModels = resolveModelScopeFromModels(enabledIds, availableModels).scopedModels;
-				this.session.setScopedModels(
-					newScopedModels.map((scoped) => ({
-						model: scoped.model,
-						thinkingLevel: scoped.thinkingLevel,
-					})),
-				);
+				this.session.setScopedModels(newScopedModels);
 			} else {
 				this.session.setScopedModels([]);
 			}
@@ -157,7 +154,7 @@ export const sessionSelectorMethods = {
 			return;
 		}
 
-		const initialSelectedId = userMessages[userMessages.length - 1]?.entryId;
+		const initialSelectedId = userMessages.at(-1)?.entryId;
 
 		this.showSelector((done) => {
 			const selector = new UserMessageSelectorComponent(
@@ -299,7 +296,7 @@ export const sessionSelectorMethods = {
 					try {
 						const result = await this.session.navigateTree(entryId, {
 							summarize: wantsSummary,
-							customInstructions,
+							...(customInstructions === undefined ? {} : { customInstructions }),
 						});
 
 						if (result.aborted) {
@@ -408,19 +405,19 @@ export const sessionSelectorMethods = {
 	async handleResumeSession(
 		this: InteractiveMode,
 		sessionPath: string,
-		options?: Parameters<ExtensionCommandContext["switchSession"]>[1],
+		options?: SwitchSessionOptions,
 	): Promise<{ cancelled: boolean }> {
 		if (hasSessionCwd(options)) return sessionCwdTransition(this as unknown as TransitionHost, sessionPath, options); // nycode: K23
 		this.clearStatusIndicator();
 		try {
 			const result = await this.runtimeHost.switchSession(sessionPath, {
-				withSession: options?.withSession,
+				...withSessionOption(options),
 				projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
 			});
 			if (result.cancelled) {
 				return result;
 			}
-			mostrarRetomada(this as unknown as ResumeHost); // nycode: K20
+			showResumeDivider(this as unknown as ResumeHost); // nycode: K20
 			return result;
 		} catch (error: unknown) {
 			if (error instanceof MissingSessionCwdError) {
@@ -433,7 +430,7 @@ export const sessionSelectorMethods = {
 						case "continue": {
 							const result = await this.runtimeHost.switchSession(sessionPath, {
 								cwdOverride: error.issue.fallbackCwd,
-								withSession: options?.withSession,
+								...withSessionOption(options),
 								projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
 							});
 							if (!result.cancelled) this.showStatus(`Resumed session in ${error.issue.fallbackCwd}`);
@@ -458,13 +455,17 @@ export const sessionSelectorMethods = {
 		this: InteractiveMode,
 		sourcePath: string,
 		cwd: string,
-		options?: Parameters<ExtensionCommandContext["switchSession"]>[1],
+		options?: SwitchSessionOptions,
 	): Promise<{ cancelled: boolean }> {
 		const fork = SessionManager.forkFrom(sourcePath, cwd, this.sessionManager.getSessionDir());
-		const forkPath = fork.getSessionFile()!;
+		const forkPath = fork.getSessionFile();
+		if (!forkPath) {
+			fork.dispose();
+			throw new Error("Forked session has no session file");
+		}
 		const result = await this.runtimeHost
 			.switchSession(forkPath, {
-				withSession: options?.withSession,
+				...withSessionOption(options),
 				projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
 			})
 			.finally(() => {

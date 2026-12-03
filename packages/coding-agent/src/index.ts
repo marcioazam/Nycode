@@ -568,21 +568,19 @@ export {
 	UserMessageSelectorComponent,
 	type VisualTruncateResult,
 } from "./modes/interactive/components/index.ts";
+export { highlightCode } from "./modes/interactive/theme/highlight/code-highlight.ts";
+export { getLanguageFromPath } from "./modes/interactive/theme/highlight/language-from-path.ts";
 // Theme utilities for custom tools and extensions
 export {
-	getLanguageFromPath,
 	getMarkdownTheme,
 	getSelectListTheme,
 	getSettingsListTheme,
-	highlightCode,
 	initTheme,
 	Theme,
 	type ThemeAppearance,
-	type ThemeBg,
-	type ThemeColor,
 	type ThemeStyle,
-	type ThemeToken,
 } from "./modes/interactive/theme/theme.ts";
+export type { ThemeBg, ThemeColor, ThemeToken } from "./modes/interactive/theme/theme-tokens.ts";
 // Shell utilities
 export { getPowerShellConfig, getShellConfig } from "./process/shell.ts";
 export { parseFrontmatter, stripFrontmatter } from "./text/frontmatter.ts";

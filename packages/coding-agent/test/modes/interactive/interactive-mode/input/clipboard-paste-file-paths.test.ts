@@ -142,26 +142,32 @@ test("bash mode shell-quotes file paths and inserts them as arguments", async ()
 });
 
 // The pasted image may hold anything on the clipboard: the temp file must be readable by its owner only.
-test.skipIf(process.platform === "win32")("clipboard images are written to a temp file only the owner can read", async () => {
-	mocks.readClipboardFilePaths.mockResolvedValue(null);
-	mocks.readClipboardImage.mockResolvedValue({ bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mimeType: "image/png" });
-	const insertTextAtCursor = vi.fn<(text: string) => void>();
-	const context = {
-		editor: { insertTextAtCursor },
-		showError: vi.fn(),
-		ui: { requestRender: vi.fn() },
-	};
-	const prototype = InteractiveMode.prototype as unknown as {
-		handleClipboardPaste(this: typeof context): Promise<void>;
-	};
+test.skipIf(process.platform === "win32")(
+	"clipboard images are written to a temp file only the owner can read",
+	async () => {
+		mocks.readClipboardFilePaths.mockResolvedValue(null);
+		mocks.readClipboardImage.mockResolvedValue({
+			bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+			mimeType: "image/png",
+		});
+		const insertTextAtCursor = vi.fn<(text: string) => void>();
+		const context = {
+			editor: { insertTextAtCursor },
+			showError: vi.fn(),
+			ui: { requestRender: vi.fn() },
+		};
+		const prototype = InteractiveMode.prototype as unknown as {
+			handleClipboardPaste(this: typeof context): Promise<void>;
+		};
 
-	await prototype.handleClipboardPaste.call(context);
+		await prototype.handleClipboardPaste.call(context);
 
-	const filePath = insertTextAtCursor.mock.calls[0]?.[0];
-	if (filePath === undefined) throw new Error("the pasted image path was not inserted");
-	try {
-		expect(statSync(filePath).mode & 0o077).toBe(0);
-	} finally {
-		rmSync(filePath);
-	}
-});
+		const filePath = insertTextAtCursor.mock.calls[0]?.[0];
+		if (filePath === undefined) throw new Error("the pasted image path was not inserted");
+		try {
+			expect(statSync(filePath).mode & 0o077).toBe(0);
+		} finally {
+			rmSync(filePath);
+		}
+	},
+);

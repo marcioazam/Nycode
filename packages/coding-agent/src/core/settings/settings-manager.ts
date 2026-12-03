@@ -287,6 +287,11 @@ export class InMemorySettingsStorage implements SettingsStorage {
 	}
 }
 
+/** The external editor from the environment ($VISUAL, then $EDITOR), else the platform's default. */
+export function environmentExternalEditorCommand(): string {
+	return process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "nano");
+}
+
 export class SettingsManager {
 	private storage: SettingsStorage;
 	private globalSettings: Settings;
@@ -1046,11 +1051,7 @@ export class SettingsManager {
 		if (typeof configuredEditor === "string" && configuredEditor.trim() !== "") {
 			return configuredEditor;
 		}
-		const environmentEditor = process.env.VISUAL || process.env.EDITOR;
-		if (environmentEditor) {
-			return environmentEditor;
-		}
-		return process.platform === "win32" ? "notepad" : "nano";
+		return environmentExternalEditorCommand();
 	}
 
 	setHideThinkingBlock(hide: boolean): void {

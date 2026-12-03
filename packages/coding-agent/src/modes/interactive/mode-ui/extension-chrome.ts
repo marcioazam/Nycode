@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import type { KeyId } from "@nycode/tui";
 import { type Component, Container, matchesKey, Spacer, Text, type TUI } from "@nycode/tui";
 import type {
@@ -23,8 +18,11 @@ import { keyText } from "../components/widgets/keybinding-hints.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import { installSendNow, type SendNowHost } from "../send-now/index.ts";
-import { type Theme, theme } from "../theme/theme.ts";
-import { BuiltInHeader, isEmbeddedStatus, isExpandable } from "./helpers.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import type { Theme } from "../theme/theme.ts";
+import { BuiltInHeader } from "./chrome-components/built-in-header.ts";
+import { embeddedStatusColor, isEmbeddedStatus } from "./chrome-components/editor-capabilities.ts";
+import { isExpandable } from "./chrome-components/expandable-text.ts";
 
 /** Most lines a string-array extension widget shows before "... (widget truncated)". */
 const MAX_WIDGET_LINES = 10;
@@ -140,16 +138,12 @@ export const extensionChromeMethods = {
 	},
 
 	showWorkingStatusIndicator(this: InteractiveMode): void {
-		const colorFn = isEmbeddedStatus(this.editor)
-			? (text: string) =>
-					(this.editor.borderColor ?? theme.getThinkingBorderColor(this.session.thinkingLevel || "off"))(text)
-			: undefined;
 		this.showStatusIndicator(
 			new WorkingStatusIndicator(
 				this.ui,
 				this.workingMessage ?? this.defaultWorkingMessage,
 				this.workingIndicatorOptions,
-				colorFn,
+				embeddedStatusColor(this.editor, this.session.thinkingLevel),
 			),
 		);
 	},
@@ -282,7 +276,8 @@ export const extensionChromeMethods = {
 		this.autocompleteProviderWrappers = [];
 		this.setCustomEditorComponent(undefined);
 		this.setupAutocompleteProvider();
-		this.defaultEditor.onExtensionShortcut = undefined;
+		// `onExtensionShortcut?` cannot take undefined (exactOptionalPropertyTypes); a handler that claims nothing is the same.
+		this.defaultEditor.onExtensionShortcut = () => false;
 		this.updateTerminalTitle();
 		this.workingMessage = undefined;
 		this.workingVisible = true;

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import { RetryStatusIndicator } from "../../../../src/modes/interactive/components/input-area/status-indicator.ts";
 import { AssistantMessageComponent } from "../../../../src/modes/interactive/components/messages/assistant-message.ts";
 import { CompactionSummaryMessageComponent } from "../../../../src/modes/interactive/components/messages/compaction-summary-message.ts";
-import * as avisos from "../../../../src/modes/interactive/notices/index.ts";
+import { writeGlobal } from "../../../../src/modes/interactive/notices/base.ts";
+import * as notices from "../../../../src/modes/interactive/notices/index.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const ANSI = /\x1b\[[0-9;:]*m/g;
@@ -16,128 +17,138 @@ beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 	vi.stubEnv("NYCODE_ASCII_ICONS", "");
 	initTheme("dark");
-	avisos.ligarAvisos(true);
+	notices.setNoticesActive(true);
 });
 afterEach(() => {
-	avisos.ligarAvisos(false);
+	notices.setNoticesActive(false);
 	vi.unstubAllEnvs();
 });
 
-const mensagem = (extra: Partial<AssistantMessage>): AssistantMessage =>
+const assistantMessage = (extra: Partial<AssistantMessage>): AssistantMessage =>
 	({ role: "assistant", content: [], stopReason: "error", timestamp: 0, ...extra }) as AssistantMessage;
-const LIMITE = '429 {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}';
+const RATE_LIMIT = '429 {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}';
 const ui = { requestRender() {} } as unknown as TUI;
 
 test("erro do provedor: texto pt-BR com a causa; desligado, o `Error:` do upstream", () => {
-	const m = mensagem({ errorMessage: LIMITE });
-	const ligado = plain(new AssistantMessageComponent(m).render(100));
-	assert.match(ligado, /O provedor está limitando o uso/);
-	assert.ok(!ligado.includes("Error:"));
+	const m = assistantMessage({ errorMessage: RATE_LIMIT });
+	const enabledText = plain(new AssistantMessageComponent(m).render(100));
+	assert.match(enabledText, /O provedor está limitando o uso/);
+	assert.ok(!enabledText.includes("Error:"));
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	const desligado = plain(new AssistantMessageComponent(m).render(100));
-	assert.match(desligado, /Error: 429/);
-	assert.ok(!desligado.includes("O provedor"));
+	const disabledText = plain(new AssistantMessageComponent(m).render(100));
+	assert.match(disabledText, /Error: 429/);
+	assert.ok(!disabledText.includes("O provedor"));
 });
 
 test("interrupção: `interrompido por você`; desligado, `Operation aborted`", () => {
-	const m = mensagem({ stopReason: "aborted" });
+	const m = assistantMessage({ stopReason: "aborted" });
 	assert.match(plain(new AssistantMessageComponent(m).render(100)), /interrompido por você/);
 	vi.stubEnv("NYCODE_AVISOS", "0");
 	assert.match(plain(new AssistantMessageComponent(m).render(100)), /Operation aborted/);
 });
 
 test("linha de nova tentativa: causa e tecla de cancelar; desligado, o `Retrying` do upstream", () => {
-	const ligado = new RetryStatusIndicator(ui, 1, 3, 5000, LIMITE);
-	assert.match(plain(ligado.render(120)), /limite de uso do provedor · nova tentativa em 5s · 1 de 3/);
-	ligado.dispose();
+	const enabledText = new RetryStatusIndicator(ui, 1, 3, 5000, RATE_LIMIT);
+	assert.match(plain(enabledText.render(120)), /limite de uso do provedor · nova tentativa em 5s · 1 de 3/);
+	enabledText.dispose();
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	const desligado = new RetryStatusIndicator(ui, 1, 3, 5000, LIMITE);
-	assert.match(plain(desligado.render(120)), /Retrying \(1\/3\) in 5s/);
-	desligado.dispose();
+	const disabledText = new RetryStatusIndicator(ui, 1, 3, 5000, RATE_LIMIT);
+	assert.match(plain(disabledText.render(120)), /Retrying \(1\/3\) in 5s/);
+	disabledText.dispose();
 });
 
 test("compactação: barra `compactado` ligada; desligado, o rótulo `[compaction]`", () => {
 	const msg = { role: "compactionSummary", summary: "resumo", tokensBefore: 252284, timestamp: Date.now() - 60_000 };
-	const ligado = plain(new CompactionSummaryMessageComponent(msg as never).render(100));
-	assert.match(ligado, /compactado/);
-	assert.ok(!ligado.includes("[compaction]"));
+	const enabledText = plain(new CompactionSummaryMessageComponent(msg as never).render(100));
+	assert.match(enabledText, /compactado/);
+	assert.ok(!enabledText.includes("[compaction]"));
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	const desligado = plain(new CompactionSummaryMessageComponent(msg as never).render(100));
-	assert.match(desligado, /\[compaction\]/);
+	const disabledText = plain(new CompactionSummaryMessageComponent(msg as never).render(100));
+	assert.match(disabledText, /\[compaction\]/);
 });
 
-function anfitriao() {
+function noticeHost() {
 	const chatContainer = new Container();
 	return { chatContainer, editorContainer: new Container(), ui, outputPad: 1 };
 }
 
-test("caixa neutra, sessão compactada, recarregado e confiança: ligados desenham; desligados cedem ao upstream", () => {
-	const h = anfitriao();
-	assert.equal(avisos.caixaNeutra(h, "\u2063aviso informativo", "info"), true);
-	assert.equal(avisos.caixaNeutra(h, "texto comum", "info"), false);
-	assert.equal(avisos.compactada(h, 3), true);
-	assert.equal(avisos.recarregado(h, false), true);
-	assert.ok(avisos.confianca(h));
+test("neutralBox, compactedSession, reloaded e untrustedProject: ligados desenham; desligados cedem ao upstream", () => {
+	const h = noticeHost();
+	assert.equal(notices.neutralBox(h, "\u2063aviso informativo", "info"), true);
+	assert.equal(notices.neutralBox(h, "texto comum", "info"), false);
+	assert.equal(notices.compactedSession(h, 3), true);
+	assert.equal(notices.reloaded(h, false), true);
+	assert.ok(notices.untrustedProject(h));
 	assert.ok(h.chatContainer.children.length >= 6);
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	const f = anfitriao();
-	assert.equal(avisos.caixaNeutra(f, "\u2063aviso informativo", "info"), false);
-	assert.equal(avisos.compactada(f, 3), false);
-	assert.equal(avisos.recarregado(f, false), false);
-	assert.equal(avisos.confianca(f), undefined);
-	assert.equal(avisos.recarregando(f), undefined);
+	const f = noticeHost();
+	assert.equal(notices.neutralBox(f, "\u2063aviso informativo", "info"), false);
+	assert.equal(notices.compactedSession(f, 3), false);
+	assert.equal(notices.reloaded(f, false), false);
+	assert.equal(notices.untrustedProject(f), undefined);
+	assert.equal(notices.reloading(f), undefined);
 	assert.equal(f.chatContainer.children.length, 0);
 });
 
 test("sem a extensão carregada os ganchos cedem ao upstream", () => {
-	avisos.ligarAvisos(false);
-	assert.equal(avisos.semPrefixo("x"), undefined);
-	assert.equal(avisos.semSugestaoDeBug(), false);
+	notices.setNoticesActive(false);
+	assert.equal(notices.withoutPrefix("x"), undefined);
+	assert.equal(notices.hidesBugHint(), false);
 });
 
 test("prefixos e sugestão de bug: sem `Error:`/`Warning:` e sem a dica ligados; os do upstream desligados", () => {
-	assert.equal(avisos.semPrefixo("falhou"), "falhou");
-	assert.equal(avisos.semSugestaoDeBug(), true);
-	assert.equal(avisos.corRetry(), "warning");
-	assert.deepEqual(avisos.indicadorRetry(), { frames: [""] });
+	assert.equal(notices.withoutPrefix("falhou"), "falhou");
+	assert.equal(notices.hidesBugHint(), true);
+	assert.equal(notices.retryColor(), "warning");
+	assert.deepEqual(notices.retryIndicatorOptions(), { frames: [""] });
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	assert.equal(avisos.semPrefixo("falhou"), undefined);
-	assert.equal(avisos.semSugestaoDeBug(), false);
-	assert.equal(avisos.corRetry(), "muted");
-	assert.equal(avisos.indicadorRetry(), undefined);
+	assert.equal(notices.withoutPrefix("falhou"), undefined);
+	assert.equal(notices.hidesBugHint(), false);
+	assert.equal(notices.retryColor(), "muted");
+	assert.equal(notices.retryIndicatorOptions(), undefined);
 });
 
 test("retry: início e fim ligados tratam o evento; desligados não tocam na conversa", () => {
-	const h = anfitriao();
-	assert.equal(avisos.retryInicio({ attempt: 1, maxAttempts: 3, errorMessage: LIMITE }), true);
-	assert.equal(avisos.retryFim(h, { attempt: 3, finalError: LIMITE }), true);
+	const h = noticeHost();
+	assert.equal(notices.retryStart({ attempt: 1, maxAttempts: 3, errorMessage: RATE_LIMIT }), true);
+	assert.equal(notices.retryEnd(h, { attempt: 3, finalError: RATE_LIMIT }), true);
 	assert.match(plain(h.chatContainer.render(100)), /Tentei 3 vezes/);
 	vi.stubEnv("NYCODE_AVISOS", "0");
-	const f = anfitriao();
-	assert.equal(avisos.retryInicio({ attempt: 1, maxAttempts: 3 }), false);
-	assert.equal(avisos.retryFim(f, { attempt: 3, finalError: "x" }), false);
+	const f = noticeHost();
+	assert.equal(notices.retryStart({ attempt: 1, maxAttempts: 3 }), false);
+	assert.equal(notices.retryEnd(f, { attempt: 3, finalError: "x" }), false);
 	assert.equal(f.chatContainer.children.length, 0);
 });
 
+// U03-F25-005: without the fix the diagnostics detail of a retry without an error message ended in the text "undefined".
+test("retryStart reports no literal undefined when the retry event carries no error message", () => {
+	const events: Array<{ detalhe: string }> = [];
+	const sink = Symbol.for("nycode:diag");
+	writeGlobal(sink, (event: { detalhe: string }) => events.push(event));
+	try {
+		assert.equal(notices.retryStart({ attempt: 1, maxAttempts: 3 }), true);
+	} finally {
+		writeGlobal(sink, undefined);
+	}
+	assert.equal(events.length, 1);
+	assert.ok(!events[0]?.detalhe.includes("undefined"));
+});
+
 test("largura respeita colunas visíveis de caracteres CJK/duplos e OSC 8 sem estourar a largura da tela", () => {
-	const larguraTela = 40;
-	const abortado = mensagem({
+	const screenWidth = 40;
+	const abortedMessage = assistantMessage({
 		stopReason: "aborted",
 		errorMessage: "日本語テストエラー",
 	});
-	for (const linha of new AssistantMessageComponent(abortado).render(larguraTela)) {
-		assert.ok(visibleWidth(linha) <= larguraTela, `abortado estourou ${larguraTela}: ${visibleWidth(linha)}`);
+	for (const line of new AssistantMessageComponent(abortedMessage).render(screenWidth)) {
+		assert.ok(visibleWidth(line) <= screenWidth, `abortedMessage estourou ${screenWidth}: ${visibleWidth(line)}`);
 	}
-	const h = anfitriao();
-	assert.equal(avisos.caixaNeutra(h, "\u2063日本語の通知", "info"), true);
-	const linhasCaixa = h.chatContainer.render(larguraTela);
-	const conteudoCaixa = linhasCaixa.filter((l) => l.replace(ANSI, "").trim().length > 0);
-	assert.equal(
-		conteudoCaixa.length,
-		1,
-		"caixaNeutra com título CJK curto não deveria quebrar a hora para segunda linha",
-	);
-	for (const linha of linhasCaixa) {
-		assert.ok(visibleWidth(linha) <= larguraTela, `caixaNeutra estourou ${larguraTela}: ${visibleWidth(linha)}`);
+	const h = noticeHost();
+	assert.equal(notices.neutralBox(h, "\u2063日本語の通知", "info"), true);
+	const boxLines = h.chatContainer.render(screenWidth);
+	const boxContent = boxLines.filter((l) => l.replace(ANSI, "").trim().length > 0);
+	assert.equal(boxContent.length, 1, "neutralBox com título CJK curto não deveria quebrar a hora para segunda linha");
+	for (const line of boxLines) {
+		assert.ok(visibleWidth(line) <= screenWidth, `neutralBox estourou ${screenWidth}: ${visibleWidth(line)}`);
 	}
 });

@@ -6,7 +6,6 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolResultMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -21,7 +20,7 @@ import {
 	ToolTask,
 } from "../../../src/index.ts";
 import { openNodeJsonlStorage } from "../../../src/storage/jsonl/node.ts";
-import { type BashToolInput, CodingTools } from "../../../src/tools/index.ts";
+import { CodingTools } from "../../../src/tools/index.ts";
 
 const context = BACKGROUND_CONTEXT;
 const directory = await mkdtemp(join(tmpdir(), "nycode-durable-example-"));
@@ -42,8 +41,8 @@ faux.setResponses([
 ]);
 
 // Hooks see every call before and after execution; these time the big `cat`.
-const isBigCat = (call: { name: string; arguments: unknown }) =>
-	call.name === "bash" && (call.arguments as BashToolInput).command.includes("1gb.txt");
+const isBigCat = (call: { name: string; arguments: Record<string, unknown> }) =>
+	call.name === "bash" && String(call.arguments.command).includes("1gb.txt");
 let start = 0;
 const Timing = defineExtension({
 	name: "timing",
@@ -84,7 +83,8 @@ for (const entry of [...transcript.items].reverse()) {
 		console.log(entry.kind);
 		continue;
 	}
-	const result = entry.model![0] as ToolResultMessage;
+	const result = entry.model?.[0];
+	if (result?.role !== "toolResult") throw new Error(`entry ${entry.id} holds no tool result`);
 	const text = result.content.map((item) => (item.type === "text" ? item.text : "")).join("");
 	console.log(
 		`${entry.kind} ${result.toolName}:`,

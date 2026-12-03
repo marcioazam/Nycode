@@ -2,24 +2,25 @@
 import assert from "node:assert/strict";
 import { type Component, Container } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { coresRecarga, gravarGlobal, parado } from "../../../../src/modes/interactive/notices/base.ts";
+import { noticeColors, reducedMotion, writeGlobal } from "../../../../src/modes/interactive/notices/base.ts";
 import {
-	caixaNeutra,
-	compactada,
-	confianca,
-	linhaCompactada,
-	MARCA_CAIXA,
+	BOX_MARK,
+	compactedSession,
+	compactedText,
+	neutralBox,
+	untrustedProject,
 } from "../../../../src/modes/interactive/notices/boxes.ts";
-import { blocoErro, causa, retryLinha } from "../../../../src/modes/interactive/notices/causes.ts";
-import { resumoPt } from "../../../../src/modes/interactive/notices/compaction.ts";
+import { classifyCause, errorBlock, retryLine } from "../../../../src/modes/interactive/notices/causes.ts";
+import { translateSummary } from "../../../../src/modes/interactive/notices/compaction.ts";
 import {
-	brilhoPonto,
-	chipsAviso,
-	limparTela,
-	recarregado,
-	recarregando,
+	clearScreen,
+	dotBrightness,
+	noticeChips,
+	reloaded,
+	reloading,
 } from "../../../../src/modes/interactive/notices/reload.ts";
-import { initTheme, theme } from "../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const ANSI = /\x1b\[[0-9;:]*m/g;
 const plain = (ls: readonly string[]) => ls.map((l) => l.replace(ANSI, "")).join("\n");
@@ -38,7 +39,7 @@ afterEach(() => {
 
 function host() {
 	const renders: boolean[] = [];
-	const filhos: Array<{ render: (w: number) => string[]; invalidate(): void }> = [
+	const fixedChildren: Array<{ render: (w: number) => string[]; invalidate(): void }> = [
 		{ render: () => ["cabeçalho"], invalidate() {} },
 		{ render: () => ["chat"], invalidate() {} },
 		{ render: () => ["rodapé"], invalidate() {} },
@@ -46,81 +47,82 @@ function host() {
 	const editorContainer = new Container();
 	const ui = {
 		requestRender: (f?: boolean) => renders.push(!!f),
-		children: [...filhos, editorContainer] as Component[],
+		children: [...fixedChildren, editorContainer] as Component[],
 		terminal: { rows: 10, columns: 80 },
 	};
 	return { chatContainer: new Container(), editorContainer, ui, outputPad: 1, renders };
 }
 
-test("causa: status HTTP, palavras-chave e texto livre; retryLinha e blocoErro usam a causa", () => {
-	assert.equal(causa('429 {"error":{"type":"rate_limit_error","message":"m"}}').id, "limite");
-	assert.equal(causa("401: x").id, "conta");
+test("classifyCause: status HTTP, palavras-chave e texto livre; retryLine e errorBlock usam a causa", () => {
+	assert.equal(classifyCause('429 {"error":{"type":"rate_limit_error","message":"m"}}').id, "limite");
+	assert.equal(classifyCause("401: x").id, "conta");
 	assert.equal(
-		causa('OAuth refresh failed for anthropic: status=400; body={"error": "invalid_grant"}; stack=Error').id,
+		classifyCause('OAuth refresh failed for anthropic: status=400; body={"error": "invalid_grant"}; stack=Error').id,
 		"conta",
 	);
-	assert.equal(causa("503 down").id, "fora");
-	assert.equal(causa("fetch failed").id, "rede");
-	assert.equal(causa("422 bad").codigo, "422");
-	assert.equal(causa(undefined).id, "outro");
+	assert.equal(classifyCause("503 down").id, "fora");
+	assert.equal(classifyCause("fetch failed").id, "rede");
+	assert.equal(classifyCause("422 bad").code, "422");
+	assert.equal(classifyCause(undefined).id, "outro");
 	// Provider failures from diag.jsonl that read as "falha no nycode" (same table as extensions/notify/turn-outcome.ts).
-	assert.equal(causa("Codex error: The usage limit has been reached").id, "limite");
-	assert.equal(causa("Devin rejected the request as invalid (invalid_argument).").id, "pedido");
-	assert.equal(causa("Devin stream stalled for 120s (timeout)").id, "fora");
-	assert.match(retryLinha("429", 2, 5, 7, "escape"), /nova tentativa em 7s · 2 de 5 · esc cancela/);
-	const linhas = blocoErro(
+	assert.equal(classifyCause("Codex error: The usage limit has been reached").id, "limite");
+	assert.equal(classifyCause("Devin rejected the request as invalid (invalid_argument).").id, "pedido");
+	assert.equal(classifyCause("Devin stream stalled for 120s (timeout)").id, "fora");
+	assert.match(retryLine("429", 2, 5, 7, "escape"), /nova tentativa em 7s · 2 de 5 · esc cancela/);
+	const blockLines = errorBlock(
 		"overloaded",
 		(_c, s) => s,
 		(s) => s,
-		{ tentativas: 3, segundos: 9 },
+		{ attempts: 3, seconds: 9 },
 	);
-	assert.match(linhas[1]!, /Tentei 3 vezes em 9s e parei/);
+	assert.match(blockLines.at(1) ?? "", /Tentei 3 vezes em 9s e parei/);
 });
 
-test("brilhoPonto acende em sequência, segura e apaga junto", () => {
-	assert.equal(brilhoPonto(0, 0), 0);
-	assert.equal(brilhoPonto(0, 300), 1);
-	assert.equal(brilhoPonto(2, 1100) > 0.9, true);
-	assert.equal(brilhoPonto(1, 1500), 0);
+test("dotBrightness acende em sequência, segura e apaga junto", () => {
+	assert.equal(dotBrightness(0, 0), 0);
+	assert.equal(dotBrightness(0, 300), 1);
+	assert.equal(dotBrightness(2, 1100) > 0.9, true);
+	assert.equal(dotBrightness(1, 1500), 0);
 });
 
-test("recarregando: palavra e pontos no centro; limparTela esconde os filhos e libera quando a tela estabiliza", () => {
-	let agora = 0;
-	const comp = recarregando(host(), theme) as Component & { quadro?: () => void };
+test("reloading: palavra e pontos no centro; clearScreen esconde os filhos e libera quando a tela estabiliza", () => {
+	let nowMs = 0;
+	const comp = reloading(host(), theme) as Component & { frame?: () => void };
 	assert.ok(comp);
-	const linhas = comp.render(80);
-	assert.match(plain(linhas), /recarregando/);
-	assert.equal(linhas.length, 10);
+	const rendered = comp.render(80);
+	assert.match(plain(rendered), /recarregando/);
+	assert.equal(rendered.length, 10);
 	const h = host();
-	const tela = limparTela(h, () => false, { agora: () => agora, suave: false, quadro: () => ["carga"], t0: 0 });
-	agora = 100;
-	tela.tick();
-	assert.equal(tela.liberado(), false);
+	const screen = clearScreen(h, () => false, { nowMs: () => nowMs, smooth: false, frame: () => ["carga"], t0: 0 });
+	nowMs = 100;
+	screen.tick();
+	assert.equal(screen.released(), false);
 	assert.deepEqual(h.ui.children?.[1]?.render(80), []);
 	for (let i = 0; i < 40; i++) {
-		agora += 100;
-		tela.tick();
+		nowMs += 100;
+		screen.tick();
 	}
-	assert.equal(tela.liberado(), true);
+	assert.equal(screen.released(), true);
 	assert.deepEqual(h.ui.children?.[1]?.render(80), ["chat"]);
 });
 
-test("recarregado desenha o divisor com a hora e a confiança salva", () => {
+test("reloaded desenha o divisor com a hora e a confiança salva", () => {
 	vi.stubEnv("NYCODE_REDUCED_MOTION", "1");
 	const h = host();
-	gravarGlobal(Symbol.for("nycode:recarga"), { desde: performance.now(), avisos: [{ dist: 1 }] });
-	recarregado(h, theme, true);
+	writeGlobal(Symbol.for("nycode:recarga"), { desde: performance.now(), avisos: [{ dist: 1 }] });
+	reloaded(h, theme, true);
 	const txt = plain(h.chatContainer.render(100));
 	assert.match(txt, /recarregado/);
 	assert.match(txt, /confiança do projeto salva/);
 	assert.ok(h.renders.length > 0);
 });
 
-test("chipsAviso só reconhece regras/memória; caixaNeutra desenha a pílula e o texto simples", () => {
-	const C = coresRecarga(theme);
+test("noticeChips só reconhece regras/memória; neutralBox desenha a pílula e o texto simples", () => {
+	const C = noticeColors(theme);
 	assert.ok(C);
-	assert.equal(chipsAviso("outra coisa", C), undefined);
-	const chips = chipsAviso("⚖  regras  2 globais · /rules", C)!;
+	assert.equal(noticeChips("outra coisa", C), undefined);
+	const chips = noticeChips("⚖  regras  2 globais · /rules", C);
+	assert.ok(chips);
 	assert.match(
 		chips(60)
 			.map((c) => c.c)
@@ -128,56 +130,65 @@ test("chipsAviso só reconhece regras/memória; caixaNeutra desenha a pílula e 
 		/Regras: 2 globais · \/rules/,
 	);
 	const h = host();
-	assert.equal(caixaNeutra(h, theme, `${MARCA_CAIXA}⚖  memória  nenhuma`, "info"), true);
-	assert.equal(caixaNeutra(h, theme, `${MARCA_CAIXA}${MARCA_CAIXA}Atenção:\ndetalhe`, "info"), true);
-	assert.equal(caixaNeutra(h, theme, "comum", "info"), false);
-	assert.equal(caixaNeutra(h, theme, `${MARCA_CAIXA}x`, "error"), false);
+	assert.equal(neutralBox(h, theme, `${BOX_MARK}⚖  memória  nenhuma`, "info"), true);
+	assert.equal(neutralBox(h, theme, `${BOX_MARK}${BOX_MARK}Atenção:\ndetalhe`, "info"), true);
+	assert.equal(neutralBox(h, theme, "comum", "info"), false);
+	assert.equal(neutralBox(h, theme, `${BOX_MARK}x`, "error"), false);
 	assert.match(plain(h.chatContainer.render(100)), /Atenção/);
 });
 
-test("caixaNeutra entrega o cartão de limite da espera ativa e esconde o erro vermelho que ele cobre", () => {
+test("neutralBox entrega o cartão de limite da espera ativa e esconde o erro vermelho que ele cobre", () => {
 	const h = host();
 	let encerrado = false;
-	const cartao = {
+	const card = {
 		erro: "429 limite",
 		hora: "10:00",
 		encerrado: () => encerrado,
 		linhas: () => ["espera de limite", "segunda"],
 	};
-	gravarGlobal(Symbol.for("nycode:cartao-limite"), cartao);
-	assert.equal(caixaNeutra(h, theme, `${MARCA_CAIXA}${MARCA_CAIXA}x`, "info"), true);
+	writeGlobal(Symbol.for("nycode:cartao-limite"), card);
+	assert.equal(neutralBox(h, theme, `${BOX_MARK}${BOX_MARK}x`, "info"), true);
 	assert.match(plain(h.chatContainer.render(100)), /espera de limite/);
 	encerrado = true;
 	assert.match(plain(h.chatContainer.render(100)), /segunda/);
-	gravarGlobal(Symbol.for("nycode:cartao-limite"), undefined);
+	writeGlobal(Symbol.for("nycode:cartao-limite"), undefined);
 });
 
-test("compactada e confianca: medidor com bolhas, linha de texto sem truecolor", () => {
+test("compactedSession e untrustedProject: medidor com bolhas, linha de texto sem truecolor", () => {
 	const h = host();
-	compactada(h, theme, 12);
+	compactedSession(h, theme, 12);
 	assert.match(plain(h.chatContainer.render(100)), /compactada .*\+2.*12 vezes/s);
 	assert.match(plain(h.chatContainer.render(100)), /\/new recomeça limpo/);
 	assert.match(
-		linhaCompactada(
+		compactedText(
 			(_c, s) => s,
 			(s) => s,
 			1,
 		),
 		/1 vez/,
 	);
-	const txt = confianca(h, theme);
+	const txt = untrustedProject(h, theme);
 	assert.match(plain(txt.render(120)), /projeto não confiável/);
-	assert.equal(parado(), false);
+	assert.equal(reducedMotion(), false);
 	vi.stubEnv("TERM", "dumb");
-	assert.equal(parado(), true);
+	assert.equal(reducedMotion(), true);
 });
 
-test("resumoPt traduz só títulos exatos, tira o espaço final e as linhas em branco seguintes, em tempo linear", () => {
-	assert.equal(resumoPt("## Done\n\n\nNext"), "## Feito\nNext");
-	assert.equal(resumoPt("a\n## Goal \t\n  \n\n- item\n## Nope  \n\n"), "a\n## Objetivo\n- item\n## Nope  \n\n");
-	assert.equal(resumoPt("#### Done\n"), "#### Done\n");
-	assert.equal(resumoPt("<read-files>\nx\n</read-files>"), "### Arquivos lidos\nx\n");
+// U03-F25-004: without the fix a heading named like an inherited Object key ("constructor") came back as function source.
+test("translateSummary leaves headings named like inherited object keys alone", () => {
+	assert.equal(translateSummary("## constructor\n\nx"), "## constructor\n\nx");
+	assert.equal(translateSummary("### toString"), "### toString");
+});
+
+test("translateSummary traduz só títulos exatos, tira o espaço final e as linhas em branco seguintes, em tempo linear", () => {
+	assert.equal(translateSummary("## Done\n\n\nNext"), "## Feito\nNext");
+	assert.equal(
+		translateSummary("a\n## Goal \t\n  \n\n- item\n## Nope  \n\n"),
+		"a\n## Objetivo\n- item\n## Nope  \n\n",
+	);
+	assert.equal(translateSummary("#### Done\n"), "#### Done\n");
+	assert.equal(translateSummary("<read-files>\nx\n</read-files>"), "### Arquivos lidos\nx\n");
 	const t0 = performance.now();
-	resumoPt(`## ${" ".repeat(50000)}x`);
+	translateSummary(`## ${" ".repeat(50000)}x`);
 	assert.ok(performance.now() - t0 < 500);
 });

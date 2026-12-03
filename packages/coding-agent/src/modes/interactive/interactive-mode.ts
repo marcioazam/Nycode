@@ -44,19 +44,16 @@ import type { BashExecutionComponent } from "./components/tool-output/bash-execu
 import type { ToolExecutionComponent } from "./components/tool-output/tool-execution.ts";
 import { keyHint, keyText, rawKeyHint } from "./components/widgets/keybinding-hints.ts";
 import type { ThemedText } from "./components/widgets/themed-text.ts";
-import {
-	type ActiveEditor,
-	BuiltInHeader,
-	type CompactionQueuedMessage,
-	type ExtensionChangelogUpdate,
-	type ExtensionDialogComponent,
-	HeldContainer,
-	type InteractiveModeOptions,
-} from "./mode-ui/helpers.ts";
+import { BuiltInHeader } from "./mode-ui/chrome-components/built-in-header.ts";
+import type { ActiveEditor } from "./mode-ui/chrome-components/editor-capabilities.ts";
+import { HeldContainer } from "./mode-ui/chrome-components/held-container.ts";
+import type { InteractiveModeOptions } from "./mode-ui/interactive-mode-options.ts";
+import type { CompactionQueuedMessage } from "./mode-ui/transcript-items/compaction-types.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { type BlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
+import { theme } from "./theme/instance/theme-instance.ts";
 import { initialThemeSetting } from "./theme/nycode-themes.ts";
-import { getEditorTheme, onThemeChange, setRegisteredThemes, theme } from "./theme/theme.ts";
+import { getEditorTheme, onThemeChange, setRegisteredThemes } from "./theme/theme.ts";
 import { InteractiveThemeController } from "./theme/theme-controller.ts";
 import { createInteractiveTui, createInteractiveTuiReference } from "./tui-renderer.ts";
 import "./mode-ui/method-types.ts";
@@ -68,18 +65,16 @@ import { lifecycleMethods } from "./mode-actions/lifecycle.ts";
 import { selectorMethods } from "./mode-actions/selectors.ts";
 import { sessionSelectorMethods } from "./mode-actions/session-selectors.ts";
 import { extensionChromeMethods } from "./mode-ui/extension-chrome.ts";
-import { extensionDialogMethods } from "./mode-ui/extension-dialogs.ts";
+import { type ExtensionDialogComponent, extensionDialogMethods } from "./mode-ui/extension-dialogs.ts";
 import { autocompleteMethods, inputMethods } from "./mode-ui/input.ts";
 import { resourcesMethods } from "./mode-ui/resources.ts";
-import { startupInfoMethods } from "./mode-ui/startup-info.ts";
+import { type ExtensionChangelogUpdate, startupInfoMethods } from "./mode-ui/startup-info.ts";
 
-export {
-	BuiltInHeader,
-	formatCrashExtensionHint,
-	formatResumeCommand,
-	HeldContainer,
-	type InteractiveModeOptions,
-} from "./mode-ui/helpers.ts";
+export { BuiltInHeader } from "./mode-ui/chrome-components/built-in-header.ts";
+export { HeldContainer } from "./mode-ui/chrome-components/held-container.ts";
+export { formatResumeCommand } from "./mode-ui/command-text/resume-command.ts";
+export { formatCrashExtensionHint } from "./mode-ui/crash/crash-diagnostics.ts";
+export type { InteractiveModeOptions } from "./mode-ui/interactive-mode-options.ts";
 export { createInteractiveTui, createInteractiveTuiReference } from "./tui-renderer.ts";
 
 export class InteractiveMode {
@@ -101,8 +96,8 @@ export class InteractiveMode {
 	autocompleteProviderWrappers: AutocompleteProviderFactory[] = [];
 	fdPath: string | undefined;
 	editorContainer: Container;
-	activeSelectorToken?: object;
-	activeSelectorDispose?: () => void;
+	activeSelectorToken?: object | undefined;
+	activeSelectorDispose?: (() => void) | undefined;
 	footer: FooterComponent;
 	footerContainer: Container;
 	footerDataProvider: FooterDataProvider;
@@ -110,7 +105,7 @@ export class InteractiveMode {
 	keybindings: KeybindingsManager;
 	version: string;
 	isInitialized = false;
-	onInputCallback?: (text: string) => void;
+	onInputCallback?: ((text: string) => void) | undefined;
 	pendingUserInputs: string[] = [];
 	activeStatusIndicator: StatusIndicator | undefined = undefined;
 	activeWorkingIndicatorEmbedded = false;
@@ -160,7 +155,7 @@ export class InteractiveMode {
 	skillCommands = new Map<string, string>();
 
 	// Agent subscription unsubscribe function
-	unsubscribe?: () => void;
+	unsubscribe?: (() => void) | undefined;
 	signalCleanupHandlers: Array<() => void> = [];
 
 	// Track if editor is in bash mode (text starts with !)
@@ -173,10 +168,10 @@ export class InteractiveMode {
 	pendingBashComponents: BashExecutionComponent[] = [];
 
 	// Auto-compaction state
-	autoCompactionEscapeHandler?: () => void;
+	autoCompactionEscapeHandler?: (() => void) | undefined;
 
 	// Auto-retry state
-	retryEscapeHandler?: () => void;
+	retryEscapeHandler?: (() => void) | undefined;
 
 	// Messages queued while compaction is running
 	compactionQueuedMessages: CompactionQueuedMessage[] = [];
@@ -542,6 +537,7 @@ export class InteractiveMode {
 			const timeout = setTimeout(() => controller.abort(), 15_000);
 			void refreshModelCatalogs(this.session.modelRuntime, controller.signal)
 				.then(() => this.updateAvailableProviderCount())
+				// Best effort: a failed or timed-out background refresh keeps the catalogs already loaded.
 				.catch(() => {})
 				.finally(() => clearTimeout(timeout));
 		}
@@ -613,7 +609,7 @@ export class InteractiveMode {
 		// Process initial messages
 		if (initialMessage) {
 			try {
-				await this.session.prompt(initialMessage, { images: initialImages });
+				await this.session.prompt(initialMessage, initialImages === undefined ? {} : { images: initialImages });
 			} catch (error: unknown) {
 				const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
 				this.showError(errorMessage);
@@ -643,13 +639,13 @@ export class InteractiveMode {
 		}
 	}
 
+	isShuttingDown = false;
+
 	/**
 	 * Gracefully shutdown the agent.
 	 * Stops the TUI before emitting shutdown events so extension UI cleanup cannot
 	 * repaint the final frame while the process is exiting.
 	 */
-	isShuttingDown = false;
-
 	stop(fullscreenExitOutput = this.settingsManager.getFullscreenExitOutput()): void {
 		this.disposeActiveSelector();
 		if (this.settingsManager.getShowTerminalProgress()) {

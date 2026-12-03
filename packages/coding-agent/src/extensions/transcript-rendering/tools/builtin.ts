@@ -1,5 +1,6 @@
 import { visibleWidth } from "@nycode/tui";
-import { getLanguageFromPath, highlightCode } from "../../../modes/interactive/theme/theme.ts";
+import { highlightCode } from "../../../modes/interactive/theme/highlight/code-highlight.ts";
+import { getLanguageFromPath } from "../../../modes/interactive/theme/highlight/language-from-path.ts";
 import { bgOpen, type DiffTheme, keepBg, memoLine, renderDiff } from "../diff.ts";
 import { cabecalhoCurvo, moldurado, molduraOk } from "../frame/result-frame.ts";
 import { estadoNome, icon, iconGap } from "../icons.ts";

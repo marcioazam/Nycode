@@ -145,6 +145,18 @@ describe("FooterComponent width handling", () => {
 		expect(footer.render(80).length).toBeGreaterThan(0);
 	});
 
+	// A session name can come from an extension or a generated title: its escape sequences must not reach the terminal.
+	it("drops terminal sequences and control characters from the session name", () => {
+		const session = createSession({ sessionName: "evil\x1b]52;c;ZXZpbA==\x07\x1b[2Jname\r" });
+		const footer = new FooterComponent(session, createFooterData(1));
+
+		const pwdLine = footer.render(120)[0] ?? "";
+		expect(pwdLine).not.toContain("\x1b]52");
+		expect(pwdLine).not.toContain("\x1b[2J");
+		expect(pwdLine).not.toContain("\x07");
+		expect(stripAnsi(pwdLine)).toContain("evilname");
+	});
+
 	it("keeps all lines within width for wide session names", () => {
 		const width = 93;
 		const session = createSession({ sessionName: "한글".repeat(30) });
@@ -190,7 +202,7 @@ describe("FooterComponent width handling", () => {
 		});
 		const footer = new FooterComponent(session, createFooterData(1));
 
-		const statsLine = stripAnsi(footer.render(120)[1]);
+		const statsLine = stripAnsi(footer.render(120)[1] ?? "");
 
 		expect(statsLine).toContain("auto \u2022 high \u2192 gpt-5.6-luna \u2022 medium");
 	});
@@ -229,7 +241,7 @@ describe("FooterComponent width handling", () => {
 		});
 		const footer = new FooterComponent(session, createFooterData(1));
 
-		const statsLine = stripAnsi(footer.render(120)[1]);
+		const statsLine = stripAnsi(footer.render(120)[1] ?? "");
 		expect(statsLine).toContain("$1.250");
 	});
 
@@ -237,10 +249,10 @@ describe("FooterComponent width handling", () => {
 		const usage = { input: 10, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0.5 } };
 		const session = createSession({ sessionName: "", usage });
 		const footer = new FooterComponent(session, createFooterData(1));
-		expect(stripAnsi(footer.render(120)[1])).toContain("$0.500");
+		expect(stripAnsi(footer.render(120)[1] ?? "")).toContain("$0.500");
 
 		session.sessionManager.getEntries().push({ type: "message", message: { role: "assistant", usage } } as never);
-		expect(stripAnsi(footer.render(120)[1])).toContain("$1.000");
+		expect(stripAnsi(footer.render(120)[1] ?? "")).toContain("$1.000");
 	});
 
 	it("shows the latest cache hit rate when cache usage is present", () => {
@@ -256,7 +268,7 @@ describe("FooterComponent width handling", () => {
 		});
 		const footer = new FooterComponent(session, createFooterData(1));
 
-		const statsLine = stripAnsi(footer.render(120)[1]);
+		const statsLine = stripAnsi(footer.render(120)[1] ?? "");
 		expect(statsLine).toContain("CH25.0%");
 	});
 
@@ -274,14 +286,14 @@ describe("FooterComponent width handling", () => {
 		});
 		const footer = new FooterComponent(session, createFooterData(1));
 
-		expect(stripAnsi(footer.render(120)[1])).toContain("$1.234 (sub)");
+		expect(stripAnsi(footer.render(120)[1] ?? "")).toContain("$1.234 (sub)");
 	});
 
 	it("marks explicitly identified subscription auth", () => {
 		const session = createSession({ sessionName: "", provider: "anthropic", usingSubscription: true });
 		const footer = new FooterComponent(session, createFooterData(1));
 
-		expect(stripAnsi(footer.render(120)[1])).toContain("$0.000 (sub)");
+		expect(stripAnsi(footer.render(120)[1] ?? "")).toContain("$0.000 (sub)");
 	});
 
 	it("does not mark generic OAuth sign-in as a subscription", () => {
@@ -297,7 +309,7 @@ describe("FooterComponent width handling", () => {
 			},
 		});
 		const footer = new FooterComponent(session, createFooterData(1));
-		const stats = stripAnsi(footer.render(120)[1]);
+		const stats = stripAnsi(footer.render(120)[1] ?? "");
 
 		expect(stats).toContain("$1.234");
 		expect(stats).not.toContain("(sub)");
@@ -308,7 +320,7 @@ describe("FooterComponent width handling", () => {
 			createSession({ sessionName: "", noModel: true, placeholderStateModel: true }),
 			createFooterData(2),
 		);
-		const stats = stripAnsi(footer.render(120)[1]);
+		const stats = stripAnsi(footer.render(120)[1] ?? "");
 		expect(stats).toContain("no-model");
 		expect(stats).not.toContain("unknown");
 	});
@@ -323,7 +335,7 @@ describe("FooterComponent width handling", () => {
 			}),
 			createFooterData(1),
 		);
-		const noModelStats = stripAnsi(noModelFooter.render(120)[1]);
+		const noModelStats = stripAnsi(noModelFooter.render(120)[1] ?? "");
 		expect(noModelStats).toContain("?/0");
 		expect(noModelStats).not.toContain("0.0%/0");
 
@@ -335,7 +347,7 @@ describe("FooterComponent width handling", () => {
 			}),
 			createFooterData(1),
 		);
-		const nullPercentStats = stripAnsi(nullPercentFooter.render(120)[1]);
+		const nullPercentStats = stripAnsi(nullPercentFooter.render(120)[1] ?? "");
 		expect(nullPercentStats).toContain("?/200k");
 		expect(nullPercentStats).not.toContain("0.0%/200k");
 
@@ -347,7 +359,7 @@ describe("FooterComponent width handling", () => {
 			}),
 			createFooterData(1),
 		);
-		const zeroPercentStats = stripAnsi(zeroPercentFooter.render(120)[1]);
+		const zeroPercentStats = stripAnsi(zeroPercentFooter.render(120)[1] ?? "");
 		expect(zeroPercentStats).toContain("0.0%/200k");
 	});
 });

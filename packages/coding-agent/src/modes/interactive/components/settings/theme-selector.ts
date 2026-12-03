@@ -1,11 +1,7 @@
-import { Container, type SelectItem, SelectList, type SelectListLayoutOptions } from "@nycode/tui";
+import { Container, type SelectItem, SelectList } from "@nycode/tui";
 import { getAvailableThemes, getSelectListTheme } from "../../theme/theme.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
-
-const THEME_SELECT_LIST_LAYOUT: SelectListLayoutOptions = {
-	minPrimaryColumnWidth: 12,
-	maxPrimaryColumnWidth: 32,
-};
+import { SUBMENU_SELECT_LIST_LAYOUT } from "./settings-submenu.ts";
 
 /**
  * Component that renders a theme selector
@@ -28,14 +24,14 @@ export class ThemeSelectorComponent extends Container {
 		const themeItems: SelectItem[] = themes.map((name) => ({
 			value: name,
 			label: name,
-			description: name === currentTheme ? "(current)" : undefined,
+			...(name === currentTheme ? { description: "(current)" } : {}),
 		}));
 
 		// Add top border
 		this.addChild(new DynamicBorder());
 
 		// Create selector
-		this.selectList = new SelectList(themeItems, 10, getSelectListTheme(), THEME_SELECT_LIST_LAYOUT);
+		this.selectList = new SelectList(themeItems, 10, getSelectListTheme(), SUBMENU_SELECT_LIST_LAYOUT);
 
 		// Preselect current theme
 		const currentIndex = themes.indexOf(currentTheme);

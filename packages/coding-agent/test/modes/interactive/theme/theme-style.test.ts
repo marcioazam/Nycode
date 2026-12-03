@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { colorToHex, okhslColor, styleText } from "@nycode/tui";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadThemeFromPath, setTerminalColors } from "../../../../src/modes/interactive/theme/theme.ts";
+import { setTerminalColors } from "../../../../src/modes/interactive/theme/terminal/terminal-colors.ts";
+import { loadThemeFromPath } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const tempDirs: string[] = [];
 

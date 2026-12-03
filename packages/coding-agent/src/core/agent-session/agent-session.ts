@@ -80,7 +80,8 @@ import {
 import { writeOutputFile } from "../../fs/output-files.ts";
 import { processImage } from "../../image/image-process.ts";
 import { normalizeToolResultImages } from "../../image/tool-result-images.ts";
-import { getThemeByName, theme } from "../../modes/interactive/theme/theme.ts";
+import { theme } from "../../modes/interactive/theme/instance/theme-instance.ts";
+import { getThemeByName } from "../../modes/interactive/theme/theme.ts";
 import type { RpcContextUsageBreakdown } from "../../modes/rpc/rpc-types.ts";
 import { stripFrontmatter } from "../../text/frontmatter.ts";
 import { stripInvisibleChars } from "../../text/sanitize-invisible.ts";

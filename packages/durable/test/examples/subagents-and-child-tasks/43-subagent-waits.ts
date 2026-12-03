@@ -4,7 +4,6 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/subagents-and-child-tasks/43-subagent-waits.ts
 
-import type { AssistantMessage, ToolResultMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -58,7 +57,8 @@ export const Subagent = defineExtension({
 						return { output: [{ type: "text", text: `Subagent ended: ${settled.status}` }], isError: true };
 					// Any entry by ID, read in a commit without writes.
 					const answer = await api.commit((tx) => tx.entry(settled.answer), ctx);
-					const message = answer?.model?.[0] as AssistantMessage;
+					const message = answer?.model?.[0];
+					if (message?.role !== "assistant") throw new Error("the answer entry holds no assistant message");
 					return { output: message.content.filter((part) => part.type === "text") };
 				}
 				// The parent's own selection without this extension, computed before the commit.
@@ -122,6 +122,7 @@ const [question] = asked.keys();
 console.log("answer:", await harness.signal(question!, Answer, "answer", { text: "Yes, after 5 pm" }, context));
 console.log("parent:", (await submission.wait(context)).status);
 const page = await root.entries({}, 10, undefined, context);
-const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0] as ToolResultMessage;
+const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0];
+if (result?.role !== "toolResult") throw new Error("no tool result was written");
 console.log("subagent result:", result.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
 await harness.close(context);

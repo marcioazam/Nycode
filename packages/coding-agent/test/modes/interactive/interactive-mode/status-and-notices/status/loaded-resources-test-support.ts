@@ -4,13 +4,20 @@ import { beforeAll } from "vitest";
 import { Container } from "../../../../../../../tui/src/tui/container.ts";
 import type { SourceInfo } from "../../../../../../src/core/resources/source-info.ts";
 import type { QuietStartup } from "../../../../../../src/core/settings/settings-manager.ts";
-import { InteractiveMode } from "../../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../../src/modes/interactive/theme/theme.ts";
+import { interactiveModeMethod } from "./interactive-mode-method.ts";
 import type { ExtensionFixture } from "./status-test-support.ts";
 
 beforeAll(() => {
 	initTheme("dark");
 });
+
+/** The stand-in `this` of showLoadedResources: the container the tests read, and members the real methods are bound to. */
+interface LoadedResourcesHost {
+	loadedResourcesContainer: Container;
+	chatContainer: Container;
+	[member: string]: unknown;
+}
 
 export function createShowLoadedResourcesThis(options: {
 	quietStartup: QuietStartup;
@@ -25,7 +32,7 @@ export function createShowLoadedResourcesThis(options: {
 	skillDiagnostics?: Array<{ type: "warning" | "error" | "collision"; message: string }>;
 	useRealScopeGroups?: boolean;
 }) {
-	const fakeThis: any = {
+	const fakeThis: LoadedResourcesHost = {
 		options: { verbose: options.verbose ?? false },
 		toolOutputExpanded: options.toolOutputExpanded ?? false,
 		loadedResourcesContainer: new Container(),
@@ -56,44 +63,42 @@ export function createShowLoadedResourcesThis(options: {
 				getThemes: () => ({ themes: [], diagnostics: [] }),
 			},
 		},
-		formatDisplayPath: (p: string) => (InteractiveMode as any).prototype.formatDisplayPath.call(fakeThis, p),
-		formatExtensionDisplayPath: (p: string) =>
-			(InteractiveMode as any).prototype.formatExtensionDisplayPath.call(fakeThis, p),
-		formatContextPath: (p: string) => (InteractiveMode as any).prototype.formatContextPath.call(fakeThis, p),
-		getStartupExpansionState: () => (InteractiveMode as any).prototype.getStartupExpansionState.call(fakeThis),
-		shouldShowStartupDetails: () => (InteractiveMode as any).prototype.shouldShowStartupDetails.call(fakeThis),
+		formatDisplayPath: (p: string) => interactiveModeMethod("formatDisplayPath").call(fakeThis, p),
+		formatExtensionDisplayPath: (p: string) => interactiveModeMethod("formatExtensionDisplayPath").call(fakeThis, p),
+		formatContextPath: (p: string) => interactiveModeMethod("formatContextPath").call(fakeThis, p),
+		getStartupExpansionState: () => interactiveModeMethod("getStartupExpansionState").call(fakeThis),
+		shouldShowStartupDetails: () => interactiveModeMethod("shouldShowStartupDetails").call(fakeThis),
 		buildScopeGroups: () => [],
 		formatScopeGroups: () => "resource-list",
-		isPackageSource: (sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.isPackageSource.call(fakeThis, sourceInfo),
+		isPackageSource: (sourceInfo?: SourceInfo) => interactiveModeMethod("isPackageSource").call(fakeThis, sourceInfo),
 		getShortPath: (p: string, sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.getShortPath.call(fakeThis, p, sourceInfo),
+			interactiveModeMethod("getShortPath").call(fakeThis, p, sourceInfo),
 		getCompactPathLabel: (p: string, sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.getCompactPathLabel.call(fakeThis, p, sourceInfo),
+			interactiveModeMethod("getCompactPathLabel").call(fakeThis, p, sourceInfo),
 		getCompactPackageSourceLabel: (sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.getCompactPackageSourceLabel.call(fakeThis, sourceInfo),
+			interactiveModeMethod("getCompactPackageSourceLabel").call(fakeThis, sourceInfo),
 		getCompactExtensionLabel: (p: string, sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.getCompactExtensionLabel.call(fakeThis, p, sourceInfo),
+			interactiveModeMethod("getCompactExtensionLabel").call(fakeThis, p, sourceInfo),
 		getCompactDisplayPathSegments: (p: string) =>
-			(InteractiveMode as any).prototype.getCompactDisplayPathSegments.call(fakeThis, p),
+			interactiveModeMethod("getCompactDisplayPathSegments").call(fakeThis, p),
 		getCompactNonPackageExtensionLabel: (
 			p: string,
 			index: number,
 			allPaths: Array<{ path: string; segments: string[] }>,
-		) => (InteractiveMode as any).prototype.getCompactNonPackageExtensionLabel.call(fakeThis, p, index, allPaths),
+		) => interactiveModeMethod("getCompactNonPackageExtensionLabel").call(fakeThis, p, index, allPaths),
 		getCompactExtensionLabels: (extensions: ExtensionFixture[]) =>
-			(InteractiveMode as any).prototype.getCompactExtensionLabels.call(fakeThis, extensions),
+			interactiveModeMethod("getCompactExtensionLabels").call(fakeThis, extensions),
 		formatDiagnostics: () => "diagnostics",
 		getBuiltInCommandConflictDiagnostics: () => [],
 	};
 
 	if (options.useRealScopeGroups) {
 		fakeThis.getScopeGroup = (sourceInfo?: SourceInfo) =>
-			(InteractiveMode as any).prototype.getScopeGroup.call(fakeThis, sourceInfo);
+			interactiveModeMethod("getScopeGroup").call(fakeThis, sourceInfo);
 		fakeThis.buildScopeGroups = (items: Array<{ path: string; sourceInfo?: SourceInfo }>) =>
-			(InteractiveMode as any).prototype.buildScopeGroups.call(fakeThis, items);
+			interactiveModeMethod("buildScopeGroups").call(fakeThis, items);
 		fakeThis.formatScopeGroups = (groups: unknown, formatOptions: unknown) =>
-			(InteractiveMode as any).prototype.formatScopeGroups.call(fakeThis, groups, formatOptions);
+			interactiveModeMethod("formatScopeGroups").call(fakeThis, groups, formatOptions);
 	}
 
 	return fakeThis;

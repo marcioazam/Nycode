@@ -78,17 +78,17 @@ for (const question of [
 
 // 2. A manual compaction while an answer is still being written. The summary is ready first, waits in the inbox,
 // and is placed right after the answer.
-let finishAnswer!: () => void;
-hold = new Promise((resolve) => {
-	finishAnswer = resolve;
-});
+const answerHeld = Promise.withResolvers<void>();
+hold = answerHeld.promise;
 const busy = await root.submit({ type: "input", content: "How do we get around?" }, context);
 const manual = await root.compact("Keep the hotel shortlist", context);
 const { state } = await harness.waitForTask(manual, context);
 const placement = state.outcome.status === "completed" ? state.outcome.result.submissionId : undefined;
-const summary = (await harness.submission(placement!, context))!;
+if (placement === undefined) throw new Error("the manual compaction did not complete");
+const summary = await harness.submission(placement, context);
+if (summary === undefined) throw new Error(`no submission ${placement}`);
 console.log("\nmanual compaction finished; its summary is", (await summary.status(context)).status);
-finishAnswer();
+answerHeld.resolve();
 await busy.wait(context);
 console.log("after the answer, the summary is", (await summary.wait(context)).status);
 await show(root, "after compact()");

@@ -5,13 +5,13 @@ import {
 	type SystemThemeInput,
 	wcagContrast,
 } from "../../../../../src/modes/interactive/theme/system-theme.ts";
+import { setTerminalColors } from "../../../../../src/modes/interactive/theme/terminal/terminal-colors.ts";
 import {
 	getAvailableThemes,
 	getThemeByName,
 	getThemeExportColors,
-	setTerminalColors,
-	type ThemeToken,
 } from "../../../../../src/modes/interactive/theme/theme.ts";
+import type { ThemeToken } from "../../../../../src/modes/interactive/theme/theme-tokens.ts";
 
 const rgb = (hex: string): RgbColor => colorToRgb(parseColor(hex));
 const lightness = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).l;

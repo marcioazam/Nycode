@@ -5,7 +5,7 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/coding-agents/47-fit-images.ts
 import { deflateSync } from "node:zlib";
-import type { ImageContent, ToolResultMessage, UserMessage } from "@nycode/ai";
+import type { ImageContent } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -96,13 +96,13 @@ console.log("status:", settled.status);
 // What the transcript holds, and so what every later request replays.
 for (const entry of [...(await root.entries({}, 20, undefined, context)).items].reverse()) {
 	const message = entry.model?.[0];
-	if (UserEntry.is(entry)) {
-		const content = (message as UserMessage).content;
+	if (UserEntry.is(entry) && message?.role === "user") {
+		const content = message.content;
 		if (typeof content === "string") continue;
 		for (const item of content) console.log("user:", item.type === "image" ? size(item) : JSON.stringify(item.text));
 	}
 	if (message?.role === "toolResult") {
-		for (const item of (message as ToolResultMessage).content)
+		for (const item of message.content)
 			console.log("tool result:", item.type === "image" ? size(item) : JSON.stringify(item.text));
 	}
 }

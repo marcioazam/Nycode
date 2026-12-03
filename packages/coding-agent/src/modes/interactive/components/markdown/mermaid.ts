@@ -2,7 +2,8 @@ import { getCapabilities, Marked, type Token } from "@nycode/tui";
 import { type AnsiTheme, type MermaidArt, render, toAnsi } from "lovely-mermaid";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
 import type { MermaidRenderingMode } from "../../../../core/settings/settings-manager.ts";
-import type { Theme, ThemeColor } from "../../theme/theme.ts";
+import type { Theme } from "../../theme/theme.ts";
+import type { ThemeColor } from "../../theme/theme-tokens.ts";
 
 const markdownParser = new Marked();
 
@@ -10,7 +11,8 @@ type MermaidTheme = Pick<Theme, "fg" | "getFgAnsi">;
 
 interface MermaidTransformerOptions {
 	getMode: () => MermaidRenderingMode;
-	theme?: MermaidTheme;
+	/** Read only as present or not: undefined is the same as absent. */
+	theme?: MermaidTheme | undefined;
 }
 
 function isMermaid(token: Token): token is Token & { type: "code"; text: string; lang?: string } {

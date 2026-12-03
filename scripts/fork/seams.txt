@@ -14,7 +14,7 @@ K6 | packages/coding-agent/src/core/resources/resource-loader.ts scripts/build-b
 K7 | packages/coding-agent/src/core/prompts/system-prompt.ts | nycode: K7[[:space:]] | packages/coding-agent/test/core/prompts/builtin-instructions.test.ts | ativa
 K8 | packages/coding-agent/src/core/tools/shell/bash.ts packages/coding-agent/src/core/agent-session/agent-session.ts | nycode: K8[[:space:]] | packages/coding-agent/test/core/tools/shell/bash-timeout.test.ts | ativa
 K9 | packages/coding-agent/src/core/compaction/ packages/coding-agent/src/core/agent-session/agent-session.ts | nycode: K9[[:space:]] | packages/coding-agent/test/core/compaction/triggers/threshold.test.ts | ativa
-K10 | packages/tui/src/ packages/coding-agent/src/modes/interactive/mode-ui/helpers.ts | nycode: K10[[:space:]] | packages/tui/test/alt-screen/public-hooks.test.ts | ativa
+K10 | packages/tui/src/ packages/coding-agent/src/modes/interactive/mode-ui/chrome-components/built-in-header.ts | nycode: K10[[:space:]] | packages/tui/test/alt-screen/public-hooks.test.ts | ativa
 K11 | packages/coding-agent/src/core/agent-session/agent-session.ts packages/coding-agent/src/main.ts packages/coding-agent/src/extensions/index.ts | nycode: K11[[:space:]] | packages/coding-agent/test/core/permissions/gate.test.ts | ativa
 K12 | packages/coding-agent/src/main.ts | nycode: K12[[:space:]] | packages/coding-agent/test/core/lifecycle/local-env.test.ts | ativa
 K13 | packages/coding-agent/package.json | "resources" | packages/coding-agent/test/core/resources/builtin-resources/embedded-resources/package-files.test.ts | ativa

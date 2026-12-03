@@ -35,3 +35,28 @@ describe("checkForPackageUpdates and NYCODE_OFFLINE", () => {
 		expect(checkForAvailableUpdates).not.toHaveBeenCalled();
 	});
 });
+
+describe("getShortPath", () => {
+	const { getShortPath, isPackageSource, formatDisplayPath } = startupInfoMethods;
+	const shortPathMode = { isPackageSource, formatDisplayPath } as unknown as InteractiveMode;
+	const sourceInfo = {
+		path: "/pkgs/example/index.ts",
+		source: "git:github.com/acme/example",
+		scope: "user",
+		origin: "package",
+		baseDir: "/pkgs/example",
+	} as const;
+
+	it("shows the path relative to the package root", () => {
+		expect(getShortPath.call(shortPathMode, "/pkgs/example/extensions/a.ts", sourceInfo)).toBe("extensions/a.ts");
+	});
+
+	// A directory whose name merely starts with two dots is inside the package, not outside it.
+	it("keeps a path under a directory named like '..hidden' relative to the package root", () => {
+		expect(getShortPath.call(shortPathMode, "/pkgs/example/..hidden/a.ts", sourceInfo)).toBe("..hidden/a.ts");
+	});
+
+	it("does not shorten a path outside the package root", () => {
+		expect(getShortPath.call(shortPathMode, "/pkgs/other/a.ts", sourceInfo)).toBe("/pkgs/other/a.ts");
+	});
+});

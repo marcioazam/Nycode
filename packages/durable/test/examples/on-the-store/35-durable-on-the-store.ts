@@ -56,7 +56,7 @@ const facet = defineFacet((host) => {
 	});
 });
 
-const directory = await mkdtemp(join(tmpdir(), "chord-example-26-"));
+const directory = await mkdtemp(join(tmpdir(), "durable-example-35-"));
 const path = join(directory, "session.sqlite");
 // 1. The worker's start code opens the store and gives it to its host.
 const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);

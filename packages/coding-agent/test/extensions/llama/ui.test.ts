@@ -4,7 +4,8 @@ import type { ExtensionCommandContext } from "../../../src/core/extensions/types
 import { KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts";
 import type { HuggingFaceModel } from "../../../src/extensions/llama/huggingface.ts";
 import { type LlamaUi, showLlamaUi } from "../../../src/extensions/llama/ui.ts";
-import { initTheme, theme } from "../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../src/text/ansi.ts";
 
 const DOWN = "\x1b[B";

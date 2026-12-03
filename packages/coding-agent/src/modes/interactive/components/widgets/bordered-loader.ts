@@ -3,35 +3,31 @@ import type { Theme } from "../../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint } from "./keybinding-hints.ts";
 
+/** The spinner: a cancellable one aborts its signal on the cancel key; a plain one has a signal that never aborts. */
+type Spinner =
+	| { kind: "cancellable"; loader: CancellableLoader }
+	| { kind: "plain"; loader: Loader; signalController: AbortController };
+
 /** Loader wrapped with borders for extension UI */
 export class BorderedLoader extends Container {
-	private loader: CancellableLoader | Loader;
-	private cancellable: boolean;
-	private signalController?: AbortController;
+	private spinner: Spinner;
 
 	constructor(tui: TUI, theme: Theme, message: string, options?: { cancellable?: boolean }) {
 		super();
-		this.cancellable = options?.cancellable ?? true;
+		const cancellable = options?.cancellable ?? true;
 		const borderColor = (s: string) => theme.fg("border", s);
 		this.addChild(new DynamicBorder(borderColor));
-		if (this.cancellable) {
-			this.loader = new CancellableLoader(
-				tui,
-				(s) => theme.fg("accent", s),
-				(s) => theme.fg("muted", s),
-				message,
-			);
-		} else {
-			this.signalController = new AbortController();
-			this.loader = new Loader(
-				tui,
-				(s) => theme.fg("accent", s),
-				(s) => theme.fg("muted", s),
-				message,
-			);
-		}
-		this.addChild(this.loader);
-		if (this.cancellable) {
+		const spinnerColor = (s: string) => theme.fg("accent", s);
+		const messageColor = (s: string) => theme.fg("muted", s);
+		this.spinner = cancellable
+			? { kind: "cancellable", loader: new CancellableLoader(tui, spinnerColor, messageColor, message) }
+			: {
+					kind: "plain",
+					loader: new Loader(tui, spinnerColor, messageColor, message),
+					signalController: new AbortController(),
+				};
+		this.addChild(this.spinner.loader);
+		if (cancellable) {
 			this.addChild(new Spacer(1));
 			this.addChild(new Text(keyHint("tui.select.cancel", "cancel"), 1, 0));
 		}
@@ -40,29 +36,20 @@ export class BorderedLoader extends Container {
 	}
 
 	get signal(): AbortSignal {
-		if (this.cancellable) {
-			return (this.loader as CancellableLoader).signal;
-		}
-		return this.signalController?.signal ?? new AbortController().signal;
+		return this.spinner.kind === "cancellable" ? this.spinner.loader.signal : this.spinner.signalController.signal;
 	}
 
 	set onAbort(fn: (() => void) | undefined) {
-		if (this.cancellable) {
-			(this.loader as CancellableLoader).onAbort = fn;
-		}
+		if (this.spinner.kind !== "cancellable") return;
+		if (fn === undefined) delete this.spinner.loader.onAbort;
+		else this.spinner.loader.onAbort = fn;
 	}
 
 	handleInput(data: string): void {
-		if (this.cancellable) {
-			(this.loader as CancellableLoader).handleInput(data);
-		}
+		if (this.spinner.kind === "cancellable") this.spinner.loader.handleInput(data);
 	}
 
 	dispose(): void {
-		if ("dispose" in this.loader && typeof this.loader.dispose === "function") {
-			this.loader.dispose();
-		} else if ("stop" in this.loader && typeof this.loader.stop === "function") {
-			this.loader.stop();
-		}
+		this.spinner.loader.stop();
 	}
 }

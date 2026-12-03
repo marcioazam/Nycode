@@ -4,7 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { KeybindingsManager } from "../../../../src/core/keybindings/keybindings.ts";
 import { ScopedModelsSelectorComponent } from "../../../../src/modes/interactive/components/model-selectors/scoped-models-selector.ts";
 import { InteractiveMode } from "../../../../src/modes/interactive/interactive-mode.ts";
-import { initTheme, theme } from "../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../src/text/ansi.ts";
 import { createHarness, type Harness } from "../../harness.ts";
 

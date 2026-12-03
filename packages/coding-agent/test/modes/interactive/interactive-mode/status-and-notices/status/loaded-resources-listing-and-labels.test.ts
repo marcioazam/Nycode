@@ -1,7 +1,7 @@
 // InteractiveMode.showLoadedResources: compact and full listings, and labels of local extensions.
 
 import { describe, expect, test } from "vitest";
-import { InteractiveMode } from "../../../../../../src/modes/interactive/interactive-mode.ts";
+import { interactiveModeMethod } from "./interactive-mode-method.ts";
 import {
 	createExtensionFixtures,
 	createShowLoadedResourcesThis,
@@ -16,7 +16,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -33,7 +33,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -51,7 +51,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -67,7 +67,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			extensions: [{ path: "/tmp/extensions/answer.ts" }, { path: "/tmp/extensions/btw.ts" }],
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -84,7 +84,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -130,7 +130,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -158,7 +158,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -186,7 +186,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -223,7 +223,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -260,7 +260,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -297,7 +297,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -325,7 +325,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 
@@ -356,7 +356,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			useRealScopeGroups: true,
 		});
 
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
+		interactiveModeMethod("showLoadedResources").call(fakeThis, {
 			force: false,
 		});
 

@@ -9,6 +9,7 @@ import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { obj, str } from "@nycode/schema";
 import {
 	createRegistry,
+	defineEntry,
 	defineExtension,
 	defineTask,
 	defineTool,
@@ -31,6 +32,9 @@ const runTests = () => {
 	const passed = files.get("math.ts")!.includes("a + b");
 	return { passed, output: passed ? "1 passed" : "add(1, 2): expected 3, got -1" };
 };
+
+// The test results, as an entry kind of the application: its guard types `data`.
+const TestsEntry = defineEntry<{ passed: boolean; output: string }>("app.tests");
 
 const edit = defineTool({
 	name: "edit",
@@ -63,7 +67,7 @@ const RunTests = defineTask<{ attempt: number }, { phase: "run" }, boolean>({
 						requestId: `fix-${task.input.attempt}`,
 					});
 				}
-				await tx.appendEntry(runtime.conversationId, { kind: "app.tests", data: result });
+				await tx.appendEntry(runtime.conversationId, { kind: TestsEntry.kind, data: result });
 				return { status: "terminal", outcome: { status: "completed", result: result.passed } };
 			}, ctx);
 		},
@@ -131,7 +135,7 @@ await root.waitForIdle(context);
 const page = await root.entries({ order: "ascending" }, 100, undefined, context);
 for (const entry of page.items) {
 	const message = entry.model?.[0];
-	if (entry.kind === "app.tests") console.log("tests:", (entry.data as { output: string }).output);
+	if (TestsEntry.is(entry)) console.log("tests:", entry.data.output);
 	else if (message?.role === "user") console.log(">", message.content);
 	else if (message?.role === "assistant") {
 		const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");

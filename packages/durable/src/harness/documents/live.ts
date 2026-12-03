@@ -14,6 +14,7 @@ import type {
 	Tx,
 } from "../../types.ts";
 import { convertPartial } from "../model-requests/assistant-entries.ts";
+import { TOOL_TASK_NAME } from "../tool-calls/task-types.ts";
 import type { SchedulerOutcome } from "../scheduling/model/types.ts";
 import type { CompactionReason, CompactionResult, ToolDiagnostic } from "../types.ts";
 
@@ -244,14 +245,13 @@ export const PROGRESS_COMMIT: CommitOptions = { persistence: { kind: "deferred" 
 
 /** Built-in task kinds that can own `nycode.live.run`. */
 const RUN_TASK_KINDS: ReadonlySet<string> = new Set(["nycode.generation"]);
-const TOOL_TASK_KIND = "nycode.tool";
 const COMPACTION_TASK_KIND = "nycode.compaction";
 
 /**
  * Built-in task kinds that end themselves once cut off `settings.restartLimit` times (`TaskRecord.restarts`); the
  * scheduler faults a task of any other kind instead (spec §5.4).
  */
-export const LIMITS_RESTARTS: ReadonlySet<string> = new Set([...RUN_TASK_KINDS, TOOL_TASK_KIND, COMPACTION_TASK_KIND]);
+export const LIMITS_RESTARTS: ReadonlySet<string> = new Set([...RUN_TASK_KINDS, TOOL_TASK_NAME, COMPACTION_TASK_KIND]);
 
 /** Whether `task` was cut off `settings.restartLimit` times in a row, so its phase ends it instead of running. */
 export function cutOffTooOften(
@@ -442,7 +442,7 @@ export async function settleSchedulerOutcome(
 	record: TaskRecord<JsonValue, JsonValue, JsonValue>,
 	outcome: SchedulerOutcome,
 ): Promise<void> {
-	if (record.kind === TOOL_TASK_KIND) {
+	if (record.kind === TOOL_TASK_NAME) {
 		const live = await tx.doc(LiveDoc, record.conversationId);
 		const slot = toolSlot(live, record.id);
 		if (slot !== undefined) finishSlot(slot);

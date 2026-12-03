@@ -5,11 +5,12 @@ import { areExperimentalFeaturesEnabled } from "../../../../core/experimental.ts
 import type { ContextUsage } from "../../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../../core/footer-data-provider.ts";
 import { getTotalSessionUsage, type UsageTotals } from "../../../../core/session/usage-totals.ts";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 
 /**
- * Sanitize text for display in a single-line status.
- * Removes newlines, tabs, carriage returns, and other control characters.
+ * Fit an extension status on one line: newlines, tabs and carriage returns become spaces, runs of spaces collapse.
+ * Escape sequences stay, because extensions style their statuses with them.
  */
 function sanitizeStatusText(text: string): string {
 	// Replace newlines, tabs, carriage returns with space, then collapse multiple spaces
@@ -65,7 +66,7 @@ export class FooterComponent implements Component {
 	private autoCompactEnabled = true;
 	private session: AgentSession;
 	private footerData: ReadonlyFooterDataProvider;
-	private sessionStats?: SessionStats;
+	private sessionStats: SessionStats | undefined;
 
 	constructor(session: AgentSession, footerData: ReadonlyFooterDataProvider) {
 		this.session = session;
@@ -160,18 +161,21 @@ export class FooterComponent implements Component {
 		const contextPercent = contextUsage?.percent != null ? contextPercentValue.toFixed(1) : "?";
 
 		// Replace home directory with ~
-		let pwd = formatCwdForFooter(this.session.sessionManager.getCwd(), process.env.HOME || process.env.USERPROFILE);
+		// The directory, branch and session names come from outside Nycode (a session name may be set by an extension).
+		let pwd = sanitizeDisplayLine(
+			formatCwdForFooter(this.session.sessionManager.getCwd(), process.env.HOME || process.env.USERPROFILE),
+		);
 
 		// Add git branch if available
 		const branch = this.footerData.getGitBranch();
 		if (branch) {
-			pwd = `${pwd} (${branch})`;
+			pwd = `${pwd} (${sanitizeDisplayLine(branch)})`;
 		}
 
 		// Add session name if set
 		const sessionName = this.session.sessionManager.getSessionName();
 		if (sessionName) {
-			pwd = `${pwd} • ${sessionName}`;
+			pwd = `${pwd} • ${sanitizeDisplayLine(sessionName)}`;
 		}
 
 		// Build stats line

@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { ToolRenderContext } from "../../../../../src/core/extensions/types.ts";
 import { SessionManager } from "../../../../../src/core/session/session-manager.ts";
 import { createMcpExtension } from "../../../../../src/extensions/mcp/index.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 import { createHarness } from "../../../harness.ts";
 

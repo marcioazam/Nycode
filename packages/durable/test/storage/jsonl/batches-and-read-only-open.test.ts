@@ -11,18 +11,16 @@ import { JsonlStorage, JsonlStorageReadOnlyError } from "../../../src/storage/js
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
 import type { DocumentId, EntryId, StorageWrite, TaskId } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
+import { createRoot, pendingTask, terminalTask } from "../storage-fixtures.ts";
 import {
 	context,
-	createRoot,
 	directoryBytes,
 	fileExists,
 	InstrumentedEnv,
 	openStorage,
 	openStorages,
-	pendingTask,
 	sessionDocument,
 	tempDirectory,
-	terminalTask,
 } from "./jsonl-test-support.ts";
 
 describe("JsonlStorage batches", () => {
@@ -141,10 +139,11 @@ describe("JsonlStorage read-only open", () => {
 
 	it("keeps a torn-only main file", async () => {
 		const directory = await tempDirectory();
-		await writeFile(join(directory, "main.jsonl"), '{"format":1,"type":"commit"');
+		const torn = '{"format":1,"type":"commit"';
+		await writeFile(join(directory, "main.jsonl"), torn);
 		const viewer = await openStorage(directory, new NodeExecutionEnv({ cwd: directory }), { readOnly: true });
 		expect(await viewer.conversation(ROOT_CONVERSATION_ID, context)).toBeUndefined();
-		expect((await stat(join(directory, "main.jsonl"))).size).toBe(27);
+		expect((await stat(join(directory, "main.jsonl"))).size).toBe(Buffer.byteLength(torn));
 	});
 
 	it("creates no missing directory", async () => {

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { renderDiff } from "../../../../../src/modes/interactive/components/tool-output/diff.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 describe("renderDiff", () => {
@@ -21,6 +22,13 @@ describe("renderDiff", () => {
 		const rendered = renderDiff(diff);
 
 		expect(stripAnsi(rendered).split("\n")).toEqual(expected);
+	});
+
+	it("shows a block of several removed and added lines as is, without intra-line highlighting", () => {
+		const rendered = renderDiff(" 1 keep\n-2 old a\n-3 old b\n+2 new\n 4 tail");
+
+		expect(stripAnsi(rendered).split("\n")).toEqual([" 1 keep", "-2 old a", "-3 old b", "+2 new", " 4 tail"]);
+		expect(rendered).not.toContain(theme.inverse("new"));
 	});
 
 	it("does not highlight shared indentation as an insertion", () => {

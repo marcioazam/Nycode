@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ThemedText } from "../../../../../src/modes/interactive/components/widgets/themed-text.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 
 afterEach(() => {
 	initTheme("dark");

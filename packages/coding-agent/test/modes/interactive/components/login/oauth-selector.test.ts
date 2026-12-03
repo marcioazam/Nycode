@@ -3,7 +3,8 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { KeybindingsManager } from "../../../../../src/core/keybindings/keybindings.ts";
 import { OAuthSelectorComponent } from "../../../../../src/modes/interactive/components/login/oauth-selector.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 describe("OAuthSelectorComponent", () => {
@@ -74,7 +75,7 @@ describe("OAuthSelectorComponent", () => {
 	it("renders an option without compiled auth status as not configured", () => {
 		const selector = new OAuthSelectorComponent(
 			"login",
-			[{ id: "google", name: "Google", authType: "api_key", status: undefined }],
+			[{ id: "google", name: "Google", authType: "api_key" }],
 			() => {},
 			() => {},
 		);

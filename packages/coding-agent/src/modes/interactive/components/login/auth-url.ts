@@ -1,7 +1,8 @@
 import { Container, hyperlink, Text, type TUI } from "@nycode/tui";
 import { displayUrl, webUrl } from "../../../../browser/web-url.ts";
 import { copyToClipboard } from "../../../../clipboard/clipboard.ts";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { keyHint } from "../widgets/keybinding-hints.ts";
 
 /**
@@ -43,7 +44,8 @@ export class AuthUrlComponent extends Container {
 			await copyToClipboard(this.url);
 			this.setHint(theme.fg("success", "Copied URL to clipboard"));
 		} catch (error) {
-			this.setHint(theme.fg("error", error instanceof Error ? error.message : String(error)));
+			// Clipboard tools report their own stderr.
+			this.setHint(theme.fg("error", sanitizeDisplayLine(error instanceof Error ? error.message : String(error))));
 		}
 	}
 }

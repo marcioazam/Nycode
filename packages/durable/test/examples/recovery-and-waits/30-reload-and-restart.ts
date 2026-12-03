@@ -6,7 +6,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolResultMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -57,7 +56,8 @@ let root = await harness.root(context, {
 });
 const lastResult = async () => {
 	const page = await root.entries({}, 10, undefined, context);
-	const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0] as ToolResultMessage;
+	const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0];
+	if (result?.role !== "toolResult") throw new Error("no tool result was written");
 	return result.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 };
 

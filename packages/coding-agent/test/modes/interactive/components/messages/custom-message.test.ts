@@ -81,4 +81,22 @@ describe("CustomMessageComponent", () => {
 			timestamp: "2025-01-15T10:30:00.000Z",
 		});
 	});
+
+	// Like CustomEntryComponent: a renderer that throws falls back to the default rendering and says why.
+	test("shows the default rendering and the renderer's error when the renderer throws", () => {
+		initTheme("dark");
+		const renderer: MessageRenderer = () => {
+			throw new Error("boom");
+		};
+		const message: CustomMessage = {
+			role: "custom",
+			customType: "status",
+			content: "fallback text",
+			display: true,
+			timestamp: Date.now(),
+		};
+		const output = new CustomMessageComponent(message, renderer).render(80).map(stripAnsi).join("\n");
+		expect(output).toContain("fallback text");
+		expect(output).toContain("[status] renderer failed: boom");
+	});
 });

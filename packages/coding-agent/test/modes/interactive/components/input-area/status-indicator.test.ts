@@ -9,7 +9,8 @@ import {
 	RetryStatusIndicator,
 	WorkingStatusIndicator,
 } from "../../../../../src/modes/interactive/components/input-area/status-indicator.ts";
-import { getEditorTheme, initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { getEditorTheme, initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 describe("status indicators", () => {
@@ -35,8 +36,8 @@ describe("status indicators", () => {
 		const indicator = new WorkingStatusIndicator(tui, "Working");
 		editor.setWorkingStatusIndicator(indicator);
 
-		expect(stripAnsi(editor.render(20)[0]!)).toBe("─".repeat(20));
-		const standaloneLine = indicator.render(20)[1]!;
+		expect(stripAnsi(editor.render(20)[0] ?? "")).toBe("─".repeat(20));
+		const standaloneLine = indicator.render(20)[1] ?? "";
 		expect(standaloneLine).toContain(theme.getFgAnsi("accent"));
 		expect(standaloneLine).toContain(theme.getFgAnsi("muted"));
 		indicator.dispose();
@@ -56,7 +57,7 @@ describe("status indicators", () => {
 		const indicator = new WorkingStatusIndicator(tui, "Working", undefined, (text) => editor.borderColor(text));
 		editor.setWorkingStatusIndicator(indicator);
 
-		const topBorder = editor.render(20)[0]!;
+		const topBorder = editor.render(20)[0] ?? "";
 		expect(stripAnsi(topBorder)).toBe("── ⠋ Working ───────");
 		expect(visibleWidth(topBorder)).toBe(20);
 		expect(topBorder.split(theme.getFgAnsi("thinkingHigh"))).toHaveLength(5);
@@ -80,16 +81,16 @@ describe("status indicators", () => {
 		try {
 			for (const indicator of indicators) {
 				editor.setWorkingStatusIndicator(indicator);
-				const label = stripAnsi(indicator.render(120)[1]!).trim();
-				expect(stripAnsi(editor.render(120)[0]!)).toContain(`── ${label} `);
+				const label = stripAnsi(indicator.render(120)[1] ?? "").trim();
+				expect(stripAnsi(editor.render(120)[0] ?? "")).toContain(`── ${label} `);
 				for (const width of [1, 4, 10, 20, 80, 120]) {
-					expect(visibleWidth(editor.render(width)[0]!)).toBe(width);
+					expect(visibleWidth(editor.render(width)[0] ?? "")).toBe(width);
 				}
 			}
 			vi.advanceTimersByTime(1000);
-			expect(stripAnsi(editor.render(120)[0]!)).toContain("Retrying (1/3) in 2s");
+			expect(stripAnsi(editor.render(120)[0] ?? "")).toContain("Retrying (1/3) in 2s");
 			editor.setWorkingStatusIndicator(undefined);
-			expect(stripAnsi(editor.render(120)[0]!)).toBe("─".repeat(120));
+			expect(stripAnsi(editor.render(120)[0] ?? "")).toBe("─".repeat(120));
 		} finally {
 			for (const indicator of indicators) indicator.dispose();
 		}

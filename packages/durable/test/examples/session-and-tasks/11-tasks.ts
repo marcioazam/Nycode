@@ -31,8 +31,11 @@ const Payment = defineTask<{ amount: number }, PaymentState, { receipt: number }
 		},
 		charge: async (task, runtime, taskContext) => {
 			const key = task.state.checkpoint.key;
-			if (!payments.has(key)) payments.set(key, task.input.amount * 100);
-			const receipt = payments.get(key)!;
+			let receipt = payments.get(key);
+			if (receipt === undefined) {
+				receipt = task.input.amount * 100;
+				payments.set(key, receipt);
+			}
 			await runtime.commit(
 				() => ({ status: "terminal", outcome: { status: "completed", result: { receipt } } }),
 				taskContext,

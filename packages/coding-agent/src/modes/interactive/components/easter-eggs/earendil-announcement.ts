@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { Container, Image, Spacer, Text } from "@nycode/tui";
 import { getBundledInteractiveAssetPath } from "../../../../config.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 
 const IMAGE_FILENAME = "clankolas.png";

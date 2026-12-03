@@ -670,6 +670,26 @@ export function createStorageConformance(options: StorageConformanceOptions): re
 			}
 		}),
 
+		// A page holds at least one item to continue after: a limit below one, or not an integer, is a request error, not
+		// a TypeError from the missing last item or a page cut at the wrong place.
+		createCase(options, "rejects a scan limit that is not a positive integer", async (storage) => {
+			const rootId = await createRoot(storage);
+			const taskId = await storage.mintId<TaskId<JsonValue>>();
+			await commitWrites(storage, [{ type: "task", value: pendingTask(taskId, rootId) }], context);
+			for (const limit of [0, -1, 1.5, Number.NaN]) {
+				await expect(storage.scanConversations({}, limit, undefined, context)).rejects.toThrow("limit");
+				await expect(storage.scanTasks({}, limit, undefined, context)).rejects.toThrow("limit");
+				await expect(storage.scanSubmissions({}, limit, undefined, context)).rejects.toThrow("limit");
+				await expect(storage.scanEntries({ conversationId: rootId }, limit, undefined, context)).rejects.toThrow(
+					"limit",
+				);
+				await expect(
+					storage.scanDocuments({ scope: { kind: "session" }, at: "current" }, limit, undefined, context),
+				).rejects.toThrow("limit");
+			}
+			expect((await storage.scanTasks({}, 1, undefined, context)).items.map(({ id }) => id)).toEqual([taskId]);
+		}),
+
 		createCase(options, "replaces complete task records and pages filtered task scans", async (storage) => {
 			const rootId = await createRoot(storage);
 			const firstId = await storage.mintId<TaskId<JsonValue>>();

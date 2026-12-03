@@ -88,11 +88,11 @@ export { DURABLE_TELEMETRY_SCHEMA } from "./harness/telemetry.ts";
 export {
 	NestedCallDoc,
 	type NestedCallState,
-	ToolTask,
 	type ToolTaskCheckpoint,
 	type ToolTaskInput,
 	type ToolTaskResult,
-} from "./harness/tool-calls/tool.ts";
+} from "./harness/tool-calls/task-types.ts";
+export { ToolTask } from "./harness/tool-calls/tool.ts";
 export type {
 	AfterFailedRun,
 	AfterToolsDecision,

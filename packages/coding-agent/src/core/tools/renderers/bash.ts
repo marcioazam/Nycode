@@ -9,7 +9,7 @@
 import { Container, Spacer, Text } from "@nycode/tui";
 import { VisualLinePreview } from "../../../modes/interactive/components/tool-output/visual-truncate.ts";
 import { keyHint } from "../../../modes/interactive/components/widgets/keybinding-hints.ts";
-import { theme } from "../../../modes/interactive/theme/theme.ts";
+import { theme } from "../../../modes/interactive/theme/instance/theme-instance.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import type { BashToolDetails } from "../shell/bash.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";

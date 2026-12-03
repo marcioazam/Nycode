@@ -7,7 +7,8 @@ import {
 	Text,
 	truncateToWidth,
 } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 
 interface UserMessageItem {
@@ -55,12 +56,12 @@ class UserMessageList implements Component {
 		const endIndex = Math.min(startIndex + this.maxVisible, this.messages.length);
 
 		// Render visible messages (2 lines per message + blank line)
-		for (let i = startIndex; i < endIndex; i++) {
-			const message = this.messages[i];
+		for (const [offset, message] of this.messages.slice(startIndex, endIndex).entries()) {
+			const i = startIndex + offset;
 			const isSelected = i === this.selectedIndex;
 
-			// Normalize message to single line
-			const normalizedMessage = message.text.replace(/\n/g, " ").trim();
+			// One line; pasted terminal output in a message must not send its escape sequences to the terminal
+			const normalizedMessage = sanitizeDisplayLine(message.text).trim();
 
 			// First line: cursor + message
 			const cursor = isSelected ? theme.fg("accent", "› ") : "  ";

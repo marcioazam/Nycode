@@ -59,7 +59,7 @@ function toolResultMessage(id: string): ToolResultMessage {
 function show(message: Message): string {
 	switch (message.role) {
 		case "user":
-			return `user: ${message.content as string}`;
+			return `user: ${typeof message.content === "string" ? message.content : JSON.stringify(message.content)}`;
 		case "system":
 			return `system: ${JSON.stringify(message.sections)}`;
 		case "assistant":

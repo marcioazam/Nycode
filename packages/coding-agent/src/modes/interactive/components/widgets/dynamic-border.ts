@@ -1,5 +1,5 @@
 import type { Component } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 
 /**
  * Dynamic border component that adjusts to viewport width.

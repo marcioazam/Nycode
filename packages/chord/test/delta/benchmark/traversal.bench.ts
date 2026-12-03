@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -74,9 +74,10 @@ function traverse(state: Drawing): number {
 	let sum = 0;
 	const strokes = state.strokes;
 	for (let s = 0; s < strokes.length; s++) {
-		const points = strokes[s].points;
+		// Loop bounds guarantee both indexes.
+		const points = strokes[s]!.points;
 		for (let p = 0; p < points.length; p++) {
-			const point = points[p];
+			const point = points[p]!;
 			sum += point.x + point.y + point.pressure;
 		}
 	}
@@ -88,16 +89,13 @@ function warm(mode: Mode): void {
 	t.finish();
 }
 function sources() {
+	// Every source file of the delta engine, so a change in any module of it is caught.
+	const delta = readdirSync(new URL("../../../src/delta/", import.meta.url), { recursive: true, encoding: "utf8" })
+		.filter((name) => name.endsWith(".ts"))
+		.sort()
+		.map((name) => `../../../src/delta/${name}`);
 	return Object.fromEntries(
-		[
-			"../../../src/delta/index.ts",
-			"../../../src/delta/tracker.ts",
-			"../../../src/delta/draft.ts",
-			"../../../src/delta/diff.ts",
-			"../../../src/delta/revision-validator.ts",
-			"../../../src/delta/apply-immutable-trusted.ts",
-			"./traversal.bench.ts",
-		].map((path) => [
+		[...delta, "./traversal.bench.ts"].map((path) => [
 			path,
 			createHash("sha256")
 				.update(readFileSync(new URL(path, import.meta.url)))
@@ -156,10 +154,15 @@ if (process.argv.includes("--worker")) {
 	console.log(JSON.stringify(await measure(c.mode, c.strokes, c.points, c.trial)));
 } else {
 	const quick = process.argv.includes("--quick");
-	const outIndex = process.argv.indexOf("--out");
-	const output = outIndex < 0 ? "/tmp/delta-traversal.json" : process.argv[outIndex + 1];
-	const modeIndex = process.argv.indexOf("--modes");
-	const selected = new Set(modeIndex < 0 ? ["raw", "proxy", "delta"] : process.argv[modeIndex + 1].split(","));
+	const flagValue = (flag: string): string | undefined => {
+		const index = process.argv.indexOf(flag);
+		if (index < 0) return undefined;
+		const value = process.argv[index + 1];
+		if (value === undefined) throw new Error(`${flag} needs a value`);
+		return value;
+	};
+	const output = flagValue("--out") ?? "/tmp/delta-traversal.json";
+	const selected = new Set((flagValue("--modes") ?? "raw,proxy,delta").split(","));
 	for (const mode of selected) if (!["raw", "proxy", "delta"].includes(mode)) throw new Error(`unknown mode: ${mode}`);
 	const hashes = sources();
 	const results: Awaited<ReturnType<typeof measure>>[] = [];

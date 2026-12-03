@@ -3,7 +3,8 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { KeybindingsManager } from "../../../../../src/core/keybindings/keybindings.ts";
 import { McpManagerView } from "../../../../../src/extensions/mcp/ui.ts";
 import { LoginDialogComponent } from "../../../../../src/modes/interactive/components/login/login-dialog.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn(async (_text: string) => {}) }));

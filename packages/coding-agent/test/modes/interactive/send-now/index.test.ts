@@ -1,22 +1,45 @@
 // K22: send-now (Ctrl+Enter / Ctrl+X Ctrl+S) and the queue keys against a fake host shaped like InteractiveMode.
 // The queues are those of the real Agent (PendingMessageQueue) so the mock does not hide what the native clearAllQueues erases.
 import assert from "node:assert/strict";
-import { Agent } from "@nycode/agent-core";
+import { Agent, type AgentMessage } from "@nycode/agent-core";
 import { test, vi } from "vitest";
 import * as rt from "../../../../src/modes/interactive/send-now/index.ts";
 
 type Q = string | { custom: string }; // string = mensagem humana (role user); {custom} = mensagem de extensão (ex.: conclusão de subagente)
-const user = (text: string) => ({ role: "user", content: [{ type: "text", text }], timestamp: 0 });
-const custom = (token: string) => ({
+const user = (text: string): AgentMessage => ({ role: "user", content: [{ type: "text", text }], timestamp: 0 });
+const custom = (token: string): AgentMessage => ({
 	role: "custom",
 	customType: "subagent-background",
 	content: token,
 	display: true,
 	timestamp: 0,
 });
-const msg = (q: Q): any => (typeof q === "string" ? user(q) : custom(q.custom));
-const humans = (ms: any[]) => ms.filter((m) => m.role === "user").map((m) => m.content[0].text);
-const lane = (ms: any[]) => ms.map((m) => (m.role === "user" ? m.content[0].text : m.content));
+const msg = (q: Q): AgentMessage => (typeof q === "string" ? user(q) : custom(q.custom));
+/** Text of a queued fixture message: the first text block of a user message, the content of a custom one. */
+const textOf = (m: AgentMessage): string => {
+	if (m.role === "custom") return typeof m.content === "string" ? m.content : "";
+	if (m.role !== "user" || typeof m.content === "string") return "";
+	const first = m.content.at(0);
+	return first?.type === "text" ? first.text : "";
+};
+const humans = (ms: AgentMessage[]) => ms.filter((m) => m.role === "user").map(textOf);
+const lane = (ms: AgentMessage[]) => ms.map(textOf);
+
+const clearSelection = () => Reflect.deleteProperty(globalThis, "__piFilaSel");
+const selection = () => Reflect.get(globalThis, "__piFilaSel");
+
+type Session = rt.SendNowHost["session"];
+interface QueueView {
+	messages: AgentMessage[];
+}
+/** The queues of the real Agent: its fields are private, so they are read by name, as the production code does. */
+interface AgentView {
+	steeringQueue: QueueView;
+	followUpQueue: QueueView;
+	steer(message: AgentMessage): void;
+	followUp(message: AgentMessage): void;
+	clearAllQueues(): void;
+}
 
 const ID_KEYS: Record<string, string[]> = {
 	"app.message.copy": ["\x18"],
@@ -81,24 +104,30 @@ function makeHost(o: Opts = {}) {
 	const submits: string[] = [];
 	const errors: string[] = [];
 	const gate = { abort: deferred(), bash: deferred() };
-	const agent: any = new Agent({
+	const real = new Agent({
 		streamFn: () => {
 			throw new Error("fixture: nenhuma chamada de modelo é permitida");
 		},
 	});
-	for (const q of o.steering ?? []) agent.steer(msg(q));
-	for (const q of o.followUp ?? []) agent.followUp(msg(q));
-	for (const lane_ of ["steer", "followUp"] as const) {
-		const orig = agent[lane_].bind(agent);
-		agent[lane_] = (m: unknown) => {
-			log.push(lane_);
-			return orig(m);
-		};
-	}
+	for (const q of o.steering ?? []) real.steer(msg(q));
+	for (const q of o.followUp ?? []) real.followUp(msg(q));
+	const agent: AgentView = {
+		steeringQueue: Reflect.get(real, "steeringQueue"),
+		followUpQueue: Reflect.get(real, "followUpQueue"),
+		steer: (m) => {
+			log.push("steer");
+			real.steer(m);
+		},
+		followUp: (m) => {
+			log.push("followUp");
+			real.followUp(m);
+		},
+		clearAllQueues: () => real.clearAllQueues(),
+	};
 	const counts = { clear: 0, abort: 0, abortBash: 0 };
 	const active = new Set<(d: string) => { consume?: boolean } | undefined>();
 	const focus = { current: null as unknown };
-	const session: any = {
+	const session: Session = {
 		agent,
 		isIdle: !(o.busy ?? false),
 		isBashRunning: o.bash ?? false,
@@ -117,7 +146,7 @@ function makeHost(o: Opts = {}) {
 		},
 	};
 	const editor = makeEditor(o.draft ?? "", o.expanded);
-	const host: any = {
+	const host: rt.SendNowHost = {
 		session,
 		editor,
 		keybindings,
@@ -299,7 +328,7 @@ for (const swap of ["sessão", "editor", "ambos"] as const) {
 		const boom = () => {
 			throw new Error("estado novo não deve ser tocado");
 		};
-		const newSession: any = { isIdle: true, isBashRunning: false, abort: boom, abortBash: boom };
+		const newSession: Session = { isIdle: true, isBashRunning: false, abort: boom, abortBash: boom };
 		const done = rt.sendNow(t.host);
 		await until("abort", () => t.counts.abort === 1);
 		if (swap !== "editor") t.host.session = newSession;
@@ -392,7 +421,7 @@ test("F1: se o envio falha (abort rejeita) as custom continuam na fila", async (
 
 test("F1: forma das filas do core diferente do esperado: falha fechada — nada limpo, nada abortado, rascunho intacto, erro acionável", async () => {
 	const t = makeHost({ draft: "D", busy: true, steering: [{ custom: "C1" }] });
-	t.agent.followUpQueue = {}; // outra versão do core: sem `messages`
+	Reflect.set(t.agent, "followUpQueue", {}); // outra versão do core: sem `messages`
 	await rt.sendNow(t.host);
 	assert.equal(t.counts.clear + t.counts.abort, 0);
 	assert.deepEqual(t.submits, []);
@@ -579,17 +608,17 @@ test("falha do handler de chord é explícita, sem copiar prefixo nem enviar ras
 // fica fora do run do agente; o enviar-agora a acorda pelo gancho global que a extensão registra.
 test("enviar-agora acorda a espera do auto-resume antes de abortar", async () => {
 	const t = makeHost({ draft: "oi", busy: true });
-	const ordem: string[] = [];
-	(globalThis as any).__piAutoResumeCancel = () => ordem.push(`cancel@abort=${t.counts.abort}`);
+	const order: string[] = [];
+	Reflect.set(globalThis, "__piAutoResumeCancel", () => order.push(`cancel@abort=${t.counts.abort}`));
 	try {
 		const done = rt.sendNow(t.host);
 		await until("abort called", () => t.counts.abort === 1);
 		t.gate.abort.resolve();
 		await done;
 	} finally {
-		delete (globalThis as any).__piAutoResumeCancel;
+		Reflect.deleteProperty(globalThis, "__piAutoResumeCancel");
 	}
-	assert.deepEqual(ordem, ["cancel@abort=0"]);
+	assert.deepEqual(order, ["cancel@abort=0"]);
 	assert.deepEqual(t.submits, ["oi"]);
 });
 
@@ -633,7 +662,7 @@ test("Shift+Backspace remove a última mensagem humana da fila (1 por vez), pres
 
 // Item escolhido da fila: shift+↑/↓ escolhe; shift+⌫ e shift+← agem só nele; sem escolha, como antes.
 test("fila: shift+↑/↓ escolhe um item; shift+⌫ remove o escolhido e shift+← o leva sozinho ao editor; sem fila as teclas passam", () => {
-	delete (globalThis as any).__piFilaSel;
+	clearSelection();
 	const t = makeHost({
 		draft: "rascunho",
 		steering: ["s1", { custom: "SUB-1" }, "s2"],
@@ -647,7 +676,7 @@ test("fila: shift+↑/↓ escolhe um item; shift+⌫ remove o escolhido e shift+
 		SD = "\x1b[1;2B",
 		SL = "\x1b[1;2D",
 		SB = "\x1b[127;2u";
-	const sel = () => (globalThis as any).__piFilaSel;
+	const sel = selection;
 	// lista exibida: s1, s2, f1, f2. ↑ começa no último; ↑↑ sobe; ↓ desce; ↓ depois do último = nenhum
 	assert.deepEqual(t.press(SU), [{ consume: true }]);
 	assert.equal(sel(), 3);
@@ -691,7 +720,7 @@ test("fila: shift+↑/↓ escolhe um item; shift+⌫ remove o escolhido e shift+
 });
 
 test("fila: item escolhido guardado durante a compactação também é removido sozinho", () => {
-	delete (globalThis as any).__piFilaSel;
+	clearSelection();
 	const t = makeHost({ steering: ["s1"], busy: true });
 	t.session._steeringMessages = ["s1"];
 	t.host.compactionQueuedMessages = [
@@ -706,10 +735,10 @@ test("fila: item escolhido guardado durante a compactação também é removido 
 	rt.installSendNow(t.host);
 	t.press("\x1b[1;2A");
 	t.press("\x1b[1;2A"); // c-steer (índice 1)
-	assert.equal((globalThis as any).__piFilaSel, 1);
+	assert.equal(selection(), 1);
 	t.press("\x1b[127;2u");
 	assert.deepEqual(t.host.compactionQueuedMessages, [{ text: "c-fu", mode: "followUp" }]);
 	assert.deepEqual(lane(t.agent.steeringQueue.messages), ["s1"]);
 	assert.deepEqual(t.editor.history, ["c-steer"]);
-	delete (globalThis as any).__piFilaSel;
+	clearSelection();
 });

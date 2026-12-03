@@ -546,7 +546,24 @@ Em curso:
   da F2-4 (sem commit), então entram junto com a F2-4. O ripple 1 da F2-7 (`playArmin3d` com fallback em
   `commands.ts`) está anotado no relatório da F2-4; o ripple 2 (`environmentExternalEditorCommand`) foi aplicado.
   Ripples 1 a 4 da P1b (espera única e helpers em `test/support/`) vão para a P5b.
-- [ ] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
+- [x] 2026-12-03 ~12:30Z: integradas F2-4, F2-5, F2-6, F2-7 (`coding-agent` modes/interactive e components), CH03
+  (`chord/delta`: `tracker.ts` 2320 -> 261, `index.ts` 742 -> 88, ciclo de runtime quebrado), P2 (`durable` tool-calls e
+  tools: `tool.ts` 1501 -> 505; `edit` corrompia arquivos não UTF-8 e reescrevia finais de linha) e P1a-3 (checkpoint
+  que não é objeto). Renomes dos exports em português de `notices/` e `resume-divider/` aplicados em 11 importadores;
+  barrels de `theme.ts` e `tool.ts` repontados e re-exports removidos; `check-named-imports.py` sem faltas em
+  `coding-agent`, `durable`, `chord` e `apps/p2`; superfícies públicas iguais às de `5b5f692b1`; nenhuma asserção
+  removida.
+- [ ] Pendências abertas por esta onda: (1) U03-INT-001, regressão: o saneador de `showStatus` (F2-4) tira o OSC 8 e o
+  link do `/share` deixou de ser clicável; o link é nosso, só a URL precisa de saneamento (corrigir, não é decisão do
+  dono); (2) P1a: checkpoints vindos de `definition.migrate` (`dispatch/resolution.ts:89`) e de `initial()`
+  (`session/transaction.ts:508`) também precisam da validação de U08-P1A-009; (3) P2: `ToolControl` e o retorno de
+  `prepareArguments` em `harness/types.ts` rejeitam `undefined` explícito (lane P4a); U08-ORQ-002 com proposta de dono
+  único no relatório da P2 (o `edit` do durable recusa UTF-16, o do `coding-agent` edita UTF-16 LE); (4) `fast-check`
+  não declarado no `package.json` do chord (decisão de dependência, ADR); (5) comentário em português em
+  `test/modes/interactive/ui-controls/index.test.ts:229` e em `extensions/chat-margin/index.ts:138`; (6) dono: F2-6
+  U03-F26-038 (regex do próprio usuário) e U03-F26-042 (cursor do renomear), F2-7 teclas fixas dos diálogos de extensão
+  e "nycode" minúsculo no anúncio.
+- [x] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
   (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
   divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de
   checkpoint. Depois: F2-1c (escape de `</file>`, timeouts de extração, formas `--x=` na ajuda), F2-6, F2-7, core,

@@ -1,5 +1,6 @@
 import fs from "fs";
-import { initTheme, theme } from "../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 
 // --- Color utilities ---
 

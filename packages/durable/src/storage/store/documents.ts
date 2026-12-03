@@ -5,7 +5,6 @@
 
 import {
 	type DocumentEntry,
-	type DocumentHistory,
 	type DocumentAddress as EngineAddress,
 	type DocumentPoint as EnginePoint,
 	type DocumentRecord as EngineRecord,
@@ -23,6 +22,7 @@ import type {
 	JsonObject,
 	StoredDocument,
 } from "../../types.ts";
+import { isAliveAt, isCurrentOnly } from "../document-rules.ts";
 import { encodeIndexed } from "./tables.ts";
 
 /** The namespaces a storage claims under its owner: Durable's scopes (Chord's namespaces never contain a `:`). */
@@ -46,11 +46,6 @@ export function addressOf(address: DocumentAddress | DocumentCreate, owner: stri
 	return address.key === undefined ? at : { ...at, key: encodeIndexed(address.key) };
 }
 
-/** What a record of `scope` keeps: session and task documents and latest conversation ones their latest state. */
-export function historyOf(record: DocumentCreate | DocumentRecord): DocumentHistory {
-	return record.scope.kind === "conversation" && record.history === "rewindable" ? "rewindable" : "latest";
-}
-
 /**
  * The engine record of a Durable creation at `seq` (retired at once for an empty lifetime): the Durable record itself,
  * its creation seq included, in `meta`, so a read of a live record parses one JSON text from one column, as
@@ -66,7 +61,7 @@ export function engineRecord(
 	return {
 		id: create.id,
 		...addressOf(create, owner),
-		history: historyOf(create),
+		history: isCurrentOnly(create) ? "latest" : "rewindable",
 		createdAt: seq,
 		...(retired ? { retiredAt: seq } : {}),
 		meta: JSON.stringify({ ...create, createdAt: seq }),
@@ -101,12 +96,6 @@ function ownedHere(record: { readonly owner: string; readonly namespace: string 
 	return namespace === "session" || namespace.startsWith("conversation:") || namespace.startsWith("task:");
 }
 
-/** Whether a document is alive at `at` (the half-open lifetime). */
-export function aliveAt(record: DocumentRecord, at: DocumentPoint): boolean {
-	if (at === "current") return record.retiredAt === undefined;
-	return record.createdAt <= at && (record.retiredAt === undefined || at < record.retiredAt);
-}
-
 /**
  * A document read at a point, as a tagged result: request errors are told after the guarded read (slice 6b §1.4),
  * never thrown inside it.
@@ -131,7 +120,7 @@ export async function readAt(
 	}
 	const record = recordOfEntry(entry);
 	if (at !== "current" && entry.history !== "rewindable") return { kind: "current_only", id };
-	if (!aliveAt(record, at)) return { kind: "found", document: undefined };
+	if (!isAliveAt(record, at)) return { kind: "found", document: undefined };
 	const point: EnginePoint = at;
 	const loaded = await loadContent(executor, id, point);
 	// The engine stores what Durable's commits gave it: JSON objects.

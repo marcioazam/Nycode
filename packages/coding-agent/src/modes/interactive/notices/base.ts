@@ -1,12 +1,13 @@
 // Shared pieces of the pt-BR notices (K17): theme access, color math, the animation clock and the cell painter.
 
 import { type Component, visibleWidth } from "@nycode/tui";
-import type { Theme, ThemeBg, ThemeColor } from "../theme/theme.ts";
+import type { Theme } from "../theme/theme.ts";
+import type { ThemeBg, ThemeColor } from "../theme/theme-tokens.ts";
 
 export type Rgb = [number, number, number];
 
 /** What the notices read from the interactive mode; it keeps these members private, so callers pass `this` as `object`. */
-export interface Anfitriao {
+export interface NoticeHost {
 	chatContainer: { addChild(c: Component): void; removeChild(c: Component): void };
 	editorContainer: Component & { children?: Component[] };
 	ui: {
@@ -18,48 +19,49 @@ export interface Anfitriao {
 }
 
 /** Reads a private-member host through its structural shape (the one cast of the module; the shape is the contract). */
-export const vista = <T>(host: object): T => host as T;
+export const structuralView = <T>(host: object): T => host as T;
 
 /** Set by the embedded `avisos` extension when it loads; without it (or with NYCODE_AVISOS=0) the upstream texts stay. */
-const SIMBOLO_ATIVO = Symbol.for("nycode:avisos-ativos");
-export const ativo = (): boolean => process.env.NYCODE_AVISOS !== "0" && lerGlobal<boolean>(SIMBOLO_ATIVO) === true;
+const ACTIVE_SYMBOL = Symbol.for("nycode:avisos-ativos");
+export const noticesActive = (): boolean =>
+	process.env.NYCODE_AVISOS !== "0" && readGlobal<boolean>(ACTIVE_SYMBOL) === true;
 /** Turns the notices on (the avisos extension) or off (tests). */
-export const ligar = (ligado: boolean): void => gravarGlobal(SIMBOLO_ATIVO, ligado);
+export const setNoticesActive = (enabled: boolean): void => writeGlobal(ACTIVE_SYMBOL, enabled);
 
 export const SGR = /\x1b\[[0-9;:]*m/g;
-export const SIMBOLO_TUI = Symbol.for("nycode:tui");
-const SIMBOLO_MOVIMENTO = Symbol.for("nycode:movimento");
+export const TUI_SYMBOL = Symbol.for("nycode:tui");
+const MOTION_SYMBOL = Symbol.for("nycode:movimento");
 
 const global = globalThis as Record<symbol, unknown>;
-export const lerGlobal = <T>(chave: symbol): T | undefined => global[chave] as T | undefined;
-export const gravarGlobal = (chave: symbol, valor: unknown): void => {
-	global[chave] = valor;
+export const readGlobal = <T>(key: symbol): T | undefined => global[key] as T | undefined;
+export const writeGlobal = (key: symbol, value: unknown): void => {
+	global[key] = value;
 };
 
-export const tema = (t: Theme): [(cor: ThemeColor, s: string) => string, (s: string) => string] => [
-	(cor, s) => t.fg(cor, s),
+export const fgAndBold = (t: Theme): [(color: ThemeColor, s: string) => string, (s: string) => string] => [
+	(color, s) => t.fg(color, s),
 	(s) => t.bold(s),
 ];
 
 /** Visible column width including wide/CJK characters and terminal escape sequences. */
-export const largura = (s: string): number => visibleWidth(s);
-export const hora24 = (ts: number | Date): string =>
+export const textWidth = (s: string): number => visibleWidth(s);
+export const hour24 = (ts: number | Date): string =>
 	new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export const parado = (): boolean => {
+export const reducedMotion = (): boolean => {
 	const e = process.env;
-	const ligada = (v: string | undefined) => v !== undefined && v !== "" && v !== "0" && v !== "false";
-	const movimento = lerGlobal<string>(SIMBOLO_MOVIMENTO);
+	const enabled = (v: string | undefined) => v !== undefined && v !== "" && v !== "0" && v !== "false";
+	const motion = readGlobal<string>(MOTION_SYMBOL);
 	return (
 		e.TERM === "dumb" ||
 		(e.NO_PROGRESS ?? "") !== "" ||
-		ligada(e.NYCODE_REDUCED_MOTION) ||
+		enabled(e.NYCODE_REDUCED_MOTION) ||
 		e.TERM === "linux" ||
-		movimento === "reduzido" ||
-		movimento === "desligado"
+		motion === "reduzido" ||
+		motion === "desligado"
 	);
 };
-export const nerd = (): boolean =>
+export const nerdFontEnabled = (): boolean =>
 	!(process.env.NYCODE_ASCII_ICONS || /^(?:dumb|linux)$/.test(process.env.TERM ?? "")) &&
 	(process.env.NYCODE_NERD_FONT === "1" || process.env.TERM === "xterm-kitty" || !!process.env.KITTY_WINDOW_ID);
 
@@ -68,30 +70,36 @@ export const easeIO = (t: number): number => {
 	const x = Math.min(1, Math.max(0, t));
 	return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
 };
-export const mistura = (a: Rgb, b: Rgb, p: number): Rgb => a.map((v, k) => Math.round(v + (b[k]! - v) * p)) as Rgb;
+const mix = (from: number, to: number, p: number): number => Math.round(from + (to - from) * p);
+export const blend = ([r1, g1, b1]: Rgb, [r2, g2, b2]: Rgb, p: number): Rgb => [
+	mix(r1, r2, p),
+	mix(g1, g2, p),
+	mix(b1, b2, p),
+];
 
-export const rgbDe = (ansi: string | undefined): Rgb | undefined => {
+export const parseRgb = (ansi: string | undefined): Rgb | undefined => {
 	const m = /[34]8;2;(\d+);(\d+);(\d+)/.exec(ansi ?? "");
 	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
 };
-export const lumDe = (c: Rgb): number => [0.2126, 0.7152, 0.0722].reduce((a, w, k) => a + w * (c[k]! / 255) ** 2.2, 0);
+export const luminance = ([r, g, b]: Rgb): number =>
+	0.2126 * (r / 255) ** 2.2 + 0.7152 * (g / 255) ** 2.2 + 0.0722 * (b / 255) ** 2.2;
 
-export const fgRgb = (t: Theme, cor: ThemeColor): Rgb | undefined => rgbDe(t.getFgAnsi(cor));
-export const bgRgb = (t: Theme, cor: ThemeBg): Rgb | undefined => rgbDe(t.getBgAnsi(cor));
+export const fgRgb = (t: Theme, color: ThemeColor): Rgb | undefined => parseRgb(t.getFgAnsi(color));
+export const bgRgb = (t: Theme, color: ThemeBg): Rgb | undefined => parseRgb(t.getBgAnsi(color));
 
-export interface Cores {
+export interface NoticeColors {
 	box: Rgb;
 	accent: Rgb;
 	text: Rgb;
 	muted: Rgb;
 	dim: Rgb;
 	ok: Rgb;
-	borda: Rgb;
+	border: Rgb;
 	chat: Rgb;
 }
 
 /** Theme colors in RGB; undefined without truecolor (the plain drawing stays). */
-export function coresRecarga(t: Theme): Cores | undefined {
+export function noticeColors(t: Theme): NoticeColors | undefined {
 	try {
 		const box = bgRgb(t, "customMessageBg");
 		const accent = fgRgb(t, "accent");
@@ -99,57 +107,57 @@ export function coresRecarga(t: Theme): Cores | undefined {
 		const muted = fgRgb(t, "muted");
 		const dim = fgRgb(t, "dim");
 		const ok = fgRgb(t, "success");
-		const borda = fgRgb(t, "borderMuted");
-		if (!box || !accent || !text || !muted || !dim || !ok || !borda) return undefined;
-		const chat = mistura(box, lumDe(box) < 0.5 ? [0, 0, 0] : [255, 255, 255], 0.35); // estimated chat background: the terminal does not say
-		return { box, accent, text, muted, dim, ok, borda, chat };
+		const border = fgRgb(t, "borderMuted");
+		if (!box || !accent || !text || !muted || !dim || !ok || !border) return undefined;
+		const chat = blend(box, luminance(box) < 0.5 ? [0, 0, 0] : [255, 255, 255], 0.35); // estimated chat background: the terminal does not say
+		return { box, accent, text, muted, dim, ok, border, chat };
 	} catch {
 		return undefined;
 	}
 }
 
 // One 16 ms frame clock while some block animates, with a deadline.
-let prazo = 0;
-let relogio: ReturnType<typeof setInterval> | undefined;
-let teto = 0;
+let deadline = 0;
+let clock: ReturnType<typeof setInterval> | undefined;
+let ceiling = 0;
 /** Keeps redrawing the UI until `ate` (performance.now clock); never longer than 3 s after the last request. */
-export function tocarRecarga(host: Pick<Anfitriao, "ui">, ate: number): void {
-	if (parado()) return;
-	prazo = Math.max(prazo, ate);
-	teto = Date.now() + 3000;
-	if (relogio) return;
-	relogio = setInterval(() => {
+export function keepRedrawing(host: Pick<NoticeHost, "ui">, until: number): void {
+	if (reducedMotion()) return;
+	deadline = Math.max(deadline, until);
+	ceiling = Date.now() + 3000;
+	if (clock) return;
+	clock = setInterval(() => {
 		host.ui.requestRender();
-		if (performance.now() > prazo + 32 || Date.now() > teto) {
-			clearInterval(relogio);
-			relogio = undefined;
+		if (performance.now() > deadline + 32 || Date.now() > ceiling) {
+			clearInterval(clock);
+			clock = undefined;
 		}
 	}, 16);
-	relogio.unref?.();
+	clock.unref?.();
 }
 
 /** The TUI recorded by the header extension, or a no-op renderer. */
-export const uiAtual = (): Pick<Anfitriao, "ui"> => ({
-	ui: lerGlobal<Anfitriao["ui"]>(SIMBOLO_TUI) ?? { requestRender() {} },
+export const currentUi = (): Pick<NoticeHost, "ui"> => ({
+	ui: readGlobal<NoticeHost["ui"]>(TUI_SYMBOL) ?? { requestRender() {} },
 });
 
-export interface Celula {
+export interface Cell {
 	c: string;
-	f?: Rgb;
-	b?: Rgb;
-	bo?: boolean;
+	f?: Rgb | undefined;
+	b?: Rgb | undefined;
+	bo?: boolean | undefined;
 }
 
 /** Cells to a line with SGR only where it changes; `a` blends the colors into the chat background (0 = erased). */
-export function pintar(cels: Celula[], C: Cores, a = 1): string {
+export function paintCells(cells: Cell[], C: NoticeColors, a = 1): string {
 	let s = "";
 	let cf = "";
 	let cb = "";
 	let cbo = false;
-	const viva = (k: Rgb): Rgb => (a >= 1 ? k : mistura(C.chat, k, a));
-	for (const x of cels) {
-		const nf = x.f ? `\x1b[38;2;${viva(x.f).join(";")}m` : "\x1b[39m";
-		const nb = x.b ? `\x1b[48;2;${viva(x.b).join(";")}m` : "\x1b[49m";
+	const blended = (k: Rgb): Rgb => (a >= 1 ? k : blend(C.chat, k, a));
+	for (const x of cells) {
+		const nf = x.f ? `\x1b[38;2;${blended(x.f).join(";")}m` : "\x1b[39m";
+		const nb = x.b ? `\x1b[48;2;${blended(x.b).join(";")}m` : "\x1b[49m";
 		if (nf !== cf) {
 			cf = nf;
 			s += nf;
@@ -166,7 +174,7 @@ export function pintar(cels: Celula[], C: Cores, a = 1): string {
 	}
 	return `${s}\x1b[0m`;
 }
-export const letras = (s: string, f?: Rgb, b?: Rgb, bo?: boolean): Celula[] => [...s].map((c) => ({ c, f, b, bo }));
+export const textCells = (s: string, f?: Rgb, b?: Rgb, bo?: boolean): Cell[] => [...s].map((c) => ({ c, f, b, bo }));
 
-export const MIN_INTERNO = 20;
-export const RECUO = 2;
+export const MIN_INNER_WIDTH = 20;
+export const INDENT = 2;

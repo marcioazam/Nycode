@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Keybinding } from "@nycode/tui";
@@ -20,7 +15,6 @@ import { computeCacheWaste } from "../../../core/prompt-cache/cache-stats.ts";
 import { formatCacheWarmingStatus } from "../../../core/prompt-cache/cache-warmer.ts";
 import { MissingSessionCwdError } from "../../../core/session/session-cwd.ts";
 import { getUsageCostBreakdown } from "../../../core/session/usage-totals.ts";
-import type { TruncationResult } from "../../../core/tools/truncate.ts";
 import { getChangelogPath, normalizeChangelogLinks, parseChangelog } from "../../../self-update/changelog.ts";
 import { ArminComponent } from "../components/easter-eggs/armin.ts";
 import { EarendilAnnouncementComponent } from "../components/easter-eggs/earendil-announcement.ts";
@@ -31,11 +25,14 @@ import { DynamicBorder } from "../components/widgets/dynamic-border.ts";
 import { formatKeyText, keyDisplayText } from "../components/widgets/keybinding-hints.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { isExpandable } from "../mode-ui/helpers.ts";
-import * as avisos from "../notices/index.ts";
+import { isExpandable } from "../mode-ui/chrome-components/expandable-text.ts";
+import { sanitizeDisplayLine } from "../mode-ui/display-text/sanitize-display-text.ts";
+import { truncatedBashOutput } from "../mode-ui/transcript-items/bash-truncation.ts";
+import * as notices from "../notices/index.ts";
 import { reportBug } from "../session-sharing/bug-report.ts";
 import { shareSession } from "../session-sharing/session-share.ts";
-import { setRegisteredThemes, theme } from "../theme/theme.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
+import { setRegisteredThemes } from "../theme/theme.ts";
 
 /** Slash command handlers. */
 export const commandMethods = {
@@ -60,7 +57,7 @@ export const commandMethods = {
 		reloadBox.addChild(new DynamicBorder(borderColor));
 		reloadBox.addChild(new Spacer(1));
 		reloadBox.addChild(
-			avisos.recarregando(this) ?? // nycode: K17
+			notices.reloading(this) ?? // nycode: K17
 				new ThemedText(
 					() =>
 						theme.fg("muted", "Reloading keybindings, extensions, skills, prompts, themes, and context files..."),
@@ -122,7 +119,7 @@ export const commandMethods = {
 			if (modelsJsonError) {
 				this.showError(`models.json error: ${modelsJsonError}`);
 			}
-			if (!avisos.recarregado(this, savedImplicitProjectTrust))
+			if (!notices.reloaded(this, savedImplicitProjectTrust))
 				// nycode: K17
 				this.showStatus(
 					savedImplicitProjectTrust
@@ -307,7 +304,9 @@ export const commandMethods = {
 			const currentName = this.sessionManager.getSessionName();
 			if (currentName) {
 				this.chatContainer.addChild(new Spacer(1));
-				this.chatContainer.addChild(new ThemedText(() => theme.fg("dim", `Session name: ${currentName}`), 1, 0));
+				this.chatContainer.addChild(
+					new ThemedText(() => theme.fg("dim", `Session name: ${sanitizeDisplayLine(currentName)}`), 1, 0),
+				);
 			} else {
 				this.showWarning("Usage: /name <name>");
 			}
@@ -321,7 +320,7 @@ export const commandMethods = {
 			this.showWarning(`Session name was normalized from ${JSON.stringify(name)} to ${JSON.stringify(sessionName)}`);
 		}
 		this.chatContainer.addChild(new Spacer(1));
-		const displayName = sessionName ?? name;
+		const displayName = sanitizeDisplayLine(sessionName ?? name);
 		this.chatContainer.addChild(new ThemedText(() => theme.fg("dim", `Session name set: ${displayName}`), 1, 0));
 		this.ui.requestRender();
 	},
@@ -345,7 +344,7 @@ export const commandMethods = {
 		const renderInfo = (): string => {
 			let info = `${theme.bold("Session Info")}\n\n`;
 			if (sessionName) {
-				info += `${theme.fg("dim", "Name:")} ${sessionName}\n`;
+				info += `${theme.fg("dim", "Name:")} ${sanitizeDisplayLine(sessionName)}\n`;
 			}
 			info += `${theme.fg("dim", "File:")} ${stats.sessionFile ?? "In-memory"}\n`;
 			info += `${theme.fg("dim", "ID:")} ${stats.sessionId}\n\n`;
@@ -387,7 +386,7 @@ export const commandMethods = {
 				// A single entry repeats the total, unless it names a model other than the selected one.
 				if (usageBreakdown.length > 1 || usageBreakdown[0]?.key !== selectedModelKey) {
 					for (const entry of usageBreakdown) {
-						info += `\n  ${theme.fg("dim", `${entry.key}:`)} $${entry.cost.toFixed(3)} ${theme.fg("dim", `(${formatTokens(entry.tokens)} tokens)`)}`;
+						info += `\n  ${theme.fg("dim", `${sanitizeDisplayLine(entry.key)}:`)} $${entry.cost.toFixed(3)} ${theme.fg("dim", `(${formatTokens(entry.tokens)} tokens)`)}`;
 					}
 				}
 				if (cacheWaste.missedTokens > 0) {
@@ -553,7 +552,7 @@ export const commandMethods = {
 |-----|--------|
 `;
 			for (const [key, shortcut] of shortcuts) {
-				const description = shortcut.description ?? shortcut.extensionPath;
+				const description = sanitizeDisplayLine(shortcut.description ?? shortcut.extensionPath);
 				const keyDisplay = formatKeyText(key, { capitalize: true });
 				hotkeys += `| \`${keyDisplay}\` | ${description} |\n`;
 			}
@@ -607,7 +606,10 @@ export const commandMethods = {
 		].join("\n");
 
 		fs.mkdirSync(path.dirname(debugLogPath), { recursive: true });
-		fs.writeFileSync(debugLogPath, debugData);
+		// The dump holds the rendered screen and every message: owner-only. `mode` only applies to a new file, so a log
+		// written earlier with the default mode is tightened too.
+		fs.writeFileSync(debugLogPath, debugData, { mode: 0o600 });
+		fs.chmodSync(debugLogPath, 0o600);
 
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(
@@ -617,10 +619,11 @@ export const commandMethods = {
 	},
 
 	handleArminSaysHi(this: InteractiveMode): void {
-		if (playArmin3d(this.renderer)) return;
-		this.chatContainer.addChild(new Spacer(1));
-		this.chatContainer.addChild(new ArminComponent(this.ui));
-		this.ui.requestRender();
+		playArmin3d(this.renderer, () => {
+			this.chatContainer.addChild(new Spacer(1));
+			this.chatContainer.addChild(new ArminComponent(this.ui));
+			this.ui.requestRender();
+		});
 	},
 
 	handleDementedDelves(this: InteractiveMode): void {
@@ -672,7 +675,7 @@ export const commandMethods = {
 			bashComponent.setComplete(
 				result.exitCode,
 				result.cancelled,
-				result.truncated ? ({ truncated: true, content: result.output } as TruncationResult) : undefined,
+				result.truncated ? truncatedBashOutput(result.output) : undefined,
 				result.fullOutputPath,
 			);
 
@@ -705,13 +708,16 @@ export const commandMethods = {
 					bashComponent.appendOutput(chunk);
 					this.ui.requestRender();
 				},
-				{ excludeFromContext, operations: eventResult?.operations },
+				{
+					excludeFromContext,
+					...(eventResult?.operations === undefined ? {} : { operations: eventResult.operations }),
+				},
 			);
 
 			bashComponent.setComplete(
 				result.exitCode,
 				result.cancelled,
-				result.truncated ? ({ truncated: true, content: result.output } as TruncationResult) : undefined,
+				result.truncated ? truncatedBashOutput(result.output) : undefined,
 				result.fullOutputPath,
 			);
 		} catch (error) {

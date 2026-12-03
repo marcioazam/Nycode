@@ -1,11 +1,7 @@
-import { Container, type SelectItem, SelectList, type SelectListLayoutOptions } from "@nycode/tui";
+import { Container, type SelectItem, SelectList } from "@nycode/tui";
 import { getSelectListTheme } from "../../theme/theme.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
-
-const SHOW_IMAGES_SELECT_LIST_LAYOUT: SelectListLayoutOptions = {
-	minPrimaryColumnWidth: 12,
-	maxPrimaryColumnWidth: 32,
-};
+import { SUBMENU_SELECT_LIST_LAYOUT } from "./settings-submenu.ts";
 
 /**
  * Component that renders a show images selector with borders
@@ -25,7 +21,7 @@ export class ShowImagesSelectorComponent extends Container {
 		this.addChild(new DynamicBorder());
 
 		// Create selector
-		this.selectList = new SelectList(items, 5, getSelectListTheme(), SHOW_IMAGES_SELECT_LIST_LAYOUT);
+		this.selectList = new SelectList(items, 5, getSelectListTheme(), SUBMENU_SELECT_LIST_LAYOUT);
 
 		// Preselect current value
 		this.selectList.setSelectedIndex(currentValue ? 0 : 1);

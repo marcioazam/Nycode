@@ -3,7 +3,6 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/chat-and-clients/17-print.ts "What is in this directory?"
 
-import type { AssistantMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { openaiProvider } from "@nycode/ai/providers/openai";
@@ -52,7 +51,8 @@ const submission = await root.submit({ type: "input", content: prompt }, context
 const settled = await submission.wait(context);
 if (settled.status === "done" && settled.type === "input") {
 	const entry = await root.commit((tx) => tx.entry(AssistantEntry, settled.answer), context);
-	const answer = entry?.model?.[0] as AssistantMessage;
+	const answer = entry?.model?.[0];
+	if (answer?.role !== "assistant") throw new Error("the answer entry holds no assistant message");
 	console.log(answer.content.flatMap((content) => (content.type === "text" ? [content.text] : [])).join(""));
 } else {
 	console.error(`unanswered: ${settled.status === "unanswered" ? settled.reason : settled.status}`);

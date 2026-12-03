@@ -2,7 +2,7 @@ import type { Component } from "@nycode/tui";
 import { Box, Container, Spacer, Text } from "@nycode/tui";
 import type { EntryRenderer } from "../../../../core/extensions/types.ts";
 import type { CustomEntry } from "../../../../core/session/session-manager.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 
 /**
@@ -12,7 +12,7 @@ import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 export class CustomEntryComponent extends Container {
 	private entry: CustomEntry<unknown>;
 	private renderer: EntryRenderer;
-	private customComponent?: Component;
+	private customComponent: Component | undefined;
 	private _expanded = false;
 	private outputPad: number;
 

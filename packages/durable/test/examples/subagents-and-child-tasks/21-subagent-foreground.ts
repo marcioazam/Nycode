@@ -5,7 +5,7 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/subagents-and-child-tasks/21-subagent-foreground.ts
 
-import type { AssistantMessage, FauxResponseStep } from "@nycode/ai";
+import type { FauxResponseStep } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { openaiProvider } from "@nycode/ai/providers/openai";
@@ -34,7 +34,8 @@ const context = BACKGROUND_CONTEXT;
 
 async function answerText(api: ToolExecutionApi, answer: EntryId, callContext: Context): Promise<string> {
 	const entry = await api.commit((tx) => tx.entry(AssistantEntry, answer), callContext);
-	const message = entry?.model?.[0] as AssistantMessage;
+	const message = entry?.model?.[0];
+	if (message?.role !== "assistant") throw new Error(`no assistant answer at ${answer}`);
 	return message.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("");
 }
 
@@ -107,7 +108,7 @@ const root = await harness.root(context, { agent: { model } });
 const print = (indent: string, entry: EntryRecord): void => {
 	const message = entry.model?.[0];
 	if (entry.kind !== "nycode.assistant" || message?.role !== "assistant") return;
-	for (const block of (message as AssistantMessage).content) {
+	for (const block of message.content) {
 		if (block.type === "text" && block.text !== "") console.log(`${indent}assistant: ${block.text}`);
 		if (block.type === "toolCall") console.log(`${indent}tool ${block.name}(${JSON.stringify(block.arguments)})`);
 	}

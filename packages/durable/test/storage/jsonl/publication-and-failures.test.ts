@@ -13,22 +13,20 @@ import { openNodeJsonlStorage } from "../../../src/storage/jsonl/node.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
 import type { ConversationId, DocumentId, EntryId, TaskId } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
+import { createRoot, pendingTask, terminalTask } from "../storage-fixtures.ts";
 import {
 	context,
-	createRoot,
 	type Failure,
 	fileExists,
 	InstrumentedEnv,
 	openStorage,
 	openStorages,
-	pendingTask,
 	readLines,
 	sessionDocument,
 	tempDirectory,
-	terminalTask,
 } from "./jsonl-test-support.ts";
 
-describe("Pico JsonlStorage publication and recovery", () => {
+describe("JsonlStorage publication and failures", () => {
 	it("opens through the Node adapter", async () => {
 		const storage = await openNodeJsonlStorage(await tempDirectory(), context);
 		openStorages.add(storage);
@@ -177,23 +175,24 @@ describe("Pico JsonlStorage publication and recovery", () => {
 		await createRoot(storage);
 		env.clear();
 		const id = await storage.mintId<EntryId>();
-		await expect(
-			commitWrites(
-				storage,
-				[
-					{
-						type: "entry",
-						value: {
-							id,
-							conversationId: ROOT_CONVERSATION_ID,
-							kind: "bad",
-							data: 1n as unknown as JsonValue,
-						},
+		// A BigInt passes the in-memory checks; encoding the marker (`JSON.stringify`) refuses it before any I/O.
+		const rejection = commitWrites(
+			storage,
+			[
+				{
+					type: "entry",
+					value: {
+						id,
+						conversationId: ROOT_CONVERSATION_ID,
+						kind: "bad",
+						data: 1n as unknown as JsonValue,
 					},
-				],
-				context,
-			),
-		).rejects.toThrow();
+				},
+			],
+			context,
+		);
+		await expect(rejection).rejects.toBeInstanceOf(TypeError);
+		await expect(rejection).rejects.toThrow("serialize a BigInt");
 		expect(env.operations).toEqual([]);
 		expect(await storage.entry(id, context)).toBeUndefined();
 		expect(

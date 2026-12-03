@@ -17,7 +17,8 @@ import {
 import { copyToClipboard } from "../../clipboard/clipboard.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { renderMermaid } from "../../core/mermaid/mermaid.ts";
-import type { Theme, ThemeColor } from "../../modes/interactive/theme/theme.ts";
+import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import type { ThemeColor } from "../../modes/interactive/theme/theme-tokens.ts";
 import { highlightJs as hljs, supportsLanguage } from "../../syntax-highlight/syntax-highlight.ts";
 import {
 	blockId,

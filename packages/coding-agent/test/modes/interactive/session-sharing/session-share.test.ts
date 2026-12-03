@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const childProcessMocks = vi.hoisted(() => ({
 	spawn: vi.fn(),
@@ -19,6 +19,23 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 		resolve = done;
 	});
 	return { promise, resolve };
+}
+
+function gistContext(overrides: { showError: (message: string) => void }): Record<string, unknown> {
+	return {
+		session: {
+			sessionManager: { getSessionId: () => "gist", getCwd: () => "/tmp", getBranch: () => [] },
+			state: { systemPrompt: "", tools: [] },
+			settingsManager: { getSessionShareDestination: () => "gist" },
+			modelRuntime: { getProvider: vi.fn() },
+			exportToHtml: async (filePath: string) => writeFileSync(filePath, "html"),
+		},
+		ui: { setFocus() {}, requestRender() {} },
+		editorContainer: { clear() {}, addChild() {} },
+		editor: {},
+		showStatus: vi.fn(),
+		...overrides,
+	};
 }
 
 describe("shareSession", () => {
@@ -205,5 +222,108 @@ describe("shareSession", () => {
 		expect(errors).toEqual(["Radius authentication is not configured. Run '/login radius' first."]);
 		expect(childProcessMocks.spawnSync).not.toHaveBeenCalled();
 		expect(childProcessMocks.spawn).not.toHaveBeenCalled();
+	});
+	// U03-F25-001: spawnSync reports a missing binary in `error`, it does not throw.
+	it("reports a missing GitHub CLI instead of a missing login", async () => {
+		childProcessMocks.spawnSync.mockReturnValueOnce({
+			status: null,
+			error: Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }),
+		} as never);
+		const errors: string[] = [];
+
+		await shareSession(gistContext({ showError: (message: string) => errors.push(message) }) as never);
+
+		expect(errors).toEqual(["GitHub CLI (gh) is not installed. Install it from https://cli.github.com/"]);
+		expect(childProcessMocks.spawn).not.toHaveBeenCalled();
+	});
+
+	it("reports a gh failure that is not a missing binary with its reason", async () => {
+		childProcessMocks.spawnSync.mockReturnValueOnce({
+			status: null,
+			error: Object.assign(new Error("spawn gh EACCES"), { code: "EACCES" }),
+		} as never);
+		const errors: string[] = [];
+
+		await shareSession(gistContext({ showError: (message: string) => errors.push(message) }) as never);
+
+		expect(errors).toEqual(["Failed to run GitHub CLI (gh): spawn gh EACCES"]);
+	});
+
+	describe("Radius upload", () => {
+		function radiusContext(
+			getAuth: () => Promise<unknown>,
+			sink: { statuses: string[]; errors: string[] },
+		): Record<string, unknown> {
+			return {
+				session: {
+					sessionManager: { getSessionId: () => "radius", getCwd: () => "/tmp", getBranch: () => [] },
+					state: { systemPrompt: "", tools: [] },
+					settingsManager: { getSessionShareDestination: () => "radius" },
+					modelRuntime: { getProvider: () => ({ id: "radius" }), getAuth },
+				},
+				ui: { setFocus() {}, requestRender() {} },
+				editorContainer: { clear() {}, addChild() {} },
+				editor: {},
+				showStatus: (message: string) => sink.statuses.push(message),
+				showError: (message: string) => sink.errors.push(message),
+			};
+		}
+
+		beforeEach(() => {
+			vi.stubEnv("NYCODE_RADIUS_GATEWAY", "https://radius.example");
+		});
+		afterEach(() => {
+			vi.unstubAllEnvs();
+			vi.unstubAllGlobals();
+		});
+
+		const authorized = async () => ({ auth: { apiKey: "token" } });
+		const reply = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+
+		// U03-F25-002: a rejected token lookup used to reject shareSession and leave `/share` in the editor.
+		it("shows the failure when the Radius token cannot be read", async () => {
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			const getAuth = async () => {
+				throw new Error("refresh token revoked");
+			};
+
+			await shareSession(radiusContext(getAuth, sink) as never);
+
+			expect(sink.errors).toEqual(["Radius authentication failed: refresh token revoked"]);
+			expect(childProcessMocks.spawn).not.toHaveBeenCalled();
+		});
+
+		// U03-F25-003: the reply is wire input; a non-string URL is not a share link.
+		it("rejects a reply whose canonical_url is not a string", async () => {
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			vi.stubGlobal("fetch", reply({ artifact: { canonical_url: 42 } }));
+
+			await shareSession(radiusContext(authorized, sink) as never);
+
+			expect(sink.statuses).toEqual([]);
+			expect(sink.errors).toEqual(["Failed to upload Radius artifact: 200"]);
+		});
+
+		it("prints the canonical URL as plain text (the status line strips terminal sequences)", async () => {
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			vi.stubGlobal("fetch", reply({ artifact: { canonical_url: "https://radius.example/a/1" } }));
+
+			await shareSession(radiusContext(authorized, sink) as never);
+
+			expect(sink.errors).toEqual([]);
+			expect(sink.statuses).toEqual(["Share URL: https://radius.example/a/1"]);
+		});
+
+		it("shows the error string the gateway returns", async () => {
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => new Response(JSON.stringify({ error: "quota exceeded" }), { status: 429 })),
+			);
+
+			await shareSession(radiusContext(authorized, sink) as never);
+
+			expect(sink.errors).toEqual(["Failed to upload Radius artifact: quota exceeded"]);
+		});
 	});
 });

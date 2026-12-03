@@ -1,4 +1,4 @@
-import { type Model, modelsAreEqual } from "@nycode/ai";
+import { type Api, type Model, modelsAreEqual } from "@nycode/ai";
 import {
 	Container,
 	type Focusable,
@@ -11,20 +11,21 @@ import {
 	type TUI,
 } from "@nycode/tui";
 import type { ModelRuntime } from "../../../../core/models/model-runtime.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { refreshModelCatalogs } from "../../model-catalog-refresh.ts";
 import { getDistinctModelName, getModelSelectorSearchText } from "../../model-search.ts";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyDisplayText, keyHint } from "../widgets/keybinding-hints.ts";
 
 interface ModelItem {
 	provider: string;
 	id: string;
-	model: Model<any>;
+	model: Model<Api>;
 }
 
 interface ScopedModelItem {
-	model: Model<any>;
+	model: Model<Api>;
 	thinkingLevel?: string;
 }
 
@@ -59,17 +60,17 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	private activeModels: ModelItem[] = [];
 	private filteredModels: ModelItem[] = [];
 	private selectedIndex: number = 0;
-	private currentModel?: Model<any>;
+	private currentModel: Model<Api> | undefined;
 	private modelRuntime: ModelRuntime;
-	private onSelectCallback: (model: Model<any>) => void;
-	private onSelectAsDefaultCallback?: (model: Model<any>) => void;
+	private onSelectCallback: (model: Model<Api>) => void;
+	private onSelectAsDefaultCallback: ((model: Model<Api>) => void) | undefined;
 	private onCancelCallback: () => void;
-	private errorMessage?: string;
+	private errorMessage: string | undefined;
 	private refreshStatusMessage = "Refreshing model catalogs…";
 	private refreshStatusSuccess = false;
 	private tui: TUI;
 	private scopedModels: ReadonlyArray<ScopedModelItem>;
-	private defaultModel?: DefaultModelReference;
+	private defaultModel: DefaultModelReference | undefined;
 	private scope: ModelScope = "all";
 	private scopeText?: Text;
 	private scopeHintText?: Text;
@@ -79,13 +80,13 @@ export class ModelSelectorComponent extends Container implements Focusable {
 
 	constructor(
 		tui: TUI,
-		currentModel: Model<any> | undefined,
+		currentModel: Model<Api> | undefined,
 		modelRuntime: ModelRuntime,
 		scopedModels: ReadonlyArray<ScopedModelItem>,
-		onSelect: (model: Model<any>) => void,
+		onSelect: (model: Model<Api>) => void,
 		onCancel: () => void,
 		initialSearchInput?: string,
-		onSelectAsDefault?: (model: Model<any>) => void,
+		onSelectAsDefault?: (model: Model<Api>) => void,
 		defaultModel?: DefaultModelReference,
 	) {
 		super();
@@ -122,10 +123,9 @@ export class ModelSelectorComponent extends Container implements Focusable {
 			this.searchInput.setValue(initialSearchInput);
 		}
 		this.searchInput.onSubmit = () => {
-			// Enter on search input selects the first filtered item
-			if (this.filteredModels[this.selectedIndex]) {
-				this.handleSelect(this.filteredModels[this.selectedIndex].model);
-			}
+			// Enter on search input selects the highlighted item
+			const selected = this.filteredModels[this.selectedIndex];
+			if (selected) this.handleSelect(selected.model);
 		};
 		this.addChild(this.searchInput);
 
@@ -163,7 +163,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	}
 
 	private loadModelsFromSnapshot(): void {
-		const models = this.modelRuntime.getAvailableSnapshot().map((model: Model<any>) => ({
+		const models = this.modelRuntime.getAvailableSnapshot().map((model: Model<Api>) => ({
 			provider: model.provider,
 			id: model.id,
 			model,
@@ -261,7 +261,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 		return keyHint("tui.input.tab", "scope") + theme.fg("muted", " (all/scoped)");
 	}
 
-	private isDefaultModel(model: Model<any>): boolean {
+	private isDefaultModel(model: Model<Api>): boolean {
 		return this.defaultModel?.provider === model.provider && this.defaultModel.id === model.id;
 	}
 
@@ -282,7 +282,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 		}
 	}
 
-	private filterModels(query: string, preferredModel?: Model<any>): void {
+	private filterModels(query: string, preferredModel?: Model<Api>): void {
 		if (query) {
 			const filtered = fuzzyFilter(this.activeModels, query, (item) => {
 				const defaultText = this.isDefaultModel(item.model) ? " default" : "";
@@ -333,10 +333,12 @@ export class ModelSelectorComponent extends Container implements Focusable {
 
 			const cursor = isSelected ? theme.fg("accent", "→ ") : "  ";
 			const currentMarker = isCurrent ? theme.fg("accent", "✓ ") : "  ";
-			const modelText = isSelected ? theme.fg("accent", item.id) : item.id;
+			// Ids, names and providers come from catalogs and custom provider configuration.
+			const id = sanitizeDisplayLine(item.id);
+			const modelText = isSelected ? theme.fg("accent", id) : id;
 			const name = getDistinctModelName({ id: item.id, name: item.model.name });
-			const nameText = name ? theme.fg("muted", ` (${name})`) : "";
-			const providerBadge = theme.fg("muted", `[${item.provider}]`);
+			const nameText = name ? theme.fg("muted", ` (${sanitizeDisplayLine(name)})`) : "";
+			const providerBadge = theme.fg("muted", `[${sanitizeDisplayLine(item.provider)}]`);
 			const line = `${cursor}${currentMarker}${modelText}${nameText} ${providerBadge}${defaultBadge}`;
 
 			this.listContainer.addChild(new Text(line, 0, 0));
@@ -353,14 +355,19 @@ export class ModelSelectorComponent extends Container implements Focusable {
 			// Show error in red
 			const errorLines = this.errorMessage.split("\n");
 			for (const line of errorLines) {
-				this.listContainer.addChild(new Text(theme.fg("error", line), 0, 0));
+				// Refresh errors carry provider names and messages from the network.
+				this.listContainer.addChild(new Text(theme.fg("error", sanitizeDisplayLine(line)), 0, 0));
 			}
 		} else if (this.filteredModels.length === 0) {
 			this.listContainer.addChild(new Text(theme.fg("muted", "  No matching models"), 0, 0));
 		} else {
 			const selected = this.filteredModels[this.selectedIndex];
-			this.listContainer.addChild(new Spacer(1));
-			this.listContainer.addChild(new Text(theme.fg("muted", `  Model Name: ${selected.model.name}`), 0, 0));
+			if (selected) {
+				this.listContainer.addChild(new Spacer(1));
+				this.listContainer.addChild(
+					new Text(theme.fg("muted", `  Model Name: ${sanitizeDisplayLine(selected.model.name)}`), 0, 0),
+				);
+			}
 		}
 		if (this.refreshStatusMessage) {
 			this.listContainer.addChild(new Spacer(1));
@@ -430,7 +437,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 		}
 	}
 
-	private handleSelect(model: Model<any>): void {
+	private handleSelect(model: Model<Api>): void {
 		this.dispose();
 		this.onSelectCallback(model);
 	}

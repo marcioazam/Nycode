@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ToolRenderContext } from "../../../../src/core/extensions/types.ts";
 import { type EditRenderState, editRenderers } from "../../../../src/core/tools/renderers/edit.ts";
-import { initTheme, theme } from "../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../src/text/ansi.ts";
 
 function createRenderContext(

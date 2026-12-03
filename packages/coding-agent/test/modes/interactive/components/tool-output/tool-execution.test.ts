@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { resetCapabilitiesCache, setCapabilities, Text, type TUI, type TuiMouseEvent } from "@nycode/tui";
-import { Type } from "typebox";
+import { type TSchema, Type } from "typebox";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { getReadmePath } from "../../../../../src/config.ts";
@@ -10,7 +10,8 @@ import { createReadTool, createReadToolDefinition } from "../../../../../src/cor
 import { withBuiltInRenderers } from "../../../../../src/core/tools/renderers/index.ts";
 import { type BashOperations, createBashToolDefinition } from "../../../../../src/core/tools/shell/bash.ts";
 import { ToolExecutionComponent } from "../../../../../src/modes/interactive/components/tool-output/tool-execution.ts";
-import { initTheme, theme } from "../../../../../src/modes/interactive/theme/theme.ts";
+import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 function createBaseToolDefinition(name = "custom_tool"): ToolDefinition {
@@ -410,7 +411,7 @@ describe("ToolExecutionComponent parity", () => {
 
 	test("shares renderer state across custom call and result slots", () => {
 		type RenderState = { token?: string };
-		const toolDefinition: ToolDefinition<any, unknown, RenderState> = {
+		const toolDefinition: ToolDefinition<TSchema, unknown, RenderState> = {
 			...createBaseToolDefinition(),
 			renderCall: (_args, _theme, context) => {
 				context.state.token ??= "shared-token";

@@ -207,6 +207,22 @@
 - Paths in the `<file path="...">` blocks of the post-compaction attachment and of `@path` command references are escaped, so a quote or an angle bracket in a path cannot close the attribute
 - Extracting a downloaded `fd`/`rg` archive times out after 60 s instead of hanging startup
 - `--help` says which flags accept `--flag=value`
+- Terminal escape sequences from providers, extensions, session files and file names no longer reach the TUI in error, warning, status, session-info, shortcut-list and resource rows
+- `/trust` no longer crashes the TUI when the trust store cannot be read or written, and no longer reports a decision it did not save
+- `/debug` writes its log owner-only, also over an older log; pasted clipboard images are saved owner-only
+- A login already cancelled no longer shows its API key or code prompt
+- External editor: a prompt file the editor removed is reported as a failed edit; temp paths with spaces work on Windows
+- `/share` no longer says the GitHub CLI is not logged in when it is not installed, and a rejected Radius token lookup no longer rejects the whole share
+- A Radius share reply with a non-string `canonical_url` is no longer shown as a share link
+- Compaction summary headings, file extensions and theme variable names that match `Object.prototype` keys are handled as plain names
+- Session names, first messages, directories and paths in `/resume`, session text, tool arguments and labels in `/tree`, user messages in `/fork`, model ids and names in the model pickers, package and file names in `/config`, project directories in the trust dialog, and provider names, prompts and messages in `/login` no longer pass escape sequences or control characters to the terminal
+- `/resume` shows sessions whose files name each other as parent (they were hidden) and shows a session listed twice once
+- Deleting a session in `/resume` no longer freezes the interface when the `trash` command hangs (10 s limit, then the file is unlinked)
+- The 3D Armin falls back to the inline Armin when it cannot load or start, and plays again after a failed start
+- Extension input dialogs show the placeholder the extension passed
+- Directory, branch and session names in the footer, provider error messages and `!` command output returned by extensions or restored from a session no longer pass escape sequences or control characters to the terminal
+- A custom message whose extension renderer throws shows the error above its default rendering
+- The Armin easter egg's closing line no longer overflows terminals narrower than 14 columns
 
 ## [2.0.3] - 2026-11-26
 

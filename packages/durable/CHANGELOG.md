@@ -10,6 +10,11 @@
 
 - A task whose checkpoint names a phase its definition does not have faults with `Task <kind> has no phase "<phase>"` instead of a `TypeError` (or running an inherited `Object.prototype` method)
 - A registry listener that throws no longer keeps the other listeners (other Harnesses' schedulers) from being woken; the install or uninstall is published and the failure is thrown after every listener ran
+- `edit` refuses files that are not valid UTF-8 or contain null bytes instead of rewriting them with replacement characters, and refuses a link to a device or FIFO
+- `edit` keeps the line endings of the lines it does not change (mixed CRLF/LF files and lone CRs) and the characters of lines no fuzzy match touched
+- `edit` no longer treats whitespace-only `oldText` as a match at the start of the file
+- `edit` fails instead of writing back a file that changed while it was read
+- A task that commits a checkpoint that is not an object (null, an array, a number) faults with a message naming it instead of looping through reservations
 
 ## [2.0.3] - 2026-11-26
 

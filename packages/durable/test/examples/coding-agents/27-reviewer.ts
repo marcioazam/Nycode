@@ -105,8 +105,8 @@ const page = await reviewer.entries({}, 20, undefined, context);
 for (const entry of [...page.items].reverse()) {
 	const message = entry.model?.[0];
 	if (message?.role === "user") console.log(">", message.content);
-	if (AssistantEntry.is(entry) && textOf(message as AssistantMessage) !== "") {
-		console.log("reviewer:", textOf(message as AssistantMessage));
+	if (AssistantEntry.is(entry) && message?.role === "assistant" && textOf(message) !== "") {
+		console.log("reviewer:", textOf(message));
 	}
 }
 

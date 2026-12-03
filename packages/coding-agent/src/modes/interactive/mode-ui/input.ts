@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -16,6 +11,7 @@ import * as TuiLayouts from "@nycode/tui";
 import {
 	CombinedAutocompleteProvider,
 	type Component,
+	fuzzyFilter,
 	Spacer,
 	Text,
 	type TuiAltScreen,
@@ -35,15 +31,25 @@ import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import { getModelSearchText } from "../model-search.ts";
 import { installSendNow, type SendNowHost } from "../send-now/index.ts";
-import { theme } from "../theme/theme.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
 import { createInteractiveTui } from "../tui-renderer.ts";
+import { quoteIfNeeded } from "./command-text/shell-word.ts";
 import {
-	createFuzzyAutocompleteItems,
 	formatLoginProviderCompletionDescription,
 	getLoginProviderCompletionOptions,
 	getLoginProviderSearchText,
-	quoteIfNeeded,
-} from "./helpers.ts";
+} from "./provider-auth/login-provider-completion.ts";
+
+function createFuzzyAutocompleteItems<T>(
+	items: T[],
+	prefix: string,
+	getSearchText: (item: T) => string,
+	toAutocompleteItem: (item: T) => AutocompleteItem,
+): AutocompleteItem[] | null {
+	const filtered = fuzzyFilter(items, prefix, getSearchText);
+	if (filtered.length === 0) return null;
+	return filtered.map(toAutocompleteItem);
+}
 
 /** Autocomplete sources, startup notices and the TUI mount and mode switch. */
 export const autocompleteMethods = {
@@ -162,22 +168,31 @@ export const autocompleteMethods = {
 		}
 
 		// Convert prompt templates to SlashCommand format for autocomplete
-		const templateCommands: SlashCommand[] = this.session.promptTemplates.map((cmd) => ({
-			name: cmd.name,
-			description: this.prefixAutocompleteDescription(cmd.description, cmd.sourceInfo),
-			...(cmd.argumentHint && { argumentHint: cmd.argumentHint }),
-		}));
+		// SlashCommand's optional fields cannot hold undefined (exactOptionalPropertyTypes): spread only what is set.
+		const templateCommands: SlashCommand[] = this.session.promptTemplates.map((cmd) => {
+			const description = this.prefixAutocompleteDescription(cmd.description, cmd.sourceInfo);
+			return {
+				name: cmd.name,
+				...(description === undefined ? {} : { description }),
+				...(cmd.argumentHint && { argumentHint: cmd.argumentHint }),
+			};
+		});
 
 		// Convert extension commands to SlashCommand format
 		const builtinCommandNames = new Set(slashCommands.map((c) => c.name));
 		const extensionCommands: SlashCommand[] = this.session.extensionRunner
 			.getRegisteredCommands()
 			.filter((cmd) => !builtinCommandNames.has(cmd.name))
-			.map((cmd) => ({
-				name: cmd.invocationName,
-				description: this.prefixAutocompleteDescription(cmd.description, cmd.sourceInfo),
-				getArgumentCompletions: cmd.getArgumentCompletions,
-			}));
+			.map((cmd) => {
+				const description = this.prefixAutocompleteDescription(cmd.description, cmd.sourceInfo);
+				return {
+					name: cmd.invocationName,
+					...(description === undefined ? {} : { description }),
+					...(cmd.getArgumentCompletions === undefined
+						? {}
+						: { getArgumentCompletions: cmd.getArgumentCompletions }),
+				};
+			});
 
 		// Build skill commands from session.skills (if enabled)
 		this.skillCommands.clear();
@@ -235,7 +250,7 @@ export const autocompleteMethods = {
 		if (this.changelogMarkdown) {
 			if (this.settingsManager.getCollapseChangelog()) {
 				const versionMatch = this.changelogMarkdown.match(/##\s+\[?(\d+\.\d+\.\d+)\]?/);
-				const latestVersion = versionMatch ? versionMatch[1] : this.version;
+				const latestVersion = versionMatch?.[1] ?? this.version;
 				const condensedText = `Updated to v${latestVersion}. Use ${theme.bold("/changelog")} to view full changelog.`;
 				this.chatContainer.addChild(new Text(condensedText, 1, 0));
 			} else {
@@ -466,7 +481,8 @@ export const inputMethods = {
 				const ext = extensionForImageMimeType(image.mimeType) ?? "png";
 				const fileName = `nycode-clipboard-${crypto.randomUUID()}.${ext}`;
 				const filePath = path.join(tmpDir, fileName);
-				fs.writeFileSync(filePath, Buffer.from(image.bytes));
+				// Owner-only, never overwriting: the temp dir is shared and the clipboard may hold anything.
+				fs.writeFileSync(filePath, Buffer.from(image.bytes), { mode: 0o600, flag: "wx" });
 
 				this.editor.insertTextAtCursor?.(filePath);
 				this.ui.requestRender();

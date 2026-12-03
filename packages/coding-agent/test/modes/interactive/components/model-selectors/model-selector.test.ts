@@ -247,10 +247,9 @@ describe("model selector", () => {
 			selector.handleInput("\x1b[B");
 			const modelRuntime = activeHarness.session.modelRuntime;
 			const snapshot = modelRuntime.getAvailableSnapshot();
-			vi.spyOn(modelRuntime, "getAvailableSnapshot").mockReturnValue([
-				{ ...snapshot[0], id: "added-model" },
-				...snapshot,
-			]);
+			const [first] = snapshot;
+			if (!first) throw new Error("the harness registers models");
+			vi.spyOn(modelRuntime, "getAvailableSnapshot").mockReturnValue([{ ...first, id: "added-model" }, ...snapshot]);
 
 			await finishRefresh();
 
@@ -273,5 +272,25 @@ describe("model selector", () => {
 			expect(selectedModelId(selector)).toBe("alpha-1");
 			selector.dispose();
 		});
+	});
+
+	// Model ids and names come from catalogs and custom provider configuration; OSC 52 would write the clipboard.
+	it("drops terminal sequences from model ids and names", async () => {
+		const osc52 = "\x1b]52;c;ZXZpbA==\x07";
+		harness = await createHarness({ models: [{ id: `model${osc52}`, name: `Name${osc52}`, reasoning: true }] });
+		const selector = new ModelSelectorComponent(
+			createFakeTui(),
+			undefined,
+			harness.session.modelRuntime,
+			[],
+			() => {},
+			() => {},
+		);
+
+		const out = selector.render(160).join("\n");
+
+		expect(out).not.toContain("\x1b]52");
+		expect(out).toContain("model");
+		selector.dispose();
 	});
 });

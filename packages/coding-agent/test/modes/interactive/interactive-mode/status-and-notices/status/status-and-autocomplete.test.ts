@@ -8,10 +8,11 @@ import type { OverlayHandle } from "../../../../../../../tui/src/tui/overlay/ove
 import type { TUI } from "../../../../../../../tui/src/tui/tui.ts";
 import { TuiMainScreen } from "../../../../../../../tui/src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../../../../../../tui/test/virtual-terminal.ts";
-import type { AutocompleteProviderFactory } from "../../../../../../src/core/extensions/types.ts";
+import type { AutocompleteProviderFactory, ExtensionUIContext } from "../../../../../../src/core/extensions/types.ts";
 import type { AuthSelectorProvider } from "../../../../../../src/modes/interactive/components/login/oauth-selector.ts";
 import { InteractiveMode } from "../../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../../src/modes/interactive/theme/theme.ts";
+import { interactiveModeMethod } from "./interactive-mode-method.ts";
 import {
 	flushTui,
 	normalizeRenderedOutput,
@@ -27,18 +28,18 @@ describe("InteractiveMode.showStatus", () => {
 	});
 
 	test("coalesces immediately-sequential status messages", () => {
-		const fakeThis: any = {
+		const fakeThis = {
 			chatContainer: new Container(),
 			ui: { requestRender: vi.fn() },
 			lastStatusSpacer: undefined,
 			lastStatusText: undefined,
 		};
 
-		(InteractiveMode as any).prototype.showStatus.call(fakeThis, "STATUS_ONE");
+		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_ONE");
 		expect(fakeThis.chatContainer.children).toHaveLength(2);
 		expect(renderLastLine(fakeThis.chatContainer)).toContain("STATUS_ONE");
 
-		(InteractiveMode as any).prototype.showStatus.call(fakeThis, "STATUS_TWO");
+		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_TWO");
 		// second status updates the previous line instead of appending
 		expect(fakeThis.chatContainer.children).toHaveLength(2);
 		expect(renderLastLine(fakeThis.chatContainer)).toContain("STATUS_TWO");
@@ -46,21 +47,21 @@ describe("InteractiveMode.showStatus", () => {
 	});
 
 	test("appends a new status line if something else was added in between", () => {
-		const fakeThis: any = {
+		const fakeThis = {
 			chatContainer: new Container(),
 			ui: { requestRender: vi.fn() },
 			lastStatusSpacer: undefined,
 			lastStatusText: undefined,
 		};
 
-		(InteractiveMode as any).prototype.showStatus.call(fakeThis, "STATUS_ONE");
+		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_ONE");
 		expect(fakeThis.chatContainer.children).toHaveLength(2);
 
 		// Something else gets added to the chat in between status updates
 		fakeThis.chatContainer.addChild({ render: () => ["OTHER"], invalidate: () => {} });
 		expect(fakeThis.chatContainer.children).toHaveLength(3);
 
-		(InteractiveMode as any).prototype.showStatus.call(fakeThis, "STATUS_TWO");
+		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_TWO");
 		// adds spacer + text
 		expect(fakeThis.chatContainer.children).toHaveLength(5);
 		expect(renderLastLine(fakeThis.chatContainer)).toContain("STATUS_TWO");
@@ -71,14 +72,14 @@ describe("InteractiveMode.showManagedToolStatus", () => {
 	beforeAll(() => initTheme("dark"));
 
 	test("renders tool updates as one contiguous group", () => {
-		const fakeThis: any = {
+		const fakeThis = {
 			chatContainer: new Container(),
 			ui: { requestRender: vi.fn() },
 			managedToolStatusStarted: false,
 			lastStatusSpacer: undefined,
 			lastStatusText: undefined,
 		};
-		const showManagedToolStatus = (InteractiveMode as any).prototype.showManagedToolStatus;
+		const showManagedToolStatus = interactiveModeMethod("showManagedToolStatus");
 
 		showManagedToolStatus.call(fakeThis, { type: "info", message: "fd downloading" });
 		showManagedToolStatus.call(fakeThis, { type: "info", message: "rg downloading" });
@@ -96,7 +97,7 @@ describe("InteractiveMode.setToolsExpanded", () => {
 		const header = { setExpanded: vi.fn() };
 		const loadedResourcesChild = { setExpanded: vi.fn() };
 		const chatChild = { setExpanded: vi.fn() };
-		const fakeThis: any = {
+		const fakeThis = {
 			toolOutputExpanded: false,
 			customHeader: undefined,
 			builtInHeader: header,
@@ -107,7 +108,7 @@ describe("InteractiveMode.setToolsExpanded", () => {
 			showStatus: vi.fn(),
 		};
 
-		(InteractiveMode as any).prototype.setToolsExpanded.call(fakeThis, true);
+		interactiveModeMethod("setToolsExpanded").call(fakeThis, true);
 
 		expect(fakeThis.toolOutputExpanded).toBe(true);
 		expect(header.setExpanded).toHaveBeenCalledWith(true);
@@ -126,7 +127,7 @@ describe("InteractiveMode pending user bash output", () => {
 	function createContext(pendingBashComponents: ReturnType<typeof createPendingBashComponent>[]) {
 		const pendingMessagesContainer = new Container();
 		for (const component of pendingBashComponents) pendingMessagesContainer.addChild(component);
-		const fakeThis: any = {
+		const host = {
 			isInitialized: true,
 			toolOutputExpanded: false,
 			loadedResourcesContainer: new Container(),
@@ -142,16 +143,13 @@ describe("InteractiveMode pending user bash output", () => {
 			checkShutdownRequested: vi.fn(async () => {}),
 			getAppKeyDisplay: () => "alt+up",
 		};
-		for (const name of [
-			"setToolsExpanded",
-			"updatePendingMessagesDisplay",
-			"getAllQueuedMessages",
-			"flushPendingBashComponents",
-			"handleEvent",
-		]) {
-			fakeThis[name] = (InteractiveMode as any).prototype[name].bind(fakeThis);
-		}
-		return fakeThis;
+		return Object.assign(host, {
+			setToolsExpanded: interactiveModeMethod("setToolsExpanded").bind(host),
+			updatePendingMessagesDisplay: interactiveModeMethod("updatePendingMessagesDisplay").bind(host),
+			getAllQueuedMessages: interactiveModeMethod("getAllQueuedMessages").bind(host),
+			flushPendingBashComponents: interactiveModeMethod("flushPendingBashComponents").bind(host),
+			handleEvent: interactiveModeMethod("handleEvent").bind(host),
+		});
 	}
 
 	beforeAll(() => {
@@ -202,20 +200,21 @@ describe("InteractiveMode.createExtensionUIContext setTheme", () => {
 				currentTheme = theme;
 			}),
 		};
-		const fakeThis: any = {
+		const ui = { requestRender: vi.fn() };
+		const fakeThis = {
 			session: { settingsManager },
 			settingsManager,
 			themeController: {
 				setThemeInstance: vi.fn(() => ({ success: true })),
 				setThemeName: vi.fn(() => {
-					fakeThis.ui.requestRender();
+					ui.requestRender();
 					return { success: true };
 				}),
 			},
-			ui: { requestRender: vi.fn() },
+			ui,
 		};
 
-		const uiContext = (InteractiveMode as any).prototype.createExtensionUIContext.call(fakeThis);
+		const uiContext = interactiveModeMethod<ExtensionUIContext>("createExtensionUIContext").call(fakeThis);
 		const result = uiContext.setTheme("light");
 
 		expect(result.success).toBe(true);
@@ -232,7 +231,7 @@ describe("InteractiveMode.createExtensionUIContext setTheme", () => {
 			getTheme: vi.fn(() => "dark"),
 			setTheme: vi.fn(),
 		};
-		const fakeThis: any = {
+		const fakeThis = {
 			session: { settingsManager },
 			settingsManager,
 			themeController: {
@@ -242,7 +241,7 @@ describe("InteractiveMode.createExtensionUIContext setTheme", () => {
 			ui: { requestRender: vi.fn() },
 		};
 
-		const uiContext = (InteractiveMode as any).prototype.createExtensionUIContext.call(fakeThis);
+		const uiContext = interactiveModeMethod<ExtensionUIContext>("createExtensionUIContext").call(fakeThis);
 		const result = uiContext.setTheme("__missing_theme__");
 
 		expect(result.success).toBe(false);
@@ -263,9 +262,9 @@ describe("InteractiveMode.showExtensionCustom", () => {
 		extensionUIGeneration: 0,
 		extensionOverlays: new Map(),
 		programStatus: { setBlocked: vi.fn() },
-		pushExtensionDialog: (InteractiveMode as any).prototype.pushExtensionDialog,
-		removeExtensionDialog: (InteractiveMode as any).prototype.removeExtensionDialog,
-		showTopExtensionDialog: (InteractiveMode as any).prototype.showTopExtensionDialog,
+		pushExtensionDialog: interactiveModeMethod("pushExtensionDialog"),
+		removeExtensionDialog: interactiveModeMethod("removeExtensionDialog"),
+		showTopExtensionDialog: interactiveModeMethod("showTopExtensionDialog"),
 	});
 
 	test("overlay custom UI reclaims input after non-overlay custom UI closes", async () => {
@@ -293,8 +292,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 		const showExtensionCustom = <T>(
 			factory: (tui: TUI, theme: unknown, keybindings: unknown, done: (result: T) => void) => Component,
 			options?: { overlay?: boolean },
-		): Promise<T> =>
-			(InteractiveMode as any).prototype.showExtensionCustom.call(fakeThis, factory, options) as Promise<T>;
+		): Promise<T> => interactiveModeMethod("showExtensionCustom").call(fakeThis, factory, options) as Promise<T>;
 
 		editorContainer.addChild(editor);
 		ui.addChild(editorContainer);
@@ -366,8 +364,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 		const showExtensionCustom = <T>(
 			factory: (tui: TUI, theme: unknown, keybindings: unknown, done: (result: T) => void) => Component,
 			options?: { overlay?: boolean; overlayOptions?: { nonCapturing?: boolean } },
-		): Promise<T> =>
-			(InteractiveMode as any).prototype.showExtensionCustom.call(fakeThis, factory, options) as Promise<T>;
+		): Promise<T> => interactiveModeMethod("showExtensionCustom").call(fakeThis, factory, options) as Promise<T>;
 
 		editorContainer.addChild(editor);
 		ui.addChild(editorContainer);
@@ -447,7 +444,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 			setHiddenThinkingLabel: vi.fn(),
 		};
 		const showOverlay = (component: Component, onHandle?: (handle: OverlayHandle) => void): Promise<unknown> =>
-			(InteractiveMode as any).prototype.showExtensionCustom.call(fakeThis, () => component, {
+			interactiveModeMethod("showExtensionCustom").call(fakeThis, () => component, {
 				overlay: true,
 				onHandle,
 			}) as Promise<unknown>;
@@ -465,7 +462,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 			await flushTui(ui, terminal);
 			expect(upper.focused).toBe(true);
 
-			(InteractiveMode as any).prototype.resetExtensionUI.call(fakeThis);
+			interactiveModeMethod("resetExtensionUI").call(fakeThis);
 			await flushTui(ui, terminal);
 
 			const viewport = terminal.getViewport().join("\n");
@@ -497,7 +494,7 @@ describe("InteractiveMode.createExtensionUIContext addAutocompleteProvider", () 
 			setupAutocompleteProvider: vi.fn(),
 		};
 
-		const uiContext = (InteractiveMode as any).prototype.createExtensionUIContext.call(fakeThis);
+		const uiContext = interactiveModeMethod<ExtensionUIContext>("createExtensionUIContext").call(fakeThis);
 		uiContext.addAutocompleteProvider(wrapper);
 
 		expect(fakeThis.autocompleteProviderWrappers).toEqual([wrapper]);
@@ -547,7 +544,7 @@ describe("InteractiveMode.setupAutocompleteProvider", () => {
 			autocompleteProviderWrappers: [wrap1, wrap2],
 		};
 
-		(InteractiveMode as any).prototype.setupAutocompleteProvider.call(fakeThis);
+		interactiveModeMethod("setupAutocompleteProvider").call(fakeThis);
 
 		expect(defaultEditor.setAutocompleteProvider).toHaveBeenCalledTimes(1);
 		expect(customEditor.setAutocompleteProvider).toHaveBeenCalledTimes(1);

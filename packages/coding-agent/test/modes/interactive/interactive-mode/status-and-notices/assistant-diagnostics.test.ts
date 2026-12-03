@@ -113,6 +113,23 @@ describe("InteractiveMode assistant diagnostics", () => {
 		);
 	});
 
+	test("keeps terminal escape sequences in a provider-reported reason out of the notice", () => {
+		initTheme("dark");
+		const context = {
+			chatContainer: new Container(),
+			settingsManager: { getShowCacheMissNotices: () => true },
+			sessionManager: { getBranch: () => [] },
+		};
+
+		maybeShowThinkingDropNotice.call(context, openAIMessage(["rs_1"], ["bad\u001b]52;c;ZXZpbA==\u0007reason"]));
+
+		// Red without the sanitizer: the OSC 52 clipboard write reaches the rendered notice.
+		const output = context.chatContainer.render(120).join("\n");
+		expect(output).not.toContain("]52");
+		expect(output).not.toContain("\u0007");
+		expect(stripAnsi(output)).toContain("OpenAI dropped 1 reasoning item: bad");
+	});
+
 	test("shows OpenAI reasoning removals only when new items are removed", () => {
 		initTheme("dark");
 		// OpenAI reports a removed item again on every later request that replays it.

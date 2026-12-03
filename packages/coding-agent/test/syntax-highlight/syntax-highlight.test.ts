@@ -1,12 +1,9 @@
 import { resetCapabilitiesCache, setCapabilities } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	getLanguageFromPath,
-	getMarkdownTheme,
-	highlightCode,
-	initTheme,
-	theme,
-} from "../../src/modes/interactive/theme/theme.ts";
+import { highlightCode } from "../../src/modes/interactive/theme/highlight/code-highlight.ts";
+import { getLanguageFromPath } from "../../src/modes/interactive/theme/highlight/language-from-path.ts";
+import { theme } from "../../src/modes/interactive/theme/instance/theme-instance.ts";
+import { getMarkdownTheme, initTheme } from "../../src/modes/interactive/theme/theme.ts";
 import {
 	highlight,
 	loadAllHighlightLanguages,

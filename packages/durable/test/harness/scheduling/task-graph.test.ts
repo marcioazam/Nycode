@@ -13,10 +13,15 @@ import {
 	type TaskGraph,
 	type TaskId,
 } from "@nycode/durable";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { ControlledStorage, context, flush, onValue } from "../../support/session-support.ts";
 import { aborted, completed, deferred, eventually, openTasks } from "../../support/task-support.ts";
+
+const directories: string[] = [];
+afterEach(async () => {
+	for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true });
+});
 
 type ParentState = { phase: "spawn" } | { phase: "join"; child: TaskId } | { phase: "finish" };
 
@@ -171,6 +176,7 @@ describe("task graph view", () => {
 
 	it("builds from committed tasks, shows surviving tasks as pending after reopen, and marks aborts", async () => {
 		const directory = await mkdtemp(join(tmpdir(), "nycode-durable-graph-"));
+		directories.push(directory);
 		const path = join(directory, "session.sqlite");
 		const gate = deferred();
 		const Work = defineTask<null, { phase: "work" }, null>({
@@ -240,7 +246,6 @@ describe("task graph view", () => {
 		gate.resolve();
 		await harness.waitForTask(foreground, context);
 		await harness.close(context);
-		await rm(directory, { recursive: true, force: true });
 	});
 
 	it("lists owned conversations in ID order whatever order one commit creates them in", async () => {

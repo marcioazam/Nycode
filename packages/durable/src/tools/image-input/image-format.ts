@@ -101,7 +101,8 @@ export function imageDimensions(
 		case "image/jpeg":
 			for (let offset = 2; offset + 9 <= bytes.length; ) {
 				if (bytes[offset] !== 0xff) return undefined;
-				const marker = bytes[offset + 1]!;
+				const marker = bytes[offset + 1];
+				if (marker === undefined) return undefined;
 				if (marker === 0xff) {
 					offset++;
 					continue;

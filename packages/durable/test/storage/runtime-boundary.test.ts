@@ -8,8 +8,7 @@ const sourceRoot = fileURLToPath(new URL("../../src", import.meta.url));
 async function sourceGraph(entry: string): Promise<Set<string>> {
 	const visited = new Set<string>();
 	const pending = [resolve(sourceRoot, entry)];
-	while (pending.length > 0) {
-		const path = pending.pop()!;
+	for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
 		if (visited.has(path)) continue;
 		visited.add(path);
 		const source = await readFile(path, "utf8");

@@ -11,7 +11,14 @@ export function createMarkdownTransform(
 	return (markdown, availableWidth) =>
 		applyMarkdownTransformers(
 			markdown,
-			{ messageType, isStreaming: isStreaming(), availableWidth, messageId, timestamp },
+			{
+				messageType,
+				isStreaming: isStreaming(),
+				availableWidth,
+				// MarkdownTransformContext is extension API: an absent id is no key, not `messageId: undefined`.
+				...(messageId === undefined ? {} : { messageId }),
+				...(timestamp === undefined ? {} : { timestamp }),
+			},
 			transformers,
 		);
 }
@@ -29,7 +36,8 @@ function applyMarkdownTransformers(
 				transformedMarkdown = transformed;
 			}
 		} catch {
-			// Keep the current Markdown and continue with the next transformer.
+			// A failing extension transformer must not break the transcript, which renders on every frame: keep the
+			// current Markdown and go on with the next transformer.
 		}
 	}
 	return transformedMarkdown;

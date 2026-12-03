@@ -1,8 +1,7 @@
 import type { Context } from "@nycode/chord/context";
-import type { JsonValue } from "@nycode/chord/json";
-import type { FileError, FileSystem } from "../../env/index.ts";
+import type { FileSystem } from "../../env/index.ts";
 import { StorageRequestError } from "../../errors.ts";
-import { idFromNumber, seqFromNumber } from "../../ids.ts";
+import { idFromNumber } from "../../ids.ts";
 import type {
 	CommitResult,
 	ConversationId,
@@ -10,7 +9,6 @@ import type {
 	Cursor,
 	DocumentAddress,
 	DocumentContent,
-	DocumentCreate,
 	DocumentId,
 	DocumentPoint,
 	DocumentQuery,
@@ -24,61 +22,33 @@ import type {
 	SubmissionQuery,
 	TaskId,
 	TaskQuery,
-	TaskRecord,
 } from "../../types.ts";
+import { isCurrentOnly } from "../document-rules.ts";
 import { MemoryStorage } from "../memory.ts";
-
-const FORMAT_VERSION = 1;
-const MAIN_FILE = "main.jsonl";
-const RECLAIM_SUFFIX = ".reclaim";
-/** Read-only opens retried after racing a writer's commits; each retry means another commit landed meanwhile. */
-const READ_ONLY_OPEN_ATTEMPTS = 5;
-const textDecoder = new TextDecoder("utf-8", { fatal: true });
-
-type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;
-
-type MainOperation =
-	| Extract<StorageWrite, { readonly type: "conversation" | "entry" | "submission" | "document.retire" }>
-	| { readonly type: "task"; readonly value: StoredTask }
-	| { readonly type: "task.sidecar"; readonly id: TaskId; readonly ordinal: number }
-	| { readonly type: "document.create"; readonly record: DocumentCreate; readonly ordinal: number }
-	| { readonly type: "document.change"; readonly id: DocumentId; readonly ordinal: number };
-
-type MainMarker = {
-	readonly format: typeof FORMAT_VERSION;
-	readonly type: "commit";
-	readonly seq: Seq;
-	readonly writes: readonly MainOperation[];
-};
-
-type SidecarPayload =
-	| { readonly type: "task"; readonly value: StoredTask }
-	| { readonly type: "document"; readonly id: DocumentId; readonly content: DocumentContent };
-
-type SidecarRecord = {
-	readonly format: typeof FORMAT_VERSION;
-	readonly type: "record";
-	readonly seq: Seq;
-	readonly ordinal: number;
-	readonly payload: SidecarPayload;
-};
-
-type ParsedLine<T> = {
-	readonly value: T;
-	readonly start: number;
-};
-
-type ParsedFile<T> = {
-	readonly path: string;
-	readonly lines: readonly ParsedLine<T>[];
-	/** Bytes read, a torn final line included; 0 for a missing file. */
-	readonly size: number;
-};
-
-type EncodedCommit = {
-	readonly marker: string;
-	readonly sidecars: ReadonlyMap<string, string>;
-};
+import { JsonlCorruptionError, JsonlStoragePoisonedError, JsonlStorageReadOnlyError } from "./errors.ts";
+import {
+	type EncodedCommit,
+	errorFromFile,
+	FORMAT_VERSION,
+	isReclaimFileName,
+	isSidecarFileName,
+	jsonLine,
+	MAIN_FILE,
+	type MainMarker,
+	type MainOperation,
+	type ParsedFile,
+	type ParsedLine,
+	parseMainMarker,
+	parseSidecarRecord,
+	READ_ONLY_OPEN_ATTEMPTS,
+	RECLAIM_SUFFIX,
+	type SidecarPayload,
+	type SidecarRecord,
+	type StoredTask,
+	sidecarFileName,
+	sidecarKey,
+	textDecoder,
+} from "./format.ts";
 
 export type JsonlStorageOptions = {
 	/** Flush every affected sidecar before appending the main marker. Defaults to false. */
@@ -89,173 +59,6 @@ export type JsonlStorageOptions = {
 	 * The storage holds the state committed at open and `commit()` rejects. Defaults to false.
 	 */
 	readonly readOnly?: boolean;
-};
-
-export class JsonlCorruptionError extends Error {
-	constructor(message: string, cause?: Error) {
-		super(message, cause === undefined ? undefined : { cause });
-		this.name = "JsonlCorruptionError";
-	}
-}
-
-/** `commit()` on a storage opened with `readOnly: true`. Nothing was written. */
-export class JsonlStorageReadOnlyError extends Error {
-	constructor() {
-		super("JSONL storage is open read-only");
-		this.name = "JsonlStorageReadOnlyError";
-	}
-}
-
-export class JsonlStoragePoisonedError extends Error {
-	constructor(cause: Error) {
-		super("JSONL storage is poisoned and must be reopened", { cause });
-		this.name = "JsonlStoragePoisonedError";
-	}
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	value !== null && typeof value === "object" && !Array.isArray(value);
-
-const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
-
-const sidecarFileName = (kind: "doc" | "task", id: DocumentId | TaskId): string => `${kind}-${id}.jsonl`;
-
-const isSidecarFileName = (name: string): boolean => /^(?:doc|task)-(?:0|[1-9]\d*)\.jsonl$/.test(name);
-
-const isReclaimFileName = (name: string): boolean => /^(?:doc|task)-(?:0|[1-9]\d*)\.jsonl\.reclaim$/.test(name);
-
-const isCurrentOnly = (record: DocumentCreate): boolean =>
-	record.scope.kind !== "conversation" || record.history === "latest";
-
-const sidecarKey = (file: string, seq: Seq, ordinal: number): string => JSON.stringify([file, seq, ordinal]);
-
-const jsonLine = (value: MainMarker | SidecarRecord): string => `${JSON.stringify(value)}\n`;
-
-const errorFromFile = (action: string, error: FileError): Error =>
-	new Error(`JSONL ${action} failed: ${error.message}`, { cause: error });
-
-const parseJson = (text: string, description: string): unknown => {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch (error) {
-		throw new JsonlCorruptionError(`Malformed complete ${description}`, error instanceof Error ? error : undefined);
-	}
-};
-
-const validateMainOperation = (value: unknown, description: string): MainOperation => {
-	if (!isObject(value) || typeof value.type !== "string") {
-		throw new JsonlCorruptionError(`Invalid write in ${description}`);
-	}
-	switch (value.type) {
-		case "conversation":
-		case "entry":
-		case "submission":
-			if (!isObject(value.value) || !isSafeInteger(value.value.id)) {
-				throw new JsonlCorruptionError(`Invalid ${value.type} write in ${description}`);
-			}
-			return value as MainOperation;
-		case "task":
-			if (
-				!isObject(value.value) ||
-				!isSafeInteger(value.value.id) ||
-				!isObject(value.value.state) ||
-				value.value.state.status !== "terminal"
-			) {
-				throw new JsonlCorruptionError(`Invalid terminal task write in ${description}`);
-			}
-			return value as MainOperation;
-		case "document.retire":
-			if (!isSafeInteger(value.id)) throw new JsonlCorruptionError(`Invalid document retirement in ${description}`);
-			return value as MainOperation;
-		case "task.sidecar":
-			if (!isSafeInteger(value.id) || !isSafeInteger(value.ordinal) || value.ordinal < 0) {
-				throw new JsonlCorruptionError(`Invalid task sidecar write in ${description}`);
-			}
-			return value as MainOperation;
-		case "document.create":
-			if (
-				!isObject(value.record) ||
-				!isSafeInteger(value.record.id) ||
-				!isSafeInteger(value.ordinal) ||
-				value.ordinal < 0
-			) {
-				throw new JsonlCorruptionError(`Invalid document creation in ${description}`);
-			}
-			return value as MainOperation;
-		case "document.change":
-			if (!isSafeInteger(value.id) || !isSafeInteger(value.ordinal) || value.ordinal < 0) {
-				throw new JsonlCorruptionError(`Invalid document change in ${description}`);
-			}
-			return value as MainOperation;
-		default:
-			throw new JsonlCorruptionError(`Unknown write type in ${description}`);
-	}
-};
-
-const parseMainMarker = (text: string, line: number): MainMarker => {
-	const description = `${MAIN_FILE} line ${line}`;
-	const value = parseJson(text, description);
-	if (
-		!isObject(value) ||
-		value.format !== FORMAT_VERSION ||
-		value.type !== "commit" ||
-		!isSafeInteger(value.seq) ||
-		value.seq < 1 ||
-		!Array.isArray(value.writes)
-	) {
-		throw new JsonlCorruptionError(`Invalid commit marker in ${description}`);
-	}
-	return {
-		format: FORMAT_VERSION,
-		type: "commit",
-		seq: seqFromNumber(value.seq),
-		writes: value.writes.map((write) => validateMainOperation(write, description)),
-	};
-};
-
-const validateDocumentContent = (value: unknown, description: string): DocumentContent => {
-	if (!isObject(value) || !isSafeInteger(value.version) || value.version < 1) {
-		throw new JsonlCorruptionError(`Invalid document content in ${description}`);
-	}
-	if (value.kind === "base" && isObject(value.value)) return value as DocumentContent;
-	if (value.kind === "delta" && Array.isArray(value.ops)) return value as DocumentContent;
-	throw new JsonlCorruptionError(`Invalid document content in ${description}`);
-};
-
-const parseSidecarRecord = (text: string, file: string, line: number): SidecarRecord => {
-	const description = `${file} line ${line}`;
-	const value = parseJson(text, description);
-	if (
-		!isObject(value) ||
-		value.format !== FORMAT_VERSION ||
-		value.type !== "record" ||
-		!isSafeInteger(value.seq) ||
-		value.seq < 1 ||
-		!isSafeInteger(value.ordinal) ||
-		value.ordinal < 0 ||
-		!isObject(value.payload) ||
-		typeof value.payload.type !== "string"
-	) {
-		throw new JsonlCorruptionError(`Invalid sidecar record in ${description}`);
-	}
-	if (value.payload.type === "task") {
-		if (
-			!isObject(value.payload.value) ||
-			!isSafeInteger(value.payload.value.id) ||
-			!isObject(value.payload.value.state) ||
-			value.payload.value.state.status === "terminal"
-		) {
-			throw new JsonlCorruptionError(`Invalid live task record in ${description}`);
-		}
-	} else if (value.payload.type === "document") {
-		if (!isSafeInteger(value.payload.id)) {
-			throw new JsonlCorruptionError(`Invalid document record in ${description}`);
-		}
-		validateDocumentContent(value.payload.content, description);
-	} else {
-		throw new JsonlCorruptionError(`Unknown sidecar record type in ${description}`);
-	}
-	return value as SidecarRecord;
 };
 
 /** Portable JSONL implementation of the storage contract. */
@@ -400,7 +203,7 @@ export class JsonlStorage implements Storage {
 				if (!result.ok) throw this.poison(errorFromFile(`flush of ${sidecar.file}`, result.error));
 			}
 		}
-		const markers = commits.length === 1 ? commits[0]!.marker : commits.map((commit) => commit.marker).join("");
+		const markers = commits.map((commit) => commit.marker).join("");
 		const marker = await this.fs.appendFile(this.mainPath, markers, context);
 		if (!marker.ok) throw this.poison(errorFromFile(`append to ${MAIN_FILE}`, marker.error));
 	}
@@ -531,6 +334,9 @@ export class JsonlStorage implements Storage {
 					mainWrites.push({ type: "document.change", id: write.id, ordinal });
 					break;
 				}
+				case "document.copy":
+					// `prepareCommit` resolves every copy to a creation; its public write type does not say so.
+					throw new Error(`Internal error: document copy ${write.record.id} reached the JSONL encoder unresolved`);
 			}
 		}
 

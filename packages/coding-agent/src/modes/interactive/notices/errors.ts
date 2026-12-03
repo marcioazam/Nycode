@@ -4,146 +4,146 @@ import { type Component, Spacer, Text } from "@nycode/tui";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { Theme } from "../theme/theme.ts";
 import {
-	type Anfitriao,
+	blend,
+	currentUi,
+	fgAndBold,
 	fgRgb,
-	gravarGlobal,
-	hora24,
-	largura,
-	lerGlobal,
-	lumDe,
-	MIN_INTERNO,
-	mistura,
-	parado,
-	RECUO,
-	tema,
-	tocarRecarga,
-	uiAtual,
-	vista,
+	hour24,
+	INDENT,
+	keepRedrawing,
+	luminance,
+	MIN_INNER_WIDTH,
+	type NoticeHost,
+	readGlobal,
+	reducedMotion,
+	structuralView,
+	textWidth,
+	writeGlobal,
 } from "./base.ts";
-import { blocoErro, causa, linhaAviso, linhaCanceladas, linhaInterrompido, PULSO_MS } from "./causes.ts";
+import { cancelledRetriesText, classifyCause, errorBlock, interruptedText, PULSE_MS, warningText } from "./causes.ts";
 
 type Render = (w: number) => readonly string[];
-interface Registro {
+interface BlockRecord {
 	container: { removeChild(c: Component): void };
-	nos: Component[];
-	em: number;
+	nodes: Component[];
+	at: number;
 	msg?: string;
 }
-export interface EventoRetry {
+export interface RetryEvent {
 	attempt: number;
 	maxAttempts: number;
 	errorMessage?: string;
 }
-export interface EventoRetryFim {
+export interface RetryEndEvent {
 	attempt: number;
 	finalError?: string;
 }
 
-const JANELA_MS = 2000; // retryInicio/retryFim follow the message_end that drew the error; older is another round
-let abortado: Registro | undefined;
-let ultimo: Registro | undefined;
-let retry: { erro: string | undefined; max: number; t0: number } | undefined;
+const WINDOW_MS = 2000; // retryStart/retryEnd follow the message_end that drew the error; older is another round
+let abortedBlock: BlockRecord | undefined;
+let lastBlock: BlockRecord | undefined;
+let retry: { assistantError: string | undefined; max: number; t0: number } | undefined;
 
 /** The error block of the last assistant message (read by the limit card to hide a red error it supersedes). */
-export const ultimoErro = (): string | undefined => ultimo?.msg;
+export const lastErrorText = (): string | undefined => lastBlock?.msg;
 
 /** Block with a background inside the chat margin: draws at w-2·pad and puts pad plain spaces on both sides. */
-export const naMargem =
+export const inMargin =
 	(pad: number, render: Render): Render =>
 	(w) => {
-		if (!(pad > 0) || w - 2 * pad < MIN_INTERNO) return render(w);
+		if (!(pad > 0) || w - 2 * pad < MIN_INNER_WIDTH) return render(w);
 		const m = " ".repeat(pad);
 		return render(w - 2 * pad).map((l) => m + l + m);
 	};
-/** Inner padding of chat blocks: RECUO columns on both sides; `bg` paints the indent. */
-export const comRecuo =
+/** Inner padding of chat blocks: INDENT columns on both sides; `bg` paints the indent. */
+export const withIndent =
 	(bg: ((s: string) => string) | undefined, render: Render): Render =>
 	(w) => {
-		if (w - 2 * RECUO < MIN_INTERNO) return render(w);
-		const r = bg ? bg(" ".repeat(RECUO)) : " ".repeat(RECUO);
-		return render(w - 2 * RECUO).map((l) => r + l + (bg ? r : ""));
+		if (w - 2 * INDENT < MIN_INNER_WIDTH) return render(w);
+		const r = bg ? bg(" ".repeat(INDENT)) : " ".repeat(INDENT);
+		return render(w - 2 * INDENT).map((l) => r + l + (bg ? r : ""));
 	};
-export const fundoErro =
+export const errorBackground =
 	(t: Theme): ((s: string) => string) =>
 	(s) =>
 		t.bg("toolErrorBg", s);
-const comMargem = (txt: Text, pad: number, bg: (s: string) => string): Text => {
-	txt.render = naMargem(pad, comRecuo(bg, txt.render.bind(txt)));
+const withMargin = (txt: Text, pad: number, bg: (s: string) => string): Text => {
+	txt.render = inMargin(pad, withIndent(bg, txt.render.bind(txt)));
 	return txt;
 };
 
 /** Draws the assistant error (replaces `Error: ...`) and remembers the nodes so a new attempt can hide them. */
-export function erro(container: Anfitriao["chatContainer"], t: Theme, msg: string, pad: number): void {
-	const [fg, bold] = tema(t);
-	const nos = [
+export function assistantError(container: NoticeHost["chatContainer"], t: Theme, msg: string, pad: number): void {
+	const [fg, bold] = fgAndBold(t);
+	const nodes = [
 		new Spacer(1),
-		comMargem(new Text(blocoErro(msg, fg, bold).join("\n"), pad, 1, fundoErro(t)), pad, fundoErro(t)),
+		withMargin(new Text(errorBlock(msg, fg, bold).join("\n"), pad, 1, errorBackground(t)), pad, errorBackground(t)),
 	];
-	for (const n of nos) container.addChild(n);
-	ultimo = { container, nos, em: Date.now(), msg };
+	for (const n of nodes) container.addChild(n);
+	lastBlock = { container, nodes, at: Date.now(), msg };
 }
 
 /** Esc in the middle of the answer: a discreet red strip. An extension's own message is kept. */
-export function interrompido(
-	container: Anfitriao["chatContainer"],
+export function interrupted(
+	container: NoticeHost["chatContainer"],
 	t: Theme,
 	msg: string | undefined,
 	pad: number,
 ): void {
-	const padrao =
+	const isDefault =
 		!msg || msg === "Operation aborted" || msg === "Request was aborted" || /^Aborted after \d+ retry/.test(msg);
-	const linha = padrao
-		? linhaInterrompido(
+	const line = isDefault
+		? interruptedText(
 				(c, s) => t.fg(c, s),
 				(s) => t.bold(s),
 			)
 		: t.fg("error", msg);
-	const nos = [
+	const nodes = [
 		new Spacer(1),
-		comMargem(faixaInterrompido(new Text(linha, 0, 0, fundoErro(t)), t, linha), pad, fundoErro(t)),
+		withMargin(interruptedStrip(new Text(line, 0, 0, errorBackground(t)), t, line), pad, errorBackground(t)),
 	];
-	for (const n of nos) container.addChild(n);
-	abortado = { container, nos, em: Date.now() };
+	for (const n of nodes) container.addChild(n);
+	abortedBlock = { container, nodes, at: Date.now() };
 }
 
 /** One line on the error background: `linha` on the left, `esc · hour` dim on the right; pulses red twice when fresh. */
-function faixaInterrompido(txt: Text, t: Theme, linha: string): Text {
-	const dir = `${t.fg("dim", `esc · ${hora24(Date.now())}`)} `;
-	const bg = fundoErro(t);
+function interruptedStrip(txt: Text, t: Theme, line: string): Text {
+	const rightText = `${t.fg("dim", `esc · ${hour24(Date.now())}`)} `;
+	const bg = errorBackground(t);
 	const base = txt.render.bind(txt);
-	const ini = performance.now();
-	const cor = fgRgb(t, "error");
-	const aberto = t.getFgAnsi("error");
-	const pico = cor && mistura(cor, lumDe(cor) < 0.5 ? [255, 255, 255] : [0, 0, 0], 0.45);
+	const start = performance.now();
+	const color = fgRgb(t, "error");
+	const open = t.getFgAnsi("error");
+	const peak = color && blend(color, luminance(color) < 0.5 ? [255, 255, 255] : [0, 0, 0], 0.45);
 	txt.render = (w) => {
-		const g = w - largura(linha) - largura(dir);
+		const g = w - textWidth(line) - textWidth(rightText);
 		const ls =
 			g >= 2
-				? [bg(linha + " ".repeat(g) + dir)]
-				: largura(linha) <= w
-					? [bg(linha + " ".repeat(w - largura(linha)))]
+				? [bg(line + " ".repeat(g) + rightText)]
+				: textWidth(line) <= w
+					? [bg(line + " ".repeat(w - textWidth(line)))]
 					: base(w);
-		const ms = performance.now() - ini;
-		if (!cor || !pico || parado() || ms >= PULSO_MS) return ls;
-		tocarRecarga(uiAtual(), ini + PULSO_MS);
-		const k = 0.5 - 0.5 * Math.cos((ms / (PULSO_MS / 2)) * 2 * Math.PI);
-		return ls.map((l) => l.split(aberto).join(`\x1b[38;2;${mistura(cor, pico, k).join(";")}m`));
+		const ms = performance.now() - start;
+		if (!color || !peak || reducedMotion() || ms >= PULSE_MS) return ls;
+		keepRedrawing(currentUi(), start + PULSE_MS);
+		const k = 0.5 - 0.5 * Math.cos((ms / (PULSE_MS / 2)) * 2 * Math.PI);
+		return ls.map((l) => l.split(open).join(`\x1b[38;2;${blend(color, peak, k).join(";")}m`));
 	};
 	return txt;
 }
 
 /** Esc during the attempt: the proposal shows only the two cancel lines, so this turn's `interrompido` goes away. */
-function esconderAbortado(): void {
-	const a = abortado;
-	abortado = undefined;
-	if (a && Date.now() - a.em <= JANELA_MS) for (const n of a.nos) a.container.removeChild(n);
+function hideAborted(): void {
+	const a = abortedBlock;
+	abortedBlock = undefined;
+	if (a && Date.now() - a.at <= WINDOW_MS) for (const n of a.nodes) a.container.removeChild(n);
 }
 
 /** Removes the error block that was just drawn (another attempt follows, or the final block replaces it). */
-export function esconder(): void {
-	const u = ultimo;
-	ultimo = undefined;
-	if (u && Date.now() - u.em <= JANELA_MS) for (const n of u.nos) u.container.removeChild(n);
+export function hideLastError(): void {
+	const u = lastBlock;
+	lastBlock = undefined;
+	if (u && Date.now() - u.at <= WINDOW_MS) for (const n of u.nodes) u.container.removeChild(n);
 }
 
 interface Diag {
@@ -157,52 +157,58 @@ interface Diag {
 /** Reports to the diagnostics sink (if installed); display never breaks because of it. */
 function diag(ev: Diag): void {
 	try {
-		lerGlobal<(e: Diag) => void>(Symbol.for("nycode:diag"))?.(ev);
-	} catch {}
+		readGlobal<(e: Diag) => void>(Symbol.for("nycode:diag"))?.(ev);
+	} catch {
+		// The sink is an optional external observer; display must never break because of it.
+	}
 }
 
 /** auto_retry_start: hides the red error and keeps what the end of the sequence needs. */
-export function retryInicio(ev: EventoRetry): void {
-	esconder();
-	retry = { erro: ev.errorMessage, max: ev.maxAttempts, t0: ev.attempt === 1 || !retry ? Date.now() : retry.t0 };
+export function retryStart(ev: RetryEvent): void {
+	hideLastError();
+	retry = {
+		assistantError: ev.errorMessage,
+		max: ev.maxAttempts,
+		t0: ev.attempt === 1 || !retry ? Date.now() : retry.t0,
+	};
 	diag({
 		sev: 13,
 		fonte: "modelo",
 		tipo: "retry",
-		msg: causa(ev.errorMessage).rotulo,
-		detalhe: `tentativa ${ev.attempt} de ${ev.maxAttempts}\n${ev.errorMessage}`,
+		msg: classifyCause(ev.errorMessage).label,
+		detalhe: `tentativa ${ev.attempt} de ${ev.maxAttempts}\n${ev.errorMessage ?? ""}`,
 		quieto: true,
 	});
 }
 
 /** auto_retry_end without success: cancelled by you (2 lines) or exhausted (3-line block). */
-export function retryFim(host: object, ev: EventoRetryFim, t: Theme): void {
-	esconder();
-	const h = vista<Anfitriao>(host);
-	const [fg, bold] = tema(t);
+export function retryEnd(host: object, ev: RetryEndEvent, t: Theme): void {
+	hideLastError();
+	const h = structuralView<NoticeHost>(host);
+	const [fg, bold] = fgAndBold(t);
 	const add = (fn: () => string) => h.chatContainer.addChild(new ThemedText(fn, h.outputPad, 0));
 	h.chatContainer.addChild(new Spacer(1));
 	const r = retry; // ThemedText evaluates the function on every render: do not read `retry`, zeroed below
 	if (ev.finalError === "Retry cancelled") {
-		// agent_settled does not say it was you (aborted=false): the avisos extension reads this mark.
-		gravarGlobal(Symbol.for("nycode:retry-cancelado"), Date.now());
-		esconderAbortado();
-		if (r) add(() => linhaAviso(r.erro, fg));
-		add(() => linhaCanceladas(ev.attempt, r?.max ?? ev.attempt, fg));
+		// agent_settled does not say it was you (aborted=false): the notify extension reads this mark.
+		writeGlobal(Symbol.for("nycode:retry-cancelado"), Date.now());
+		hideAborted();
+		if (r) add(() => warningText(r.assistantError, fg));
+		add(() => cancelledRetriesText(ev.attempt, r?.max ?? ev.attempt, fg));
 	} else {
 		diag({
 			sev: 17,
 			fonte: "modelo",
 			tipo: "retry-esgotado",
-			msg: causa(ev.finalError || "Unknown error").rotulo,
+			msg: classifyCause(ev.finalError || "Unknown error").label,
 			detalhe: `${ev.attempt} tentativas\n${ev.finalError ?? ""}`,
 			quieto: true,
 		});
-		const segundos = r ? Math.round((Date.now() - r.t0) / 1000) : undefined;
-		const linhas = blocoErro(ev.finalError || "Unknown error", fg, bold, { tentativas: ev.attempt, segundos }).join(
+		const seconds = r ? Math.round((Date.now() - r.t0) / 1000) : undefined;
+		const lines = errorBlock(ev.finalError || "Unknown error", fg, bold, { attempts: ev.attempt, seconds }).join(
 			"\n",
 		);
-		add(() => linhas);
+		add(() => lines);
 	}
 	retry = undefined;
 }

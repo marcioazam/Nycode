@@ -2,11 +2,6 @@
  * InteractiveMode methods, applied to InteractiveMode.prototype in interactive-mode.ts; `this` is the mode.
  */
 
-/**
- * Interactive mode for the coding agent.
- * Handles TUI rendering and user interaction, delegating business logic to AgentSession.
- */
-
 import { getCapabilities, hyperlink, Spacer, TruncatedText } from "@nycode/tui";
 import chalk from "chalk";
 import { APP_NAME } from "../../../config.ts";
@@ -20,9 +15,12 @@ import { DynamicBorder } from "../components/widgets/dynamic-border.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import { editInExternalEditor } from "../external-editor.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode-ui/helpers.ts";
-import * as avisos from "../notices/index.ts";
-import { theme } from "../theme/theme.ts";
+import { isExpandable } from "../mode-ui/chrome-components/expandable-text.ts";
+import { formatResumeCommand } from "../mode-ui/command-text/resume-command.ts";
+import { isDeadTerminalError } from "../mode-ui/crash/crash-diagnostics.ts";
+import { sanitizeDisplayLine, sanitizeDisplayLines } from "../mode-ui/display-text/sanitize-display-text.ts";
+import * as notices from "../notices/index.ts";
+import { theme } from "../theme/instance/theme-instance.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
 
 /** An assistant reply that was aborted before any text or tool call: thinking blocks do not count as an answer. */
@@ -174,15 +172,22 @@ export const lifecycleMethods = {
 			process.exit(1);
 		}
 		this.isShuttingDown = true;
+		// Best effort: each step may fail on a half-torn-down process, and the exit below must still happen.
 		try {
 			this.unregisterSignalHandlers();
-		} catch {}
+		} catch {
+			// Nothing left to unregister on a crashed process.
+		}
 		try {
 			killTrackedDetachedChildren();
-		} catch {}
+		} catch {
+			// A child that cannot be killed must not block the exit.
+		}
 		try {
 			this.ui.stop();
-		} catch {}
+		} catch {
+			// A dead terminal cannot be restored.
+		}
 		console.error(`${APP_NAME} exiting due to uncaughtException:`);
 		console.error(error);
 		const extensionHint = this.getCrashExtensionHint(error);
@@ -443,11 +448,13 @@ export const lifecycleMethods = {
 		this.ui.requestRender();
 	},
 
-	showError(this: InteractiveMode, errorMessage: string): void {
+	showError(this: InteractiveMode, rawErrorMessage: string): void {
+		// Error text comes from providers, extensions and the file system: no escape sequences reach the terminal.
+		const errorMessage = sanitizeDisplayLines(rawErrorMessage);
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(
 			new ThemedText(
-				() => theme.fg("error", avisos.semPrefixo(errorMessage) ?? `Error: ${errorMessage}`),
+				() => theme.fg("error", notices.withoutPrefix(errorMessage) ?? `Error: ${errorMessage}`),
 				this.outputPad,
 				0,
 			),
@@ -455,11 +462,12 @@ export const lifecycleMethods = {
 		this.ui.requestRender();
 	},
 
-	showWarning(this: InteractiveMode, warningMessage: string): void {
+	showWarning(this: InteractiveMode, rawWarningMessage: string): void {
+		const warningMessage = sanitizeDisplayLines(rawWarningMessage);
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(
 			new ThemedText(
-				() => theme.fg("warning", avisos.semPrefixo(warningMessage) ?? `Warning: ${warningMessage}`),
+				() => theme.fg("warning", notices.withoutPrefix(warningMessage) ?? `Warning: ${warningMessage}`),
 				1,
 				0,
 			),
@@ -469,7 +477,7 @@ export const lifecycleMethods = {
 
 	showNewVersionNotification(this: InteractiveMode, release: LatestNycodeRelease): void {
 		const updateInstruction = () =>
-			theme.fg("muted", `New version ${release.version} is available. Run `) +
+			theme.fg("muted", `New version ${sanitizeDisplayLine(release.version)} is available. Run `) +
 			theme.fg("accent", `${APP_NAME} update`);
 		const changelogUrl = RELEASES_URL;
 		const changelogLine = () => {
@@ -493,7 +501,7 @@ export const lifecycleMethods = {
 		const updateInstruction = () =>
 			theme.fg("muted", "Package updates are available. Run ") +
 			theme.fg("accent", `${APP_NAME} update --extensions`);
-		const packageLines = packages.map((pkg) => `- ${pkg}`).join("\n");
+		const packageLines = packages.map((pkg) => `- ${sanitizeDisplayLine(pkg)}`).join("\n");
 
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(new DynamicBorder((text) => theme.fg("warning", text)));

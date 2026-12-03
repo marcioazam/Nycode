@@ -9,20 +9,18 @@ import { JsonlStorage } from "../../../src/storage/jsonl/index.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
 import type { ConversationId, DocumentId, TaskId } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
+import { createRoot, pendingTask, terminalTask } from "../storage-fixtures.ts";
 import {
 	context,
-	createRoot,
 	fileExists,
 	InstrumentedEnv,
 	openStorage,
-	pendingTask,
 	readLines,
 	sessionDocument,
 	tempDirectory,
-	terminalTask,
 } from "./jsonl-test-support.ts";
 
-describe("Pico JsonlStorage publication and recovery", () => {
+describe("JsonlStorage reclamation and validation", () => {
 	for (const mode of ["before", "after"] as const) {
 		it(`defers reclamation after authorizing-main flush ${mode} failure`, async () => {
 			const directory = await tempDirectory();

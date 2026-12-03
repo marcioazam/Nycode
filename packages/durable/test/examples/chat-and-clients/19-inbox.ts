@@ -11,12 +11,9 @@ import { createRegistry, Harness, InboxDoc, MemoryStorage, type Submission } fro
 const context = BACKGROUND_CONTEXT;
 
 // The first answer waits until we let it go, so the conversation stays busy while we submit more.
-let release!: () => void;
-const held = new Promise<void>((resolve) => {
-	release = resolve;
-});
+const held = Promise.withResolvers<void>();
 const slow: FauxResponseStep = async () => {
-	await held;
+	await held.promise;
 	return fauxAssistantMessage("Answer to the first question.");
 };
 const faux = fauxProvider();
@@ -54,7 +51,7 @@ console.log(
 
 // The first answer ends the run at a final boundary: the write is placed first, then the steer and the
 // follow-up, which start the next run together.
-release();
+held.resolve();
 const status = async (name: string, submission: Submission) => {
 	const record = await submission.wait(context);
 	console.log(`${name}:`, record.status, record.status === "unanswered" ? record.reason : "");

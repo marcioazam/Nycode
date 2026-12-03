@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	detectColorFgBgTheme,
 	detectTerminalTheme,
+} from "../../../../../src/modes/interactive/theme/terminal/terminal-colors.ts";
+import {
 	getThemeByName,
 	parseAutoThemeSetting,
 	resolveThemeSetting,

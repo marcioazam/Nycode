@@ -32,16 +32,13 @@ const Visitors = defineDoc<{ muted: string[]; sent: { from: string; text: string
 });
 
 // A tool that waits until released, so messages arrive while the run works.
-let release!: () => void;
-const working = new Promise<void>((resolve) => {
-	release = resolve;
-});
+const working = Promise.withResolvers<void>();
 const build = defineTool({
 	name: "build",
 	description: "Build the project",
 	parameters: obj({}),
 	execute: async () => {
-		await working;
+		await working.promise;
 		return { output: [{ type: "text", text: "built" }] };
 	},
 });
@@ -88,7 +85,7 @@ console.log(await message("ana", "Add a test for the build.", "ana-1")); // idle
 const run = await root.submit({ type: "input", content: "Build the project." }, context);
 console.log(await message("ana", "Add a test for the build.", "ana-2")); // busy: joins the run as a steer
 console.log(await message("bob", "Delete everything.", "bob-1")); // the host's own check refuses it
-release();
+working.resolve();
 await run.wait(context);
 await root.waitForIdle(context);
 

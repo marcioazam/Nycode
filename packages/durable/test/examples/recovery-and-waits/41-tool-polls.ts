@@ -3,7 +3,6 @@
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/recovery-and-waits/41-tool-polls.ts
 
-import type { ToolResultMessage } from "@nycode/ai";
 import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -89,7 +88,8 @@ while (!settled) {
 	}
 }
 const page = await root.entries({}, 10, undefined, context);
-const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0] as ToolResultMessage;
+const result = page.items.find((entry) => ToolResultEntry.is(entry))?.model?.[0];
+if (result?.role !== "toolResult") throw new Error("no tool result was written");
 console.log("result:", result.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
 console.log("durationMs (first run to result, on the Harness clock):", result.durationMs);
 console.log("onWake calls:", wakes.length);

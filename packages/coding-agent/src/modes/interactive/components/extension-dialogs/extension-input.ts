@@ -3,7 +3,7 @@
  */
 
 import { Container, type Focusable, getKeybindings, Input, Spacer, Text, type TUI } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { CountdownTimer } from "../widgets/countdown-timer.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint } from "../widgets/keybinding-hints.ts";
@@ -35,7 +35,7 @@ export class ExtensionInputComponent extends Container implements Focusable {
 
 	constructor(
 		title: string,
-		_placeholder: string | undefined,
+		placeholder: string | undefined,
 		onSubmit: (value: string) => void,
 		onCancel: () => void,
 		opts?: ExtensionInputOptions,
@@ -66,7 +66,10 @@ export class ExtensionInputComponent extends Container implements Focusable {
 			);
 		}
 
-		this.input = new Input();
+		this.input = new Input({
+			...(placeholder === undefined ? {} : { placeholder }),
+			placeholderStyle: (text) => theme.fg("dim", text),
+		});
 		if (opts?.initialValue) this.input.setValue(opts.initialValue);
 		this.addChild(this.input);
 		this.addChild(new Spacer(1));

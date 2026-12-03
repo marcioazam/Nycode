@@ -1,13 +1,13 @@
 import type { TerminalColors, TUI } from "@nycode/tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { theme } from "../../../../src/modes/interactive/theme/instance/theme-instance.ts";
 import {
-	initTheme,
 	setTerminalColorScheme,
 	setTerminalColors,
 	type TerminalTheme,
-	theme,
-} from "../../../../src/modes/interactive/theme/theme.ts";
+} from "../../../../src/modes/interactive/theme/terminal/terminal-colors.ts";
+import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { InteractiveThemeController } from "../../../../src/modes/interactive/theme/theme-controller.ts";
 
 const DARK: TerminalColors = { foreground: { r: 248, g: 248, b: 242 }, background: { r: 40, g: 42, b: 54 } };

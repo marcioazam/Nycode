@@ -3,7 +3,7 @@
  */
 
 import { Text, type TUI } from "@nycode/tui";
-import { theme } from "../../theme/theme.ts";
+import { theme } from "../../theme/instance/theme-instance.ts";
 import { ExtensionSelectorComponent } from "../extension-dialogs/extension-selector.ts";
 import { radiusShimmer, startBrandAnimation } from "./provider-brand.ts";
 
