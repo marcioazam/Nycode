@@ -32,7 +32,7 @@ título antes do corte.
 
 | Arquivo | Linhas | Conteúdo |
 | --- | ---: | --- |
-| `remote-object-test-support.ts` | 125 | `Counter`, `Shifting`/`shifting`, `Panel`, `WIDE`, `NARROW`, `bindPanel`, `setX`, `opened`, `taken` |
+| `remote-object-test-support.ts` | 123 | `Counter`, `Shifting`/`shifting`, `Panel`, `WIDE`, `NARROW`, `bindPanel`, `setX`, `opened`, `taken` |
 | `holds.test.ts` | 400 | hold pelo link pai, membros aposentados, snapshot, falhas transitórias, GC, `self.get` |
 | `drops.test.ts` | 430 | re-holds depois de queda, get na queda, dependente ativando, GC na queda |
 | `spans.test.ts` | 73 | spans do consumidor |
@@ -41,3 +41,19 @@ título antes do corte.
 
 Prova: 73 `it(` antes e depois, mesmos nomes; linhas de código: 0 faltando, 20 a mais (os 10 títulos e 10 fechamentos
 dos `describe`s desembrulhados).
+
+### CH09 `test/host/members/adapted.test.ts` (1644 linhas) -> `adapted/`
+
+O comentário de abertura do original (o que são membros adaptados) passa a abrir o módulo de apoio.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `adapted-test-support.ts` | 91 | `NotesV1`, `NotesV2`, `Items`, `Notes`, `serveV2` |
+| `older-consumers.test.ts` | 228 | consumidor antigo: leituras, vida, mapeamento por instância e por membro |
+| `reload-topology.test.ts` | 370 | reload: topologia do provedor, quadro coerente, remoção, membros com chave |
+| `reload-versions.test.ts` | 364 | reload: chaves e fontes de versão antiga, recusa, rollback, leituras com tipo removido ou estacionado |
+| `reload-last-values.test.ts` | 484 | reload: últimos valores de uma referência em remoção, recusa, release e reinício estacionado |
+| `events.test.ts` | 141 | eventos de um consumidor antigo |
+
+Prova: 44 `it(` antes e depois, mesmos nomes; linhas de código: 0 faltando, 1 a mais (o separador `//` depois do
+comentário de abertura).
