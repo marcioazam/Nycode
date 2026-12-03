@@ -9,6 +9,7 @@
 
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { isMainInteractive } from "../_shared/ui/main-session.ts";
 import { SLEEP_LIMIT_S, waitsInForeground } from "./espera.ts";
 
 /** `run wait` limit of the main interactive session, in seconds. */
@@ -29,8 +30,7 @@ export default function bashMainGuardExtension(
 	env: Record<string, string | undefined> = process.env,
 ): void {
 	nycode.on("tool_call", (event, ctx) => {
-		const main = ctx?.hasUI === true && env.NYCODE_SUBAGENT !== "1" && !(Number(env.NYCODE_SUBAGENT_DEPTH) > 0);
-		if (!main) return undefined;
+		if (!isMainInteractive(ctx?.hasUI, env)) return undefined;
 		const guard = resolveNycodeSettings(nycode.getSettings(), env).bash.mainGuard;
 		if (!guard.enabled) return undefined;
 		if (event.toolName === "run") {
