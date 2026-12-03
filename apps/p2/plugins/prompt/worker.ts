@@ -13,7 +13,7 @@ import {
 	defineFacet,
 	defineRegistry,
 	deriveTyped,
-	expectVariant,
+	expectGranted,
 	forbidden,
 	type SessionLock as Lock,
 	local,
@@ -392,7 +392,7 @@ export default defineFacet((host) => {
 				const conversationId = conversation as ConversationId;
 				const loads = await filesResource.value.files.of(conversationId, ctx);
 				if (!(await harness().environments.locate(conversationId, ctx)).env) await loads.started();
-				const lockValue = expectVariant(lockView, "worker").lock.value;
+				const lockValue = expectGranted(lockView, "lock").lock.value;
 				const currentLock =
 					lockValue !== undefined ? lockValue : await sessionLock(harness().durable, durableContext(ctx));
 				const current = restricted(loads.current(), currentLock);
@@ -419,7 +419,7 @@ export default defineFacet((host) => {
 		// The loads where the conversation works and the session's lock, followed together.
 		const listed = self.follow(async (observer, ctx) => {
 			const loads = await files().of(conversation as ConversationId, ctx);
-			const watch = await expectVariant(lockView, "worker").lock.watch(ctx);
+			const watch = await expectGranted(lockView, "lock").lock.watch(ctx);
 			let currentPrompt = loads.current();
 			let currentLock = watch.value;
 			const snapshot = () => ({

@@ -1,7 +1,7 @@
 // Browser-only component fixture for TerminalView/TerminalSession async WASM attach races
 // (s07-p2-visual-term-attach-race): intercepts WebSocket, fetch, and Ghostty.load to pause
 // loadGhostty() while delivering ordered terminal control events and counting VtTerminal leaks.
-import type { Held } from "@p2/app/v1";
+import type { Ref } from "@p2/app/v1";
 import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Terminals } from "../../plugins/terminals/contract.ts";
@@ -148,7 +148,7 @@ const controlStub = {
 	resize: async () => {},
 	ack: async () => {},
 	restartHost: async () => {},
-} as unknown as Held<typeof Terminals>;
+} as unknown as Ref<typeof Terminals>;
 
 (window as unknown as { termRace: Harness }).termRace = harness;
 

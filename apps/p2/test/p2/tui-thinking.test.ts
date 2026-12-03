@@ -14,7 +14,6 @@ test("thinking selector outside a session offers the default model's catalog thi
 		[
 			Models,
 			(_input, _principal, self) => ({
-				variant: "owner",
 				models: self.state([
 					{
 						provider: "faux",
@@ -40,24 +39,16 @@ test("thinking selector outside a session offers the default model's catalog thi
 	const ui = await topology(t, { server, worker: [], facets: [modelsTui] });
 	// Leave the session so state.model is null (outside a session, choosing defaults).
 	ui.runtime.navigate("sessions", undefined);
-	await poll(
-		() => {
-			const state = ui.runtime.ctx.surface("service:models") as { catalog?: unknown[] } | undefined;
-			return (state?.catalog?.length ?? 0) > 0;
-		},
-		3_000,
-		"models catalog loads",
-	);
+	await poll(() => {
+		const state = ui.runtime.ctx.surface("service:models") as { catalog?: unknown[] } | undefined;
+		return (state?.catalog?.length ?? 0) > 0;
+	}, "models catalog loads");
 
 	ui.runtime.commands.run("p2.thinking.select");
-	await poll(
-		async () => {
-			const text = stripTerminalSequences(await ui.screen());
-			return text.includes("off");
-		},
-		3_000,
-		"thinking selector opens",
-	);
+	await poll(async () => {
+		const text = stripTerminalSequences(await ui.screen());
+		return text.includes("off");
+	}, "thinking selector opens");
 	const rendered = stripTerminalSequences(await ui.screen());
 	assert.match(rendered, /\blow\b/, "selector should offer default model's 'low' level");
 	assert.match(rendered, /\bmedium\b/, "selector should offer default model's 'medium' level");

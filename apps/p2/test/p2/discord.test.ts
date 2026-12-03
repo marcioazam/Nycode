@@ -971,7 +971,7 @@ describe("discord ingress (fake provider)", () => {
 	it("rejects an attachment whose body exceeds 25 MiB in the final partial chunk, and accepts exact 25 MiB", async () => {
 		const limit = 25 * 1024 * 1024;
 		const ingress = fixture.server.host.hold(DiscordIngress, { session }, BACKGROUND_CONTEXT);
-		const chat = await holdIn(fixture.browser(), Chat, { session, conversation: 1 }, "participant");
+		const chat = await holdWith(fixture.browser(), Chat, { session, conversation: 1 }, ...CHAT_PARTICIPANT);
 
 		const over = await ingress.deliver(
 			{

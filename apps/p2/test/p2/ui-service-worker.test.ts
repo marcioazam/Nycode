@@ -77,7 +77,6 @@ describe("the app without its server", { skip: !browserTests }, () => {
 						db.close();
 					}
 				})()`),
-			30_000,
 			"service worker shell and conversation cache",
 		);
 

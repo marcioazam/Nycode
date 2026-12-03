@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
-import { Chat } from "../../plugins/chat/contract.ts";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { CHAT_PARTICIPANT, Chat } from "../../plugins/chat/contract.ts";
+import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
 import { dataReport } from "../../scripts/data-report.ts";
 import { verifySessions } from "../../scripts/verify-sessions.ts";
 import { startServer } from "../../src/hosts/server.ts";
 import { Hosts } from "../../src/runtime/server.ts";
-import { clientHost, holdIn, localOwner, until } from "./helpers.ts";
+import { clientHost, holdWith, localOwner, until } from "./helpers.ts";
 
 test("verifySessions stops workers it started for previously stopped sessions", { timeout: 30_000 }, async (t) => {
 	const root = await mkdtemp(join(tmpdir(), "p2-verify-sessions-"));
@@ -27,13 +27,13 @@ test("verifySessions stops workers it started for previously stopped sessions", 
 	let secondId: string;
 	try {
 		const owner = clientHost(await localOwner(seedServer));
-		const sessions = await holdIn(owner, Sessions, {}, "owner");
+		const sessions = await holdWith(owner, Sessions, {}, ...SESSIONS_OWNER);
 		const first = await sessions.create({ cwd: workspace }, BACKGROUND_CONTEXT);
 		const second = await sessions.create({ cwd: workspace }, BACKGROUND_CONTEXT);
 		firstId = first.id;
 		secondId = second.id;
 		for (const id of [firstId, secondId]) {
-			const chat = await holdIn(owner, Chat, { session: id, conversation: 1 }, "participant");
+			const chat = await holdWith(owner, Chat, { session: id, conversation: 1 }, ...CHAT_PARTICIPANT);
 			await chat.send({ text: `hello ${id}`, requestId: `req-${id}` }, BACKGROUND_CONTEXT);
 			await until(chat.view, (view) => (view?.entries.length ?? 0) >= 2);
 			chat.release();

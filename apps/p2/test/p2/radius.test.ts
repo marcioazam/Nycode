@@ -927,7 +927,6 @@ test(
 					(message) =>
 						message.type === "connection_close" && message.connection_id === id && message.code === 1008,
 				),
-			3_000,
 			"brain sends connection_close 1008 for credit without bytes",
 		);
 		// Another healthy channel on the same host socket still works with its flow-control window intact.

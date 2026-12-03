@@ -164,11 +164,7 @@ test("starts backing up a session whose worker started before Radius signed in",
 	t.after(() => backup.release());
 	assert.equal(backup.device.value, serverId);
 	const name = `session-${session.id}`;
-	await until(
-		backup.statuses,
-		(value) => value?.[name]?.state === "synced" && (value[name]?.syncedHead ?? 0) > 0,
-		20_000,
-	);
+	await until(backup.statuses, (value) => value?.[name]?.state === "synced" && (value[name]?.syncedHead ?? 0) > 0);
 	assert.ok(radius.sync.stores.has(name), "the already-running session worker uploaded its store after sign-in");
 });
 

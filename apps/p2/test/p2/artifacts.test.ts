@@ -339,7 +339,7 @@ test("SessionCopied artifacts contributor propagates store.copy failures instead
 						const reg = self.registry(SessionCopied);
 						return {
 							run: async ({ from, to }, ctx) => {
-								const copied = await until(reg, (map) => map.has("artifacts"), 2000);
+								const copied = await until(reg, (map) => map.has("artifacts"));
 								const take = copied.get("artifacts");
 								assert.ok(take, "artifacts SessionCopied contributor is registered");
 								await take(from, to, ctx);

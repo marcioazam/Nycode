@@ -8,7 +8,7 @@ import { after, before, describe, it } from "node:test";
 import type { ConversationId, ConversationView } from "@nycode/durable";
 import type { ExecutionEnv } from "@nycode/durable/env";
 import { NodeExecutionEnv } from "@nycode/durable/env/node";
-import { BACKGROUND_CONTEXT, constant, Session } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, Session } from "@p2/app/v1";
 import { type HarnessParts, type Location, SessionLocation, type WorkerParts } from "@p2/app/v1/worker";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import { PromptResources } from "../../plugins/prompt/contract.ts";
@@ -231,7 +231,8 @@ describe("prompt worker startup load gating", () => {
 		const remoteLocation = { env: "remote-box", cwd: "/remote" };
 		const server = await testHost({
 			facets: [],
-			stubs: [[SessionLock, { lock: constant(null) }, ["worker"]]],
+			// The worker's tick grants `lock`, a state member: the stub serves it as a cell.
+			stubs: [[SessionLock, (_params, _principal, self) => ({ lock: self.state(null) }), ["worker"]]],
 		});
 		const fixture = await testHost({
 			kind: "worker",
