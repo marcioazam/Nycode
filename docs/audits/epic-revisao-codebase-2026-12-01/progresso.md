@@ -531,6 +531,7 @@ Fila de lanes (teto de 5 vivas; produto primeiro):
 - [ ] `chord` fase 2: CH08, CH10 (retomar do relatório) e CH01 a CH21.
 - [ ] `durable` fase 2: P1a a P8.
 - [ ] scripts: L13A, L13B, L13C (e o mapa da raiz de `scripts/`).
+- [ ] Unidade 16: revalidar os itens FIXED do plano de remediação (brief `unit16.md`).
 - [ ] Unidades das frentes W2 (comandos de SO), W3 (observabilidade), W4 (gaps contra Claude Code e pi vanilla).
 - [ ] Apps (`apps/p2`, `apps/p2-mac`, `apps/p3`), depois da decisão do dono; harness do repositório; lane de docs.
 
@@ -563,7 +564,9 @@ Fechamento:
 - [ ] plan-reviewer `PLAN_REVIEW: complete`; apagar `refs/epic-snapshots/*`; push e PR via `git-delivery`; code review;
   bench-pr; nunca merge.
 
-Decisões do dono pendentes: os dois diretórios do `ai` que não chegam a 7 arquivos; remover `apps/p2`, `apps/p2-mac`
+Decisões do dono pendentes: S04R2-2 (o `map()` do chord não valida valores sob chaves com terminador de linha; toda
+correção muda a impressão digital dos contratos que usam `map()`, ver `16-plano-remediacao.md`); os dois diretórios do
+`ai` que não chegam a 7 arquivos; remover `apps/p2`, `apps/p2-mac`
 e `apps/p3/old/**` ou revisá-los; renomear `apps/p3`; as teclas fixas `shift+backspace`, `shift+delete` e `shift+space`
 em `editor.ts`; U09E-010; release e CI do `env` (daemon fora do pacote, sem `cargo fmt`/`clippy` no CI); variáveis
 novas de W2 e W3; reenviar `GOAL.txt` com `/goal`.

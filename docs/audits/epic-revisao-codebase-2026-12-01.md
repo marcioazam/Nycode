@@ -39,7 +39,7 @@ Contagens: arquivos de código versionados (fonte / teste) em 2026-12-01.
 | 13 | `scripts/` (ci, harness, fork) | 106 | 27 | pendente |
 | 14 | `bench/` (sem `suites/` de dados) | ~ | 103 | pendente |
 | 15 | Harness do repo (`.nycode/`, `.claude/`, `.github/`) | — | — | pendente |
-| 16 | Médios/baixos herdados do plano de remediação | — | — | pendente |
+| 16 | Médios/baixos herdados do plano de remediação | — | — | em andamento (`16-plano-remediacao.md`: abertos classificados; revalidação dos FIXED na fila) |
 
 Status: `pendente`, `em revisão`, `relatório pronto`, `corrigido`, `verificado`.
 
