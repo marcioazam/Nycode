@@ -335,6 +335,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   as tarefas `ask` da `s4` e pode reduzir falsos negativos na próxima atualização de baseline; a base anterior segue
   comparável no gate. Verificação nos testes unitários em `bench/tests/runners/test_ask_and_record.py` e
   `bench/tests/test_runners.py`.
+
 ## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
 
 - Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
