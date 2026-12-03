@@ -75,7 +75,7 @@ export const Panel = remote("app.panel", {
 
 export const WIDE = wireNames(Panel, "wide");
 
-export const NARROW = wireNames(Panel, "narrow");
+const NARROW = wireNames(Panel, "narrow");
 
 /** Binds `hold` of `Panel` in `variant` with `values` (absent members failed with `failure`). */
 export function bindPanel(

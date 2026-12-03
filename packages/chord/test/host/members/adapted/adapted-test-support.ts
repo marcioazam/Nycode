@@ -30,13 +30,13 @@ export const NotesV2 = evolve(NotesV1, (e) =>
 		.keyed("notes", obj({ title: str(), body: str() })),
 );
 
-export const Items = defineState("items", {
+const Items = defineState("items", {
 	schema: obj({ items: arr(obj({ text: str(), tag: str() })) }),
 	version: 1,
 	initial: () => ({ items: [] }),
 });
 
-export const Notes = defineState("notes", {
+const Notes = defineState("notes", {
 	schema: obj({ title: str(), body: str() }),
 	version: 1,
 	initial: () => ({ title: "", body: "" }),

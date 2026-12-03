@@ -44,7 +44,7 @@ export const Item = local("app.item", {
 	members: { log: obj({ list: arr(str()) }) },
 });
 
-export type Declared<A, R, S> = {
+type Declared<A, R, S> = {
 	readonly self: Self;
 	readonly log: SingletonHandle<{ list: string[] }>;
 	readonly job: JobHandle<A, R, S>;

@@ -45,7 +45,7 @@ ChordObject.prototype.attempt = function (this: ChordObject) {
 	return attempt.call(this);
 };
 
-export const Modes = defineState("modes", {
+const Modes = defineState("modes", {
 	schema: obj({ modes: map(str()) }),
 	version: 1,
 	initial: () => ({ modes: {} as Record<string, string> }),
@@ -67,7 +67,7 @@ export const Share = local("test.share", { version: 1, params: { id: str() }, me
 /** A type nobody serves. */
 export const Missing = local("test.missing", { version: 1, params: {}, members: { n: int() } });
 
-export const Mode = obj({ mode: oneOf("read", "write") });
+const Mode = obj({ mode: oneOf("read", "write") });
 
 /** The admitted type: a reader or a writer variant by the admitted mode. */
 export const Doc = remote("test.doc", {
@@ -87,11 +87,11 @@ export const DocV2 = evolve(Doc, (e) => e.admission(obj({ mode: oneOf("read", "w
 /** A consumer of a document on the same host: a derive over its text. */
 export const Panel = local("test.panel", { version: 1, params: { id: str() }, members: { shout: str() } });
 
-export const Text = defineState("text", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "t" }) });
+const Text = defineState("text", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "t" }) });
 
 export const Work = defineJob("test.work", { version: 1, args: obj({}), result: int() });
 
-export const Log = defineTable("log", { version: 1, columns: { line: str() }, key: ["line"] });
+const Log = defineTable("log", { version: 1, columns: { line: str() }, key: ["line"] });
 
 /** A persisted log on the host: `append` commits one row. */
 export const Journal = local("test.journal", {
@@ -101,7 +101,7 @@ export const Journal = local("test.journal", {
 });
 
 /** What a served `Access` does besides keeping the modes. */
-export type AccessCode = {
+type AccessCode = {
 	/** A native that opens once this resolves: a reload's successor stays `loading` meanwhile. */
 	readonly opened?: Promise<void>;
 	/** Declares a type nobody serves: the attempt parks `failed { waiting }`. */
@@ -155,12 +155,12 @@ export function accessFacet(
 }
 
 /** The type of `self.state(Modes)`, for the untyped serve above. */
-export declare function stateOf(): {
+declare function stateOf(): {
 	change(fn: (draft: { modes: Record<string, string> }) => void, ctx: unknown): Promise<void>;
 };
 
 /** What a mode means to the admission. */
-export function decide(mode: string | undefined) {
+function decide(mode: string | undefined) {
 	if (mode === "throw") throw new Error("the rule threw");
 	return mode === "read" || mode === "write" ? allow({ mode }) : deny("no access");
 }
