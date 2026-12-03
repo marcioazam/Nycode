@@ -151,4 +151,57 @@ describe("accounts/alias", () => {
 		});
 		expect(() => gone.getModels()).toThrow(/not loaded/);
 	});
+
+	it("rejects env-only or empty-key apiKey.login credentials and allows explicit keys", async () => {
+		const signal = new AbortController().signal;
+		const interaction = { signal } as unknown as ProviderAuthInteraction;
+		const { provider: base } = makeBaseProvider({ id: "amazon-bedrock", name: "Bedrock" });
+
+		const envOnlyBase: Provider = {
+			...base,
+			auth: {
+				apiKey: {
+					name: "Bedrock",
+					login: async () => ({ type: "api_key", env: { AWS_PROFILE: "work" } }),
+					resolve: async () => undefined,
+				},
+			},
+		};
+		const envAlias = aliasProvider(envOnlyBase, "amazon-bedrock2", () => envOnlyBase);
+		await expect(envAlias.auth.apiKey!.login!(interaction)).rejects.toThrow(
+			"amazon-bedrock2: contas extras precisam de uma chave explícita; perfis e cadeias de credencial do ambiente não são isolados por conta",
+		);
+
+		const emptyKeyBase: Provider = {
+			...base,
+			auth: {
+				apiKey: {
+					name: "Bedrock",
+					login: async () => ({ type: "api_key", key: "" }),
+					resolve: async () => undefined,
+				},
+			},
+		};
+		const emptyAlias = aliasProvider(emptyKeyBase, "amazon-bedrock3", () => emptyKeyBase);
+		await expect(emptyAlias.auth.apiKey!.login!(interaction)).rejects.toThrow(
+			"amazon-bedrock3: contas extras precisam de uma chave explícita; perfis e cadeias de credencial do ambiente não são isolados por conta",
+		);
+
+		const explicitKeyBase: Provider = {
+			...base,
+			auth: {
+				apiKey: {
+					name: "Bedrock",
+					login: async () => ({ type: "api_key", key: "K-explicit", env: { AWS_REGION: "us-east-1" } }),
+					resolve: async () => undefined,
+				},
+			},
+		};
+		const explicitAlias = aliasProvider(explicitKeyBase, "amazon-bedrock4", () => explicitKeyBase);
+		await expect(explicitAlias.auth.apiKey!.login!(interaction)).resolves.toEqual({
+			type: "api_key",
+			key: "K-explicit",
+			env: { AWS_REGION: "us-east-1" },
+		});
+	});
 });

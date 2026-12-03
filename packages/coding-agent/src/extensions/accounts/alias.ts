@@ -146,10 +146,16 @@ export function aliasProvider(shape: Provider, aliasId: string, current: () => P
 	if (shapeKey?.login) {
 		auth.apiKey = {
 			name: `${shapeKey.name} ${suffix}`,
-			login: (interaction) => {
+			login: async (interaction) => {
 				const apiKey = baseApiKey();
 				if (!apiKey.login) throw new Error(`multi-accounts: ${baseId} no longer has API key login (${aliasId})`);
-				return apiKey.login(interaction);
+				const credential = await apiKey.login(interaction);
+				if (!hasKey(credential)) {
+					throw new Error(
+						`${aliasId}: contas extras precisam de uma chave explícita; perfis e cadeias de credencial do ambiente não são isolados por conta`,
+					);
+				}
+				return credential;
 			},
 			check: async (input) => {
 				if (!hasKey(input.credential)) return undefined;

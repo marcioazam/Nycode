@@ -48,8 +48,6 @@ export function readState(path: string, now: number): PoolState {
 	return state;
 }
 
-const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
 /** Read, change and write under `<path>.lock`, so two processes never drop each other's entries. A lock older than
  * LOCK_STALE_MS belongs to a dead writer and is taken over. */
 export function updateState(path: string, change: (state: PoolState) => void, now: number): PoolState {
@@ -68,7 +66,7 @@ export function updateState(path: string, change: (state: PoolState) => void, no
 				// Lock disappeared concurrently; retry acquiring it.
 			}
 			if (Date.now() > deadline) throw new Error(`multi-accounts: ${lock} is held by another process`);
-			pause(20);
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 		}
 	}
 	try {

@@ -97,3 +97,18 @@ e, se ela falhar por limite ou credencial antes de qualquer conteúdo, manda o m
     enable, pool off, remove, list vazio.
   - Não coberto no E2E: erro depois do conteúdo (o mock não falha no meio do stream; coberto em pool.test.ts) e
     auto-resume interativo após troca (AC8 coberto em pool.test.ts).
+- Tarefa 10, gate em cb5761e43: `./test.sh` achou `/accounts` fora do catálogo pt-BR de comandos (corrigido em
+  2ef5aa9b5); 2 falhas só com o `TMPDIR` longo do gate-runner (socket Unix > 108 bytes, truncamento de caminho)
+  passaram com `TMPDIR=/tmp`. `./test.sh` em 2ef5aa9b5: exit 0.
+- Tarefa 11, code-review (5 achados, todos corrigidos com teste vermelho antes):
+  - F1 (HIGH): falha de refresh OAuth (`OAuth refresh failed`, `invalid_grant`) agora troca de conta.
+  - F3: o pool segura qualquer `onResponse` (não só ≥400) até o commit, o fim sem troca ou a falha final;
+    contrato novo do AC8: exatamente um `onResponse` por pedido do pool, o da tentativa mantida. Efeito colateral
+    aceito: o `onResponse` de sucesso chega no primeiro conteúdo, não nos headers.
+  - F4: login de conta extra sem chave explícita (perfil AWS, ADC) é recusado; antes gravava uma conta
+    "conectada" que não resolvia.
+  - F2: id exato vence nome; nome com cara de `<base><n>` ou `<base>-pool` de qualquer base é recusado; bases só em
+    `$meta` (pool ligado, principal desativada, nome) continuam visíveis no `/accounts`.
+  - F5: chave desconhecida em `$meta` vira problema (o arquivo não é regravado, sem perda); helpers inline.
+- bench-pr: `affects` = funcional, mas a mudança não toca loop, prompts nem ferramentas do agente (extensão de
+  provider e `onResponse` no erro); cabe na dispensa do dono de 2026-11-26 para extensões de provider.

@@ -274,4 +274,114 @@ describe("accounts/commands and extension registration", () => {
 		expect(calledIds).toEqual(["anthropic", "anthropic3"]); // anthropic2 is disabled
 		expect(readState(join(dir, "multi-accounts-state.json"), Date.now()).cooldowns.anthropic).toBeDefined();
 	});
+
+	it("prefers exact id over label match in account() and refuses future account/pool ids in idLike()", async () => {
+		writeAccounts(
+			path,
+			{ anthropic: ["anthropic2"], devin: ["devin2"] },
+			{ labels: { anthropic2: "devin2" }, disabled: [], pools: [] },
+		);
+
+		const harness = createFakeExtensionApi();
+		const { provider: anthropic } = makeBaseProvider({ id: "anthropic", name: "Anthropic" });
+		const { provider: openai } = makeBaseProvider({ id: "openai", name: "OpenAI" });
+		const bedrock = makeAmbientOnlyProvider("amazon-bedrock", "Bedrock");
+		accounts(harness.api, [anthropic, openai, bedrock], path);
+
+		const notes: Array<[string, string]> = [];
+		const ctx = makeExtensionContext(
+			{
+				getProvider: (id: string) =>
+					id === "anthropic" ? anthropic : id === "openai" ? openai : harness.regs.get(id),
+				getProviderAuthStatus: authStatusFromSets(new Set()),
+			},
+			notes,
+		);
+		const command = harness.commands.get("accounts")!;
+		const run = async (args: string): Promise<[string, string]> => {
+			notes.length = 0;
+			await command.handler(args, ctx);
+			return notes[0]!;
+		};
+
+		// Exact id match wins over anthropic2's label "devin2"
+		expect(await run("disable devin2")).toEqual([
+			"info",
+			"devin2 desativada: fora do pool e dos subagentes (ainda usável como /model devin2/…).",
+		]);
+		expect(JSON.parse(readFileSync(path, "utf-8")).$meta.disabled).toEqual(["devin2"]);
+
+		// idLike refuses <knownBase><n> and <knownBase>-pool for all byId + EXTERNAL bases
+		expect((await run("rename anthropic2 openai9"))[1]).toMatch(/"openai9" parece um id de conta/);
+		expect((await run("rename anthropic2 devin9"))[1]).toMatch(/"devin9" parece um id de conta/);
+		expect((await run("rename anthropic2 amazon-bedrock2"))[1]).toMatch(/"amazon-bedrock2" parece um id de conta/);
+		expect((await run("rename anthropic2 anthropic-pool"))[1]).toMatch(/"anthropic-pool" parece um id de conta/);
+		expect((await run("rename anthropic2 openai-pool"))[1]).toMatch(/"openai-pool" parece um id de conta/);
+		expect((await run("rename anthropic2 devin-pool"))[1]).toMatch(/"devin-pool" parece um id de conta/);
+		expect((await run("add anthropic antigravity-acp-pool"))[1]).toMatch(
+			/"antigravity-acp-pool" parece um id de conta/,
+		);
+	});
+
+	it("keeps bases referenced only in $meta visible in list, addressable, and in autocomplete after removing last extra", async () => {
+		writeAccounts(
+			path,
+			{ anthropic: ["anthropic2"] },
+			{ labels: { anthropic: "principal" }, disabled: ["anthropic"], pools: ["anthropic"] },
+		);
+
+		const harness = createFakeExtensionApi();
+		const { provider: anthropic } = makeBaseProvider({ id: "anthropic", name: "Anthropic" });
+		const { provider: openai } = makeBaseProvider({ id: "openai", name: "OpenAI" });
+		const bedrock = makeAmbientOnlyProvider("amazon-bedrock", "Bedrock");
+		accounts(harness.api, [anthropic, openai, bedrock], path);
+
+		const notes: Array<[string, string]> = [];
+		const ctx = makeExtensionContext(
+			{
+				getProvider: (id: string) =>
+					id === "anthropic" ? anthropic : id === "openai" ? openai : harness.regs.get(id),
+				getProviderAuthStatus: authStatusFromSets(new Set()),
+			},
+			notes,
+		);
+		const command = harness.commands.get("accounts")!;
+		const run = async (args: string): Promise<[string, string]> => {
+			notes.length = 0;
+			await command.handler(args, ctx);
+			return notes[0]!;
+		};
+
+		// Remove the last extra account -> cfg no longer has "anthropic", but $meta retains pool, disabled, label
+		expect(await run("remove anthropic2")).toEqual(["info", "Conta anthropic2 removida."]);
+		expect(JSON.parse(readFileSync(path, "utf-8")).anthropic).toBeUndefined();
+
+		// Visible in /accounts list
+		expect((await run("list"))[1]).toBe(
+			"anthropic: anthropic [principal] (principal, sem login, desativada) · pool anthropic-pool ligado",
+		);
+
+		// Present in autocomplete
+		expect(command.getArgumentCompletions?.("enable ")?.map((i) => i.value)).toContain("enable anthropic");
+		expect(command.getArgumentCompletions?.("rename ")?.map((i) => i.value)).toContain("rename anthropic");
+		expect(command.getArgumentCompletions?.("pool off ")?.map((i) => i.value)).toContain("pool off anthropic");
+
+		// Addressable by enable and rename (both by label and by id)
+		expect(await run("enable principal")).toEqual(["info", "anthropic ativada."]);
+		expect(await run("rename principal main")).toEqual(["info", "anthropic agora se chama main."]);
+		expect(await run("rename main -")).toEqual(["info", "anthropic ficou sem nome."]);
+
+		// Pool alone still keeps anthropic visible and in pool off completions
+		expect((await run("list"))[1]).toBe("anthropic: anthropic (principal, sem login) · pool anthropic-pool ligado");
+		expect(command.getArgumentCompletions?.("pool off ")?.map((i) => i.value)).toContain("pool off anthropic");
+
+		// Invalid/non-login bases in $meta are not surfaced
+		writeAccounts(
+			path,
+			{},
+			{ labels: { openai: "work", "amazon-bedrock": "bad" }, disabled: ["some-ext"], pools: [] },
+		);
+		expect((await run("list"))[1]).toBe("openai: openai [work] (principal, sem login)");
+		expect(command.getArgumentCompletions?.("rename ")?.map((i) => i.value)).toEqual(["rename openai"]);
+	});
 });

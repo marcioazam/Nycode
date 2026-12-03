@@ -102,6 +102,20 @@ describe("accounts/config", () => {
 		expect(readAccounts(path).problems[0]).toMatch(/\$meta\.labels must be an object/);
 	});
 
+	it("reports unknown keys under $meta so edits never drop them silently", () => {
+		writeFileSync(
+			path,
+			JSON.stringify({
+				anthropic: ["anthropic2"],
+				$meta: { labels: { anthropic2: "work" }, future: true, extra: 1 },
+			}),
+		);
+		const parsed = readAccounts(path);
+		expect(parsed.accounts).toEqual({ anthropic: ["anthropic2"] });
+		expect(parsed.meta).toEqual({ labels: { anthropic2: "work" }, disabled: [], pools: [] });
+		expect(parsed.problems).toEqual(["$meta.future is unknown", "$meta.extra is unknown"]);
+	});
+
 	it("picks the lowest free account id skipping existing and taken ids", () => {
 		expect(nextAccountId("anthropic", { anthropic: ["anthropic2"] }, (id) => id === "anthropic3")).toBe("anthropic4");
 		expect(nextAccountId("anthropic", {}, () => false)).toBe("anthropic2");

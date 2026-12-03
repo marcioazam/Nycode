@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { Provider } from "@nycode/ai";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
-import { aliasProvider, canLogin } from "./alias.ts";
+import { accountNumber, aliasProvider, canLogin } from "./alias.ts";
 import {
 	ACCOUNTS_EVENT,
 	type Accounts,
@@ -116,8 +116,11 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 		return s.source === "stored" ? "conectada" : `configurada (${s.label ?? s.source})`;
 	};
 
-	/** Bases shown and addressable: the file's bases that take extra accounts (Core login providers and EXTERNAL). */
-	const basesOf = (cfg: Accounts): string[] => Object.keys(cfg).filter((base) => !refusal(base));
+	/** Bases shown and addressable: valid bases in the file or referenced by $meta (pool, disabled, label). */
+	const basesOf = (cfg: Accounts, meta: Meta): string[] =>
+		[...new Set([...Object.keys(cfg), ...meta.pools, ...meta.disabled, ...Object.keys(meta.labels)])].filter(
+			(base) => !refusal(base),
+		);
 
 	const describe = (
 		ctx: ExtensionContext,
@@ -142,7 +145,7 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 	const list = (ctx: ExtensionContext): string => {
 		const { accounts: cfg, meta } = readAccounts(path);
 		const { cooldowns } = readState(statePath, Date.now());
-		const bases = basesOf(cfg);
+		const bases = basesOf(cfg, meta);
 		if (bases.length === 0)
 			return "Nenhuma conta extra. Crie com /accounts add <provider> (ex.: /accounts add anthropic).";
 		const lines = bases.map((base) => {
@@ -160,25 +163,27 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 		return { accounts: cfg, meta };
 	};
 
-	/** The account `ref` (id or label) names, with its base; throws when it names none or several. */
+	/** The account `ref` (id or label) names, with its base; exact id wins over labels, throws when none or several. */
 	const account = (ref: string, cfg: Accounts, meta: Meta): { base: string; id: string; ids: string[] } => {
-		const bases = new Set([...basesOf(cfg), ...Object.keys(EXTERNAL)]); // an external base may load later
-		const hits = [...bases].flatMap((base) => {
-			const ids = [base, ...idsOf(base, cfg)];
-			return resolveRef(ref, ids, meta).map((id) => ({ base, id, ids }));
-		});
+		const entries = [...new Set([...basesOf(cfg, meta), ...Object.keys(EXTERNAL)])].map((base) => ({
+			base,
+			ids: [base, ...idsOf(base, cfg)],
+		}));
+		const exact = entries.find(({ ids }) => ids.includes(ref));
+		if (exact) return { base: exact.base, id: ref, ids: exact.ids };
+		const hits = entries.flatMap(({ base, ids }) => resolveRef(ref, ids, meta).map((id) => ({ base, id, ids })));
 		if (hits.length === 0) throw new Error(`${ref} não é uma conta (veja /accounts)`);
 		if (hits.length > 1)
 			throw new Error(`${ref} nomeia várias contas (${hits.map((h) => h.id).join(", ")}); use o id`);
 		return hits[0]!;
 	};
 
-	/** A label that is any account or provider id would make that id ambiguous in /accounts (never an id). */
-	const idLike = (ctx: ExtensionContext, cfg: Accounts, label: string): boolean =>
+	const knownBases = [...byId.keys(), ...Object.keys(EXTERNAL)];
+	/** A label that is any account, future account, or pool id would make that id ambiguous in /accounts. */
+	const idLike = (ctx: ExtensionContext, label: string): boolean =>
 		label === "-" ||
-		byId.has(label) ||
 		!!ctx.modelRegistry.getProvider(label) ||
-		[...basesOf(cfg), ...Object.keys(EXTERNAL)].some((b) => b === label || idsOf(b, cfg).includes(label));
+		knownBases.some((b) => b === label || label === `${b}${POOL_SUFFIX}` || accountNumber(b, label) !== undefined);
 
 	const add = (ctx: ExtensionContext, base: string, label?: string): string => {
 		const why = refusal(base);
@@ -191,7 +196,7 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 			(candidate) => byId.has(candidate) || !!ctx.modelRegistry.getProvider(candidate),
 		);
 		if (label) {
-			const problem = idLike(ctx, cfg, label)
+			const problem = idLike(ctx, label)
 				? `"${label}" parece um id de conta`
 				: labelProblem(base, id, label, [base, ...ids, id], meta);
 			if (problem) throw new Error(problem);
@@ -235,7 +240,7 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 		const { base, id, ids } = account(ref, cfg, meta);
 		if (label === "-") delete meta.labels[id];
 		else {
-			const problem = idLike(ctx, cfg, label)
+			const problem = idLike(ctx, label)
 				? `"${label}" parece um id de conta`
 				: labelProblem(base, id, label, ids, meta);
 			if (problem) throw new Error(problem);
@@ -280,10 +285,9 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 			"Contas por provider de login: list | add <provider> [nome] | remove|rename|enable|disable <conta> | pool on|off <provider>",
 		getArgumentCompletions: (prefix) => {
 			const { accounts: cfg, meta } = readAccounts(path);
+			const bases = basesOf(cfg, meta);
 			const refs = [
-				...Object.keys(cfg)
-					.filter((b) => !refusal(b))
-					.flatMap((b) => [b, ...idsOf(b, cfg)]),
+				...bases.flatMap((b) => [b, ...idsOf(b, cfg)]),
 				...Object.keys(EXTERNAL).flatMap((b) => idsOf(b, cfg)),
 			];
 			const extras = [...registered.keys(), ...Object.keys(EXTERNAL).flatMap((b) => idsOf(b, cfg))];
@@ -297,9 +301,7 @@ export function accounts(nycode: ExtensionAPI, builtins: readonly Provider[], pa
 					`rename ${id}`,
 					`${meta.disabled.includes(id) ? "enable" : "disable"} ${id}`,
 				]),
-				...Object.keys(cfg)
-					.filter((b) => !refusal(b) && !EXTERNAL[b])
-					.flatMap((b) => [`pool on ${b}`, `pool off ${b}`]),
+				...bases.filter((b) => !EXTERNAL[b]).flatMap((b) => [`pool on ${b}`, `pool off ${b}`]),
 			];
 			const items = options.filter((o) => o.startsWith(prefix)).map((value) => ({ value, label: value }));
 			return items.length > 0 ? items : null;

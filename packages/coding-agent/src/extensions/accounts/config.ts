@@ -18,7 +18,9 @@ export const accountsConfigPath = (): string => join(getAgentDir(), "multi-accou
 const strings = (value: unknown): value is string[] =>
 	Array.isArray(value) && value.every((v) => typeof v === "string");
 
-/** "$meta" validated; a malformed part is dropped and reported (the file is then never rewritten). */
+const META_KEYS = new Set(["labels", "disabled", "pools"]);
+
+/** "$meta" validated; a malformed or unknown part is dropped and reported (the file is then never rewritten). */
 function readMeta(raw: unknown, problems: string[]): Meta {
 	const meta = emptyMeta();
 	if (raw === undefined) return meta;
@@ -26,7 +28,11 @@ function readMeta(raw: unknown, problems: string[]): Meta {
 		problems.push(`${META_KEY} must be an object`);
 		return meta;
 	}
-	const { labels, disabled, pools } = raw as Record<string, unknown>;
+	const record = raw as Record<string, unknown>;
+	for (const key of Object.keys(record)) {
+		if (!META_KEYS.has(key)) problems.push(`${META_KEY}.${key} is unknown`);
+	}
+	const { labels, disabled, pools } = record;
 	if (labels !== undefined) {
 		if (typeof labels !== "object" || labels === null || Array.isArray(labels))
 			problems.push(`${META_KEY}.labels must be an object`);

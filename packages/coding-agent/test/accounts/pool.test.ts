@@ -29,7 +29,19 @@ import {
 
 const T = Date.UTC(2026, 11, 2, 12, 0, 0);
 
-type ScriptMode = "ok" | "ok-200" | "429" | "429-300" | "401" | "529" | "aborted" | "late";
+type ScriptMode =
+	| "ok"
+	| "ok-200"
+	| "200-then-429"
+	| "429"
+	| "429-300"
+	| "401"
+	| "oauth-refresh"
+	| "oauth-invalid-grant"
+	| "invalid-grant"
+	| "529"
+	| "aborted"
+	| "late";
 
 type RecordedCall = {
 	id: string;
@@ -84,6 +96,21 @@ describe("accounts/pool", () => {
 						status === 429
 							? "429 This request would exceed your account's rate limit"
 							: `No API key found for ${id}.`;
+					stream.push({ type: "error", reason: "error", error: msg({ stopReason: "error", errorMessage: text }) });
+				} else if (mode === "200-then-429") {
+					await options?.onResponse?.({ status: 200, headers: { "x-account": id } }, model);
+					stream.push({
+						type: "error",
+						reason: "error",
+						error: msg({ stopReason: "error", errorMessage: "429 rate limit before content" }),
+					});
+				} else if (mode === "oauth-refresh" || mode === "oauth-invalid-grant" || mode === "invalid-grant") {
+					const text =
+						mode === "oauth-refresh"
+							? `OAuth refresh failed for ${id}`
+							: mode === "oauth-invalid-grant"
+								? `OAuth refresh previously failed with terminal invalid_grant for ${id}`
+								: "token rejected: invalid_grant";
 					stream.push({ type: "error", reason: "error", error: msg({ stopReason: "error", errorMessage: text }) });
 				} else if (mode === "529") {
 					await options?.onResponse?.({ status: 529, headers: {} }, model);
@@ -268,7 +295,29 @@ describe("accounts/pool", () => {
 		expect(readState(poolState, clockNow).cooldowns.anthropic3).toBeUndefined();
 	});
 
-	it("defers 429 onResponse across failover, flushes only final failure, and forwards <400 immediately (AC8)", async () => {
+	it("cools down and fails over on OAuth refresh and invalid_grant errors", async () => {
+		const { pool } = createPool();
+		script.anthropic = "oauth-refresh";
+		script.anthropic2 = "oauth-invalid-grant";
+		script.anthropic3 = "ok";
+
+		const r1 = await ask(pool, "oauth-s1");
+		expect(r1.via).toEqual(["anthropic", "anthropic2", "anthropic3"]);
+		expect(r1.final.stopReason).toBe("stop");
+		expect(r1.final[POOL_ACCOUNT]).toBe("anthropic3");
+		expect(readState(poolState, clockNow).cooldowns.anthropic).toBeDefined();
+		expect(readState(poolState, clockNow).cooldowns.anthropic2).toBeDefined();
+
+		clockNow = T + 60 * 60_000;
+		script.anthropic = "ok";
+		script.anthropic3 = "invalid-grant";
+		const r2 = await ask(pool, "oauth-s1");
+		expect(r2.via).toEqual(["anthropic3", "anthropic"]);
+		expect(r2.final.stopReason).toBe("stop");
+		expect(readState(poolState, clockNow).cooldowns.anthropic3).toBeDefined();
+	});
+
+	it("holds any onResponse until commit, end, or final failure and drops failover responses (AC8)", async () => {
 		const { pool } = createPool();
 
 		// 1. Account A gets 429 and fails over to B (no onResponse on B): session onResponse NEVER sees 429
@@ -295,7 +344,7 @@ describe("accounts/pool", () => {
 		expect(r.via).toEqual(["anthropic", "anthropic2"]);
 		expect(r.responses).toEqual([{ status: 429, headers: { "retry-after": "300" } }]);
 
-		// 4. Status <400 forwards immediately before stream finishes
+		// 4. Status <400 is held until commit (first content event), forwarded once before consumer sees content
 		clockNow = T + 900_000;
 		members = ["anthropic"];
 		const timeline: string[] = [];
@@ -316,13 +365,13 @@ describe("accounts/pool", () => {
 			stream: () => createAssistantMessageEventStream(),
 		};
 		const { abase } = createPool();
-		const immediatePool = poolProvider(abase, () => abase, {
+		const deferredPool = poolProvider(abase, () => abase, {
 			members: () => ["anthropic"],
 			registry: () => manualRegistry,
 			statePath: poolState,
 			now: () => clockNow,
 		});
-		const stream = immediatePool.streamSimple(makeModel("anthropic-pool", "m1"), makeTranscriptContext(), {
+		const stream = deferredPool.streamSimple(makeModel("anthropic-pool", "m1"), makeTranscriptContext(), {
 			sessionId: "ac8-4",
 			onResponse: (resp) => {
 				timeline.push(`onResponse:${resp.status}`);
@@ -331,7 +380,7 @@ describe("accounts/pool", () => {
 		for await (const e of stream) {
 			if (e.type === "text_delta") timeline.push("text_delta");
 		}
-		expect(timeline).toEqual(["onResponse:200", "after-onResponse", "text_delta"]);
+		expect(timeline).toEqual(["after-onResponse", "onResponse:200", "text_delta"]);
 
 		// 5. Non-switch error (529) flushes pending error response without failing over
 		clockNow = T + 1_200_000;
@@ -341,6 +390,17 @@ describe("accounts/pool", () => {
 		r = await ask(pool, "ac8-5");
 		expect(r.via).toEqual(["anthropic"]);
 		expect(r.responses).toEqual([{ status: 529, headers: {} }]);
+	});
+
+	it("drops attempt 1's 200 onResponse on pre-content 429 failover so session sees only attempt 2's response", async () => {
+		const { pool } = createPool();
+		members = ["anthropic", "anthropic2"];
+		script.anthropic = "200-then-429";
+		script.anthropic2 = "ok-200";
+
+		const r = await ask(pool, "ac8-200-failover");
+		expect(r.via).toEqual(["anthropic", "anthropic2"]);
+		expect(r.responses).toEqual([{ status: 200, headers: { "x-account": "anthropic2" } }]);
 	});
 
 	it("never uses env-only keys, excludes disabled accounts, and throws synchronously when none eligible (AC6)", async () => {

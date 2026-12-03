@@ -1,5 +1,5 @@
 // Opt-in `<base>-pool` provider: routes each request to one eligible account, pins it per session, cools down and
-// fails over on pre-content rate-limit/quota/auth errors, and defers error onResponse until the final attempt.
+// fails over on pre-content rate-limit/quota/auth errors, and holds onResponse until commit or final failure.
 // Spec: docs/specs/0012-accounts.md
 import {
 	type Api,
@@ -43,17 +43,15 @@ export type PoolDeps = {
 
 type StartEvent = Extract<AssistantMessageEvent, { type: "start" }>;
 type ErrorEvent = Extract<AssistantMessageEvent, { type: "error" }>;
-type PendingErrorResponse = { response: ProviderResponse; model: Model<Api> };
+type PendingResponse = { response: ProviderResponse; model: Model<Api> };
 
 /** Errors another account may not have: rate limit, quota, missing or rejected credential. Overload (529) and context
  * overflow are the same on every account, so they are not here. */
 const SWITCH =
-	/\b(?:429|401|403)\b|rate.?limit|exceed your account|usage limit|hit your (?:usage )?limit|quota|Server requested \d+s retry delay|unauthori[sz]ed|invalid (?:x-api-key|api key|bearer)|authentication|No API key found|not configured/i;
+	/\b(?:429|401|403)\b|rate.?limit|exceed your account|usage limit|hit your (?:usage )?limit|quota|Server requested \d+s retry delay|unauthori[sz]ed|invalid (?:x-api-key|api key|bearer)|authentication|No API key found|not configured|OAuth refresh|invalid_grant/i;
 
 const LOGIN_SOURCES = new Set<AuthStatus["source"]>(["stored", "runtime"]);
 const errorText = (error: AssistantMessage): string => error.errorMessage ?? "";
-const clock = (ms: number) =>
-	new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 export function poolProvider(shape: Provider, current: () => Provider, deps: PoolDeps): Provider {
 	const baseId = shape.id;
@@ -91,7 +89,7 @@ export function poolProvider(shape: Provider, current: () => Provider, deps: Poo
 		const soonest = [...ready].sort((a, b) => state.cooldowns[a]! - state.cooldowns[b]!)[0]!;
 		return {
 			order: [soonest],
-			reason: `todas as contas em cooldown (a próxima libera às ${clock(state.cooldowns[soonest]!)})`,
+			reason: `todas as contas em cooldown (a próxima libera às ${new Date(state.cooldowns[soonest]!).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })})`,
 		};
 	};
 
@@ -120,24 +118,25 @@ export function poolProvider(shape: Provider, current: () => Provider, deps: Poo
 
 		const attempt = (id: string) => {
 			let limitHeaders: Record<string, string> | undefined;
-			let pendingError: PendingErrorResponse | undefined;
+			let pending: PendingResponse | undefined;
+			let released = false;
 			const onResponse = async (response: ProviderResponse, m: Model<Api>): Promise<void> => {
-				if (response.status >= 400) {
-					limitHeaders = response.headers;
-					pendingError = { response, model: m };
+				if (response.status >= 400) limitHeaders = response.headers;
+				if (released) {
+					await options?.onResponse?.(response, m);
 					return;
 				}
-				pendingError = undefined;
-				await options?.onResponse?.(response, m);
+				pending = { response, model: m };
 			};
-			const flushError = async (): Promise<void> => {
-				if (!pendingError) return;
-				const { response, model: m } = pendingError;
-				pendingError = undefined;
+			const flushResponse = async (): Promise<void> => {
+				released = true;
+				if (!pending) return;
+				const { response, model: m } = pending;
+				pending = undefined;
 				await options?.onResponse?.(response, m);
 			};
 			const inner = dispatch(registry, { ...model, provider: id }, memberContext(context, id), onResponse);
-			return { id, inner, headers: () => limitHeaders, flushError };
+			return { id, inner, headers: () => limitHeaders, flushResponse };
 		};
 
 		const tag = (id: string, message: AssistantMessage): void => {
@@ -184,7 +183,7 @@ export function poolProvider(shape: Provider, current: () => Provider, deps: Poo
 					}
 					if (!committed) {
 						committed = true;
-						await live.flushError();
+						await live.flushResponse();
 						for (const e of held) {
 							tag(id, e.partial);
 							out.push(e);
@@ -195,7 +194,7 @@ export function poolProvider(shape: Provider, current: () => Provider, deps: Poo
 				}
 				const now = deps.now();
 				if (!failed) {
-					await live.flushError();
+					await live.flushResponse();
 					const result = await inner.result();
 					tag(id, result);
 					if (result.stopReason !== "error" && result.stopReason !== "aborted") {
@@ -226,7 +225,7 @@ export function poolProvider(shape: Provider, current: () => Provider, deps: Poo
 					reason ??
 					(order.length > 1 ? "todas as contas do pool falharam" : "nenhuma outra conta do pool está livre");
 				failed.error.errorMessage = `multi-accounts: ${poolId}: ${why}. ${errorText(failed.error)}`;
-				await live.flushError();
+				await live.flushResponse();
 				for (const e of held) {
 					tag(id, e.partial);
 					out.push(e);
