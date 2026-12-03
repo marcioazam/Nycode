@@ -92,6 +92,7 @@
 - SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
 - Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
 - The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
+- Built-in `accounts` extension and `/accounts` command (`list`, `add`, `remove`, `rename`, `enable`, `disable`, `pool on|off <provider> --aceito-tos`): extra `<provider><n>` accounts for Core login providers in `<agentDir>/multi-accounts.json` (v1 keys plus optional `$meta`) with isolated `auth.json` credentials, opt-in `<provider>-pool` providers with session pinning, pre-content failover on 429/401/403/quota/credential errors and header-based cooldowns (`multi-accounts-state.json`), and `readAccounts`/`accountsConfigPath` exports
 
 ### Changed
 

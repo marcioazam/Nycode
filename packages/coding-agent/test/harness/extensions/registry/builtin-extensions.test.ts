@@ -11,6 +11,7 @@ describe("embedded extension registry (K5)", () => {
 	it("lists the embedded nycode extensions", () => {
 		for (const name of [
 			"claude-rules",
+			"accounts",
 			"auto-resume",
 			"bash-main-guard",
 			"bypass-permissions",
