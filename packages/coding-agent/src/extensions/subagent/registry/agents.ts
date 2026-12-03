@@ -322,6 +322,7 @@ function parseAgentFile(
 				: undefined,
 		background: frontmatter.background === true ? true : undefined,
 		omitClaudeMd: frontmatter.omitClaudeMd === true ? true : undefined,
+		override: frontmatter.override === true ? true : undefined,
 		systemPrompt: body,
 		source,
 		filePath,
@@ -467,6 +468,8 @@ export interface AgentConfig {
 	background?: boolean;
 	/** Skip loading project/user CLAUDE.md/AGENTS.md context files in this subagent. */
 	omitClaudeMd?: boolean;
+	/** `override: true`: this file intentionally replaces a built-in agent of the same name (no warning). */
+	override?: true;
 	systemPrompt: string;
 	source: AgentSource;
 	filePath: string;
@@ -598,7 +601,19 @@ function buildAgentMap(
 ): Map<string, AgentConfig> {
 	const agentMap = new Map<string, AgentConfig>();
 	const register = (agents: AgentConfig[]): void => {
-		for (const agent of agents) agentMap.set(agent.name, agent);
+		for (const agent of agents) {
+			const replaced = agentMap.get(agent.name);
+			if (
+				replaced?.source === "builtin" &&
+				(agent.source === "user" || agent.source === "project") &&
+				!agent.override
+			) {
+				warnOnce(
+					`nycode-subagent: ${agent.filePath} replaces the built-in agent "${agent.name}" (${replaced.filePath}); add "override: true" to its frontmatter to confirm`,
+				);
+			}
+			agentMap.set(agent.name, agent);
+		}
 	};
 	// user agents first so project agents win on name conflicts
 	if (scope !== "project") register(userAgents);

@@ -168,7 +168,7 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
   `b243e11db`, branch A3)
 - [x] 15. K09: fixtures de protocolo e guarda de prefixo (`e0b61aec4`, `f9d2d64d1`, branch A3; 39 quebras
   intencionais marcadas com `allowPrefixBreak`, nenhuma quebra real achada)
-- [x] 16. K08: RPC com promptId, wait e golden (`baa36b18a`, branch A3, ADR-0020)
+- [x] 16. K08: RPC com promptId, wait e golden (`baa36b18a`, branch A3, ADR-0030)
 - [x] 17. Gate, revisão e PR A3: [#505](https://github.com/marcioazam/Nycode/pull/505) (`6957d90f2`), aberta sem merge
 - [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19 e 23 item 1; 24 adiado)
 - [x] 19. PR própria para cada B aprovado: [#501](https://github.com/marcioazam/Nycode/pull/501) (achado 19,

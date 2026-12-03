@@ -9,6 +9,7 @@ import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import { runReadonlyAudit } from "../../core/goal/auditor.ts";
 import { goalPrecheck } from "../../core/goal/checks.ts";
+import { GOAL_MESSAGE } from "../../core/goal/result.ts";
 import { isVerifyTrusted, trustVerifyCommand } from "../../core/goal/verify.ts";
 import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
@@ -79,8 +80,6 @@ import {
 import { judgeInSession, sessionJudgeEnabled } from "./session-prefix.ts";
 import { NO_STREAK, nextReasonStreak, REPEAT_STALL_CAP } from "./stall.ts";
 
-/** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
-const GOAL_MESSAGE = "goal";
 /** Custom session entry recording each evaluated /goal iteration as an audit trail. */
 export const GOAL_ITERATION_ENTRY = "goal-iteration";
 /** One retry with this cap when a reply was cut off before its verdict. Only a model without a declared
@@ -236,7 +235,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		return ended.condition;
 	}
 
-	function finish(ctx: ExtensionContext, state: "achieved" | "failed", reason: string): void {
+	function finish(
+		ctx: ExtensionContext,
+		state: "achieved" | "failed",
+		reason: string,
+		cause?: "impossible" | "budget",
+	): void {
 		const summary = currentSummary(ctx);
 		if (!summary) return;
 		if (state === "achieved") achieved = summary;
@@ -248,7 +252,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		const judge = summary.evaluator ? `Evaluator (${summary.evaluator})` : "Evaluator";
 		send(
 			reason ? `${head}\n${judge}: ${reason}` : head,
-			{ kind: state, condition: summary.condition, reason, summary },
+			{ kind: state, condition: summary.condition, reason, summary, ...(cause ? { cause } : {}) },
 			{ triggerTurn: false },
 		);
 	}
@@ -465,11 +469,11 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			tokens: summary?.tokens ?? 0,
 		});
 		if (verdict.ok) finish(ctx, "achieved", verdict.reason);
-		else if (verdict.impossible) finish(ctx, "failed", verdict.reason);
+		else if (verdict.impossible) finish(ctx, "failed", verdict.reason, "impossible");
 		else {
 			const spent = sessionTokens(ctx) - active.tokensAtStart + active.evaluatorTokens;
 			const status = budgetStatus(active.budget, spent, Date.now() - active.setAt, active.budgetWarned === true);
-			if (status.kind === "exhausted") finish(ctx, "failed", status.reason);
+			if (status.kind === "exhausted") finish(ctx, "failed", status.reason, "budget");
 			else if (status.kind === "warn") {
 				active.budgetWarned = true;
 				continueGoal(ctx, active, `${verdict.reason}\n\n${status.note}`);

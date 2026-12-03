@@ -144,6 +144,7 @@ describe("system prompt updates", () => {
 			});
 		};
 		const harness = await createHarness({ extensionFactories: [extension] });
+		harness.allowPrefixBreak("a forced system prompt replaces the leading prompt for one run on purpose", 2);
 		try {
 			const requests: TranscriptContext[] = [];
 			harness.setResponses(

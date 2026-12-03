@@ -97,6 +97,7 @@ describe("tier-1 fold in a session", () => {
 		const sessionManager = SessionManager.create(dir, dir);
 		const harness = await createHarness({ sessionManager });
 		harnesses.push(harness);
+		harness.allowPrefixBreak("the tier-1 fold replaces old turns with one block");
 		const model = harness.getModel();
 		// Threshold 60k tokens (window minus reserve), and about 45k tokens (180k chars) of history: past 60% of it.
 		harness.settingsManager.applyOverrides({ compaction: { reserveTokens: model.contextWindow - 60_000 } });

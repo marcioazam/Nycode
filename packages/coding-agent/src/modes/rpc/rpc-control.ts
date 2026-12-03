@@ -221,6 +221,11 @@ export class RpcControlPlane {
 		});
 	}
 
+	/** Whether a control request (permission prompt or hook callback) still waits for the host. */
+	get hasPendingRequests(): boolean {
+		return this.pending.size > 0;
+	}
+
 	handleControlResponse(response: RpcControlResponse): boolean {
 		const entry = this.pending.get(response.request_id);
 		if (!entry) return false;
