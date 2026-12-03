@@ -533,7 +533,7 @@ Do orquestrador, entre ondas:
 
 Fechamento:
 
-- [ ] Estrutura 0 (220 antes das divisões de teste de chord e durable); `structure-upstream.txt` já apagado (ADR-0021).
+- [ ] Estrutura 0 (hoje 153; 220 antes das divisões de teste); `structure-upstream.txt` já apagado (ADR-0021).
 - [ ] knip 0 ou exports públicos documentados (hoje 103 arquivos, 830 exports, 334 tipos); dependency-cruiser 0 ciclos
   (hoje 32).
 - [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
@@ -541,6 +541,9 @@ Fechamento:
 - [ ] `any` 1412, `@ts-*` 161, TODO 31 a zerar ou justificar; ligar `noExplicitAny` e `useNodejsImportProtocol`.
 - [ ] Gate final: `npm ci --ignore-scripts`, `npm run check`, `./test.sh`, `apps/p2` check e testes, `apps/p3` testes,
   `scripts/ci/run-static.sh`; Stryker 10.1.1 nos módulos críticos; `doces-ou-travessuras` no diff.
+- [ ] Vermelho e verde de cada correção feita sob a regra "só código" (teste escrito antes, nada rodado): bench
+  U14B-001 a 012 e U14A-004 a 006, `structure_changed` (ADR-0021), durable U08-ORQ-001 (`test/truncate.test.ts`), e as
+  dos handbacks seguintes; o `vitest.store.config.ts` do durable com os globs novos (25 padrões) roda também.
 - [ ] ADR do épico (mapa de nomes, custo de sincronizar com o upstream, regra de lugar dos testes, regra `node:`).
 - [ ] plan-reviewer `PLAN_REVIEW: complete`; apagar `refs/epic-snapshots/*`; push e PR via `git-delivery`; code review;
   bench-pr; nunca merge.
