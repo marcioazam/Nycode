@@ -60,7 +60,8 @@ const BUDGETS = {
 	"packages/mcp": {
 		// The config schema's builders load only through ./config-schema: the root imports its types, never its values.
 		// The root's 18 files: the client, its transports and protocol, the config validator, and the tool helpers.
-		".": { maxFiles: 18, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
+		// nycode: plus the fork's transports/redirect.ts (same-origin redirects) and server-stdio.ts, 20 in all.
+		".": { maxFiles: 20, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
 	},
 	"packages/codemode": {
 		// Node and Bun users never load the Cloudflare entry, which imports the `cloudflare:workers` built-in.
