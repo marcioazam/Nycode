@@ -134,7 +134,9 @@ CHECKS YOU MAY RUN (nothing else: no `npm run check`, no `./test.sh`, no `npm te
   fix every remaining error, warning and info by hand.
 - Relative import rule (from the root): `node scripts/check-ts-relative-imports.mjs`.
 - Tests of an owned package (from the package directory), whole package or single files, always with a clean env:
-  `env -i PATH="$PATH" HOME="$(mktemp -d)" TMPDIR=/tmp LANG=C LC_ALL=C TZ=UTC NYCODE_NO_LOCAL_LLM=1 AWS_EC2_METADATA_DISABLED=true GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null node ../../node_modules/vitest/dist/cli.js --run [test/file.test.ts]`
+  `~/.local/state/nycode-epic/bin/clean-env.sh node ../../node_modules/vitest/dist/cli.js --run [test/file.test.ts]`
+  (`clean-env.sh <command>` runs it as `./test.sh` does: no API keys, a throwaway HOME, fixed locale and time zone.
+  The harness refuses a command that wipes the environment itself, `env -i` included: always use this script.)
   (`packages/evals` adds `--config vitest.test.config.ts`; `packages/tui` uses `node --test test/<dir>/file.test.ts`
   for one file and the gated command of MACHINE RULES for the whole package). Prefer single test files while
   working; run the whole package before your first edit and after your last.

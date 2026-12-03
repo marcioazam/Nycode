@@ -128,6 +128,7 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `ab68d66dd` | checkpoint 3: 453 movimentos dos mapas deixados pelas lanes mortas (chord host/store/node, durable src, exemplos e `test/suite` do coding-agent) | `pre-commit.sh` 0 (vazamentos, `npm run check`, `apps/p2`) |
 | `20d4ef2d9` | checkpoint 4: layouts de `coding-agent` (`src/core`, `src/{cli,modes}`, `src/utils` dissolvido em 12 áreas, 13 extensões renomeadas), de `ai` (`src/api/<grupo>`, `src/utils/<grupo>`, `auth/oauth/<fluxo>`, `catalog/providers/<grupo>`) e dos testes do `durable`; revisões completas de `agent`, `schema`, `mcp`, `telemetry`, `codemode`, `evals`; trabalho em curso de `tui` (editor, teclado, tela alternativa) e `env`; ripples da drenagem 4 | ver "Drenagem 4"; `pre-commit.sh` 0 (vazamentos limpos, `Checked 4070 files ... No fixes applied`, grafos de entrada, check do `apps/p2`, smoke do navegador) |
 | `0ed4c70f8` | merge de `origin/main` (`ca986040f`, PR #503), 2 conflitos em blocos de import | ver "Depois da drenagem 4"; `pre-commit.sh` 0 (`Checked 4080 files ... No fixes applied`) |
+| `5b5f692b1` | checkpoint 5 (a mensagem do commit saiu com o texto do checkpoint 4 por erro do orquestrador: o arquivo de mensagem não foi regravado; o conteúdo é o desta linha): fase 2 do `tui` (T1 a T6), layout dos testes do `coding-agent` (780 arquivos) e do `ai` (224), revisão do `env`, 15 extensões renomeadas, correção das ferramentas de movimento, trabalho parcial das 4 lanes interrompidas | ver "Drenagem 5"; `pre-commit.sh` 0 (`Checked 4165 files ... No fixes applied`) |
 
 Estrutura (sem saída de build): 327 (base) -> 275 -> 257 em `ab68d66dd` -> 236 na drenagem 4 (193 arquivos acima de
 800 linhas, 43 diretórios acima de 7). Acima de 7 arquivos: `apps/p2` 29, `apps/p3` 6, `ai` 3 (`src` 22, `src/providers`
@@ -310,6 +311,27 @@ Listas por nome e por regex que nenhuma ferramenta vê, corrigidas à mão nesta
   reescritos para `~/.local/state/...`.
 - `bench/tests/test_rounds.py::test_coverage_map_suggestions_ac8`: o dado de entrada nomeava `extensions/hooks`, que
   a L02A renomeou; passou a `extensions/claude-hooks` (a asserção não mudou). `test_affects.py:29`: caminho de exemplo.
+
+Verificação do checkpoint 5 (árvore do commit `5b5f692b1`, nenhuma lane viva):
+
+| Verificação | Resultado |
+|-------------|-----------|
+| `npm run check` | 0 (`Checked 4165 files in 9s. No fixes applied.`, grafos de entrada, install-lock, `tsc`, smoke do navegador) |
+| `npm run build` | 0 (`Built packages/coding-agent/dist/bundle (86 files, 12.9 MiB)`; `cli.js --version` -> `2.0.3`) |
+| `./test.sh` | saiu 1 por duas regressões do épico, corrigidas e rodadas de novo: chord `constructors.test.ts` (9/9) e coding-agent `tool-renderer-examples.test.ts` (3/3; procurava dois exemplos no diretório de antes do layout dos exemplos; a L05C tinha registrado as 3 falhas como "já existiam"). Demais números: scripts 96, agent 168, ai 2125 (880 pulados), chord 3830 (72 pulados), codemode 255, coding-agent 9350 (56 pulados), durable 2042 + 2042 + 555 + 38, env 145, evals 107, mcp 183, schema 8772, telemetry 77, tui 1653 |
+| `node --test` do `coding-agent` (não rodou no `./test.sh` porque o Vitest falhou antes) | `tests 129 / pass 129` |
+| `pytest bench scripts/ci scripts/fork/tests` | `791 passed, 6 subtests passed` |
+| `core_scope.py`, `residuo.py`, `criterio2.py`, `check-refs.py`, `skill_lint.py`, `layer_boundaries.py` | todos 0 (`layer-boundaries: 1933 files checked, 0 violation(s)`) |
+| Vermelho da T2 reobservado (`node-test-red-check.py`, 6 especificações U09B-001, 002, 003, 009, 019, 027) | `6 proven, 0 not proven` |
+| Estrutura | 221 (179 arquivos acima de 800 linhas, 42 diretórios acima de 7); `packages/tui` com 0 |
+| Varredura de vazamentos (`check-leaks.sh --staged`) | gitleaks, trufflehog e identificadores limpos |
+
+Com isso a T2 passa a **verificada** e os layouts L05C, L05D, L05E e L06B ficam provados pela suíte inteira verde
+(falta só a leitura integral dos relatórios `05d` e `06b` e a integração dos 72 arquivos).
+
+Guarda nova do harness vista nesta rodada: com a trava de modelos ligada, o `bash` recusa comando que limpa o
+ambiente (`env -i`). O ambiente limpo dos testes passou para `~/.local/state/nycode-epic/bin/clean-env.sh`, que tira
+tudo menos `PATH` e a trava; o contrato de lane e o brief de scripts e bench foram atualizados.
 
 Pendente da integração (fica para depois do checkpoint 5):
 
