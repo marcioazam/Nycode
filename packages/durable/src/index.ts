@@ -82,7 +82,7 @@ export {
 	type GenerationResult,
 	GenerationTask,
 } from "./harness/model-requests/generation.ts";
-export type { BlockedReason } from "./harness/scheduling/scheduler.ts";
+export type { BlockedReason } from "./harness/scheduling/model/types.ts";
 export type { TaskGraph, TaskGraphNode, TaskGraphState, TaskGraphWatch } from "./harness/scheduling/task-graph.ts";
 export { DURABLE_TELEMETRY_SCHEMA } from "./harness/telemetry.ts";
 export {

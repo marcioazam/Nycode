@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
+import type { Api } from "@nycode/ai";
 import { type AssistantMessage, createAssistantMessageEventStream, getModel, type Model } from "@nycode/ai/compat";
 import { vi } from "vitest";
 import { AgentSession } from "../../../src/core/agent-session/agent-session.ts";
@@ -57,7 +58,7 @@ export function sleep(ms: number): Promise<void> {
 export async function createRuntimeHost(options: {
 	withAuth: boolean;
 	responseDelayMs: number;
-	model?: Model<any>;
+	model?: Model<Api>;
 	extensionsResult?: LoadExtensionsResult;
 }): Promise<{
 	runtimeHost: AgentSessionRuntime;

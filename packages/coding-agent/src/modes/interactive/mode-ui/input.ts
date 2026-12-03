@@ -29,7 +29,7 @@ import type { ResourceDiagnostic } from "../../../core/resources/resource-loader
 import { BUILTIN_SLASH_COMMANDS } from "../../../core/resources/slash-commands.ts";
 import type { SourceInfo } from "../../../core/resources/source-info.ts";
 import type { FullscreenExitOutput, TuiMode } from "../../../core/settings/settings-manager.ts";
-import { parseGitUrl } from "../../../git/git.ts";
+import { parseGitUrl } from "../../../git/git-url.ts";
 import { DynamicBorder } from "../components/widgets/dynamic-border.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";

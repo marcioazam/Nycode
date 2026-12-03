@@ -49,7 +49,7 @@ import {
 	type ToolSlot,
 } from "../documents/live.ts";
 import { ensureProviderSessionId } from "../documents/provider.ts";
-import { endedByCrashes } from "../scheduling/scheduler.ts";
+import { endedByCrashes } from "../scheduling/model/task-records.ts";
 import { appendToolResult, harnessError, ToolTask, type ToolTaskResult } from "../tool-calls/tool.ts";
 import type {
 	AfterFailedRun,

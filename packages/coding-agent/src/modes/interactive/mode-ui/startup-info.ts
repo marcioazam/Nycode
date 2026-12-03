@@ -17,7 +17,7 @@ import { DefaultPackageManager } from "../../../core/resources/package-manager.t
 import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
 import { getSourcePackageKey, type SourceInfo } from "../../../core/resources/source-info.ts";
 import { getCwdRelativePath, shortenHomePath } from "../../../fs/paths.ts";
-import { parseGitUrl } from "../../../git/git.ts";
+import { parseGitUrl } from "../../../git/git-url.ts";
 import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
 import {
 	getChangelogPath,

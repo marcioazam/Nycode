@@ -25,8 +25,7 @@ describe("RPC JSONL framing", () => {
 
 		await done;
 
-		expect(lines).toHaveLength(1);
-		expect(JSON.parse(lines[0])).toEqual({ text: "a\u2028b\u2029c" });
+		expect(lines.map((line) => JSON.parse(line))).toEqual([{ text: "a\u2028b\u2029c" }]);
 	});
 
 	test("handles CRLF-delimited input", async () => {
@@ -61,5 +60,52 @@ describe("RPC JSONL framing", () => {
 		await done;
 
 		expect(lines).toEqual(['{"a":1}']);
+	});
+	describe("line length limit", () => {
+		async function readAll(
+			chunks: string[],
+			maxLineChars: number,
+		): Promise<{ lines: string[]; overflows: number[] }> {
+			const lines: string[] = [];
+			const overflows: number[] = [];
+			const stream = Readable.from(chunks);
+			const done = new Promise<void>((resolve) => {
+				stream.on("end", resolve);
+			});
+			attachJsonlLineReader(stream, (line) => lines.push(line), {
+				maxLineChars,
+				onOverflow: (limit) => overflows.push(limit),
+			});
+			await done;
+			return { lines, overflows };
+		}
+
+		test("drops an oversized line up to its line feed, reports it once and keeps reading", async () => {
+			const { lines, overflows } = await readAll(["abcdefghij", "klm\n", '{"a":1}\n'], 8);
+
+			expect(overflows).toEqual([8]);
+			expect(lines).toEqual(['{"a":1}']);
+		});
+
+		test("accepts a line of exactly the limit", async () => {
+			const { lines, overflows } = await readAll(['{"a":1}\n'], 7);
+
+			expect(overflows).toEqual([]);
+			expect(lines).toEqual(['{"a":1}']);
+		});
+
+		test("drops an oversized last line that has no line feed", async () => {
+			const { lines, overflows } = await readAll(["x".repeat(20)], 8);
+
+			expect(overflows).toEqual([8]);
+			expect(lines).toEqual([]);
+		});
+
+		test("reports every oversized line, not only the first", async () => {
+			const { lines, overflows } = await readAll([`${"x".repeat(20)}\n${"y".repeat(20)}\nok\n`], 8);
+
+			expect(overflows).toEqual([8, 8]);
+			expect(lines).toEqual(["ok"]);
+		});
 	});
 });

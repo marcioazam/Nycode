@@ -2,11 +2,32 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AgentEvent } from "@nycode/agent-core";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+interface SessionFileEntry {
+	type: string;
+	summary?: string;
+	name?: string;
+	message?: { role: string; output?: string };
+}
+
+/** The entries of the one session file the agent wrote under `<sessionDir>/sessions/<cwd>/`. */
+function readSessionEntries(sessionDir: string): SessionFileEntry[] {
+	const sessionsPath = join(sessionDir, "sessions");
+	const [cwdName] = readdirSync(sessionsPath);
+	if (cwdName === undefined) throw new Error("no session directory was written");
+	const cwdSessionDir = join(sessionsPath, cwdName);
+	const files = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
+	const [file] = files;
+	if (file === undefined || files.length !== 1) throw new Error(`expected one session file, found ${files.length}`);
+	return readFileSync(join(cwdSessionDir, file), "utf8")
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line) as SessionFileEntry);
+}
 
 /**
  * RPC mode tests.
@@ -58,27 +79,13 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		// Verify session file
-		const sessionsPath = join(sessionDir, "sessions");
-		expect(existsSync(sessionsPath)).toBe(true);
-
-		const sessionDirs = readdirSync(sessionsPath);
-		expect(sessionDirs.length).toBeGreaterThan(0);
-
-		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		expect(sessionFiles.length).toBe(1);
-
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
+		const entries = readSessionEntries(sessionDir);
 
 		// First entry should be session header
-		expect(entries[0].type).toBe("session");
+		expect(entries[0]?.type).toBe("session");
 
 		// Should have user and assistant messages
-		const messages = entries.filter((e: { type: string }) => e.type === "message");
+		const messages = entries.filter((e) => e.type === "message");
 		expect(messages.length).toBeGreaterThanOrEqual(2);
 
 		const roles = messages.map((m: { message: { role: string } }) => m.message.role);
@@ -101,19 +108,11 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		// Verify compaction in session file
-		const sessionsPath = join(sessionDir, "sessions");
-		const sessionDirs = readdirSync(sessionsPath);
-		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
+		const entries = readSessionEntries(sessionDir);
 
-		const compactionEntries = entries.filter((e: { type: string }) => e.type === "compaction");
+		const compactionEntries = entries.filter((e) => e.type === "compaction");
 		expect(compactionEntries.length).toBe(1);
-		expect(compactionEntries[0].summary).toBeDefined();
+		expect(compactionEntries[0]?.summary).toBeDefined();
 	}, 120000);
 
 	test("should execute bash command", async () => {
@@ -139,22 +138,11 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		// Verify bash message in session
-		const sessionsPath = join(sessionDir, "sessions");
-		const sessionDirs = readdirSync(sessionsPath);
-		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
+		const entries = readSessionEntries(sessionDir);
 
-		const bashMessages = entries.filter(
-			(e: { type: string; message?: { role: string } }) =>
-				e.type === "message" && e.message?.role === "bashExecution",
-		);
+		const bashMessages = entries.filter((e) => e.type === "message" && e.message?.role === "bashExecution");
 		expect(bashMessages.length).toBe(1);
-		expect(bashMessages[0].message.output).toContain(uniqueValue);
+		expect(bashMessages[0]?.message?.output).toContain(uniqueValue);
 	}, 90000);
 
 	test("should include bash output in LLM context", async () => {
@@ -170,15 +158,18 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		);
 
 		// Find assistant's response
-		const messageEndEvents = events.filter((e) => e.type === "message_end") as AgentEvent[];
-		const assistantMessage = messageEndEvents.find(
-			(e) => e.type === "message_end" && e.message?.role === "assistant",
-		) as any;
+		const assistantEnd = events.find((e) => e.type === "message_end" && e.message.role === "assistant");
+		expect(assistantEnd).toBeDefined();
 
-		expect(assistantMessage).toBeDefined();
-
-		const textContent = assistantMessage.message.content.find((c: any) => c.type === "text");
-		expect(textContent?.text).toContain(uniqueValue);
+		const content =
+			assistantEnd?.type === "message_end" && assistantEnd.message.role === "assistant"
+				? assistantEnd.message.content
+				: [];
+		const text = content
+			.filter((c) => c.type === "text")
+			.map((c) => c.text)
+			.join("");
+		expect(text).toContain(uniqueValue);
 	}, 90000);
 
 	test("should set and get thinking level", async () => {
@@ -315,10 +306,10 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		for (const entry of entries) {
 			expect(entry.id).toBeDefined();
 		}
-		expect(leafId).toBe(entries[entries.length - 1].id);
+		expect(leafId).toBe(entries.at(-1)?.id);
 
 		// since cursor returns only entries strictly after the given id
-		const since = await client.getEntries(entries[0].id);
+		const since = await client.getEntries(entries[0]?.id);
 		expect(since.entries.map((e) => e.id)).toEqual(entries.slice(1).map((e) => e.id));
 		expect(since.leafId).toBe(leafId);
 
@@ -340,8 +331,10 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		const chainIds: string[] = [];
 		let nodes = tree;
 		while (nodes.length === 1) {
-			chainIds.push(nodes[0].entry.id);
-			nodes = nodes[0].children;
+			const [node] = nodes;
+			if (!node) break;
+			chainIds.push(node.entry.id);
+			nodes = node.children;
 		}
 		expect(nodes.length).toBe(0);
 		expect(chainIds).toEqual(entries.map((e) => e.id));
@@ -382,19 +375,11 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		// Verify session_info entry in session file
-		const sessionsPath = join(sessionDir, "sessions");
-		const sessionDirs = readdirSync(sessionsPath);
-		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
+		const entries = readSessionEntries(sessionDir);
 
-		const sessionInfoEntries = entries.filter((e: { type: string }) => e.type === "session_info");
+		const sessionInfoEntries = entries.filter((e) => e.type === "session_info");
 		expect(sessionInfoEntries.length).toBe(1);
-		expect(sessionInfoEntries[0].name).toBe("my-test-session");
+		expect(sessionInfoEntries[0]?.name).toBe("my-test-session");
 	}, 60000);
 });
 

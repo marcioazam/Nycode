@@ -423,7 +423,7 @@ Chord-like reentrancy, telemetry throws), a rebuild by a fresh builder, and the 
 
 | what | where |
 | --- | --- |
-| HEAD code | `packages/durable/src/session/session.ts` (`#runCommit`, `#publish`), `harness/conversation-view/view.ts`, `harness/scheduling/task-graph.ts`, `harness/scheduling/scheduler.ts`, `harness/submissions.ts`, `storage/jsonl/storage.ts` |
+| HEAD code | `packages/durable/src/session/session.ts` (`#runCommit`, `#publish`), `harness/conversation-view/view.ts`, `harness/scheduling/task-graph.ts`, `harness/scheduling/` (the scheduler), `harness/submissions.ts`, `storage/jsonl/storage.ts` |
 | first build | `/home/badlogic/pi-observers` (uncommitted) |
 | reviews of the first build | `/tmp/observers-review-{astra,fable,opus,sol}.md` |
 | the proposal | `/tmp/observers-proposal.md` |

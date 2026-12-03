@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionRuntime } from "../../../src/core/agent-session/agent-session-runtime.ts";
+import { MAX_INPUT_LINE_CHARS } from "../../../src/modes/rpc/frame-limit.ts";
 import { runRpcMode } from "../../../src/modes/rpc/rpc-mode.ts";
 import type * as Shell from "../../../src/process/shell.ts";
 import { killTrackedDetachedChildren } from "../../../src/process/shell.ts";
@@ -11,6 +12,7 @@ import { createRuntimeHost, parseOutputLines, sleep } from "./rpc-mode-test-supp
 const rpcIo = vi.hoisted(() => ({
 	outputLines: [] as string[],
 	lineHandler: undefined as ((line: string) => void) | undefined,
+	readerOptions: undefined as { maxLineChars?: number; onOverflow?: (limit: number) => void } | undefined,
 }));
 
 vi.mock("../../../src/core/lifecycle/output-guard.js", () => ({
@@ -30,10 +32,17 @@ vi.mock("../../../src/process/shell.js", async (importOriginal) => {
 });
 
 vi.mock("../../../src/modes/rpc/jsonl.js", () => ({
-	attachJsonlLineReader: vi.fn((_stream: NodeJS.ReadableStream, onLine: (line: string) => void) => {
-		rpcIo.lineHandler = onLine;
-		return () => {};
-	}),
+	attachJsonlLineReader: vi.fn(
+		(
+			_stream: NodeJS.ReadableStream,
+			onLine: (line: string) => void,
+			options?: { maxLineChars?: number; onOverflow?: (limit: number) => void },
+		) => {
+			rpcIo.lineHandler = onLine;
+			rpcIo.readerOptions = options;
+			return () => {};
+		},
+	),
 	serializeJsonLine: (value: unknown) => `${JSON.stringify(value)}\n`,
 }));
 
@@ -44,6 +53,7 @@ async function startRpcMode(options: Parameters<typeof createRuntimeHost>[0]): P
 }> {
 	rpcIo.outputLines = [];
 	rpcIo.lineHandler = undefined;
+	rpcIo.readerOptions = undefined;
 
 	const { runtimeHost, cleanup } = await createRuntimeHost(options);
 	void runRpcMode(runtimeHost);
@@ -316,6 +326,30 @@ describe("RPC shutdown triggers", () => {
 				const records = parseOutputLines(rpcIo.outputLines);
 				expect(records.filter((record) => record.command === "parse" && record.success === false)).toHaveLength(4);
 				expect(records.some((record) => record.id === "s1" && record.success === true)).toBe(true);
+			});
+		} finally {
+			await cleanup();
+		}
+	});
+
+	// An input line over the reader's limit is dropped by the reader; the client is told and the next line is served.
+	it("limits the input line length and answers an oversized line with a parse error", async () => {
+		const { lineHandler, cleanup } = await startRpcMode({ withAuth: false, responseDelayMs: 0 });
+		try {
+			expect(rpcIo.readerOptions?.maxLineChars).toBe(MAX_INPUT_LINE_CHARS);
+			rpcIo.readerOptions?.onOverflow?.(MAX_INPUT_LINE_CHARS);
+			lineHandler(JSON.stringify({ id: "s2", type: "get_state" }));
+			await vi.waitFor(() => {
+				const records = parseOutputLines(rpcIo.outputLines);
+				expect(records).toContainEqual(
+					expect.objectContaining({
+						type: "response",
+						command: "parse",
+						success: false,
+						error: expect.stringContaining("exceeds"),
+					}),
+				);
+				expect(records.some((record) => record.id === "s2" && record.success === true)).toBe(true);
 			});
 		} finally {
 			await cleanup();

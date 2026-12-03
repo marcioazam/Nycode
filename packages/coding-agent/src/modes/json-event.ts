@@ -158,12 +158,13 @@ export function buildPrintJsonResult(input: {
 	}>;
 	subtype: PrintJsonResult["subtype"];
 	isError: boolean;
-	sessionId?: string;
+	// Optional inputs may be undefined (ADR-0023): each is read with a truthiness or `!== undefined` check.
+	sessionId?: string | undefined;
 	durationMs: number;
 	structuredOutput?: unknown;
-	structuredOutputErrors?: string[];
-	terminalReason?: string;
-	resultText?: string;
+	structuredOutputErrors?: string[] | undefined;
+	terminalReason?: string | undefined;
+	resultText?: string | undefined;
 }): PrintJsonResult {
 	let inputTokens = 0;
 	let outputTokens = 0;

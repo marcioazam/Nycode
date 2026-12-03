@@ -84,6 +84,8 @@ Malformed JSON produces a parse response without a request ID:
 {"type":"response","command":"parse","success":false,"error":"Failed to parse command: Unexpected token..."}
 ```
 
+An input line longer than 134,217,728 characters (128 Mi) is dropped up to its next newline and answered with the same parse response: `Command line exceeds 134217728 characters and was dropped`.
+
 A success response only covers command handling. Provider failures and aborts after a prompt is accepted appear in the message and event stream.
 
 Clients must also handle child-process startup failures, unexpected exits, stderr diagnostics, cancellation, and their own deadlines. Do not parse stderr as protocol data.

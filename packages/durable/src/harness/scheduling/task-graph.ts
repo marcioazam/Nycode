@@ -22,7 +22,9 @@ import type {
 	TaskRecord,
 } from "../../types.ts";
 import { closedError, scanAll } from "../util.ts";
-import { type BlockedReason, type BlockedSubject, blockedSubject } from "./scheduler.ts";
+import { LIVE_STATUSES, SCAN_PAGE_SIZE } from "./model/constants.ts";
+import { blockedSubject } from "./model/task-records.ts";
+import type { BlockedReason, BlockedSubject } from "./model/types.ts";
 
 /** A live task's durable status without its checkpoint and outcome payloads (spec §9.4). */
 export type TaskGraphState =
@@ -83,9 +85,6 @@ export type TaskGraphBlocking = {
 	readonly blocked: (record: BlockedSubject) => BlockedReason | undefined;
 	readonly subscribeBlocked: (listener: () => void) => () => void;
 };
-
-const LIVE_STATUSES = ["pending", "running", "waiting", "sleeping", "completing"] as const;
-const SCAN_PAGE_SIZE = 256;
 
 /**
  * The Harness's task graph mount: built on the Session line by its first observer and dropped with its last. It

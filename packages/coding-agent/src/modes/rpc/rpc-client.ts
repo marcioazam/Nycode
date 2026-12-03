@@ -18,94 +18,40 @@ import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { BashResult } from "../../core/exec/bash-executor.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session/session-manager.ts";
 import type { RewindFilesOptions, RewindFilesResult } from "../../extensions/_shared/seams/rewind-files.ts";
-import type { JsonAgentSessionEvent } from "../json-event.ts";
+import { CallbackDispatcher } from "./client/callback-dispatcher.ts";
+import type {
+	ModelInfo,
+	RpcClientEvent,
+	RpcClientOptions,
+	RpcCommandBody,
+	RpcEventListener,
+	RpcRequestOptions,
+} from "./client/client-types.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import type {
 	RpcCommand,
 	RpcContextUsageBreakdown,
 	RpcControlCancelRequest,
 	RpcControlRequest,
-	RpcControlRequestPayload,
-	RpcControlResponse,
-	RpcControlResponsePayload,
 	RpcExtensionUIRequest,
-	RpcExtensionUIResponse,
 	RpcInitializeCapabilities,
 	RpcInitializeData,
 	RpcMcpReconnectResult,
 	RpcMcpServerStatus,
 	RpcMcpToggleResult,
 	RpcPermissionModeResult,
-	RpcPromptErrorEvent,
 	RpcResponse,
 	RpcSessionState,
 	RpcSlashCommand,
 	RpcStopTaskResult,
 } from "./rpc-types.ts";
 
-// ============================================================================
-// Types
-// ============================================================================
-
-type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
-type RpcCommandBody = DistributiveOmit<RpcCommand, "id">;
-
-export type RpcUIHandler = (
-	request: RpcExtensionUIRequest,
-	signal: AbortSignal,
-) => Promise<RpcExtensionUIResponse | undefined> | RpcExtensionUIResponse | undefined;
-
-export type RpcControlHandler = (
-	request: RpcControlRequestPayload,
-	signal: AbortSignal,
-) => Promise<RpcControlResponsePayload> | RpcControlResponsePayload;
-
-export interface RpcClientOptions {
-	/** Path to the CLI entry point (default: `dist/cli.js`) */
-	cliPath?: string;
-	/** Working directory for the agent */
-	cwd?: string;
-	/** Environment variables */
-	env?: Record<string, string>;
-	/** Provider to use */
-	provider?: string;
-	/** Model ID to use */
-	model?: string;
-	/** Additional CLI arguments */
-	args?: string[];
-	/** Default request timeout in milliseconds (default: 30_000) */
-	requestTimeoutMs?: number;
-	/** Timeout for the `initialize` handshake in milliseconds (defaults to `requestTimeoutMs`) */
-	initializeTimeoutMs?: number;
-	/** Skip the v2 `initialize` handshake during `start()` (v1 compatibility) */
-	skipInitialize?: boolean;
-	/** Capabilities advertised in the `initialize` handshake */
-	capabilities?: RpcInitializeCapabilities;
-	/** Async handler for `extension_ui_request` dialogs/notifications (auto-cancels dialogs if omitted) */
-	uiHandler?: RpcUIHandler;
-	/** Async handler for `control_request` callbacks (`can_use_tool`, `hook_callback`; fail-closed if omitted) */
-	controlHandler?: RpcControlHandler;
-}
-
-export interface ModelInfo {
-	provider: string;
-	id: string;
-	contextWindow: number;
-	reasoning: boolean;
-}
-
-export interface RpcRequestOptions {
-	/** Optional AbortSignal cancelling the pending RPC request wait immediately. */
-	signal?: AbortSignal;
-	/** Per-request timeout in milliseconds; 0 waits without one. Default: the client's `requestTimeoutMs`, else 30_000. */
-	timeoutMs?: number;
-}
-
-export type RpcClientEvent = JsonAgentSessionEvent | RpcPromptErrorEvent | RpcExtensionUIRequest;
-export type RpcEventListener = (event: RpcClientEvent) => void;
-
-const DIALOG_UI_METHODS = new Set<RpcExtensionUIRequest["method"]>(["select", "confirm", "input", "editor"]);
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+// The tail of the child's stderr kept for error messages; a chatty child must not grow the parent without bound.
+const MAX_STDERR_CHARS = 64 * 1024;
+// After the child exits its last output may still be in the pipe; requests left pending are rejected once stdout
+// closed, or after this grace when something else (a grandchild) keeps the pipe open.
+const EXIT_DRAIN_GRACE_MS = 200;
 
 // ============================================================================
 // RPC Client
@@ -119,16 +65,16 @@ export class RpcClient {
 		string,
 		{ resolve: (response: RpcResponse) => void; reject: (error: Error) => void }
 	>();
-	private inFlightUiRequests = new Map<string, AbortController>();
-	private inFlightControlRequests = new Map<string, AbortController>();
 	private requestId = 0;
 	private stderr = "";
 	private exitError: Error | null = null;
 	private initializeResult: RpcInitializeData | null = null;
 	private options: RpcClientOptions;
+	private dispatcher: CallbackDispatcher;
 
 	constructor(options: RpcClientOptions = {}) {
 		this.options = options;
+		this.dispatcher = new CallbackDispatcher(options, (payload) => this.writeStdin(payload));
 	}
 
 	/** Start the RPC agent process and complete the `initialize` handshake. */
@@ -154,8 +100,9 @@ export class RpcClient {
 		});
 		this.process = childProcess;
 
-		childProcess.stderr?.on("data", (data) => {
-			this.stderr += data.toString();
+		const stderrDecoder = new TextDecoder();
+		childProcess.stderr?.on("data", (data: Buffer) => {
+			this.stderr = (this.stderr + stderrDecoder.decode(data, { stream: true })).slice(-MAX_STDERR_CHARS);
 			process.stderr.write(data);
 		});
 
@@ -171,14 +118,19 @@ export class RpcClient {
 			if (this.process !== childProcess) return;
 			const error = this.createProcessExitError(code, signal);
 			this.exitError = error;
-			this.abortInFlightCallbacks();
-			this.rejectPendingRequests(error);
+			this.dispatcher.abortAll();
+			const rejectLeftover = () => {
+				// A restarted client owns the map by now.
+				if (this.process === childProcess) this.rejectPendingRequests(error);
+			};
+			childProcess.once("close", rejectLeftover);
+			setTimeout(rejectLeftover, EXIT_DRAIN_GRACE_MS).unref();
 		});
 		childProcess.once("error", (error) => {
 			if (this.process !== childProcess) return;
 			const processError = new Error(`Agent process error: ${error.message}. Stderr: ${this.stderr}`);
 			this.exitError = processError;
-			this.abortInFlightCallbacks();
+			this.dispatcher.abortAll();
 			this.rejectPendingRequests(processError);
 		});
 		childProcess.stdin?.on("error", (error) => {
@@ -189,7 +141,9 @@ export class RpcClient {
 			this.rejectPendingRequests(stdinError);
 		});
 
-		this.stopReadingStdout = attachJsonlLineReader(childProcess.stdout!, (line) => {
+		const { stdout } = childProcess;
+		if (!stdout) throw new Error("Agent process has no stdout pipe");
+		this.stopReadingStdout = attachJsonlLineReader(stdout, (line) => {
 			this.handleLine(line);
 		});
 
@@ -221,7 +175,7 @@ export class RpcClient {
 
 		this.stopReadingStdout?.();
 		this.stopReadingStdout = null;
-		this.abortInFlightCallbacks();
+		this.dispatcher.abortAll();
 		this.rejectPendingRequests(new Error("RPC client stopped"));
 
 		if (childProcess.exitCode === null && childProcess.signalCode === null) {
@@ -260,7 +214,7 @@ export class RpcClient {
 		};
 	}
 
-	/** Get collected stderr output (useful for debugging). */
+	/** The tail (last 64 KiB) of the agent's stderr (useful for debugging). */
 	getStderr(): string {
 		return this.stderr;
 	}
@@ -326,17 +280,22 @@ export class RpcClient {
 		images?: ImageContent[],
 		streamingBehavior?: "steer" | "followUp",
 	): Promise<PromptDisposition> {
-		const response = await this.send({ type: "prompt", message, images, streamingBehavior });
+		const response = await this.send({
+			type: "prompt",
+			message,
+			...(images !== undefined ? { images } : {}),
+			...(streamingBehavior !== undefined ? { streamingBehavior } : {}),
+		});
 		return this.getData<{ disposition: PromptDisposition }>(response).disposition;
 	}
 
 	async steer(message: string, images?: ImageContent[]): Promise<QueuedInputDisposition> {
-		const response = await this.send({ type: "steer", message, images });
+		const response = await this.send({ type: "steer", message, ...(images !== undefined ? { images } : {}) });
 		return this.getData<{ disposition: QueuedInputDisposition }>(response).disposition;
 	}
 
 	async followUp(message: string, images?: ImageContent[]): Promise<QueuedInputDisposition> {
-		const response = await this.send({ type: "follow_up", message, images });
+		const response = await this.send({ type: "follow_up", message, ...(images !== undefined ? { images } : {}) });
 		return this.getData<{ disposition: QueuedInputDisposition }>(response).disposition;
 	}
 
@@ -350,7 +309,10 @@ export class RpcClient {
 	}
 
 	async newSession(parentSession?: string): Promise<{ cancelled: boolean }> {
-		const response = await this.send({ type: "new_session", parentSession });
+		const response = await this.send({
+			type: "new_session",
+			...(parentSession !== undefined ? { parentSession } : {}),
+		});
 		return this.getData(response);
 	}
 
@@ -412,7 +374,10 @@ export class RpcClient {
 	}
 
 	async compact(customInstructions?: string, timeoutMs?: number): Promise<CompactionResult> {
-		const cmd: RpcCommandBody = { type: "compact", customInstructions };
+		const cmd: RpcCommandBody = {
+			type: "compact",
+			...(customInstructions !== undefined ? { customInstructions } : {}),
+		};
 		const response = await (timeoutMs !== undefined ? this.send(cmd, { timeoutMs }) : this.send(cmd));
 		return this.getData(response);
 	}
@@ -445,7 +410,7 @@ export class RpcClient {
 	}
 
 	async exportHtml(outputPath?: string): Promise<{ path: string }> {
-		const response = await this.send({ type: "export_html", outputPath });
+		const response = await this.send({ type: "export_html", ...(outputPath !== undefined ? { outputPath } : {}) });
 		return this.getData(response);
 	}
 
@@ -470,7 +435,7 @@ export class RpcClient {
 	}
 
 	async getEntries(since?: string): Promise<{ entries: SessionEntry[]; leafId: string | null }> {
-		const response = await this.send({ type: "get_entries", since });
+		const response = await this.send({ type: "get_entries", ...(since !== undefined ? { since } : {}) });
 		return this.getData<{ entries: SessionEntry[]; leafId: string | null }>(response);
 	}
 
@@ -493,7 +458,7 @@ export class RpcClient {
 			type: "rewind_files",
 			entryId: userMessageId,
 			userMessageId,
-			dryRun: options?.dryRun,
+			...(options?.dryRun !== undefined ? { dryRun: options.dryRun } : {}),
 		});
 		return this.getData<RewindFilesResult>(response);
 	}
@@ -645,16 +610,18 @@ export class RpcClient {
 		}
 		const record = data as { type: string; id?: string };
 
-		if (record.type === "response" && record.id && this.pendingRequests.has(record.id)) {
-			const pending = this.pendingRequests.get(record.id)!;
-			this.pendingRequests.delete(record.id);
-			pending.resolve(data as RpcResponse);
-			return;
+		if (record.type === "response" && record.id !== undefined) {
+			const pending = this.pendingRequests.get(record.id);
+			if (pending) {
+				this.pendingRequests.delete(record.id);
+				pending.resolve(data as RpcResponse);
+				return;
+			}
 		}
 
 		if (record.type === "extension_ui_request") {
 			const uiReq = data as RpcExtensionUIRequest;
-			void this.dispatchExtensionUIRequest(uiReq);
+			void this.dispatcher.dispatchUi(uiReq);
 			for (const listener of [...this.eventListeners]) {
 				listener(uiReq);
 			}
@@ -662,87 +629,19 @@ export class RpcClient {
 		}
 
 		if (record.type === "control_request") {
-			void this.dispatchControlRequest(data as RpcControlRequest);
+			void this.dispatcher.dispatchControl(data as RpcControlRequest);
 			return;
 		}
 
 		if (record.type === "control_cancel_request") {
 			const cancel = data as RpcControlCancelRequest;
-			this.inFlightControlRequests.get(cancel.request_id)?.abort();
-			this.inFlightUiRequests.get(cancel.request_id)?.abort();
+			this.dispatcher.cancel(cancel.request_id);
 			return;
 		}
 
 		for (const listener of [...this.eventListeners]) {
 			listener(data as RpcClientEvent);
 		}
-	}
-
-	private async dispatchExtensionUIRequest(request: RpcExtensionUIRequest): Promise<void> {
-		const isDialog = DIALOG_UI_METHODS.has(request.method);
-		const controller = new AbortController();
-		if (isDialog) {
-			this.inFlightUiRequests.set(request.id, controller);
-		}
-		try {
-			if (!this.options.uiHandler) {
-				if (isDialog) {
-					this.writeStdin({ type: "extension_ui_response", id: request.id, cancelled: true });
-				}
-				return;
-			}
-			const result = await this.options.uiHandler(request, controller.signal);
-			if (!isDialog || controller.signal.aborted) return;
-			this.writeStdin(result ?? { type: "extension_ui_response", id: request.id, cancelled: true });
-		} catch {
-			if (isDialog && !controller.signal.aborted) {
-				this.writeStdin({ type: "extension_ui_response", id: request.id, cancelled: true });
-			}
-		} finally {
-			if (isDialog) {
-				this.inFlightUiRequests.delete(request.id);
-			}
-		}
-	}
-
-	private async dispatchControlRequest(envelope: RpcControlRequest): Promise<void> {
-		const controller = new AbortController();
-		this.inFlightControlRequests.set(envelope.request_id, controller);
-		try {
-			let response: RpcControlResponsePayload;
-			if (!this.options.controlHandler) {
-				response =
-					envelope.request.kind === "can_use_tool"
-						? { kind: "deny", message: "No can_use_tool handler" }
-						: { kind: "error", error: "No hook_callback handler" };
-			} else {
-				try {
-					response = await this.options.controlHandler(envelope.request, controller.signal);
-				} catch (err) {
-					const message = err instanceof Error ? err.message : String(err);
-					response =
-						envelope.request.kind === "can_use_tool"
-							? { kind: "deny", message: `can_use_tool handler error: ${message}` }
-							: { kind: "error", error: message };
-				}
-			}
-			if (controller.signal.aborted) return;
-			const reply: RpcControlResponse = {
-				type: "control_response",
-				request_id: envelope.request_id,
-				response,
-			};
-			this.writeStdin(reply);
-		} finally {
-			this.inFlightControlRequests.delete(envelope.request_id);
-		}
-	}
-
-	private abortInFlightCallbacks(): void {
-		for (const controller of [...this.inFlightUiRequests.values()]) controller.abort();
-		for (const controller of [...this.inFlightControlRequests.values()]) controller.abort();
-		this.inFlightUiRequests.clear();
-		this.inFlightControlRequests.clear();
 	}
 
 	private createProcessExitError(code: number | null, signal: NodeJS.Signals | null): Error {

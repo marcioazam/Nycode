@@ -11,6 +11,16 @@ export function serializeJsonLine(value: unknown): string {
 	return `${JSON.stringify(value)}\n`;
 }
 
+export interface JsonlReaderOptions {
+	/**
+	 * Longest accepted line in UTF-16 code units (the line feed excluded). A longer line is dropped up to its
+	 * next line feed and `onOverflow` is called once for it, so a peer cannot grow memory without bound.
+	 * Default: no limit (the reader of a trusted child's output).
+	 */
+	maxLineChars?: number;
+	onOverflow?: (maxLineChars: number) => void;
+}
+
 /**
  * Attach an LF-only JSONL reader to a stream.
  *
@@ -18,50 +28,70 @@ export function serializeJsonLine(value: unknown): string {
  * Unicode separators that are valid inside JSON strings and therefore does not
  * implement strict JSONL framing.
  */
-export function attachJsonlLineReader(stream: Readable, onLine: (line: string) => void): () => void {
+export function attachJsonlLineReader(
+	stream: Readable,
+	onLine: (line: string) => void,
+	options: JsonlReaderOptions = {},
+): () => void {
+	const maxLineChars = options.maxLineChars ?? Number.POSITIVE_INFINITY;
 	const decoder = new StringDecoder("utf8");
 	let pendingChunks: string[] = [];
+	let pendingChars = 0;
+	// Inside an oversized line: its text is dropped up to the next line feed.
+	let discarding = false;
 
 	const emitLine = (line: string) => {
 		onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
 	};
 
-	const onData = (chunk: string | Buffer) => {
-		const text = typeof chunk === "string" ? chunk : decoder.write(chunk);
-		if (text.length === 0) return;
+	const startDiscarding = () => {
+		pendingChunks = [];
+		pendingChars = 0;
+		discarding = true;
+		options.onOverflow?.(maxLineChars);
+	};
 
-		let newlineIndex = text.indexOf("\n");
-		if (newlineIndex === -1) {
-			pendingChunks.push(text);
+	const append = (piece: string) => {
+		if (discarding) return;
+		if (pendingChars + piece.length > maxLineChars) {
+			startDiscarding();
 			return;
 		}
+		pendingChunks.push(piece);
+		pendingChars += piece.length;
+	};
 
-		const prefix = pendingChunks.length > 0 ? pendingChunks.join("") : "";
-		pendingChunks = [];
-		emitLine(prefix + text.slice(0, newlineIndex));
-
-		let start = newlineIndex + 1;
-		while (true) {
-			newlineIndex = text.indexOf("\n", start);
-			if (newlineIndex === -1) break;
-			emitLine(text.slice(start, newlineIndex));
+	const onData = (chunk: string | Buffer) => {
+		const text = typeof chunk === "string" ? chunk : decoder.write(chunk);
+		let start = 0;
+		while (start < text.length) {
+			const newlineIndex = text.indexOf("\n", start);
+			if (newlineIndex === -1) {
+				append(text.slice(start));
+				return;
+			}
+			append(text.slice(start, newlineIndex));
 			start = newlineIndex + 1;
-		}
-
-		if (start < text.length) {
-			pendingChunks.push(text.slice(start));
+			if (discarding) {
+				discarding = false;
+				continue;
+			}
+			const line = pendingChunks.join("");
+			pendingChunks = [];
+			pendingChars = 0;
+			emitLine(line);
 		}
 	};
 
 	const onEnd = () => {
-		const tail = decoder.end();
-		if (tail.length > 0) pendingChunks.push(tail);
-		if (pendingChunks.length > 0) {
-			const finalLine = pendingChunks.join("");
-			pendingChunks = [];
-			if (finalLine.length > 0) {
-				emitLine(finalLine);
-			}
+		append(decoder.end());
+		// An oversized last line without a line feed was already reported; nothing is left to emit.
+		const finalLine = pendingChunks.join("");
+		pendingChunks = [];
+		pendingChars = 0;
+		discarding = false;
+		if (finalLine.length > 0) {
+			emitLine(finalLine);
 		}
 	};
 

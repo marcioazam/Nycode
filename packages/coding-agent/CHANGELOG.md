@@ -120,6 +120,7 @@
 - Resuming a session whose model is no longer available opens it without a model and asks for `/model`; print and RPC exit 1 instead of silently using another model
 - `read` notes when it decoded a UTF-16 file
 - The session file is fsynced at the end of a run
+- `PrintModeOptions` accepts `undefined` for its optional fields
 
 ### Fixed
 
@@ -184,6 +185,11 @@
 - `NYCODE_OFFLINE` is read the same way everywhere (1, true or yes): `NYCODE_OFFLINE=0` no longer turns off the version check, the startup package update check or bug report uploads, and `true`/`yes` now also turn off web search and account rotation
 - `nycode purge` answers no when its confirmation prompt gets EOF (Ctrl+D) instead of hanging
 - `--list-models` replaces control characters in provider and model ids
+- RPC and ACP modes cap one input line at 128 Mi characters: a longer line is dropped up to its next newline and answered with an error (RPC `parse` response, ACP `-32600`) instead of growing memory without bound
+- ACP answers a JSON line that is not an object with `-32600` instead of throwing, denies a permission request at once when its tool call is cancelled, and skips prompt blocks that are not objects
+- RPC approves a `confirm` only on `confirmed: true`; a malformed `control_response` (no `response`, unknown `kind`, an `updatedInput` that is not an object) resolves to an error and `can_use_tool` denies; `set_permission_mode` rejects names such as `constructor`
+- `RpcClient` keeps only the last 64 KiB of the child's stderr and no longer drops a response the child wrote right before exiting; `SpareRpcPool.prewarm` keeps the spares that started when another one fails
+- `--json-schema` pointing at a directory or a device reports "Cannot read --json-schema file ...: not a regular file"
 
 ## [2.0.3] - 2026-11-26
 

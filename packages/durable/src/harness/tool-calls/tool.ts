@@ -52,7 +52,7 @@ import {
 } from "../documents/live.ts";
 import { recordUsage } from "../documents/usage.ts";
 import { assignJson } from "../model-requests/assign-json.ts";
-import { closeSignal } from "../scheduling/scheduler.ts";
+import { closeSignal } from "../scheduling/runtime/task-runtime.ts";
 import type {
 	GateSleep,
 	NestedToolCall,

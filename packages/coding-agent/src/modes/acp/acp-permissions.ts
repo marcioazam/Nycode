@@ -45,6 +45,16 @@ export function permissionAllowed(result: unknown): boolean {
 	return outcome?.outcome === "selected" && outcome.optionId === ALLOW;
 }
 
+/** `answer`, or a denial as soon as `signal` aborts (a cancelled tool call must not wait for a client that never replies). */
+function denyOnAbort(answer: Promise<boolean>, signal: AbortSignal | undefined): Promise<boolean> {
+	if (!signal) return answer;
+	return new Promise<boolean>((resolve, reject) => {
+		const onAbort = () => resolve(false);
+		signal.addEventListener("abort", onAbort, { once: true });
+		answer.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+	});
+}
+
 /** The UI context of an ACP session: confirmations go to the client, the rest is the no-UI behavior. */
 export function acpUiContext(confirm: (title: string, message: string) => Promise<boolean>): ExtensionUIContext {
 	return {
@@ -52,7 +62,7 @@ export function acpUiContext(confirm: (title: string, message: string) => Promis
 		confirm: async (title, message, opts) => {
 			if (opts?.signal?.aborted) return false;
 			try {
-				return await confirm(title, message);
+				return await denyOnAbort(confirm(title, message), opts?.signal);
 			} catch {
 				return false; // a transport error or a client error response is a denial
 			}

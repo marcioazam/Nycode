@@ -6,12 +6,16 @@ Lane CH10 da fase 2 do épico. Base: `0ed4c70f8`. Prefixo dos achados: `U07-CH10
 
 | Arquivo | Linhas | Lido | Achados |
 |---------|-------:|------|---------|
-| packages/chord/src/host/object/attempt.ts | 1853 | sim | |
+| packages/chord/src/host/object/attempt.ts | 1853 (agora 622) | sim | |
+| packages/chord/src/host/object/attempt/{declarations,members,parking,work}.ts | novos (532, 270, 299, 19) | gerados do original e relidos por inteiro | |
+| packages/chord/src/host/object/attempt/self.ts | novo (221) | sim | |
 | packages/chord/src/host/object/deadline.ts | 43 | sim | |
 | packages/chord/src/host/object/dependencies.ts | 207 | sim | |
 | packages/chord/src/host/object/follow.ts | 248 | sim | |
 | packages/chord/src/host/object/native.ts | 189 | sim | |
-| packages/chord/src/host/object/object.ts | 1687 | sim | |
+| packages/chord/src/host/object/object.ts | 1687 (agora 230) | sim | |
+| packages/chord/src/host/object/object/{view,serving,outcomes,restarts,state}.ts | novos (586, 283, 231, 325, 54) | gerados do original e relidos por inteiro | |
+| packages/chord/src/host/object/object/{holder,served}.ts | novos (48, 58) | sim | |
 | packages/chord/src/host/object/retry-on.ts | 55 | sim | |
 | packages/chord/src/host/status/activity.ts | 56 | sim | |
 | packages/chord/src/host/status/presence.ts | 132 | sim | |
@@ -60,23 +64,48 @@ de `test/host/object/object.test.ts` (2421 linhas, já movido pela lane para `ob
 Depois da divisão de `test/host/object/attempt.test.ts` (1123 linhas, orquestrador, mesma noite): sai a linha dele.
 Ficam só as duas de `src/host/object/{attempt,object}.ts` (a divisão delas é código de produção e volta para a lane).
 
-Depois desta lane (2026-12-03, sem rodar o `structure.py`, contagem por `wc -l`):
+Depois desta lane (2026-12-03, sem rodar o `structure.py`, contagem por `wc -l`): as duas divisões foram feitas,
+nenhum arquivo passa de 800 linhas.
 
-| Arquivo | Antes | Depois | Estado |
-|---------|------:|-------:|--------|
-| `src/host/object/attempt.ts` | 1853 | 1672 | ainda acima de 800 |
-| `src/host/object/attempt/self.ts` (novo) | - | 221 | `Self`, `StoreSelf`, `Factory`, `ListHandle`, `BuiltQuery`, `QueryBuilder(s)`, `PinnedKey` |
-| `src/host/object/object.ts` | 1687 | 1606 | ainda acima de 800 |
-| `src/host/object/object/served.ts` (novo) | - | 58 | `LocalContract`, `RemoteContract`, `Served`, `ServedAdmission`, `ServedType` |
-| `src/host/object/object/holder.ts` (novo) | - | 48 | `Holder`, `Removal` |
+| Arquivo | Antes | Depois | Conteúdo |
+|---------|------:|-------:|----------|
+| `src/host/object/attempt.ts` | 1853 | 622 | camada 4 (`Attempt`): passos da ativação, admissão, dreno do reload, seal/close/detach; `AttemptTrace`, `Activated`, `notLive` |
+| `src/host/object/attempt/declarations.ts` (novo) | - | 532 | camada 1 (`AttemptDeclarations`): o que a fábrica declara (`self`), com o estado que deixa; `NONE`, `RegistryDeclarations` |
+| `src/host/object/attempt/members.ts` (novo) | - | 270 | camada 2: membros do contrato, variante, mapeamentos por versão (Q10), chamadas |
+| `src/host/object/attempt/parking.ts` (novo) | - | 299 | camada 3: span de ativação, abandono, estacionamento; `READY`, `NotLive` |
+| `src/host/object/attempt/work.ts` (novo) | - | 19 | `Work`, `RoutineRun`, `NO_WORK`, `cleanUp` |
+| `src/host/object/attempt/self.ts` | - | 221 | `Self`, `StoreSelf`, `Factory`, `ListHandle`, `BuiltQuery`, `QueryBuilder(s)`, `PinnedKey` |
+| `src/host/object/object.ts` | 1687 | 230 | `ChordObject` (topo): `attempt`, `retry`, `end`, `stop`, `remove`, `unbindSets`, `reloadFate`, `reload`, `waitEdges`, `#seal`, `#tearDown`; `ReloadFate` |
+| `src/host/object/object/view.ts` (novo) | - | 586 | camada 1 (`ObjectView`): identidade, estado, holders, fluxo de saída, linger |
+| `src/host/object/object/serving.ts` (novo) | - | 283 | camada 2: chamadas e portão, membros, listas, registros de job, claims, ciclos |
+| `src/host/object/object/outcomes.ts` (novo) | - | 231 | camada 3: nova tentativa, vida, falha, `failLive`, estacionamento, sinais de despertar |
+| `src/host/object/object/restarts.ts` (novo) | - | 325 | camada 4: mudança de admissão, restart e retry de reload |
+| `src/host/object/object/state.ts` (novo) | - | 54 | `ObjectState`, `Teardown`, `Ending`, `END`/`CLOSE`/`RELOAD`, `sameState` |
+| `src/host/object/object/{holder,served}.ts` | - | 48, 58 | `Holder`, `Removal`; `Served*` |
 
-`src/host/object/` continua com 7 arquivos de código (`attempt`, `deadline`, `dependencies`, `follow`, `native`,
-`object`, `retry-on`) mais os subdiretórios `attempt/` e `object/`. A meta de 800 linhas não foi atingida (ver "O que não
-foi feito").
+Contagem de arquivos de código por diretório: `src/host/object/` 7 (`attempt`, `deadline`, `dependencies`, `follow`,
+`native`, `object`, `retry-on`), `object/object/` 7, `object/attempt/` 5, `src/host/status/` 2.
+
+Decisão (a registrar em ADR, ver "Docs a corrigir"): cada divisão é uma **cadeia de classes** (`extends`), uma classe
+abstrata por arquivo, com o estado compartilhado como membro `protected`. Por que não colaboradores por closure: o `self`
+da fábrica tem de ser o próprio `Attempt` (`test/support/hosts.ts` faz `self as unknown as Attempt`) e `ChordObject` é
+comparado por identidade (referências, tentativas, tabelas do host; os testes patcham `ChordObject.prototype.attempt`);
+colaboradores só chegariam a ~923 linhas em `object.ts`, porque os `docs` dos métodos públicos ficam como delegações.
+Como o `this` das camadas de baixo não é do tipo final, `Attempt` e `ChordObject` implementam um getter abstrato
+(`attempt` e `self`) e as camadas usam `this.attempt`/`this.self` onde o host, o store ou `new Attempt(...)` pedem o tipo
+final; `end`, `retry`, `attempt()` e `failLive` são abstratos em `ObjectView`. Membros `#privados` que só uma camada usa
+continuam `#privados`; os que cruzam camadas viraram `protected` sem `#` (colisões com membros públicos: `#state` ->
+`phase`, `#holders` -> `holderSet`, `#instance` -> `instanceId`, `#lastFailure` -> `lastError`, `#startSuccessor` ->
+`pendingSuccessor`, `#changed` -> `gateChanged`; os demais só perdem o `#`; `#firstOutcome` e `#runs` ficam `#`; em
+`Attempt`: `#queries` -> `liveQueries`, `#variant` -> `chosenVariant`, `#stopRoutines` -> `cancelRoutines`, `#served` e o
+getter `served` -> campo público `readonly served`).
+
 ## Mapa de renomeações
 
-Nenhuma renomeação nesta retomada: a divisão de `attempt.ts` e `object.ts` é por extração de tipos (sem a ferramenta
-de mover). Os mapas de teste abaixo são os do orquestrador.
+Nenhum arquivo foi renomeado ou movido com a ferramenta de mover: a divisão de `attempt.ts` e `object.ts` é por
+extração de tipos e de camadas (scripts `/tmp/ch10/gen_attempt.py` e `gen_object.py`, sobre cópias do original). Os
+membros `#privados` que cruzam camadas foram renomeados como descrito em "Estrutura"; nenhum símbolo exportado mudou
+de nome nem de caminho de importação (`Attempt`, `notLive`, `ChordObject`, `ReloadFate` seguem nos mesmos arquivos). Os mapas de teste abaixo são os do orquestrador.
 
 `test/host/object/object.test.ts` -> `test/host/object/object/lifetime.test.ts` (mapa `layout-maps/CH10-tests.tsv`,
 aplicado pela lane) e depois dividido por mecanismo, pelo orquestrador, com o script `/tmp/epic-split-object-test.py`
@@ -124,6 +153,14 @@ packages/chord/test/host/object/attempt.test.ts(254,24): error TS2345 ('{ aborte
 packages/chord/test/host/object/dependencies.test.ts(392,42): error TS2379 (readyTimeout: number | undefined com exactOptionalPropertyTypes)
 ```
 
+Escolha por tipo (ADR-0023, regra da flag estrita): nada de `any`, `@ts-ignore`, `!` novo nem cast novo; os `!` que
+existiam foram levados junto com o comentário do porquê. Os tipos novos são só `abstract` e `protected`: `abstract get
+attempt()` (em `AttemptDeclarations`, implementado por `Attempt`), `abstract get self()` (em `ObjectView`, implementado
+por `ChordObject`), `abstract get draining()`, `followEnded` e `dependencyMoved` (nas camadas de baixo de `Attempt`), e
+`abstract end/retry/attempt/failLive` em `ObjectView`. Implementar um membro abstrato não pede `override`. Acesso
+`protected` entre instâncias (`object.phase`, `opener.gateWaits` sobre um `ChordObject`, dentro de `ObjectServing`) é
+permitido porque `ChordObject` é subclasse da camada que acessa. Esperado: 0 erros estritos; quem confirma é o `tsc` do gate.
+
 Depois (não rodado, regra do dono): o primeiro erro foi corrigido pelo orquestrador no teste dividido
 (`aborted`); o segundo aqui: `viewOverParent(readyTimeout?: number)` espalha `...(readyTimeout === undefined ? {} :
 { readyTimeout })` e a chamada passa `50`. Esperado: 0 erros estritos. Quem confirma é o `tsc` do gate.
@@ -133,7 +170,10 @@ Antes (`test/host/object test/host/status`, ambiente limpo): 9 arquivos, 203 tes
 
 Depois: não rodado (regra do dono: só escrever código e testes). A mudança de `dependencies.test.ts` é de tipo; as
 extrações de tipos de `attempt.ts`/`object.ts` não mudam comportamento. `dropVersion` foi reescrito sem `!` (variável
-local `mappings`); é a única mudança com lógica e precisa do gate.
+local `mappings`); é a única mudança com lógica e precisa do gate. As divisões em camadas não mudam comportamento (os
+mesmos corpos, `#x` -> `x` e `this` -> `this.attempt`/`this.self` onde a camada de baixo pede o tipo final), mas só o
+`tsc` e a suite confirmam: os testes de `test/host/object` e `test/host/status` cobrem todos os caminhos movidos pelo
+comportamento; não há teste novo por arquivo novo (a regra "um teste por arquivo" de chord-v2 fica para a integração).
 ## Testes que carregam dist/
 
 Nenhum: `grep -rln "spawn\|fork(\|esbuild\|dist/"` nos testes da célula não acha nada; todos rodam da fonte.
@@ -150,7 +190,7 @@ Nenhum: `plano-remediacao-2026-11-27.md` não cita nenhum arquivo da célula, ne
 
 Formato: `caminho | texto antigo | texto novo | por quê`.
 
-1. `packages/chord/src/host/host.ts` (`#startFate`, ~linha 1033) | `const attempt = object.reload(fate.served, fate.kind, fate.requests);` | antes dela, acrescentar
+1. `packages/chord/src/host/host.ts` (`#startFate`, ~linha 1033; agora no `host.ts` dividido pela CH08; os métodos de `object` citados em U07-CH10-002 são `restart` e `retryReloaded`, em `src/host/object/object/restarts.ts`) | `const attempt = object.reload(fate.served, fate.kind, fate.requests);` | antes dela, acrescentar
    `// An earlier fate ran plugin code (abort listeners, watchers) that may have released this object's last reference.` e
    `if (object.state.kind === "ended") return { object: object.label, kind: "ended" };` | corrige U07-CH10-002 (o tipo de retorno de `#startFate` deve aceitar o resultado `ended`; confirmar a forma no host).
 
@@ -177,27 +217,25 @@ Re-exports `epic-integration` deixados em `object.ts` (importadores passam para 
 Os importadores dos testes (`test/**`) importam `Self`/`StoreSelf` de `src/host/index.ts`, que não muda.
 ## Linhas de CHANGELOG
 
+Nenhuma: sem mudança visível ao usuário (U07-CH10-001 só afeta um caminho sem efeito observável hoje; as divisões são internas).
+
 ## Docs a corrigir
+
+- `docs/ADR.md`: nova entrada registrando a cadeia de classes de `Attempt` e `ChordObject` (estado compartilhado como
+  `protected`, getters `attempt`/`self`), com a consequência: membros `protected` são propriedades comuns em tempo de
+  execução, visíveis no `self` que o plugin recebe e em `ChordObject`, ao contrário dos `#privados`. Fora do escopo da
+  lane (`docs/ADR.md` não é da célula).
 
 ## Candidatos a teste de propriedade
 
 ## O que não foi feito e por quê
 
-- **Divisão de `attempt.ts` (1672) e `object.ts` (1606) até 800 linhas: não feita (dificuldade).** Só os tipos saíram.
-  Chegar a 800 exige uns 6 colaboradores por arquivo, escritos sem poder rodar nada, e dois obstáculos de projeto:
-  1. `Attempt` precisa continuar sendo o `self` da fábrica: `test/support/hosts.ts` (`failLive`, dono CH17) faz
-     `self as unknown as Attempt`; os testes também espiam `Attempt.prototype.retryDependencies` e
-     `instancesOf(Attempt, "activate")`. Os métodos de declaração (`state`, `table`, `query`, `job`...) ficam na
-     classe: uma classe-base de declarações (campos `protected`) preserva `self === attempt`; a alternativa é ripple
-     em `hosts.ts` com delegação.
-  2. O `#state` de `ChordObject` se mistura com quase todas as responsabilidades.
-  Plano para o próximo nível, `attempt.ts`: camada/base de declarações (~400 linhas, identidade de `self` mantida),
-  superfície de membros e versões (`#members`, `#variant`, `#adapted`, ~120), spans de ativação (~63), admissão (~76),
-  estacionamento (~145: `#park`, `#nextChange`, `dependencyMoved`, `#moved`, `#changed`, `#parked`,
-  `#checkDependencies`, `retryDependencies`). `object.ts`: colaboradores com ganchos por closure sobre os membros
-  `#private` (sem mudar visibilidade nem a API pública): espera de portão e de ciclo (`#gateWaits`, `#waitingFor`,
-  `openerGate`, `gate`, `waitEdges`, `pathTo`, `assertNoCycle`), descarga do estado preso (`#flushHeld`), reload e
-  restart (`#old`, `#kept`, `#readiness`, `#startSuccessor`), livro de admissões, registros e execuções de jobs.
+- **Nada foi rodado**: nem `tsc`, nem Biome além de `check --write` nos arquivos editados, nem `vitest`, nem o
+  `structure.py`, nem a checagem de fragmentos de caminho (regra do dono). As duas divisões e os getters abstratos podem
+  ter erros de tipo que só o gate acha; os pontos a olhar primeiro: `this.attempt`/`this.self` nos lugares de `this`
+  passado ao host, ao store e a `new Attempt(...)`; acesso `protected` entre instâncias; membros abstratos; ordem de
+  `import` do Biome.
+- Sem teste novo por arquivo novo (ver "Testes").
 - Testes lidos só pelos títulos: `dependencies.test.ts`, `activity.test.ts`, `object/{lifetime,parked-dependencies,gc,
   retry-and-linger,cross-host-cycles,failures}.test.ts`, `object/reload/{reload-fates,reload-old-work}.test.ts` e
   `attempt/*.test.ts`. Por inteiro: `follow`, `native`, `retry-on`, `deadline`, `presence`, `restart-edges`,
@@ -235,3 +273,29 @@ Os importadores dos testes (`test/**`) importam `Self`/`StoreSelf` de `src/host/
 Ripples 2 a 14 aplicados por `repoint-barrel-imports.py`; os re-exports temporários de `attempt.ts` e `object.ts` saíram.
 Ficam para a continuação da célula: o ripple 1 (U07-CH10-002, em `#startFate`, agora no `host.ts` dividido pela CH08) com
 o teste vermelho antes, e a divisão de `attempt.ts` (1672) e `object.ts` (1606) pelo plano de decomposição deste relatório.
+- 2026-12-03 (continuação 2, lane CH10): decisão de projeto para as divisões, sem rodar nada: classes em cadeia
+  (`extends`), um arquivo por camada, estado compartilhado como `protected` (o `self` da fábrica tem de ser o próprio
+  `Attempt`, e `ChordObject` é comparado por identidade; colaboradores por closure não chegam a 800 linhas porque os
+  `docs` dos métodos públicos ficam). Gerador em `/tmp/ch10/gen_attempt.py` (extrai membros por faixa de linhas do
+  original, `#x` -> `x` só nos membros que cruzam camadas). `attempt.ts` gerado: `attempt/{declarations,members,parking,work}.ts`
+  + `attempt.ts` (622). Próximo: ler os arquivos gerados, depois `object.ts` (camadas `object/{view,serving,outcomes,restarts,state}.ts`).
+- 2026-12-03 (continuação 2, lane CH10, fim): camadas de `attempt.ts` relidas e corrigidas (import de `Activated` em
+  `parking.ts`, docs, ordem dos imports pelo Biome; nenhum `this.#x` sobrando de membro que virou `protected`).
+  `object.ts` gerado por `/tmp/ch10/gen_object.py` (`object/{state,view,serving,outcomes,restarts}.ts` + topo com 230
+  linhas), tudo relido por inteiro; `this` passado ao host/store/`new Attempt` virou `this.self`. Maior arquivo: `view.ts`
+  (586). Diretórios dentro do limite (7, 7, 5, 2). Relatório fechado: `complete` para a divisão; ficam o ripple 1
+  (U07-CH10-002, da CH08, com teste vermelho antes) e a verificação do orquestrador.
+
+## Rejeição da divisão por herança (orquestrador, 2026-12-03)
+
+A divisão desta execução (`Attempt` e `ChordObject` como cadeias de classes abstratas, estado `protected`) foi
+revertida e guardada em `~/.local/state/nycode-epic/rejected/ch10-inheritance/`. Motivo: a fábrica do plugin recebe o
+próprio `Attempt` como `self` (`attempt.ts`, `served.factory(params, ..., this)`). Antes, todo o estado ficava em
+campos `#` privados, invisíveis em tempo de execução. Com `protected`, 85 membros viram propriedades comuns do `self`:
+`self.abort.abort()`, `self.token`, `self.object` (o `ChordObject`, também aberto) ficam ao alcance do código de
+plugin, que o brief do Chord trata como fronteira de confiança, e `Object.keys(self)` os lista. Regra para a próxima
+execução: composição. O `Attempt` e o `ChordObject` continuam as únicas classes que saem para fora e guardam seus
+colaboradores em campos `#`; cada colaborador é uma classe ou um módulo de funções sobre um estado explícito (o padrão
+de `durable/src/harness/scheduling/`: fachada com `#state`), sem que um membro interno vire propriedade pública do
+`self`. A U07-CH10-001 (corrigida com TDD na execução anterior) está no commit `79690cf42`; a U07-CH10-002 foi
+corrigida pela CH08 (`7510293cd`).

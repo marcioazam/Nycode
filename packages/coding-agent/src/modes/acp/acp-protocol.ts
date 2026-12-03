@@ -13,12 +13,14 @@ export const ACP_PROTOCOL_VERSION = 1;
 /** One ACP content block of a prompt as it arrives on the wire; fields are checked where read. */
 export type AcpContentBlock = { type: string; [field: string]: unknown };
 
-/** A prompt as nycode takes it: the text and any images. Unknown block types are skipped. */
-export function promptFromBlocks(blocks: readonly AcpContentBlock[]): { text: string; images: ImageContent[] } {
+/** A prompt as nycode takes it: the text and any images. Wire input: unknown block types and entries that are not objects are skipped. */
+export function promptFromBlocks(blocks: readonly unknown[]): { text: string; images: ImageContent[] } {
 	const parts: string[] = [];
 	const images: ImageContent[] = [];
 	const str = (value: unknown) => (typeof value === "string" ? value : undefined);
-	for (const block of blocks) {
+	for (const entry of blocks) {
+		if (typeof entry !== "object" || entry === null) continue;
+		const block = entry as AcpContentBlock;
 		switch (block.type) {
 			case "text":
 				parts.push(str(block.text) ?? "");

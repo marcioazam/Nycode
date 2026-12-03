@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SpareRpcPool, startupRpcClient, WarmRpcClient } from "../../../src/modes/rpc/warm-client.ts";
 
@@ -140,6 +140,29 @@ describe("WarmRpcClient & SpareRpcPool", () => {
 			await Promise.all(claimedClients.map((c) => c.dispose()));
 			await pool.dispose();
 			rmSync(otherCwd, { recursive: true, force: true });
+		}
+	}, 25_000);
+
+	// One of two spawns fails (the marker file can be created once); the spare that did start must stay in the pool
+	// instead of running on, unreachable and never stopped.
+	it("SpareRpcPool keeps the spares that started when another spawn fails", async () => {
+		const harness = writeWarmHarness(tmpDir);
+		const marker = join(tmpDir, "first-spawn");
+		const cliPath = join(tmpDir, "flaky.mjs");
+		writeFileSync(
+			cliPath,
+			`import { openSync } from "node:fs";
+try { openSync(${JSON.stringify(marker)}, "wx"); } catch { process.exit(7); }
+await import(${JSON.stringify(pathToFileURL(harness).href)});
+`,
+		);
+		const pool = new SpareRpcPool({ baseOptions: { cliPath, cwd: tmpDir }, maxSpares: 2 });
+		try {
+			await expect(pool.prewarm(2)).rejects.toThrow(/Agent process exited \(code=7/);
+
+			expect(pool.size).toBe(1);
+		} finally {
+			await pool.dispose();
 		}
 	}, 25_000);
 });

@@ -6,15 +6,15 @@ export { runAcpMode } from "./acp/acp-mode.ts";
 export { InteractiveMode, type InteractiveModeOptions } from "./interactive/interactive-mode.ts";
 export type { JsonAgentSessionEvent } from "./json-event.ts";
 export { type PrintModeOptions, runPrintMode } from "./print-mode.ts";
-export {
-	type ModelInfo,
-	RpcClient,
-	type RpcClientEvent,
-	type RpcClientOptions,
-	type RpcControlHandler,
-	type RpcEventListener,
-	type RpcUIHandler,
-} from "./rpc/rpc-client.ts";
+export type {
+	ModelInfo,
+	RpcClientEvent,
+	RpcClientOptions,
+	RpcControlHandler,
+	RpcEventListener,
+	RpcUIHandler,
+} from "./rpc/client/client-types.ts";
+export { RpcClient } from "./rpc/rpc-client.ts";
 export {
 	collectSlashCommands,
 	RpcControlPlane,

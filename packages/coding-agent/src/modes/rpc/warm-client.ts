@@ -7,7 +7,8 @@
 
 import type { ImageContent } from "@nycode/ai";
 import type { PromptDisposition } from "../../core/agent-session/agent-session.ts";
-import { RpcClient, type RpcClientEvent, type RpcClientOptions } from "./rpc-client.ts";
+import type { RpcClientEvent, RpcClientOptions } from "./client/client-types.ts";
+import { RpcClient } from "./rpc-client.ts";
 import type { RpcInitializeData } from "./rpc-types.ts";
 
 const activeWarmClients = new Set<WarmRpcClient>();
@@ -142,12 +143,22 @@ export class SpareRpcPool {
 		const needed = target - this.spares.length;
 		if (needed <= 0) return;
 
-		const created = await Promise.all(Array.from({ length: needed }, () => startupRpcClient(this.baseOptions)));
+		// allSettled: with Promise.all a failed spawn would orphan the processes that did start.
+		const results = await Promise.allSettled(
+			Array.from({ length: needed }, () => startupRpcClient(this.baseOptions)),
+		);
+		const created: WarmRpcClient[] = [];
+		let failure: PromiseRejectedResult | undefined;
+		for (const result of results) {
+			if (result.status === "fulfilled") created.push(result.value);
+			else failure ??= result;
+		}
 		if (this.disposed) {
 			await Promise.all(created.map((warm) => warm.dispose()));
 			return;
 		}
 		this.spares.push(...created);
+		if (failure) throw failure.reason;
 	}
 
 	/**
@@ -165,7 +176,7 @@ export class SpareRpcPool {
 		if (options.cwd !== undefined && options.sessionPath === undefined) {
 			const matchIndex = this.spares.findIndex((candidate) => candidate.spawnCwd === options.cwd);
 			if (matchIndex !== -1) {
-				warm = this.spares.splice(matchIndex, 1)[0];
+				[warm] = this.spares.splice(matchIndex, 1);
 			}
 		} else {
 			warm = this.spares.shift();
@@ -205,10 +216,7 @@ export class SpareRpcPool {
 	}
 
 	private pruneDead(): void {
-		for (let i = this.spares.length - 1; i >= 0; i--) {
-			if (this.spares[i].isDisposed) {
-				this.spares.splice(i, 1);
-			}
-		}
+		const live = this.spares.filter((spare) => !spare.isDisposed);
+		this.spares.splice(0, this.spares.length, ...live);
 	}
 }

@@ -24,7 +24,21 @@ afterEach(() => {
 	io.lines = [];
 });
 
-const messages = () => io.lines.map((line) => JSON.parse(line) as Record<string, any>);
+// What the tests read of an agent message on stdout; the wire is untyped JSON.
+interface AcpMessage {
+	id?: number | string | null;
+	method?: string;
+	params?: { update?: Record<string, unknown> & { sessionUpdate?: string }; [field: string]: unknown };
+	result?: {
+		sessionId?: string;
+		modes?: { currentModeId?: string; availableModes: Array<{ id: string }> };
+	};
+	error?: { code: number };
+}
+
+const messages = () => io.lines.map((line) => JSON.parse(line) as AcpMessage);
+const updatesOf = (all: AcpMessage[]) =>
+	all.flatMap((m) => (m.method === "session/update" && m.params?.update ? [m.params.update] : []));
 
 describe("permission helpers", () => {
 	it("names the newest running call of the asked tool and reads only an explicit allow", () => {
@@ -64,6 +78,22 @@ describe("permission helpers", () => {
 		expect(asked).not.toHaveBeenCalled();
 		expect(await acpUiContext(asked).select("pick", ["a", "b"])).toBeUndefined();
 		expect(await acpUiContext(asked).input("name")).toBeUndefined();
+	});
+
+	// A cancelled tool call must not wait for a client that never answers session/request_permission.
+	it("denies at once when the dialog is aborted while the client has not answered", async () => {
+		const ui = acpUiContext(() => new Promise<boolean>(() => {}));
+		const controller = new AbortController();
+		const answer = ui.confirm("Allow bash?", "x", { signal: controller.signal });
+
+		controller.abort();
+
+		expect(await answer).toBe(false);
+	});
+
+	it("keeps the client's answer when the dialog is not aborted", async () => {
+		const controller = new AbortController();
+		expect(await acpUiContext(async () => true).confirm("t", "m", { signal: controller.signal })).toBe(true);
 	});
 
 	it("builds edit diffs from the call's arguments and spots credential errors", () => {
@@ -126,7 +156,7 @@ describe("runAcpMode permissions and diffs", () => {
 			const write = (message: object) => stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 			write({ id: 1, method: "session/new", params: { cwd: harness.tempDir, mcpServers: [] } });
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 1)).toBe(true), { timeout: 10_000 });
-			const sessionId = messages().find((m) => m.id === 1)?.result.sessionId;
+			const sessionId = messages().find((m) => m.id === 1)?.result?.sessionId;
 			write({ id: 2, method: "session/prompt", params: { sessionId, prompt: [{ type: "text", text: "edit" }] } });
 			await vi.waitFor(() => expect(messages().some((m) => m.method === "session/request_permission")).toBe(true), {
 				timeout: 10_000,
@@ -140,9 +170,7 @@ describe("runAcpMode permissions and diffs", () => {
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 2)).toBe(true), { timeout: 10_000 });
 			stdin.end();
 			await done;
-			const updates = messages()
-				.filter((m) => m.method === "session/update")
-				.map((m) => m.params.update as Record<string, unknown>);
+			const updates = updatesOf(messages());
 			return { updates, permission: permission?.params, file: readFileSync(file, "utf8") };
 		} finally {
 			if (realStdin) Object.defineProperty(process, "stdin", realStdin);
@@ -239,11 +267,8 @@ describe("session/load and session/set_mode", () => {
 			write({ id: 1, method: "session/new", params: { cwd: harness.tempDir, mcpServers: [] } });
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 1)).toBe(true), { timeout: 10_000 });
 			const created = messages().find((m) => m.id === 1)?.result;
-			expect(created.modes.availableModes.map((m: { id: string }) => m.id)).toEqual([
-				"default",
-				"acceptEdits",
-				"plan",
-			]);
+			if (!created) throw new Error("session/new was not answered");
+			expect(created.modes?.availableModes.map((m) => m.id)).toEqual(["default", "acceptEdits", "plan"]);
 			write({
 				id: 2,
 				method: "session/prompt",
@@ -259,9 +284,7 @@ describe("session/load and session/set_mode", () => {
 			write({ id: 4, method: "session/load", params: { sessionId: "nope", cwd: harness.tempDir, mcpServers: [] } });
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 4)).toBe(true), { timeout: 10_000 });
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 3)).toBe(true), { timeout: 10_000 });
-			const replayed = messages()
-				.filter((m) => m.method === "session/update")
-				.map((m) => m.params.update);
+			const replayed = updatesOf(messages());
 			expect(replayed).toContainEqual({
 				sessionUpdate: "user_message_chunk",
 				content: { type: "text", text: "remember me" },
@@ -270,14 +293,14 @@ describe("session/load and session/set_mode", () => {
 				sessionUpdate: "agent_message_chunk",
 				content: { type: "text", text: "first answer" },
 			});
-			expect(messages().find((m) => m.id === 3)?.result.modes.currentModeId).toBeTypeOf("string");
-			expect(messages().find((m) => m.id === 4)?.error.code).toBe(-32602);
+			expect(messages().find((m) => m.id === 3)?.result?.modes?.currentModeId).toBeTypeOf("string");
+			expect(messages().find((m) => m.id === 4)?.error?.code).toBe(-32602);
 			io.lines = [];
 			write({ id: 5, method: "session/set_mode", params: { sessionId: created.sessionId, modeId: "plan" } });
 			write({ id: 6, method: "session/set_mode", params: { sessionId: created.sessionId, modeId: "yolo" } });
 			await vi.waitFor(() => expect(messages().some((m) => m.id === 6)).toBe(true), { timeout: 10_000 });
 			expect(messages().find((m) => m.id === 5)?.result).toEqual({});
-			expect(messages().find((m) => m.id === 6)?.error.code).toBe(-32602);
+			expect(messages().find((m) => m.id === 6)?.error?.code).toBe(-32602);
 			expect(process.env.NYCODE_PERMISSION_MODE).toBe("plan");
 			// Reloading replaced the first copy of the session, so one session is told.
 			expect(messages().filter((m) => m.params?.update?.sessionUpdate === "current_mode_update")).toEqual([

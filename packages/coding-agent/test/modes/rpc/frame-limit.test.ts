@@ -17,10 +17,14 @@ describe("serializeLimited", () => {
 		};
 		const line = serializeLimited(event, 16_384);
 		expect(Buffer.byteLength(line)).toBeLessThanOrEqual(16_384);
-		const parsed = JSON.parse(line);
+		const parsed = JSON.parse(line) as {
+			truncatedFrame: boolean;
+			small: string;
+			result: { content: Array<{ text: string }> };
+		};
 		expect(parsed.truncatedFrame).toBe(true);
 		expect(parsed.small).toBe("keep");
-		expect(parsed.result.content[0].text).toMatch(/^a{2048}…\[truncated 197952 chars\]$/);
+		expect(parsed.result.content[0]?.text).toMatch(/^a{2048}…\[truncated 197952 chars\]$/);
 	});
 
 	it("falls back to a stub when many small strings still exceed the cap", () => {

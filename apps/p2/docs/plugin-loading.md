@@ -422,7 +422,7 @@ checkout's `tsconfig.json`), compiled worker and CLI entry points, and plugins t
 A plugin leaves a session on relocation, disable, removal from disk, trust revocation, a build or load failure, or an
 offline environment without a cached snapshot. Today Durable silently skips missing selected extensions
 (`durable/src/harness/documents/agent.ts`); pending tasks whose definition is missing stay blocked, and only aborted ones become
-`orphaned` (`durable/src/harness/scheduling/scheduler.ts`). New work:
+`orphaned` (`durable/src/harness/scheduling/operations/abort.ts`). New work:
 
 - **Provenance map:** the per-plugin wrapper records plugin → extensions, task kinds, tools and entry kinds; persisted
   in the session store so a later worker without the plugin can name it.

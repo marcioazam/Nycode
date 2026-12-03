@@ -60,7 +60,7 @@ Prompt the user for yes/no confirmation.
 }
 ```
 
-Expected response: `extension_ui_response` with `confirmed: true/false` or `cancelled: true`.
+Expected response: `extension_ui_response` with `confirmed: true/false` or `cancelled: true`. Only the boolean `confirmed: true` approves; any other value is a denial.
 
 ### input
 
