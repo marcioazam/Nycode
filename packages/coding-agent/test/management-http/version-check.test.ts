@@ -123,6 +123,22 @@ describe("version checks", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
+	it("reads NYCODE_OFFLINE as 1, true or yes only: 0 and false leave the check on", async () => {
+		const fetchMock = vi.fn(async () => Response.json({ tag_name: "v1.2.4" }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		for (const value of ["0", "false", "no"]) {
+			vi.stubEnv("NYCODE_OFFLINE", value);
+			await expect(getLatestNycodeVersion("1.2.3")).resolves.toBe("1.2.4");
+		}
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+		for (const value of ["1", "true", "YES"]) {
+			vi.stubEnv("NYCODE_OFFLINE", value);
+			await expect(getLatestNycodeVersion("1.2.3")).resolves.toBeUndefined();
+		}
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	});
+
 	it("skips automatic api calls when version checks are disabled", async () => {
 		process.env.NYCODE_SKIP_VERSION_CHECK = "1";
 		const fetchMock = vi.fn();

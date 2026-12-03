@@ -363,7 +363,7 @@ export class HostReload<P extends Principal> {
 
 	/**
 	 * Starts one object's fate after the commit: a removed type's object ends, its holders waiting `not_served`; any
-	 * other restarts or retries on its new served type.
+	 * other restarts or retries on its new served type, unless it ended meanwhile (reported `ended`).
 	 */
 	#startFate(fate: PlannedFate): StartedFate {
 		const { object } = fate;
@@ -375,6 +375,8 @@ export class HostReload<P extends Principal> {
 			object.remove({ kind: "waiting", error });
 			return { object: object.label, kind: "ended" };
 		}
+		// An earlier fate ran plugin code (abort listeners, watchers) that may have released this object's last reference.
+		if (object.state.kind === "ended") return { object: object.label, kind: "ended" };
 		const attempt = object.reload(fate.served, fate.kind, fate.requests);
 		return { object: object.label, kind: fate.kind === "restart" ? "restarted" : "retried", target: object, attempt };
 	}

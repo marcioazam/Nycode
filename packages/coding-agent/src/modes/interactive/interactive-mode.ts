@@ -30,6 +30,7 @@ import type {
 } from "../../core/extensions/index.ts";
 import { FooterDataProvider } from "../../core/footer-data-provider.ts";
 import { type AppKeybinding, KeybindingsManager } from "../../core/keybindings/keybindings.ts";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { ensureTool } from "../../management-http/tools-manager.ts";
 import { checkForNewNycodeVersion } from "../../management-http/version-check.ts";
 import { allHighlightLanguagesLoaded } from "../../syntax-highlight/syntax-highlight.ts";
@@ -536,7 +537,7 @@ export class InteractiveMode {
 	async run(): Promise<void> {
 		await this.init();
 
-		if (!process.env.NYCODE_OFFLINE) {
+		if (!isOfflineModeEnabled()) {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 15_000);
 			void refreshModelCatalogs(this.session.modelRuntime, controller.signal)

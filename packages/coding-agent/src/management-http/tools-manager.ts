@@ -8,16 +8,11 @@ import { pipeline } from "stream/promises";
 import { getBinDir, VERSION } from "../config.ts";
 import { fetchWithRetry } from "./fetch-with-retry.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
+import { isOfflineModeEnabled } from "./offline-mode.ts";
 
 const TOOLS_DIR = getBinDir();
 const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-
-function isOfflineModeEnabled(): boolean {
-	const value = process.env.NYCODE_OFFLINE;
-	if (!value) return false;
-	return value === "1" || value.toLowerCase() === "true" || value.toLowerCase() === "yes";
-}
 
 interface ToolConfig {
 	name: string;
@@ -186,7 +181,7 @@ async function downloadFile(url: string, dest: string): Promise<void> {
 	}
 
 	const fileStream = createWriteStream(dest);
-	await pipeline(Readable.fromWeb(response.body as any), fileStream);
+	await pipeline(Readable.fromWeb(response.body), fileStream);
 }
 
 function findBinaryRecursively(rootDir: string, binaryFileName: string): string | null {

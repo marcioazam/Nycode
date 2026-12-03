@@ -22,10 +22,10 @@ import {
 	type Mode,
 	normalizeSessionName,
 	parseArgs,
-	printHelp,
 	reconcileExtensionFlags,
 } from "./cli/args/args.ts";
 import { isBareMode } from "./cli/args/bare-mode.ts";
+import { printHelp } from "./cli/args/help.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -113,6 +113,7 @@ import {
 } from "./extensions/subagent/fork/fork-snapshot.ts";
 import { sweepExpiredOutputFiles } from "./fs/output-files.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./fs/paths.ts";
+import { isOfflineModeEnabled } from "./management-http/offline-mode.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
@@ -876,7 +877,7 @@ export async function main(args: string[], options?: MainOptions) {
 	// Commands and startup selectors can load user-authored themes before runtime creation.
 	setThemeJsonValidator(validateThemeJson);
 	const extensionFactories = [...builtInExtensions, ...(options?.extensionFactories ?? [])];
-	const offlineMode = args.includes("--offline") || isTruthyEnvFlag(process.env.NYCODE_OFFLINE);
+	const offlineMode = args.includes("--offline") || isOfflineModeEnabled();
 	if (offlineMode) {
 		process.env.NYCODE_OFFLINE = "1";
 		process.env.NYCODE_SKIP_VERSION_CHECK = "1";

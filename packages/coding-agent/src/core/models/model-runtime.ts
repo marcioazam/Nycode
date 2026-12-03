@@ -70,6 +70,7 @@ import {
 } from "@nycode/ai/utils/model-operations";
 import { operationSignal, raceWithAbortSignal } from "../../async/abort.ts";
 import { getAgentDir } from "../../config.ts";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { AuthStorage as DefaultAuthStorage } from "../auth/auth-storage.ts";
 import { RuntimeCredentials } from "../auth/runtime-credentials.ts";
 import {
@@ -84,7 +85,6 @@ import {
 } from "../providers/provider-composer.ts";
 import { getRadiusGatewayUrl } from "../providers/radius/radius.ts";
 import { withPersonalizedCatalog, withRemoteCatalog } from "../providers/remote-catalog-provider.ts";
-import { isOfflineModeEnabled } from "../resources/package-manager.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.ts";
 import {

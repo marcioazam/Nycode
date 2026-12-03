@@ -22,8 +22,9 @@ export async function resolveCredentialForPrint(
 	signal?: AbortSignal,
 ): Promise<string> {
 	const { provider: cliProvider, model: cliModel } = validateAuthCommandArgs(args, kind);
+	const signalOption = signal === undefined ? {} : { signal };
 	const credentialTypes = new Map<string, CredentialInfo["type"]>(
-		(await modelRuntime.listCredentials({ signal })).map((credential) => [credential.providerId, credential.type]),
+		(await modelRuntime.listCredentials(signalOption)).map((credential) => [credential.providerId, credential.type]),
 	);
 	const providers: Array<{ id: string; model?: Model<Api> }> = [];
 	if (cliProvider) {
@@ -40,12 +41,15 @@ export async function resolveCredentialForPrint(
 		} else {
 			providers.push({ id: provider.id });
 		}
+	} else if (cliModel === undefined) {
+		// validateAuthCommandArgs requires a provider or a model; this only narrows the type.
+		throw new AuthCommandError("Credential printing requires --provider <provider> or --model <model>");
 	} else {
 		const models = modelRuntime.getModels();
 		for (const provider of modelRuntime.getProviders()) {
 			if (!credentialTypes.has(provider.id)) continue;
 			const resolved = resolveModelReference(
-				{ text: cliModel!, provider: provider.id, thinkingSuffix: "strict", fuzzy: true },
+				{ text: cliModel, provider: provider.id, thinkingSuffix: "strict", fuzzy: true },
 				models,
 				() => true,
 			);
@@ -63,7 +67,7 @@ export async function resolveCredentialForPrint(
 		if (kind === "bearer_token" && type !== "oauth") continue;
 		const authOptions = {
 			...(kind === "bearer_token" ? { minOAuthValidityMs: minExpiryMs ?? DEFAULT_BEARER_TOKEN_MIN_EXPIRY_MS } : {}),
-			signal,
+			...signalOption,
 		};
 		const auth = provider.model
 			? await modelRuntime.getAuth(provider.model, authOptions)
@@ -72,7 +76,8 @@ export async function resolveCredentialForPrint(
 		if (value) credentials.push({ providerId: provider.id, value });
 	}
 
-	if (credentials.length === 1) return credentials[0].value;
+	const [onlyCredential] = credentials;
+	if (onlyCredential !== undefined && credentials.length === 1) return onlyCredential.value;
 	if (credentials.length === 0) {
 		const providerId = providers[0]?.id;
 		const type = providerId ? credentialTypes.get(providerId) : undefined;

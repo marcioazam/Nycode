@@ -179,6 +179,11 @@
 - Auto-resume no longer takes the account-limit reset time of another provider (anthropic2, anthropic3, ...) from the HUD usage cache, which describes only the `anthropic` account; without reset headers those providers wait the default 15 min
 - Malformed `models-store.json` entries (not an object, or without a `models` array) are dropped on read instead of crashing the provider refresh
 - The claude-compat shortcuts (ctrl+o transcript, ctrl+e diagnostics) were inactive on a fresh install without keybindings.json; they are added in memory at session start and survive /reload
+- `processFileArguments` reports device and `/proc` paths through `onError` instead of exiting the process
+- Odd-length UTF-16BE stdin no longer crashes the CLI
+- `NYCODE_OFFLINE` is read the same way everywhere (1, true or yes): `NYCODE_OFFLINE=0` no longer turns off the version check, the startup package update check or bug report uploads, and `true`/`yes` now also turn off web search and account rotation
+- `nycode purge` answers no when its confirmation prompt gets EOF (Ctrl+D) instead of hanging
+- `--list-models` replaces control characters in provider and model ids
 
 ## [2.0.3] - 2026-11-26
 

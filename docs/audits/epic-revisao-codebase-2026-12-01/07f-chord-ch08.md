@@ -28,12 +28,13 @@ Lane CH08 do épico de revisão. Caminhos próprios: `packages/chord/src/host/*`
 | packages/chord/src/host/queries/tiling.ts | 318 | sim | |
 | packages/chord/test/host/facet.test.ts | 99 | sim | |
 | packages/chord/test/host/host-data.test.ts | 574 | sim | |
-| packages/chord/test/host/host/*.test.ts (6 arquivos, dividido pelo orquestrador) | 2123 | só busca de padrões | |
-| packages/chord/test/host/queries/list.test.ts | 567 | só busca de padrões | |
-| packages/chord/test/host/queries/named-query/* (3 arquivos, dividido pelo orquestrador) | 906 | só busca de padrões | |
-| packages/chord/test/host/queries/query-reader.test.ts | 645 | só busca de padrões | |
-| packages/chord/test/host/queries/read-declarations.test.ts | 73 | só busca de padrões | |
-| packages/chord/test/host/queries/tiling.test.ts | 773 | só busca de padrões | |
+| packages/chord/test/host/host/*.test.ts (5 testes + `host-test-support.ts`, dividido pelo orquestrador) | 2123 | sim | |
+| packages/chord/test/host/hosting/reload.test.ts | 70 (novo) | sim | U07-CH10-002 |
+| packages/chord/test/host/queries/list.test.ts | 567 | sim | |
+| packages/chord/test/host/queries/named-query/* (3 arquivos, dividido pelo orquestrador) | 906 | sim | |
+| packages/chord/test/host/queries/query-reader.test.ts | 645 | sim | |
+| packages/chord/test/host/queries/read-declarations.test.ts | 73 | sim | |
+| packages/chord/test/host/queries/tiling.test.ts | 773 | sim | |
 
 ## Achados
 
@@ -41,6 +42,7 @@ Lane CH08 do épico de revisão. Caminhos próprios: `packages/chord/src/host/*`
 | --- | --- | --- | --- | --- | --- |
 | U07-CH08-001 | média | src/host/host.ts:1258 (`#dataSite`) | Sem `#assertOpen()`: depois de `host.close` (que faz `store.detach()`), `deleteHostData`/`importHostData`/`exportHostData` ainda rodavam contra o store, que pode já servir outro host; a escrita passava sem o `HostDataGate` e sem a adoção pelos objetos vivos do outro host (dados vivos dele ficariam velhos). Teste vermelho: `deleteHostData` resolveu ("expected a rejection"). | `this.#assertOpen()` em `#dataSite` (as três operações recusam `released/closed`, como get/hold/root/reload); docs da interface `Host` atualizadas. Teste: host-data.test.ts "a closed host refuses every host data call…". | corrigido |
 | U07-CH08-002 | baixa | src/host/host-data.ts:244 | `{ kind: "unchanged" } as ChangedDocument`: cast onde a anotação de retorno basta (regra chord-v2: cast só para invariante que o TS não expressa). | `.map((slot): SlotRead => …)`, sem cast. | corrigido |
+| U07-CH10-002 | baixa | src/host/hosting/reload.ts `#startFate` (antes host.ts ~1033) | (achado da CH10, correção neste arquivo) Código de plugin rodado por um destino anterior de `#startFates` (listener de aborto de rotina em `old.stopRoutines()` na reinicialização) solta a última referência de um objeto de destino posterior: ele chega a `ChordObject.reload` já `ended`; `#restart` lê `state.attempt` de um estado terminado e `old.beginDrain()` lança `TypeError` depois do commit, deixando os destinos restantes sem iniciar e o reload rejeitado | `#startFate` devolve `{ object: label, kind: "ended" }` quando `object.state.kind === "ended"`. O formato já é o do ramo `end` (`StartedFate`), que `#report` trata; `startSuccessor` de um objeto terminado é no-op (`#seal` zera `#startSuccessor`) | corrigido |
 
 ## Suspeitos (todos falsificados)
 
@@ -77,6 +79,8 @@ Prova sem rodar nada (regra do dono): 84 testes antes e depois, mesmos nomes; mu
 - 2026-12-02: S6 (reload x close) falsificado por sonda; sonda `test/host/probe-ch08.test.ts` apagada.
 - 2026-12-02: U07-CH08-001 corrigido test-first: vermelho `Error: expected a rejection` (deleteHostData depois do close resolveu); verde host-data.test.ts 19/19. U07-CH08-002 (cast) removido.
 - 2026-12-03 (retomada): `host.ts` (2044) dividido por responsabilidade, sem rodar nada (regra do dono): `host-types.ts` (tipos públicos e interface `Host`, 413), `hosting/publication.ts` (conjunto servido: tipos, plugins, registries, publicação, espera do valor de um registry), `hosting/reload.ts` (um reload: staging, regra do fechamento, commit, destinos, relatório), `hosting/placement.ts` (objetos por identidade, endings, ligação das referências), `hosting/shared-remotes.ts` (um hold por chave de compartilhamento), `hosting/revoke.ts`. `host.ts` ficou com 791 linhas (casca: opções, links, ciclo de vida, API pública e delegações). `index.ts`/`internal.ts` repontados; `host.ts` reexporta `GetOptions`, `HostError`, `Position` para importadores de fora da célula (ripples). Falta: ler os testes da célula, relatório final.
+- 2026-12-03 (continuação): U07-CH10-002 corrigido em `hosting/reload.ts` `#startFate` (devolve `{ object, kind: "ended" }` quando `object.state.kind === "ended"`; `StartedFate` e `#report` já aceitavam esse formato, `startSuccessor` de um objeto terminado é no-op porque `#seal` zera `#startSuccessor`). Teste novo `test/host/hosting/reload.test.ts` (nada rodado). Próximo: ler por inteiro os testes restantes da célula (host/host, queries) e fechar o relatório.
+- 2026-12-03 (continuação): lidos por inteiro `test/host/host/{load-and-startup,get-and-close,references,spans-and-bind,store-and-reload}.test.ts` e `host-test-support.ts`: sem achados (nenhum `.only/.skip/any`, um `@ts-expect-error` com motivo). Próximo: `test/host/queries/**`.
 
 ## Estrutura: divisão de `host.ts` (2042 → 791)
 
@@ -105,6 +109,7 @@ Nada foi compilado nem rodado (regra do dono): a divisão está **não verificad
 | Achado | Teste | Vermelho esperado (sem a correção) | Verde |
 | --- | --- | --- | --- |
 | U07-CH08-001 | host-data.test.ts "a closed host refuses every host data call…" | `Error: expected a rejection` (deleteHostData depois do close resolvia) | 19/19 em host-data.test.ts (sessão de 2026-12-02, antes da divisão) |
+| U07-CH10-002 | test/host/hosting/reload.test.ts "a fate on an object that ended while an earlier fate started › reports it ended and goes on with the reload" | `host.reload` rejeita com `TypeError: Cannot read properties of undefined (reading 'beginDrain')` (o `await host.reload(...)` do teste lança; sem a correção `#restart` lê `attempt` de um estado `ended`) | esperado: `report.objects` = `[restarted, ended]`, `starts` chega a 2, novo `get(Victim)` live (não rodado; orquestrador confirma verde e, com a correção revertida, o vermelho) |
 | U07-CH08-002 | cast removido; coberto pelos testes existentes | n/a (refatoração) | n/a |
 
 ## Mapa de renomeações
@@ -119,9 +124,7 @@ comentada; mantidos.
 
 ## Testes
 
-Não rodados (regra do dono). Lidos por inteiro: `facet.test.ts`, `host-data.test.ts`; os demais só por busca de
-padrões (`.only`, `.skip`, `as any`, `@ts-ignore`: nenhum; um `@ts-expect-error` com motivo em get-and-close.test.ts:32).
-Os 84 testes de host e os de queries cobrem a divisão só indiretamente; o orquestrador deve rodá-los.
+Não rodados (regra do dono). Todos os arquivos de teste da célula foram lidos por inteiro (`facet`, `host-data`, `host/*`, `queries/*`, `queries/named-query/*`, `hosting/reload`): sem `.only`, `.skip`, `as any`, `@ts-ignore` (um `@ts-expect-error` com motivo em get-and-close.test.ts:32), sem asserção fraca nem teste que afirme comportamento errado; sem achados novos. Uma linha em branco colocada entre dois `it` de joins-projection-and-staging.test.ts. Os 84 testes de host e os de queries cobrem a divisão de `host.ts` só indiretamente; o orquestrador deve rodá-los. Testes novos: 1 (`hosting/reload.test.ts`). Nenhum teste dos caminhos carrega `dist/`.
 
 ## Achados herdados (passo 12)
 
@@ -143,8 +146,7 @@ Imports de `AnyHost`/`ChordHost` de `host.ts` seguem válidos. Docs históricos 
 
 ## Linhas de CHANGELOG
 
-Nenhuma (reorganização interna e correção de `deleteHostData`/`importHostData`/`exportHostData` depois do close, que agora
-recusam `released/closed`): sugestão para CH01, em `packages/chord/CHANGELOG.md` / Fixed: "Host data operations refuse a closed host."
+Sugestão para CH01, `packages/chord/CHANGELOG.md` / Fixed: "Host data operations refuse a closed host." (já aplicada pelo orquestrador) e "A reload no longer throws when an object's fate starts after plugin code of an earlier fate released its last reference: it reports the object `ended`."
 
 ## Docs a corrigir
 
@@ -157,7 +159,7 @@ Nenhum.
 ## O que não foi feito
 
 - Nada compilado nem rodado (tsc, vitest, estrutura): regra do dono.
-- Testes de `host/host/*`, `queries/*` e `named-query/*` não lidos por inteiro, só varridos por padrões.
+- O teste de U07-CH10-002 depende de o `ctx.abortSignal` da rotina disparar o listener de forma síncrona dentro de `stopRoutines`; se disparar depois, o teste não reproduz a corrida (fica verde sem a correção) e deve ser reescrito pelo orquestrador ao observar o vermelho.
 - Ripples acima ficam para a integração; até lá `host.ts` mantém o reexport.
 
 ## Integração pelo orquestrador (2026-12-03)
@@ -166,3 +168,7 @@ Os quatro importadores de `GetOptions`, `HostError` e `Position` foram apontados
 (`repoint-barrel-imports.py`) e o re-export temporário saiu de `host.ts` (o arquivo não é entrada pública do pacote).
 `docs/shared-holds/design.md` aponta para `host/hosting/placement.ts`. A superfície pública de `src/index.ts` e
 `src/host/index.ts` é a mesma de HEAD. Linha de CHANGELOG do chord aplicada.
+
+## Fechamento da continuação (2026-12-03)
+
+Achados da célula: U07-CH08-001 (média), -002 (baixa), U07-CH10-002 (baixa, corrigido aqui). Estrutura: `src/host/` 7 arquivos diretos, `hosting/` 5; `reload.ts` 434 linhas; nenhum teste da célula passa de 800 (maior: `references.test.ts` 504, `tiling.test.ts` 773). Tipagem estrita: não medida; o código novo não tem `!`, cast nem tipo opcional. Fragmentos de caminho: `rg` por `host.ts` nos caminhos da célula só acha imports válidos (`AnyHost`, `createHost`) e a referência `host.ts` de `host-types.ts:2`, correta. Nada rodado.

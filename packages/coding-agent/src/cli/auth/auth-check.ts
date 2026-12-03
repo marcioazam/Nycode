@@ -27,7 +27,11 @@ export async function checkProviderAuth(
 	const { provider: cliProvider, model: cliModel } = validateAuthCommandArgs(args, "check");
 	let provider = cliProvider;
 	if (cliModel) {
-		const resolved = resolveCliModel({ cliProvider, cliModel, modelRuntime });
+		const resolved = resolveCliModel({
+			...(cliProvider === undefined ? {} : { cliProvider }),
+			cliModel,
+			modelRuntime,
+		});
 		if (resolved.error || !resolved.model) {
 			throw new AuthCommandError(resolved.error ?? `Unable to resolve model "${cliModel}"`);
 		}

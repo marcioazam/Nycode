@@ -15,6 +15,13 @@ export interface AuthCommand {
 
 export class AuthCommandError extends Error {}
 
+const MIN_EXPIRY_UNIT_MS: ReadonlyMap<string, number> = new Map([
+	["ms", 1],
+	["s", 1_000],
+	["m", 60_000],
+	["h", 3_600_000],
+]);
+
 const AUTH_COMMAND_USAGE: Record<AuthCommandKind, string> = {
 	check: `${APP_NAME} auth check --provider <provider> [--json] [--credentials] [--no-refresh]`,
 	api_key: `${APP_NAME} auth print-api-key --provider <provider> [--model <model>]`,
@@ -38,11 +45,11 @@ export function isAuthCommandHelp(args: string[]): boolean {
 
 export function printAuthCommandHelp(): void {
 	console.log(`Usage:
-  nycode auth login <provider> [--api-key] [--no-browser]
-  nycode auth logout <provider>
-  nycode auth print-api-key [--provider <provider>] [--model <model>]
-  nycode auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
-  nycode auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
+  ${APP_NAME} auth login <provider> [--api-key] [--no-browser]
+  ${APP_NAME} auth logout <provider>
+  ${APP_NAME} auth print-api-key [--provider <provider>] [--model <model>]
+  ${APP_NAME} auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
+  ${APP_NAME} auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
 
 Log in to and out of model providers, print their credentials for external clients, or check that they are ready.
 Credentials are stored in ~/.nycode/agent/auth.json.
@@ -91,17 +98,17 @@ export function parseAuthCommand(args: string[]): AuthCommand | undefined {
 	let credentials = false;
 	let noRefresh = false;
 	let minExpiryMs: number | undefined;
-	for (let index = 2; index < args.length; index++) {
-		const arg = args[index];
+	const pending = args.slice(2);
+	for (let arg = pending.shift(); arg !== undefined; arg = pending.shift()) {
 		if (arg === "--min-expiry") {
 			if (kind !== "bearer_token")
 				throw new AuthCommandError("--min-expiry is only supported by print-bearer-token");
-			const value = args[++index];
-			const match = value ? /^(\d+)(ms|s|m|h)$/iu.exec(value) : undefined;
-			if (!match) throw new AuthCommandError("--min-expiry must use a duration such as 30m or 1h");
-			const amount = Number(match[1]);
-			const unit = match[2].toLowerCase();
-			minExpiryMs = amount * (unit === "ms" ? 1 : unit === "s" ? 1_000 : unit === "m" ? 60_000 : 3_600_000);
+			const [, amountText, unitText] = /^(\d+)(ms|s|m|h)$/iu.exec(pending.shift() ?? "") ?? [];
+			const unitMs = MIN_EXPIRY_UNIT_MS.get(unitText?.toLowerCase() ?? "");
+			if (amountText === undefined || unitMs === undefined) {
+				throw new AuthCommandError("--min-expiry must use a duration such as 30m or 1h");
+			}
+			minExpiryMs = Number(amountText) * unitMs;
 			continue;
 		}
 		if (arg === "--json" || arg === "--credentials" || arg === "--no-refresh") {
@@ -129,16 +136,14 @@ export function validateAuthCommandArgs(args: Args, kind: AuthCommandKind): { pr
 	if (args.apiKey !== undefined || args.messages.length > 0 || args.fileArgs.length > 0) {
 		throw new AuthCommandError("Auth commands only accept --provider and --model");
 	}
-	if (kind === "check") {
-		if (!provider && !model) {
-			throw new AuthCommandError("Auth checks require --provider <provider> or --model <model>");
-		}
-		return { provider, model };
-	}
 	if (!provider && !model) {
-		throw new AuthCommandError("Credential printing requires --provider <provider> or --model <model>");
+		throw new AuthCommandError(
+			kind === "check"
+				? "Auth checks require --provider <provider> or --model <model>"
+				: "Credential printing requires --provider <provider> or --model <model>",
+		);
 	}
-	return { provider, model };
+	return { ...(provider === undefined ? {} : { provider }), ...(model === undefined ? {} : { model }) };
 }
 
 export function getAuthCredential(auth: AuthResult | undefined): string | undefined {

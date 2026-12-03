@@ -73,46 +73,47 @@ function testProvider(auth: Provider["auth"], providerId: string): Provider {
 	};
 }
 
-const bothMethods: Provider["auth"] = {
-	oauth: {
-		name: "Login Test account",
-		login: async (interaction) => {
-			const method = await interaction.prompt({
-				type: "select",
-				message: "Sign in to Login Test:",
-				options: [
-					{ id: "browser", label: "Sign in with browser" },
-					{ id: "device", label: "Sign in with device code" },
-				],
-			});
-			if (method === "device") {
-				interaction.notify({
-					type: "device_code",
-					userCode: "ABCD-1234",
-					verificationUri: "https://example.test/device",
-				});
-				return { type: "oauth", access: "access-device", refresh: "refresh", expires: Date.now() + 3_600_000 };
-			}
+const oauthMethod: NonNullable<Provider["auth"]["oauth"]> = {
+	name: "Login Test account",
+	login: async (interaction) => {
+		const method = await interaction.prompt({
+			type: "select",
+			message: "Sign in to Login Test:",
+			options: [
+				{ id: "browser", label: "Sign in with browser" },
+				{ id: "device", label: "Sign in with device code" },
+			],
+		});
+		if (method === "device") {
 			interaction.notify({
-				type: "auth_url",
-				url: "https://example.test/authorize",
-				instructions: "Finish in the browser",
+				type: "device_code",
+				userCode: "ABCD-1234",
+				verificationUri: "https://example.test/device",
 			});
-			const code = await interaction.prompt({ type: "manual_code", message: "Paste the code" });
-			return { type: "oauth", access: `access-${code}`, refresh: "refresh", expires: Date.now() + 3_600_000 };
-		},
-		refresh: async (credential) => credential,
-		toAuth: async (credential) => ({ apiKey: credential.access }),
+			return { type: "oauth", access: "access-device", refresh: "refresh", expires: Date.now() + 3_600_000 };
+		}
+		interaction.notify({
+			type: "auth_url",
+			url: "https://example.test/authorize",
+			instructions: "Finish in the browser",
+		});
+		const code = await interaction.prompt({ type: "manual_code", message: "Paste the code" });
+		return { type: "oauth", access: `access-${code}`, refresh: "refresh", expires: Date.now() + 3_600_000 };
 	},
-	apiKey: {
-		name: "Login Test API key",
-		login: async (interaction) => ({
-			type: "api_key",
-			key: await interaction.prompt({ type: "secret", message: "Enter Login Test API key" }),
-		}),
-		resolve: async () => undefined,
-	},
+	refresh: async (credential) => credential,
+	toAuth: async (credential) => ({ apiKey: credential.access }),
 };
+
+const apiKeyMethod: NonNullable<Provider["auth"]["apiKey"]> = {
+	name: "Login Test API key",
+	login: async (interaction) => ({
+		type: "api_key",
+		key: await interaction.prompt({ type: "secret", message: "Enter Login Test API key" }),
+	}),
+	resolve: async () => undefined,
+};
+
+const bothMethods: Provider["auth"] = { oauth: oauthMethod, apiKey: apiKeyMethod };
 
 async function setup(auth: Provider["auth"], providerId = PROVIDER_ID) {
 	const credentials = AuthStorage.inMemory();
@@ -200,7 +201,7 @@ describe("nycode auth login", () => {
 	test("lists several other sign-in methods", async () => {
 		const { modelRuntime } = await setup({
 			oauth: {
-				...bothMethods.oauth!,
+				...oauthMethod!,
 				login: async (interaction) => {
 					await interaction.prompt({
 						type: "select",
@@ -226,7 +227,7 @@ describe("nycode auth login", () => {
 	test("offers no other sign-in methods when the provider has no method choice", async () => {
 		const { credentials, modelRuntime } = await setup({
 			oauth: {
-				...bothMethods.oauth!,
+				...oauthMethod!,
 				login: async (interaction) => {
 					interaction.notify({ type: "auth_url", url: "https://example.test/authorize" });
 					const code = await interaction.prompt({ type: "manual_code", message: "Paste the code" });
@@ -256,7 +257,7 @@ describe("nycode auth login", () => {
 	test("--no-browser asks among several other sign-in methods and re-asks on an invalid selection", async () => {
 		const { credentials, modelRuntime } = await setup({
 			oauth: {
-				...bothMethods.oauth!,
+				...oauthMethod!,
 				login: async (interaction) => {
 					const method = await interaction.prompt({
 						type: "select",
@@ -286,7 +287,7 @@ describe("nycode auth login", () => {
 	test("--no-browser keeps a provider's only sign-in method without opening the browser", async () => {
 		const { credentials, modelRuntime } = await setup({
 			oauth: {
-				...bothMethods.oauth!,
+				...oauthMethod!,
 				login: async (interaction) => {
 					const method = await interaction.prompt({
 						type: "select",
@@ -313,7 +314,7 @@ describe("nycode auth login", () => {
 	test("asks for selections during API key setup", async () => {
 		const { credentials, modelRuntime } = await setup({
 			apiKey: {
-				...bothMethods.apiKey!,
+				...apiKeyMethod!,
 				login: async (interaction) => ({
 					type: "api_key",
 					key: await interaction.prompt({
@@ -338,7 +339,7 @@ describe("nycode auth login", () => {
 		const promptController = new AbortController();
 		const { credentials, modelRuntime } = await setup({
 			oauth: {
-				...bothMethods.oauth!,
+				...oauthMethod!,
 				login: async (interaction) => {
 					const pending = interaction.prompt({
 						type: "manual_code",
@@ -390,14 +391,14 @@ describe("nycode auth login", () => {
 	});
 
 	test("uses the API key login of providers without account sign-in", async () => {
-		const { modelRuntime } = await setup({ apiKey: bothMethods.apiKey });
+		const { modelRuntime } = await setup({ apiKey: apiKeyMethod });
 		const terminal = scriptedTerminal(["sk-test"]);
 		expect(await run([PROVIDER_ID], modelRuntime, terminal)).toBe(0);
 		expect(terminal.questions).toEqual(["Enter Login Test API key: "]);
 	});
 
 	test("--api-key fails for providers without API key login", async () => {
-		const { modelRuntime } = await setup({ oauth: bothMethods.oauth });
+		const { modelRuntime } = await setup({ oauth: oauthMethod });
 		const terminal = scriptedTerminal([]);
 		expect(await run([PROVIDER_ID, "--api-key"], modelRuntime, terminal)).toBe(1);
 		expect(terminal.errors).toEqual(["Login Test has no API key login. Omit --api-key to sign in."]);
@@ -411,7 +412,7 @@ describe("nycode auth login", () => {
 	});
 
 	test("Ctrl+C during the catalog refresh skips it and keeps the login", async () => {
-		const { credentials, modelRuntime } = await setup({ apiKey: bothMethods.apiKey });
+		const { credentials, modelRuntime } = await setup({ apiKey: apiKeyMethod });
 		const controller = new AbortController();
 		// A refresh that only ends when aborted, interrupted as soon as it starts.
 		vi.spyOn(modelRuntime, "refresh").mockImplementation(
@@ -430,7 +431,7 @@ describe("nycode auth login", () => {
 	});
 
 	test("reports cancellation", async () => {
-		const { credentials, modelRuntime } = await setup({ apiKey: bothMethods.apiKey });
+		const { credentials, modelRuntime } = await setup({ apiKey: apiKeyMethod });
 		const controller = new AbortController();
 		controller.abort();
 		const terminal = scriptedTerminal(["sk-test"]);
@@ -443,7 +444,7 @@ describe("nycode auth login", () => {
 		const agentDir = mkdtempSync(join(tmpdir(), "nycode-auth-login-"));
 		try {
 			vi.stubEnv("NYCODE_RADIUS_GATEWAY", "https://radius.example.com");
-			const { modelRuntime } = await setup({ apiKey: bothMethods.apiKey }, "radius");
+			const { modelRuntime } = await setup({ apiKey: apiKeyMethod }, "radius");
 			const mcpPath = join(agentDir, "mcp.json");
 			const servers = {
 				radius: { command: "original-one" },
@@ -467,7 +468,7 @@ describe("nycode auth login", () => {
 		const agentDir = mkdtempSync(join(tmpdir(), "nycode-auth-login-"));
 		try {
 			vi.stubEnv("NYCODE_RADIUS_GATEWAY", "");
-			const { modelRuntime } = await setup({ apiKey: bothMethods.apiKey }, "radius");
+			const { modelRuntime } = await setup({ apiKey: apiKeyMethod }, "radius");
 			const terminal = scriptedTerminal(["sk-test"]);
 			expect(await run(["radius"], modelRuntime, terminal, undefined, agentDir)).toBe(0);
 			expect(existsSync(join(agentDir, "mcp.json"))).toBe(false);
@@ -480,7 +481,7 @@ describe("nycode auth login", () => {
 		const agentDir = mkdtempSync(join(tmpdir(), "nycode-auth-login-"));
 		try {
 			vi.stubEnv("NYCODE_RADIUS_GATEWAY", "https://radius.example.com");
-			const { modelRuntime } = await setup({ apiKey: bothMethods.apiKey }, "radius");
+			const { modelRuntime } = await setup({ apiKey: apiKeyMethod }, "radius");
 			const mcpPath = join(agentDir, "mcp.json");
 			const first = scriptedTerminal(["sk-test"]);
 			expect(await run(["radius"], modelRuntime, first, undefined, agentDir)).toBe(0);

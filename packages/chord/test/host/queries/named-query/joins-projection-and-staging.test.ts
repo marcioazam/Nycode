@@ -230,6 +230,7 @@ describe("staging (code review round 1)", () => {
 		await host.close(context);
 		await store.close(context);
 	});
+
 	it("refuses a table given to a reader and a named query given to self.query, as an attempt does", async () => {
 		// Round 2 (Sol S1): a recorded handle says whether it stands for a table or a named query.
 		const store = await memoryStore();

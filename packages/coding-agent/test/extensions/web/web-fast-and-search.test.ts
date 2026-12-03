@@ -417,6 +417,9 @@ describe("httpFetch POST/headers/body and search providers", () => {
 
 	it("respects NYCODE_OFFLINE=1 and CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION", () => {
 		expect(resolveSearchProvider(undefined, { TAVILY_API_KEY: "k", NYCODE_OFFLINE: "1" })).toBeUndefined();
+		// One reading of NYCODE_OFFLINE everywhere (management-http/offline-mode.ts): true and yes too, 0 is online.
+		expect(resolveSearchProvider(undefined, { TAVILY_API_KEY: "k", NYCODE_OFFLINE: "true" })).toBeUndefined();
+		expect(resolveSearchProvider(undefined, { TAVILY_API_KEY: "k", NYCODE_OFFLINE: "0" })).toBeDefined();
 		expect(maxSearchesPerSession(undefined, {})).toBe(200);
 		expect(maxSearchesPerSession(undefined, { CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION: "12" })).toBe(12);
 		expect(maxSearchesPerSession({ maxSearchesPerSession: 7 }, {})).toBe(7);

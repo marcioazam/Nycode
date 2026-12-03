@@ -3,7 +3,8 @@
 // the `--no-approve` the wrapper injected, then the `defaultProjectTrust: "never"` default, now "ask" (owner 2026-11-26).
 // The local.env loader checks (owner, mode 0600, the allowlisted keys) live in local-env.test.ts.
 import { describe, expect, it, vi } from "vitest";
-import { parseArgs, printHelp } from "../../../src/cli/args/args.ts";
+import { parseArgs } from "../../../src/cli/args/args.ts";
+import { printHelp } from "../../../src/cli/args/help.ts";
 import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 
 const manager = (settings: Parameters<typeof SettingsManager.inMemory>[0] = {}) => SettingsManager.inMemory(settings);

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
@@ -84,6 +84,23 @@ describe("getNewEntries", () => {
 });
 
 describe("parseChangelog", () => {
+	test("collects one entry per versioned heading and leaves out [Unreleased]", () => {
+		const dir = mkdtempSync(join(tmpdir(), "nycode-changelog-"));
+		try {
+			const file = join(dir, "CHANGELOG.md");
+			writeFileSync(
+				file,
+				"# Changelog\n\n## [Unreleased]\n\n### Added\n- pending\n\n## [0.2.0] - 2026-01-02\n\n### Fixed\n- b\n\n## 0.1.0\n- a\n",
+			);
+			expect(parseChangelog(file).map((e) => [e.major, e.minor, e.patch, e.content.split("\n")[0]])).toEqual([
+				[0, 2, 0, "## [0.2.0] - 2026-01-02"],
+				[0, 1, 0, "## 0.1.0"],
+			]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	// Runs in the TUI (startup notes, /changelog), where a direct write draws over the screen (#11264).
 	test("returns no entries for an unreadable changelog without printing", () => {
 		const dir = mkdtempSync(join(tmpdir(), "nycode-changelog-"));

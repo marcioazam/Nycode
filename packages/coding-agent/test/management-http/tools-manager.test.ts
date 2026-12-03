@@ -251,8 +251,8 @@ describe("ensureTool", () => {
 
 		vi.mocked(spawnSync).mockImplementation(((command: string, args?: readonly string[]) => {
 			if (command === "tar" && args) {
-				const archivePath = args[1];
-				const extractDir = args[3];
+				const [, archivePath, , extractDir] = args;
+				if (archivePath === undefined || extractDir === undefined) throw new Error("unexpected tar arguments");
 				archivePathsSeen.push(archivePath);
 				// Archive must still exist on disk when tar runs.
 				statSync(archivePath);
@@ -278,7 +278,7 @@ describe("ensureTool", () => {
 		expect(secondResult).toBe(firstResult);
 		expect(archiveDownloadCount).toBe(1);
 		expect(archivePathsSeen).toHaveLength(1);
-		expect(basename(archivePathsSeen[0])).not.toBe(
+		expect(archivePathsSeen.map((archivePath) => basename(archivePath))).not.toContain(
 			`fd-v${PINNED_TOOL_SHA256.fd.version}-x86_64-unknown-linux-musl.tar.gz`,
 		);
 	});

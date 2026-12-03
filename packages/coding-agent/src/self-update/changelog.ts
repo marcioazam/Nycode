@@ -99,9 +99,12 @@ function normalizeChangelogLinkTarget(target: string, tag: string): string {
 
 export function normalizeChangelogLinks(markdown: string, version: string | ChangelogEntry): string {
 	const tag = normalizeTag(version);
-	return markdown.replace(INLINE_MARKDOWN_LINK_RE, (_match, prefix, target, suffix) => {
-		return `${prefix}${normalizeChangelogLinkTarget(target, tag)}${suffix}`;
-	});
+	return markdown.replace(
+		INLINE_MARKDOWN_LINK_RE,
+		(_match: string, prefix: string, target: string, suffix: string) => {
+			return `${prefix}${normalizeChangelogLinkTarget(target, tag)}${suffix}`;
+		},
+	);
 }
 
 /**
@@ -169,7 +172,7 @@ export function parseChangelog(changelogPath: string): ChangelogEntry[] {
 }
 
 /**
- * Compare versions. Returns: -1 if v1 < v2, 0 if v1 === v2, 1 if v1 > v2
+ * Compare versions. Returns a negative number if v1 < v2, 0 if they are equal, a positive number if v1 > v2
  */
 export function compareVersions(v1: ChangelogEntry, v2: ChangelogEntry): number {
 	if (v1.major !== v2.major) return v1.major - v2.major;

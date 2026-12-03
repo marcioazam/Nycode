@@ -25,7 +25,7 @@ import {
 } from "./config.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { ModelRuntime } from "./core/models/model-runtime.ts";
-import { DefaultPackageManager, isOfflineModeEnabled, renameWithRetrySync } from "./core/resources/package-manager.ts";
+import { DefaultPackageManager, renameWithRetrySync } from "./core/resources/package-manager.ts";
 import {
 	DefaultResourceLoader,
 	formatPackageInstallWarning,
@@ -36,6 +36,7 @@ import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
 import { canonicalizePath, getCwdRelativePath } from "./fs/paths.ts";
 import { getNycodeUserAgent } from "./management-http/nycode-user-agent.ts";
+import { isOfflineModeEnabled } from "./management-http/offline-mode.ts";
 import {
 	formatVersionCheckError,
 	getLatestNycodeRelease,

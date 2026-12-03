@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { PassThrough } from "node:stream";
 import { Agent } from "@nycode/agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, type Model } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -162,6 +163,53 @@ describe("nycode purge", () => {
 	});
 });
 
+describe("nycode purge confirmation prompt", () => {
+	function setupPurge() {
+		const root = makeTmp("nycode-purge-confirm-");
+		const cwd = path.join(root, "project");
+		const agentDir = path.join(root, "agent");
+		fs.mkdirSync(cwd, { recursive: true });
+		const sessionDir = getDefaultSessionDirPath(cwd, agentDir);
+		fs.mkdirSync(sessionDir, { recursive: true });
+		const file = path.join(sessionDir, "a.jsonl");
+		fs.writeFileSync(file, '{"type":"session"}\n');
+		const input = new PassThrough();
+		vi.spyOn(process, "stdin", "get").mockReturnValue(input as unknown as typeof process.stdin);
+		vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		const out: string[] = [];
+		const run = () =>
+			runPurgeCommand([], { cwd, agentDir, isTTY: true, stdout: (line) => out.push(line), stderr: () => {} });
+		return { file, input, out, run };
+	}
+
+	it("answers no on EOF (Ctrl+D) instead of leaving the prompt pending", async () => {
+		const { file, input, out, run } = setupPurge();
+		const done = run();
+		input.end();
+		await expect(done).resolves.toBe(0);
+		expect(out).toContain("Aborted.");
+		expect(fs.existsSync(file)).toBe(true);
+		input.destroy();
+	});
+
+	it("purges after a y answer and keeps the files after any other answer", async () => {
+		const declined = setupPurge();
+		const declinedRun = declined.run();
+		declined.input.write("maybe\n");
+		await expect(declinedRun).resolves.toBe(0);
+		expect(declined.out).toContain("Aborted.");
+		expect(fs.existsSync(declined.file)).toBe(true);
+		declined.input.destroy();
+
+		const accepted = setupPurge();
+		const acceptedRun = accepted.run();
+		accepted.input.write("y\n");
+		await expect(acceptedRun).resolves.toBe(0);
+		expect(fs.existsSync(accepted.file)).toBe(false);
+		accepted.input.destroy();
+	});
+});
+
 describe("--bare mode isolation with managed policy enforcement", () => {
 	it("disables auto-memory and user/project MCP auto-discovery while keeping managed-mcp and --mcp-config", () => {
 		expect(isBareMode({ NYCODE_BARE: "1" })).toBe(true);
@@ -284,7 +332,8 @@ describe("AgentSession invisible sanitization, appendUsage, maxTurns, and maxBud
 					}
 				}
 				const stream = createAssistantMessageEventStream();
-				const msg = opts.responses[Math.min(idx++, opts.responses.length - 1)]!;
+				const msg = opts.responses[Math.min(idx++, opts.responses.length - 1)];
+				if (!msg) throw new Error("createFakeSession needs at least one response");
 				queueMicrotask(() => {
 					stream.push({ type: "done", reason: msg.stopReason === "toolUse" ? "toolUse" : "stop", message: msg });
 				});
@@ -315,8 +364,8 @@ describe("AgentSession invisible sanitization, appendUsage, maxTurns, and maxBud
 			cwd,
 			resourceLoader,
 			modelRuntime,
-			maxBudgetUsd: opts.maxBudgetUsd,
-			maxTurns: opts.maxTurns,
+			...(opts.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: opts.maxBudgetUsd }),
+			...(opts.maxTurns === undefined ? {} : { maxTurns: opts.maxTurns }),
 		});
 		await session.bindExtensions({ mode: "print" });
 		return { session, seenPrompts, model };

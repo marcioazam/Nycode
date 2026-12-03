@@ -19,6 +19,7 @@ import { experimentalEnabled, resolveNycodeSettings } from "../../core/settings/
 import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../core/web/byte-lru-cache.ts";
 import { ACCEPT_MARKDOWN, escapeUntrustedFence, extractDocument, isBinaryBody } from "../../core/web/extract.ts";
 import { DEFAULT_SLICE_CHARS, pageCacheDir, readPage, slicePage, writePage } from "../../core/web/page-cache.ts";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { neutralizeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
@@ -527,9 +528,7 @@ async function fetchPageV2(
 		details: {},
 		usage,
 	});
-	// The same reading of NYCODE_OFFLINE as main.ts and tools-manager.ts.
-	if (/^(1|true|yes)$/i.test(process.env.NYCODE_OFFLINE ?? ""))
-		return reply("web_fetch is off: NYCODE_OFFLINE is set.");
+	if (isOfflineModeEnabled()) return reply("web_fetch is off: NYCODE_OFFLINE is set.");
 	let dir: string | undefined;
 	try {
 		dir = pageCacheDir(getAgentDir());

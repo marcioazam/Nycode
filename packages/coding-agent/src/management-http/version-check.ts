@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { compare, valid } from "semver";
 import { fetchWithRetry } from "./fetch-with-retry.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
+import { isOfflineModeEnabled } from "./offline-mode.ts";
 
 export const RELEASES_URL = "https://github.com/marcioazam/nycode/releases";
 const LATEST_RELEASE_API_URL = "https://api.github.com/repos/marcioazam/nycode/releases/latest";
@@ -53,7 +54,7 @@ export async function getLatestNycodeRelease(
 	currentVersion: string,
 	options: { timeoutMs?: number; retry?: boolean } = {},
 ): Promise<LatestNycodeRelease | undefined> {
-	if (process.env.NYCODE_OFFLINE) return undefined;
+	if (isOfflineModeEnabled()) return undefined;
 
 	const response = await fetchWithRetry(
 		LATEST_RELEASE_API_URL,

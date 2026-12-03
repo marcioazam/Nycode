@@ -18,6 +18,7 @@ import type { ResourceDiagnostic } from "../../../core/resources/resource-loader
 import { getSourcePackageKey, type SourceInfo } from "../../../core/resources/source-info.ts";
 import { getCwdRelativePath, shortenHomePath } from "../../../fs/paths.ts";
 import { parseGitUrl } from "../../../git/git.ts";
+import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
 import {
 	getChangelogPath,
 	getNewEntries,
@@ -34,7 +35,7 @@ import type { ExtensionChangelogUpdate } from "./helpers.ts";
 /** Startup information: package updates, tmux keys, changelogs, display paths and resource diagnostics. */
 export const startupInfoMethods = {
 	async checkForPackageUpdates(this: InteractiveMode): Promise<string[]> {
-		if (process.env.NYCODE_OFFLINE) {
+		if (isOfflineModeEnabled()) {
 			return [];
 		}
 

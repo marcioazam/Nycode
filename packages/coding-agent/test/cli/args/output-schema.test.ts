@@ -92,13 +92,15 @@ describe("createAgentSession outputSchema", () => {
 			},
 		]);
 		const schema = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };
+		const model = runtime.getModel("faux", "m");
+		if (!model) throw new Error("the faux model is not registered");
 		const { session } = await createAgentSession({
 			cwd: dir,
 			agentDir: dir,
 			modelRuntime: runtime,
 			sessionManager: SessionManager.inMemory(dir),
 			resourceLoader: createTestResourceLoader(),
-			model: runtime.getModel("faux", "m"),
+			model,
 			noTools: "all",
 			outputSchema: schema,
 		});

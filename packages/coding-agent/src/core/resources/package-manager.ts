@@ -51,6 +51,7 @@ import {
 	resolvePath,
 } from "../../fs/paths.ts";
 import { type GitSource, parseGitUrl, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../git/git.ts";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "../../process/child-process.ts";
 import { stripBom } from "../../text/bom.ts";
 import { isStdoutTakenOver } from "../lifecycle/output-guard.ts";
@@ -86,13 +87,6 @@ function internalCommandArgs(command: string, args: string[]): string[] {
 
 const UPDATE_CHECK_CONCURRENCY = 4;
 const GIT_UPDATE_CONCURRENCY = 4;
-
-/** Whether NYCODE_OFFLINE is set; package installs and updates then skip all network access. */
-export function isOfflineModeEnabled(): boolean {
-	const value = process.env.NYCODE_OFFLINE;
-	if (!value) return false;
-	return value === "1" || value.toLowerCase() === "true" || value.toLowerCase() === "yes";
-}
 
 const SYNC_SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
 const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);

@@ -23,7 +23,9 @@ describe("flushStdout", () => {
 		});
 		await Promise.resolve();
 		expect(resolved).toBe(false);
-		callbacks[0]!();
+		const [writeDone] = callbacks;
+		if (!writeDone) throw new Error("flushStdout did not write to stdout");
+		writeDone();
 		await flushed;
 		expect(resolved).toBe(true);
 	});

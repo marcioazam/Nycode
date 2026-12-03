@@ -95,4 +95,10 @@ describe("piped stdin", () => {
 		expect(decodeStdinBytes(Buffer.concat([Buffer.from([0xfe, 0xff]), be]))).toBe("olá");
 		expect(decodeStdinBytes(Buffer.from("plain"))).toBe("plain");
 	});
+
+	test("drops the dangling byte of UTF-16BE input cut inside a code unit instead of throwing", () => {
+		const be = Buffer.from("ola", "utf16le").swap16();
+		expect(decodeStdinBytes(Buffer.concat([Buffer.from([0xfe, 0xff]), be, Buffer.from([0x00])]))).toBe("ola");
+		expect(decodeStdinBytes(Buffer.from([0xfe, 0xff]))).toBe("");
+	});
 });

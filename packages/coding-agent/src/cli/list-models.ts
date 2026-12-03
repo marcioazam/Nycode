@@ -3,7 +3,7 @@
  */
 
 import type { Api, Model } from "@nycode/ai";
-import { fuzzyFilter } from "@nycode/tui";
+import { fuzzyFilter, replaceControlCharacters } from "@nycode/tui";
 import chalk from "chalk";
 import { formatNoModelsAvailableMessage } from "../core/auth/auth-guidance.ts";
 import type { ModelRuntime } from "../core/models/model-runtime.ts";
@@ -27,7 +27,7 @@ function formatTokenCount(count: number): string {
  * List available models, optionally filtered by search pattern
  */
 export async function listModels(
-	modelRuntime: ModelRuntime,
+	modelRuntime: Pick<ModelRuntime, "getAvailable" | "getError">,
 	searchPattern?: string,
 	signal?: AbortSignal,
 ): Promise<void> {
@@ -36,7 +36,7 @@ export async function listModels(
 		console.error(chalk.yellow(`Warning: errors loading models.json:\n${loadError}`));
 	}
 
-	const models = [...(await modelRuntime.getAvailable(undefined, { signal }))];
+	const models = [...(await modelRuntime.getAvailable(undefined, signal === undefined ? {} : { signal }))];
 
 	if (models.length === 0) {
 		console.log(formatNoModelsAvailableMessage());
@@ -61,10 +61,10 @@ export async function listModels(
 		return a.id.localeCompare(b.id);
 	});
 
-	// Calculate column widths
+	// Dynamic catalogs come from provider servers: strip control characters before they reach the terminal.
 	const rows = filteredModels.map((m) => ({
-		provider: m.provider,
-		model: m.id,
+		provider: replaceControlCharacters(m.provider),
+		model: replaceControlCharacters(m.id),
 		context: formatTokenCount(m.contextWindow),
 		maxOut: formatTokenCount(m.maxTokens),
 		thinking: m.reasoning ? "yes" : "no",
@@ -80,6 +80,7 @@ export async function listModels(
 		images: "images",
 	};
 
+	// Calculate column widths
 	const widths = {
 		provider: Math.max(headers.provider.length, ...rows.map((r) => r.provider.length)),
 		model: Math.max(headers.model.length, ...rows.map((r) => r.model.length)),

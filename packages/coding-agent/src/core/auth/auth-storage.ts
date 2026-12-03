@@ -12,6 +12,7 @@ import { raceWithAbortSignal } from "../../async/abort.ts";
 import { getAgentDir } from "../../config.ts";
 import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
 import { getFileRevision, normalizePath } from "../../fs/paths.ts";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { stripBom } from "../../text/bom.ts";
 import { credentialPinHash } from "./credential-pin.ts";
 import { isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
@@ -522,14 +523,14 @@ export class AuthStorage implements CredentialStore {
 	/**
 	 * Place the currently selected account in a multi-credential pool on cooldown and rotate
 	 * to the next healthy sibling account. Disabled in benchmark/offline modes (`NYCODE_BENCH=1`,
-	 * `NYCODE_OFFLINE=1`) so shared OAuth tokens are never cross-rotated across benchmark containers.
+	 * offline mode) so shared OAuth tokens are never cross-rotated across benchmark containers.
 	 */
 	async rotateOnQuotaError(
 		providerId: string,
 		options: { cooldownMs?: number; now?: number; env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {},
 	): Promise<boolean> {
 		const env = options.env ?? process.env;
-		if (env.NYCODE_BENCH === "1" || env.NYCODE_OFFLINE === "1") return false;
+		if (env.NYCODE_BENCH === "1" || isOfflineModeEnabled(env)) return false;
 		const entry = (await this.readLatestData({ signal: options.signal }))[providerId];
 		if (!isCredentialPoolEntry(entry) || entry.accounts.length <= 1) return false;
 		const now = options.now ?? Date.now();

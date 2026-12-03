@@ -23,13 +23,14 @@ function trimIncompleteTrailingUtf8(bytes: Uint8Array): Uint8Array {
 	if (bytes.length === 0) return bytes;
 	let i = bytes.length - 1;
 	let continuationCount = 0;
-	while (i >= 0 && continuationCount < 3 && (bytes[i]! & 0xc0) === 0x80) {
+	while (i >= 0 && continuationCount < 3 && ((bytes[i] ?? 0) & 0xc0) === 0x80) {
 		continuationCount++;
 		i--;
 	}
 	if (i < 0) return bytes;
-	const lead = bytes[i]!;
-	if (lead < 0x80) return continuationCount === 0 ? bytes : bytes;
+	// An ASCII byte before continuation bytes is invalid UTF-8 and stays in the sample so decoding fails.
+	const lead = bytes[i] ?? 0;
+	if (lead < 0x80) return bytes;
 	const expectedLength = (lead & 0xe0) === 0xc0 ? 2 : (lead & 0xf0) === 0xe0 ? 3 : (lead & 0xf8) === 0xf0 ? 4 : 1;
 	if (expectedLength > 1 && 1 + continuationCount < expectedLength) {
 		return bytes.subarray(0, i);
@@ -96,9 +97,7 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 		try {
 			assertSafeLocalFilePath(absolutePath, "read");
 		} catch (error: unknown) {
-			const message = error instanceof Error ? error.message : String(error);
-			console.error(chalk.red(`Error: ${message}`));
-			process.exit(1);
+			return fail(error instanceof Error ? error.message : String(error));
 		}
 
 		// Check if file exists
@@ -154,7 +153,10 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 			let rawBytes: Buffer;
 			try {
 				rawBytes = isFifo
-					? await readFileWithFifoGuard(absolutePath, { fifoTimeoutMs: options?.fifoTimeoutMs })
+					? await readFileWithFifoGuard(
+							absolutePath,
+							options?.fifoTimeoutMs === undefined ? {} : { fifoTimeoutMs: options.fifoTimeoutMs },
+						)
 					: await readFile(absolutePath);
 			} catch (error: unknown) {
 				const message = error instanceof Error ? error.message : String(error);

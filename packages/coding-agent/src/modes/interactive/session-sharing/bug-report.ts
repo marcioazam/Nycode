@@ -16,6 +16,7 @@ import { clearCrashLog, readCrashLog } from "../../../core/bug-report/crash-log.
 import type { KeybindingsManager } from "../../../core/keybindings/keybindings.ts";
 import { getRadiusGatewayUrl, RADIUS_PROVIDER_ID } from "../../../core/providers/radius/radius.ts";
 import { serializeSessionBranch } from "../../../core/session/session-export.ts";
+import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
 import { ExtensionEditorComponent } from "../components/extension-dialogs/extension-editor.ts";
 import { ExtensionSelectorComponent } from "../components/extension-dialogs/extension-selector.ts";
 import { BorderedLoader } from "../components/widgets/bordered-loader.ts";
@@ -53,7 +54,7 @@ export async function reportBug(context: BugReportContext, initialHint?: string)
 		context.showStatus("Bug report cancelled");
 		return;
 	}
-	if (options.delivery === "upload" && process.env.NYCODE_OFFLINE) {
+	if (options.delivery === "upload" && isOfflineModeEnabled()) {
 		context.showError("Uploading bug reports requires online mode. Use Export as Zip instead.");
 		return;
 	}
