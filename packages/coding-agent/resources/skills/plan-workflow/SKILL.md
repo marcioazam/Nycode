@@ -82,7 +82,7 @@ Each round asks the **frontier**: the decisions whose prerequisites are settled.
 
 ## P6 Checklists and P7 Review
 
-- Run [checklists](references/checklists.md) yourself: T1 and above for requirement quality and readiness, T2 and above for the pre-mortem. Fix each gap or state it. The lint in `plan_mode_complete` checks the mechanical part (tier line, EARS, AC coverage, check command, assumption %, risks and rollback) at no token cost.
+- Run [checklists](references/checklists.md) yourself: T1 and above for requirement quality and readiness, T2 and above for the pre-mortem. Fix each gap or state it. The lint in `plan_mode_complete` checks the mechanical part (tier line, EARS with a SHALL in every AC, AC coverage, duplicate AC or A ids, placeholders such as TBD, check command, assumption %, risks and rollback) at no token cost.
 - **T3 only:** run one fresh-context review with `subagent`. Pick ONE agent by the risk: `security-reviewer` (auth, secrets, input), else `Plan`. Put the draft plan in the task text and ask one question: "could a newcomer execute this without deciding anything, and what breaks?", with findings by severity.
 - Reconcile the findings against the evidence. Re-review only after CRITICAL changes, at most once more.
 

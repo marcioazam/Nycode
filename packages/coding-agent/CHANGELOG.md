@@ -4,6 +4,7 @@
 
 ### Added
 
+- Plan lint (`plan_mode_complete`) rejects literal placeholders (`TBD`, `TODO:`, `XXX`, `???` outside backticks), an AC or assumption id defined twice, and an AC line without SHALL/DEVE; `lintPlan` moved to `plan-mode/actions/plan-lint.ts`
 - MCP tool definitions are pinned by a SHA-256 of the whole definition at the first listing; a tool that changes or appears after it (`notifications/tools/list_changed`) gets one warning per tool per session, in the UI and `mcp.log`, without blocking (quality audit Q-06)
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
