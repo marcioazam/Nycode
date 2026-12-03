@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/voice/BUILD.bazel` | codigo | omp-novo | sem equivalente | 31L; Alvos Bazel (`rust_library` e `rust_test`) para a crate `omp_voice` isolando o grafo de dependências WebRTC/Opus da camada N-API. |
 | `crates/voice/Cargo.toml` | config_ou_dado | omp-novo | sem equivalente | 27L; Manifesto Cargo da crate `omp-voice` com dependências `opus`, `webrtc`, `tokio`, `flume`, `parking_lot`, `libc` (Linux) e `wind... |

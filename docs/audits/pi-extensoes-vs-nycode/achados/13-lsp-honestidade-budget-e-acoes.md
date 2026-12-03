@@ -6,7 +6,7 @@
 - **Tamanho:** `M`
 - **Extensoes de origem:** `pi-lens` v4.5.3 (`MIT`, regras CodeRabbit `Apache-2.0`, [Ficha 08](../fichas/08-pi-lens.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 A integracao LSP nativa do `nycode` em `packages/coding-agent/src/extensions/lsp/index.ts` (764 linhas) e `packages/coding-agent/src/extensions/lsp/post-edit.ts` (29 linhas), complementada por `packages/coding-agent/src/extensions/syntax-check/index.ts` (153 linhas), e enxuta e segura (usa trust SHA-256 fail-closed em `packages/coding-agent/src/extensions/lsp/_shared/config/trust.ts:1-106`), mas apresenta cinco lacunas concretas observadas no codigo:
 

@@ -27,7 +27,7 @@ r=$(vcov sticky-prompt $H/sticky-prompt/sticky.test.ts $H/sticky-prompt/index.te
 chk "3 sticky-prompt (U3) + cobertura>=80" "${r%%|*}" "${r#*|}"
 
 TH=$CA/src/modes/interactive/theme
-# 4: theme (tokyo-night.json and mono.json live beside the core themes, D-37) valid in the core schema with the tokyonight.nvim colors (syntaxKeyword lightened for contrast in the D-56 theme; core loader, the one nycode runs).
+# 4: theme (tokyo-night.json and mono.json live beside the core themes, D-37) valid in the core schema with the tokyonight.nvim colors (syntaxKeyword lightened for contrast in the D-56 theme; core loader, the one Nycode runs).
 cat >"$W/theme.mts" <<MJS
 import { loadThemeFromPath, setThemeJsonValidator } from "$CA/src/modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "$CA/src/modes/interactive/theme/theme-schema.ts";

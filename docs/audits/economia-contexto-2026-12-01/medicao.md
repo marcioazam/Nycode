@@ -1,6 +1,6 @@
 # Medição local (saída bruta dos scripts temporários, 2026-12-01)
 
-Fonte: `~/.nycode/agent/sessions/*/*.jsonl` modificados nos últimos 14 dias. Somente leitura. Custo a preço de tabela (campo `usage.cost` gravado pelo nycode); tokens de resultado de ferramenta estimados como caracteres/4. Uma quebra de cache é um turno cujo `cacheRead` ficou abaixo de 50% do prompt do turno anterior, sem compactação entre eles e com prompt anterior acima de 20 mil tokens. Token-turno: cada token contado uma vez por requisição que o carregou, até a compactação seguinte.
+Fonte: `~/.nycode/agent/sessions/*/*.jsonl` modificados nos últimos 14 dias. Somente leitura. Custo a preço de tabela (campo `usage.cost` gravado pelo Nycode); tokens de resultado de ferramenta estimados como caracteres/4. Uma quebra de cache é um turno cujo `cacheRead` ficou abaixo de 50% do prompt do turno anterior, sem compactação entre eles e com prompt anterior acima de 20 mil tokens. Token-turno: cada token contado uma vez por requisição que o carregou, até a compactação seguinte.
 
 ## Passo 2
 

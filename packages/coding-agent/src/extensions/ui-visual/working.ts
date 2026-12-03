@@ -1,5 +1,5 @@
 /**
- * Indicador de trabalho: spinner nas cores do nycode, status em ciano com shimmer e deduplicação anti-flicker.
+ * Indicador de trabalho: spinner nas cores do Nycode, status em ciano com shimmer e deduplicação anti-flicker.
  * Onda 10: aviso de travamento (P05), dica rotativa (P09), tokens recebidos (P10); em `desligado`, texto fixo (P01).
  */
 
@@ -47,7 +47,7 @@ export function phaseText(state: PhaseState): string {
 	return `${phase} · ${formatElapsed(state.elapsedMs)} · esc interrompe`;
 }
 
-/** Spinner nas cores do nycode (supera o arco-íris): `accent`, como o Loader nativo. Sem movimento: 1 quadro. */
+/** Spinner nas cores do Nycode (supera o arco-íris): `accent`, como o Loader nativo. Sem movimento: 1 quadro. */
 export function frames(theme: Fg, motion: boolean): string[] {
 	return (motion ? FRAMES : ["●"]).map((f) => theme.fg("accent", f));
 }

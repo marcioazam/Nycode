@@ -2,7 +2,7 @@
  * Card dos subagentes (lab /subag3 desenho 7 "Chips" sem fundo + animação 4 "Brilho no nome"; antes chips com
  * fundo por agente, lab /subag). Cabeçalho ` <robô>  subagentes · contagem por estado` (um agente: `subagente · <estado> · turnos · tok · custo`)
  * e uma linha por agente `├ agente · estado · mm:ss · texto`, `·` neutro dim, sem fundo. Turnos, tokens e custo só quando o resultado
- * do nycode os traz (usage); nada é inventado; sem estado `aviso` (o nycode não o distingue).
+ * do Nycode os traz (usage); nada é inventado; sem estado `aviso` (o Nycode não o distingue).
  * Rodando, a palavra `executando` respira entre dim e syntaxType (sem spinner: braille só na caixa de digitação) e um brilho do
  * accent corre pelo nome a cada BRILHO_MS. Ao assentar, a cor do estado sai do dim (ok, interrompido) ou pulsa duas vezes (erro)
  * em TRANSICAO_MS. Sem movimento ou sem cor, o estado assentado em theme.fg.

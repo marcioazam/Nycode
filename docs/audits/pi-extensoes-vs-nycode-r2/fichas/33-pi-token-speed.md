@@ -55,12 +55,12 @@ Extensão de telemetria visual no rodapé da TUI que calcula velocidade de gera�
 
 - **Licença**: MIT (`package/LICENSE.md:1-9`). Compatível, sem entraves jurídicos.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-- **Cálculo autoritativo de `tok/s` e duração de turno no nycode (`origin/main`)**:
+- **Cálculo autoritativo de `tok/s` e duração de turno no Nycode (`origin/main`)**:
   - `packages/coding-agent/resources/statusline/calm-statusline.mjs:254-296` já calcula `tok/s` e duração do turno fora do processo principal (a partir da cauda do transcript), sem poluir o loop de streaming do agente nem acumular estado em `message_update`.
   - Integrado nativamente com `packages/coding-agent/src/extensions/status-line/index.ts:1-682` e `packages/coding-agent/src/extensions/footer/index.ts:15-36`, respeitando `NO_COLOR`, tema do terminal e `movimento()`.
-- **Comparação**: o nycode entrega a mesma métrica em ~40 linhas out-of-process, respeitando acessibilidade de terminal (`NO_COLOR`), sem escrita sem lock em `settings.json` e sem carregar `6.482` LOC em `57` módulos.
+- **Comparação**: o Nycode entrega a mesma métrica em ~40 linhas out-of-process, respeitando acessibilidade de terminal (`NO_COLOR`), sem escrita sem lock em `settings.json` e sem carregar `6.482` LOC em `57` módulos.
 
 ## 8. Veredito, Ação e Classe
 

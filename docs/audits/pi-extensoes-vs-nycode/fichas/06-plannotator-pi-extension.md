@@ -8,7 +8,7 @@
 - **Diretorio local auditado**: `~/source/pi-ext-ref/06-plannotator-pi-extension/pkg/package/`
 - **Categoria / Ranking na auditoria**: `plan-goal` — Rank `#6` (score `73.83`, `91.970` downloads/mes, `15.685` stars, `58` mencoes independentes, Pi Gallery `#24`)
 - **Manifesto Pi (`package.json:25-29`)**: `{"extensions": ["./"]}` (aponta para `index.ts`); `dependencies` diretas: `8` (`@joplin/turndown-plugin-gfm`, `@pierre/diffs`, `@plannotator/webtui`, `chokidar`, `diff`, `parse5`, `picomatch`, `turndown`); `lifecycle_scripts`: nenhum (`prepublishOnly` nao roda no consumidor)
-- **Baseline nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/plan-mode/`, `plan-gate/`, `todo/`)
+- **Baseline Nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/plan-mode/`, `plan-gate/`, `todo/`)
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -107,7 +107,7 @@ const PLAN_MODE_OFF_NOTICE = `[PLANNOTATOR - PLAN MODE OFF]
 Plannotator plan mode has ended. Disregard all earlier Plannotator planning or execution instructions from this session...`;
 ```
 
-Conforme documentado em `index.ts:2459-2472`, remover mensagens antigas no evento `context` invalidava o prefixo em cache do provedor (88 de 119 mensagens recomputadas em uma medicao citada). Manter o historico append-only com `framingDelivered` + `idleNoticePending` e reabertura apenas apos `session_compact` (`index.ts:2778-2782`) e uma tecnica diretamente aplicavel ao `plan-mode` do nycode.
+Conforme documentado em `index.ts:2459-2472`, remover mensagens antigas no evento `context` invalidava o prefixo em cache do provedor (88 de 119 mensagens recomputadas em uma medicao citada). Manter o historico append-only com `framingDelivered` + `idleNoticePending` e reabertura apenas apos `session_compact` (`index.ts:2778-2782`) e uma tecnica diretamente aplicavel ao `plan-mode` do Nycode.
 
 ### 5.3 Imutabilidade do plano aprovado vs drift em disco
 
@@ -136,7 +136,7 @@ Evita TOCTOU entre revisao humana e execucao: o agente recebe o snapshot exato a
 - **Achado 4 — Falta de `LICENSE` no tarball e dependencias externas**: 8 dependencias de producao + 42,7 MB de HTML compilado + 21 MB de WASM impossibilitam auditoria de codigo-fonte completa do front-end apenas pelo tarball npm.
 - **Sem sinais de malicia**: nenhum `eval`, nenhum lifecycle script de instalacao, nenhuma leitura de credenciais fora do `gh`/`glab` explicitamente invocado em revisao de PR.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Aspecto | `@plannotator/pi-extension` (0.29.8) | `nycode` (`34ac275fc`) |
 | --- | --- | --- |
@@ -150,6 +150,6 @@ Evita TOCTOU entre revisao humana e execucao: o agente recebe o snapshot exato a
 
 ## 8. Veredito
 
-- **Acao**: **MELHORAR existente** (com adocao clean-room de 3 padroes pontuais no `plan-mode` do nycode; nao aproveitar codigo nem instalar o pacote pela massa de 75 MB, telemetria opt-out e `bash` irrestrito)
+- **Acao**: **MELHORAR existente** (com adocao clean-room de 3 padroes pontuais no `plan-mode` do Nycode; nao aproveitar codigo nem instalar o pacote pela massa de 75 MB, telemetria opt-out e `bash` irrestrito)
 - **Classe**: **B**
-- **Justificativa objetiva**: Em seguranca de plan mode e enforcement de execucao (`bash` allowlist, propagacao `NYCODE_PLAN_READONLY`, `plan-gate`, `completion-gate`), o nycode ja e claramente superior. Porem, `@plannotator/pi-extension` traz tres ideias de engenharia altamente maduras e portaveis em clean-room para `packages/coding-agent/src/extensions/plan-mode/`: (1) injetar instrucoes de fase uma unica vez por transicao com latch `framingDelivered` reaberto apenas em `session_compact` e contra-comando no retorno a idle (reduzindo ruido e preservando prompt cache); (2) gravar snapshot imutavel do plano aprovado e alertar sobre drift em disco; e (3) opcionalmente oferecer perfis de modelo/thinking por fase com preservacao da selecao manual do usuario. A UI web de anotacao de planos/PRs e util como conceito opcional futuro (fora do core TUI), mas nao justifica incorporar 75 MB de HTML/WASM nem telemetria `ping.plannotator.ai`.
+- **Justificativa objetiva**: Em seguranca de plan mode e enforcement de execucao (`bash` allowlist, propagacao `NYCODE_PLAN_READONLY`, `plan-gate`, `completion-gate`), o Nycode ja e claramente superior. Porem, `@plannotator/pi-extension` traz tres ideias de engenharia altamente maduras e portaveis em clean-room para `packages/coding-agent/src/extensions/plan-mode/`: (1) injetar instrucoes de fase uma unica vez por transicao com latch `framingDelivered` reaberto apenas em `session_compact` e contra-comando no retorno a idle (reduzindo ruido e preservando prompt cache); (2) gravar snapshot imutavel do plano aprovado e alertar sobre drift em disco; e (3) opcionalmente oferecer perfis de modelo/thinking por fase com preservacao da selecao manual do usuario. A UI web de anotacao de planos/PRs e util como conceito opcional futuro (fora do core TUI), mas nao justifica incorporar 75 MB de HTML/WASM nem telemetria `ping.plannotator.ai`.

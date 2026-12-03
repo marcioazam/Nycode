@@ -141,7 +141,7 @@ A partir dos campos `usage` e `modelUsage` de todos os transcritos, verificamos 
 | **Output thinking ($10/MTok)** | +$0,0686 (3,7%) | +$0,0565 (6,0%) | +$0,0648 (7,0%) |
 | **Input sem cache** | −$0,0002 (0,0%) | $0,0000 (0,0%) | $0,0000 (0,0%) |
 | **Subagentes / modelos secundários** | $0,0000 (0,0%) | $0,0000 (0,0%) | $0,0000 (0,0%) |
-| **TOTAL (CC / nycode / Δ)** | **$3,3813 / $1,5518 / +$1,8295 (2,18×)** | **$2,3159 / $1,3794 / +$0,9365 (1,68×)** | **$2,6221 / $1,6987 / +$0,9234 (1,54×)** |
+| **TOTAL (CC / Nycode / Δ)** | **$3,3813 / $1,5518 / +$1,8295 (2,18×)** | **$2,3159 / $1,3794 / +$0,9365 (1,68×)** | **$2,6221 / $1,6987 / +$0,9234 (1,54×)** |
 
 ### 3.2 Os quatro mecanismos concretos que explicam a fatura do Claude Code
 

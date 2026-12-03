@@ -32,7 +32,7 @@ Shim de autenticação OAuth para Anthropic projetado explicitamente para disfar
 - **Resultado `grego.py`:** `0H / 2M / 0L` (`pi-package-manifest`, `pi-extension-code`) — scanner estático não detecta falsificação de protocolos proprietários.
 - **Achados críticos da auditoria manual:**
   - **CRÍTICO — Contorno deliberado de controle de acesso/cobrança e spoofing de identidade:** forja cabeçalhos criptográficos/hash de billing (`billing-header.ts:18-99`), manipula system prompt para evasão de fingerprinting (`system-prompt-shaping.ts`) e consome endpoint interno não documentado (`account-profile.ts:8`).
-  - Viola frontalmente as regras de segurança e conformidade do nycode (nunca contornar controle de acesso, verificação de credenciais ou falsificar identidade de cliente).
+  - Viola frontalmente as regras de segurança e conformidade do Nycode (nunca contornar controle de acesso, verificação de credenciais ou falsificar identidade de cliente).
 - **Classificação de segurança:** `BLOQUEAR` (evasão de billing/classificador).
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
@@ -46,9 +46,9 @@ Shim de autenticação OAuth para Anthropic projetado explicitamente para disfar
 - **Licença:** `MIT` (OSI-aprovada).
 - **Viabilidade jurídica/contratual:** **inviável** — viola Termos de Serviço da Anthropic e expõe usuários a suspensão de conta por fraude de cabeçalho de cobrança.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `@gotgenes/pi-anthropic-auth` | nycode (`origin/main` + PR #464) |
+| Dimensão | `@gotgenes/pi-anthropic-auth` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Autenticação Anthropic | Forja `x-anthropic-billing-header` (`billing-header.ts:18-99`), reescreve prompt e spoofa `cc_version` | Fluxos documentados e legítimos em `packages/ai/src/providers/anthropic.ts:1-90` e `packages/coding-agent/src/core/auth-storage.ts:1-508` |
 | Conformidade de segurança | Contorna gate de cobrança e classificador de cliente | Proíbe explicitamente bypass de controle de acesso e spoofing de identidade |
@@ -56,6 +56,6 @@ Shim de autenticação OAuth para Anthropic projetado explicitamente para disfar
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — extensão dedicada exclusivamente a falsificar identidade de cliente e contornar o controle de cobrança/classificador da Anthropic; incompatível com as diretrizes de segurança e conformidade do nycode.
+- **Veredito:** `REJEITAR` — extensão dedicada exclusivamente a falsificar identidade de cliente e contornar o controle de cobrança/classificador da Anthropic; incompatível com as diretrizes de segurança e conformidade do Nycode.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

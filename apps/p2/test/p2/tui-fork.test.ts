@@ -1,4 +1,4 @@
-// `/fork`, `/clone` and `doubleEscapeAction: "fork"` in the TUI (p2-tui-port.md section 10.8): nycode's message picker,
+// `/fork`, `/clone` and `doubleEscapeAction: "fork"` in the TUI (p2-tui-port.md section 10.8): Nycode's message picker,
 // `Sessions.fork` before the chosen message with its text in the new session's editor, `Sessions.clone`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -119,7 +119,7 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 		return surface;
 	};
 	await poll(() => chat().editable);
-	// /fork: nycode's picker, the newest message selected; Up picks the first.
+	// /fork: Nycode's picker, the newest message selected; Up picks the first.
 	typed(send, "/fork");
 	send(ENTER);
 	await poll(async () => (await screen()).includes("Fork from Message"));

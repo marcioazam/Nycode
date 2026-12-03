@@ -8,7 +8,7 @@
 - **Diretorio local auditado**: `~/source/pi-ext-ref/22-opengsd-gsd-core/pkg/package/`
 - **Categoria / Ranking na auditoria**: `plan-goal` — Rank `#22` (score `59.00`, `96.473` downloads/mes, `11.932` stars, `0` mencoes independentes, Pi Gallery `#23`)
 - **Manifesto Pi (`package.json:52-56`)**: `{"extensions": ["./pi/gsd.cjs"]}`; `dependencies` diretas: `2` (`@anthropic-ai/claude-agent-sdk@^0.2.84`, `ws@^8.21.0`), `optionalDependencies`: `fallow@^3.34.0`; `lifecycle_scripts`: `prepack` e `prepare` (`npm run build:lib` -> `tsc -p tsconfig.build.json`, `package.json:136,149-150`)
-- **Baseline nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/{plan-mode,plan-gate,hooks}/`, `packages/coding-agent/src/core/permissions/`)
+- **Baseline Nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/extensions/{plan-mode,plan-gate,hooks}/`, `packages/coding-agent/src/core/permissions/`)
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -108,7 +108,7 @@ Em `hooks/gsd-write-guard.js:4-58`, um `Write` em arquivo curado existente (`ROA
   - `pi/gsd.cjs:322, 426` executa multiplos `spawnSync` (Node e Bash) sincronos dentro de `tool_call`/`tool_result`, travando o event loop do Pi a cada chamada de ferramenta;
   - `pi/gsd.cjs:1171` lanca filhos `pi` com `--no-extensions` (logo os filhos perdem os proprios guards do Pi enquanto rodam).
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `@opengsd/gsd-core` (1.24.0) | `nycode` (`34ac275fc`) |
 | --- | --- | --- |
@@ -121,6 +121,6 @@ Em `hooks/gsd-write-guard.js:4-58`, um `Write` em arquivo curado existente (`ROA
 
 ## 8. Veredito
 
-- **Acao**: **ADOTAR ideia (clean-room)** (rejeitar integralmente a instalacao do pacote ou reaproveitamento do runtime `gsd-core`, mas extrair 3 ideias defensivas pontuais em clean-room para o nycode)
+- **Acao**: **ADOTAR ideia (clean-room)** (rejeitar integralmente a instalacao do pacote ou reaproveitamento do runtime `gsd-core`, mas extrair 3 ideias defensivas pontuais em clean-room para o Nycode)
 - **Classe**: **B**
-- **Justificativa objetiva**: Como pacote Pi, `@opengsd/gsd-core` e excessivamente pesado e intrusivo (1.487 arquivos, 461k LOC, 72 recursos injetados no catalogo, `prepare`/`prepack` lifecycle scripts, dependencia de `@anthropic-ai/claude-agent-sdk`, mutacao de `PATH`, cache em disco e multiplos `spawnSync` por chamada de ferramenta) — sua orquestracao de fases ja e melhor atendida no nycode por `plan-mode` + `plan-gate` + `completion-gate` + `subagent`. Contudo, seus hooks de seguranca trazem tres padroes excelentes para adocao clean-room in-process no nycode: (1) um scanner leve pos-`read`/`web_fetch` contra prompt injection visando compactacao e Unicode invisivel/tags (inspirado em `gsd-read-injection-scanner.js:36-103`); (2) o fechamento de leitura de `.env`/segredos via `Bash` (incluindo `git show <ref>:.env`, `cp`/`mv` laundering e globs em `Grep`, complementar a Ficha 12); e (3) a protecao contra encolhimento catastrofico de artefatos curados (`Write` reduzindo >60% de um plano/doc grande) + `GIT_OPTIONAL_LOCKS=0` em probes git de leitura.
+- **Justificativa objetiva**: Como pacote Pi, `@opengsd/gsd-core` e excessivamente pesado e intrusivo (1.487 arquivos, 461k LOC, 72 recursos injetados no catalogo, `prepare`/`prepack` lifecycle scripts, dependencia de `@anthropic-ai/claude-agent-sdk`, mutacao de `PATH`, cache em disco e multiplos `spawnSync` por chamada de ferramenta) — sua orquestracao de fases ja e melhor atendida no Nycode por `plan-mode` + `plan-gate` + `completion-gate` + `subagent`. Contudo, seus hooks de seguranca trazem tres padroes excelentes para adocao clean-room in-process no nycode: (1) um scanner leve pos-`read`/`web_fetch` contra prompt injection visando compactacao e Unicode invisivel/tags (inspirado em `gsd-read-injection-scanner.js:36-103`); (2) o fechamento de leitura de `.env`/segredos via `Bash` (incluindo `git show <ref>:.env`, `cp`/`mv` laundering e globs em `Grep`, complementar a Ficha 12); e (3) a protecao contra encolhimento catastrofico de artefatos curados (`Write` reduzindo >60% de um plano/doc grande) + `GIT_OPTIONAL_LOCKS=0` em probes git de leitura.

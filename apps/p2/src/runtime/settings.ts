@@ -11,7 +11,7 @@ const schema = obj({
 	defaultModel: opt(obj({ provider: str({ minLength: 1 }), modelId: str({ minLength: 1 }) })),
 	thinkingLevel: opt(StringEnum(thinkingLevels)),
 	/**
-	 * p2 addition (nycode's `enabledModels`): model patterns for the TUI's scoped model cycling, in order. Each is
+	 * p2 addition (Nycode's `enabledModels`): model patterns for the TUI's scoped model cycling, in order. Each is
 	 * `provider/modelId` or `modelId`, a `*`/`?` glob over either, with an optional `:thinkingLevel`.
 	 */
 	enabledModels: opt(arr(str({ minLength: 1, maxLength: 300 }), { maxItems: 500 })),
@@ -49,7 +49,7 @@ const schema = obj({
 	 */
 	codemode: opt(bool()),
 	/**
-	 * nycode's `cacheWarming`, kept by the cache-warming plugin: "idle" (default) keeps a conversation's prompt cache entry
+	 * Nycode's `cacheWarming`, kept by the cache-warming plugin: "idle" (default) keeps a conversation's prompt cache entry
 	 * warm while its run streams and for up to 30 minutes after it settled, "streaming" only while it streams, "off"
 	 * never.
 	 */

@@ -1,5 +1,5 @@
 /**
- * Imagem de resultado de tool dentro do fundo da tool: o nycode desenha o Spacer e a
+ * Imagem de resultado de tool dentro do fundo da tool: o Nycode desenha o Spacer e a
  * Image fora do Box com fundo, e a imagem fica "flutuando" no fundo do terminal. Pintamos as últimas linhas
  * (spacer + imagem) com o mesmo fundo e o mesmo recuo do Box.
  * Kitty (C=1, o cursor não anda): recuo, sequência e então espaços até a largura; a imagem (z=0) fica sobre o texto.
@@ -145,7 +145,7 @@ type Tool = {
 	outputPad?: number;
 };
 
-// O nycode não exporta `theme`; o tema vivo fica em globalThis sob esta chave (theme.js, compartilhada entre loaders).
+// O Nycode não exporta `theme`; o tema vivo fica em globalThis sob esta chave (theme.js, compartilhada entre loaders).
 const THEME_KEY = Symbol.for("@nycode/coding-agent:theme");
 type Theme = {
 	bg(k: string, s: string): string;

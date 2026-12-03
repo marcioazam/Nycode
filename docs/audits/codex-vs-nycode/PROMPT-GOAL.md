@@ -17,7 +17,7 @@ Ordem de custo: **02** (redação em `crash-log.ts`), **01** (`exit(1)` em `--mo
 
 ### Passo 3 — Classe B restante (06, 07, 08, 09, 10, 11, 13, 14, 15, 16, 17, 18, 20, 28, 31, 33, 34, 35, 37, 38, 39)
 
-Regra já registrada: comportamento do modelo entra atrás de flag `NYCODE_*` (OFF) até eval pareada; default só para correção de bug sem tokens. Prioridade: **28** (trust gate em `AGENTS.md` + `SettingsManager` fail-closed), **31** (orçamento de hooks + `Stop` agregado), **16** (teto de `<skills>`/`32 KiB`), **33** (ciclo em skills + paginação), **18** (`token_budget` no `/goal`), **34** (regras de prefixo), depois o resto. Nativos (06 sandbox, 20 PTY, 11 `tree-sitter`) e caros (13, 14, 15, 17) por último; se um item for pior que o nycode, registre em `rejeitados.md` e pule.
+Regra já registrada: comportamento do modelo entra atrás de flag `NYCODE_*` (OFF) até eval pareada; default só para correção de bug sem tokens. Prioridade: **28** (trust gate em `AGENTS.md` + `SettingsManager` fail-closed), **31** (orçamento de hooks + `Stop` agregado), **16** (teto de `<skills>`/`32 KiB`), **33** (ciclo em skills + paginação), **18** (`token_budget` no `/goal`), **34** (regras de prefixo), depois o resto. Nativos (06 sandbox, 20 PTY, 11 `tree-sitter`) e caros (13, 14, 15, 17) por último; se um item for pior que o Nycode, registre em `rejeitados.md` e pule.
 
 ### Passo 4 — Verificação (uma vez, na HEAD final)
 

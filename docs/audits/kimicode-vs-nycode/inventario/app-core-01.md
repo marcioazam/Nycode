@@ -2,7 +2,7 @@
 
 Raiz `packages/app-core` (app), 127 arquivos, 16873 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-core/src/api/config.ts` | 10 | define buildRestUrl, buildWsUrl | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-core/src/api/createKimiWebApi.ts` | 25 | define interface CreateKimiWebApiDeps, createKimiWebApi | `apps/p2` | fora de escopo: superfície de app |

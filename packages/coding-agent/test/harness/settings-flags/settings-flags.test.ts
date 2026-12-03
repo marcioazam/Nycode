@@ -1,4 +1,4 @@
-// D-33: the session-end report is prefixed `nycode:` (nycode printed `nycode:`).
+// D-33: the session-end report is prefixed `nycode:` (Nycode printed `nycode:`).
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
@@ -27,7 +27,7 @@ describe("settings-flags extension", () => {
 		expect(host({}).registered).toEqual(["settings", "setting-sources", "mcp-config", "strict-mcp-config"]);
 	});
 
-	it("reports a refused --settings value as an error and ends the session with the nycode prefix", () => {
+	it("reports a refused --settings value as an error and ends the session with the Nycode prefix", () => {
 		const missing = path.join("/nonexistent-nycode-dir", "settings.json");
 		const { handlers } = host({ settings: missing });
 		const notify = vi.fn();

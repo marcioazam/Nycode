@@ -1,4 +1,4 @@
-/** Mensagens de hook (`claude-stop-hook`, `claude-async-hook` do nycode) no ritmo das tools:
+/** Mensagens de hook (`claude-stop-hook`, `claude-async-hook` do Nycode) no ritmo das tools:
  * `estado ⚑ hook   alvo · quando                 HH:MM` e, embaixo da hora, `ctrl+o abre` (clique também abre e fecha), com o fundo do estado (ui-visual/icons.ts).
  * ▲ = o hook pede ação ao agente, ✕ = o hook falhou, ✓ = só executou. Só muda a exibição: o texto enviado ao modelo é o mesmo.
  * Desenho: docs/designs/onda7-tokens/exemplos/sinais-variantes.html#hook. */
@@ -16,8 +16,8 @@ const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/
 type Theme = Parameters<typeof estadoBg>[1] & { bold?: (s: string) => string };
 type Resumo = { alvo: string; quando: string; detalhe: string[]; previa?: string };
 // completion-gate (extensions/completion-gate.ts) no mesmo visual, com rótulo `gate` (variante A).
-// subagent-background (aviso de subagente em segundo plano do nycode) no mesmo visual, com rótulo `subagente` e ícone ⇄.
-// run-finished (aviso do `run start … await` do nycode) no padrão do run em ui-visual/tools.ts (variante B).
+// subagent-background (aviso de subagente em segundo plano do Nycode) no mesmo visual, com rótulo `subagente` e ícone ⇄.
+// run-finished (aviso do `run start … await` do Nycode) no padrão do run em ui-visual/tools.ts (variante B).
 const TIPOS = [
 	"claude-stop-hook",
 	"claude-async-hook",
@@ -74,7 +74,7 @@ const semMarkdown = (s: string) =>
 		.replace(/\*\*|__|`/g, "")
 		.trim();
 
-/** Lote paralelo destacado: `Parallel: 2/3 succeeded` (nycode subagent/modes.ts). */
+/** Lote paralelo destacado: `Parallel: 2/3 succeeded` (Nycode subagent/modes.ts). */
 const lote = (content: string): { ok: number; n: number } | undefined => {
 	const m = /^Parallel: (\d+)\/(\d+) succeeded/m.exec(content);
 	return m ? { ok: Number(m[1]), n: Number(m[2]) } : undefined;
@@ -285,7 +285,7 @@ function montarCaixa(message: Mensagem, options: Opcoes, theme: Theme) {
 			try {
 				return desenhar(w);
 			} catch {
-				return wrapTextWithAnsi(sanitizarTextoPlano(texto), Math.max(1, w)); // um erro de desenho não pode derrubar o nycode
+				return wrapTextWithAnsi(sanitizarTextoPlano(texto), Math.max(1, w)); // um erro de desenho não pode derrubar o Nycode
 			}
 		},
 		abre: r.detalhe.length > 0,
@@ -336,5 +336,5 @@ function montarCaixa(message: Mensagem, options: Opcoes, theme: Theme) {
 const NASCE_MS = 450;
 
 export default function (nycode: ExtensionAPI) {
-	for (const tipo of TIPOS) nycode.registerMessageRenderer?.(tipo, render as never); // sem a API fica a caixa padrão do nycode
+	for (const tipo of TIPOS) nycode.registerMessageRenderer?.(tipo, render as never); // sem a API fica a caixa padrão do Nycode
 }

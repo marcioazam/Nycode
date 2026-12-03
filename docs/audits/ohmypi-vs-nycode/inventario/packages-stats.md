@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/stats/CHANGELOG.md` | doc | omp-novo | `packages/coding-agent/src/extensions/diagnostico/observabilidade` | 568L; Historico de versoes do pacote @oh-my-pi/omp-stats documentando evolucao do dashboard, rollups horarios, Spotlight, Frustration... |
 | `packages/stats/LICENSE` | codigo | omp-novo | `packages/coding-agent/src/extensions/diagnostico/observabilidade` | 22L; Licenca MIT do pacote @oh-my-pi/omp-stats. |

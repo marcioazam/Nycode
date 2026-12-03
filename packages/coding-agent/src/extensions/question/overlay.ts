@@ -39,7 +39,7 @@ const IDLE_TICK_MS = 250;
  * Claude proceeds on its own judgment and can re-ask later. You see a countdown for
  * the last 20 seconds. Press any key to restart the timer." Terminal focus-in
  * restarting the timer, the other documented reset trigger, is not implemented:
- * nycode's TUI input stream is not confirmed to carry the terminal's own focus-report
+ * Nycode's TUI input stream is not confirmed to carry the terminal's own focus-report
  * escape sequences, and guessing at that risks misreading ordinary input as a
  * focus event on a terminal that reports it differently. Exported so the timer
  * mechanics are testable directly, independent of where timeoutMs itself is read

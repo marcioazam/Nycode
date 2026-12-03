@@ -6,11 +6,11 @@
 - **Tamanho:** P
 - **Extensoes de origem:** `pi-btw` (`0.8.1`, licenca `MIT`, [29-pi-btw.md](../fichas/29-pi-btw.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 O comando `/btw` em `packages/coding-agent/src/extensions/ui/btw.ts:1-136` funciona apenas como consulta bloqueante *one-shot*: faz uma unica chamada `ctx.modelRegistry.complete(...)` (`ui/btw.ts:79-93`) atras de um `BorderedLoader`, exibe a resposta num overlay capturante estatico que fecha em `Enter`/`Esc` (`ui/btw.ts:112-130`) e descarta imediatamente a conversa. Nao ha streaming, nao ha perguntas de seguimento, nao ha como consultar sem contexto da sessao principal, nao ha copia limpa sem bordas laterais e nao ha como devolver uma conclusao util ao agente principal.
 
-Trace concreto no nycode (`34ac275fc`):
+Trace concreto no Nycode (`34ac275fc`):
 
 1. Enquanto o agente principal roda uma refatoracao longa, o usuario digita `/btw qual arquivo define OverlayOptions?`.
 2. `ui/btw.ts:74-75` achata o historico com `transcript(sm.buildSessionContext().messages)` cortando cada `toolResult` em `500` caracteres (`ui/btw.ts:15,44`) e abre `BorderedLoader` (`ui/btw.ts:77`), bloqueando a interacao ate a resposta completa chegar.
@@ -31,7 +31,7 @@ Os primitivos TUI necessarios ja existem em `packages/tui/src/tui.ts`: `OverlayO
 ### Essencial vs. Descartado
 
 - **Essencial (adotar em clean-room):** streaming ao vivo, follow-up continuo na thread lateral, overlay nao-capturante sobre `@nycode/tui`, modo largura total sem bordas (`Alt+w` via `KEYBINDINGS`), `Esc` em dois estagios, `/btw:tangent`, `/btw:inject`, `/btw:summarize` e persistencia oculta por ramo.
-- **Correcao de seguranca obrigatoria:** em `pi-btw`, `/btw` e `/btw:tangent` expoem `bash`/`edit`/`write` por padrao (`btw.ts:494-498`), criando risco de corrida de escrita com o agente principal. No nycode, o padrao DEVE permanecer **read-only** (sem ferramentas ou apenas ferramentas somente leitura `read`/`grep`/`find`/`ls` sob `core/permissions/gate.ts`).
+- **Correcao de seguranca obrigatoria:** em `pi-btw`, `/btw` e `/btw:tangent` expoem `bash`/`edit`/`write` por padrao (`btw.ts:494-498`), criando risco de corrida de escrita com o agente principal. No Nycode, o padrao DEVE permanecer **read-only** (sem ferramentas ou apenas ferramentas somente leitura `read`/`grep`/`find`/`ls` sob `core/permissions/gate.ts`).
 - **Descartado:** escrita direta de escapes SGR de mouse `\x1b[?1000h\x1b[?1006h` em `terminal.write` (`btw.ts:1414-1416`, desnecessaria com `TuiMouseEvent`), adaptador SSH com `import()` dinamico (`btw-ssh-workspace.ts:98-105`), instalacao sob demanda de pacotes via `btw.json` (`btw-extension-tools.ts:97-115`) e atalhos configurados por `process.env.PI_BTW_FOCUS_KEYS` (substituir por `KEYBINDINGS` em `packages/coding-agent/src/core/keybindings.ts`).
 
 ## 3. Beneficio, Custo e Riscos

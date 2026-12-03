@@ -104,7 +104,7 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 			"fetch",
 			vi.fn(async (input: string | URL | Request) => {
 				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				if (url === "https://api.github.com/repos/marcioazam/nycode/releases/latest") {
+				if (url === "https://api.github.com/repos/marcioazam/Nycode/releases/latest") {
 					return Response.json({ tag_name: `v${targetVersion}` });
 				}
 				const releaseUrl = `https://example.test/api/installer/releases/${targetVersion}`;
@@ -807,7 +807,7 @@ ${fakeNpmInstallsPackage(JSON.stringify({ name: "fake-package", version: "1.0.0"
 		vi.stubEnv("NYCODE_INSTALLER_API_BASE", "");
 		const fetchMock = vi.fn(async (input: string | URL | Request) => {
 			const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-			if (url === "https://api.github.com/repos/marcioazam/nycode/releases/latest") {
+			if (url === "https://api.github.com/repos/marcioazam/Nycode/releases/latest") {
 				return Response.json({ tag_name: `v${targetVersion}` });
 			}
 			throw new Error(`Unexpected fetch: ${url}`);
@@ -819,7 +819,7 @@ ${fakeNpmInstallsPackage(JSON.stringify({ name: "fake-package", version: "1.0.0"
 		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
 
 		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			"https://github.com/marcioazam/nycode/releases",
+			"https://github.com/marcioazam/Nycode/releases",
 		);
 		expect(existsSync(join(managedRoot, "releases", targetVersion))).toBe(false);
 		expect(process.exitCode).toBe(1);

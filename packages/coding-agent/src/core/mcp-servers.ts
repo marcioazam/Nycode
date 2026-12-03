@@ -4,7 +4,7 @@
  * The core only validates and stores registrations. The MCP extension (built in, or another
  * extension that handles `mcp_servers_change`) connects them next to the servers from `mcp.json`.
  * The `mcpServers` shape itself (stdio and HTTP fields, `oauth`, `enabled`, `description`, `timeout`)
- * is nycode-mcp's; this file adds nycode's fields to it.
+ * is nycode-mcp's; this file adds Nycode's fields to it.
  */
 
 import {
@@ -77,8 +77,8 @@ const MCP_EXPOSURES: readonly string[] = ["codemode", "deferred", "direct", "hid
 const MCP_EXPOSURE_ALIASES: Readonly<Record<string, McpExposure>> = { "codemode-deferred": "codemode" };
 
 /**
- * nycode's fields of every server entry, beside the shared `mcpServers` fields of nycode-mcp. `description`
- * and `timeout` are shared fields, declared again for nycode's documentation.
+ * Nycode's fields of every server entry, beside the shared `mcpServers` fields of nycode-mcp. `description`
+ * and `timeout` are shared fields, declared again for Nycode's documentation.
  */
 interface McpServerConfigBase {
 	/** Default: `codemode`. */
@@ -102,7 +102,7 @@ interface McpServerConfigBase {
 }
 
 export interface McpStdioServerConfig extends McpStdioServerFields, McpServerConfigBase {
-	// Shared fields, declared again for nycode's documentation.
+	// Shared fields, declared again for Nycode's documentation.
 	/** Values may reference environment variables (`${NAME}`) or commands (`!cmd`). */
 	env?: Record<string, string>;
 	/** Relative paths resolve against the session working directory. */
@@ -111,7 +111,7 @@ export interface McpStdioServerConfig extends McpStdioServerFields, McpServerCon
 
 /** OAuth client settings for servers that do not support dynamic client registration. */
 export interface McpOAuthConfig extends McpOAuthFields {
-	// Shared fields, declared again for nycode's documentation.
+	// Shared fields, declared again for Nycode's documentation.
 	/** May reference environment variables (`${NAME}`) or commands (`!cmd`). */
 	clientSecret?: string;
 	/**
@@ -120,19 +120,19 @@ export interface McpOAuthConfig extends McpOAuthFields {
 	 */
 	clientName?: string;
 	/**
-	 * How nycode identifies itself without `clientId`. nycode publishes no Client ID Metadata Document, so
+	 * How Nycode identifies itself without `clientId`. Nycode publishes no Client ID Metadata Document, so
 	 * `auto` (default) and `dcr` both register a client dynamically; `cimd` is refused.
 	 */
 	clientRegistration?: "auto" | "dcr";
 }
 
 export interface McpHttpServerConfig extends McpHttpServerFields, McpServerConfigBase {
-	// `headers` is shared, declared again for nycode's documentation; `oauth` narrows to nycode's documented type.
+	// `headers` is shared, declared again for Nycode's documentation; `oauth` narrows to Nycode's documented type.
 	/** Values may reference environment variables (`${NAME}`) or commands (`!cmd`). */
 	headers?: Record<string, string>;
 	oauth?: McpOAuthConfig;
 	/**
-	 * Send the token of a nycode provider (`/login <provider>`) instead of using OAuth. Not allowed in project
+	 * Send the token of a Nycode provider (`/login <provider>`) instead of using OAuth. Not allowed in project
 	 * `mcp.json` files, and requires https except on loopback hosts, since it sends the credential to `url`.
 	 */
 	auth?: { provider: string };
@@ -215,7 +215,7 @@ function checkAuth(auth: unknown, url: string): string | undefined {
 }
 
 /**
- * Validate one server entry of the `mcpServers` shape: nycode-mcp's shared fields and nycode's own. Returns a
+ * Validate one server entry of the `mcpServers` shape: nycode-mcp's shared fields and Nycode's own. Returns a
  * copy of the config with exposure aliases resolved, or an error message.
  */
 export function validateMcpServerConfig(name: string, raw: unknown): McpServerConfig | string {
@@ -225,7 +225,7 @@ export function validateMcpServerConfig(name: string, raw: unknown): McpServerCo
 		checkExposures(result.config) ??
 		(result.kind === "http" ? checkAuth(result.config.auth, result.config.url) : undefined);
 	if (error) return `server "${name}": ${error}`;
-	// The cast holds because nycode's fields were checked above, which the types cannot express.
+	// The cast holds because Nycode's fields were checked above, which the types cannot express.
 	return result.config as McpServerConfig;
 }
 

@@ -105,7 +105,7 @@ describe("embedded ponytail extension", () => {
 		]);
 	});
 
-	it("announces itself unless PONYTAIL_QUIET_STARTUP is on (the nycode default env sets it)", async () => {
+	it("announces itself unless PONYTAIL_QUIET_STARTUP is on (the Nycode default env sets it)", async () => {
 		const loud = await load();
 		await loud.run("session_start");
 		expect(loud.notify).toHaveBeenCalledWith("Ponytail loaded: full", "info");

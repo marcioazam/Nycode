@@ -95,7 +95,7 @@ Combina rastreabilidade verificável (diretório, branch/HEAD, arquivo de sessã
 
 - Licença **MIT** verificada em `package/package.json:L4` e `package/LICENSE:L1-L21` (`Copyright (c) 2026 Nico Bailon`). Adicionalmente, a proposta é implementação **clean-room** apenas do fluxo de comando `/handoff [objetivo]`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-intercom@0.19.0` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

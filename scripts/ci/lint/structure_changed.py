@@ -2,7 +2,7 @@
 """Size limits for files changed by a PR: <= 800 lines per code file and <= 7 direct code
 files in each directory that holds a changed code file. Legacy elsewhere never blocks.
 
-The limits bind only what nycode creates (OWN_PREFIXES, AGENTS.md and the migration plan,
+The limits bind only what Nycode creates (OWN_PREFIXES, AGENTS.md and the migration plan,
 02 section 9); the rest of the fork is upstream code. Upstream files above 800 lines are
 listed in structure-upstream.txt and stay exempt.
 

@@ -2,7 +2,7 @@
  * Background subagent runs: fire-and-forget children whose completion wakes
  * the parent agent via a notification message. State lives in an in-memory
  * registry queried via {status: true}; it is lost on restart. A child still
- * running when nycode quits is SIGTERMed (cancelAllBackgroundRuns); one still running
+ * running when Nycode quits is SIGTERMed (cancelAllBackgroundRuns); one still running
  * across a same-process session switch keeps going under the new session.
  */
 
@@ -59,7 +59,7 @@ export interface BackgroundRun {
 	 * earliest-finished runs by this, not Map insertion (start) order: a long run
 	 * started first but finished last must not vanish the instant it completes. */
 	finishedAt?: number;
-	/** nycode session the child ran under, so a follow-up can continue its context. */
+	/** Nycode session the child ran under, so a follow-up can continue its context. */
 	sessionId: string;
 	/** How the child was spawned, so a follow-up can repeat it with a new task. */
 	spawn: BackgroundSpawn;
@@ -73,16 +73,16 @@ export interface BackgroundSpawn {
 	env?: Record<string, string>;
 	/** The --system-prompt body, kept so a resume can rebuild the file the
 	 * completing run deleted. Without it the resumed child is handed a path that no
-	 * longer exists, and nycode falls back to using that path as the prompt text. */
+	 * longer exists, and Nycode falls back to using that path as the prompt text. */
 	promptBody?: string;
 	/** Claude's maxTurns: kill the child once it has produced this many turns. */
 	maxTurns?: number;
 }
 
 /** The registry, held on globalThis rather than in module state. /reload and a /resume into
- * another directory clear nycode's extension cache and evaluate this module again; a registry
+ * another directory clear Nycode's extension cache and evaluate this module again; a registry
  * that died with the old instance left live children unlisted, uncancellable, and running
- * on past nycode's exit, since the quit path signals only what the registry holds. */
+ * on past Nycode's exit, since the quit path signals only what the registry holds. */
 const registry = sharedSlot<{ runs: Map<string, BackgroundRun>; finishSequence: number }>("background-runs");
 const state = registry.get() ?? { runs: new Map<string, BackgroundRun>(), finishSequence: 0 };
 registry.set(state);
@@ -276,14 +276,14 @@ export function cancelBackgroundRun(id: string): "cancelled" | "not-running" | "
 
 /** SIGTERM every live background child, killing each process group the way a single
  * cancel does. Called on quit: a detached child would otherwise keep running (and
- * spending tokens) after nycode exits, its completion swallowed. Returns how many were
+ * spending tokens) after Nycode exits, its completion swallowed. Returns how many were
  * signalled; each cancelled child still holds its slot until it actually dies. */
 export function cancelAllBackgroundRuns(): number {
 	let count = 0;
 	for (const id of Array.from(runs.keys())) {
 		if (cancelBackgroundRun(id) === "cancelled") count++;
 	}
-	// Called at quit: nothing in this registry is resumable once nycode exits.
+	// Called at quit: nothing in this registry is resumable once Nycode exits.
 	for (const run of runs.values()) removeRunFiles(run);
 	return count;
 }
@@ -293,7 +293,7 @@ export function backgroundStatusText(): string {
 }
 
 /** Every run this process knows about, live and finished. The registry is module state
- * that outlives a session switch; a per-session list is not, because nycode re-invokes each
+ * that outlives a session switch; a per-session list is not, because Nycode re-invokes each
  * extension factory per session. */
 export function allBackgroundRuns(): BackgroundRun[] {
 	return [...runs.values()];
@@ -371,7 +371,7 @@ function withRebuiltPrompt(spawnSpec: BackgroundSpawn, agent: string): { args: s
 		rebuilt[flag + 1] = file;
 		return { args: rebuilt, dir };
 	} catch (error) {
-		// Cannot rewrite it: drop the pair rather than hand nycode a path it will treat as
+		// Cannot rewrite it: drop the pair rather than hand Nycode a path it will treat as
 		// prompt text, which would replace the agent persona with a temp path. The child then
 		// runs as a plain assistant instead of the agent asked for, and nothing in its output
 		// says so, hence the notice.
@@ -411,11 +411,11 @@ function removeRunFiles(run: BackgroundRun): void {
 function settleRun(run: BackgroundRun, onComplete: (run: BackgroundRun) => void, deferNotice = false): void {
 	run.finishedAt = ++state.finishSequence;
 	evictFinishedRuns();
-	// A run outlives the session that started it, and nycode's loader wires assertActive()
+	// A run outlives the session that started it, and Nycode's loader wires assertActive()
 	// into every runtime call, so notifying a disposed session throws; callers route the
 	// notice to the current session (session-mailbox), and this guard is the backstop.
 	// This fires from the child's 'close'/'error' listener, where nothing upstream
-	// catches: an escaping error reaches Node as an uncaughtException and takes nycode down
+	// catches: an escaping error reaches Node as an uncaughtException and takes Nycode down
 	// with it. The run state is already recorded by this point.
 	const notify = (): void => {
 		try {
@@ -579,7 +579,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		for (const line of lines) tracker.onLine(line);
 	});
 	// An 'error' on a stream with no listener is rethrown by EventEmitter, and this one
-	// belongs to a detached child, so a pipe read failure would exit nycode the same way an
+	// belongs to a detached child, so a pipe read failure would exit Nycode the same way an
 	// unguarded completion would. The foreground runner guards its streams the same way.
 	proc.stdout.on("error", () => {});
 	proc.stderr?.on("data", (data) => {

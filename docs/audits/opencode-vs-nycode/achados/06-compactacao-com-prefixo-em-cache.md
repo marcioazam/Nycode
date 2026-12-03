@@ -37,7 +37,7 @@ que decide ligar o flag. O backlog passa a ser "eval do flag existente + backgro
   `:338-342` (precompute quando a sessão vai ficar ociosa).
 - Doc: `services/site/src/docs/content/compaction.mdx:13,35,88`.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/core/compaction/compaction.ts`:
 
@@ -56,7 +56,7 @@ const requestOptions: SimpleStreamOptions = { ...options, cacheRetention: "none"
 
 ## Diferença
 
-| | OpenCode | nycode |
+| | OpenCode | Nycode |
 |---|---|---|
 | Entrada do resumo | o mesmo prefixo da sessão (cache read) | conversa re-serializada (input novo) |
 | Quando | 60k antes do teto, em background, com cache vivo | no limiar, bloqueando o próximo turno |
@@ -84,7 +84,7 @@ devolver cache hit no pedido de resumo (exige o mesmo modelo e o mesmo prefixo b
 
 ## Riscos
 
-- Modelo "continua a conversa" em vez de resumir (o motivo do comentário em `packages/coding-agent/src/core/compaction/compaction.ts:762` do nycode). O OC
+- Modelo "continua a conversa" em vez de resumir (o motivo do comentário em `packages/coding-agent/src/core/compaction/compaction.ts:762` do Nycode). O OC
   mitiga com instrução final e template (`SUMMARY_TEMPLATE`, `:175+`).
 - Cache miss silencioso (prefixo difere por um byte): medir `cacheRead` do pedido de resumo; se ~0, a vantagem some.
 - Concorrência: resumo em background enquanto a sessão avança; o OC descarta e refaz se a cauda passar de 40% do
@@ -115,7 +115,7 @@ background.
 
 ## Plano de eval
 
-- Baseline: nycode `025eaf3be` sem flags (resumo serializado). Candidatos: `NYCODE_COMPACT_CACHE_REUSE=1` (já no
+- Baseline: Nycode `025eaf3be` sem flags (resumo serializado). Candidatos: `NYCODE_COMPACT_CACHE_REUSE=1` (já no
   main) e, depois de implementado, o mesmo + background.
 - Tarefas longas que forçam ≥ 1 compactação (bench `bench/`, braço `nycode` apenas; referências vanilla não são
   re-rodadas, regra do `docs/bench/RUNBOOK.md`).

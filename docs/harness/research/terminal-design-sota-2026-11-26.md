@@ -20,7 +20,7 @@ Plano aprovado: `~/.nycode/agent/plans/2026-11-26-01a219dd.md` (T2).
   com PRD, ADR e docs) torna o harness versionado (`docs/ADR.md`, ADR-0001); sem aprovação item a item, nenhum item de
   terceiros foi instalado e a skill saiu das fontes primárias (ADR-0004); só o agente revisor, porque dividir escrita
   por tipo de trabalho piora a coordenação (`../repo-harness-sota-2026-11-26.md`, Pesquisa). AC3 vale com zero itens;
-  AC4 vale com um agente; AC5 vira "o nycode lista os itens novos".
+  AC4 vale com um agente; AC5 vira "o Nycode lista os itens novos".
 
 ## Critérios de aceite
 
@@ -28,7 +28,7 @@ Plano aprovado: `~/.nycode/agent/plans/2026-11-26-01a219dd.md` (T2).
 - AC2: cada candidato de terceiros clonado fora do repo, escaneado com `grego.py`, lido por inteiro; veredito e SHA aqui.
 - AC3: só itens aprovados instalados em `.nycode/skills` ou `.nycode/agents`, fixados no SHA revisado.
 - AC4: skill `terminal-design` e dois agentes de projeto (revisor somente leitura, implementador).
-- AC5: o nycode lista os itens novos e `git status` não mostra nenhum.
+- AC5: o Nycode lista os itens novos e `git status` não mostra nenhum.
 
 ## Pesquisa (acesso 2026-11-26)
 
@@ -206,7 +206,7 @@ Lacunas: pouca evidência empírica direta sobre TUI minimalista de agente (R1 �
 
 ## Intake de terceiros (presente-de-grego)
 
-Clones `git clone --depth 1` em `$TMPDIR/terminal-design-intake/` (fora do repo, nunca abertos no nycode), 2026-11-26.
+Clones `git clone --depth 1` em `$TMPDIR/terminal-design-intake/` (fora do repo, nunca abertos no Nycode), 2026-11-26.
 
 | item | caminho no clone | commit | grego.py |
 |:-|:-|:-|:-|
@@ -220,7 +220,7 @@ Clones `git clone --depth 1` em `$TMPDIR/terminal-design-intake/` (fora do repo,
 | B4 yahyabedirhan `cli-design` | `skills/cli-design/` (2 arquivos, 23 KB) | `8bd92c5096fe5ab55c8b47493ebe0fa7f83b4ba6` | 0 |
 | B5 Fabio-RibeiroB `tui-designer` | `plugins/tui-designer/` (9 arquivos, 112 KB) | `3d16e2f9e6a60161da953472000de8851502bbbf` | 0 |
 
-Rejeitados sem clone (fora do stack do nycode, que tem TUI própria em TypeScript em `packages/tui`):
+Rejeitados sem clone (fora do stack do Nycode, que tem TUI própria em TypeScript em `packages/tui`):
 `charmed-bubbletea` e `charmed-lipgloss` (Go), `ratatui` (Rust), `textual-tui` (Python), `opentui` (API do OpenTUI),
 `ink-react-tui` (Ink/React). Ficam como leitura de referência, não como skill carregada.
 

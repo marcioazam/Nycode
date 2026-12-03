@@ -38,9 +38,9 @@ foi coberta depois pela leitura linha a linha de `leitura.md`, camada 5.
 
 ## Triagem dos plugins e tools não cobertos
 
-Lidos por inteiro nesta etapa (OC) e conferidos no nycode (CA = `packages/coding-agent/src`).
+Lidos por inteiro nesta etapa (OC) e conferidos no Nycode (CA = `packages/coding-agent/src`).
 
-| OC (arquivo:linha) | O que faz | nycode (arquivo:linha) | Veredito |
+| OC (arquivo:linha) | O que faz | Nycode (arquivo:linha) | Veredito |
 |---|---|---|---|
 | `core/src/plugin/command.ts:55-83` | prompts MCP viram `/servidor:prompt` | ausente; `packages/mcp/src/client.ts:347` só resources | **A, achado 19** |
 | `core/src/plugin/identity.ts:11-29` | "# Your Model" no sistema, 35 tok | ausente em `CA/core/system-prompt.ts` | **B, achado 20** |
@@ -81,10 +81,10 @@ vereditos não mudam: nenhum dependia de a feature ser padrão no OC.
 
 ## Rotas HTTP (93 não citadas), por grupo
 
-nycode não tem servidor HTTP; o equivalente é o modo RPC (`CA/modes/rpc/rpc-types.ts:20-76`). Matriz, linha "server e
+Nycode não tem servidor HTTP; o equivalente é o modo RPC (`CA/modes/rpc/rpc-types.ts:20-76`). Matriz, linha "server e
 API".
 
-| Grupo de rotas OC | Equivalente RPC nycode (`rpc-types.ts:linha`) | Veredito |
+| Grupo de rotas OC | Equivalente RPC Nycode (`rpc-types.ts:linha`) | Veredito |
 |---|---|---|
 | `sessionPrompt`, `sessionInterrupt`, `sessionCompact`, `sessionFork`, `sessionSwitchModel`, `sessionRename`, `sessionGet`, `messageList` | `prompt` :22, `abort` :25, `compact` :47, `fork` :62, `set_model` :33, `set_session_name` :68, `get_state` :30, `get_messages` :71 | coberto |
 | `sessionInbox*` (fila) | `follow_up` :24, `steer` :23, `clear_queue` :26 | coberto |

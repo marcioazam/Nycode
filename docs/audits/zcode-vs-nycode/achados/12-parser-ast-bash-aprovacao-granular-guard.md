@@ -24,7 +24,7 @@ export function isBashCommandPermissionSafe(analysis: BashCommandAnalysis): bool
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/permissions/guard/modes/classify.ts:1-100`, `packages/coding-agent/src/core/permissions/guard/modes/decide.ts:71-83`, e `packages/coding-agent/src/core/permissions/guard/bash/rules.ts:186-205`.
 - `nycode` tem um excelente modulo proprio de classificacao conservadora (`classify.ts` com `READONLY`, `BANNED_ARGS`, `FORBIDDEN_CHARS`, `SED_S`, `RG_FLAGS` e `DIFF_FLAGS`) herdado do port Python, mais regras dedicadas em `packages/coding-agent/src/core/permissions/guard/bash/rules.ts` (`checkBash`) e `bash-main-guard`.
@@ -54,7 +54,7 @@ export function isBashCommandPermissionSafe(analysis: BashCommandAnalysis): bool
 
 - Logica AST wrapper em `~/source/zcode-ref/apps/zcode-cli/packages/core/src/tool/handlers/bash-command-parser.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`). Nota: `bash-command-registry.ts` (MIT/ISC Fig) esta explicitamente **excluido** desta proposta.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/permissions/guard/modes/classify.ts`: evoluir analisador para devolver AST simplificada (`CommandInvocation[]` com redirects/env separados) preservando falha fechada (`undefined`) em nos nao suportados/expansao dinamica.
 - `packages/coding-agent/src/core/permissions/guard/modes/decide.ts`: adicionar opcao de pergunta de uso unico (`guardedSingleUse`) equivalente ao `guarded` do ZCode.

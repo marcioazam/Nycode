@@ -344,7 +344,7 @@ function withTrustFileLock<T>(path: string, fn: () => T): T {
  * project trust: trust-requiring entries under cwd/.nycode, or .agents/skills in
  * cwd or one of its ancestors. Returns false when no such project resources
  * exist. The home directory's .agents/skills is never a project resource (D-62:
- * nycode does not load it at all) and is ignored here, even when cwd is $HOME.
+ * Nycode does not load it at all) and is ignored here, even when cwd is $HOME.
  */
 export function hasTrustRequiringProjectResources(cwd: string): boolean {
 	const homeDir = canonicalizePath(resolvePath(process.env.HOME || homedir()));

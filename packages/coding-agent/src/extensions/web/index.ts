@@ -738,7 +738,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 				const webCfg = readWebSettings(nycode);
 				// Best-effort prompt-over-page: a failure returns null, so web_fetch always
 				// falls back to the raw markdown and returns something. The nested call's
-				// usage rides on the result either way, so nycode counts it in session totals.
+				// usage rides on the result either way, so Nycode counts it in session totals.
 				let usage: Usage | undefined;
 				if (params.prompt) {
 					const answer = await summarizeWithModel(nycode, ctx, params.prompt, target, body, webCfg, signal);
@@ -751,7 +751,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 					// An empty answer still cost the completion; the fallback carries its usage.
 					usage = answer?.usage;
 				}
-				// The char cap alone admits thousands of short lines; nycode's tool-output budget
+				// The char cap alone admits thousands of short lines; Nycode's tool-output budget
 				// bounds lines too, which the shared guard enforces.
 				return {
 					content: [

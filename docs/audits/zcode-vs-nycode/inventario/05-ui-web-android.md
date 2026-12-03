@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `apps/dev-docs/src/App.tsx` | Shell principal React com abas stdio, protocolo, mapa de capacidades e limites. | fora do escopo de harness | fora do escopo de harness |
 | `apps/dev-docs/src/capability-map/CapabilityMapDetail.tsx` | Painel lateral de detalhes para grupos, nós, estimativas LOC e relações selecionadas. | fora do escopo de harness | fora do escopo de harness |

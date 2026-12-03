@@ -318,7 +318,7 @@ interface Recorded {
 	};
 }
 
-/** A fake nycode API: keeps the handlers, the tool and the messages sent. */
+/** A fake Nycode API: keeps the handlers, the tool and the messages sent. */
 function loadExtension(): Recorded {
 	const recorded: Recorded = { handlers: new Map(), sent: [] };
 	const api = {

@@ -70,7 +70,7 @@ O arquivo do repositório `<cwd>/.pi/langsmith.json` sobrescreve `enabled: true`
 
 - Licença **MIT** verificada em `package/package.json:L11` e `package/LICENSE:L1-L7` (`Copyright 2026 LangChain`).
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@langchain/langsmith-pi-extension@0.2.1` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

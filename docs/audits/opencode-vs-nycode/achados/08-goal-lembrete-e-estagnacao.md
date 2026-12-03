@@ -25,7 +25,7 @@ event.messages.splice(Math.min(1, event.messages.length), 0, Message.user(render
 - Alerta do próprio OC: `CHANGELOG.md:32` (#63669), lembrete do Plan mode reinserido a cada compactação mantinha a
   sessão em loop. O lembrete do goal não persiste e só entra quando o objetivo sumiu.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 - O objetivo entra no kickoff (`extensions/_shared/goal/goal-evaluator.ts:22-23`) e a continuação usa o motivo do
   avaliador. Após compactação, o kickoff pode sair do contexto: `rg -n compact packages/coding-agent/src/extensions/goal`
@@ -35,8 +35,8 @@ event.messages.splice(Math.min(1, event.messages.length), 0, Message.user(render
 
 ## Diferença
 
-1. Após compactar, o agente do nycode depende do resumo conter o objetivo literal; o OC garante o texto exato.
-2. O nycode tolera 8 rodadas sem progresso; o OC 3, e também conta "mesmo motivo repetido" mesmo com tools usadas.
+1. Após compactar, o agente do Nycode depende do resumo conter o objetivo literal; o OC garante o texto exato.
+2. O Nycode tolera 8 rodadas sem progresso; o OC 3, e também conta "mesmo motivo repetido" mesmo com tools usadas.
 
 ## Benefício
 
@@ -51,7 +51,7 @@ estagnação. Manutenção: baixa (~40-80 linhas).
 
 ## Riscos
 
-- Posição 1 fica depois do resumo de compactação; se o nycode puser outro conteúdo variável ali, o prefixo cacheado
+- Posição 1 fica depois do resumo de compactação; se o Nycode puser outro conteúdo variável ali, o prefixo cacheado
   muda a cada turno. Inserir de forma determinística (mesmo texto, mesma posição).
 - Corte de 3 pode pausar goals legítimos e lentos: medir.
 
@@ -73,7 +73,7 @@ mantêm prefixo idêntico até a cauda.
 
 ## Plano de eval
 
-Baseline nycode atual vs candidato (lembrete + limiar 3) em goals longos que forçam compactação. Métricas: objetivo
+Baseline Nycode atual vs candidato (lembrete + limiar 3) em goals longos que forçam compactação. Métricas: objetivo
 cumprido, rodadas, pausas falsas, custo.
 
 ## Aceite

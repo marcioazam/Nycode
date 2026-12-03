@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import * as __m1 from "../../../../src/extensions/ui/index.ts";
 
-// Monta ui/ e claude-compat/aliases.ts numa cópia com o nycode ao lado (o Node não tira tipos dentro de node_modules).
+// Monta ui/ e claude-compat/aliases.ts numa cópia com o Nycode ao lado (o Node não tira tipos dentro de node_modules).
 const _tmp = mkdtempSync(join(tmpdir(), "ui-index-test-"));
 const _src = new URL("..", import.meta.url);
 const { default: ui } = __m1;

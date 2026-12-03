@@ -2,7 +2,7 @@
 
 This reference lists user-configurable settings, their types, defaults, and purposes. Project settings override agent-directory settings. Resource lists are combined. See [Configuration](configuration.md) for file locations and trust behavior.
 
-Add `"$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/settings.schema.json"` to `settings.json` for editor validation and completion.
+Add `"$schema": "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas/settings.schema.json"` to `settings.json` for editor validation and completion.
 
 ## Model and thinking
 
@@ -209,7 +209,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `mcp.configPath` | string | `mcp.json` in the agent directory | `NYCODE_MCP_CONFIG` | MCP servers file. |
 | `hooks` | object | Embedded hooks (below) | none | Hooks by event name, each `[{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "...", "timeout": 30 }] }]` (a hook of the core is `{ "type": "internal", "name": "core-notes" }`); run by the hooks extension. An event named here replaces that event's embedded default. |
 | `statusLine` | object | Embedded claude-hud launcher (below) | none | `{ "type": "command", "command": "...", "padding": 0 }`; status line command. An empty `command` turns the status line off. |
-| `env` | `Record<string, string>` | `{ "EIO_BACKEND": "posix", "PONYTAIL_QUIET_STARTUP": "1" }` | none | Variables exported to the nycode process, so to hooks and the status line command. A value here overrides the default. |
+| `env` | `Record<string, string>` | `{ "EIO_BACKEND": "posix", "PONYTAIL_QUIET_STARTUP": "1" }` | none | Variables exported to the Nycode process, so to hooks and the status line command. A value here overrides the default. |
 
 `quietStartup`, `retry`, and `shellCommandPrefix` above carry the pre-migration Nycode defaults. `defaultProjectTrust` was `"never"` there; it is `"ask"` now, so entering an untrusted project prompts once and saves the decision instead of needing `/trust` and a restart.
 
@@ -223,7 +223,7 @@ The file must belong to you and have mode `0600` or `0400`; otherwise nothing is
 
 ### Embedded hooks and status line
 
-nycode registers one hook of the core by default, `core-notes`, which runs in-process (no `bash`, no `jq`). It only adds
+Nycode registers one hook of the core by default, `core-notes`, which runs in-process (no `bash`, no `jq`). It only adds
 notes to the model's context and never blocks. The permission guard is not a hook: it is the native engine
 (`permissions.engine`).
 
@@ -258,7 +258,7 @@ The ralph-loop `Stop` hook is not a default: the hooks extension registers it on
 The default `statusLine` runs `node "${NYCODE_RESOURCES}/statusline/statusline.mjs"`, the claude-hud launcher. It prints
 the built-in `calm` HUD; the claude-hud renderer (`"renderer": "claude-hud"`) is looked up only under
 `~/.nycode/agent/plugins/cache` (`/claude-hud-setup`). A `statusLine` in a project settings file replaces the default,
-and one in nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
+and one in Nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
 
 ## Agent permissions, saved rules, and rewind
 
@@ -294,7 +294,7 @@ When a call needs confirmation, the prompt offers `Permitir`, `Permitir nesta se
 
 ### Rewind, redo, and Esc
 
-- `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
+- `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, Nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
 - With `experimental.checkpointShellChanges`, files that a `bash` command changed inside a git repository also enter the checkpoint, so `/rewind` restores them. A file the command created is only listed, and `/rewind` removes it after you confirm. Nothing restores a whole work tree, because another session may be editing the same directory.
 - Esc while the model has not answered yet, with an empty editor, aborts the run and retracts the prompt: the session steps back to before your last message and puts its text back in the editor. It happens only when nothing but one empty aborted reply follows that message. The messages stay on a dead branch that `/tree` can still reach, and the checkpoint extension does not ask about files because the run edited none.
 

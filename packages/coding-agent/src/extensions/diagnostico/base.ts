@@ -8,7 +8,7 @@ export const SINK = Symbol.for("nycode:diag");
 export const DOCTOR = Symbol.for("nycode:doctor");
 export const MARCA = Symbol.for("nycode:diag-notify");
 export const MARCA_FIO = Symbol.for("nycode:diag-fio");
-/** Abre o modal; livre nos padrões do nycode 1.5.2, em claude-compat/shortcuts.ts e em EXT_ACTIONS (comandos/catalog.ts). */
+/** Abre o modal; livre nos padrões do Nycode 1.5.2, em claude-compat/shortcuts.ts e em EXT_ACTIONS (comandos/catalog.ts). */
 export const ATALHO = "ctrl+e" as const; // antes alt+e; ctrl+e sai do fim de linha (fica End) em keybindings.json
 export const RESERVA = 40; // colunas do rodapé que ficam para o resto da linha (modelo, esforço, pasta, custo)
 export const MAX_LINHA = 2048;
@@ -87,7 +87,7 @@ export function entradaValida(x: unknown): Entrada | undefined {
 	};
 }
 
-/** Nome do agente do filho: NYCODE_AGENT_HOOKS (agentes com hooks) ou o registro do fleet do nycode (`<dir>/<runId>.json`). */
+/** Nome do agente do filho: NYCODE_AGENT_HOOKS (agentes com hooks) ou o registro do fleet do Nycode (`<dir>/<runId>.json`). */
 export function nomeDoFilho(env: Record<string, string | undefined>): string | undefined {
 	const valido = (a: unknown) => (typeof a === "string" && /^[\w.-]{1,40}$/.test(a) ? a : undefined);
 	try {

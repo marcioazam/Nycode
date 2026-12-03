@@ -96,7 +96,7 @@ export interface McpCommandOptions {
 	agentDir: string;
 	/** Defaults to `mcp-auth.json` in the agent directory. */
 	credentials?: McpOAuthCredentialStore;
-	/** Token of a nycode provider, for servers with `auth.provider`. Defaults to the agent directory's `auth.json`. */
+	/** Token of a Nycode provider, for servers with `auth.provider`. Defaults to the agent directory's `auth.json`. */
 	providerToken?: (provider: string) => Promise<string | undefined>;
 	/** Defaults to the platform browser. */
 	openUrl?: (url: string) => void;
@@ -119,7 +119,7 @@ interface ServerReport {
 	enabled: boolean;
 	exposure: string;
 	transport: string;
-	/** The nycode provider whose token the server receives, from `auth.provider`. */
+	/** The Nycode provider whose token the server receives, from `auth.provider`. */
 	authProvider?: string;
 	state: string;
 	tools: string[];

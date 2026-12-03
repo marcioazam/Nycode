@@ -2,7 +2,7 @@
 
 Raiz `apps/kimi-code` (nucleo), 51 arquivos, 12651 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/kimi-code/src/tui/components/dialogs/plugins-selector.ts` | 982 | painel de plugins em abas (instalados, oficiais, curados, custom): habilitar, remover com confirmação, MCP por servidor, detalhes, recarregar, atualização quando o marketplace tem versão mais nova, instalação de fonte terceira com aviso de confiança, entrada de URL GitHub, zip ou caminho local, e confirmação para parar processos | `packages/coding-agent/src/package-manager-cli.ts` | lido |
 | `apps/kimi-code/src/tui/components/dialogs/provider-manager.ts` | 368 | gerenciador de provedores por origem (plataformas abertas, registros api.json agrupados por URL, provedores soltos), adicionar, excluir um a um ou a origem inteira com confirmação y/N | `packages/coding-agent/src/cli/list-models.ts` | lido |
@@ -64,5 +64,5 @@ Raiz `apps/kimi-code` (nucleo), 51 arquivos, 12651 linhas. Lidos inteiros na ses
 4. Editor do prompt: destaque de comando/skill inline, dica de argumentos, predição como placeholder, modo `!` shell, Ctrl-G editor externo, Ctrl-S steer, expandir marcador de colagem no cursor e colar imagem com fila de entrada (`custom-editor.ts`). Par no nycode: `packages/coding-agent/src/modes/interactive/interactive-mode.ts` + `extension-input.ts`.
 5. Autocompletar de menções @ com fd e fallback readdir + `git check-ignore` em lote, menções @"..." com espaços e sugestão remota por ambiente (`file-mention-provider.ts`). Par no nycode: menções de arquivo em `extension-input.ts`/`model-search.ts`.
 6. Grupo de leituras "Read N files · M lines" com árvore expansível (`read-group.ts`) e grupo de subagentes com árvore por fase (`agent-group.ts`): reduzem ruído da transcrieta sem esconder informação. Par no nycode: `tool-execution.ts` (cada chamada é um bloco).
-7. Painel de progresso do swarm com estimativa de andamento por barra braille e resultado por XML `<subagent>` (`agent-swarm-progress.ts`, `agent-swarm-progress-estimator.ts`). Sem par no nycode (subagentes são listados, não estimados). Candidato a classe B (tela de progresso para `/swarm`).
-8. `sticky-user-message.ts`: mensagem do usuário fixada no topo quando o original sai da tela, clicável para voltar. Sem par no nycode (`chat-viewport.ts`).
+7. Painel de progresso do swarm com estimativa de andamento por barra braille e resultado por XML `<subagent>` (`agent-swarm-progress.ts`, `agent-swarm-progress-estimator.ts`). Sem par no Nycode (subagentes são listados, não estimados). Candidato a classe B (tela de progresso para `/swarm`).
+8. `sticky-user-message.ts`: mensagem do usuário fixada no topo quando o original sai da tela, clicável para voltar. Sem par no Nycode (`chat-viewport.ts`).

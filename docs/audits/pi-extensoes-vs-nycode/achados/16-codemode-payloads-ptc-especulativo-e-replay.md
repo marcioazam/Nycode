@@ -8,7 +8,7 @@
   - `pi-fabric` v0.140.2 (`MIT`, [Ficha 23](../fichas/23-pi-fabric.md))
   - `@quintinshaw/pi-dynamic-workflows` v3.15.3 (`MIT`, [Ficha 24](../fichas/24-quintinshaw-pi-dynamic-workflows.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 O `nycode` (SHA `34ac275fc`) ja dispoe de uma base arquitetural superior em seguranca para *Programmatic Tool Calling* (PTC): sandbox QuickJS WASM com heap limitado em 256 MB, sem FS/rede/Node e roteamento obrigatorio via `ctx.executeTool` (`packages/coding-agent/src/extensions/codemode/tool.ts:7-10`, `execute.ts:56,584-605`, `packages/codemode/src/`), alem de journal deterministico de replay em `packages/durable/src/codemode/codemode.ts:10-35,130-137` (`CodemodeRunDoc` + `nycode.codemode.journal`). Ainda assim, cinco pontos geram falhas evitaveis e latencia excessiva em scripts programaticos:
 

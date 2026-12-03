@@ -88,7 +88,7 @@ Ponte de modelo/provedor (`dist/agents/provider-bridge.js:72,122`): usa a API of
   - **Execucao de codigo**: codigo gerado pelo modelo roda em sandbox isolada (QuickJS WASM ou `@pydantic/monty`), e a especulacao sPTC restringe-se a chamadas *read-only* com revalidacao de politicas e invalida em qualquer mutacao.
   - **Superficie de dependencias**: 17 dependencias (incluindo `typescript`, `shiki`, `mcporter`, `@pydantic/monty`, `cross-spawn`) constituem uma arvore pesada se adotada como pacote inteiro; adocao *clean-room* das ideias individuais elimina completamente esse risco.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 O `nycode` **ja compartilha a mesma linhagem arquitetural** com o `pi-fabric`: possui codemode em QuickJS WASM (`packages/codemode/src/`, `packages/coding-agent/src/extensions/codemode/{index.ts,tool.ts}`), codemode duravel com journal de replay (`packages/durable/src/codemode/codemode.ts:20,130,157` — `CodemodeRunDoc` + `nycode.codemode.journal`) e `packages/chord/src/`.
 

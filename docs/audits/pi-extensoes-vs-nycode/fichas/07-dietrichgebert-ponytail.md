@@ -88,7 +88,7 @@ Esses dois pontos sao pequenos e idiomáticos na API de extensoes do Pi (`getArg
   - **Credenciais e fs**: nao le `.env`, `.ssh`, tokens ou `auth.json`. Persiste apenas configuracao de modo do proprio pacote.
   - **Veredito de seguranca**: limpo; risco residual nulo na superficie Pi.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 O `nycode` **ja incorpora um port completo e licenciado (MIT) da v5.3.3** em `packages/coding-agent/src/extensions/ponytail/` (`index.ts`, `config.ts`, `instructions.ts`, `LICENSE`), `packages/coding-agent/resources/ponytail/LICENSE` e os 6 arquivos `SKILL.md` em `packages/coding-agent/resources/skills/`.
 

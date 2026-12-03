@@ -64,9 +64,9 @@ Framework autônomo de orquestração multi-papel ("souls" e "seats") construíd
 
 ## 6. Licença e Viabilidade Jurídica
 
-- **Licença**: Apache-2.0 (`package/LICENSE`). Permissiva, mas sem aproveitamento técnico devido às vulnerabilidades e redundância total com o nycode.
+- **Licença**: Apache-2.0 (`package/LICENSE`). Permissiva, mas sem aproveitamento técnico devido às vulnerabilidades e redundância total com o Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 - **Papéis, saídas estruturadas, gates e orquestração multi-agente**:
   - `origin/main`: `packages/coding-agent/src/extensions/subagent/index.ts:1-675` e `packages/coding-agent/src/extensions/subagent/core/worktree.ts:57-87`.

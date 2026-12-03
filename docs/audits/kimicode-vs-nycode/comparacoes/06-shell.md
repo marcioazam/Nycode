@@ -1,4 +1,4 @@
-# 06. Shell, tarefas em segundo plano e parser de bash: Kimi Code x nycode
+# 06. Shell, tarefas em segundo plano e parser de bash: Kimi Code x Nycode
 
 Escopo: a ferramenta `Bash`, timeout e segundo plano, tarefas (`TaskList`/`TaskOutput`/`TaskStop`/`WaitFor`) e o parser
 de bash usado por permissões e pela classificação de comandos só leitura.
@@ -20,7 +20,7 @@ de bash usado por permissões e pela classificação de comandos só leitura.
    que libera `git`/`gh` de leitura e redirecionamentos seguros.
 4. Saída de bash em primeiro plano é saneada contra sequências de escape que mudam o terminal (CHANGELOG 2.2.0).
 
-## nycode
+## Nycode
 
 1. `bash` (`packages/coding-agent/src/core/tools/bash.ts:43-48`) com `command`, `timeout`, `run_in_background`; 144
    tokens. Sem `cwd` por chamada.
@@ -36,14 +36,14 @@ de bash usado por permissões e pela classificação de comandos só leitura.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Auto-background no timeout | nativo, vira tarefa | wrapper de shell + receita | Kimi integra; nycode funciona sem estado extra |
+| Auto-background no timeout | nativo, vira tarefa | wrapper de shell + receita | Kimi integra; Nycode funciona sem estado extra |
 | Tarefas | duráveis, `lost` após crash, notificação | em memória | Kimi em sessões retomadas |
 | `cwd` por chamada | sim | não (usa `cd` no comando) | empate prático; `cd &&` funciona |
-| Parser | AST completa com orçamento | lexer especializado | Kimi em precisão; nycode em custo e superfície |
+| Parser | AST completa com orçamento | lexer especializado | Kimi em precisão; Nycode em custo e superfície |
 | Só leitura | AST, libera `git`/`gh` | conservador | Kimi gera menos pedidos de aprovação |
-| Custo de schema | 396 + 635 tokens | 144 + `run` | nycode bem mais barato |
+| Custo de schema | 396 + 635 tokens | 144 + `run` | Nycode bem mais barato |
 
 ## Impacto
 
@@ -58,7 +58,7 @@ de bash usado por permissões e pela classificação de comandos só leitura.
    nesses achados, não como achado novo.
 2. **KB12. Classificador só leitura que libera `git`/`gh` de leitura** (B): reduz aprovações; depende de KB11. Custo: M
    (`guard/modes/classify.ts`). Novo.
-3. **KB13. Estado `lost` para tarefas após crash** (C): o `run` do nycode é por sessão viva; persistir exigiria journal
+3. **KB13. Estado `lost` para tarefas após crash** (C): o `run` do Nycode é por sessão viva; persistir exigiria journal
    próprio, custo alto para caso raro.
 4. **KB14. Saneamento de escapes na saída de bash** (A): remover sequências que mudam o estado do terminal antes de
    renderizar. Custo: P (`packages/coding-agent/src/modes/interactive/components/`). Relacionado ao codex achado 27
@@ -67,5 +67,5 @@ de bash usado por permissões e pela classificação de comandos só leitura.
 
 ## Veredito
 
-O nycode é mais barato e cobre o essencial; o ganho real é a classificação só leitura melhor, que depende do parser AST
+O Nycode é mais barato e cobre o essencial; o ganho real é a classificação só leitura melhor, que depende do parser AST
 já previsto em achados irmãos.

@@ -219,7 +219,7 @@ class AttachListTests(support.Env):
             rc, _, err = run(["attach", tid], self.env)
             self.assertEqual(rc, 1)
             self.assertIn("segue viva", err)
-        # ended vence: devolve o exit code do nycode
+        # ended vence: devolve o exit code do Nycode
         st.write_record(rdir, tid, dict(rec, state="ended", exitCode=9))
         self.assertEqual(cli.finish("tmux", rdir, tid, 0), 9)
         # registro ilegível sem ended

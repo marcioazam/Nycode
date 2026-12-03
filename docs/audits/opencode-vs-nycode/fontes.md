@@ -2,7 +2,7 @@
 
 Data: 2026-11-27. Fonte primária de tudo que vira achado: o código e as docs do clone
 `~/source/opencode-ref` (tag `v2.4.2`, SHA `fc31a485317970bcf6be7b431a9830aaef875731`, commit "release: v2.4.2",
-2026-11-25 23:52 UTC) e o nycode em `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` (refs revalidadas em
+2026-11-25 23:52 UTC) e o Nycode em `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` (refs revalidadas em
 `025eaf3bea0c68732b9eb44df53da46bf8455109` em 2026-11-30, `verificacoes.md`, V3). As páginas web só serviram para
 orientar a leitura; cada afirmação usada foi conferida no clone.
 
@@ -30,7 +30,7 @@ Leitura manual: `.opencode/opencode.jsonc` (sem provider, MCP ou permissão; des
 `.opencode/tool/github-pr-search.ts` (usa `GITHUB_TOKEN` contra `api.github.com`; só roda dentro do OpenCode),
 `.opencode/{agent,command,skills,themes,glossary}` (markdown/JSON), `AGENTS.md` da raiz (regras de dev do OpenCode).
 Nenhum arquivo com caracteres de largura zero (`grep -P '[\x{200B}-\x{200F}\x{2060}\x{FEFF}]'` vazio). O clone nunca foi
-aberto como projeto em nycode nem em OpenCode; foi lido como dado a partir do worktree do nycode.
+aberto como projeto em Nycode nem em OpenCode; foi lido como dado a partir do worktree do Nycode.
 
 ## Buscas web
 
@@ -67,12 +67,12 @@ exata. Textos medidos:
   pelas 4 linhas de `packages/core/src/session/system-prompt.ts:9-28` + `anthropic.txt`; payload das tools reconstruído
   verbatim do código (`read.ts:22-44`, `edit.ts:23-34,283`, `write.ts:20-25,57-58`, `shell.ts:45-75`) no mesmo formato
   JSON `{name, description, input_schema}`. Não foi possível executar o OpenCode, então é reconstrução textual.
-- nycode: `buildSystemPrompt` e `createAllToolDefinitions` executados pelo próprio código do nycode (checkout principal,
+- nycode: `buildSystemPrompt` e `createAllToolDefinitions` executados pelo próprio código do Nycode (checkout principal,
   arquivos idênticos ao HEAD `00fed2ae`, conferido com `git diff --quiet HEAD -- <arquivos>`).
 - Execução (2026-11-30, substitui a reconstrução como fonte dos totais): a primeira requisição real de cada harness,
-  capturada num endpoint Anthropic falso; OC em contêiner sem rede, canal `latest`; nycode `025eaf3be`. Procedimento,
+  capturada num endpoint Anthropic falso; OC em contêiner sem rede, canal `latest`; Nycode `025eaf3be`. Procedimento,
   scripts e saída em `verificacoes.md`, V2. Confirma 413 (prompt base) e 1013 (read + edit + write + shell) da
-  reconstrução e corrige o total: OC 6203, nycode 3115.
+  reconstrução e corrige o total: OC 6203, Nycode 3115.
 
 ## Lacunas
 
@@ -81,7 +81,7 @@ Estado em 2026-11-30 (lista da rodada 1 com o desfecho de cada item):
 - Execução: fechada. Requisições reais dos dois harnesses capturadas (`verificacoes.md`, V2 e V4); custos dos achados B
   seguem estimativas até o eval de cada um.
 - Esc retira mensagem (achado 03): fechada; o mecanismo está no cliente (TUI e app) sobre o revert do core.
-- MCP com URL com query string (#66036): fechada; nycode não afetado (`verificacoes.md`, V1).
+- MCP com URL com query string (#66036): fechada; Nycode não afetado (`verificacoes.md`, V1).
 - Leitura parcial: fechada. As cinco camadas de `leitura.md` foram feitas; a camada 5 leu e conferiu por selo 100% dos
   5342 arquivos de produção (`verificacoes.md`, V6).
 - Workers de subagente: na rodada 1, 4 `code-mapper` falharam por cota (`Devin quota exceeded ... reset at 06:21 UTC`);
@@ -93,7 +93,7 @@ Estado em 2026-11-30 (lista da rodada 1 com o desfecho de cada item):
 - `/tmp/oc-census.py` sobre `git ls-files` de `fc31a485`: `files=8809 read=76.7MB errors=0`.
 - Extraídos 113 plugins, 64 tools, 10 namespaces, 12 hooks, 1 mensagem sintética, 122 rotas HTTP e 161 flags.
 - Itens não citados antes foram lidos por inteiro (18 arquivos, ~4,5 mil linhas) e triados em `censo.md`: 2 achados
-  novos (19, 20), 10 rejeitados novos (R27-R36), 1 correção (achado 18: no nycode os runs em background seguem para o
+  novos (19, 20), 10 rejeitados novos (R27-R36), 1 correção (achado 18: no Nycode os runs em background seguem para o
   fork).
 - A lacuna "lógica sem registro de feature" passou para `leitura.md` (camadas 1-5). As 161 flags `OPENCODE_*` estão
   triadas em `censo-flags.md`.

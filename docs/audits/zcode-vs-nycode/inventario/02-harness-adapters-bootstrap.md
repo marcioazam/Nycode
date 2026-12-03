@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `apps/zcode-cli/e2e/compact-microcompact/Dockerfile` | Imagem Docker Node 24 para compilar e executar suite E2E de compactacao | `packages/evals/docker` | equivalente parcial |
 | `apps/zcode-cli/e2e/compact-microcompact/args.mjs` | Analisa argumentos CLI e resolve selecao de casos E2E de compactacao | `packages/evals/src` | equivalente parcial |

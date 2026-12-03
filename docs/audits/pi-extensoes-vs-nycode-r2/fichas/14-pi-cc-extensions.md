@@ -42,11 +42,11 @@ Pacote monolítico de skin/UX que tenta replicar a aparência e atalhos do Claud
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença:** `MIT` (OSI-aprovada).
-- **Viabilidade:** livre juridicamente, mas sem utilidade prática para o nycode porque cada capacidade legítima já existe nativamente via APIs públicas.
+- **Viabilidade:** livre juridicamente, mas sem utilidade prática para o Nycode porque cada capacidade legítima já existe nativamente via APIs públicas.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `pi-cc-extensions` | nycode (`origin/main` + PR #464) |
+| Dimensão | `pi-cc-extensions` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Prompt fixo no topo (sticky prompt) | Monkey-patch em `renderer/mouse/sticky-prompt.ts:6` | Nativo via API pública `@nycode/tui` (`getPrimaryScrollSnapshot`, `showOverlay`) em `packages/coding-agent/src/extensions/sticky-prompt/index.ts:1-129` |
 | Breakdown de contexto (`/context`) | `feature/context.ts` | `PR #464 (packages/coding-agent/src/extensions/context-usage/breakdown.ts:1-387)` com barras Window/Fit, 0 tok |
@@ -57,6 +57,6 @@ Pacote monolítico de skin/UX que tenta replicar a aparência e atalhos do Claud
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `JÁ COBERTO MELHOR` — todas as capacidades relevantes (sticky prompt, `/context`, Mermaid, syntax highlight, `/diff`, compatibilidade Claude Code, thinking colapsável e `git --no-optional-locks`) já estão implementadas nativamente no nycode (`origin/main` + PR #464), com zero dependências extras e sem monkey-patching de protótipos.
+- **Veredito:** `JÁ COBERTO MELHOR` — todas as capacidades relevantes (sticky prompt, `/context`, Mermaid, syntax highlight, `/diff`, compatibilidade Claude Code, thinking colapsável e `git --no-optional-locks`) já estão implementadas nativamente no Nycode (`origin/main` + PR #464), com zero dependências extras e sem monkey-patching de protótipos.
 - **Ação:** `JÁ COBERTO MELHOR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

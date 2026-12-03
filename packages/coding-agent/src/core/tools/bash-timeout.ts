@@ -1,5 +1,5 @@
 /**
- * Time limit policy of the `bash` tool (nycode seam K8): no `timeout` or an invalid one gets 600 s, anything above
+ * Time limit policy of the `bash` tool (Nycode seam K8): no `timeout` or an invalid one gets 600 s, anything above
  * 1800 s is capped at 1800 s, and a timeout result carries a hint block about running long work in the background.
  *
  * Why: without a default a hung command freezes the session until the user presses Esc, and foreground sleeps or

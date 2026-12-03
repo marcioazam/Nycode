@@ -23,7 +23,7 @@ function cacheProbe(nonce: string): string {
 	];
 	for (let index = 0; index < 180; index++) {
 		lines.push(
-			`${nonce} immutable cache record ${String(index).padStart(3, "0")}: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron nycode rho sigma tau upsilon phi chi psi omega.`,
+			`${nonce} immutable cache record ${String(index).padStart(3, "0")}: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron Nycode rho sigma tau upsilon phi chi psi omega.`,
 		);
 	}
 	return lines.join("\n");

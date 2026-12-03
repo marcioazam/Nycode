@@ -1,4 +1,4 @@
-// D-33: the repo-hostile prefix and agent-dir key move from PI_CODE_*/PI_CODING_AGENT_DIR to the nycode names;
+// D-33: the repo-hostile prefix and agent-dir key move from PI_CODE_*/PI_CODING_AGENT_DIR to the Nycode names;
 // the warning reads nycode-env. Plus the core env merge/restore behaviour.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,7 +12,7 @@ import {
 afterEach(() => vi.restoreAllMocks());
 
 describe("sanitizeProjectEnv", () => {
-	it("drops nycode control variables and the nycode agent dir from project env", () => {
+	it("drops Nycode control variables and the Nycode agent dir from project env", () => {
 		const warn = vi.fn();
 		const kept = sanitizeProjectEnv(
 			{
@@ -35,7 +35,7 @@ describe("sanitizeProjectEnv", () => {
 		]);
 	});
 
-	it("no longer treats the nycode names as control variables", () => {
+	it("no longer treats the Nycode names as control variables", () => {
 		const env = { PI_CODE_SUBAGENT: "1", PI_CODE_AGENT_HOOKS: "[]", PI_CODING_AGENT_DIR: "/tmp/x" };
 		expect(sanitizeProjectEnv(env, vi.fn())).toEqual(env);
 	});

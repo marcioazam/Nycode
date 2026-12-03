@@ -244,7 +244,7 @@ describe("Projects", () => {
 	});
 
 	it("create: a project after the others, refused for a taken name, a bad name or a bad place", async () => {
-		await projects.create({ name: " nycode ", place: { env: null, path: "/w/nycode" } }, BACKGROUND_CONTEXT);
+		await projects.create({ name: " Nycode ", place: { env: null, path: "/w/nycode" } }, BACKGROUND_CONTEXT);
 		await projects.create({ name: "web", place: { env: null, path: " /w/web " } }, BACKGROUND_CONTEXT);
 		await projects.create({ name: "gpu-app", place: { env: "gpu", path: "~/app" } }, BACKGROUND_CONTEXT);
 		const list = await until(projects.projects, (value) => value?.length === 3);
@@ -255,7 +255,7 @@ describe("Projects", () => {
 		]);
 		for (const [name, place, error] of [
 			["nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
-			[" nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
+			[" Nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
 			["rel", { env: null, path: "relative" }, /absolute or start with ~/],
 			["bad-env", { env: "Mac", path: "/a" }, /invalid environment name Mac/],
 			["  ", { env: null, path: "/a" }, /Invalid project name/],
@@ -328,7 +328,7 @@ describe("Projects", () => {
 		// A membership may come before the session (the new-session screen assigns as it creates).
 		await projects.assign({ session: id, project: "nycode" }, BACKGROUND_CONTEXT);
 		await assert.rejects(projects.assign({ session: id, project: "nope" }, BACKGROUND_CONTEXT), /No project "nope"/);
-		const source = await sessions.create({ id, cwd: fixture.workspace, title: "In nycode" }, BACKGROUND_CONTEXT);
+		const source = await sessions.create({ id, cwd: fixture.workspace, title: "In Nycode" }, BACKGROUND_CONTEXT);
 		const other = await sessions.create({ cwd: fixture.workspace, title: "Free" }, BACKGROUND_CONTEXT);
 		// A clone (and a fork: the same path, `SessionCopied`) belongs to its source's project; others to none.
 		const copy = await sessions.clone({ id: source.id }, BACKGROUND_CONTEXT);

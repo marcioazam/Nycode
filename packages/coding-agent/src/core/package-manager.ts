@@ -69,7 +69,7 @@ const GIT_PROMPT_FAILURE =
 	/terminal prompts disabled|could not read (Username|Password)|Permission denied \(publickey|Host key verification failed|passphrase/i;
 
 const GIT_CREDENTIALS_HINT =
-	"git cannot ask for a password or passphrase while nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
+	"git cannot ask for a password or passphrase while Nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
 
 /** Make git and ssh fail instead of prompting on the terminal, which a captured command cannot answer. */
 function getNonInteractiveGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -2196,10 +2196,10 @@ export class DefaultPackageManager implements PackageManager {
 		const installRoot = existsSync(root) ? realpathSync(root) : root;
 		const packageManagerName = this.getPackageManagerName();
 		const scriptFlag = this.shouldAllowScripts(allowScripts) ? [] : ["--ignore-scripts"];
-		// Extension packages run inside nycode and resolve nycode APIs through loader aliases/virtual modules.
+		// Extension packages run inside Nycode and resolve Nycode APIs through loader aliases/virtual modules.
 		// Disable peer dependency resolution for managed installs (npm's --legacy-peer-deps, and
 		// equivalent bun/pnpm settings) so package managers do not install or solve host-provided
-		// @nycode/nycode-* peers. Stale auto-installed nycode peers can otherwise block updates.
+		// @nycode/nycode-* peers. Stale auto-installed Nycode peers can otherwise block updates.
 		if (packageManagerName === "bun") {
 			return ["install", ...specs, "--cwd", installRoot, "--omit=peer", ...scriptFlag];
 		}
@@ -2215,7 +2215,7 @@ export class DefaultPackageManager implements PackageManager {
 				...scriptFlag,
 			];
 		}
-		// npm audit fix would run without --legacy-peer-deps and install nycode peers, so skip audit advice.
+		// npm audit fix would run without --legacy-peer-deps and install Nycode peers, so skip audit advice.
 		return [
 			"install",
 			...specs,
@@ -2447,7 +2447,7 @@ export class DefaultPackageManager implements PackageManager {
 
 	private async cleanAndInstallGitDependenciesInDir(workDir: string, displayDir: string): Promise<boolean> {
 		// Clean untracked files (extensions should be pristine). On Windows, files loaded by
-		// another process (e.g. a native module of this extension in another nycode session) cannot
+		// another process (e.g. a native module of this extension in another Nycode session) cannot
 		// be deleted, so git clean fails. Still install dependencies for the new commit, and return
 		// false so the caller keeps the incomplete marker to retry the clean on the next update.
 		let cleaned = true;
@@ -2460,7 +2460,7 @@ export class DefaultPackageManager implements PackageManager {
 				type: "progress",
 				action: "update",
 				source: displayDir,
-				message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another nycode session; close it and run the update again.`,
+				message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another Nycode session; close it and run the update again.`,
 			});
 		}
 
@@ -3015,7 +3015,7 @@ export class DefaultPackageManager implements PackageManager {
 			prompts: join(projectBaseDir, "prompts"),
 			themes: join(projectBaseDir, "themes"),
 		};
-		// D-62: the home directory's .agents/skills belongs to other tools; nycode's user skills live in the agent dir.
+		// D-62: the home directory's .agents/skills belongs to other tools; Nycode's user skills live in the agent dir.
 		const userAgentsSkillsDir = join(getHomeDir(), ".agents", "skills");
 		const projectTrusted = this.settingsManager.isProjectTrusted();
 		const projectAgentsSkillDirs = projectTrusted

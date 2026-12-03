@@ -105,7 +105,7 @@ function userTexts(ctx: ExtensionContext): string[] {
 }
 
 function outputPad(nycode: ExtensionAPI): number {
-	return nycode.getSettings().outputPad === 0 ? 0 : 1; // nycode default: 1
+	return nycode.getSettings().outputPad === 0 ? 0 : 1; // Nycode default: 1
 }
 
 export default function stickyPromptExtension(nycode: ExtensionAPI) {

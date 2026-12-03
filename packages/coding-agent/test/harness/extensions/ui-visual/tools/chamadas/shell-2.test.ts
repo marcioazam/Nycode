@@ -47,7 +47,7 @@ const _T = new Date(2026, 10, 14, 9, 41, 30).getTime();
 let n = 0;
 const id = () => `sh-${n++}`;
 const txt = (rows: string[]) => rows.map((l) => plain(l).trimEnd());
-// Chamada + resultado com o mesmo contexto (como o nycode faz): o cartão lê a saída de context.state no desenho.
+// Chamada + resultado com o mesmo contexto (como o Nycode faz): o cartão lê a saída de context.state no desenho.
 const draw = (args: Args, texto?: string, c: Record<string, unknown> = {}, th: any = ansiPlain, w = 80) => {
 	const w0 = wrapped("bash");
 	const shared = ctx({ args, ...c });
@@ -185,7 +185,7 @@ test("renderResult do bash devolve 0 linhas e grava a saída em state.uiShell", 
 			"isError" in c && !("isPartial" in o) ? "Erro 2" : undefined,
 		);
 	}
-	// sem state (nycode antigo): não quebra
+	// sem state (Nycode antigo): não quebra
 	assert.deepEqual(
 		w0
 			.renderResult(result("a"), { expanded: false, isPartial: false }, ansiPlain, ctx({ state: undefined }))

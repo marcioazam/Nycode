@@ -1,7 +1,7 @@
 /**
  * Agent fleet contract.
  *
- * Every nycode process that spawns a subagent (the main session at depth 0 and any writer
+ * Every Nycode process that spawns a subagent (the main session at depth 0 and any writer
  * child below it) records that run in one shared directory per main session, the fleet
  * dir. The spawner is the only writer of a run's files; the main session's panel reads
  * the whole tree from disk, so runs at depth 2 and 3, which live in other processes, show
@@ -38,7 +38,7 @@ export interface RunTokens {
 
 export interface RunRecord {
 	v: 1;
-	/** nycode's run id: `fg-xxxxxxxx` (foreground) or `bg-xxxxxxxx` (background). */
+	/** Nycode's run id: `fg-xxxxxxxx` (foreground) or `bg-xxxxxxxx` (background). */
 	id: string;
 	/** Run id of the run whose process spawned this one; null when the main session did. */
 	parentId: string | null;
@@ -116,7 +116,7 @@ export interface InboxAck {
 
 export type StopOutcome = "stopping" | "not-running" | "unknown" | "refused";
 /** queued: written to a running run's inbox; resumed: a finished background run of the
- * main session continued with the message as its new task (nycode's resume). */
+ * main session continued with the message as its new task (Nycode's resume). */
 export type SendOutcome = "queued" | "resumed" | "not-running" | "unknown";
 /** The model's `send` (sendFromLead): the panel outcomes plus not-delivered (the run ended before it read the
  * message and nothing could resume it) and the refusals, none of which write to the inbox. */

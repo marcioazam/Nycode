@@ -2,7 +2,7 @@
 
 Raiz `packages/testkit` (outro), 63 arquivos, 9096 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/testkit/vitest.config.ts` | 9 | config de build/teste (vitest.config.ts) | `packages/coding-agent/test/suite/harness.ts` | parcial: infraestrutura de fixtures/mocks do alvo; uso efetivo já lido via agent-core-v2-24 |
 | `packages/testkit/src/errors.ts` | 30 | define classe TestkitError, classe WaitTimeoutError, classe FakeModelClosedError, classe FakeModelVerificationError | `packages/coding-agent/test/suite/harness.ts` | parcial: infraestrutura de fixtures/mocks do alvo; uso efetivo já lido via agent-core-v2-24 |

@@ -1,4 +1,4 @@
-// Fallback when a Claude settings file points statusLine at a missing or failing command: nycode falls back to its
+// Fallback when a Claude settings file points statusLine at a missing or failing command: Nycode falls back to its
 // built-in statusline launcher instead of hiding the HUD, while an explicit empty own statusLine still turns it off.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -97,7 +97,7 @@ describe("statusLine fallback on broken Claude settings command", () => {
 		}
 	});
 
-	it("does not fall back when nycode's own settings.json explicitly disables statusLine", async () => {
+	it("does not fall back when Nycode's own settings.json explicitly disables statusLine", async () => {
 		writeFileSync(
 			join(home, ".claude", "settings.json"),
 			JSON.stringify({ statusLine: { type: "command", command: join(tmp, "missing-statusline.sh") } }),

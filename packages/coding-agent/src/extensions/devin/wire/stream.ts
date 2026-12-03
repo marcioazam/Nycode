@@ -1,4 +1,4 @@
-// The provider's `streamSimple`: maps a nycode transcript to a Devin chat call and emits assistant events.
+// The provider's `streamSimple`: maps a Nycode transcript to a Devin chat call and emits assistant events.
 // Ported from an MIT-licensed Devin provider extension, see ../LICENSE.
 import {
 	type Api,
@@ -25,7 +25,7 @@ function topPOf(model: Model<Api>, options?: SimpleStreamOptions): number | unde
 	return typeof value === "number" ? value : undefined;
 }
 
-/** The provider's `streamSimple`: maps the transcript, calls Devin and emits nycode assistant events. */
+/** The provider's `streamSimple`: maps the transcript, calls Devin and emits Nycode assistant events. */
 export function streamDevin(
 	model: Model<Api>,
 	context: TranscriptContext,

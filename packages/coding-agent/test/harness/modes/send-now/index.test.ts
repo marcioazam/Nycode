@@ -679,7 +679,7 @@ test("fila: shift+↑/↓ escolhe um item; shift+⌫ remove o escolhido e shift+
 	assert.deepEqual(t.session._followUpMessages, ["f2"]);
 	assert.equal(t.editor.text, "f1\n\nrascunho");
 	assert.equal(sel(), undefined);
-	// sem escolha, shift+← passa para o nycode (edita a fila toda) e shift+⌫ remove a última, como antes
+	// sem escolha, shift+← passa para o Nycode (edita a fila toda) e shift+⌫ remove a última, como antes
 	assert.deepEqual(t.press(SL), [undefined]);
 	assert.deepEqual(t.press(SB), [{ consume: true }]);
 	assert.deepEqual(lane(t.agent.followUpQueue.messages), []);

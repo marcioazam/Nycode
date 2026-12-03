@@ -120,7 +120,7 @@ describe("input entries", () => {
 		await harness.close(context);
 	});
 
-	it("rejects an input entry whose kind is not a non-empty string or starts with nycode., writing nothing", async () => {
+	it("rejects an input entry whose kind is not a non-empty string or starts with Nycode., writing nothing", async () => {
 		const setup = chatSetup();
 		const { harness, root } = await openChat(new MemoryStorage(), setup);
 		const before = (await allEntries(root)).length;

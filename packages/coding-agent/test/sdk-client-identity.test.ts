@@ -139,7 +139,7 @@ describe("createAgentSession client identity", () => {
 		}
 	}
 
-	it("identifies nycode with a detailed User-Agent and attribution as a CLI agent", async () => {
+	it("identifies Nycode with a detailed User-Agent and attribution as a CLI agent", async () => {
 		const model = createModel("openrouter", "https://openrouter.ai/api/v1");
 		const options = await captureOptions(model);
 
@@ -149,7 +149,7 @@ describe("createAgentSession client identity", () => {
 			attribution: NYCODE_ATTRIBUTION,
 		});
 		expect(getAttributionHeaders(model, options?.identity)).toEqual({
-			"HTTP-Referer": "https://github.com/marcioazam/nycode",
+			"HTTP-Referer": "https://github.com/marcioazam/Nycode",
 			"X-OpenRouter-Title": "nycode",
 			"X-OpenRouter-Categories": "cli-agent",
 		});

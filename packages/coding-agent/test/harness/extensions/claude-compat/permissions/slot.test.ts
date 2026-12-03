@@ -59,7 +59,7 @@ test("cyclePermissionMode converte exceção em erro explícito", () => {
 	off();
 });
 
-test("plan-bridge: valida o slot do nycode e os tipos devolvidos", () => {
+test("plan-bridge: valida o slot do Nycode e os tipos devolvidos", () => {
 	delete g[PLAN_CONTROLLER_SLOT];
 	assert.equal(getPlanControl(), undefined);
 	g[PLAN_CONTROLLER_SLOT] = { active: () => "sim", set: () => 1 };

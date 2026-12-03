@@ -1,4 +1,4 @@
-# 25. Telemetria e logs: Kimi Code x nycode
+# 25. Telemetria e logs: Kimi Code x Nycode
 
 Escopo: analytics de produto, tracing, logs locais e redação de segredos.
 
@@ -16,7 +16,7 @@ Escopo: analytics de produto, tracing, logs locais e redação de segredos.
    tool levam id, nome, fase e tempos, nunca argumentos nem saída.
 4. Timing por passo: primeiro token, montagem da requisição, decodificação e bloqueio do event loop (`packages/core/src/llm/generate.ts`).
 
-## nycode
+## Nycode
 
 1. `packages/telemetry` é contrato vendor-neutral de tracing e métricas tipadas sem exporter nem estado global
    (`defineTelemetrySchema`, `packages/telemetry/src/index.ts:180`); falso cognato do pacote do Kimi.
@@ -27,10 +27,10 @@ Escopo: analytics de produto, tracing, logs locais e redação de segredos.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Analytics de produto | coleta remota por padrão com opt-out | só opt-in de instalação | nycode em privacidade; Kimi em dados de produto |
-| Diagnóstico de harness | eventos tipados de cache e reparo | `cache-stats` local | Kimi mede; o nycode cobre com KA19 |
+| Analytics de produto | coleta remota por padrão com opt-out | só opt-in de instalação | Nycode em privacidade; Kimi em dados de produto |
+| Diagnóstico de harness | eventos tipados de cache e reparo | `cache-stats` local | Kimi mede; o Nycode cobre com KA19 |
 | Log geral rotativo | sim, com redação | logs por área | Kimi em diagnóstico de campo |
 | Timing por passo | TTFT, decode, bloqueio | partida | Kimi |
 
@@ -39,10 +39,10 @@ Escopo: analytics de produto, tracing, logs locais e redação de segredos.
 1. **KD26. Timing por passo do LLM** (A): registrar tempo até o primeiro token, duração do stream e bloqueio do event loop
    no evento de fim de mensagem, só em log local. Custo: P (`packages/ai/src/api/*`, `core/timings.ts`). Novo; insumo
    para a dimensão de velocidade do bench.
-2. **KD27. Analytics remoto de produto** (C): contra a postura de privacidade e o corte de tráfego externo do nycode.
+2. **KD27. Analytics remoto de produto** (C): contra a postura de privacidade e o corte de tráfego externo do Nycode.
 3. **KD28. Log geral rotativo com redação** (C, duplicado): codex achado 02 e zcode achado 18 cobrem redação; rotação
    sem demanda medida.
 
 ## Veredito
 
-Propósitos diferentes; só o timing por passo é útil para o nycode.
+Propósitos diferentes; só o timing por passo é útil para o Nycode.

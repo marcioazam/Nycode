@@ -87,7 +87,7 @@ O tarball inclui apenas `dist/`, `LICENSE` e `README.md` (`files: ["dist", "LICE
 
 - `package/package.json:L15` e `package/LICENSE:L1-L183`: **Apache-2.0** (`Copyright 2026 Oleksii Nikiforov`), licença OSI limpa e compatível.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-otel@0.3.0` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

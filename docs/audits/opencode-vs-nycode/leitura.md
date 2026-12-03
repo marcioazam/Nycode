@@ -2,7 +2,7 @@
 
 Fecha a lacuna "lógica sem registro de feature não lida" (`README.md`, "O que foi lido e o que não foi"). A pergunta da
 auditoria é se algum mecanismo do OC mudaria o que, quando ou quanto vai ao modelo (ou a assertividade e a segurança do
-agente) de um jeito que o nycode deveria copiar. A cobertura tem cinco camadas, todas feitas em 2026-11-30; a quinta é a
+agente) de um jeito que o Nycode deveria copiar. A cobertura tem cinco camadas, todas feitas em 2026-11-30; a quinta é a
 leitura linha a linha de 100% dos arquivos de produção, conferida por selo (`leitura/`, uma tabela por pacote).
 
 ## Universo
@@ -85,8 +85,8 @@ conhecem lendo o fim. Uma linha que não bate não conta; o arquivo volta para u
 
 | Leitor | Arquivos | Como |
 |---|---:|---|
-| Devin CLI, SWE-2.1 Flash (gratuito na conta), 2 por vez | 3200 | os subagentes do nycode com Devin estavam sem cota semanal ("Your weekly usage quota has been exhausted"); o Devin CLI da mesma máquina, com configuração mínima (`--config`: leitura do clone, escrita só em `out/`), rodou o modelo gratuito |
-| subagentes `claude-haiku-5-5` do nycode, até 4 por vez | 2131 | a política de roteamento passou a Anthropic durante a rodada |
+| Devin CLI, SWE-2.1 Flash (gratuito na conta), 2 por vez | 3200 | os subagentes do Nycode com Devin estavam sem cota semanal ("Your weekly usage quota has been exhausted"); o Devin CLI da mesma máquina, com configuração mínima (`--config`: leitura do clone, escrita só em `out/`), rodou o modelo gratuito |
+| subagentes `claude-haiku-5-5` do Nycode, até 4 por vez | 2131 | a política de roteamento passou a Anthropic durante a rodada |
 | sessão principal | 11 | arquivos cujo selo falhou duas vezes, lidos por inteiro com `read` |
 | **Total** | **5342 / 5342** | 973.155 / 973.155 linhas; 0 arquivos sem linha conferida |
 
@@ -97,16 +97,16 @@ bloco anterior); todas voltaram para repescagem.
 Resultado: 1970 candidatos registrados pelos workers, cada um com veredito em `leitura/<pacote>.md` (regra por caminho
 em `verificacoes.md`, V6). Clientes (app, desktop, plugins de GUI, TUI, CLI em Rust, site, dados) ficam em C pela camada 2.
 Do lado servidor, cada candidato de `packages/core` e `packages/ai` foi lido pela sessão principal e conferido no
-nycode quando havia dúvida. Saíram daqui:
+Nycode quando havia dúvida. Saíram daqui:
 
 - achado 23 (mudança de arquivo de instruções enviada como diff, `packages/core/src/instruction-discovery.ts:138-165`);
 - R42 (compactação nativa do provedor, opt-in);
-- paridade conferida no nycode para: continuação incremental com `previous_response_id`
+- paridade conferida no Nycode para: continuação incremental com `previous_response_id`
   (`packages/ai/src/api/openai-codex-responses.ts:2237,2292`), `additional_tools`
   (`packages/ai/src/api/openai-responses-shared.ts:161-284`), `configuration_update` de effort
   (`packages/ai/src/api/openai-codex-responses.ts:73-74,677-690`), prompt de sistema como item `developer`
   (`packages/ai/src/api/openai-codex-responses.ts:730`), sessão MCP expirada
   (`packages/coding-agent/src/extensions/mcp/runtime/runtime.ts:86-92`) e resultado do Code Mode em JSON compacto (nenhum
-  `JSON.stringify(..., null, 2)` no caminho do modelo no nycode).
+  `JSON.stringify(..., null, 2)` no caminho do modelo no Nycode).
 
 Os achados 21 e 22 e os rejeitados R37-R41 vieram da camada 3 e foram confirmados aqui.

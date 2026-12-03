@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 530 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/tui/src/app.tsx` | 1527 | codigo | `packages/coding-agent/src/modes/interactive/` | TUI OpenTUI/Solid; base em packages/tui/src |
 | `packages/tui/src/attention-sounds.bun.ts` | 8 | codigo | `packages/coding-agent/src/modes/interactive/` | TUI OpenTUI/Solid; base em packages/tui/src |

@@ -574,7 +574,7 @@ export class SettingsSelectorComponent extends Container {
 			{
 				id: "install-telemetry",
 				label: "Install telemetry",
-				description: "Send the nycode attribution headers to providers that accept them",
+				description: "Send the Nycode attribution headers to providers that accept them",
 				currentValue: config.enableInstallTelemetry ? "true" : "false",
 				values: ["true", "false"],
 			},

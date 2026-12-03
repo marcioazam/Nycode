@@ -2,7 +2,7 @@
 
 Raiz `packages/app-core` (app), 127 arquivos, 21346 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-core/src/lib/sessionSearchShortcut.ts` | 29 | define interface SessionSearchKeyEventLike, isSessionSearchKeyEvent | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-core/src/lib/shellDanger.ts` | 26 | define detectShellDanger | `apps/p2` | fora de escopo: superfície de app |
