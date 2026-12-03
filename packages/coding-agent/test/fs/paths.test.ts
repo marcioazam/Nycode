@@ -8,6 +8,7 @@ import {
 	getCwdRelativePath,
 	getPathComparisonKey,
 	isLocalPath,
+	isPathInsideRoot,
 	isPathWithin,
 	normalizePath,
 	normalizeWindowsShellPath,
@@ -242,5 +243,31 @@ describe("isLocalPath", () => {
 
 	it("returns false for https: protocol", () => {
 		expect(isLocalPath("https://example.com")).toBe(false);
+	});
+});
+
+describe("isPathInsideRoot", () => {
+	const root = resolve(tmpdir(), "nycode-inside-root");
+
+	it("accepts names inside the root, including names that merely start with dots", () => {
+		expect(isPathInsideRoot(root, "src/a.ts")).toBe(true);
+		expect(isPathInsideRoot(root, "..env")).toBe(true); // F22-005: was rejected by a `startsWith("..")` test
+		expect(isPathInsideRoot(root, "dir/..hidden")).toBe(true);
+		expect(isPathInsideRoot(root, "a/../b.ts")).toBe(true);
+	});
+
+	it("rejects the root itself, absolute paths and anything escaping through ..", () => {
+		expect(isPathInsideRoot(root, "")).toBe(false);
+		expect(isPathInsideRoot(root, ".")).toBe(false);
+		expect(isPathInsideRoot(root, "a/..")).toBe(false);
+		expect(isPathInsideRoot(root, "..")).toBe(false);
+		expect(isPathInsideRoot(root, "../x")).toBe(false);
+		expect(isPathInsideRoot(root, "a/../../x")).toBe(false);
+		expect(isPathInsideRoot(root, resolve(root, "x"))).toBe(false);
+	});
+
+	it("takes a leading ~ literally instead of expanding it to the home directory", () => {
+		expect(isPathInsideRoot(root, "~")).toBe(true);
+		expect(isPathInsideRoot(root, "~/x")).toBe(true);
 	});
 });

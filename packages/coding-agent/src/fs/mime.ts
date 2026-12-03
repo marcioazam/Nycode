@@ -5,6 +5,11 @@ const IMAGE_TYPE_SNIFF_BYTES = 4100;
 const FILE_KIND_SNIFF_BYTES = 8192;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
+/** The media type without parameters, lowercased: `Image/PNG; charset=x` -> `image/png`. */
+export function baseMimeType(mimeType: string): string {
+	return mimeType.split(";")[0]?.trim().toLowerCase() ?? mimeType.toLowerCase();
+}
+
 export type SniffedFileKind =
 	| { kind: "image"; mime: string }
 	| { kind: "pdf" }
@@ -91,8 +96,7 @@ export function sniffBufferKind(head: Uint8Array, ext?: string): SniffedFileKind
 	// Never count bytes >= 0x80 as control bytes (UTF-8 multi-byte / invalid UTF-8 sequences).
 	if (head.length > 0) {
 		let controlBytes = 0;
-		for (let i = 0; i < head.length; i++) {
-			const byte = head[i];
+		for (const byte of head) {
 			if (byte === 0x00) {
 				return { kind: "binary", reason: "null-bytes" };
 			}

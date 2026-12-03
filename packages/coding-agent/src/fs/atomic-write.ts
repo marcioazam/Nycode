@@ -3,20 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
-import {
-	closeSync,
-	constants,
-	copyFileSync,
-	existsSync,
-	fchmodSync,
-	fsyncSync,
-	openSync,
-	realpathSync,
-	renameSync,
-	statSync,
-	unlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { copyFileSync, existsSync, realpathSync, statSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -27,34 +14,15 @@ import { basename, dirname, join } from "node:path";
  * umask, as `writeFileSync` does.
  */
 export function writeFileAtomicSync(path: string, data: string, newFileMode = 0o666): void {
-	const target = resolveTarget(path);
-	const keepMode = existingMode(target);
-	const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString("hex")}.tmp`);
-	let fd: number | undefined;
-	try {
-		fd = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, keepMode ?? newFileMode);
-		// The umask must not change the mode of a file that already exists.
-		if (keepMode !== undefined) fchmodSync(fd, keepMode);
-		writeFileSync(fd, data, "utf-8");
-		fsyncSync(fd);
-		closeSync(fd);
-		fd = undefined;
-		renameSync(tmp, target);
-	} catch (error) {
-		if (fd !== undefined) closeSync(fd);
-		try {
-			unlinkSync(tmp);
-		} catch {
-			// The temp file was never created or is already renamed.
-		}
-		throw error;
-	}
+	atomicWriteFileSync(path, data, { newFileMode });
 }
 
 function resolveTarget(path: string): string {
 	try {
 		return realpathSync(path);
-	} catch {
+	} catch (error) {
+		// A symlink loop fails closed, as in `resolveTargetAsync`: writing the path itself would replace the link.
+		if ((error as NodeJS.ErrnoException).code === "ELOOP") throw error;
 		// New file or dangling link: write the path itself.
 		return path;
 	}
@@ -225,17 +193,29 @@ export async function atomicWriteFile(
 	}
 }
 
+export interface AtomicWriteSyncOptions {
+	/** Exact mode for the file, applied past the umask (default: the existing file's mode). */
+	readonly mode?: number;
+	/** Creation mode of a file that does not exist yet and has no explicit `mode`; the umask applies (default 0o666). */
+	readonly newFileMode?: number;
+}
+
 /**
- * Synchronous counterpart to {@link atomicWriteFile}.
+ * Synchronous counterpart to {@link atomicWriteFile}, without its identity check and hardlink handling:
+ * a symlink is followed, the mode is kept, and the temp file is removed on failure.
  */
-export function atomicWriteFileSync(filePath: string, data: string | Uint8Array, options?: { mode?: number }): void {
+export function atomicWriteFileSync(
+	filePath: string,
+	data: string | Uint8Array,
+	options?: AtomicWriteSyncOptions,
+): void {
 	const target = resolveTarget(filePath);
 	const mode = options?.mode ?? existingMode(target);
 	const tmpPath = makeTempPath(target);
 	const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
 	let fd: number | undefined;
 	try {
-		fd = fs.openSync(tmpPath, flags, mode ?? 0o666);
+		fd = fs.openSync(tmpPath, flags, mode ?? options?.newFileMode ?? 0o666);
 		fs.writeFileSync(fd, data);
 		try {
 			fs.fdatasyncSync(fd);

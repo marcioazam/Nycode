@@ -3,8 +3,8 @@ import type { ImageContent, TextContent } from "@nycode/ai";
 import { getCapabilities, getImageDimensions, hyperlink, imageFallback } from "@nycode/tui";
 import { resolvePath, shortenHomePath } from "../../../fs/paths.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
-import { sanitizeBinaryOutput } from "../../../process/shell.ts";
 import { stripAnsi } from "../../../text/ansi.ts";
+import { sanitizeBinaryOutput } from "../../../text/sanitize-invisible.ts";
 import type { ToolRenderContext } from "../../extensions/types.ts";
 
 export function shortenPath(path: unknown): string {

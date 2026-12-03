@@ -1,5 +1,6 @@
+import { oversizedImageDimensions } from "../decode-limit.ts";
 import { applyExifOrientation } from "../exif-orientation.ts";
-import { loadPhoton } from "../photon.ts";
+import { loadPhoton, type Photon, type PhotonImageType } from "../photon.ts";
 
 export interface ImageResizeOptions {
 	maxWidth?: number; // Default: 2000
@@ -25,8 +26,8 @@ export interface ResizedImage {
 export const IMAGE_RESIZE_WORKER_RESPONSE_TYPE = "nycode:image-resize-response";
 
 export type ResizeImageWorkerResponse =
-	| { type: typeof IMAGE_RESIZE_WORKER_RESPONSE_TYPE; result: ResizedImage | null }
-	| { type: typeof IMAGE_RESIZE_WORKER_RESPONSE_TYPE; error: string };
+	| { type: typeof IMAGE_RESIZE_WORKER_RESPONSE_TYPE; ok: true; result: ResizedImage | null }
+	| { type: typeof IMAGE_RESIZE_WORKER_RESPONSE_TYPE; ok: false; error: string };
 
 // 4.5MB of base64 payload. Provides headroom below Anthropic's 5MB limit.
 const DEFAULT_MAX_BYTES = 4.5 * 1024 * 1024;
@@ -51,6 +52,27 @@ function encodeCandidate(buffer: Uint8Array, mimeType: string): EncodedCandidate
 		encodedSize: Buffer.byteLength(data, "utf-8"),
 		mimeType,
 	};
+}
+
+/** The PNG first, then one JPEG per quality. */
+function tryEncodings(
+	photon: Photon,
+	image: PhotonImageType,
+	width: number,
+	height: number,
+	jpegQualities: number[],
+): [EncodedCandidate, ...EncodedCandidate[]] {
+	const resized = photon.resize(image, width, height, photon.SamplingFilter.Lanczos3);
+
+	try {
+		const candidates: [EncodedCandidate, ...EncodedCandidate[]] = [encodeCandidate(resized.get_bytes(), "image/png")];
+		for (const quality of jpegQualities) {
+			candidates.push(encodeCandidate(resized.get_bytes_jpeg(quality), "image/jpeg"));
+		}
+		return candidates;
+	} finally {
+		resized.free();
+	}
 }
 
 /**
@@ -78,8 +100,10 @@ export async function resizeImageInProcess(
 	if (!photon) {
 		return null;
 	}
+	// The same guard as processImage: this entry is also reached directly and from the worker.
+	if (oversizedImageDimensions(inputBytes, mimeType)) return null;
 
-	let image: ReturnType<typeof photon.PhotonImage.new_from_byteslice> | undefined;
+	let image: PhotonImageType | undefined;
 	try {
 		const rawImage = photon.PhotonImage.new_from_byteslice(inputBytes);
 		image = applyExifOrientation(photon, rawImage, inputBytes);
@@ -115,33 +139,18 @@ export async function resizeImageInProcess(
 			targetHeight = opts.maxHeight;
 		}
 
-		/** The PNG first, then one JPEG per quality. */
-		function tryEncodings(
-			width: number,
-			height: number,
-			jpegQualities: number[],
-		): [EncodedCandidate, ...EncodedCandidate[]] {
-			const resized = photon!.resize(image!, width, height, photon!.SamplingFilter.Lanczos3);
-
-			try {
-				const candidates: [EncodedCandidate, ...EncodedCandidate[]] = [
-					encodeCandidate(resized.get_bytes(), "image/png"),
-				];
-				for (const quality of jpegQualities) {
-					candidates.push(encodeCandidate(resized.get_bytes_jpeg(quality), "image/jpeg"));
-				}
-				return candidates;
-			} finally {
-				resized.free();
-			}
-		}
-
 		const qualitySteps = Array.from(new Set([opts.jpegQuality, 85, 70, 55, 40]));
 		let currentWidth = targetWidth;
 		let currentHeight = targetHeight;
 
 		while (true) {
-			const [png, jpeg, ...lowerQualityJpegs] = tryEncodings(currentWidth, currentHeight, qualitySteps);
+			const [png, jpeg, ...lowerQualityJpegs] = tryEncodings(
+				photon,
+				image,
+				currentWidth,
+				currentHeight,
+				qualitySteps,
+			);
 			// Prefer the smaller of PNG and JPEG at the configured quality; lower JPEG quality only if neither fits.
 			const preferred = jpeg && jpeg.encodedSize < png.encodedSize ? [jpeg, png] : [png, jpeg];
 			for (const candidate of [...preferred, ...lowerQualityJpegs]) {

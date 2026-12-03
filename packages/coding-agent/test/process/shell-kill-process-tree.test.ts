@@ -1,6 +1,11 @@
 import type * as ChildProcess from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { killProcessTree, killTrackedDetachedChildren, trackDetachedChildPid } from "../../src/process/shell.ts";
+import {
+	killProcessTree,
+	killProcessTreeGraceful,
+	killTrackedDetachedChildren,
+	trackDetachedChildPid,
+} from "../../src/process/shell.ts";
 
 const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({
 	spawnMock: vi.fn(),
@@ -124,5 +129,48 @@ describe("killTrackedDetachedChildren", () => {
 
 		expect(spawnSyncMock).not.toHaveBeenCalled();
 		expect(vi.mocked(process.kill).mock.calls).toEqual([[-1234, "SIGKILL"]]);
+	});
+});
+
+// F22-004: process.kill(-0, ...) is kill(0, ...), which signals nycode's own process group.
+describe("pid guard", () => {
+	beforeEach(() => {
+		Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+		vi.spyOn(process, "kill").mockReturnValue(true);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		spawnMock.mockReset();
+		if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
+	});
+
+	it("never signals pid 0, a negative pid or a fractional pid", async () => {
+		for (const pid of [0, -0, -5, 1.5, Number.NaN]) {
+			killProcessTree(pid);
+			await killProcessTreeGraceful(pid, 0);
+			await killProcessTreeGraceful(pid, 50);
+		}
+		expect(process.kill).not.toHaveBeenCalled();
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
+	it("terminates the group gracefully and escalates when it does not exit", async () => {
+		vi.mocked(process.kill).mockImplementation(() => true); // the group stays alive for every probe
+		await killProcessTreeGraceful(4321, 120);
+		const calls = vi.mocked(process.kill).mock.calls;
+		expect(calls[0]).toEqual([-4321, "SIGTERM"]);
+		expect(calls.at(-1)).toEqual([-4321, "SIGKILL"]);
+	});
+
+	it("returns without escalating when the group is already gone", async () => {
+		vi.mocked(process.kill).mockImplementation(() => {
+			throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+		});
+		await killProcessTreeGraceful(4321, 120);
+		expect(vi.mocked(process.kill).mock.calls).toEqual([
+			[-4321, "SIGTERM"],
+			[4321, "SIGTERM"],
+		]);
 	});
 });

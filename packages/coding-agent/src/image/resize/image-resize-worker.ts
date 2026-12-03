@@ -30,11 +30,12 @@ port.once("message", (message: unknown) => {
 				throw new Error("Invalid image resize worker request");
 			}
 			const result = await resizeImageInProcess(message.inputBytes, message.mimeType, message.options);
-			const response: ResizeImageWorkerResponse = { type: IMAGE_RESIZE_WORKER_RESPONSE_TYPE, result };
+			const response: ResizeImageWorkerResponse = { type: IMAGE_RESIZE_WORKER_RESPONSE_TYPE, ok: true, result };
 			port.postMessage(response);
 		} catch (error) {
 			const response: ResizeImageWorkerResponse = {
 				type: IMAGE_RESIZE_WORKER_RESPONSE_TYPE,
+				ok: false,
 				error: error instanceof Error ? error.message : String(error),
 			};
 			port.postMessage(response);

@@ -1,6 +1,6 @@
 // The llama.cpp extension: decision models and their inputs, chat lists, dormant configuration, Hugging Face search, loads and downloads.
 
-import { type ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import type { AuthContext, AuthPrompt, ModelsPublication, ModelsStoreEntry } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import { LlamaClient, type LlamaProgress } from "../../../src/extensions/llama/client.ts";

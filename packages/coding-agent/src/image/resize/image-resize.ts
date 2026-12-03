@@ -51,8 +51,8 @@ async function resizeImageInWorker(
 				// Ignore messages Node posts on the worker channel itself, such as
 				// `{ "watch:require": [...] }` under `node --watch` (nodejs/node#65044).
 				if (!isResizeImageWorkerResponse(message)) return;
-				if ("error" in message) fail(new Error(message.error));
-				else settle(message.result);
+				if (message.ok) settle(message.result);
+				else fail(new Error(message.error));
 			});
 			worker.once("error", fail);
 			worker.once("exit", (code) => {
@@ -100,7 +100,9 @@ export async function resizeImage(
 	if (typeof process.versions.bun === "string") {
 		try {
 			return await resizeImageInWorker("./src/image/resize/image-resize-worker.ts", inputBytes, mimeType, options);
-		} catch {}
+		} catch {
+			// The embedded worker is unavailable: fall through to the file worker, then to in-process resizing.
+		}
 	}
 
 	try {

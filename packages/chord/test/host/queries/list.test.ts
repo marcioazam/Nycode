@@ -19,7 +19,7 @@ import {
 } from "../../../src/host/index.ts";
 import { List } from "../../../src/host/queries/list.ts";
 import { ownQueries } from "../../../src/host/queries/named-query.ts";
-import { resolveWatchable } from "../../../src/host/reference/reference.ts";
+import { resolveWatchable } from "../../../src/host/reference/reference/member-handles.ts";
 import type { JsonValue } from "../../../src/json.ts";
 import { memoryLinkPair } from "../../../src/link/index.ts";
 import type { Source, Subscriber } from "../../../src/state/internal.ts";

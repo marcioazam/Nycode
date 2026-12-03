@@ -22,7 +22,7 @@ function createZipArchive(entries: readonly ZipEntry[]): Buffer {
 
 	for (const entry of entries) {
 		const name = Buffer.from(entry.name);
-		const data = typeof entry.data === "string" ? Buffer.from(entry.data) : Buffer.from(entry.data);
+		const data = Buffer.from(entry.data);
 		const compressed = deflateRawSync(data);
 		const checksum = crc32(data);
 

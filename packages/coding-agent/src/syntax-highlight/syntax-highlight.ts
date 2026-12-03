@@ -234,7 +234,7 @@ export function highlight(code: string, options: HighlightOptions = {}): string 
 	const html = options.language
 		? hljs.highlight(code, {
 				language: options.language,
-				ignoreIllegals: options.ignoreIllegals,
+				...(options.ignoreIllegals === undefined ? {} : { ignoreIllegals: options.ignoreIllegals }),
 			}).value
 		: hljs.highlightAuto(code, options.languageSubset).value;
 	return renderHighlightedHtml(html, options.theme);

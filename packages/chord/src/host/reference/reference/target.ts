@@ -1,0 +1,138 @@
+// What a binding is bound to (§7): the `Target` interface local and remote objects implement, what a reference follows
+// of it (`Followed`, `Attachable`), the walk of one `retry()` and the params a reference was checked with.
+
+import type { Context } from "../../../context/index.ts";
+import type { Contract, ParamsOf } from "../../../contracts/index.ts";
+import type { ChordError } from "../../../data/index.ts";
+import type { KeyedSlot } from "../../../documents/internal.ts";
+import type { JsonValue } from "../../../json.ts";
+import { RETRY_HOPS } from "../../../link/internal.ts";
+import type { DeriveSource } from "../../../state/internal.ts";
+import type { EventNode } from "../../members/events.ts";
+import type { PinnedKey } from "../../object/attempt/self.ts";
+import type { ChordObject } from "../../object/object.ts";
+import type { OwnQuery } from "../../queries/named-query.ts";
+import type { RefState } from "../ref-state.ts";
+import type { Binding } from "../reference.ts";
+
+/**
+ * What a binding is bound to: an object on this host (`ChordObject`), or an object held over a path, the parent link
+ * or a route address (`RemoteObject`). It tells its holders of each change of `state`.
+ */
+export interface Target {
+	/** Where it is: an object on this host, or one held over a link (another host decides what it serves). */
+	readonly kind: "local" | "remote";
+	/** The object in errors: its type, and its params key when it has params. */
+	readonly label: string;
+	/** Its state as its references show it. */
+	readonly state: RefState;
+	/**
+	 * Its state as a reference of `version` and `fingerprint` sees it: on this host `live` also while a restart's open
+	 * old attempt binds that version (decision "Reload restarts every affected object", rule 5); `state` over a link.
+	 */
+	stateFor(version: number, fingerprint: string): RefState;
+	/** Whether its state members have values: live once, for a remote object bound once. */
+	readonly hydrated: boolean;
+	/** The variant bound last; `undefined` for a local object and before the first binding. */
+	readonly variant: string | undefined;
+	/** The error of its last failure (an attempt's, or the dependencies it is parked on) while none went live since. */
+	readonly lastFailure: ChordError | undefined;
+	/** Its instance id while it activates on this host (Q5); `undefined` otherwise and over a link. */
+	readonly activationId: string | undefined;
+	/**
+	 * Whether it holds up this host's start barrier: an object here without its first outcome (decision (a)); a remote
+	 * object never does.
+	 */
+	readonly blocksFirstPass: boolean;
+	/** Counts `binding` as a reference; the binding reads `state` itself. */
+	hold(binding: Binding): void;
+	/** `binding` was released. */
+	unhold(binding: Binding): void;
+	/**
+	 * Calls a method of the live object for `binding` (its caller, at its contract's version: an older one is mapped,
+	 * Q10); over a link the call is the binding's own, cancelled with its release.
+	 */
+	call(method: string, args: unknown, binding: Binding, context: Context): Promise<unknown>;
+	/**
+	 * What a reference of `version` follows for state member `member` now (decision "References are the only
+	 * indirection"): the live instance's member (a replica over a link), or nothing (`loading`, or `failed` with the
+	 * cause's error), with the member a reference takes its last value from.
+	 */
+	followed(member: string, version: number): Followed;
+	/** The instance its references follow now (they attach to it); `undefined` once it stopped changing. */
+	readonly attachable: Attachable | undefined;
+	/** Its live instance (a reference's keys pin there; a new one, they pin again); `undefined` when not live. */
+	readonly instance: unknown;
+	/** The keyed member `member` of the live object: its ultimate slot (slice 6a §12; only local objects have any). */
+	keyedMember(member: string): KeyedSlot;
+	/** The named query `name` of `queries` member `member` of the live object (slice 14 §3.1; local objects only). */
+	queryMember(member: string, name: string): OwnQuery;
+	/**
+	 * How a consumer of `version` reads keyed member `member`'s documents: mapped back to its version when older
+	 * (slice 7b §7), `undefined` when as they are; `contract_mismatch` when the provider refuses it.
+	 */
+	keyedMapping(member: string, version: number): ((current: JsonValue) => JsonValue) | undefined;
+	/**
+	 * Pins `key` of keyed member `member` on the live instance, loaded, as a consumer of `version` reads it (mapped when
+	 * older); only a live local object has keyed members.
+	 */
+	pinKey(member: string, key: string, version: number, context: Context): Promise<PinnedKey>;
+	/**
+	 * `ref.retry()` from `binding`, as one step of `walk`: an attempt now if failed; an object parked on failed
+	 * dependencies passes it on; ignored otherwise.
+	 */
+	retry(walk: RetryWalk, binding: Binding): void;
+	/**
+	 * How many values the shared replica of state member `member` took (a remote object's; decision "References share
+	 * one wire hold"); `undefined` without one (and on this host, where members are no replicas).
+	 */
+	generationOf(member: string): number | undefined;
+	/**
+	 * The chain of activation waits from this object to `target`, both included (Q5); `undefined` when there is none.
+	 * `visited` keeps a search over shared dependencies linear in the waits.
+	 */
+	pathTo(target: ChordObject, visited: Set<Target>): ChordObject[] | undefined;
+}
+
+/**
+ * An instance a reference attaches to (`Target.attachable`): it keeps last values in that instance's variant, and taps
+ * its event members' nodes at its version (none for a member its variant lacks).
+ */
+export type Attachable = {
+	readonly variant: string | undefined;
+	eventNode(member: string, version: number): EventNode | undefined;
+};
+
+/**
+ * What a reference follows of its target for one state member (`Target.followed`): the member of the instance it
+ * follows (`instance`, still changing), a member its live variant lacks (`invalid/member`), or nothing: its target loads
+ * (no call) or failed (one `failed` call with the cause's error); `last` is the member of `instance`, which stopped
+ * changing, that a reference attached to it takes a last value from (never one it never attached to). `denied`: an
+ * admission refused its caller (slice 14 §2.2): no value is kept, reads throw the error.
+ */
+export type Followed =
+	| { readonly kind: "live"; readonly source: DeriveSource; readonly instance: unknown }
+	| { readonly kind: "lacking"; readonly error: ChordError }
+	| { readonly kind: "denied"; readonly error: ChordError }
+	| { readonly kind: "loading"; readonly last: DeriveSource | undefined; readonly instance: unknown }
+	| {
+			readonly kind: "failed";
+			readonly error: ChordError;
+			readonly last: DeriveSource | undefined;
+			readonly instance: unknown;
+	  };
+
+/**
+ * One retry's walk through parked objects on this host (dependency model §3.7, audit A5): the objects it reached (one
+ * reached again, through a diamond, ignores it) and the hop budget a `retry` message to another host carries (none is
+ * sent at 0, so a waiting ring of hosts stops).
+ */
+export type RetryWalk = { readonly visited: Set<ChordObject>; readonly hops: number };
+
+/** A walk starting here: `ref.retry()`'s, with the first host's budget, or a `retry` message's, with one hop less. */
+export function retryWalk(hops = RETRY_HOPS): RetryWalk {
+	return { visited: new Set(), hops };
+}
+
+/** A reference's params as L1 checked them, with their identity key. */
+export type CheckedParams = { readonly params: ParamsOf<Contract>; readonly key: string };

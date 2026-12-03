@@ -14,7 +14,7 @@ import type { ReadSite } from "../../store/queries/open-query.ts";
 import type { AnyHost } from "../host.ts";
 import { type Blocked, type Parking, waitingOn } from "../object/dependencies.ts";
 import { LOADING } from "../reference/ref-state.ts";
-import { resolveWatchable } from "../reference/reference.ts";
+import { resolveWatchable } from "../reference/reference/member-handles.ts";
 import { List, type ListMemory } from "./list.ts";
 import { NamedQueryHandle } from "./named-query.ts";
 import { type GivenArguments, GivenQuery, Reader } from "./query-reader.ts";

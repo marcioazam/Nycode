@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupAgentWorktree, createAgentWorktree } from "../../src/extensions/subagent/core/worktree.ts";
 import { collectChanges, loadDiff } from "../../src/extensions/ui/diff.ts";
-import { readOnlyGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../src/git/git.ts";
+import { readOnlyGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../src/git/hardened-git.ts";
 
 // Audit 25: a hostile checkout (hooks, fsmonitor, diff drivers) or an inherited GIT_* variable must not run code or
 // redirect nycode's own git commands.

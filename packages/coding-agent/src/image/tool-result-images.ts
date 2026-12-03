@@ -10,6 +10,17 @@ export interface NormalizeToolResultImagesOptions {
 	resizeOptions?: ModelImageResizeOptions;
 }
 
+/** Split a `data:image/...;base64,` URI into its payload and type; plain base64 passes through. */
+function stripImageDataUri(data: string, fallbackMimeType: string): { data: string; mimeType: string } {
+	const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?;base64,([\s\S]*)$/i.exec(data.trim());
+	if (!match) return { data, mimeType: fallbackMimeType };
+	const declaredMime = match[1]?.toLowerCase();
+	return {
+		data: match[2] ?? "", // `([\s\S]*)` always takes part in a match, empty at worst
+		mimeType: declaredMime?.startsWith("image/") ? declaredMime : fallbackMimeType,
+	};
+}
+
 /**
  * Normalize image blocks returned by tool results.
  *
@@ -21,16 +32,6 @@ export interface NormalizeToolResultImagesOptions {
  *
  * Returns the original array when nothing changed so callers can skip rewriting the result.
  */
-function stripImageDataUri(data: string, fallbackMimeType: string): { data: string; mimeType: string } {
-	const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?;base64,([\s\S]*)$/i.exec(data.trim());
-	if (!match) return { data, mimeType: fallbackMimeType };
-	const declaredMime = match[1]?.toLowerCase();
-	return {
-		data: match[2] ?? "", // `([\s\S]*)` always takes part in a match, empty at worst
-		mimeType: declaredMime?.startsWith("image/") ? declaredMime : fallbackMimeType,
-	};
-}
-
 export async function normalizeToolResultImages(
 	content: ToolResultContent[],
 	options?: NormalizeToolResultImagesOptions,

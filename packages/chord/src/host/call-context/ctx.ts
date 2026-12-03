@@ -15,7 +15,8 @@ import { ChordError, type Principal } from "../../data/index.ts";
 import { ended, untraced } from "../../telemetry.ts";
 import type { AnyHost } from "../host.ts";
 import type { GetOptions } from "../host-types.ts";
-import type { Binding, Reference } from "../reference/reference.ts";
+import type { Reference } from "../reference/reference/shapes.ts";
+import type { Binding } from "../reference/reference.ts";
 import { CALL_CHAIN, type CallNode, type OldWorkSource } from "../reload/old-work.ts";
 
 /** A handler's context. */

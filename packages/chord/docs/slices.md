@@ -254,8 +254,8 @@ both are landmines for a future synchronous lifecycle transition and contract vi
   last saw. With the base the current value instead, a value changing twice inside one commit window would deliver a
   diff against a state the remote never had, corrupting the replica. Fix direction: track and use the last delivered
   value as the diff base. (Audit finding S04F-DIFFBASE.)
-- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference/reference.ts` `#toldOfInstance`, in
-  `retarget()`): the documented contract has move callbacks delivered after the batch. Consumers tolerate both today;
+- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference/reference/instance-followers.ts`
+  `InstanceFollowers.told`, from `retarget()` in `host/reference/reference.ts`): the documented contract has move callbacks delivered after the batch. Consumers tolerate both today;
   the contract and the mechanics diverge. Fix direction: defer `moved()` to the batch flush. (Audit finding
   S04F-GIVENQUERY-BATCH.)
 

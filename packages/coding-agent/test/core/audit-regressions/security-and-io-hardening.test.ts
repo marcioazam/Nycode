@@ -50,8 +50,7 @@ import {
 import { parseInfo } from "../../../src/extensions/sheet-dialogs/info.ts";
 import { cleanupAgentWorktree, createAgentWorktree } from "../../../src/extensions/subagent/core/worktree.ts";
 import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../../../src/fs/atomic-write.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../../src/git/git.ts";
-import { buildSafeGitArgs, cleanGitEnv } from "../../../src/git/safe-git.ts";
+import { buildSafeGitArgs, cleanGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../../src/git/hardened-git.ts";
 import { normalizeToolResultImages } from "../../../src/image/tool-result-images.ts";
 import { verifyArchiveSha256 } from "../../../src/management-http/tools-manager.ts";
 import { attachJsonlLineReader } from "../../../src/modes/rpc/jsonl.ts";

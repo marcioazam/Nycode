@@ -20,7 +20,7 @@ import type { RevokedBy } from "./admission/revocation.ts";
 import type { Ctx } from "./call-context/ctx.ts";
 import type { RootOptions } from "./call-context/root.ts";
 import type { ChordObject } from "./object/object.ts";
-import type { Held, Reference } from "./reference/reference.ts";
+import type { Held, Reference } from "./reference/reference/shapes.ts";
 import type { PluginFacet } from "./reload/staging.ts";
 import type { RouteHandle, RouteOptions } from "./routing/route.ts";
 import type { UnboundLong } from "./routing/unbound-clock.ts";

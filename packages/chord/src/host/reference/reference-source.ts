@@ -5,7 +5,7 @@
 // object of its identity), it moves them and sends one frame, a diff from the last value; while it points at nothing it
 // keeps the last value (a pointer, no copy), with one `failed` call when its target failed (none while it loads).
 
-import type { Context } from "../../context/index.ts";
+import { BACKGROUND_CONTEXT, type Context } from "../../context/index.ts";
 import type { ChordError } from "../../data/index.ts";
 import { diffRevisions, type Op } from "../../delta/index.ts";
 import type { JsonValue } from "../../json.ts";
@@ -19,6 +19,7 @@ import {
 	type WatchStart,
 } from "../../state/internal.ts";
 import { Watch, type WatchCall, type WatchEnd } from "../../watch.ts";
+import type { Followed } from "./reference/target.ts";
 
 /**
  * Where a reference's source stands: never had a value (`unbound`: reads throw what its reference has instead),
@@ -126,6 +127,7 @@ export class ReferenceSource extends Source implements Dependent {
 		this.batch.assertOutside("watch");
 		const start = this.start();
 		if (start.kind === "failed" && start.last === undefined) throw start.error;
+		// A failure without a last good value threw above.
 		const value = start.kind === "value" ? start.value : start.last!;
 		const watch: Watch<JsonValue> = new Watch(value, () => this.unsubscribe(watch), this.batch.reportListener);
 		this.subscribe(watch);
@@ -167,6 +169,32 @@ export class ReferenceSource extends Source implements Dependent {
 	/** The bound member's document was retired: its dependents carry the flag on. */
 	sourceRetired(visited: Set<Dependent>): void {
 		for (const dependent of this.dependents) dependent.sourceRetired(visited);
+	}
+
+	/**
+	 * Points it at what its reference follows now (`Followed`), inside a batch; a new one takes its last value from the
+	 * instance that stopped, only when its reference was attached to that one (`attached`).
+	 */
+	place(followed: Followed, attached: unknown): void {
+		switch (followed.kind) {
+			case "live":
+				this.bind(followed.source);
+				return;
+			case "lacking":
+				this.vanish(followed.error, BACKGROUND_CONTEXT);
+				return;
+			case "denied":
+				this.deny(followed.error, BACKGROUND_CONTEXT);
+				return;
+			case "loading":
+				if (this.unbound && followed.last !== undefined && followed.instance === attached) this.bind(followed.last);
+				this.hold();
+				return;
+			case "failed":
+				if (this.unbound && followed.last !== undefined && followed.instance === attached) this.bind(followed.last);
+				this.fail(followed.error, BACKGROUND_CONTEXT);
+				return;
+		}
 	}
 
 	/**
@@ -283,6 +311,7 @@ export class ReferenceSource extends Source implements Dependent {
 	 * throws becomes failed. Whether it holds a value.
 	 */
 	#keep(failure: unknown): boolean {
+		// Called only while bound.
 		const state = this.#state as Extract<SourceState, { readonly kind: "bound" }>;
 		const start = this.#startOf(state.source);
 		this.#leave();

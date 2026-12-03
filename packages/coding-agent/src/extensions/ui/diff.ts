@@ -7,10 +7,17 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../git/git.ts";
-import { isPathInsideRoot, SAFE_GIT_DIFF_ARGS, SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../git/git-safe.ts";
+import { isPathInsideRoot } from "../../fs/paths.ts";
+import {
+	SAFE_GIT_DIFF_ARGS,
+	SAFE_GIT_READONLY_FLAGS,
+	SAFE_INTERNAL_GIT_CONFIG_ARGS,
+	safeGitEnv,
+	scrubRepoLocalGitEnv,
+} from "../../git/hardened-git.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { isSafePromptPath, sanitizeDiffDisplayText } from "../../text/ansi.ts";
+import { sanitizeDiffDisplayText } from "../../text/ansi.ts";
+import { isSafePromptPath } from "../../text/sanitize-invisible.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { rule, teclas } from "../sheet-dialogs/sheet.ts";
 import { ascii } from "../transcript-rendering/icons.ts";

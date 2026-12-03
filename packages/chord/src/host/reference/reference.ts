@@ -5,28 +5,15 @@
 // members (Q10).
 
 import { BACKGROUND_CONTEXT, type Context } from "../../context/index.ts";
-import type { Contract, EventSubscription, Implementation, KindShape, ParamsOf } from "../../contracts/index.ts";
-import {
-	type CurrentVariants,
-	currentVariants,
-	keyOfAddress,
-	LOCAL,
-	type MethodData,
-	type ShapeOf,
-	takesNoArgs,
-	type VariantImplementation,
-} from "../../contracts/internal.ts";
+import type { Contract, EventSubscription } from "../../contracts/index.ts";
+import { currentVariants, LOCAL, type MethodData, takesNoArgs } from "../../contracts/internal.ts";
 import { ChordError, type FailureCause, type Principal } from "../../data/index.ts";
-import { invalid } from "../../data/internal.ts";
-import { Keyed, type KeyedSlot, type SealToken, Singleton } from "../../documents/internal.ts";
+import type { KeyedSlot } from "../../documents/internal.ts";
 import type { JsonValue } from "../../json.ts";
-import { RETRY_HOPS } from "../../link/internal.ts";
-import { type Batch, Constant, type DeriveSource, Source } from "../../state/internal.ts";
-import { storedText } from "../../store/columns/text.ts";
-import type { NativeWatchable, Watch, Watchable } from "../../watch.ts";
+import type { Batch, DeriveSource } from "../../state/internal.ts";
+import type { Watch } from "../../watch.ts";
 import { type Caller, withLinkedAbortSignal } from "../call-context/ctx.ts";
 import { type EventListener, type EventNode, type HostEvents, subscribe } from "../members/events.ts";
-import type { KeyedBinding } from "../members/members.ts";
 import type { PinnedKey } from "../object/attempt/self.ts";
 import type { Holder, Removal } from "../object/object/holder.ts";
 import type { ChordObject } from "../object/object.ts";
@@ -34,134 +21,27 @@ import { type OwnQuery, ReferenceQuery } from "../queries/named-query.ts";
 import type { UnboundRequest } from "../routing/unbound.ts";
 import { ParkedCalls } from "./parked.ts";
 import { type Ended, type Failed, LOADING, ReferenceState, type RefState } from "./ref-state.ts";
-import { ReferenceEvents, ReferenceEventTaps } from "./reference-events.ts";
+import type { BindingState } from "./reference/binding-state.ts";
+import { InstanceFollowers } from "./reference/instance-followers.ts";
+import { KeyedMemberAt, ReferenceKeyed, ReferenceMember } from "./reference/member-handles.ts";
+import type { Reference } from "./reference/shapes.ts";
+import { type Attachable, type RetryWalk, retryWalk, type Target } from "./reference/target.ts";
+import { type Decision, DONE, StateWaits, WAIT } from "./reference/waits.ts";
+import { type EventsAt, ReferenceEvents, ReferenceEventTaps } from "./reference-events.ts";
 import { ReferenceKeys } from "./reference-keys.ts";
 import { ReferenceSource } from "./reference-source.ts";
 
-/**
- * A reference: a local contract's members, or for a remote contract the members of the variant its object chose,
- * narrowed by `variant`; and its state, `retry()` and `release()`. Every use after release throws.
- */
-export type Reference<C extends Contract> = ShapeOf<C>["kind"] extends "local"
-	? Implementation<C> & Lifecycle
-	: InVariants<C, never>;
-
-/** What `host.hold` returns: a reference whose `variant` is `undefined` until its first binding. */
-export type Held<C extends Contract> = ShapeOf<C>["kind"] extends "local"
-	? Implementation<C> & Lifecycle
-	: InVariants<C, undefined>;
-
-/** A remote reference narrowed to some of its variants. */
-export type RefIn<C extends Contract, V extends string> = Extract<Reference<C>, { readonly variant: V }>;
-
-/** One member of a remote reference's union per variant; `Unbound` is what `variant` may also be. */
-type InVariants<C extends Contract, Unbound> = {
-	[V in keyof CurrentVariants<C>]: { readonly variant: V | Unbound } & VariantImplementation<CurrentVariants<C>[V]> &
-		Lifecycle;
-}[keyof CurrentVariants<C>];
-
-/** What every reference has besides its members. */
-type Lifecycle = {
-	/** The reference's state: loading, live, failed or released; watches get every change. */
-	readonly state: NativeWatchable<RefState>;
-	/**
-	 * Asks a failed object for an attempt now (the backoff skipped, a broken one renewed); an object parked on failed
-	 * dependencies passes it on to them, once; otherwise nothing.
-	 */
-	retry(): void;
-	release(): void;
-};
-
-/**
- * What a binding is bound to: an object on this host (`ChordObject`), or an object held over a path, the parent link
- * or a route address (`RemoteObject`). It tells its holders of each change of `state`.
- */
-export interface Target {
-	/** Where it is: an object on this host, or one held over a link (another host decides what it serves). */
-	readonly kind: "local" | "remote";
-	/** The object in errors: its type, and its params key when it has params. */
-	readonly label: string;
-	/** Its state as its references show it. */
-	readonly state: RefState;
-	/**
-	 * Its state as a reference of `version` and `fingerprint` sees it: on this host `live` also while a restart's open
-	 * old attempt binds that version (decision "Reload restarts every affected object", rule 5); `state` over a link.
-	 */
-	stateFor(version: number, fingerprint: string): RefState;
-	/** Whether its state members have values: live once, for a remote object bound once. */
-	readonly hydrated: boolean;
-	/** The variant bound last; `undefined` for a local object and before the first binding. */
-	readonly variant: string | undefined;
-	/** The error of its last failure (an attempt's, or the dependencies it is parked on) while none went live since. */
-	readonly lastFailure: ChordError | undefined;
-	/** Its instance id while it activates on this host (Q5); `undefined` otherwise and over a link. */
-	readonly activationId: string | undefined;
-	/**
-	 * Whether it holds up this host's start barrier: an object here without its first outcome (decision (a)); a remote
-	 * object never does.
-	 */
-	readonly blocksFirstPass: boolean;
-	/** Counts `binding` as a reference; the binding reads `state` itself. */
-	hold(binding: Binding): void;
-	/** `binding` was released. */
-	unhold(binding: Binding): void;
-	/**
-	 * Calls a method of the live object for `binding` (its caller, at its contract's version: an older one is mapped,
-	 * Q10); over a link the call is the binding's own, cancelled with its release.
-	 */
-	call(method: string, args: unknown, binding: Binding, context: Context): Promise<unknown>;
-	/**
-	 * What a reference of `version` follows for state member `member` now (decision "References are the only
-	 * indirection"): the live instance's member (a replica over a link), or nothing (`loading`, or `failed` with the
-	 * cause's error), with the member a reference takes its last value from.
-	 */
-	followed(member: string, version: number): Followed;
-	/** The instance its references follow now (they attach to it); `undefined` once it stopped changing. */
-	readonly attachable: Attachable | undefined;
-	/** Its live instance (a reference's keys pin there; a new one, they pin again); `undefined` when not live. */
-	readonly instance: unknown;
-	/** The keyed member `member` of the live object: its ultimate slot (slice 6a §12; only local objects have any). */
-	keyedMember(member: string): KeyedSlot;
-	/** The named query `name` of `queries` member `member` of the live object (slice 14 §3.1; local objects only). */
-	queryMember(member: string, name: string): OwnQuery;
-	/**
-	 * How a consumer of `version` reads keyed member `member`'s documents: mapped back to its version when older
-	 * (slice 7b §7), `undefined` when as they are; `contract_mismatch` when the provider refuses it.
-	 */
-	keyedMapping(member: string, version: number): ((current: JsonValue) => JsonValue) | undefined;
-	/**
-	 * Pins `key` of keyed member `member` on the live instance, loaded, as a consumer of `version` reads it (mapped when
-	 * older); only a live local object has keyed members.
-	 */
-	pinKey(member: string, key: string, version: number, context: Context): Promise<PinnedKey>;
-	/**
-	 * `ref.retry()` from `binding`, as one step of `walk`: an attempt now if failed; an object parked on failed
-	 * dependencies passes it on; ignored otherwise.
-	 */
-	retry(walk: RetryWalk, binding: Binding): void;
-	/**
-	 * How many values the shared replica of state member `member` took (a remote object's; decision "References share
-	 * one wire hold"); `undefined` without one (and on this host, where members are no replicas).
-	 */
-	generationOf(member: string): number | undefined;
-	/**
-	 * The chain of activation waits from this object to `target`, both included (Q5); `undefined` when there is none.
-	 * `visited` keeps a search over shared dependencies linear in the waits.
-	 */
-	pathTo(target: ChordObject, visited: Set<Target>): ChordObject[] | undefined;
-}
-
-/**
- * An instance a reference attaches to (`Target.attachable`): it keeps last values in that instance's variant, and taps
- * its event members' nodes at its version (none for a member its variant lacks).
- */
-export type Attachable = {
-	readonly variant: string | undefined;
-	eventNode(member: string, version: number): EventNode | undefined;
-};
-
-/** The instance a binding's event members tap, and the host's counter value when it bound to it. */
-type EventsAt = { readonly instance: Attachable; readonly boundAt: number };
+// epic-integration: importers move to ./reference/{shapes,target,member-handles}.ts, then these re-exports go
+export { resolveKeyed, resolveWatchable } from "./reference/member-handles.ts";
+export type { Held, Reference, RefIn } from "./reference/shapes.ts";
+export {
+	type Attachable,
+	type CheckedParams,
+	type Followed,
+	type RetryWalk,
+	retryWalk,
+	type Target,
+} from "./reference/target.ts";
 
 /**
  * A binding's events, for a contract with event members only (decision "Events: fire-and-forget members"): the host's
@@ -170,91 +50,6 @@ type EventsAt = { readonly instance: Attachable; readonly boundAt: number };
  * it points at nothing); its members' subscriptions and re-exposing nodes (`taps`, made by the first use).
  */
 type BindingEvents = { readonly host: HostEvents; at: EventsAt | undefined; taps: ReferenceEventTaps | undefined };
-
-/**
- * What a reference follows of its target for one state member (`Target.followed`): the member of the instance it
- * follows (`instance`, still changing), a member its live variant lacks (`invalid/member`), or nothing: its target loads
- * (no call) or failed (one `failed` call with the cause's error); `last` is the member of `instance`, which stopped
- * changing, that a reference attached to it takes a last value from (never one it never attached to). `denied`: an
- * admission refused its caller (slice 14 §2.2): no value is kept, reads throw the error.
- */
-export type Followed =
-	| { readonly kind: "live"; readonly source: DeriveSource; readonly instance: unknown }
-	| { readonly kind: "lacking"; readonly error: ChordError }
-	| { readonly kind: "denied"; readonly error: ChordError }
-	| { readonly kind: "loading"; readonly last: DeriveSource | undefined; readonly instance: unknown }
-	| {
-			readonly kind: "failed";
-			readonly error: ChordError;
-			readonly last: DeriveSource | undefined;
-			readonly instance: unknown;
-	  };
-
-/**
- * One retry's walk through parked objects on this host (dependency model §3.7, audit A5): the objects it reached (one
- * reached again, through a diamond, ignores it) and the hop budget a `retry` message to another host carries (none is
- * sent at 0, so a waiting ring of hosts stops).
- */
-export type RetryWalk = { readonly visited: Set<ChordObject>; readonly hops: number };
-
-/** A walk starting here: `ref.retry()`'s, with the first host's budget, or a `retry` message's, with one hop less. */
-export function retryWalk(hops = RETRY_HOPS): RetryWalk {
-	return { visited: new Set(), hops };
-}
-
-/** A reference's params as L1 checked them, with their identity key. */
-export type CheckedParams = { readonly params: ParamsOf<Contract>; readonly key: string };
-
-/**
- * Where a binding stands. `unbound`: waiting for its object's activation to bind it (a `self.get`); `waiting`: in the
- * host's unbound index, `place` checking it again when woken: before the publication (no `failure`: `loading`), or after
- * a check that found no fitting provider (`failed { waiting }`, `not_served` or `version`); `refused`: a broken refusal
- * (a `hostAddress` or `authorize` that threw or refused) until `ref.retry()` places it again; a released binding keeps
- * nothing but its name and its end (`ref.state`'s `ended`). `dependent` is the object whose attempt declared the
- * reference with `self.get`, `undefined` for `host.get`, `host.hold` and `ctx.get`.
- */
-type BindingState =
-	| {
-			readonly kind: "unbound";
-			readonly batch: Batch;
-			readonly dependent: ChordObject | undefined;
-	  }
-	| {
-			readonly kind: "bound";
-			readonly batch: Batch;
-			readonly dependent: ChordObject | undefined;
-			readonly target: Target;
-	  }
-	| {
-			readonly kind: "waiting";
-			readonly batch: Batch;
-			readonly dependent: ChordObject | undefined;
-			readonly failure: Failed | undefined;
-			readonly place: () => void;
-			/** Takes it out of the index (it ended). */
-			readonly leave: () => void;
-	  }
-	| {
-			readonly kind: "refused";
-			readonly batch: Batch;
-			readonly dependent: ChordObject | undefined;
-			readonly failure: Failed;
-			readonly bind: () => void;
-	  }
-	| { readonly kind: "released"; readonly state: Ended };
-
-/** What a wait for a state decides at each change. */
-type Decision =
-	| { readonly kind: "wait" }
-	| { readonly kind: "done" }
-	| { readonly kind: "failed"; readonly error: unknown };
-
-const WAIT: Decision = { kind: "wait" };
-
-const DONE: Decision = { kind: "done" };
-
-/** A wait for a state: checked at every change, rejected with the reference's end. */
-type Waiter = { readonly check: () => void; readonly end: (error: ChordError) => void };
 
 /**
  * A reference's binding to its object: counted by the object as one of its references while bound, and told of each
@@ -281,7 +76,7 @@ export class Binding implements Holder, UnboundRequest {
 	/** Calls made while loading; made by the first. */
 	#parked: ParkedCalls | undefined;
 	/** Waits for a state (getters, member watches before the first binding); each checks the state at every change. */
-	readonly #waiters = new Set<Waiter>();
+	readonly #waits = new StateWaits();
 	/** `ref.state`, made on first access. */
 	#refState: ReferenceState | undefined;
 	/** The keys its object's factory pinned with `ref.member.at(key)`: pinned once bound, released with it. */
@@ -301,10 +96,8 @@ export class Binding implements Holder, UnboundRequest {
 	 * then (decision "References share one wire hold"); one is seen once that count passes. Made at the join.
 	 */
 	#unseen: Map<string, number> | undefined;
-	/** Who reads its object's named queries: each told when another instance is live (`followInstance`). */
-	#instanceFollowers: Set<() => void> | undefined;
-	/** The instance its followers were told of last, held weakly: an ended instance is kept by nothing here. */
-	#followedInstance: WeakRef<object> | undefined;
+	/** Who reads its object's named queries: each told when another instance is live (`followInstance`); made by the first. */
+	#followers: InstanceFollowers | undefined;
 
 	constructor(
 		contract: Contract,
@@ -463,21 +256,12 @@ export class Binding implements Holder, UnboundRequest {
 		// Detaching from an instance it attached to: every member keeps its last value (none before it ever attached).
 		else if (this.#attached !== undefined) this.#keepAll(this.#attached);
 		const attached = this.#attached;
-		for (const [member, source] of this.#sources ?? []) place(source, target.followed(member, version), attached);
+		for (const [member, source] of this.#sources ?? []) source.place(target.followed(member, version), attached);
 		// Its last values taken: it keeps no node of that instance (GC).
 		if (attachable === undefined) this.#attached = undefined;
 		this.#heldKeys?.follow(BACKGROUND_CONTEXT);
-		this.#toldOfInstance(target.instance);
-	}
-
-	/** Tells the readers of its object's named queries of another live instance (not of none: they keep their rows). */
-	#toldOfInstance(instance: unknown): void {
-		const followers = this.#instanceFollowers;
-		if (followers === undefined || followers.size === 0) return;
-		// A live instance is an object (an attempt, a remote object's binding).
-		if (typeof instance !== "object" || instance === null || instance === this.#followedInstance?.deref()) return;
-		this.#followedInstance = new WeakRef(instance);
-		for (const moved of [...followers]) moved();
+		// Another live instance only: while it points at nothing the readers keep their rows.
+		this.#followers?.told(target.instance);
 	}
 
 	/**
@@ -485,14 +269,8 @@ export class Binding implements Holder, UnboundRequest {
 	 * successor: the readers of its named queries read that one's, slice 14 §3.2), until the returned release.
 	 */
 	followInstance(moved: () => void): () => void {
-		this.#instanceFollowers ??= new Set();
-		const followers = this.#instanceFollowers;
-		followers.add(moved);
-		const instance: unknown = this.target?.instance;
-		if (this.#followedInstance === undefined && typeof instance === "object" && instance !== null) {
-			this.#followedInstance = new WeakRef(instance);
-		}
-		return () => void followers.delete(moved);
+		this.#followers ??= new InstanceFollowers();
+		return this.#followers.follow(moved, this.target?.instance);
 	}
 
 	/**
@@ -598,7 +376,7 @@ export class Binding implements Holder, UnboundRequest {
 		} else if (state.kind === "failed") {
 			this.#parked?.reject(state.cause.error);
 		}
-		for (const waiter of [...this.#waiters]) waiter.check();
+		this.#waits.check();
 		this.dependent?.dependencyMoved();
 	}
 
@@ -657,7 +435,7 @@ export class Binding implements Holder, UnboundRequest {
 		this.#sources.set(member, source);
 		if (this.#unseen?.has(member) === true) source.unseen(() => this.#seen(member));
 		// New, nothing follows it yet: placing it needs no batch.
-		if (state.kind === "bound") place(source, state.target.followed(member, this.contract.version), this.#attached);
+		if (state.kind === "bound") source.place(state.target.followed(member, this.contract.version), this.#attached);
 		return source;
 	}
 
@@ -670,6 +448,7 @@ export class Binding implements Holder, UnboundRequest {
 		if (count === undefined) return true;
 		const generation = this.target?.generationOf(member);
 		if (generation === undefined || generation <= count) return false;
+		// `count` came from it.
 		this.#unseen!.delete(member);
 		return true;
 	}
@@ -922,8 +701,7 @@ export class Binding implements Holder, UnboundRequest {
 		this.#parked = undefined;
 		for (const watch of this.#watches) watch.end({ kind: "ended" });
 		this.#refState?.released(ended);
-		// Each removes itself; promise reactions run later.
-		for (const waiter of this.#waiters) waiter.end(error);
+		this.#waits.end(error);
 		// An ended dependency breaks a parked dependent (it cannot come back).
 		if (previous.kind !== "released") previous.dependent?.dependencyMoved();
 	}
@@ -960,27 +738,7 @@ export class Binding implements Holder, UnboundRequest {
 	 */
 	#until(decide: (state: RefState) => Decision, context: Context): Promise<void> {
 		if (this.#state.kind === "released") return Promise.reject(this.#state.state.error);
-		const { promise, resolve, reject } = Promise.withResolvers<void>();
-		const signal = context.abortSignal;
-		const settle = (done: () => void): void => {
-			this.#waiters.delete(waiter);
-			signal?.removeEventListener("abort", abort);
-			done();
-		};
-		const waiter: Waiter = {
-			check: () => {
-				const decision = decide(this.refState);
-				if (decision.kind === "done") settle(resolve);
-				else if (decision.kind === "failed") settle(() => reject(decision.error));
-			},
-			end: (error) => settle(() => reject(error)),
-		};
-		const abort = (): void => settle(() => reject(signal?.reason));
-		this.#waiters.add(waiter);
-		signal?.addEventListener("abort", abort, { once: true });
-		if (signal?.aborted) abort();
-		else waiter.check();
-		return promise;
+		return this.#waits.until(decide, () => this.refState, context);
 	}
 
 	#watchableState(): ReferenceState {
@@ -1006,226 +764,5 @@ export class Binding implements Holder, UnboundRequest {
 	/** The error of this reference's release by its holder (`released`, no reason). */
 	#released(): ChordError {
 		return new ChordError({ code: "released", message: `${this.#name}: released` });
-	}
-}
-
-/** A state member of a reference: the provider's member, followed through this reference. */
-class ReferenceMember {
-	readonly #binding: Binding;
-	readonly #member: string;
-
-	constructor(binding: Binding, member: string) {
-		this.#binding = binding;
-		this.#member = member;
-	}
-
-	get value(): JsonValue {
-		return this.source.value;
-	}
-
-	watch(context: Context): Promise<Watch<JsonValue>> {
-		return this.#binding.watch(this.#member, context);
-	}
-
-	/** The provider's member: a source or a constant. */
-	get source(): DeriveSource {
-		return this.#binding.member(this.#member);
-	}
-}
-
-/**
- * A keyed member of a reference (slice 6a §12): reads by key behave as calls (they wait while loading). A host-keyed
- * one takes addresses of its kind (checked: a trust boundary for JavaScript callers) and reads the provider's slot by
- * their canonical keys.
- */
-class ReferenceKeyed {
-	readonly #binding: Binding;
-	readonly #member: string;
-	/** The host kind the member's keys are addresses of; `undefined` for string keys. */
-	readonly kind: (KindShape & { readonly kind: string }) | undefined;
-
-	constructor(binding: Binding, member: string, kind: (KindShape & { readonly kind: string }) | undefined) {
-		this.#binding = binding;
-		this.#member = member;
-		this.kind = kind;
-	}
-
-	/** The provider slot's key of a key the consumer gave: an address's canonical key, or the string itself. */
-	#key(key: unknown): string {
-		const kind = this.kind;
-		// A string-keyed member's keys are strings (its type).
-		if (kind === undefined) return key as string;
-		const stored = keyOfAddress(kind, key);
-		if (stored === undefined) throw invalid("args", `${this.#member}: expected an address of ${kind.kind}`);
-		return storedText(stored, `${this.#member}: key`);
-	}
-
-	/** The provider's slot: the ultimate provider's, through re-exposures (rule 22). */
-	get slot(): KeyedSlot {
-		return this.#binding.keyedSlot(this.#member);
-	}
-
-	/** This member as another object re-exposing it has it: its keys held through this reference. */
-	get keyed(): KeyedBinding {
-		return { kind: "reexposed", binding: this.#binding, member: this.#member, key: this.kind?.kind };
-	}
-
-	async get(raw: unknown, context: Context): Promise<JsonValue | undefined> {
-		const key = this.#key(raw);
-		await this.#binding.hydrated(context);
-		const slot = this.slot;
-		const map = this.#binding.keyedMapping(this.#member);
-		const value = await slot.get(key, ownAccess(slot), context);
-		return map === undefined || value === undefined ? value : map(value);
-	}
-
-	/**
-	 * A watch of the document at `key` across the object's attempts (it holds the key through the object), `undefined`
-	 * when absent; it ends with this reference.
-	 */
-	async watch(raw: unknown, context: Context): Promise<Watch<JsonValue> | undefined> {
-		const key = this.#key(raw);
-		await this.#binding.firstValues(context);
-		const slot = this.slot;
-		if ((await slot.get(key, ownAccess(slot), context)) === undefined) return undefined;
-		// Mapped to its version when older (slice 7b §7), across its object's instances (`ReferenceKeys`).
-		const held = await this.#binding.pinKey(this.#member, key, context);
-		// Retired between the read and now: absent.
-		if (slot.current(slot.key(key)) === undefined) {
-			held.release();
-			return undefined;
-		}
-		let watch: Watch<JsonValue>;
-		try {
-			watch = held.source.openWatch(context);
-		} catch (error) {
-			held.release();
-			throw error;
-		}
-		void watch.closed.then(held.release);
-		return this.#binding.follow(watch);
-	}
-
-	at(key: unknown): Watchable<JsonValue> {
-		// The pinned key's values are the member's documents.
-		return this.#binding.at(this.#member, this.#key(key)) as unknown as Watchable<JsonValue>;
-	}
-}
-
-/** A consumer reads its provider's keyed documents as the provider's own code may: current version, own token. */
-function ownAccess(slot: KeyedSlot): { readonly token: SealToken; readonly version: number } {
-	return { token: slot.owner.own, version: slot.definition.current.version };
-}
-
-/** Where a `ref.member.at(key)` stands: not held yet, held on the object's keyed member, or released for good. */
-type AtState =
-	| { readonly kind: "unpinned" }
-	| { readonly kind: "pinned"; readonly source: DeriveSource; readonly release: () => void }
-	| { readonly kind: "released" };
-
-/**
- * `ref.member.at(key)`: the key's source across the object's attempts once the reference is bound and the key held
- * (`pin`), until the reference ends (`release`, exactly once): then it drops the source (a retained reference keeps no
- * provider).
- */
-class KeyedMemberAt {
-	readonly #binding: Binding;
-	readonly member: string;
-	readonly key: string;
-	#state: AtState = { kind: "unpinned" };
-
-	constructor(binding: Binding, member: string, key: string) {
-		this.#binding = binding;
-		this.member = member;
-		this.key = key;
-	}
-
-	/** The key's source; `not_ready` before it is held, `released` after. */
-	get source(): DeriveSource {
-		const state = this.#state;
-		if (state.kind === "pinned") return state.source;
-		const what = `${this.member}.at(${this.key})`;
-		if (state.kind === "released") throw new ChordError({ code: "released", message: `${what}: released` });
-		throw new ChordError({ code: "not_ready", message: `${what}: not loaded yet` });
-	}
-
-	get value(): JsonValue {
-		return this.source.value;
-	}
-
-	async watch(context: Context): Promise<Watch<JsonValue>> {
-		return this.#binding.follow(this.source.openWatch(context));
-	}
-
-	/**
-	 * Holds the key through `binding` (once), loaded, mapped to an older binding's version (slice 7b §7); nothing once
-	 * released (a hold that lands then is released).
-	 */
-	async pin(binding: Binding, context: Context): Promise<void> {
-		if (this.#state.kind !== "unpinned") return;
-		const held = await binding.pinKey(this.member, this.key, context);
-		if (this.#state.kind !== "unpinned") {
-			held.release();
-			return;
-		}
-		this.#state = { kind: "pinned", source: held.source, release: held.release };
-	}
-
-	/** Releases the pin and drops the source (once). */
-	release(): void {
-		const state = this.#state;
-		this.#state = { kind: "released" };
-		if (state.kind === "pinned") state.release();
-	}
-}
-
-/**
- * What a keyed member's value is (slice 6a §12): a keyed document handle's slot, or a reference's keyed member
- * (re-exposed); `undefined` for anything else.
- */
-export function resolveKeyed(value: unknown): KeyedBinding | undefined {
-	if (value instanceof Keyed) return { kind: "own", slot: value.slot };
-	if (value instanceof ReferenceKeyed) return value.keyed;
-	return undefined;
-}
-
-/**
- * The watchable Chord follows behind a state member or a derive source (Q14): a source or a constant itself, a
- * singleton handle's slot, a reference member's provider member, a keyed member's pinned key (a key source itself for
- * `handle.at(key)`); `undefined` for anything else, a native watchable included.
- */
-export function resolveWatchable(value: unknown): DeriveSource | undefined {
-	if (value instanceof Singleton) return value.slot;
-	if (value instanceof ReferenceMember) return value.source;
-	if (value instanceof KeyedMemberAt) return value.source;
-	if (value instanceof Source || value instanceof Constant) return value;
-	return undefined;
-}
-
-/**
- * Points `source` at what its reference follows now (`Followed`), inside a batch; a new one takes its last value from
- * the instance that stopped, only when its reference was attached to that one (`attached`).
- */
-function place(source: ReferenceSource, followed: Followed, attached: unknown): void {
-	switch (followed.kind) {
-		case "live":
-			source.bind(followed.source);
-			return;
-		case "lacking":
-			source.vanish(followed.error, BACKGROUND_CONTEXT);
-			return;
-		case "denied":
-			source.deny(followed.error, BACKGROUND_CONTEXT);
-			return;
-		case "loading":
-			if (source.unbound && followed.last !== undefined && followed.instance === attached)
-				source.bind(followed.last);
-			source.hold();
-			return;
-		case "failed":
-			if (source.unbound && followed.last !== undefined && followed.instance === attached)
-				source.bind(followed.last);
-			source.fail(followed.error, BACKGROUND_CONTEXT);
-			return;
 	}
 }

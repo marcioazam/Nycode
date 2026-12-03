@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { readOnlyGitEnv } from "../../../git/git.ts";
+import { readOnlyGitEnv } from "../../../git/hardened-git.ts";
 
 export type GrepPatternCheck = { kind: "valid" } | { kind: "rejected_wildcard"; message: string };
 

@@ -37,7 +37,7 @@ export type { Native, NativeCloseReason, NativeOptions } from "./object/native.t
 export type { ListOptions } from "./queries/list.ts";
 export type { PartnerRow, QueriesOptions } from "./queries/named-query.ts";
 export type { RefState } from "./reference/ref-state.ts";
-export type { Held, Reference, RefIn } from "./reference/reference.ts";
+export type { Held, Reference, RefIn } from "./reference/reference/shapes.ts";
 export type { PluginFacet } from "./reload/staging.ts";
 export type { OnHandler, OnLiveHandler, OnNativeHandler, RoutineDeclarations } from "./routines/routines.ts";
 export { sleep, untilAborted } from "./routines/sleep.ts";

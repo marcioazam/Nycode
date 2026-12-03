@@ -63,11 +63,13 @@ export function isBlockedDeviceOrProcPath(targetPath: string, mode: "read" | "wr
 	return SENSITIVE_PROC_READ_RE.test(norm);
 }
 
+/** Windows and macOS volumes are case-insensitive by default: `~/.SSH/ID_RSA` is `~/.ssh/id_rsa` there. */
+function foldCase(value: string): string {
+	return process.platform === "win32" || process.platform === "darwin" ? value.toLowerCase() : value;
+}
+
 function matchesAnyBase(candidate: string, bases: readonly string[], relSubpath: string): boolean {
-	for (const base of bases) {
-		if (candidate === path.join(base, relSubpath)) return true;
-	}
-	return false;
+	return bases.some((base) => foldCase(candidate) === foldCase(path.join(base, relSubpath)));
 }
 
 /** Whether `targetPath` points to a known sensitive credential file (auth tokens, cloud creds, SSH private keys). */
@@ -81,7 +83,7 @@ export function isCredentialFilePath(
 	const homeBases = [...new Set([path.resolve(homeDir), resolveNearestRealPath(homeDir)])];
 
 	for (const candidate of candidates) {
-		const base = path.basename(candidate);
+		const base = foldCase(path.basename(candidate));
 		if (base === ".credentials.json") return true;
 		if (matchesAnyBase(candidate, agentBases, "auth.json")) return true;
 		if (matchesAnyBase(candidate, agentBases, "mcp-auth.json")) return true;
@@ -92,7 +94,11 @@ export function isCredentialFilePath(
 
 		for (const homeBase of homeBases) {
 			const sshDir = path.join(homeBase, ".ssh");
-			if (path.dirname(candidate) === sshDir && base.startsWith("id_") && !base.endsWith(".pub")) {
+			if (
+				foldCase(path.dirname(candidate)) === foldCase(sshDir) &&
+				base.startsWith("id_") &&
+				!base.endsWith(".pub")
+			) {
 				return true;
 			}
 		}
@@ -167,7 +173,8 @@ export async function readFileWithFifoGuard(filePath: string, options?: ReadFile
 	const signal = options?.signal;
 
 	return new Promise<Buffer>((resolve, reject) => {
-		const child = spawn(process.execPath, ["-e", FIFO_READER_SCRIPT, filePath], {
+		// Absolute, so a FIFO named `--inspect` is never read by node as one of its own options.
+		const child = spawn(process.execPath, ["-e", FIFO_READER_SCRIPT, path.resolve(filePath)], {
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 

@@ -5,7 +5,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { int, local, method, remote } from "../../../../src/contracts/index.ts";
 import { PluginError } from "../../../../src/data/index.ts";
 import { createHost, defineFacet, type HostError } from "../../../../src/host/index.ts";
-import { resolveWatchable } from "../../../../src/host/reference/reference.ts";
+import { resolveWatchable } from "../../../../src/host/reference/reference/member-handles.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import { RemoteObject } from "../../../../src/remote/consumer/remote-object.ts";

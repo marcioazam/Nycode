@@ -6,7 +6,7 @@ import { BACKGROUND_CONTEXT as context, withTelemetry } from "../../../../src/co
 import { hostKind, int, method, remote, str } from "../../../../src/contracts/index.ts";
 import type { ChordError } from "../../../../src/data/index.ts";
 import { createHost, defineFacet, type FacetHost, type Host, type RefIn } from "../../../../src/host/index.ts";
-import { resolveWatchable } from "../../../../src/host/reference/reference.ts";
+import { resolveWatchable } from "../../../../src/host/reference/reference/member-handles.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import { RemoteObject } from "../../../../src/remote/consumer/remote-object.ts";

@@ -1,17 +1,36 @@
 /**
  * Shared sanitization helpers for invisible Unicode smuggling characters,
  * bidirectional display spoofing (Trojan Source), reserved XML-like tags,
- * and hidden HTML comments outside code spans/fences.
+ * hidden HTML comments outside code spans/fences, binary output and unsafe prompt paths.
  */
 
 const INVISIBLE_UNICODE_RE =
 	/(?:[\u200B\u200C\u2060\uFEFF\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\u{E0000}-\u{E007F}]|\u200D|[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}])/gu;
+
+// C0/C1 controls (tab included) and the Unicode line and paragraph separators, plus `<` and `>`.
+const UNSAFE_PROMPT_PATH_CHAR_RE = /[<>\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
 
 const SYSTEM_REMINDER_TAG_RE = /<(\/?system-reminder\b[^>]*)>/gi;
 
 /** Strip invisible Unicode tag, zero-width, variation-selector, and bidi control characters. */
 export function stripInvisibleChars(text: string): string {
 	return text.replace(INVISIBLE_UNICODE_RE, "");
+}
+
+/** Whether a raw path is safe to embed verbatim in prompt/comment text without escaping or stripping. */
+export function isSafePromptPath(rawPath: string): boolean {
+	return !UNSAFE_PROMPT_PATH_CHAR_RE.test(rawPath) && stripInvisibleChars(rawPath) === rawPath;
+}
+
+/**
+ * Sanitize binary output for display/storage.
+ * Removes characters that crash string-width or cause display issues:
+ * - Control characters (except tab, newline, carriage return)
+ * - Unicode interlinear annotation characters U+FFF9..U+FFFB (crash string-width due to a bug)
+ */
+export function sanitizeBinaryOutput(str: string): string {
+	// All removed characters are single UTF-16 code units, so surrogate pairs are never split.
+	return str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/g, "");
 }
 
 /**
@@ -49,17 +68,20 @@ export function stripHiddenHtmlComments(markdown: string): string {
 	for (const line of lines) {
 		if (!inComment) {
 			const trimmed = line.trimStart();
-			const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
-			if (fenceMatch) {
-				const ticks = fenceMatch[1]!;
+			const ticks = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
+			if (ticks !== undefined) {
 				if (!inFence) {
 					inFence = true;
-					fenceChar = ticks[0]!;
+					fenceChar = ticks.charAt(0);
 					fenceLen = ticks.length;
 					out.push(line);
 					continue;
 				}
-				if (ticks[0] === fenceChar && ticks.length >= fenceLen && trimmed.slice(ticks.length).trim() === "") {
+				if (
+					ticks.charAt(0) === fenceChar &&
+					ticks.length >= fenceLen &&
+					trimmed.slice(ticks.length).trim() === ""
+				) {
 					inFence = false;
 					out.push(line);
 					continue;
@@ -109,7 +131,7 @@ export function stripHiddenHtmlComments(markdown: string): string {
 				continue;
 			}
 
-			result += line[i]!;
+			result += line.charAt(i);
 			i++;
 		}
 		out.push(result);

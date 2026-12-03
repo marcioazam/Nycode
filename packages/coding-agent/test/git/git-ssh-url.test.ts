@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { parseGitUrl } from "../../src/git/git.ts";
+import { parseGitUrl } from "../../src/git/git-url.ts";
 
 const execFileAsync = promisify(execFile);
 

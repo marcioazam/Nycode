@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	BIDI_CONTROL_RE,
 	escapeBidiControls,
-	isSafePromptPath,
 	sanitizeDiffDisplayText,
 	splitIncompleteAnsiSuffix,
 	stripAnsi,
@@ -154,13 +153,5 @@ describe("bidi and diff display sanitization", () => {
 			"\t\x1b[31mred\x1b[0m\x1b]8;;https://evil\x07link\x1b]8;;\x07\u202Eok\r\u2028\u2029\u{E0041}src/été 日本.ts";
 		expect(sanitizeDiffDisplayText(input)).toBe("\tredlink<U+202E>oksrc/été 日本.ts");
 		expect(sanitizeDiffDisplayText(input, { preserveTabs: false })).toBe("redlink<U+202E>oksrc/été 日本.ts");
-	});
-
-	it("detects unsafe prompt paths while allowing clean UTF-8 paths", () => {
-		expect(isSafePromptPath("src/été 日本.ts")).toBe(true);
-		expect(isSafePromptPath("src/ma\u202Eniam.ts")).toBe(false);
-		expect(isSafePromptPath("src/<script>.ts")).toBe(false);
-		expect(isSafePromptPath("src/a\nb.ts")).toBe(false);
-		expect(isSafePromptPath("src/a\tb.ts")).toBe(false);
 	});
 });

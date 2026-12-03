@@ -9,8 +9,8 @@
 import type { WriteStream } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { createOutputFileStream } from "../../fs/output-files.ts";
-import { sanitizeBinaryOutput } from "../../process/shell.ts";
 import { splitIncompleteAnsiSuffix, stripAnsi } from "../../text/ansi.ts";
+import { sanitizeBinaryOutput } from "../../text/sanitize-invisible.ts";
 import type { BashOperations } from "../tools/shell/bash.ts";
 import { DEFAULT_MAX_SPILL_BYTES } from "../tools/shell/output-accumulator.ts";
 import { DEFAULT_MAX_BYTES, truncateTail } from "../tools/truncate.ts";

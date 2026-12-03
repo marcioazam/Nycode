@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { createEventBus } from "../../../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../../../src/core/extensions/loader.ts";
 import { LlamaClient, normalizeLlamaServerUrl } from "../../../src/extensions/llama/client.ts";
-import { createLlamaProvider, LLAMA_PROVIDER_ID } from "../../../src/extensions/llama/provider.ts";
 import llamaExtension from "../../../src/extensions/llama/index.ts";
+import { createLlamaProvider, LLAMA_PROVIDER_ID } from "../../../src/extensions/llama/provider.ts";
 import { json, listen } from "./llama-extension-test-support.ts";
 
 describe("llama.cpp extension", () => {

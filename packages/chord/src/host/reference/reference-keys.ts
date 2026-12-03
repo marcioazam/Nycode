@@ -11,7 +11,7 @@ import { ChordError } from "../../data/index.ts";
 import { asChordError } from "../../data/internal.ts";
 import type { Batch } from "../../state/internal.ts";
 import type { PinnedKey } from "../object/attempt/self.ts";
-import type { Target } from "./reference.ts";
+import type { Target } from "./reference/target.ts";
 import { ReferenceSource } from "./reference-source.ts";
 
 /** What a reference's keys need of it. */

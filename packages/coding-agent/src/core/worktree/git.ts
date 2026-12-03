@@ -1,8 +1,7 @@
 // Hardened git calls for worktree management: no inherited repository selectors, hooks, fsmonitor or prompts, a
 // timeout on every call, and repo-local filter drivers neutralized where files are written or compared.
 
-import { readOnlyGitEnv } from "../../git/git.ts";
-import { buildSafeGitArgs, cleanGitEnv } from "../../git/safe-git.ts";
+import { buildSafeGitArgs, cleanGitEnv, readOnlyGitEnv } from "../../git/hardened-git.ts";
 import { execCommand } from "../exec/exec.ts";
 
 /** Environment variables that redirect git to another repository, index or config. */

@@ -38,7 +38,7 @@ vi.mock("child_process", () => ({
 }));
 
 import { FooterDataProvider } from "../../src/core/footer-data-provider.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../src/git/git.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../src/git/hardened-git.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;

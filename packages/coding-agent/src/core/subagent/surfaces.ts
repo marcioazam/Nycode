@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { Minimatch } from "minimatch";
-import { readOnlyGitEnv } from "../../git/git.ts";
+import { readOnlyGitEnv } from "../../git/hardened-git.ts";
 
 export const EDIT_SURFACES_ENV = "NYCODE_SUBAGENT_EDIT_SURFACES";
 const EDIT_TOOLS = new Set(["edit", "write", "edit_lines"]);

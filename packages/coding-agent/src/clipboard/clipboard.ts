@@ -4,7 +4,7 @@ import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
 import { getNativeClipboard } from "@nycode/tui";
 import { runClipboardCommand } from "./clipboard-command.ts";
-import { isWSL } from "./wsl.ts";
+import { isWSL, quotePowerShellString } from "./wsl.ts";
 
 const MAX_OSC52_ENCODED_LENGTH = 100_000;
 
@@ -39,7 +39,7 @@ async function copyViaWindowsClipboard(text: string): Promise<boolean> {
 			?.toString("utf8")
 			.trim();
 		if (!winPath) return false;
-		const script = `Set-Clipboard -Value ([System.IO.File]::ReadAllText('${winPath.replaceAll("'", "''")}', [System.Text.Encoding]::UTF8))`;
+		const script = `Set-Clipboard -Value ([System.IO.File]::ReadAllText(${quotePowerShellString(winPath)}, [System.Text.Encoding]::UTF8))`;
 		const result = await runClipboardCommand("powershell.exe", ["-NoProfile", "-Command", script], {
 			timeoutMs: 5000,
 		});

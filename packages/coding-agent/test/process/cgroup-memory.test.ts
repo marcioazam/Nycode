@@ -20,10 +20,8 @@ function makeTempDir(prefix: string): string {
 }
 
 afterEach(() => {
-	while (tempDirs.length > 0) {
-		try {
-			rmSync(tempDirs.pop()!, { recursive: true, force: true });
-		} catch {}
+	for (const dir of tempDirs.splice(0)) {
+		rmSync(dir, { recursive: true, force: true });
 	}
 });
 
@@ -38,6 +36,10 @@ describe("cgroup-memory utilities", () => {
 		expect(parseMemoryLimit("0")).toBeUndefined();
 		expect(parseMemoryLimit("abc")).toBeUndefined();
 		expect(parseMemoryLimit(undefined)).toBeUndefined();
+		expect(parseMemoryLimit("1.5G")).toBe(1.5 * 1024 ** 3);
+		// A unit that names an Object.prototype member is not a unit.
+		expect(parseMemoryLimit("512constructor")).toBeUndefined();
+		expect(parseMemoryLimit("512toString")).toBeUndefined();
 	});
 
 	it("evaluates CGROUP_EXCLUDE prefixes and wildcard patterns", () => {

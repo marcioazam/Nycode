@@ -1,10 +1,13 @@
 import { getCapabilities, type ImageTranscoder, setImageTranscoder } from "@nycode/tui";
+import { oversizedImageDimensions } from "./decode-limit.ts";
 import { applyExifOrientation } from "./exif-orientation.ts";
 import { loadPhoton } from "./photon.ts";
 
 type Photon = NonNullable<Awaited<ReturnType<typeof loadPhoton>>>;
 
 function encodePng(photon: Photon, bytes: Uint8Array): Uint8Array | null {
+	// A decompression bomb is never decoded, whatever its sender says it is.
+	if (oversizedImageDimensions(bytes)) return null;
 	try {
 		const rawImage = photon.PhotonImage.new_from_byteslice(bytes);
 		const image = applyExifOrientation(photon, rawImage, bytes);

@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { buildSafeGitArgs, cleanGitEnv } from "../../git/safe-git.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../git/hardened-git.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
 	ADDED_FILES_LOG,

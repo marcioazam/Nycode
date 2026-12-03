@@ -33,7 +33,10 @@ import type { Served } from "../object/object/served.ts";
 import type { ChordObject } from "../object/object.ts";
 import type { Reader } from "../queries/query-reader.ts";
 import { openReaders, readerSite, rowsReader } from "../queries/read-declarations.ts";
-import { type Binding, type CheckedParams, type Reference, resolveWatchable } from "../reference/reference.ts";
+import { resolveWatchable } from "../reference/reference/member-handles.ts";
+import type { Reference } from "../reference/reference/shapes.ts";
+import type { CheckedParams } from "../reference/reference/target.ts";
+import type { Binding } from "../reference/reference.ts";
 
 /** An admission's decision: the value the factory is handed about the caller, or a denial with the reason it is shown. */
 export type Admission<T> =
@@ -218,7 +221,8 @@ export class Decision implements AdmitSelf, Dependent, RegistryWaiter {
 				this.#releases.push(dependency.value.read(), dependency.value.wait(this));
 				continue;
 			}
-			// Checked at every change of the reference until the release (never done): its owner checks it again.
+			// Checked at every change of the reference until the release (never done): its owner checks it again. The wait
+			// rejects only at the reference's end or the release, which its owner learns of through `moved`.
 			const moved = (): boolean => {
 				this.#owner.moved();
 				return false;
@@ -338,7 +342,14 @@ export class Decision implements AdmitSelf, Dependent, RegistryWaiter {
 		}
 		const { kind, value, reason } = (decision ?? {}) as { kind?: unknown; value?: JsonValue; reason?: unknown };
 		if (kind === "allow" && value !== undefined) {
-			return this.#decide(`allow ${canonicalJson(value, context)}`, () => ({ kind: "allow", value }));
+			// Plugin code: a value with no canonical JSON (a BigInt, a cycle) breaks the decision, it never throws from here.
+			let canonical: string;
+			try {
+				canonical = canonicalJson(value, context);
+			} catch (error) {
+				return { kind: "broken", error: asChordError(error, label) };
+			}
+			return this.#decide(`allow ${canonical}`, () => ({ kind: "allow", value }));
 		}
 		if (kind === "deny" && typeof reason === "string") {
 			return this.#decide(`deny ${reason}`, () => ({ kind: "deny", error: forbidden(reason) }));

@@ -50,7 +50,8 @@ import {
 	pathsEqual,
 	resolvePath,
 } from "../../fs/paths.ts";
-import { type GitSource, parseGitUrl, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../git/git.ts";
+import { type GitSource, parseGitUrl } from "../../git/git-url.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../git/hardened-git.ts";
 import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "../../process/child-process.ts";
 import { stripBom } from "../../text/bom.ts";

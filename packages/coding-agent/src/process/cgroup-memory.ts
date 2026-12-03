@@ -27,7 +27,7 @@ export function parseMemoryLimit(raw: string | undefined): number | undefined {
 	const match = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/i.exec(trimmed);
 	if (!match) return undefined;
 	const amount = Number(match[1]);
-	const mult = UNIT_MULTIPLIERS[match[2]!.toLowerCase()];
+	const mult = UNIT_MULTIPLIERS[(match[2] ?? "").toLowerCase()]; // group 2 always takes part in a match
 	if (!Number.isFinite(amount) || amount <= 0 || mult === undefined) return undefined;
 	const bytes = Math.floor(amount * mult);
 	if (!Number.isFinite(bytes) || bytes < MIN_CGROUP_MEMORY_BYTES) return undefined;

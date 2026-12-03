@@ -24,7 +24,8 @@ import {
 } from "../../registries/internal.ts";
 import { type Derive, type DeriveInput, type DeriveSource, NativeSource } from "../../state/internal.ts";
 import { type OwnQuery, ownQueries } from "../queries/named-query.ts";
-import { type Binding, resolveKeyed, resolveWatchable } from "../reference/reference.ts";
+import { type Binding } from "../reference/reference.ts";
+import { resolveKeyed, resolveWatchable } from "../reference/reference/member-handles.ts";
 import { ReexposedEvents, ReferenceEvents } from "../reference/reference-events.ts";
 import { type EventNode, OwnEventSource, type SourceOwner } from "./events.ts";
 

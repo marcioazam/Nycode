@@ -43,6 +43,5 @@ export function raceWithAbortSignal<T>(operation: Promise<T>, signal: AbortSigna
 				reject(error);
 			},
 		);
-		if (signal.aborted) onAbort();
 	});
 }

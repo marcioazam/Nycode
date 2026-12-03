@@ -10,7 +10,7 @@ import { ChordError } from "../../../src/data/index.ts";
 import { defineState, type SingletonHandle } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type Reference, type Self, type StoreSelf } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
-import { resolveWatchable } from "../../../src/host/reference/reference.ts";
+import { resolveWatchable } from "../../../src/host/reference/reference/member-handles.ts";
 import { ReferenceSource } from "../../../src/host/reference/reference-source.ts";
 import { Replica } from "../../../src/remote/consumer/replica.ts";
 import { constant } from "../../../src/state/index.ts";

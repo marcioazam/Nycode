@@ -21,7 +21,7 @@ import {
 import { CallContext, type Caller, type Ctx } from "../call-context/ctx.ts";
 import type { AnyHost } from "../host.ts";
 import type { Position } from "../host-types.ts";
-import { resolveWatchable } from "../reference/reference.ts";
+import { resolveWatchable } from "../reference/reference/member-handles.ts";
 import { nextDelay } from "./backoff.ts";
 import { sleep } from "./sleep.ts";
 

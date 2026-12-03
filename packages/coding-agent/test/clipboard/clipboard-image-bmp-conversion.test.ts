@@ -5,6 +5,7 @@
  * This tests the fix for WSL2/WSLg where clipboard often provides image/bmp
  * instead of image/png.
  */
+import type * as Tui from "@nycode/tui";
 import { describe, expect, test, vi } from "vitest";
 import { readClipboardImage } from "../../src/clipboard/clipboard-image.ts";
 
@@ -51,7 +52,9 @@ vi.mock("../../src/clipboard/clipboard-command.ts", () => ({
 	}),
 }));
 
-vi.mock("@nycode/tui", () => ({
+// Keep the rest of the TUI (image-convert and decode-limit use getImageDimensions and the transcoder hooks).
+vi.mock("@nycode/tui", async (importOriginal) => ({
+	...(await importOriginal<typeof Tui>()),
 	getNativeClipboard: () => ({ getImage: async () => createTinyBmp1x1Red24bpp() }),
 }));
 
@@ -59,8 +62,8 @@ describe("readClipboardImage BMP conversion", () => {
 	test.each(["linux", "win32"] as const)("%s: converts command/native BMP to PNG", async (platform) => {
 		const image = await readClipboardImage({ env: { WAYLAND_DISPLAY: "wayland-0" }, platform });
 
-		expect(image).not.toBeNull();
-		expect(image!.mimeType).toBe("image/png");
-		expect(Array.from(image!.bytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+		if (image === null) throw new Error("the BMP converts to a PNG");
+		expect(image.mimeType).toBe("image/png");
+		expect(Array.from(image.bytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
 	});
 });

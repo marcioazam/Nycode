@@ -1,5 +1,5 @@
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, join, posix, resolve, sep, win32 } from "node:path";
+import { delimiter, join, posix, resolve, sep, win32 } from "node:path";
 import { spawn, spawnSync } from "child_process";
 import { getBinDir } from "../config.ts";
 
@@ -112,7 +112,7 @@ export function findExecutableOnPath(
 			continue;
 		}
 
-		const candidate = isAbsolute(trimmed) ? join(trimmed, executable) : pathMod.join(trimmed, executable);
+		const candidate = join(trimmed, executable);
 		try {
 			accessSync(candidate, constants.X_OK);
 			if (!statSync(candidate).isDirectory()) {
@@ -256,17 +256,6 @@ export function withoutSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /**
- * Sanitize binary output for display/storage.
- * Removes characters that crash string-width or cause display issues:
- * - Control characters (except tab, newline, carriage return)
- * - Unicode interlinear annotation characters U+FFF9..U+FFFB (crash string-width due to a bug)
- */
-export function sanitizeBinaryOutput(str: string): string {
-	// All removed characters are single UTF-16 code units, so surrogate pairs are never split.
-	return str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/g, "");
-}
-
-/**
  * Parse field 22 (`starttime` in clock ticks) from Linux `/proc/<pid>/stat` content.
  * `comm` is enclosed in `(...)` and may itself contain spaces or parentheses, so split after the last `)`.
  */
@@ -365,10 +354,16 @@ function getTaskkillPath(): string {
 	return join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe");
 }
 
+/** `kill(0)` and `kill(-0)` signal nycode's own process group, so only a real pid is ever signalled. */
+function isSignalablePid(pid: number): boolean {
+	return Number.isInteger(pid) && pid > 0;
+}
+
 /**
  * Kill a process and all its children (cross-platform)
  */
 export function killProcessTree(pid: number): void {
+	if (!isSignalablePid(pid)) return;
 	if (process.platform === "win32") {
 		try {
 			const child = spawn(getTaskkillPath(), ["/F", "/T", "/PID", String(pid)], {
@@ -431,6 +426,7 @@ function isProcessGroupAlive(pid: number): boolean {
  * before escalating to `taskkill /F /T`.
  */
 export async function killProcessTreeGraceful(pid: number, graceMs = 2000): Promise<void> {
+	if (!isSignalablePid(pid)) return;
 	if (graceMs <= 0) {
 		killProcessTree(pid);
 		return;
@@ -454,20 +450,16 @@ export async function killProcessTreeGraceful(pid: number, graceMs = 2000): Prom
 		return;
 	}
 
-	let signaled = false;
 	try {
 		process.kill(-pid, "SIGTERM");
-		signaled = true;
 	} catch {
 		try {
 			process.kill(pid, "SIGTERM");
-			signaled = true;
 		} catch {
 			// Already exited.
 			return;
 		}
 	}
-	if (!signaled) return;
 
 	const deadline = Date.now() + graceMs;
 	const pollMs = 50;

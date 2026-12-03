@@ -1,4 +1,5 @@
-import { getImageDimensions, type ImageDimensions } from "@nycode/tui";
+import { baseMimeType } from "../fs/mime.ts";
+import { MAX_DECODED_IMAGE_PIXELS, oversizedImageDimensions } from "./decode-limit.ts";
 import { convertImageBytesToPng } from "./image-convert.ts";
 import { formatDimensionNote, type ImageResizeOptions, resizeImage } from "./resize/image-resize.ts";
 
@@ -23,28 +24,10 @@ export type ProcessImageResult =
 			message: string;
 	  };
 
-// Decoding takes width * height * 4 bytes of WebAssembly memory: 100M pixels is 400 MB, above any real
-// photo (a 48 MP camera frame is 48M) and far below a crafted 30000x30000 decompression bomb (3.6 GB).
-export const MAX_DECODED_IMAGE_PIXELS = 100_000_000;
-// Header bytes scanned for dimensions; JPEG frame headers can follow a large EXIF thumbnail.
-const DIMENSION_PROBE_BYTES = 256 * 1024 - 1;
-
-/** Width and height from the image header, when it is found in the probed prefix. */
-function probeDimensions(bytes: Uint8Array, mimeType: string): ImageDimensions | null {
-	const supported = normalizeSupportedImageMimeType(mimeType);
-	if (!supported) return null;
-	const prefix = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, DIMENSION_PROBE_BYTES));
-	return getImageDimensions(prefix.toString("base64"), supported);
-}
-
 interface NormalizedImage {
 	bytes: Uint8Array;
 	mimeType: string;
 	convertedFrom?: string;
-}
-
-function baseMimeType(mimeType: string): string {
-	return mimeType.split(";")[0]?.trim().toLowerCase() ?? mimeType.toLowerCase();
 }
 
 function normalizeSupportedImageMimeType(mimeType: string): string | null {
@@ -92,8 +75,8 @@ export async function processImage(
 	options?: ProcessImageOptions,
 ): Promise<ProcessImageResult> {
 	const autoResizeImages = options?.autoResizeImages ?? true;
-	const dimensions = probeDimensions(bytes, mimeType);
-	if (dimensions && dimensions.widthPx * dimensions.heightPx > MAX_DECODED_IMAGE_PIXELS) {
+	const dimensions = oversizedImageDimensions(bytes, mimeType);
+	if (dimensions) {
 		return {
 			ok: false,
 			reason: "pixel-limit",

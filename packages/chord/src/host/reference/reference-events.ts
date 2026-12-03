@@ -16,7 +16,11 @@ import {
 	type Subscription,
 	type Tap,
 } from "../members/events.ts";
-import type { Attachable, Binding } from "./reference.ts";
+import type { Attachable } from "./reference/target.ts";
+import type { Binding } from "./reference.ts";
+
+/** The instance a binding's event members tap, and the host's counter value when it bound to it. */
+export type EventsAt = { readonly instance: Attachable; readonly boundAt: number };
 
 /** A reference's event member: its listeners follow the reference's binding. */
 export class ReferenceEvents implements EventMember<JsonValue> {
@@ -72,15 +76,15 @@ export class ReferenceEventTaps {
 	readonly #members = new Map<string, MemberTaps>();
 	readonly #version: number;
 	/** The instance it points at and the counter value of its binding to it; none while it points at nothing. */
-	#at: { readonly instance: Attachable; readonly boundAt: number } | undefined;
+	#at: EventsAt | undefined;
 
-	constructor(version: number, at: { readonly instance: Attachable; readonly boundAt: number } | undefined) {
+	constructor(version: number, at: EventsAt | undefined) {
 		this.#version = version;
 		this.#at = at;
 	}
 
 	/** Its binding points at `at`'s instance now, bound at `at.boundAt` (or at nothing): every member moves there. */
-	retarget(at: { readonly instance: Attachable; readonly boundAt: number } | undefined): void {
+	retarget(at: EventsAt | undefined): void {
 		this.#at = at;
 		for (const [member, taps] of this.#members) this.#place(member, taps);
 	}

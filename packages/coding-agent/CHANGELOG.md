@@ -190,6 +190,15 @@
 - RPC approves a `confirm` only on `confirmed: true`; a malformed `control_response` (no `response`, unknown `kind`, an `updatedInput` that is not an object) resolves to an error and `can_use_tool` denies; `set_permission_mode` rejects names such as `constructor`
 - `RpcClient` keeps only the last 64 KiB of the child's stderr and no longer drops a response the child wrote right before exiting; `SpareRpcPool.prewarm` keeps the spares that started when another one fails
 - `--json-schema` pointing at a directory or a device reports "Cannot read --json-schema file ...: not a regular file"
+- Images declared as another type (or BMP) bypassed the decode pixel limit, and the conversion and resize entries decoded oversized images
+- `sleep` leaked its abort listener after the timer fired
+- A FIFO whose relative name starts with `-` was read as a node option
+- `killProcessTree` signalled nycode's own process group for pid 0 or a negative pid
+- `isPathInsideRoot` rejected names that start with `..` such as `..env`
+- Frontmatter opened on `--- text` and `---- rule` lines
+- Credential file detection ignored case on macOS and Windows
+- PowerShell path quoting missed typographic single quotes in WSL clipboard calls
+- The synchronous atomic writer replaced a symlink loop with a regular file
 
 ## [2.0.3] - 2026-11-26
 

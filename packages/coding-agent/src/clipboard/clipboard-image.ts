@@ -3,10 +3,10 @@ import { randomUUID } from "crypto";
 import { readFileSync, unlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { detectSupportedImageMimeType } from "../fs/mime.ts";
-import { loadPhoton } from "../image/photon.ts";
+import { baseMimeType, detectSupportedImageMimeType } from "../fs/mime.ts";
+import { convertImageBytesToPng } from "../image/image-convert.ts";
 import { runClipboardCommand } from "./clipboard-command.ts";
-import { isWSL } from "./wsl.ts";
+import { isWSL, quotePowerShellString } from "./wsl.ts";
 
 export type ClipboardImage = {
 	bytes: Uint8Array;
@@ -20,10 +20,6 @@ const DEFAULT_POWERSHELL_TIMEOUT_MS = 5000;
 
 export function isWaylandSession(env: NodeJS.ProcessEnv = process.env): boolean {
 	return Boolean(env.WAYLAND_DISPLAY) || env.XDG_SESSION_TYPE === "wayland";
-}
-
-function baseMimeType(mimeType: string): string {
-	return mimeType.split(";")[0]?.trim().toLowerCase() ?? mimeType.toLowerCase();
 }
 
 export function extensionForImageMimeType(mimeType: string): string | null {
@@ -61,28 +57,6 @@ function selectPreferredImageMimeType(mimeTypes: string[]): string | null {
 function isSupportedImageMimeType(mimeType: string): boolean {
 	const base = baseMimeType(mimeType);
 	return SUPPORTED_IMAGE_MIME_TYPES.some((t) => t === base);
-}
-
-/**
- * Convert unsupported image formats to PNG using Photon.
- * Returns null if conversion is unavailable or fails.
- */
-async function convertToPng(bytes: Uint8Array): Promise<Uint8Array | null> {
-	const photon = await loadPhoton();
-	if (!photon) {
-		return null;
-	}
-
-	try {
-		const image = photon.PhotonImage.new_from_byteslice(bytes);
-		try {
-			return image.get_bytes();
-		} finally {
-			image.free();
-		}
-	} catch {
-		return null;
-	}
 }
 
 // Undefined means the backend failed; null means it has no image. An empty
@@ -130,11 +104,10 @@ async function readClipboardImageViaPowerShell(): Promise<ClipboardImage | null>
 			return null;
 		}
 
-		const psQuotedWinPath = winPath.replaceAll("'", "''");
 		const psScript = [
 			"Add-Type -AssemblyName System.Windows.Forms",
 			"Add-Type -AssemblyName System.Drawing",
-			`$path = '${psQuotedWinPath}'`,
+			`$path = ${quotePowerShellString(winPath)}`,
 			"$img = [System.Windows.Forms.Clipboard]::GetImage()",
 			"if ($img) { $img.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); Write-Output 'ok' } else { Write-Output 'empty' }",
 		].join("; ");
@@ -226,9 +199,9 @@ export async function readClipboardImage(options?: {
 		return null;
 	}
 
-	// Convert unsupported formats (e.g., Windows DIB data wrapped as BMP) to PNG
+	// Convert unsupported formats (e.g., Windows DIB data wrapped as BMP) to PNG; a decompression bomb is refused.
 	if (!isSupportedImageMimeType(image.mimeType)) {
-		const pngBytes = await convertToPng(image.bytes);
+		const pngBytes = await convertImageBytesToPng(image.bytes);
 		if (!pngBytes) {
 			return null;
 		}

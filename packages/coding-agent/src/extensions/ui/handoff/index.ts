@@ -12,8 +12,12 @@ import type { ExtensionAPI, ExtensionCommandContext } from "../../../core/extens
 import { scanMemoryContent } from "../../../core/memory/content-scanner.ts";
 import { convertToLlm } from "../../../core/session/messages.ts";
 import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session/session-manager.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../git/git.ts";
-import { SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../../git/git-safe.ts";
+import {
+	SAFE_GIT_READONLY_FLAGS,
+	SAFE_INTERNAL_GIT_CONFIG_ARGS,
+	safeGitEnv,
+	scrubRepoLocalGitEnv,
+} from "../../../git/hardened-git.ts";
 import { BorderedLoader } from "../../../modes/interactive/components/widgets/bordered-loader.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 

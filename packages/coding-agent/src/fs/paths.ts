@@ -113,8 +113,8 @@ export function normalizeWindowsShellPath(filePath: string): string {
 	if (!filePath.startsWith("/") || filePath.startsWith("//") || filePath.includes("\\")) return filePath;
 	const match = filePath.match(/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i);
 	if (!match) return filePath;
-	const suffix = match[2]?.replaceAll("/", "\\");
-	return `${match[1].toUpperCase()}:\\${suffix ?? ""}`;
+	const [, drive = "", rest] = match; // the drive group always takes part in a match
+	return `${drive.toUpperCase()}:\\${rest?.replaceAll("/", "\\") ?? ""}`;
 }
 
 export function normalizePath(input: string, options: PathInputOptions = {}): string {
@@ -150,15 +150,28 @@ export function resolvePath(input: string, baseDir: string = process.cwd(), opti
 	return isAbsolute(normalized) ? nodeResolvePath(normalized) : nodeResolvePath(normalizedBaseDir, normalized);
 }
 
+/** Whether a path produced by `relative()` leaves its base: `..`, `../x`, or another drive's absolute path. */
+function escapesBase(relativePath: string): boolean {
+	return relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath);
+}
+
 export function getCwdRelativePath(filePath: string, cwd: string): string | undefined {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedPath = resolvePath(filePath, resolvedCwd);
 	const relativePath = relative(resolvedCwd, resolvedPath);
-	const isInsideCwd =
-		relativePath === "" ||
-		(relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath));
+	return escapesBase(relativePath) ? undefined : relativePath || ".";
+}
 
-	return isInsideCwd ? relativePath || "." : undefined;
+/**
+ * Whether the relative path `relPath` (as `git` prints it) names something strictly inside `root`: not `root`
+ * itself, not absolute, not escaping through `..`. A name that merely starts with dots (`..env`) is inside.
+ * No `~` or `file:` expansion, unlike `getCwdRelativePath`: the input is a literal name.
+ */
+export function isPathInsideRoot(root: string, relPath: string): boolean {
+	if (!relPath || isAbsolute(relPath)) return false;
+	const resolvedRoot = nodeResolvePath(root);
+	const rel = relative(resolvedRoot, nodeResolvePath(resolvedRoot, relPath));
+	return rel !== "" && !escapesBase(rel);
 }
 
 export function formatPathRelativeToCwdOrAbsolute(filePath: string, cwd: string): string {

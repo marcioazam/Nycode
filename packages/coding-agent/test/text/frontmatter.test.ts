@@ -60,6 +60,24 @@ describe("parseFrontmatter", () => {
 		);
 	});
 
+	// F22-006: `--- text` or `---- rule` at the top used to open a header that ended at the next `---`.
+	it("treats only a whole --- line as a delimiter", () => {
+		const hr = "--- not frontmatter\ntext\n---\nmore";
+		expect(parseFrontmatter(hr)).toEqual({ frontmatter: {}, body: hr });
+		const rule = "---- title ----\nbody\n---\nmore";
+		expect(parseFrontmatter(rule)).toEqual({ frontmatter: {}, body: rule });
+		const spaced = "---  \nname: x\n---\t\nBody";
+		expect(parseFrontmatter<Record<string, string>>(spaced)).toEqual({ frontmatter: { name: "x" }, body: "Body" });
+	});
+
+	it("accepts an empty header and a closing delimiter at the end of the text", () => {
+		expect(parseFrontmatter("---\n---\nBody")).toEqual({ frontmatter: {}, body: "Body" });
+		expect(parseFrontmatter<Record<string, string>>("---\na: b\n---")).toEqual({
+			frontmatter: { a: "b" },
+			body: "",
+		});
+	});
+
 	it("returns empty object for empty or comment-only frontmatter", () => {
 		const input = "---\n# just a comment\n---\nBody";
 		const { frontmatter } = parseFrontmatter(input);

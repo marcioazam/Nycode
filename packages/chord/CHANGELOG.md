@@ -11,6 +11,7 @@
 
 - Host data operations (export, import, delete) refuse a closed host instead of writing to a store that may already serve another host
 - A reload no longer throws when an object's fate starts after plugin code of an earlier fate released its last reference: it reports the object `ended`
+- An admission `allow` value with no canonical JSON (a BigInt, a cycle) breaks the decision instead of leaving an unhandled rejection
 
 ## [2.0.3] - 2026-11-26
 

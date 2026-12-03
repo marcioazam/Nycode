@@ -92,8 +92,8 @@ export const BIDI_CONTROL_RE = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uF
 /** Replace bidi control characters with visible `<U+XXXX>` markers so spoofing is neutralized and visible. */
 export function escapeBidiControls(text: string): string {
 	return text.replace(BIDI_CONTROL_RE, (ch) => {
-		const codePoint = ch.codePointAt(0)!;
-		return `<U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}>`;
+		// Every bidi control is a single BMP code unit.
+		return `<U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}>`;
 	});
 }
 
@@ -114,10 +114,4 @@ export function sanitizeDiffDisplayText(text: string, options?: { preserveTabs?:
 		preserveTabs ? DIFF_CONTROL_KEEP_TAB_RE : DIFF_CONTROL_STRIP_ALL_RE,
 		"",
 	);
-}
-
-/** Whether a raw path is safe to embed verbatim in prompt/comment text without escaping or stripping. */
-export function isSafePromptPath(rawPath: string): boolean {
-	if (/[<>\t\r\n]/.test(rawPath)) return false;
-	return sanitizeDiffDisplayText(rawPath, { preserveTabs: false }) === rawPath;
 }
