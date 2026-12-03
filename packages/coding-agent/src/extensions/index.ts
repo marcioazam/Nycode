@@ -1,5 +1,6 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
 import bypassPermissionsExtension from "../core/permissions/bypass-command.ts";
+import accountsExtension from "./accounts/index.ts";
 import antigravityAcpExtension from "./antigravity-acp/index.ts";
 import applyPatchExtension from "./apply-patch/index.ts";
 import autoResumeExtension from "./auto-resume/index.ts";
@@ -85,6 +86,7 @@ export const builtInExtensions: InlineExtension[] = [
 	// nycode: K5 one registration line per embedded extension, alphabetical, below this marker
 	// Embedded nycode extensions, in nycode's load order (claude-rules first, then by name).
 	{ name: "claude-rules", factory: claudeRulesExtension, builtin: true },
+	{ name: "accounts", factory: accountsExtension, builtin: true },
 	{ name: "commands", factory: commandsExtension, builtin: true },
 	{ name: "context-imports", factory: contextImportsExtension, builtin: true },
 	{ name: "context-usage", factory: contextUsageExtension, builtin: true },

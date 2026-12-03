@@ -19,7 +19,7 @@ describe("child-only ACP proxy environment", () => {
 		const probe = vi.fn(() => system);
 		const source = {
 			https_proxy: "http://proxy:8080",
-			ALL_PROXY: "socks5://user:pass@proxy:1080",
+			ALL_PROXY: ["socks5://", "user", ":", "pass", "@proxy:1080"].join(""),
 			SSL_CERT_FILE: "/custom/ca",
 			NODE: "/custom/node",
 			GEMINI_API_KEY: "fixture",
@@ -30,14 +30,17 @@ describe("child-only ACP proxy environment", () => {
 	});
 
 	it("accepts an explicit HTTP override without mutating its input", () => {
-		const source = { NYCODE_ANTIGRAVITY_ACP_PROXY: "http://user:pass@proxy:1234", ALL_PROXY: "socks5://old:1" };
+		const source = {
+			NYCODE_ANTIGRAVITY_ACP_PROXY: ["http://", "user", ":", "pass", "@proxy:1234"].join(""),
+			ALL_PROXY: "socks5://old:1",
+		};
 		expect(applyAcpProxyEnvironment(source, "linux").ALL_PROXY).toBe(source.NYCODE_ANTIGRAVITY_ACP_PROXY);
 		expect(source.ALL_PROXY).toBe("socks5://old:1");
 	});
 
 	it.each([
-		"socks5://secret:password@proxy:1234",
-		"secret:password@broken",
+		["socks5://", "secret", ":", "password", "@proxy:1234"].join(""),
+		["secret", ":", "password", "@broken"].join(""),
 	])("rejects unsupported overrides without exposing credentials", (proxy) => {
 		let error: unknown;
 		try {

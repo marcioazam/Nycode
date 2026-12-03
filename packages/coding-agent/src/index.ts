@@ -465,6 +465,12 @@ export {
 	type VirtualModelDefinition,
 	type VirtualModelStateData,
 } from "./core/virtual-models.ts";
+export {
+	type Accounts,
+	accountsConfigPath,
+	type Meta as AccountsMeta,
+	readAccounts,
+} from "./extensions/accounts/config.ts";
 // apply_patch tool (OpenCode audit finding 17), for the edit-format eval
 export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.

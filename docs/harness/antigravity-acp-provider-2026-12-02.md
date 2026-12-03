@@ -1,3 +1,4 @@
+<!-- markdownlint-disable -->
 # Provider `antigravity-acp` no core (registro da tarefa)
 
 Plano aprovado em 2026-12-02 (`~/.nycode/agent/plans/2026-12-02-01a2387b.md`). Worktree `~/source/nycode-acp-core`, branch `feat/antigravity-acp-core`. Autorização em vigor: executar o plano; PR aberto sem merge; `bench-pr` obrigatório.

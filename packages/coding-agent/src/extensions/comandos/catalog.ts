@@ -100,6 +100,7 @@ Configuração|devin-status|||Mostra a autenticação, o catálogo e a versão d
 Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
 Configuração|antigravity-acp|gemini-acp||Configura o Google Antigravity (ACP): runtime, permissões, cota e diagnóstico
 Configuração|logout|||Remove a autenticação do provedor
+Configuração|accounts|||Contas extras por provedor de login e pool de contas
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard
 Configuração|sandbox|||Mostra o estado, liga/desliga ou lista violações da sandbox de SO
