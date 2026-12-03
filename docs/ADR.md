@@ -382,6 +382,10 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   forma), testado com `in`/`Object.keys`/`hasOwnProperty`, ou é um tipo de contrato público cujos implementadores
   dependem da forma. Proibido `as` ou `!` para calar o erro. Alargar um tipo exportado de pacote é mudança de contrato
   público e vai ao relatório da unidade com essa justificativa.
+- Índices (`noUncheckedIndexedAccess`): primeiro reestruturar (iterar valores, `findIndex`, `.at(-1)` com checagem). Onde o
+  índice é garantido por construção e não dá para reestruturar: fora do `chord`, um acessor pequeno que lança erro
+  interno explícito; no `chord`, `!` com um porquê curto, porque `.claude/rules/chord-v2.md` só admite cast para
+  invariante decidido que o TypeScript não expressa e veda código defensivo contra os próprios módulos.
 - Consequências: as lanes aplicam a mesma regra e a registram no relatório (qual dos dois caminhos e por quê, por tipo).
   Os dois usos já feitos no épico seguem a regra: `GitSource.ref` alargado (lido só por `??`) e `resizeOptions` em
   `tool-result-images.ts` espalhado condicionalmente (o objeto de opções é repassado).
