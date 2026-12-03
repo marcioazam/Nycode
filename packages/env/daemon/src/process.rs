@@ -296,7 +296,6 @@ pub fn run(
 mod tests {
     use super::*;
     use crate::exec::READER_AWAY_MS;
-    use std::collections::HashSet;
 
     fn run_sh(script: &str) -> (usize, Result<Value, Failure>) {
         let output = Arc::new(Output::default());
@@ -304,7 +303,7 @@ mod tests {
             ProcessRequest::from_json(&json!({ "argv": ["sh", "-c", script], "cwd": "/tmp" }))
                 .unwrap();
         let control = Control::default();
-        let groups: Groups = Arc::new(Mutex::new(HashSet::new()));
+        let groups: Groups = Arc::new(Mutex::new(HashMap::new()));
         let processes: Processes = Arc::new(Mutex::new(HashMap::new()));
         let result = run(1, request, &output, &control, &groups, &processes);
         (output.queued_bulk_bytes(), result)

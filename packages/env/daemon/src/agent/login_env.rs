@@ -160,8 +160,19 @@ mod tests {
         .unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let started = Instant::now();
-        let variables = capture(shell.to_str().unwrap()).unwrap();
+        // Another test thread may fork while `write` holds the file open; until that child execs, it keeps a writable
+        // descriptor and exec here fails with ETXTBSY ("Text file busy"). Retry briefly instead of failing.
+        let mut attempt = 0;
+        let (started, variables) = loop {
+            let started = Instant::now();
+            match capture(shell.to_str().unwrap()) {
+                Err(error) if error.contains("Text file busy") && attempt < 50 => {
+                    attempt += 1;
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                result => break (started, result.unwrap()),
+            }
+        };
         assert!(variables.iter().any(|(key, _)| key == "PATH"));
         assert!(started.elapsed() < Duration::from_secs(5));
         std::fs::remove_dir_all(dir).unwrap();

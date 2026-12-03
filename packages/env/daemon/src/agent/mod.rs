@@ -31,7 +31,8 @@ use state::{AgentConfig, Credentials, State};
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 
-const DEFAULT_GATEWAY: &str = "https://radius.pi.dev";
+// nycode: K15 no default gateway: `--gateway`, the enrolled one, or `NYCODE_RADIUS_GATEWAY`.
+const ENV_GATEWAY: &str = "NYCODE_RADIUS_GATEWAY";
 
 const USAGE: &str = "usage:
   nycode-env install [--gateway URL] [--code CODE | --code-stdin] [--name NAME] [--state DIR] [--no-service]
@@ -147,7 +148,7 @@ impl Options {
 fn enroll(options: &Options) -> Result<AgentConfig, String> {
     let state = &options.state;
     let existing = state.agent()?;
-    let origin = Origin::parse(&gateway(options, existing.as_ref()))?;
+    let origin = Origin::parse(&gateway(options, existing.as_ref())?)?;
     let gateway = origin.text();
     if let Some(mut config) = kept(options)? {
         if options.name.is_some() && options.name != config.name {
@@ -234,13 +235,20 @@ fn redeem(
     Err("enrollment: the gateway kept refusing the server ID".into())
 }
 
-/// The gateway to enroll with: `--gateway`, else the enrolled one, else Radius' own.
-fn gateway(options: &Options, existing: Option<&AgentConfig>) -> String {
+/// The gateway to enroll with: `--gateway`, else the enrolled one, else `NYCODE_RADIUS_GATEWAY`.
+fn gateway(options: &Options, existing: Option<&AgentConfig>) -> Result<String, String> {
     options
         .gateway
         .clone()
         .or_else(|| existing.map(|config| config.gateway.clone()))
-        .unwrap_or_else(|| DEFAULT_GATEWAY.into())
+        .or_else(|| {
+            std::env::var(ENV_GATEWAY)
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .ok_or_else(|| {
+            format!("there is no default gateway: pass --gateway URL or set {ENV_GATEWAY}")
+        })
 }
 
 /// The enrollment that stays as it is: enrolled with this gateway, with credentials, and no code given.
@@ -249,7 +257,7 @@ fn kept(options: &Options) -> Result<Option<AgentConfig>, String> {
     let Some(config) = state.agent()? else {
         return Ok(None);
     };
-    let gateway = Origin::parse(&gateway(options, Some(&config)))?.text();
+    let gateway = Origin::parse(&gateway(options, Some(&config))?)?.text();
     let keep =
         options.code.is_none() && config.gateway == gateway && state.credentials()?.is_some();
     Ok(keep.then_some(config))

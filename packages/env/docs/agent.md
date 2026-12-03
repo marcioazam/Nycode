@@ -37,7 +37,7 @@ nycode-env uninstall [--state DIR] [--keep-state]
 - `uninstall` stops and removes the service and, unless `--keep-state`, the state directory. It does not remove the
   machine from Radius; the owner does that in the shell's Machines view, which also revokes its grant.
 
-The gateway defaults to `https://radius.pi.dev`; `http://` gateways (then `ws://`) are for local development and tests
+There is no default gateway: `--gateway`, else the enrolled one, else `NYCODE_RADIUS_GATEWAY`; `http://` gateways (then `ws://`) are for local development and tests
 and only accepted for loopback hosts (`localhost`, 127.0.0.0/8, `[::1]`): `install`, `enroll` and `agent` refuse any
 other, since bearer tokens and sessions would cross the network in plain text.
 

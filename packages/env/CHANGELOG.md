@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `nycode-env agent` has no default gateway: pass `--gateway URL` or set `NYCODE_RADIUS_GATEWAY`
+
+### Fixed
+
+- Daemon children on Windows start suspended until they are assigned to the Job Object, and Linux kills verify the `/proc/<pid>/stat` start time before `SIGKILL` (ZCode audit finding 20)
+
+## [2.0.3] - 2026-11-26
+
+## [2.0.2] - 2026-11-23
+
+## [2.0.1] - 2026-11-23
+
+### Fixed
+
+- Fixed the end of a program's output still going missing after it exited: the daemon stopped the readers after 100 ms of silence, so a reader the system did not schedule in that time lost what was left in the pipe (up to 64 KiB on Linux, seen as 65536 of 98304 bytes). The readers now read what the pipe or terminal holds, without waiting and at most 1 MiB, and end; a descendant that keeps the pipe open still does not keep the command from settling
+
+## [2.0.0] - 2026-11-21
+
 ## [1.8.0] - 2026-12-03
 
 ### Added
@@ -26,22 +46,6 @@
 ### Fixed
 
 - Fixed `RemoteExecutionEnv` text line readers rescanning an incomplete line after every read, which made long lines take time quadratic in their length ([#12224](https://github.com/earendil-works/pi/issues/12224))
-
-### Fixed
-
-- Daemon children on Windows start suspended until they are assigned to the Job Object, and Linux kills verify the `/proc/<pid>/stat` start time before `SIGKILL` (ZCode audit finding 20)
-
-## [2.0.3] - 2026-11-26
-
-## [2.0.2] - 2026-11-23
-
-## [2.0.1] - 2026-11-23
-
-### Fixed
-
-- Fixed the end of a program's output still going missing after it exited: the daemon stopped the readers after 100 ms of silence, so a reader the system did not schedule in that time lost what was left in the pipe (up to 64 KiB on Linux, seen as 65536 of 98304 bytes). The readers now read what the pipe or terminal holds, without waiting and at most 1 MiB, and end; a descendant that keeps the pipe open still does not keep the command from settling
-
-## [2.0.0] - 2026-11-21
 
 ## [1.6.0] - 2026-11-20
 
