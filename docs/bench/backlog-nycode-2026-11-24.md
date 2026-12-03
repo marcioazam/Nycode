@@ -37,8 +37,8 @@ e não usado, porque o caminho escolhido foi o core).
 | 6 | #183: subagente barato de execução | rejeitado: sem efeito (0 delegações em 36); variante forçada é decisão do dono | 0,0 (IC90 [0; 0]) | 0,153 (base 0,155; 0,99×) | #423 | [183](183-executor-barato-2026-11-24.md) |
 | 7 | #168: bootstrap e lições de falha | passa a regra por margem nula (0,998×), sem efeito mensurável; adoção no contrato é decisão do dono | 0,0 (12/12; IC90 [0; 0]) | 0,176 (base 0,176) | #422 | [168](168-bootstrap-licoes-2026-11-24.md) |
 | 8 | #169: poder contra o Claude Code | bloqueado por futilidade: suítes saturadas (≥ 94% nos dois braços); nenhum desenho dentro de US$ 80 chega a poder 0,80; US$ 0 gasto | n/a (Δ base observado ≈ +1, não pareado) | 0,030 contra 0,076 do CC (base, não pareado) | esta PR | [169](169-poder-cc-2026-11-24.md) |
-| 9 | B1: pesquisa e blueprint | pesquisa refeita e plano em 6 etapas aprovado (D-66: release-please, SSH, `AGENTS.md` sem `CLAUDE.md`) | n/a | n/a | (esta PR) | [B1](b1-blueprint-2026-11-24.md) |
-| 10 | #167: checkout `~/code/pi-harness` | obsoleto como fonte, mantido como instalação do `pi`; arquivado em `~/archive/` sem apagar | n/a | n/a | (esta PR) | [167](167-pi-harness-checkout-2026-11-24.md) |
+| 9 | B1: pesquisa e blueprint | pesquisa refeita e plano em 6 etapas aprovado (D-66: release-please, SSH, `AGENTS.md` sem `CLAUDE.md`) | n/a | n/a | [#418](https://github.com/marcioazam/Nycode/pull/418) | [B1](b1-blueprint-2026-11-24.md) |
+| 10 | #167: checkout `~/code/pi-harness` | obsoleto como fonte, mantido como instalação do `pi`; arquivado em `~/archive/` sem apagar | n/a | n/a | [#418](https://github.com/marcioazam/Nycode/pull/418) | [167](167-pi-harness-checkout-2026-11-24.md) |
 
 ## Progresso
 

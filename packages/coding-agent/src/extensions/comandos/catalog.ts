@@ -99,6 +99,7 @@ Configuração|login|||Configura a autenticação do provedor
 Configuração|devin-status|||Mostra a autenticação, o catálogo e a versão do Devin CLI
 Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
 Configuração|logout|||Remove a autenticação do provedor
+Configuração|accounts|||Contas extras por provedor de login e pool de contas
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard
 Configuração|sandbox|||Mostra o estado, liga/desliga ou lista violações da sandbox de SO
