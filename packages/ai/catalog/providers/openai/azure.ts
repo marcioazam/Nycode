@@ -1,4 +1,5 @@
-import type { Model, ModelCost } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { ModelCost } from "../../../src/providers/model-schema.ts";
 import { type ChatModel, defineProvider, mergeCompat } from "../../define.ts";
 import { enableOpenAiGrammarTools } from "../../families/openai.ts";
 

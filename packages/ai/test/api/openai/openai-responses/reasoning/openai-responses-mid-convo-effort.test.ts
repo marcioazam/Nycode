@@ -3,7 +3,8 @@ import {
 	type OpenAIResponsesOptions,
 	stream as streamOpenAIResponses,
 } from "../../../../../src/api/openai/openai-responses.ts";
-import type { AssistantMessage, Message, Model, ToolResultMessage } from "../../../../../src/types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../../../src/types/messages.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 
 interface Payload {

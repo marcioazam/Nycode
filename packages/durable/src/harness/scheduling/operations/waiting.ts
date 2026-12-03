@@ -18,6 +18,7 @@ export async function waitForTask(s: SchedulerState, id: TaskId, context: Contex
 		}
 		const record = await storage.task(id, context);
 		if (record === undefined) throw new Error(`Task ${id} does not exist`);
+		// Cast: a task that is not live (`live` mirrors every committed non-terminal record) is terminal.
 		return { promise: Promise.resolve(record as SettledTask<JsonValue>) };
 	});
 	return found.promise;

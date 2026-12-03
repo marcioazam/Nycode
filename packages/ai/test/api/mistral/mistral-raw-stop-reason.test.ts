@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stream as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { FetchFunction } from "../../../src/types.ts";
+import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { isRetryableAssistantError } from "../../../src/utils/retry/retry.ts";
 
 const model = getModel("mistral", "codestral-latest");

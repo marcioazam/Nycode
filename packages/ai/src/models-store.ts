@@ -1,5 +1,5 @@
 import type { Credential } from "./auth/types.ts";
-import type { AnyModel } from "./types.ts";
+import type { AnyModel } from "./types/model-types.ts";
 import { sha256Hex } from "./utils/ids/hash.ts";
 import { stripTrailingSlashes } from "./utils/text/text.ts";
 

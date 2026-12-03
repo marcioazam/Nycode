@@ -1,4 +1,4 @@
-import type { ProviderEnv } from "../types.ts";
+import type { ProviderEnv } from "../types/request-options.ts";
 import { operationSignal, raceWithAbortSignal } from "../utils/abort/abort.ts";
 import { ModelsError } from "../utils/errors/models-error.ts";
 

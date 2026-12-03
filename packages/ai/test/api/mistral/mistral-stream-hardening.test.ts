@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { stream as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { FetchFunction } from "../../../src/types.ts";
+import type { FetchFunction } from "../../../src/types/request-options.ts";
 
 // U06-F2B: a Mistral stream or error body that misbehaves must end in an explicit error, bounded in memory, and the
 // call must always release its connection.

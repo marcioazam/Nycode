@@ -8,7 +8,7 @@ import {
 	createModelsStoreIdentityHint,
 	InMemoryModelsStore,
 } from "../../src/models-store.ts";
-import type { Api, Model } from "../../src/types.ts";
+import type { Api, Model } from "../../src/types/model-types.ts";
 import {
 	detectCloudflareHtmlError,
 	MAX_CATALOG_RESPONSE_BYTES,

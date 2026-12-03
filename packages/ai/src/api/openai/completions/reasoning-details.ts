@@ -1,5 +1,5 @@
 import type { ChatCompletionAssistantMessageParam } from "openai/resources/chat/completions.js";
-import type { JsonValue } from "../../../types.ts";
+import type { JsonValue } from "../../../types/json.ts";
 
 function isReasoningDetailObject(detail: unknown): detail is Record<string, unknown> {
 	return typeof detail === "object" && detail !== null && !Array.isArray(detail);

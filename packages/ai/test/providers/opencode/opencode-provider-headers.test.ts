@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fauxAssistantMessage } from "../../../src/providers/faux.ts";
 import { withOpenCodeSessionHeader } from "../../../src/providers/opencode-headers.ts";
-import type { Api, Model, ProviderStreams, StreamOptions } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { ProviderStreams, StreamOptions } from "../../../src/types/request-options.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

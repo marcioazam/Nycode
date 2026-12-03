@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { getImageModel } from "../../src/image-models.ts";
 import { generateImages } from "../../src/images.ts";
-import type { ImageContent, ImageModel, ImagesContext, ProviderImagesOptions } from "../../src/types.ts";
+import type { ImageContent } from "../../src/types/messages.ts";
+import type { ImageModel } from "../../src/types/model-types.ts";
+import type { ImagesContext } from "../../src/types/images-and-classifiers.ts";
+import type { ProviderImagesOptions } from "../../src/types/request-options.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

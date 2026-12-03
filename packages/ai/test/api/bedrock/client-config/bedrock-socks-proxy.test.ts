@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stream as streamBedrock } from "../../../../src/compat.ts";
 import { getBuiltinModel } from "../../../../src/providers/all.ts";
-import type { Context } from "../../../../src/types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 
 const context: Context = {
 	messages: [{ role: "user", content: "hello", timestamp: Date.now() }],

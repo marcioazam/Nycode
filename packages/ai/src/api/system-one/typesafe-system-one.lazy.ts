@@ -1,4 +1,4 @@
-import type { ProviderClassifier } from "../../types.ts";
+import type { ProviderClassifier } from "../../types/request-options.ts";
 
 export const typesafeSystemOneApi = (): ProviderClassifier => ({
 	classify: async (model, context, options) =>

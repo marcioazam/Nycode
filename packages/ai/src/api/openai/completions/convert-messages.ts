@@ -9,7 +9,9 @@ import type {
 	ChatCompletionSystemMessageParam,
 	ChatCompletionToolMessageParam,
 } from "openai/resources/chat/completions.js";
-import type { ImageContent, Message, Model, TextContent, ThinkingContent, Tool, ToolCall } from "../../../types.ts";
+import type { ImageContent, Message, TextContent, ThinkingContent, ToolCall } from "../../../types/messages.ts";
+import type { Model } from "../../../types/model-types.ts";
+import type { Tool } from "../../../types/tools-and-context.ts";
 import { shortHash } from "../../../utils/ids/hash.ts";
 import { sanitizeSurrogates } from "../../../utils/text/sanitize-unicode.ts";
 import { getSystemMessageText, renderSystemMessageUpdate } from "../../../utils/text/text.ts";

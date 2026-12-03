@@ -4,14 +4,10 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { convertMessages } from "../../../../../src/api/openai/completions/convert-messages.ts";
 import { stream as streamOpenAICompletions } from "../../../../../src/api/openai/openai-completions.ts";
-import type {
-	AssistantMessage,
-	AssistantMessageEvent,
-	Context,
-	Model,
-	OpenAICompletionsCompat,
-	Usage,
-} from "../../../../../src/types.ts";
+import type { AssistantMessage, AssistantMessageEvent, Usage } from "../../../../../src/types/messages.ts";
+import type { Context } from "../../../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
+import type { OpenAICompletionsCompat } from "../../../../../src/providers/compat-schema.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 
 const emptyUsage: Usage = {

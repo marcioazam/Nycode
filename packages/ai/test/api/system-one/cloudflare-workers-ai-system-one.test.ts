@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createModels } from "../../../src/models.ts";
 import { getBuiltinClassifierModel } from "../../../src/providers/all.ts";
 import { cloudflareWorkersAIProvider } from "../../../src/providers/cloudflare-workers-ai.ts";
-import type { ClassifierContext } from "../../../src/types.ts";
+import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
 
 const context: ClassifierContext = {
 	state: { message: "Help! My payouts have been failing for 3 days." },

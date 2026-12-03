@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { enforceProviderImageBudget } from "../../../src/api/transform-messages.ts";
-import type { Message, Model } from "../../../src/types.ts";
+import type { Message } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 function makeVisionModel(overrides: Partial<Model<"anthropic-messages">> = {}): Model<"anthropic-messages"> {
 	return {

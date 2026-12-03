@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stream as streamOpenAICodexResponses } from "../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Context, Model } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 function mockToken(accountId = "acc_test"): string {

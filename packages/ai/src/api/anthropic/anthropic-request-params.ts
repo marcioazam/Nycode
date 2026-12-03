@@ -7,15 +7,11 @@ import type {
 	MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
 import { ANTHROPIC_MODELS } from "../../providers/anthropic.models.ts";
-import type {
-	AnthropicContextManagementConfig,
-	Api,
-	CacheRetention,
-	Model,
-	ProviderEnv,
-	StreamOptions,
-	Tool,
-} from "../../types.ts";
+import type { AnthropicContextManagementConfig } from "../../types/anthropic-context-management.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { CacheRetention } from "../../providers/model-schema.ts";
+import type { ProviderEnv, StreamOptions } from "../../types/request-options.ts";
+import type { Tool } from "../../types/tools-and-context.ts";
 import { baseUrlHostIs } from "../../utils/http/host.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";

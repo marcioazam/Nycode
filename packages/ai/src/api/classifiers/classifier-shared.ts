@@ -1,5 +1,7 @@
 import { calculateCost } from "../../models.ts";
-import type { ClassifierApi, ClassifierModel, ClassifierOptions, ProviderHeaders, Usage } from "../../types.ts";
+import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
+import type { ClassifierOptions, ProviderHeaders } from "../../types/request-options.ts";
+import type { Usage } from "../../types/messages.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";

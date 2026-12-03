@@ -1,4 +1,4 @@
-import type { ImageContent, SystemMessage, TextContent, ThinkingContent, ToolCall } from "../../types.ts";
+import type { ImageContent, SystemMessage, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
 
 /**
  * Explicit boundary dividing static, globally cacheable system prompt content from dynamic,

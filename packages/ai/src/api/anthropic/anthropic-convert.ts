@@ -6,7 +6,8 @@ import type {
 	BetaContentBlockParam as ContentBlockParam,
 	BetaMessageParam as MessageParam,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
-import type { ImageContent, Message, TextContent, Tool, ToolResultMessage } from "../../types.ts";
+import type { ImageContent, Message, TextContent, ToolResultMessage } from "../../types/messages.ts";
+import type { Tool } from "../../types/tools-and-context.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
 import { renderSystemMessageUpdate, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../../utils/text/text.ts";
 import {

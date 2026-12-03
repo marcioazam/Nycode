@@ -1,23 +1,9 @@
 import { createProvider, type Provider } from "../models.ts";
-import type {
-	AssistantMessage,
-	AssistantMessageEventStream,
-	DeferredCancelOptions,
-	DeferredFetchOptions,
-	DeferredHandle,
-	ImageContent,
-	Message,
-	Model,
-	SimpleStreamOptions,
-	StreamFunction,
-	StreamOptions,
-	TextContent,
-	ThinkingContent,
-	ToolCall,
-	ToolResultMessage,
-	TranscriptContext,
-	Usage,
-} from "../types.ts";
+import type { AssistantMessage, DeferredHandle, ImageContent, Message, TextContent, ThinkingContent, ToolCall, ToolResultMessage, Usage } from "../types/messages.ts";
+import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import type { DeferredCancelOptions, DeferredFetchOptions, SimpleStreamOptions, StreamFunction, StreamOptions } from "../types/request-options.ts";
+import type { Model } from "../types/model-types.ts";
+import type { TranscriptContext } from "../types/tools-and-context.ts";
 import { ToolCallArgumentsStream } from "../utils/json/streaming-json.ts";
 import { createAssistantMessageEventStream } from "../utils/stream/event-stream.ts";
 import { getSystemMessageText } from "../utils/text/text.ts";

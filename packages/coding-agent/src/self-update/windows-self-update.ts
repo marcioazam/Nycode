@@ -79,6 +79,19 @@ export function quarantineWindowsNativeDependencies(packageDir: string): void {
 		const quarantinePath = join(quarantineRunDir, relative(resolvedPackageDir, loadedFile));
 		mkdirSync(dirname(quarantinePath), { recursive: true });
 		renameSync(loadedFile, quarantinePath);
-		copyFileSync(quarantinePath, loadedFile);
+		try {
+			copyFileSync(quarantinePath, loadedFile);
+		} catch (copyError) {
+			// The package must keep its native addon where it expects it: put the file back before failing.
+			try {
+				renameSync(quarantinePath, loadedFile);
+			} catch (restoreError) {
+				throw new AggregateError(
+					[copyError, restoreError],
+					`Could not copy ${loadedFile} from quarantine and could not restore it from ${quarantinePath}`,
+				);
+			}
+			throw copyError;
+		}
 	}
 }

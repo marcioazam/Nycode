@@ -1,13 +1,5 @@
-import type {
-	Api,
-	AssistantMessage,
-	ImageContent,
-	Message,
-	Model,
-	TextContent,
-	ToolCall,
-	ToolResultMessage,
-} from "../types.ts";
+import type { Api, Model } from "../types/model-types.ts";
+import type { AssistantMessage, ImageContent, Message, TextContent, ToolCall, ToolResultMessage } from "../types/messages.ts";
 
 const NON_VISION_USER_IMAGE_PLACEHOLDER = "(image omitted: model does not support images)";
 const NON_VISION_TOOL_IMAGE_PLACEHOLDER = "(tool image omitted: model does not support images)";

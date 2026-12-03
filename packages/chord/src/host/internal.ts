@@ -11,8 +11,15 @@ export type { Attempt } from "./object/attempt.ts";
 export type { Holder, Removal } from "./object/object/holder.ts";
 export type { ChordObject } from "./object/object.ts";
 export { LIVE, LOADING, type RefState } from "./reference/ref-state.ts";
-export { type Binding } from "./reference/reference.ts";
-export { type Attachable, type CheckedParams, type Followed, type RetryWalk, retryWalk, type Target } from "./reference/reference/target.ts";
+export {
+	type Attachable,
+	type CheckedParams,
+	type Followed,
+	type RetryWalk,
+	retryWalk,
+	type Target,
+} from "./reference/reference/target.ts";
+export type { Binding } from "./reference/reference.ts";
 export { asRemoteOldWork } from "./reload/old-work.ts";
 export { nextDelay } from "./routines/backoff.ts";
 export type { UnboundRequest } from "./routing/unbound.ts";

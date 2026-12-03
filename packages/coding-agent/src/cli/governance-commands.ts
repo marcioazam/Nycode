@@ -1,7 +1,7 @@
 /**
  * Passive CLI governance subcommands:
  * - `nycode doctor [--json]` — read-only health & config diagnostics (never prints secrets or opens sessions)
- * - `nycode purge [path] [--older-than <Nd|Nh|Nm>] [--all] [--dry-run] [--yes]` — safe local data cleanup
+ * - `nycode purge [path] [--older-than <Nd|Nh|Nm>] [--all] [--dry-run] [--yes|-y]` — safe local data cleanup
  */
 
 import { spawnSync } from "node:child_process";
@@ -221,7 +221,7 @@ export async function runPurgeCommand(args: string[], ctx: GovernanceCommandCont
 	const pending = [...args];
 	for (let arg = pending.shift(); arg !== undefined; arg = pending.shift()) {
 		if (arg === "--help" || arg === "-h") {
-			writeOut(`Usage: ${APP_NAME} purge [path] [--older-than <Nd|Nh|Nm>] [--all] [--dry-run] [--yes]`);
+			writeOut(`Usage: ${APP_NAME} purge [path] [--older-than <Nd|Nh|Nm>] [--all] [--dry-run] [--yes|-y]`);
 			return 0;
 		}
 		if (arg === "--all") all = true;

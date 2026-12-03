@@ -1,6 +1,6 @@
 // Codex rate-limit headers and WebSocket rate-limit events.
 
-import type { Model } from "../../../types.ts";
+import type { Model } from "../../../types/model-types.ts";
 import type { CodexRateLimitHeaders, OpenAICodexResponsesOptions } from "../codex-types.ts";
 
 /** Window fields of a `codex.rate_limits` event and the header suffix each one maps to. */

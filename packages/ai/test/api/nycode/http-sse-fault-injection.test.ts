@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { stream as streamNycodeMessages } from "../../../src/api/nycode/nycode-messages.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { isContextOverflow } from "../../../src/utils/errors/overflow.ts";
 import { isRetryableAssistantError, retryAssistantCall } from "../../../src/utils/retry/retry.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";

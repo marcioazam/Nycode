@@ -7,7 +7,8 @@
 // biome-ignore-all lint/suspicious/noThenProperty: JSON Schema's `then` keyword.
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import type { Tool, ToolCall } from "../../src/types.ts";
+import type { Tool } from "../../src/types/tools-and-context.ts";
+import type { ToolCall } from "../../src/types/messages.ts";
 import { validateToolArguments } from "../../src/utils/validation.ts";
 
 /** The outcome of one call, in the probes' format. */

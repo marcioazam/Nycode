@@ -1,12 +1,11 @@
 import { getEventListeners } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { fauxAssistantMessage } from "../../../src/providers/faux.ts";
+import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "../../../src/utils/retry/error-text.ts";
 import {
 	classifyAssistantRetry,
 	extractRetryAfterMs,
-	isNonRetryableProviderErrorText,
 	isRetryableAssistantError,
-	isWebSocketOversizeText,
 	type RetryPolicy,
 	retryAssistantCall,
 	retryDelayMs,

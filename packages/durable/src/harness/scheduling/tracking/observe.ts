@@ -1,14 +1,12 @@
 /** Commit listener: applies a publication's task, conversation and submission changes to the scheduler. */
-import type { JsonValue } from "@nycode/chord/json";
 import type { ObservedCommit } from "../../../session/session.ts";
 import type { ConversationId, TaskId } from "../../../types.ts";
-import type { SettledTask } from "../../types.ts";
 import { settleIdle } from "../contexts/idle-settlement.ts";
 import { advanceContexts } from "../contexts/kept-contexts.ts";
 import { kick, scheduleReconcile } from "../coordination/triggers.ts";
 import { conversationNode, parentOf } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
-import { cancellationIntent, failedOutcome, parked } from "../model/task-records.ts";
+import { cancellationIntent, failedOutcome, isSettled, parked } from "../model/task-records.ts";
 import type { AnyTaskRecord } from "../model/types.ts";
 import { belowCancelled } from "../ownership/cancellation.ts";
 import { edgeOf, isKnown, knownNode, setEdge, sweepDropped } from "../ownership/tree-index.ts";
@@ -42,10 +40,10 @@ export function observeCommit(s: SchedulerState, publication: ObservedCommit): v
 		const liveness =
 			previous === undefined || record.state.status === "terminal" || parked(previous) !== parked(record);
 		if (liveness && dirty !== undefined && !addScopesAbove(s, record, dirty)) dirty = undefined;
-		if (record.state.status === "terminal") {
+		if (isSettled(record)) {
 			s.failedMigrations.delete(record.id);
 			s.failFastChecks.delete(record.id);
-			s.taskWaiters.resolve(record.id, record as SettledTask<JsonValue>);
+			s.taskWaiters.resolve(record.id, record);
 			// Its owner may finalize now.
 			scheduleReconcile(s);
 			continue;

@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { lazyStream } from "../../src/api/lazy.ts";
 import { AI_TELEMETRY_SCHEMA, createModels, createProvider } from "../../src/models.ts";
 import { observeModelRequest } from "../../src/telemetry.ts";
-import type { AssistantMessage, AssistantMessageEvent, DeferredHandle, Model } from "../../src/types.ts";
+import type { AssistantMessage, AssistantMessageEvent, DeferredHandle } from "../../src/types/messages.ts";
+import type { Model } from "../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 import { collectGarbage } from "../gc-measurement/gc-measurement.ts";
 

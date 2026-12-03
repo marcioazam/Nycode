@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fauxAssistantMessage } from "../../../src/providers/faux.ts";
-import type { AssistantMessageEvent } from "../../../src/types.ts";
+import type { AssistantMessageEvent } from "../../../src/types/messages.ts";
 import { withReplaySafeStreamRetry } from "../../../src/utils/retry/stream-replay-retry.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 

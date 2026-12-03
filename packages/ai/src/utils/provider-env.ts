@@ -1,4 +1,4 @@
-import type { ProviderEnv } from "../types.ts";
+import type { ProviderEnv } from "../types/request-options.ts";
 
 let procEnvCache: Map<string, string> | null = null;
 

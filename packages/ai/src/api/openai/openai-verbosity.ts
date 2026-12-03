@@ -1,5 +1,5 @@
 // Gate for the Responses `text.verbosity` request field on the OpenAI and Azure OpenAI APIs.
-import type { Api, Model } from "../../types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
 
 /** GPT-5 and later accept `text.verbosity` (OpenAI's GPT-5 family and its successors). */
 const GPT_MAJOR_VERSION = /^gpt-(\d+)/;

@@ -1,13 +1,12 @@
 import { operationSignal } from "../abort/abort.ts";
 import { sleep } from "../abort/sleep.ts";
+import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "./error-text.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,
 	DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
 	getContentFilterGuidance,
-	isNonRetryableProviderErrorText,
 	isOfflineRetryDisabled,
 	isPureConnectionErrorText,
-	isWebSocketOversizeText,
 	MAX_CONNECTION_RETRY_DELAY_MS,
 	type RetryDecision,
 } from "./retry.ts";

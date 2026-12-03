@@ -23,7 +23,8 @@ if (typeof process !== "undefined" && (process.versions?.node || process.version
 	});
 }
 
-import type { KnownProvider, ProviderEnv } from "./types.ts";
+import type { KnownProvider } from "./types/model-types.ts";
+import type { ProviderEnv } from "./types/request-options.ts";
 import { getProviderEnvValue } from "./utils/provider-env.ts";
 
 export const ANTHROPIC_AUTH_TOKEN_ENV = "ANTHROPIC_AUTH_TOKEN";

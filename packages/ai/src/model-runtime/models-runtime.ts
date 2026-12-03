@@ -26,28 +26,12 @@ import {
 	type ModelsStoreIdentityInput,
 } from "../models-store.ts";
 import { observeModelRequest } from "../telemetry.ts";
-import type {
-	AnyModel,
-	Api,
-	ApiStreamOptions,
-	AssistantImages,
-	AssistantMessage,
-	AssistantMessageEventStream,
-	ClassifierApi,
-	ClassifierContext,
-	ClassifierModel,
-	ClassifierResult,
-	Context,
-	DeferredFetchOptions,
-	DeferredHandle,
-	ImageApi,
-	ImageModel,
-	ImagesContext,
-	Model,
-	ModelType,
-	ModelTypeMap,
-	SimpleStreamOptions,
-} from "../types.ts";
+import type { AnyModel, Api, ClassifierApi, ClassifierModel, ImageApi, ImageModel, Model, ModelType, ModelTypeMap } from "../types/model-types.ts";
+import type { ApiStreamOptions, DeferredFetchOptions, SimpleStreamOptions } from "../types/request-options.ts";
+import type { AssistantImages, ClassifierContext, ClassifierResult, ImagesContext } from "../types/images-and-classifiers.ts";
+import type { AssistantMessage, DeferredHandle } from "../types/messages.ts";
+import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import type { Context } from "../types/tools-and-context.ts";
 import { operationSignal, raceWithAbortSignal } from "../utils/abort/abort.ts";
 import type { ClientIdentity } from "../utils/identity.ts";
 import {

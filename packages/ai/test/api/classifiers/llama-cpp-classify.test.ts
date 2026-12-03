@@ -7,7 +7,9 @@ import {
 	peakConfidence,
 	renderQuestion,
 } from "../../../src/api/classifiers/llama-cpp-classify.ts";
-import type { ClassifierContext, ClassifierModel, ClassifierOptions } from "../../../src/types.ts";
+import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
+import type { ClassifierModel } from "../../../src/types/model-types.ts";
+import type { ClassifierOptions } from "../../../src/types/request-options.ts";
 
 let serverCount = 0;
 

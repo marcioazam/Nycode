@@ -1,6 +1,6 @@
 // Codex account id, token revision and the SSE and WebSocket request headers.
 
-import type { ProviderHeaders } from "../../../types.ts";
+import type { ProviderHeaders } from "../../../types/request-options.ts";
 import { sha256Hex } from "../../../utils/ids/hash.ts";
 import { extractOpenAICodexAccountId } from "../../../utils/oauth/jwt.ts";
 

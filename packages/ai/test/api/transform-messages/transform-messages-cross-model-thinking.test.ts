@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
-import type { AssistantMessage, Message, Model } from "../../../src/types.ts";
+import type { AssistantMessage, Message } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 const kimi: Model<"openai-completions"> = {
 	id: "moonshotai/Kimi-K3",

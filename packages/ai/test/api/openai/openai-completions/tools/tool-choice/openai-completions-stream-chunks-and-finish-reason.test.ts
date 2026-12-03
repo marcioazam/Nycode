@@ -3,7 +3,7 @@
 import { Type } from "typebox";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getModel, streamSimple } from "../../../../../../src/compat.ts";
-import type { Tool } from "../../../../../../src/types.ts";
+import type { Tool } from "../../../../../../src/types/tools-and-context.ts";
 
 const mockState = vi.hoisted(() => ({
 	lastParams: undefined as unknown,

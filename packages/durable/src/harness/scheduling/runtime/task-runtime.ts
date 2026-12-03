@@ -3,11 +3,20 @@ import { awaitWithContext, type Context, withAbortSignal } from "@nycode/chord/c
 import { copyJson, type JsonValue } from "@nycode/chord/json";
 import { readSignal, type SignalToken } from "../../../definitions/signals.ts";
 import { ownedKey } from "../../../session/keys.ts";
-import type { EntryId, HookRunner, TaskId, TaskOutcome } from "../../../types.ts";
+import type {
+	Entry,
+	EntryId,
+	EntryRecord,
+	HookRunner,
+	TaskId,
+	TaskOutcome,
+	TaskRecord,
+	TypedEntry,
+} from "../../../types.ts";
 import { rangeEntry, readContextFrom } from "../../context.ts";
 import { agentHooks } from "../../documents/agent.ts";
 import { providerSessionsByRuntime } from "../../documents/provider.ts";
-import type { Agent } from "../../types.ts";
+import type { Agent, SettledTask } from "../../types.ts";
 import { conversationEntries, optionalExtension } from "../../util.ts";
 import { markIdle, scheduleExpiry } from "../contexts/kept-contexts.ts";
 import { decisionRegion, readLiveRecord, recordRead } from "../coordination/decision-region.ts";
@@ -15,7 +24,14 @@ import { contextRetentionMs } from "../coordination/host-calls.ts";
 import { commitTaskState } from "../invocation/commit-state.ts";
 import { endedError } from "../invocation/lifecycle.ts";
 import type { SchedulerState } from "../model/state.ts";
-import { aboutTask, endedByCrashesStates, interruptionOf, memoOf, reportTask } from "../model/task-records.ts";
+import {
+	aboutTask,
+	endedByCrashesStates,
+	interruptionOf,
+	memoOf,
+	reportTask,
+	withMemos,
+} from "../model/task-records.ts";
 import type { AnyTaskRecord, ErasedRuntime, Invocation, Phase } from "../model/types.ts";
 import { abortTask } from "../operations/abort.ts";
 import { waitForTask } from "../operations/waiting.ts";
@@ -30,6 +46,7 @@ const closeSignals = new WeakMap<object, AbortSignal>();
  * an abort mark aborts too: for cleanup a run does after its own abort mark, such as a tool's `cancel`.
  */
 export function closeSignal(runtime: object): AbortSignal {
+	// Every runtime a handler or tool receives comes from `buildRuntime`, which registers its signal.
 	return closeSignals.get(runtime)!;
 }
 
@@ -47,6 +64,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 	const hooks: HookRunner<Record<string, unknown>> = {
 		each: async (name, invoke) => {
 			for (const { extension, handlers } of agentHooks(await agent(), phase.task().definition.name)) {
+				// Cast: a hook set is an object keyed by hook name, typed `object` where extensions are erased.
 				const handler = (handlers as Record<string, unknown>)[name];
 				if (typeof handler !== "function") continue;
 				try {
@@ -64,8 +82,46 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 	};
 	const settings = s.settings;
 	const models = s.models;
+	function memo<T extends JsonValue>(name: string, context: Context): Promise<T | undefined>;
+	function memo<T extends JsonValue>(name: string, candidate: T, context: Context): Promise<T>;
+	function memo(name: string, ...rest: [Context] | [JsonValue, Context]): Promise<JsonValue | undefined> {
+		if (rest.length === 1) {
+			return readUnlessEnded(invocation, async () => memoOf(s.live.get(invocation.taskId), name));
+		}
+		const [candidate, context] = rest;
+		return commitGated(
+			s,
+			invocation,
+			(tx, current) => {
+				const winner = memoOf(current, name);
+				if (winner !== undefined) return winner;
+				tx.setTask(withMemos(current, { ...current.memos, [name]: candidate }));
+				return candidate;
+			},
+			context,
+		);
+	}
+	function entry(id: EntryId, context: Context): Promise<EntryRecord | undefined>;
+	function entry<D extends JsonValue>(
+		token: Entry<D>,
+		id: EntryId,
+		context: Context,
+	): Promise<TypedEntry<D> | undefined>;
+	function entry(
+		...args: [EntryId, Context] | [{ readonly kind: string }, EntryId, Context]
+	): Promise<EntryRecord | undefined> {
+		const [token, id, context] = args.length === 2 ? ([undefined, args[0], args[1]] as const) : args;
+		return readUnlessEnded(invocation, async () => {
+			// An entry of the conversation's kept context range is committed and visible: no Storage read.
+			const kept = s.kept.contexts.get(invocation.conversationId);
+			const found =
+				(kept === undefined ? undefined : rangeEntry(kept.range, id)) ??
+				(await s.session.readOnLine((storage) => storage.entry(invocation.conversationId, id, context)))?.entry;
+			return token === undefined || found?.kind === token.kind ? found : undefined;
+		});
+	}
 	const runtime: ErasedRuntime = {
-		taskId: invocation.taskId as TaskId<JsonValue>,
+		taskId: invocation.taskId,
 		conversationId: invocation.conversationId,
 		signal: invocation.controller.signal,
 		get models() {
@@ -77,6 +133,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 			return settings();
 		},
 		env: (context) => readUnlessEnded(invocation, () => s.env(invocation.conversationId, context)),
+		// Cast: the erased task has no hook names (`object`); `each` looks its handlers up by name at run time.
 		hooks: hooks as ErasedRuntime["hooks"],
 		get registry() {
 			return phase.snapshot();
@@ -134,27 +191,9 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 				});
 			}
 		},
-		memo: ((name: string, ...rest: readonly unknown[]) => {
-			if (rest.length === 1) {
-				return readUnlessEnded(invocation, async () => memoOf(s.live.get(invocation.taskId), name));
-			}
-			const candidate = rest[0] as JsonValue;
-			return commitGated(
-				s,
-				invocation,
-				(tx, current) => {
-					const winner = memoOf(current, name);
-					if (winner !== undefined) return winner;
-					tx.setTask({ ...current, memos: { ...current.memos, [name]: candidate } } as AnyTaskRecord);
-					return candidate;
-				},
-				rest[1] as Context,
-			);
-		}) as ErasedRuntime["memo"],
-		readSignal: ((token: SignalToken<unknown>, key: string, _context: Context) =>
-			readUnlessEnded(invocation, async () =>
-				readSignal(s.live.get(invocation.taskId)?.memos, token, key),
-			)) as ErasedRuntime["readSignal"],
+		memo,
+		readSignal: <T>(token: SignalToken<T>, key: string, _context: Context) =>
+			readUnlessEnded(invocation, async () => readSignal(s.live.get(invocation.taskId)?.memos, token, key)),
 		sleepUntil: (until, checkpoint, context) =>
 			commitGated(
 				s,
@@ -162,6 +201,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 				(tx, current) => commitTaskState(s, tx, invocation, current, { status: "sleeping", checkpoint, until }),
 				context,
 			),
+		// Cast, here and for `snapshot` and `snapshotAsOf`: overloaded Session reads, forwarded with their arguments unchanged.
 		watchDoc: ((...args: readonly unknown[]) => watchDocument(s, invocation, args)) as ErasedRuntime["watchDoc"],
 		snapshot: ((...args: readonly unknown[]) =>
 			readUnlessEnded(invocation, () => sessionMethod(s.session, "snapshot")(...args))) as ErasedRuntime["snapshot"],
@@ -169,14 +209,16 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 			readUnlessEnded(invocation, () =>
 				sessionMethod(s.session, "snapshotAsOf")(...args),
 			)) as ErasedRuntime["snapshotAsOf"],
-		getTask: ((id: TaskId, context: Context) =>
-			readUnlessEnded(invocation, () =>
-				s.session.readOnLine((storage) => storage.task(id, context)),
-			)) as ErasedRuntime["getTask"],
-		waitForTask: ((id: TaskId, context: Context) =>
+		// Casts of `getTask`, `waitForTask` and `outcomes`: a `TaskId<T>` carries the result type of its task, which storage
+		// does not know (as `Harness.getTask()` and `Harness.waitForTask()`).
+		getTask: <T>(id: TaskId<T>, context: Context) =>
+			readUnlessEnded(invocation, () => s.session.readOnLine((storage) => storage.task(id, context))) as Promise<
+				TaskRecord<JsonValue, JsonValue, T> | undefined
+			>,
+		waitForTask: <T>(id: TaskId<T>, context: Context) =>
 			readUnlessEnded(invocation, () =>
 				waitForTask(s, id, withAbortSignal(invocation.controller.signal, context)),
-			)) as ErasedRuntime["waitForTask"],
+			) as Promise<SettledTask<T>>,
 		ownedTasks: (context) =>
 			readUnlessEnded(invocation, () =>
 				s.session.readOnLine(async () => {
@@ -193,10 +235,9 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 						}
 						return records;
 					});
-					// Copies, as from storage: the scheduler reads its own.
-					return owned
-						.sort((a, b) => a.id - b.id)
-						.map((record) => copyJson(record as unknown as JsonValue) as unknown as AnyTaskRecord);
+					// Copies, as from storage: the scheduler reads its own. Cast: a stored record is strict JSON, which
+					// `copyJson` checks, but its optional properties keep it from being typed as `JsonValue`.
+					return owned.sort((a, b) => a.id - b.id).map((record) => copyJson(record) as unknown as AnyTaskRecord);
 				}),
 			),
 		abortOwned: (id, context) =>
@@ -210,7 +251,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 				await abortTask(s, id, bound, true);
 				await waitForTask(s, id, bound);
 			}),
-		outcomes: ((ids: readonly TaskId[], context: Context) =>
+		outcomes: <T>(ids: readonly TaskId<T>[], context: Context) =>
 			readUnlessEnded(invocation, () =>
 				s.session.readOnLine(async (storage) => {
 					const outcomes: TaskOutcome<JsonValue>[] = [];
@@ -221,7 +262,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 					}
 					return outcomes;
 				}),
-			)) as ErasedRuntime["outcomes"],
+			) as Promise<TaskOutcome<T>[]>,
 		conversation: (id, context) =>
 			readUnlessEnded(invocation, () =>
 				s.conversation(
@@ -235,20 +276,7 @@ export function buildRuntime(s: SchedulerState, invocation: Invocation, phase: P
 					context,
 				),
 			),
-		entry: ((...args: readonly unknown[]) => {
-			const [token, id, context] =
-				args.length === 2
-					? [undefined, args[0] as EntryId, args[1] as Context]
-					: [args[0] as { readonly kind: string }, args[1] as EntryId, args[2] as Context];
-			return readUnlessEnded(invocation, async () => {
-				// An entry of the conversation's kept context range is committed and visible: no Storage read.
-				const kept = s.kept.contexts.get(invocation.conversationId);
-				const entry =
-					(kept === undefined ? undefined : rangeEntry(kept.range, id)) ??
-					(await s.session.readOnLine((storage) => storage.entry(invocation.conversationId, id, context)))?.entry;
-				return token === undefined || entry?.kind === token.kind ? entry : undefined;
-			});
-		}) as ErasedRuntime["entry"],
+		entry,
 		entries: (query, limit, cursor, context) =>
 			readUnlessEnded(invocation, () =>
 				s.session.readOnLine((storage) =>

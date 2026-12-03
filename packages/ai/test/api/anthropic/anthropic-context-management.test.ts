@@ -8,7 +8,9 @@ import {
 } from "../../../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
 import { cleanupSessionResources } from "../../../src/session-resources.ts";
-import type { AnthropicContextManagementDiagnostic, Context, Model } from "../../../src/types.ts";
+import type { AnthropicContextManagementDiagnostic } from "../../../src/types/anthropic-context-management.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 interface CapturedPayload {
 	betas?: string[];

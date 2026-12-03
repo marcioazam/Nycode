@@ -1,5 +1,5 @@
 import { parse as partialParse } from "partial-json";
-import type { ToolCall } from "../../types.ts";
+import type { ToolCall } from "../../types/messages.ts";
 
 const VALID_JSON_ESCAPES = new Set(['"', "\\", "/", "b", "f", "n", "r", "t"]);
 

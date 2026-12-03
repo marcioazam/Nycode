@@ -1,4 +1,4 @@
-import type { ProviderImages } from "../../types.ts";
+import type { ProviderImages } from "../../types/request-options.ts";
 
 export const openrouterImagesApi = (): ProviderImages => ({
 	generateImages: async (model, context, options) =>

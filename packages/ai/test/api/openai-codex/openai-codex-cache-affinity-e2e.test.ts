@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complete, getModel } from "../../../src/compat.ts";
-import type { Context } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 
 const codexToken = await resolveApiKey("openai-codex");

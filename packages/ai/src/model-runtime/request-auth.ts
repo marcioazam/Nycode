@@ -1,6 +1,7 @@
 import { type AuthResolutionOverrides, ModelsError, recoverProviderAuthOnUnauthorized } from "../auth/resolve.ts";
 import type { AuthContext, AuthResult, CredentialStore } from "../auth/types.ts";
-import type { AnyModel, ProviderHeaders, ProviderRequestOptions } from "../types.ts";
+import type { AnyModel } from "../types/model-types.ts";
+import type { ProviderHeaders, ProviderRequestOptions } from "../types/request-options.ts";
 import { type ClientIdentity, getOpenCodeSessionHeaders, mergeClientIdentity } from "../utils/identity.ts";
 import type { ModelsRequestTransforms, Provider } from "./provider-contract.ts";
 

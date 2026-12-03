@@ -1,4 +1,4 @@
-import type { Tool } from "../types.ts";
+import type { Tool } from "../types/tools-and-context.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 
 interface JsonSchemaObject {

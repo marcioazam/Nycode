@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { streamSimple } from "../../../../../src/compat.ts";
-import type { Model, SimpleStreamOptions, ThinkingBudgets } from "../../../../../src/types.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
+import type { SimpleStreamOptions, ThinkingBudgets } from "../../../../../src/types/request-options.ts";
 
 const mockState = vi.hoisted(() => ({
 	lastParams: undefined as unknown,

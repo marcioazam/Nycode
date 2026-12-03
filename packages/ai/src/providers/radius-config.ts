@@ -1,5 +1,6 @@
 import type { OAuthCredential } from "../auth/types.ts";
-import type { Model, ThinkingLevelMap } from "../types.ts";
+import type { Model } from "../types/model-types.ts";
+import type { ThinkingLevelMap } from "./model-schema.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,
 	readBoundedErrorResponse,

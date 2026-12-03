@@ -13,7 +13,7 @@ import type { Facet } from "../facet.ts";
 import type { AnyHost } from "../host.ts";
 import type { GetOptions, HostError } from "../host-types.ts";
 import { contributionOf } from "../members/members.ts";
-import { notLive } from "../object/attempt.ts";
+import { notLive } from "../object/attempt/activation.ts";
 import type { Served } from "../object/object/served.ts";
 import {
 	addStaged,

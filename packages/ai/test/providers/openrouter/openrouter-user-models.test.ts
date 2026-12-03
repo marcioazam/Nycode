@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RefreshModelsContext } from "../../../src/models.ts";
 import { personalizeOpenRouterCatalog } from "../../../src/providers/openrouter.ts";
 import type { OpenRouterModel } from "../../../src/providers/openrouter-api.ts";
-import type { AnyModel, ClassifierModel, ImageModel, Model } from "../../../src/types.ts";
+import type { AnyModel, ClassifierModel, ImageModel, Model } from "../../../src/types/model-types.ts";
 
 const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 

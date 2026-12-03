@@ -1,4 +1,4 @@
-import type { ProviderEnv } from "../../types.ts";
+import type { ProviderEnv } from "../../types/request-options.ts";
 import { getProviderEnvValue } from "../provider-env.ts";
 
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 900_000;

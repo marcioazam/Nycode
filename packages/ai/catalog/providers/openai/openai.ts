@@ -1,4 +1,4 @@
-import type { ClassifierModel, Model } from "../../../src/types.ts";
+import type { ClassifierModel, Model } from "../../../src/types/model-types.ts";
 import {
 	addMissing,
 	type ChatModel,

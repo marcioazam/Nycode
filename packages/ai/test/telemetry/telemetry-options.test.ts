@@ -4,7 +4,10 @@ import { buildBaseOptions } from "../../src/api/simple-options.ts";
 import { generateImages } from "../../src/images.ts";
 import { registerImagesApiProvider } from "../../src/images-api-registry.ts";
 import { createModels, createProvider } from "../../src/models.ts";
-import type { DeferredHandle, ImageModel, ImagesContext, Model, ProviderRequestOptions } from "../../src/types.ts";
+import type { DeferredHandle } from "../../src/types/messages.ts";
+import type { ImageModel, Model } from "../../src/types/model-types.ts";
+import type { ImagesContext } from "../../src/types/images-and-classifiers.ts";
+import type { ProviderRequestOptions } from "../../src/types/request-options.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../src/utils/transcript.ts";
 

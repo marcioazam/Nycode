@@ -6,14 +6,9 @@ import { envApiKeyAuth } from "../../../../src/auth/helpers.ts";
 import { createModels, createProvider } from "../../../../src/models.ts";
 import { InMemoryModelsStore } from "../../../../src/models-store.ts";
 import { fauxAssistantMessage, fauxProvider } from "../../../../src/providers/faux.ts";
-import type {
-	Api,
-	DeferredCancelOptions,
-	DeferredFetchOptions,
-	DeferredHandle,
-	Model,
-	ProviderStreams,
-} from "../../../../src/types.ts";
+import type { Api, Model } from "../../../../src/types/model-types.ts";
+import type { DeferredCancelOptions, DeferredFetchOptions, ProviderStreams } from "../../../../src/types/request-options.ts";
+import type { DeferredHandle } from "../../../../src/types/messages.ts";
 import { AssistantMessageEventStream } from "../../../../src/utils/stream/event-stream.ts";
 import { context, fakeAuthContext, neverAbortedSignal } from "./builtin-providers-test-support.ts";
 

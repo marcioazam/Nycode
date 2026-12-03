@@ -14,7 +14,7 @@ import { openAIResponsesApi } from "./api/openai/openai-responses.lazy.ts";
 import type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 import { openAICodexResponsesApi } from "./api/openai-codex/openai-codex-responses.lazy.ts";
 import type { OpenAICodexResponsesOptions } from "./api/openai-codex/openai-codex-responses.ts";
-import type { SimpleStreamOptions, StreamFunction } from "./types.ts";
+import type { SimpleStreamOptions, StreamFunction } from "./types/request-options.ts";
 
 const anthropicMessagesStreams = anthropicMessagesApi();
 const azureOpenAIResponsesStreams = azureOpenAIResponsesApi();

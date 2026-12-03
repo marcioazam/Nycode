@@ -6,7 +6,7 @@ import { decisionRegion, readLiveRecord } from "../coordination/decision-region.
 import { overlayOf } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
 import { withState } from "../model/task-records.ts";
-import type { AnyTaskRecord, Overlay } from "../model/types.ts";
+import type { AnyTaskRecord, StagedOverlay } from "../model/types.ts";
 import { reloadScopes } from "../ownership/chain-loading.ts";
 import { hasOwnedLive, nearestLiveAbove } from "../ownership/walks.ts";
 
@@ -26,11 +26,10 @@ export async function finalizeCompleting(s: SchedulerState, tx: Transaction): Pr
 	for (;;) {
 		const ids = round;
 		const plan = await decisionRegion(s, () => planFinalizeRound(s, ids, overlay, done), reloadScopes(s));
-		for (const { record, terminal } of plan.finalized) {
+		for (const { record, terminal, outcome } of plan.finalized) {
 			tx.setTask(terminal);
-			(overlay.tasks as Map<TaskId, AnyTaskRecord>).set(record.id, terminal);
+			overlay.tasks.set(record.id, terminal);
 			done.add(record.id);
-			const outcome = (record.state as { readonly outcome: TaskOutcome<JsonValue> }).outcome;
 			// REMINDER: only the scheduler writes `faulted` and `orphaned` (spec §5.4); their cleanup waits for this commit.
 			if (outcome.status === "faulted" || outcome.status === "orphaned") {
 				await s.settleOutcome(tx, record, outcome);
@@ -50,17 +49,26 @@ export async function finalizeCompleting(s: SchedulerState, tx: Transaction): Pr
 function planFinalizeRound(
 	s: SchedulerState,
 	ids: readonly TaskId[],
-	overlay: Overlay,
+	overlay: StagedOverlay,
 	finalized: ReadonlySet<TaskId>,
 ): {
-	readonly finalized: readonly { readonly record: AnyTaskRecord; readonly terminal: AnyTaskRecord }[];
+	readonly finalized: readonly {
+		readonly record: AnyTaskRecord;
+		readonly terminal: AnyTaskRecord;
+		readonly outcome: TaskOutcome<JsonValue>;
+	}[];
 	readonly next: readonly TaskId[];
 } {
-	const tasks = overlay.tasks as Map<TaskId, AnyTaskRecord>;
+	const tasks = overlay.tasks;
 	// The tasks finalized so far, earlier rounds' and this one's, without copying the former.
 	const round = new Set<TaskId>();
 	const done = { has: (id: TaskId) => round.has(id) || finalized.has(id) };
-	const ended: { readonly record: AnyTaskRecord; readonly terminal: AnyTaskRecord; readonly staged: boolean }[] = [];
+	const ended: {
+		readonly record: AnyTaskRecord;
+		readonly terminal: AnyTaskRecord;
+		readonly outcome: TaskOutcome<JsonValue>;
+		readonly staged: boolean;
+	}[] = [];
 	const next = new Set<TaskId>();
 	try {
 		for (const id of ids) {
@@ -71,7 +79,7 @@ function planFinalizeRound(
 			const terminal = withState(record, { status: "terminal", outcome: record.state.outcome });
 			tasks.set(id, terminal);
 			round.add(id);
-			ended.push({ record, terminal, staged: staged !== undefined });
+			ended.push({ record, terminal, outcome: record.state.outcome, staged: staged !== undefined });
 			const above = nearestLiveAbove(s, record, overlay);
 			if (above?.state.status === "completing") next.add(above.id);
 		}

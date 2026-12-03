@@ -12,7 +12,7 @@ import {
 import { InMemoryModelsStore, type ModelsStoreEntry } from "../../src/models-store.ts";
 import { getBuiltinModel } from "../../src/providers/all.ts";
 import { fauxAssistantMessage, fauxProvider } from "../../src/providers/faux.ts";
-import type { Api, ImageApi, ImageModel, Model } from "../../src/types.ts";
+import type { Api, ImageApi, ImageModel, Model } from "../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 
 function chatModel(provider: string, id: string): Model<Api> {

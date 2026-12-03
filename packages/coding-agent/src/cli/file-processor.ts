@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import type { ImageContent } from "@nycode/ai";
 import chalk from "chalk";
 import { resolveReadPath } from "../core/tools/path-resolution.ts";
+import { escapeXmlAttr } from "../extensions/_shared/util/xml-escape.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../fs/mime.ts";
 import { assertSafeLocalFilePath, readFileWithFifoGuard } from "../fs/safe-file-io.ts";
 import { processImage } from "../image/image-process.ts";
@@ -92,6 +93,8 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 	for (const fileArg of fileArgs) {
 		// Expand and resolve path (handles ~ expansion and macOS screenshot Unicode spaces)
 		const absolutePath = resolve(resolveReadPath(fileArg, baseCwd));
+		// The model reads this envelope: `" < > &` in a path must not close the attribute or open a tag.
+		const nameAttr = escapeXmlAttr(absolutePath);
 
 		// Validate device/proc/credential safety before opening.
 		try {
@@ -126,7 +129,7 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 			const processed = await processImage(content, mimeType, { autoResizeImages });
 
 			if (!processed.ok) {
-				text += `<file name="${absolutePath}">${processed.message}</file>\n`;
+				text += `<file name="${nameAttr}">${processed.message}</file>\n`;
 				continue;
 			}
 
@@ -139,9 +142,9 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 
 			// Add text reference to image with optional processing hints
 			if (processed.hints.length > 0) {
-				text += `<file name="${absolutePath}">${processed.hints.join("\n")}</file>\n`;
+				text += `<file name="${nameAttr}">${processed.hints.join("\n")}</file>\n`;
 			} else {
-				text += `<file name="${absolutePath}"></file>\n`;
+				text += `<file name="${nameAttr}"></file>\n`;
 			}
 		} else {
 			if (stats.size > maxTextBytes) {
@@ -166,7 +169,7 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 				fail(`Binary or non-UTF-8 file cannot be attached as text: ${absolutePath}`);
 			}
 			const content = stripBom(rawBytes.toString("utf-8"));
-			text += `<file name="${absolutePath}">\n${content}\n</file>\n`;
+			text += `<file name="${nameAttr}">\n${content}\n</file>\n`;
 		}
 	}
 

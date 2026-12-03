@@ -1,15 +1,9 @@
 // Turns Mistral completion chunks into assistant message events.
 
 import { calculateCost } from "../../models.ts";
-import type {
-	AssistantMessage,
-	Model,
-	StopReason,
-	StreamOptions,
-	TextContent,
-	ThinkingContent,
-	ToolCall,
-} from "../../types.ts";
+import type { AssistantMessage, StopReason, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { StreamOptions } from "../../types/request-options.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
 import type { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";

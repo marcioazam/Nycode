@@ -64,7 +64,7 @@ export type Fit =
 
 /** One in-memory execution of a task in run or abort mode. */
 export type Invocation = {
-	readonly taskId: TaskId;
+	readonly taskId: TaskId<JsonValue>;
 	readonly kind: string;
 	/** The extension that installed the definition this invocation runs, as of its reservation; none for a built-in. */
 	readonly extension: string | undefined;
@@ -142,6 +142,9 @@ export type Overlay = {
 	/** Links to the staged tasks `below` does not list, by parent node, for walks down; built at first use. */
 	links?: ReadonlyMap<Node, ReadonlySet<Node>>;
 };
+
+/** An overlay whose candidate records the finalize pass stages and takes back itself (`overlayOf()` builds a `Map`). */
+export type StagedOverlay = Overlay & { readonly tasks: Map<TaskId, AnyTaskRecord> };
 
 /** Tasks a finalize pass has made terminal in its commit so far. */
 export type Finalized = { has(id: TaskId): boolean };

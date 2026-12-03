@@ -1,9 +1,8 @@
 /** Creating and ending an in-memory invocation of a task. */
 import { withAbortSignal } from "@nycode/chord/context";
-import type { JsonValue } from "@nycode/chord/json";
-import type { TaskRecord } from "../../../types.ts";
 import type { SchedulerState } from "../model/state.ts";
-import type { Checkpoint, Invocation, RunnableTaskRecord } from "../model/types.ts";
+import { withCheckpoint } from "../model/task-records.ts";
+import type { Invocation, RunnableTaskRecord } from "../model/types.ts";
 
 export function endedError(invocation: Invocation): Error {
 	return new Error(`Task ${invocation.taskId} invocation has ended`);
@@ -26,7 +25,7 @@ export function createInvocation(
 		controller,
 		links: record.startedAt === undefined ? record.links : undefined,
 		context: withAbortSignal(controller.signal, s.context),
-		record: record as TaskRecord<JsonValue, Checkpoint, JsonValue>,
+		record: withCheckpoint(record),
 		watches: new Set(),
 		timers: new Set(),
 		ended: false,

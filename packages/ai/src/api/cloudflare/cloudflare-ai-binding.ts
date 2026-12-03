@@ -27,7 +27,7 @@
  * workers-types declares `fetch`, the optional marker and the runtime check both go away.
  */
 
-import type { FetchFunction } from "../../types.ts";
+import type { FetchFunction } from "../../types/request-options.ts";
 
 /**
  * The Workers AI binding (`env.AI`), described structurally so this module does not depend on

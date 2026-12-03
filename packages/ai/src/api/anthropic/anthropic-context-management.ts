@@ -9,7 +9,7 @@ import type {
 	BetaContextManagementResponse,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
 import { registerSessionResourceCleanup } from "../../session-resources.ts";
-import type { AnthropicContextManagementAppliedEdit, AnthropicContextManagementConfig } from "../../types.ts";
+import type { AnthropicContextManagementAppliedEdit, AnthropicContextManagementConfig } from "../../types/anthropic-context-management.ts";
 
 export const CONTEXT_MANAGEMENT_BETA = "context-management-2025-06-27";
 

@@ -1,4 +1,6 @@
-import type { AssistantImages, ImageApi, ImageModel, ImagesContext, ImagesFunction, ImagesOptions } from "./types.ts";
+import type { AssistantImages, ImagesContext } from "./types/images-and-classifiers.ts";
+import type { ImageApi, ImageModel } from "./types/model-types.ts";
+import type { ImagesFunction, ImagesOptions } from "./types/request-options.ts";
 
 export type ImagesApiFunction = (
 	model: ImageModel<ImageApi>,

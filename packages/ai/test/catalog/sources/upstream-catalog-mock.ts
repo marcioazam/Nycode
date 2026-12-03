@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ModelsDevV2Catalog } from "../../../catalog/sources/models-dev.ts";
-import type { Api, Model } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 
 const packageRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const generatorRoots: string[] = [];

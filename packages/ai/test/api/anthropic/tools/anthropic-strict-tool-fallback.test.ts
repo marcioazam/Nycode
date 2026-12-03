@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AnthropicOptions, stream as streamAnthropic } from "../../../../src/api/anthropic/anthropic-messages.ts";
 import { stream as streamNycodeMessages } from "../../../../src/api/nycode/nycode-messages.ts";
 import { cleanupSessionResources } from "../../../../src/session-resources.ts";
-import type { Model, Tool, TranscriptContext } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
+import type { Tool, TranscriptContext } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 const grammarError =

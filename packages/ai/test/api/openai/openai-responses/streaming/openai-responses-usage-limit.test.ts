@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stream as streamOpenAIResponses } from "../../../../../src/api/openai/openai-responses.ts";
-import type { Model } from "../../../../../src/types.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 
 const usageLimitError = {

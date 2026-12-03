@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { JsonValue } from "../../../../src/types.ts";
+import type { JsonValue } from "../../../../src/types/json.ts";
 import { parseStreamingJson } from "../../../../src/utils/json/json-parse.ts";
 import { StreamingJsonParser } from "../../../../src/utils/json/streaming-json.ts";
 import {

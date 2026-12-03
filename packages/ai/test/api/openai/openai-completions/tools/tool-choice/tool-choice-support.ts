@@ -1,6 +1,6 @@
 // fixtures shared by the tool_choice test files
 
-import type { Model } from "../../../../../../src/types.ts";
+import type { Model } from "../../../../../../src/types/model-types.ts";
 
 export const localOpenAICompletionsModel = {
 	api: "openai-completions",

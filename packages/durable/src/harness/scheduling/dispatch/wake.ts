@@ -25,6 +25,7 @@ export function computeWake(s: SchedulerState): Wake {
 	// without `until` waits only for signals, which a delivery's commit wakes.
 	let at: number | undefined;
 	for (const id of s.sleeping) {
+		// `sleeping` holds only live tasks (`trackRecord` keeps it in step with `live`).
 		const record = s.live.get(id)!;
 		if (isAsleep(s, record, now) && record.state.until !== undefined) {
 			at = at === undefined ? record.state.until : Math.min(at, record.state.until);
@@ -104,6 +105,7 @@ export function wakeGate(s: SchedulerState, record: AnyTaskRecord): void {
 /** Make every sleeping task whose time has come a reservation candidate. */
 export function wakeDue(s: SchedulerState): void {
 	for (const id of s.sleeping) {
+		// `sleeping` holds only live tasks (`trackRecord` keeps it in step with `live`).
 		if (!isAsleep(s, s.live.get(id)!, s.now())) s.runnable.add(id);
 	}
 }

@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { type AnthropicOptions, stream as streamAnthropic } from "../../../../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../../../../src/index.ts";
-import type { AssistantStopDetails, Context, Model, ToolResultMessage } from "../../../../src/types.ts";
+import type { AssistantStopDetails, ToolResultMessage } from "../../../../src/types/messages.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 interface SystemTextBlock {
 	type: "text";

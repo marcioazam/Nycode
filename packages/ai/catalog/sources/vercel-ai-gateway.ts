@@ -1,4 +1,5 @@
-import type { ClassifierModel, Model, ModelCost, ModelCostRates, ModelCostTier } from "../../src/types.ts";
+import type { ClassifierModel, Model } from "../../src/types/model-types.ts";
+import type { ModelCost, ModelCostRates, ModelCostTier } from "../../src/providers/model-schema.ts";
 import { fetchJson } from "./fetch-json.ts";
 
 const AI_GATEWAY_MODELS_URL = "https://ai-gateway.vercel.sh/v1/models";

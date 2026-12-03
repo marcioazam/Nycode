@@ -1,7 +1,8 @@
-import type { Context, Message, SystemMessage, Tool, ToolReference, TranscriptContext } from "../types.ts";
+import type { Context, Tool, ToolReference, TranscriptContext } from "../types/tools-and-context.ts";
+import type { Message, SystemMessage } from "../types/messages.ts";
 import { contentText, getSystemMessageText } from "./text/text.ts";
 
-export type { TranscriptContext } from "../types.ts";
+export type { TranscriptContext } from "../types/tools-and-context.ts";
 
 /**
  * Build the leading system message for a prompt and tool set. Returns undefined when

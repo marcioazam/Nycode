@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getModel, streamSimple } from "../../../src/compat.ts";
-import type { Context } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 
 interface AnthropicThinkingPayload {
 	thinking?: { type: string };

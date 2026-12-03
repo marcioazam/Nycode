@@ -1,6 +1,7 @@
 import { type CoercingValidator, compile } from "@nycode/schema";
 import { formats } from "@nycode/schema/formats";
-import type { Tool, ToolCall } from "../types.ts";
+import type { Tool } from "../types/tools-and-context.ts";
+import type { ToolCall } from "../types/messages.ts";
 
 // One compiled validator per schema object: tool schemas are long-lived, so the WeakMap drops entries with their tools.
 const validatorCache = new WeakMap<object, CoercingValidator>();

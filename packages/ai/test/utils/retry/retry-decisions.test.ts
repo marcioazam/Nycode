@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AssistantMessage } from "../../../src/types.ts";
+import type { AssistantMessage } from "../../../src/types/messages.ts";
 import { classifyProviderError, retryProviderRequest } from "../../../src/utils/retry/provider-retry.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,

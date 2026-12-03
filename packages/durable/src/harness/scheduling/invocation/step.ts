@@ -9,7 +9,7 @@ import { scheduleReconcile } from "../coordination/triggers.ts";
 import { overlayOf, parentOf } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
 import { canReserve, outdatedReason } from "../model/task-definitions.ts";
-import { aboutTask, jsonEqual, pendingAgain, recordTask, withState } from "../model/task-records.ts";
+import { aboutTask, isRunning, jsonEqual, pendingAgain, recordTask, withState } from "../model/task-records.ts";
 import type {
 	AnyTaskRecord,
 	ErasedRunningTask,
@@ -90,6 +90,11 @@ export function applyProgress(
 	return true;
 }
 
+/** The `progress` of a step whose plan never says `progress`, as the abort handler's. */
+function noProgress(): never {
+	throw new Error("A step planned progress without a progress handler");
+}
+
 /**
  * One decision on the Session line, before a phase: a decision region (`decisionRegion()`) that reads the task's record. A
  * task that is no longer running (rule 1: terminal, `completing`, `waiting`, or `sleeping`) or a closing Harness (rule
@@ -102,21 +107,25 @@ export async function decideStep(
 	s: SchedulerState,
 	invocation: Invocation,
 	plan: (current: ErasedRunningTask) => StepPlan,
-	progress?: (tx: Transaction, current: ErasedRunningTask) => boolean,
+	progress: (tx: Transaction, current: ErasedRunningTask) => boolean = noProgress,
 ): Promise<ErasedRunningTask | undefined> {
 	let fault: { readonly error: unknown } | undefined;
 	try {
 		const continued = await s.session.commitInternal(async (tx) => {
 			const decided = await decisionRegion(s, () => {
 				const found = readLiveRecord(s, invocation.taskId);
-				if (found?.state.status !== "running" || s.closing) return { plan: END };
-				const current = found as ErasedRunningTask;
-				return { current, plan: plan(current) };
+				if (found === undefined || !isRunning(found) || s.closing) return undefined;
+				return { current: found, plan: plan(found) };
 			});
+			// No longer running, or closing: rules 1 and 2 end the invocation without a write.
+			if (decided === undefined) {
+				endInvocation(s, invocation);
+				return undefined;
+			}
 			const { current } = decided;
 			const step = decided.plan;
 			if (step.kind === "continue") return current;
-			if (step.kind === "progress" && progress!(tx, current!)) return current;
+			if (step.kind === "progress" && progress(tx, current)) return current;
 			endInvocation(s, invocation);
 			if (step.kind === "cascade") {
 				s.cascadePending = true;
@@ -126,7 +135,7 @@ export async function decideStep(
 				fault = { error: step.error };
 				const message = errorMessage(step.error);
 				invocation.fault = { status: "faulted", error: { message } };
-				await terminateTask(s, tx, current!, invocation.fault);
+				await terminateTask(s, tx, current, invocation.fault);
 			}
 			return undefined;
 		}, withoutAbortSignal(invocation.context));

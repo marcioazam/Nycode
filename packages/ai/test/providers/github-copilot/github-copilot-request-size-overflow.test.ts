@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { stream } from "../../../src/api/openai/openai-responses.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { isContextOverflow } from "../../../src/utils/errors/overflow.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

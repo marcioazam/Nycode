@@ -1,7 +1,8 @@
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { observeModelRequest } from "../../src/telemetry.ts";
-import type { AssistantMessage, Model } from "../../src/types.ts";
+import type { AssistantMessage } from "../../src/types/messages.ts";
+import type { Model } from "../../src/types/model-types.ts";
 import { sanitizeErrorText } from "../../src/utils/text/text.ts";
 
 const dummyModel: Model<"openai-completions"> = {

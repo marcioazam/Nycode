@@ -1,5 +1,8 @@
 import { clampThinkingLevel } from "../../models.ts";
-import type { AssistantMessage, Model, SimpleStreamOptions, StreamFunction, TranscriptContext } from "../../types.ts";
+import type { AssistantMessage } from "../../types/messages.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
+import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { readBoundedErrorResponse, safeJsonStringify, truncateErrorText } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";

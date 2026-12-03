@@ -1,7 +1,8 @@
 // One Codex request over a pooled WebSocket.
 
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
-import type { AssistantMessage, Model } from "../../../types.ts";
+import type { AssistantMessage } from "../../../types/messages.ts";
+import type { Model } from "../../../types/model-types.ts";
 import type { AssistantMessageEventStream } from "../../../utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../utils/transcript.ts";
 import { convertResponsesMessages } from "../../openai/responses/convert-messages.ts";

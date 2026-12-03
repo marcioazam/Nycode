@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { streamSimple } from "../../../src/api/mistral/mistral-conversations.ts";
-import type { Context, Model, SimpleStreamOptions, ThinkingLevelMap } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { SimpleStreamOptions } from "../../../src/types/request-options.ts";
+import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 interface MistralPayload {

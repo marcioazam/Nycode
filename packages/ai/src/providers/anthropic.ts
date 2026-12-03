@@ -13,7 +13,7 @@ import {
 	ANTHROPIC_WORKSPACE_ID_ENV,
 } from "../env-api-keys.ts";
 import { createProvider, type Provider } from "../models.ts";
-import type { ProviderEnv } from "../types.ts";
+import type { ProviderEnv } from "../types/request-options.ts";
 import { ANTHROPIC_MODELS } from "./anthropic.models.ts";
 
 function anthropicApiKeyAuth(): ApiKeyAuth {

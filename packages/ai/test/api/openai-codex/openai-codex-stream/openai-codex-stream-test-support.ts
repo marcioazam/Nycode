@@ -6,7 +6,7 @@ import {
 	closeOpenAICodexWebSocketSessions,
 	resetOpenAICodexWebSocketDebugStats,
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 const originalAgentDir = process.env.NYCODE_CODING_AGENT_DIR;
 

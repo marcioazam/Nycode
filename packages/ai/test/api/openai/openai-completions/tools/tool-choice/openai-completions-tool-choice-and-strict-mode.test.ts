@@ -3,7 +3,8 @@
 import { Type } from "typebox";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getModel, streamSimple } from "../../../../../../src/compat.ts";
-import type { Model, Tool } from "../../../../../../src/types.ts";
+import type { Model } from "../../../../../../src/types/model-types.ts";
+import type { Tool } from "../../../../../../src/types/tools-and-context.ts";
 import { localOpenAICompletionsModel } from "./tool-choice-support.ts";
 
 const mockState = vi.hoisted(() => ({

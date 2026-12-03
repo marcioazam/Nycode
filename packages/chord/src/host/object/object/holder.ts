@@ -4,7 +4,7 @@ import type { Context } from "../../../context/index.ts";
 import type { ChordError, FailureCause } from "../../../data/index.ts";
 import type { Caller } from "../../call-context/ctx.ts";
 import type { AnyHost } from "../../host.ts";
-import type { CheckedParams } from "../../reference/reference.ts";
+import type { CheckedParams } from "../../reference/reference/target.ts";
 import type { ChordObject } from "../object.ts";
 
 /** What holds an object: a reference's binding, or a hold arriving over a link. */

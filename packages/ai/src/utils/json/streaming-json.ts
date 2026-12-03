@@ -33,7 +33,8 @@
  * a little behind the text, and no input makes the total work grow faster than the text.
  */
 
-import type { JsonValue, ToolCall } from "../../types.ts";
+import type { JsonValue } from "../../types/json.ts";
+import type { ToolCall } from "../../types/messages.ts";
 import { parseToolCallArguments } from "./json-parse.ts";
 
 type JsonContainer = { [key: string]: JsonValue } | JsonValue[];

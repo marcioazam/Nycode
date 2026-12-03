@@ -3,7 +3,7 @@ import { createHash } from "crypto";
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "fs";
 import { arch, platform } from "os";
 import { join } from "path";
-import { Readable } from "stream";
+import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { getBinDir, VERSION } from "../config.ts";
 import { fetchWithRetry } from "./fetch-with-retry.ts";
@@ -13,6 +13,14 @@ import { isOfflineModeEnabled } from "./offline-mode.ts";
 const TOOLS_DIR = getBinDir();
 const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
+// A hung `<tool> --version` must not block startup: a healthy tool answers in milliseconds.
+const COMMAND_PROBE_TIMEOUT_MS = 5_000;
+/**
+ * Hard cap on a tool archive download. The pinned fd and ripgrep archives are a few MiB; the cap is far above
+ * that yet bounds disk use when NYCODE_TOOLS_BASE_URL or a mirror serves an endless body (the SHA-256 check
+ * only runs after the whole file is on disk).
+ */
+export const MAX_TOOL_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
 interface ToolConfig {
 	name: string;
@@ -98,8 +106,12 @@ const TOOLS: Record<string, ToolConfig> = {
 // Check if a command exists in PATH by trying to run it
 function commandExists(cmd: string): boolean {
 	try {
-		const result = spawnSync(cmd, ["--version"], { stdio: "pipe" });
-		// Check for ENOENT error (command not found)
+		const result = spawnSync(cmd, ["--version"], {
+			stdio: "pipe",
+			timeout: COMMAND_PROBE_TIMEOUT_MS,
+			killSignal: "SIGKILL",
+		});
+		// ENOENT (not found) and ETIMEDOUT (hung probe) both mean the command is unusable.
 		return result.error === undefined || result.error === null;
 	} catch {
 		return false;
@@ -180,8 +192,18 @@ async function downloadFile(url: string, dest: string): Promise<void> {
 		throw new Error("No response body");
 	}
 
-	const fileStream = createWriteStream(dest);
-	await pipeline(Readable.fromWeb(response.body), fileStream);
+	let received = 0;
+	const limiter = new Transform({
+		transform(chunk: Buffer, _encoding, callback) {
+			received += chunk.length;
+			if (received > MAX_TOOL_DOWNLOAD_BYTES) {
+				callback(new Error(`Download exceeds the ${MAX_TOOL_DOWNLOAD_BYTES}-byte limit: ${url}`));
+			} else {
+				callback(null, chunk);
+			}
+		},
+	});
+	await pipeline(Readable.fromWeb(response.body), limiter, createWriteStream(dest));
 }
 
 function findBinaryRecursively(rootDir: string, binaryFileName: string): string | null {

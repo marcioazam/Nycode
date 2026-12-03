@@ -10,7 +10,9 @@ import {
 import { convertResponsesMessages } from "../../src/api/openai/responses/convert-messages.ts";
 import { processResponsesStream } from "../../src/api/openai/responses/process-stream.ts";
 import { convertResponsesTools } from "../../src/api/openai/responses/request-payload.ts";
-import type { AssistantMessage, Model, Tool, ToolCall } from "../../src/types.ts";
+import type { AssistantMessage, ToolCall } from "../../src/types/messages.ts";
+import type { Model } from "../../src/types/model-types.ts";
+import type { Tool } from "../../src/types/tools-and-context.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../src/utils/transcript.ts";
 import { allocatedBytes } from "../gc-measurement/gc-measurement.ts";

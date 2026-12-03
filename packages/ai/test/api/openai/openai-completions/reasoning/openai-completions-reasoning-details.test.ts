@@ -1,7 +1,9 @@
 import { Type } from "typebox";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAICompletions } from "../../../../../src/api/openai/openai-completions.ts";
-import type { AssistantMessage, Model, Tool } from "../../../../../src/types.ts";
+import type { AssistantMessage } from "../../../../../src/types/messages.ts";
+import type { Model } from "../../../../../src/types/model-types.ts";
+import type { Tool } from "../../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 
 const mockState = vi.hoisted(() => ({

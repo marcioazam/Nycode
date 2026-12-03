@@ -1,6 +1,6 @@
 // WebSocket constructor lookup and connection with proxy, timeout and abort handling.
 
-import type { ProviderEnv } from "../../../types.ts";
+import type { ProviderEnv } from "../../../types/request-options.ts";
 import { headersToRecord } from "../../../utils/http/headers.ts";
 import { resolveHttpProxyUrlForTarget } from "../../../utils/http/node-http-proxy.ts";
 import { toHeadersInstance } from "../response/response-header-values.ts";

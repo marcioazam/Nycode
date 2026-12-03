@@ -1,13 +1,4 @@
-import type {
-	Api,
-	ClassifierApi,
-	ClassifierModel,
-	ImageApi,
-	ImageModel,
-	Model,
-	ModelType,
-	ProviderId,
-} from "./types.ts";
+import type { Api, ClassifierApi, ClassifierModel, ImageApi, ImageModel, Model, ModelType, ProviderId } from "./types/model-types.ts";
 
 export type ModelGroups = Record<string, Record<string, object>>;
 

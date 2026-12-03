@@ -69,7 +69,7 @@ export interface Args {
 	safeMode?: boolean;
 	/** Hardened mode locking bypass permissions off and disabling execution/network tools unless explicitly allowed. */
 	restricted?: boolean;
-	/** Explicit control over interactive permission prompts (--permission-prompts [none|auto] / --no-permission-prompts). */
+	/** Explicit control over interactive permission prompts (--permission-prompts [none|auto|host] / --no-permission-prompts). */
 	permissionPrompts?: boolean;
 	/** Explicit permission mode (--permission-mode <default|acceptEdits|plan|dontAsk|bypassPermissions|auto>). */
 	permissionMode?: "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions" | "auto";

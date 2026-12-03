@@ -4,7 +4,8 @@ import { lazyStream } from "../api/lazy.ts";
 import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
 import { envApiKeyAuth } from "../auth/helpers.ts";
 import { createProvider, type Provider } from "../models.ts";
-import type { Api, Model, ProviderStreams, StreamOptions } from "../types.ts";
+import type { Api, Model } from "../types/model-types.ts";
+import type { ProviderStreams, StreamOptions } from "../types/request-options.ts";
 import { AZURE_MODELS } from "./azure.models.ts";
 
 function resolveAzureModel(model: Model<Api>, options: StreamOptions | undefined): Model<Api> {

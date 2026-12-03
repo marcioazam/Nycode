@@ -1,4 +1,6 @@
-import type { AnyModel, ModelCostRates, Usage } from "../types.ts";
+import type { AnyModel } from "../types/model-types.ts";
+import type { ModelCostRates } from "../providers/model-schema.ts";
+import type { Usage } from "../types/messages.ts";
 
 export function calculateCost(model: AnyModel, usage: Usage): Usage["cost"] {
 	const inputTokens = usage.input + usage.cacheRead + usage.cacheWrite;

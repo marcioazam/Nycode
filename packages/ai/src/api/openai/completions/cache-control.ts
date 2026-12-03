@@ -7,7 +7,7 @@ import type {
 	ChatCompletionMessageParam,
 	ChatCompletionToolMessageParam,
 } from "openai/resources/chat/completions.js";
-import type { CacheRetention } from "../../../types.ts";
+import type { CacheRetention } from "../../../providers/model-schema.ts";
 import type { ResolvedOpenAICompletionsCompat } from "./compat.ts";
 import type { ChatCompletionInstructionMessageParam } from "./convert-messages.ts";
 

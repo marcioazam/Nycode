@@ -3,7 +3,7 @@ import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-
 import { ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_OAUTH_TOKEN_ENV } from "../../../src/env-api-keys.ts";
 import { createModels } from "../../../src/models.ts";
 import { anthropicProvider } from "../../../src/providers/anthropic.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { formatUserAgent } from "../../../src/utils/identity.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

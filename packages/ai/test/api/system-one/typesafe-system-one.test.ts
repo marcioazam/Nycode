@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { classify } from "../../../src/api/system-one/typesafe-system-one.ts";
-import type { ClassifierContext, ClassifierModel } from "../../../src/types.ts";
+import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
+import type { ClassifierModel } from "../../../src/types/model-types.ts";
 
 const model: ClassifierModel<"typesafe-system-one"> = {
 	type: "classifier",

@@ -3,7 +3,7 @@ import { openAIResponsesApi } from "../api/openai/openai-responses.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadOpenAIChatGPTOAuth } from "../auth/oauth/load.ts";
 import { createProvider, isModelType, type Provider } from "../models.ts";
-import type { ClassifierModel } from "../types.ts";
+import type { ClassifierModel } from "../types/model-types.ts";
 import { OPENAI_CLASSIFIER_MODELS, OPENAI_MODELS } from "./openai.models.ts";
 
 export function openaiProvider(): Provider<"openai-responses"> {

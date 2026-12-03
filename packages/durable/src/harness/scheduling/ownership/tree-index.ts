@@ -73,6 +73,7 @@ export function sweepDropped(s: SchedulerState): void {
 export function pinNode(s: SchedulerState, node: Node): void {
 	s.tree.pins.set(node, (s.tree.pins.get(node) ?? 0) + 1);
 	s.session.onJobEnd(() => {
+		// Set above, and left only by the last of the closures it counts.
 		const count = s.tree.pins.get(node)! - 1;
 		if (count > 0) {
 			s.tree.pins.set(node, count);
@@ -93,21 +94,23 @@ export function relistNode(s: SchedulerState, start: Node): void {
 	let node: Node = start;
 	for (;;) {
 		const needed = (typeof node !== "string" && s.live.has(node)) || s.tree.below.has(node);
-		let parent: Node | null | undefined;
+		let parent: Node | undefined;
 		if (typeof node === "string") {
-			parent = s.tree.edges.get(conversationOf(node));
+			const conversation = conversationOf(node);
+			const owner = s.tree.edges.get(conversation);
+			if (owner === null) {
+				// An ownerless conversation is a root while it is needed.
+				if (needed) s.tree.roots.add(conversation);
+				else s.tree.roots.delete(conversation);
+				return;
+			}
+			parent = owner;
 		} else {
 			const known = s.live.get(node) ?? s.tree.settled.get(node);
 			if (known === undefined) return;
 			parent = parentNode(known);
 		}
 		if (parent === undefined) return;
-		if (parent === null) {
-			const root = conversationOf(node as `c${number}`);
-			if (needed) s.tree.roots.add(root);
-			else s.tree.roots.delete(root);
-			return;
-		}
 		if ((s.tree.below.get(parent)?.has(node) === true) === needed) return;
 		if (needed) {
 			const first = !s.tree.below.has(parent);

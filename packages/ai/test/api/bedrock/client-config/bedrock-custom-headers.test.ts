@@ -57,7 +57,7 @@ import {
 	streamSimple as streamSimpleBedrock,
 } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 const context = normalizeContext({
 	messages: [{ role: "user", content: "hello", timestamp: Date.now() }],

@@ -6,7 +6,8 @@ import { streamSimple as streamMistral } from "../../../src/api/mistral/mistral-
 import { streamSimple as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { streamSimple as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
 import { streamSimple as streamCodex } from "../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Api, AssistantMessageEventStream, Model } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 function model<TApi extends Api>(api: TApi): Model<TApi> {

@@ -1,7 +1,7 @@
 // Generators, reference parsers and drivers shared by the StreamingJsonParser tests of this directory.
 
 import { expect } from "vitest";
-import type { JsonValue } from "../../../../src/types.ts";
+import type { JsonValue } from "../../../../src/types/json.ts";
 import { StreamingJsonParser } from "../../../../src/utils/json/streaming-json.ts";
 
 // #9265: streamed tool-call arguments were re-parsed in full on every delta.

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-messages.ts";
 import { stream as streamNycodeMessages } from "../../../src/api/nycode/nycode-messages.ts";
 import { completeSimple, getModel, normalizeContext } from "../../../src/compat.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { streamIdleTimeoutMsFromEnv, withEnvStreamIdleTimeout } from "../../../src/utils/stream/stream-idle.ts";
 
 const stalled = vi.hoisted(() => ({ chunks: [] as unknown[] }));

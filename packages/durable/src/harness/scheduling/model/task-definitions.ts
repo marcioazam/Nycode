@@ -16,6 +16,7 @@ export function missingMigration(record: AnyTaskRecord, definition: ErasedDefini
 }
 
 export function erased(task: AnyTask): ErasedDefinition {
+	// Cast: the scheduler runs every definition through its erased shape (JSON input and result, `{ phase }` checkpoint).
 	return task.definition as unknown as ErasedDefinition;
 }
 

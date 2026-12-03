@@ -2,7 +2,7 @@ import {
 	CLOUDFLARE_WORKERS_AI_BASE_URL,
 	CLOUDFLARE_WORKERS_AI_REST_BASE_URL,
 } from "../../../src/api/cloudflare/cloudflare.ts";
-import type { ClassifierModel } from "../../../src/types.ts";
+import type { ClassifierModel } from "../../../src/types/model-types.ts";
 import { defineProvider, modelsDevModels } from "../../define.ts";
 
 function classifier(

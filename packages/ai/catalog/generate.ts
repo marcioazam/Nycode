@@ -21,7 +21,7 @@ import {
 	validateGeneratedModelData,
 	validateModelDataDirectory,
 } from "../scripts/model-data.ts";
-import type { AnyModel, Api, Model, ModelType } from "../src/types.ts";
+import type { AnyModel, Api, Model, ModelType } from "../src/types/model-types.ts";
 import { buildCatalog, type ProviderCatalog } from "./build.ts";
 import { PROVIDERS } from "./providers/index.ts";
 import { loadCatalogSources } from "./sources/index.ts";

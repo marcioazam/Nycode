@@ -1,7 +1,9 @@
 import { Type } from "typebox";
 import { describe, expect, test } from "vitest";
 import { getModel, streamSimple } from "../../../src/compat.ts";
-import type { Api, AssistantMessage, Context, Message, Model, SystemMessage, Tool } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { AssistantMessage, Message, SystemMessage } from "../../../src/types/messages.ts";
+import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 import { resolveTranscriptTools } from "../../../src/utils/transcript.ts";
 
 class PayloadCaptured extends Error {}

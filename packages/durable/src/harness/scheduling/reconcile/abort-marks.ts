@@ -48,6 +48,7 @@ function planMarks(
 	// A mark rewrites the whole record, so the record it copies is read as a task record, keyed: a commit of the task
 	// that is not published yet makes the region wait and run again, rather than stage a mark over a stale checkpoint.
 	const mark = (found: AnyTaskRecord, reason: "restart" | undefined): void => {
+		// `found` comes from the live mirror, which a region read does not change: the record is there.
 		const record = readLiveRecord(s, found.id)!;
 		const staged = marks.get(record.id);
 		if (staged !== undefined && staged.reason === undefined) return;
@@ -56,6 +57,7 @@ function planMarks(
 	};
 	recordRead(s, INTENT_KEY);
 	for (const id of s.intent) {
+		// `intent` holds only live tasks (`trackRecord` keeps it in step with `live`).
 		const owner = readLiveRecord(s, id)!;
 		// Only an owner abandoned after a restart, and nothing else, passes its reason on.
 		const restart = owner.abortReason === "restart" && !failedOutcome(owner);

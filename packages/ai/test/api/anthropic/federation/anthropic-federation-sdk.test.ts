@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../../../../src/api/anthropic/anthropic-messages.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 // Runs the real Anthropic SDK against a fake fetch to check how often the

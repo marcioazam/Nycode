@@ -7,18 +7,9 @@ import type {
 	ResponseStreamEvent,
 } from "openai/resources/responses/responses.js";
 import { calculateCost } from "../../../models.ts";
-import type {
-	Api,
-	AssistantMessage,
-	Model,
-	StopReason,
-	StreamOptions,
-	TextContent,
-	TextSignatureV1,
-	ThinkingContent,
-	ToolCall,
-	Usage,
-} from "../../../types.ts";
+import type { Api, Model } from "../../../types/model-types.ts";
+import type { AssistantMessage, StopReason, TextContent, TextSignatureV1, ThinkingContent, ToolCall, Usage } from "../../../types/messages.ts";
+import type { StreamOptions } from "../../../types/request-options.ts";
 import { appendAssistantMessageDiagnostic } from "../../../utils/errors/diagnostics.ts";
 import { ToolCallArgumentsStream } from "../../../utils/json/streaming-json.ts";
 import type { AssistantMessageEventStream } from "../../../utils/stream/event-stream.ts";

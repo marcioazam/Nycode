@@ -1,4 +1,4 @@
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { defineProvider, modelsDevModels, type ProviderContext } from "../../define.ts";
 
 /**

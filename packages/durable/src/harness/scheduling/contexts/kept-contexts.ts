@@ -24,6 +24,7 @@ export function advanceContexts(
 	}
 	if (appended === undefined) return;
 	for (const [conversationId, entries] of appended) {
+		// `appended` keys were found in `contexts` above, and dropping one context leaves the others.
 		const kept = s.kept.contexts.get(conversationId)!;
 		// An idle range past its retention is dropped here too: entry-only commits do not run `settleIdle()`, and a
 		// host may decline the expiry timer. `expiresAt` was fixed when it went idle, so no settings are read here.

@@ -47,7 +47,7 @@ vi.mock("@google/genai", () => {
 
 import { stream as streamGoogleVertex } from "../../../src/api/google/google-vertex.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { formatUserAgent } from "../../../src/utils/identity.ts";
 
 const NYCODE_USER_AGENT = formatUserAgent();

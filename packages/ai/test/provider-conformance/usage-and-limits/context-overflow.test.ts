@@ -14,7 +14,9 @@
 import { execSync } from "child_process";
 import { describe, expect, it } from "vitest";
 import { complete, getModel, getModels } from "../../../src/compat.ts";
-import type { AssistantMessage, Context, Model, Usage } from "../../../src/types.ts";
+import type { AssistantMessage, Usage } from "../../../src/types/messages.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { isContextOverflow } from "../../../src/utils/errors/overflow.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials } from "../../live-credentials/azure-openai.ts";

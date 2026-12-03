@@ -1,6 +1,6 @@
 // Retry classification, Retry-After parsing, abortable sleep and timeout validation for Codex HTTP requests.
 
-import type { StreamOptions } from "../../../types.ts";
+import type { StreamOptions } from "../../../types/request-options.ts";
 
 export const DEFAULT_MAX_RETRIES = 0;
 

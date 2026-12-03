@@ -1,7 +1,9 @@
 import "./providers/images/register-builtins.ts";
 
 import { getImagesApiProvider } from "./images-api-registry.ts";
-import type { AssistantImages, ImageApi, ImageModel, ImagesContext, ProviderImagesOptions } from "./types.ts";
+import type { AssistantImages, ImagesContext } from "./types/images-and-classifiers.ts";
+import type { ImageApi, ImageModel } from "./types/model-types.ts";
+import type { ProviderImagesOptions } from "./types/request-options.ts";
 
 function resolveImagesApiProvider(api: ImageApi) {
 	const provider = getImagesApiProvider(api);

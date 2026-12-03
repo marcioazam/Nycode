@@ -9,7 +9,8 @@ import {
 	ANTHROPIC_SERVICE_ACCOUNT_ID_ENV,
 	ANTHROPIC_WORKSPACE_ID_ENV,
 } from "../../env-api-keys.ts";
-import type { Model, ProviderEnv, ProviderHeaders } from "../../types.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { ProviderEnv, ProviderHeaders } from "../../types/request-options.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
 import { parseJsonWithRepair } from "../../utils/json/json-parse.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";

@@ -1,6 +1,7 @@
 // Codex SSE response parsing and processing.
 
-import type { AssistantMessage, Model } from "../../../types.ts";
+import type { AssistantMessage } from "../../../types/messages.ts";
+import type { Model } from "../../../types/model-types.ts";
 import { formatThrownValue } from "../../../utils/errors/diagnostics.ts";
 import type { AssistantMessageEventStream } from "../../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../../utils/stream/stream-idle.ts";

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getOpenRouterThinkingLevelMap } from "../../../catalog/sources/openrouter.ts";
 import { streamSimple } from "../../../src/api/openai/openai-completions.ts";
-import type { Model, ThinkingLevelMap } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const context = normalizeContext({

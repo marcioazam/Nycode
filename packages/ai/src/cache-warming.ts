@@ -2,7 +2,9 @@
 // whether a refresh pays for itself. Hosts own the scheduling; this module owns the numbers.
 import { calculateCost } from "./model-runtime/model-cost.ts";
 import { hasApi } from "./model-runtime/model-identity.ts";
-import type { Api, Model, SimpleStreamOptions, Usage } from "./types.ts";
+import type { Api, Model } from "./types/model-types.ts";
+import type { SimpleStreamOptions } from "./types/request-options.ts";
+import type { Usage } from "./types/messages.ts";
 import { getProviderEnvValue } from "./utils/provider-env.ts";
 
 /** Whether a refresh is sent ("warm") or warming ends until the next real request ("stop"). */

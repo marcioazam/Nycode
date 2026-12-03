@@ -1,4 +1,4 @@
-import type { Usage } from "../../types.ts";
+import type { Usage } from "../../types/messages.ts";
 
 export interface OpenRouterUsageAccounting {
 	/** Amount charged to the user's OpenRouter account. */

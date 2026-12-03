@@ -1,15 +1,8 @@
 import { clampThinkingLevel } from "../models.ts";
-import type {
-	Api,
-	Model,
-	ModelThinkingLevel,
-	SamplingParams,
-	SimpleStreamOptions,
-	StreamOptions,
-	ThinkingBudgets,
-	ThinkingLevel,
-	TranscriptContext,
-} from "../types.ts";
+import type { Api, Model } from "../types/model-types.ts";
+import type { ModelThinkingLevel, ThinkingLevel } from "../providers/model-schema.ts";
+import type { SamplingParams, SimpleStreamOptions, StreamOptions, ThinkingBudgets } from "../types/request-options.ts";
+import type { TranscriptContext } from "../types/tools-and-context.ts";
 import { estimateContextTokens } from "../utils/usage/estimate.ts";
 
 const CONTEXT_SAFETY_TOKENS = 4096;

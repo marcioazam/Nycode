@@ -5,7 +5,7 @@ import { typesafeSystemOneApi } from "../api/system-one/typesafe-system-one.lazy
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadGitHubCopilotOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider } from "../models.ts";
-import type { ProviderClassifier } from "../types.ts";
+import type { ProviderClassifier } from "../types/request-options.ts";
 import { GITHUB_COPILOT_CLASSIFIER_MODELS, GITHUB_COPILOT_MODELS } from "./github-copilot.models.ts";
 
 type GitHubCopilotApi = "anthropic-messages" | "openai-completions" | "openai-responses";

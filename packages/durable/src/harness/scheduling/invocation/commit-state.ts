@@ -38,6 +38,7 @@ export async function commitTaskState(
 	// A state the task committed that differs from its current one is progress: its restart count starts over. The
 	// same checkpoint committed again, for example as intent before an effect, is not, and keeps the wake.
 	const { wake: _wake, ...was } = current.state;
+	// Cast: both are plain JSON states; their optional properties keep the types from being `JsonValue`.
 	const same = jsonEqual(was as unknown as JsonValue, next as unknown as JsonValue);
 	const state = same ? current.state : next;
 	tx.setTask(withState(same ? current : progressed(current), state));

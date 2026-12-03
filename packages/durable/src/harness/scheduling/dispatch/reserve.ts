@@ -9,8 +9,8 @@ import { terminateTask } from "../invocation/step.ts";
 import { parentOf } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
 import { installerOf } from "../model/task-definitions.ts";
-import { recordTask, reserved, withAbortMark } from "../model/task-records.ts";
-import type { AnyTaskRecord, Reservation, ReservationPlan, RunnableTaskRecord } from "../model/types.ts";
+import { isRunnable, recordTask, reserved, withAbortMark } from "../model/task-records.ts";
+import type { AnyTaskRecord, Reservation, ReservationPlan } from "../model/types.ts";
 import { belowCancelled } from "../ownership/cancellation.ts";
 import { loadScopes, reloadScopes } from "../ownership/chain-loading.ts";
 import { resolveDefinition, waitingOn, wokeBy } from "./resolution.ts";
@@ -32,13 +32,13 @@ export async function reservePass(s: SchedulerState): Promise<Reservation[]> {
 				const unmarked = await decisionRegion(s, () =>
 					ids
 						.map((id) => readLiveRecord(s, id))
-						.filter((record) => {
+						.filter((record): record is AnyTaskRecord => {
 							if (record === undefined || record.abortRequested) return false;
 							const owner = record.owner === undefined ? undefined : readLiveRecord(s, record.owner);
 							return owner === undefined || !s.keepsAbandoned(owner);
 						}),
 				);
-				for (const record of unmarked) tx.setTask(withAbortMark(record!, "restart"));
+				for (const record of unmarked) tx.setTask(withAbortMark(record, "restart"));
 				abandoned = ids;
 				return;
 			}
@@ -162,7 +162,7 @@ export function planReservation(s: SchedulerState, candidates: ReadonlySet<TaskI
 		// after its time comes, which the timer, `resume()`, or any change starts.
 		if (
 			record === undefined ||
-			record.state.status === "completing" ||
+			!isRunnable(record) ||
 			waitingOn(s, record, true).length > 0 ||
 			isAsleep(s, record, now)
 		) {
@@ -173,7 +173,7 @@ export function planReservation(s: SchedulerState, candidates: ReadonlySet<TaskI
 			cascade = true;
 			continue;
 		}
-		ready.push({ record: record as RunnableTaskRecord, woke: wokeBy(s, record, now) });
+		ready.push({ record, woke: wokeBy(s, record, now) });
 	}
 	return { dropped, cascade, ready };
 }

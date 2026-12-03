@@ -7,7 +7,7 @@ import {
 	stream as streamOpenAICodexResponses,
 } from "../../../src/api/openai-codex/openai-codex-responses.ts";
 import { cleanupSessionResources } from "../../../src/session-resources.ts";
-import type { AssistantMessage } from "../../../src/types.ts";
+import type { AssistantMessage } from "../../../src/types/messages.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 import { buildCodexModel, buildSSEPayload, mockToken } from "./openai-codex-stream/openai-codex-stream-test-support.ts";
 

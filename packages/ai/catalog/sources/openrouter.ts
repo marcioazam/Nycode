@@ -1,5 +1,6 @@
 import { type OpenRouterModel, openRouterCost } from "../../src/providers/openrouter-api.ts";
-import type { ClassifierModel, ImageModel, Model, ThinkingLevel, ThinkingLevelMap } from "../../src/types.ts";
+import type { ClassifierModel, ImageModel, Model } from "../../src/types/model-types.ts";
+import type { ThinkingLevel, ThinkingLevelMap } from "../../src/providers/model-schema.ts";
 import { getEffortThinkingLevelMap } from "../reasoning.ts";
 import { fetchJson } from "./fetch-json.ts";
 

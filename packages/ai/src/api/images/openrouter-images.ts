@@ -7,18 +7,10 @@ import type {
 	ChatCompletionCreateParamsNonStreaming,
 } from "openai/resources/chat/completions.js";
 import { calculateCost } from "../../models.ts";
-import type {
-	AssistantImages,
-	ImageApi,
-	ImageContent,
-	ImageModel,
-	ImagesContext,
-	ImagesFunction,
-	ImagesOptions,
-	ProviderHeaders,
-	TextContent,
-	Usage,
-} from "../../types.ts";
+import type { AssistantImages, ImagesContext } from "../../types/images-and-classifiers.ts";
+import type { ImageApi, ImageModel } from "../../types/model-types.ts";
+import type { ImageContent, TextContent, Usage } from "../../types/messages.ts";
+import type { ImagesFunction, ImagesOptions, ProviderHeaders } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";

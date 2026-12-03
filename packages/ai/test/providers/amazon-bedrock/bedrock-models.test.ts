@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { complete, getModels } from "../../../src/compat.ts";
-import type { Context } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
 
 describe("Amazon Bedrock Models", () => {

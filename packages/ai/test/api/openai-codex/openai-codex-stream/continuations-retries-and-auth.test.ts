@@ -6,7 +6,7 @@ import {
 	getOpenAICodexWebSocketDebugStats,
 	stream as streamOpenAICodexResponses,
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 import { buildCodexModel, buildSSEPayload, mockToken } from "./openai-codex-stream-test-support.ts";
 

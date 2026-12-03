@@ -11,8 +11,8 @@ import { type Path, RemoteObject } from "../../remote/internal.ts";
 import { untraced } from "../../telemetry.ts";
 import type { Caller } from "../call-context/ctx.ts";
 import type { AnyHost } from "../host.ts";
-import type { Binding } from "../reference/reference.ts";
 import type { CheckedParams } from "../reference/reference/target.ts";
+import type { Binding } from "../reference/reference.ts";
 
 /** The remote objects references of a host share, per path, by sharing key; each entry owned by its object. */
 export class SharedRemotes {

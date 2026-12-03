@@ -1,6 +1,8 @@
 // Mistral request building: chat payload, messages, tools and tool call ids.
 
-import type { Message, Model, Tool, TranscriptContext } from "../../types.ts";
+import type { Message } from "../../types/messages.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { Tool, TranscriptContext } from "../../types/tools-and-context.ts";
 import { shortHash } from "../../utils/ids/hash.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
 import { getSystemMessageText, renderSystemMessageUpdate } from "../../utils/text/text.ts";

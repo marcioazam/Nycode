@@ -8,7 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
-import type { Message, Model } from "../../../src/types.ts";
+import type { Message } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 // Text-only model so the image downgrade path (replaceImagesWithPlaceholder) runs,
 // which was the primary crash site for null tool result content.

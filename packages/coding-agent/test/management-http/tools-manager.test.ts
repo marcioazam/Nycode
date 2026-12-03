@@ -4,7 +4,7 @@ import type * as Fs from "node:fs";
 import type * as Os from "node:os";
 import { spawnSync } from "child_process";
 import { createHash, type Hash } from "crypto";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "fs";
 import { arch, platform, tmpdir } from "os";
 import { basename, join } from "path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,8 @@ import type * as Config from "../../src/config.ts";
 import {
 	ensureTool,
 	getLatestVersion,
+	getToolPath,
+	MAX_TOOL_DOWNLOAD_BYTES,
 	PINNED_TOOL_SHA256,
 	type ToolStatus,
 } from "../../src/management-http/tools-manager.ts";
@@ -143,6 +145,25 @@ describe("getLatestVersion", () => {
 		await expect(getLatestVersion("sharkdp/fd")).rejects.toThrow(
 			"Failed to resolve latest sharkdp/fd release: unexpected redirect to https://github.com/login",
 		);
+	});
+});
+
+describe("getToolPath", () => {
+	it("probes a system command with a bounded timeout and treats a timed-out probe as missing", () => {
+		const timedOut = Object.assign(new Error("spawnSync rg ETIMEDOUT"), { code: "ETIMEDOUT" });
+		vi.mocked(spawnSync).mockReturnValue({ error: timedOut } as never);
+
+		expect(getToolPath("rg")).toBeNull();
+
+		const options = vi.mocked(spawnSync).mock.calls[0]?.[2];
+		expect(options?.timeout).toBeGreaterThan(0);
+		expect(options?.timeout).toBeLessThanOrEqual(30_000);
+		expect(options?.killSignal).toBe("SIGKILL");
+	});
+
+	it("returns the command name when the probe succeeds", () => {
+		vi.mocked(spawnSync).mockReturnValue({ status: 0 } as never);
+		expect(getToolPath("rg")).toBe("rg");
 	});
 });
 
@@ -281,5 +302,34 @@ describe("ensureTool", () => {
 		expect(archivePathsSeen.map((archivePath) => basename(archivePath))).not.toContain(
 			`fd-v${PINNED_TOOL_SHA256.fd.version}-x86_64-unknown-linux-musl.tar.gz`,
 		);
+	});
+
+	it("stops a download that exceeds the size limit and leaves no partial archive", async () => {
+		delete process.env.NYCODE_OFFLINE;
+		const chunk = new Uint8Array(8 * 1024 * 1024);
+		// Enough chunks to pass the cap by a margin; a limit-less download would pull every one of them.
+		const totalChunks = Math.ceil(MAX_TOOL_DOWNLOAD_BYTES / chunk.length) + 4;
+		let pulls = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				const body = new ReadableStream<Uint8Array>({
+					pull(controller) {
+						pulls++;
+						if (pulls > totalChunks) controller.close();
+						else controller.enqueue(chunk);
+					},
+				});
+				return new Response(body, { status: 200 });
+			}),
+		);
+		const statuses: ToolStatus[] = [];
+
+		const result = await ensureTool("fd", (status) => statuses.push(status));
+
+		expect(result).toBeUndefined();
+		expect(statuses.at(-1)?.message).toMatch(/^Failed to download fd: Download exceeds the \d+-byte limit/);
+		expect(pulls).toBeLessThan(totalChunks);
+		expect(readdirSync(binDirState.path).filter((name) => name.startsWith("download_tmp_"))).toEqual([]);
 	});
 });

@@ -3,7 +3,7 @@ import {
 	CLOUDFLARE_AI_GATEWAY_COMPAT_BASE_URL,
 	CLOUDFLARE_AI_GATEWAY_OPENAI_BASE_URL,
 } from "../../../src/api/cloudflare/cloudflare.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { type ChatModel, defineProvider, mergeCompat, modelsDevModels } from "../../define.ts";
 import {
 	enableOpenAiGrammarTools,

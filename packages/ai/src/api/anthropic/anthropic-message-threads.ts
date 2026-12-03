@@ -3,7 +3,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { MessageCreateParamsStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
 import { registerSessionResourceCleanup } from "../../session-resources.ts";
-import type { AssistantMessage, Model } from "../../types.ts";
+import type { AssistantMessage } from "../../types/messages.ts";
+import type { Model } from "../../types/model-types.ts";
 import { appendAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
 import { shortHash } from "../../utils/ids/hash.ts";
 import { transformMessages } from "../transform-messages.ts";

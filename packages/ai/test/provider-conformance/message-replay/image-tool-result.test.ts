@@ -4,7 +4,7 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import type { Api, Context, Model, Tool, ToolResultMessage } from "../../../src/compat.ts";
 import { complete, getModel } from "../../../src/compat.ts";
-import type { StreamOptions } from "../../../src/types.ts";
+import type { StreamOptions } from "../../../src/types/request-options.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 

@@ -199,6 +199,11 @@
 - Credential file detection ignored case on macOS and Windows
 - PowerShell path quoting missed typographic single quotes in WSL clipboard calls
 - The synchronous atomic writer replaced a symlink loop with a regular file
+- The `fd`/`rg` PATH probe times out after 5 s instead of hanging startup on a command that never answers
+- Downloads of `fd`/`rg` stop at 64 MiB instead of filling the disk
+- `nycode update` on Windows puts the native addon back when copying it to quarantine fails, instead of leaving the package without it
+- Paths with `"`, `<`, `>` or `&` in `@file` arguments are escaped in the `name` attribute of the `<file>` block sent to the model
+- `--help` lists `host` for `--permission-prompts` and `-y` for `purge`
 
 ## [2.0.3] - 2026-11-26
 

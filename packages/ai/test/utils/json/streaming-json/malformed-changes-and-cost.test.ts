@@ -1,7 +1,7 @@
 // StreamingJsonParser malformed text, changes and cost, and ToolCallArgumentsStream.
 
 import { describe, expect, it } from "vitest";
-import type { JsonValue } from "../../../../src/types.ts";
+import type { JsonValue } from "../../../../src/types/json.ts";
 import { parseToolCallArguments } from "../../../../src/utils/json/json-parse.ts";
 import {
 	type JsonChange,

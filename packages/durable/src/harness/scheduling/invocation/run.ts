@@ -4,8 +4,8 @@ import { kick } from "../coordination/triggers.ts";
 import { wakeGate } from "../dispatch/wake.ts";
 import type { SchedulerState } from "../model/state.ts";
 import { erased } from "../model/task-definitions.ts";
-import { aboutTask } from "../model/task-records.ts";
-import type { ErasedRunningTask, Phase, PhaseResult, ReportedTask, Reservation } from "../model/types.ts";
+import { aboutTask, isRunning } from "../model/task-records.ts";
+import type { ErasedRunningTask, Phase, PhaseResult, Reservation } from "../model/types.ts";
 import { buildRuntime } from "../runtime/task-runtime.ts";
 import { endInvocation } from "./lifecycle.ts";
 import { runPhase } from "./phase-span.ts";
@@ -33,11 +33,11 @@ export function startInvocation(s: SchedulerState, reservation: Reservation): vo
 /** Run phase handlers, each preceded by a step that decides on the line whether the invocation continues. */
 async function runInvocation(s: SchedulerState, reservation: Reservation): Promise<void> {
 	const invocation = reservation.invocation;
-	const state = {
+	const state: Parameters<typeof applyProgress>[3] = {
 		task: reservation.task,
 		snapshot: reservation.snapshot,
 		publication: reservation.publication,
-		reported: undefined as ReportedTask,
+		reported: undefined,
 	};
 	const phase: Phase = { snapshot: () => state.snapshot, task: () => state.task, agent: undefined };
 	const runtime = buildRuntime(s, invocation, phase);
@@ -52,7 +52,11 @@ async function runInvocation(s: SchedulerState, reservation: Reservation): Promi
 			phase.agent = undefined;
 			let previous: PhaseResult;
 			try {
-				await erased(state.task).phases[checkpoint.phase]!(task, runtime, invocation.context);
+				// The checkpoint is task data, stored as JSON: a phase the definition does not have faults the task, by name.
+				const phases = erased(state.task).phases;
+				const handler = Object.hasOwn(phases, checkpoint.phase) ? phases[checkpoint.phase] : undefined;
+				if (handler === undefined) throw new Error(`Task ${task.kind} has no phase "${checkpoint.phase}"`);
+				await handler(task, runtime, invocation.context);
 				previous = { checkpoint };
 			} catch (error) {
 				previous = { checkpoint, failure: { error } };
@@ -72,8 +76,8 @@ async function runInvocation(s: SchedulerState, reservation: Reservation): Promi
 /** Run the abort handler once; rules 1, 2, and 4 apply, and returning without an outcome faults. */
 async function runAbortInvocation(s: SchedulerState, reservation: Reservation): Promise<void> {
 	const invocation = reservation.invocation;
-	const current = s.live.get(invocation.taskId) as ErasedRunningTask | undefined;
-	if (current === undefined || s.closing) return;
+	const current = s.live.get(invocation.taskId);
+	if (current === undefined || !isRunning(current) || s.closing) return;
 	await runPhase(s, invocation, current, async () => {
 		let failure: { readonly error: unknown } | undefined;
 		try {

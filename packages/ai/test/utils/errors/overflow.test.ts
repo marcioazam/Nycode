@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AssistantMessage } from "../../../src/types.ts";
+import type { AssistantMessage } from "../../../src/types/messages.ts";
 import { isContextOverflow, isRecoverableLength } from "../../../src/utils/errors/overflow.ts";
 
 function createErrorMessage(errorMessage: string, provider = "ollama"): AssistantMessage {

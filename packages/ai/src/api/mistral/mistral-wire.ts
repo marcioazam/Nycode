@@ -1,6 +1,7 @@
 // Mistral request and stream wire types, request headers and the camelCase to snake_case wire mapping.
 
-import type { Model, StreamOptions } from "../../types.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { StreamOptions } from "../../types/request-options.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 
 export const MAX_MISTRAL_ERROR_BODY_CHARS = 4000;

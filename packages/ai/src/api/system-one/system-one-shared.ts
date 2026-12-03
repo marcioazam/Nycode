@@ -1,13 +1,8 @@
-import type {
-	ClassifierAnswer,
-	ClassifierApi,
-	ClassifierContext,
-	ClassifierModel,
-	ClassifierOptions,
-	ClassifierResult,
-	ImageContent,
-	SystemOneCompat,
-} from "../../types.ts";
+import type { ClassifierAnswer, ClassifierContext, ClassifierResult } from "../../types/images-and-classifiers.ts";
+import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
+import type { ClassifierOptions } from "../../types/request-options.ts";
+import type { ImageContent } from "../../types/messages.ts";
+import type { SystemOneCompat } from "../../providers/compat-schema.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import {
 	isRecord,

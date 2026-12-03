@@ -6,7 +6,9 @@ import { stream as streamNycodeMessages } from "../../../src/api/nycode/nycode-m
 import { stream as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { processResponsesStream } from "../../../src/api/openai/responses/process-stream.ts";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "../../../src/providers/faux.ts";
-import type { AssistantMessage, AssistantMessageEvent, Model, TranscriptContext } from "../../../src/types.ts";
+import type { AssistantMessage, AssistantMessageEvent } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { TranscriptContext } from "../../../src/types/tools-and-context.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 import { allocatedBytes, collectGarbage } from "../../gc-measurement/gc-measurement.ts";

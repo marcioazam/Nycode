@@ -2,7 +2,8 @@ import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { stream as streamBedrock } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { Model, ProviderResponse } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
+import type { ProviderResponse } from "../../../../src/types/request-options.ts";
 
 const MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0";
 

@@ -1,6 +1,7 @@
 // Codex Responses request body and reasoning-effort resolution.
 
-import type { Model, TranscriptContext } from "../../../types.ts";
+import type { Model } from "../../../types/model-types.ts";
+import type { TranscriptContext } from "../../../types/tools-and-context.ts";
 import { resolveTranscriptTools } from "../../../utils/transcript.ts";
 import { convertResponsesMessages } from "../../openai/responses/convert-messages.ts";
 import {

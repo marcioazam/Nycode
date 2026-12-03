@@ -7,7 +7,7 @@ import {
 	MIN_THINKING_BUDGET_TOKENS,
 } from "../../../src/api/simple-options.ts";
 import { streamSimple } from "../../../src/compat.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 interface ThinkingPayload {

@@ -7,7 +7,9 @@ import {
 	supportsGoogleStrictToolSampling,
 } from "../../../../src/api/google/google-shared.ts";
 import { streamSimple as streamSimpleVertex } from "../../../../src/api/google/google-vertex.ts";
-import type { GoogleCompat, Model, Tool } from "../../../../src/types.ts";
+import type { GoogleCompat } from "../../../../src/providers/compat-schema.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
+import type { Tool } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 function googleModel(id: string, compat?: GoogleCompat): Model<"google-generative-ai"> {

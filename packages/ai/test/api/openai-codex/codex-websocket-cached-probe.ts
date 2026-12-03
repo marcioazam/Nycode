@@ -17,7 +17,10 @@ import {
 	stream as streamOpenAICodexResponses,
 } from "../../../src/api/openai-codex/openai-codex-responses.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { AssistantMessage, Message, Model, Tool, ToolResultMessage, Transport } from "../../../src/types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { Tool } from "../../../src/types/tools-and-context.ts";
+import type { Transport } from "../../../src/types/request-options.ts";
 
 type ThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 

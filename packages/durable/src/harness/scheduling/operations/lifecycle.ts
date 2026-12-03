@@ -25,6 +25,7 @@ export async function openScheduler(s: SchedulerState, context: Context): Promis
 		s.publications++;
 		notifyBlocked(s);
 		// Calls parked at a gate are asked again: the gates installed now decide (spec suspendable §5.2).
+		// `sleeping` holds only live tasks (`trackRecord` keeps it in step with `live`).
 		for (const id of s.sleeping) wakeGate(s, s.live.get(id)!);
 		kick(s);
 	});
@@ -45,6 +46,7 @@ export async function openScheduler(s: SchedulerState, context: Context): Promis
 				if (record.abandonOnRestart === true) s.abandoned.add(record.id);
 				if (record.state.status === "running") {
 					const restarts = (record.restarts ?? 0) + 1;
+					// Cast: a spread of the union record, as in `withState`.
 					tx.setTask({ ...pendingAgain(record, record.state), restarts } as AnyTaskRecord);
 				}
 				if (record.state.status === "waiting" && record.state.policy === "failFast") {

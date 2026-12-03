@@ -1,9 +1,46 @@
 /** Pure helpers over task records: marks, intent, outcomes, states, memos and sleep status. */
 import type { JsonValue } from "@nycode/chord/json";
 import { sleepDue } from "../../../definitions/signals.ts";
-import type { ConversationId, ReportTask, TaskId, TaskOutcomeError, TaskState } from "../../../types.ts";
+import type { ConversationId, ReportTask, TaskId, TaskOutcomeError, TaskRecord, TaskState } from "../../../types.ts";
+import type { SettledTask } from "../../types.ts";
 import { optionalExtension } from "../../util.ts";
-import type { AnyTaskRecord, BlockedSubject, RunnableTaskRecord, Woke } from "./types.ts";
+import type {
+	AnyTaskRecord,
+	BlockedSubject,
+	Checkpoint,
+	ErasedRunningTask,
+	RunnableTaskRecord,
+	Woke,
+} from "./types.ts";
+
+/** Whether the record is `running`, as the task a phase handler receives. */
+export function isRunning(record: AnyTaskRecord): record is ErasedRunningTask {
+	return record.state.status === "running";
+}
+
+/** Whether the record can still run code: pending, running, waiting, or sleeping. */
+export function isRunnable(record: AnyTaskRecord): record is RunnableTaskRecord {
+	const status = record.state.status;
+	return status === "pending" || status === "running" || status === "waiting" || status === "sleeping";
+}
+
+/** Whether the record is terminal, as a waiter of the task receives it. */
+export function isSettled(record: AnyTaskRecord): record is SettledTask<JsonValue> {
+	return record.state.status === "terminal";
+}
+
+/**
+ * The record with its checkpoint typed. A task's checkpoint is the `{ phase }` object it wrote, stored as JSON: the one
+ * place the stored value is given the erased type (`invocation/run.ts` checks the phase it names before running it).
+ */
+export function withCheckpoint(record: AnyTaskRecord): TaskRecord<JsonValue, Checkpoint, JsonValue> {
+	return record as TaskRecord<JsonValue, Checkpoint, JsonValue>;
+}
+
+/** The record with `memos`; one place for the cast, as a spread of the union record loses its `state` pairing. */
+export function withMemos(record: AnyTaskRecord, memos: Readonly<Record<string, JsonValue>>): AnyTaskRecord {
+	return { ...record, memos } as AnyTaskRecord;
+}
 
 /** The part of a record `blockedReason()` reads. */
 export function blockedSubject(record: AnyTaskRecord): BlockedSubject {
@@ -36,7 +73,7 @@ export function recordTask(record: Pick<AnyTaskRecord, "id" | "kind" | "conversa
  * not say so (a failure with detail `{ reason: "restart_limit" }` does), with the message the scheduler reports them
  * `task_interrupted` with. Keyed by the state object the task returns, so nothing is added to the stored state.
  */
-const endedByCrashesStates = new WeakMap<object, string>();
+export const endedByCrashesStates = new WeakMap<object, string>();
 
 /** `state`, marked as ending its task for crashes (`task_interrupted` with `message`), whatever its outcome. */
 export function endedByCrashes<T extends object>(state: T, message: string): T {
@@ -58,6 +95,7 @@ export function interruptionOf(error: TaskOutcomeError): "restart_limit" | "inte
  */
 export function withAbortMark(record: AnyTaskRecord, reason?: "restart"): AnyTaskRecord {
 	const { abortReason: _reason, restarts: _restarts, ...rest } = record;
+	// Cast: the rest of a union record no longer pairs its `state` with `memos`.
 	return { ...rest, abortRequested: true, ...(reason === undefined ? {} : { abortReason: reason }) } as AnyTaskRecord;
 }
 
@@ -95,11 +133,13 @@ export function memoOf(record: AnyTaskRecord | undefined, name: string): JsonVal
 export function progressed(record: AnyTaskRecord): AnyTaskRecord {
 	if (record.restarts === undefined) return record;
 	const { restarts: _restarts, ...rest } = record;
+	// Cast: as in `withAbortMark`.
 	return rest as AnyTaskRecord;
 }
 
 /** Replace a live record's state; memos and the restart count disappear once an outcome is decided. */
 export function withState(record: AnyTaskRecord, state: TaskState<JsonValue, JsonValue>): AnyTaskRecord {
+	// Cast: a spread of the union record, with a `state` that is not paired with its `memos` by the type.
 	if (state.status !== "terminal" && state.status !== "completing") return { ...record, state } as AnyTaskRecord;
 	const { memos: _memos, restarts: _restarts, ...rest } = record;
 	return { ...rest, state };
@@ -129,7 +169,7 @@ export function asleep(
 export function reserved(record: RunnableTaskRecord, woke: Woke | undefined): AnyTaskRecord {
 	const state = record.state;
 	if (woke !== undefined) {
-		const woken = { ...record, memos: { ...record.memos, ...woke.memos } } as AnyTaskRecord;
+		const woken = withMemos(record, { ...record.memos, ...woke.memos });
 		return withState(woken, { status: "running", checkpoint: state.checkpoint, wake: woke.wake });
 	}
 	if (state.status === "pending" || state.status === "running")

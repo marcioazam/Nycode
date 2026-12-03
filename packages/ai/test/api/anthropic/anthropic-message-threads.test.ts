@@ -2,7 +2,9 @@ import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AnthropicOptions, stream } from "../../../src/api/anthropic/anthropic-messages.ts";
 import { cleanupSessionResources } from "../../../src/session-resources.ts";
-import type { AssistantMessage, Message, Model, Tool, ToolResultMessage } from "../../../src/types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { Tool } from "../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const THREADS_BETA = "message-threads-2026-08-12";

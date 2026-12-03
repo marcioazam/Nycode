@@ -1,5 +1,5 @@
 import type OpenAI from "openai";
-import type { StreamOptions, ThinkingBudgets } from "../../../types.ts";
+import type { StreamOptions, ThinkingBudgets } from "../../../types/request-options.ts";
 
 export interface OpenAICompletionsOptions extends StreamOptions {
 	toolChoice?: OpenAI.Chat.Completions.ChatCompletionToolChoiceOption;

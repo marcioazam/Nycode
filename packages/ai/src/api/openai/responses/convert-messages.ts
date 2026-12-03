@@ -10,17 +10,9 @@ import type {
 	ResponseReasoningItem,
 	ResponseToolSearchOutputItemParam,
 } from "openai/resources/responses/responses.js";
-import type {
-	Api,
-	AssistantMessage,
-	ImageContent,
-	Model,
-	SystemMessage,
-	TextContent,
-	TextSignatureV1,
-	ToolCall,
-	TranscriptContext,
-} from "../../../types.ts";
+import type { Api, Model } from "../../../types/model-types.ts";
+import type { AssistantMessage, ImageContent, SystemMessage, TextContent, TextSignatureV1, ToolCall } from "../../../types/messages.ts";
+import type { TranscriptContext } from "../../../types/tools-and-context.ts";
 import { shortHash } from "../../../utils/ids/hash.ts";
 import { sanitizeSurrogates } from "../../../utils/text/sanitize-unicode.ts";
 import { getSystemMessageText, renderSystemMessageUpdate } from "../../../utils/text/text.ts";

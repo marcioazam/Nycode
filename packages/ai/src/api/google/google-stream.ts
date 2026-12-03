@@ -1,15 +1,9 @@
 import type { GenerateContentResponse } from "@google/genai";
 import { calculateCost } from "../../models.ts";
-import type {
-	Api,
-	AssistantMessage,
-	JsonObject,
-	Model,
-	StreamOptions,
-	TextContent,
-	ThinkingContent,
-	ToolCall,
-} from "../../types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { AssistantMessage, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
+import type { JsonObject } from "../../types/json.ts";
+import type { StreamOptions } from "../../types/request-options.ts";
 import type { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import {

@@ -250,6 +250,7 @@ function advance(
 		mount.records.set(key, subject);
 		const next = nodeOf(record, previous?.conversations ?? [], blocked(subject));
 		if (previous !== undefined && JSON.stringify(next) === JSON.stringify(previous)) continue;
+		// Cast: a graph node is plain JSON; its optional properties keep the type from being `JsonValue`.
 		ops.push(["s", ["tasks", key], next as unknown as JsonValue]);
 		changed.set(key, next);
 	}
@@ -262,6 +263,7 @@ function advance(
 		if (node(key) !== undefined) created.set(key, [...(created.get(key) ?? []), change.value.id]);
 	}
 	for (const [key, ids] of created) {
+		// `created` has a key only for a node that exists (checked where it is filled).
 		const conversations = [...node(key)!.conversations, ...ids].sort((a, b) => a - b);
 		ops.push(["s", ["tasks", key, "conversations"], conversations]);
 	}
@@ -320,5 +322,6 @@ function stateOf(record: AnyTaskRecord): TaskGraphState {
 }
 
 function phaseOf(checkpoint: JsonValue): string {
+	// Cast: a task's checkpoint is the `{ phase }` object it wrote (`withCheckpoint`).
 	return (checkpoint as { readonly phase: string }).phase;
 }

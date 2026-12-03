@@ -4,7 +4,7 @@ import { stream as streamOpenAICompletions } from "../../../src/api/openai/opena
 import { stream as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
 import { getModel, normalizeContext, stream } from "../../../src/compat.ts";
 import { MODELS } from "../../../src/models.generated.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 class PayloadCaptured extends Error {
 	constructor() {

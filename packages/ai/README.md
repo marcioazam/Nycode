@@ -1924,7 +1924,7 @@ The separate `ImagesModels`/`ImagesProvider` collection that existed briefly (`c
 
 Adding a new LLM provider requires changes across multiple files. The layered layout: API implementations live in `src/api/`, provider factories in `src/providers/`, stable generated catalog wrappers live in `src/providers/<id>.models.ts`, and `src/models.generated.ts` registers them. This checklist covers all necessary steps:
 
-#### 1. Core Types (`src/types.ts`)
+#### 1. Core Types (`src/types/model-types.ts`, `src/types/request-options.ts`)
 
 - Add the API identifier to `KnownApi` (for example `"bedrock-converse-stream"`), if it is a new API
 - Add the provider name to `KnownProvider` (for example `"amazon-bedrock"`)

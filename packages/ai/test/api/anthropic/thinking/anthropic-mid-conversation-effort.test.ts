@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { type AnthropicOptions, stream } from "../../../../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { AssistantMessage, Context, Model } from "../../../../src/types.ts";
+import type { AssistantMessage } from "../../../../src/types/messages.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 interface WireMessage {
 	role: string;

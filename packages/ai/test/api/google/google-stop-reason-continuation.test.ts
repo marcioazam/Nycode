@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { streamSimple as streamGoogleGenerativeAI } from "../../../src/api/google/google-generative-ai.ts";
 import { mapStopReason } from "../../../src/api/google/google-shared.ts";
 import { streamSimple as streamGoogleVertex } from "../../../src/api/google/google-vertex.ts";
-import type { Api, FetchFunction, Model } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const context = normalizeContext({

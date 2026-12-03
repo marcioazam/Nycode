@@ -9,7 +9,8 @@ import { streamSimple as streamNycodeMessages } from "../../../src/api/nycode/ny
 import { streamSimple as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { streamSimple as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
 import { streamSimple as streamOpenAICodexResponses } from "../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Api, FetchFunction, ImageModel, Model } from "../../../src/types.ts";
+import type { Api, ImageModel, Model } from "../../../src/types/model-types.ts";
+import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const context = normalizeContext({

@@ -6,6 +6,10 @@
 
 - AIMD de concorrencia e `ProviderStopError` no codemode: 429 reduz o limite da epoca em 0.75x uma unica vez, recuperacao +1 por janela e fail-fast em erros deterministas com a opcao `stopOnModelAuthFailure` de `createCodemodeExtension` (achado 26 da auditoria ZCode)
 
+### Fixed
+
+- A task whose checkpoint names a phase its definition does not have faults with `Task <kind> has no phase "<phase>"` instead of a `TypeError` (or running an inherited `Object.prototype` method)
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

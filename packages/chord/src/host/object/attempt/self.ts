@@ -28,7 +28,7 @@ import type { NativeWatchable, Watchable } from "../../../watch.ts";
 import type { Ctx } from "../../call-context/ctx.ts";
 import type { ListOptions } from "../../queries/list.ts";
 import type { QueriesOptions } from "../../queries/named-query.ts";
-import type { Reference } from "../../reference/reference.ts";
+import type { Reference } from "../../reference/reference/shapes.ts";
 import type { RoutineDeclarations } from "../../routines/routines.ts";
 import type { FollowAttach } from "../follow.ts";
 import type { Native, NativeCloseReason, NativeOptions } from "../native.ts";

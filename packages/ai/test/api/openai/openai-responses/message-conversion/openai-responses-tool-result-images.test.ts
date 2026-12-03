@@ -16,7 +16,7 @@ import type {
 	Usage,
 } from "../../../../../src/compat.ts";
 import { complete, getModel } from "../../../../../src/compat.ts";
-import type { ProviderStreamOptions } from "../../../../../src/types.ts";
+import type { ProviderStreamOptions } from "../../../../../src/types/request-options.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

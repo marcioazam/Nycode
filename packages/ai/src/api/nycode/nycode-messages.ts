@@ -9,21 +9,12 @@
  * models.json custom provider with `"api": "nycode-messages"`.
  */
 
-import type {
-	AssistantMessage,
-	AssistantMessageEvent,
-	CacheRetention,
-	JsonObject,
-	JsonValue,
-	Model,
-	ProviderEnv,
-	SimpleStreamOptions,
-	StreamFunction,
-	StreamOptions,
-	ThinkingLevel,
-	ToolCall,
-	TranscriptContext,
-} from "../../types.ts";
+import type { AssistantMessage, AssistantMessageEvent, ToolCall } from "../../types/messages.ts";
+import type { CacheRetention, ThinkingLevel } from "../../providers/model-schema.ts";
+import type { JsonObject, JsonValue } from "../../types/json.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { ProviderEnv, SimpleStreamOptions, StreamFunction, StreamOptions } from "../../types/request-options.ts";
+import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { appendAssistantMessageDiagnostic, createAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
 import { readBoundedResponseText } from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";

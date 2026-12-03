@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBaseOptions } from "../../../src/api/simple-options.ts";
-import type { AssistantMessage, Model, Usage } from "../../../src/types.ts";
+import type { AssistantMessage, Usage } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 import { estimateContextTokens } from "../../../src/utils/usage/estimate.ts";
 

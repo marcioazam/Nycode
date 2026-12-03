@@ -1,7 +1,9 @@
 // Mapping of Codex stream events (SSE and WebSocket) to Responses stream events.
 
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
-import type { AssistantMessage, Model, StreamOptions } from "../../../types.ts";
+import type { AssistantMessage } from "../../../types/messages.ts";
+import type { Model } from "../../../types/model-types.ts";
+import type { StreamOptions } from "../../../types/request-options.ts";
 import { CodexApiError, ProviderStreamEventCallbackError } from "../codex-errors.ts";
 import type { CodexResponseStatus, OpenAICodexResponsesOptions } from "../codex-types.ts";
 import { convertWsRateLimitEventToHeaders, notifyCodexRateLimitHeaders } from "./rate-limits.ts";

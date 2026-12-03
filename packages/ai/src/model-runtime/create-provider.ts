@@ -1,17 +1,9 @@
 import { lazyStream } from "../api/lazy.ts";
 import { ModelsError } from "../auth/resolve.ts";
 import type { Credential, ProviderAuth } from "../auth/types.ts";
-import type {
-	Api,
-	AssistantMessageEventStream,
-	ClassifierApi,
-	ImageApi,
-	Model,
-	ProviderClassifier,
-	ProviderHeaders,
-	ProviderImages,
-	ProviderStreams,
-} from "../types.ts";
+import type { Api, ClassifierApi, ImageApi, Model } from "../types/model-types.ts";
+import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import type { ProviderClassifier, ProviderHeaders, ProviderImages, ProviderStreams } from "../types/request-options.ts";
 import { classifierErrorResult, imageErrorResult, isModelType } from "../utils/model-operations.ts";
 import { hasKnownModelType } from "./model-identity.ts";
 import type { Provider, ProviderModel, RefreshModelsContext } from "./provider-contract.ts";

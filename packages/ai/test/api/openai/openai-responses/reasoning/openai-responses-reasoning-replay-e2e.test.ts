@@ -3,7 +3,8 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { convertResponsesMessages } from "../../../../../src/api/openai/responses/convert-messages.ts";
 import { complete, getEnvApiKey, getModel } from "../../../../../src/compat.ts";
-import type { AssistantMessage, Context, Message, Tool, ToolCall } from "../../../../../src/types.ts";
+import type { AssistantMessage, Message, ToolCall } from "../../../../../src/types/messages.ts";
+import type { Context, Tool } from "../../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../../src/utils/transcript.ts";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);

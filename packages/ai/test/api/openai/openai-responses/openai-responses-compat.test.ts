@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAIResponses } from "../../../../src/api/openai/openai-responses.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 type CapturedHeaders = Headers | string[][] | Record<string, string | readonly string[]> | undefined;
 

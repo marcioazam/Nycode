@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAICodexResponses } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Api, Model } from "../../../../src/types.ts";
+import type { Api, Model } from "../../../../src/types/model-types.ts";
 import { formatUserAgent } from "../../../../src/utils/identity.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 import { buildSSEPayload, decodeCodexRequestBody, mockToken } from "./openai-codex-stream-test-support.ts";

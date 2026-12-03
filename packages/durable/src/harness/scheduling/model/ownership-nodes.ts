@@ -1,7 +1,7 @@
 /** Pure helpers over the ownership tree's nodes: conversation nodes, parents, overlays of staged records. */
 import type { Transaction } from "../../../session/transaction.ts";
-import type { ConversationId } from "../../../types.ts";
-import type { AnyTaskRecord, Node, Overlay, TaskNode, Up } from "./types.ts";
+import type { ConversationId, TaskId } from "../../../types.ts";
+import type { AnyTaskRecord, Node, StagedOverlay, TaskNode, Up } from "./types.ts";
 
 /** The node of a conversation in the downward index: `c<id>`. */
 export function conversationNode(id: ConversationId): Node {
@@ -10,6 +10,7 @@ export function conversationNode(id: ConversationId): Node {
 
 /** The conversation a `c<id>` node stands for. */
 export function conversationOf(node: `c${number}`): ConversationId {
+	// A `c<id>` node is built from a conversation ID (`conversationNode`): the brand is restored here.
 	return Number(node.slice(1)) as ConversationId;
 }
 
@@ -35,8 +36,8 @@ export function nodeOf(record: AnyTaskRecord): TaskNode {
 }
 
 /** The candidate records and owner edges a transaction staged, as the overlay of ownership walks. */
-export function overlayOf(tx: Transaction): Overlay {
-	const tasks = new Map(tx.stagedTasks().map((record) => [record.id, record]));
+export function overlayOf(tx: Transaction): StagedOverlay {
+	const tasks = new Map<TaskId, AnyTaskRecord>(tx.stagedTasks().map((record) => [record.id, record]));
 	const edges = new Map(tx.stagedConversations().map((record) => [record.id, record.owner?.taskId ?? null]));
 	return { tasks, edges };
 }

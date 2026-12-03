@@ -1,11 +1,5 @@
-import type {
-	ClassifierAnswer,
-	ClassifierContext,
-	ClassifierFunction,
-	ClassifierOptions,
-	ClassifierQuestion,
-	ClassifierResult,
-} from "../../types.ts";
+import type { ClassifierAnswer, ClassifierContext, ClassifierQuestion, ClassifierResult } from "../../types/images-and-classifiers.ts";
+import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, parseClassifierUsage, postClassifierRequest, requiredNumber } from "./classifier-shared.ts";

@@ -1,6 +1,7 @@
 // Bedrock stream options.
 
-import type { StreamOptions, ThinkingBudgets, ThinkingLevel } from "../../types.ts";
+import type { StreamOptions, ThinkingBudgets } from "../../types/request-options.ts";
+import type { ThinkingLevel } from "../../providers/model-schema.ts";
 
 export type BedrockThinkingDisplay = "summarized" | "omitted";
 

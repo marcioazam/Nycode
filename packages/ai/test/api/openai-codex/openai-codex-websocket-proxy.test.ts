@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeOpenAICodexWebSocketSessions, stream } from "../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const PROXY_KEYS = [

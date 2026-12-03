@@ -1,4 +1,4 @@
-import type { ClassifierFunction, ClassifierOptions } from "../../types.ts";
+import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
 import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord } from "../classifiers/classifier-shared.ts";
 import { classifySystemOne, type SystemOneTransport } from "./system-one-shared.ts";

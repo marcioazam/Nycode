@@ -1,5 +1,5 @@
 import { IMAGE_MODELS } from "./models.generated.ts";
-import type { ImageApi, ImageModel } from "./types.ts";
+import type { ImageApi, ImageModel } from "./types/model-types.ts";
 
 /**
  * Compat reads of the generated catalog restricted to image models. New code

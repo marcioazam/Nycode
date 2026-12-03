@@ -1,4 +1,4 @@
-import type { ClassifierModel } from "../../../src/types.ts";
+import type { ClassifierModel } from "../../../src/types/model-types.ts";
 import { defineProvider } from "../../define.ts";
 
 export default defineProvider({

@@ -12,33 +12,12 @@ import type {
 	ProviderAuth,
 } from "../auth/types.ts";
 import type { ModelsStore, ModelsStoreEntry } from "../models-store.ts";
-import type {
-	AnyModel,
-	Api,
-	ApiStreamOptions,
-	AssistantImages,
-	AssistantMessage,
-	AssistantMessageEventStream,
-	ClassifierApi,
-	ClassifierContext,
-	ClassifierModel,
-	ClassifierOptions,
-	ClassifierResult,
-	Context,
-	DeferredCancelOptions,
-	DeferredFetchOptions,
-	DeferredHandle,
-	ImageApi,
-	ImageModel,
-	ImagesContext,
-	ImagesOptions,
-	Model,
-	ModelType,
-	ModelTypeMap,
-	ProviderHeaders,
-	SimpleStreamOptions,
-	TranscriptContext,
-} from "../types.ts";
+import type { AnyModel, Api, ClassifierApi, ClassifierModel, ImageApi, ImageModel, Model, ModelType, ModelTypeMap } from "../types/model-types.ts";
+import type { ApiStreamOptions, ClassifierOptions, DeferredCancelOptions, DeferredFetchOptions, ImagesOptions, ProviderHeaders, SimpleStreamOptions } from "../types/request-options.ts";
+import type { AssistantImages, ClassifierContext, ClassifierResult, ImagesContext } from "../types/images-and-classifiers.ts";
+import type { AssistantMessage, DeferredHandle } from "../types/messages.ts";
+import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import type { Context, TranscriptContext } from "../types/tools-and-context.ts";
 import type { ClientIdentity } from "../utils/identity.ts";
 
 export interface ModelsPublication {

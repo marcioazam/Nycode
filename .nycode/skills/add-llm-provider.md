@@ -7,7 +7,7 @@ description: Checklist for adding a new LLM provider to packages/ai. Covers core
 
 A new provider touches multiple files. Work through these steps in order.
 
-## 1. Core Types (`packages/ai/src/types.ts`)
+## 1. Core Types (`packages/ai/src/types/model-types.ts` and `request-options.ts`)
 
 - Add the provider name to the `KnownProvider` union.
 - Only for a new API: add the API identifier to `KnownApi` (e.g. `"bedrock-converse-stream"`) and its options type to `ApiOptionsMap`.

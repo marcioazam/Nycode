@@ -8,7 +8,7 @@ import { createModels, type ModelsClassifierOptions } from "../../../src/models.
 import { cloudflareWorkersAIProvider } from "../../../src/providers/cloudflare-workers-ai.ts";
 import { openrouterProvider } from "../../../src/providers/openrouter.ts";
 import { typesafeProvider } from "../../../src/providers/typesafe.ts";
-import type { ClassifierContext } from "../../../src/types.ts";
+import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
 import { hasCloudflareWorkersAICredentials } from "../../live-credentials/cloudflare.ts";
 
 // 512x512 solid PNGs from the TypeSafe SDK's live image tests.

@@ -2,7 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getModel, stream, streamSimple } from "../../../../../../src/compat.ts";
-import type { Model, SimpleStreamOptions } from "../../../../../../src/types.ts";
+import type { Model } from "../../../../../../src/types/model-types.ts";
+import type { SimpleStreamOptions } from "../../../../../../src/types/request-options.ts";
 import { localOpenAICompletionsModel } from "./tool-choice-support.ts";
 
 const mockState = vi.hoisted(() => ({

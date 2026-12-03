@@ -31,18 +31,6 @@ import { type EventsAt, ReferenceEvents, ReferenceEventTaps } from "./reference-
 import { ReferenceKeys } from "./reference-keys.ts";
 import { ReferenceSource } from "./reference-source.ts";
 
-// epic-integration: importers move to ./reference/{shapes,target,member-handles}.ts, then these re-exports go
-export { resolveKeyed, resolveWatchable } from "./reference/member-handles.ts";
-export type { Held, Reference, RefIn } from "./reference/shapes.ts";
-export {
-	type Attachable,
-	type CheckedParams,
-	type Followed,
-	type RetryWalk,
-	retryWalk,
-	type Target,
-} from "./reference/target.ts";
-
 /**
  * A binding's events, for a contract with event members only (decision "Events: fire-and-forget members"): the host's
  * events; the instance its members tap and the counter value of its binding to it (`at`, taken whenever it attaches to

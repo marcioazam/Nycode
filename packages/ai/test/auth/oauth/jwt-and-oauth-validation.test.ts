@@ -13,7 +13,7 @@ import {
 	validateOAuthTokenResponse,
 } from "../../../src/auth/oauth/token-validation.ts";
 import type { OAuthCredential } from "../../../src/auth/types.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { decodeBase64UrlUtf8, decodeJwtPayload } from "../../../src/utils/oauth/jwt.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

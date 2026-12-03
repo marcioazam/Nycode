@@ -1,5 +1,5 @@
 import type { ModelsStoreEntry } from "../models-store.ts";
-import type { AnyModel, Api, Model, ModelType } from "../types.ts";
+import type { AnyModel, Api, Model, ModelType } from "../types/model-types.ts";
 import { getModelType, isModelType } from "../utils/model-operations.ts";
 
 const KNOWN_MODEL_TYPES: Record<ModelType, true> = { chat: true, image: true, classifier: true };

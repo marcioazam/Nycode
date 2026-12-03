@@ -5,7 +5,8 @@ import type {
 	ResponseCreateParamsStreaming,
 	ResponseInput,
 } from "openai/resources/responses/responses.js";
-import type { Model, ProviderEnv, ProviderHeaders, StreamOptions } from "../../types.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { ProviderEnv, ProviderHeaders, StreamOptions } from "../../types/request-options.ts";
 import type { buildResponsesOutputSchemaFormat } from "../openai/responses/request-payload.ts";
 
 export interface CodexRateLimitHeaders {

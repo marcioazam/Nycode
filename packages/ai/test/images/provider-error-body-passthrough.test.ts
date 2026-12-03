@@ -14,7 +14,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { generateImages } from "../../src/images.ts";
-import type { ImageModel, ImagesContext } from "../../src/types.ts";
+import type { ImageModel } from "../../src/types/model-types.ts";
+import type { ImagesContext } from "../../src/types/images-and-classifiers.ts";
 
 // Reproduce the openai SDK APIError shape: makeMessage(status, error, message)
 // returns `"403 status code (no body)"` when status is set but the parsed body

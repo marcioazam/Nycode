@@ -1,4 +1,4 @@
-import type { ProviderHeaders, ProviderStreams, StreamOptions } from "../types.ts";
+import type { ProviderHeaders, ProviderStreams, StreamOptions } from "../types/request-options.ts";
 
 const OPENCODE_SESSION_HEADER = "x-opencode-session";
 

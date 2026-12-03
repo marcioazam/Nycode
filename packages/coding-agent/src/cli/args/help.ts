@@ -40,7 +40,7 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} rm <id|name> [--force]    Remove a background session and its worktree
   ${APP_NAME} respawn [<id>|--all]      Restart background session(s) on the current binary
   ${APP_NAME} doctor [--json]           Run passive read-only installation and configuration checks
-  ${APP_NAME} purge [path] [options]    Remove local sessions and orphan checkpoints (--older-than, --all, --dry-run, --yes)
+  ${APP_NAME} purge [path] [options]    Remove local sessions and orphan checkpoints (--older-than, --all, --dry-run, --yes|-y)
   ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/doctor/purge
 
 ${chalk.bold("Options:")}
@@ -107,8 +107,8 @@ ${chalk.bold("Options:")}
   --bare                         Minimal mode: skip user/project auto-discovery, auto-memory, non-managed hooks, and auth.json
   --safe-mode                    Troubleshooting mode: disable project trust and bypass permissions
   --restricted                   Hardened mode: lock bypass off, disable project trust and execution/network tools
-  --permission-prompts [none|auto]
-                                 Control interactive permission prompts ("none" auto-denies ask verdicts)
+  --permission-prompts [none|auto|host]
+                                 Control interactive permission prompts ("none" auto-denies ask verdicts; "auto", "host" and the bare flag keep them)
   --no-permission-prompts        Auto-deny any tool call that would require an interactive permission prompt
   --permission-mode <mode>       Permission mode: default, acceptEdits, plan, dontAsk, bypassPermissions, auto
   --worktree, -w [name]          Create and run in an isolated git worktree

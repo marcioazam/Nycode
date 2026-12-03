@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAICompletions } from "../../../../src/api/openai/openai-completions.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 interface CapturedCompletionsPayload {
 	priority?: number;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { complete, getModel } from "../../../src/compat.ts";
-import type { Api, Context, Model, StreamOptions } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { StreamOptions } from "../../../src/types/request-options.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../live-credentials/azure-openai.ts";
 

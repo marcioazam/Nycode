@@ -1,4 +1,5 @@
-import type { AnthropicMessagesCompat, Model, OpenAICompletionsCompat } from "../../../src/types.ts";
+import type { AnthropicMessagesCompat, OpenAICompletionsCompat } from "../../../src/providers/compat-schema.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { defineProvider, mergeCompat, mergeThinking, modelsDevModels } from "../../define.ts";
 import { getEffortThinkingLevelMap } from "../../reasoning.ts";
 

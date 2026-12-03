@@ -5,7 +5,8 @@ import { stream as streamOpenAIResponses } from "../../../src/api/openai/openai-
 import { getSupportedThinkingLevels } from "../../../src/models.ts";
 import { XAI_MODELS } from "../../../src/providers/xai.models.ts";
 import { xaiProvider } from "../../../src/providers/xai.ts";
-import type { Context, Model } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { formatUserAgent } from "../../../src/utils/identity.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 

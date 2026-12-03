@@ -45,20 +45,11 @@ import { builtinModels, getBuiltinModel, getBuiltinModels, getBuiltinProviders }
 export type { BuiltinProvider } from "./providers/all.ts";
 
 import { createFauxCore, type FauxProviderRegistration, type RegisterFauxProviderOptions } from "./providers/faux.ts";
-import type {
-	Api,
-	ApiStreamOptions,
-	AssistantMessage,
-	AssistantMessageEventStream,
-	Context,
-	Model,
-	ProviderStreamOptions,
-	ProviderStreams,
-	SimpleStreamOptions,
-	StreamFunction,
-	StreamOptions,
-	TranscriptContext,
-} from "./types.ts";
+import type { Api, Model } from "./types/model-types.ts";
+import type { ApiStreamOptions, ProviderStreamOptions, ProviderStreams, SimpleStreamOptions, StreamFunction, StreamOptions } from "./types/request-options.ts";
+import type { AssistantMessage } from "./types/messages.ts";
+import type { AssistantMessageEventStream } from "./utils/stream/event-stream.ts";
+import type { Context, TranscriptContext } from "./types/tools-and-context.ts";
 import { normalizeContext } from "./utils/transcript.ts";
 
 /** @deprecated Static catalog read. Use `getBuiltinModel` from "@nycode/ai/providers/all" or `Models.getModel()`. */

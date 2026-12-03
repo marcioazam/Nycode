@@ -52,8 +52,10 @@ Todos de severidade baixa. Não encontrei defeito de execução (cancelamento, r
 | U08-P1A-003 | baixa | Comentários de documentação órfãos/deslocados (linhas originais ~1901-1904, ~3189-3194, ~3316): o bloco descrevia outra função. | Corrigido: cada comentário foi para a função que descreve. |
 | U08-P1A-004 | baixa (tipagem, ADR-0023) | `exactOptionalPropertyTypes`: `Invocation.links/record/fault` recebem `undefined` na limpeza e todo leitor testa `=== undefined`; `TaskSchedulerOptions.telemetry/readOnly` recebem `undefined` de `harness.ts` e os leitores usam `??` e `=== true`. | Corrigido: alargados para `\| undefined`. |
 | U08-P1A-005 | baixa (tipagem) | `sorted.at(-1)![1]` em `markIdle` (sem invariante dita). | Corrigido: o laço ascendente guarda o último valor, sem `!`. |
-| U08-P1A-006 | hipótese, não corrigida | `runInvocation` chama `erased(task).phases[checkpoint.phase]!(...)`: uma fase desconhecida num checkpoint durável (definição que removeu a fase sem subir a versão) dá `TypeError: ... is not a function`, sem nome da tarefa nem da fase; cai em `previous.failure` e a tarefa falha com mensagem confusa. Não confirmei que o registro impeça o caso; sem executar nada não escrevi o teste (um teste às cegas pode ficar vermelho pelo motivo errado). | Aberta, para o orquestrador decidir. |
-| U08-P1A-007 | hipótese | `reservePass` deixa um `registry.snapshot()` que lança derrubar a Session (`failSession` em `drainReservations`), enquanto `runsNow` e `blockedReasonOf` só reportam. Provavelmente intencional (a reserva escreve), não confirmado. | Aberta, sem ação. |
+| U08-P1A-006 | média (robustez) | `runInvocation` chamava `phases[checkpoint.phase]!(...)`. O checkpoint é dado da tarefa, gravado como JSON: uma fase sem handler (definição que removeu a fase sem subir a versão) dava `TypeError: ... is not a function`, sem tarefa nem fase; um nome herdado de `Object.prototype` (`toString`) chamava a função errada e a tarefa falhava por "returned without durable progress". Confirmado por traço do código. | Corrigido em `invocation/run.ts`: `Object.hasOwn` e erro `Task <kind> has no phase "<fase>"` dentro do `try`, que vira falha da tarefa com a mensagem nomeada. Teste novo `unknown-phase.test.ts`. |
+| U08-P1A-007 | falsificada | `reservePass` deixa um `registry.snapshot()` que lança derrubar a Session (`failSession`), enquanto `runsNow` e `blockedReasonOf` só reportam. É intencional e dito no código: `drain.ts:15` ("as in `reconcilePass()`: the reservation commit runs no extension code") e `reconcile.ts:43-45` ("a throw is a storage failure, a host callback, or a bug … fails the Session"). Também é coerente: `applyProgress` (dentro de `decideStep`) falha a Session do mesmo modo, e `abortTask` deixa a rejeição com o chamador. Só `runsNow` e `blockedReasonOf` (diagnóstico e getters) reportam como `host_error`, porque não escrevem. | Sem defeito, sem teste, sem ação. |
+| U08-P1A-008 | alta (ligação) | Defeito da reescrita mecânica: `runtime/task-runtime.ts` importa `endedByCrashesStates` de `model/task-records.ts`, que o declarava sem `export` (a limpeza de exports sem uso tirou o `export`, mas o uso existia). Falharia no `tsc` e na carga do módulo. Achado por `/tmp/p1a/check_imports.py`, que confere cada import nomeado em `scheduling/` contra os exports. | Corrigido: `export const endedByCrashesStates`. Nenhum outro import quebrado (0 de 0). |
+| U08-P1A-009 | baixa (confirmada por traço, não corrigida) | Um checkpoint que não é objeto (por exemplo `null`) gravado por uma fase passa em `commitTaskState` sem validação; `runPhase` lê `checkpoint.phase` fora do `try` e lança, e a tarefa é reservada de novo em laço. Corrigir exige validar o checkpoint na gravação, o que muda o contrato de `runtime.commit`. | Aberta, decisão do dono. |
 
 Casts `as` e `!` que já existiam foram movidos como estavam (os que têm invariante óbvia: `s.live.get(id)!` sobre conjuntos espelhados, `progress!` no passo `progress`); não os reescrevi para não mudar comportamento sem compilador.
 
@@ -62,7 +64,9 @@ Casts `as` e `!` que já existiam foram movidos como estavam (os que têm invari
 | Achado | Teste vermelho | Teste verde |
 | --- | --- | --- |
 | U08-P1A-001 a 005 | n/a: refatoração sem mudança de comportamento; os seis arquivos de teste existentes são a caracterização (cancelamento, group commit, ociosidade, índices, retenção, grafo). | Orquestrador roda no fim. |
-| U08-P1A-006 | não escrito (ver achado). | n/a |
+| U08-P1A-006 | `test/harness/scheduling/unknown-phase.test.ts`, casos `faults the task naming the phase missing` e `... toString`. Vermelho esperado sem a correção em `invocation/run.ts`: `expect(JSON.stringify(done.state.outcome)).toContain('Task <nome> has no phase "<fase>"')` falha, pois a mensagem é um `TypeError` (`missing`) ou "returned without durable progress" (`toString`). Não observado: a regra do dono proíbe rodar. | Orquestrador observa o vermelho com a correção revertida e o verde no fim. |
+| U08-P1A-007, 008 | n/a: 007 falsificada por leitura; 008 é erro de ligação que o `tsc` e qualquer teste de carga pegam (não há teste vermelho útil além do próprio gate). | Gate. |
+| U08-P1A-009 | não escrito: aberta, aguarda decisão do contrato. | n/a |
 
 ## Estrutura
 
@@ -74,11 +78,24 @@ Nenhuma movimentação de arquivo existente: `scheduler.ts` continua no caminho 
 
 ## Tipagem estrita
 
-Não medido (regra do dono: sem tsc). Correções aplicadas: U08-P1A-004 e U08-P1A-005. Pendente de confirmação pelo tsc: o tipo das propriedades `activeMetric`/`durationMetric` de `SchedulerState` é inferido do construtor (como era no original).
+Não medido (regra do dono: sem tsc; `lsp_diagnostics` indisponível, o TypeScript 7 não traz tsserver). Todas as mudanças de tipo abaixo ficam **não verificadas pelo tsc**.
+
+Contagem por regex (`as X` fora de `as const`, `x!`, sem comentários), antes e depois: `as` 43 para 23; `!` 14 para 11. (A contagem de 102 da primeira execução usava outro critério e inclui `as const` e prosa.)
+
+Removidos por tipos que os dispensam: `Invocation.taskId` agora é `TaskId<JsonValue>`; `StagedOverlay` (`finalize.ts`, `ownership-nodes.ts`); predicados `isRunning`, `isRunnable`, `isSettled` e construtores `withCheckpoint`, `withMemos` em `model/task-records.ts` (usados em `step`, `run`, `reserve`, `abort`, `observe`, `track`, `lifecycle`, `runtime-access`); `memo` e `entry` do runtime como funções com sobrecarga local; `readSignal`, `getTask`, `waitForTask`, `outcomes` genéricos; `decideStep` sem `!` (plano `undefined` encerra sem escrita; `progress` com padrão que lança); `relistNode` sem `node as c${number}`; filtro de `unmarked` como type predicate.
+
+Ficam, cada um com comentário de uma linha: fronteiras de apagamento de tipo (`hooks`, `snapshot`, `snapshotAsOf`, `watchDoc`, `sessionMethod`, busca de handlers por nome); o resultado `TaskId<T>` de `getTask`/`waitForTask`/`outcomes` (como em `Harness.getTask`/`waitForTask`); espalhamentos de registro-união (`as AnyTaskRecord`, `withState`); `erased()`, `phaseOf`, JSON de `commit-state`, a marca em `conversationOf`; `!` sobre conjuntos espelhados de `live` (`intent`, `sleeping`), `pinNode`, `closeSignal`.
+
+Incertezas para o `tsc`: compatibilidade das sobrecargas `memo`/`entry` com `ErasedRuntime`; o cast de resultado de `outcomes`; `Parameters<typeof applyProgress>[3]` em `run.ts`; `copyJson(record)` sem cast interno.
 
 ## Testes
 
-Nada rodado (regra do dono). Os testes existentes não importam `scheduler.ts` direto; passam por `harness.ts` e pela API pública, então devem continuar válidos sem mudança. `test/harness/scheduling/**` não foi editado.
+Nada rodado (regra do dono). Os seis arquivos existentes foram lidos contra a árvore nova (imports, símbolos, caminhos, formas de diagnóstico):
+
+- `cancellation-barrier.test.ts`, `group-commit.test.ts`: lidos por inteiro; passam por `harness.ts` e pela API pública. Sem achados. `group-commit` faz `harness as unknown as SessionImpl` (cast do teste, não achado).
+- `scheduler-indexes.test.ts`: lido por inteiro; só API pública (`ownedTasks`, `waitForIdle`). Sem achados.
+- `idle-scopes.test.ts`, `scheduler-retention.test.ts`, `task-graph.test.ts`: lidos por estrutura (cabeçalho de cada caso, imports, acessos a símbolos e formas); usam `SCHEDULER_INDEX_SIZES` e `SCHEDULER_IDLE_STATE` de `harness.ts`, e `measureIndexSizes`/`measureIdleState` (`operations/inspection.ts`) devolvem as chaves lidas (`live settled edges below roots unloaded dropQueue pins`; `contexts idleContexts idleMismatches fullIdleChecks`). Sem achados. Não os reli linha a linha nesta execução: é limite declarado.
+- Novo: `unknown-phase.test.ts` (U08-P1A-006). O diretório chega a 7 arquivos de código (limite 7).
 
 ## Achados herdados
 
@@ -104,7 +121,7 @@ Verificado com `rg`: `knip.json`, `.dependency-cruiser.cjs`, `vitest.store.confi
 
 ## Linhas de CHANGELOG
 
-Nenhuma (refatoração interna, sem mudança visível ao usuário).
+Para o dono (`packages/durable/CHANGELOG.md` não é desta fase), em `### Fixed` de `## [Unreleased]`: "A task whose checkpoint names a phase its definition does not have now faults with `Task <kind> has no phase \"<phase>\"` instead of a `TypeError` (or running an inherited `Object.prototype` method)." O resto é refatoração interna.
 
 ## Candidatos a teste de propriedade
 
@@ -112,10 +129,12 @@ Nenhuma (refatoração interna, sem mudança visível ao usuário).
 
 ## O que não foi feito e por quê
 
-- Nenhum teste novo: sem defeito confirmado, e a regra do dono proíbe rodar para ver o vermelho.
-- Não reescrevi os casts e `!` herdados nem separei `runtime/task-runtime.ts` (336 linhas, já abaixo de 800).
-- Não li os seis arquivos de teste linha a linha (só imports, caminhos e nomes privados), pois não foram alterados.
-- Nada foi compilado: erros de tipo ou de ligação dos `hooks` só aparecerão no gate.
+- Nada foi compilado nem executado (regra do dono): tipos, ligação e o teste novo só serão verificados no gate; o vermelho de U08-P1A-006 é esperado, não observado.
+- U08-P1A-009 (checkpoint que não é objeto) não foi corrigido: exige validar em `commitTaskState`, mudando o contrato.
+- Casts em fronteiras de apagamento de tipo ficam (lista em "Tipagem estrita"); trocá-los exige mudar `ErasedRuntime`/`Session`, fora desta lane.
+- `idle-scopes`, `scheduler-retention` e `task-graph` lidos por estrutura, não linha a linha.
+- `runInvocation`/`runAbortInvocation`: o abort agora retorna cedo se o registro não está `running` (inalcançável hoje; aperto de tipo, não de comportamento).
+- Nenhuma separação de módulo foi necessária (maiores arquivos abaixo de 800 linhas).
 
 ## Integração pelo orquestrador (2026-12-03)
 
@@ -130,3 +149,20 @@ Nenhuma (refatoração interna, sem mudança visível ao usuário).
   runtime apagado `ErasedRuntime`, cerca de 20 `as`) contrariam "sem casts para calar tipos" e precisam de tipos que
   os dispensem; U08-P1A-006 e 007 (hipóteses sem teste) precisam ser confirmadas ou falsificadas; nenhum teste novo foi
   escrito, e os testes de `test/harness/scheduling/` ainda não foram lidos contra a árvore nova.
+
+## Diário (segunda execução, 2026-12-03)
+
+- Estado recuperado do disco: HEAD d6912cac4, árvore da P1a sem alteração pendente. Lidos `runtime/task-runtime.ts`, `runtime/runtime-access.ts`, `model/*`.
+- Defeito da reescrita mecânica achado: `task-runtime.ts` importa `endedByCrashesStates` de `model/task-records.ts`, que o declarava sem `export` (o `export` saiu junto com a limpeza de exports sem uso, mas o uso existe). Corrigido (U08-P1A-008, abaixo).
+- Próximo: ler os demais módulos (ownership, dispatch, invocation, operations, reconcile, tracking, contexts, coordination, scheduler.ts), depois casts, depois 006/007, depois testes.
+- (2) Feito: `endedByCrashesStates` exportado; `model/task-records.ts` ganhou `isRunning`, `isRunnable`, `isSettled`, `withCheckpoint`, `withMemos`; `Invocation.taskId` passou a `TaskId<JsonValue>`; `StagedOverlay` (finalize sem casts); `runtime/task-runtime.ts` com `memo` e `entry` por sobrecarga local, `readSignal`/`getTask`/`waitForTask`/`outcomes` genéricos, `runtime-access.ts` com `isRunning`. Falta: demais casts e `!` (step, run, reserve, abort, observe, tree-index, comentários), 006 (fix + teste), 007, leitura dos testes.
+- (3) Feito: `decideStep` sem `!` (plano `undefined` = fim sem escrita; `progress` com padrão que lança), `run.ts` (`isRunning`, `state` tipado, 006 corrigido no código: fase sem handler vira erro com nome), `reserve.ts`/`abort.ts` (`isRunnable`), `observe.ts` (`isSettled`), `tree-index.ts` (sem `node as c${number}`), `finalize.ts` (sem casts), comentários de uma linha nos `!` e casts que ficam. Biome limpo. Falta: teste de 006, 007 (falsificar), leitura dos 6 testes, fechar o relatório.
+- (4) Feito: teste `unknown-phase.test.ts` (006), relatório fechado (achados 006 a 009, TDD, tipagem, testes, CHANGELOG, não feito). Biome limpo em `src/harness/scheduling` e `test/harness/scheduling`; imports conferidos (0 ruins). Nada executado.
+
+## Integração da segunda execução (orquestrador, 2026-12-03)
+
+U08-P1A-008 (import de um nome não exportado, criado pela divisão e não visto na primeira integração) levou a uma
+checagem nova do orquestrador, `check-named-imports.py`: os 1124 arquivos `.ts` mudados desde `5b5f692b1` não têm
+outro import nomeado sem export. CHANGELOG do durable aplicado. U08-P1A-009 (checkpoint que não é objeto faz a tarefa
+girar entre reservas) é defeito, não decisão do dono: `runtime.commit` declara um objeto JSON, então recusar outro
+valor na fronteira não muda o contrato; vai para a próxima lane do durable que tocar `commitTaskState`.

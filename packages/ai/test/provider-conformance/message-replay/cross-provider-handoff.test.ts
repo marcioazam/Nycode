@@ -26,7 +26,9 @@ import { writeFileSync } from "fs";
 import { Type } from "typebox";
 import { beforeAll, describe, expect, it } from "vitest";
 import { completeSimple, getEnvApiKey, getModel } from "../../../src/compat.ts";
-import type { Api, AssistantMessage, Message, Model, Tool, ToolResultMessage } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
+import type { Tool } from "../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials } from "../../live-credentials/azure-openai.ts";
 import {

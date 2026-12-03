@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { streamSimple as streamSimpleBedrock } from "../../../src/api/bedrock/bedrock-converse-stream.ts";
 import { stream as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { stream as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 // openai SDK APIError shape: "<status> status code (no body)" message, the
 // parsed body kept on `.error`.

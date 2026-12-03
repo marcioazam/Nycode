@@ -9,7 +9,7 @@ import {
 	stream as streamOpenAICodexResponses,
 	streamSimple as streamSimpleOpenAICodexResponses,
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
-import type { Api, Model } from "../../../../src/types.ts";
+import type { Api, Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 import { buildSSEPayload, mockToken } from "./openai-codex-stream-test-support.ts";
 

@@ -1,6 +1,7 @@
 // Moonshot Kimi models, shared by Moonshot, Kimi Coding, and gateways.
 
-import type { ModelCost, OpenAICompletionsCompat } from "../../src/types.ts";
+import type { ModelCost } from "../../src/providers/model-schema.ts";
+import type { OpenAICompletionsCompat } from "../../src/providers/compat-schema.ts";
 
 /**
  * Kimi K3 and its point releases (kimi-k3.1-pro, kimi-k3.1-pro-highspeed) share

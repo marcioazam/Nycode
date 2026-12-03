@@ -13,7 +13,8 @@ import {
 	streamSimple as streamSimpleOpenAICodexResponses,
 } from "../../../src/api/openai-codex/openai-codex-responses.ts";
 import { prewarmOpenAICodexSession as rootPrewarmExport } from "../../../src/index.ts";
-import type { Model, Tool } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { Tool } from "../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;

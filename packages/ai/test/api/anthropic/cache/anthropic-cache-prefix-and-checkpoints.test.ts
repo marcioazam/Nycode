@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { stream as streamAnthropic } from "../../../../src/api/anthropic/anthropic-messages.ts";
 import { transformMessages } from "../../../../src/api/transform-messages.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { AssistantMessage, Message, Tool } from "../../../../src/types.ts";
+import type { AssistantMessage, Message } from "../../../../src/types/messages.ts";
+import type { Tool } from "../../../../src/types/tools-and-context.ts";
 
 class PayloadCaptured extends Error {
 	constructor() {

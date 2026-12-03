@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { stream as streamAzure } from "../../../src/api/azure/azure-openai-responses.ts";
 import { stream as streamOpenAI } from "../../../src/api/openai/openai-responses.ts";
 import { resolveTextVerbosity } from "../../../src/api/openai/openai-verbosity.ts";
-import type { Model, StreamOptions } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { StreamOptions } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const base: Pick<Model<"openai-responses">, "input" | "reasoning" | "cost" | "contextWindow" | "maxTokens"> = {

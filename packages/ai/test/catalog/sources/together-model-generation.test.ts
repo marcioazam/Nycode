@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModelsDevV2Model } from "../../../catalog/sources/models-dev.ts";
-import type { Api, Model } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import { removeGeneratorRoots, requireModel, runGenerator } from "./upstream-catalog-mock.ts";
 
 afterEach(removeGeneratorRoots);

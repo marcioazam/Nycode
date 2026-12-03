@@ -1,5 +1,5 @@
 import type { Tool as OpenAITool } from "openai/resources/responses/responses.js";
-import type { Tool } from "../../../types.ts";
+import type { Tool } from "../../../types/tools-and-context.ts";
 import type { TranscriptToolSupport } from "../../../utils/transcript.ts";
 import {
 	getJsonSchemaToolParameters,

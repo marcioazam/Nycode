@@ -1,4 +1,5 @@
-import type { OpenAICompletionsCompat, ThinkingLevelMap } from "../../../src/types.ts";
+import type { OpenAICompletionsCompat } from "../../../src/providers/compat-schema.ts";
+import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
 import { defineProvider, modelsDevModels } from "../../define.ts";
 
 const BASE_COMPAT: OpenAICompletionsCompat = {

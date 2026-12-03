@@ -90,9 +90,143 @@ export type {
 export * from "./leak-heal-stream.ts";
 export * from "./models.ts";
 export * from "./models-store.ts";
+export type {
+	AnthropicAllowedFallbackModel,
+	AnthropicMessagesCompat,
+	BedrockCompat,
+	ChatTemplateKwargValue,
+	GoogleCompat,
+	MistralConversationsCompat,
+	OpenAICompletionsCompat,
+	OpenAIResponsesCompat,
+	OpenRouterRouting,
+	SessionAffinityFormat,
+	SystemOneCompat,
+	ThinkingTokenBudgetField,
+	VercelGatewayRouting,
+} from "./providers/compat-schema.ts";
 export * from "./providers/faux.ts";
+export type {
+	CacheRetention,
+	ModelCost,
+	ModelCostRates,
+	ModelCostTier,
+	ModelImageInputLimits,
+	ModelImageResizeOptions,
+	ModelInputLimits,
+	ModelInputModality,
+	ModelPromptCache,
+	ModelThinkingLevel,
+	ThinkingLevel,
+	ThinkingLevelMap,
+} from "./providers/model-schema.ts";
 export * from "./session-resources.ts";
-export * from "./types.ts";
+export type {
+	AnthropicContextManagementAppliedEdit,
+	AnthropicContextManagementClearThinking,
+	AnthropicContextManagementClearToolUses,
+	AnthropicContextManagementCompact,
+	AnthropicContextManagementConfig,
+	AnthropicContextManagementDiagnostic,
+	AssistantDiagnostic,
+} from "./types/anthropic-context-management.ts";
+export type {
+	AssistantImages,
+	ClassifierAnswer,
+	ClassifierBoolAnswer,
+	ClassifierBoolQuestion,
+	ClassifierChoiceAnswer,
+	ClassifierChoiceQuestion,
+	ClassifierContext,
+	ClassifierQuestion,
+	ClassifierResult,
+	ClassifierScoreAnswer,
+	ClassifierScoreQuestion,
+	ClassifierStopReason,
+	ImagesContext,
+	ImagesInputContent,
+	ImagesOutputContent,
+	ImagesStopReason,
+} from "./types/images-and-classifiers.ts";
+export type {
+	JsonObject,
+	JsonRepresentation,
+	JsonValue,
+} from "./types/json.ts";
+export type {
+	AssistantMessage,
+	AssistantMessageEvent,
+	AssistantStopDetails,
+	DeferredHandle,
+	ImageContent,
+	Message,
+	NestedToolCallRecord,
+	NestedToolCalls,
+	StopReason,
+	SystemMessage,
+	TextContent,
+	TextSignatureV1,
+	ThinkingContent,
+	ToolCall,
+	ToolResultMessage,
+	Usage,
+	UserMessage,
+} from "./types/messages.ts";
+export type {
+	AnyModel,
+	Api,
+	BaseModel,
+	ClassifierApi,
+	ClassifierModel,
+	ImageApi,
+	ImageModel,
+	KnownApi,
+	KnownClassifierApi,
+	KnownImageApi,
+	KnownProvider,
+	Model,
+	ModelType,
+	ModelTypeMap,
+	ProviderId,
+} from "./types/model-types.ts";
+export type {
+	ApiOptionsMap,
+	ApiStreamOptions,
+	ClassifierFunction,
+	ClassifierOptions,
+	DeferredCancelOptions,
+	DeferredFetchOptions,
+	FetchFunction,
+	ImagesFunction,
+	ImagesOptions,
+	ProviderClassifier,
+	ProviderEnv,
+	ProviderHeaders,
+	ProviderImages,
+	ProviderImagesOptions,
+	ProviderRequestOptions,
+	ProviderResponse,
+	ProviderStreamOptions,
+	ProviderStreams,
+	SamplingParams,
+	SamplingParamsByThinkingLevel,
+	SimpleStreamOptions,
+	StreamFunction,
+	StreamOptions,
+	ThinkingBudgets,
+	ToolChoice,
+	Transport,
+} from "./types/request-options.ts";
+export type {
+	ConstrainedSamplingConfig,
+	Context,
+	CustomToolGrammarFormat,
+	GrammarFormat,
+	GrammarVariants,
+	Tool,
+	ToolReference,
+	TranscriptContext,
+} from "./types/tools-and-context.ts";
 export * from "./utils/errors/diagnostics.ts";
 export type { CloudflareErrorInput, ReadBoundedResponseOptions } from "./utils/errors/error-body.ts";
 export {
@@ -120,6 +254,7 @@ export type {
 export { classifyProviderError, retryProviderRequest } from "./utils/retry/provider-retry.ts";
 export * from "./utils/retry/retry.ts";
 export * from "./utils/retry/stream-replay-retry.ts";
+export type { AssistantMessageEventStream } from "./utils/stream/event-stream.ts";
 export * from "./utils/stream/event-stream.ts";
 export * from "./utils/stream/stream-idle.ts";
 export * from "./utils/string-enum.ts";

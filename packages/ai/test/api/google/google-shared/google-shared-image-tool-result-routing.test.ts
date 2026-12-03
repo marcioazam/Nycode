@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { convertMessages } from "../../../../src/api/google/google-shared.ts";
-import type { Context, Model } from "../../../../src/types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 function makeModel<TApi extends "google-generative-ai">(

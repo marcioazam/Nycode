@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { streamSimple as streamSimpleOpenAICodexResponses } from "../../../src/api/openai-codex/openai-codex-responses.ts";
 import { clampThinkingLevel, getModel, getSupportedThinkingLevels, normalizeContext } from "../../../src/compat.ts";
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 function mockToken(): string {
 	const payload = Buffer.from(

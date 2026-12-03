@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { convertMessages } from "../../../../../../src/api/openai/completions/convert-messages.ts";
 import { getModel, normalizeContext, streamSimple } from "../../../../../../src/compat.ts";
-import type { AssistantMessage, Model, ToolResultMessage } from "../../../../../../src/types.ts";
+import type { AssistantMessage, ToolResultMessage } from "../../../../../../src/types/messages.ts";
+import type { Model } from "../../../../../../src/types/model-types.ts";
 import { localOpenAICompletionsModel } from "./tool-choice-support.ts";
 
 const mockState = vi.hoisted(() => ({

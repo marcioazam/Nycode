@@ -89,6 +89,7 @@ export function resolveDefinition(
 		const migrated = definition.migrate(record.input, record.state.checkpoint, record.version);
 		const state = { ...record.state, checkpoint: copyJson(migrated.checkpoint) };
 		const migratedRecord = { ...record, version: definition.version, input: copyJson(migrated.input), state };
+		// Cast: a spread of the union record, as in `withState`.
 		return { kind: "ready", task: fit.task, record: migratedRecord as RunnableTaskRecord };
 	} catch (error) {
 		s.failedMigrations.set(record.id, { task: fit.task, error });

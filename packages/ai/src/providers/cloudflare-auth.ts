@@ -1,5 +1,5 @@
 import type { ApiKeyAuth, ApiKeyCredential, AuthContext } from "../auth/types.ts";
-import type { ProviderEnv } from "../types.ts";
+import type { ProviderEnv } from "../types/request-options.ts";
 
 const CLOUDFLARE_API_KEY = "CLOUDFLARE_API_KEY";
 const CLOUDFLARE_ACCOUNT_ID = "CLOUDFLARE_ACCOUNT_ID";

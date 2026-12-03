@@ -1,4 +1,4 @@
-import type { ProviderHeaders } from "../../types.ts";
+import type { ProviderHeaders } from "../../types/request-options.ts";
 
 export function headersToRecord(headers: Headers): Record<string, string> {
 	const result: Record<string, string> = {};

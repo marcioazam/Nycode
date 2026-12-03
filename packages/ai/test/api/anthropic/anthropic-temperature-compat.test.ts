@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getModel, streamSimple } from "../../../src/compat.ts";
-import type { Context, Model, SimpleStreamOptions } from "../../../src/types.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { SimpleStreamOptions } from "../../../src/types/request-options.ts";
 
 interface AnthropicTemperaturePayload {
 	temperature?: number;

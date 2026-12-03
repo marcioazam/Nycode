@@ -16,7 +16,10 @@
 
 import { expect } from "vitest";
 import { complete } from "../../../../src/compat.ts";
-import type { Api, Context, Model, StreamOptions, Usage } from "../../../../src/types.ts";
+import type { Api, Model } from "../../../../src/types/model-types.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
+import type { StreamOptions } from "../../../../src/types/request-options.ts";
+import type { Usage } from "../../../../src/types/messages.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;

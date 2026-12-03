@@ -1,4 +1,5 @@
-import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "../../types.ts";
+import type { AssistantMessage, AssistantMessageEvent } from "../../types/messages.ts";
+import type { Api, Model } from "../../types/model-types.ts";
 import { AssistantMessageEventStream } from "../stream/event-stream.ts";
 import { isRetryableAssistantError } from "./retry.ts";
 

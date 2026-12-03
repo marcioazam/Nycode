@@ -1,7 +1,8 @@
 // Bedrock error formatting and failure diagnostics.
 
 import { BedrockRuntimeServiceException } from "@aws-sdk/client-bedrock-runtime";
-import type { AssistantMessage, JsonObject } from "../../types.ts";
+import type { AssistantMessage } from "../../types/messages.ts";
+import type { JsonObject } from "../../types/json.ts";
 import { appendAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
 import { normalizeProviderError } from "../../utils/errors/error-body.ts";
 

@@ -2,7 +2,7 @@
 
 import { describe, it } from "vitest";
 import { getModel } from "../../../../src/compat.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../../live-credentials/azure-openai.ts";
 import {
 	hasCloudflareAiGatewayCredentials,

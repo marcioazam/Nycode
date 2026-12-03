@@ -32,7 +32,9 @@ import { describe, expect, it } from "vitest";
 import { completeSimple, getModel } from "../../../src/compat.ts";
 import { getEnvApiKey } from "../../../src/env-api-keys.ts";
 import { getRadiusModelsFromConfig } from "../../../src/providers/radius-config.ts";
-import type { Api, AssistantMessage, Context, Message, Model, Tool, ToolResultMessage } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
+import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 
 // Radius has no bundled models or default gateway: the test runs only with NYCODE_RADIUS_GATEWAY set.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
-import type { AssistantMessage, Message, Model, ToolResultMessage } from "../../../src/types.ts";
+import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 const targetModel: Model<"openai-responses"> = {
 	id: "gpt-5",

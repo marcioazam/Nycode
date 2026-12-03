@@ -6,7 +6,8 @@ import {
 	DEFAULT_THINKING_BUDGETS,
 	thinkingBudgetForLevel,
 } from "../../../src/api/simple-options.ts";
-import type { Model, SimpleStreamOptions, ThinkingBudgets } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
+import type { SimpleStreamOptions, ThinkingBudgets } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
 
 const model: Model<"anthropic-messages"> = {

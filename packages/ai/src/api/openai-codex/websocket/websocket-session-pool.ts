@@ -2,7 +2,8 @@
 
 import type { ResponseInput } from "openai/resources/responses/responses.js";
 import { registerSessionResourceCleanup } from "../../../session-resources.ts";
-import type { Api, Model, ProviderEnv } from "../../../types.ts";
+import type { Api, Model } from "../../../types/model-types.ts";
+import type { ProviderEnv } from "../../../types/request-options.ts";
 import { getIdentityHeaders } from "../../../utils/identity.ts";
 import { uuidv7 } from "../../../utils/ids/uuid.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";

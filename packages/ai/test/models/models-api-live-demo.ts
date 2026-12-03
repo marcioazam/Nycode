@@ -4,7 +4,7 @@
 
 import { createModels } from "../../src/models.ts";
 import { anthropicProvider } from "../../src/providers/anthropic.ts";
-import type { Context } from "../../src/types.ts";
+import type { Context } from "../../src/types/tools-and-context.ts";
 
 // ---------------------------------------------------------------------------
 // 1. Build a Models runtime and register a built-in provider factory.

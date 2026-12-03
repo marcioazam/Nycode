@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { convertResponsesMessages } from "../../../src/api/openai/responses/convert-messages.ts";
-import type { Message, Model } from "../../../src/types.ts";
+import type { Message } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { getSystemMessageText, renderSystemMessageUpdate } from "../../../src/utils/text/text.ts";
 import { collapseSystemMessages, getCurrentSystemMessage, normalizeContext } from "../../../src/utils/transcript.ts";
 

@@ -2,7 +2,7 @@ import { nycodeMessagesApi } from "../api/nycode/nycode-messages.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadRadiusOAuth } from "../auth/oauth/load.ts";
 import type { Provider } from "../models.ts";
-import type { Model } from "../types.ts";
+import type { Model } from "../types/model-types.ts";
 import {
 	getRadiusModels,
 	getRadiusModelsFromConfig,

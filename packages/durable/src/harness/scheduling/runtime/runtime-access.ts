@@ -7,6 +7,7 @@ import { closedError } from "../../util.ts";
 import { decisionRegion, readLiveRecord } from "../coordination/decision-region.ts";
 import { endedError } from "../invocation/lifecycle.ts";
 import type { SchedulerState } from "../model/state.ts";
+import { isRunning } from "../model/task-records.ts";
 import type { ErasedRunningTask, Invocation } from "../model/types.ts";
 
 /** Overloaded Session method bound for forwarding an argument list unchanged. */
@@ -14,6 +15,7 @@ export function sessionMethod(
 	session: SessionImpl,
 	name: "snapshot" | "snapshotAsOf" | "watchDoc",
 ): (...args: readonly unknown[]) => Promise<unknown> {
+	// Cast: no signature types a forward of the argument list of an overloaded method; the caller restores the overloads.
 	return (session[name] as (...args: readonly unknown[]) => Promise<unknown>).bind(session);
 }
 
@@ -39,11 +41,11 @@ export function commitGated<T>(
 			const current = await decisionRegion(s, () => {
 				const found = readLiveRecord(s, invocation.taskId);
 				if (found === undefined) throw new Error(`Task ${invocation.taskId} is terminal`);
-				if (found.state.status !== "running") throw new Error(`Task ${invocation.taskId} is ${found.state.status}`);
+				if (!isRunning(found)) throw new Error(`Task ${invocation.taskId} is ${found.state.status}`);
 				if (invocation.mode === "run" && found.abortRequested) {
 					throw new Error(`Task ${invocation.taskId} has a durable abort mark`);
 				}
-				return found as ErasedRunningTask;
+				return found;
 			});
 			// The step that ends it may have run while the region waited.
 			if (invocation.ended) throw endedError(invocation);
@@ -61,6 +63,7 @@ export async function watchDocument(
 	args: readonly unknown[],
 ): Promise<DocumentWatch<JsonObject> | undefined> {
 	if (invocation.ended) throw endedError(invocation);
+	// Cast: the overloads of `watchDoc` give each token kind the same watch of its document's JSON object.
 	const watch = (await sessionMethod(s.session, "watchDoc")(...args)) as DocumentWatch<JsonObject> | undefined;
 	if (watch === undefined) return undefined;
 	if (invocation.ended) {

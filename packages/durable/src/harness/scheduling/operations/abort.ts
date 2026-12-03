@@ -6,8 +6,8 @@ import { resolveDefinition } from "../dispatch/resolution.ts";
 import { terminateTask } from "../invocation/step.ts";
 import { conversationNode } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
-import { withAbortMark } from "../model/task-records.ts";
-import type { RunnableTaskRecord, Scope } from "../model/types.ts";
+import { isRunnable, withAbortMark } from "../model/task-records.ts";
+import type { Scope } from "../model/types.ts";
 import { inScope } from "../ownership/cancellation.ts";
 import { loadScopes, reloadScopes } from "../ownership/chain-loading.ts";
 import { hasOwnedLive, walkDown } from "../ownership/walks.ts";
@@ -33,13 +33,11 @@ export async function abortTask(
 		const invocation = s.invocations.get(id);
 		// A restart-marked task has no run invocation; it only waits for its abort.
 		if (keepRestart && current.abortReason === "restart") return { result: "marked" as const };
-		if (invocation === undefined && current.state.status !== "completing") {
+		if (invocation === undefined && isRunnable(current)) {
 			await loadScopes(s, false);
 			const owns = await decisionRegion(s, () => hasOwnedLive(s, id), reloadScopes(s));
 			// Resolved once that decision stands, as it may run `migrate`.
-			const resolution = owns
-				? undefined
-				: resolveDefinition(s, current as RunnableTaskRecord, s.registry.snapshot());
+			const resolution = owns ? undefined : resolveDefinition(s, current, s.registry.snapshot());
 			if (resolution?.kind === "blocked") {
 				await terminateTask(s, tx, current, { status: "orphaned", reason: resolution.reason });
 				return { result: "marked" as const };

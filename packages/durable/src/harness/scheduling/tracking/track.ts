@@ -1,11 +1,9 @@
 /** Mirror of committed task records: brings the scheduler's sets in line with one record. */
-import type { JsonValue } from "@nycode/chord/json";
-import type { TaskRecord } from "../../../types.ts";
 import { countActive } from "../coordination/host-calls.ts";
 import { addTo, deleteFrom, nodeOf, parentNode } from "../model/ownership-nodes.ts";
 import type { SchedulerState } from "../model/state.ts";
-import { cancellationIntent } from "../model/task-records.ts";
-import type { AnyTaskRecord, Checkpoint, Overlay, TaskNode } from "../model/types.ts";
+import { cancellationIntent, withCheckpoint } from "../model/task-records.ts";
+import type { AnyTaskRecord, Overlay, TaskNode } from "../model/types.ts";
 import { dropIfUnneeded, isKnown, relistNode } from "../ownership/tree-index.ts";
 import { nearestLiveAbove } from "../ownership/walks.ts";
 
@@ -16,7 +14,7 @@ import { nearestLiveAbove } from "../ownership/walks.ts";
 export function trackRecord(s: SchedulerState, previous: AnyTaskRecord | undefined, record: AnyTaskRecord): void {
 	const id = record.id;
 	const invocation = s.invocations.get(id);
-	if (invocation !== undefined) invocation.record = record as TaskRecord<JsonValue, Checkpoint, JsonValue>;
+	if (invocation !== undefined) invocation.record = withCheckpoint(record);
 	if (record.state.status === "terminal") {
 		if (previous !== undefined && !s.closing) countActive(s, -1, record.kind);
 		s.resumed.delete(id);

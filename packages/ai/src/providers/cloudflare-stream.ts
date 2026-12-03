@@ -1,4 +1,4 @@
-import type { ProviderClassifier, ProviderEnv, ProviderStreams } from "../types.ts";
+import type { ProviderClassifier, ProviderEnv, ProviderStreams } from "../types/request-options.ts";
 
 const CLOUDFLARE_ACCOUNT_ID = "CLOUDFLARE_ACCOUNT_ID";
 const CLOUDFLARE_GATEWAY_ID = "CLOUDFLARE_GATEWAY_ID";

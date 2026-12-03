@@ -1,4 +1,4 @@
-import type { Model } from "../../../src/types.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 import { defineProvider, mergeCompat } from "../../define.ts";
 import { DEEPSEEK_COMPAT, DEEPSEEK_V4_FLASH_THINKING_LEVEL_MAP } from "../../families/deepseek.ts";
 

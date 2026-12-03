@@ -1,4 +1,5 @@
-import type { Api, Model, StreamOptions } from "../../types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { StreamOptions } from "../../types/request-options.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { sanitizeErrorText, stripTrailingSlashes } from "../../utils/text/text.ts";
 

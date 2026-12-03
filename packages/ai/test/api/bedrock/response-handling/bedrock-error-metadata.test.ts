@@ -50,7 +50,8 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 
 import { stream as streamBedrock } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { AssistantMessage, Model } from "../../../../src/types.ts";
+import type { AssistantMessage } from "../../../../src/types/messages.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import type { AssistantMessageDiagnostic } from "../../../../src/utils/errors/diagnostics.ts";
 
 const DIAGNOSTIC_TYPE = "bedrock_response_failure";

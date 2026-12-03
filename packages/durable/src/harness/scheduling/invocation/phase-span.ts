@@ -39,10 +39,12 @@ export function runPhase<T>(
 				return await run();
 			} finally {
 				invocation.context = previous;
+				// Cleared only when the invocation ends (`startInvocation`), after its last phase.
 				const state = invocation.record!.state;
 				const terminal =
 					invocation.fault ??
 					(state.status === "terminal" || state.status === "completing" ? state.outcome : undefined);
+				// With no outcome and not parked, the state is `pending` or `running`, which has its checkpoint (the `!` below).
 				const outcome =
 					terminal !== undefined
 						? terminal.status === "completed"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
-import type { AssistantMessage, Message, Model, ToolCall } from "../../../src/types.ts";
+import type { AssistantMessage, Message, ToolCall } from "../../../src/types/messages.ts";
+import type { Model } from "../../../src/types/model-types.ts";
 
 // Normalize function matching what anthropic.ts uses
 function anthropicNormalizeToolCallId(

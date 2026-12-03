@@ -12,7 +12,9 @@ import {
 	type ConverseStreamMetadataEvent,
 } from "@aws-sdk/client-bedrock-runtime";
 import { calculateCost } from "../../models.ts";
-import type { Api, AssistantMessage, Model, SimpleStreamOptions, StopReason, StreamFunction } from "../../types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { AssistantMessage, StopReason } from "../../types/messages.ts";
+import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
 import { appendAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
 import { providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";

@@ -1,14 +1,10 @@
 import { AzureOpenAI } from "openai";
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
 import { clampThinkingLevel } from "../../models.ts";
-import type {
-	Api,
-	AssistantMessage,
-	Model,
-	SimpleStreamOptions,
-	StreamFunction,
-	TranscriptContext,
-} from "../../types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { AssistantMessage } from "../../types/messages.ts";
+import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
+import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";

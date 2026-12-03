@@ -5,15 +5,10 @@ import { Type } from "typebox";
 import { fileURLToPath } from "url";
 import { expect } from "vitest";
 import { complete, stream } from "../../../../src/compat.ts";
-import type {
-	Api,
-	Context,
-	ImageContent,
-	Model,
-	StreamOptions,
-	Tool,
-	ToolResultMessage,
-} from "../../../../src/types.ts";
+import type { Api, Model } from "../../../../src/types/model-types.ts";
+import type { Context, Tool } from "../../../../src/types/tools-and-context.ts";
+import type { ImageContent, ToolResultMessage } from "../../../../src/types/messages.ts";
+import type { StreamOptions } from "../../../../src/types/request-options.ts";
 import { StringEnum } from "../../../../src/utils/string-enum.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 

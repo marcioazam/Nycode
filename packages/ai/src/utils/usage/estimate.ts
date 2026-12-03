@@ -1,4 +1,5 @@
-import type { ImageContent, Message, TextContent, TranscriptContext, Usage } from "../../types.ts";
+import type { ImageContent, Message, TextContent, Usage } from "../../types/messages.ts";
+import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { getSystemMessageText } from "../text/text.ts";
 
 export interface ContextUsageEstimate {

@@ -1,4 +1,5 @@
-import type { CacheRetention, ProviderEnv, ProviderHeaders, StreamOptions } from "../../../types.ts";
+import type { CacheRetention } from "../../../providers/model-schema.ts";
+import type { ProviderEnv, ProviderHeaders, StreamOptions } from "../../../types/request-options.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { ProviderRetryOptions } from "../../../utils/retry/provider-retry.ts";
 

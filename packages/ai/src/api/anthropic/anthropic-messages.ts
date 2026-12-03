@@ -8,17 +8,11 @@ import type {
 	BetaRefusalStopDetails as RefusalStopDetails,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
 import { calculateCost } from "../../models.ts";
-import type {
-	AnthropicContextManagementAppliedEdit,
-	AnthropicContextManagementDiagnostic,
-	Api,
-	AssistantMessage,
-	JsonObject,
-	Model,
-	SimpleStreamOptions,
-	StopReason,
-	StreamFunction,
-} from "../../types.ts";
+import type { AnthropicContextManagementAppliedEdit, AnthropicContextManagementDiagnostic } from "../../types/anthropic-context-management.ts";
+import type { Api, Model } from "../../types/model-types.ts";
+import type { AssistantMessage, StopReason } from "../../types/messages.ts";
+import type { JsonObject } from "../../types/json.ts";
+import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
 import { appendAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
 import { withCauseDetail } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type BuiltinProvider, complete, getModels, getProviders } from "../../../../src/compat.ts";
 import { getEnvApiKey } from "../../../../src/env-api-keys.ts";
-import type { Api, KnownProvider, Model, ProviderStreamOptions } from "../../../../src/types.ts";
+import type { Api, KnownProvider, Model } from "../../../../src/types/model-types.ts";
+import type { ProviderStreamOptions } from "../../../../src/types/request-options.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
 const githubCopilotToken = await resolveApiKey("github-copilot");

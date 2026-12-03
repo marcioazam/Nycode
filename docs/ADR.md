@@ -389,3 +389,21 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: as lanes aplicam a mesma regra e a registram no relatório (qual dos dois caminhos e por quê, por tipo).
   Os dois usos já feitos no épico seguem a regra: `GitSource.ref` alargado (lido só por `??`) e `resizeOptions` em
   `tool-result-images.ts` espalhado condicionalmente (o objeto de opções é repassado).
+
+## ADR-0024: classes que chegam a código de plugin dividem-se por composição, com o estado em campos `#` (2026-12-03, aceita)
+
+- Contexto: o limite de 800 linhas (ADR-0021) obriga a dividir `Attempt` (1661 linhas) e `ChordObject` (1603) do
+  Chord. A fábrica de um plugin recebe o próprio `Attempt` como `self` (`served.factory(params, ..., this)`). Uma
+  primeira divisão fez de cada classe uma cadeia de classes abstratas com o estado `protected`: em tempo de execução
+  `protected` é uma propriedade comum, então 85 membros internos (`self.abort`, `self.token`, `self.object`...)
+  ficaram ao alcance do plugin e de `Object.keys(self)`, onde antes só havia campos `#`, invisíveis.
+- Opções: (a) herança com `protected`, que abre o estado; (b) herança com campos `#` em cada camada, que obriga a
+  passar estado entre camadas por métodos e torna a cadeia frágil; (c) composição: a classe exportada continua única,
+  guarda num campo `#` um objeto de estado (ou seus colaboradores) e delega a módulos de funções ou classes internas.
+- Decisão: (c), o padrão já usado por `durable/src/harness/scheduling/scheduler.ts` (fachada com `#state`). Vale para
+  toda classe exportada cujas instâncias saem para código que o pacote não controla (plugins, extensões, chamadores do
+  SDK): a divisão não pode acrescentar propriedade pública, `protected` ou enumerável. A lane prova isso comparando os
+  membros da classe antes e depois e, quando possível, com um teste que lista as chaves de uma instância viva
+  (`packages/chord/test/host/object/encapsulation.test.ts`).
+- Consequências: os colaboradores recebem o estado como parâmetro explícito; o custo é um nível de indireção nas
+  chamadas internas. A divisão rejeitada fica guardada fora do repositório e descrita em `07f-chord-ch10.md`.

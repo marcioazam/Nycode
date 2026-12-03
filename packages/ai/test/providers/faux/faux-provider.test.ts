@@ -9,7 +9,8 @@ import {
 	registerFauxProvider,
 	stream,
 } from "../../../src/compat.ts";
-import type { AssistantMessageEvent, Context } from "../../../src/types.ts";
+import type { AssistantMessageEvent } from "../../../src/types/messages.ts";
+import type { Context } from "../../../src/types/tools-and-context.ts";
 
 async function collectEvents(streamResult: ReturnType<typeof stream>): Promise<AssistantMessageEvent[]> {
 	const events: AssistantMessageEvent[] = [];

@@ -15,17 +15,12 @@ import {
 	ToolResultStatus,
 } from "@aws-sdk/client-bedrock-runtime";
 import type { DocumentType } from "@smithy/types";
-import type {
-	CacheRetention,
-	ImageContent,
-	JsonValue,
-	Model,
-	ProviderEnv,
-	TextContent,
-	Tool,
-	ToolResultMessage,
-	Message as TranscriptMessage,
-} from "../../types.ts";
+import type { CacheRetention } from "../../providers/model-schema.ts";
+import type { ImageContent, TextContent, ToolResultMessage, Message as TranscriptMessage } from "../../types/messages.ts";
+import type { JsonValue } from "../../types/json.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { ProviderEnv } from "../../types/request-options.ts";
+import type { Tool } from "../../types/tools-and-context.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
 import { type TranscriptContext, withoutInitialSystemMessage } from "../../utils/transcript.ts";

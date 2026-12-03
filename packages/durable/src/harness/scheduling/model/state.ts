@@ -140,7 +140,7 @@ export class SchedulerState {
 	readonly idleWaiters = new Waiters<ConversationId | undefined, void>();
 	/** Definition whose migration failed per task; retried only once the registry resolves another definition. */
 	readonly failedMigrations = new Map<TaskId, { readonly task: AnyTask; readonly error: unknown }>();
-	/** Live tasks with cancellation intent, the sources of abort cascades (spec §5.4). */
+	/** Live tasks with cancellation intent, the sources of abort cascades (spec §5.4). Every id is a key of `live`. */
 	readonly intent = new Set<TaskId>();
 	/**
 	 * Live tasks that are not `completing`, the candidates of a reservation pass; ones found waiting leave it. A pass
@@ -164,7 +164,7 @@ export class SchedulerState {
 	 * them with reason `restart`, so nothing of them or below them runs a phase again.
 	 */
 	readonly abandoned = new Set<TaskId>();
-	/** Sleeping live tasks, due or not: the candidates of `wakeDue()`. */
+	/** Sleeping live tasks, due or not: the candidates of `wakeDue()`. Every id is a key of `live`. */
 	readonly sleeping = new Set<TaskId>();
 	/** Registry publications so far: a phase that took its snapshot at an older count ran under a replaced registry. */
 	publications = 0;

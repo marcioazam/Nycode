@@ -2,7 +2,9 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { type BuiltinProvider, complete, getModels, getProviders } from "../../../../src/compat.ts";
 import { getEnvApiKey } from "../../../../src/env-api-keys.ts";
-import type { Api, KnownProvider, Model, ProviderStreamOptions, Tool } from "../../../../src/types.ts";
+import type { Api, KnownProvider, Model } from "../../../../src/types/model-types.ts";
+import type { ProviderStreamOptions } from "../../../../src/types/request-options.ts";
+import type { Tool } from "../../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
 const githubCopilotToken = await resolveApiKey("github-copilot");

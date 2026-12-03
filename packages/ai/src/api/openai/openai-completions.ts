@@ -1,15 +1,8 @@
 import OpenAI from "openai";
 import { clampThinkingLevel } from "../../models.ts";
-import type {
-	AssistantMessage,
-	Model,
-	ProviderHeaders,
-	SimpleStreamOptions,
-	StreamFunction,
-	TextContent,
-	ThinkingContent,
-	ToolCall,
-} from "../../types.ts";
+import type { AssistantMessage, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
+import type { Model } from "../../types/model-types.ts";
+import type { ProviderHeaders, SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";

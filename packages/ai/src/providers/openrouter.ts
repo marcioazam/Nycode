@@ -5,7 +5,7 @@ import { typesafeSystemOneApi } from "../api/system-one/typesafe-system-one.lazy
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadOpenRouterOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider, type RefreshModelsContext } from "../models.ts";
-import type { AnyModel } from "../types.ts";
+import type { AnyModel } from "../types/model-types.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,
 	readBoundedErrorResponse,

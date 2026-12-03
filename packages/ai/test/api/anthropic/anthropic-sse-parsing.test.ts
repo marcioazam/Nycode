@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-messages.ts";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { Api, Model, ToolCall } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { ToolCall } from "../../../src/types/messages.ts";
 
 function createSseResponse(events: Array<{ event: string; data: string }>): Response {
 	const body = events.map(({ event, data }) => `event: ${event}\ndata: ${data}\n`).join("\n");

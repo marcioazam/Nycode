@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { stream } from "../../../../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../../../../src/compat.ts";
-import type { AssistantMessage, Context } from "../../../../src/types.ts";
+import type { AssistantMessage } from "../../../../src/types/messages.ts";
+import type { Context } from "../../../../src/types/tools-and-context.ts";
 
 const enabled = Boolean(process.env.ANTHROPIC_API_KEY);
 const model = getModel("anthropic", "claude-fable-5-1");

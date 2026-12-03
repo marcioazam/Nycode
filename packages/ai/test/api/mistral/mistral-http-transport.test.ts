@@ -2,7 +2,8 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { stream as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import type { Api, FetchFunction, Model, ProviderResponse } from "../../../src/types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
+import type { FetchFunction, ProviderResponse } from "../../../src/types/request-options.ts";
 import { formatUserAgent } from "../../../src/utils/identity.ts";
 
 const NYCODE_USER_AGENT = formatUserAgent();

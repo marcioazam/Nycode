@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { completeSimple } from "../../../../src/compat.ts";
-import type { Model } from "../../../../src/types.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 
 const mockState = vi.hoisted(() => ({
 	chunks: [] as unknown[],
