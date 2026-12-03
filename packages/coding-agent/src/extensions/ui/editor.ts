@@ -361,7 +361,7 @@ export class UiEditor extends CustomEditor {
 		return false;
 	}
 
-	handleInput(data: string): void {
+	override handleInput(data: string): void {
 		if (!this.vim.enabled && this.engine.mode !== "insert") this.engine.reset();
 		// O controlador de modos (permissions/slot.ts) é dono do ciclo e notifica pela UI; só `undefined` (sem controlador)
 		// cai no fallback manual/plan do nycode. O rascunho do editor nunca é tocado aqui.
@@ -541,7 +541,7 @@ export class UiEditor extends CustomEditor {
 	/**
 	 * `❯` no respiro esquerdo da 1ª linha visível e cápsula `╭╮│╰╯` em volta: o respiro sobe para 4 colunas, `│ ❯ texto`. A lista de autocompletar, abaixo da base, fica fora da cápsula.
 	 */
-	render(width: number): string[] {
+	override render(width: number): string[] {
 		const text = this.getText();
 		this.frame = { text, shell: shellLabel(text) };
 		try {
@@ -603,7 +603,7 @@ export class UiEditor extends CustomEditor {
 		return base(width);
 	}
 
-	protected renderTopBorder(width: number, hiddenLineCount: number): string {
+	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
 		const dim = this.ui.dim ?? ((s: string) => s);
 		const tail =
 			this.stash === undefined
@@ -620,7 +620,7 @@ export class UiEditor extends CustomEditor {
 	}
 
 	// Um lugar só para o estado do composer. Modo tem palavra além da cor da régua (NO_COLOR, WCAG 1.4.1).
-	protected renderBottomBorder(width: number, hiddenLineCount: number): string {
+	protected override renderBottomBorder(width: number, hiddenLineCount: number): string {
 		const dim = this.ui.dim ?? ((s: string) => s);
 		const text = this.texto();
 		const shell = this.frame ? this.frame.shell : shellLabel(text);

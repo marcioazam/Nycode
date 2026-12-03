@@ -70,7 +70,7 @@ export class Derive extends Source implements Dependent {
 	}
 
 	/** Its value, or while failed its failure and last good value (a detached derive throws). */
-	start(): WatchStart {
+	override start(): WatchStart {
 		try {
 			return { kind: "value", value: this.value };
 		} catch (error) {

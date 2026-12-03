@@ -255,7 +255,7 @@ export class SteppedSubmenu extends Container {
 		);
 	}
 
-	render(width: number): readonly string[] {
+	override render(width: number): readonly string[] {
 		return this.activeComponent.render(width);
 	}
 
@@ -263,7 +263,7 @@ export class SteppedSubmenu extends Container {
 		this.activeComponent.handleInput?.(data);
 	}
 
-	invalidate(): void {
+	override invalidate(): void {
 		this.activeComponent.invalidate?.();
 	}
 }

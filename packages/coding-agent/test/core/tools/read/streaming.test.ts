@@ -24,7 +24,7 @@ const decodeHook = vi.hoisted(() => ({ run: undefined as (() => void) | undefine
 vi.mock("util", async (importOriginal) => {
 	const actual = await importOriginal<typeof util>();
 	class HookedTextDecoder extends actual.TextDecoder {
-		decode(...args: Parameters<util.TextDecoder["decode"]>): string {
+		override decode(...args: Parameters<util.TextDecoder["decode"]>): string {
 			decodeHook.run?.();
 			return super.decode(...args);
 		}

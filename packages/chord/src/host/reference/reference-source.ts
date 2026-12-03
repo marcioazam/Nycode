@@ -100,7 +100,7 @@ export class ReferenceSource extends Source implements Dependent {
 	}
 
 	/** What a new watch starts at: the bound member's start, the held value (after its failure), or the failure. */
-	start(): WatchStart {
+	override start(): WatchStart {
 		const state = this.#state;
 		switch (state.kind) {
 			case "bound":
@@ -122,7 +122,7 @@ export class ReferenceSource extends Source implements Dependent {
 	 * A watch subscribed to the bound member itself (as `Source.openWatch` starts one: on a failed member at its last
 	 * good value, the failure first).
 	 */
-	openWatch(context: Context): Watch<JsonValue> {
+	override openWatch(context: Context): Watch<JsonValue> {
 		this.batch.assertOutside("watch");
 		const start = this.start();
 		if (start.kind === "failed" && start.last === undefined) throw start.error;
@@ -140,12 +140,12 @@ export class ReferenceSource extends Source implements Dependent {
 	}
 
 	/** Whether a watch or a subscriber follows it (through the bound member). */
-	get watched(): boolean {
+	override get watched(): boolean {
 		return (this.#passed?.size ?? 0) > 0;
 	}
 
 	/** Feeds `subscriber` the bound member's frames (it subscribes there) and the moves' frames. */
-	subscribe(subscriber: Subscriber): void {
+	override subscribe(subscriber: Subscriber): void {
 		this.#passed ??= new Set();
 		this.#passed.add(subscriber);
 		const state = this.#state;
@@ -153,7 +153,7 @@ export class ReferenceSource extends Source implements Dependent {
 	}
 
 	/** As `Source.unsubscribe`. */
-	unsubscribe(subscriber: Subscriber): void {
+	override unsubscribe(subscriber: Subscriber): void {
 		this.#passed?.delete(subscriber);
 		const state = this.#state;
 		if (state.kind === "bound" && state.source instanceof Source) state.source.unsubscribe(subscriber);

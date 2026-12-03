@@ -73,7 +73,7 @@ export class Replica extends Source {
 	}
 
 	/** Its value, or while failed its failure and last good value. */
-	start(): WatchStart {
+	override start(): WatchStart {
 		const state = this.#state;
 		if (state.kind === "failed") return { kind: "failed", error: state.error, last: state.last };
 		return { kind: "value", value: this.value };
