@@ -17,6 +17,7 @@ import type {
 	StopReason,
 	StreamOptions,
 	TextContent,
+	ThinkingBudgets,
 	ThinkingContent,
 	ThinkingLevel,
 	Tool,
@@ -63,6 +64,26 @@ export function resolveGoogleThinkingLevel<T extends GoogleApiType>(
 				`Unsupported Google thinking level mapping for ${model.provider}/${model.id}: ${level} -> ${String(mapped)}`,
 			);
 	}
+}
+
+/** Token budgets per level for the 2.5 family; flash-lite has a 512 floor, flash and pro accept 128. */
+const GOOGLE_BUDGETS_BY_FAMILY: ReadonlyArray<readonly [string, Record<ResolvedGoogleThinkingLevel, number>]> = [
+	["2.5-pro", { minimal: 128, low: 2048, medium: 8192, high: 32768 }],
+	["2.5-flash-lite", { minimal: 512, low: 2048, medium: 8192, high: 24576 }],
+	["2.5-flash", { minimal: 128, low: 2048, medium: 8192, high: 24576 }],
+];
+
+/** `thinkingBudget` for a token-budget Gemini model (-1 = dynamic). Shared by the AI Studio and Vertex adapters. */
+export function getGoogleBudget<T extends GoogleApiType>(
+	model: Model<T>,
+	level: ResolvedGoogleThinkingLevel,
+	customBudgets?: ThinkingBudgets,
+): number {
+	const customBudget = customBudgets?.[level];
+	if (customBudget !== undefined) return customBudget;
+	// Order matters: "2.5-flash-lite" also contains "2.5-flash".
+	const family = GOOGLE_BUDGETS_BY_FAMILY.find(([name]) => model.id.includes(name));
+	return family?.[1][level] ?? -1;
 }
 
 /**
@@ -197,9 +218,8 @@ export function requiresToolCallId(modelId: string): boolean {
 
 function getGeminiMajorVersion(modelId: string): number | undefined {
 	// Unanchored like usesGoogleThinkingLevel: some hosts prefix the ID, e.g. randomprefix-gemini-4-argon (#12321).
-	const match = modelId.toLowerCase().match(/gemini(?:-live)?-(\d+)/);
-	if (!match) return undefined;
-	return Number.parseInt(match[1], 10);
+	const major = modelId.toLowerCase().match(/gemini(?:-live)?-(\d+)/)?.[1];
+	return major === undefined ? undefined : Number.parseInt(major, 10);
 }
 
 function supportsMultimodalFunctionResponse(modelId: string): boolean {
@@ -268,25 +288,17 @@ export function convertMessages<T extends GoogleApiType>(model: Model<T>, contex
 						...(thoughtSignature && { thoughtSignature }),
 					});
 				} else if (block.type === "thinking") {
-					// Only keep as thinking block if same provider AND same model
-					// Otherwise convert to plain text (no tags to avoid model mimicking them)
-					if (isSameProviderAndModel) {
-						const thoughtSignature = resolveThoughtSignature(isSameProviderAndModel, block.thinkingSignature);
-						// Same rule as text blocks: an empty thinking block is dropped only when it
-						// carries no signature (mirrors the anthropic converter's handling).
-						if ((!block.thinking || block.thinking.trim() === "") && !thoughtSignature) continue;
-						parts.push({
-							thought: true,
-							text: sanitizeSurrogates(block.thinking),
-							...(thoughtSignature && { thoughtSignature }),
-						});
-					} else {
-						// Cross-provider/model: the signature is unusable, empty blocks stay dropped.
-						if (!block.thinking || block.thinking.trim() === "") continue;
-						parts.push({
-							text: sanitizeSurrogates(block.thinking),
-						});
-					}
+					// `transformMessages` already dropped the thinking of any other model, so only same-model
+					// blocks arrive here.
+					const thoughtSignature = resolveThoughtSignature(isSameProviderAndModel, block.thinkingSignature);
+					// Same rule as text blocks: an empty thinking block is dropped only when it
+					// carries no signature (mirrors the anthropic converter's handling).
+					if ((!block.thinking || block.thinking.trim() === "") && !thoughtSignature) continue;
+					parts.push({
+						thought: true,
+						text: sanitizeSurrogates(block.thinking),
+						...(thoughtSignature && { thoughtSignature }),
+					});
 				} else if (block.type === "toolCall") {
 					const thoughtSignature = resolveThoughtSignature(isSameProviderAndModel, block.thoughtSignature);
 					const part: Part = {
@@ -474,7 +486,7 @@ export function convertTools(
 					name: tool.name,
 					description: tool.description,
 					...(useParameters
-						? { parameters: sanitizeForOpenApi(parameters as unknown) }
+						? { parameters: sanitizeForOpenApi(parameters) }
 						: { parametersJsonSchema: rewriteConstAsEnum(parameters) }),
 				};
 			}),
@@ -574,7 +586,7 @@ export function retryGoogleRequest<T>(
 				return await request();
 			} catch (error) {
 				if (error instanceof Error && "status" in error && !("headers" in error)) {
-					(error as { headers?: Headers }).headers = undefined;
+					Object.assign(error, { headers: undefined });
 				}
 				throw error;
 			}

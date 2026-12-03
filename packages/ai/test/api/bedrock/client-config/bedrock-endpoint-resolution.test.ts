@@ -90,7 +90,9 @@ async function captureClientConfig(
 	bedrockMock.constructorCalls.length = 0;
 	await streamBedrock(model, context, { cacheRetention: "none", ...options }).result();
 	expect(bedrockMock.constructorCalls).toHaveLength(1);
-	return bedrockMock.constructorCalls[0];
+	const [config] = bedrockMock.constructorCalls;
+	if (config === undefined) throw new Error("the Bedrock client was not constructed");
+	return config;
 }
 
 describe("bedrock endpoint resolution", () => {

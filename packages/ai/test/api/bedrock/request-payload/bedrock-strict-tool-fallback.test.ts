@@ -17,7 +17,8 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 	class BedrockRuntimeClient {
 		send(command: { input: unknown }): Promise<unknown> {
 			bedrockMock.inputs.push(structuredClone(command.input));
-			return bedrockMock.respond!(bedrockMock.inputs.length);
+			if (bedrockMock.respond === undefined) throw new Error("bedrockMock.respond is not set");
+			return bedrockMock.respond(bedrockMock.inputs.length);
 		}
 	}
 
@@ -69,6 +70,19 @@ const unionLimitMessage =
 type ToolSpecInput = { toolSpec: { name: string; strict?: boolean; inputSchema: { json: unknown } } };
 type CommandInput = { toolConfig: { tools: ToolSpecInput[] }; requestMetadata?: Record<string, string> };
 
+/** The recorded Bedrock request at `attempt` (0-based); fails the test when the attempt never happened. */
+function recordedInput(attempt: number): CommandInput {
+	const input = (bedrockMock.inputs as CommandInput[])[attempt];
+	if (input === undefined) throw new Error(`Bedrock request ${attempt} was not recorded`);
+	return input;
+}
+
+function toolSpecOf(input: CommandInput, index: number): ToolSpecInput["toolSpec"] {
+	const spec = input.toolConfig.tools[index];
+	if (spec === undefined) throw new Error(`the request has no tool ${index}`);
+	return spec.toolSpec;
+}
+
 function tool(name: string, strict?: "prefer" | "require"): Tool {
 	return {
 		name,
@@ -96,7 +110,11 @@ function run(tools: Tool[], onPayload?: (payload: unknown) => unknown, sessionId
 	return streamBedrock(
 		model,
 		normalizeContext({ tools, messages: [{ role: "user", content: "Hello", timestamp: 1 }] }),
-		{ cacheRetention: "none", onPayload, sessionId },
+		{
+			cacheRetention: "none",
+			...(onPayload === undefined ? {} : { onPayload }),
+			...(sessionId === undefined ? {} : { sessionId }),
+		},
 	).result();
 }
 
@@ -123,8 +141,9 @@ describe("Bedrock preferred strict tool fallback", () => {
 
 		expect(result.stopReason).toBe("stop");
 		expect(onPayload).toHaveBeenCalledTimes(2);
-		const [first, second] = bedrockMock.inputs as CommandInput[];
-		expect(first.toolConfig.tools[0].toolSpec).toMatchObject({
+		const first = recordedInput(0);
+		const second = recordedInput(1);
+		expect(toolSpecOf(first, 0)).toMatchObject({
 			strict: true,
 			inputSchema: {
 				json: {
@@ -133,14 +152,14 @@ describe("Bedrock preferred strict tool fallback", () => {
 				},
 			},
 		});
-		expect(second.toolConfig.tools[0].toolSpec.strict).toBeUndefined();
-		expect(second.toolConfig.tools[0].toolSpec.inputSchema.json).toEqual({
+		expect(toolSpecOf(second, 0).strict).toBeUndefined();
+		expect(toolSpecOf(second, 0).inputSchema.json).toEqual({
 			type: "object",
 			properties: { value: { type: "string" }, optional: { type: "number" } },
 			required: ["value"],
 		});
 		expect(second.toolConfig.tools[1]).toEqual(first.toolConfig.tools[1]);
-		expect(second.toolConfig.tools[1].toolSpec.strict).toBe(true);
+		expect(toolSpecOf(second, 1).strict).toBe(true);
 		expect(second.toolConfig.tools[2]).toEqual(first.toolConfig.tools[2]);
 		expect(second.requestMetadata).toEqual({ team: "a" });
 		expect(result.diagnostics).toEqual([

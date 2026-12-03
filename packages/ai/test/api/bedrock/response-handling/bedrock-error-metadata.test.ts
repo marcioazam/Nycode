@@ -88,7 +88,10 @@ function respondWithFailingStream(thrown: unknown): SendResult {
 }
 
 async function runBedrock(signal?: AbortSignal): Promise<AssistantMessage> {
-	return streamBedrock(getModelFixture(), context, { cacheRetention: "none", signal }).result();
+	return streamBedrock(getModelFixture(), context, {
+		cacheRetention: "none",
+		...(signal === undefined ? {} : { signal }),
+	}).result();
 }
 
 function findDiagnostic(message: AssistantMessage): AssistantMessageDiagnostic | undefined {

@@ -303,6 +303,44 @@ describe("llama.cpp classifier", () => {
 		expect(server.requests.filter((request) => request.url.endsWith("/tokenize"))).toHaveLength(firstTokenizations);
 	});
 
+	it("does not fail a call that shares label lookups with a call that was aborted", async () => {
+		const classifierModel = model();
+		const server = fakeServer({ next: answerByPrompt, tokenize: wordTokens });
+		const boolContext: ClassifierContext = {
+			state: {},
+			questions: {
+				urgent: {
+					type: "bool",
+					instructions: "Does this convey urgency?",
+					criteria: { true: "The user needs help soon", false: "No time pressure" },
+				},
+			},
+		};
+		let release: () => void = () => {};
+		const released = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const controller = new AbortController();
+		// A fetch that holds every request until released, or until the call's own signal aborts it.
+		const heldFetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
+			new Promise((resolve, reject) => {
+				init?.signal?.throwIfAborted();
+				init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+				void released.then(() => server.fetch(input, init).then(resolve, reject));
+			});
+
+		// The first call registers the label lookups; the second one joins them.
+		const first = classify(classifierModel, boolContext, { fetch: heldFetch, signal: controller.signal });
+		const second = classify(classifierModel, boolContext, { fetch: server.fetch });
+		controller.abort();
+		release();
+
+		expect((await first).stopReason).toBe("aborted");
+		const result = await second;
+		expect(result.errorMessage).toBeUndefined();
+		expect(result.stopReason).toBe("stop");
+	});
+
 	it("validates option counts before sending requests", async () => {
 		const server = fakeServer();
 		const criteria = Object.fromEntries(Array.from({ length: 63 }, (_value, index) => [`option${index}`, ""]));

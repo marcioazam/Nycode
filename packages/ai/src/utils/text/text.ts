@@ -72,11 +72,17 @@ function maskUrlCredentials(rawUrl: string): string {
 			url.password = "";
 			changed = true;
 		}
-		for (const key of [...url.searchParams.keys()]) {
-			if (SENSITIVE_QUERY_PARAM.test(key)) {
-				url.searchParams.set(key, "<redacted>");
-				changed = true;
-			}
+		// One rebuild of the query: `searchParams.set` re-serializes the whole query for each sensitive key (quadratic).
+		const query = new URLSearchParams();
+		let queryChanged = false;
+		for (const [key, value] of url.searchParams) {
+			const sensitive = SENSITIVE_QUERY_PARAM.test(key);
+			query.append(key, sensitive ? "<redacted>" : value);
+			queryChanged ||= sensitive;
+		}
+		if (queryChanged) {
+			url.search = query.toString();
+			changed = true;
 		}
 		return changed ? url.toString() : rawUrl;
 	} catch {
@@ -99,7 +105,7 @@ export function sanitizeErrorText(text: string, maxChars = 500): string {
 		.replace(/https?:\/\/[^\s"'<>)\]]+/gi, maskUrlCredentials)
 		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 <redacted>")
 		.replace(
-			/\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
+			/\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
 			"<redacted>",
 		)
 		.replace(

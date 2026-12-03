@@ -65,7 +65,7 @@ export class EventStream<T, R = T> implements AsyncIterable<T> {
 		// Notify all waiting consumers that we're done
 		while (this.waiting.length > 0) {
 			const waiter = this.waiting.dequeue()!;
-			waiter({ value: undefined as any, done: true });
+			waiter({ value: undefined, done: true });
 		}
 	}
 

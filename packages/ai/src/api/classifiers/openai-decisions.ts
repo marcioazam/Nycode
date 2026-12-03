@@ -7,13 +7,8 @@ import type {
 	ClassifierResult,
 } from "../../types.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
-import {
-	type ClassifierHttpError,
-	isRecord,
-	parseClassifierUsage,
-	postClassifierRequest,
-	requiredNumber,
-} from "./classifier-shared.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
+import { isRecord, parseClassifierUsage, postClassifierRequest, requiredNumber } from "./classifier-shared.ts";
 
 /**
  * OpenAI's Decisions API: `POST /v1/decisions` with `{ model, input, questions }`.
@@ -151,7 +146,8 @@ function parseAnswers(value: unknown, context: ClassifierContext): Record<string
 const NO_RETRY_STATUSES = [504];
 
 function errorMessage(error: unknown): string {
-	if ((error as Partial<ClassifierHttpError>).status === 504) {
+	// Whatever was thrown, including a non-object: `classify` must resolve with an error result, never reject.
+	if (typeof error === "object" && error !== null && "status" in error && error.status === 504) {
 		return `${LABEL} error (504): the request timed out at the gateway. Very large inputs (above roughly 600K tokens) currently exceed its time limit.`;
 	}
 	return formatProviderError(normalizeProviderError(error), `${LABEL} error`);
@@ -172,7 +168,7 @@ export const classify: ClassifierFunction<ClassifierOptions> = async (model, con
 		if (model.api !== "openai-decisions") throw new Error(`Unsupported classifier API: ${model.api}`);
 		const body = await postClassifierRequest(
 			LABEL,
-			new URL("decisions", `${model.baseUrl.replace(/\/+$/u, "")}/`),
+			new URL("decisions", `${stripTrailingSlashes(model.baseUrl)}/`),
 			model,
 			{
 				model: model.id,

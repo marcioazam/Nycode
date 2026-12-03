@@ -25,6 +25,7 @@ import type {
 	TranscriptContext,
 } from "../../types.ts";
 import { appendAssistantMessageDiagnostic, createAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
+import { readBoundedResponseText } from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
@@ -101,7 +102,8 @@ type NycodeMessagesErrorBody = {
 };
 
 export class NycodeMessagesResponseError extends Error {
-	code?: string;
+	/** Absent and `undefined` mean the same: the backend sent no code. */
+	code?: string | undefined;
 	readonly diagnosticDetails: JsonObject;
 
 	constructor(message: string, code: string | undefined, diagnosticDetails: JsonObject) {
@@ -194,8 +196,11 @@ function createEventConverter(model: Model<"nycode-messages">) {
 		timestamp: Date.now(),
 	};
 	const toolArguments = new Map<number, ToolCallArgumentsStream>();
+	const blockMismatch = (event: NycodeMessagesEvent, expected: string) =>
+		new Error(`nycode-messages ${event.type} event does not match a ${expected} block`);
 
-	return (event: NycodeMessagesEvent): AssistantMessageEvent => {
+	const convert = (event: NycodeMessagesEvent): AssistantMessageEvent => {
+		// Wire input: `in` is the only way to tell a content event from an unknown event type the backend may add.
 		if ("contentIndex" in event) {
 			// The index comes from the wire and keys the content array: `__proto__` would reach Array.prototype, and a huge
 			// index would make a sparse array of billions of holes. A start adds the next block; other events need one.
@@ -240,28 +245,36 @@ function createEventConverter(model: Model<"nycode-messages">) {
 			case "text_start":
 				partial.content[event.contentIndex] = { type: "text", text: "" };
 				break;
-			case "text_delta":
-				(partial.content[event.contentIndex] as { text: string }).text += event.delta;
+			case "text_delta": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "text") throw blockMismatch(event, "text");
+				block.text += event.delta;
 				break;
-			case "text_end":
-				Object.assign(partial.content[event.contentIndex]!, {
-					text: event.content,
-					textSignature: event.contentSignature,
-				});
+			}
+			case "text_end": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "text") throw blockMismatch(event, "text");
+				block.text = event.content;
+				if (event.contentSignature !== undefined) block.textSignature = event.contentSignature;
 				break;
+			}
 			case "thinking_start":
 				partial.content[event.contentIndex] = { type: "thinking", thinking: "" };
 				break;
-			case "thinking_delta":
-				(partial.content[event.contentIndex] as { thinking: string }).thinking += event.delta;
+			case "thinking_delta": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "thinking") throw blockMismatch(event, "thinking");
+				block.thinking += event.delta;
 				break;
-			case "thinking_end":
-				Object.assign(partial.content[event.contentIndex]!, {
-					thinking: event.content,
-					thinkingSignature: event.contentSignature,
-					redacted: event.redacted,
-				});
+			}
+			case "thinking_end": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "thinking") throw blockMismatch(event, "thinking");
+				block.thinking = event.content;
+				if (event.contentSignature !== undefined) block.thinkingSignature = event.contentSignature;
+				if (event.redacted !== undefined) block.redacted = event.redacted;
 				break;
+			}
 			case "toolcall_start":
 				partial.content[event.contentIndex] = {
 					type: "toolCall",
@@ -272,33 +285,45 @@ function createEventConverter(model: Model<"nycode-messages">) {
 				toolArguments.set(event.contentIndex, new ToolCallArgumentsStream());
 				break;
 			case "toolcall_delta": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "toolCall") throw blockMismatch(event, "toolCall");
 				const args = toolArguments.get(event.contentIndex);
-				if (args !== undefined)
-					(partial.content[event.contentIndex] as ToolCall).arguments = args.append(event.delta);
+				if (args !== undefined) block.arguments = args.append(event.delta);
 				break;
 			}
-			case "toolcall_end":
-				Object.assign(partial.content[event.contentIndex]!, event.toolCall);
+			case "toolcall_end": {
+				const block = partial.content[event.contentIndex];
+				if (block?.type !== "toolCall") throw blockMismatch(event, "toolCall");
+				Object.assign(block, event.toolCall);
 				toolArguments.delete(event.contentIndex);
-				return {
-					type: "toolcall_end",
-					contentIndex: event.contentIndex,
-					toolCall: partial.content[event.contentIndex] as ToolCall,
-					partial,
-				};
+				return { type: "toolcall_end", contentIndex: event.contentIndex, toolCall: block, partial };
+			}
 		}
 
+		// An event type this client does not know is forwarded as it came, so a newer backend keeps working.
 		return { ...event, partial } as AssistantMessageEvent;
 	};
+
+	return { partial, convert };
 }
 
-function consumeSseLine(buffer: string, final: boolean): { line: string; rest: string } | null {
-	const crIndex = buffer.indexOf("\r");
-	const lfIndex = buffer.indexOf("\n");
-	const breakIndex = crIndex === -1 ? lfIndex : lfIndex === -1 ? crIndex : Math.min(crIndex, lfIndex);
-	if (breakIndex === -1) {
+/** An SSE line or event larger than this is a broken or hostile stream: a normal event is a few kilobytes. */
+const MAX_SSE_CHARS = 16 * 1024 * 1024;
+
+const SSE_LINE_BREAK = /[\r\n]/gu;
+
+function oversizedSseError(): Error {
+	return new Error(`nycode-messages SSE event exceeded ${MAX_SSE_CHARS} characters`);
+}
+
+/** Next line of `buffer`, looking for its break from `from` on (earlier characters are known to hold none). */
+function consumeSseLine(buffer: string, from: number, final: boolean): { line: string; rest: string } | null {
+	SSE_LINE_BREAK.lastIndex = from;
+	const match = SSE_LINE_BREAK.exec(buffer);
+	if (match === null) {
 		return null;
 	}
+	const breakIndex = match.index;
 	if (buffer[breakIndex] === "\r") {
 		if (breakIndex + 1 === buffer.length) {
 			if (!final) {
@@ -312,6 +337,25 @@ function consumeSseLine(buffer: string, final: boolean): { line: string; rest: s
 	return { line: buffer.slice(0, breakIndex), rest: buffer.slice(breakIndex + 1) };
 }
 
+function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent {
+	const parsed: unknown = JSON.parse(data);
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed) || !("type" in parsed)) {
+		throw new Error("Invalid nycode-messages event: expected an object with a type");
+	}
+	if (typeof parsed.type !== "string") {
+		throw new Error("Invalid nycode-messages event: the type is not a string");
+	}
+	if (
+		(parsed.type === "done" || parsed.type === "error") &&
+		!("usage" in parsed && typeof parsed.usage === "object" && parsed.usage !== null)
+	) {
+		throw new Error(`Invalid nycode-messages ${parsed.type} event: it has no usage`);
+	}
+	// Wire input: the fields of each type are checked when the converter applies the event, and a type this client
+	// does not know is forwarded as it came.
+	return parsed as NycodeMessagesEvent;
+}
+
 function flushNycodeMessagesEvent(dataLines: string[]): NycodeMessagesEvent | undefined {
 	if (dataLines.length === 0) {
 		return undefined;
@@ -319,7 +363,7 @@ function flushNycodeMessagesEvent(dataLines: string[]): NycodeMessagesEvent | un
 	const data = dataLines.join("\n");
 	dataLines.length = 0;
 	const trimmed = data.trim();
-	return trimmed && trimmed !== "[DONE]" ? (JSON.parse(data) as NycodeMessagesEvent) : undefined;
+	return trimmed && trimmed !== "[DONE]" ? parseNycodeMessagesEvent(data) : undefined;
 }
 
 function parseSseLine(line: string, dataLines: string[]): NycodeMessagesEvent | undefined {
@@ -342,26 +386,41 @@ function parseSseLine(line: string, dataLines: string[]): NycodeMessagesEvent | 
 	return undefined;
 }
 
-async function* readNycodeMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncGenerator<NycodeMessagesEvent> {
+async function* readNycodeMessagesEvents(
+	stream: ReadableStream<Uint8Array>,
+	signal: AbortSignal,
+): AsyncGenerator<NycodeMessagesEvent> {
 	const decoder = new TextDecoder();
 	const reader = stream.getReader();
 	const dataLines: string[] = [];
 	let buffer = "";
+	let scanFrom = 0;
+	// Characters of the data lines of the event being collected; a blank line flushes the event.
+	let eventChars = 0;
+	const onAbort = () => {
+		void reader.cancel().catch(() => {});
+	};
+	signal.addEventListener("abort", onAbort, { once: true });
 
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
 			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
 
-			let consumed = consumeSseLine(buffer, done);
+			let consumed = consumeSseLine(buffer, scanFrom, done);
 			while (consumed) {
 				buffer = consumed.rest;
+				eventChars = consumed.line === "" ? 0 : eventChars + consumed.line.length;
+				if (eventChars > MAX_SSE_CHARS) throw oversizedSseError();
 				const event = parseSseLine(consumed.line, dataLines);
 				if (event) {
 					yield event;
 				}
-				consumed = consumeSseLine(buffer, done);
+				consumed = consumeSseLine(buffer, 0, done);
 			}
+			if (buffer.length > MAX_SSE_CHARS) throw oversizedSseError();
+			// A trailing "\r" may be the first half of "\r\n", so the next scan starts at it.
+			scanFrom = Math.max(0, buffer.length - 1);
 
 			if (done) {
 				break;
@@ -379,32 +438,27 @@ async function* readNycodeMessagesEvents(stream: ReadableStream<Uint8Array>): As
 			yield trailing;
 		}
 	} finally {
+		signal.removeEventListener("abort", onAbort);
+		// A consumer that stops early (terminal event, error, timeout) must not leave the connection streaming.
+		await reader.cancel().catch(() => {});
 		reader.releaseLock();
 	}
 }
 
-function createErrorEvent(model: Model<"nycode-messages">, error: unknown, aborted: boolean): AssistantMessageEvent {
+/** Ends `partial` as failed: the content and usage that streamed before the failure stay on the message. */
+function createErrorEvent(partial: AssistantMessage, error: unknown, aborted: boolean): AssistantMessageEvent {
 	const reason = aborted ? "aborted" : "error";
-	const assistantMessage: AssistantMessage = {
-		role: "assistant",
-		content: [],
-		api: model.api,
-		provider: model.provider,
-		model: model.id,
-		usage: createEmptyUsage(),
-		stopReason: reason,
-		errorMessage: error instanceof Error ? error.message : String(error),
-		timestamp: Date.now(),
-	};
+	partial.stopReason = reason;
+	partial.errorMessage = error instanceof Error ? error.message : String(error);
 
 	if (!aborted && error instanceof NycodeMessagesResponseError) {
 		appendAssistantMessageDiagnostic(
-			assistantMessage,
+			partial,
 			createAssistantMessageDiagnostic("nycode_messages_response_failure", error, error.diagnosticDetails),
 		);
 	}
 
-	return { type: "error", reason, error: assistantMessage };
+	return { type: "error", reason, error: partial };
 }
 
 function resolveCacheRetention(cacheRetention?: CacheRetention, env?: ProviderEnv): CacheRetention | undefined {
@@ -421,7 +475,11 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 	options?: NycodeMessagesOptions,
 ): AssistantMessageEventStream => {
 	const eventStream = new AssistantMessageEventStream();
-	const convertEvent = createEventConverter(model);
+	const { partial, convert: convertEvent } = createEventConverter(model);
+	// Aborted when the call ends, so a terminal event, a failure or an idle timeout also closes the connection.
+	const connection = new AbortController();
+	const requestSignal =
+		options?.signal === undefined ? connection.signal : AbortSignal.any([options.signal, connection.signal]);
 
 	void (async () => {
 		try {
@@ -469,13 +527,14 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 				),
 				body: JSON.stringify(payload),
 				redirect: "error",
-				signal: options?.signal,
+				signal: requestSignal,
 			});
 
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
 
 			if (!response.ok) {
-				const body = await response.text();
+				// Bounded and abortable: a hostile or stalled error body must not hold the call open.
+				const body = await readBoundedResponseText(response, { signal: requestSignal, truncate: true });
 				throw createNycodeMessagesResponseError(model, url, response, body);
 			}
 			if (!response.body) {
@@ -483,7 +542,7 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 			}
 
 			for await (const nycodeEvent of withEnvStreamIdleTimeout(
-				readNycodeMessagesEvents(response.body),
+				readNycodeMessagesEvents(response.body, requestSignal),
 				options?.env,
 				options?.signal,
 			)) {
@@ -497,7 +556,9 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 
 			throw new Error(`${model.provider} stream ended without a terminal event`);
 		} catch (error) {
-			eventStream.push(createErrorEvent(model, error, options?.signal?.aborted ?? false));
+			eventStream.push(createErrorEvent(partial, error, options?.signal?.aborted ?? false));
+		} finally {
+			connection.abort();
 		}
 	})();
 
@@ -509,11 +570,6 @@ export const streamSimple: StreamFunction<"nycode-messages", SimpleStreamOptions
 	context: TranscriptContext,
 	options?: SimpleStreamOptions,
 ): AssistantMessageEventStream => {
-	const extra = options as NycodeMessagesOptions | undefined;
-	return stream(model, context, {
-		...options,
-		reasoning: options?.reasoning,
-		toolChoice: options?.toolChoice,
-		debug: extra?.debug,
-	});
+	// `SimpleStreamOptions` already fits `NycodeMessagesOptions`; a caller's `debug` rides along at runtime.
+	return stream(model, context, options);
 };

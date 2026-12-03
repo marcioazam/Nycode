@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { retryProviderRequest, retryWaitJitterSpreadMs } from "../../../src/utils/retry/provider-retry.ts";
+import {
+	classifyProviderError,
+	retryProviderRequest,
+	retryWaitJitterSpreadMs,
+} from "../../../src/utils/retry/provider-retry.ts";
 
 function providerError(status: number | undefined, headers?: Record<string, string>): Error {
 	return Object.assign(new Error(`Provider error: ${status}`), {
@@ -121,5 +125,53 @@ describe("provider request retries", () => {
 		await expect(result).rejects.toMatchObject({ name: "AbortError" });
 		expect(request).toHaveBeenCalledTimes(1);
 		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+describe("provider error classification", () => {
+	// The assistant-level classifier already treated these as fatal; the provider-level one had its own shorter list.
+	it.each([
+		"subscription_sharing_usage_limit_exceeded",
+		"Your account has no available balance",
+		"Update your billing details",
+	])("does not retry a 429 whose body is a plan or billing limit: %s", (body) => {
+		const error = Object.assign(new Error(body), { status: 429, headers: new Headers() });
+		expect(classifyProviderError(error)).toEqual({ kind: "never", reason: "fatal-provider-error" });
+	});
+
+	it("ignores a negative Retry-After instead of retrying at once", () => {
+		const decision = classifyProviderError(providerError(429, { "retry-after": "-5" }));
+		expect(decision.kind).toBe("backoff");
+		const decisionMs = classifyProviderError(providerError(429, { "retry-after-ms": "-5" }));
+		expect(decisionMs.kind).toBe("backoff");
+	});
+
+	it("treats a Retry-After date in the past as a zero wait", () => {
+		const past = new Date(Date.now() - 60_000).toUTCString();
+		expect(classifyProviderError(providerError(429, { "retry-after": past }))).toEqual({
+			kind: "server-directed",
+			delayMs: 0,
+		});
+	});
+});
+
+describe("provider retry backoff abort", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("rejects with an AbortError when the signal aborts during the backoff sleep", async () => {
+		vi.useFakeTimers();
+		const controller = new AbortController();
+		const request = vi.fn<() => Promise<string>>().mockRejectedValue(providerError(429));
+		const pending = retryProviderRequest(request, {
+			maxRetries: 2,
+			signal: controller.signal,
+			onRetry: () => controller.abort(),
+		});
+		const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError", message: "Request aborted" });
+		await vi.advanceTimersByTimeAsync(10_000);
+		await assertion;
+		expect(request).toHaveBeenCalledTimes(1);
 	});
 });

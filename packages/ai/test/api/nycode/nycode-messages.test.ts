@@ -1,5 +1,4 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { type NycodeMessagesOptions, stream, streamSimple } from "../../../src/api/nycode/nycode-messages.ts";
 import { complete as compatComplete, getApiProvider } from "../../../src/compat.ts";
@@ -29,8 +28,9 @@ afterEach(() => {
 
 async function startServer(options: ResponderOptions): Promise<{ baseUrl: string; requests: RecordedRequest[] }> {
 	const requests: RecordedRequest[] = [];
+	const rawChunks = options.rawChunks;
 
-	server = createServer((request: IncomingMessage, response: ServerResponse) => {
+	const httpServer = createServer((request: IncomingMessage, response: ServerResponse) => {
 		const chunks: Buffer[] = [];
 		request.on("data", (chunk: Buffer) => chunks.push(chunk));
 		request.on("end", () => {
@@ -53,9 +53,9 @@ async function startServer(options: ResponderOptions): Promise<{ baseUrl: string
 			for (const [name, value] of Object.entries(options.headers ?? {})) {
 				response.setHeader(name, value);
 			}
-			if (options.rawChunks) {
+			if (rawChunks) {
 				void (async () => {
-					for (const chunk of options.rawChunks!) {
+					for (const chunk of rawChunks) {
 						response.write(chunk);
 						await new Promise<void>((resolve) => setImmediate(resolve));
 					}
@@ -70,11 +70,13 @@ async function startServer(options: ResponderOptions): Promise<{ baseUrl: string
 		});
 	});
 
+	server = httpServer;
 	await new Promise<void>((resolve) => {
-		server!.listen(0, "127.0.0.1", () => resolve());
+		httpServer.listen(0, "127.0.0.1", () => resolve());
 	});
 
-	const address = server!.address() as AddressInfo;
+	const address = httpServer.address();
+	if (address === null || typeof address === "string") throw new Error("Expected a TCP test server address");
 	return { baseUrl: `http://127.0.0.1:${address.port}/v1`, requests };
 }
 
@@ -169,6 +171,7 @@ describe("nycode-messages", () => {
 
 		expect(requests).toHaveLength(1);
 		const request = requests[0];
+		if (request === undefined) throw new Error("the server recorded no request");
 		expect(request.url).toBe("/v1/messages");
 		expect(request.headers.authorization).toBe("Bearer test-key");
 		expect(request.headers["x-custom"]).toBe("1");
@@ -226,7 +229,7 @@ describe("nycode-messages", () => {
 		const message = await streamSimple(model, normalizeContext(context), options).result();
 
 		expect(message.stopReason).toBe("stop");
-		expect(requests[0].url).toBe("/v1/messages?debug=1");
+		expect(requests[0]?.url).toBe("/v1/messages?debug=1");
 		expect(observedHeaders?.["x-nycode-gateway-upstream-provider"]).toBe("anthropic");
 	});
 

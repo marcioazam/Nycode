@@ -30,6 +30,8 @@ import {
 import { buildBaseOptions, resolveSamplingParams } from "../simple-options.ts";
 import { type AzureEndpointOptions, resolveAzureConfig, resolveDeploymentName } from "./azure-openai-config.ts";
 
+type ReasoningEffort = NonNullable<NonNullable<ResponseCreateParamsStreaming["reasoning"]>["effort"]>;
+
 const AZURE_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode", "azure"]);
 // OpenAI Responses rejects max_output_tokens below 16: https://github.com/earendil-works/pi/issues/6265
 const OPENAI_RESPONSES_MIN_OUTPUT_TOKENS = 16;
@@ -58,8 +60,6 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 
 	// Start async processing
 	(async () => {
-		const deploymentName = resolveDeploymentName(model, options);
-
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],
@@ -79,11 +79,12 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 		};
 
 		try {
+			const deploymentName = resolveDeploymentName(model, options);
 			// Create Azure OpenAI client
-			let activeApiKey = options?.apiKey;
-			if (!activeApiKey) {
+			if (!options?.apiKey) {
 				throw new Error(`No API key for provider: ${model.provider}`);
 			}
+			let activeApiKey = options.apiKey;
 			let activeOptions = options;
 			let client = createClient(model, activeApiKey, activeOptions);
 			const grammarToolInputProperties = createGrammarToolInputProperties(
@@ -114,7 +115,7 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 								activeOptions = recovered.headers
 									? { ...activeOptions, headers: recovered.headers }
 									: activeOptions;
-								client = createClient(model, activeApiKey!, activeOptions);
+								client = createClient(model, activeApiKey, activeOptions);
 								return true;
 							}
 						: undefined,
@@ -177,7 +178,7 @@ export const streamSimple: StreamFunction<"azure-openai-responses", SimpleStream
 
 	return stream(model, context, {
 		...base,
-		reasoningEffort,
+		...(reasoningEffort === undefined ? {} : { reasoningEffort }),
 	} satisfies AzureOpenAIResponsesOptions);
 };
 
@@ -231,12 +232,14 @@ function buildParams(
 		},
 	});
 
+	const promptCacheKey =
+		model.compat?.promptCacheKeyMode === "disabled" ? undefined : clampOpenAIPromptCacheKey(options?.sessionId);
 	const params: ResponseCreateParamsStreaming = {
 		model: deploymentName,
 		input: messages,
 		stream: true,
-		prompt_cache_key:
-			model.compat?.promptCacheKeyMode === "disabled" ? undefined : clampOpenAIPromptCacheKey(options?.sessionId),
+		// The key is left out, not sent as null, when there is none.
+		...(promptCacheKey === undefined ? {} : { prompt_cache_key: promptCacheKey }),
 		store: false,
 	};
 
@@ -265,13 +268,13 @@ function buildParams(
 				? (model.thinkingLevelMap?.[options.reasoningEffort] ?? options.reasoningEffort)
 				: reasoningEffort;
 			params.reasoning = {
-				effort: effort as NonNullable<typeof params.reasoning>["effort"],
+				effort: effort as ReasoningEffort,
 				summary: options?.reasoningSummary || "auto",
 			};
 			params.include = ["reasoning.encrypted_content"];
 		} else if (model.thinkingLevelMap?.off !== null) {
 			params.reasoning = {
-				effort: (model.thinkingLevelMap?.off ?? "none") as NonNullable<typeof params.reasoning>["effort"],
+				effort: (model.thinkingLevelMap?.off ?? "none") as ReasoningEffort,
 			};
 		}
 	}

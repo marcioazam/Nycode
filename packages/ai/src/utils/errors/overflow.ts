@@ -44,7 +44,7 @@ const OVERFLOW_PATTERNS = [
 	/exceeds the context window/i, // OpenAI (Completions & Responses API)
 	/exceeds (?:the )?(?:model'?s )?maximum context length(?: of [\d,]+ tokens?|\s*\([\d,]+\))/i, // OpenAI-compatible proxies (LiteLLM)
 	/context window exceeded/i, // LiteLLM pre-call check (ContextWindowExceededError)
-	/input token count.*exceeds the maximum/i, // Google (Gemini)
+	/input token count.{0,100}exceeds the maximum/i, // Google (Gemini); bounded: `.*` rescans the line from every repeat
 	/maximum prompt length is \d+/i, // xAI (Grok)
 	/reduce the length of the messages/i, // Groq
 	/maximum context length is \d+ tokens/i, // OpenRouter (most backends)
@@ -73,11 +73,11 @@ function isCerebrasBodylessOverflow(message: string): boolean {
 	const lower = message.toLowerCase();
 	if (!lower.startsWith("400") && !lower.startsWith("413")) return false;
 	let index = 3;
-	while (index < lower.length && isOverflowSpace(lower[index]!)) index++;
+	while (index < lower.length && isOverflowSpace(lower.charAt(index))) index++;
 	const words = "status code";
 	if (lower.startsWith(words, index)) {
 		index += words.length;
-		while (index < lower.length && isOverflowSpace(lower[index]!)) index++;
+		while (index < lower.length && isOverflowSpace(lower.charAt(index))) index++;
 	}
 	return lower.startsWith("(no body)", index);
 }
@@ -121,8 +121,9 @@ const NON_OVERFLOW_PATTERNS = [
  * text token context-window overflow.
  */
 export function isMediaPayloadRejected(message: AssistantMessage): boolean {
-	if (message.stopReason !== "error" || !message.errorMessage) return false;
-	return MEDIA_PAYLOAD_REJECTED_PATTERNS.some((pattern) => pattern.test(message.errorMessage!));
+	const errorMessage = message.errorMessage;
+	if (message.stopReason !== "error" || !errorMessage) return false;
+	return MEDIA_PAYLOAD_REJECTED_PATTERNS.some((pattern) => pattern.test(errorMessage));
 }
 
 /**
@@ -183,14 +184,15 @@ export function isMediaPayloadRejected(message: AssistantMessage): boolean {
  */
 export function isContextOverflow(message: AssistantMessage, contextWindow?: number): boolean {
 	// Case 1: Check error message patterns
-	if (message.stopReason === "error" && message.errorMessage) {
+	const errorMessage = message.errorMessage;
+	if (message.stopReason === "error" && errorMessage) {
 		// Skip messages matching known non-overflow patterns (e.g. throttling / rate-limit)
-		const isNonOverflow = NON_OVERFLOW_PATTERNS.some((p) => p.test(message.errorMessage!));
+		const isNonOverflow = NON_OVERFLOW_PATTERNS.some((p) => p.test(errorMessage));
 		if (!isNonOverflow) {
-			if (OVERFLOW_PATTERNS.some((p) => p.test(message.errorMessage!))) {
+			if (OVERFLOW_PATTERNS.some((p) => p.test(errorMessage))) {
 				return true;
 			}
-			if (message.provider === "cerebras" && isCerebrasBodylessOverflow(message.errorMessage)) {
+			if (message.provider === "cerebras" && isCerebrasBodylessOverflow(errorMessage)) {
 				return true;
 			}
 		}

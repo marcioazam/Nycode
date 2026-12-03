@@ -8,8 +8,9 @@ export function combineAbortSignals(signals: readonly (AbortSignal | undefined)[
 	if (activeSignals.length === 0) {
 		return { cleanup: () => {} };
 	}
-	if (activeSignals.length === 1) {
-		return { signal: activeSignals[0], cleanup: () => {} };
+	const [only, second] = activeSignals;
+	if (only !== undefined && second === undefined) {
+		return { signal: only, cleanup: () => {} };
 	}
 
 	const controller = new AbortController();

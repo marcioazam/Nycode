@@ -138,8 +138,8 @@ describe("NYCODE_STREAM_IDLE_MS in every streaming adapter", () => {
 			"openai/openai-responses.ts",
 			"azure/azure-openai-responses.ts",
 			"openai-codex/openai-codex-responses.ts",
-			"google/google-generative-ai.ts",
-			"google/google-vertex.ts",
+			// Both Google adapters read their stream through this module.
+			"google/google-stream.ts",
 			"bedrock/bedrock-converse-stream.ts",
 			"mistral/mistral-conversations.ts",
 			"nycode/nycode-messages.ts",
@@ -147,6 +147,9 @@ describe("NYCODE_STREAM_IDLE_MS in every streaming adapter", () => {
 		for (const file of adapters) {
 			expect(readers).toContain(file);
 			expect(readFileSync(new URL(file, dir), "utf8"), file).toContain("withEnvStreamIdleTimeout(");
+		}
+		for (const file of ["google/google-generative-ai.ts", "google/google-vertex.ts"]) {
+			expect(readFileSync(new URL(file, dir), "utf8"), file).toContain("processGoogleStream(");
 		}
 	});
 });

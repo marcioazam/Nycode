@@ -1,4 +1,6 @@
 import type { AssistantMessage } from "../../types.ts";
+import { operationSignal } from "../abort/abort.ts";
+import { sleep } from "../abort/sleep.ts";
 
 function buildProviderErrorPattern(patterns: readonly string[]): RegExp {
 	return new RegExp(patterns.join("|"), "i");
@@ -210,8 +212,21 @@ const WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN = buildProviderErrorPattern([
 	"message.?too.?(?:big|large)",
 	"frame.?too.?large",
 	"payload.?too.?large",
-	"(?:close\\s*code\\s*|websocket[^\\n]*\\b)1009\\b",
+	"close\\s*code\\s*1009\\b",
 ]);
+
+/**
+ * True when the text reports a WebSocket message over the frame size limit (close code 1009).
+ * The "websocket ... 1009" form is checked per line: `websocket[^\n]*1009` rescans the line from every "websocket".
+ */
+export function isWebSocketOversizeText(text: string): boolean {
+	if (WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN.test(text)) return true;
+	for (const line of text.split("\n")) {
+		const at = line.toLowerCase().indexOf("websocket");
+		if (at >= 0 && /\b1009\b/.test(line.slice(at))) return true;
+	}
+	return false;
+}
 
 const CONTENT_FILTER_ERROR_PATTERN = buildProviderErrorPattern([
 	"content_filter",
@@ -274,10 +289,17 @@ export function isOfflineRetryDisabled(signal?: AbortSignal): boolean {
 	return typeof process === "object" && process !== null && process.env?.NYCODE_OFFLINE === "1";
 }
 
+/** Quota, billing, context-overflow, auth and schema failures: a retry cannot fix them. */
+export function isNonRetryableProviderErrorText(errorMessage: string): boolean {
+	return (
+		NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage) ||
+		NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)
+	);
+}
+
 export function isPureConnectionErrorText(errorMessage: string): boolean {
 	if (!errorMessage) return false;
-	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
-	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
+	if (isNonRetryableProviderErrorText(errorMessage)) return false;
 	return PURE_CONNECTION_ERROR_PATTERN.test(errorMessage);
 }
 
@@ -292,7 +314,7 @@ export function classifyAssistantRetry(
 		return { kind: "never", reason: "not-error" };
 	}
 	const text = message.errorMessage;
-	if (WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN.test(text)) {
+	if (isWebSocketOversizeText(text)) {
 		return { kind: "fallback-http", reason: "WebSocket message exceeded frame size limit" };
 	}
 	if (CONTENT_FILTER_ERROR_PATTERN.test(text)) {
@@ -304,15 +326,19 @@ export function classifyAssistantRetry(
 	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(text)) {
 		return { kind: "never", reason: "fatal-request-or-auth" };
 	}
-	if (!RETRYABLE_PROVIDER_ERROR_PATTERN.test(text)) {
+	// Same order as isRetryableAssistantError: a structured gateway code outranks the text patterns.
+	const businessVerdict = classifyProviderBusinessCode(text);
+	if (businessVerdict === false) {
+		return { kind: "never", reason: "non-retryable" };
+	}
+	if (businessVerdict === undefined && !RETRYABLE_PROVIDER_ERROR_PATTERN.test(text)) {
 		return { kind: "never", reason: "non-retryable" };
 	}
 
 	const serverHintMatch = text.match(SERVER_DIRECTED_HINT_PATTERN);
 	if (serverHintMatch) {
-		const rawAmount = Number.parseFloat(serverHintMatch[1]!);
-		const unit = serverHintMatch[2]!.toLowerCase();
-		const hintedMs = unit === "ms" ? rawAmount : rawAmount * 1000;
+		const [, amount = "", unit = ""] = serverHintMatch;
+		const hintedMs = unit.toLowerCase() === "ms" ? Number.parseFloat(amount) : Number.parseFloat(amount) * 1000;
 		if (Number.isFinite(hintedMs) && hintedMs >= 0) {
 			const maxDelay = options?.maxDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
 			return { kind: "server-directed", delayMs: maxDelay > 0 ? Math.min(hintedMs, maxDelay) : hintedMs };
@@ -384,33 +410,33 @@ export function extractRetryAfterMs(
 	if (!errorMessage) return undefined;
 	const msMatch = /\bretry-after-ms\s*[:=]\s*(\d+(?:\.\d+)?)\b/i.exec(errorMessage);
 	if (msMatch) return Math.ceil(Number(msMatch[1]));
-	const secMatch = /\bretry[- ]after\s*(?:[:=]\s*|\s+)(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\b/i.exec(errorMessage);
-	if (secMatch) return Math.ceil(Number(secMatch[1]) * 1000);
+	const textMatch = /\bretry[- ]after(?:\s*[:=]\s*|\s+)(\d+(?:\.\d+)?)(?:\s*([a-z]+))?/i.exec(errorMessage);
+	if (textMatch) return Math.ceil(Number(textMatch[1]) * retryAfterUnitMs(textMatch[2] ?? ""));
 	return undefined;
 }
 
-class RetrySleepAbortError extends Error {
-	constructor() {
-		super("Aborted");
+/** Milliseconds per unit word of a "retry after 5 <unit>" hint; a missing or unknown word means seconds. */
+function retryAfterUnitMs(unit: string): number {
+	switch (unit.toLowerCase()) {
+		case "ms":
+		case "millisecond":
+		case "milliseconds":
+			return 1;
+		case "m":
+		case "min":
+		case "mins":
+		case "minute":
+		case "minutes":
+			return 60_000;
+		case "h":
+		case "hr":
+		case "hrs":
+		case "hour":
+		case "hours":
+			return 3_600_000;
+		default:
+			return 1000;
 	}
-}
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		if (signal?.aborted) {
-			reject(new RetrySleepAbortError());
-			return;
-		}
-		const onAbort = () => {
-			clearTimeout(timeout);
-			reject(new RetrySleepAbortError());
-		};
-		const timeout = setTimeout(() => {
-			signal?.removeEventListener("abort", onAbort);
-			resolve();
-		}, ms);
-		signal?.addEventListener("abort", onAbort, { once: true });
-	});
 }
 
 /**
@@ -466,7 +492,8 @@ export async function retryAssistantCall(
 
 		const nextAttempt = attempt + 1;
 		const canRetryNormal = attempt < maxAttempts && isRetryableAssistantError(response);
-		const candidateDelayMs = policy ? Math.min(retryDelayMs(policy, nextAttempt), MAX_CONNECTION_RETRY_DELAY_MS) : 0;
+		const policyDelayMs = policy ? retryDelayMs(policy, nextAttempt) : 0;
+		const candidateDelayMs = Math.min(policyDelayMs, MAX_CONNECTION_RETRY_DELAY_MS);
 		const canRetryExtendedConnection =
 			!canRetryNormal &&
 			connectionWindowMs > 0 &&
@@ -489,7 +516,7 @@ export async function retryAssistantCall(
 
 		attempt = nextAttempt;
 		lastRetry = { attempt, errorMessage: response.errorMessage || "Unknown error" };
-		const computedDelayMs = canRetryNormal ? retryDelayMs(policy!, attempt) : candidateDelayMs;
+		const computedDelayMs = canRetryNormal ? policyDelayMs : candidateDelayMs;
 		const delayMs =
 			hintedDelayMs === undefined
 				? computedDelayMs
@@ -502,10 +529,10 @@ export async function retryAssistantCall(
 		// Normalize aborts during retry backoff to the same AssistantMessage shape as
 		// provider stream aborts, so callers do not need to care when cancellation happened.
 		try {
-			await sleep(delayMs, signal);
+			await sleep(delayMs, operationSignal(signal));
 		} catch (error) {
 			await callbacks?.onRetryFinished?.(false, attempt, lastRetry.errorMessage);
-			if (error instanceof RetrySleepAbortError) {
+			if (signal?.aborted) {
 				const { errorMessage: _errorMessage, ...rest } = response;
 				return { ...rest, stopReason: "aborted" };
 			}

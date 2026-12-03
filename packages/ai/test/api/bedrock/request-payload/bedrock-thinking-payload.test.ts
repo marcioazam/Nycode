@@ -315,7 +315,7 @@ describe("Application inference profile support", () => {
 			name: "Claude Sonnet 4.6",
 		};
 
-		let capturedPayload: any;
+		let capturedPayload: { system: unknown[]; messages: Array<{ content: unknown[] }> } | undefined;
 		const s = streamBedrock(
 			model,
 			normalizeContext({
@@ -324,7 +324,7 @@ describe("Application inference profile support", () => {
 			}),
 			{
 				onPayload: (payload) => {
-					capturedPayload = payload;
+					capturedPayload = payload as typeof capturedPayload;
 					throw new PayloadCaptured();
 				},
 			},
@@ -334,13 +334,14 @@ describe("Application inference profile support", () => {
 			if (event.type === "error") break;
 		}
 
+		if (capturedPayload === undefined) throw new Error("Expected Bedrock payload to be captured");
+
 		// System prompt should have a cache point
 		expect(capturedPayload.system).toHaveLength(2);
-		expect(capturedPayload.system[1]).toHaveProperty("cachePoint");
+		expect(capturedPayload.system.at(1)).toHaveProperty("cachePoint");
 
 		// Last user message should have a cache point
-		const lastMsg = capturedPayload.messages[capturedPayload.messages.length - 1];
-		const lastContent = lastMsg.content[lastMsg.content.length - 1];
+		const lastContent = capturedPayload.messages.at(-1)?.content.at(-1);
 		expect(lastContent).toHaveProperty("cachePoint");
 	});
 

@@ -85,6 +85,12 @@ function findCustomHeadersRegistration() {
 	return matches;
 }
 
+function requireCustomHeadersRegistration() {
+	const [registration] = findCustomHeadersRegistration();
+	if (registration === undefined) throw new Error("the custom headers middleware was not registered");
+	return registration;
+}
+
 beforeEach(() => {
 	bedrockMock.middlewareRegistrations.length = 0;
 });
@@ -96,7 +102,7 @@ describe("bedrock custom headers middleware", () => {
 		const registrations = findCustomHeadersRegistration();
 		expect(registrations).toHaveLength(1);
 
-		const [reg] = registrations;
+		const reg = requireCustomHeadersRegistration();
 		expect(reg.opts.step).toBe("build");
 		expect(reg.opts.priority).toBe("low");
 		expect(reg.opts.name).toBe(MIDDLEWARE_NAME);
@@ -123,8 +129,7 @@ describe("bedrock custom headers middleware", () => {
 			},
 		});
 
-		const [reg] = findCustomHeadersRegistration();
-		expect(reg).toBeDefined();
+		const reg = requireCustomHeadersRegistration();
 
 		const nextSpy = vi.fn(async (a: unknown) => a);
 		const fakeArgs = {
@@ -169,8 +174,7 @@ describe("bedrock custom headers middleware", () => {
 	it("VC3 (structural guard): passes through unchanged when the request has no headers", async () => {
 		await driveBedrock({ cacheRetention: "none", headers: { "x-custom": "v" } });
 
-		const [reg] = findCustomHeadersRegistration();
-		expect(reg).toBeDefined();
+		const reg = requireCustomHeadersRegistration();
 
 		const nextSpy = vi.fn(async (a: unknown) => a);
 
@@ -193,7 +197,7 @@ describe("bedrock custom headers middleware", () => {
 		const registrations = findCustomHeadersRegistration();
 		expect(registrations).toHaveLength(1);
 
-		const [reg] = registrations;
+		const reg = requireCustomHeadersRegistration();
 		expect(reg.opts.step).toBe("build");
 
 		const nextSpy = vi.fn(async (a: unknown) => a);
@@ -201,5 +205,19 @@ describe("bedrock custom headers middleware", () => {
 		await reg.handler(nextSpy)(fakeArgs);
 
 		expect(fakeArgs.request.headers["x-custom"]).toBe("v");
+	});
+
+	// U06-F2B: header names are case-insensitive, so a caller header replaces the SDK's header of another case.
+	it("VC5: replaces an existing header whose name differs only in case", async () => {
+		await driveBedrock({ cacheRetention: "none", headers: { "Content-Type": "text/plain", "X-Trace": "1" } });
+
+		const reg = requireCustomHeadersRegistration();
+
+		const fakeArgs = {
+			request: { headers: { "content-type": "application/json", accept: "*/*" } as Record<string, string> },
+		};
+		await reg.handler(async (a: unknown) => a)(fakeArgs);
+
+		expect(fakeArgs.request.headers).toEqual({ "Content-Type": "text/plain", accept: "*/*", "X-Trace": "1" });
 	});
 });

@@ -23,15 +23,16 @@ export class ResponseBodyTooLargeError extends Error {
 		);
 		this.name = "ResponseBodyTooLargeError";
 		this.maxBytes = maxBytes;
-		this.status = status;
+		if (status !== undefined) this.status = status;
 	}
 }
 
+// Optional fields accept an explicit `undefined`: every reader treats it as absent (ADR-0023).
 export interface ReadBoundedResponseOptions {
-	readonly maxBytes?: number;
-	readonly signal?: AbortSignal;
+	readonly maxBytes?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
 	/** When true, truncates at `maxBytes` instead of throwing `ResponseBodyTooLargeError`. */
-	readonly truncate?: boolean;
+	readonly truncate?: boolean | undefined;
 }
 
 type HeaderBag = Headers | Readonly<Record<string, unknown>> | undefined;
@@ -62,8 +63,8 @@ const CLOUDFLARE_CHALLENGE_PATTERN =
 const HTML_CF_RAY_PATTERN = /(?:ray id\s*(?:[:#]\s*)?|<strong[^<>]*>|data-ray=["'])([0-9a-f]{12,32}(?:-[A-Z]{2,6})?)/i;
 
 export interface CloudflareErrorInput {
-	readonly status?: number;
-	readonly body?: string;
+	readonly status?: number | undefined;
+	readonly body?: string | undefined;
 	readonly headers?: HeaderBag;
 }
 
@@ -177,6 +178,8 @@ export async function readBoundedResponseText(
 			chunks.push(value);
 			totalBytes += value.byteLength;
 		}
+		// An abort cancels the reader, which ends `read()` like the end of the body: never return that partial body.
+		options?.signal?.throwIfAborted();
 	} finally {
 		options?.signal?.removeEventListener("abort", onAbort);
 		reader.releaseLock();
@@ -194,7 +197,7 @@ export async function readBoundedResponseText(
  */
 export async function readBoundedResponseJson<T = unknown>(
 	response: Response,
-	options?: { readonly maxBytes?: number; readonly signal?: AbortSignal },
+	options?: Omit<ReadBoundedResponseOptions, "truncate">,
 ): Promise<T> {
 	const text = await readBoundedResponseText(response, {
 		maxBytes: options?.maxBytes ?? MAX_CATALOG_RESPONSE_BYTES,
@@ -210,7 +213,7 @@ export async function readBoundedResponseJson<T = unknown>(
  */
 export async function readBoundedErrorResponse(
 	response: Response,
-	options?: { readonly maxBytes?: number; readonly signal?: AbortSignal },
+	options?: Omit<ReadBoundedResponseOptions, "truncate">,
 ): Promise<string> {
 	const rawText = await readBoundedResponseText(response, {
 		maxBytes: options?.maxBytes ?? MAX_ERROR_RESPONSE_BYTES,
@@ -230,9 +233,9 @@ export async function readBoundedErrorResponse(
 
 export interface NormalizedProviderError {
 	/** HTTP status code, when one could be extracted from the SDK error object. */
-	status?: number;
+	status?: number | undefined;
 	/** Raw HTTP body reason, already trimmed and truncated to the cap. */
-	body?: string;
+	body?: string | undefined;
 	/** `error.message`, or `safeJsonStringify(error)` for a non-`Error` throw. */
 	message: string;
 	/** True when `message` already contains the body (no separate body to add). */

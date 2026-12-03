@@ -123,4 +123,21 @@ describe("google-shared convertMessages — signed empty blocks", () => {
 		expect(modelTurn?.parts?.[0]?.functionCall).toBeTruthy();
 		expect(JSON.stringify(modelTurn)).not.toContain(VALID_SIG);
 	});
+
+	// Guards the removal of the converter's own plain-text branch: transformMessages drops it first.
+	it("does not send the readable thinking of a different model as text", () => {
+		const model = makeModel();
+		const contents = convertMessages(
+			model,
+			normalizeContext(
+				makeContext({ ...model, id: "other-model" }, [
+					{ type: "thinking", thinking: "secret chain of thought", thinkingSignature: VALID_SIG },
+					{ type: "text", text: "visible answer" },
+				]),
+			),
+		);
+		const modelTurn = contents.find((c) => c.role === "model");
+		expect(modelTurn?.parts).toEqual([{ text: "visible answer" }]);
+		expect(JSON.stringify(contents)).not.toContain("secret chain of thought");
+	});
 });

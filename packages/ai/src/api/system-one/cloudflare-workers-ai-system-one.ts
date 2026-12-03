@@ -1,4 +1,5 @@
 import type { ClassifierFunction, ClassifierOptions } from "../../types.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord } from "../classifiers/classifier-shared.ts";
 import { classifySystemOne, type SystemOneTransport } from "./system-one-shared.ts";
 
@@ -35,7 +36,7 @@ const transport: SystemOneTransport = {
 		imageInput: model.id.startsWith("@cf/cloudflare/clef") ? "images" : "assets",
 		sendImageOptInHeader: false,
 	}),
-	url: (model) => new URL("run", `${model.baseUrl.replace(/\/+$/u, "")}/`),
+	url: (model) => new URL("run", `${stripTrailingSlashes(model.baseUrl)}/`),
 	payload: (model, request) => ({ model: model.id, input: request }),
 	output: (body) => {
 		if (!isRecord(body)) throw new Error(`${LABEL} returned an unexpected response`);

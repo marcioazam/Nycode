@@ -121,7 +121,7 @@ function getProxyForUrl(targetUrl: string | URL, env?: ProviderEnv): string {
 		return "";
 	}
 
-	const protocol = parsedUrl.protocol.split(":", 1)[0]!;
+	const protocol = parsedUrl.protocol.slice(0, -1);
 	const hostname = stripBrackets(parsedUrl.hostname || parsedUrl.host.replace(/:\d*$/, ""));
 	const port = Number.parseInt(parsedUrl.port, 10) || DEFAULT_PROXY_PORTS[protocol] || 0;
 	if (!shouldProxyHostname(hostname, port, env)) {
@@ -151,9 +151,9 @@ export function resolveHttpProxyUrlForTarget(targetUrl: string | URL, env?: Prov
 	try {
 		proxyUrl = new URL(proxy);
 	} catch (error) {
-		throw new Error(
-			`Invalid proxy URL ${JSON.stringify(proxy)}: ${error instanceof Error ? error.message : String(error)}`,
-		);
+		// Neither the value nor the parse error is kept: a proxy URL commonly carries `user:password@`, and the
+		// parse error's `input` property holds it.
+		throw new Error(`Invalid proxy URL: ${error instanceof Error ? error.message : String(error)}`);
 	}
 
 	if (!SUPPORTED_PROXY_PROTOCOLS.has(proxyUrl.protocol)) {

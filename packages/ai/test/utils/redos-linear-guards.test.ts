@@ -3,9 +3,12 @@ import { InMemoryCredentialStore } from "../../src/auth/credential-store.ts";
 import { recoverProviderAuthOnUnauthorized } from "../../src/auth/resolve.ts";
 import type { AuthContext, OAuthCredential, ProviderAuth } from "../../src/auth/types.ts";
 import { computeModelsStoreIdentityHash, createModelsStoreIdentityHint } from "../../src/models-store.ts";
+import { fauxAssistantMessage } from "../../src/providers/faux.ts";
 import { detectCloudflareHtmlError } from "../../src/utils/errors/error-body.ts";
+import { isContextOverflow } from "../../src/utils/errors/overflow.ts";
 import { classifyProviderError } from "../../src/utils/retry/provider-retry.ts";
-import { stripTrailingSlashes } from "../../src/utils/text/text.ts";
+import { healLeakedReasoningText } from "../../src/utils/text/leaked-thinking.ts";
+import { sanitizeErrorText, stripTrailingSlashes } from "../../src/utils/text/text.ts";
 
 // Hostile inputs sized so a quadratic matcher takes seconds while a linear one takes milliseconds.
 const HOSTILE = 200_000;
@@ -147,5 +150,67 @@ describe("Bearer token extraction on 401 recovery", () => {
 		// No usable failed token: recovery falls through to the locked refresh.
 		expect(result?.auth.apiKey).toBe("refreshed");
 		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("context overflow detection", () => {
+	it("keeps matching the Google input token count message", () => {
+		const overflow = (errorMessage: string) =>
+			isContextOverflow(fauxAssistantMessage("", { stopReason: "error", errorMessage }));
+		expect(overflow("The input token count (1196265) exceeds the maximum number of tokens allowed (1048575)")).toBe(
+			true,
+		);
+		expect(overflow("input token count exceeds the maximum")).toBe(true);
+		expect(overflow("input token count is fine")).toBe(false);
+	});
+
+	it("stays linear on a long run of repeated prefixes with no match", () => {
+		const message = fauxAssistantMessage("", {
+			stopReason: "error",
+			errorMessage: "input token count ".repeat(HOSTILE / 18),
+		});
+		expect(elapsedMs(() => isContextOverflow(message))).toBeLessThan(LINEAR_BUDGET_MS);
+	});
+});
+
+describe("leaked reasoning healing", () => {
+	it("stays linear on many DSML openers without a closing bracket", () => {
+		const hostile = "<|DSML|".repeat(HOSTILE / 7);
+		expect(elapsedMs(() => healLeakedReasoningText(hostile))).toBeLessThan(LINEAR_BUDGET_MS);
+	});
+
+	it("stays linear on many <think> openers without a closer", () => {
+		const hostile = "<think>".repeat(HOSTILE / 7);
+		const start = performance.now();
+		const healed = healLeakedReasoningText(hostile);
+		expect(performance.now() - start).toBeLessThan(LINEAR_BUDGET_MS);
+		expect(healed.visibleText).toBe(hostile);
+	});
+});
+
+describe("sanitizeErrorText", () => {
+	it("redacts JWTs and URL secrets as before", () => {
+		const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop";
+		expect(sanitizeErrorText(`bad token ${jwt} here`)).toBe("bad token <redacted> here");
+		const url = sanitizeErrorText("GET https://u:p@h.example/p?a=1&token=abc&b=2&token=def failed");
+		expect(url).toContain("a=1");
+		expect(url).toContain("b=2");
+		expect(url).not.toContain("abc");
+		expect(url).not.toContain("def");
+		expect(url).not.toContain("u:p");
+	});
+
+	it("stays linear on repeated JWT prefixes without a dot", () => {
+		const hostile = "eyJ-".repeat(HOSTILE / 4);
+		expect(elapsedMs(() => sanitizeErrorText(hostile))).toBeLessThan(LINEAR_BUDGET_MS);
+	});
+
+	it("stays linear on a URL with thousands of sensitive query parameters", () => {
+		const query = Array.from({ length: HOSTILE / 13 }, (_, index) => `token_${index}=v`).join("&");
+		const hostile = `https://x.example/?${query}`;
+		const start = performance.now();
+		const sanitized = sanitizeErrorText(hostile, 1000);
+		expect(performance.now() - start).toBeLessThan(LINEAR_BUDGET_MS);
+		expect(sanitized.startsWith("https://x.example/?token_0=%3Credacted%3E&token_1=%3Credacted%3E")).toBe(true);
 	});
 });

@@ -6,6 +6,7 @@ import type {
 	ChatCompletionContentPartText,
 	ChatCompletionCreateParamsNonStreaming,
 } from "openai/resources/chat/completions.js";
+import { calculateCost } from "../../models.ts";
 import type {
 	AssistantImages,
 	ImageApi,
@@ -16,6 +17,7 @@ import type {
 	ImagesOptions,
 	ProviderHeaders,
 	TextContent,
+	Usage,
 } from "../../types.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
@@ -89,6 +91,9 @@ export const generateImages: ImagesFunction<ImagesOptions> = async (
 			output.usage = parseUsage(imageResponse.usage, model);
 		}
 
+		// Wire input: a gateway can answer 200 with an error body that has no choices.
+		if (!Array.isArray(imageResponse.choices))
+			throw new Error("OpenRouter returned no choices for the image request");
 		const choice = imageResponse.choices[0];
 		if (choice) {
 			const content = choice.message.content;
@@ -99,13 +104,9 @@ export const generateImages: ImagesFunction<ImagesOptions> = async (
 			for (const image of choice.message.images ?? []) {
 				const imageUrl = typeof image.image_url === "string" ? image.image_url : image.image_url?.url;
 				if (!imageUrl?.startsWith("data:")) continue;
-				const matches = imageUrl.match(/^data:([^;]+);base64,(.+)$/);
-				if (!matches) continue;
-				output.output.push({
-					type: "image",
-					mimeType: matches[1],
-					data: matches[2],
-				} satisfies ImageContent);
+				const [, mimeType, data] = imageUrl.match(/^data:([^;]+);base64,(.+)$/) ?? [];
+				if (mimeType === undefined || data === undefined) continue;
+				output.output.push({ type: "image", mimeType, data } satisfies ImageContent);
 			}
 		}
 
@@ -173,7 +174,7 @@ function parseUsage(
 		prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
 	},
 	model: ImageModel<ImageApi>,
-) {
+): Usage {
 	const promptTokens = rawUsage.prompt_tokens || 0;
 	const reportedCachedTokens = rawUsage.prompt_tokens_details?.cached_tokens || 0;
 	const cacheWriteTokens = rawUsage.prompt_tokens_details?.cache_write_tokens || 0;
@@ -181,21 +182,14 @@ function parseUsage(
 		cacheWriteTokens > 0 ? Math.max(0, reportedCachedTokens - cacheWriteTokens) : reportedCachedTokens;
 	const input = Math.max(0, promptTokens - cacheReadTokens - cacheWriteTokens);
 	const output = rawUsage.completion_tokens || 0;
-	const usage = {
+	const usage: Usage = {
 		input,
 		output,
 		cacheRead: cacheReadTokens,
 		cacheWrite: cacheWriteTokens,
 		totalTokens: input + output + cacheReadTokens + cacheWriteTokens,
-		cost: {
-			input: (model.cost.input / 1000000) * input,
-			output: (model.cost.output / 1000000) * output,
-			cacheRead: (model.cost.cacheRead / 1000000) * cacheReadTokens,
-			cacheWrite: (model.cost.cacheWrite / 1000000) * cacheWriteTokens,
-			total: 0,
-			totalFromProvider: false,
-		},
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 	};
-	usage.cost.total = usage.cost.input + usage.cost.output + usage.cost.cacheRead + usage.cost.cacheWrite;
+	calculateCost(model, usage);
 	return usage;
 }

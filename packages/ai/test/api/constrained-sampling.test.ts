@@ -190,10 +190,12 @@ describe("constrained tool sampling", () => {
 		});
 		expect(JSON.stringify(strictA)).toBe(JSON.stringify(strictB));
 		const props = strictA.properties as Record<string, Record<string, unknown>>;
-		expect(props.limit.minimum).toBeUndefined();
-		expect(props.limit.maximum).toBeUndefined();
-		expect(props.limit.default).toBeUndefined();
-		expect(props.limit.description).toBe("Max rows (minimum 1, maximum 500, default 50)");
+		const limit = props.limit;
+		if (!limit) throw new Error("the strict schema lost the limit property");
+		expect(limit.minimum).toBeUndefined();
+		expect(limit.maximum).toBeUndefined();
+		expect(limit.default).toBeUndefined();
+		expect(limit.description).toBe("Max rows (minimum 1, maximum 500, default 50)");
 	});
 
 	it("falls back or rejects schemas that cannot be safely converted", () => {

@@ -1,4 +1,4 @@
-import type { AssistantMessage, ImageContent, Message, TextContent, TranscriptContext, Usage } from "../../types.ts";
+import type { ImageContent, Message, TextContent, TranscriptContext, Usage } from "../../types.ts";
 import { getSystemMessageText } from "../text/text.ts";
 
 export interface ContextUsageEstimate {
@@ -216,20 +216,18 @@ function getLastAssistantUsageInfo(messages: readonly Message[]): { usage: Usage
 	let latestPrefixTimestamp = Number.NEGATIVE_INFINITY;
 	let usageInfo: { usage: Usage; index: number } | undefined;
 
-	for (let i = 0; i < messages.length; i++) {
-		const message = messages[i];
+	for (const [i, message] of messages.entries()) {
 		if (message.role === "assistant") {
-			const assistant = message as AssistantMessage;
 			// A newer prefix message was inserted after this response (for example, a
 			// compaction summary), so its usage cannot describe the current prefix.
-			const usageAppliesToPrefix = assistant.timestamp >= latestPrefixTimestamp;
+			const usageAppliesToPrefix = message.timestamp >= latestPrefixTimestamp;
 			if (
 				usageAppliesToPrefix &&
-				assistant.stopReason !== "aborted" &&
-				assistant.stopReason !== "error" &&
-				calculateContextTokens(assistant.usage) > 0
+				message.stopReason !== "aborted" &&
+				message.stopReason !== "error" &&
+				calculateContextTokens(message.usage) > 0
 			) {
-				usageInfo = { usage: assistant.usage, index: i };
+				usageInfo = { usage: message.usage, index: i };
 			}
 		}
 		latestPrefixTimestamp = Math.max(latestPrefixTimestamp, message.timestamp);
@@ -244,8 +242,8 @@ export function estimateContextTokens(context: TranscriptContext | readonly Mess
 	if (usageInfo) {
 		const usageTokens = calculateContextTokens(usageInfo.usage);
 		let trailingTokens = 0;
-		for (let i = usageInfo.index + 1; i < messages.length; i++) {
-			trailingTokens += estimateMessageTokens(messages[i]);
+		for (const message of messages.slice(usageInfo.index + 1)) {
+			trailingTokens += estimateMessageTokens(message);
 		}
 		return { tokens: usageTokens + trailingTokens, usageTokens, trailingTokens, lastUsageIndex: usageInfo.index };
 	}

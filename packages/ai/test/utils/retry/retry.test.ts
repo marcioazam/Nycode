@@ -2,7 +2,11 @@ import { getEventListeners } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { fauxAssistantMessage } from "../../../src/providers/faux.ts";
 import {
+	classifyAssistantRetry,
+	extractRetryAfterMs,
+	isNonRetryableProviderErrorText,
 	isRetryableAssistantError,
+	isWebSocketOversizeText,
 	type RetryPolicy,
 	retryAssistantCall,
 	retryDelayMs,
@@ -458,5 +462,87 @@ describe("retryAssistantCall", () => {
 		expect(res.errorMessage).toBeUndefined();
 		expect(produce).toHaveBeenCalledTimes(1);
 		expect(onRetryFinished).toHaveBeenCalledWith(false, 1, "terminated");
+	});
+});
+
+describe("retry hints in error text", () => {
+	// The unit word decides the delay: "5 minutes" used to be read as 5 seconds.
+	it.each([
+		["retry after 5 minutes", 300_000],
+		["Retry-After: 2 min", 120_000],
+		["retry after 1 hour", 3_600_000],
+		["retry after 250 ms", 250],
+		["retry after 1.5 seconds", 1500],
+		["retry after 120s", 120_000],
+		["retry after 30", 30_000],
+		["overloaded, please retry-after: 2.5s", 2500],
+	])("reads %j as %i ms", (text, expected) => {
+		expect(extractRetryAfterMs(text)).toBe(expected);
+	});
+
+	it("finds no hint without a number after retry-after", () => {
+		expect(extractRetryAfterMs("retry after the maintenance window")).toBeUndefined();
+		expect(extractRetryAfterMs("retry-after-ms")).toBeUndefined();
+	});
+});
+
+describe("classifyAssistantRetry gateway business codes", () => {
+	const failure = (errorMessage: string) => fauxAssistantMessage("", { stopReason: "error", errorMessage });
+
+	// isRetryableAssistantError honors the structured code; the tagged classifier did not.
+	it("does not retry a deterministic business code that text patterns would retry", () => {
+		const message = failure('Provider returned error: {"error":{"code":"1210","message":"invalid parameter"}}');
+		expect(isRetryableAssistantError(message)).toBe(false);
+		expect(classifyAssistantRetry(message)).toEqual({ kind: "never", reason: "non-retryable" });
+	});
+
+	it("retries a transient business code that no text pattern names", () => {
+		const message = failure('{"error":{"code":"1305","message":"please wait"}}');
+		expect(isRetryableAssistantError(message)).toBe(true);
+		expect(classifyAssistantRetry(message).kind).toBe("backoff");
+	});
+
+	it("keeps the text patterns for messages without a known code", () => {
+		expect(classifyAssistantRetry(failure("529 overloaded")).kind).toBe("backoff");
+		expect(classifyAssistantRetry(failure("something unrelated"))).toEqual({
+			kind: "never",
+			reason: "non-retryable",
+		});
+	});
+});
+
+describe("shared text predicates", () => {
+	it("recognizes WebSocket frame-size failures", () => {
+		expect(isWebSocketOversizeText("WebSocket closed with close code 1009")).toBe(true);
+		expect(isWebSocketOversizeText("Responses websocket failed: code 1009 (message too big)")).toBe(true);
+		expect(isWebSocketOversizeText("websocket_message_too_large")).toBe(true);
+		expect(isWebSocketOversizeText("listening on port 1009")).toBe(false);
+		expect(isWebSocketOversizeText("websocket closed\nretry 1009 later")).toBe(false);
+	});
+
+	it("flags quota, billing, context and auth failures as non-retryable", () => {
+		expect(isNonRetryableProviderErrorText("subscription_sharing_usage_limit_exceeded")).toBe(true);
+		expect(isNonRetryableProviderErrorText("Your billing account is suspended")).toBe(true);
+		expect(isNonRetryableProviderErrorText("context_length_exceeded")).toBe(true);
+		expect(isNonRetryableProviderErrorText("529 overloaded")).toBe(false);
+	});
+});
+
+describe("retryAssistantCall aborted backoff", () => {
+	it("returns an aborted message and reports the retry as unfinished when the signal aborts during the sleep", async () => {
+		const controller = new AbortController();
+		const finished = vi.fn();
+		const result = await retryAssistantCall(
+			async () => fauxAssistantMessage("", { stopReason: "error", errorMessage: "529 overloaded" }),
+			{ enabled: true, maxRetries: 2, baseDelayMs: 60_000, maxAgentDelayMs: 60_000 },
+			controller.signal,
+			{
+				onRetryScheduled: () => controller.abort(),
+				onRetryFinished: finished,
+			},
+		);
+		expect(result.stopReason).toBe("aborted");
+		expect(result.errorMessage).toBeUndefined();
+		expect(finished).toHaveBeenCalledWith(false, 1, "529 overloaded");
 	});
 });

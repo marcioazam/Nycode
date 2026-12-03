@@ -207,8 +207,7 @@ function findLastNonAdditiveToolChange(systemMessages: readonly SystemMessage[])
 	// removed tool that a later tool message declares again (verified October 2026).
 	const declared = new Set<string>();
 	let last = -1;
-	for (let index = 0; index < systemMessages.length; index++) {
-		const message = systemMessages[index];
+	for (const [index, message] of systemMessages.entries()) {
 		if ((message.toolsRemoved?.length ?? 0) > 0) last = index;
 		for (const tool of message.toolsAdded ?? []) {
 			if (declared.has(tool.name)) last = index;

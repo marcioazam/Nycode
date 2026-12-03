@@ -13,6 +13,8 @@ import { formatProviderError, normalizeProviderError } from "../../utils/errors/
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
+import { type ClassifierHttpError, httpError, isRecord, timeoutError } from "./classifier-shared.ts";
 
 /**
  * Classification with a chat model served by llama.cpp's `llama-server`.
@@ -65,45 +67,18 @@ export interface LabeledQuestion {
 	keys: string[];
 }
 
-interface HttpError extends Error {
-	status: number | undefined;
-	headers: Headers | undefined;
-	body: string;
-}
-
-function httpError(response: Response, body: string): HttpError {
-	const error = new Error(`${LABEL} returned ${response.status}`) as HttpError;
-	error.status = response.status;
-	error.headers = response.headers;
-	error.body = body;
-	return error;
-}
-
-function timeoutError(timeoutMs: number): HttpError {
-	const error = new Error(`Request timed out after ${timeoutMs}ms`) as HttpError;
-	error.name = "TimeoutError";
-	error.status = undefined;
-	error.headers = undefined;
-	error.body = "";
-	return error;
-}
-
-function networkError(cause: unknown): HttpError {
-	const error = new Error(cause instanceof Error ? cause.message : String(cause), { cause }) as HttpError;
-	error.name = cause instanceof Error ? cause.name : "NetworkError";
-	error.status = undefined;
-	error.headers = undefined;
-	error.body = "";
-	return error;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+function networkError(cause: unknown): ClassifierHttpError {
+	return Object.assign(new Error(cause instanceof Error ? cause.message : String(cause), { cause }), {
+		name: cause instanceof Error ? cause.name : "NetworkError",
+		status: undefined,
+		headers: undefined,
+		body: "",
+	});
 }
 
 /** The server root: nycode's llama.cpp models use the OpenAI-compatible `/v1` URL as their base URL. */
 export function llamaServerRoot(baseUrl: string): string {
-	return baseUrl.replace(/\/+$/u, "").replace(/\/v1$/u, "");
+	return stripTrailingSlashes(baseUrl).replace(/\/v1$/u, "");
 }
 
 function renderState(state: JsonObject): string {
@@ -254,7 +229,14 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 		) ?? {};
 	const { response, json } = await retryProviderRequest(
 		async () => {
-			const timeoutSignal = options?.timeoutMs !== undefined ? AbortSignal.timeout(options.timeoutMs) : undefined;
+			const deadline =
+				options?.timeoutMs === undefined
+					? undefined
+					: { ms: options.timeoutMs, signal: AbortSignal.timeout(options.timeoutMs) };
+			const timeoutSignal = deadline?.signal;
+			// The deadline, not the caller, ended the attempt.
+			const timeoutFailure = () =>
+				deadline?.signal.aborted && !options?.signal?.aborted ? timeoutError(deadline.ms) : undefined;
 			const signal =
 				options?.signal && timeoutSignal
 					? AbortSignal.any([options.signal, timeoutSignal])
@@ -265,18 +247,20 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 					method: "POST",
 					headers,
 					body: JSON.stringify(payload),
-					signal,
+					signal: signal ?? null,
 				});
 			} catch (error) {
-				if (timeoutSignal?.aborted && !options?.signal?.aborted) throw timeoutError(options!.timeoutMs!);
+				const timeout = timeoutFailure();
+				if (timeout) throw timeout;
 				if (options?.signal?.aborted) throw error;
 				throw networkError(error);
 			}
 			try {
-				if (!next.ok) throw httpError(next, await next.text());
+				if (!next.ok) throw httpError(LABEL, next, await next.text());
 				return { response: next, json: (await next.json()) as unknown };
 			} catch (error) {
-				if (timeoutSignal?.aborted && !options?.signal?.aborted) throw timeoutError(options!.timeoutMs!);
+				const timeout = timeoutFailure();
+				if (timeout) throw timeout;
 				throw error;
 			}
 		},
@@ -332,14 +316,22 @@ async function resolveLabelToken(request: RequestContext, label: string): Promis
 
 async function labelTokens(request: RequestContext, labels: readonly string[]): Promise<number[]> {
 	const ids = await Promise.all(
-		labels.map((label) => {
+		labels.map(async (label) => {
 			const key = `${request.root}\u0000${request.model.id}\u0000${label}`;
-			let pending = labelTokenCache.get(key);
-			if (!pending) {
-				pending = resolveLabelToken(request, label);
-				labelTokenCache.set(key, pending);
-				pending.catch(() => labelTokenCache.delete(key));
+			const shared = labelTokenCache.get(key);
+			if (shared) {
+				try {
+					return await shared;
+				} catch (error) {
+					if (request.options?.signal?.aborted) throw error;
+					// The lookup runs under the signal, fetch and timeout of the call that started it, which may
+					// have been aborted or timed out while this call was not: look the label up with this call's.
+					return resolveLabelToken(request, label);
+				}
 			}
+			const pending = resolveLabelToken(request, label);
+			labelTokenCache.set(key, pending);
+			pending.catch(() => labelTokenCache.delete(key));
 			return pending;
 		}),
 	);

@@ -5,6 +5,8 @@ import type { ImageModel, ImagesContext } from "../../../src/types.ts";
 const mockState = vi.hoisted(() => ({
 	lastParams: undefined as unknown,
 	lastRequestOptions: undefined as unknown,
+	/** Replaces the default response body of the fake endpoint. */
+	responseOverride: undefined as unknown,
 }));
 
 vi.mock("openai", () => {
@@ -23,7 +25,7 @@ vi.mock("openai", () => {
 							},
 						};
 					}
-					const response = {
+					const response = (mockState.responseOverride ?? {
 						id: "img-1",
 						usage: {
 							prompt_tokens: 12,
@@ -38,6 +40,10 @@ vi.mock("openai", () => {
 								},
 							},
 						],
+					}) as {
+						id: string;
+						usage: unknown;
+						choices: unknown;
 					};
 					const promise = Promise.resolve(response) as Promise<typeof response> & {
 						withResponse: () => Promise<{
@@ -62,6 +68,7 @@ describe("openrouter images", () => {
 	beforeEach(() => {
 		mockState.lastParams = undefined;
 		mockState.lastRequestOptions = undefined;
+		mockState.responseOverride = undefined;
 	});
 
 	it("returns text plus images in final output", async () => {
@@ -95,6 +102,41 @@ describe("openrouter images", () => {
 		expect(params.stream).toBe(false);
 		expect(params.modalities).toEqual(["image", "text"]);
 		expect(params.messages?.[0]?.content?.[0]).toMatchObject({ type: "text", text: "Generate a dog" });
+	});
+
+	it("prices the usage of the response from the model catalog", async () => {
+		const model: ImageModel<"openrouter-images"> = {
+			type: "image",
+			id: "google/gemini-3.1-flash-image-preview",
+			name: "Gemini 3.1 Flash Image Preview",
+			api: "openrouter-images",
+			provider: "openrouter",
+			baseUrl: "https://openrouter.ai/api/v1",
+			input: ["text"],
+			output: ["image"],
+			cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+		};
+		const output = await generateImages(model, { input: [{ type: "text", text: "dog" }] }, { apiKey: "test" });
+		expect(output.usage).toMatchObject({ input: 12, output: 34, totalTokens: 46 });
+		expect(output.usage?.cost.total).toBeCloseTo((12 * 1 + 34 * 2) / 1_000_000, 12);
+	});
+
+	it("reports a 200 response without choices as an error", async () => {
+		mockState.responseOverride = { id: "img-2", error: { message: "upstream refused" } };
+		const model: ImageModel<"openrouter-images"> = {
+			type: "image",
+			id: "black-forest-labs/flux.2-pro",
+			name: "FLUX.2 Pro",
+			api: "openrouter-images",
+			provider: "openrouter",
+			baseUrl: "https://openrouter.ai/api/v1",
+			input: ["text"],
+			output: ["image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		};
+		const output = await generateImages(model, { input: [{ type: "text", text: "dog" }] }, { apiKey: "test" });
+		expect(output.stopReason).toBe("error");
+		expect(output.errorMessage).toContain("no choices");
 	});
 
 	it("passes through abort signal and returns aborted result", async () => {

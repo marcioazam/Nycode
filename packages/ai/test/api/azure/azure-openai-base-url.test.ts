@@ -99,12 +99,18 @@ afterEach(() => {
 	}
 });
 
+function firstClientConfig(): CapturedAzureClientOptions {
+	const config = azureMock.constructorCalls[0];
+	if (config === undefined) throw new Error("the Azure client was not constructed");
+	return config;
+}
+
 async function captureClientBaseUrl(baseUrl: string): Promise<string> {
 	process.env.AZURE_OPENAI_BASE_URL = baseUrl;
 	const model = getModel("azure", "gpt-4o-mini");
 	await streamAzureOpenAIResponses(model, normalizeContext(context), { apiKey: "test-api-key" }).result();
 	expect(azureMock.constructorCalls).toHaveLength(1);
-	return azureMock.constructorCalls[0].baseURL;
+	return firstClientConfig().baseURL;
 }
 
 async function captureClientHeaders(headers?: Record<string, string>): Promise<Record<string, string>> {
@@ -112,10 +118,10 @@ async function captureClientHeaders(headers?: Record<string, string>): Promise<R
 	await streamAzureOpenAIResponses(model, normalizeContext(context), {
 		apiKey: "test-api-key",
 		azureBaseUrl: "https://my-resource.openai.azure.com",
-		headers,
+		...(headers === undefined ? {} : { headers }),
 	}).result();
 	expect(azureMock.constructorCalls).toHaveLength(1);
-	return azureMock.constructorCalls[0].defaultHeaders ?? {};
+	return firstClientConfig().defaultHeaders ?? {};
 }
 
 describe("azure base URL normalization", () => {
@@ -174,6 +180,41 @@ describe("azure base URL normalization", () => {
 		expect(result.errorMessage).toContain("Invalid Azure OpenAI base URL");
 	});
 
+	it("does not echo URL credentials of an invalid base URL in the error", async () => {
+		process.env.AZURE_OPENAI_BASE_URL = "https://user:top-secret-pass@my-resource.openai.azure.com:99999";
+		const model = getModel("azure", "gpt-4o-mini");
+		const result = await streamAzureOpenAIResponses(model, normalizeContext(context), {
+			apiKey: "test-api-key",
+		}).result();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toContain("Invalid Azure OpenAI base URL");
+		expect(result.errorMessage).not.toContain("top-secret-pass");
+		expect(azureMock.constructorCalls).toHaveLength(0);
+	});
+
+	it("rejects a base URL that embeds credentials", async () => {
+		process.env.AZURE_OPENAI_BASE_URL = "https://user:top-secret-pass@my-proxy.example.com/v1";
+		const model = getModel("azure", "gpt-4o-mini");
+		const result = await streamAzureOpenAIResponses(model, normalizeContext(context), {
+			apiKey: "test-api-key",
+		}).result();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toContain("must not embed URL credentials");
+		expect(result.errorMessage).not.toContain("top-secret-pass");
+		expect(azureMock.constructorCalls).toHaveLength(0);
+	});
+
+	it("rejects a base URL that is not http or https", async () => {
+		process.env.AZURE_OPENAI_BASE_URL = "ftp://my-resource.openai.azure.com";
+		const model = getModel("azure", "gpt-4o-mini");
+		const result = await streamAzureOpenAIResponses(model, normalizeContext(context), {
+			apiKey: "test-api-key",
+		}).result();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toContain("must use http or https");
+		expect(azureMock.constructorCalls).toHaveLength(0);
+	});
+
 	it("clamps prompt_cache_key to OpenAI's 64-character limit", async () => {
 		const model = getModel("azure", "gpt-4o-mini");
 		await streamAzureOpenAIResponses(model, normalizeContext(context), {
@@ -226,7 +267,7 @@ describe("azure base URL normalization", () => {
 		const model = getModel("azure", "gpt-4o-mini");
 		await streamAzureOpenAIResponses(model, normalizeContext(context), { apiKey: "test-api-key" }).result();
 		expect(azureMock.constructorCalls).toHaveLength(1);
-		expect(azureMock.constructorCalls[0].baseURL).toBe("https://my-resource.openai.azure.com/openai/v1");
+		expect(firstClientConfig().baseURL).toBe("https://my-resource.openai.azure.com/openai/v1");
 	});
 });
 

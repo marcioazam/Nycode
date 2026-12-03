@@ -1,15 +1,20 @@
+import { operationSignal } from "../abort/abort.ts";
+import { sleep } from "../abort/sleep.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,
+	DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
 	getContentFilterGuidance,
+	isNonRetryableProviderErrorText,
 	isOfflineRetryDisabled,
 	isPureConnectionErrorText,
+	isWebSocketOversizeText,
 	MAX_CONNECTION_RETRY_DELAY_MS,
 	type RetryDecision,
 } from "./retry.ts";
 
 export { CONTENT_FILTER_GUIDANCE, getContentFilterGuidance, type RetryDecision };
 
-const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
+const DEFAULT_MAX_RETRY_DELAY_MS = DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
 const RETRY_WAIT_JITTER_RATIO = 0.2;
 const RETRY_WAIT_JITTER_MAX_MS = 5_000;
 
@@ -18,36 +23,31 @@ export function retryWaitJitterSpreadMs(waitMs: number): number {
 	return Math.min(waitMs * RETRY_WAIT_JITTER_RATIO, RETRY_WAIT_JITTER_MAX_MS);
 }
 
-const WEBSOCKET_OVERSIZE_PATTERN =
-	/WebsocketMessageTooLarge|websocket_message_too_large|message.?too.?(?:big|large)|frame.?too.?large|payload.?too.?large|close\s*code\s*1009\b/i;
-
-const FATAL_PROVIDER_BODY_PATTERN =
-	/ContextWindowExceeded|context_length_exceeded|context.?window.?exceeded|maximum context length|prompt is too long|input is too long|insufficient_quota|out of budget|quota exceeded|GoUsageLimitError|FreeUsageLimitError|Monthly usage limit reached|"code"\s*:\s*"?1308(?![0-9])|invalid_api_key|authentication_error|invalid_grant|auth.?denial|invalid_json_schema|schema.?validation.?failed|invalid_function_parameters/i;
-
 export interface ProviderRetryTelemetryInfo {
 	readonly attempt: number;
 	readonly delayMs: number;
 	readonly decision: RetryDecision;
-	readonly statusCode?: number;
+	readonly statusCode?: number | undefined;
 }
 
+// Optional fields accept an explicit `undefined` (callers forward optional values): readers treat it as absent.
 export interface ProviderRetryOptions {
-	maxRetries?: number;
-	maxRetryDelayMs?: number;
+	maxRetries?: number | undefined;
+	maxRetryDelayMs?: number | undefined;
 	/**
 	 * Optional wall-clock window in ms for pure network/connection drops in long-running
 	 * sessions (`/goal`). Strictly disabled when `NYCODE_OFFLINE=1` or `signal?.aborted`.
 	 */
-	maxConnectionRetryDurationMs?: number;
-	signal?: AbortSignal;
+	maxConnectionRetryDurationMs?: number | undefined;
+	signal?: AbortSignal | undefined;
 	/** HTTP statuses that fail at once although the default policy would retry them. */
-	noRetryStatuses?: readonly number[];
+	noRetryStatuses?: readonly number[] | undefined;
 	/** Reactive 1-shot hook invoked on HTTP 401; return `true` when credentials were recovered. */
-	onUnauthorized?: (signal?: AbortSignal) => Promise<boolean>;
+	onUnauthorized?: ((signal?: AbortSignal) => Promise<boolean>) | undefined;
 	/** Optional 1-shot transport switch invoked when `RetryDecision` is `fallback-http`. */
-	onFallbackHttp?: (reason: string) => void | Promise<void>;
+	onFallbackHttp?: ((reason: string) => void | Promise<void>) | undefined;
 	/** Optional observer invoked before each scheduled retry sleep. */
-	onRetry?: (info: ProviderRetryTelemetryInfo) => void;
+	onRetry?: ((info: ProviderRetryTelemetryInfo) => void) | undefined;
 }
 
 export interface ProviderError extends Error {
@@ -72,19 +72,7 @@ function isWebSocketMessageTooLargeError(error: unknown): string | undefined {
 	if (closeCode === 1009 || code === 1009 || code === "WebsocketMessageTooLarge") {
 		return error.message || "WebSocket message exceeded frame size limit (1009)";
 	}
-	if (WEBSOCKET_OVERSIZE_PATTERN.test(error.message) || mentionsWebSocket1009(error.message)) {
-		return error.message;
-	}
-	return undefined;
-}
-
-/** True when a line names a WebSocket and later the 1009 close code; linear, unlike `websocket[^\n]*1009`. */
-function mentionsWebSocket1009(message: string): boolean {
-	for (const line of message.split("\n")) {
-		const at = line.toLowerCase().indexOf("websocket");
-		if (at >= 0 && /\b1009\b/.test(line.slice(at))) return true;
-	}
-	return false;
+	return isWebSocketOversizeText(error.message) ? error.message : undefined;
 }
 
 function validateServerRetryDelayMs(
@@ -121,24 +109,29 @@ function readServerRetryDelayMs(
 	const retryAfterMs = headers?.get("retry-after-ms");
 	if (retryAfterMs) {
 		const value = Number.parseFloat(retryAfterMs);
-		if (Number.isFinite(value)) return validateServerRetryDelayMs(value, maxRetryDelayMs, providerErrorMessage);
+		if (Number.isFinite(value) && value >= 0) {
+			return validateServerRetryDelayMs(value, maxRetryDelayMs, providerErrorMessage);
+		}
 	}
 
 	const retryAfter = headers?.get("retry-after");
 	if (retryAfter) {
 		const seconds = Number.parseFloat(retryAfter);
 		const delayMs = Number.isNaN(seconds) ? Date.parse(retryAfter) - Date.now() : seconds * 1000;
-		if (Number.isFinite(delayMs)) return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, providerErrorMessage);
+		// A negative number is malformed; a past HTTP date means "now" and is clamped to 0 by the validator.
+		if (Number.isFinite(delayMs) && (delayMs >= 0 || Number.isNaN(seconds))) {
+			return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, providerErrorMessage);
+		}
 	}
 
 	return undefined;
 }
 
 export interface ClassifyProviderErrorOptions {
-	readonly retryIndex?: number;
-	readonly maxRetryDelayMs?: number;
-	readonly noRetryStatuses?: readonly number[];
-	readonly extendedConnectionBackoff?: boolean;
+	readonly retryIndex?: number | undefined;
+	readonly maxRetryDelayMs?: number | undefined;
+	readonly noRetryStatuses?: readonly number[] | undefined;
+	readonly extendedConnectionBackoff?: boolean | undefined;
 }
 
 /**
@@ -172,7 +165,7 @@ export function classifyProviderError(error: unknown, options?: ClassifyProvider
 	if (error.status !== undefined && options?.noRetryStatuses?.includes(error.status)) {
 		return { kind: "never", reason: `no-retry-status-${error.status}` };
 	}
-	if (shouldRetry !== "true" && FATAL_PROVIDER_BODY_PATTERN.test(error.message)) {
+	if (shouldRetry !== "true" && isNonRetryableProviderErrorText(error.message)) {
 		return { kind: "never", reason: "fatal-provider-error" };
 	}
 
@@ -202,26 +195,13 @@ function createAbortError(): Error {
 	return error;
 }
 
-function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		if (signal?.aborted) {
-			reject(createAbortError());
-			return;
-		}
-
-		const onAbort = () => {
-			clearTimeout(timeout);
-			reject(createAbortError());
-		};
-		const timeout = setTimeout(
-			() => {
-				signal?.removeEventListener("abort", onAbort);
-				resolve();
-			},
-			Math.max(0, ms),
-		);
-		signal?.addEventListener("abort", onAbort, { once: true });
-	});
+/** A backoff sleep that rejects with an `AbortError` (not the signal's reason) when the signal aborts. */
+async function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+	try {
+		await sleep(ms, operationSignal(signal));
+	} catch {
+		throw createAbortError();
+	}
 }
 
 function isConnectionDropError(error: unknown): boolean {

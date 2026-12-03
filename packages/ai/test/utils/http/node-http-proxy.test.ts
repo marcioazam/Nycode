@@ -89,6 +89,22 @@ describe("node HTTP proxy resolution", () => {
 		expect(UNSUPPORTED_PROXY_PROTOCOL_MESSAGE).toContain("SOCKS4 and PAC proxy URLs are not supported");
 	});
 
+	it("rejects an unparseable proxy URL without echoing its credentials", () => {
+		resetProxyEnv();
+		process.env.HTTPS_PROXY = "http://user:s3cr3t-pw@proxy.example:notaport";
+		let thrown: unknown;
+		try {
+			resolveHttpProxyUrlForTarget("https://bedrock-runtime.us-east-1.amazonaws.com");
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(Error);
+		expect((thrown as Error).message).toMatch(/^Invalid proxy URL/);
+		expect((thrown as Error).message).not.toContain("s3cr3t-pw");
+		expect((thrown as Error).message).not.toContain("user");
+		expect((thrown as Error).cause).toBeUndefined();
+	});
+
 	it("keeps NO_PROXY working for SOCKS5 proxies", () => {
 		resetProxyEnv();
 		process.env.HTTPS_PROXY = "socks5://proxy.example:1080";

@@ -50,9 +50,16 @@ async function expectColors(provider: string, id: string, options: ModelsClassif
 	}
 }
 
+/** The value of a variable the enclosing `skipIf` already required; the throw never runs in a live suite that is skipped. */
+function requiredEnv(name: string): string {
+	const value = process.env[name];
+	if (!value) throw new Error(`${name} is not set`);
+	return value;
+}
+
 describe.skipIf(!process.env.TYPESAFE_API_KEY)("TypeSafe image classification", () => {
 	it("classifies images with jev-latest", async () => {
-		await expectColors("typesafe", "jev-latest", { apiKey: process.env.TYPESAFE_API_KEY });
+		await expectColors("typesafe", "jev-latest", { apiKey: requiredEnv("TYPESAFE_API_KEY") });
 	}, 60_000);
 });
 
@@ -65,14 +72,14 @@ describe.skipIf(!hasCloudflareWorkersAICredentials())("Cloudflare Workers AI ima
 		"typesafe/jev-1.14.0",
 	])("classifies images with %s", async (id) => {
 		await expectColors("cloudflare-workers-ai", id, {
-			apiKey: process.env.CLOUDFLARE_API_KEY,
-			env: { CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID! },
+			apiKey: requiredEnv("CLOUDFLARE_API_KEY"),
+			env: { CLOUDFLARE_ACCOUNT_ID: requiredEnv("CLOUDFLARE_ACCOUNT_ID") },
 		});
 	}, 60_000);
 });
 
 describe.skipIf(!process.env.OPENROUTER_API_KEY)("OpenRouter image classification", () => {
 	it.each(["typesafe/jev-1.14", "cloudflare/clef-flash"])("classifies images with %s", async (id) => {
-		await expectColors("openrouter", id, { apiKey: process.env.OPENROUTER_API_KEY });
+		await expectColors("openrouter", id, { apiKey: requiredEnv("OPENROUTER_API_KEY") });
 	}, 60_000);
 });

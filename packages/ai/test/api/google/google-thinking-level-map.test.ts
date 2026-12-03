@@ -50,8 +50,8 @@ async function captureGooglePayload(
 	let payload: GenerateContentParameters | undefined;
 	const result = await streamSimpleGoogle(model, context, {
 		apiKey: "test",
-		reasoning,
-		thinkingBudgets,
+		...(reasoning === undefined ? {} : { reasoning }),
+		...(thinkingBudgets === undefined ? {} : { thinkingBudgets }),
 		onPayload: (request) => {
 			payload = request as GenerateContentParameters;
 			throw new Error("payload captured");
@@ -71,8 +71,8 @@ async function captureVertexPayload(
 	let payload: GenerateContentParameters | undefined;
 	const result = await streamSimpleVertex(model, context, {
 		apiKey: "test",
-		reasoning,
-		thinkingBudgets,
+		...(reasoning === undefined ? {} : { reasoning }),
+		...(thinkingBudgets === undefined ? {} : { thinkingBudgets }),
 		onPayload: (request) => {
 			payload = request as GenerateContentParameters;
 			throw new Error("payload captured");
@@ -200,6 +200,20 @@ describe("Google thinking level maps", () => {
 		const payload = await captureVertexPayload(vertexModel("gemini-3.7-flash", { xhigh: "high" }), "xhigh");
 
 		expect(payload).toMatchObject({ config: { thinkingConfig: { includeThoughts: true, thinkingLevel: "HIGH" } } });
+	});
+
+	it.each(googleAdapters)("uses the 512-token floor for Gemini 2.5 Flash-Lite minimal on $name", async ({
+		capture,
+	}) => {
+		const payload = await capture("gemini-2.5-flash-lite", {}, "minimal");
+
+		expect(payload.config?.thinkingConfig).toEqual({ includeThoughts: true, thinkingBudget: 512 });
+	});
+
+	it.each(googleAdapters)("keeps the 128-token floor for Gemini 2.5 Flash minimal on $name", async ({ capture }) => {
+		const payload = await capture("gemini-2.5-flash", {}, "minimal");
+
+		expect(payload.config?.thinkingConfig).toEqual({ includeThoughts: true, thinkingBudget: 128 });
 	});
 
 	it("uses mapped Google Vertex levels for token budgets", async () => {

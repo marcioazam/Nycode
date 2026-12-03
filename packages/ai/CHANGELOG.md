@@ -30,6 +30,10 @@
 - `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
 - Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
 - Anthropic Messages: an SSE line or event larger than 16 MiB fails the stream instead of growing memory without limit
+- OpenRouter image usage cost uses the model's tiered pricing
+- `healLeakedReasoningText` also extracts `<think>` in any letter case; a DSML tag containing `<` before its `>` is no longer stripped
+- `sanitizeErrorText` no longer masks a JWT glued to a preceding `-` (the linear-time scan needs a token boundary before `eyJ`)
+- `ClientIdentity` fields accept `undefined`, which counts as absent (as before at runtime)
 
 ### Fixed
 
@@ -53,6 +57,28 @@
 - OAuth token, refresh and device-code requests of Codex, ChatGPT, Radius, xAI and GitHub Copilot time out after 30 s
 - A non-finite device-code `interval` falls back to 5 s instead of flooding the endpoint
 - `lazyOAuth` retries after a failed load; `fileExists("~name")` no longer resolves under the home directory
+- Mistral and nycode-messages streams cap a single SSE event at 16 MiB, read error bodies with a bound and an abort signal, and release the connection after a terminal event, a failure or an idle timeout
+- Mistral streams keep parallel tool calls that share an index apart when each carries its own id; in-stream error events report the provider message; a choice without a delta no longer throws
+- nycode-messages rejects `done`/`error` events without usage and delta events that target a block of another kind, and keeps the content that already streamed when the call fails or is aborted
+- Bedrock: the `totalTokens` fallback includes cache tokens; caller headers replace SDK headers regardless of case; a missing `contentBlockIndex` or event stream is an explicit error
+- Codex: WebSocket handshake callbacks that throw no longer leave a pooled socket open and busy
+- Codex: SSE parsing no longer grows its buffer without limit when an event never ends (16 MiB cap, protocol error)
+- Codex: error events with header values `Headers` rejects no longer hide the Codex error message
+- Codex: WebSocket frames are delivered in the order the socket fired them when Blob frames decode at different speeds
+- Codex: a huge `Retry-After` waits (timer delay clamped to 2^31-1 ms); closing a session drops its WebSocket debug stats and SSE-fallback cooldown
+- `thinkingBudgetForLevel` uses the default budget for a level set to `undefined`
+- Azure OpenAI base URLs with credentials or a non-http(s) scheme are rejected, and the invalid-URL error no longer echoes the URL; a deployment-name failure is an `error` event instead of an unhandled rejection
+- The llama.cpp classifier no longer fails a call that joined a shared label lookup started by an aborted call
+- System One image classification rejects a MIME type that names an `Object.prototype` member
+- OpenRouter image generation reports a 200 response without `choices` as an error instead of crashing
+- Google Vertex sends a 512-token thinking budget (the model's minimum) for `gemini-2.5-flash-lite` at `minimal`
+- `readBoundedResponseText`/`readBoundedResponseJson` no longer return a partial body as success when the signal aborts mid-body
+- The invalid proxy URL error no longer echoes the proxy credentials
+- `Retry-After` hints in error text ("retry after 5 minutes") are no longer read as seconds; a negative `Retry-After` header no longer retries at once, and delays above 2^31-1 ms no longer fire after 1 ms
+- `withStreamIdleTimeout` honours an abort while the source is stalled
+- Provider-level retry treats plan, billing and `subscription_sharing_*` limits as fatal, and `classifyAssistantRetry` reads gateway business codes
+- Leaked-thinking healing, context overflow detection and `sanitizeErrorText` scan hostile input in linear time
+- `StringEnum` keeps an empty-string default
 
 ## [2.0.3] - 2026-11-26
 

@@ -186,6 +186,19 @@ describe("TypeSafe System One", () => {
 		expect(result.errorMessage).toBe("System One API accepts PNG and JPEG images for jev-latest, got image/webp");
 	});
 
+	it("rejects a MIME type that names an Object.prototype member instead of treating it as a format", async () => {
+		const fetch = vi.fn(async () => Response.json({ answers: wireAnswers }));
+		const result = await classify(
+			{ ...model, input: ["text", "image"] },
+			{ ...context, images: [{ type: "image", data: "AAAA", mimeType: "constructor" }] },
+			{ apiKey: "secret", fetch },
+		);
+
+		expect(fetch).not.toHaveBeenCalled();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe("System One API accepts PNG and JPEG images for jev-latest, got constructor");
+	});
+
 	it("sends images to OpenRouter as image_url parts in the state", async () => {
 		const requests: Array<{ body: Record<string, unknown>; headers: Headers }> = [];
 		const fetch = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
@@ -299,7 +312,7 @@ describe("TypeSafe System One", () => {
 		});
 
 		expect(requests[0]).toMatchObject({ authorization: "Bearer request", "x-source": "request" });
-		expect(Object.keys(requests[0]).filter((name) => name.toLowerCase() === "authorization")).toHaveLength(1);
+		expect(Object.keys(requests[0] ?? {}).filter((name) => name.toLowerCase() === "authorization")).toHaveLength(1);
 		expect(requests[1]).not.toHaveProperty("authorization");
 	});
 

@@ -1,6 +1,4 @@
 {
-	"packages/ai/src/api/mistral/mistral-conversations.ts": 2,
-	"packages/ai/src/api/openai-codex/openai-codex-responses.ts": 4,
 	"packages/ai/src/auth/oauth/openai-codex.ts": 1,
 	"packages/coding-agent/src/core/prompts/skills.ts": 2,
 	"packages/coding-agent/src/core/resources/package-manager.ts": 1,

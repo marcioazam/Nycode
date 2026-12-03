@@ -56,7 +56,7 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 });
 
 import { stream as streamBedrock } from "../../../../src/api/bedrock/bedrock-converse-stream.ts";
-import type { Context, Message, Model } from "../../../../src/types.ts";
+import type { AssistantMessage, Context, Message, Model, UserMessage } from "../../../../src/types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 const baseModel: Model<"bedrock-converse-stream"> = {
@@ -73,13 +73,18 @@ const baseModel: Model<"bedrock-converse-stream"> = {
 	compat: { supportsStrictMode: true },
 };
 
+const { compat: _strictCompat, ...baseModelWithoutCompat } = baseModel;
 const novaModel: Model<"bedrock-converse-stream"> = {
-	...baseModel,
+	...baseModelWithoutCompat,
 	id: "amazon.nova-lite-v1:0",
 	name: "Nova Lite",
 	reasoning: false,
-	compat: undefined,
 };
+
+/** A malformed content array from an old or hand-edited session, which the type system rules out. */
+function unknownBlocks<T extends UserMessage["content"] | AssistantMessage["content"]>(blocks: unknown[]): T {
+	return blocks as unknown as T;
+}
 
 async function capturePayload(context: Context, model = baseModel): Promise<unknown> {
 	let capturedPayload: unknown;
@@ -97,31 +102,36 @@ async function capturePayload(context: Context, model = baseModel): Promise<unkn
 	return capturedPayload;
 }
 
+type ConverseBlock = {
+	text?: string;
+	image?: unknown;
+	toolResult?: { toolUseId: string; content: unknown[]; status: string };
+};
+
 describe("Bedrock constrained sampling", () => {
 	it("gates native strict tool use by model capability", async () => {
+		const tool: NonNullable<Context["tools"]>[number] = {
+			name: "lookup",
+			description: "Look up a value",
+			parameters: Type.Object({ value: Type.String() }),
+			constrainedSampling: { type: "json_schema", strict: "require" },
+		};
 		const context: Context = {
 			messages: [{ role: "user", content: "Use the tool", timestamp: Date.now() }],
-			tools: [
-				{
-					name: "lookup",
-					description: "Look up a value",
-					parameters: Type.Object({ value: Type.String() }),
-					constrainedSampling: { type: "json_schema", strict: "require" },
-				},
-			],
+			tools: [tool],
 		};
 		const payload = await capturePayload(context);
 		const toolConfig = (payload as { toolConfig: { tools: Array<{ toolSpec: { strict?: boolean } }> } }).toolConfig;
-		expect(toolConfig.tools[0].toolSpec.strict).toBe(true);
+		expect(toolConfig.tools[0]?.toolSpec.strict).toBe(true);
 
-		context.tools![0].constrainedSampling = { type: "json_schema", strict: "prefer" };
+		tool.constrainedSampling = { type: "json_schema", strict: "prefer" };
 		const novaPayload = await capturePayload(context, novaModel);
 		const novaToolConfig = (
 			novaPayload as {
 				toolConfig: { tools: Array<{ toolSpec: { strict?: boolean } }> };
 			}
 		).toolConfig;
-		expect(novaToolConfig.tools[0].toolSpec.strict).toBeUndefined();
+		expect(novaToolConfig.tools[0]?.toolSpec.strict).toBeUndefined();
 	});
 });
 
@@ -179,10 +189,10 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		const messages: Message[] = [
 			{
 				role: "user",
-				content: [
+				content: unknownBlocks<UserMessage["content"]>([
 					{ type: "text", text: "hello" },
 					{ type: "unknown", data: "foo" },
-				] as any,
+				]),
 				timestamp: Date.now(),
 			},
 		];
@@ -190,18 +200,18 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toHaveLength(1);
-		expect(p.messages[0].content[0]).toEqual({ text: "hello" });
+		expect(p.messages[0]?.content).toHaveLength(1);
+		expect(p.messages[0]?.content[0]).toEqual({ text: "hello" });
 	});
 
 	it("skips unknown assistant content blocks instead of throwing", async () => {
 		const messages: Message[] = [
 			{
 				role: "assistant",
-				content: [
+				content: unknownBlocks<AssistantMessage["content"]>([
 					{ type: "text", text: "hello" },
 					{ type: "unknown", data: "foo" },
-				] as any,
+				]),
 				api: "bedrock-converse-stream",
 				provider: "amazon-bedrock",
 				model: baseModel.id,
@@ -221,15 +231,15 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toHaveLength(1);
-		expect(p.messages[0].content[0]).toEqual({ text: "hello" });
+		expect(p.messages[0]?.content).toHaveLength(1);
+		expect(p.messages[0]?.content[0]).toEqual({ text: "hello" });
 	});
 
 	it("replaces user messages with only unknown content blocks with a placeholder", async () => {
 		const messages: Message[] = [
 			{
 				role: "user",
-				content: [{ type: "unknown", data: "foo" }] as any,
+				content: unknownBlocks<UserMessage["content"]>([{ type: "unknown", data: "foo" }]),
 				timestamp: Date.now(),
 			},
 		];
@@ -237,7 +247,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toEqual([{ text: "<empty>" }]);
+		expect(p.messages[0]?.content).toEqual([{ text: "<empty>" }]);
 	});
 
 	it("replaces blank user string content with a placeholder", async () => {
@@ -247,7 +257,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toEqual([{ text: "<empty>" }]);
+		expect(p.messages[0]?.content).toEqual([{ text: "<empty>" }]);
 	});
 
 	it("filters blank user text blocks when other content remains", async () => {
@@ -266,7 +276,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toEqual([{ text: "hello" }]);
+		expect(p.messages[0]?.content).toEqual([{ text: "hello" }]);
 	});
 
 	it("replaces user content emptied by surrogate sanitization with a placeholder", async () => {
@@ -276,7 +286,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		expect(payload).toBeDefined();
 		const p = payload as { messages: Array<{ role: string; content: unknown[] }> };
 		expect(p.messages).toHaveLength(1);
-		expect(p.messages[0].content).toEqual([{ text: "<empty>" }]);
+		expect(p.messages[0]?.content).toEqual([{ text: "<empty>" }]);
 	});
 
 	it("skips assistant text blocks emptied by surrogate sanitization", async () => {
@@ -339,7 +349,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 			messages: Array<{ role: string; content: Array<{ toolResult: { content: unknown[] } }> }>;
 		};
 		expect(p.messages).toHaveLength(2);
-		expect(p.messages[1].content[0].toolResult.content).toEqual([{ text: "<empty>" }]);
+		expect(p.messages[1]?.content[0]?.toolResult.content).toEqual([{ text: "<empty>" }]);
 	});
 
 	// Regression for #10794: Claude rejects error tool results that contain images.
@@ -387,11 +397,11 @@ describe("bedrock convertMessages skips unknown content types", () => {
 			},
 		];
 		const payload = (await capturePayload({ messages })) as {
-			messages: Array<{ role: string; content: Array<Record<string, any>> }>;
+			messages: Array<{ role: string; content: ConverseBlock[] }>;
 		};
-		const content = payload.messages[1].content;
+		const content = payload.messages[1]?.content ?? [];
 		expect(content).toHaveLength(4);
-		expect(content[0].toolResult).toEqual({
+		expect(content[0]?.toolResult).toEqual({
 			toolUseId: "call-1",
 			content: [
 				{ text: "Script failed" },
@@ -400,8 +410,8 @@ describe("bedrock convertMessages skips unknown content types", () => {
 			],
 			status: "error",
 		});
-		expect(content[1].toolResult.status).toBe("success");
-		expect(content[1].toolResult.content).toEqual([{ image: expect.objectContaining({ format: "png" }) }]);
+		expect(content[1]?.toolResult?.status).toBe("success");
+		expect(content[1]?.toolResult?.content).toEqual([{ image: expect.objectContaining({ format: "png" }) }]);
 		expect(content[2]).toEqual({ text: "Images from the error result of tool call call-1 (codemode):" });
 		expect(content[3]).toEqual({ image: expect.objectContaining({ format: "png" }) });
 	});
@@ -438,9 +448,9 @@ describe("bedrock convertMessages skips unknown content types", () => {
 			},
 		];
 		const payload = (await capturePayload({ messages }, novaModel)) as {
-			messages: Array<{ role: string; content: Array<Record<string, any>> }>;
+			messages: Array<{ role: string; content: ConverseBlock[] }>;
 		};
-		expect(payload.messages[1].content).toEqual([
+		expect(payload.messages[1]?.content).toEqual([
 			{
 				toolResult: {
 					toolUseId: "call-1",
@@ -455,7 +465,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		const messages: Message[] = [
 			{
 				role: "assistant",
-				content: [{ type: "unknown", data: "foo" }] as any,
+				content: unknownBlocks<AssistantMessage["content"]>([{ type: "unknown", data: "foo" }]),
 				api: "bedrock-converse-stream",
 				provider: "amazon-bedrock",
 				model: baseModel.id,
@@ -525,7 +535,7 @@ describe("bedrock convertMessages skips unknown content types", () => {
 		const p = payload as {
 			messages: Array<{ content: Array<{ toolUse?: { input: unknown } }> }>;
 		};
-		expect(p.messages[0].content[0].toolUse?.input).toEqual({
+		expect(p.messages[0]?.content[0]?.toolUse?.input).toEqual({
 			path: "/workspace/foobar/file.js",
 			edits: [
 				{ oldText: "first", newText: "updated first" },

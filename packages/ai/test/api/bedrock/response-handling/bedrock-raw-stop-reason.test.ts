@@ -88,7 +88,7 @@ describe("Bedrock provider stream events", () => {
 		}).result();
 
 		expect(received).toEqual(bedrockMock.streamEvents);
-		for (const [index, item] of received.entries()) expect(item).toBe(bedrockMock.streamEvents[index]);
+		for (const [index, item] of received.entries()) expect(item).toBe(bedrockMock.streamEvents?.[index]);
 		expect(eventModels).toEqual([model, model, model, model]);
 		expect(result.stopReason).toBe("stop");
 		expect(result.content).toEqual([{ type: "text", text: "hello" }]);

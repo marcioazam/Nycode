@@ -11,21 +11,21 @@ export interface ClassifierHttpError extends Error {
 	body: string;
 }
 
-function httpError(label: string, response: Response, body: string): ClassifierHttpError {
-	const error = new Error(`${label} returned ${response.status}`) as ClassifierHttpError;
-	error.status = response.status;
-	error.headers = response.headers;
-	error.body = body;
-	return error;
+export function httpError(label: string, response: Response, body: string): ClassifierHttpError {
+	return Object.assign(new Error(`${label} returned ${response.status}`), {
+		status: response.status,
+		headers: response.headers,
+		body,
+	});
 }
 
-function timeoutError(timeoutMs: number): ClassifierHttpError {
-	const error = new Error(`Request timed out after ${timeoutMs}ms`) as ClassifierHttpError;
-	error.name = "TimeoutError";
-	error.status = undefined;
-	error.headers = undefined;
-	error.body = "";
-	return error;
+export function timeoutError(timeoutMs: number): ClassifierHttpError {
+	return Object.assign(new Error(`Request timed out after ${timeoutMs}ms`), {
+		name: "TimeoutError",
+		status: undefined,
+		headers: undefined,
+		body: "",
+	});
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,12 +86,14 @@ export async function postClassifierRequest(
 					method: "POST",
 					headers: requestHeaders(model, apiKey, options.headers, options.identity),
 					body: JSON.stringify(payload),
-					signal,
+					signal: signal ?? null,
 				});
 				if (!next.ok) throw httpError(label, next, await next.text());
 				return { response: next, json: (await next.json()) as unknown };
 			} catch (error) {
-				if (timeoutSignal?.aborted && !options.signal?.aborted) throw timeoutError(options.timeoutMs!);
+				if (options.timeoutMs !== undefined && timeoutSignal?.aborted && !options.signal?.aborted) {
+					throw timeoutError(options.timeoutMs);
+				}
 				throw error;
 			}
 		},

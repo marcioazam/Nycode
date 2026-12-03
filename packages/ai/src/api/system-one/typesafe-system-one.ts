@@ -1,4 +1,5 @@
 import type { ClassifierFunction, ClassifierOptions } from "../../types.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord } from "../classifiers/classifier-shared.ts";
 import { classifySystemOne, type SystemOneTransport } from "./system-one-shared.ts";
 
@@ -20,7 +21,7 @@ const transport: SystemOneTransport = {
 		model.provider === "openrouter" || model.baseUrl.includes("openrouter.ai")
 			? { imageInput: "state-image-urls", sendImageOptInHeader: false }
 			: { imageInput: "assets", sendImageOptInHeader: true },
-	url: (model) => new URL("systemone", `${model.baseUrl.replace(/\/+$/u, "")}/`),
+	url: (model) => new URL("systemone", `${stripTrailingSlashes(model.baseUrl)}/`),
 	payload: (model, request) => ({ model: model.id, ...request }),
 	output: (body) => {
 		if (!isRecord(body)) throw new Error("System One API returned an unexpected response");

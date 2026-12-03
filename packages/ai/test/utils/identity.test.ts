@@ -211,7 +211,9 @@ describe("client identity in requests", () => {
 		);
 		const send = async (target: typeof models, identity?: ClientIdentity) => {
 			const capture = capturingFetch();
-			await target.streamSimple(model, context, { fetch: capture.fetch, identity }).result();
+			await target
+				.streamSimple(model, context, { fetch: capture.fetch, ...(identity === undefined ? {} : { identity }) })
+				.result();
 			return capture.headers();
 		};
 
@@ -254,7 +256,13 @@ describe("client identity in requests", () => {
 		);
 		const send = async (headers?: ProviderHeaders) => {
 			const capture = capturingFetch();
-			await models.streamSimple(model, context, { fetch: capture.fetch, sessionId: "session-1", headers }).result();
+			await models
+				.streamSimple(model, context, {
+					fetch: capture.fetch,
+					sessionId: "session-1",
+					...(headers === undefined ? {} : { headers }),
+				})
+				.result();
 			return capture.headers();
 		};
 

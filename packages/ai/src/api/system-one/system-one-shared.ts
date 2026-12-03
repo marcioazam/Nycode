@@ -127,7 +127,11 @@ function parseAnswers(label: string, value: unknown, context: ClassifierContext)
 	return Object.fromEntries(answers);
 }
 
-const ASSET_FORMATS: Record<string, SystemOneImageAsset["format"]> = { "image/png": "png", "image/jpeg": "jpeg" };
+// A Map, not an object: the MIME type comes from the caller and `ASSET_FORMATS["constructor"]` would be found.
+const ASSET_FORMATS = new Map<string, SystemOneImageAsset["format"]>([
+	["image/png", "png"],
+	["image/jpeg", "jpeg"],
+]);
 const DATA_URL_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 /** Clef accepts at most this many images per request. */
 const MAX_DATA_URL_IMAGES = 4;
@@ -167,7 +171,7 @@ function addImages(
 	}
 	const assets: Record<string, SystemOneImageAsset> = {};
 	images.forEach((image, index) => {
-		const format = ASSET_FORMATS[image.mimeType];
+		const format = ASSET_FORMATS.get(image.mimeType);
 		if (!format) throw new Error(`${label} accepts PNG and JPEG images for ${model.id}, got ${image.mimeType}`);
 		assets[`<image-${index + 1}>`] = { type: "image", format, data_base64: image.data };
 	});

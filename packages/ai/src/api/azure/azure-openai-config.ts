@@ -1,5 +1,6 @@
 import type { Api, Model, StreamOptions } from "../../types.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
+import { sanitizeErrorText, stripTrailingSlashes } from "../../utils/text/text.ts";
 
 const DEFAULT_AZURE_API_VERSION = "v1";
 
@@ -35,34 +36,38 @@ export function resolveDeploymentName(model: Pick<Model<Api>, "id">, options?: A
 }
 
 function normalizeAzureBaseUrl(baseUrl: string): string {
-	const trimmed = baseUrl.trim().replace(/\/+$/, "");
+	const trimmed = stripTrailingSlashes(baseUrl.trim());
 	let url: URL;
 	try {
 		url = new URL(trimmed);
 	} catch {
-		throw new Error(`Invalid Azure OpenAI base URL: ${baseUrl}`);
+		// The value comes from configuration and may carry a key in its userinfo or query.
+		throw new Error(`Invalid Azure OpenAI base URL: ${sanitizeErrorText(baseUrl, 200)}`);
+	}
+	if (url.protocol !== "https:" && url.protocol !== "http:") {
+		throw new Error(`Azure OpenAI base URL must use http or https, got ${url.protocol}`);
+	}
+	if (url.username || url.password) {
+		throw new Error("Azure OpenAI base URL must not embed URL credentials");
 	}
 
 	const isAzureHost =
 		url.hostname.endsWith(".openai.azure.com") ||
 		url.hostname.endsWith(".cognitiveservices.azure.com") ||
 		url.hostname.endsWith(".ai.azure.com");
-	const normalizedPath = url.pathname.replace(/\/+$/, "");
+	const normalizedPath = stripTrailingSlashes(url.pathname);
 
 	// Ensure Azure hosts have /openai/v1 as base path so the AzureOpenAI SDK
 	// can append /deployments/<model>/... and ?api-version=v1 correctly.
 	if (
 		isAzureHost &&
-		(normalizedPath === "" ||
-			normalizedPath === "/" ||
-			normalizedPath === "/openai" ||
-			normalizedPath === "/openai/v1/responses")
+		(normalizedPath === "" || normalizedPath === "/openai" || normalizedPath === "/openai/v1/responses")
 	) {
 		url.pathname = "/openai/v1";
 		url.search = "";
 	}
 
-	return url.toString().replace(/\/+$/, "");
+	return stripTrailingSlashes(url.toString());
 }
 
 function buildDefaultBaseUrl(resourceName: string): string {

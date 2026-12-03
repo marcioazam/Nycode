@@ -19,13 +19,15 @@ export class StreamIdleTimeoutError extends Error {
 	}
 }
 
+// Optional fields accept an explicit `undefined` (`withEnvStreamIdleTimeout` forwards its optional signal).
 export interface StreamIdleTimeoutOptions {
 	/** Per-chunk idle timeout in ms (`0` disables). Defaults to `DEFAULT_STREAM_IDLE_TIMEOUT_MS`. */
-	idleTimeoutMs?: number;
+	idleTimeoutMs?: number | undefined;
 	/** Optional first-event (TTFB) timeout in ms; defaults to `idleTimeoutMs`. */
-	firstEventTimeoutMs?: number;
-	signal?: AbortSignal;
-	onTimeout?: (error: StreamIdleTimeoutError) => void;
+	firstEventTimeoutMs?: number | undefined;
+	/** Aborting rejects with the signal's reason, also while the source is stalled in `next()`. */
+	signal?: AbortSignal | undefined;
+	onTimeout?: ((error: StreamIdleTimeoutError) => void) | undefined;
 }
 
 /**
@@ -45,8 +47,24 @@ export async function* withStreamIdleTimeout<T>(
 
 	const iterator = source[Symbol.asyncIterator]();
 	let sawEvent = false;
-	let timedOut = false;
+	// Set when a timeout or an abort ended the wait for a `next()` that may never settle.
+	let abandoned = false;
+	let waiting = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	const signal = options.signal;
+	let onAbort: (() => void) | undefined;
+	const abortPromise = signal
+		? new Promise<never>((_resolve, reject) => {
+				onAbort = () => {
+					if (waiting) abandoned = true;
+					reject(signal.reason);
+				};
+				signal.addEventListener("abort", onAbort, { once: true });
+			})
+		: undefined;
+	// Never awaited unless a wait is racing it: an abort outside a wait must not be an unhandled rejection.
+	abortPromise?.catch(() => {});
 
 	const clearWatchdog = () => {
 		if (timer !== undefined) {
@@ -57,7 +75,7 @@ export async function* withStreamIdleTimeout<T>(
 
 	try {
 		while (true) {
-			options.signal?.throwIfAborted();
+			signal?.throwIfAborted();
 			const phase = sawEvent ? "idle" : "first_event";
 			const activeTimeoutMs = sawEvent ? idleTimeoutMs : firstEventTimeoutMs;
 			let result: IteratorResult<T>;
@@ -67,19 +85,28 @@ export async function* withStreamIdleTimeout<T>(
 					rejectTimeout = reject;
 				});
 				timer = setTimeout(() => {
-					timedOut = true;
+					abandoned = true;
 					const err = new StreamIdleTimeoutError(activeTimeoutMs, phase);
 					options.onTimeout?.(err);
 					rejectTimeout(err);
 				}, activeTimeoutMs);
 				timer.unref?.();
+				waiting = true;
 				try {
-					result = await Promise.race([iterator.next(), timeoutPromise]);
+					result = await Promise.race(
+						abortPromise ? [iterator.next(), timeoutPromise, abortPromise] : [iterator.next(), timeoutPromise],
+					);
 				} finally {
+					waiting = false;
 					clearWatchdog();
 				}
 			} else {
-				result = await iterator.next();
+				waiting = true;
+				try {
+					result = await (abortPromise ? Promise.race([iterator.next(), abortPromise]) : iterator.next());
+				} finally {
+					waiting = false;
+				}
 			}
 			if (result.done) break;
 			sawEvent = true;
@@ -87,7 +114,8 @@ export async function* withStreamIdleTimeout<T>(
 		}
 	} finally {
 		clearWatchdog();
-		if (timedOut) {
+		if (onAbort) signal?.removeEventListener("abort", onAbort);
+		if (abandoned) {
 			// An async generator queues return() behind the next() that stalled, so awaiting it would
 			// hang forever: ask the source to close and leave without waiting.
 			iterator.return?.()?.catch(() => {});

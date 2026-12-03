@@ -22,6 +22,27 @@ interface OpenAIResponsesCachePayload extends OpenAICompletionsCachePayload {
 	prompt_cache_options?: { mode?: "explicit"; ttl?: "30m" };
 }
 
+interface CacheControl {
+	type: string;
+	ttl?: string;
+}
+
+interface AnthropicCachePayload {
+	system?: Array<{ cache_control?: CacheControl }>;
+	messages?: Array<{ content: string | Array<{ cache_control?: CacheControl }> }>;
+}
+
+interface CompletionsToolsPayload {
+	tools?: Array<{ function: object }>;
+}
+
+/** The cache marker of the first system block; fails when the payload has no system block. */
+function firstSystemCacheControl(payload: AnthropicCachePayload | undefined): CacheControl | undefined {
+	const block = payload?.system?.[0];
+	if (!block) throw new Error("the payload has no system block");
+	return block.cache_control;
+}
+
 function stopAfterPayload<TPayload>(capture: (payload: TPayload) => void): (payload: unknown) => never {
 	return (payload: unknown): never => {
 		capture(payload as TPayload);
@@ -54,10 +75,10 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 			"should use default cache TTL (no ttl field) when NYCODE_CACHE_RETENTION is not set",
 			async () => {
 				const model = getModel("anthropic", "claude-haiku-4-5");
-				let capturedPayload: any = null;
+				let capturedPayload: AnthropicCachePayload | undefined;
 
 				const s = stream(model, context, {
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -67,10 +88,9 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 					// Just consume
 				}
 
-				expect(capturedPayload).not.toBeNull();
+				expect(capturedPayload).toBeDefined();
 				// System prompt should have cache_control without ttl
-				expect(capturedPayload.system).toBeDefined();
-				expect(capturedPayload.system[0].cache_control).toEqual({ type: "ephemeral" });
+				expect(firstSystemCacheControl(capturedPayload)).toEqual({ type: "ephemeral" });
 			},
 		);
 
@@ -79,10 +99,10 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 			async () => {
 				process.env.NYCODE_CACHE_RETENTION = "long";
 				const model = getModel("anthropic", "claude-haiku-4-5");
-				let capturedPayload: any = null;
+				let capturedPayload: AnthropicCachePayload | undefined;
 
 				const s = stream(model, context, {
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -92,10 +112,9 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 					// Just consume
 				}
 
-				expect(capturedPayload).not.toBeNull();
+				expect(capturedPayload).toBeDefined();
 				// System prompt should have cache_control with ttl: "1h"
-				expect(capturedPayload.system).toBeDefined();
-				expect(capturedPayload.system[0].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+				expect(firstSystemCacheControl(capturedPayload)).toEqual({ type: "ephemeral", ttl: "1h" });
 			},
 		);
 
@@ -109,7 +128,7 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				baseUrl: "https://my-proxy.example.com/v1",
 			};
 
-			let capturedPayload: any = null;
+			let capturedPayload: AnthropicCachePayload | undefined;
 
 			// We can't actually make the request (no proxy), but we can verify the payload
 			// by using a mock or checking the logic directly
@@ -121,7 +140,7 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 			try {
 				const s = streamAnthropic(proxyModel, context, {
 					apiKey: "fake-key",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -134,8 +153,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.system[0].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+			expect(capturedPayload).toBeDefined();
+			expect(firstSystemCacheControl(capturedPayload)).toEqual({ type: "ephemeral", ttl: "1h" });
 		});
 
 		it("should omit ttl when supportsLongCacheRetention is false", async () => {
@@ -145,13 +164,13 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				baseUrl: "https://my-proxy.example.com/v1",
 				compat: { supportsLongCacheRetention: false },
 			};
-			let capturedPayload: any = null;
+			let capturedPayload: AnthropicCachePayload | undefined;
 
 			try {
 				const s = streamAnthropic(proxyModel, context, {
 					apiKey: "fake-key",
 					cacheRetention: "long",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -163,19 +182,19 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.system[0].cache_control).toEqual({ type: "ephemeral" });
+			expect(capturedPayload).toBeDefined();
+			expect(firstSystemCacheControl(capturedPayload)).toEqual({ type: "ephemeral" });
 		});
 
 		it("should omit cache_control when cacheRetention is none", async () => {
 			const baseModel = getModel("anthropic", "claude-haiku-4-5");
-			let capturedPayload: any = null;
+			let capturedPayload: AnthropicCachePayload | undefined;
 
 			try {
 				const s = streamAnthropic(baseModel, context, {
 					apiKey: "fake-key",
 					cacheRetention: "none",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -187,18 +206,18 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.system[0].cache_control).toBeUndefined();
+			expect(capturedPayload).toBeDefined();
+			expect(firstSystemCacheControl(capturedPayload)).toBeUndefined();
 		});
 
 		it("should add cache_control to string user messages", async () => {
 			const baseModel = getModel("anthropic", "claude-haiku-4-5");
-			let capturedPayload: any = null;
+			let capturedPayload: AnthropicCachePayload | undefined;
 
 			try {
 				const s = streamAnthropic(baseModel, context, {
 					apiKey: "fake-key",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -210,22 +229,21 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			const lastMessage = capturedPayload.messages[capturedPayload.messages.length - 1];
-			expect(Array.isArray(lastMessage.content)).toBe(true);
-			const lastBlock = lastMessage.content[lastMessage.content.length - 1];
-			expect(lastBlock.cache_control).toEqual({ type: "ephemeral" });
+			expect(capturedPayload).toBeDefined();
+			const content = capturedPayload?.messages?.at(-1)?.content;
+			if (!Array.isArray(content)) throw new Error("the last message content is not a block array");
+			expect(content.at(-1)?.cache_control).toEqual({ type: "ephemeral" });
 		});
 
 		it("should set 1h cache TTL when cacheRetention is long", async () => {
 			const baseModel = getModel("anthropic", "claude-haiku-4-5");
-			let capturedPayload: any = null;
+			let capturedPayload: AnthropicCachePayload | undefined;
 
 			try {
 				const s = streamAnthropic(baseModel, context, {
 					apiKey: "fake-key",
 					cacheRetention: "long",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<AnthropicCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -237,8 +255,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.system[0].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+			expect(capturedPayload).toBeDefined();
+			expect(firstSystemCacheControl(capturedPayload)).toEqual({ type: "ephemeral", ttl: "1h" });
 		});
 	});
 
@@ -261,10 +279,10 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 			"should not set prompt_cache_retention when NYCODE_CACHE_RETENTION is not set",
 			async () => {
 				const model = getModel("openai", "gpt-4o-mini");
-				let capturedPayload: any = null;
+				let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 				const s = stream(model, context, {
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -274,8 +292,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 					// Just consume
 				}
 
-				expect(capturedPayload).not.toBeNull();
-				expect(capturedPayload.prompt_cache_retention).toBeUndefined();
+				expect(capturedPayload).toBeDefined();
+				expect(capturedPayload?.prompt_cache_retention).toBeUndefined();
 			},
 		);
 
@@ -284,10 +302,10 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 			async () => {
 				process.env.NYCODE_CACHE_RETENTION = "long";
 				const model = getModel("openai", "gpt-4o-mini");
-				let capturedPayload: any = null;
+				let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 				const s = stream(model, context, {
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -297,8 +315,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 					// Just consume
 				}
 
-				expect(capturedPayload).not.toBeNull();
-				expect(capturedPayload.prompt_cache_retention).toBe("24h");
+				expect(capturedPayload).toBeDefined();
+				expect(capturedPayload?.prompt_cache_retention).toBe("24h");
 			},
 		);
 
@@ -312,12 +330,12 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				baseUrl: "https://my-proxy.example.com/v1",
 			};
 
-			let capturedPayload: any = null;
+			let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 			try {
 				const s = streamOpenAIResponses(proxyModel, context, {
 					apiKey: "sk-fake-key",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -330,8 +348,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.prompt_cache_retention).toBe("24h");
+			expect(capturedPayload).toBeDefined();
+			expect(capturedPayload?.prompt_cache_retention).toBe("24h");
 		});
 
 		it("should omit prompt_cache_retention when supportsLongCacheRetention is false", async () => {
@@ -339,14 +357,14 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				...getModel("openai", "gpt-4o-mini"),
 				compat: { supportsLongCacheRetention: false },
 			};
-			let capturedPayload: any = null;
+			let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 			try {
 				const s = streamOpenAIResponses(model, context, {
 					apiKey: "sk-fake-key",
 					cacheRetention: "long",
 					sessionId: "session-compat-false",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -358,8 +376,8 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.prompt_cache_retention).toBeUndefined();
+			expect(capturedPayload).toBeDefined();
+			expect(capturedPayload?.prompt_cache_retention).toBeUndefined();
 		});
 
 		it("should omit prompt_cache_key and disable implicit writes when cacheRetention is none", async () => {
@@ -460,19 +478,19 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 				contextWindow: 128000,
 				maxTokens: 4096,
-				compat,
+				...(compat === undefined ? {} : { compat }),
 			};
 		}
 
 		it("should set prompt_cache_retention for non-api.openai.com baseUrl by default", async () => {
-			let capturedPayload: any = null;
+			let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 			try {
 				const s = streamOpenAICompletions(createCompletionsModel(), context, {
 					apiKey: "fake-key",
 					cacheRetention: "long",
 					sessionId: "session-completions",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -484,20 +502,20 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.prompt_cache_key).toBe("session-completions");
-			expect(capturedPayload.prompt_cache_retention).toBe("24h");
+			expect(capturedPayload).toBeDefined();
+			expect(capturedPayload?.prompt_cache_key).toBe("session-completions");
+			expect(capturedPayload?.prompt_cache_retention).toBe("24h");
 		});
 
 		it("should omit prompt_cache_retention when supportsLongCacheRetention is false", async () => {
-			let capturedPayload: any = null;
+			let capturedPayload: OpenAIResponsesCachePayload | undefined;
 
 			try {
 				const s = streamOpenAICompletions(createCompletionsModel({ supportsLongCacheRetention: false }), context, {
 					apiKey: "fake-key",
 					cacheRetention: "long",
 					sessionId: "session-completions-false",
-					onPayload: stopAfterPayload((payload) => {
+					onPayload: stopAfterPayload<OpenAIResponsesCachePayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -509,9 +527,9 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 				// Expected to fail
 			}
 
-			expect(capturedPayload).not.toBeNull();
-			expect(capturedPayload.prompt_cache_key).toBeUndefined();
-			expect(capturedPayload.prompt_cache_retention).toBeUndefined();
+			expect(capturedPayload).toBeDefined();
+			expect(capturedPayload?.prompt_cache_key).toBeUndefined();
+			expect(capturedPayload?.prompt_cache_retention).toBeUndefined();
 		});
 
 		it.each([
@@ -551,7 +569,7 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 		] as const)("should omit strict field on tools for cerebras/$id", async (metadata) => {
 			const model = metadata as Model<"openai-completions">;
 
-			const contextWithTools = {
+			const contextWithTools = normalizeContext({
 				messages: [
 					{
 						role: "system" as const,
@@ -565,7 +583,7 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 									properties: { x: { type: "string" } },
 									required: ["x"],
 								},
-								constrainedSampling: { type: "json_schema" as const },
+								constrainedSampling: { type: "json_schema" as const, strict: "prefer" as const },
 							},
 							{
 								name: "t2",
@@ -581,15 +599,15 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 					},
 					{ role: "user" as const, content: "hello", timestamp: 1 },
 				],
-			};
+			});
 
-			let capturedPayload: any;
+			let capturedPayload: CompletionsToolsPayload | undefined;
 
 			try {
-				const s = streamOpenAICompletions(model, contextWithTools as any, {
+				const s = streamOpenAICompletions(model, contextWithTools, {
 					apiKey: "fake-key",
 					sessionId: "test",
-					onPayload: stopAfterPayload((payload: any) => {
+					onPayload: stopAfterPayload<CompletionsToolsPayload>((payload) => {
 						capturedPayload = payload;
 					}),
 				});
@@ -603,9 +621,9 @@ describe("Cache Retention (NYCODE_CACHE_RETENTION)", () => {
 
 			expect(model.compat?.supportsStrictMode).toBeUndefined();
 			expect(capturedPayload).toBeDefined();
-			const tools = capturedPayload?.tools as any[] | undefined;
-			expect(tools).toBeDefined();
-			for (const tool of tools!) {
+			const tools = capturedPayload?.tools;
+			expect(tools).toHaveLength(2);
+			for (const tool of tools ?? []) {
 				expect(tool.function).not.toHaveProperty("strict");
 			}
 		});

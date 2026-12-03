@@ -111,11 +111,11 @@ async function captureGoogleHeaders(headers?: Record<string, string>): Promise<R
 	googleGenAiMock.includeFunctionCall = false;
 	await streamGoogleGenerativeAi(getModel("google", "gemini-2.5-flash"), context, {
 		apiKey: "test-api-key",
-		headers,
+		...(headers === undefined ? {} : { headers }),
 	}).result();
 
 	expect(googleGenAiMock.constructorCalls).toHaveLength(1);
-	const httpOptions = googleGenAiMock.constructorCalls[0].httpOptions as { headers?: Record<string, string> };
+	const httpOptions = googleGenAiMock.constructorCalls[0]?.httpOptions as { headers?: Record<string, string> };
 	return httpOptions.headers ?? {};
 }
 
@@ -202,7 +202,7 @@ describe("Google provider stream events", () => {
 			createStream: (onProviderStreamEvent: StreamOptions["onProviderStreamEvent"]) =>
 				streamGoogleGenerativeAi(googleModel, context, {
 					apiKey: "test-api-key",
-					onProviderStreamEvent,
+					...(onProviderStreamEvent === undefined ? {} : { onProviderStreamEvent }),
 				}),
 		},
 		{
@@ -212,7 +212,7 @@ describe("Google provider stream events", () => {
 				streamGoogleVertex(vertexModel, context, {
 					project: "test-project",
 					location: "us-central1",
-					onProviderStreamEvent,
+					...(onProviderStreamEvent === undefined ? {} : { onProviderStreamEvent }),
 				}),
 		},
 	];

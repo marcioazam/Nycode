@@ -108,7 +108,7 @@ describe("system message replay", () => {
 	});
 
 	test("compares tool declarations without executable or undefined fields", () => {
-		const executable = { ...tool("a"), constrainedSampling: undefined, execute: () => {} } as Tool;
+		const executable = Object.assign(tool("a"), { constrainedSampling: undefined, execute: () => {} });
 		expect(declarationsEqual(executable, tool("a"))).toBe(true);
 		expect(declarationsEqual(tool("a"), tool("a", "changed"))).toBe(false);
 		expect(declarationsEqual(tool("a"), { ...tool("a"), constrainedSampling: false })).toBe(false);

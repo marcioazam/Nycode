@@ -1,10 +1,3 @@
-function abortReason(signal: AbortSignal): unknown {
-	if (signal.reason !== undefined) return signal.reason;
-	const error = new Error("The operation was aborted");
-	error.name = "AbortError";
-	return error;
-}
-
 /** Create an operation-local signal for public APIs whose signal is optional. */
 export function operationSignal(signal?: AbortSignal): AbortSignal {
 	return signal ?? new AbortController().signal;
@@ -17,7 +10,7 @@ export function operationSignal(signal?: AbortSignal): AbortSignal {
 export function raceWithAbortSignal<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
 	if (signal.aborted) {
 		void operation.catch(() => {});
-		return Promise.reject(abortReason(signal));
+		return Promise.reject(signal.reason);
 	}
 
 	return new Promise<T>((resolve, reject) => {
@@ -27,7 +20,7 @@ export function raceWithAbortSignal<T>(operation: Promise<T>, signal: AbortSigna
 			if (settled) return;
 			settled = true;
 			cleanup();
-			reject(abortReason(signal));
+			reject(signal.reason);
 		};
 
 		signal.addEventListener("abort", onAbort, { once: true });
@@ -45,6 +38,5 @@ export function raceWithAbortSignal<T>(operation: Promise<T>, signal: AbortSigna
 				reject(error);
 			},
 		);
-		if (signal.aborted) onAbort();
 	});
 }

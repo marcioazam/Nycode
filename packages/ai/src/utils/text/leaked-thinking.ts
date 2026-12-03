@@ -1,6 +1,9 @@
 const HARMONY_CONTROL_TOKEN_PATTERN = /<\|(channel|start|end|message|call|return|constrain)\|>/g;
-const DSML_TAG_PATTERN = /<(?:｜|\|)DSML(?:｜|\|)[^>]*>/g;
-const THINK_BLOCK_PATTERN = /<think>([\s\S]*?)<\/think>/gi;
+// `[^<>]*`: with `[^>]*` a run of "<|DSML|" with no ">" rescans to the end from every opener (quadratic).
+const DSML_TAG_PATTERN = /<(?:｜|\|)DSML(?:｜|\|)[^<>]*>/g;
+// Global and stateful: set `lastIndex` before each `exec`.
+const THINK_OPEN_PATTERN = /<think>/gi;
+const THINK_CLOSE_PATTERN = /<\/think>/gi;
 
 interface Segment {
 	fenced: boolean;
@@ -24,19 +27,19 @@ function splitByCodeFences(text: string): Segment[] {
 
 	for (const line of lines) {
 		const trimmed = line.trimStart();
-		const match = /^(`{3,}|~{3,})/.exec(trimmed);
-		if (!inFence && match) {
+		const fence = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
+		if (!inFence && fence !== undefined) {
 			flush(false);
 			inFence = true;
-			fenceChar = match[1][0]!;
-			fenceLen = match[1].length;
+			fenceChar = fence.charAt(0);
+			fenceLen = fence.length;
 			currentLines.push(line);
 		} else if (
 			inFence &&
-			match &&
-			match[1][0] === fenceChar &&
-			match[1].length >= fenceLen &&
-			trimmed.slice(match[1].length).trim() === ""
+			fence !== undefined &&
+			fence.charAt(0) === fenceChar &&
+			fence.length >= fenceLen &&
+			trimmed.slice(fence.length).trim() === ""
 		) {
 			currentLines.push(line);
 			flush(true);
@@ -51,6 +54,30 @@ function splitByCodeFences(text: string): Segment[] {
 	return segments;
 }
 
+/**
+ * Remove each `<think>...</think>` pair from `text`, pushing its trimmed non-empty content to `thinking`.
+ * An opener with no closer is left in the text. One forward scan: a lazy `<think>[\s\S]*?</think>` regex rescans the
+ * rest of the text from every opener that has no closer (quadratic).
+ */
+function extractThinkBlocks(text: string, thinking: string[]): string {
+	let visible = "";
+	let cursor = 0;
+	for (;;) {
+		THINK_OPEN_PATTERN.lastIndex = cursor;
+		const open = THINK_OPEN_PATTERN.exec(text);
+		if (!open) break;
+		const innerStart = open.index + open[0].length;
+		THINK_CLOSE_PATTERN.lastIndex = innerStart;
+		const close = THINK_CLOSE_PATTERN.exec(text);
+		if (!close) break;
+		visible += text.slice(cursor, open.index);
+		const inner = text.slice(innerStart, close.index).trim();
+		if (inner.length > 0) thinking.push(inner);
+		cursor = close.index + close[0].length;
+	}
+	return visible + text.slice(cursor);
+}
+
 export interface HealedReasoningResult {
 	visibleText: string;
 	extractedThinking: string[];
@@ -62,19 +89,14 @@ export interface HealedReasoningResult {
  * literal examples inside fenced Markdown code blocks completely untouched.
  */
 export function healLeakedReasoningText(text: string): HealedReasoningResult {
-	if (!text.includes("<think>") && !text.includes("<THINK>") && !text.includes("DSML")) {
+	if (!/<think>|DSML/i.test(text)) {
 		return { visibleText: text, extractedThinking: [] };
 	}
 	const extractedThinking: string[] = [];
 	const segments = splitByCodeFences(text);
 	const healedSegments = segments.map((segment) => {
 		if (segment.fenced) return segment.text;
-		const withoutDsml = segment.text.replace(DSML_TAG_PATTERN, "");
-		return withoutDsml.replace(THINK_BLOCK_PATTERN, (_full, inner: string) => {
-			const trimmed = inner.trim();
-			if (trimmed.length > 0) extractedThinking.push(trimmed);
-			return "";
-		});
+		return extractThinkBlocks(segment.text.replace(DSML_TAG_PATTERN, ""), extractedThinking);
 	});
 	return {
 		visibleText: healedSegments.join("\n").replace(/^\n+/, ""),
