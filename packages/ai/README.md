@@ -1959,17 +1959,17 @@ Add a lazy wrapper `src/api/<group>/<api-id>.lazy.ts` (`<name>Api()` via `lazyAp
 
 The test of `src/<path>/<file>.ts` lives in `test/<path>/`; a provider's tests go in `test/providers/<provider id>/` and the cross-provider matrix in `test/provider-conformance/`. Create or update test files to cover the new provider:
 
-- `provider-conformance/stream-lifecycle/stream.test.ts` - Basic streaming and tool use
+- `provider-conformance/stream-lifecycle/stream/` - Basic streaming and tool use (`major-providers.test.ts`, `open-model-hosts.test.ts` or `subscription-and-cloud-providers.test.ts`, by the provider's kind)
 - `provider-conformance/usage-and-limits/tokens.test.ts` - Token usage reporting
 - `provider-conformance/stream-lifecycle/abort.test.ts` - Request cancellation
-- `provider-conformance/stream-lifecycle/empty.test.ts` - Empty message handling
+- `provider-conformance/stream-lifecycle/empty/providers.test.ts` - Empty message handling
 - `provider-conformance/usage-and-limits/context-overflow.test.ts` - Context limit errors
-- `provider-conformance/message-replay/unicode-surrogate.test.ts` - Unicode handling
+- `provider-conformance/message-replay/unicode-surrogate/providers.test.ts` - Unicode handling
 - `provider-conformance/message-replay/tool-call-without-result.test.ts` - Orphaned tool calls
 - `provider-conformance/message-replay/image-tool-result.test.ts` - Images in tool results
-- `provider-conformance/usage-and-limits/total-tokens.test.ts` - Token counting accuracy
+- `provider-conformance/usage-and-limits/total-tokens/` - Token counting accuracy (`api-key-providers.test.ts` or `plans-gateways-and-subscriptions.test.ts`)
 - `provider-conformance/message-replay/cross-provider-handoff.test.ts` - Cross-provider context replay
-- `providers/registry/builtin-providers.test.ts` - Provider listing and auth resolution
+- `providers/registry/builtin-providers/builtin-providers.test.ts` - Provider listing and auth resolution
 
 For `cross-provider-handoff.test.ts`, add at least one provider/model pair. If the provider exposes multiple model families (for example GPT and Claude), add at least one pair per family.
 

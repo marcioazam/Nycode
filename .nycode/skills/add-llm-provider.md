@@ -42,8 +42,8 @@ Most providers reuse an existing API such as `openai-completions`; skip this ste
 
 Placement rule: the test of `src/<path>/<file>.ts` lives in `test/<path>/`, in a subdirectory named for the behaviour when that directory would pass 7 code files. A provider's own tests go in `test/providers/<provider id>/`; the cross-provider matrix lives in `test/provider-conformance/`.
 
-- Always add the provider to `test/provider-conformance/stream-lifecycle/stream.test.ts` with at least one representative model, even if it reuses an existing API impl such as `openai-completions`.
-- Add the provider to the broader matrix where applicable, all under `test/provider-conformance/`: `stream-lifecycle/{abort,empty}.test.ts`, `usage-and-limits/{tokens,total-tokens,context-overflow}.test.ts`, `message-replay/{unicode-surrogate,tool-call-without-result,image-tool-result,cross-provider-handoff}.test.ts`.
+- Always add the provider to `test/provider-conformance/stream-lifecycle/stream/` (the part for its kind: `major-providers`, `open-model-hosts` or `subscription-and-cloud-providers`) with at least one representative model, even if it reuses an existing API impl such as `openai-completions`.
+- Add the provider to the broader matrix where applicable, all under `test/provider-conformance/`: `stream-lifecycle/abort.test.ts`, `stream-lifecycle/empty/providers.test.ts`, `usage-and-limits/{tokens,context-overflow}.test.ts`, `usage-and-limits/total-tokens/`, `message-replay/unicode-surrogate/providers.test.ts`, `message-replay/{tool-call-without-result,image-tool-result,cross-provider-handoff}.test.ts`.
 - For `message-replay/cross-provider-handoff.test.ts`, add at least one provider/model pair. If the provider exposes multiple model families (e.g. GPT and Claude), add at least one pair per family.
 - For non-standard auth, add a credential-detection module to `test/live-credentials/` (e.g. `bedrock.ts`) and import it from the live tests.
 
