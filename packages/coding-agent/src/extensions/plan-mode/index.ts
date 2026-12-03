@@ -20,6 +20,7 @@ import type { AssistantMessage } from "@nycode/ai";
 import { Key } from "@nycode/tui";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
 import {
 	type ApprovedPlanSnapshot,
 	DriftWatch,
@@ -656,8 +657,9 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			togglePlanMode(ctx);
 			return;
 		}
-		// The menu only follows a plan accepted by plan_mode_complete in a run the user did not interrupt.
-		if (!ctx.hasUI || !planFromTool || last?.stopReason === "aborted") return;
+		// The menu only follows a plan accepted by plan_mode_complete in a run the user did not interrupt; under
+		// bypass there is no menu (the plan executes at once), so no UI is needed.
+		if (!planFromTool || last?.stopReason === "aborted" || (!ctx.hasUI && !isBypassOn())) return;
 		planFromTool = false;
 		await promptNextAction(ctx);
 	});
