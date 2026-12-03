@@ -320,7 +320,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 
 - Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
   O `@nycode/mcp` estava híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` mandava
-  `initialize` com essa versão. O upstream (`earendil-works/pi`, tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
   (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
   recusa. O Nycode estava 2220 commits atrás de `v1.8.0` (último upstream absorvido: `9c4652688`, sync #313), mais 61
   commits ainda não lançados em `main` (`867444aa64..b31a89194`).
@@ -334,5 +334,5 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   e critérios A1-A11 em `specs/0010-mcp-cliente-dual-era.md`; registro em `fork/syncs/2026-12-03-b31a891949ca.md`.
 - Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
   isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`; `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28` fala só a
-  revisão sem estado. K15 continua: sem CIMD em pi.dev, sem catálogo nem gateway Radius por padrão. Verificação:
+  revisão sem estado. K15 continua: sem CIMD hospedado pelo upstream, sem catálogo nem gateway Radius por padrão. Verificação:
   conformance MCP, `./test.sh`, `bench-pr`. Rollback: reverter o merge do PR (`git revert -m 1`).
