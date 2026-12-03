@@ -20,6 +20,7 @@ Baseado no MADR 4.0.0 mínimo (<https://adr.github.io/madr/>): título, contexto
 decisão. Uma entrada cabe em poucas linhas; evidência longa vai para um documento próprio, citado na entrada.
 
 ```markdown
+
 ## ADR-NNNN: título curto com o problema e a solução (AAAA-MM-DD, estado)
 
 - Contexto: o problema e a restrição que obriga a decidir.
@@ -319,6 +320,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: mudança aditiva (campos e comando novos, nada removido). O contrato de tipos de `rpc-types.ts` ganha
   um snapshot (`test/rpc-golden/`): mudar nome de tipo ou de campo falha o teste, e atualizar o snapshot exige entrada
   no `CHANGELOG.md`. `agent_end` não é `agent_settled`: retentativas e compactação podem seguir após o `wait`.
+
 ## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
 
 - Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca
