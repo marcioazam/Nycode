@@ -12,8 +12,7 @@ export async function loadProvider(id: string): Promise<Provider | undefined> {
 
 /** Each built-in provider's module, by provider id (the module's name), and its factory. */
 const BUILT_IN: Readonly<Record<string, () => Promise<Provider>>> = {
-	"amazon-bedrock": async () =>
-		(await import("@nycode/ai/providers/amazon-bedrock")).amazonBedrockProvider(),
+	"amazon-bedrock": async () => (await import("@nycode/ai/providers/amazon-bedrock")).amazonBedrockProvider(),
 	"ant-ling": async () => (await import("@nycode/ai/providers/ant-ling")).antLingProvider(),
 	anthropic: async () => (await import("@nycode/ai/providers/anthropic")).anthropicProvider(),
 	azure: async () => (await import("@nycode/ai/providers/azure")).azureProvider(),
@@ -25,8 +24,7 @@ const BUILT_IN: Readonly<Record<string, () => Promise<Provider>>> = {
 		(await import("@nycode/ai/providers/cloudflare-workers-ai")).cloudflareWorkersAIProvider(),
 	deepseek: async () => (await import("@nycode/ai/providers/deepseek")).deepseekProvider(),
 	fireworks: async () => (await import("@nycode/ai/providers/fireworks")).fireworksProvider(),
-	"github-copilot": async () =>
-		(await import("@nycode/ai/providers/github-copilot")).githubCopilotProvider(),
+	"github-copilot": async () => (await import("@nycode/ai/providers/github-copilot")).githubCopilotProvider(),
 	google: async () => (await import("@nycode/ai/providers/google")).googleProvider(),
 	"google-vertex": async () => (await import("@nycode/ai/providers/google-vertex")).googleVertexProvider(),
 	groq: async () => (await import("@nycode/ai/providers/groq")).groqProvider(),
@@ -44,21 +42,22 @@ const BUILT_IN: Readonly<Record<string, () => Promise<Provider>>> = {
 	opencode: async () => (await import("@nycode/ai/providers/opencode")).opencodeProvider(),
 	"opencode-go": async () => (await import("@nycode/ai/providers/opencode-go")).opencodeGoProvider(),
 	openrouter: async () => (await import("@nycode/ai/providers/openrouter")).openrouterProvider(),
-	"qwen-token-plan": async () =>
-		(await import("@nycode/ai/providers/qwen-token-plan")).qwenTokenPlanProvider(),
+	"qwen-token-plan": async () => (await import("@nycode/ai/providers/qwen-token-plan")).qwenTokenPlanProvider(),
 	"qwen-token-plan-cn": async () =>
 		(await import("@nycode/ai/providers/qwen-token-plan-cn")).qwenTokenPlanCnProvider(),
 	"qwen-token-plan-individual": async () =>
 		(await import("@nycode/ai/providers/qwen-token-plan-individual")).qwenTokenPlanIndividualProvider(),
 	"qwen-token-plan-individual-cn": async () =>
-		(
-			await import("@nycode/ai/providers/qwen-token-plan-individual-cn")
-		).qwenTokenPlanIndividualCnProvider(),
-	radius: async () => (await import("@nycode/ai/providers/radius")).radiusProvider(),
+		(await import("@nycode/ai/providers/qwen-token-plan-individual-cn")).qwenTokenPlanIndividualCnProvider(),
+	// nycode: K15: no default Radius gateway; the provider needs NYCODE_RADIUS_GATEWAY, as p2's does.
+	radius: async () => {
+		const { requireRadiusGateway } = await import("@nycode/ai/providers/radius-config");
+		const gateway = requireRadiusGateway(process.env.NYCODE_RADIUS_GATEWAY);
+		return (await import("@nycode/ai/providers/radius")).radiusProvider({ gateway });
+	},
 	together: async () => (await import("@nycode/ai/providers/together")).togetherProvider(),
 	typesafe: async () => (await import("@nycode/ai/providers/typesafe")).typesafeProvider(),
-	"vercel-ai-gateway": async () =>
-		(await import("@nycode/ai/providers/vercel-ai-gateway")).vercelAIGatewayProvider(),
+	"vercel-ai-gateway": async () => (await import("@nycode/ai/providers/vercel-ai-gateway")).vercelAIGatewayProvider(),
 	xai: async () => (await import("@nycode/ai/providers/xai")).xaiProvider(),
 	xiaomi: async () => (await import("@nycode/ai/providers/xiaomi")).xiaomiProvider(),
 	"xiaomi-token-plan-ams": async () =>

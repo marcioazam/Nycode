@@ -48,7 +48,12 @@ const BUILT_IN: Readonly<Record<string, () => Promise<Provider>>> = {
 		(await import("@nycode/ai/providers/qwen-token-plan-individual")).qwenTokenPlanIndividualProvider(),
 	"qwen-token-plan-individual-cn": async () =>
 		(await import("@nycode/ai/providers/qwen-token-plan-individual-cn")).qwenTokenPlanIndividualCnProvider(),
-	radius: async () => (await import("@nycode/ai/providers/radius")).radiusProvider(),
+	// nycode: K15: no default Radius gateway; the provider needs NYCODE_RADIUS_GATEWAY, as p2's does.
+	radius: async () => {
+		const { requireRadiusGateway } = await import("@nycode/ai/providers/radius-config");
+		const gateway = requireRadiusGateway(process.env.NYCODE_RADIUS_GATEWAY);
+		return (await import("@nycode/ai/providers/radius")).radiusProvider({ gateway });
+	},
 	together: async () => (await import("@nycode/ai/providers/together")).togetherProvider(),
 	typesafe: async () => (await import("@nycode/ai/providers/typesafe")).typesafeProvider(),
 	"vercel-ai-gateway": async () => (await import("@nycode/ai/providers/vercel-ai-gateway")).vercelAIGatewayProvider(),
