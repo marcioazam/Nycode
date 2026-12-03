@@ -130,6 +130,7 @@
 ### Fixed
 
 - Completion gate counts a check inside a subshell (`(cd sub && pytest)`) as a check
+- The permission guard denies reads of other agent CLIs' credential stores (`~/.local/share/opencode/auth.json` and `mcp-auth.json`, `~/.config/github-copilot/apps.json`) in every mode. Before, `cat ~/.local/share/opencode/auth.json | python3 ...` was allowed and sent a provider key to the model
 - `/resume` of a session another nycode process is writing shows an error and keeps the current session, instead of reporting a crash.
 - `edit` and `write` rewrite an existing file in place when its directory forbids the sibling temp file (EACCES, EPERM, EROFS: a bind-mounted file in a read-only directory) instead of failing; the unused duplicate `core/tools/atomic-write.ts` is removed (dsh audit 03)
 - Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
