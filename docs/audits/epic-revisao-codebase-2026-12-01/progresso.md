@@ -365,7 +365,22 @@ a integração:
   `shift+backspace` e `shift+delete` como teclas padrão de `tui.editor.deleteChar{Backward,Forward}`: `shift+backspace`
   já é o padrão de `app.queue.drop` no `coding-agent` (`core/keybindings/keybindings.ts:89`), então o padrão novo
   cria conflito de atalho: decisão do dono, junto com `shift+space` (id novo). As três teclas fixas em `editor.ts`
-  continuam e são achado aberto contra a regra do `AGENTS.md`.
+  continuam e são achado aberto contra a regra do `AGENTS.md`. Commit `018d373b6`.
+- `fast-check` declarado como devDependency fixa (4.11.0) em `agent`, `codemode`, `evals`, `mcp`, `schema`, `telemetry` e
+  `tui` (ADR-0020; lockfile com só as sete entradas de workspace; install-lock sem mudança). Commit `598b5a56a`. As
+  lanes desses pacotes passam a poder escrever testes de propriedade.
+
+Medidas na árvore de `598b5a56a` (nenhuma lane viva):
+
+| Medida | Comando | Valor (base) |
+|--------|---------|--------------|
+| Estrutura | `structure.py` + `structure-summary.py` | 220: 179 arquivos acima de 800 linhas, 41 diretórios acima de 7 (327) |
+| `structure-upstream.txt` | `wc -l` | 56 linhas (precisa ir a 0 e sumir) |
+| knip 6.49.0 (a 6.50.0 segue na quarentena do `.npmrc`) | `npx --yes knip@6.49.0 --no-progress` | 103 arquivos sem uso, 3+3 dependências sem uso, 22 não declaradas (7 depois do `fast-check`), 830 exports e 334 tipos exportados sem uso, 4 exports duplicados; saída em `~/.local/state/nycode-epic/t1/knip-cp7.txt` |
+| dependency-cruiser 18.9.0 | `npx --yes -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise --config .dependency-cruiser.cjs --output-type err packages apps scripts` | 32 ciclos de runtime (`coding-agent` 18, `chord` 7, `durable` 5, apps 2), 0 violações de fronteira; 5554 módulos |
+| `any` explícito | `rg` (`: any`, `as any`, `<any>`, `any[]`) em `packages apps scripts` | 1412 (1513) |
+| `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck` | `rg` | 161 (173) |
+| `TODO`/`FIXME`/`XXX`/`HACK` | `rg`, sem `.md` | 31 (31) |
 
 Pendente da integração:
 - `tui`: R2 (`src/index.ts`), ripples da T1, 37 linhas da T3, 8 da T5, R4 e R6 da T2, remoção das reexportações
@@ -387,10 +402,11 @@ Pendente da integração:
   Visto em 2026-12-02: retomada pedida com `anthropic/claude-opus-5-5` rodou em `anthropic3` (provedor que a
   política já não permitia) e a ferramenta respondeu "Resumed". Confirmar com teste vermelho.
 
-- `bash scripts/ci/seams/check-seams.sh` dá `seams 18/25`: K17, K19, K20, K22 e K23 apontam para
-  `interactive-mode.ts`, mas os marcadores moram em `mode-actions/*.ts`, `mode/*.ts`, `ui-controls/index.ts`,
-  `retomada/index.ts` e `send-now/index.ts` desde antes da base. Corrigir as linhas 24, 26, 27, 29 e 30 de
-  `scripts/fork/seams.txt` depois que a lane L03A fechar (ela move esses arquivos).
+- `bash scripts/ci/seams/check-seams.sh` dava `seams 18/25` desde antes da base: K10, K17, K19, K20, K22 e K23 apontavam
+  para `interactive-mode.ts`, que não tem nenhum marcador desde a divisão dele, e K11 listava o `index.ts` da extensão
+  de hooks, sem marcador K11 já na base. **Corrigido na drenagem 6**: cada linha de `scripts/fork/seams.txt` nomeia os
+  arquivos que têm o marcador hoje (`mode-ui/*`, `mode-actions/*`, `ui-controls`, `resume-divider`, `send-now`); a
+  linha K11 perdeu a extensão de hooks. `seams 25/25`; autoteste `ok`.
 - `.leak-allow` tinha 2 entradas de arquivos apagados (removidas em `bf03e74c3`).
 - Testes de `agent`, `codemode`, `mcp` e `telemetry` importam `fast-check`, declarado só em
   `packages/coding-agent/package.json` (resolve por hoisting). Declarar em cada pacote num commit próprio, com
