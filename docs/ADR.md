@@ -315,3 +315,18 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: nenhum código muda. A medida vale para dado que só existe na conversa e não testa SWE, onde a saída
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
+
+## ADR-0020: `fast-check` declarado em cada pacote que o importa (2026-12-02, aceita)
+
+- Contexto: testes de propriedade de `agent`, `codemode`, `evals`, `mcp`, `schema`, `telemetry` e `tui` importam
+  `fast-check`, declarado só em `packages/coding-agent/package.json`. Resolvem porque o npm iça o pacote para o
+  `node_modules` da raiz; o knip 6.49.0 lista os 15 imports como dependência não declarada. Uma instalação só do
+  pacote, ou uma mudança no içamento, quebraria esses testes sem aviso.
+- Opções: (a) declarar `fast-check` como devDependency fixa em cada pacote que o importa; (b) declarar só na raiz;
+  (c) deixar como está.
+- Decisão: (a), na versão já travada (`4.11.0`). A regra do repositório pede dependência direta fixa e declarada no
+  pacote que a usa; (b) esconderia de novo quem usa o quê. Revisão de cadeia de suprimentos: nenhum pacote novo
+  entra no lockfile (só as sete entradas de `devDependencies` das workspaces mudam; `fast-check` e `pure-rand` já
+  estavam resolvidos com integridade); sem script de ciclo de vida; o install-lock do `coding-agent` não muda.
+- Consequências: os testes de propriedade passam a valer sem o içamento; lanes do épico de revisão podem escrever
+  testes de propriedade nesses pacotes (o contrato de lane só permite quando `fast-check` resolve a partir do pacote).
