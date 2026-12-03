@@ -496,7 +496,14 @@ export const eventMethods = {
 	 */
 	showStatus(this: InteractiveMode, rawMessage: string): void {
 		// Status text carries file names, model ids and provider names: no escape sequences reach the terminal.
-		const message = sanitizeDisplayLines(rawMessage);
+		this.showTrustedStatus(sanitizeDisplayLines(rawMessage));
+	},
+
+	/**
+	 * Like {@link showStatus} without sanitizing: only for text this process built from sanitized parts, such as an
+	 * OSC 8 link (`hyperlink`) around a sanitized URL.
+	 */
+	showTrustedStatus(this: InteractiveMode, message: string): void {
 		const children = this.chatContainer.children;
 		const last = children.at(-1);
 		const secondLast = children.at(-2);

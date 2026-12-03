@@ -213,3 +213,12 @@ Símbolos movidos de `theme/theme.ts` (os re-exports mantêm o caminho antigo fu
 - Sem teste de UI para `bug-report.ts`; cobertura não medida.
 - Follow-up para F2-4: `showStatus` remove sequências de terminal (inclusive OSC 8), então os links de `/share` deixaram de ser clicáveis; links clicáveis exigem allowlist de OSC 8 em `showStatus`.
 - `send-now/index.ts:92` continua com cast para `__piAutoResumeCancel`; trocar por módulo de sinal compartilhado exige mexer em `extensions/auto-resume` e `queued-messages`.
+
+## Integração pelo orquestrador (2026-12-03)
+
+Renomes de `notices/` e `resume-divider/` aplicados nos 11 importadores; barrel de `theme.ts` repontado e re-exports
+removidos. U03-INT-001: tirar o `hyperlink` do `/share` (porque o `showStatus` saneado tira o OSC 8) era perda de
+funcionalidade, não correção. Agora `showStatus` saneia e chama `showTrustedStatus`, que recebe só texto montado pelo
+processo a partir de partes saneadas; o `/share` saneia a URL (`linkTo`) e a envolve em OSC 8. TDD: o teste "prints the
+canonical URL as a terminal link" e o caso novo do gist falham sem a correção (texto puro, sem `\x1b]8;;`); "drops
+terminal sequences from the URL" cobre uma URL com OSC 52 vinda do gateway.

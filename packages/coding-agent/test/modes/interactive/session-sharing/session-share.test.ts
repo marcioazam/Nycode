@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
+import { hyperlink } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const childProcessMocks = vi.hoisted(() => ({
@@ -136,6 +137,7 @@ describe("shareSession", () => {
 			editorContainer: { clear() {}, addChild() {} },
 			editor: {},
 			showStatus: (message: string) => statuses.push(message),
+			showTrustedStatus: (message: string) => statuses.push(message),
 			showError: vi.fn(),
 		} as never);
 
@@ -150,6 +152,10 @@ describe("shareSession", () => {
 		expect(statuses[0]).toContain("Gist: ");
 		expect(statuses[0]).toContain("https://gist.github.com/test/forced-gist");
 		expect(statuses[0]).not.toContain("Share URL");
+		// U03-INT-001: the gist link stays a terminal hyperlink (OSC 8), as before the status line was sanitized.
+		expect(statuses[0]).toContain(
+			hyperlink("https://gist.github.com/test/forced-gist", "https://gist.github.com/test/forced-gist"),
+		);
 	});
 
 	async function shareToGist(): Promise<string[]> {
@@ -179,6 +185,7 @@ describe("shareSession", () => {
 			editorContainer: { clear() {}, addChild() {} },
 			editor: {},
 			showStatus: (message: string) => statuses.push(message),
+			showTrustedStatus: (message: string) => statuses.push(message),
 			showError: vi.fn(),
 		} as never);
 		return statuses;
@@ -265,6 +272,7 @@ describe("shareSession", () => {
 				editorContainer: { clear() {}, addChild() {} },
 				editor: {},
 				showStatus: (message: string) => sink.statuses.push(message),
+				showTrustedStatus: (message: string) => sink.statuses.push(message),
 				showError: (message: string) => sink.errors.push(message),
 			};
 		}
@@ -304,14 +312,31 @@ describe("shareSession", () => {
 			expect(sink.errors).toEqual(["Failed to upload Radius artifact: 200"]);
 		});
 
-		it("prints the canonical URL as plain text (the status line strips terminal sequences)", async () => {
+		// U03-INT-001: the link is built by this process around a sanitized URL, so it stays clickable.
+		it("prints the canonical URL as a terminal link", async () => {
 			const sink = { statuses: [] as string[], errors: [] as string[] };
 			vi.stubGlobal("fetch", reply({ artifact: { canonical_url: "https://radius.example/a/1" } }));
 
 			await shareSession(radiusContext(authorized, sink) as never);
 
 			expect(sink.errors).toEqual([]);
-			expect(sink.statuses).toEqual(["Share URL: https://radius.example/a/1"]);
+			expect(sink.statuses).toEqual([
+				`Share URL: ${hyperlink("https://radius.example/a/1", "https://radius.example/a/1")}`,
+			]);
+		});
+
+		it("drops terminal sequences from the URL the gateway returns before linking it", async () => {
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			vi.stubGlobal(
+				"fetch",
+				reply({ artifact: { canonical_url: "https://radius.example/a/1\u001b]52;c;AAAA\u0007" } }),
+			);
+
+			await shareSession(radiusContext(authorized, sink) as never);
+
+			expect(sink.statuses).toEqual([
+				`Share URL: ${hyperlink("https://radius.example/a/1", "https://radius.example/a/1")}`,
+			]);
 		});
 
 		it("shows the error string the gateway returns", async () => {

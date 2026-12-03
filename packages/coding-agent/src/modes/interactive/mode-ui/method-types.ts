@@ -225,6 +225,7 @@ declare module "../interactive-mode.ts" {
 		getUserMessageText(message: Message): string;
 		showManagedToolStatus(status: ToolStatus): void;
 		showStatus(message: string): void;
+		showTrustedStatus(message: string): void;
 		addCustomEntryToChat(entry: Extract<SessionEntry, { type: "custom" }>): void;
 		addMessageToChat(
 			message: AgentMessage,

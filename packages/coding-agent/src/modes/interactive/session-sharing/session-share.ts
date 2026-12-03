@@ -3,19 +3,29 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { hyperlink } from "@nycode/tui";
 import { getAuthCredential } from "../../../cli/auth/auth-command.ts";
 import { getShareViewerUrl } from "../../../config.ts";
 import type { AgentSession } from "../../../core/agent-session/agent-session.ts";
 import { getRadiusGatewayUrl, RADIUS_PROVIDER_ID } from "../../../core/providers/radius/radius.ts";
 import { exportSessionToJsonl } from "../../../core/session/session-export.ts";
 import { BorderedLoader } from "../components/widgets/bordered-loader.ts";
+import { sanitizeDisplayLine } from "../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../theme/instance/theme-instance.ts";
 import { errorMessage, type OverlayContext, restoreEditor, showOverlay } from "./flow-ui.ts";
 
 interface SessionShareContext extends OverlayContext {
 	session: AgentSession;
 	showStatus: (message: string) => void;
+	/** For text built here around sanitized parts (the share links); see `linkTo`. */
+	showTrustedStatus: (message: string) => void;
 	showError: (message: string) => void;
+}
+
+/** A terminal hyperlink to a URL from outside the process (gh output, the gateway reply), sanitized first. */
+function linkTo(url: string): string {
+	const safe = sanitizeDisplayLine(url);
+	return hyperlink(safe, safe);
 }
 
 const GH_NOT_INSTALLED = "GitHub CLI (gh) is not installed. Install it from https://cli.github.com/";
@@ -165,7 +175,7 @@ async function tryShareViaRadius(tmpFile: string, context: SessionShareContext):
 			);
 			return true;
 		}
-		context.showStatus(`Share URL: ${reply.url}`);
+		context.showTrustedStatus(`Share URL: ${linkTo(reply.url)}`);
 		return true;
 	} catch (error: unknown) {
 		if (!loader.signal.aborted) {
@@ -219,10 +229,10 @@ async function shareViaGist(tmpFile: string, context: SessionShareContext): Prom
 		}
 
 		const previewUrl = getShareViewerUrl(gistId);
-		const gistLine = `Gist: ${gistUrl}`;
-		context.showStatus(
+		const gistLine = `Gist: ${linkTo(gistUrl)}`;
+		context.showTrustedStatus(
 			previewUrl
-				? `Share URL: ${previewUrl}\n${gistLine}`
+				? `Share URL: ${linkTo(previewUrl)}\n${gistLine}`
 				: `${gistLine}\nSet NYCODE_SHARE_VIEWER_URL to also get a viewer link.`,
 		);
 	} catch (error: unknown) {

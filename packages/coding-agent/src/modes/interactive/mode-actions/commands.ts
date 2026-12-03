@@ -247,6 +247,7 @@ export const commandMethods = {
 			editorContainer: this.editorContainer,
 			editor: this.editor,
 			showStatus: (message) => this.showStatus(message),
+			showTrustedStatus: (message) => this.showTrustedStatus(message),
 			showError: (message) => this.showError(message),
 		});
 	},

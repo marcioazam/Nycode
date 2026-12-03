@@ -553,7 +553,9 @@ Em curso:
   barrels de `theme.ts` e `tool.ts` repontados e re-exports removidos; `check-named-imports.py` sem faltas em
   `coding-agent`, `durable`, `chord` e `apps/p2`; superfícies públicas iguais às de `5b5f692b1`; nenhuma asserção
   removida.
-- [ ] Pendências abertas por esta onda: (1) U03-INT-001, regressão: o saneador de `showStatus` (F2-4) tira o OSC 8 e o
+- [ ] Pendências abertas por esta onda: (1) [feito pelo orquestrador: `showTrustedStatus` só para texto montado
+  aqui de partes saneadas; o `/share` saneia a URL e a envolve em OSC 8; testes do gist e do Radius, com uma URL
+  carregando OSC 52] U03-INT-001, regressão: o saneador de `showStatus` (F2-4) tira o OSC 8 e o
   link do `/share` deixou de ser clicável; o link é nosso, só a URL precisa de saneamento (corrigir, não é decisão do
   dono); (2) P1a: checkpoints vindos de `definition.migrate` (`dispatch/resolution.ts:89`) e de `initial()`
   (`session/transaction.ts:508`) também precisam da validação de U08-P1A-009; (3) P2: `ToolControl` e o retorno de
