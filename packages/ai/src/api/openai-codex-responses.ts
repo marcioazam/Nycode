@@ -1528,7 +1528,11 @@ async function getWebSocketConstructor(env?: ProviderEnv): Promise<WebSocketCons
 					url.toString().replace(/^wss:/, "https:").replace(/^ws:/, "http:"),
 					env,
 				);
-				super(url, { ..._opts, ...(proxyUrl ? { proxy: proxyUrl.toString() } : {}) } as any);
+				// Bun's `proxy` option takes an HTTP(S) URL only, so a SOCKS proxy connects directly.
+				super(url, {
+					..._opts,
+					...(proxyUrl && !proxyUrl.protocol.startsWith("socks") ? { proxy: proxyUrl.toString() } : {}),
+				} as any);
 			}
 		};
 		if (!env) {
@@ -1624,7 +1628,10 @@ async function connectWebSocket(
 	let proxyString: string | undefined;
 	if (dispatcher === undefined) {
 		try {
-			proxyString = resolveHttpProxyUrlForTarget(proxyTargetUrl, env)?.toString();
+			const proxyUrl = resolveHttpProxyUrlForTarget(proxyTargetUrl, env);
+			// The WebSocket `proxy` option takes an HTTP(S) proxy URL only; a SOCKS URL connects directly, as it
+			// did when the resolver still rejected SOCKS.
+			if (!proxyUrl?.protocol.startsWith("socks")) proxyString = proxyUrl?.toString();
 		} catch {
 			proxyString = undefined;
 		}

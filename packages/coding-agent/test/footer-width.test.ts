@@ -18,6 +18,8 @@ function createSession(options: {
 	sessionName: string;
 	modelId?: string;
 	noModel?: boolean;
+	/** The Agent keeps an "unknown" placeholder in state.model while session.model reports no model. */
+	placeholderStateModel?: boolean;
 	provider?: string;
 	reasoning?: boolean;
 	thinkingLevel?: string;
@@ -67,16 +69,20 @@ function createSession(options: {
 		});
 	}
 
+	const model = options.noModel
+		? undefined
+		: {
+				id: options.modelId ?? "test-model",
+				provider: options.provider ?? "test",
+				contextWindow: 200_000,
+				reasoning: options.reasoning ?? false,
+			};
 	const session = {
+		model,
 		state: {
-			model: options.noModel
-				? undefined
-				: {
-						id: options.modelId ?? "test-model",
-						provider: options.provider ?? "test",
-						contextWindow: 200_000,
-						reasoning: options.reasoning ?? false,
-					},
+			model: options.placeholderStateModel
+				? { id: "unknown", provider: "unknown", contextWindow: 0, reasoning: false }
+				: model,
 			thinkingLevel: options.thinkingLevel ?? "off",
 		},
 		sessionManager: {
@@ -292,6 +298,16 @@ describe("FooterComponent width handling", () => {
 
 		expect(stats).toContain("$1.234");
 		expect(stats).not.toContain("(sub)");
+	});
+
+	it("shows no-model for a session whose model is gone, not the Agent's unknown placeholder", () => {
+		const footer = new FooterComponent(
+			createSession({ sessionName: "", noModel: true, placeholderStateModel: true }),
+			createFooterData(2),
+		);
+		const stats = stripAnsi(footer.render(120)[1]);
+		expect(stats).toContain("no-model");
+		expect(stats).not.toContain("unknown");
 	});
 
 	it("renders ? instead of 0.0% when context usage is undefined or percent is null", () => {

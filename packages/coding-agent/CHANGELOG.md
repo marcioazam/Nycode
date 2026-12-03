@@ -94,9 +94,14 @@
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
 - `NYCODE_TIMING=1` prints one line per model request with the time to first token and the stream duration
 - The cache-miss notice names the request component that changed (`(tools changed)`, `(system changed)`, `(message #N changed)`); a retried request no longer replaces the request the diff is taken against
+- SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
+- Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
+- The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
+- Built-in `accounts` extension and `/accounts` command (`list`, `add`, `remove`, `rename`, `enable`, `disable`, `pool on|off <provider> --aceito-tos`): extra `<provider><n>` accounts for Core login providers in `<agentDir>/multi-accounts.json` (v1 keys plus optional `$meta`) with isolated `auth.json` credentials, opt-in `<provider>-pool` providers with session pinning, pre-content failover on 429/401/403/quota/credential errors and header-based cooldowns (`multi-accounts-state.json`), and `readAccounts`/`accountsConfigPath` exports
 
 ### Changed
 
+- `compaction.algorithmicFallback` defaults to `true`: a recoverable failure of LLM compaction (429, overflow, timeout, refusal) falls back to the algorithmic summary instead of leaving the session uncompacted; set it to `false` for the old behavior (ADR-0026)
 - The completion gate judges a check by its evidence: a check whose exit status is masked (pipe without `pipefail`, `|| true`, `$?`) and whose output shows a failure line, or a `gate-runner` report with a non-zero exit, no longer counts as passing, and the block message names the check and the reason. Code files in a temp directory outside the session directory are not counted as edits (quality audit Q-01)
 - MCP tool results (text and structured content), `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder; text without the tag is unchanged (quality audit Q-02)
 - Manual and threshold compaction summarize over the session's cached prefix by default (`NYCODE_COMPACT_CACHE_REUSE=0` turns it off). In the long-session suite (`s10`, k=3) it passed 26 of 27 runs against 21 of 27 with the textual summary, for about 9% more tokens. A cache-reuse summary that cannot be used (a tool call, an empty or truncated answer, a rejected request) falls back to the textual one and the compaction entry keeps the reason in `details.cacheReuseFallback`, its `usage` including the failed attempt; a transient provider error that outlived the retries fails the compaction instead of retrying it again as text (context-economy audit A4, F-09)
@@ -111,7 +116,7 @@
 - A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
 - Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
 - Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
-- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported proxy scheme (SOCKS4, PAC) falls back to a direct connection with a warning
 - `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
@@ -119,9 +124,14 @@
 - Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; the subagent worktree status probe runs with `GIT_OPTIONAL_LOCKS=0` (extensions audit, finding 09)
 - Session directories are named `--<slug>-<sha256 first 12 hex of the cwd>--` so two working directories with the same slug no longer share a folder; sessions in the old `--<slug>--` folder are still found (including headers without a cwd), resume hints do not add `--session-dir` for them, and `migrate-sessions` writes the new name
 - `TreePreparation.reason` is `"retract"` when Esc retracts a prompt, so git-checkpoint skips the file question (finding 03)
+- Resuming a session whose model is no longer available opens it without a model and asks for `/model`; print and RPC exit 1 instead of silently using another model
+- `read` notes when it decoded a UTF-16 file
+- The session file is fsynced at the end of a run
 
 ### Fixed
 
+- `/resume` of a session another nycode process is writing shows an error and keeps the current session, instead of reporting a crash.
+- `edit` and `write` rewrite an existing file in place when its directory forbids the sibling temp file (EACCES, EPERM, EROFS: a bind-mounted file in a read-only directory) instead of failing; the unused duplicate `core/tools/atomic-write.ts` is removed (dsh audit 03)
 - Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
 - The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
 - `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit

@@ -4,6 +4,7 @@
 
 ### Added
 
+- SOCKS5 proxy URLs (`socks5://`, `socks5h://`, `socks://`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`, routed through undici's `Socks5ProxyAgent`; SOCKS4 and PAC stay refused; the OpenAI Codex WebSocket transport connects directly when the proxy is SOCKS
 - `getIdleContinuationProbability` and an optional `sinceRequestMs` argument of `evaluateCacheWarming`: the idle chance that a request follows a cache refresh is 0.30 and 0.20 for the first two refreshes after a request (measured 0.33 and 0.21), then the constant 0.15
 - Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
 - Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
@@ -33,10 +34,12 @@
 
 ### Fixed
 
+- Bedrock reports a refused proxy URL (SOCKS, or a scheme the proxy policy rejects) as an error event; before, the stream rejected unhandled and never ended
 - Models models.dev stopped listing on 2026-12-01 (Claude Sonnet 4.5, Vertex Gemini 2.5 Flash, Groq Qwen3.6 27B, Z.ai China GLM-4.6V and GLM-5.3 Highspeed) stay in the built-in catalog with their last definition
 - `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
+- Anthropic (`anthropic-messages`) now calls `onResponse` with HTTP status and headers on HTTP errors (such as 429), and the `"Server requested Ns retry delay"` error keeps the provider error as `cause`
 
 ## [2.0.3] - 2026-11-26
 

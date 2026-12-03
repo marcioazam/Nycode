@@ -135,8 +135,11 @@ function getProxyForUrl(targetUrl: string | URL, env?: ProviderEnv): string {
 	return proxy;
 }
 
+// `socks:` is what undici's Socks5ProxyAgent treats as SOCKS5; `socks4:` is deliberately absent.
+const SUPPORTED_PROXY_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:", "socks5:", "socks5h:", "socks:"]);
+
 export const UNSUPPORTED_PROXY_PROTOCOL_MESSAGE =
-	"Unsupported proxy protocol. SOCKS and PAC proxy URLs are not supported; use an HTTP or HTTPS proxy URL.";
+	"Unsupported proxy protocol. SOCKS4 and PAC proxy URLs are not supported; use an HTTP, HTTPS or SOCKS5 proxy URL.";
 
 export function resolveHttpProxyUrlForTarget(targetUrl: string | URL, env?: ProviderEnv): URL | undefined {
 	const proxy = getProxyForUrl(targetUrl, env);
@@ -153,7 +156,7 @@ export function resolveHttpProxyUrlForTarget(targetUrl: string | URL, env?: Prov
 		);
 	}
 
-	if (proxyUrl.protocol !== "http:" && proxyUrl.protocol !== "https:") {
+	if (!SUPPORTED_PROXY_PROTOCOLS.has(proxyUrl.protocol)) {
 		throw new Error(`${UNSUPPORTED_PROXY_PROTOCOL_MESSAGE} Got ${proxyUrl.protocol}`);
 	}
 

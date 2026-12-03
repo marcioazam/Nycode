@@ -167,14 +167,14 @@ describe("formatNumberedLines and read guards", () => {
 		const result = await readTool.execute("u16-1", { path: utf16Path });
 		expect(result.content[0]).toEqual({
 			type: "text",
-			text: "1\tFirst line\n2\tSecond line\n3\tThird line",
+			text: "1\tFirst line\n2\tSecond line\n3\tThird line\n\n[decoded from UTF-16]",
 		});
 		expect(result.structuredContent).toBe(text);
 
 		const sliced = await readTool.execute("u16-2", { path: utf16Path, offset: 2, limit: 1 });
 		expect(sliced.content[0]).toEqual({
 			type: "text",
-			text: "2\tSecond line\n\n[1 more lines in file. Use offset=3 to continue.]",
+			text: "2\tSecond line\n\n[1 more lines in file. Use offset=3 to continue.]\n\n[decoded from UTF-16]",
 		});
 	});
 

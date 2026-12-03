@@ -547,7 +547,7 @@ describe("AgentSession compaction characterization", () => {
 			reserveTokens: 400,
 			keepRecentTokens: 1750,
 			mode: "llm",
-			algorithmicFallback: false,
+			algorithmicFallback: true,
 			calibrateCharsPerToken: false,
 		});
 		expect(harness.eventsOfType("agent_start")).toHaveLength(agentStartsBefore + 1);

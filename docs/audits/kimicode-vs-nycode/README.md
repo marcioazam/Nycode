@@ -6,8 +6,10 @@ auditoria.
 
 Estado: **Fases 0 a 4 concluídas**. Inventário 100% (núcleo 2.839/2.839 `lido`), matriz de 26 áreas, 111 candidatos com
 destino único, 27 achados (16 classe A, 11 classe B; o achado 16 tem itens A e B), 51 rejeitados ou duplicados e plano em
-9 ondas. Nenhum achado foi implementado: a implementação é trabalho futuro com autorização própria. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
-continuação em [PROMPT-GOAL.md](PROMPT-GOAL.md).
+9 ondas. Os achados 01, 10 (item 1), 13 (item 1), 20 (item 1), 21 (modo lista) e 25 (cache) já estão na `main`; a
+revalidação dos 27 contra a `main` de 2026-12-02 e o andamento da implementação estão em
+[implementacao.md](implementacao.md). O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de continuação em
+[PROMPT-GOAL.md](PROMPT-GOAL.md).
 
 | | Repositório | Ref | SHA |
 |---|---|---|---|
