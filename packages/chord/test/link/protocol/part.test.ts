@@ -13,7 +13,7 @@ import {
 	oversized,
 } from "../../../src/link/protocol/part.ts";
 import { nodeCompression } from "../../../src/node/compression.ts";
-import { metered } from "../../support/fixtures.ts";
+import { metered } from "../../support/observation.ts";
 
 const UTF8 = new TextEncoder();
 

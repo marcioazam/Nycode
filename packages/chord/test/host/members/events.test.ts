@@ -11,24 +11,18 @@ import type { Self } from "../../../src/host/index.ts";
 import { HostEvents, OwnEventSource, Subscription } from "../../../src/host/members/events.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { chordMetrics } from "../../../src/telemetry.ts";
+import { failLive } from "../../support/hosts.ts";
+import { linked, NoteStore, Notes, serveNotes } from "../../support/links.ts";
+import { expectCollected, flushed, instancesOf, rejection } from "../../support/observation.ts";
 import {
-	expectCollected,
-	failLive,
-	flushed,
-	instancesOf,
-	linked,
 	NamedTicker,
-	NoteStore,
-	Notes,
 	recorder,
-	rejection,
 	type Sample,
-	serveNotes,
 	Ticker,
 	TickerView,
 	ticking,
 	waitLive,
-} from "../../support/fixtures.ts";
+} from "../../support/test-contracts.ts";
 
 /** Every object of this file, weakly: a live failure is handed to its attempt's object. */
 const objects = instancesOf(ChordObject, "attempt");

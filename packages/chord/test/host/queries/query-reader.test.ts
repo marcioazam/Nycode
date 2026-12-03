@@ -19,12 +19,11 @@ import {
 	delivered,
 	expectCollected,
 	flushed,
-	holdNextCommit,
 	instancesOf,
-	memoryStore,
 	metered,
 	rejection,
-} from "../../support/fixtures.ts";
+} from "../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../support/stores.ts";
 
 const Notes = defineTable("notes", {
 	version: 1,

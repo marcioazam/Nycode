@@ -10,7 +10,8 @@ import { sqliteBackend } from "../../../src/store/backend.ts";
 import { changeDocument, createDocument, findDocument, retireDocument } from "../../../src/store/engine.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../../src/store/store.ts";
-import { exported, faultyStore, holdNextCommit, metered, rejection } from "../../support/fixtures.ts";
+import { metered, rejection } from "../../support/observation.ts";
+import { exported, faultyStore, holdNextCommit } from "../../support/stores.ts";
 import { ADDRESS, BASE, BROKEN, created, memoryStore, recording, storePath } from "./store-test-support.ts";
 
 describe("opening", () => {

@@ -10,15 +10,9 @@ import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineJob, type JobHandle, type Outcome, type RunningEntry } from "../../../src/jobs/index.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";
-import {
-	delivered,
-	flushed,
-	instancesOf,
-	memoryStore,
-	rejection,
-	restartable,
-	storeRestartable,
-} from "../../support/fixtures.ts";
+import { restartable, storeRestartable } from "../../support/hosts.ts";
+import { delivered, flushed, instancesOf, rejection } from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

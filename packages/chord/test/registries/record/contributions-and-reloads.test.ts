@@ -8,7 +8,8 @@ import { createHost, defineFacet, type HostError } from "../../../src/host/index
 import type { ChordHost } from "../../../src/host/internal.ts";
 import { defineRegistry, type RegistryTable } from "../../../src/registries/index.ts";
 import type { Writable } from "../../../src/state/index.ts";
-import { expectCollected, failures, flushed, loadedPlugins, storeRestartable } from "../../support/fixtures.ts";
+import { loadedPlugins, storeRestartable } from "../../support/hosts.ts";
+import { expectCollected, failures, flushed } from "../../support/observation.ts";
 import { listed, Names, objects, Setter, setter } from "./record-test-support.ts";
 
 describe("contributions", () => {

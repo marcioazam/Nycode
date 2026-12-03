@@ -7,16 +7,9 @@ import { allow, createHost, defineFacet, type HostError, type Self } from "../..
 import { constant } from "../../../../src/state/index.ts";
 import { query } from "../../../../src/store/index.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
-import {
-	changesOf,
-	delivered,
-	holdNextCommit,
-	memoryStore,
-	rejection,
-	Server,
-	type TestPrincipal,
-	valuesOf,
-} from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { changesOf, delivered, rejection, valuesOf } from "../../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../../support/stores.ts";
 import { Access, accessFacet, Doc, docFacet, Journal, journalFacet, told } from "./admission-test-support.ts";
 
 describe("an admission that reads a named query", () => {

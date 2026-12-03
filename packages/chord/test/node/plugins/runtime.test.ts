@@ -15,7 +15,7 @@ import {
 	PluginError,
 	type PluginScript,
 } from "../../../src/node/plugins/index.ts";
-import { rejection } from "../../support/fixtures.ts";
+import { rejection } from "../../support/observation.ts";
 import { jsLiteral } from "../js-literal.ts";
 import { HOST_PACKAGES, tempRoot, writePlugin } from "./support.ts";
 

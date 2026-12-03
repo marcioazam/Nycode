@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Line } from "../../../src/documents/transactions/line.ts";
-import { flushed } from "../../support/fixtures.ts";
+import { flushed } from "../../support/observation.ts";
 
 describe("the line", () => {
 	it("hands the line to each holder in the order they asked, once the previous one released", async () => {

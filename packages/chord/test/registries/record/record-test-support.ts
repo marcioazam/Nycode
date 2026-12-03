@@ -4,7 +4,8 @@ import { int, local, method } from "../../../src/contracts/index.ts";
 import type { HostError } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineRegistry, type Registry, type RegistryTable } from "../../../src/registries/index.ts";
-import { instancesOf, type loadedPlugins } from "../../support/fixtures.ts";
+import type { loadedPlugins } from "../../support/hosts.ts";
+import { instancesOf } from "../../support/observation.ts";
 
 export const objects = instancesOf(ChordObject, "attempt");
 

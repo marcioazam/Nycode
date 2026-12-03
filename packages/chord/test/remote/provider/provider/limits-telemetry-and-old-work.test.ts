@@ -8,23 +8,21 @@ import { defineFacet, type FacetHost } from "../../../../src/host/index.ts";
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../../src/link/index.ts";
 import { DeflatedPart, jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	addNote,
-	countInflated,
 	EDITOR,
 	forEachCodec,
 	Notes,
 	partValue,
 	RawPeer,
 	rawLinked,
-	SERVER_ADDRESS,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { countInflated } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import { add, call, hold } from "./provider-test-support.ts";
 
 forEachCodec(() => {

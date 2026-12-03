@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { type Admit, defineFacet, type Self } from "../../../../src/host/index.ts";
-import { delivered, rejection, statesOf, type TestPrincipal } from "../../../support/fixtures.ts";
+import type { TestPrincipal } from "../../../support/hosts.ts";
+import { statesOf } from "../../../support/links.ts";
+import { delivered, rejection } from "../../../support/observation.ts";
 import {
 	Access,
 	AccessV2,

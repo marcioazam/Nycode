@@ -2,21 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
 import { int, local, method, str } from "../../../src/contracts/index.ts";
 import { createHost, type Held } from "../../../src/host/index.ts";
+import { loaded, type TestPrincipal } from "../../support/hosts.ts";
 import {
 	EDITOR,
-	fakeTimers,
-	flushed,
 	forEachCodec,
-	loaded,
 	Notes,
 	partValue,
 	rawParent,
 	rawProvider,
-	rejection,
-	type TestPrincipal,
 	transported,
 	wireNames,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { fakeTimers, flushed, rejection } from "../../support/observation.ts";
 
 const Gated = local("app.gated", { version: 1, params: { id: int() }, members: { log: method(str(), int()) } });
 

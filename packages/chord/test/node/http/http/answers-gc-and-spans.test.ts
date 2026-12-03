@@ -3,7 +3,7 @@
 import { InMemoryTelemetryContext, type TelemetryCarrier, type TelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { ChordError } from "../../../../src/data/index.ts";
-import { expectCollected } from "../../../support/fixtures.ts";
+import { expectCollected } from "../../../support/observation.ts";
 import { contributing, send, served } from "../support.ts";
 import { LOOPBACK, loopback } from "./http-test-support.ts";
 

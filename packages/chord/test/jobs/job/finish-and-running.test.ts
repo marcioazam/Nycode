@@ -6,7 +6,7 @@ import { int, obj } from "../../../src/contracts/index.ts";
 import type { Principal } from "../../../src/data/index.ts";
 import type { Op } from "../../../src/delta/index.ts";
 import { defineJob, type JobCtx } from "../../../src/jobs/index.ts";
-import { delivered, fakeTimers, flushed, framesOf, metered, rejection } from "../../support/fixtures.ts";
+import { delivered, fakeTimers, flushed, framesOf, metered, rejection } from "../../support/observation.ts";
 import { append, declared, Echo, gated, jobReports, Progress, Shell } from "./job-test-support.ts";
 
 describe("finish", () => {

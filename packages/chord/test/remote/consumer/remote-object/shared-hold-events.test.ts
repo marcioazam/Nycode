@@ -12,32 +12,26 @@ import { jsonPart } from "../../../../src/link/internal.ts";
 import { RemoteObject } from "../../../../src/remote/consumer/remote-object.ts";
 import { Path } from "../../../../src/remote/path.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
-	delivered,
 	EDITOR,
-	expectCollected,
-	instancesOf,
 	linked,
-	Match,
 	Notes,
 	PlacedNotes,
 	RawPeer,
 	rawParent,
 	rawProvider,
-	rejection,
 	relayed,
-	Server,
-	Session,
 	serveNotes,
 	statesOf,
-	type TestPrincipal,
 	testCodec,
 	transported,
-	waitLive,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { delivered, expectCollected, instancesOf, rejection } from "../../../support/observation.ts";
+import { Match, waitLive } from "../../../support/test-contracts.ts";
 import { bindPanel, opened, Panel, setX, taken } from "./remote-object-test-support.ts";
 
 describe('references sharing one wire hold (decision "References share one wire hold")', () => {

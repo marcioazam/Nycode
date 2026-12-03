@@ -20,27 +20,21 @@ import { constant } from "../../../src/state/index.ts";
 import type { Store } from "../../../src/store/index.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import type { NativeWatchable, Watchable } from "../../../src/watch.ts";
+import { loaded, Server } from "../../support/hosts.ts";
+import { bindHold, bindNext, EDITOR, Notes, rawProvider, statesOf } from "../../support/links.ts";
 import {
-	bindHold,
-	bindNext,
 	changesOf,
 	delivered,
-	EDITOR,
 	expectCollected,
 	flushed,
 	framesOf,
 	instancesOf,
-	loaded,
-	memoryStore,
-	Notes,
-	rawProvider,
 	rejection,
-	Server,
 	settledHeap,
-	statesOf,
 	valuesOf,
-	waitLive,
-} from "../../support/fixtures.ts";
+} from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
+import { waitLive } from "../../support/test-contracts.ts";
 
 /** Every remote object bound while this file runs, weakly. */
 const remoteObjects = instancesOf(RemoteObject, "hold");

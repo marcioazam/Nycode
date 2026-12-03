@@ -7,7 +7,7 @@ import type { Admitted } from "../../../../src/node/http/request/admission.ts";
 import { AnswerHeaders, DefaultHeaders, Nonces } from "../../../../src/node/http/response/headers.ts";
 import { composeRouter, type HttpContribution } from "../../../../src/node/http/router.ts";
 import type { RegistryTable } from "../../../../src/registries/index.ts";
-import { expectCollected } from "../../../support/fixtures.ts";
+import { expectCollected } from "../../../support/observation.ts";
 
 /** The router of one contribution. */
 function routerOf(value: HttpContribution) {

@@ -28,7 +28,8 @@ import {
 import { TABLES } from "../../src/store/schema.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore } from "../../src/store/store.ts";
-import { exported, rejection } from "../support/fixtures.ts";
+import { rejection } from "../support/observation.ts";
+import { exported } from "../support/stores.ts";
 
 const OWNER = { owner: "app.store", namespace: "chord", kind: "notes" };
 

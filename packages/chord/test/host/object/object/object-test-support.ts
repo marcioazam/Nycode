@@ -7,16 +7,9 @@ import { defineFacet, type FacetHost, type FacetSelf, type Host, type Self } fro
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	instancesOf,
-	type RawPeer,
-	rawWorkers,
-	relayed,
-	SERVER_ADDRESS,
-	Server,
-	Session,
-	transported,
-} from "../../../support/fixtures.ts";
+import { SERVER_ADDRESS, Server, Session } from "../../../support/hosts.ts";
+import { type RawPeer, rawWorkers, relayed, transported } from "../../../support/links.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 export const List = defineState("list", {
 	schema: obj({ items: arr(str()) }),

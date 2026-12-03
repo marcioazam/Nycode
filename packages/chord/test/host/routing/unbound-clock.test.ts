@@ -8,19 +8,9 @@ import { memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import {
-	expectCollected,
-	fakeTimers,
-	flushed,
-	loaded,
-	RawPeer,
-	rejection,
-	SERVER_ADDRESS,
-	Server,
-	type TestPrincipal,
-	testCodec,
-	transported,
-} from "../../support/fixtures.ts";
+import { loaded, SERVER_ADDRESS, Server, type TestPrincipal } from "../../support/hosts.ts";
+import { RawPeer, testCodec, transported } from "../../support/links.ts";
+import { expectCollected, fakeTimers, flushed, rejection } from "../../support/observation.ts";
 
 const Missing = local("app.missing", { version: 1, params: { id: int() }, members: { n: int() } });
 

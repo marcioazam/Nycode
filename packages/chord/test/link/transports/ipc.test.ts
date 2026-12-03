@@ -2,7 +2,7 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type IpcPort, ipcLink } from "../../../src/link/index.ts";
-import { flushed } from "../../support/fixtures.ts";
+import { flushed } from "../../support/observation.ts";
 
 /** A port playing a Node IPC channel by hand: what was sent, its listeners, and what the test makes happen. */
 class FakePort implements IpcPort {

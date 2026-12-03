@@ -12,16 +12,16 @@ import { defineRegistry } from "../../../../../src/registries/index.ts";
 import { constant } from "../../../../../src/state/index.ts";
 import { query } from "../../../../../src/store/queries/query.ts";
 import { defineTable } from "../../../../../src/store/tables/table.ts";
+import { loaded } from "../../../../support/hosts.ts";
 import {
 	delivered,
 	expectCollected,
 	fakeTimers,
 	flushed,
 	instancesOf,
-	loaded,
-	memoryStore,
 	rejection,
-} from "../../../../support/fixtures.ts";
+} from "../../../../support/observation.ts";
+import { memoryStore } from "../../../../support/stores.ts";
 import { Dependent, Pure, reloadApp, servePure } from "../object-test-support.ts";
 
 /** The provider of the old-work shapes: `work` reaches back into the plugin after its gate; `x` answers at once. */

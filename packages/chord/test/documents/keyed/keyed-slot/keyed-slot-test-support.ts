@@ -11,7 +11,9 @@ import { defineState, type KeyedHandle } from "../../../../src/documents/index.t
 import type { StoreSelf } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
-import { instancesOf, memoryStore, storeRestartable } from "../../../support/fixtures.ts";
+import { storeRestartable } from "../../../support/hosts.ts";
+import { instancesOf } from "../../../support/observation.ts";
+import { memoryStore } from "../../../support/stores.ts";
 
 export const objects = instancesOf(ChordObject, "attempt");
 

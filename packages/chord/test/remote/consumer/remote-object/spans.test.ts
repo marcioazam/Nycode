@@ -6,7 +6,8 @@ import { BACKGROUND_CONTEXT as context, withCancel, withTelemetry } from "../../
 import { PluginError } from "../../../../src/data/index.ts";
 import type { RefIn } from "../../../../src/host/index.ts";
 import { wireError } from "../../../../src/link/internal.ts";
-import { bindHold, delivered, Notes, rawProvider, rejection } from "../../../support/fixtures.ts";
+import { bindHold, Notes, rawProvider } from "../../../support/links.ts";
+import { delivered, rejection } from "../../../support/observation.ts";
 
 describe("consumer spans (slice 9)", () => {
 	it("holds in a `chord.hold` span until bound, its carrier on the hold; a call in a `chord.call` span, its carrier on the call", async () => {

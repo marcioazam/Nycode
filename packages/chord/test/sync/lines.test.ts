@@ -16,7 +16,7 @@ import {
 	readOutbox,
 	type SyncBody,
 } from "../../src/sync/index.ts";
-import { memoryStore } from "../support/fixtures.ts";
+import { memoryStore } from "../support/stores.ts";
 
 const OPEN = { admit: () => true, adopt: () => {} };
 

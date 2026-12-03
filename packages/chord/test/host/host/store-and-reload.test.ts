@@ -11,18 +11,10 @@ import { constant } from "../../../src/state/index.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";
 import { type ChordStore, openStore } from "../../../src/store/store.ts";
-import {
-	faultyStore,
-	flushed,
-	PlacedNotes,
-	rejection,
-	relayed,
-	Session,
-	serveNotes,
-	statesOf,
-	type TestPrincipal,
-	transported,
-} from "../../support/fixtures.ts";
+import { Session, type TestPrincipal } from "../../support/hosts.ts";
+import { PlacedNotes, relayed, serveNotes, statesOf, transported } from "../../support/links.ts";
+import { flushed, rejection } from "../../support/observation.ts";
+import { faultyStore } from "../../support/stores.ts";
 import { Core, Counter, Info, noErrors, Page } from "./host-test-support.ts";
 
 describe("the host's store", () => {

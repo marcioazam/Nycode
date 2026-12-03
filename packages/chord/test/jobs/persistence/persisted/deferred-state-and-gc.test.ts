@@ -7,7 +7,7 @@ import { MAX_PENDING_OPS } from "../../../../src/delta/pending.ts";
 import { defineState } from "../../../../src/documents/index.ts";
 import { defineJob, type RunState } from "../../../../src/jobs/index.ts";
 import { JobRun } from "../../../../src/jobs/runs/run.ts";
-import { delivered, expectCollected, instancesOf } from "../../../support/fixtures.ts";
+import { delivered, expectCollected, instancesOf } from "../../../support/observation.ts";
 import { attempted, type Import, importOptions, opened, stateRevisions, storeFile } from "./persisted-test-support.ts";
 
 describe("deferred state (D8)", () => {

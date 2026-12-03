@@ -7,15 +7,9 @@ import { int, local, remote } from "../../../../src/contracts/index.ts";
 import type { Op } from "../../../../src/delta/index.ts";
 import { type Ctx, type RefState, type Self, sleep } from "../../../../src/host/index.ts";
 import type { NativeWatchable, Watchable } from "../../../../src/watch.ts";
-import {
-	expectCollected,
-	fakeTimers,
-	flushed,
-	linked,
-	loaded,
-	Server,
-	type TestPrincipal,
-} from "../../../support/fixtures.ts";
+import { loaded, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { linked } from "../../../support/links.ts";
+import { expectCollected, fakeTimers, flushed } from "../../../support/observation.ts";
 import {
 	bump,
 	Doc,

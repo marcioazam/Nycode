@@ -4,14 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
 import { type Admit, createHost, type HostError, type Self } from "../../../../src/host/index.ts";
-import {
-	delivered,
-	expectCollected,
-	failLive,
-	metered,
-	Server,
-	type TestPrincipal,
-} from "../../../support/fixtures.ts";
+import { failLive, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { delivered, expectCollected, metered } from "../../../support/observation.ts";
 import {
 	Access,
 	accessFacet,

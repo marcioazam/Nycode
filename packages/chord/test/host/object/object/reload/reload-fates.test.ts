@@ -15,6 +15,7 @@ import {
 import { ChordObject } from "../../../../../src/host/object/object.ts";
 import { defineRegistry } from "../../../../../src/registries/index.ts";
 import { constant } from "../../../../../src/state/index.ts";
+import { loaded } from "../../../../support/hosts.ts";
 import {
 	changesOf,
 	delivered,
@@ -22,10 +23,9 @@ import {
 	fakeTimers,
 	flushed,
 	instancesOf,
-	loaded,
 	rejection,
 	valuesOf,
-} from "../../../../support/fixtures.ts";
+} from "../../../../support/observation.ts";
 import { COUNTER, Pure, reloadApp, servePure } from "../object-test-support.ts";
 
 describe('reload: fates (decision "Reload restarts every affected object")', () => {

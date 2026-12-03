@@ -16,7 +16,7 @@ import {
 	metered,
 	rejection,
 	valuesOf,
-} from "../../../support/fixtures.ts";
+} from "../../../support/observation.ts";
 import { NotesV1, NotesV2, serveV2 } from "./adapted-test-support.ts";
 
 describe("an older consumer of a provider's accepted version", () => {

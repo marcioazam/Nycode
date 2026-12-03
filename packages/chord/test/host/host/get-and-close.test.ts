@@ -7,7 +7,8 @@ import { broken } from "../../../src/data/index.ts";
 import { createHost, defineFacet, type Self } from "../../../src/host/index.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import { fakeTimers, flushed, loaded, rejection } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { fakeTimers, flushed, rejection } from "../../support/observation.ts";
 import { Core, Counter, Info, noErrors, Page, Svc, serveGated } from "./host-test-support.ts";
 
 describe("get", () => {

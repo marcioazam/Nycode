@@ -6,7 +6,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { obj, opt, str } from "../../../../src/contracts/index.ts";
 import { defineUsers } from "../../../../src/node/app/index.ts";
 import { Http } from "../../../../src/node/http/index.ts";
-import { rejection } from "../../../support/fixtures.ts";
+import { rejection } from "../../../support/observation.ts";
 import { API, testApp } from "../support.ts";
 
 const users = defineUsers(obj({ name: str(), title: opt(str()) }));

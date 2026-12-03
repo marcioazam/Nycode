@@ -9,27 +9,22 @@ import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { Hold } from "../../../src/remote/provider/hold.ts";
 import { constant } from "../../../src/state/index.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../support/hosts.ts";
 import {
-	addNote,
-	delivered,
-	expectCollected,
-	framesOf,
 	incarnationOf,
-	instancesOf,
 	linked,
 	NoteStore,
 	Notes,
 	PlacedNotes,
 	RawPeer,
 	relayed,
-	SERVER_ADDRESS,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { delivered, expectCollected, framesOf, instancesOf } from "../../support/observation.ts";
+import { addNote } from "../../support/test-contracts.ts";
 
 /** Every hold started in this file, weakly. */
 const holds = instancesOf(Hold, "start");

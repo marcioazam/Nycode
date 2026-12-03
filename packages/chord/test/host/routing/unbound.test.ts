@@ -11,18 +11,9 @@ import { memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { Hold } from "../../../src/remote/provider/hold.ts";
 import { constant } from "../../../src/state/index.ts";
-import {
-	delivered,
-	expectCollected,
-	instancesOf,
-	RawPeer,
-	rejection,
-	SERVER_ADDRESS,
-	Server,
-	type TestPrincipal,
-	testCodec,
-	transported,
-} from "../../support/fixtures.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../support/hosts.ts";
+import { RawPeer, testCodec, transported } from "../../support/links.ts";
+import { delivered, expectCollected, instancesOf, rejection } from "../../support/observation.ts";
 
 const bindings = instancesOf(Binding, "release");
 const holds = instancesOf(Hold, "release");

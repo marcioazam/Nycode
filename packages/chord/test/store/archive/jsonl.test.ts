@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ArchivePart } from "../../../src/store/archive/archive.ts";
 import { decodeJsonl, encodeJsonl } from "../../../src/store/archive/jsonl.ts";
-import { rejection } from "../../support/fixtures.ts";
+import { rejection } from "../../support/observation.ts";
 
 async function* from<T>(values: readonly T[]): AsyncIterable<T> {
 	yield* values;

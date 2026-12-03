@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CallWindow, type QueuedCall } from "../../../src/remote/provider/calls.ts";
-import { expectCollected } from "../../support/fixtures.ts";
+import { expectCollected } from "../../support/observation.ts";
 
 /** A call of `hold` that records its name in `sent` when it goes out. */
 function callOf(name: string, sent: string[], hold = 0): QueuedCall {

@@ -6,7 +6,7 @@ import { evolve, int, keyed, local, method, obj } from "../../../../src/contract
 import { defineState } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { changesOf, delivered, flushed, valuesOf } from "../../../support/fixtures.ts";
+import { changesOf, delivered, flushed, valuesOf } from "../../../support/observation.ts";
 
 describe("reload: adapted members follow the provider's topology (fix round 1)", () => {
 	it("rebuilds a changed-member adapter as a whole-state adapter when a later version removes it", async () => {

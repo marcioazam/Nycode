@@ -11,7 +11,8 @@ import type { AnyDefinition } from "../../src/documents/slot.ts";
 import { createDocument } from "../../src/store/engine.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
-import { memoryStore, metered } from "../support/fixtures.ts";
+import { metered } from "../support/observation.ts";
+import { memoryStore } from "../support/stores.ts";
 
 const context = BACKGROUND_CONTEXT;
 

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { buildFacet, discoverPlugins, installDependencies, installPlugin } from "../../../../src/node/plugins/index.ts";
-import { rejection } from "../../../support/fixtures.ts";
+import { rejection } from "../../../support/observation.ts";
 import { gitRepository, KINDS, tempRoot, writeFiles, writePlugin } from "../support.ts";
 
 /** A fake npm (a Node script) that records its arguments and directory, and exits with `code` after `delayMs`. */

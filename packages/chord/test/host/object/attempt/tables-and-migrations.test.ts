@@ -12,7 +12,9 @@ import { TableChanges } from "../../../../src/store/tables/table-changes.ts";
 import { evolveTable } from "../../../../src/store/tables/table-evolve.ts";
 import { TableHandle } from "../../../../src/store/tables/table-handle.ts";
 import { prepareTables } from "../../../../src/store/tables/table-migration.ts";
-import { fakeTimers, flushed, loaded, memoryStore, rejection, tableOwner } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { fakeTimers, flushed, rejection } from "../../../support/observation.ts";
+import { memoryStore, tableOwner } from "../../../support/stores.ts";
 import { Page } from "./attempt-test-support.ts";
 
 describe("tables", () => {

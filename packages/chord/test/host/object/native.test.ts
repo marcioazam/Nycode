@@ -7,7 +7,8 @@ import { int, local } from "../../../src/contracts/index.ts";
 import { isChordError } from "../../../src/data/index.ts";
 import type { FacetHost, Native } from "../../../src/host/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import { failures, fakeTimers, flushed, loaded, rejection } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { failures, fakeTimers, flushed, rejection } from "../../support/observation.ts";
 
 const Res = local("app.res", { version: 1, params: { id: int() }, members: { n: int() } });
 

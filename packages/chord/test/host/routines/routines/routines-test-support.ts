@@ -17,7 +17,7 @@ import {
 	type Watchable,
 	type WatchCall,
 } from "../../../../src/watch.ts";
-import { loaded } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
 
 /** What an `on` handler gets: a watch's value call. */
 export type WatchValueCall<T> = Extract<WatchCall<T>, { kind: "value" }>;

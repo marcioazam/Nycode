@@ -9,18 +9,9 @@ import { createHost, defineFacet, type HostError, type RefState, untilAborted } 
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import { NativeWatch, type NativeWatchable } from "../../../../src/watch.ts";
-import {
-	EDITOR,
-	fakeTimers,
-	flushed,
-	loaded,
-	Notes,
-	rawParent,
-	Server,
-	serveNotes,
-	type TestPrincipal,
-	transported,
-} from "../../../support/fixtures.ts";
+import { loaded, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { EDITOR, Notes, rawParent, serveNotes, transported } from "../../../support/links.ts";
+import { fakeTimers, flushed } from "../../../support/observation.ts";
 import {
 	bump,
 	Doc,

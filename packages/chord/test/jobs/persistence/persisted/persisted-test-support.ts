@@ -19,7 +19,7 @@ import { defineJob, type JobHandle, type JobImplementation, type Outcome } from 
 import { openNodeSqliteDatabase } from "../../../../src/sqlite/node.ts";
 import { sqliteBackend } from "../../../../src/store/backend.ts";
 import { type ChordStore, openStore } from "../../../../src/store/store.ts";
-import { instancesOf } from "../../../support/fixtures.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 export const attempted = instancesOf(ChordObject, "attempt");
 

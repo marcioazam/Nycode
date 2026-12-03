@@ -7,7 +7,8 @@ import { int, local } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { failLive, failures, fakeTimers, flushed, loaded } from "../../../support/fixtures.ts";
+import { failLive, loaded } from "../../../support/hosts.ts";
+import { failures, fakeTimers, flushed } from "../../../support/observation.ts";
 import { objects, Page } from "./attempt-test-support.ts";
 
 describe("parked attempts (dependency model §3)", () => {

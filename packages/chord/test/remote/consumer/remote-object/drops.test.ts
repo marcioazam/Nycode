@@ -6,31 +6,32 @@ import { int, local, method, remote, str } from "../../../../src/contracts/index
 import { createHost, defineFacet, type Host, type HostError, type RefIn } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
-	changesOf,
-	delivered,
 	EDITOR,
-	expectCollected,
-	failures,
-	fakeTimers,
 	forEachCodec,
-	framesOf,
 	linked,
 	Notes,
 	partValue,
 	RawPeer,
 	rawParent,
 	rawProvider,
-	rejection,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import {
+	changesOf,
+	delivered,
+	expectCollected,
+	failures,
+	fakeTimers,
+	framesOf,
+	rejection,
+} from "../../../support/observation.ts";
 import { Shifting, shifting } from "./remote-object-test-support.ts";
 
 forEachCodec(() => {

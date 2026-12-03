@@ -5,7 +5,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { type EventSource, event, evolve, int, local, obj } from "../../../../src/contracts/index.ts";
 import { createHost, defineFacet, type HostError } from "../../../../src/host/index.ts";
 import { EventNode } from "../../../../src/host/members/events.ts";
-import { expectCollected, flushed, instancesOf, rejection } from "../../../support/fixtures.ts";
+import { expectCollected, flushed, instancesOf, rejection } from "../../../support/observation.ts";
 
 describe('events of an older consumer (decision "Events: fire-and-forget members")', () => {
 	const Sample = obj({ y: int() });

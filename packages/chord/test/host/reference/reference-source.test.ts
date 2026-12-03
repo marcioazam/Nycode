@@ -15,22 +15,18 @@ import { ReferenceSource } from "../../../src/host/reference/reference-source.ts
 import { Replica } from "../../../src/remote/consumer/replica.ts";
 import { constant } from "../../../src/state/index.ts";
 import { Batch, type Source, type Subscriber } from "../../../src/state/internal.ts";
+import { failLive, loaded, Server } from "../../support/hosts.ts";
+import { linked, transported } from "../../support/links.ts";
 import {
 	changesOf,
 	delivered,
 	expectCollected,
-	failLive,
 	flushed,
-	holdNextCommit,
 	instancesOf,
-	linked,
-	loaded,
-	memoryStore,
 	metered,
-	Server,
-	transported,
 	valuesOf,
-} from "../../support/fixtures.ts";
+} from "../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../support/stores.ts";
 
 const attempted = instancesOf(ChordObject, "attempt");
 

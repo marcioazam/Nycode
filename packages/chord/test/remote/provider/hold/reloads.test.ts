@@ -17,28 +17,28 @@ import { ChordObject } from "../../../../src/host/object/object.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant, type Writable } from "../../../../src/state/index.ts";
+import { failLive, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	changesOf,
-	delivered,
-	expectCollected,
-	failLive,
-	flushed,
-	instancesOf,
 	linked,
 	PlacedNotes,
 	partValue,
 	RawPeer,
-	rejection,
 	relayed,
-	Server,
 	serveNotes,
 	statesOf,
-	type TestPrincipal,
 	testCodec,
 	transported,
-	valuesOf,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import {
+	changesOf,
+	delivered,
+	expectCollected,
+	flushed,
+	instancesOf,
+	rejection,
+	valuesOf,
+} from "../../../support/observation.ts";
 import { hold, N, reloadServer, Shown, serveShown, serveShownV2 } from "./hold-test-support.ts";
 
 describe("holds across a reload (slice 7b §6)", () => {

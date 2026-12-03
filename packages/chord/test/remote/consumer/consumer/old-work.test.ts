@@ -5,15 +5,8 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { evolve, method, remote, str } from "../../../../src/contracts/index.ts";
 import { type Ctx, defineFacet, type FacetHost } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	PlacedNotes,
-	relayed,
-	Server,
-	Session,
-	serveNotes,
-	type TestPrincipal,
-	transported,
-} from "../../../support/fixtures.ts";
+import { Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
+import { PlacedNotes, relayed, serveNotes, transported } from "../../../support/links.ts";
 
 describe('old work across hosts (decision "Reload restarts every affected object", `call.old`)', () => {
 	type Side = "server" | "worker";

@@ -13,7 +13,7 @@ import {
 	textCodec,
 } from "../../../src/link/internal.ts";
 import type { Part } from "../../../src/link/protocol/part.ts";
-import { forEachCodec, testCodec } from "../../support/fixtures.ts";
+import { forEachCodec, testCodec } from "../../support/links.ts";
 
 /** A part as JSON text: a received part's bytes decoded (a deflated part stays as it is). */
 function partText(part: Part): Part {

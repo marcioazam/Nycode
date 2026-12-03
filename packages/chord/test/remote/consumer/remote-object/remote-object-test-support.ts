@@ -7,7 +7,8 @@ import { defineState } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet, type HostError, type Reference, type RefIn } from "../../../../src/host/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import type { Watchable } from "../../../../src/watch.ts";
-import { type RawPeer, rawParent, Server, type TestPrincipal, wireNames } from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { type RawPeer, rawParent, wireNames } from "../../../support/links.ts";
 
 /** A counter document of the remote types defined in tests. */
 export const Counter = defineState("counter", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });

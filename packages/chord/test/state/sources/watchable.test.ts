@@ -5,7 +5,8 @@ import { defineState } from "../../../src/documents/index.ts";
 import { resolveWatchable } from "../../../src/host/reference/reference.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { Source, Subscriber } from "../../../src/state/internal.ts";
-import { delivered, expectCollected, framesOf, loaded } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { delivered, expectCollected, framesOf } from "../../support/observation.ts";
 
 const Num = defineState("num", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 const Counter = local("app.counter", {

@@ -8,23 +8,22 @@ import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import type { Batch } from "../../../../src/state/internal.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	addNote,
 	EDITOR,
 	forEachCodec,
 	linked,
-	metered,
 	Notes,
 	partValue,
 	RAW_PEER,
 	RawPeer,
 	rawLinked,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { metered } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import { add, call, fail, hold, Kept, notesServer, READER, wait } from "./provider-test-support.ts";
 
 forEachCodec(() => {

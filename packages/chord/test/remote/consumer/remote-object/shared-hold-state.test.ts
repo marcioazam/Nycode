@@ -6,28 +6,24 @@ import { remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError, PluginError } from "../../../../src/data/index.ts";
 import type { RefIn } from "../../../../src/host/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
+import { Server } from "../../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
-	changesOf,
-	delivered,
 	EDITOR,
-	framesOf,
 	linked,
 	Notes,
 	partValue,
 	type RawPeer,
 	rawParent,
 	rawProvider,
-	rejection,
-	Server,
 	serveNotes,
 	statesOf,
 	transported,
-	valuesOf,
-	waitLive,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { changesOf, delivered, framesOf, rejection, valuesOf } from "../../../support/observation.ts";
+import { waitLive } from "../../../support/test-contracts.ts";
 import { bindPanel, opened, Panel, setX, taken, WIDE } from "./remote-object-test-support.ts";
 
 describe('references sharing one wire hold (decision "References share one wire hold")', () => {

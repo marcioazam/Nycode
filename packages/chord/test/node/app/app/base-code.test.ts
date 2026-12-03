@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../src/context/index.ts";
 import { contentHash } from "../../../../src/node/plugins/scripts/base-inputs.ts";
 import { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
-import { changesOf, flushed } from "../../../support/fixtures.ts";
+import { changesOf, flushed } from "../../../support/observation.ts";
 import { send } from "../../http/support.ts";
 import { jsLiteral } from "../../js-literal.ts";
 import { NOTES_PLUGIN, Notes, Project, tempDir, testApp, WORKER_ENTRY } from "../support.ts";

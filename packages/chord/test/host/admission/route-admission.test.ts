@@ -26,22 +26,19 @@ import { jsonPart, type Message } from "../../../src/link/internal.ts";
 import type { Writable } from "../../../src/state/index.ts";
 import { type Batch, Source } from "../../../src/state/internal.ts";
 import type { Watchable } from "../../../src/watch.ts";
+import { Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
 	EDITOR,
-	expectCollected,
-	instancesOf,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
-	rejection,
 	relayed,
-	Session,
 	serveNotes,
 	statesOf,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { expectCollected, instancesOf, rejection } from "../../support/observation.ts";
 
 /** Every decision declared while this file runs, weakly. */
 const decisions = instancesOf(Decision, "declare");

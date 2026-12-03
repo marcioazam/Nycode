@@ -3,7 +3,7 @@
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withTelemetry } from "../../../../src/context/index.ts";
-import { delivered } from "../../../support/fixtures.ts";
+import { delivered } from "../../../support/observation.ts";
 import { Import, opened, record, stored, storeFile } from "./persisted-test-support.ts";
 
 describe("records", () => {

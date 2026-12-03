@@ -12,17 +12,9 @@ import { createDocument, findDocument, retireDocument } from "../../../../src/st
 import type { StagedWrite } from "../../../../src/store/step.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
 import type { Watchable } from "../../../../src/watch.ts";
-import {
-	delivered,
-	expectCollected,
-	failLive,
-	fakeTimers,
-	flushed,
-	holdNextCommit,
-	loaded,
-	rejection,
-	storeRestartable,
-} from "../../../support/fixtures.ts";
+import { failLive, loaded, storeRestartable } from "../../../support/hosts.ts";
+import { delivered, expectCollected, fakeTimers, flushed, rejection } from "../../../support/observation.ts";
+import { holdNextCommit } from "../../../support/stores.ts";
 import { freshStore, Note, objects, persisted, seed } from "./keyed-slot-test-support.ts";
 
 describe("cold keyed loads on the line", () => {

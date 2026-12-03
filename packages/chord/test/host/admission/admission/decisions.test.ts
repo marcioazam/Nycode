@@ -4,15 +4,9 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
-import {
-	changesOf,
-	delivered,
-	failLive,
-	rejection,
-	statesOf,
-	type TestPrincipal,
-	valuesOf,
-} from "../../../support/fixtures.ts";
+import { failLive, type TestPrincipal } from "../../../support/hosts.ts";
+import { statesOf } from "../../../support/links.ts";
+import { changesOf, delivered, rejection, valuesOf } from "../../../support/observation.ts";
 import { Access, Doc, objects, Panel, served, told } from "./admission-test-support.ts";
 
 describe("deny, then allow", () => {

@@ -10,23 +10,21 @@ import { type Ctx, createHost, defineFacet, type FacetHost } from "../../../../s
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import type { Message } from "../../../../src/link/internal.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	addNote,
 	EDITOR,
-	expectCollected,
 	forEachCodec,
-	metered,
 	Notes,
 	partValue,
 	RawPeer,
 	rawLinked,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { expectCollected, metered } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import { add, call, fail, HALVES, Halves, hold, notesServer, wait } from "./provider-test-support.ts";
 
 const Grid = remote("app.grid", {

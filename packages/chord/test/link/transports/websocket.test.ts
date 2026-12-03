@@ -4,7 +4,8 @@ import { WebSocket, WebSocketServer } from "ws";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { type WebSocketLike, webSocketLink } from "../../../src/link/index.ts";
-import { Notes, Server, serveNotes, type TestPrincipal, transported } from "../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../support/hosts.ts";
+import { Notes, serveNotes, transported } from "../../support/links.ts";
 
 /** A socket playing a WebSocket by hand. */
 class FakeSocket implements WebSocketLike {

@@ -6,19 +6,17 @@ import { type Compression, type Link, memoryLinkPair } from "../../../../src/lin
 import { binaryCodec, jsonPart, textCodec } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
 import {
-	addNote,
-	countInflated,
 	EDITOR,
-	expectCollected,
 	forEachCodec,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
-	rejection,
 	relayed,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { countInflated, expectCollected, rejection } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import { add, bindPlaced, holdPlaced, originOf, relayedHolds, workerAt } from "./relay-test-support.ts";
 
 describe("received buffers at a relay", () => {

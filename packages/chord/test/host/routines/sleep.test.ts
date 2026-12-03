@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT, withCancel } from "../../../src/context/index.ts";
 import { sleep, untilAborted } from "../../../src/host/index.ts";
-import { fakeTimers } from "../../support/fixtures.ts";
+import { fakeTimers } from "../../support/observation.ts";
 
 describe("sleep", () => {
 	fakeTimers();

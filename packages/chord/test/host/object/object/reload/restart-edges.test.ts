@@ -8,17 +8,9 @@ import { defineState, type SingletonHandle } from "../../../../../src/documents/
 import { createHost, defineFacet, type StoreSelf } from "../../../../../src/host/index.ts";
 import { defineJob } from "../../../../../src/jobs/index.ts";
 import { constant } from "../../../../../src/state/index.ts";
-import {
-	changesOf,
-	delivered,
-	failLive,
-	fakeTimers,
-	flushed,
-	holdNextCommit,
-	loaded,
-	memoryStore,
-	valuesOf,
-} from "../../../../support/fixtures.ts";
+import { failLive, loaded } from "../../../../support/hosts.ts";
+import { changesOf, delivered, fakeTimers, flushed, valuesOf } from "../../../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../../../support/stores.ts";
 import { attempted, Pure, servePure } from "../object-test-support.ts";
 
 describe("reload: a reference detaching from a parked restart's old attempt (Opus G1)", () => {

@@ -6,7 +6,8 @@ import { int, obj } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
 import { defineState } from "../../../../src/documents/index.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
-import { delivered, failLive } from "../../../support/fixtures.ts";
+import { failLive } from "../../../support/hosts.ts";
+import { delivered } from "../../../support/observation.ts";
 import {
 	attempted,
 	type ImportResult,

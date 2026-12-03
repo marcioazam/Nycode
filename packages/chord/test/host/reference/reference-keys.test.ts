@@ -9,18 +9,9 @@ import { ChordError } from "../../../src/data/index.ts";
 import { defineState, type KeyedHandle } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type Self } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
-import {
-	changesOf,
-	delivered,
-	expectCollected,
-	failLive,
-	flushed,
-	holdNextCommit,
-	instancesOf,
-	loaded,
-	memoryStore,
-	valuesOf,
-} from "../../support/fixtures.ts";
+import { failLive, loaded } from "../../support/hosts.ts";
+import { changesOf, delivered, expectCollected, flushed, instancesOf, valuesOf } from "../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../support/stores.ts";
 
 const attempted = instancesOf(ChordObject, "attempt");
 

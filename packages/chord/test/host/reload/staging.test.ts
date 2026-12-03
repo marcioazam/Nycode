@@ -20,7 +20,9 @@ import { constant } from "../../../src/state/index.ts";
 import { tableSqlName } from "../../../src/store/expression/sql.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { evolveTable } from "../../../src/store/tables/table-evolve.ts";
-import { flushed, memoryStore, Server } from "../../support/fixtures.ts";
+import { Server } from "../../support/hosts.ts";
+import { flushed } from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 const Store = local("app.store", { version: 1, params: {}, members: { label: str(), bump: method(undefined, int()) } });
 

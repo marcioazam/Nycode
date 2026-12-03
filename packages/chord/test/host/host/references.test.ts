@@ -8,25 +8,19 @@ import { type Ctx, createHost, defineFacet, type FacetHost, type HostError } fro
 import { memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { constant } from "../../../src/state/index.ts";
+import { loaded, SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
-	fakeTimers,
-	flushed,
 	forEachCodec,
 	linked,
-	loaded,
 	Notes,
 	PlacedNotes,
 	partValue,
 	RawPeer,
-	rejection,
-	SERVER_ADDRESS,
-	Server,
-	Session,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { fakeTimers, flushed, rejection } from "../../support/observation.ts";
 import { Info, noErrors, Svc, serveGated } from "./host-test-support.ts";
 
 forEachCodec(() => {

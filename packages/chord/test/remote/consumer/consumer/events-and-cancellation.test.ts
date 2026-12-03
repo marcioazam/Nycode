@@ -9,21 +9,19 @@ import { createHost, type HostError, type RefIn } from "../../../../src/host/ind
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../../src/link/index.ts";
 import { DeflatedPart, jsonPart } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
+import type { TestPrincipal } from "../../../support/hosts.ts";
 import {
 	bindNext,
 	forEachCodec,
-	Match,
 	Notes,
 	partValue,
 	RawPeer,
-	rejection,
-	type Sample,
-	type TestPrincipal,
 	testCodec,
 	transported,
-	waitLive,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { rejection } from "../../../support/observation.ts";
+import { Match, type Sample, waitLive } from "../../../support/test-contracts.ts";
 
 const PLAYER = wireNames(Match, "player");
 

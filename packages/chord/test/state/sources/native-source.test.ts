@@ -7,7 +7,8 @@ import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { NativeWatchCall, Watchable } from "../../../src/watch.ts";
-import { delivered, failLive, flushed, instancesOf, loaded, rejection } from "../../support/fixtures.ts";
+import { failLive, loaded } from "../../support/hosts.ts";
+import { delivered, flushed, instancesOf, rejection } from "../../support/observation.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

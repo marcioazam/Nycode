@@ -9,15 +9,9 @@ import type { ChordHost } from "../../../../src/host/internal.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import { Hold } from "../../../../src/remote/provider/hold.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	instancesOf,
-	type RawPeer,
-	rawLinked,
-	SERVER_ADDRESS,
-	Server,
-	type TestPrincipal,
-	wireNames,
-} from "../../../support/fixtures.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { type RawPeer, rawLinked, wireNames } from "../../../support/links.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 /** Every hold started while this file runs, weakly. */
 export const holds = instancesOf(Hold, "start");

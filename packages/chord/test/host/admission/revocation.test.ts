@@ -9,26 +9,21 @@ import { ChordObject } from "../../../src/host/object/object.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { constant } from "../../../src/state/index.ts";
+import { SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
-	expectCollected,
 	forEachCodec,
-	instancesOf,
 	Notes,
 	PlacedNotes,
 	RawPeer,
 	rawParent,
 	rawWorkers,
-	rejection,
 	relayed,
-	SERVER_ADDRESS,
-	Server,
-	Session,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { expectCollected, instancesOf, rejection } from "../../support/observation.ts";
 
 /** Every object attempted in this file, weakly. */
 const objects = instancesOf(ChordObject, "attempt");

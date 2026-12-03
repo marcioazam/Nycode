@@ -10,7 +10,8 @@ import { changeDocument, createDocument, findDocument } from "../../../src/store
 import type { StagedWrite, Step } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { stageTable } from "../../../src/store/tables/table-writes.ts";
-import { exported, faultyStore, metered, rejection } from "../../support/fixtures.ts";
+import { metered, rejection } from "../../support/observation.ts";
+import { exported, faultyStore } from "../../support/stores.ts";
 import { ADDRESS, BASE, BROKEN, created, Edits, memoryStore, recording, TABLE } from "./store-test-support.ts";
 
 describe("a commit series", () => {

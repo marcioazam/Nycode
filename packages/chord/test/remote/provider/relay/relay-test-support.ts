@@ -5,18 +5,18 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { RelayedHold } from "../../../../src/remote/provider/relay.ts";
+import type { TestPrincipal } from "../../../support/hosts.ts";
 import {
 	EDITOR,
-	instancesOf,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
 	relayed,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 /** Every relayed hold started in this file, weakly. */
 export const relayedHolds = instancesOf(RelayedHold, "start");

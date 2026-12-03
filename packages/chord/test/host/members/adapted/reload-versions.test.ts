@@ -7,7 +7,7 @@ import { defineState } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { AdaptedMembers } from "../../../../src/host/members/adapted.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { changesOf, delivered, expectCollected, flushed, instancesOf, valuesOf } from "../../../support/fixtures.ts";
+import { changesOf, delivered, expectCollected, flushed, instancesOf, valuesOf } from "../../../support/observation.ts";
 
 describe("reload: keyed members unchanged at a consumer's version follow a later mapping (fix round 1)", () => {
 	const RowsV1 = local("app.rows", {

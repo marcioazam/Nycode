@@ -7,7 +7,8 @@ import { arr, int, local, method, obj, remote, str } from "../../../../src/contr
 import { createHost, defineFacet, type HostError, type Self, type StoreSelf } from "../../../../src/host/index.ts";
 import { defineRegistry } from "../../../../src/registries/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { failures, loaded, metered, rejection, Server } from "../../../support/fixtures.ts";
+import { loaded, Server } from "../../../support/hosts.ts";
+import { failures, metered, rejection } from "../../../support/observation.ts";
 import { List, Page } from "./attempt-test-support.ts";
 
 describe("declarations", () => {

@@ -9,6 +9,7 @@ import { createHost, defineFacet, type Host } from "../../../../src/host/index.t
 import type { ChordHost } from "../../../../src/host/internal.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { createPlugins, type PluginError } from "../../../../src/node/plugins/index.ts";
+import { transported } from "../../../support/links.ts";
 import {
 	changesOf,
 	delivered,
@@ -16,9 +17,8 @@ import {
 	flushed,
 	rejection,
 	settledHeap,
-	transported,
 	valuesOf,
-} from "../../../support/fixtures.ts";
+} from "../../../support/observation.ts";
 import { jsLiteral } from "../../js-literal.ts";
 import {
 	gitRepository,

@@ -7,7 +7,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { ChordError } from "../../../../src/data/index.ts";
 import { invalid } from "../../../../src/data/internal.ts";
 import { addressParam, HostData } from "../../../../src/node/app/archive/data.ts";
-import { rejection } from "../../../support/fixtures.ts";
+import { rejection } from "../../../support/observation.ts";
 import { gitRepository, writePlugin } from "../../plugins/support.ts";
 import { ECHO_SERVER, NOTES_PLUGIN, Notes, Project, tempDir, testApp, WORKER_ENTRY } from "../support.ts";
 import { Echo, META_PLUGIN, MetaStore } from "./app-test-support.ts";

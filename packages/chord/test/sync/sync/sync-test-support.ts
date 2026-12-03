@@ -29,7 +29,7 @@ import {
 	type SyncStateStore,
 	uploadSession,
 } from "../../../src/sync/index.ts";
-import { tableOwner } from "../../support/fixtures.ts";
+import { tableOwner } from "../../support/stores.ts";
 import { nodeFiles } from "../node-files.ts";
 
 export const context = BACKGROUND_CONTEXT;

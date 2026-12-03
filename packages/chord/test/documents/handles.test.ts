@@ -7,7 +7,8 @@ import { type Address, hostKind, obj, str } from "../../src/contracts/index.ts";
 import { defineState, type KeyedHandle, type SingletonHandle } from "../../src/documents/index.ts";
 import { ChordObject } from "../../src/host/object/object.ts";
 import type { Watchable } from "../../src/watch.ts";
-import { instancesOf, rejection, restartable } from "../support/fixtures.ts";
+import { restartable } from "../support/hosts.ts";
+import { instancesOf, rejection } from "../support/observation.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

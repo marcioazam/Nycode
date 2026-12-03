@@ -23,7 +23,7 @@ import {
 	WebScripts,
 } from "../../src/index.ts";
 import { publishTo, scriptsFacet } from "../../src/node/surfaces/serving/current.ts";
-import { transported } from "../support/fixtures.ts";
+import { transported } from "../support/links.ts";
 
 type TestPrincipal = { readonly kind: "server" } | { readonly kind: "user"; readonly id: string };
 

@@ -22,15 +22,8 @@ import { TableChanges } from "../../../src/store/tables/table-changes.ts";
 import { evolveTable } from "../../../src/store/tables/table-evolve.ts";
 import { TableHandle } from "../../../src/store/tables/table-handle.ts";
 import { prepareTables } from "../../../src/store/tables/table-migration.ts";
-import {
-	ArchiveTables,
-	archiveStore,
-	exported,
-	memoryStore,
-	rejection,
-	tableIn,
-	tableOwner,
-} from "../../support/fixtures.ts";
+import { rejection } from "../../support/observation.ts";
+import { ArchiveTables, archiveStore, exported, memoryStore, tableIn, tableOwner } from "../../support/stores.ts";
 
 const stores: ChordStore[] = [];
 afterEach(async () => {

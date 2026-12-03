@@ -8,7 +8,7 @@ import { arr, int, local, obj, str } from "../../../src/contracts/index.ts";
 import { defineState, type SingletonHandle } from "../../../src/documents/index.ts";
 import type { HostError, Self } from "../../../src/host/index.ts";
 import { defineJob, type JobDefinition, type JobHandle, type JobImplementation } from "../../../src/jobs/index.ts";
-import { loaded } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
 
 export const Log = defineState("app.log", {
 	schema: obj({ list: arr(str()) }),

@@ -26,7 +26,7 @@ import {
 	unknown,
 } from "../../../src/contracts/index.ts";
 import { Method } from "../../../src/contracts/internal.ts";
-import type { Equal } from "../../support/fixtures.ts";
+import type { Equal } from "../../support/observation.ts";
 
 describe("schema helpers", () => {
 	it("produce plain JSON Schema with bounds under their JSON Schema names", () => {

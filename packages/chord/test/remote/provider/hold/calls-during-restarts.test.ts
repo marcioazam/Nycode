@@ -10,23 +10,18 @@ import { ChordObject } from "../../../../src/host/object/object.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import type { Message } from "../../../../src/link/internal.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { failLive, Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	expectCollected,
-	failLive,
-	instancesOf,
 	linked,
 	partValue,
 	RawPeer,
-	rejection,
 	relayed,
-	Server,
-	Session,
 	statesOf,
-	type TestPrincipal,
 	testCodec,
 	transported,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { expectCollected, instancesOf, rejection } from "../../../support/observation.ts";
 import { hold } from "./hold-test-support.ts";
 
 describe('calls over a link while a restart waits (decision "Reload restarts every affected object")', () => {

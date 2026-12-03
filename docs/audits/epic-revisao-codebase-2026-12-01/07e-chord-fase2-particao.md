@@ -62,5 +62,9 @@ fora da célula mantém o caminho antigo reexportando, com o comentário `// epi
 `exports` do `package.json` aponta (27 chaves) não mudam de caminho nem de símbolos exportados; linhas de CHANGELOG e
 correções de `docs/` vão no relatório de cada lane e a CH01 (dona da raiz do pacote) ou o orquestrador aplicam.
 `test/support/fixtures.ts` (CH17) é usado pelos testes de todas as células: a API exportada não muda nesta fase.
+Atualização de 2026-12-03 (orquestrador, sem lane do chord viva): o arquivo (1288 linhas) virou cinco módulos em
+`test/support/` (`observation.ts`, `stores.ts`, `hosts.ts`, `links.ts`, `test-contracts.ts`), os mesmos 80 símbolos
+com os mesmos nomes e assinaturas; os 198 importadores apontam para o módulo de cada símbolo. A regra continua para
+os símbolos: nenhuma lane muda nome ou assinatura deles nesta fase.
 
 Relatórios: `07f-chord-<célula em minúsculas>.md` (por exemplo `07f-chord-ch08.md`), prefixo dos achados `U07-CH08`.

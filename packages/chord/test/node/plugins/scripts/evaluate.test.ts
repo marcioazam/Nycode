@@ -16,7 +16,7 @@ import {
 	type Plugin,
 	pluginFile,
 } from "../../../../src/node/plugins/index.ts";
-import { expectCollected } from "../../../support/fixtures.ts";
+import { expectCollected } from "../../../support/observation.ts";
 import * as esmHost from "../../fixtures/esm-host.ts";
 import { jsLiteral } from "../../js-literal.ts";
 import { HOST_PACKAGES, KINDS, tempRoot, writeFiles, writePackage, writePlugin } from "../support.ts";

@@ -6,7 +6,7 @@ import { obj, str } from "../../../../src/contracts/index.ts";
 import { defineState } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
-import { delivered } from "../../../support/fixtures.ts";
+import { delivered } from "../../../support/observation.ts";
 import {
 	Import,
 	type ImportOutcome,

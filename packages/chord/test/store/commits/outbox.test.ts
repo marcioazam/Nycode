@@ -12,7 +12,8 @@ import { OUTBOX_FORMAT } from "../../../src/store/commits/outbox.ts";
 import { changeDocument, createDocument } from "../../../src/store/engine.ts";
 import { TABLES } from "../../../src/store/schema.ts";
 import { type ChordStore, openStore } from "../../../src/store/store.ts";
-import { memoryStore, rejection } from "../../support/fixtures.ts";
+import { rejection } from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 const ADDRESS = { namespace: "chord", owner: "app.store", kind: "notes", key: "" };
 const BASE = { version: 1, fingerprint: "0000000000000000", value: { n: 0 } };

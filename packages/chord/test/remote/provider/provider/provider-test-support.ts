@@ -2,18 +2,16 @@
 
 import { type Contract, int, method, remote } from "../../../../src/contracts/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	EDITOR,
 	Notes,
 	type NotesProbe,
 	type RawPeer,
 	rawLinked,
-	SERVER_ADDRESS,
-	Server,
 	serveNotes,
-	type TestPrincipal,
 	wireNames,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
 
 /** Sends a hold of `Type` (its own version and fingerprint unless overridden), of `origin` when given. */
 export function hold(

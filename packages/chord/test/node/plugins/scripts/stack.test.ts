@@ -11,7 +11,7 @@ import {
 	mapStack,
 	type Plugin,
 } from "../../../../src/node/plugins/index.ts";
-import { expectCollected, settledHeap } from "../../../support/fixtures.ts";
+import { expectCollected, settledHeap } from "../../../support/observation.ts";
 import { HOST_PACKAGES, KINDS, tempRoot, writePlugin } from "../support.ts";
 
 /** A plugin `notes` whose worker facet's `fail` throws from `helper.ts` line 3. */

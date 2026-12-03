@@ -11,15 +11,8 @@ import { exists } from "../../../../src/store/expression/expression.ts";
 import { query } from "../../../../src/store/queries/query.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
 import { evolveTable } from "../../../../src/store/tables/table-evolve.ts";
-import {
-	changesOf,
-	delivered,
-	expectCollected,
-	failures,
-	flushed,
-	memoryStore,
-	metered,
-} from "../../../support/fixtures.ts";
+import { changesOf, delivered, expectCollected, failures, flushed, metered } from "../../../support/observation.ts";
+import { memoryStore } from "../../../support/stores.ts";
 import {
 	Club,
 	hosted,

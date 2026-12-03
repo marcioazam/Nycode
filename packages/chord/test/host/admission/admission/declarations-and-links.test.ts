@@ -14,17 +14,9 @@ import {
 } from "../../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	changesOf,
-	delivered,
-	expectCollected,
-	linked,
-	rejection,
-	Server,
-	statesOf,
-	type TestPrincipal,
-	valuesOf,
-} from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { linked, statesOf } from "../../../support/links.ts";
+import { changesOf, delivered, expectCollected, rejection, valuesOf } from "../../../support/observation.ts";
 import {
 	Access,
 	accessFacet,

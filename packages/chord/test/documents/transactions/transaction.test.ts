@@ -11,17 +11,9 @@ import type { StagedWrite as StoreStaged } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import type { TableOf } from "../../../src/store/tables/table-handle.ts";
-import {
-	delivered,
-	framesOf,
-	instancesOf,
-	loaded,
-	memoryStore,
-	metered,
-	rejection,
-	restartable,
-	storeRestartable,
-} from "../../support/fixtures.ts";
+import { loaded, restartable, storeRestartable } from "../../support/hosts.ts";
+import { delivered, framesOf, instancesOf, metered, rejection } from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 const instances = instancesOf(ChordObject, "attempt");
 

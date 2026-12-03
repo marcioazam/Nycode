@@ -9,16 +9,8 @@ import type { JsonValue } from "../../src/json.ts";
 import { mapShared } from "../../src/state/index.ts";
 import { Batch, Derive, Source, type Subscriber } from "../../src/state/internal.ts";
 import type { Watchable, WatchCall } from "../../src/watch.ts";
-import {
-	changesOf,
-	delivered,
-	expectCollected,
-	framesOf,
-	instancesOf,
-	loaded,
-	metered,
-	restartable,
-} from "../support/fixtures.ts";
+import { loaded, restartable } from "../support/hosts.ts";
+import { changesOf, delivered, expectCollected, framesOf, instancesOf, metered } from "../support/observation.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

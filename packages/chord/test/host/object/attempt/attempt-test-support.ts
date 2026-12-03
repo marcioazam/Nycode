@@ -3,7 +3,7 @@
 import { arr, int, local, method, obj, str } from "../../../../src/contracts/index.ts";
 import { defineState } from "../../../../src/documents/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
-import { instancesOf } from "../../../support/fixtures.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 export const objects = instancesOf(ChordObject, "attempt");
 

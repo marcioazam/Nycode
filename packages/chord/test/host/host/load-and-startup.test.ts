@@ -8,22 +8,9 @@ import { memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import {
-	failures,
-	fakeTimers,
-	flushed,
-	loaded,
-	Notes,
-	PlacedNotes,
-	RawPeer,
-	relayed,
-	Server,
-	Session,
-	serveNotes,
-	type TestPrincipal,
-	testCodec,
-	transported,
-} from "../../support/fixtures.ts";
+import { loaded, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
+import { Notes, PlacedNotes, RawPeer, relayed, serveNotes, testCodec, transported } from "../../support/links.ts";
+import { failures, fakeTimers, flushed } from "../../support/observation.ts";
 import { Counter, Info, noErrors, Page } from "./host-test-support.ts";
 
 describe("load", () => {

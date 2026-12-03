@@ -8,7 +8,9 @@ import { ChordError } from "../../../src/data/index.ts";
 import { refusalOf } from "../../../src/store/commits/refusal.ts";
 import { add } from "../../../src/store/expression/expression.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
-import { loaded, memoryStore, rejection } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { rejection } from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 describe("classification", () => {
 	it("a CHECK failure by SQLite's extended code or by its message; everything else broken; the store's own errors pass", () => {

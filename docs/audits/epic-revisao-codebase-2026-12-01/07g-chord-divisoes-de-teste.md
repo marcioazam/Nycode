@@ -259,3 +259,24 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | `documents/keyed/keyed-slot.test.ts` (863) | `keyed-slot/` | 28 | cold-loads-and-eviction 515; apoio 82; reads-keys-and-watches 283 |
 | `node/plugins/plugins.test.ts` (861) | `plugins/` | 26 | installs-and-end-to-end 479; apoio 66; startup-reload-and-rollout 332 |
 | `registries/record.test.ts` (818) | `record/` | 27 | contributions-and-reloads 491; apoio 37; table-and-compose 293 |
+
+### CH17 `test/support/fixtures.ts` (1288 linhas) -> cinco módulos de apoio
+
+Não é arquivo de teste: é o apoio de todos os testes do pacote. `split-module.py` (configuração por atribuição explícita
+de cada nome a um módulo; recusa nome sem dono e ciclo de import entre os módulos novos) dividiu por domínio, e o
+original virou barril temporário de reexportação que `repoint-barrel-imports.py` dissolveu nos 198 importadores; o
+barril foi apagado. A primeira atribuição tinha um ciclo (`links` <-> `test-contracts`): os tipos de notas, que o próprio
+comentário chama de "o tipo remoto dos testes de link", foram para `links.ts`; `failures` (leitor de erros reportados)
+para `observation.ts`.
+
+| Módulo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `observation.ts` | 175 | contadores, GC (`expectCollected`, `settledHeap`), quadros de watch, timers falsos, rejeições, esperas, `instancesOf`, `failures` |
+| `stores.ts` | 208 | stores em memória, banco com falhas, tabelas, tabelas de arquivo |
+| `hosts.ts` | 148 | hosts carregados, objetos reiniciáveis, principais e tipos de host dos testes |
+| `links.ts` | 581 | hosts ligados, pares crus, codecs, índices de fio, relays, workers crus, os tipos de notas |
+| `test-contracts.ts` | 216 | tipos de partida, ticker e mesa e as facets que os servem |
+
+Prova: multiconjunto das linhas de código do original igual ao dos cinco módulos (0 faltando, 0 a mais); os 80
+símbolos exportados continuam com os mesmos nomes; todos os specifiers `support/*.ts` resolvem; Biome limpo nos 203
+arquivos tocados.

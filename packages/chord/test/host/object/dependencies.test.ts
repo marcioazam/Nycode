@@ -8,22 +8,9 @@ import { defineState } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type HostError } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
-import {
-	bindHold,
-	failures,
-	fakeTimers,
-	flushed,
-	loaded,
-	Notes,
-	rawParent,
-	rejection,
-	relayed,
-	Server,
-	Session,
-	statesOf,
-	type TestPrincipal,
-	transported,
-} from "../../support/fixtures.ts";
+import { loaded, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
+import { bindHold, Notes, rawParent, relayed, statesOf, transported } from "../../support/links.ts";
+import { failures, fakeTimers, flushed, rejection } from "../../support/observation.ts";
 
 const View = local("app.view", { version: 1, params: { id: int() }, members: { n: int() } });
 

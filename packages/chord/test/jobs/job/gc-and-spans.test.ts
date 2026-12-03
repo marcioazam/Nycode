@@ -6,7 +6,8 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal, withTelemetry } from ".
 import { ChordError } from "../../../src/data/index.ts";
 import { untilAborted } from "../../../src/host/index.ts";
 import type { JobHandle, Outcome } from "../../../src/jobs/index.ts";
-import { expectCollected, fakeTimers, flushed, loaded, rejection } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { expectCollected, fakeTimers, flushed, rejection } from "../../support/observation.ts";
 import { declared, Echo, gated, Item, Log, Shell } from "./job-test-support.ts";
 
 describe("GC", () => {

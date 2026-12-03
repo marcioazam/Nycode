@@ -15,16 +15,8 @@ import type { StagedWrite } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
-import {
-	archiveStore,
-	expectCollected,
-	exported,
-	flushed,
-	memoryStore,
-	rejection,
-	settledHeap,
-	tableIn,
-} from "../../support/fixtures.ts";
+import { expectCollected, flushed, rejection, settledHeap } from "../../support/observation.ts";
+import { archiveStore, exported, memoryStore, tableIn } from "../../support/stores.ts";
 
 const OPEN = { admit: () => true, adopt: () => {} };
 

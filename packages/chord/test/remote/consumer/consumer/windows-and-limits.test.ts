@@ -10,16 +10,15 @@ import {
 	bindHold,
 	bindNext,
 	EDITOR,
-	expectCollected,
 	forEachCodec,
 	Notes,
 	RawPeer,
 	rawParent,
 	rawProvider,
-	rejection,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { expectCollected, rejection } from "../../../support/observation.ts";
 
 forEachCodec(() => {
 	describe("the call window at the consumer", () => {

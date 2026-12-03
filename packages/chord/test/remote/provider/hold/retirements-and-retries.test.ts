@@ -6,16 +6,8 @@ import { bool, hostKind, int, local, method, obj, remote } from "../../../../src
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { binaryCodec } from "../../../../src/link/internal.ts";
-import {
-	forEachCodec,
-	RawPeer,
-	SERVER_ADDRESS,
-	Server,
-	type TestPrincipal,
-	testCodec,
-	transported,
-	wireNames,
-} from "../../../support/fixtures.ts";
+import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { forEachCodec, RawPeer, testCodec, transported, wireNames } from "../../../support/links.ts";
 import { N } from "./hold-test-support.ts";
 
 const Retiring = remote("app.retiring", {

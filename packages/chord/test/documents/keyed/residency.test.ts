@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { track } from "../../../src/delta/index.ts";
 import { RETENTION_MS, Residency, Resident } from "../../../src/documents/keyed/residency.ts";
-import { fakeTimers, flushed } from "../../support/fixtures.ts";
+import { fakeTimers, flushed } from "../../support/observation.ts";
 
 /** A residency whose sweeps run at once (no line), and the keys it evicted, in order. */
 function idle() {

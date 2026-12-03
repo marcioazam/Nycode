@@ -7,17 +7,9 @@ import { broken } from "../../../../src/data/index.ts";
 import type { Host, Self } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	fakeTimers,
-	forEachCodec,
-	linked,
-	RawPeer,
-	rawLinked,
-	Server,
-	type TestPrincipal,
-	testCodec,
-	transported,
-} from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { forEachCodec, linked, RawPeer, rawLinked, testCodec, transported } from "../../../support/links.ts";
+import { fakeTimers } from "../../../support/observation.ts";
 import { Flaky, Halves, hold, N, offline } from "./hold-test-support.ts";
 
 function serveFlaky(h: Parameters<Parameters<typeof rawLinked>[0]>[0], failing: { left: number; broken: boolean }) {

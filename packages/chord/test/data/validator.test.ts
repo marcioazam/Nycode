@@ -6,7 +6,7 @@ import { arr, bytes, int, map, obj, str } from "../../src/contracts/schema/const
 import { snapshotArguments } from "../../src/contracts/schema/snapshot.ts";
 import { isChordError } from "../../src/data/index.ts";
 import { check, validatorFor } from "../../src/data/validator.ts";
-import { counted, expectCollected } from "../support/fixtures.ts";
+import { counted, expectCollected } from "../support/observation.ts";
 
 const args = snapshotArguments(
 	obj({ text: str(), items: arr(obj({ n: int() })), tags: map(str()), blob: bytes({ max: 2 }) }),

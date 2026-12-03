@@ -3,7 +3,9 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { type EventSource, event, int, keyed, local, method, obj, remote, str } from "../../../src/contracts/index.ts";
 import { defineState } from "../../../src/documents/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import { linked, loaded, rejection, Server, Session } from "../../support/fixtures.ts";
+import { loaded, Server, Session } from "../../support/hosts.ts";
+import { linked } from "../../support/links.ts";
+import { rejection } from "../../support/observation.ts";
 
 describe("the member check (Q14)", () => {
 	it("refuses an inherited property for a member", async () => {

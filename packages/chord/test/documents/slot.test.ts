@@ -8,18 +8,9 @@ import { defineState, type JsonObject, type KeyedHandle, type SingletonHandle } 
 import type { HostError, StoreSelf } from "../../src/host/index.ts";
 import { ChordObject } from "../../src/host/object/object.ts";
 import type { ChordStore } from "../../src/store/store.ts";
-import {
-	changesOf,
-	delivered,
-	instancesOf,
-	loaded,
-	memoryStore,
-	rejection,
-	restartable,
-	StoreRestartable,
-	storeRestartable,
-	valuesOf,
-} from "../support/fixtures.ts";
+import { loaded, restartable, StoreRestartable, storeRestartable } from "../support/hosts.ts";
+import { changesOf, delivered, instancesOf, rejection, valuesOf } from "../support/observation.ts";
+import { memoryStore } from "../support/stores.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

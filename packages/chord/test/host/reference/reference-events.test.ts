@@ -9,24 +9,19 @@ import { ChordError } from "../../../src/data/index.ts";
 import { createHost, defineFacet, type Self } from "../../../src/host/index.ts";
 import { EventNode } from "../../../src/host/members/events.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
+import { failLive, loaded } from "../../support/hosts.ts";
+import { expectCollected, flushed, instancesOf, rejection, until } from "../../support/observation.ts";
 import {
-	expectCollected,
-	failLive,
-	flushed,
-	instancesOf,
-	loaded,
 	NamedTicker,
 	recorder,
-	rejection,
 	type Sample,
 	serveTickers,
 	Ticker,
 	type TickerProbe,
 	TickerView,
 	ticking,
-	until,
 	waitLive,
-} from "../../support/fixtures.ts";
+} from "../../support/test-contracts.ts";
 
 /** Every object of this file, weakly: a live failure is handed to its attempt's object. */
 const objects = instancesOf(ChordObject, "attempt");

@@ -7,7 +7,8 @@ import { ChordError, PluginError, type Principal } from "../../../src/data/index
 import type { SingletonHandle } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, untilAborted } from "../../../src/host/index.ts";
 import { defineJob, type JobCtx, type JobHandle } from "../../../src/jobs/index.ts";
-import { flushed, loaded, rejection, type TestPrincipal } from "../../support/fixtures.ts";
+import { loaded, type TestPrincipal } from "../../support/hosts.ts";
+import { flushed, rejection } from "../../support/observation.ts";
 import { declared, Echo, jobReports, Log, Progress, Shell, Store } from "./job-test-support.ts";
 
 describe("run", () => {

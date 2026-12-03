@@ -6,7 +6,9 @@ import { arr, obj, remote, str, unknown } from "../../../src/contracts/index.ts"
 import { createHost, defineFacet, type HostError, untilAborted } from "../../../src/host/index.ts";
 import { defineJob, type JobHandle, type Run } from "../../../src/jobs/index.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
-import { flushed, loaded, rejection, Server, type TestPrincipal, transported } from "../../support/fixtures.ts";
+import { loaded, Server, type TestPrincipal } from "../../support/hosts.ts";
+import { transported } from "../../support/links.ts";
+import { flushed, rejection } from "../../support/observation.ts";
 import { declared, Echo, gated, Item, Log } from "./job-test-support.ts";
 
 describe("keep-alive", () => {

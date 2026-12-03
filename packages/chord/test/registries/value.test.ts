@@ -9,16 +9,16 @@ import type { FollowObserver } from "../../src/host/object/follow.ts";
 import { ChordObject } from "../../src/host/object/object.ts";
 import { defineRegistry, type Registry } from "../../src/registries/index.ts";
 import type { NativeWatchCall, WatchEnd } from "../../src/watch.ts";
+import { loadedPlugins } from "../support/hosts.ts";
 import {
 	expectCollected,
 	failures,
 	flushed,
 	instancesOf,
-	loadedPlugins,
 	metered,
 	rejection,
 	settledHeap,
-} from "../support/fixtures.ts";
+} from "../support/observation.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createLanguage, formatNumber, formatTime } from "../../../src/index.ts";
 import { inLanguage } from "../../../src/surfaces/languages/language.ts";
 import { NO_TRANSLATIONS } from "../../../src/surfaces/languages/translations.ts";
-import { expectCollected } from "../../support/fixtures.ts";
+import { expectCollected } from "../../support/observation.ts";
 
 const language = (locale: string) => createLanguage(locale, NO_TRANSLATIONS, () => {});
 

@@ -6,13 +6,10 @@ import { type Compression, memoryLinkPair, type PartLimits } from "../../src/lin
 import { jsonPart, type Message } from "../../src/link/internal.ts";
 import { nodeCompression } from "../../src/node/compression.ts";
 import { constant } from "../../src/state/index.ts";
+import { SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../support/hosts.ts";
 import {
-	addNote,
-	countInflated,
-	delivered,
 	EDITOR,
 	forEachCodec,
-	framesOf,
 	incarnationOf,
 	Notes,
 	PlacedNotes,
@@ -21,17 +18,13 @@ import {
 	RawPeer,
 	rawLinked,
 	rawWorkers,
-	rejection,
 	relayed,
-	SERVER_ADDRESS,
-	Server,
-	Session,
 	serveNotes,
-	settledHeap,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support/fixtures.ts";
+} from "../support/links.ts";
+import { countInflated, delivered, framesOf, rejection, settledHeap } from "../support/observation.ts";
+import { addNote } from "../support/test-contracts.ts";
 
 /** A server type that tells who holds it, and echoes as whom it is called. */
 const ServerWho = remote("app.server-who", {

@@ -3,7 +3,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import { Replica } from "../../../src/remote/consumer/replica.ts";
 import { Batch, Derive } from "../../../src/state/internal.ts";
-import { changesOf, delivered, framesOf } from "../../support/fixtures.ts";
+import { changesOf, delivered, framesOf } from "../../support/observation.ts";
 
 /** A replica of `{ n }` on a fresh batch, with a derive over it attached. */
 function replica() {

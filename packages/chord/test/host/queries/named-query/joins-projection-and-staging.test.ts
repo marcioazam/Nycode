@@ -7,7 +7,8 @@ import { createHost, defineFacet, type HostError, type StoreSelf } from "../../.
 import { host as hostColumn } from "../../../../src/store/columns/host-column.ts";
 import { query } from "../../../../src/store/queries/query.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
-import { flushed, memoryStore } from "../../../support/fixtures.ts";
+import { flushed } from "../../../support/observation.ts";
+import { memoryStore } from "../../../support/stores.ts";
 import {
 	Club,
 	hosted,

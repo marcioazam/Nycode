@@ -29,7 +29,8 @@ import { ChordObject } from "../../../../src/host/object/object.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
-import { instancesOf, Server, type TestPrincipal } from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { instancesOf } from "../../../support/observation.ts";
 
 /** Every decision declared while the importing test file runs, weakly. */
 export const decisions = instancesOf(Decision, "declare");

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { checkPart } from "../../../src/store/archive/archive.ts";
-import { archiveStore, exported } from "../../support/fixtures.ts";
+import { archiveStore, exported } from "../../support/stores.ts";
 
 describe("the archive part schema", () => {
 	it("takes every part an export yields", async () => {

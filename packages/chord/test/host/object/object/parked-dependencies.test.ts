@@ -6,7 +6,9 @@ import { int, local } from "../../../../src/contracts/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { Attempt } from "../../../../src/host/object/attempt.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { failures, fakeTimers, flushed, loaded, metered, rejection, statesOf } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { statesOf } from "../../../support/links.ts";
+import { failures, fakeTimers, flushed, metered, rejection } from "../../../support/observation.ts";
 import { Core, flaky, Svc } from "./object-test-support.ts";
 
 describe("parked on dependencies (dependency model §3)", () => {

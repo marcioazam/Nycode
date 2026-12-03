@@ -7,20 +7,9 @@ import { broken, ChordError } from "../../../../src/data/index.ts";
 import { defineState, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { constant, type Watchable } from "../../../../src/state/index.ts";
-import {
-	changesOf,
-	delivered,
-	failLive,
-	flushed,
-	holdNextCommit,
-	loaded,
-	memoryStore,
-	rejection,
-	restartable,
-	StoreRestartable,
-	storeRestartable,
-	valuesOf,
-} from "../../../support/fixtures.ts";
+import { failLive, loaded, restartable, StoreRestartable, storeRestartable } from "../../../support/hosts.ts";
+import { changesOf, delivered, flushed, rejection, valuesOf } from "../../../support/observation.ts";
+import { holdNextCommit, memoryStore } from "../../../support/stores.ts";
 import { attempted, COUNTER, Core, List, Store, serveStore } from "./object-test-support.ts";
 
 describe("a failed activation's cleanup (audit)", () => {

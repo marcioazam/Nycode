@@ -7,7 +7,7 @@ import { applyImmutable, type Op } from "../../../src/delta/index.ts";
 import { Running } from "../../../src/jobs/runs/running.ts";
 import type { JsonValue } from "../../../src/json.ts";
 import { Batch, Derive } from "../../../src/state/internal.ts";
-import { delivered, framesOf } from "../../support/fixtures.ts";
+import { delivered, framesOf } from "../../support/observation.ts";
 
 function running() {
 	const batch = new Batch(() => {}, undefined);

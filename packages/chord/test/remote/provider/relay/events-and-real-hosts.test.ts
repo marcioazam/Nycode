@@ -5,21 +5,9 @@ import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/conte
 import { type EventSource, int, method, remote, str } from "../../../../src/contracts/index.ts";
 import { untilAborted } from "../../../../src/host/index.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
-import {
-	forEachCodec,
-	Match,
-	type MatchProbe,
-	partValue,
-	type RawPeer,
-	rawWorkers,
-	relayed,
-	Sample,
-	SERVER_ADDRESS,
-	Server,
-	Session,
-	serveMatch,
-	transported,
-} from "../../../support/fixtures.ts";
+import { SERVER_ADDRESS, Server, Session } from "../../../support/hosts.ts";
+import { forEachCodec, partValue, type RawPeer, rawWorkers, relayed, transported } from "../../../support/links.ts";
+import { Match, type MatchProbe, Sample, serveMatch } from "../../../support/test-contracts.ts";
 import { bindPlaced, type Held, holdPlaced, originOf, rawTab, workerAt } from "./relay-test-support.ts";
 
 function workerEvents(held: Held, values: readonly number[], hold = held.hold): Extract<Message, { kind: "event" }> {

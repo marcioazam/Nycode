@@ -7,7 +7,8 @@ import { broken } from "../../../../src/data/index.ts";
 import { defineState } from "../../../../src/documents/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { expectCollected, fakeTimers, flushed, loaded } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { expectCollected, fakeTimers, flushed } from "../../../support/observation.ts";
 import { flaky, Svc } from "./object-test-support.ts";
 
 describe("ref.retry()", () => {

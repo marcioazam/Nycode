@@ -11,7 +11,8 @@ import type { FollowAttach, FollowObserver } from "../../../src/host/index.ts";
 import { FollowSource } from "../../../src/host/object/follow.ts";
 import { Batch } from "../../../src/state/batch.ts";
 import type { Watchable, WatchEnd } from "../../../src/watch.ts";
-import { changesOf, delivered, expectCollected, instancesOf, loaded, valuesOf } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { changesOf, delivered, expectCollected, instancesOf, valuesOf } from "../../support/observation.ts";
 
 const followed = instancesOf(FollowSource, "attach");
 

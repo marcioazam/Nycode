@@ -18,6 +18,7 @@ import { ReadRefresh, Reads } from "../../../src/store/reads/reads.ts";
 import type { Step } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
+import { loaded } from "../../support/hosts.ts";
 import {
 	changesOf,
 	delivered,
@@ -25,11 +26,10 @@ import {
 	flushed,
 	framesOf,
 	instancesOf,
-	loaded,
-	memoryStore,
 	metered,
 	rejection,
-} from "../../support/fixtures.ts";
+} from "../../support/observation.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 const Items = defineTable("items", {
 	version: 1,

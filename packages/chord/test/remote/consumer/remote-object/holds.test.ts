@@ -10,27 +10,29 @@ import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import { RemoteObject } from "../../../../src/remote/consumer/remote-object.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { Server } from "../../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
-	changesOf,
-	delivered,
 	EDITOR,
-	expectCollected,
-	fakeTimers,
 	forEachCodec,
-	framesOf,
-	instancesOf,
 	linked,
 	Notes,
 	RawPeer,
 	rawProvider,
-	rejection,
-	Server,
 	serveNotes,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import {
+	changesOf,
+	delivered,
+	expectCollected,
+	fakeTimers,
+	framesOf,
+	instancesOf,
+	rejection,
+} from "../../../support/observation.ts";
 import { Counter } from "./remote-object-test-support.ts";
 
 forEachCodec(() => {

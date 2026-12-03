@@ -7,26 +7,21 @@ import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import type * as Values from "../../../../src/link/protocol/values.ts";
+import { SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
 import {
-	addNote,
 	EDITOR,
-	expectCollected,
-	fakeTimers,
 	forEachCodec,
 	Notes,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
-	rejection,
 	relayed,
-	SERVER_ADDRESS,
-	Server,
-	Session,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { expectCollected, fakeTimers, rejection } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import {
 	add,
 	answersOf,

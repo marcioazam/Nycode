@@ -4,17 +4,9 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, remote, str } from "../../../../src/contracts/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
-import {
-	expectCollected,
-	failures,
-	RawPeer,
-	rawWorkers,
-	rejection,
-	relayed,
-	Session,
-	testCodec,
-	transported,
-} from "../../../support/fixtures.ts";
+import { Session } from "../../../support/hosts.ts";
+import { RawPeer, rawWorkers, relayed, testCodec, transported } from "../../../support/links.ts";
+import { expectCollected, failures, rejection } from "../../../support/observation.ts";
 import { attempted, Far, farHold, Hub, Middle, Near, nearBehindRawWorker, nearHold } from "./object-test-support.ts";
 
 /** `Loop({ here, there })` lives on `here`'s worker and holds `Loop({ here: there, there: here })`. */

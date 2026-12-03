@@ -8,25 +8,21 @@ import { createHost, defineFacet, type HostError } from "../../../../src/host/in
 import { resolveWatchable } from "../../../../src/host/reference/reference.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
+import { SERVER_ADDRESS, Server } from "../../../support/hosts.ts";
 import {
-	addNote,
 	bindNext,
 	EDITOR,
-	expectCollected,
 	forEachCodec,
-	framesOf,
 	linked,
-	metered,
 	Notes,
 	RawPeer,
 	rawProvider,
-	rejection,
-	SERVER_ADDRESS,
-	Server,
 	serveNotes,
 	testCodec,
 	transported,
-} from "../../../support/fixtures.ts";
+} from "../../../support/links.ts";
+import { expectCollected, framesOf, metered, rejection } from "../../../support/observation.ts";
+import { addNote } from "../../../support/test-contracts.ts";
 import { remoteObjects } from "./consumer-test-support.ts";
 
 forEachCodec(() => {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { type FileInfo, Files, FilesFolder, type FileWrite } from "../../../../src/node/app/index.ts";
-import { rejection } from "../../../support/fixtures.ts";
+import { rejection } from "../../../support/observation.ts";
 import { testApp } from "../support.ts";
 
 const encoder = new TextEncoder();

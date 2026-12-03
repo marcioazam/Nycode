@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local } from "../../../../src/contracts/index.ts";
 import { constant, type Watchable } from "../../../../src/state/index.ts";
-import { delivered, expectCollected, fakeTimers, flushed, loaded, rejection } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { delivered, expectCollected, fakeTimers, flushed, rejection } from "../../../support/observation.ts";
 import { List, Page, Store, serveStore } from "./object-test-support.ts";
 
 describe("GC", () => {

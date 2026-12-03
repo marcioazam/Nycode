@@ -13,7 +13,7 @@ import { type BuiltFacet, discoverPlugins } from "../../../../src/node/plugins/i
 import { contentHash } from "../../../../src/node/plugins/scripts/base-inputs.ts";
 import { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
 import { Batch } from "../../../../src/state/internal.ts";
-import { changesOf, delivered } from "../../../support/fixtures.ts";
+import { changesOf, delivered } from "../../../support/observation.ts";
 import { KINDS, settleFileEvents, tempRoot, writeFiles, writePlugin } from "../support.ts";
 
 /** A root with plugins `a` (worker), `b` (server) and the contracts fixture, a base directory, and a watcher of both. */

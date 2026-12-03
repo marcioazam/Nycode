@@ -8,7 +8,8 @@ import { int, local, obj, str } from "../../../src/contracts/index.ts";
 import { defineState } from "../../../src/documents/index.ts";
 import { Claims } from "../../../src/store/owners/claims.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
-import { loaded, memoryStore } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { memoryStore } from "../../support/stores.ts";
 
 describe("claims", () => {
 	it("refuse a second claimant of a table or of an owner's namespace; one claimant may claim again", () => {

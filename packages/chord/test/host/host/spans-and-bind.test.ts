@@ -7,6 +7,7 @@ import { type Address, hostKind, int, local, method, remote, str } from "../../.
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../src/link/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
 	bindHold,
 	linked,
@@ -16,13 +17,10 @@ import {
 	rawParent,
 	rawProvider,
 	relayed,
-	Server,
-	Session,
 	serveNotes,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
 import { Info } from "./host-test-support.ts";
 
 describe("who a span was for (principalAttributes)", () => {

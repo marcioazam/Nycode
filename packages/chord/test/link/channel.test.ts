@@ -9,23 +9,20 @@ import { createHost, type HostError } from "../../src/host/index.ts";
 import { memoryLinkPair } from "../../src/link/index.ts";
 import { binaryCodec, Channel, type Message, textCodec } from "../../src/link/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";
+import { SERVER_ADDRESS, Server } from "../support/hosts.ts";
 import {
 	bindNext,
-	expectCollected,
-	flushed,
 	forEachCodec,
 	linked,
-	metered,
 	Notes,
 	RAW_PEER,
 	RawPeer,
 	rawLinked,
 	rawProvider,
-	SERVER_ADDRESS,
-	Server,
 	testCodec,
 	transported,
-} from "../support/fixtures.ts";
+} from "../support/links.ts";
+import { expectCollected, flushed, metered } from "../support/observation.ts";
 
 const Thing = remote("app.thing", {
 	version: 1,

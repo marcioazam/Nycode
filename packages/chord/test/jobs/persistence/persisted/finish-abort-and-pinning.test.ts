@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { RETENTION_MS, Residency } from "../../../../src/documents/keyed/residency.ts";
-import { delivered } from "../../../support/fixtures.ts";
+import { delivered } from "../../../support/observation.ts";
 import { opened, record, sleepMs, storeFile } from "./persisted-test-support.ts";
 
 describe("finish failures", () => {

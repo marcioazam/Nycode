@@ -11,7 +11,7 @@ import {
 } from "../../../src/store/columns/columns.ts";
 import { host } from "../../../src/store/columns/host-column.ts";
 import { json } from "../../../src/store/columns/json-column.ts";
-import type { Equal } from "../../support/fixtures.ts";
+import type { Equal } from "../../support/observation.ts";
 
 describe("column descriptors", () => {
 	it("describes the helpers in declaration order", () => {

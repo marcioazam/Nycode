@@ -5,7 +5,8 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { obj, str } from "../../../../src/contracts/index.ts";
 import { defineState, type KeyedHandle } from "../../../../src/documents/index.ts";
 import type { Watchable, WatchHandle } from "../../../../src/watch.ts";
-import { changesOf, delivered, expectCollected, flushed, rejection, restartable } from "../../../support/fixtures.ts";
+import { restartable } from "../../../support/hosts.ts";
+import { changesOf, delivered, expectCollected, flushed, rejection } from "../../../support/observation.ts";
 import { freshStore, Memo, type Note, objects, persisted, seed } from "./keyed-slot-test-support.ts";
 
 describe("keyed reads in memory", () => {

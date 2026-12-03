@@ -3,20 +3,18 @@ import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/
 import { int, local, method } from "../../../src/contracts/index.ts";
 import { broken } from "../../../src/data/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { loaded } from "../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
-	fakeTimers,
-	flushed,
 	forEachCodec,
-	loaded,
 	Notes,
 	rawParent,
 	rawProvider,
-	rejection,
 	statesOf,
 	transported,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { fakeTimers, flushed, rejection } from "../../support/observation.ts";
 
 const Flaky = local("app.flaky", {
 	version: 1,

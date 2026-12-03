@@ -7,7 +7,8 @@ import { defineState } from "../../../src/documents/index.ts";
 import type { Self } from "../../../src/host/index.ts";
 import { defineJob, type Run } from "../../../src/jobs/index.ts";
 import { Batch } from "../../../src/state/internal.ts";
-import { fakeTimers, flushed, loaded, metered, rejection } from "../../support/fixtures.ts";
+import { loaded } from "../../support/hosts.ts";
+import { fakeTimers, flushed, metered, rejection } from "../../support/observation.ts";
 import { append, declared, Echo, gated, Item, Log, Shell } from "./job-test-support.ts";
 
 describe("start", () => {

@@ -21,7 +21,9 @@ import {
 } from "../../src/index.ts";
 import { NO_TRANSLATIONS } from "../../src/surfaces/languages/translations.ts";
 import { TuiScope } from "../../src/tui/scope.ts";
-import { Desk, delivered, desk, expectCollected, flushed, transported } from "../support/fixtures.ts";
+import { transported } from "../support/links.ts";
+import { delivered, expectCollected, flushed } from "../support/observation.ts";
+import { Desk, desk } from "../support/test-contracts.ts";
 
 const Notes = local("test.notes", {
 	version: 1,

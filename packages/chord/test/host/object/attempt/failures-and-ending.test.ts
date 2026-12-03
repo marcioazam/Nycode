@@ -7,7 +7,8 @@ import { broken, isChordError } from "../../../../src/data/index.ts";
 import { defineState, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { Reference, Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { failures, fakeTimers, flushed, loaded, rejection } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { failures, fakeTimers, flushed, rejection } from "../../../support/observation.ts";
 import { List, Page } from "./attempt-test-support.ts";
 
 describe("failure kinds", () => {

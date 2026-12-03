@@ -10,25 +10,20 @@ import { hostKind, int, method, remote, str } from "../../../src/contracts/index
 import { createHost, defineFacet, type Held, type Host } from "../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
+import { Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
-	addNote,
 	bindHold,
 	EDITOR,
-	expectCollected,
-	fakeTimers,
-	flushed,
 	forEachCodec,
 	PlacedNotes,
 	type RawPeer,
 	rawWorkers,
-	rejection,
 	relayed,
-	Server,
-	Session,
 	serveNotes,
-	type TestPrincipal,
 	transported,
-} from "../../support/fixtures.ts";
+} from "../../support/links.ts";
+import { expectCollected, fakeTimers, flushed, rejection } from "../../support/observation.ts";
+import { addNote } from "../../support/test-contracts.ts";
 
 /** Advances fake time by `ms`, then lets links and promises settle. */
 async function elapse(ms: number): Promise<void> {

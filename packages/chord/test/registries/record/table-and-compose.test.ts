@@ -6,7 +6,8 @@ import { int, local, method, obj } from "../../../src/contracts/index.ts";
 import { defineState } from "../../../src/documents/index.ts";
 import { defineRegistry, keyedEntries, type TableItem } from "../../../src/registries/index.ts";
 import type { NativeWatchCall } from "../../../src/watch.ts";
-import { delivered, loadedPlugins, metered } from "../../support/fixtures.ts";
+import { loadedPlugins } from "../../support/hosts.ts";
+import { delivered, metered } from "../../support/observation.ts";
 import { kinds, listed, Names, Setter, setter } from "./record-test-support.ts";
 
 describe("the table", () => {

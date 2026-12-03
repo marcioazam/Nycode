@@ -5,7 +5,8 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { local, method, str } from "../../../../src/contracts/index.ts";
 import { createHost, defineFacet, type Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { fakeTimers, flushed, loaded, metered, rejection } from "../../../support/fixtures.ts";
+import { loaded } from "../../../support/hosts.ts";
+import { fakeTimers, flushed, metered, rejection } from "../../../support/observation.ts";
 import { attempted, Core, flaky, Page, Store, Svc, serveStore } from "./object-test-support.ts";
 
 describe("identity and lifetime", () => {

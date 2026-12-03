@@ -9,23 +9,10 @@ import { ChordObject } from "../../../../src/host/object/object.ts";
 import type { Message } from "../../../../src/link/internal.ts";
 import { ProviderSide } from "../../../../src/remote/provider/provider.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	expectCollected,
-	failLive,
-	forEachCodec,
-	instancesOf,
-	Match,
-	type MatchProbe,
-	MatchV2,
-	metered,
-	partValue,
-	type RawPeer,
-	rawLinked,
-	Sample,
-	Server,
-	serveMatch,
-	transported,
-} from "../../../support/fixtures.ts";
+import { failLive, Server } from "../../../support/hosts.ts";
+import { forEachCodec, partValue, type RawPeer, rawLinked, transported } from "../../../support/links.ts";
+import { expectCollected, instancesOf, metered } from "../../../support/observation.ts";
+import { Match, type MatchProbe, MatchV2, Sample, serveMatch } from "../../../support/test-contracts.ts";
 import { hold } from "./provider-test-support.ts";
 
 const objects = instancesOf(ChordObject, "attempt");

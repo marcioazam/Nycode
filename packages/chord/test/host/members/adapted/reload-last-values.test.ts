@@ -7,7 +7,7 @@ import { defineState } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet, type Host } from "../../../../src/host/index.ts";
 import { AdaptedMembers } from "../../../../src/host/members/adapted.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { changesOf, delivered, expectCollected, flushed, instancesOf, valuesOf } from "../../../support/fixtures.ts";
+import { changesOf, delivered, expectCollected, flushed, instancesOf, valuesOf } from "../../../support/observation.ts";
 
 describe("reload: references keep their last values through a removal, a refusal and an end while they wait (fix round 3)", () => {
 	const V1 = local("app.waiting", {

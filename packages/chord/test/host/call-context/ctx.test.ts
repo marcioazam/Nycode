@@ -7,16 +7,9 @@ import type { ChordHost } from "../../../src/host/host.ts";
 import type { Ctx, Host, Reference } from "../../../src/host/index.ts";
 import { CALL_CHAIN } from "../../../src/host/reload/old-work.ts";
 import { constant } from "../../../src/state/index.ts";
-import {
-	flushed,
-	incarnationOf,
-	linked,
-	loaded,
-	rawParent,
-	rejection,
-	Server,
-	type TestPrincipal,
-} from "../../support/fixtures.ts";
+import { loaded, Server, type TestPrincipal } from "../../support/hosts.ts";
+import { incarnationOf, linked, rawParent } from "../../support/links.ts";
+import { flushed, rejection } from "../../support/observation.ts";
 
 const Item = local("app.item", { version: 1, params: { id: int() }, members: { id: int() } });
 const Desk = local("app.desk", {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import { JobRun } from "../../../src/jobs/runs/run.ts";
-import { rejection } from "../../support/fixtures.ts";
+import { rejection } from "../../support/observation.ts";
 
 describe("a run", () => {
 	it("has an entry per phase: args and state while running or finishing, neither when blocked, with its reason", () => {

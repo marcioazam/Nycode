@@ -8,7 +8,7 @@ import type { Op, Prepared } from "../../../src/delta/index.ts";
 import type { JsonObject } from "../../../src/documents/index.ts";
 import { AddressSource } from "../../../src/documents/keyed/address-source.ts";
 import { Batch } from "../../../src/state/internal.ts";
-import { changesOf, delivered, expectCollected } from "../../support/fixtures.ts";
+import { changesOf, delivered, expectCollected } from "../../support/observation.ts";
 
 /** An address whose value the test sets. */
 class Address extends AddressSource {

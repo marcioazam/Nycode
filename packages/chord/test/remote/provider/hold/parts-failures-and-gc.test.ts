@@ -8,19 +8,9 @@ import { decoder } from "../../../../src/delta/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import {
-	changesOf,
-	expectCollected,
-	fakeTimers,
-	forEachCodec,
-	linked,
-	RawPeer,
-	rawLinked,
-	Server,
-	type TestPrincipal,
-	testCodec,
-	transported,
-} from "../../../support/fixtures.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { forEachCodec, linked, RawPeer, rawLinked, testCodec, transported } from "../../../support/links.ts";
+import { changesOf, expectCollected, fakeTimers } from "../../../support/observation.ts";
 import { HALVES, Halves, halves, hold, holds, N, Pending, providerObject, servePending } from "./hold-test-support.ts";
 
 /** Every Delta encoder made while this file runs, weakly: the holds' member encoders among them. */
