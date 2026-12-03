@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { formatSize, truncateHead } from "../src/truncate.ts";
+import { formatSize, truncateHead, truncateHeadOf } from "../src/truncate.ts";
 
 const encoder = new TextEncoder();
 
@@ -90,6 +90,22 @@ describe("truncate utilities", () => {
 		expect(result.truncated).toBe(true);
 		expect(result.truncatedBy).toBe("bytes");
 		expect(result.firstLineExceedsLimit).toBe(true);
+	});
+
+	it("truncateHeadOf of a prefix holding maxLines newlines equals truncateHead of the whole text", () => {
+		const whole = "one\ntwo\nthree\nfour";
+		const totals = { lines: 4, bytes: byteLength(whole) };
+		const options = { maxBytes: 100, maxLines: 2 };
+
+		expect(truncateHeadOf("one\ntwo\nth", totals, options)).toEqual(truncateHead(whole, options));
+	});
+
+	// maxLines 0 made "holds at least maxLines newlines" true of an empty prefix, which lacks the first line whose
+	// length truncateHead checks (firstLineExceedsLimit): the call threw a TypeError reading `lines[0]`.
+	it("truncateHeadOf refuses a prefix without the first line instead of failing on it", () => {
+		expect(() => truncateHeadOf("", { lines: 1, bytes: 6 }, { maxBytes: 2, maxLines: 0 })).toThrow(
+			"truncateHeadOf: the prefix must hold the whole first line",
+		);
 	});
 
 	it("formats sizes", () => {

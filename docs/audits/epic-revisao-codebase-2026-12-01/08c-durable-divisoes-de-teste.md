@@ -181,3 +181,16 @@ casam, 42 arquivos; o alias do opener casa em qualquer profundidade, então os m
 Busca feita com `git diff --no-renames --name-status`: com a detecção de renomeação, parte das divisões aparece como
 `R` e some da lista de apagados. Quatro referências do chord a arquivos divididos (um nome de teste, três comentários)
 foram atualizadas no mesmo commit.
+
+## Achados do orquestrador fora das divisões (2026-12-03, código; nada rodado)
+
+| id | severidade | arquivo:linha | evidência | correção | status |
+| --- | --- | --- | --- | --- | --- |
+| U08-ORQ-001 | baixa | src/truncate.ts:120 (`truncateHeadOf`) | o doc aceitava um prefixo que "tenha ao menos `maxLines` quebras de linha"; com `maxLines: 0` isso vale para o prefixo vazio, que não tem a primeira linha cujo tamanho decide `firstLineExceedsLimit`, e `utf8ByteLength(lines[0])` lançava `TypeError` (só `tools/read.ts` chama, com `maxLines` padrão 2000: latente pela API exportada) | erro explícito de pré-condição quando falta a primeira linha; doc pede `max(maxLines, 1)` quebras | corrigido teste-primeiro: `test/truncate.test.ts` "truncateHeadOf refuses a prefix without the first line..." (vermelho esperado: `TypeError` em vez da mensagem) e um teste da igualdade prometida com `truncateHead`; vermelho e verde na verificação final |
+| U08-ORQ-002 | suspeito (média) | src/tools/file-operations/edit-diff.ts | cópia divergente de `coding-agent/src/core/tools/file-mutation/edit-diff.ts` (495 contra 788 linhas; nenhum dos pacotes depende do outro): a do `coding-agent` tem checagem de sobreposição antes do casamento, finais de linha `\r` sozinhos, dicas de não-encontrado; a do durable pode ter os defeitos que aquelas correções fecharam | lanes durable e `coding-agent`: decidir o dono único (pacote comum ou um importando o outro) e comparar comportamento caso a caso | aberto |
+
+Tipagem estrita (`noUncheckedIndexedAccess`) zerada em `src/tools/file-operations/edit-diff.ts` (24), `src/truncate.ts` (3) e
+nas leituras de índice de `src/storage/memory.ts` (6): `findIndex` onde o laço só procurava, iteração por valores, e
+`lineSpanAt`/`idAt` que lançam erro interno explícito no índice que as buscas garantem. Ficam para a lane os erros de
+`exactOptionalPropertyTypes` das interfaces exportadas (`ConversationQuery`, `TaskQuery`, `SubmissionQuery`, `Resumed`,
+`Storage`/`GuardedStorage`, `DocumentAddress`): alargar o tipo público ou mudar cada chamada é decisão de API.

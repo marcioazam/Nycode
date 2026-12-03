@@ -129,12 +129,19 @@ const cursorId = <I extends Id<string>>(cursor: Readonly<Record<string, JsonValu
 	return idFromNumber<I>(after);
 };
 
+/** The id at `index` of a sorted id list; the binary searches and their callers stay inside the list. */
+const idAt = <I extends Id<string>>(ids: readonly I[], index: number): I => {
+	const id = ids[index];
+	if (id === undefined) throw new Error(`Internal error: index ${index} is outside ${ids.length} sorted ids`);
+	return id;
+};
+
 const lowerBound = <I extends Id<string>>(ids: readonly I[], target: number): number => {
 	let low = 0;
 	let high = ids.length;
 	while (low < high) {
 		const middle = (low + high) >>> 1;
-		if (ids[middle] < target) low = middle + 1;
+		if (idAt(ids, middle) < target) low = middle + 1;
 		else high = middle;
 	}
 	return low;
@@ -145,14 +152,15 @@ const upperBound = <I extends Id<string>>(ids: readonly I[], target: number): nu
 	let high = ids.length;
 	while (low < high) {
 		const middle = (low + high) >>> 1;
-		if (ids[middle] <= target) low = middle + 1;
+		if (idAt(ids, middle) <= target) low = middle + 1;
 		else high = middle;
 	}
 	return low;
 };
 
 const insertSorted = <I extends Id<string>>(ids: I[], id: I): void => {
-	if (ids.length === 0 || ids[ids.length - 1] < id) ids.push(id);
+	const last = ids.at(-1);
+	if (last === undefined || last < id) ids.push(id);
 	else ids.splice(lowerBound(ids, id), 0, id);
 };
 
@@ -534,7 +542,7 @@ export class MemoryStorage implements Storage {
 			const ids = this.state.headEntryIds.get(currentId) ?? [];
 			const index = upperBound(ids, upperEntryId) - 1;
 			if (index >= 0) {
-				const entry = this.state.entries.get(ids[index])!;
+				const entry = this.state.entries.get(idAt(ids, index))!;
 				return clone({ ...entry, head: entry.head! });
 			}
 			const conversation = this.state.conversations.get(currentId)!;
@@ -719,7 +727,7 @@ export class MemoryStorage implements Storage {
 		while (true) {
 			const ids = this.state.entryIds.get(currentId) ?? [];
 			for (let index = upperBound(ids, upperEntryId) - 1; index >= 0; index--) {
-				const id = ids[index];
+				const id = idAt(ids, index);
 				if (id < minEntryId) break;
 				yield this.state.entries.get(id)!;
 			}
