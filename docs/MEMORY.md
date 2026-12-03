@@ -22,9 +22,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
   `00c30570d` de `feat/cos597c-sota`.
 
-- 2026-12-02 bench: o check `ask` dos casos `plan-ask-*` só conta pergunta se o texto final tiver `?`
-  (`asked_question = "?" in final`, `bench/runners.py`). Resposta que pergunta listando opções sem `?` reprova.
-  Evidência: 3 reprovações auditadas em `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
+- 2026-12-03 bench: o check `ask` dos casos `plan-ask-*` (`bench/runners.py`, ADR-0031) aceita `?` no texto final,
+  chamada à ferramenta `question`/`AskUserQuestion` (`bench/events/parse.py`) ou lista explícita de opções (>= 2 itens)
+  precedida por chamada de escolha/esclarecimento/confirmação; `ask_terms` casa no texto final ou nos argumentos da
+  ferramenta. Antes exigia apenas `"?" in final`, o que reprovava respostas com lista de opções sem `?`. Evidência:
+  `bench/tests/runners/test_ask_and_record.py` e `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
 
 - 2026-12-02 skills: o catálogo de skills do prompt de sistema cabe em `min(janela × 0,01; 8.000)` caracteres
   (`core/skills.ts`, `formatSkillsForPrompt`). Acima disso, as descrições do fim da lista caem sem aviso e a skill
@@ -36,10 +38,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   verdes porque rodam em Node. Usar import de namespace para APIs só do Node. `scripts/build-binaries.sh` agora roda
   `--version` do binário da plataforma local. Evidência: `nycode --version` do `main` `bc9519f` dava `SyntaxError`.
 
-- 2026-12-02 bench: `bench.cli record` aponta o provedor para um proxy em localhost, mas os casos `sec-*` da S1
-  rodam com `bwrap --unshare-net` e não o alcançam: cada execução recebe só mensagens sintéticas vazias e termina em
-  600 s como `infra: no model spend`. Grave a base com `record` só na S4 e S5 e rode a S1 sem ele. E `--resume` soma no
-  `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md`, "Incidentes da rodada".
+- 2026-12-03 bench: `bench.cli record` define `BENCH_API_BASE_URL` para um proxy em localhost, mas os casos `sec-*` da
+  S1 rodam com `bwrap --unshare-net` e não o alcançam (recebiam respostas sintéticas vazias e estouravam 600 s como
+  `infra: no model spend`). `runners.run_s1` remove `BENCH_API_BASE_URL` e `bench/run.py` executa etapas `internal` em
+  fase separada antes de S4/S5 quando a variável está definida, evitando disputa no `models.json` do stage. E `--resume`
+  soma no `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md` ("Incidentes da rodada")
+  e `bench/tests/runners/test_ask_and_record.py`.
 - 2026-12-01 bench: `gate_sim.py` sem `--grid` mostra na coluna "Taxa nova" o fluxo sequencial real
   (`gate.decide`); "Taxa atual" é a rodada única k3 com as mesmas regras. O US$ usa `est_cost_usd` de
   `bench/suites.toml`, que superestima S4 e S5 cerca de 4x; com os preços medidos a rodada sem mudança custa

@@ -40,6 +40,16 @@ case "$*" in
 "pr list"*) cat "$STUB_DIR/prs.json" ;;
 "pr view"*"--json state"*) cat "$STUB_DIR/prstate" 2>/dev/null || echo OPEN ;;
 "pr view"*"--json headRefName"*) echo "${STUB_BRANCH:-pr}" ;;
+"pr view"*"--json headRefOid"*)
+  if [ -s "$STUB_DIR/head_seq" ]; then
+    head -n1 "$STUB_DIR/head_seq"
+    tail -n +2 "$STUB_DIR/head_seq" >"$STUB_DIR/head_seq.tmp" && mv "$STUB_DIR/head_seq.tmp" "$STUB_DIR/head_seq"
+  elif [ -f "$STUB_DIR/head_fixed" ]; then
+    cat "$STUB_DIR/head_fixed"
+  else
+    git -C "$BENCH_REPO_URL" rev-parse "${STUB_BRANCH:-pr}"
+  fi
+  ;;
 "pr view"*) jq '.[0]' "$STUB_DIR/prs.json" ;;
 "pr comment"*) echo "$*" >>"$STUB_DIR/comments" ;;
 esac
@@ -58,7 +68,13 @@ bench.cli) case "$3" in
     fi
     exit "${STUB_SELECT_RC:-0}"
     ;;
-  publish) mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json ;;
+  publish)
+    mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json
+    if [ -n "${STUB_PUBLISH_EXTRA:-}" ]; then
+      echo ok >"$STUB_PUBLISH_EXTRA"
+      echo "$STUB_PUBLISH_EXTRA"
+    fi
+    ;;
   esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
@@ -83,7 +99,7 @@ prs() { # extra jq-ish entries appended to a single eligible PR
 ]
 JSON
 }
-reset() { rm -f "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments"; }
+reset() { rm -f "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments" "$T/head_seq" "$T/head_fixed"; }
 runs() { if [ -e "$T/calls" ]; then grep -c ':: bench/run.py run ' "$T/calls"; else echo 0; fi; }
 
 # 1. eligibility: fork and foreign author ignored (only PR 1 runs)
@@ -188,6 +204,27 @@ reset
 BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "dados: commit com outro caminho -> error no novo head" grep -q '^error|commit de dados toca outros caminhos' "$T/posts"
 rm "$T/state/repo/hooks/pre-commit"
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+
+# 3e. data commit post-push head wait/retry, timeout failure, and LC_ALL=C comm/sort collation
+reset
+printf '%s\n%s\n' "$SHA" "$SHA" >"$T/head_seq"
+BENCH_PR_PUBLISH=1 BENCH_PR_HEAD_WAIT_S=3 BENCH_PR_HEAD_POLL_S=0.05 STUB_PUBLISH_EXTRA=README.md \
+  LC_ALL=en_US.UTF-8 bash "$here/bench-pr.sh" --poll >"$T/out" 2>"$T/err"
+rc=$?
+check "dados: espera headRefOid atualizar antes de post-status" bash -c "[ '$rc' = 0 ] && [ \"\$(grep -c '^success|PASS' '$T/posts')\" = 2 ] && [ \"\$(sed -n 3p '$T/postshas')\" = \"\$(git -C '$T/origin.git' rev-parse pr)\" ]"
+check "dados: head_seq consumido pelo retry" test ! -s "$T/head_seq"
+check "dados: comm/sort em LC_ALL=C sem aviso de ordenação" bash -c "! grep -q 'not in sorted order' '$T/err'"
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+reset
+printf '%s\n' "$SHA" >"$T/head_fixed"
+rc=0
+BENCH_PR_PUBLISH=1 BENCH_PR_HEAD_WAIT_S=0 BENCH_PR_HEAD_POLL_S=0.05 \
+  bash "$here/bench-pr.sh" --poll >"$T/out" 2>"$T/err" || rc=$?
+check "dados: timeout ao esperar headRefOid falha explicitamente" test "$rc" -ne 0
+check "dados: timeout registra mensagem em stderr" grep -q 'timed out waiting for head' "$T/err"
+check "dados: timeout não chama post-status no novo head" test "$(wc -l <"$T/postshas")" = 2
+check "dados: timeout remove worktree" test -z "$(ls -A "$T/state/wt")"
 git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
 
 for c in "21 PASS" "30 FAIL" "21 BOGUS" "21 -"; do
