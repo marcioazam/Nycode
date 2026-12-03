@@ -260,6 +260,19 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   a joined read's too with its probes and keyed lookups, against the rows in order; an order of 32 columns; a lone
   surrogate in a list), `test/store/table-handle.test.ts` and `test/store/window.test.ts`; `test/bench/store.ts`'s
   case of one key's 10,000 rows; example 98.
+- **Answers past the window** (built 2026-12-03, no slice of its own; decision "Answers go past the window",
+  ERNDL-1477): a hold's first `bound` goes past the flow-control window after the origin's waiting state, the first
+  bindings of an origin in one turn in one `bound`; everything else keeps the window; a relay's re-hold of a hold whose
+  first `bound` it forwarded, even empty, carries `hold.rebind` (protocol 5), bound as a rebinding; a relay forwards a
+  `bound` or `state` it filtered to no entry empty, its sender kept in the FIFO (`ProviderSide.answer`, `rebind`,
+  `#sendAnswers`, `forward` in `remote/provider.ts`; a hold's first binding and `hold.rebind` in `remote/hold.ts`;
+  `RelayedHold.answeredOver` and `attach` in `remote/relay.ts`; `Path.releasedOn` in `remote/path.ts`; the field in
+  `link/message.ts`, `binary.ts`, `text.ts`); tests pinning design §3's four invariants in
+  `test/remote/provider.test.ts` (the describe "a hold's first bound past the window"), `hold.test.ts` ("fresh starts
+  and the window", "the cost of follows", "keeps rebindings under the window"), `relay.test.ts` ("answers through a
+  relay"), `path.test.ts` ("tells that a denial released a holder on the current link…"),
+  `test/host/route-admission.test.ts` ("a readmission is a rebinding", "a first bound filtered at the relay"),
+  `test/link/message.test.ts` (the field in both codecs); example 14 (steps 5 and 6).
 - **A message of any namespace, formatters per options, preferences by the host's key** (built 2026-11-30, no slice of
   its own; ERNDL-1320, D280, D281, D282, D286): `renderMessage` over the bound `t.render` and the declaration
   `defineMessages` puts on its first entry (`MessagesSource`, `surfaces/messages.ts`), kept per namespace in the index
@@ -335,6 +348,7 @@ pattern, no code. Decided cuts are noted where they apply.
 | 3 | host kinds, addresses, `route` (`authorize`, `resolve`), relayed holds and calls, re-resolve after a drop | 4a |
 | 3 | a resolve completing while its address is still suspended serves nobody (its link refused, the resolve result's `refused`; its rejection no failure, or a new resolve once the suspension was lifted for a holder; the last release alone refuses the link), `RouteHandle.recover`, `suspend`'s answer; §23: a stop asked during a start is that start's stop (the workers keep only route-decided stop state), the rollout recovers; example 82 | after 15 (ERNDL-1293) |
 | 3 | IPC and WebSocket links, trusted links, the ack-clocked window per origin (K unacked state messages, pending queues, call window N per origin), relays with flow control per origin (`origin`, `closed`, senders FIFO), heartbeat | 4a |
+| 3 | a hold's first `bound` past the window (an origin's first bindings of a turn in one, after the waiting state); every other `bound` and `state` under it (a relay's re-hold marked `hold.rebind`, protocol 5); design §3's four invariants | ERNDL-1477 |
 | 3 | call windows by trust (`callWindow`, none announced on trusted links, optional `hello.calls`), relays honouring each upstream window (relayed calls queued per upstream link and origin); the event window per link and origin (`eventWindow`), event tickets, relays forwarding and filtering events without acks of their own | events |
 | 3 | timeouts: `closeTimeout`, call drain, `readyTimeout` (C13: two host timeouts) | 2 |
 | 3 | provider-side `linger` (C7: kept) | 3b |

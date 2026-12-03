@@ -5,10 +5,11 @@
 // `access-rules.ts`), and the World follows every commit before the write answers, so a caller's next admission sees
 // it. The World sees the kinds as the snapshot the store installs at each registry change; a check reads the registries
 // now. Each kind's summary in use is judged synchronously (`summaries.ts`). Effects come after the commit: the
-// `deleted` hooks of what it removed (`lifecycle.ts`), the sign-ins of the persons it removed (`sign-outs.ts`), a
-// kind's one thing made again (`one.ts`). Nycode and the machine owner's person are made at the first start. The writes
-// themselves are the tree's (`tree.ts`), the tick rows' (`ticks.ts`), the people's (`people.ts`), the cleanup's
-// (`cleanup.ts`) and the make path's (`make.ts`); the tables are `tables.ts`'s.
+// `deleted` hooks and secret cleanup of what it removed (`lifecycle.ts`), the sign-ins of the persons it removed
+// (`sign-outs.ts`), a kind's one thing made again (`one.ts`). Nycode and the machine owner's person are made at the first
+// start. The writes themselves are the tree's (`tree.ts`), the tick rows' (`ticks.ts`), the people's (`people.ts`),
+// the cleanup's (`cleanup.ts`), Things-owned secrets' (`thing-secrets.ts`) and the make path's (`make.ts`); the tables are
+// `tables.ts`'s.
 
 import {
 	and,
@@ -24,6 +25,7 @@ import {
 	type StoreSelf,
 	type TableItem,
 	type Tx,
+	until,
 } from "@earendil-works/p4/v1";
 import { checkValue, ServerRuntime } from "@earendil-works/p4/v1/server";
 import { ArchiveWrites } from "./archive.ts";
@@ -48,11 +50,13 @@ import {
 	type ArchivedOf,
 	type KindHook,
 	KindHooks,
+	SecretVaultKinds,
 	Selections,
 	SignOuts,
 	ThingInterfaces,
 	ThingKinds,
 	ThingMarks,
+	ThingSecretCleanup,
 	ThingsStore,
 	WorkspaceKinds,
 } from "./contract.server.ts";
@@ -95,6 +99,7 @@ import {
 	Marks,
 	type Retired,
 	type Retiring,
+	Secrets,
 	Switches,
 	type Tables,
 	ThingColumns,
@@ -103,6 +108,7 @@ import {
 	WorkspaceMembers,
 	Workspaces,
 } from "./tables.ts";
+import { refusedSecretAdd, ThingSecretWrites } from "./thing-secrets.ts";
 import { type MakeTarget, TickWrites } from "./ticks.ts";
 import { linkRefusal, liveBelowRefusal, moveRefusal, putPartyRefusal, type TreeKinds, TreeWrites } from "./tree.ts";
 import { WORKSPACE_ITEM, type WorkspaceKindInfo } from "./workspace.ts";
@@ -118,6 +124,7 @@ export function serveStore(host: FacetHost<P4Principal>): void {
 			things: self.table(Things),
 			workspaces: self.table(Workspaces),
 			links: self.table(Links),
+			secrets: self.table(Secrets),
 			workspaceMembers: self.table(WorkspaceMembers),
 			switches: self.table(Switches),
 			ticks: self.table(TickRows),
@@ -129,6 +136,8 @@ export function serveStore(host: FacetHost<P4Principal>): void {
 		};
 		const kinds = self.registry(ThingKinds);
 		const hooks = self.registry(KindHooks);
+		const secretCleanup = self.registry(ThingSecretCleanup);
+		const secretVaultKinds = self.registry(SecretVaultKinds);
 		const workspaceKinds = self.registry(WorkspaceKinds);
 		const interfaces = self.registry(ThingInterfaces);
 		const signOutsRegistry = self.registry(SignOuts);
@@ -167,6 +176,12 @@ export function serveStore(host: FacetHost<P4Principal>): void {
 		};
 		const workspaceKind = (kind: string) => workspaceKinds.value.get(kind)?.value;
 		const cleanup = new Cleanup(t);
+		const thingSecrets = new ThingSecretWrites(
+			t,
+			() => kinds.value,
+			() => secretVaultKinds.value?.() ?? [],
+			(thing) => pendingRun.makingThingKind(thing),
+		);
 		const grants = new TickWrites(t, caches, kindItem, (name) =>
 			makeTargetOf(kindTable(), workspaceKinds.value, interfaces.value, name),
 		);
@@ -362,6 +377,12 @@ export function serveStore(host: FacetHost<P4Principal>): void {
 		const lifecycle = serveLifecycle(self, {
 			hooks,
 			deleteOf: (row) => deleteOf(hooks.value, row),
+			clearThingSecrets: async (thing, ctx) => {
+				const found = await q.secrets.ofThing.page({ thing }, 1, ctx);
+				if (found.items.length === 0) return;
+				const clear = await until(secretCleanup, (now) => now !== undefined, ctx);
+				await clear!(thing, ctx);
+			},
 			incarnation,
 		});
 		const pendingRun = new PendingMakesRun(self, {
@@ -591,6 +612,10 @@ export function serveStore(host: FacetHost<P4Principal>): void {
 					structure: () => marks.refusal(args, declared),
 				});
 			},
+			selectSecretVault: (args, ctx) => self.tx((tx) => thingSecrets.selectVault(tx, args), ctx),
+			addSecret: (args, ctx) => self.tx((tx) => thingSecrets.add(tx, args), ctx).catch(refusedSecretAdd),
+			secretIsBound: (args, ctx) => self.tx((tx) => thingSecrets.isBound(tx, args), ctx),
+			removeSecret: ({ tokenHash, thing }, ctx) => self.tx((tx) => thingSecrets.remove(tx, tokenHash, thing), ctx),
 		};
 	});
 }
@@ -776,6 +801,26 @@ function namedQueries(self: StoreSelf<P4Principal>, t: Tables) {
 					query(Links)
 						.where((l) => eq(l.thing, thing))
 						.join(ThingColumns, (l) => ({ thing: l.thing })),
+			},
+		),
+		secrets: self.queries(
+			t.secrets,
+			{
+				map: ({ tokenHash, thing, vault, vaultKind, reference }) => ({
+					tokenHash,
+					thing,
+					vault,
+					vaultKind,
+					reference,
+				}),
+			},
+			{
+				one: ({ tokenHash, thing }: { tokenHash: string; thing: string }) =>
+					query(Secrets).where((row) => and(eq(row.tokenHash, tokenHash), eq(row.thing, thing))),
+				ofThing: ({ thing }: { thing: string }) =>
+					query(Secrets)
+						.where((row) => eq(row.thing, thing))
+						.orderBy((row) => row.tokenHash, "asc"),
 			},
 		),
 		workspaceMembers: self.queries(

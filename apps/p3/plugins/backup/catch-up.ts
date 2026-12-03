@@ -48,7 +48,8 @@ import { BackupStore } from "./store.ts";
 
 /** The catch-up's own data and its wait for a session's report, for the server's door and its loop. */
 export const CatchUp = local("backup.catch-up", {
-	version: 1,
+	// Version 2: `forget`, for a deleted session (`deletions.ts`).
+	version: 2,
 	params: {},
 	members: {
 		/**
@@ -68,6 +69,8 @@ export const CatchUp = local("backup.catch-up", {
 		failed: method(obj({ session: str(), error: str() })),
 		/** Waits for session `session`'s next report of a settled state (any but `uploading`), and answers its kind. */
 		settle: method(obj({ session: str() }), StateKind),
+		/** Forgets session `session` (deleted on this Nycode): its row goes. */
+		forget: method(obj({ session: str() })),
 	},
 });
 
@@ -170,6 +173,13 @@ export function serveCatchUp(host: FacetHost<P3Principal>): void {
 					const state = { kind: "stopped", reason: "catch_up_failed", error } as const;
 					await store.report({ session, status: { state, at: now } }, ctx);
 				}
+				return null;
+			},
+			forget: async ({ session }, ctx) => {
+				await self.tx(async (tx) => {
+					tx.delete(rows, { session: Session({ id: session }) });
+					return null;
+				}, ctx);
 				return null;
 			},
 			settle: ({ session }, ctx) =>
