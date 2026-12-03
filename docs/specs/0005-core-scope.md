@@ -110,6 +110,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | agent | security-reviewer | core | Revisão de segurança (C3, harness embutido) |
 | agent | gate-runner | core | Roda o gate uma vez; chamado pelo `completion-gate` (B2) |
 | agent | plan-reviewer | core | Fecha plano aprovado; chamado pelo `plan-gate` (B3) |
+| extension | accounts | core | Contas extras por provider de login (/accounts) e pool <base>-pool opt-in (spec 0012) |
 | extension | auto-resume | core | Retoma após erro transitório do provedor |
 | extension | claude-rules | core | Regras do Claude Code em .claude/rules |
 | extension | chat-margin | core | Margem do texto nos blocos com fundo do chat (D-56) |
