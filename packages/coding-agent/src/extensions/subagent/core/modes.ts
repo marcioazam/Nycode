@@ -30,9 +30,11 @@ import {
 	agentInvocationArgs,
 	agentMemoryPromptSection,
 	childPromptBody,
+	sanitizeSubagentOutput,
 	taskWithStartContext,
 	unresolvedToolsError,
 	withMemoryTools,
+	worktreeIsolationEnv,
 } from "./child.ts";
 import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
 import type {
@@ -284,7 +286,12 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...routed.env },
+					env: {
+						...agentHooksEnv(agent, presetId),
+						...routed.env,
+						...worktreeIsolationEnv(worktree?.dir, runCwd),
+						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
+					},
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: agent.maxTurns,
 				},
@@ -406,7 +413,9 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 
 		const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 		if (isError) {
-			const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+			const errorMsg =
+				sanitizeSubagentOutput(result.errorMessage || result.stderr || getFinalOutput(result.messages)) ||
+				"(no output)";
 			return {
 				content: [
 					{ type: "text", text: capForContext(`Chain stopped at step ${i + 1} (${step.agent}): ${errorMsg}`) },
@@ -414,10 +423,16 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 				details: makeDetails("chain")(results),
 			};
 		}
-		previousOutput = capForContext(getFinalOutput(result.messages));
+		previousOutput = capForContext(sanitizeSubagentOutput(getFinalOutput(result.messages)));
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text:
+					capForContext(sanitizeSubagentOutput(getFinalOutput(results.at(-1)?.messages ?? []))) || "(no output)",
+			},
+		],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -513,7 +528,9 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		const detail = output || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
+		const detail = sanitizeSubagentOutput(
+			output || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)",
+		);
 		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
@@ -553,14 +570,21 @@ export async function runSingleMode(
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {
-		const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+		const errorMsg = sanitizeSubagentOutput(
+			result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)",
+		);
 		return {
 			content: [{ type: "text", text: capForContext(`Agent ${result.stopReason || "failed"}: ${errorMsg}`) }],
 			details: makeDetails("single")([result]),
 		};
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text: capForContext(sanitizeSubagentOutput(getFinalOutput(result.messages))) || "(no output)",
+			},
+		],
 		details: makeDetails("single")([result]),
 	};
 }

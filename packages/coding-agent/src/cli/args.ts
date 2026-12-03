@@ -53,6 +53,8 @@ export interface Args {
 	projectTrustOverride?: boolean;
 	/** --bypass/--dangerously-skip-permissions (true) or --safe/--no-bypass (false); undefined leaves the variable and settings in charge. */
 	bypassPermissions?: boolean;
+	/** File path or inline JSON Schema to validate headless print-mode output against. */
+	outputSchema?: string;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -265,6 +267,25 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 			result.bypassPermissions = false;
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (
+			arg === "--output-schema" ||
+			arg === "--json-schema" ||
+			arg.startsWith("--output-schema=") ||
+			arg.startsWith("--json-schema=")
+		) {
+			const eqIdx = arg.indexOf("=");
+			const hasEquals = eqIdx !== -1;
+			const flagLabel = hasEquals ? arg.slice(0, eqIdx) : arg;
+			const value = hasEquals ? arg.slice(eqIdx + 1) : args[i + 1];
+			if (!value || (!hasEquals && value.startsWith("-"))) {
+				result.diagnostics.push({
+					type: "error",
+					message: `${flagLabel} requires a JSON Schema file path or inline JSON object`,
+				});
+			} else {
+				if (!hasEquals) i++;
+				result.outputSchema = value;
+			}
 		} else if (arg.startsWith("@")) {
 			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
 		} else if (arg.startsWith("--")) {
@@ -330,6 +351,7 @@ ${chalk.bold("Options:")}
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
   --mode <mode>                  Output mode: text (default), json, or rpc
   --print, -p                    Non-interactive mode: process prompt and exit
+  --output-schema <path|json>    Validate final headless output against a JSON Schema (alias: --json-schema)
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume
   --session <path|id>            Open a session by file path or full/partial ID

@@ -35,6 +35,10 @@ export interface BuildSystemPromptOptions {
 	contextFiles?: Array<{ path: string; content: string }>;
 	/** Pre-loaded skills. */
 	skills?: Skill[];
+	/** Optional character budget for `<available_skills>` listing. */
+	skillBudgetChars?: number;
+	/** Optional per-skill listing overrides (`off`, `user-invocable-only`, `name-only`, `on`). */
+	skillOverrides?: Record<string, string>;
 }
 
 export type NormalizedBuildSystemPromptOptions = BuildSystemPromptOptions & {
@@ -74,6 +78,8 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		cwd: input.cwd,
 		contextFiles: (input.contextFiles ?? []).map((file) => ({ ...file })),
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
+		skillBudgetChars: input.skillBudgetChars,
+		skillOverrides: input.skillOverrides ? { ...input.skillOverrides } : undefined,
 	};
 }
 
@@ -147,6 +153,8 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		cwd,
 		contextFiles,
 		skills,
+		skillBudgetChars,
+		skillOverrides,
 	} = options;
 
 	for (const name of Object.keys(customSections)) {
@@ -186,7 +194,14 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		readers.find((tool) => declaredTools.includes(tool)) ??
 		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
 	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
+		const formatOpts =
+			skillBudgetChars !== undefined || skillOverrides !== undefined
+				? {
+						...(skillBudgetChars !== undefined ? { budgetChars: skillBudgetChars } : {}),
+						...(skillOverrides !== undefined ? { skillOverrides } : {}),
+					}
+				: undefined;
+		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool, formatOpts).trim();
 		if (skillsPrompt) promptSections.skills = skillsPrompt;
 	}
 	promptSections.cwd = cwd.replace(/\\/g, "/");

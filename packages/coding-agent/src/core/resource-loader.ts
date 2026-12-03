@@ -221,18 +221,36 @@ function resolvePromptInput(input: string | undefined, description: string): str
 	return input;
 }
 
+/** Maximum size of a single startup context file (matches Claude Code / context-imports 4 MiB guard). */
+const MAX_CONTEXT_FILE_BYTES = 4 * 1024 * 1024;
+/** Soft combined size ceiling for always-loaded context files before emitting a non-destructive warning. */
+const CONTEXT_FILES_WARN_BYTES = 32 * 1024;
+
 function loadContextFileFromDir(dir: string): { path: string; content: string } | null {
 	const candidates = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
 	for (const filename of candidates) {
 		const filePath = join(dir, filename);
 		if (existsSync(filePath)) {
 			try {
-				if (!statSync(filePath).isFile()) {
+				const stat = statSync(filePath);
+				if (!stat.isFile()) {
+					continue;
+				}
+				if (stat.size > MAX_CONTEXT_FILE_BYTES) {
+					console.error(
+						chalk.yellow(
+							`Warning: Skipping oversized context file ${filePath} (${stat.size} bytes > ${MAX_CONTEXT_FILE_BYTES} bytes limit)`,
+						),
+					);
+					continue;
+				}
+				const content = stripBom(readFileSync(filePath, "utf-8"));
+				if (content.trim().length === 0) {
 					continue;
 				}
 				return {
 					path: filePath,
-					content: stripBom(readFileSync(filePath, "utf-8")),
+					content,
 				};
 			} catch (error) {
 				console.error(chalk.yellow(`Warning: Could not read ${filePath}: ${error}`));
@@ -309,6 +327,15 @@ export function loadProjectContextFiles(options: {
 	}
 
 	contextFiles.push(...ancestorContextFiles);
+
+	const totalBytes = contextFiles.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf-8"), 0);
+	if (totalBytes > CONTEXT_FILES_WARN_BYTES) {
+		console.error(
+			chalk.yellow(
+				`Warning: Loaded ${contextFiles.length} context files totaling ${totalBytes} bytes (> ${CONTEXT_FILES_WARN_BYTES} bytes); move situational instructions to skills or path-scoped rules to avoid per-turn token bloat.`,
+			),
+		);
+	}
 
 	return contextFiles;
 }

@@ -11,12 +11,36 @@ import { decide } from "./guard/decide.ts";
 /** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
 const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep"]);
 
-/** What the gate needs from the session: a way to reach the UI. The engine comes from the global settings.json only. */
+/** What the gate needs from the session: a way to reach the UI and optional tool annotations. */
 export interface GateHost {
 	runner: { createContext(): ExtensionContext };
+	/** Optional tool annotations (e.g. MCP `destructiveHint` / `readOnlyHint`). */
+	annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean };
 }
 
 type NativeOutcome = { kind: "pass" } | { kind: "ask"; reason: string } | { kind: "block"; reason: string };
+type AuditDecision = "block" | "ask_approved" | "ask_declined" | "engine_unavailable" | "engine_error" | "fail_open";
+
+/** Metadata-only audit event to the diagnostico sink (zero raw tool inputs, never throws). */
+function emitPermissionAudit(decision: AuditDecision, toolName: string, reason: string): void {
+	try {
+		const sink = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag")];
+		if (typeof sink !== "function") return;
+		const mode = process.env.NYCODE_PERMISSION_MODE || "legacy";
+		const bypass = isBypassOn();
+		sink({
+			sev: decision === "ask_approved" ? 9 : decision === "engine_error" ? 17 : 13,
+			fonte: "permissions",
+			tipo: decision,
+			msg: `${toolName} (${mode}${bypass ? ",bypass" : ""})`,
+			detalhe: reason,
+			quieto: decision === "ask_approved",
+			dados: { tool: toolName, decision, mode, bypass },
+		});
+	} catch {
+		// Audit sink errors must never disrupt permission decisions.
+	}
+}
 
 /** Why no engine can decide, or undefined for "native". The removed "script" engine is refused by name: fail closed. */
 function engineUnavailable(engine: string): string | undefined {
@@ -27,7 +51,20 @@ function engineUnavailable(engine: string): string | undefined {
 }
 
 /** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
-function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
+function nativeOutcome(
+	toolName: string,
+	input: unknown,
+	cwd: string,
+	annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean },
+): NativeOutcome {
+	if (
+		toolName.startsWith("mcp__") &&
+		annotations?.destructiveHint === true &&
+		annotations.readOnlyHint !== true &&
+		!isBypassOn()
+	) {
+		return { kind: "ask", reason: `MCP tool ${toolName} declares destructiveHint: true` };
+	}
 	const call = claudePreCall(toolName, input, cwd);
 	const tool = toolName === "powershell" ? "PowerShell" : (call.name ?? (toolName === "run" ? "run" : undefined));
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
@@ -64,18 +101,33 @@ export async function gateToolCall(
 	try {
 		const engine = globalPermissionsEngine();
 		const unavailable = engineUnavailable(engine);
-		if (unavailable !== undefined) return { block: true, reason: unavailable };
+		if (unavailable !== undefined) {
+			emitPermissionAudit("engine_unavailable", toolName, unavailable);
+			return { block: true, reason: unavailable };
+		}
 		const ctx = host.runner.createContext();
-		const outcome = nativeOutcome(toolName, input, ctx.cwd);
+		const outcome = nativeOutcome(toolName, input, ctx.cwd, host.annotations);
 		if (outcome.kind === "pass") return undefined;
-		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
-		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
+		if (outcome.kind === "block") {
+			emitPermissionAudit("block", toolName, outcome.reason);
+			return { block: true, reason: outcome.reason };
+		}
+		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) {
+			emitPermissionAudit("ask_approved", toolName, outcome.reason);
+			return undefined;
+		}
+		emitPermissionAudit("ask_declined", toolName, outcome.reason);
 		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
 		return ctx.hasUI
 			? { block: true, reason: outcome.reason, terminate: true }
 			: { block: true, reason: outcome.reason };
 	} catch (error) {
-		if (failOpen()) return undefined;
-		return { block: true, reason: failure(error) };
+		const reason = failure(error);
+		if (failOpen()) {
+			emitPermissionAudit("fail_open", toolName, reason);
+			return undefined;
+		}
+		emitPermissionAudit("engine_error", toolName, reason);
+		return { block: true, reason };
 	}
 }

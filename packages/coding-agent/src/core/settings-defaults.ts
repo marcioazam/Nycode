@@ -10,6 +10,20 @@ const RES = "${NYCODE_RESOURCES}";
 const core = (name: string) => ({ type: "internal", name, timeout: 10 }) as const;
 const coreNotes = core("core-notes");
 
+/** Non-interactive shell environment defaults preventing pagers and progress-bar token bloat. */
+export const NON_INTERACTIVE_SHELL_ENV = {
+	GIT_EDITOR: "true",
+	GIT_SEQUENCE_EDITOR: "true",
+	GIT_MERGE_AUTOEDIT: "no",
+	GIT_PAGER: "cat",
+	PAGER: "cat",
+	MANPAGER: "cat",
+	AWS_PAGER: "",
+	LESS: "FRX",
+	PIP_PROGRESS_BAR: "off",
+	TQDM_DISABLE: "1",
+} as const;
+
 /** Runtime defaults shared by settings accessors and the published JSON Schema. */
 export const SETTINGS_DEFAULTS = {
 	transport: "auto",
@@ -41,7 +55,7 @@ export const SETTINGS_DEFAULTS = {
 	quietStartup: "header",
 	defaultProjectTrust: "ask",
 	shellCommandPrefix:
-		"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat AWS_PAGER= LESS=FRX",
+		"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1",
 	collapseChangelog: false,
 	enableInstallTelemetry: true,
 	enableAnalytics: false,

@@ -72,6 +72,30 @@ export type McpTransportFactory = (
 	authProvider: AuthProvider | undefined,
 ) => McpTransport;
 
+function canonicalizeJson(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalizeJson);
+	if (value !== null && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		const out: Record<string, unknown> = {};
+		for (const key of Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+			const entry = record[key];
+			if (entry !== undefined) out[key] = canonicalizeJson(entry);
+		}
+		return out;
+	}
+	return value;
+}
+
+/** Sort MCP tool definitions deterministically by code-unit tool name for prompt-cache prefix stability. */
+export function canonicalizeMcpTools(tools: readonly McpTool[]): McpTool[] {
+	return [...tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** Canonical sorted-key JSON fingerprint of an MCP server's tool definitions. */
+export function mcpToolsFingerprint(tools: readonly McpTool[]): string {
+	return JSON.stringify(canonicalizeJson(canonicalizeMcpTools(tools)));
+}
+
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -402,7 +426,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			const stdio = transport instanceof StdioTransport ? transport : undefined;
 			client.onClose(() => this.handleClientClose(client, stdio));
 			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
+			const tools = client.serverCapabilities?.tools ? canonicalizeMcpTools(await client.listTools()) : [];
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
@@ -458,8 +482,9 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 
 	private async refreshTools(client: McpClient): Promise<void> {
 		try {
-			const tools = await client.listTools();
+			const tools = canonicalizeMcpTools(await client.listTools());
 			if (this.client !== client || this.closed) return;
+			if (mcpToolsFingerprint(tools) === mcpToolsFingerprint(this.tools)) return;
 			this.tools = tools;
 			this.onTools(this);
 		} catch (error) {

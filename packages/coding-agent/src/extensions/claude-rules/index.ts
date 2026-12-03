@@ -34,6 +34,7 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { stripBlockComments } from "../_shared/shell/strip-comments.ts";
 import { realpathOr } from "../_shared/util/values.ts";
+import { capForContext } from "../_shared/web/output-guard.ts";
 import { claudeMdExcludeFiles, isExcludedPath, readClaudeMdExcludes } from "../context-imports/excludes.ts";
 import { shouldOmitClaudeMd } from "./omit-claude-md.ts";
 
@@ -146,11 +147,18 @@ export function formatRulePointer(rel: string, paths: string[], base = ".claude/
 	return paths.length > 0 ? `${ref} — applies when working on: ${paths.join(", ")}` : ref;
 }
 
-/** A dirent's kind with symlinks resolved; nulls a dangling link. */
+/** Network-mount prefixes rejected for symlinked rule targets to avoid hanging or remote exfiltration. */
+const NETWORK_MOUNT_PREFIX = /^(?:\\\\|\/\/|\/net\/|\/Network\/)/;
+
+/** A dirent's kind with symlinks resolved; nulls a dangling link or network-mount target. */
 function classifyEntry(entry: fs.Dirent, fullPath: string): { isDir: boolean; isFile: boolean } | null {
 	if (!entry.isSymbolicLink()) return { isDir: entry.isDirectory(), isFile: entry.isFile() };
 	try {
-		const stat = fs.statSync(fullPath);
+		const linkTarget = fs.readlinkSync(fullPath);
+		if (NETWORK_MOUNT_PREFIX.test(linkTarget)) return null;
+		const resolved = fs.realpathSync(fullPath);
+		if (NETWORK_MOUNT_PREFIX.test(resolved)) return null;
+		const stat = fs.statSync(resolved);
 		return { isDir: stat.isDirectory(), isFile: stat.isFile() };
 	} catch {
 		return null;
@@ -562,7 +570,12 @@ export default function claudeRulesExtension(nycode: ExtensionAPI) {
 				remaining.push(target);
 				continue;
 			}
-			bodies.push(target.body);
+			const capped = capForContext(target.body);
+			bodies.push(
+				capped.length < target.body.length
+					? `${capped}\n[Rule truncated; read ${target.file} for the full rule.]`
+					: capped,
+			);
 			// The lazy attach is Claude's path_glob_match instruction load; the hooks
 			// extension bridges the bus event to the InstructionsLoaded hook. Leaving
 			// the working list also bounds the events to one per rule per session.

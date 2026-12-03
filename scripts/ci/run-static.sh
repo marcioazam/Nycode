@@ -39,7 +39,12 @@ step() { # name cmd...
 }
 
 # node_modules never takes part in a lint.
+# wait $! returns the process substitution's status: an unresolvable base must fail, not empty the list.
 mapfile -t -d '' RAW_CHANGED < <(bash "$CIDIR/changed-files.sh")
+wait $! || {
+  echo "::error title=ci-static::changed-files failed"
+  exit 1
+}
 CHANGED=()
 for f in "${RAW_CHANGED[@]}"; do
   [[ $f =~ (^|/)node_modules/ ]] || CHANGED+=("$f")
@@ -79,6 +84,10 @@ mapfile -t -d '' PY < <(pick '\.py$')
 mapfile -t -d '' SH < <(pick_shell)
 # Upstream .sh files that carry an active seam keep the upstream style (08 section 7, rule 2): no shell lint, but visible.
 mapfile -t SEAM_FILES < <(bash "$CIDIR/seams/seam-files.sh")
+wait $! || {
+  echo "::error title=ci-static::seam-files failed"
+  exit 1
+}
 SH_CHECKED=()
 for f in "${SH[@]}"; do
   if in_array "$f" "${SEAM_FILES[@]}"; then echo "skip (upstream seam): $f"; else SH_CHECKED+=("$f"); fi
@@ -240,8 +249,11 @@ python3 -m pytest "$CIDIR" -q -p no:cacheprovider || {
   exit 1
 }
 
-# The skills directory arrives with F8: --allow-missing passes only while it does not exist yet.
-step "skill-lint" python3 "$CIDIR/lint/skill_lint.py" --allow-missing packages/coding-agent/resources/skills
+step "seams --strict" bash "$CIDIR/seams/check-seams.sh" --strict
+step "seams self-test" bash "$CIDIR/seams/test_check_seams.sh"
+step "seam-files self-test" bash "$CIDIR/seams/test_seam_files.sh"
+step "merge-policy self-test" bash "$CIDIR/merge-policy/test_merge_policy.sh"
+step "skill-lint" python3 "$CIDIR/lint/skill_lint.py" packages/coding-agent/resources/skills
 step "ruff check (changed)" each ruff check --isolated --no-cache -- "${PY[@]}"
 step "ruff format (changed)" each ruff format --isolated --check --no-cache -- "${PY[@]}"
 step "mypy --strict (changed)" mypy_changed

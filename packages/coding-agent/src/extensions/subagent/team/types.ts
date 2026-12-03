@@ -60,6 +60,7 @@ export interface TeamTask {
 	id: string;
 	title: string;
 	files: string[];
+	blockedBy?: string[];
 	by: string;
 	t: number;
 	claimedBy?: string;

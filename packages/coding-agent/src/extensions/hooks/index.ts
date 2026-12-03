@@ -134,7 +134,13 @@ import {
 	type SourceStamp,
 	settingsSourceStamps,
 } from "./config.ts";
-import { promptContext, runUserPromptSubmit, surfaceSystemMessages, tryParseJson } from "./decisions.ts";
+import {
+	boundHookContext,
+	promptContext,
+	runUserPromptSubmit,
+	surfaceSystemMessages,
+	tryParseJson,
+} from "./decisions.ts";
 import {
 	claudeSpelling,
 	hookAttention,
@@ -227,7 +233,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	const deliverBackgroundResult = (hook: HookCommand, result: HookRunResult): void => {
 		if (result.timedOut) return;
 		if (hook.asyncRewake === true && result.code === 2) {
-			const detail = result.stderr.trim() || result.stdout.trim();
+			const rawDetail = result.stderr.trim() || result.stdout.trim();
+			const detail = rawDetail ? boundHookContext(rawDetail) : "";
 			const content = detail
 				? `Async hook requested attention (exit 2):\n${detail}`
 				: "Async hook requested attention (exit 2)";
@@ -242,7 +249,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		);
 		if (parts.length === 0) return;
 		nycode.sendMessage(
-			{ customType: "claude-async-hook", content: parts.join("\n"), display: false },
+			{ customType: "claude-async-hook", content: boundHookContext(parts.join("\n")), display: false },
 			{ deliverAs: "nextTurn" },
 		);
 	};
