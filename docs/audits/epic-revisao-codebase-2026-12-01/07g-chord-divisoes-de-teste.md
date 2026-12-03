@@ -90,3 +90,18 @@ Achado na divisão:
 
 Prova: 57 `it(` antes e depois, mesmos nomes; linhas de código: só faltam a linha do achado e duas linhas que o Biome
 quebrou depois do `export` (`Log`, `Item`), e sobra o separador `//`.
+
+### CH19 `test/remote/provider/provider.test.ts` (1605 linhas) -> `provider/`
+
+A desestruturação de coluna 0 `const { add, fail, wait } = EDITOR.methods …` vai para o apoio como
+`export const { add, fail, wait }`; cada parte importa só os nomes que usa.
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `provider-test-support.ts` | 87 | `hold`, `call`, `Kept`, `READER`, `add`/`fail`/`wait`, `notesServer`, `Halves`, `HALVES` |
+| `holds-calls-and-races.test.ts` | 495 | holds e chamadas chegando, ids, uma mensagem por commit, corridas, tipos locais pelo link |
+| `windows-and-origins.test.ts` | 481 | janela de chamadas, resposta depois do estado, origens, GC da janela, limite de chamadas |
+| `limits-telemetry-and-old-work.test.ts` | 312 | limites por parte, telemetria, trabalho velho de outro host |
+| `events.test.ts` | 310 | eventos no provedor |
+
+Prova: 68 `it(` antes e depois, mesmos nomes; linhas de código idênticas.
