@@ -20,6 +20,7 @@ Baseado no MADR 4.0.0 mínimo (<https://adr.github.io/madr/>): título, contexto
 decisão. Uma entrada cabe em poucas linhas; evidência longa vai para um documento próprio, citado na entrada.
 
 ```markdown
+
 ## ADR-NNNN: título curto com o problema e a solução (AAAA-MM-DD, estado)
 
 - Contexto: o problema e a restrição que obriga a decidir.
@@ -331,6 +332,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: quem usava o pacote pessoal perde o `zed` e o `yolo` implícitos e põe `NYCODE_AGY_CLIENT=zed` no
   `local.env` se quiser. O catálogo assinado do runtime segue com a chave do upstream: versão nova do `agy` só entra
   quando o upstream assina. O pacote pessoal sai do harness depois que o build com o core estiver instalado.
+
 ## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
 
 - Contexto: a extensão pessoal `multi-accounts` do harness precisava migrar para o Core a pedido do dono
