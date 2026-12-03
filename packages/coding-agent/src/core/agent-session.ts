@@ -199,6 +199,7 @@ import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { gateToolCall, gateUserBash } from "./permissions/gate.ts";
+import { SessionApprovals } from "./permissions/saved.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
 import { getActiveSandboxRuntime, SandboxRuntime, setActiveSandboxRuntime } from "./sandbox/runtime.ts";
@@ -575,6 +576,9 @@ export class AgentSession {
 	readonly agent: Agent;
 	readonly sessionManager: SessionManager;
 	readonly settingsManager: SettingsManager;
+
+	/** "Allow for this session" rules of the permission prompt: in memory, this session only, cleared on dispose. */
+	private readonly _sessionApprovals = new SessionApprovals();
 
 	private _scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
 
@@ -1018,7 +1022,7 @@ export class AgentSession {
 		}
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
-		const gated = await gateToolCall(toolCall.name, args, { runner });
+		const gated = await gateToolCall(toolCall.name, args, { runner, sessionApprovals: this._sessionApprovals });
 		if (gated) return gated;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -1037,7 +1041,7 @@ export class AgentSession {
 			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
 			return (
 				this._recheckRewrittenToolCall(toolCall, args) ??
-				(await gateToolCall(toolCall.name, args, { runner })) ??
+				(await gateToolCall(toolCall.name, args, { runner, sessionApprovals: this._sessionApprovals })) ??
 				result
 			);
 		} catch (err) {
@@ -2121,6 +2125,7 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._sessionApprovals.clear();
 		try {
 			this.abortRetry();
 			this.abortCompaction();

@@ -337,6 +337,32 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
+## ADR-0025: aprovação por sessão no gate de permissões e divulgação no trust (2026-12-02, aceita)
+
+- Contexto: o prompt de permissão só oferecia permitir uma vez ou "Permitir sempre (neste projeto)", que grava uma
+  regra em `.nycode/settings.local.json`. Quem quer liberar um comando só durante o trabalho atual precisava
+  escolher entre perguntar de novo a cada chamada e deixar uma regra permanente no disco. O prompt de trust, por
+  sua vez, dizia só "isto carrega recursos do projeto", sem listar quais servidores MCP, hooks e skills passariam a
+  valer.
+- Decisão: (1) nova escolha `Permitir nesta sessão`, oferecida onde "sempre" é oferecido, que deriva a mesma regra
+  estreita (`savedRuleFor`) e a guarda na memória da `AgentSession` (`SessionApprovals`, passado ao gate no
+  `GateHost`). (2) `describeTrustActivation(cwd)` lista no prompt de trust os servidores MCP (comando ou URL), hooks,
+  skills e arquivos de contexto, no máximo 20 por seção; o momento em que o trust é pedido não muda.
+- Precedência: guard embutido (deny sempre) > regra declarativa `deny` > `deny` nativo > regra declarativa `ask` >
+  aprovação por sessão > regra declarativa `allow` > engine (modo). A aprovação por sessão só é consultada no ponto
+  em que o prompt apareceria, depois de todos os negativos; não vale em modo `plan` nem além de uma camada de
+  agente que recusa a chamada. A correspondência usa o avaliador declarativo existente (`rules/evaluate.ts`), sem
+  matcher novo.
+- Por que só memória: a regra vale enquanto o usuário acompanha a sessão. Não vai ao arquivo da sessão nem ao
+  disco, então não sobrevive a `/resume`, a outro processo nem vaza para outra sessão do mesmo processo SDK. Isso
+  evita que uma liberação de conveniência vire permissão permanente invisível.
+- Alternativas rejeitadas: (a) conjunto global do módulo (vazaria entre sessões de um processo SDK); (b) gravar a
+  regra com prazo no `settings.local.json` (grava no disco, exige limpeza e é lido por outros processos); (c)
+  matcher próprio para a sessão (duplicaria regras de caminho e de comando já testadas); (d) perguntar o trust
+  em outro momento (fora do escopo: só a divulgação mudou).
+- Consequências: hosts sem sessão (`nycode mcp serve`, a checagem por arquivo do `apply_patch`, `send_message`
+  entre sessões) não oferecem a escolha. Detalhes em `packages/coding-agent/docs/settings.md` e `security.md`.
+
 ## ADR-0028: bypass não pergunta nada nem para no plan mode (2026-12-02, aceita)
 
 - Contexto: com bypass ligado o dono ainda recebia perguntas: a ferramenta `question`, a confirmação do
