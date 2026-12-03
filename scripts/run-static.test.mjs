@@ -114,6 +114,27 @@ exit 0
 	}
 });
 
+test("run-static.sh fails when the changed-file list cannot be computed", () => {
+	const fx = makeFixture("#!/usr/bin/env bash\nexit 0\n");
+	try {
+		const res = spawnSync("bash", ["scripts/ci/run-static.sh", "mutation"], {
+			cwd: fx.repo,
+			env: {
+				...process.env,
+				BASE_SHA: "1234567890abcdef1234567890abcdef12345678",
+				TMPDIR: fx.isolatedTmp,
+				RUNNER_TEMP: fx.runnerTemp,
+				PATH: `${fx.fakeBin}:${process.env.PATH ?? ""}`,
+			},
+			encoding: "utf8",
+		});
+		assert.notEqual(res.status, 0, res.stdout);
+		assert.match(res.stdout, /changed-files failed/);
+	} finally {
+		rmSync(fx.root, { recursive: true, force: true });
+	}
+});
+
 test("run-static.sh mutation cleans scratch dirs on not-measured early exit", () => {
 	const fakeMutmut = `#!/usr/bin/env bash
 echo "Stopping early"
