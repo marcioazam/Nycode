@@ -265,6 +265,8 @@ describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage
 			settings: { compaction: { enabled: true, reserveTokens: 1_000, keepRecentTokens: 1_000 } },
 		});
 		try {
+			// Stage-1 clearing rewrites an old tool result on purpose, so the next request leaves the cached prefix.
+			harness.allowPrefixBreak("Stage-1 tool-result clearing mutates history on purpose", 1);
 			harness.session.subscribe((ev) => {
 				if (ev.type === "compaction_start") compactionEvents++;
 			});

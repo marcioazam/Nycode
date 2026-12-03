@@ -431,6 +431,11 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	}
 
 	async function promptNextAction(ctx: ExtensionContext): Promise<void> {
+		// Bypass asks nothing: the accepted plan executes at once.
+		if (isBypassOn()) {
+			startExecution(nycode, ctx, planActionHost);
+			return;
+		}
 		const executeLabel = todoItems.length > 0 ? "Execute the plan (track progress)" : "Execute the plan";
 		const choices = [
 			executeLabel,
