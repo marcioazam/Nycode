@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1010 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/core/drizzle.config.ts` | 10 | codigo | `packages/coding-agent/src/core/` | core (fora de src) |
 | `packages/core/perf/location.bench.ts` | 44 | codigo | `packages/coding-agent/src/core/` | core (fora de src) |
@@ -81,108 +81,108 @@ OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1010
 | `packages/core/src/console-access.ts` | 22 | codigo | sem equivalente | console opencode.ai |
 | `packages/core/src/credential.ts` | 350 | codigo | `packages/coding-agent/src/core/auth-storage.ts` | credenciais em SQLite vs auth.json |
 | `packages/core/src/credential/sql.ts` | 14 | codigo | `packages/coding-agent/src/core/auth-storage.ts` | credenciais em SQLite vs auth.json |
-| `packages/core/src/database/batch.ts` | 21 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/database.ts` | 126 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle.ts` | 1 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/effect-sqlite/driver.ts` | 78 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/effect-sqlite/index.ts` | 4 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/effect-sqlite/session.ts` | 156 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/index.ts` | 5 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/internal/drizzle-utils.ts` | 147 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/count.ts` | 58 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/db.ts` | 243 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/delete.ts` | 261 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/index.ts` | 10 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/insert.ts` | 340 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/query.ts` | 198 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/raw.ts` | 49 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/select.ts` | 278 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/session.ts` | 421 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/drizzle/sqlite-core/effect/update.ts` | 402 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration.gen.ts` | 132 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration.ts` | 155 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260127222353_familiar_lady_ursula.ts` | 109 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260211171708_add_project_commands.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260213144116_wakeful_the_professor.ts` | 25 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260225215848_workspace.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260227213759_add_session_workspace_id.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260228203230_blue_harpoon.ts` | 32 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260303231226_add_workspace_fields.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260309230000_move_org_to_state.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260312043431_session_message_cursor.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260323234822_events.ts` | 28 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260410174513_workspace-name.ts` | 34 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260413175956_chief_energizer.ts` | 26 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260423070820_add_icon_url_override.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260427172553_slow_nightmare.ts` | 32 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260428004200_add_session_path.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260501142318_next_venus.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260504145000_add_sync_owner.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260507164347_add_workspace_time.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260510033149_session_usage.ts` | 58 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260511000411_data_migration_state.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260511173437_session-metadata.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260601010001_normalize_storage_paths.ts` | 24 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260601202201_amazing_prowler.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260602002951_lowly_union_jack.ts` | 26 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260602182828_add_project_directories.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260603001617_session_message_projection_indexes.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260603040000_session_message_projection_order.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260603141458_session_input_inbox.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260603160727_jittery_ezekiel_stane.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260604172448_event_sourced_session_input.ts` | 49 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260605003541_add_session_context_snapshot.ts` | 23 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260605042240_add_context_epoch_agent.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260611035744_credential.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260611192811_lush_chimera.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260612174303_project_dir_strategy.ts` | 31 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260622142730_simplify_session_context_epoch.ts` | 15 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260622170816_reset_v2_session_state.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260622202450_simplify_session_input.ts` | 19 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260804233008_loose_psylocke.ts` | 173 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260805200742_import_legacy_credentials.ts` | 109 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260808023530_workspace_domain.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260811161259_execution_claim_attempts.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260812181746_session_inbox.ts` | 30 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260812213948_worktree.ts` | 35 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260819222447_session_viewed_state.ts` | 15 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260823191254_nullable_workspace_binding.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260910120000_clear_v1_session_permission.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20260923013825_project_time_active.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261007190000_azure_cli_external_credential.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261010180456_project_time_archived.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261024002554_session_allowance.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261024175301_drop_session_allowance.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261025123711_blob.ts` | 36 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261025154125_drop_session_pending.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261026223005_schedule.ts` | 38 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261029002625_session_part.ts` | 30 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261029073502_session_time_busy.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261029165540_schedule_checks.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261030054400_job.ts` | 60 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261116043204_automation.ts` | 83 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261116181958_automation_event_position.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261116213417_automation_active_index.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261119211416_machine.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/migration/20261120004954_machine-key.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/path.ts` | 98 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/schema.gen.ts` | 363 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/schema.sql.ts` | 10 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/sqlite.bun.ts` | 17 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/sqlite.node.ts` | 25 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/sqlite.workerd.ts` | 227 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/storage-failure.ts` | 45 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/v1-migration.bun.ts` | 1234 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/v1-migration.noop.ts` | 11 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/database/v1-migration.ts` | 2 | codigo | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `packages/core/src/effect/app-node-builder.ts` | 30 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/app-node-platform.ts` | 71 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/client-tls/client-tls.bun.ts` | 8 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/client-tls/client-tls.node.ts` | 17 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/client-tls/client-tls.ts` | 12 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/client-tls/client-tls.workerd.ts` | 8 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/keyed-mutex.ts` | 45 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
-| `packages/core/src/effect/websocket-constructor.ts` | 81 | codigo | sem equivalente | runtime Effect; nycode nao usa Effect |
+| `packages/core/src/database/batch.ts` | 21 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/database.ts` | 126 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle.ts` | 1 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/effect-sqlite/driver.ts` | 78 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/effect-sqlite/index.ts` | 4 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/effect-sqlite/session.ts` | 156 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/index.ts` | 5 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/internal/drizzle-utils.ts` | 147 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/count.ts` | 58 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/db.ts` | 243 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/delete.ts` | 261 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/index.ts` | 10 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/insert.ts` | 340 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/query.ts` | 198 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/raw.ts` | 49 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/select.ts` | 278 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/session.ts` | 421 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/drizzle/sqlite-core/effect/update.ts` | 402 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration.gen.ts` | 132 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration.ts` | 155 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260127222353_familiar_lady_ursula.ts` | 109 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260211171708_add_project_commands.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260213144116_wakeful_the_professor.ts` | 25 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260225215848_workspace.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260227213759_add_session_workspace_id.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260228203230_blue_harpoon.ts` | 32 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260303231226_add_workspace_fields.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260309230000_move_org_to_state.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260312043431_session_message_cursor.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260323234822_events.ts` | 28 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260410174513_workspace-name.ts` | 34 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260413175956_chief_energizer.ts` | 26 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260423070820_add_icon_url_override.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260427172553_slow_nightmare.ts` | 32 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260428004200_add_session_path.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260501142318_next_venus.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260504145000_add_sync_owner.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260507164347_add_workspace_time.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260510033149_session_usage.ts` | 58 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260511000411_data_migration_state.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260511173437_session-metadata.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260601010001_normalize_storage_paths.ts` | 24 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260601202201_amazing_prowler.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260602002951_lowly_union_jack.ts` | 26 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260602182828_add_project_directories.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260603001617_session_message_projection_indexes.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260603040000_session_message_projection_order.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260603141458_session_input_inbox.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260603160727_jittery_ezekiel_stane.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260604172448_event_sourced_session_input.ts` | 49 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260605003541_add_session_context_snapshot.ts` | 23 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260605042240_add_context_epoch_agent.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260611035744_credential.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260611192811_lush_chimera.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260612174303_project_dir_strategy.ts` | 31 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260622142730_simplify_session_context_epoch.ts` | 15 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260622170816_reset_v2_session_state.ts` | 17 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260622202450_simplify_session_input.ts` | 19 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260804233008_loose_psylocke.ts` | 173 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260805200742_import_legacy_credentials.ts` | 109 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260808023530_workspace_domain.ts` | 22 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260811161259_execution_claim_attempts.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260812181746_session_inbox.ts` | 30 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260812213948_worktree.ts` | 35 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260819222447_session_viewed_state.ts` | 15 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260823191254_nullable_workspace_binding.ts` | 27 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260910120000_clear_v1_session_permission.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20260923013825_project_time_active.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261007190000_azure_cli_external_credential.ts` | 21 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261010180456_project_time_archived.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261024002554_session_allowance.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261024175301_drop_session_allowance.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261025123711_blob.ts` | 36 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261025154125_drop_session_pending.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261026223005_schedule.ts` | 38 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261029002625_session_part.ts` | 30 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261029073502_session_time_busy.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261029165540_schedule_checks.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261030054400_job.ts` | 60 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261116043204_automation.ts` | 83 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261116181958_automation_event_position.ts` | 13 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261116213417_automation_active_index.ts` | 16 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261119211416_machine.ts` | 18 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/migration/20261120004954_machine-key.ts` | 14 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/path.ts` | 98 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/schema.gen.ts` | 363 | gerado | sem equivalente | gerado: excluido da analise; SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/schema.sql.ts` | 10 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/sqlite.bun.ts` | 17 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/sqlite.node.ts` | 25 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/sqlite.workerd.ts` | 227 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/storage-failure.ts` | 45 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/v1-migration.bun.ts` | 1234 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/v1-migration.noop.ts` | 11 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/database/v1-migration.ts` | 2 | codigo | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `packages/core/src/effect/app-node-builder.ts` | 30 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/app-node-platform.ts` | 71 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/client-tls/client-tls.bun.ts` | 8 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/client-tls/client-tls.node.ts` | 17 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/client-tls/client-tls.ts` | 12 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/client-tls/client-tls.workerd.ts` | 8 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/keyed-mutex.ts` | 45 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
+| `packages/core/src/effect/websocket-constructor.ts` | 81 | codigo | sem equivalente | runtime Effect; Nycode nao usa Effect |
 | `packages/core/src/environment/driver.ts` | 68 | codigo | `packages/env/src/` | ambiente de execucao |
 | `packages/core/src/environment/environment.ts` | 152 | codigo | `packages/env/src/` | ambiente de execucao |
 | `packages/core/src/environment/environments.ts` | 78 | codigo | `packages/env/src/` | ambiente de execucao |
@@ -246,20 +246,20 @@ OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1010
 | `packages/core/src/location-service-map.ts` | 50 | codigo | `packages/coding-agent/src/core/session-cwd.ts` | localizacao/cwd |
 | `packages/core/src/location-services.ts` | 125 | codigo | `packages/coding-agent/src/core/session-cwd.ts` | localizacao/cwd |
 | `packages/core/src/location.ts` | 44 | codigo | `packages/coding-agent/src/core/session-cwd.ts` | localizacao/cwd |
-| `packages/core/src/machine/driver.ts` | 553 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/frames.ts` | 133 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/identity.ts` | 187 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/index.ts` | 14 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/instructions.ts` | 61 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/iroh-binding.ts` | 18 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/iroh.ts` | 157 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/join.ts` | 54 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/link.ts` | 313 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/machines.ts` | 400 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/noise.ts` | 326 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/sql.ts` | 13 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/wire.ts` | 180 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
-| `packages/core/src/machine/worker-client.ts` | 276 | codigo | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/driver.ts` | 553 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/frames.ts` | 133 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/identity.ts` | 187 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/index.ts` | 14 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/instructions.ts` | 61 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/iroh-binding.ts` | 18 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/iroh.ts` | 157 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/join.ts` | 54 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/link.ts` | 313 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/machines.ts` | 400 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/noise.ts` | 326 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/sql.ts` | 13 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/wire.ts` | 180 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
+| `packages/core/src/machine/worker-client.ts` | 276 | codigo | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
 | `packages/core/src/managed-policy.ts` | 65 | codigo | `packages/coding-agent/src/core/permissions/global-settings.ts` | politica gerenciada |
 | `packages/core/src/markdown.d.ts` | 4 | codigo | sem equivalente | declaracao de tipos |
 | `packages/core/src/mcp/client.ts` | 1194 | codigo | `packages/mcp/src/` | cliente MCP |
@@ -411,13 +411,13 @@ OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1010
 | `packages/core/src/project/schema.ts` | 25 | codigo | `packages/coding-agent/src/core/project-trust.ts` | projeto |
 | `packages/core/src/project/sql.ts` | 63 | codigo | `packages/coding-agent/src/core/project-trust.ts` | projeto |
 | `packages/core/src/provider.ts` | 553 | codigo | `packages/coding-agent/src/core/model-registry.ts` | provedores |
-| `packages/core/src/pty.ts` | 311 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/protocol.ts` | 37 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/pty.bun.ts` | 44 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/pty.node.ts` | 34 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/pty.ts` | 25 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/pty.workerd.ts` | 9 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
-| `packages/core/src/pty/ticket.ts` | 74 | codigo | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty.ts` | 311 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/protocol.ts` | 37 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/pty.bun.ts` | 44 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/pty.node.ts` | 34 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/pty.ts` | 25 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/pty.workerd.ts` | 9 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
+| `packages/core/src/pty/ticket.ts` | 74 | codigo | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
 | `packages/core/src/push/crypto.ts` | 39 | codigo | `packages/coding-agent/src/extensions/notify/` | notificacoes push |
 | `packages/core/src/push/list.ts` | 380 | codigo | `packages/coding-agent/src/extensions/notify/` | notificacoes push |
 | `packages/core/src/push/sender.ts` | 199 | codigo | `packages/coding-agent/src/extensions/notify/` | notificacoes push |

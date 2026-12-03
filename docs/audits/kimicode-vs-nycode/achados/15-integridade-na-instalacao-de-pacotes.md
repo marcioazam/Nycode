@@ -10,7 +10,7 @@ remoção de cabeçalhos sensíveis em redirecionamento entre origens (`packages
 `packages/agent-core-v2/src/app/plugin/packageCache.ts:18`, `packages/agent-core-v2/src/app/plugin/archive.ts:34`). O
 cliente envia versão e SHA-256 exibidos; o servidor confere antes e depois de baixar.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `DefaultPackageManager` (`packages/coding-agent/src/core/package-manager.ts`) delega a npm/git; o codex achado 25 endureceu
 os subprocessos git e o self-update, mas a instalação de pacote não confere hash do artefato nem tem rollback se a carga

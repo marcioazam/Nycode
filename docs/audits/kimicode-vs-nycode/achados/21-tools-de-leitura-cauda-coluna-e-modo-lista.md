@@ -10,7 +10,7 @@
 2. `Grep` com padrão `files_with_matches` e modos `content`/`count_matches` (`packages/agent-core-v2/src/agent/tools/os/grep/grepTool.ts:208`,
    `:375`); `Glob` ordenado por mais recente (`packages/agent-core-v2/src/agent/tools/os/glob/globTool.ts:400`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `read` com `offset`/`limit` (`packages/coding-agent/src/core/tools/read.ts:15-18`); linha longa leva a sugerir `sed`/`head`.
 `grep` só em modo conteúdo (`grep.ts:22-37`); `find` na ordem do `fd`.

@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 16 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/patchmark/scripts/fuzz-differential.ts` | 57 | codigo | sem equivalente | patchmark |
 | `packages/patchmark/src/blocks.ts` | 967 | codigo | sem equivalente | patchmark |

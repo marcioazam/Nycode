@@ -457,7 +457,7 @@ export const chatMethods = {
 					() =>
 						theme.fg(
 							"warning",
-							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart nycode.`,
+							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart Nycode.`,
 						),
 					1,
 					0,

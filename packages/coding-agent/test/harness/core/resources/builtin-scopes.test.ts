@@ -18,7 +18,7 @@ import {
 import { discoverAgents } from "../../../../src/extensions/subagent/registry/agents.ts";
 import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";
 
-/** The user config directory: the nycode agent directory the fixture points at (D-62). */
+/** The user config directory: the Nycode agent directory the fixture points at (D-62). */
 const userDir = (): string => process.env.NYCODE_CODING_AGENT_DIR as string;
 const agent = (name: string, body: string) => `---\nname: ${name}\ndescription: ${body}\n---\n${body}\n`;
 
@@ -114,7 +114,7 @@ describe("skill roots", () => {
 		expect(skillDirs(cwd, home, false)).toEqual([join(userDir(), "skills"), join(fx.resources, "skills")]);
 	});
 
-	it("discovers only direct one-level skills, skips nested non-skill trees, and omits skills shadowed by nycode agentDir", () => {
+	it("discovers only direct one-level skills, skips nested non-skill trees, and omits skills shadowed by Nycode agentDir", () => {
 		const agentSkills = join(process.env.NYCODE_CODING_AGENT_DIR as string, "skills");
 		mkdirSync(join(agentSkills, "shared-skill"), { recursive: true });
 		writeFileSync(

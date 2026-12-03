@@ -11,7 +11,7 @@
 - **Metricas de ecossistema (2026-11-29):** 175.046 downloads/mes, 862 stars, 226 forks, 247 commits/90d, ultimo push `2026-11-28T03:32:54Z`
 - **Artefato auditado:** `~/source/pi-ext-ref/14-pi-claude-bridge/pkg/package/`
 - **Tarball / integridade:** <https://registry.npmjs.org/pi-claude-bridge/-/pi-claude-bridge-0.13.1.tgz> (SHA-1 `ef00da9f26758c8201ab3c2094b00a77bc0ce625`, git HEAD `28c4125166f6b0c1b43eab5c7c9b6b5a86a71be1`)
-- **Base nycode comparada:** SHA `34ac275fc`
+- **Base Nycode comparada:** SHA `34ac275fc`
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -173,7 +173,7 @@ Achados da auditoria manual:
 - **Risco de manutencao (fragilidade interna):** depende de variaveis e contratos nao documentados do Claude Code CLI (`CLAUDE_CODE_ELEGANT_MEADOW`, `CLAUDE_CODE_SILENT_TURN_REMINDER`, `_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL`, `_meta["claudecode/toolUseId"]`, formato interno JSONL via `cc-session-io`).
 - **Nenhum `eval`, nenhuma exfiltracao, nenhuma telemetria oculta.**
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-claude-bridge` (0.13.1) | `nycode` (SHA `34ac275fc`) |
 | --- | --- | --- |

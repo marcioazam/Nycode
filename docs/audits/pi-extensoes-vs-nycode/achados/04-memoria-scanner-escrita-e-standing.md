@@ -6,7 +6,7 @@
 - **Tamanho:** P
 - **Extensoes de origem:** `pi-hermes-memory` (`0.11.0`, licenca `MIT`, [20-pi-hermes-memory.md](../fichas/20-pi-hermes-memory.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 A extensao de memoria persistente em `packages/coding-agent/src/extensions/memory/index.ts` injeta o indice `MEMORY.md` no `systemPrompt` em toda sessao (`memory/index.ts:524-531`) e permite ao agente gravar arquivos Markdown arbitrarios via tool `memory` (`action: "save"`, `memory/index.ts:216-268,594-621`). Hoje existem duas lacunas criticas:
 

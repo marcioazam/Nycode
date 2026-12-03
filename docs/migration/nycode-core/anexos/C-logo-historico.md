@@ -1,4 +1,4 @@
-<!-- Anexo C: levantamento bruto de 2026-11-20 do logo do nycode no histórico git. -->
+<!-- Anexo C: levantamento bruto de 2026-11-20 do logo do Nycode no histórico git. -->
 # Logo do Nycode no histórico git
 
 Repo: ~/source/nycode-cli. Remoção: c410d670e (2026-11-20). Pai: **9ea437bf7**.

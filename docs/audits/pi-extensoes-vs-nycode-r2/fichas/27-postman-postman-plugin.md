@@ -74,7 +74,7 @@ E, na linha 21 do mesmo arquivo, equivalente PowerShell com `iex ((New-Object Sy
 - **Licença**: Apache-2.0 (`package/LICENSE`, `package.json:6`).
 - **Viabilidade**: licença OSI permissiva, porém o pacote é um integrador proprietário de serviço SaaS da Postman.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `@postman/postman-plugin` 0.10.0 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

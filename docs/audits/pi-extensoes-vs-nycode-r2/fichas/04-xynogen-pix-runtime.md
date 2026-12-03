@@ -82,9 +82,9 @@ Biblioteca fundacional compartilhada pela distribuição de extensões `xynogen/
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: `MIT` (`package.json:70`, `LICENSE`).
-- **Viabilidade**: permissiva, porém sem utilidade prática para o nycode.
+- **Viabilidade**: permissiva, porém sem utilidade prática para o Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@xynogen/pix-runtime@0.24.0` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -97,4 +97,4 @@ Biblioteca fundacional compartilhada pela distribuição de extensões `xynogen/
 
 - **Ação**: **JÁ COBERTO MELHOR**
 - **Classe**: **C**
-- **Justificativa objetiva**: `@xynogen/pix-runtime` é uma biblioteca de cola interna da distribuição externa `pix-mono`, trazendo dependências supérfluas (`systeminformation`, `xxhash-wasm`) e um downloader de binários (incluindo `aria2c` sem checksum). Todos os primitivos equivalentes (gerenciamento atômico de settings, estado de terminal OSC 7501, resolução de binários/shell e guarda de caminhos) já existem de forma nativa, mais enxuta e mais segura no core do nycode (`main` + PR #464).
+- **Justificativa objetiva**: `@xynogen/pix-runtime` é uma biblioteca de cola interna da distribuição externa `pix-mono`, trazendo dependências supérfluas (`systeminformation`, `xxhash-wasm`) e um downloader de binários (incluindo `aria2c` sem checksum). Todos os primitivos equivalentes (gerenciamento atômico de settings, estado de terminal OSC 7501, resolução de binários/shell e guarda de caminhos) já existem de forma nativa, mais enxuta e mais segura no core do Nycode (`main` + PR #464).

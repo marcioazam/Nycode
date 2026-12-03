@@ -1,4 +1,4 @@
-# 12. Checkpoints, undo e time travel: Kimi Code x nycode
+# 12. Checkpoints, undo e time travel: Kimi Code x Nycode
 
 Escopo: voltar a conversa e os arquivos a um ponto anterior, ramos e forks.
 
@@ -15,7 +15,7 @@ Escopo: voltar a conversa e os arquivos a um ponto anterior, ramos e forks.
 4. Fork de sessão em turno ativo, cortando o journal e sintetizando `turn.ended: cancelled`
    (`workspace/sessionLifecycle/internal/forkTurnSlice.ts:82`).
 
-## nycode
+## Nycode
 
 1. Árvore de sessão: `/tree` (`packages/coding-agent/src/core/slash-commands.ts:22`), `/fork` (`:34`) e
    `AgentSession.navigateTree` (`packages/coding-agent/src/core/agent-session.ts:4477`), que pode resumir o ramo
@@ -27,12 +27,12 @@ Escopo: voltar a conversa e os arquivos a um ponto anterior, ramos e forks.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Armazenamento | blobs por turno, janela de 5 | git bare, 100 checkpoints | nycode: dedupe do git, histórico mais longo |
 | Edição manual entre turnos | separada por checkpoint de fim de turno | entra no próximo snapshot de início | Kimi: o undo não apaga edição do usuário feita entre turnos |
-| Undo e compactação | barreira | navegação livre | nycode mais flexível; Kimi mais seguro contra estado inconsistente |
-| Ramos | lineares com fork | árvore navegável | nycode |
+| Undo e compactação | barreira | navegação livre | Nycode mais flexível; Kimi mais seguro contra estado inconsistente |
+| Ramos | lineares com fork | árvore navegável | Nycode |
 | Fork em turno ativo | sim | não | Kimi; caso raro |
 
 ## Impacto
@@ -49,4 +49,4 @@ Neutro em tokens. O ponto relevante é a separação entre edição do agente e 
 
 ## Veredito
 
-O nycode tem o modelo mais forte (árvore + git); falta só o checkpoint de fim de turno.
+O Nycode tem o modelo mais forte (árvore + git); falta só o checkpoint de fim de turno.

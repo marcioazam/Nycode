@@ -29,7 +29,7 @@ const cacheControlIndex =
 if (cacheControlIndex === undefined) return undefined;
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/compaction/compaction.ts:585-638,682-740` e `packages/coding-agent/src/core/agent-session.ts:3254-3298`.
 - `compaction.ts` paga custo integral de entrada sem aproveitar o prefixo ja cacheado pela sessao (porque troca o array de mensagens por `<conversation>` serializado + `SUMMARIZATION_SYSTEM_PROMPT` + `tools: undefined`), tem uma unica tentativa de overflow (`_overflowRecoveryAttempted` em `agent-session.ts:3255`) e nao possui reidratacao automatica de arquivos nem fallback não-streaming no resumo. Note-se que o prompt do `nycode` em si permanece superior em concisao (**253 tokens** vs **2.391 tokens** no ZCode).
@@ -61,7 +61,7 @@ if (cacheControlIndex === undefined) return undefined;
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/compaction/compaction.ts:618-753`: suportar modo cache-reuse (ativado quando o modelo possui prompt caching ativo e cache quente recente < TTL) mantendo o prefixo da sessao + `cacheControl` no ultimo turno de chat, e poda progressiva em `prompt_too_long`.
 - `packages/coding-agent/src/core/compaction/compaction.ts:585-638`: fallback não-streaming caso `streamFn` devolva stream vazio/abortado sem conteudo.

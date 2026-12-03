@@ -102,7 +102,7 @@ export type LiveShell = Static<typeof LiveShellSchema>;
 /** The conversation's user shell command; null when none. */
 export const ShellStateSchema = union([LiveShellSchema, nul()]);
 export type ShellState = Static<typeof ShellStateSchema>;
-/** nycode's text when a second command is started while one runs (interactive-mode `isBashRunning`). */
+/** Nycode's text when a second command is started while one runs (interactive-mode `isBashRunning`). */
 export const SHELL_BUSY = "A bash command is already running. Press Esc to cancel it first.";
 export const ShellSchema = obj({
 	command: str({ minLength: 1, maxLength: 100_000 }),
@@ -250,7 +250,7 @@ export const Chat = remote("p2.chat", {
 				/** Withdraws a queued input; with `restore`, returns its text if the caller wrote it. */
 				dequeue: method(obj({ submissionId: num(), restore: opt(bool()) }), obj({ text: union([str(), nul()]) })),
 				configure: method(ConfigureSchema),
-				/** Summarizes earlier context now (nycode's `/compact [instructions]`); returns the compaction task. */
+				/** Summarizes earlier context now (Nycode's `/compact [instructions]`); returns the compaction task. */
 				compact: method(CompactSchema, obj({ taskId: num() })),
 				/** Aborts running compactions (nycode: Escape while compacting); returns how many were marked. */
 				abortCompaction: method(undefined, obj({ aborted: int({ minimum: 0 }) })),
@@ -262,7 +262,7 @@ export const Chat = remote("p2.chat", {
 				 */
 				dequeueOwn: method(undefined, DequeueOwnResultSchema),
 				/**
-				 * Runs a shell command in this conversation's working directory on the session's environment (nycode's `!cmd`;
+				 * Runs a shell command in this conversation's working directory on the session's environment (Nycode's `!cmd`;
 				 * `!!cmd` without context). It never starts a run: the finished command becomes a `p2.shell` entry. One
 				 * command at a time per conversation.
 				 */

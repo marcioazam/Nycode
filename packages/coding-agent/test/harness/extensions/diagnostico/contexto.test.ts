@@ -47,7 +47,7 @@ test("pedeDiagnostico: positivos de superfície do rodapé, pt-BR e en", () => {
 		"what does ctrl+e open?",
 		"o que é esse contador de erros?",
 		"o contador de avisos subiu",
-		"me explica os erros do nycode",
+		"me explica os erros do Nycode",
 		"quais são os avisos do harness?",
 		"os erros da tela",
 		"what are the errors in the terminal?",

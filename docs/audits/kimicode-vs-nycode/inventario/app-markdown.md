@@ -2,7 +2,7 @@
 
 Raiz `packages/app-markdown` (app), 61 arquivos, 11565 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-markdown/src/Frontmatter.test.ts` | 37 | teste: Frontmatter (3 casos) | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-markdown/src/Frontmatter.vue` | 77 | componente Vue Frontmatter | `apps/p2` | fora de escopo: superfície de app |

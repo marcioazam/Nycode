@@ -9,7 +9,7 @@
 enquanto o processo segue; na conclusão, `[async tool completed]` entra pela caixa `notify` antes da próxima requisição
 (`settleCompletions`, `:1072`). A TUI mostra `Ctrl+B` após 10 s de execução.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Segundo plano só antes de iniciar (`run_in_background`, `packages/coding-agent/src/core/tools/bash.ts:46`) ou no timeout pelo
 wrapper (`packages/coding-agent/src/core/tools/bash-timeout.ts:57`). Um build iniciado em primeiro plano só pode ser

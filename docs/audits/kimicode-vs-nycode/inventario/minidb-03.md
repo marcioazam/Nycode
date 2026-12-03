@@ -2,7 +2,7 @@
 
 Raiz `packages/minidb` (outro), 17 arquivos, 4419 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/minidb/src/cluster/coordinator.ts` | 101 | define classe Coordinator | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |
 | `packages/minidb/src/cluster/index.ts` | 697 | define classe ClusterDb | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |

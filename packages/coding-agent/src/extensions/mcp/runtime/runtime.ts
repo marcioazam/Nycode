@@ -245,7 +245,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		cwd: string;
 		createTransport: McpTransportFactory;
 		credentials: McpOAuthCredentialStore;
-		/** The current token of a nycode provider, for servers with `auth.provider`. */
+		/** The current token of a Nycode provider, for servers with `auth.provider`. */
 		providerToken?: (provider: string) => Promise<string | undefined>;
 		onTools: (connection: McpServerConnection) => void;
 		/** Called when the server's prompt list is discovered or updated. */

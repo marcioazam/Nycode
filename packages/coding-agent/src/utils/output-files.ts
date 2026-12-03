@@ -1,5 +1,5 @@
 /**
- * Output files: files nycode writes so the model can use output it was not shown in full, such as the
+ * Output files: files Nycode writes so the model can use output it was not shown in full, such as the
  * full text of truncated tool output, binary MCP resources, and images shown by codemode scripts.
  * Every output file is created inside a per-UID `0o700` subdirectory under `os.tmpdir()` and expired
  * files older than 30 days are swept asynchronously at CLI startup without traversing symlinks.

@@ -45,7 +45,7 @@ export function permissionState(env: Record<string, string | undefined>): Permis
 	const legacy = "bypass" in parsed; // bypassPermissions legado = default + bypass
 	const mode = legacy ? "default" : parsed.mode;
 	if (mode === "plan")
-		return "plan mode ativo: o reinício o perderia (o nycode nunca inicia em plan). Saia do plan mode antes de /restart; nada foi reiniciado.";
+		return "plan mode ativo: o reinício o perderia (o Nycode nunca inicia em plan). Saia do plan mode antes de /restart; nada foi reiniciado.";
 	if (env[ELIGIBLE_ENV] === undefined) return "elegibilidade de bypass desconhecida";
 	const eligible = truthy(env[ELIGIBLE_ENV]);
 	const optin = truthy(env[OPTIN_ENV]);
@@ -55,7 +55,7 @@ export function permissionState(env: Record<string, string | undefined>): Permis
 }
 
 /**
- * Índices (em argv) dos valores de flags de extensão com valor string, separados por espaço: o parser nativo do nycode consome
+ * Índices (em argv) dos valores de flags de extensão com valor string, separados por espaço: o parser nativo do Nycode consome
  * o próximo argumento que não começa com - nem @ (cli/args.js), e getFlag diz o tipo real. Inconsistência → mensagem (aborta).
  */
 export function flagValueIndices(
@@ -91,12 +91,12 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 	const req = env.NYCODE_RESTART_REQUEST_FILE;
 	if (!Number.isInteger(wrapper) || wrapper <= 0 || !req) {
 		return refuse(
-			"/restart só funciona numa sessão interativa em terminal supervisionada pelo próprio nycode: este processo foi iniciado sem supervisor (sem terminal, modo -p/--mode, subagente ou sem diretório privado para o pedido). Abra o nycode num terminal; depois /restart funciona. Nada foi reiniciado.",
+			"/restart só funciona numa sessão interativa em terminal supervisionada pelo próprio nycode: este processo foi iniciado sem supervisor (sem terminal, modo -p/--mode, subagente ou sem diretório privado para o pedido). Abra o Nycode num terminal; depois /restart funciona. Nada foi reiniciado.",
 		);
 	}
 	if ((d.ppid ?? process.ppid) !== wrapper)
 		return refuse(
-			"/restart só vale no nycode iniciado diretamente pelo supervisor (este processo não é filho dele, ex.: subagente); nada foi reiniciado.",
+			"/restart só vale no Nycode iniciado diretamente pelo supervisor (este processo não é filho dele, ex.: subagente); nada foi reiniciado.",
 		);
 	if (!ctx.isIdle() || ctx.hasPendingMessages())
 		return refuse(
@@ -131,7 +131,7 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 	} catch (e) {
 		return refuse(`/restart falhou ao gravar o pedido: ${e instanceof Error ? e.message : e}; nada foi reiniciado.`);
 	}
-	ctx.ui.notify("Reiniciando o nycode e retomando esta sessão…", "info");
+	ctx.ui.notify("Reiniciando o Nycode e retomando esta sessão…", "info");
 	ctx.shutdown();
 	return "requested";
 }
@@ -139,7 +139,7 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 export function registerRestart(nycode: ExtensionAPI, d?: RestartDeps): void {
 	for (const name of ["restart", "update"]) {
 		nycode.registerCommand(name, {
-			description: "Reinicia o nycode e retoma esta mesma sessão (aplica atualização já instalada; não baixa nada)",
+			description: "Reinicia o Nycode e retoma esta mesma sessão (aplica atualização já instalada; não baixa nada)",
 			handler: async (args, ctx) =>
 				void (await restartCommand(ctx, args, { getFlag: (n) => nycode.getFlag(n), ...d })),
 		});

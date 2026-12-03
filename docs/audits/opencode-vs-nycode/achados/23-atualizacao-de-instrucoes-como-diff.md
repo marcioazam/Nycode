@@ -13,7 +13,7 @@ sessão, o modelo recebe, por arquivo, "The instructions from <path> changed. He
 3 linhas de contexto, ou o texto novo inteiro quando ele é menor que o diff. Arquivos removidos e novos têm frases
 próprias. O framework de fontes de instrução manda só o delta por chave (`packages/core/src/instructions/index.ts:34-203`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/core/system-prompt.ts:255-267` (`diffSystemPromptSections`, chamado em
 `packages/coding-agent/src/core/agent-session.ts:2093`): compara por seção do prompt de sistema e reenvia a seção
@@ -21,7 +21,7 @@ inteira que mudou. Mudar uma linha de um AGENTS.md reenvia a seção de contexto
 
 ## Diferença
 
-Granularidade: o OC manda as linhas mudadas; o nycode manda a seção inteira.
+Granularidade: o OC manda as linhas mudadas; o Nycode manda a seção inteira.
 
 ## Benefício
 
@@ -31,7 +31,7 @@ de 2-4 mil tokens, uma edição de poucas linhas cai de milhares para dezenas de
 ## Custo
 
 Tokens: negativo nos casos de mudança. Manutenção: baixa (gerar o patch; a biblioteca `diff` já é dependência do
-nycode). Risco: o modelo precisa aplicar o diff mentalmente; o OC limita isso escolhendo o menor entre diff e texto.
+Nycode). Risco: o modelo precisa aplicar o diff mentalmente; o OC limita isso escolhendo o menor entre diff e texto.
 
 ## Licença
 

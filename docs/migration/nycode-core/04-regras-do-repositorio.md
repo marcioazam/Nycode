@@ -1,6 +1,6 @@
 # Regras do repositório: do harness Nycode para o Nycode
 
-Estado: **plano, nada aplicado**. Leva as regras de repositório do Nycode pré-migração ao `marcioazam/nycode` (F2 e F3
+Estado: **plano, nada aplicado**. Leva as regras de repositório do Nycode pré-migração ao `marcioazam/Nycode` (F2 e F3
 do [mega plano](00-mega-plano.md)). Identificadores: F0 a F12, D-nn ([11](11-decisoes-e-pendencias.md)), K1 a K14
 ([02](02-arquitetura-alvo.md)), P-1 a P-8.
 
@@ -193,7 +193,7 @@ Ordem: 4.0 registrar o estado; 4.1 arquivos por PR; 4.2 `PATCH` do repo; 4.3 ró
 ### 4.0 Registrar o estado antes (leitura)
 
 ```bash
-E=docs/migration/nycode-core/evidencias; mkdir -p $E; R=marcioazam/nycode
+E=docs/migration/nycode-core/evidencias; mkdir -p $E; R=marcioazam/Nycode
 gh api repos/$R > $E/F2-repo-antes.json; gh api repos/$R/branches/main/protection > $E/F3-classica-antes.json
 ```
 
@@ -208,16 +208,16 @@ seção 7. Reversão: `git revert` em novo PR.
 Só depois de F1 mesclada: F1 usa merge commit e `allow_merge_commit` fica `true` (D-07).
 
 ```bash
-gh api -X PATCH repos/marcioazam/nycode \
+gh api -X PATCH repos/marcioazam/Nycode \
   -F allow_squash_merge=true -F allow_merge_commit=true -F allow_rebase_merge=false \
   -F allow_auto_merge=true -F delete_branch_on_merge=true -F allow_update_branch=true \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
 # conferência (esperado: true true false true true true PR_TITLE PR_BODY)
-gh api repos/marcioazam/nycode --jq '[.allow_squash_merge,.allow_merge_commit,.allow_rebase_merge,
+gh api repos/marcioazam/Nycode --jq '[.allow_squash_merge,.allow_merge_commit,.allow_rebase_merge,
   .allow_auto_merge,.delete_branch_on_merge,.allow_update_branch,
   .squash_merge_commit_title,.squash_merge_commit_message]|join(" ")'
 # reversão (valores de 2026-11-20, registro do mantenedor, seção 1)
-gh api -X PATCH repos/marcioazam/nycode -F allow_rebase_merge=true -F allow_auto_merge=false \
+gh api -X PATCH repos/marcioazam/Nycode -F allow_rebase_merge=true -F allow_auto_merge=false \
   -F delete_branch_on_merge=false -F allow_update_branch=false \
   -f squash_merge_commit_title=COMMIT_OR_PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES
 ```
@@ -252,34 +252,34 @@ As descrições de `area:` citam `extensions/`, `install.sh` e `claude-home`, qu
 gh api "repos/$ORIGREPO/labels?per_page=100" \
   --jq '.[] | select(.name | test("^(area: |P[0-3]$|type: )")) | [.name,.color,.description] | @tsv' |
 while IFS=$'\t' read -r name color desc; do
-  gh api -X POST repos/marcioazam/nycode/labels -f name="$name" -f color="$color" -f description="$desc" --silent
+  gh api -X POST repos/marcioazam/Nycode/labels -f name="$name" -f color="$color" -f description="$desc" --silent
 done
 # R38: só estas 2 descrições diferem entre os rótulos comuns
-gh api -X PATCH repos/marcioazam/nycode/labels/dependencies -f description='Dependency updates (Dependabot)'
-gh api -X PATCH repos/marcioazam/nycode/labels/github_actions -f description='GitHub Actions updates (Dependabot)'
+gh api -X PATCH repos/marcioazam/Nycode/labels/dependencies -f description='Dependency updates (Dependabot)'
+gh api -X PATCH repos/marcioazam/Nycode/labels/github_actions -f description='GitHub Actions updates (Dependabot)'
 # R37 (F0, item 4 do plano; nenhuma D-nn pendente): apagar o rótulo o tira de todos os PRs e issues que o usam
-gh api -X DELETE repos/marcioazam/nycode/labels/rust
+gh api -X DELETE repos/marcioazam/Nycode/labels/rust
 ```
 
-Conferência: `gh api 'repos/marcioazam/nycode/labels?per_page=100' --jq length` devolve `26` (12 comuns + 14 novos,
-sem `rust`). Reversão: `DELETE repos/marcioazam/nycode/labels/<nome codificado>` para cada novo; para `rust`, `POST`
+Conferência: `gh api 'repos/marcioazam/Nycode/labels?per_page=100' --jq length` devolve `26` (12 comuns + 14 novos,
+sem `rust`). Reversão: `DELETE repos/marcioazam/Nycode/labels/<nome codificado>` para cada novo; para `rust`, `POST`
 com `-f name=rust -f color=000000 -f description='Pull requests that update rust code'`.
 
 ### 4.4 Tópicos e descrição (R13, R14)
 
 ```bash
-gh api -X PUT repos/marcioazam/nycode/topics \
+gh api -X PUT repos/marcioazam/Nycode/topics \
   -f 'names[]=agent-evaluation' -f 'names[]=ai-agents' -f 'names[]=ai-harness' -f 'names[]=benchmark' \
   -f 'names[]=claude' -f 'names[]=cli' -f 'names[]=coding-agent' -f 'names[]=developer-tools' \
   -f 'names[]=llm' -f 'names[]=nycode' -f 'names[]=pi-coding-agent' -f 'names[]=prompt-caching' \
   -f 'names[]=python' -f 'names[]=typescript'
-gh api -X PATCH repos/marcioazam/nycode \
+gh api -X PATCH repos/marcioazam/Nycode \
   -f description='Terminal coding agent, a fork of pi (earendil-works/pi); the Nycode pré-migração harness is being merged in.'
 ```
 
 A descrição tem duas etapas, pela regra de honestidade: a de F2 acima e, em F12 (depois da paridade de F10),
 `Terminal coding agent: a fork of pi with Nycode built in, measured against Claude Code and plain pi.`
-Conferência: seção 7. Reversão: `echo '{"names":[]}' | gh api -X PUT repos/marcioazam/nycode/topics --input -` e
+Conferência: seção 7. Reversão: `echo '{"names":[]}' | gh api -X PUT repos/marcioazam/Nycode/topics --input -` e
 `PATCH` com a descrição antiga (em registro do mantenedor).
 
 ### 4.5 Segurança (R28 a R35)
@@ -290,8 +290,8 @@ R28 a R31 e R33 já são iguais: só conferir (seção 7).
 configurações na mesma linguagem conflitam no upload (comportamento do GitHub, não reverificado).
 
 ```bash
-gh api -X PATCH repos/marcioazam/nycode/code-scanning/default-setup -f state=not-configured
-gh api repos/marcioazam/nycode/code-scanning/default-setup --jq .state     # esperado: not-configured
+gh api -X PATCH repos/marcioazam/Nycode/code-scanning/default-setup -f state=not-configured
+gh api repos/marcioazam/Nycode/code-scanning/default-setup --jq .state     # esperado: not-configured
 ```
 
 Reversão: `PATCH` com `-f state=configured -f 'languages[]=actions'` (linguagens aceitas hoje: não verificado).
@@ -301,9 +301,9 @@ Reversão: `PATCH` com `-f state=configured -f 'languages[]=actions'` (linguagen
 do upstream (opção recomendada de D-16):
 
 ```bash
-gh api 'repos/marcioazam/nycode/secret-scanning/alerts?state=open' --jq '.[]|[.number,.secret_type]|@tsv'
+gh api 'repos/marcioazam/Nycode/secret-scanning/alerts?state=open' --jq '.[]|[.number,.secret_type]|@tsv'
 # exige autorização do dono (D-16, aguarda o dono); um comando por alerta listado acima
-gh api -X PATCH repos/marcioazam/nycode/secret-scanning/alerts/<numero> -f state=resolved \
+gh api -X PATCH repos/marcioazam/Nycode/secret-scanning/alerts/<numero> -f state=resolved \
   -f resolution=wont_fix -f resolution_comment='Public OAuth installed-app client credential from upstream pi.'
 ```
 
@@ -316,10 +316,10 @@ Pré-condição, verificada num PR de teste contra `main` (a clássica ainda val
 
 ```bash
 PR=<numero do PR de teste>
-SHA=$(gh pr view "$PR" --repo marcioazam/nycode --json headRefOid --jq .headRefOid)
-{ gh api "repos/marcioazam/nycode/commits/$SHA/check-runs?per_page=100" \
+SHA=$(gh pr view "$PR" --repo marcioazam/Nycode --json headRefOid --jq .headRefOid)
+{ gh api "repos/marcioazam/Nycode/commits/$SHA/check-runs?per_page=100" \
     --jq '.check_runs[]|select(.conclusion=="success").name'
-  gh api "repos/marcioazam/nycode/commits/$SHA/status" --jq '.statuses[]|select(.state=="success").context'
+  gh api "repos/marcioazam/Nycode/commits/$SHA/status" --jq '.statuses[]|select(.state=="success").context'
 } | sort -u > /tmp/reportados.txt
 printf '%s\n' build-check 'test (coding-agent)' 'test (durable)' 'test (chord)' 'test (other)' \
   mcp-conformance ci-static ci-security instruction-budget bench-pr | sort -u | comm -13 /tmp/reportados.txt -
@@ -328,29 +328,29 @@ printf '%s\n' build-check 'test (coding-agent)' 'test (durable)' 'test (chord)' 
 A saída do `comm` tem de ser **vazia** (nenhum contexto exigido sem relato). Só então:
 
 ```bash
-gh api -X POST repos/marcioazam/nycode/rulesets --input .github/rulesets/main.json
-ID=$(gh api repos/marcioazam/nycode/rulesets --jq '.[]|select(.name=="main").id')
-diff <(gh api repos/marcioazam/nycode/rulesets/$ID | jq -S '{name,target,enforcement,bypass_actors,conditions,rules}') \
+gh api -X POST repos/marcioazam/Nycode/rulesets --input .github/rulesets/main.json
+ID=$(gh api repos/marcioazam/Nycode/rulesets --jq '.[]|select(.name=="main").id')
+diff <(gh api repos/marcioazam/Nycode/rulesets/$ID | jq -S '{name,target,enforcement,bypass_actors,conditions,rules}') \
      <(jq -S . .github/rulesets/main.json) && echo IGUAL        # conferência: diff vazio
 ```
 
 Depois, abrir um segundo PR e conferir que o merge exige os 10 contextos e que `bench-pr` bloqueia. Reversão
-(D-05 e D-07 adotadas): `gh api -X DELETE repos/marcioazam/nycode/rulesets/$ID`.
+(D-05 e D-07 adotadas): `gh api -X DELETE repos/marcioazam/Nycode/rulesets/$ID`.
 
 ### 4.7 `DELETE` da proteção clássica (R25), só depois do ruleset ativo
 
 Pré-condição: `IGUAL` em 4.6 e o segundo PR bloqueado. Backup em registro do mantenedor (4.0).
 
 ```bash
-gh api -X DELETE repos/marcioazam/nycode/branches/main/protection
-gh api repos/marcioazam/nycode/branches/main/protection -i | head -1       # conferência: HTTP/2.0 404
+gh api -X DELETE repos/marcioazam/Nycode/branches/main/protection
+gh api repos/marcioazam/Nycode/branches/main/protection -i | head -1       # conferência: HTTP/2.0 404
 # reversão (valores do registro do mantenedor, seção 3)
 cat > /tmp/classica.json <<'JSON'
 { "required_status_checks": { "strict": true, "contexts": ["build-check","test (coding-agent)",
     "test (durable)","test (chord)","test (other)","mcp-conformance"] },
   "enforce_admins": false, "required_pull_request_reviews": null, "restrictions": null }
 JSON
-gh api -X PUT repos/marcioazam/nycode/branches/main/protection --input /tmp/classica.json
+gh api -X PUT repos/marcioazam/Nycode/branches/main/protection --input /tmp/classica.json
 ```
 
 ## 5. Reconciliação dos arquivos versionados
@@ -401,11 +401,11 @@ Os 3 do harness Nycode contra os 4 do fork. Resultado: **3 arquivos**, `bug.yml`
   `args.ts:189`; desliga também as extensões embutidas, `args.ts:327`, então separa core de harness). Edições: "Área"
   vira `Core`, `Extensões embutidas`, `Recursos embarcados`, `Benchmark`, `Distribuição`, `CI`, `Outra`; a versão vira
   a saída de `nycode --version`; saem o texto de auto-fechamento e os links `marcioazam/nycode-cli/blob/main/...`
-  (o remoto é `marcioazam/nycode`; se a URL antiga redireciona: não verificado).
+  (o remoto é `marcioazam/Nycode`; se a URL antiga redireciona: não verificado).
 - `feature_request.yml` (harness Nycode) **vem**, com o campo "Effect on cost and the benchmark".
 - `contribution.yml` (fork) **sai**: existe para o portão `lgtm` (D-18). `package-report.yml` (fork) **sai**: denuncia
   pacote listado em `pi.dev`, que o Nycode não opera.
-- `config.yml`: **fica o do harness Nycode**, URLs de `marcioazam/nycode`; some o Discord. Idioma: inglês (D-04).
+- `config.yml`: **fica o do harness Nycode**, URLs de `marcioazam/Nycode`; some o Discord. Idioma: inglês (D-04).
 
 ### 5.4 Modelos de PR (R43) e de discussion (R45)
 
@@ -528,7 +528,7 @@ Fusão, ponto a ponto (o arquivo é em inglês, D-04):
 1. **Modelo de confiança**: fica o do fork (agente local no limite do usuário; injeção de prompt fora de escopo) e
    acrescenta-se o "Threat model" do harness Nycode atualizado: bypass desligado por padrão (K3, K4) e lista de negação do
    motor de permissão que vale sob bypass (D-08).
-2. **Como relatar**: só o advisory do GitHub de `marcioazam/nycode`. O e-mail `security@earendil.com` do fork é do
+2. **Como relatar**: só o advisory do GitHub de `marcioazam/Nycode`. O e-mail `security@earendil.com` do fork é do
    mantenedor do pi: com ele, uma vulnerabilidade do Nycode iria ao dono errado.
 3. **Escopo**: pacotes e CLI; extensões embutidas e recursos embarcados; motor de permissão e flags de bypass;
    instalador (F11); workflows. **Sai** a "infraestrutura da Earendil em `pi.dev`" (relatar ao upstream).
@@ -623,7 +623,7 @@ Contagem: 26 linhas, 15 com conflito "sim".
   `mcp`, `durable`, `chord`, `env`, `schema`, `telemetry`, `codemode`, que são pacotes existentes.
 - **A10 (D-19).** `AGENTS.md:132-147` manda escrever em `[Unreleased]`; `CN:69` diz "Do not edit CHANGELOG.md". Valem
   D-19: mantenedores e agentes editam, externos não ("o mantenedor registra a entrada ao mesclar"). As URLs de
-  atribuição (`AGENTS.md:146-147`) passam de `earendil-works/pi` para `marcioazam/nycode`.
+  atribuição (`AGENTS.md:146-147`) passam de `earendil-works/pi` para `marcioazam/Nycode`.
 - **A11 (D-18).** Saem o "Contribution Gate" (`CN:21-34`), as perguntas de auto-fechamento e de fim de semana do FAQ
   (79-85), o Discord (25, 75, 85) e as RFCs da Earendil (99-102); `AGENTS.md:94` vira "See CONTRIBUTING.md". Ficam "The
   One Rule", a qualidade das issues, o bloqueio por spam e os formulários. Política aberta, como no harness Nycode.
@@ -653,7 +653,7 @@ Só `GET` e leitura local. F2 fecha com as linhas de fase F0 e F2 em `OK`; F3, c
 vazio, a clássica em 404 e um PR de teste bloqueado por um check obrigatório. Saída em registro do mantenedor e `F3.md`.
 
 ```bash
-R=marcioazam/nycode
+R=marcioazam/Nycode
 chk() { [ "$2" = "$3" ] && echo "OK    $1" || echo "FALHA $1: obtido [$2] esperado [$3]"; }
 J() { gh api repos/$R"$1" --jq "$2"; }
 chk R01-R08 "$(J '' '[.allow_squash_merge,.allow_merge_commit,.allow_rebase_merge,.allow_auto_merge,

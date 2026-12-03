@@ -2,7 +2,7 @@
 
 Raiz `packages/node-sdk` (nucleo), 68 arquivos, 13919 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/node-sdk/tsdown.config.ts` | 32 | build ESM do SDK com shim \_\_dirname, plugin de texto cru e pacotes @moonshot-ai embutidos | sem equivalente | lido |
 | `packages/node-sdk/vitest.config.ts` | 28 | config do vitest com alias do pacote oauth e logs desligados | sem equivalente | lido |
@@ -75,9 +75,9 @@ Raiz `packages/node-sdk` (nucleo), 68 arquivos, 13919 linhas. Lidos inteiros na 
 
 ## Notas da lane
 
-1. O SDK é uma fachada de compatibilidade v1 sobre o motor v2 (`packages/node-sdk/src/sdk-rpc-client-v2.ts`): o comentário de cabeçalho lista, método a método, por onde cada chamada passa e as diferenças v1×v2 conhecidas. O equivalente no nycode é `packages/coding-agent/src/core/sdk.ts` (sessão em processo) mais `packages/coding-agent/src/modes/rpc/rpc-client.ts` (cliente RPC fora do processo). O nycode não tem duas gerações de motor, então não tem essa camada de mapeamento.
-2. Concorrência de sessão: o Kimi serializa retomar/fechar/renomear/fork por id de sessão (`runSessionAccess`, `runSessionAccessAll` com chaves ordenadas para não travar) e trata `session.stale` recarregando do disco e repetindo uma vez (`withStaleReload`). Lock de sessão entre processos com takeover explícito (`takeOverSessionLock`). A comparar na Fase 2 com o `session-manager.ts` do nycode.
+1. O SDK é uma fachada de compatibilidade v1 sobre o motor v2 (`packages/node-sdk/src/sdk-rpc-client-v2.ts`): o comentário de cabeçalho lista, método a método, por onde cada chamada passa e as diferenças v1×v2 conhecidas. O equivalente no Nycode é `packages/coding-agent/src/core/sdk.ts` (sessão em processo) mais `packages/coding-agent/src/modes/rpc/rpc-client.ts` (cliente RPC fora do processo). O Nycode não tem duas gerações de motor, então não tem essa camada de mapeamento.
+2. Concorrência de sessão: o Kimi serializa retomar/fechar/renomear/fork por id de sessão (`runSessionAccess`, `runSessionAccessAll` com chaves ordenadas para não travar) e trata `session.stale` recarregando do disco e repetindo uma vez (`withStaleReload`). Lock de sessão entre processos com takeover explícito (`takeOverSessionLock`). A comparar na Fase 2 com o `session-manager.ts` do Nycode.
 3. Retomada barata: `src/v2/resume-replay.ts` lê o `wire.jsonl` de trás para frente em blocos de 4 MiB e para nas últimas N voltas do usuário (`replayTurnLimit`). É a mesma ideia do achado 37 da auditoria Codex (`ReverseJsonlScanner`), aqui implementada e com fallback para leitura completa.
-4. Catálogo de erros público com `retryable`, `public` e ação sugerida por código (`src/errors.ts`), e classificação conservadora de erro OAuth (`src/oauth-error.ts`: só mapeia o que reconhece, não adivinha). O nycode tem `packages/coding-agent/src/core/auth-guidance.ts` para auth; não há catálogo único de códigos.
+4. Catálogo de erros público com `retryable`, `public` e ação sugerida por código (`src/errors.ts`), e classificação conservadora de erro OAuth (`src/oauth-error.ts`: só mapeia o que reconhece, não adivinha). O Nycode tem `packages/coding-agent/src/core/auth-guidance.ts` para auth; não há catálogo único de códigos.
 5. Logs: redação de segredos por chave e por padrão no texto, limites de tamanho por linha e rotação com descarte contado (`src/logging/*`). Paralelo no nycode: `packages/coding-agent/src/core/crash-log.ts` (a auditoria Codex já recomendou redação regex lá, achado 02).
-6. Config tolerante: `src/config/toml.ts` `salvageConfigData` descarta só a entrada inválida de `providers`/`models` e segue, com aviso; o nycode tem `settings-diagnostics.ts` para o mesmo papel.
+6. Config tolerante: `src/config/toml.ts` `salvageConfigData` descarta só a entrada inválida de `providers`/`models` e segue, com aviso; o Nycode tem `settings-diagnostics.ts` para o mesmo papel.

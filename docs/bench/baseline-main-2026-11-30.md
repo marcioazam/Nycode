@@ -3,9 +3,9 @@
 ## Baseline
 
 - Rodada: `bench run --arm nycode --tier baseline --model claude-sonnet-5-5 --budget-usd 14 --jobs 6` na `main`
-  `a58854f91` (nycode 2.0.3, overlay `4e2b061ce284eb72`), em worktree sob `~/.local/state/bench/wt/`.
+  `a58854f91` (Nycode 2.0.3, overlay `4e2b061ce284eb72`), em worktree sob `~/.local/state/bench/wt/`.
 - Resultado: 417 de 428 runs aprovados (97,4 %), US$ 12,76, `not_verified=false`. Gate do baseline contra ele mesmo: PASS.
-- Substitui o baseline de 2026-11-24 (nycode 2.0.2, `1eeaca75`): com a versão nova do braço, todo `bench-pr`
+- Substitui o baseline de 2026-11-24 (Nycode 2.0.2, `1eeaca75`): com a versão nova do braço, todo `bench-pr`
   automático dava NOT_COMPARABLE.
 - `main` já avançou para `54b85cb0e` (#460) depois desta rodada. Mesma versão (2.0.3), overlay, modelo e `jobs`, então
   o gate compara; a #460 fica no lado PR das próximas rodadas até o próximo baseline.

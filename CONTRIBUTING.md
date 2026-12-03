@@ -1,4 +1,4 @@
-# Contributing to nycode
+# Contributing to Nycode
 
 This guide exists to save both sides time.
 
@@ -6,13 +6,13 @@ Nycode is in beta. The latest GitHub Release is the current beta.
 
 ## Philosophy
 
-First things first: **nycode's core is minimal**.
+First things first: **Nycode's core is minimal**.
 
 If your feature does not belong in the core, it should be an extension. PRs that bloat the core will likely be rejected.
 
 Nycode's core exists to be minimal and to be extensible so that it can be influenced and manipulated by extensions.  Even hook points for extensions however should be well considered and discussed to avoid adding unmaintainable bloat and complex interactions.
 
-The nycode product ships a coding harness on top of that core. The harness is built from built-in extensions (`builtin:<name>`) and bundled resources, not from core changes: a built-in extension is still an extension, and the core changes only where a documented core change point requires it.
+The Nycode product ships a coding harness on top of that core. The harness is built from built-in extensions (`builtin:<name>`) and bundled resources, not from core changes: a built-in extension is still an extension, and the core changes only where a documented core change point requires it.
 
 ## The One Rule
 
@@ -62,10 +62,10 @@ If you are adding a new provider to `packages/ai`, see `AGENTS.md` for required 
 - Never commit secrets, personal identifiers, sessions, `auth*.json`, `mcp.json` or `local.env`. The leak checks in `scripts/ci/` and the pre-commit hook must pass.
 - The pre-commit hook (`.husky/pre-commit`) runs `scripts/check-leaks.sh --staged`. It needs `gitleaks`, `rg` and `trufflehog` (downloaded on first use on Linux x86_64) and an identifiers file at `~/.config/nycode/identifiers`, or `NYCODE_IDENTIFIERS` pointing at one; the file may be empty, but without it the hook fails closed.
 - Third-party code enters in one of three ways: an exact-version dependency, an optional package pinned to a full commit SHA, or imported code recorded in `NOTICE` with its origin, commit and license. Never patch a third-party component at run time.
-- Every shipped skill, agent, extension, hook, command or plugin has a class: `core`, `ui` or `optional`, listed in [`docs/specs/0005-core-scope.md`](docs/specs/0005-core-scope.md). `core` serves coding in any language, project type and domain, works with the shipped tools and the model provider alone (no specific MCP, SaaS, account or personal setup), is not a personal preference, and passed the cost x benefit rule against Claude Code and plain nycode. Terminal-only pieces are `ui`; everything else is `optional` (kept out of the model's context by default) or stays out of the repository (narrow domains such as marketing, visual design or one cloud).
+- Every shipped skill, agent, extension, hook, command or plugin has a class: `core`, `ui` or `optional`, listed in [`docs/specs/0005-core-scope.md`](docs/specs/0005-core-scope.md). `core` serves coding in any language, project type and domain, works with the shipped tools and the model provider alone (no specific MCP, SaaS, account or personal setup), is not a personal preference, and passed the cost x benefit rule against Claude Code and plain Nycode. Terminal-only pieces are `ui`; everything else is `optional` (kept out of the model's context by default) or stays out of the repository (narrow domains such as marketing, visual design or one cloud).
 - Text for the model follows [`docs/specs/0006-instruction-format.md`](docs/specs/0006-instruction-format.md): Markdown for instructions and skills, an XML tag around pasted material (documents, logs, examples, inputs) with long material before the task, JSON only where code parses it, and no format migration without the gate.
-- Code files created by nycode stay within the size limits in [AGENTS.md](AGENTS.md).
-- Claims in the README and in pull request descriptions follow the honesty rule: every number points to a measurement in this repository with its sample size and interval, and numbers about nycode come only from a measurement of the `nycode` arm (until then the text says "measured as pre-migration Nycode on upstream 1.5.2"); a loss is written next to the win it offsets; an interval that crosses zero is "not shown", never a win; what was not measured is called unmeasured; a newer measurement replaces the old number.
+- Code files created by Nycode stay within the size limits in [AGENTS.md](AGENTS.md).
+- Claims in the README and in pull request descriptions follow the honesty rule: every number points to a measurement in this repository with its sample size and interval, and numbers about Nycode come only from a measurement of the `nycode` arm (until then the text says "measured as pre-migration Nycode on upstream 1.5.2"); a loss is written next to the win it offsets; an interval that crosses zero is "not shown", never a win; what was not measured is called unmeasured; a newer measurement replaces the old number.
 
 ## Questions?
 

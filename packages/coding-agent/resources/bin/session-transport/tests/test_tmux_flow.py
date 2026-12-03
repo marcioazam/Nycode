@@ -140,7 +140,7 @@ class FlowTests(support.Env):
             len(self.tmux(sock, "list-clients", "-F", "#{client_pid}").stdout.split()),
             1,
         )
-        # detach: cliente sai 0, nycode segue
+        # detach: cliente sai 0, Nycode segue
         self.tmux(sock, "detach-client", "-s", "nycode")
         self.assertEqual(c.wait()[0], 0)
         self.assertEqual(st.read_record(rdir, tid)["state"], "running")

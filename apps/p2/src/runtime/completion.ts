@@ -129,7 +129,7 @@ export function outOfScope(rawPrefix: string): boolean {
 	return /^(?:\/|~|\.\.(?:\/|$))/.test(rawPrefix);
 }
 
-/** Items for `@` completion (nycode's `getFuzzyFileSuggestions` labels: the name, the path as description). */
+/** Items for `@` completion (Nycode's `getFuzzyFileSuggestions` labels: the name, the path as description). */
 export function atItems(
 	results: readonly { path: string; dir: boolean }[],
 	options: { isQuotedPrefix: boolean },

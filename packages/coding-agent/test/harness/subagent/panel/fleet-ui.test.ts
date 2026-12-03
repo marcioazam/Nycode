@@ -1,4 +1,4 @@
-// Ported from subagent-panel/fleet-ui.test.ts (nycode patch tests); same cases and expectations.
+// Ported from subagent-panel/fleet-ui.test.ts (Nycode patch tests); same cases and expectations.
 // Testes do painel/viewer da frota (subagent/fleet-ui)
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";

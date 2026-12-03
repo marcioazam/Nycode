@@ -6,7 +6,7 @@ import { lineText, type RenderContext, safeText } from "../render-context.ts";
 
 export type ParsedSkillBlock = { name: string; location: string; content: string; userMessage: string | undefined };
 
-/** nycode's `parseSkillBlock`: the whole text is a skill block, optionally followed by the user's text. */
+/** Nycode's `parseSkillBlock`: the whole text is a skill block, optionally followed by the user's text. */
 export function parseSkillBlock(text: string): ParsedSkillBlock | null {
 	const match = text.match(/^<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>(?:\n\n([\s\S]+))?$/);
 	if (!match) return null;

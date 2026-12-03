@@ -269,7 +269,7 @@ O gate achou 14 imports do épico que atravessam camadas. Correções:
 
 ## bench-pr do head `877596a41`: FAIL de custo
 
-Baseline do `main` refeita em `cc4d343c2` (nycode 2.0.3, overlay `4e2b061ce284eb72`, 6 jobs): 418/428, US$ 12,91. A
+Baseline do `main` refeita em `cc4d343c2` (Nycode 2.0.3, overlay `4e2b061ce284eb72`, 6 jobs): 418/428, US$ 12,91. A
 primeira rodada do PR parou no olhar 1 porque o token OAuth estava a menos de 30 min de expirar (a extensão não rodou);
 a segunda, com o token renovado, deu **FAIL**: acerto PASS (IC90 [-0,032, +0,006]), turnos PASS (razão 1,000),
 segurança PASS, **custo FAIL** (razão pareada 1,179; limite 1,10), US$ 4,07.

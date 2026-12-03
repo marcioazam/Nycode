@@ -1,7 +1,7 @@
 /**
  * nycode-messages API implementation.
  *
- * Streams nycode's own message protocol directly to a backend: the request is a
+ * Streams Nycode's own message protocol directly to a backend: the request is a
  * single POST of `{ model, context, options }` to `<baseUrl>/messages`, the
  * response is an SSE stream of serialized assistant-message events plus a
  * terminal `done`/`error` event. This is the wire protocol spoken by the

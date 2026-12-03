@@ -26,6 +26,8 @@
 - `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
 - `Usage.firstTokenMs` and `Usage.streamMs`: milliseconds from request start to the first streamed delta and to the end of the stream, set on completed streams
 - The token estimate counts only code points from U+0800 (CJK, Indic, symbols, astral) as one token each; accented Latin, Greek and Cyrillic keep the characters-per-token rate
+- `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. Nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
+- `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. Nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
 
 ### Changed
 

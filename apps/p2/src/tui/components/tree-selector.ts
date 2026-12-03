@@ -195,7 +195,7 @@ function buildTree(nodes: readonly TreeSelectorNode[]): TreeNode[] {
 	return roots;
 }
 
-/** nycode's label input, for a branch: Enter saves the trimmed text (empty: see `TreeSelectorComponent`), Escape cancels. */
+/** Nycode's label input, for a branch: Enter saves the trimmed text (empty: see `TreeSelectorComponent`), Escape cancels. */
 class LabelInput implements Component, Focusable {
 	private readonly input = new Input();
 	private readonly ctx: SelectorContext;
@@ -245,7 +245,7 @@ class LabelInput implements Component, Focusable {
 }
 
 /**
- * nycode's `/tree` selector over the session's branches: Enter continues the session at the chosen message; the label key
+ * Nycode's `/tree` selector over the session's branches: Enter continues the session at the chosen message; the label key
  * renames the branch holding the selected message (`onRename`; empty resets conversation 1 to the session title). The
  * owner of the selector shows a saved label with `setLabel`.
  */

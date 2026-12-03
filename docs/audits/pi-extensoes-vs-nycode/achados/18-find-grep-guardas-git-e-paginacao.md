@@ -6,7 +6,7 @@
 - **Tamanho:** `P`
 - **Extensoes de origem:** `@ff-labs/pi-fff` v0.11.0 (`MIT` declarado em `package.json:7`, [Ficha 27](../fichas/27-ff-labs-pi-fff.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 As ferramentas nativas `packages/coding-agent/src/core/tools/find.ts` (370 LOC) e `packages/coding-agent/src/core/tools/grep.ts` (340 LOC) no `nycode` (SHA `34ac275fc`) tem uma fundacao arquitetural superior em portabilidade e seguranca: rodam sobre `fd` (`find.ts:177,254`) e `rg` (`grep.ts:131,175`) atras de interfaces plugaveis `FindOperations` (`find.ts:53`) e `GrepOperations` (`grep.ts:57`) que suportam execucao remota/SSH sem banco nativo local. Porem, seis detalhes ergonomicos causam desperdicio de contexto e buscas redundantes:
 

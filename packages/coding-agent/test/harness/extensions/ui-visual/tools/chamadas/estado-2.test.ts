@@ -71,7 +71,7 @@ const comHora = (branch: unknown[] = []) => {
 // Run com cabeçalho curto (verbo + nome do run) e linha de fatos (estado em cor,
 // duração, id, log); saída recuada só quando existe; estado e fundo pelo estado REAL do run, não pelo da chamada.
 
-// "Uma linha" com a Barra: enquanto o run segue vivo no registro do nycode (nycode.run.registry), o tempo
+// "Uma linha" com a Barra: enquanto o run segue vivo no registro do Nycode (nycode.run.registry), o tempo
 // corre a partir do início e a barra ━ do Bash anda ao lado do estado; terminado no registro, a faixa para e fica como veio.
 
 // Subagente no padrão do run: cabeçalho `subagente · <agente|paralelo · N agentes>`,
@@ -430,7 +430,7 @@ test("subagente: status lista os runs (registro e lanes) com estado colorido; te
 	const c2 = ctx({ args: { status: true }, state: {}, keyText: () => "ctrl+o" });
 	const cru = w
 		.renderResult(
-			{ content: [{ type: "text", text: "algo novo do nycode" }] },
+			{ content: [{ type: "text", text: "algo novo do Nycode" }] },
 			{ expanded: false, isPartial: false },
 			t,
 			c2,

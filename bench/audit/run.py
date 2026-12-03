@@ -368,7 +368,7 @@ def parser() -> argparse.ArgumentParser:
         default=[str(state_dir())],
         help="round dirs or globs (default $BENCH_STATE)",
     )
-    p.add_argument("--arm", help="meta.json arm filter, e.g. nycode")
+    p.add_argument("--arm", help="meta.json arm filter, e.g. Nycode")
     p.add_argument("--model", help="meta.json model filter, e.g. claude-sonnet-5-5")
     p.add_argument("--limit", type=int, default=40)
     p.add_argument("--per-task", type=int, default=3)
@@ -404,7 +404,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--judge-model", default=jg.DEFAULT_MODEL)
     p.add_argument("--thinking", default="medium")
     p.add_argument(
-        "--bin", default="nycode", help="nycode executable for the judge call"
+        "--bin", default="nycode", help="Nycode executable for the judge call"
     )
     p.add_argument("--budget-usd", type=float, default=5.0)
     p.add_argument("--jobs", type=int, default=4)

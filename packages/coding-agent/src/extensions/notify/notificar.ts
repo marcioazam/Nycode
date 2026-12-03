@@ -40,7 +40,7 @@ export function corpo(tipo: Tipo, info: Info = {}): string {
 		const resumo = resumir(info.pergunta);
 		return resumo ? `Pergunta: ${resumo}` : "Precisa de você · pergunta aberta";
 	}
-	if (tipo === "erro") return `Parou com erro · ${info.rotulo ?? "falha no nycode"}`;
+	if (tipo === "erro") return `Parou com erro · ${info.rotulo ?? "falha no Nycode"}`;
 	return "Teste · o aviso chegou";
 }
 
@@ -53,7 +53,7 @@ const resumir = (texto?: string): string =>
 			?.replace(/^\s{0,3}#{1,6}\s+/, "") ?? "",
 	);
 
-/** Nunca 2 (crítica): nada do nycode justifica furar o Não Perturbe. */
+/** Nunca 2 (crítica): nada do Nycode justifica furar o Não Perturbe. */
 export const urgencia = (tipo: Tipo): 0 | 1 => (tipo === "precisa" || tipo === "erro" ? 1 : 0);
 
 export const osc99 = (id: string, titulo: string, texto: string, u: 0 | 1): string[] => [

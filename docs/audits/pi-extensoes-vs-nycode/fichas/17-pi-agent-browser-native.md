@@ -13,7 +13,7 @@
 | Tarball / SHA-256 | `pi-agent-browser-native-0.9.47.tgz` / `7549afa914899641f739157a5a1595288c65812c561be552daee4dfc05c54de1` |
 | Commit upstream (`git_head`) | `3c5174dcd4a2a71f398bc2f1d8cf8a4075fdfda1` |
 | Diretório auditado | `~/source/pi-ext-ref/17-pi-agent-browser-native/pkg/package/` |
-| Baseline nycode | Worktree limpa no SHA `34ac275fc` |
+| Baseline Nycode | Worktree limpa no SHA `34ac275fc` |
 | Dependências runtime | `cross-spawn` (`7.0.6`), `path-key` (`3.1.1`), `semver` (`7.8.6`), `stream-chain` (`4.2.6`), `stream-json` (`3.7.0`), `strip-json-comments` (`5.0.3`), `which` (`2.0.2`) (`package/package.json:150-158`) |
 | Scripts de lifecycle npm | `prepare: "node ./scripts/prepare.mjs"` (`package/package.json:133`), `prepublishOnly` (`129`) |
 | Requisitos externos | Node `^24.22.3 \|\| >=26.13.1` (`package.json:27`), Pi `>=1.7.0` (`scripts/doctor.mjs:55`), CLI externo `agent-browser >=0.45.0` no `PATH` (`scripts/agent-browser-target.mjs:2-4`) |
@@ -199,18 +199,18 @@ Instala `devDependencies` com `--ignore-scripts`, compila via `scripts/build.mjs
 
 Classificação de segurança: **limpo / transparente** (excelente higiene de sockets e redação; riscos são os inerentes a automação de navegador sem proxy de rede próprio).
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
-O nycode adota uma arquitetura mais limpa e desacoplada para automação de navegador e desktop via **MCP diferido**:
+O Nycode adota uma arquitetura mais limpa e desacoplada para automação de navegador e desktop via **MCP diferido**:
 
-| Dimensão | `pi-agent-browser-native` (`v0.9.47`) | nycode (`34ac275fc` + `~/.nycode/agent/mcp.json`) |
+| Dimensão | `pi-agent-browser-native` (`v0.9.47`) | Nycode (`34ac275fc` + `~/.nycode/agent/mcp.json`) |
 | --- | --- | --- |
 | Integração de browser | Wrapper de 44.965 LOC sobre CLI externo `agent-browser >=0.45.0` (spawn de 3-5 subprocessos por ação qualificada, `docs/PERFORMANCE.md:48-59`) | Servidor MCP `playwright` em `http://127.0.0.1:6041/mcp` (`exposure: "deferred"`, `timeout: 60`) e `computer-use-linux` (`exposure: "deferred"`) em `~/.nycode/agent/mcp.json`, via `packages/coding-agent/src/extensions/mcp/index.ts:1-150` |
 | Custo inicial de tokens | ~600-650 tokens fixos (`agent_browser` + `BROWSER_GUIDANCE`); 5 tools sob `deferred` | **0 tokens** de schema de browser no prompt inicial (`exposure: "deferred"` só declara tools após `tool_search`, `mcp/index.ts:13-14, 118-122`) |
-| Governança / permissões | Extensão Pi in-process; exige flags manuais no CLI | Todas as chamadas MCP passam pelo pipeline de `tool_call`/`tool_result` e extensões de permissão do nycode (`mcp/index.ts:20-21`) |
+| Governança / permissões | Extensão Pi in-process; exige flags manuais no CLI | Todas as chamadas MCP passam pelo pipeline de `tool_call`/`tool_result` e extensões de permissão do Nycode (`mcp/index.ts:20-21`) |
 | Truncamento e spill de resultados | Compactação semântica de snapshot ARIA + spill privado **já redatado** (32 MiB/sessão) | `packages/coding-agent/src/extensions/mcp/tools.ts:4-10, 85-107` corta texto >20 KB (mantendo início e fim) e grava saída completa em arquivo temporário (`saveToTempFile`, `mcp/tools.ts:62-64`), porém **sem redação de tokens/cookies** antes de gravar |
 | Segurança de diretórios em `/tmp` | `validatePosixDirectory` (`index.js:14029-14050`) verifica ancestralidade + entradas + `0700` + UID | `packages/coding-agent/src/extensions/image-open/index.ts:45-57` já valida `lstatSync` + UID + `0700` + `wx` em `/tmp`, mas sem checagem de ancestralidade |
-| Busca web embutida | `agent_browser_web_search` (Exa/Brave) | Já coberto no nycode por `web-search` e MCPs diferidos (`keenable`, `exa`, `brave-search`, `firecrawl`, `octen`, `parallel`, `perplexity`) em `~/.nycode/agent/mcp.json` |
+| Busca web embutida | `agent_browser_web_search` (Exa/Brave) | Já coberto no Nycode por `web-search` e MCPs diferidos (`keenable`, `exa`, `brave-search`, `firecrawl`, `octen`, `parallel`, `perplexity`) em `~/.nycode/agent/mcp.json` |
 | Apps desktop Electron | Suporte dedicado (`discover -> launch -> CDP -> cleanup`) | Coberto parcialmente por `computer-use-linux` MCP (GUI OS), sem lifecycle CDP dedicado para Electron |
 
 ## 8. Veredito
@@ -218,4 +218,4 @@ O nycode adota uma arquitetura mais limpa e desacoplada para automação de nave
 - **Ação**: `ADOTAR ideia (clean-room)`
 - **Classe**: `C`
 
-**Justificativa**: o nycode já cobre automação web e busca de forma mais leve, com custo inicial zero de contexto e permissões unificadas via MCP diferido (`playwright` e `computer-use-linux` em `~/.nycode/agent/mcp.json` sobre `packages/coding-agent/src/extensions/mcp/`), dispensando 45k LOC de cola em torno do CLI externo `agent-browser`. Mesmo assim, o pacote traz duas ideias de engenharia defensiva maduras que valem adoção pontual clean-room: (1) redação de headers/tokens/cookies sensíveis antes de gravar saídas truncadas em arquivos temporários de spill (`packages/coding-agent/src/extensions/mcp/tools.ts:62-107`) e (2) validação fail-closed de ancestralidade de diretórios temporários/sockets em `/tmp` (`validatePosixDirectory`).
+**Justificativa**: o Nycode já cobre automação web e busca de forma mais leve, com custo inicial zero de contexto e permissões unificadas via MCP diferido (`playwright` e `computer-use-linux` em `~/.nycode/agent/mcp.json` sobre `packages/coding-agent/src/extensions/mcp/`), dispensando 45k LOC de cola em torno do CLI externo `agent-browser`. Mesmo assim, o pacote traz duas ideias de engenharia defensiva maduras que valem adoção pontual clean-room: (1) redação de headers/tokens/cookies sensíveis antes de gravar saídas truncadas em arquivos temporários de spill (`packages/coding-agent/src/extensions/mcp/tools.ts:62-107`) e (2) validação fail-closed de ancestralidade de diretórios temporários/sockets em `/tmp` (`validatePosixDirectory`).

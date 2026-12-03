@@ -10,7 +10,7 @@
   - `pi-hermes-memory` v0.11.0 (`MIT`, [Ficha 20](../fichas/20-pi-hermes-memory.md))
   - `openwiki` v0.9.0 (`MIT`, [Ficha 10](../fichas/10-openwiki.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 Tres vetores de integridade e recuperacao de conhecimento permanecem descobertos no `nycode` (SHA `34ac275fc`):
 

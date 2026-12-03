@@ -1,7 +1,7 @@
 {
 	"name": "@nycode/telemetry",
 	"version": "2.0.3",
-	"description": "Vendor-neutral telemetry contracts and typed schema utilities for nycode",
+	"description": "Vendor-neutral telemetry contracts and typed schema utilities for Nycode",
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -41,7 +41,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/marcioazam/nycode.git",
+		"url": "git+https://github.com/marcioazam/Nycode.git",
 		"directory": "packages/telemetry"
 	},
 	"engines": {

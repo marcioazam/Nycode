@@ -53,7 +53,7 @@ export type Connect =
 			readonly kind: "http";
 			readonly url: string;
 			readonly headers: Readonly<Record<string, string>>;
-			/** Signs in with OAuth (no `Authorization` header configured), as in nycode. */
+			/** Signs in with OAuth (no `Authorization` header configured), as in Nycode. */
 			readonly oauth: OAuthServer | undefined;
 	  }
 	| { readonly kind: "unplaced"; readonly reason: string };
@@ -175,7 +175,7 @@ function ownerSpec(
 	return stdioSpec(placed, runsOn, server.config, timeoutMs, envs);
 }
 
-/** How owner server `server` signs in with OAuth: as in nycode, an HTTP server without an `Authorization` header. */
+/** How owner server `server` signs in with OAuth: as in Nycode, an HTTP server without an `Authorization` header. */
 export function oauthServerOf(server: OwnerServer): OAuthServer | undefined {
 	if (server.kind !== "http") return undefined;
 	const { url, headers = {}, oauth } = server.config;
@@ -265,7 +265,7 @@ function descriptionOf(config: { readonly description?: string }): string | unde
 	return config.description?.trim() || undefined;
 }
 
-/** `~` and `~/…` name the home directory, as in a shell (and in nycode). */
+/** `~` and `~/…` name the home directory, as in a shell (and in Nycode). */
 function expandHome(value: string): string {
 	if (value === "~") return homedir();
 	return value.startsWith("~/") ? join(homedir(), value.slice(2)) : value;

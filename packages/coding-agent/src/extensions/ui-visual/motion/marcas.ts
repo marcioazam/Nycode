@@ -73,7 +73,7 @@ export const linkArquivo = (
 	return hyperlink(sanitizarExibicao(texto), urlArquivo(abs, linha));
 };
 
-/** Primeira linha alterada de um diff do nycode (`+ 12 texto` / `- 12 texto`). */
+/** Primeira linha alterada de um diff do Nycode (`+ 12 texto` / `- 12 texto`). */
 export const primeiraLinhaDiff = (diff: unknown): number | undefined => {
 	if (typeof diff !== "string") return undefined;
 	const m = /^[+-]\s*(\d+)\s/m.exec(diff);

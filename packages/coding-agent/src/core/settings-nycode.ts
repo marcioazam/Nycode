@@ -1,4 +1,4 @@
-// Resolution of the nycode settings keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5).
+// Resolution of the Nycode settings keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5).
 // Precedence: environment variable, then settings.json, then default. A malformed value in either source is skipped,
 // never thrown: settings files are not schema-validated at load time.
 import { join } from "node:path";
@@ -294,7 +294,7 @@ export function resolveBypassPermissions(input: { flag?: boolean; env: Env; sett
 	return pick(BOOLEAN, undefined, input.settings.permissions?.bypass, SETTINGS_DEFAULTS.permissions.bypass);
 }
 
-/** Resolve every nycode key except `permissions.bypass`, `hooks`, `statusLine` and `env`, which have their own getters. */
+/** Resolve every Nycode key except `permissions.bypass`, `hooks`, `statusLine` and `env`, which have their own getters. */
 export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSettings {
 	const d = SETTINGS_DEFAULTS;
 	const h = settings.harness;

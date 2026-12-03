@@ -67,7 +67,7 @@ Em contraste, no `nycode` `origin/main` (`packages/coding-agent/src/core/extensi
 - **Licença**: MIT (`package/LICENSE`, `package.json:14`).
 - **Viabilidade**: totalmente compatível para inspiração *clean-room*; não há necessidade de importar código ou dependências do pacote.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `@spences10/pi-context` 0.3.2 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

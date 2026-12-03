@@ -1,6 +1,6 @@
 /**
- * Saídas informativas do nycode (/context, /memory, /agents, /hooks) viram folha. parseInfo só casa
- * os formatos reais (nycode 1.7.0); qualquer outro texto segue para o notify original.
+ * Saídas informativas do Nycode (/context, /memory, /agents, /hooks) viram folha. parseInfo só casa
+ * os formatos reais (Nycode 1.7.0); qualquer outro texto segue para o notify original.
  */
 
 import { dirname } from "node:path";

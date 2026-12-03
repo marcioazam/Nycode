@@ -1,7 +1,7 @@
 /**
  * `/ps`: the session's process tree (MCP servers, run jobs, subagents, hooks) with resident memory and swap, read from
  * Linux /proc. `/ps kill <pid>` ends one of those processes and its descendants (SIGTERM); it refuses any pid outside
- * the session's tree and the nycode process itself. Other systems have no /proc: the command says so.
+ * the session's tree and the Nycode process itself. Other systems have no /proc: the command says so.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
@@ -28,7 +28,7 @@ export function killSubtree(
 	pid: number,
 	kill: (pid: number) => void = (p) => process.kill(p, "SIGTERM"),
 ): string {
-	if (pid === root) return "/ps kill não encerra o próprio nycode.";
+	if (pid === root) return "/ps kill não encerra o próprio Nycode.";
 	const tree = sessionTree(reader, root);
 	const start = tree.findIndex((p) => p.pid === pid);
 	if (start < 0) return `pid ${pid} não é um processo desta sessão.`;

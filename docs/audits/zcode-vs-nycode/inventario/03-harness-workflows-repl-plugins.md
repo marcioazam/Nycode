@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `apps/zcode-cli/packages/android-emulator-plugin/scripts/build-mcp.mjs` | Script esbuild que empacota servidor MCP Android em ESM executável | fora do escopo de harness | fora do escopo de harness |
 | `apps/zcode-cli/packages/android-emulator-plugin/src/lib/path.ts` | Helpers de diretórios temporários, confinamento no workspace e validação externa de binários | fora do escopo de harness | fora do escopo de harness |

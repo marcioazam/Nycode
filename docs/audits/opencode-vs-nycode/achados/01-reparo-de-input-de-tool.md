@@ -27,7 +27,7 @@ const aliases = new Map([["bash", "shell"], ["Bash", "shell"]])
 O reparo roda antes da validação, só quando o schema não deixa dúvida, e registra uma nota quando o modelo chamou por
 alias (linhas 33-39), para a resposta dizer como chamar da próxima vez.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 - `packages/schema/src/coerce.ts:1-13`: três passes (nulo opcional removido, regras do `Value.Convert` do TypeBox,
   coerção de primitivos). Não há passe que faça `JSON.parse` de string quando o schema pede objeto ou array
@@ -39,7 +39,7 @@ alias (linhas 33-39), para a resposta dizer como chamar da próxima vez.
 ## Diferença
 
 Dois casos frequentes com modelos não-Anthropic (objeto serializado como string; chave inventada em objeto fechado)
-viram erro + nova chamada no nycode e são aceitos no OpenCode. Aliases: o nycode não tem tool `shell`; o equivalente
+viram erro + nova chamada no Nycode e são aceitos no OpenCode. Aliases: o Nycode não tem tool `shell`; o equivalente
 seria aceitar nomes de outros harnesses (`Bash`, `Read`, `Edit`, `shell`) quando nenhuma tool tem aquele nome.
 
 ## Benefício

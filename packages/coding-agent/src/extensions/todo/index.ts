@@ -230,7 +230,7 @@ class TodoListComponent {
 	}
 }
 
-// nycode core's ExtensionRunner throws this exact phrase from an invalidated ctx
+// Nycode core's ExtensionRunner throws this exact phrase from an invalidated ctx
 // proxy after session replacement/reload. Match the stable substring so
 // genuine replay bugs still propagate instead of being silently swallowed.
 const isStaleCtxError = (e: unknown): boolean => /stale after session replacement/.test(String(e));
@@ -355,7 +355,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 
 		for (const entry of ctx.sessionManager.getBranch()) {
 			const details = persistedTodoDetails(entry, !hasProviderSnapshot);
-			// nycode persists a failed tool call as `details: {}`, which is truthy: a rejected
+			// Nycode persists a failed tool call as `details: {}`, which is truthy: a rejected
 			// or blocked call would otherwise throw here and break replay for the rest of
 			// the session, losing the list on every resume, fork and compaction.
 			if (Array.isArray(details?.todos)) {
@@ -371,7 +371,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 
 	/**
 	 * Replay for session_tree/session_compact. Auto-compaction races session
-	 * disposal: nycode core can emit these with an already-invalidated ctx proxy
+	 * disposal: Nycode core can emit these with an already-invalidated ctx proxy
 	 * whose getters throw the stale error. The replacement session's
 	 * session_start replays state, so keep current state on a stale ctx.
 	 */
@@ -439,7 +439,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		content: [{ type: "text" as const, text }],
 		details,
 	});
-	// nycode keeps a result's details by reference in the live session, and start/complete
+	// Nycode keeps a result's details by reference in the live session, and start/complete
 	// mutate the todo objects in place, so each result carries its own copies: without
 	// them a rewind replays, and the TUI re-renders, today's statuses on earlier calls.
 	const snapshot = () => todos.map((t) => ({ ...t }));
@@ -549,7 +549,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 			_signal,
 			_onUpdate,
 			_ctx,
-		) /* NOSONAR typescript:S7503 - nycode types a tool execute as returning a Promise */ {
+		) /* NOSONAR typescript:S7503 - Nycode types a tool execute as returning a Promise */ {
 			switch (params.action) {
 				case "add":
 					return handleAdd(params);

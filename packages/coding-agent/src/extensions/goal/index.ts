@@ -90,7 +90,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let goal: ActiveGoal | undefined;
 	/** The last goal achieved this session, for the status view after it clears. */
 	let achieved: GoalSummary | undefined;
-	/** The live context, for timer callbacks that fire outside any nycode event. */
+	/** The live context, for timer callbacks that fire outside any Nycode event. */
 	let sessionCtx: ExtensionContext | undefined;
 	/** Bumped whenever the goal is set, cleared, or the session changes, so an evaluation
 	 * that resolves after any of those is dropped instead of steering the wrong goal. */
@@ -101,7 +101,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let noProgressStreak = 0;
 	/** Not-met verdicts in a row with the same reason (`experimental.goalStallOnRepeat`). */
 	let reasonStreak = NO_STREAK;
-	/** The error the last run ended on, judged once the run settles (past nycode's retries). */
+	/** The error the last run ended on, judged once the run settles (past Nycode's retries). */
 	let lastTurnError: string | undefined;
 	/** Subagents still running, by id, from the subagent extension's bus events. */
 	const running = new Map<string, string>();
@@ -654,7 +654,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
 		);
 		// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
-		// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
+		// the kickoff turn runs. Nycode marks the run active synchronously on the send, and the
 		// continuations queued at agent_end extend that run, so waiting here holds the
 		// process open until the goal resolves, as Claude's -p mode does. The TUI's main
 		// loop returns to the editor on its own, so it must not block on the loop.
@@ -699,7 +699,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_start", (_event, ctx) => {
-		// nycode's CLI builds a fresh extension instance per session replacement; RPC mode can reuse
+		// Nycode's CLI builds a fresh extension instance per session replacement; RPC mode can reuse
 		// one across sessions, so drop the previous session's goal and
 		// timers before reading this session's persisted state.
 		sessionCtx = ctx;

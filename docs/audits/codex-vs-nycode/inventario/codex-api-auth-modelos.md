@@ -2,7 +2,7 @@
 
 Crates `codex-api`, `codex-client`, `http-*`, `websocket-*`, `login`, `models-*`, providers. Total nesta partição: **387** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/aws-auth/BUILD.bazel` | `codex-rs/aws-auth` | codigo | 6 | `packages/ai/src/api/bedrock-converse-stream.ts` |
 | `codex-rs/aws-auth/src/config.rs` | `codex-rs/aws-auth` | codigo | 43 | `packages/ai/src/api/bedrock-converse-stream.ts` |

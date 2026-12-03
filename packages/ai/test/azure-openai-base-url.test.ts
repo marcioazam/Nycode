@@ -263,7 +263,7 @@ describe("azure provider stream events", () => {
 });
 
 describe("azure user agent", () => {
-	it("uses nycode's User-Agent by default", async () => {
+	it("uses Nycode's User-Agent by default", async () => {
 		expect((await captureClientHeaders())["User-Agent"]).toBe(NYCODE_USER_AGENT);
 	});
 

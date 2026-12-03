@@ -105,7 +105,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/marcioazam/nycode.git",
+		"url": "git+https://github.com/marcioazam/Nycode.git",
 		"directory": "packages/ai"
 	},
 	"engines": {

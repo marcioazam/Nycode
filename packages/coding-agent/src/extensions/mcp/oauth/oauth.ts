@@ -1,10 +1,10 @@
 /**
- * OAuth sign-in for remote MCP servers: nycode's credential store and its side of the sign-in.
+ * OAuth sign-in for remote MCP servers: Nycode's credential store and its side of the sign-in.
  *
  * Connections never start a browser flow on their own. They send the stored access token and, after
  * a 401, try the stored refresh token. When that is not possible they fail with
  * `McpOAuthAuthorizationRequiredError`, and the user signs in through `/mcp` or `nycode mcp login`, which
- * run nycode-mcp's sign-in (PKCE, nycode's Client ID Metadata Document or dynamic client registration) against
+ * run nycode-mcp's sign-in (PKCE, Nycode's Client ID Metadata Document or dynamic client registration) against
  * a loopback callback or a pasted redirect URL.
  *
  * Credentials live in `<agent-dir>/mcp-auth.json`, keyed by server name and URL.
@@ -163,10 +163,10 @@ export class McpOAuthCredentialStore {
 	}
 }
 
-/** nycode's client identity for sign-in and refresh. It publishes no Client ID Metadata Documents, so it registers dynamically. */
+/** Nycode's client identity for sign-in and refresh. It publishes no Client ID Metadata Documents, so it registers dynamically. */
 const NYCODE_CLIENT = { clientName: APP_NAME };
 
-/** nycode-mcp's `createMcpAuthProvider` with nycode's client identity. */
+/** nycode-mcp's `createMcpAuthProvider` with Nycode's client identity. */
 export function createMcpAuthProvider(options: {
 	serverUrl: string;
 	store: McpOAuthServerStore;

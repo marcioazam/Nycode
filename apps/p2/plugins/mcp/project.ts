@@ -18,7 +18,7 @@ export type ProjectConfig = {
 /**
  * The project configuration in `text`, checked against `owner`'s servers:
  *
- * - an entry without `command`, `url` or `type` overrides only `enabled` of the owner's server of that name (as in nycode);
+ * - an entry without `command`, `url` or `type` overrides only `enabled` of the owner's server of that name (as in Nycode);
  * - an entry defining a server the owner defines is refused (the owner's entry wins);
  * - stdio servers only, without `runOn` and `shared`: a project's server runs at its location, where the agent already
  *   runs commands, never on the p2 host or another machine for a repository's sake;

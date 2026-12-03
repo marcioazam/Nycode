@@ -9,7 +9,7 @@
 (`packages/agent-core-v2/src/features/plan/tools/exit-plan-mode/exit-plan-mode.ts:39-47`, `:62`, `:72`); o usuário escolhe na
 aprovação e o modelo recebe `Selected approach: ...`.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `plan_mode_complete` recebe um plano e aplica lint por tier
 (`packages/coding-agent/src/extensions/plan-mode/index.ts:432-433`, `:588`); o plano tem uma abordagem.

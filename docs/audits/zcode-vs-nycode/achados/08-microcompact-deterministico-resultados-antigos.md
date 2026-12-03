@@ -16,7 +16,7 @@ Na maioria das sessoes de codigo, 70%–85% dos tokens acumulados no historico s
   3. Dispara sob duas politicas configuraveis: **`TimeBased`** (apos `> 60 min` ocioso, quando o prompt cache de 5m/1h provavelmente ja expirou — tornando a reescrita de prefixo quase gratis em cache!) ou **`TokenPressure`** (`threshold = min(floor(auto*0.9), auto - 2000)`);
   4. So aplica a substituicao se `tokensSaved >= 256`, gravando um evento `MicrocompactBoundary`.
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/session-manager.ts:176-180,1381`, `packages/coding-agent/src/core/compaction/compaction.ts:227-262`, e `packages/coding-agent/src/core/agent-session.ts:1377-1383,3268-3296`.
 - `nycode` ja possui toda a infraestrutura de projecao reversivel: `SessionManager.appendContextEdit(targetId, replacement)` grava edicoes sem destruir o JSONL original, `buildSessionProjection` aplica os `context_edit` ao contexto projetado para o modelo, e `estimateProjectedContextTokens` (`compaction.ts:227-262`) ja recalcula o uso de janela descontando os `context_edit`!
@@ -47,7 +47,7 @@ Na maioria das sessoes de codigo, 70%–85% dos tokens acumulados no historico s
 
 - Conceito e algoritmo de referencia de `~/source/zcode-ref/apps/zcode-cli/packages/core/src/compact/microcompact.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa no `nycode` reutilizando `ContextEditEntry` ja existente.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Criar `packages/coding-agent/src/core/compaction/microcompact.ts` operando sobre `SessionProjection` para gerar rascunhos `{ type: "context_edit", targetId, replacement }`.
 - Integrar opcionalmente atras de setting/flag experimental em `AgentSession` antes de `_checkCompaction`, respeitando `prefixCache1h` TTL (`packages/coding-agent/src/core/cache-stats.ts:8`).

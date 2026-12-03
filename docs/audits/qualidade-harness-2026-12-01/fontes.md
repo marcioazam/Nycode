@@ -66,7 +66,7 @@ Notas:
 - **PydanticAI:** v2.0.0 em 2026-06-23; v2.75.0 em 2026-11-25; última v2.77.0 em 2026-11-27.
 - **Context7:** `@upstash/context7-mcp` 4.8.0 em 2026-11-24, 4.9.0 em 2026-11-26, 4.9.1 em 2026-11-27.
 - **CodeQL CLI:** `LICENSE.md` lido: uso permitido em código sob licença aprovada pela OSI, pesquisa acadêmica e
-  teste de consultas abertas. O `main` do nycode já o usa pelo GitHub Actions.
+  teste de consultas abertas. O `main` do Nycode já o usa pelo GitHub Actions.
 - **Repositórios que mudaram de nome:** `explodinggradients/ragas` responde como `vibrantlabsai/ragas`;
   `Giskard-AI/giskard` como `Giskard-AI/giskard-oss`; `NVIDIA/NeMo-Guardrails` como `NVIDIA-NeMo/Guardrails`;
   `laude-institute/terminal-bench` como `harbor-framework/terminal-bench-1`.
@@ -127,7 +127,7 @@ padrões do quality gate do SonarQube; preço do Langfuse; Braintrust, Galileo, 
 
 ## 4. Fontes internas usadas
 
-- `docs/bench/sota-2026-11-25.md`: acerto e custo do nycode contra as referências guardadas; saturação das suítes.
+- `docs/bench/sota-2026-11-25.md`: acerto e custo do Nycode contra as referências guardadas; saturação das suítes.
 - `docs/bench/baseline-main-2026-11-30.md`: baseline e A/B das flags de classe B.
 - `bench/metrics/README.md`: definição de falso sucesso, amostra rotulada à mão, regra de afirmação.
 - `docs/bench/169-poder-cc-2026-11-24.md`: poder estatístico das suítes saturadas.

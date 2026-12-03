@@ -91,7 +91,7 @@ Qualquer texto produzido pelo modelo (inclusive segredos ou payloads de prompt i
 - **Licença**: `MIT` (`package.json:23`, `LICENSE:1-21`).
 - **Viabilidade**: permissiva, mas sem lacunas relevantes que justifiquem adoção.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-memory@0.4.2` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -104,4 +104,4 @@ Qualquer texto produzido pelo modelo (inclusive segredos ou payloads de prompt i
 
 - **Ação**: **JÁ COBERTO MELHOR**
 - **Classe**: **C**
-- **Justificativa objetiva**: A extensão nativa de memória do nycode (`main` + PR #464) supera `pi-memory` em todas as dimensões críticas: 1 ferramenta consolidada em vez de 7, busca SQLite FTS5 nativa sem binário externo `qmd`, isolamento por repositório, scanner obrigatório contra segredos e prompt injection na escrita, `STANDING.md` protegido contra o modelo e zero chamadas LLM ocultas no encerramento da sessão.
+- **Justificativa objetiva**: A extensão nativa de memória do Nycode (`main` + PR #464) supera `pi-memory` em todas as dimensões críticas: 1 ferramenta consolidada em vez de 7, busca SQLite FTS5 nativa sem binário externo `qmd`, isolamento por repositório, scanner obrigatório contra segredos e prompt injection na escrita, `STANDING.md` protegido contra o modelo e zero chamadas LLM ocultas no encerramento da sessão.

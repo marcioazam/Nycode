@@ -10,7 +10,7 @@ import { readFileSync, type Stats, statSync } from "node:fs";
 import { join } from "node:path";
 import { expandTildePath } from "../config.ts";
 
-/** The keys local.env may set, under their nycode names (D-09). */
+/** The keys local.env may set, under their Nycode names (D-09). */
 export const LOCAL_ENV_KEYS: ReadonlySet<string> = new Set([
 	"NYCODE_BYPASS_PERMISSIONS",
 	"NYCODE_COMPACT_AT",

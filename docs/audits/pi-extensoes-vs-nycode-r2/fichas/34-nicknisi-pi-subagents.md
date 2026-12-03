@@ -41,15 +41,15 @@ Orquestrador de subagentes para o Pi com foco em isolamento por worktree tempor�
 
 - **Tokens (`o200k_base`)**: `377` tokens estimados no inventário para schemas de `dispatch`/`fleet` e instruções de uso.
 - **Latência**: criação de worktrees e serialização de patches por subagente via `git`.
-- **Manutenção**: dependência externa `@nicknisi/pi-shared@0.12.0`, atalhos de teclado hardcoded (violaria a política de `KEYBINDINGS` configuráveis do nycode) e fragilidade inerente à reaplicação de `.patch` quando o worktree principal avança.
+- **Manutenção**: dependência externa `@nicknisi/pi-shared@0.12.0`, atalhos de teclado hardcoded (violaria a política de `KEYBINDINGS` configuráveis do Nycode) e fragilidade inerente à reaplicação de `.patch` quando o worktree principal avança.
 
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: MIT (`package/LICENSE:1-21`). Permissiva, sem restrições jurídicas.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-O ecossistema nativo de subagentes do nycode supera integralmente `@nicknisi/pi-subagents`:
+O ecossistema nativo de subagentes do Nycode supera integralmente `@nicknisi/pi-subagents`:
 
 - **Worktrees reais com branches Git dedicadas (`origin/main`)**:
   - `packages/coding-agent/src/extensions/subagent/core/worktree.ts:57-87` cria branches reais `agent/<name>-<suffix>`, preservando commits, renomeações e binários sem a perda inerente a `.patch` em disco.
@@ -62,6 +62,6 @@ O ecossistema nativo de subagentes do nycode supera integralmente `@nicknisi/pi-
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito**: **JÁ COBERTO MELHOR** — apesar do código limpo, o subsistema nativo `extensions/subagent` do nycode (`origin/main` + PR #464 Achados 06/09/15) oferece worktrees com branches Git reais (superiores a `.patch`), hardening de deadline/schema/outbox/edit-surfaces e zero dependência externa.
+- **Veredito**: **JÁ COBERTO MELHOR** — apesar do código limpo, o subsistema nativo `extensions/subagent` do Nycode (`origin/main` + PR #464 Achados 06/09/15) oferece worktrees com branches Git reais (superiores a `.patch`), hardening de deadline/schema/outbox/edit-surfaces e zero dependência externa.
 - **Ação**: `JÁ COBERTO MELHOR`
 - **Classe**: `Classe C`

@@ -45,7 +45,7 @@ subagent/
 
 ## Installation
 
-Built into nycode; nothing to set up separately.
+Built into Nycode; nothing to set up separately.
 
 ## Security Model
 
@@ -128,15 +128,15 @@ effort: high
 System prompt for the agent goes here.
 ```
 
-Claude Code fields map onto nycode where a sensible seam exists: `tools` and
-`disallowedTools` (comma string or YAML list) become nycode's `--tools` /
+Claude Code fields map onto Nycode where a sensible seam exists: `tools` and
+`disallowedTools` (comma string or YAML list) become Nycode's `--tools` /
 `--exclude-tools`; `effort` becomes the `:thinking` suffix on a pinned model, or
 `--thinking` when no model is pinned;
 `permissionMode: plan` selects a read-only toolset unless `tools` is set. Model
 aliases (`sonnet`, `opus`, `haiku`, `fable`) resolve against the models this machine
 is authenticated for, falling back to the session's default model when that tier is
 unavailable; `inherit` is the session model by definition. `skills` names skills to preload: their bodies are inlined into the child's
-prompt, since a child nycode process does not inherit the parent's skill discovery, and
+prompt, since a child Nycode process does not inherit the parent's skill discovery, and
 a name that resolves to nothing is reported in the prompt rather than dropped.
 nycode-only fields: `permissions: { allow, ask, deny: [rules], mode: default|dontAsk|plan }`
 rides to the child as `NYCODE_AGENT_PERMISSIONS` (JSON) for its permission policy; it
@@ -150,7 +150,7 @@ ends the run after turn N+1). `experimental.subagentCacheAffinity` hands the chi
 parent's session id as `NYCODE_CACHE_AFFINITY_KEY`. `experimental.forkNotice` and
 `experimental.compactRunsCheckpoint` append a `fork-notice` / `subagents-checkpoint` custom
 message listing the running background runs after a fork / a compaction.
-Fields with no nycode seam are ignored, each verified against nycode's CLI rather than
+Fields with no Nycode seam are ignored, each verified against Nycode's CLI rather than
 assumed: `mcpServers` (a child reads MCP config from files, and writing config
 into the workspace to fake it would be worse than the gap). `maxTurns` and
 `memory` are honored (turn cap enforced at the turn boundary; per-agent memory
@@ -159,7 +159,7 @@ the child runs in a temporary git worktree branched from the repository's defaul
 branch, removed afterwards when the agent made no changes and reported in the
 run's output when kept; a run that cannot get its worktree fails rather than
 touching the real checkout, and an unrecognized `isolation` value rejects the
-definition. Divergence: nycode sets the child's working directory into the worktree
+definition. Divergence: Nycode sets the child's working directory into the worktree
 but does not police commands that navigate back out, which Claude additionally
 enforces per call.
 

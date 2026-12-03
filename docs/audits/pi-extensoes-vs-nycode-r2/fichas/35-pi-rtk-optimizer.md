@@ -64,15 +64,15 @@ Interceptador de saída e reescritor de comandos de shell voltado a reduzir toke
 
 - **Tokens (`o200k_base`)**: `299` tokens estimados no inventário para comandos e instruções injetadas em `before_agent_start`; embora vise economizar tokens de `tool_result`, a corrupção de `read` gera retentativas extras de `read`/`edit` que anulam o ganho e derrubam assertividade.
 - **Latência**: spawn adicional do binário `rtk rewrite` antes de cada comando `bash`, mais pós-processamento de `tool_result`.
-- **Manutenção**: dependência externa do binário `rtk` fora do empacotamento Node/binário único do nycode, mais fragilidade semântica ao reescrever comandos arbitrários de shell.
+- **Manutenção**: dependência externa do binário `rtk` fora do empacotamento Node/binário único do Nycode, mais fragilidade semântica ao reescrever comandos arbitrários de shell.
 
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: MIT (`package/LICENSE:1-21`). Permissiva, mas descartada por segurança e arquitetura inferior.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-O nycode já resolve a redução de tokens de saídas grandes **sem perdas** e **sem reescrever comandos shell**:
+O Nycode já resolve a redução de tokens de saídas grandes **sem perdas** e **sem reescrever comandos shell**:
 
 - **Indexação FTS5 sem perdas pós-`tool_result` (`PR #464`, Achado 11)**:
   - `PR #464 (packages/coding-agent/src/extensions/context-index/index.ts:1-279)`, `PR #464 (packages/coding-agent/src/extensions/context-index/schema.ts:1-545)`, `PR #464 (packages/coding-agent/src/extensions/context-index/post-replace.ts:1-198)` e `PR #464 (packages/coding-agent/src/extensions/context-index/state-snapshot.ts:1-189)` indexam saídas volumosas em SQLite FTS5 mantendo recuperação fiel sob demanda.
@@ -80,7 +80,7 @@ O nycode já resolve a redução de tokens de saídas grandes **sem perdas** e *
   - `PR #464 (packages/coding-agent/src/core/compaction/archive-store.ts:1-295)`, `PR #464 (packages/coding-agent/src/core/compaction/layered-fold.ts:1-363)` e `PR #464 (packages/coding-agent/src/core/compaction/compaction.ts:1-1123)`.
 - **Agrupamento compacto de buscas (`PR #464`, Achado 18)** e truncamento previsível (`origin/main`):
   - `PR #464 (packages/coding-agent/src/core/tools/search-format.ts:1-339)` (`groupByFile`) e `packages/coding-agent/src/core/tools/bash.ts:1-511` + `packages/coding-agent/src/core/tools/truncate.ts:1-311`.
-- **Diferença líquida**: o nycode preserva integridade 100% em `read`/`edit`, não muta `bash` via binário externo, não injeta remendos em `systemPrompt` e não possui `postinstall` nem `/tmp` previsível.
+- **Diferença líquida**: o Nycode preserva integridade 100% em `read`/`edit`, não muta `bash` via binário externo, não injeta remendos em `systemPrompt` e não possui `postinstall` nem `/tmp` previsível.
 
 ## 8. Veredito, Ação e Classe
 

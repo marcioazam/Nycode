@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `.agents/skills/architecture-governance/references/golden-module/contract.example.ts` | Exemplo mínimo de consumidor assíncrono usando a interface GoldenPort | sem equivalente | sem equivalente |
 | `.agents/skills/architecture-governance/references/golden-module/contract.ts` | Define a interface de porta pública GoldenPort de referência | sem equivalente | sem equivalente |

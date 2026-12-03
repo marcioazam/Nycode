@@ -1,4 +1,4 @@
-// Hand-mapped thinking levels per Devin model family: which `devin models list` variant serves each nycode level.
+// Hand-mapped thinking levels per Devin model family: which `devin models list` variant serves each Nycode level.
 // Checked against the live catalog and its variant labels on 2026-11-26 ("SWE-1.7" is the Max variant, "SWE-2.1"
 // without a suffix is not the High one, "Claude Opus 4.6" without "Thinking" is thinking off). Levels a family does
 // not list are hidden in the picker. Families missing here (new ones, fusion) fall back to the variant suffixes.

@@ -790,7 +790,7 @@ test("/files, /changes and /grep read the workspace (participants); guests and r
 		worker: [workspace],
 		facets: [tuiCoreFacet, chatTui, statusTui, workspaceTui],
 	});
-	// nycode's footer: `cwd (branch)`, asked again when files change; a detached HEAD says so.
+	// Nycode's footer: `cwd (branch)`, asked again when files change; a detached HEAD says so.
 	await poll(async () => (await screen()).includes("/work (main) • Fixture"));
 	branch = "feature";
 	const bump = async () =>
@@ -866,12 +866,12 @@ test("view-only guests get no workspace commands and never acquire Workspace", a
 	assert.equal(calls.workspace, undefined);
 });
 
-test("nycodeDiff turns a unified patch into nycode's numbered diff lines", () => {
+test("nycodeDiff turns a unified patch into Nycode's numbered diff lines", () => {
 	assert.equal(
 		nycodeDiff(
 			"--- a/x\n+++ b/x\n@@ -3,3 +3,3 @@\n keep\n-old\n+new\n@@ -20 +20 @@\n-a\n+b\n\\ No newline at end of file\n",
 		),
-		// Numbers are padded to the widest one, as nycode's edit diffs are.
+		// Numbers are padded to the widest one, as Nycode's edit diffs are.
 		["  3 keep", "- 4 old", "+ 4 new", "    ...", "-20 a", "+20 b"].join("\n"),
 	);
 });

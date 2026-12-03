@@ -1,4 +1,4 @@
-"""Bounded first-party source inventory for nycode; never follows symlinks."""
+"""Bounded first-party source inventory for Nycode; never follows symlinks."""
 
 import argparse
 import hashlib
@@ -129,7 +129,7 @@ def generated_outputs(root: Path) -> tuple[set[str], list[str]]:
         if not (candidate / "assets/generated-examples.json").exists():
             continue
         try:
-            # This implementation belongs to the nycode checkout, never the scanned tree.
+            # This implementation belongs to the Nycode checkout, never the scanned tree.
             source = (
                 Path(__file__).resolve().parents[2]
                 / "skills/diagram-design/scripts/compose_examples.py"
@@ -251,7 +251,7 @@ def scan(root: Path) -> tuple[list[str], list[str], int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run a project inventory without importing nycode configuration or checks."""
+    """Run a project inventory without importing Nycode configuration or checks."""
     parser = argparse.ArgumentParser(
         description="Check 800-line and 7-code-file limits."
     )

@@ -1,7 +1,7 @@
 {
 	"name": "@nycode/mcp",
 	"version": "2.0.3",
-	"description": "Standalone Model Context Protocol client for nycode and other applications",
+	"description": "Standalone Model Context Protocol client for Nycode and other applications",
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -44,7 +44,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/marcioazam/nycode.git",
+		"url": "git+https://github.com/marcioazam/Nycode.git",
 		"directory": "packages/mcp"
 	},
 	"engines": {

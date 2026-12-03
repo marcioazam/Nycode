@@ -1,4 +1,4 @@
-"""Fixtures dos testes: HOME/agentDir temporários, env em whitelist, launcher fixture (o próprio nycode, que se supervisiona)."""
+"""Fixtures dos testes: HOME/agentDir temporários, env em whitelist, launcher fixture (o próprio Nycode, que se supervisiona)."""
 
 import importlib.util
 import os

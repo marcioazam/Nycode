@@ -9,8 +9,8 @@ import { truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { anima, assinarQuadro, esmaecer, safeAnsi } from "../ui-visual/motion/motion.ts";
 
-// Lista da fila: o nycode 1.5.2 desenha "Steering: x", "Follow-up: x" e "↳ <tecla> to edit all queued messages" em dim.
-// Reescreve essas linhas pelo texto (decisão docs/designs/onda2-editor): se o nycode mudar o texto, nada casa e a lista
+// Lista da fila: o Nycode 1.5.2 desenha "Steering: x", "Follow-up: x" e "↳ <tecla> to edit all queued messages" em dim.
+// Reescreve essas linhas pelo texto (decisão docs/designs/onda2-editor): se o Nycode mudar o texto, nada casa e a lista
 // nativa passa intacta.
 const SGR = /\x1b\[[0-9;:]*m/g;
 const ITEM = /^ (Steering|Follow-up): (.*)$/;
@@ -29,7 +29,7 @@ const SYMBOLS: Record<string, string> = {
 	delete: "del",
 };
 
-/** Formata a tecla anunciada pelo nycode (`Shift+Left` → `shift+←`); sem dica reconhecida, usa `shift+←`. */
+/** Formata a tecla anunciada pelo Nycode (`Shift+Left` → `shift+←`); sem dica reconhecida, usa `shift+←`. */
 export function dequeueKeyLabel(raw: string | undefined): string {
 	const first = raw?.split("/")[0]?.trim();
 	if (!first) return DEFAULT_DEQUEUE_KEY;
@@ -113,7 +113,7 @@ export function restyleQueue(lines: readonly string[], width: number, st: QueueS
 
 const WRAPPED = Symbol.for("nycode.queue-view");
 
-/** Embrulha o render do contêiner de pendências (2º filho do TUI no nycode 1.5.2); sem ele, não faz nada. */
+/** Embrulha o render do contêiner de pendências (2º filho do TUI no Nycode 1.5.2); sem ele, não faz nada. */
 export function attachQueueView(
 	tui: any,
 	style: () => QueueStyle,

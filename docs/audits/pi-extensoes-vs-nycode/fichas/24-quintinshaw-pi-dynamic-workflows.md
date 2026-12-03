@@ -89,7 +89,7 @@ Nota critica sobre `vm.createContext` (`src/workflow.ts:2189`): o proprio codigo
   - **Credenciais**: os `cred_hits` apontados em `src/agent.ts:412,444,452` sao chamadas/comentarios da API oficial `ModelRuntime.create()` do SDK Pi para inicializar sessoes filhas.
   - **Isolamento de VM**: uso de `node:vm` (`src/workflow.ts:2189`) nao oferece fronteira de seguranca contra escape no processo Node; no `nycode`, qualquer adocao dessas ideias deve rodar sobre a sandbox QuickJS WASM existente (`packages/codemode/`) e `packages/durable/`.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 O `nycode` ja cobre grande parte do dominio com tres blocos nativos: `packages/coding-agent/src/extensions/codemode/` (QuickJS WASM seguro), `packages/coding-agent/src/extensions/subagent/` (single/parallel/chain/background, ate 8 tasks / 4 concorrentes, isolamento por worktree em `core/worktree.ts:51-87`, fleet/team), `packages/durable/src/codemode/codemode.ts` (journal `nycode.codemode.journal`) e `packages/coding-agent/src/extensions/auto-resume/index.ts` (retomada com *jitter* em `index.ts:239` para erros transitorios e 429 de limite de conta em `index.ts:69-90,158-194`).
 

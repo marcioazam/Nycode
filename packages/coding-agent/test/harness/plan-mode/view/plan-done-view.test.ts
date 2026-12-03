@@ -1,4 +1,4 @@
-// Port of the plan-done-view patch tests (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-done-view patch tests (Nycode 1.7.0) to vitest against the embedded source.
 // [DONE:6] cru no chat é vago; mostrar "etapa 6/8 · título" só na exibição. Sem ícone de estado desde 2026-11-15: "etapa 6 de 8 concluída · título", o estado só por nome e cor. O formato atual (bloco, barra, "a seguir") vem do plan-done-block patch, testado aqui.
 import assert from "node:assert/strict";
 import { test } from "vitest";

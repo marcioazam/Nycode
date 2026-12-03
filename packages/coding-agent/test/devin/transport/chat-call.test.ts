@@ -226,7 +226,7 @@ describe("time limits and cancellation", () => {
 		await expect(consume()).rejects.toThrow(/sent no response within 0s \(timeout\)/);
 	});
 
-	it("a mid-stream stall reaches nycode as a retryable error", async () => {
+	it("a mid-stream stall reaches Nycode as a retryable error", async () => {
 		stubDevinFetch(
 			() =>
 				new Response(
@@ -260,7 +260,7 @@ describe("time limits and cancellation", () => {
 		expect(message.errorMessage?.length ?? 0).toBeLessThan(2000);
 	});
 
-	it("a first-byte timeout reaches nycode as a retryable error", async () => {
+	it("a first-byte timeout reaches Nycode as a retryable error", async () => {
 		const error = await (async () => {
 			stubDevinFetch(() => new Response(new ReadableStream<Uint8Array>({ start() {} }), { status: 200 }));
 			try {
@@ -335,7 +335,7 @@ describe("JWT refresh on 401", () => {
 	});
 });
 
-describe("error messages and the nycode retry classifier", () => {
+describe("error messages and the Nycode retry classifier", () => {
 	const failWith = (response: () => Response) => {
 		stubDevinFetch(response);
 		return run();
