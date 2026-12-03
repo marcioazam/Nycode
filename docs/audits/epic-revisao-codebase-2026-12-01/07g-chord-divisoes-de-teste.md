@@ -224,3 +224,23 @@ rebaseia caminhos relativos em `vi.mock`/`vi.doMock`/`vi.unmock`, `import(...)` 
 o alvo existe no repositório (as strings `import("./x.mjs")` de código gerado para apps temporários ficam como estão),
 e recusa `import.meta.dirname`/`filename` e `__dirname`. Varredura dos 149 arquivos de teste novos por esses padrões:
 nenhum outro caso.
+
+### CH20 `test/store/store.test.ts` (1225 linhas) -> `store/`
+
+Três testes repetiam as duas linhas que criam o diretório temporário e o caminho do arquivo (`directory = await
+mkdtemp(...)`, `const path = join(directory, "store.sqlite")`). Viraram `storePath()`, ao lado do `afterEach` que apaga o
+diretório; `directory` fica privado ao apoio. Mesmo suspeito anotado em `persisted`: `storePath()` chamado duas vezes
+num teste deixaria o primeiro diretório sem apagar (para a lane CH20).
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `store-test-support.ts` | 64 | endereço, base, tabela, `memoryStore`, `recording`, `created`, escrita quebrada, `storePath` com limpeza |
+| `lifecycle-and-commits.test.ts` | 429 | abertura, passo de commit, recusas e resultados desconhecidos, alocador de ids, um host por store, close, settled, onCommitted |
+| `commit-series.test.ts` | 249 | série de commits |
+| `group-commit.test.ts` | 525 | group commit |
+
+Prova: 50 `it(` antes e depois, mesmos nomes; linhas de código: só a troca das três cópias por `storePath()`.
+
+O script de divisão passou a recusar um segmento que não comece numa linha de coluna 0 que abre bloco (um número de
+linha errado na configuração desta divisão foi pego assim). As divisões anteriores não têm esse erro: um corte no meio
+de um bloco deixa chaves desbalanceadas, que o Biome acusa como erro de parse, e todas passaram limpas no Biome.
