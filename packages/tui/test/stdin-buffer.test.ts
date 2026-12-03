@@ -608,7 +608,8 @@ describe("StdinBuffer", () => {
 			assert.deepStrictEqual(emittedSequences, []);
 		});
 
-		it("should find an end marker split across chunks at any position", () => {
+		// nycode: bytes after an end marker in the same chunk wait `timeout` (spoofed end markers), so let it pass.
+		it("should find an end marker split across chunks at any position", async () => {
 			const input = "\x1b[200~ab\x1b[201~c";
 			for (let chunkSize = 1; chunkSize <= input.length; chunkSize++) {
 				buffer.destroy();
@@ -618,6 +619,7 @@ describe("StdinBuffer", () => {
 				buffer.on("paste", (data) => pastes.push(data));
 				buffer.on("data", (sequence) => sequences.push(sequence));
 				for (let i = 0; i < input.length; i += chunkSize) buffer.process(input.slice(i, i + chunkSize));
+				await new Promise((resolve) => setTimeout(resolve, 30));
 				assert.deepStrictEqual(pastes, ["ab"], `chunk size ${chunkSize}`);
 				assert.deepStrictEqual(sequences, ["c"], `chunk size ${chunkSize}`);
 			}

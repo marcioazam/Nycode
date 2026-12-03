@@ -28,7 +28,7 @@ describe("formatProgramResume", () => {
 	});
 
 	it("keeps empty arguments after the program", () => {
-		assert.match(formatProgramResume({ argv: ["nycode", ""] }, sender) ?? "", /:argv=cGk=,:mac=/);
+		assert.match(formatProgramResume({ argv: ["nycode", ""] }, sender) ?? "", /:argv=bnljb2Rl,:mac=/);
 	});
 
 	it("returns undefined for commands the protocol cannot carry", () => {
