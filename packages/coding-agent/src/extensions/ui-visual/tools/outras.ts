@@ -96,7 +96,8 @@ const runCorpo = (
 		.map((c) => c.text ?? "")
 		.join("\n");
 	const linhas = texto.split("\n");
-	const espera = /^ainda rodando após (\d+)s$/.exec(linhas[0] ?? "");
+	// The optional `; ...` suffix is the handoff notice of run/tool.ts (experimental.runWaitHandoff).
+	const espera = /^ainda rodando após (\d+)s(?:;.*)?$/.exec(linhas[0] ?? "");
 	if (espera) linhas.shift();
 	const m = RUN_LINHA.exec(linhas[0] ?? "");
 	const ini = RUN_INICIO.exec(texto);
