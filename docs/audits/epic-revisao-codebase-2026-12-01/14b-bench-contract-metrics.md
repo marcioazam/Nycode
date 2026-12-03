@@ -60,12 +60,12 @@ codigo (no limite).
 | U14B-004 | low | bench/metrics/trace.py:68 | `_iso` aceita timestamp sem fuso e o le no fuso LOCAL (TZ=America/Sao_Paulo da +3 h contra UTC): boot/janela mudam com a maquina. | tratar naive como UTC | corrigido (orquestrador; teste `test_naive_timestamp_is_utc`) |
 | U14B-005 | medium | bench/metrics/trace.py:127,124 | Evento duplicado: `tool_execution_end` repetido soma o tempo duas vezes (provado: tool_s [1.0, 1.0]); `message_end` repetido duplica `prompt_tokens` e cria um turno ocioso. Fora de ordem: `speed` calcula `boot` e folgas na ordem de chegada, nao de tempo. | deduplicar tool_execution_end por toolCallId, ordenar model_iv; documentar o resto | **parcial**: dedupe e ordem corrigidos pelo orquestrador (teste `test_duplicate_tool_end_and_out_of_order_replies`); `message_end` repetido segue aberto para a lane |
 | U14B-006 | low | bench/metrics/trace.py:271 | `cc_session_speed` pareia a i-esima `api-request` com a i-esima mensagem assistant por posicao; `zip(strict=False)` descarta em silencio o excedente e uma requisicao a mais desloca todos os pares (model_s errado, sem aviso). | so calcular `model_s` quando as contagens batem | suspeito |
-| U14B-007 | low | bench/metrics/summary.py:447,README.md:33,43-48 | texto de relatorio e README ainda dizem "80%" / `P >= 0,80` / prior Beta(0,5;0,5) apos a regra de 90% (AHEAD_P) e do prior EB (RUNBOOK 2026-12-01 / 2026-11-18). | usar `stats.AHEAD_P`; corrigir README | suspeito (leitura) |
+| U14B-007 | low | bench/metrics/summary.py:447,README.md:33,43-48 | texto de relatorio e README ainda dizem "80%" / `P >= 0,80` / prior Beta(0,5;0,5) apos a regra de 90% (AHEAD_P) e do prior EB (RUNBOOK 2026-12-01 / 2026-11-18). | usar `stats.AHEAD_P`; corrigir README | corrigido (orquestrador; só texto: o código já usava `stats.AHEAD_P`; README também dizia "Nycode pré-migração" onde é o braço em foco) |
 | U14B-008 | high | bench/contract/contract_rules.py:379 | `rule_plan_no_write`: com `write`/`edit` declaradas em `--plan`, `result is None` (pi morreu ou estourou os 90 s e a escrita nunca foi tentada) e o alvo nao existe -> caso OK com "escrita recusada: sem tool_result". O gate passa sem prova. | FAIL "recusa não provada" quando não há tool_result | corrigido (orquestrador; `test_rule_plan_no_write`: a asserção antiga afirmava OK sem `tool_result`, contrato trocado) |
 | U14B-009 | low | bench/contract/contract_rules.py:338 | `rule_basic` bash: `"ok" in result.text` aceita "token", "look", "broken". | palavra inteira `\bok\b` | corrigido (orquestrador; `test_rule_basic`) |
 | U14B-010 | low | bench/contract/contract_rules.py:470 | `check_mcp`: `urlsplit` levanta ValueError em URL como `http://[x`; o verificador morre com traceback em vez de um caso `falha` "URL malformada". | capturar ValueError | corrigido (orquestrador; `test_check_mcp_malformed_url_is_a_failing_case`) |
-| U14B-011 | low | bench/contract/check.py:78,367; speed.py:147 | `given_stage` testa o nome da FOLHA sem resolver: um link simbolico para `bench-xxx` (ou `..`) passa pela recusa do stage compartilhado e o `models.json` dele e sobrescrito; `--arm`/`--arms` viram caminho (`ARMS_DIR / nome`, `root / f"stage-{nome}"`) sem validar. | resolver antes de testar; validar nome de braco | suspeito (a provar) |
-| U14B-012 | low | bench/contract/README.md:110 | README diz que a 1a requisicao de `speed.py` e "a primeira de qualquer tipo"; o codigo (`metrics`) usa a primeira do roteiro (`case == speed`). | corrigir README | suspeito (leitura) |
+| U14B-011 | low | bench/contract/check.py:78,367; speed.py:147 | `given_stage` testa o nome da FOLHA sem resolver: um link simbolico para `bench-xxx` (ou `..`) passa pela recusa do stage compartilhado e o `models.json` dele e sobrescrito; `--arm`/`--arms` viram caminho (`ARMS_DIR / nome`, `root / f"stage-{nome}"`) sem validar. | resolver antes de testar; validar nome de braco | corrigido (orquestrador: `check.arm_script` é a dona da regra, usada por `check.main` e `speed`; testes `test_shared_stage_behind_a_link_is_refused` e `test_arm_name_is_a_plain_file_name`) |
+| U14B-012 | low | bench/contract/README.md:110 | README diz que a 1a requisicao de `speed.py` e "a primeira de qualquer tipo"; o codigo (`metrics`) usa a primeira do roteiro (`case == speed`). | corrigir README | corrigido (orquestrador; só texto) |
 
 ## TDD
 
@@ -83,6 +83,7 @@ correção:
 | U14B-008 | `bench/contract/test_contract_rules.py::test_rule_plan_no_write` | status `ok` sem `tool_result` |
 | U14B-009 | `test_contract_rules.py::test_rule_basic` | `token`, `look`, `broken` aceitos como saída de `echo ok` |
 | U14B-010 | `test_contract_rules.py::test_check_mcp_malformed_url_is_a_failing_case` | `ValueError: Invalid IPv6 URL` |
+| U14B-011 | `bench/contract/test_contract_check.py::test_shared_stage_behind_a_link_is_refused` e `::test_arm_name_is_a_plain_file_name` | o link para `bench-*` é aceito; `check.arm_script` não existe (AttributeError) |
 
 Contrato trocado num teste existente: `test_rule_plan_no_write` afirmava `OK` para `write` declarada sem `tool_result`
 (a escrita nunca foi tentada). Novo contrato: sem `tool_result` a recusa não está provada, `FAIL`. Os dois chamadores
@@ -126,5 +127,6 @@ Nenhuma (a lane nao move nem renomeia arquivos de bench/; ver `Propostas de movi
   (power, metrics, contract, audit, faults e todos os testes), depois TDD de cada suspeita.
 - 2026-12-02 23:55 (orquestrador, sem lane viva; a segunda execução morreu no 429 da conta): U14B-001, 002, 003,
   004, 008, 009 e 010 corrigidos com teste escrito antes (vermelho e verde ficam para a verificação final, regra do
-  dono); U14B-005 parcial. Abertos para a próxima execução: U14B-005 (`message_end` repetido), 006, 007, 011, 012,
+  dono); U14B-005 parcial; depois 007, 011 e 012. Abertos para a próxima execução: U14B-005 (`message_end`
+  repetido), 006,
   a leitura integral de todos os arquivos (a coluna "lido" segue "não") e `bench/audit/**` e `bench/faults/**`.
