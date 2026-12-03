@@ -57,3 +57,36 @@ O comentário de abertura do original (o que são membros adaptados) passa a abr
 
 Prova: 44 `it(` antes e depois, mesmos nomes; linhas de código: 0 faltando, 1 a mais (o separador `//` depois do
 comentário de abertura).
+
+### CH03 `test/delta/tracker/tracker.test.ts` (1617 linhas) -> `tracker/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `tracker-test-support.ts` | 44 | `clone`, `replay`, `expectAliasFree`, `settle` |
+| `lifecycle-and-competition.test.ts` | 426 | ciclo de vida da sobreposição transacional, mudanças concorrentes |
+| `policy-view.test.ts` | 339 | visão de política |
+| `placements.test.ts` | 248 | posicionamentos por valor |
+| `piece-arrays.test.ts` | 414 | arrays de peças |
+| `randomized-scaling-and-cloning.test.ts` | 176 | transações aleatórias, escala da emissão, segurança da clonagem |
+
+Prova: 74 `it(` antes e depois, mesmos nomes; linhas de código idênticas (0 faltando, 0 a mais).
+
+### CH12 `test/jobs/job.test.ts` (1499 linhas) -> `job/`
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `job-test-support.ts` | 98 | documentos, jobs, contratos, `declared`, `append`, `gated`, `jobReports` |
+| `start.test.ts` | 327 | início, `self.job` |
+| `run.test.ts` | 271 | execução |
+| `finish-and-running.test.ts` | 298 | término, job rodando |
+| `keep-alive-and-object-end.test.ts` | 305 | keep-alive, job no fim do objeto |
+| `gc-and-spans.test.ts` | 228 | GC, spans de fase (com a asserção de tipo de `Outcome` de nível de módulo) |
+
+Achado na divisão:
+
+| id | severidade | arquivo:linha | evidência | correção | status |
+| --- | --- | --- | --- | --- | --- |
+| U07-CH12-T01 | baixa | test/jobs/job.test.ts:1393 | `void (null as unknown as Context);`: `type Context` só era importado para esta linha (`rg '\bContext\b'`: linhas 8 e 1393), um cast que mantém vivo um import morto (regra chord-v2: cast só para invariante que o TS não expressa) | linha e import removidos | corrigido (sem comportamento; checado na verificação final) |
+
+Prova: 57 `it(` antes e depois, mesmos nomes; linhas de código: só faltam a linha do achado e duas linhas que o Biome
+quebrou depois do `export` (`Log`, `Item`), e sobra o separador `//`.
