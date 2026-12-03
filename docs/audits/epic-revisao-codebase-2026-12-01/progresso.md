@@ -527,7 +527,16 @@ Em curso:
   U16-001 em `79690cf42`. O commit `0641d1143` (duas renomeações de teste da F2-I, feitas por `git mv` com o índice
   sujo) saiu com a mensagem de `5bd41bc6f`: uma mensagem velha em `/tmp/epic-commit-msg.txt` foi reusada porque a
   escrita da nova falhou sem que eu conferisse. Regra desde então: `head -1` da mensagem antes de todo commit.
-- [ ] Próxima onda: CH10 (continuação), chord CH01 a CH21, durable P1a a P8, `coding-agent` fase 2 e extensões, L13.
+- [x] Onda 4 e seguintes integradas: `7510293cd` (CH08, F2-1, dono único de `NYCODE_OFFLINE`), `d6912cac4` (P1a,
+  F2-3; CH10 por herança rejeitada), `4dfcc39c2` (F2-2, CH11), `1589f26dc` (CH10 por composição e ADR-0024, P1a-2,
+  F2-1b; barrel `ai/src/types.ts` removido; dois predicados de `retry.ts` que vazavam na raiz do `ai` movidos para
+  `error-text.ts`). Checagens novas: `check-named-imports.py` (0 faltas em 1124 arquivos) e `export-surface.py --rev`
+  (137 entradas públicas e os curingas do `ai` sem perda contra `5b5f692b1`).
+- [ ] 2026-12-03 05:29Z: a conta das lanes bateu 429 (espera de ~8.980 s, volta ~07:59Z). Morreram F2-4 e CH03
+  (trabalho parcial no disco: `mode-ui/helpers.ts` dividido em subdiretórios, `delta/tracker.ts` e `delta/index.ts`
+  divididos; relatórios com diário) e F2-5, P2 e P1a-3 (quase nada escrito). Relançar as cinco às 08:03Z pela regra de
+  checkpoint. Depois: F2-1c (escape de `</file>`, timeouts de extração, formas `--x=` na ajuda), F2-6, F2-7, core,
+  extensões, chord restantes, durable P1b e P3 a P8, L13, W2 a W4.
 - [ ] (histórico) Lanes relançadas em 2026-12-03 ~00:35 (a conta voltou antes do previsto, confirmado por uma sonda): L14A, L14B,
   F2-A, F2-D, F2-G (Sonnet, só código, textos em `briefs/relaunch-0255.md`). Próximas na fila: unidade 16 (`unit16.md`),
   F2-B/C/E/F/H/I, chord, durable, `coding-agent` fase 2, L13.
