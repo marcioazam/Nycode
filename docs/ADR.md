@@ -20,6 +20,7 @@ Baseado no MADR 4.0.0 mínimo (<https://adr.github.io/madr/>): título, contexto
 decisão. Uma entrada cabe em poucas linhas; evidência longa vai para um documento próprio, citado na entrada.
 
 ```markdown
+
 ## ADR-NNNN: título curto com o problema e a solução (AAAA-MM-DD, estado)
 
 - Contexto: o problema e a restrição que obriga a decidir.
@@ -338,6 +339,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: delta de tokens fixos no orçamento de instruções <= 0 (`1952/1955`); zero texto de terceiros com
   licença incompatível no Core; cobertura de testes determinísticos em cada pacote (sem API paga). Registro completo dos
   100 recursos + Seção 8 e votos dos 18 juízes: `docs/harness/research/avaliacao-100-recursos-harness-2026-12-03.md`.
+
 ## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
 
 - Contexto: a extensão pessoal `multi-accounts` do harness precisava migrar para o Core a pedido do dono
