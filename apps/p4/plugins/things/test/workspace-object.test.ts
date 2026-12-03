@@ -791,7 +791,11 @@ describe("archiving a workspace right below (`archiveWorkspace`, Link in the par
 		});
 		// No method can name Nycode: it has no parent.
 		await holding(owner, nycode, async (ref, ctx) => {
-			await refused(ref.archiveWorkspace!({ workspace: nycode, archived: true }, ctx), "invalid", "notWorkspaceBelow");
+			await refused(
+				ref.archiveWorkspace!({ workspace: nycode, archived: true }, ctx),
+				"invalid",
+				"notWorkspaceBelow",
+			);
 		});
 	});
 
@@ -1291,7 +1295,13 @@ describe("inert ancestors", () => {
 		await level(coding, "Other project");
 		const kim = await member("Kim", deploy, gran);
 		await expanded(kim.principal, nycode, async (held) => {
-			assert.deepEqual(held.info(), { present: false, id: nycode, name: "Nycode", kind: "things.nycode", parent: null });
+			assert.deepEqual(held.info(), {
+				present: false,
+				id: nycode,
+				name: "Nycode",
+				kind: "things.nycode",
+				parent: null,
+			});
 			// Quiet is on no path of hers: not listed.
 			assert.deepEqual(stands(held.children()), ["Coding:inert", "Family:inert"]);
 			assert.equal(held.ref.makes, undefined);
@@ -1348,7 +1358,9 @@ describe("inert ancestors", () => {
 		const { coding, p3, deploy } = await tree();
 		const leo = await member("Leo", coding, deploy);
 		await expanded(leo.principal, p3, async (held) => assert.equal(held.info().present, true));
-		await expanded(leo.principal, nycode, async (held) => assert.deepEqual(stands(held.children()), ["Coding:present"]));
+		await expanded(leo.principal, nycode, async (held) =>
+			assert.deepEqual(stands(held.children()), ["Coding:present"]),
+		);
 	});
 
 	it("denies the holds above in the commit that takes the person out, unless another presence keeps them", async () => {

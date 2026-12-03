@@ -6,9 +6,9 @@
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Reference } from "@earendil-works/p4/v1";
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import { ownerClient } from "@nycode/p3/v1/testing";
-import type { Reference } from "@earendil-works/p4/v1";
 import { COMMAND } from "../../../p3/src/install.ts";
 import { newSession, TMP } from "../../../p3/test/support.ts";
 import { BenchWorker } from "../plugins/worker-start/contract.ts";

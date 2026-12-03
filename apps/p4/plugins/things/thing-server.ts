@@ -62,9 +62,8 @@ export type ThingAccepts<C extends Contract, F> = [F] extends [undefined]
 	: { readonly [V in keyof AcceptsTable<C>]?: LooseVersion<NonNullable<AcceptsTable<C>[V]>, HistoryNames<F>> };
 
 /** The member names of interface `F` over its whole history (each version's, removed ones too). */
-type HistoryNames<F> = F extends ThingInterface<infer IC>
-	? NamesOf<NonNullable<IC["~shape"]>["history"][number]>
-	: never;
+type HistoryNames<F> =
+	F extends ThingInterface<infer IC> ? NamesOf<NonNullable<IC["~shape"]>["history"][number]> : never;
 
 /** The member names of history step `H` (distributed over a union of steps: every step's names). */
 type NamesOf<H> = H extends {

@@ -11,14 +11,14 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import * as chord from "@nycode/chord";
-import * as http from "@nycode/chord/http";
-import * as react from "@nycode/chord/react";
 import * as v1 from "@earendil-works/p4/v1";
 import * as server from "@earendil-works/p4/v1/server";
 import * as testing from "@earendil-works/p4/v1/testing";
 import * as web from "@earendil-works/p4/v1/web";
 import * as worker from "@earendil-works/p4/v1/worker";
+import * as chord from "@nycode/chord";
+import * as http from "@nycode/chord/http";
+import * as react from "@nycode/chord/react";
 
 /** `module`'s exported names that none of `surfaces` exports, sorted. */
 function own(module: object, ...surfaces: readonly object[]): string[] {

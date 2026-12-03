@@ -7,8 +7,6 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createHost } from "@nycode/chord";
-import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import {
 	ChordError,
 	constant,
@@ -25,6 +23,8 @@ import {
 	withAbortSignal,
 	withCancel,
 } from "@earendil-works/p4/v1";
+import { createHost } from "@nycode/chord";
+import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import { build, type Metafile } from "esbuild";
 
 /** A registry of greetings, composed into one list. */

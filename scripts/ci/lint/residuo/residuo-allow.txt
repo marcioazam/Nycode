@@ -40,6 +40,7 @@ packages/coding-agent/* | (claude-home/)?docs/pi-[\w.-]+\.md | migracao | pointe
 packages/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes and repositories of Elanor, Gondolin and the p2 contracts
 apps/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes and repositories of Elanor, Gondolin and the p2 contracts
 scripts/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes used as test fixtures of the dependency checks
+apps/p4/test/release/release.test.ts | includes\("pi-images"\) | terceiros | directory of the published @earendil-works/pi-images package in an install
 tsconfig.json | @earendil-works/pi-agent-old[\w/*]* | terceiros | path alias of the old agent kept for the p2 build
 package-lock.json | @earendil-works/[\w./*-]+ | terceiros | lock entries of the Elanor packages
 package-lock.json | @oh-my-pi/[\w./-]+ | terceiros | lock entries of the package compared in the schema benchmark

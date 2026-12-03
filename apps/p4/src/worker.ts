@@ -10,14 +10,14 @@
 
 import { flushCompileCache } from "node:module";
 import { join } from "node:path";
-import { createHost, defineFacet, type Facet, type IpcPort, ipcLink } from "@nycode/chord";
-import { type Context, BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
-import { createPluginRuntime, type PluginScript } from "@nycode/chord/plugins/runtime";
-import { crossed, crossedReport, processLock } from "@nycode/chord/workers/child";
 import * as v1 from "@earendil-works/p4/v1";
 import { reportError, Session } from "@earendil-works/p4/v1";
 import * as v1worker from "@earendil-works/p4/v1/worker";
 import { WorkerBusy, WorkerRuntime } from "@earendil-works/p4/v1/worker";
+import { createHost, defineFacet, type Facet, type IpcPort, ipcLink } from "@nycode/chord";
+import { type Context, BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
+import { createPluginRuntime, type PluginScript } from "@nycode/chord/plugins/runtime";
+import { crossed, crossedReport, processLock } from "@nycode/chord/workers/child";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/control.ts";
 import { callerKey, type P4Principal, SERVER, workerPrincipal } from "./app.ts";

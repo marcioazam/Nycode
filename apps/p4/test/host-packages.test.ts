@@ -13,9 +13,9 @@ import { realpathSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildFacet, discoverPlugins } from "@nycode/chord/plugins";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/p4/v1";
 import { BROWSER_SKIP, DESKTOP, openPage } from "@earendil-works/p4/v1/testing";
+import { buildFacet, discoverPlugins } from "@nycode/chord/plugins";
 import { API, KINDS } from "../src/app.ts";
 import { eventually } from "./until.ts";
 

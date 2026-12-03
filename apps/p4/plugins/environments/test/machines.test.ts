@@ -104,7 +104,8 @@ describe("the rows", () => {
 	it("are in id order, whatever order the machines were made in", async () => {
 		const made = [device];
 		// Made until the order they were made in is not their ids' order, so the order shown can only be the sort's.
-		while (made.length < 3 || made.every((id, i) => i === 0 || made[i - 1]! < id)) made.push(await box(n.nycode, "box"));
+		while (made.length < 3 || made.every((id, i) => i === 0 || made[i - 1]! < id))
+			made.push(await box(n.nycode, "box"));
 		const leo = await n.person("Leo");
 		await picking(leo, n.nycode, async (picker) => {
 			assert.deepEqual(

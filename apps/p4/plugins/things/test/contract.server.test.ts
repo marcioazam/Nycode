@@ -58,7 +58,10 @@ async function person(name: string): Promise<{ principal: P4Principal; party: Pa
 
 /** Gives (or, with `gives: false`, withholds) `ticks` on `thing` in Nycode to `party`. */
 const grant = (thing: string, party: Party, ticks: string[], gives = true) =>
-	store.setTicks({ source: BY, ticks: ticks.map((tick) => ({ workspace: nycode, thing, party, tick, gives })) }, context);
+	store.setTicks(
+		{ source: BY, ticks: ticks.map((tick) => ({ workspace: nycode, thing, party, tick, gives })) },
+		context,
+	);
 
 describe("givesTo", () => {
 	it("is what the workspace gives a caller, live; the server gets nothing (no party)", async () => {

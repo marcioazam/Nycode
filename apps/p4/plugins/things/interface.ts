@@ -258,9 +258,8 @@ export type StepMappingsOf<C extends Contract, E extends Edits> = StepTable<
 >;
 
 /** The one version's mappings `T` under key `K`: optional when they need nothing. */
-type StepTable<K extends PropertyKey, T> = Record<never, never> extends T
-	? { readonly [V in K]?: T }
-	: { readonly [V in K]: T };
+type StepTable<K extends PropertyKey, T> =
+	Record<never, never> extends T ? { readonly [V in K]?: T } : { readonly [V in K]: T };
 
 /**
  * What mappings `M` that don't fit `S` (an interface step's, `StepMappingsOf`) make the step's edit lack: a value of

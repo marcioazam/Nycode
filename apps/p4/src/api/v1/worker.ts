@@ -15,17 +15,6 @@ import type { Context } from "@nycode/chord/context";
 import type { ImageProcessor } from "@nycode/durable/tools";
 import type { P4Principal } from "../../app.ts";
 
-// Chord's sync layer, for the backup plugin's worker facet: uploads from a store's outbox.
-export {
-	FileSyncStateStore,
-	FlushScheduler,
-	type PutBatchResult,
-	type SessionSyncUploader,
-	type SyncBody,
-	type SyncFileSystem,
-	type UploadResult,
-	uploadSession,
-} from "@nycode/chord/sync";
 export {
 	// For the subagents' part: a subagent's thinking level, clamped to its model.
 	clampThinkingLevel,
@@ -43,6 +32,17 @@ export {
 	type ModelThinkingLevel,
 	type Provider,
 } from "@nycode/ai";
+// Chord's sync layer, for the backup plugin's worker facet: uploads from a store's outbox.
+export {
+	FileSyncStateStore,
+	FlushScheduler,
+	type PutBatchResult,
+	type SessionSyncUploader,
+	type SyncBody,
+	type SyncFileSystem,
+	type UploadResult,
+	uploadSession,
+} from "@nycode/chord/sync";
 export { CodemodeSandbox, type CodemodeSandboxBase } from "@nycode/codemode";
 export {
 	type Agent,

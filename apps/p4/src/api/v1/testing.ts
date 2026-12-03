@@ -9,6 +9,8 @@
 import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink } from "node:fs/promises";
 import { hostname, tmpdir, userInfo } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
+import { Server, Session } from "@earendil-works/p4/v1";
+import type { ApplyResult, ServerRuntime, WorkerState } from "@earendil-works/p4/v1/server";
 import {
 	type ChordStore,
 	createHost,
@@ -27,8 +29,6 @@ import {
 	type PluginsState,
 	type TestedPlugin,
 } from "@nycode/chord/plugins";
-import { Server, Session } from "@earendil-works/p4/v1";
-import type { ApplyResult, ServerRuntime, WorkerState } from "@earendil-works/p4/v1/server";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import type { ImageProcessor } from "@nycode/durable/tools";
 import { API, callerKey, KINDS, type P4Principal, SERVER, workerPrincipal } from "../../app.ts";
@@ -94,7 +94,8 @@ export async function testPlugin(
 	await mkdir(dir, { mode: 0o700 });
 	let server: Host<P4Principal> | undefined;
 	// A worker's processor, as a real worker has one (nothing of it loads before its first image); a server has none.
-	const worker = facet.kind === "worker" ? { facet, images: await createNodeNycodeImages({ worker: false }) } : undefined;
+	const worker =
+		facet.kind === "worker" ? { facet, images: await createNodeNycodeImages({ worker: false }) } : undefined;
 	const host =
 		facet.kind === "server"
 			? { principal: SERVER, address: Server(), modules: SERVER_MODULES }

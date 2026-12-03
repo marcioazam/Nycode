@@ -3,9 +3,9 @@
 // the test ends. The page signs in as p4's page does, by a sign-in token in its `localStorage` (no cookie), so the
 // token is a real sign-in of the sign-in plugin: the page's own check (`/_p4/signed-in`) and its link accept it.
 
-import type { Context } from "@nycode/chord/context";
 import { type P4Principal, SIGN_IN_STORAGE } from "@earendil-works/p4/v1";
 import { SignIns } from "@earendil-works/p4/v1/server";
+import type { Context } from "@nycode/chord/context";
 import { Browser, type Viewport } from "./browser.ts";
 import { type TestServer, testServer } from "./testing.ts";
 

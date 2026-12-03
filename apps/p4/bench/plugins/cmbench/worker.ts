@@ -167,7 +167,9 @@ export default defineFacet((host, facet) => {
 				const status = kind === "wait" ? "sleeping" : "running";
 				for (;;) {
 					const { tasks } = await durable.inspect(ctx);
-					const under = tasks.filter(({ record, state }) => record.kind === "nycode.tool" && state.kind === status);
+					const under = tasks.filter(
+						({ record, state }) => record.kind === "nycode.tool" && state.kind === status,
+					);
 					if (under.length >= count) return null;
 					await sleep(5);
 				}

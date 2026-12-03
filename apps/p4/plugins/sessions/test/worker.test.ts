@@ -9,7 +9,6 @@
 import assert from "node:assert/strict";
 import { StatementSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, it, type TestContext } from "node:test";
-import { binaryCodec } from "@nycode/chord";
 import {
 	type Context,
 	BACKGROUND_CONTEXT as context,
@@ -41,6 +40,7 @@ import {
 	WorkerBusy,
 	WorkerRuntime,
 } from "@earendil-works/p4/v1/worker";
+import { binaryCodec } from "@nycode/chord";
 import { eventually, within } from "../../../test/until.ts";
 import { type HarnessWorld, harnessWorld, type WorldOptions } from "../../harness/test/world.ts";
 import runnerWorker from "../../runner/worker.ts";

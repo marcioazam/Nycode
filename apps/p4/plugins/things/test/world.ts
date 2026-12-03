@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { mock } from "node:test";
-import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	type ChordStore,
 	type Context,
@@ -26,6 +25,7 @@ import {
 	sqliteBackend,
 } from "@earendil-works/p4/v1";
 import { callerKey, createHttp, ServerRuntime } from "@earendil-works/p4/v1/server";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { InMemoryTelemetryContext, NOOP_TELEMETRY_CONTEXT } from "@nycode/telemetry";
 import { SignOuts } from "../contract.server.ts";
 import thingsServer from "../server.ts";

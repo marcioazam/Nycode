@@ -139,7 +139,10 @@ beforeEach(async () => {
 	await store.putParty({ workspace: fix, party: { kind: "agent", session: fix }, source: BY }, context);
 	await store.putParty({ workspace: club, party: { kind: "group", group: coaches }, source: BY }, context);
 	await store.putParty({ workspace: club, party: { kind: "group", group: players }, source: BY }, context);
-	const tools = await board(nycode, "Coding tools", { everyone: ["read", "write"], agents: ["read", "write", "bash"] });
+	const tools = await board(nycode, "Coding tools", {
+		everyone: ["read", "write"],
+		agents: ["read", "write", "bash"],
+	});
 	const sketch = await board(team, "Sketch", { everyone: ["draw"], agents: ["draw"] });
 	const plan = await board(club, "Plan", { everyone: ["read"], agents: [] });
 	await grant(club, plan, { kind: "group", group: coaches }, ["write", "draw"]);
@@ -307,9 +310,15 @@ describe("the owner", () => {
 	});
 
 	it("gets nothing of a kind with no people tick (target §3: nobody is let in on it as a person)", async () => {
-		const tools = await store.make({ kind: Tools.name, name: "tools", workspace: c.nycode, input: {}, by: BY }, context);
+		const tools = await store.make(
+			{ kind: Tools.name, name: "tools", workspace: c.nycode, input: {}, by: BY },
+			context,
+		);
 		assert.equal(await ticks(c.nycode, tools, `person:${c.owner}`), undefined);
-		await store.putParty({ workspace: c.nycode, party: { kind: "agent", session: "nycode-agent" }, source: MARIO }, context);
+		await store.putParty(
+			{ workspace: c.nycode, party: { kind: "agent", session: "nycode-agent" }, source: MARIO },
+			context,
+		);
 		assert.deepEqual(await ticks(c.nycode, tools, "worker:nycode-agent"), ["run"]);
 	});
 });
@@ -322,7 +331,10 @@ describe("ticks and kinds", () => {
 		);
 		await assert.rejects(grant(c.team, c.sketch, agents, ["look"]));
 		await assert.rejects(grant(c.team, c.sketch, everyone, ["fly"]), /has no tick fly/);
-		await store.putParty({ workspace: c.nycode, party: { kind: "agent", session: "nycode-agent" }, source: MARIO }, context);
+		await store.putParty(
+			{ workspace: c.nycode, party: { kind: "agent", session: "nycode-agent" }, source: MARIO },
+			context,
+		);
 		assert.deepEqual(await ticks(c.nycode, c.tools, "worker:nycode-agent"), ["bash", "read", "write"]);
 	});
 

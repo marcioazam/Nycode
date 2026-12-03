@@ -45,7 +45,11 @@ export function servePageRegistries(host: FacetHost<P4Principal>, self: FacetSel
 	servePageHolds(host);
 	pluginTitle(self, { title: messages.message("workspaces"), Icon: FolderIcon });
 	// Nycode's own view is Super Admin, an all-workspace view, named by id, until it becomes a global app (ERNDL-1274).
-	workspacePage(self, Nycode, { title: messages.message("nycode"), Icon: FolderIcon, views: [{ view: "things.admin" }] });
+	workspacePage(self, Nycode, {
+		title: messages.message("nycode"),
+		Icon: FolderIcon,
+		views: [{ view: "things.admin" }],
+	});
 	workspacePage(self, Plain, { title: messages.message("plainWorkspace"), Icon: FolderIcon });
 	self.contribute(Translations, [...messages.translations, ...page.translations]);
 }

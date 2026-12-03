@@ -203,7 +203,10 @@ describe("a fixed thing's Settings", { skip: BROWSER_SKIP }, () => {
 				/** A workspace of `kind` in Nycode, the page's person in it holding Rename, Link and Hide; and its badge. */
 				const made = (kind: string, name: string) =>
 					w.store(async (store, ctx) => {
-						const workspace = await store.makeWorkspace({ kind, workspace: w.nycode, name, input: {}, by: BY }, ctx);
+						const workspace = await store.makeWorkspace(
+							{ kind, workspace: w.nycode, name, input: {}, by: BY },
+							ctx,
+						);
 						await store.putParty({ workspace, party: w.party, source: BY }, ctx);
 						const ticks = ["rename", "link", "hide"].map((tick) => ({
 							workspace,

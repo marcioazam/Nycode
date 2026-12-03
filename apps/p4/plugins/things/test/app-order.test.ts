@@ -63,7 +63,10 @@ describe("which app draws a target", () => {
 		assert.equal(named(pickApp({ kind: "app", app: "things.admin" }, PATH, APPS)), "things.admin@-");
 		assert.equal(named(pickApp({ kind: "view", view: "notes.notes" }, PATH, APPS)), "none");
 		assert.equal(named(pickApp({ kind: "none" }, PATH, APPS)), "coding.app@coding");
-		assert.equal(named(pickApp({ kind: "none" }, [row("nycode", "things.nycode"), row("f", "things.plain")], APPS)), "none");
+		assert.equal(
+			named(pickApp({ kind: "none" }, [row("nycode", "things.nycode"), row("f", "things.plain")], APPS)),
+			"none",
+		);
 	});
 
 	it("passes over an unregistered `?app=` as if absent", () => {

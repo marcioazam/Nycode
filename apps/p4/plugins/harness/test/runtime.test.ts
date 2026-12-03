@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { deflateSync } from "node:zlib";
-import { createContextKey, withContextValue } from "@nycode/chord/context";
 import {
 	type Context,
 	BACKGROUND_CONTEXT as context,
@@ -58,6 +57,7 @@ import {
 	WorkerBusy,
 	WorkerRuntime,
 } from "@earendil-works/p4/v1/worker";
+import { createContextKey, withContextValue } from "@nycode/chord/context";
 import { collected, eventually, within } from "../../../test/until.ts";
 import runnerWorker from "../../runner/worker.ts";
 import { READY_MS } from "../runtime.ts";

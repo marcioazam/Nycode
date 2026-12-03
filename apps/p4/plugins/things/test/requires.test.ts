@@ -32,7 +32,10 @@ beforeEach(async () => {
 	store = await w.host.get(ThingsStore, {}, context);
 	await until(await w.host.registry(WorkspaceKinds, context), (kinds) => kinds.has(TestRoom.name), context);
 	nycode = (await store.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;
-	team = await store.makeWorkspace({ kind: "things.plain", workspace: nycode, name: "Team", input: {}, by: BY }, context);
+	team = await store.makeWorkspace(
+		{ kind: "things.plain", workspace: nycode, name: "Team", input: {}, by: BY },
+		context,
+	);
 	const person = await store.createPerson({ name: "Ada", madeBy: BY }, context);
 	ada = { source: { kind: "person", person }, party: { kind: "person", person }, person };
 	await store.putParty({ workspace: team, party: ada.party, source: BY }, context);

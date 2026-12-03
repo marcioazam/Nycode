@@ -36,6 +36,10 @@ import type {
 import type { P4Principal } from "../../app.ts";
 import type { Session } from "./index.ts";
 
+// nycode-ai's models and its built-in providers, for the providers plugin's server facet: a model provider's request auth
+// (`createModels` over its own credential, `ModelsError` naming a failure by its code) and the providers its built-in
+// kinds sign in with, each loaded at its first use (`loadProvider`: the server holds only the providers in use).
+export { createModels, ModelsError } from "@nycode/ai";
 export * from "@nycode/chord/http";
 // Whether a value is strict JSON (finite numbers, plain objects and arrays, no cycles): stored by a JSON column as is.
 export { isJsonValue } from "@nycode/chord/json";
@@ -55,10 +59,6 @@ export {
 	/** Takes the lock of a name (a session's), owned by the kernel for the holder's life; waits while another holds it. */
 	processLock,
 } from "@nycode/chord/workers/child";
-// nycode-ai's models and its built-in providers, for the providers plugin's server facet: a model provider's request auth
-// (`createModels` over its own credential, `ModelsError` naming a failure by its code) and the providers its built-in
-// kinds sign in with, each loaded at its first use (`loadProvider`: the server holds only the providers in use).
-export { createModels, ModelsError } from "@nycode/ai";
 export {
 	checkMachine,
 	type MachineAnswer,

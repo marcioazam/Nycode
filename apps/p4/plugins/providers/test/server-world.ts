@@ -209,7 +209,8 @@ export async function providersServer(
 				context,
 			);
 		},
-		thing: () => things.make({ kind: Board.name, workspace: nycode, name: "Secret Thing", input: {}, by: BY }, context),
+		thing: () =>
+			things.make({ kind: Board.name, workspace: nycode, name: "Secret Thing", input: {}, by: BY }, context),
 		close,
 	};
 }

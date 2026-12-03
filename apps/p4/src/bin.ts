@@ -8,9 +8,9 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import { reportError } from "@earendil-works/p4/v1";
 import type { ApplyAnswer } from "@earendil-works/p4/v1/server";
+import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import {
 	DEFAULT_PI,
 	DEFAULT_PORT,

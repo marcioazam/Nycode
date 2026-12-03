@@ -777,7 +777,10 @@ describe("a fixed thing's rows", () => {
 		const ada = await person("Ada");
 		// A session's shape (its agent-shaped fixed thing) and a crew (a fixed thing in a workspace that holds others).
 		for (const kind of [TestRoom.name, TestCrew.name]) {
-			const made = await store.makeWorkspace({ kind, name: "W", workspace: nycode, input: {}, by: ada.caller }, context);
+			const made = await store.makeWorkspace(
+				{ kind, name: "W", workspace: nycode, input: {}, by: ada.caller },
+				context,
+			);
 			await board(made, "Plain");
 			for (const List of [ThingsList, ManagedThingsList]) {
 				await holding<{ name: string; fixed: boolean }>(

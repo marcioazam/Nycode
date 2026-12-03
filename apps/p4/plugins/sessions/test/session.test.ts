@@ -145,7 +145,10 @@ describe("where a session starts (R41)", () => {
 		const device = await until(one.thing, (id) => id !== "", within("This device", context));
 		/** Session `name` made by Ann with `input`; its id. */
 		const byAnn = (name: string, input: object) =>
-			s.n.things.makeWorkspace({ kind: SessionWorkspace.name, workspace: s.n.nycode, name, input, by: person }, context);
+			s.n.things.makeWorkspace(
+				{ kind: SessionWorkspace.name, workspace: s.n.nycode, name, input, by: person },
+				context,
+			);
 		/** Ann's Use on `machine` given or withheld. */
 		const use = (machine: string, gives: boolean) => s.n.tick(s.n.nycode, machine, person, "use", gives);
 		return { box, device, byAnn, use };
@@ -181,7 +184,12 @@ describe("where a session starts (R41)", () => {
 		const { box, device, byAnn, use } = await machines();
 		const none = await byAnn("None", {});
 		assert.deepEqual((await rowOf(none))?.location, { machine: device, folder: ownFolder(none) });
-		await nycodeDefaults({ model: null, location: { machine: box, folder: "/preset" }, shared: true, opensWith: null });
+		await nycodeDefaults({
+			model: null,
+			location: { machine: box, folder: "/preset" },
+			shared: true,
+			opensWith: null,
+		});
 		await use(box, false);
 		const unusable = await byAnn("Unusable", {});
 		assert.deepEqual((await rowOf(unusable))?.location, { machine: device, folder: ownFolder(unusable) });

@@ -136,7 +136,10 @@ describe("setting a row's facts", () => {
 	});
 
 	it("sets a workspace's facts the same way", async () => {
-		const chat = await store.makeWorkspace({ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY }, context);
+		const chat = await store.makeWorkspace(
+			{ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY },
+			context,
+		);
 		await setRowFacts(
 			things,
 			Chat,
@@ -191,7 +194,10 @@ const reports = (reported: { mock: { calls: { arguments: unknown[] }[] } }, text
 describe("the World's facts of rows (`Things.factsOf`)", () => {
 	it("answers a thing's and a workspace's facts from memory, none of an archived, removed or unknown row", async () => {
 		const thing = await noted();
-		const chat = await store.makeWorkspace({ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY }, context);
+		const chat = await store.makeWorkspace(
+			{ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY },
+			context,
+		);
 		const archived = await store.makeWorkspace(
 			{ kind: Chat.name, workspace: nycode, name: "a", input: {}, by: BY },
 			context,
@@ -632,7 +638,10 @@ describe("facts and the World", () => {
 		await w.reload(PLUGIN, context, republishing());
 		// The reload's registration in the registry (told after the reload answered): a make reads that one.
 		await until(workspaceKinds, (table) => table.get(Chat.name) !== registered, context);
-		const chat = await store.makeWorkspace({ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY }, context);
+		const chat = await store.makeWorkspace(
+			{ kind: Chat.name, workspace: nycode, name: "c", input: {}, by: BY },
+			context,
+		);
 		await setRowFacts(things, Chat, { row: chat, summary: { turns: 1 } }, context);
 		// The kind commits turn 2 and crashes before publishing it.
 		own.set(chat, 2);

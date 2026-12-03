@@ -13,7 +13,6 @@ import { createRequire } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
 import { getHeapStatistics } from "node:v8";
 import { deflateSync } from "node:zlib";
-import { pluginFile } from "@nycode/chord/plugins";
 import { constant, contribute, defineFacet, defineThing, obj, str, until } from "@earendil-works/p4/v1";
 import {
 	defineTool,
@@ -27,6 +26,7 @@ import {
 	WorkerRuntime,
 } from "@earendil-works/p4/v1/worker";
 import type { Model } from "@nycode/ai";
+import { pluginFile } from "@nycode/chord/plugins";
 import { HBench } from "./contract.ts";
 
 /** The bench's model-provider kind: its part gives the provider of the held one. */

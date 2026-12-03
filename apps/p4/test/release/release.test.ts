@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { ApplyAnswer } from "@nycode/p4/v1/server";
+import type { ApplyAnswer } from "@earendil-works/p4/v1/server";
 import { askServer } from "../../src/local-socket.ts";
 import { childrenOf, launch, PROBE } from "../support.ts";
 import { eventually } from "../until.ts";
@@ -32,7 +32,7 @@ if (P4_RELEASE === undefined) throw new Error("release.test.ts: set P4_RELEASE t
 
 /** The install's node_modules and the installed package. */
 const MODULES = join(P4_RELEASE, "node_modules");
-const PACKAGE = join(MODULES, "@nycode", "p4");
+const PACKAGE = join(MODULES, "@earendil-works", "p4");
 
 /** Node's arguments that run the installed command. */
 const P4 = [join(PACKAGE, "dist", "p4.js")];
@@ -74,7 +74,7 @@ describe("the installed release", () => {
 			[
 				"--input-type=module",
 				"-e",
-				'import { TEST_MODEL_PROVIDER } from "@nycode/p4/v1/testing"; import { readdirSync } from "node:fs"; console.log(readdirSync(TEST_MODEL_PROVIDER).sort().join(" "));',
+				'import { TEST_MODEL_PROVIDER } from "@earendil-works/p4/v1/testing"; import { readdirSync } from "node:fs"; console.log(readdirSync(TEST_MODEL_PROVIDER).sort().join(" "));',
 			],
 			{ cwd: P4_RELEASE, env: { ...process.env, NODE_TEST_CONTEXT: undefined } },
 		);
@@ -140,11 +140,11 @@ describe("the installed release", () => {
 		const modules = join(nested, "node_modules");
 		assert.deepEqual(
 			(await readdir(modules)).filter((name) => !name.startsWith(".")),
-			["@nycode"],
+			["@earendil-works"],
 		);
-		const installed = join(modules, "@nycode", "p4");
+		const installed = join(modules, "@earendil-works", "p4");
 		assert.ok((await readdir(join(installed, "node_modules"))).includes("quickjs-wasi"));
-		assert.ok((await readdir(join(installed, "node_modules", "@nycode"))).includes("nycode-images"));
+		assert.ok((await readdir(join(installed, "node_modules", "@earendil-works"))).includes("pi-images"));
 		const dataDir = join(root, "nested-data");
 		await mkdir(dataDir, { mode: 0o700 });
 		await cp(PROBE, join(dataDir, "plugins", "probe"), { recursive: true });
@@ -228,7 +228,7 @@ describe("the installed release", () => {
 		const plugin = join(dataDir, "plugins", "hello");
 		await mkdir(join(plugin, "test"), { recursive: true });
 		for (const [name, text] of Object.entries(HELLO)) await writeFile(join(plugin, name), text);
-		// The author's project resolves `@nycode/p4` from the install, as an npm dependency would.
+		// The author's project resolves `@earendil-works/p4` from the install, as an npm dependency would.
 		await symlink(MODULES, join(plugin, "node_modules"));
 		const checked = await run(process.execPath, [TSC, "-p", plugin]).catch((error: { stdout: string }) => error);
 		assert.equal(checked.stdout, "", "the plugin type-checks against the installed API");
@@ -277,7 +277,7 @@ describe("the installed release", () => {
 		}).catch((error: { stdout: string }) => error);
 		assert.match(
 			outside.stdout,
-			/^outside\.tsx\(\d+,\d+\): error TS2305: Module '"@nycode\/p4\/v1\/web"' has no exported member 'AbcIcon'\.\n$/,
+			/^outside\.tsx\(\d+,\d+\): error TS2305: Module '"@earendil-works\/p4\/v1\/web"' has no exported member 'AbcIcon'\.\n$/,
 		);
 	});
 });
@@ -299,7 +299,7 @@ const HELLO = {
 		include: ["contract.ts", "server.ts", "worker.ts"],
 	}),
 	"contract.ts": [
-		'import { method, obj, oneOf, remote, Server, Session, str } from "@nycode/p4/v1";',
+		'import { method, obj, oneOf, remote, Server, Session, str } from "@earendil-works/p4/v1";',
 		"",
 		"/** A greeting the server has for a signed-in person, plain or loud. */",
 		'export const Hello = remote("hello.greeting", {',
@@ -319,8 +319,8 @@ const HELLO = {
 		"});",
 	].join("\n"),
 	"server.ts": [
-		'import { constant, contribute, defineFacet, forbidden } from "@nycode/p4/v1";',
-		'import { ServerCommands } from "@nycode/p4/v1/server";',
+		'import { constant, contribute, defineFacet, forbidden } from "@earendil-works/p4/v1";',
+		'import { ServerCommands } from "@earendil-works/p4/v1/server";',
 		'import { Hello } from "./contract.ts";',
 		"",
 		"/** What the greeting says in `tone`. */",
@@ -337,8 +337,8 @@ const HELLO = {
 		"});",
 	].join("\n"),
 	"worker.ts": [
-		'import { constant, defineFacet } from "@nycode/p4/v1";',
-		'import { WorkerRuntime } from "@nycode/p4/v1/worker";',
+		'import { constant, defineFacet } from "@earendil-works/p4/v1";',
+		'import { WorkerRuntime } from "@earendil-works/p4/v1/worker";',
 		'import { Where } from "./contract.ts";',
 		"",
 		"export default defineFacet((host) => {",
@@ -351,8 +351,8 @@ const HELLO = {
 		'import assert from "node:assert/strict";',
 		'import { it } from "node:test";',
 		'import { fileURLToPath } from "node:url";',
-		'import { BACKGROUND_CONTEXT as context } from "@nycode/p4/v1";',
-		'import { testPlugin } from "@nycode/p4/v1/testing";',
+		'import { BACKGROUND_CONTEXT as context } from "@earendil-works/p4/v1";',
+		'import { testPlugin } from "@earendil-works/p4/v1/testing";',
 		'import { Hello } from "../contract.ts";',
 		"",
 		'it("greets a person, loud; the server itself is refused", async () => {',
@@ -378,9 +378,9 @@ const HELLO = {
 		'import assert from "node:assert/strict";',
 		'import { it } from "node:test";',
 		'import { fileURLToPath } from "node:url";',
-		'import { BACKGROUND_CONTEXT as context, SessionWorkspace } from "@nycode/p4/v1";',
-		'import { makeWorkspace, Things } from "@nycode/p4/v1/server";',
-		'import { testServer } from "@nycode/p4/v1/testing";',
+		'import { BACKGROUND_CONTEXT as context, SessionWorkspace } from "@earendil-works/p4/v1";',
+		'import { makeWorkspace, Things } from "@earendil-works/p4/v1/server";',
+		'import { testServer } from "@earendil-works/p4/v1/testing";',
 		'import { Hello, Where } from "../contract.ts";',
 		"",
 		'it("greets a person over /chord, and runs on a session\'s worker of its own", async () => {',
@@ -432,9 +432,9 @@ const PAGE = {
 	"tsconfig.outside.json": JSON.stringify({ compilerOptions: PAGE_OPTIONS, include: ["outside.tsx"] }),
 	"web.tsx": [
 		'import { Collapsible } from "@base-ui/react/collapsible";',
-		'import { Collapsible as ElanorCollapsible } from "@nycode/elanor-react";',
-		'import { checkValue, defineFacet, int, obj } from "@nycode/p4/v1";',
-		'import { LanIcon, PageRoot } from "@nycode/p4/v1/web";',
+		'import { Collapsible as ElanorCollapsible } from "@earendil-works/elanor-react";',
+		'import { checkValue, defineFacet, int, obj } from "@earendil-works/p4/v1";',
+		'import { LanIcon, PageRoot } from "@earendil-works/p4/v1/web";',
 		'import { lexer } from "marked";',
 		'import { createPortal } from "react-dom";',
 		"",
@@ -459,7 +459,7 @@ const PAGE = {
 		"	);",
 		"}",
 	].join("\n"),
-	"outside.tsx": ['import { AbcIcon } from "@nycode/p4/v1/web";', "", "export const icon = <AbcIcon />;"].join(
+	"outside.tsx": ['import { AbcIcon } from "@earendil-works/p4/v1/web";', "", "export const icon = <AbcIcon />;"].join(
 		"\n",
 	),
 };

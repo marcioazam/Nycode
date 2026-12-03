@@ -173,7 +173,10 @@ describe("a person here through a group", { skip: BROWSER_SKIP }, () => {
 		// Astra, ERNDL-1273 round 2 (held up; kept as a test).
 		const w = await pageWorld();
 		try {
-			const [a, z] = [await w.group("First", w.nycode), await w.group("Second", w.nycode)].sort() as [string, string];
+			const [a, z] = [await w.group("First", w.nycode), await w.group("Second", w.nycode)].sort() as [
+				string,
+				string,
+			];
 			const pat = await w.store((store, ctx) =>
 				store.createPerson({ name: "Pat", madeBy: { kind: "manual" } }, ctx),
 			);

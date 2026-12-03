@@ -174,7 +174,8 @@ describe("the p4 command", { concurrency: true }, () => {
 		assert.ok(port !== undefined);
 		// The server keeps its port a moment after it answers that it runs.
 		const kept = await eventually(
-			async () => JSON.parse(await readFile(join(home, ".nycode", "p4", "two", "nycode.json"), "utf8")) as { port?: number },
+			async () =>
+				JSON.parse(await readFile(join(home, ".nycode", "p4", "two", "nycode.json"), "utf8")) as { port?: number },
 			({ port }) => port !== undefined,
 		);
 		assert.equal(String(kept.port), port);

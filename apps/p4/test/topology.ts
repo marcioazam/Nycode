@@ -8,6 +8,9 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { hostname, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
+import { type P4Principal, Server, Session } from "@earendil-works/p4/v1";
+import type { ServerRuntime } from "@earendil-works/p4/v1/server";
+import type { WorkerRuntime } from "@earendil-works/p4/v1/worker";
 import {
 	type Address,
 	type ChordStore,
@@ -23,9 +26,6 @@ import {
 import type { Context } from "@nycode/chord/context";
 import { createHttp, type HttpError } from "@nycode/chord/http";
 import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
-import { type P4Principal, Server, Session } from "@earendil-works/p4/v1";
-import type { ServerRuntime } from "@earendil-works/p4/v1/server";
-import type { WorkerRuntime } from "@earendil-works/p4/v1/worker";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import controlServer from "../plugins/control/server.ts";

@@ -280,7 +280,10 @@ describe("an archived fold reads once per write that changes it (Astra, round 9)
 		const kid = await workspace(team, "Kid");
 		const ann = await person("Ann", team);
 		await store.setArchived({ parent: team, thing: kid, archived: true }, context);
-		const thing = await store.make({ kind: Board.name, name: "Board", workspace: nycode, input: {}, by: BY }, context);
+		const thing = await store.make(
+			{ kind: Board.name, name: "Board", workspace: nycode, input: {}, by: BY },
+			context,
+		);
 		await holding(ann.principal, team, async (h) => {
 			assert.deepEqual(names(h.rows()), ["Kid"]);
 			const start = w.count("things.world.archived");

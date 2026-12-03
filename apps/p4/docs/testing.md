@@ -35,7 +35,7 @@ worker loads.
 A plugin's own tests live in its `test/` folder (`plugins/<name>/test/<file>.test.ts`): no build reads that folder and
 no release ships it. Both of its tiers are there: the plugin tier (`testPlugin`, one file per source file) and its end
 to end cases (`testServer`: HTTP, `/chord` links, workers, an apply, a restart; the sign-in plugin's and the runner's).
-They import the API only, as a third party's do, the helpers from `@nycode/p4/v1/testing`, never p4's
+They import the API only, as a third party's do, the helpers from `@earendil-works/p4/v1/testing`, never p4's
 `src/`; two exceptions, both the runner's: `WORKER` (`src/install.ts`) where its tests fork a real worker, and
 `src/api/v1/control.ts` by path for its stand-in worker (it speaks the control messages; `/v1/server` costs 350 to
 500 ms per start, and the suite forks dozens). `test/` holds the tests of the base and of the whole (the topology, the
@@ -54,7 +54,7 @@ root's worker scripts as a Nycode does (`plugins/runner/test/runner.test.ts`, wi
 `plugins/runner/test/workers/`).
 
 ```ts
-import { testPlugin } from "@nycode/p4/v1/testing";
+import { testPlugin } from "@earendil-works/p4/v1/testing";
 const t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), {
 	kind: "server",                            // or { kind: "worker", session: "s1" }
 	stubs: [],                                 // small facets serving the contracts t.unserved() lists
@@ -99,7 +99,7 @@ worker plugin serving one value), `alive`, and for launched processes `launch` (
 `childrenOf`. Models: `test/skeleton.test.ts`, `plugins/runner/test/runner-e2e.test.ts`.
 
 ```ts
-import { testServer } from "@nycode/p4/v1/testing";
+import { testServer } from "@earendil-works/p4/v1/testing";
 const t = await testServer({ plugins: [PROBE, fileURLToPath(new URL("../", import.meta.url))] }, context);
 try {
 	await letIn(t.host, "s1", ANN, context);                              // `test/support.ts`: the probe's SessionAgent
@@ -141,7 +141,7 @@ and restarts nothing. Never edit the checkout's own base files in a test.
 ## What every package tests
 
 1. **Each case of the plan,** in its tier, named after the rule it pins.
-2. **Effects the test caused:** `until(member, done, ctx)` (`@nycode/p4/v1`, the one the base and the
+2. **Effects the test caused:** `until(member, done, ctx)` (`@earendil-works/p4/v1`, the one the base and the
    plugins use) for changes made elsewhere; after a call on the same reference the value is already there;
    `eventually(probe, done)` (`test/until.ts`) only for what no watchable shows (a process's exit, a file). No sleeps
    for synchronization. `test/until.ts` imports nothing of p4: a built-in plugin's own tests use it too.
@@ -183,7 +183,7 @@ and restarts nothing. Never edit the checkout's own base files in a test.
 8. **Reviewers' reproductions** become regression tests.
 9. **Mutation check** before reporting: undo each rule and fix one at a time in a copy under `/tmp`; a test must fail
    for each. The copy needs its own package links: copy `apps/p4` to `/tmp/x/apps/p4` and make
-   `/tmp/x/node_modules/@nycode/` a directory of links, `p4` to the copy and every other entry to the
+   `/tmp/x/node_modules/@earendil-works/` a directory of links, `p4` to the copy and every other entry to the
    repository's (linking the whole scope makes p4 resolve to the checkout, and mutations do nothing);
    `test/copied.ts` makes this layout for a test. `test/mutate.ts` runs a plugin's list of mutations in such a copy
    (`--rule=<rule>` for only the named ones), as `plugins/things/test/mutations.ts` and
@@ -219,7 +219,7 @@ own store behind its own Edit tick) and the mutation check (`mutations.ts`, on t
 by hand through `heavy.sh test`: each rule undone in a copy, spliced in and read back, one test must fail; a rule of the
 types, `types: true`, fails the type check of its test; `--rule=<rule>` runs only the named ones, each run in a copy of
 its own, so a round checks the rules it adds or changes side by side). A test of a things plugin module imports
-`@nycode/p4/v1` before it: `/v1` re-exports the things layer's shared modules, which import `/v1` in turn, so
+`@earendil-works/p4/v1` before it: `/v1` re-exports the things layer's shared modules, which import `/v1` in turn, so
 one of them loaded first would meet `/v1` half-loaded (`plugins/things/test/messages.test.ts`). A part that needs the
 real harness (its tools in a conversation, a model's answer, a restart) is tested with the harness's test world,
 `harnessWorld` (`plugins/harness/test/world.ts`: a worker host on a SQLite store with the things and harness plugins'

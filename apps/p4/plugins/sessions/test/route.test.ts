@@ -107,7 +107,10 @@ describe("the route on the sessions plugin's SessionAgent", () => {
 	it("never lets a session's worker reach another session's worker", async () => {
 		const { nycode, session } = await privateSession();
 		const other = await asServer((store) =>
-			store.makeWorkspace({ kind: SessionWorkspace.name, workspace: nycode, name: "Other", input: {}, by: BY }, context),
+			store.makeWorkspace(
+				{ kind: SessionWorkspace.name, workspace: nycode, name: "Other", input: {}, by: BY },
+				context,
+			),
 		);
 		const worker = await t!.client({ kind: "worker", session });
 		await refused(worker.get(Probe, { session: other }, context, { readyTimeout: 1000 }), "forbidden");

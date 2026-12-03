@@ -136,7 +136,10 @@ describe("the app switcher", { skip: BROWSER_SKIP }, () => {
 				page.browser.evaluate(
 					`document.querySelector('[data-switcher-popup] ${selector}')?.closest("a")?.getAttribute("href")`,
 				);
-			assert.equal(await href(`[data-switcher-app="test-app.global"]`), pathTo([nycode, A, C], "?app=test-app.global"));
+			assert.equal(
+				await href(`[data-switcher-app="test-app.global"]`),
+				pathTo([nycode, A, C], "?app=test-app.global"),
+			);
 			assert.equal(await href(`[data-switcher-root="${N}"]`), pathTo([nycode, A, N], "?app=test-app.nested"));
 			assert.equal(await href("[data-switcher-home]"), "/");
 			const before = (await page.browser.history()).urls.length;
@@ -238,7 +241,10 @@ describe("the app switcher", { skip: BROWSER_SKIP }, () => {
 			await page.browser.click("[data-switcher]");
 			await page.browser.wait(`document.querySelector("[data-switcher-popup] [data-switcher-nycode]") !== null`);
 			assert.equal(await page.browser.evaluate(MENU_ORDER), "home nycode");
-			assert.equal(await page.browser.evaluate(`document.querySelector("[data-switcher-nycode]").textContent`), "Nycode");
+			assert.equal(
+				await page.browser.evaluate(`document.querySelector("[data-switcher-nycode]").textContent`),
+				"Nycode",
+			);
 			const nycode = await page.browser.evaluate<string>(
 				`document.querySelector("[data-switcher-nycode]").getAttribute("href")`,
 			);

@@ -78,7 +78,12 @@ export default defineFacet((host) => {
 				const { workspace: session } = await makeWorkspace(
 					things,
 					SessionWorkspace,
-					{ workspace: await things.nycode({}, ctx), name: `probe-${held.length + 1}`, input: {}, by: PROBE_SOURCE },
+					{
+						workspace: await things.nycode({}, ctx),
+						name: `probe-${held.length + 1}`,
+						input: {},
+						by: PROBE_SOURCE,
+					},
 					ctx,
 				);
 				// Held past the command's answer, until this object ends.

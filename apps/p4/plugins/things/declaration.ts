@@ -142,11 +142,12 @@ export type KeepsName<C extends Contract, E extends Edits> = "name" extends keyo
  * a method or event of its name Chord's); an edit removing or retyping it makes this a property the edit's result
  * lacks.
  */
-export type KeepsNameState<E extends Edits> = NonNullable<E["~members"]> extends {
-	readonly state: { readonly name: StringSchema };
-}
-	? unknown
-	: NameRefused;
+export type KeepsNameState<E extends Edits> =
+	NonNullable<E["~members"]> extends {
+		readonly state: { readonly name: StringSchema };
+	}
+		? unknown
+		: NameRefused;
 
 /**
  * What edits `E` lack when they replace the admission (the things layer's: `ThingAdmission`, never a kind's or an

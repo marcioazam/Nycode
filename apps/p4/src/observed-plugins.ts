@@ -6,20 +6,6 @@
 // page's first set of web scripts tells its failed builds (`PluginFailures.webStarted`). The marks are followed
 // through a watch of Chord's `state`, which reads nothing.
 
-import type { Context } from "@nycode/chord/context";
-import type {
-	AppliedChanges,
-	BaseInputs,
-	Built,
-	Discovery,
-	HostPackages,
-	PluginScript,
-	PluginSource,
-	Plugins,
-	PluginsState,
-	RolloutResult,
-	RolloutStep,
-} from "@nycode/chord/plugins";
 import {
 	BACKGROUND_CONTEXT,
 	type FollowAttach,
@@ -34,6 +20,20 @@ import {
 	type Watchable,
 } from "@earendil-works/p4/v1";
 import type { DiscoveryRows } from "@earendil-works/p4/v1/server";
+import type { Context } from "@nycode/chord/context";
+import type {
+	AppliedChanges,
+	BaseInputs,
+	Built,
+	Discovery,
+	HostPackages,
+	PluginScript,
+	PluginSource,
+	Plugins,
+	PluginsState,
+	RolloutResult,
+	RolloutStep,
+} from "@nycode/chord/plugins";
 import { FollowedValue } from "./followed-value.ts";
 import type { PluginFailures } from "./plugin-failures.ts";
 

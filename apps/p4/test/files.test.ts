@@ -60,7 +60,8 @@ describe("a Nycode", () => {
 	});
 
 	it("is named by lower case letters, digits, - and _, at most 32, and never by a path", () => {
-		for (const name of ["a", "work", "nycode-2", "my_nycode", "0", "a".repeat(32)]) assert.ok(isNycodeName(name), name);
+		for (const name of ["a", "work", "nycode-2", "my_nycode", "0", "a".repeat(32)])
+			assert.ok(isNycodeName(name), name);
 		for (const name of ["", "A", "a b", "../x", "a/b", ".", "-a", "_a", "a".repeat(33), "ä"]) {
 			assert.ok(!isNycodeName(name), name);
 		}

@@ -8,7 +8,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	type Context,
 	contribute,
@@ -34,6 +33,7 @@ import {
 	WorkerBusy,
 	WorkerRuntime,
 } from "@earendil-works/p4/v1/worker";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import fauxWorker from "../../../src/api/v1/faux-model-provider/worker.ts";
 import { workerEnding } from "../../../src/worker.ts";

@@ -12,8 +12,6 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, it, mock, type TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { createHost, type HostError, type Link, memoryLinkPair } from "@nycode/chord";
-import { type Context, BACKGROUND_CONTEXT as context, withAbortSignal } from "@nycode/chord/context";
 import { contribute, defineFacet, type P4Principal, Session, until, WebScripts } from "@earendil-works/p4/v1";
 import {
 	type HttpRequest,
@@ -27,6 +25,8 @@ import {
 	WorkerRunnerWraps,
 } from "@earendil-works/p4/v1/server";
 import { testServer } from "@earendil-works/p4/v1/testing";
+import { createHost, type HostError, type Link, memoryLinkPair } from "@nycode/chord";
+import { type Context, BACKGROUND_CONTEXT as context, withAbortSignal } from "@nycode/chord/context";
 import { PLUGINS, WORKER } from "../src/install.ts";
 import { exchange, serverSocket } from "../src/local-socket.ts";
 import {

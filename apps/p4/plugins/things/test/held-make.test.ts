@@ -5,7 +5,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import type { NativeWatchHandle, WatchEnd } from "@nycode/chord/watch";
 import {
 	type Context,
 	type Ctx,
@@ -16,6 +15,7 @@ import {
 	type Reference,
 	until,
 } from "@earendil-works/p4/v1";
+import type { NativeWatchHandle, WatchEnd } from "@nycode/chord/watch";
 import { eventually, within } from "../../../test/until.ts";
 import { ThingsStore } from "../contract.server.ts";
 import type { Party, Source } from "../contract.ts";
@@ -37,7 +37,10 @@ beforeEach(async () => {
 	w = await world(context);
 	store = await w.host.get(ThingsStore, {}, context);
 	const nycode = (await store.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;
-	team = await store.makeWorkspace({ kind: "things.plain", workspace: nycode, name: "Team", input: {}, by: BY }, context);
+	team = await store.makeWorkspace(
+		{ kind: "things.plain", workspace: nycode, name: "Team", input: {}, by: BY },
+		context,
+	);
 });
 
 afterEach(() => w.close(context));

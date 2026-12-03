@@ -148,7 +148,11 @@ const labels = (rows: readonly PickerRow[]) => rows.map(({ name }) => name);
 
 describe("whom the picker offers", () => {
 	it("offers who is present where the caller is, by folded label, searched by word starts; its check agrees", async () => {
-		const [family, club, other] = [await plain(nycode, "Family"), await plain(nycode, "Club"), await plain(nycode, "Other")];
+		const [family, club, other] = [
+			await plain(nycode, "Family"),
+			await plain(nycode, "Club"),
+			await plain(nycode, "Other"),
+		];
 		const ann = await person("Ann", family, club);
 		await person("leo", family);
 		await person("Kim Ärger", club);
@@ -198,7 +202,11 @@ describe("whom the picker offers", () => {
 			{ kind: "person", person: "no-such-person" },
 			{ kind: "group", group: "no-such-group" },
 		] as const) {
-			await refused(store.putParty({ workspace: nycode, party, source: by, caller }, context), "invalid", "notOffered");
+			await refused(
+				store.putParty({ workspace: nycode, party, source: by, caller }, context),
+				"invalid",
+				"notOffered",
+			);
 		}
 	});
 

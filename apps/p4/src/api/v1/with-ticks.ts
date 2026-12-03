@@ -37,9 +37,8 @@ type MembersGivenBy<
 		>;
 
 /** The members of `All` some alternative of `T` (one tick each) does not give. */
-type MissingIn<C extends Contract, T extends TickName<C>, All extends string> = T extends TickName<C>
-	? Exclude<All, MembersGivenBy<C, T>>
-	: never;
+type MissingIn<C extends Contract, T extends TickName<C>, All extends string> =
+	T extends TickName<C> ? Exclude<All, MembersGivenBy<C, T>> : never;
 
 /** The members every alternative of `T` gives: what a check of one tick among `T` guarantees. */
 type Common<C extends Contract, T extends TickName<C>> = Exclude<

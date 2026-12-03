@@ -15,10 +15,10 @@
 // (`src/supervisor.ts`) is a process of its own, in none of the three bases: `p4 restart` starts a new one.
 
 import { resolve } from "node:path";
+import type { BaseComparison, ServerBase } from "@earendil-works/p4/v1";
 import { awaitWithContext, type Context, withAbortSignal } from "@nycode/chord/context";
 import type { Plugins } from "@nycode/chord/plugins";
 import { editedSince, nodeBaseInputs, processConditions, type SurfaceBuilt } from "@nycode/chord/surfaces";
-import type { BaseComparison, ServerBase } from "@earendil-works/p4/v1";
 
 /** What p4 records of its bases. */
 export type BaseRecordsOptions = {

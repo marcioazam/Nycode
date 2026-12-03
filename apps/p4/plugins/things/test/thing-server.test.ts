@@ -149,7 +149,10 @@ describe("the make path", () => {
 			/input of test.diary/,
 		);
 		await assert.rejects(
-			store.make({ kind: Diary.name, name: "d", workspace: nycode, input: { title: "t", extra: 1 }, by: BY }, context),
+			store.make(
+				{ kind: Diary.name, name: "d", workspace: nycode, input: { title: "t", extra: 1 }, by: BY },
+				context,
+			),
 			/input of test.diary/,
 		);
 		assert.deepEqual(HOOKS, []);

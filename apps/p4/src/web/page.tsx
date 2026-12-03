@@ -19,7 +19,6 @@ import * as BaseUiMergeProps from "@base-ui/react/merge-props";
 import * as BaseUiPopover from "@base-ui/react/popover";
 import * as BaseUiTooltip from "@base-ui/react/tooltip";
 import * as BaseUiUseRender from "@base-ui/react/use-render";
-import { startPage } from "@nycode/chord/web";
 import * as Elanor from "@earendil-works/elanor-react";
 import * as v1 from "@earendil-works/p4/v1";
 import { type ConnectionState, contribute, defineFacet, keyedEntries, type P4Principal } from "@earendil-works/p4/v1";
@@ -32,6 +31,7 @@ import {
 	startPageHistory,
 	useRegistry,
 } from "@earendil-works/p4/v1/web";
+import { startPage } from "@nycode/chord/web";
 import * as Marked from "marked";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";

@@ -12,10 +12,10 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { type ServerBase, until } from "@earendil-works/p4/v1";
 import { type Context, BACKGROUND_CONTEXT as context, withCancel } from "@nycode/chord/context";
 import { createPlugins, type Plugins } from "@nycode/chord/plugins";
 import { nodeBaseInputs, type SurfaceBuilt } from "@nycode/chord/surfaces";
-import { type ServerBase, until } from "@earendil-works/p4/v1";
 import { BaseRecords, type BaseRecordsOptions, INSTALLED_BASES } from "../src/base-code.ts";
 import { eventually, within } from "./until.ts";
 

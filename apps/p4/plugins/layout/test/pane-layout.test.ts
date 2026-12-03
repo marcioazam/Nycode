@@ -116,7 +116,9 @@ describe("nested pane layouts", { skip: BROWSER_SKIP }, () => {
 			);
 			const before = (await historyMoves(page)).length;
 			await page.browser.click(`[data-pane-hidden="${hidden}"]`);
-			await page.browser.wait(`location.pathname === ${JSON.stringify(`/w/${nycode}/${A}/-/${hidden}~test-app.wide`)}`);
+			await page.browser.wait(
+				`location.pathname === ${JSON.stringify(`/w/${nycode}/${A}/-/${hidden}~test-app.wide`)}`,
+			);
 			await page.browser.wait(`document.querySelector('[data-pane-tab="${hidden}"][data-active]') !== null`);
 			assert.deepEqual((await historyMoves(page)).slice(before), ["pushState"]);
 		});

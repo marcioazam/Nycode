@@ -144,7 +144,9 @@ describe("who gets what", () => {
 		const deployFix = await n.workspace("s1");
 		const agent: P4Principal = { kind: "worker", session: "s1" };
 		assert.deepEqual(await n.granted(leo, n.nycode, device), ["use"]);
-		assert.deepEqual(await n.granted({ kind: "person", id: owner.person, name: owner.name }, n.nycode, device), ["use"]);
+		assert.deepEqual(await n.granted({ kind: "person", id: owner.person, name: owner.name }, n.nycode, device), [
+			"use",
+		]);
 		assert.deepEqual(await n.granted(agent, deployFix, device), ["work"]);
 	});
 
@@ -153,7 +155,10 @@ describe("who gets what", () => {
 		const anna = await n.person("Anna");
 		const manager: Party = { kind: "person", person: anna.id };
 		await n.things.setTicks(
-			{ source: BY, ticks: [{ workspace: n.nycode, thing: n.nycode, party: manager, tick: "managePeople", gives: true }] },
+			{
+				source: BY,
+				ticks: [{ workspace: n.nycode, thing: n.nycode, party: manager, tick: "managePeople", gives: true }],
+			},
 			context,
 		);
 		const { url } = await n.host.root(

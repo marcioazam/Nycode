@@ -6,7 +6,6 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -15,6 +14,7 @@ import {
 	Server,
 	sqliteBackend,
 } from "@earendil-works/p4/v1";
+import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { eventually } from "../../../test/until.ts";
 import notesServer from "../../notes/server.ts";
 import { NotesStore } from "../../notes/store.ts";

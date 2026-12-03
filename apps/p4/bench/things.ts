@@ -36,7 +36,6 @@
 
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	allow,
 	type Contract,
@@ -61,6 +60,7 @@ import {
 	str,
 	until,
 } from "@earendil-works/p4/v1";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { InMemoryTelemetryContext, NOOP_TELEMETRY_CONTEXT, type TelemetryContext } from "@nycode/telemetry";
 import { Gives, OneThing, Things, ThingsStore, type TickInput } from "../plugins/things/contract.server.ts";
 import type { Caller, CleanupSource, ManagedBy, Party, Source } from "../plugins/things/contract.ts";

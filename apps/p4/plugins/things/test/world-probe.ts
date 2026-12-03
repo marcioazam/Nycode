@@ -9,7 +9,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -26,6 +25,7 @@ import {
 	type TableItem,
 	type Tx,
 } from "@earendil-works/p4/v1";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { ArchiveWrites } from "../archive.ts";
 import { archivedRows } from "../archived-lists.ts";

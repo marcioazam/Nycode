@@ -155,19 +155,20 @@ type MembersOf<C extends Contract> = NonNullable<EditorOf<C>["~members"]>;
  * What a kind implementing interface `F` inherits, typed: the interface version's state (without `name`, which every
  * kind has), methods, events and ticks; nothing for a kind that implements none.
  */
-type Inherited<F> = F extends ThingInterface<infer IC>
-	? {
-			readonly state: Omit<MembersOf<IC>["state"], "name">;
-			readonly methods: MembersOf<IC>["methods"];
-			readonly events: NonNullable<MembersOf<IC>["events"]>;
-			readonly ticks: CurrentTicks<IC>;
-		}
-	: {
-			readonly state: Record<never, never>;
-			readonly methods: Record<never, never>;
-			readonly events: Record<never, never>;
-			readonly ticks: Record<never, never>;
-		};
+type Inherited<F> =
+	F extends ThingInterface<infer IC>
+		? {
+				readonly state: Omit<MembersOf<IC>["state"], "name">;
+				readonly methods: MembersOf<IC>["methods"];
+				readonly events: NonNullable<MembersOf<IC>["events"]>;
+				readonly ticks: CurrentTicks<IC>;
+			}
+		: {
+				readonly state: Record<never, never>;
+				readonly methods: Record<never, never>;
+				readonly events: Record<never, never>;
+				readonly ticks: Record<never, never>;
+			};
 
 /** The names interface `F` declares: its members and ticks, which a kind implementing it never reuses. */
 type InheritedNames<F> =
@@ -286,15 +287,16 @@ type WithChanges<E extends Edits, X> = {
  * Interface contract `IC` as a later version of interface `F`: the same interface (its name), and a version after
  * `F`'s; else a property the call lacks.
  */
-type LaterOf<F, IC extends Contract> = F extends ThingInterface<infer FC>
-	? IC["name"] extends FC["name"]
-		? VersionOf<F> extends VersionOfContract<IC>
-			? NotLater
-			: VersionOf<F> extends VersionsOf<IC>
-				? unknown
-				: NotLater
-		: NotLater
-	: NotLater;
+type LaterOf<F, IC extends Contract> =
+	F extends ThingInterface<infer FC>
+		? IC["name"] extends FC["name"]
+			? VersionOf<F> extends VersionOfContract<IC>
+				? NotLater
+				: VersionOf<F> extends VersionsOf<IC>
+					? unknown
+					: NotLater
+			: NotLater
+		: NotLater;
 
 /** Every version of contract `C`'s history, as Chord's history writes them (texts). */
 type VersionsOf<C extends Contract> = NonNullable<C["~shape"]>["history"][number] extends {

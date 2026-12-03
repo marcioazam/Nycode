@@ -6,7 +6,6 @@
 // reads the sign-ins whole (nothing of the table is kept in memory, things-decisions 178).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -16,6 +15,7 @@ import {
 	sqliteBackend,
 } from "@earendil-works/p4/v1";
 import { callerKey, createHttp } from "@earendil-works/p4/v1/server";
+import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { serverCoreFacet } from "../../../src/server.ts";
 import { eventually } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";

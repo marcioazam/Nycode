@@ -8,7 +8,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -19,6 +18,7 @@ import {
 	sqliteBackend,
 } from "@earendil-works/p4/v1";
 import { callerKey, ServerRuntime, WorkerRunners } from "@earendil-works/p4/v1/server";
+import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { assertPlans, pages, recorded } from "../../things/test/plans.ts";
 import { THINGS } from "../../things/test/world.ts";
 import sessionsFacet from "../server.ts";

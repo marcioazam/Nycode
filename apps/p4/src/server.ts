@@ -11,6 +11,21 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir, hostname, userInfo } from "node:os";
 import { dirname, extname, join } from "node:path";
+import * as v1 from "@earendil-works/p4/v1";
+import { reportError, Server, type ServerBase, Session, until } from "@earendil-works/p4/v1";
+import * as v1server from "@earendil-works/p4/v1/server";
+import {
+	LinkOpened,
+	type LinkOpenedHook,
+	ServerCommands,
+	ServerRuntime,
+	SessionAgent,
+	type StartedWorker,
+	type WorkerRunner,
+	WorkerRunners,
+	type WorkerRunnerWrap,
+	WorkerRunnerWraps,
+} from "@earendil-works/p4/v1/server";
 import {
 	type Address,
 	type AdmitSelf,
@@ -47,21 +62,6 @@ import {
 } from "@nycode/chord/http";
 import { createPlugins, type PluginsError, type PluginsState, type RolloutStep } from "@nycode/chord/plugins";
 import { type PageAssets, pageScripts, WEB_PREFIX, webSurface } from "@nycode/chord/surfaces";
-import * as v1 from "@earendil-works/p4/v1";
-import { reportError, Server, type ServerBase, Session, until } from "@earendil-works/p4/v1";
-import * as v1server from "@earendil-works/p4/v1/server";
-import {
-	LinkOpened,
-	type LinkOpenedHook,
-	ServerCommands,
-	ServerRuntime,
-	SessionAgent,
-	type StartedWorker,
-	type WorkerRunner,
-	WorkerRunners,
-	type WorkerRunnerWrap,
-	WorkerRunnerWraps,
-} from "@earendil-works/p4/v1/server";
 import { API, callerKey, KINDS, type P4Principal, SERVER, SIGNED_IN_PATH, workerPrincipal } from "./app.ts";
 import { ApplyRecords } from "./apply-records.ts";
 import { Applying } from "./applying.ts";

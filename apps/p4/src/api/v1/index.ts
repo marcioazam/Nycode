@@ -26,6 +26,20 @@ import type { Context } from "@nycode/chord/context";
 import type { NativeWatchable } from "@nycode/chord/watch";
 import type { P4Principal } from "../../app.ts";
 
+// nycode-ai's types of providers and their auth, for every kind's facets (types only: nothing loads).
+export type {
+	Api,
+	AuthContext,
+	AuthEvent,
+	AuthPrompt,
+	AuthResult,
+	Credential,
+	CredentialStore,
+	Model,
+	OAuthAuth,
+	Provider,
+	ProviderAuth,
+} from "@nycode/ai";
 // Everything of Chord's root; the names this module defines itself (`defineFacet`) win over a same-named export of
 // Chord's.
 export * from "@nycode/chord";
@@ -42,20 +56,6 @@ export {
 export type { JsonValue } from "@nycode/chord/json";
 /** What `until` follows: a reference's state, a member, any watchable. */
 export type { NativeWatchable } from "@nycode/chord/watch";
-// nycode-ai's types of providers and their auth, for every kind's facets (types only: nothing loads).
-export type {
-	Api,
-	AuthContext,
-	AuthEvent,
-	AuthPrompt,
-	AuthResult,
-	Credential,
-	CredentialStore,
-	Model,
-	OAuthAuth,
-	Provider,
-	ProviderAuth,
-} from "@nycode/ai";
 // The harness's shared names: how a conversation is named outside Durable, where one works and which model it runs.
 export {
 	ConversationKey,

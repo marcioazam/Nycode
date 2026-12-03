@@ -12,7 +12,6 @@ import { useRegistry } from "@nycode/chord/react";
 import { type ComponentType, createElement, type FunctionComponent, type ReactNode, useEffect } from "react";
 import { BACKGROUND_CONTEXT, reportError } from "./index.ts";
 
-export * from "@nycode/chord/react";
 // The icons p4 offers web facets, by name: Elanor's whole set would weigh 695 KB gzipped in every page, so a plugin
 // imports icons from here (one outside the set fails its type check) and a new one is an API addition.
 export {
@@ -87,6 +86,7 @@ export {
 // The shapes of a conversation as Durable and nycode-ai give them, for views of a transcript (types only: nothing loads).
 // nycode-ai's `ToolCall` is left out: target-api.md §18 gives that name to a tool card's call.
 export type { AssistantMessage, ToolResultMessage, UserMessage } from "@nycode/ai";
+export * from "@nycode/chord/react";
 export type { ConversationView, EntryRecord, LiveState } from "@nycode/durable";
 // React DOM's portal, for a component that renders into an element elsewhere on the page (the top bar's slot): the
 // page's one React DOM, which a web facet also imports as the host package `react-dom`.

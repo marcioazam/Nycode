@@ -115,11 +115,8 @@ const GROUP_MEMBERS = {
 } as const;
 
 /** The cache `self.cache` makes of table `D` with spec `S`. */
-type CacheOf<D, S> = D extends TableDefinition<infer C, infer K>
-	? S extends CacheSpec<C>
-		? CachedTableOf<C, K, S>
-		: never
-	: never;
+type CacheOf<D, S> =
+	D extends TableDefinition<infer C, infer K> ? (S extends CacheSpec<C> ? CachedTableOf<C, K, S> : never) : never;
 
 /** The things store's caches (see `openCaches`). */
 export type Caches = {

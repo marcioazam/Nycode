@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
-import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import {
 	BACKGROUND_CONTEXT as context,
 	createHost,
@@ -18,6 +17,7 @@ import {
 	Server,
 	sqliteBackend,
 } from "@earendil-works/p4/v1";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { EncryptedValueStore, serveEncryptedValueStore } from "../encrypted-value-store.ts";
 
 const STORE_PLUGIN: PluginFacet<P4Principal> = {
