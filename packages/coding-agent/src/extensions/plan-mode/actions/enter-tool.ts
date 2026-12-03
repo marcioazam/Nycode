@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import { lintPlan, planToTodos, type TodoItem } from "../utils.ts";
+import { planToTodos, type TodoItem } from "../utils.ts";
+import { lintPlan } from "./plan-lint.ts";
 
 export interface EnterPlanModeHandlers {
 	isActive(): boolean;
