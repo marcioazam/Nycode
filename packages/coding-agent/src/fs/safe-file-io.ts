@@ -14,7 +14,6 @@ import { getAgentDir } from "../config.ts";
 
 /** Default wall-clock timeout for reading a POSIX named pipe (FIFO). */
 export const FIFO_READ_TIMEOUT_MS = 20_000;
-export const FIFO_OPEN_TIMEOUT_MS = FIFO_READ_TIMEOUT_MS;
 
 const DEFAULT_FIFO_MAX_BYTES = 10 * 1024 * 1024;
 const WINDOWS_DEVICE_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
@@ -129,8 +128,6 @@ export function assertSafeLocalFilePath(targetPath: string, mode: "read" | "writ
 		throw new Error(`Refusing to write to named pipe (FIFO): ${targetPath}`);
 	}
 }
-
-export const assertSafeFileToolTarget = assertSafeLocalFilePath;
 
 /** Whether `filePath` exists and resolves to a POSIX named pipe (FIFO). */
 export async function isFifoPath(filePath: string): Promise<boolean> {
