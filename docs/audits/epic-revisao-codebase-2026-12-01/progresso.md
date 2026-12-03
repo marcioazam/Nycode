@@ -521,7 +521,11 @@ tem comentários e nomes de teste em português (linhas 644-646 e outras; a regr
 Em curso:
 
 - [ ] Baseline dos apps (`apps/p3` check e testes, `apps/p2` testes): run `rbf6w4`.
-- [ ] Lanes relançadas em 2026-12-03 ~00:35 (a conta voltou antes do previsto, confirmado por uma sonda): L14A, L14B,
+- [x] Onda de 2026-12-03 ~00:35 entregue e integrada no commit `2e7ce2a3a`: F2-A, F2-D, F2-G, L14A, L14B (entradas públicas
+  `./api/openai-completions` e `./api/openai-responses-shared` preservadas; uma mudança de semântica da F2-D desfeita).
+- [ ] Onda seguinte rodando: unidade 16, F2-B, F2-C, F2-E, F2-F. Depois: F2-H, F2-I, chord, durable, `coding-agent`
+  fase 2, L13.
+- [ ] (histórico) Lanes relançadas em 2026-12-03 ~00:35 (a conta voltou antes do previsto, confirmado por uma sonda): L14A, L14B,
   F2-A, F2-D, F2-G (Sonnet, só código, textos em `briefs/relaunch-0255.md`). Próximas na fila: unidade 16 (`unit16.md`),
   F2-B/C/E/F/H/I, chord, durable, `coding-agent` fase 2, L13.
 
