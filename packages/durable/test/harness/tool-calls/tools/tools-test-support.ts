@@ -23,7 +23,7 @@ import { allEntries, type ChatSetup, openChat } from "../../../support/chat-supp
 import { context } from "../../../support/session-support.ts";
 
 const EchoParameters = obj({ text: opt(str()) });
-export type Echo = ToolRegistration<typeof EchoParameters>;
+type Echo = ToolRegistration<typeof EchoParameters>;
 export type Execute = Echo["execute"];
 
 export function tool(name: string, execute: Execute, extra: Partial<Echo> = {}): Echo {

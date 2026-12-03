@@ -24,7 +24,7 @@ import { allEntries, type ChatSetup, openChat } from "../../../support/chat-supp
 import { context } from "../../../support/session-support.ts";
 
 const Parameters = obj({ text: opt(str()) });
-export type Tool = ToolRegistration<typeof Parameters>;
+type Tool = ToolRegistration<typeof Parameters>;
 
 export function tool(name: string, execute: Tool["execute"], extra: Partial<Tool> = {}): Tool {
 	return defineTool({ name, description: name, parameters: Parameters, execute, ...extra });
