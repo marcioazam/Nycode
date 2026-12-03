@@ -27,7 +27,7 @@ import type { ModelLike } from "./scope.ts";
  * default, which is what Claude runs these commands under. */
 const BASH_TIMEOUT_MS = 120_000;
 
-/** Context fields nycode provides that Claude's ${CLAUDE_*} variables read from. */
+/** Context fields Nycode provides that Claude's ${CLAUDE_*} variables read from. */
 export interface VarContext {
 	sessionManager?: { getSessionId?: () => string };
 	thinkingLevel?: string;
@@ -150,7 +150,7 @@ export function commandVars(
 	};
 }
 
-/** The exec seam expandCommand runs spans through; nycode itself satisfies it. */
+/** The exec seam expandCommand runs spans through; Nycode itself satisfies it. */
 interface SpanRunner {
 	exec(
 		command: string,

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-nycode adopts the
+Nycode adopts the
 [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) as its code of
 conduct. The summary below does not replace that text.
 
@@ -29,7 +29,7 @@ project in public.
 Report unacceptable behavior privately: open a private report through GitHub to the
 repository owner (**Security > Report a vulnerability**, stating that it is a conduct report, with no vulnerability
 details), or flag the post in
-[Discussions](https://github.com/marcioazam/nycode/discussions) so it can be moderated. Reports are handled
+[Discussions](https://github.com/marcioazam/Nycode/discussions) so it can be moderated. Reports are handled
 confidentially, and no one is retaliated against for reporting in good faith.
 
 ## Enforcement

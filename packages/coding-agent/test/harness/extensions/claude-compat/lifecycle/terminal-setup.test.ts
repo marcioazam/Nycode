@@ -310,7 +310,7 @@ test("registro do comando", async () => {
 	assert.match(f.notes[0]!, /Kitty/);
 });
 
-test("o parser nativo do nycode aceita a sequência instalada como shift+enter", () => {
+test("o parser nativo do Nycode aceita a sequência instalada como shift+enter", () => {
 	assert.equal(matchesKey(SEQ, "shift+enter"), true);
 	assert.equal(matchesKey(SEQ, "enter"), false);
 });

@@ -6,7 +6,7 @@
 - **Tamanho:** P
 - **Extensoes de origem:** `@howaboua/pi-codex-conversion` (`5.1.3`, licenca `MIT`, [31-howaboua-pi-codex-conversion.md](../fichas/31-howaboua-pi-codex-conversion.md)), `@opengsd/gsd-core` (`1.24.0`, licenca `MIT`, [22-opengsd-gsd-core.md](../fichas/22-opengsd-gsd-core.md)) e `pi-antigravity` (`0.16.0`, licenca `MIT`, [28-pi-antigravity.md](../fichas/28-pi-antigravity.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 Tres pequenas fragilidades operacionais de concorrencia e transporte foram identificadas na comparacao com as extensoes auditadas:
 

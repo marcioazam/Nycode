@@ -21,9 +21,9 @@ data indicada, ou está marcado como não verificado.
 | Escopo npm (D-17: descartado) | `npm view @nycode/coding-agent version` | 404 em 2026-11-20; o plano não usa mais o npm |
 | Arquivos acima de 800 linhas no fork | `git ls-files 'packages/*/src/**/*.ts' \| xargs wc -l \| awk '$1>800'` | 50 de 939 |
 | Ruleset da origem | `gh api repos/$ORIGREPO/rulesets/27240802` | registro do mantenedor, seção 2 |
-| Proteção do destino | `gh api repos/marcioazam/nycode/branches/main/protection` | registro do mantenedor, seção 3 |
-| Alertas de secret scanning do destino | `gh api 'repos/marcioazam/nycode/secret-scanning/alerts?state=open'` | 8 |
-| CodeQL do destino | `gh api repos/marcioazam/nycode/code-scanning/default-setup` | `configured`, `actions` e `rust` |
+| Proteção do destino | `gh api repos/marcioazam/Nycode/branches/main/protection` | registro do mantenedor, seção 3 |
+| Alertas de secret scanning do destino | `gh api 'repos/marcioazam/Nycode/secret-scanning/alerts?state=open'` | 8 |
+| CodeQL do destino | `gh api repos/marcioazam/Nycode/code-scanning/default-setup` | `configured`, `actions` e `rust` |
 | Logo | `git -C ~/source/nycode-cli show 9ea437bf7:docs/assets/nycode-pixel.svg \| sha256sum` | `7269f242…a9dd2` ([anexo C](anexos/C-logo-historico.md)) |
 | Ferramentas | `git --version`; `command -v git-filter-repo`; `git merge -h \| grep unrelated` | git 2.53.0; filter-repo instalado; `--allow-unrelated-histories` existe |
 

@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/vcs/BUILD.bazel` | codigo | omp-novo | `packages/coding-agent/src/utils/git.ts` | 28L; Define os alvos Bazel `rust_library` (`omp_vcs`, edição 2024, dependência em `//crates/iso`) e `rust_test` para o crate `vcs`. |
 | `crates/vcs/Cargo.toml` | config_ou_dado | omp-novo | `packages/coding-agent/src/utils/git.ts` | 31L; Manifesto Cargo do crate `omp-vcs`, declarando dependências em `gix`, `jj-lib`, `omp-iso`, `tokio`, `tokio-util`, `xutf`, `this... |

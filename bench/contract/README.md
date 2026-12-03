@@ -82,7 +82,7 @@ python3 bench/contract/check.py --arm nycode --only regras
 Mede a sobrecarga do harness sem modelo e sem depender da API (o tempo de parede do gate varia com a API).
 Cada braço roda `pi -p` no servidor falso (resposta instantânea) com um roteiro fixo de 3 turnos: `bash`
 (`echo ok`), `read` de um arquivo pequeno do diretório de trabalho e texto final. Os braços se intercalam a cada
-repetição (nycode, pi-vanilla, nycode, ...), com relógio monotônico.
+repetição (Nycode, pi-vanilla, Nycode, ...), com relógio monotônico.
 
 ```sh
 python3 bench/contract/speed.py --arms nycode,pi-vanilla --reps 7 --json /tmp/speed.json

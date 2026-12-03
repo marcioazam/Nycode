@@ -82,7 +82,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "tool-search", factory: toolSearchExtension, replaceable: true, builtin: true },
 	{ name: "mcp", factory: mcpExtension, replaceable: true, builtin: true },
 	// nycode: K5 one registration line per embedded extension, alphabetical, below this marker
-	// Embedded nycode extensions, in nycode's load order (claude-rules first, then by name).
+	// Embedded Nycode extensions, in Nycode's load order (claude-rules first, then by name).
 	{ name: "claude-rules", factory: claudeRulesExtension, builtin: true },
 	{ name: "accounts", factory: accountsExtension, builtin: true },
 	{ name: "commands", factory: commandsExtension, builtin: true },
@@ -114,11 +114,11 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "web", factory: webExtension, builtin: true },
 	{ name: "workflows", factory: workflowsExtension, builtin: true },
 	{ name: "worktree-tools", factory: worktreeToolsExtension, builtin: true },
-	// Embedded nycode-lsp: a settings package listed right after nycode in pre-migration Nycode, so it loads before the pre-migration Nycode extensions.
+	// Embedded nycode-lsp: a settings package listed right after Nycode in pre-migration Nycode, so it loads before the pre-migration Nycode extensions.
 	{ name: "lsp", factory: lspExtension, builtin: true },
 	// Embedded ponytail (D-54): the settings package listed after nycode-lsp in pre-migration Nycode, on by default.
 	{ name: "ponytail", factory: ponytailExtension, builtin: true },
-	// Embedded pre-migration Nycode extensions, in pre-migration Nycode's load order (after nycode, by source file name).
+	// Embedded pre-migration Nycode extensions, in pre-migration Nycode's load order (after Nycode, by source file name).
 	{ name: "auto-resume", factory: autoResumeExtension, builtin: true },
 	{ name: "bash-main-guard", factory: bashMainGuardExtension, builtin: true },
 	// nycode: K11 the logic lives with the permission engine in core/permissions/, this line only registers it.

@@ -1,11 +1,11 @@
-# 23. TUI (e desktop como papel): Kimi Code x nycode
+# 23. TUI (e desktop como papel): Kimi Code x Nycode
 
 Escopo: a biblioteca de TUI (fork comum do `packages/tui` upstream) e a TUI do produto. `apps/desktop`, `apps/vis`,
-`apps/vscode` e os pacotes `app-*` entram só como papel (decisão 1 do STATUS); o par do nycode é o protótipo `apps/p2`.
+`apps/vscode` e os pacotes `app-*` entram só como papel (decisão 1 do STATUS); o par do Nycode é o protótipo `apps/p2`.
 
 ## Kimi Code
 
-1. `packages/pi-tui` é fork do `packages/tui` upstream: 46 de 48 arquivos de `src/` com o mesmo nome no nycode, 11 idênticos;
+1. `packages/pi-tui` é fork do `packages/tui` upstream: 46 de 48 arquivos de `src/` com o mesmo nome no Nycode, 11 idênticos;
    `native/*` só muda branding (nota de `inventario/pi-tui-01.md`).
 2. Só no fork do Kimi: agendador de animação compartilhado (`packages/pi-tui/src/animation-frame.ts:28`); detector de
    colagem sem bracketed paste que segura `Enter` por 120 ms após rajada (`PasteBurst`, `packages/pi-tui/src/paste-burst.ts:15`);
@@ -20,7 +20,7 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` upstream) e a TUI do p
    (`apps/kimi-code/src/tui/utils/export-markdown.ts:223`), sonda de latência `input → render`
    (`apps/kimi-code/src/tui/utils/input-latency.ts:58`), pesquisa de satisfação e painel `NotifyUser`.
 
-## nycode
+## Nycode
 
 1. `packages/tui` à frente do fork em: teclas Kitty F1-F12 e caches (`packages/tui/src/keys.ts`), `stdin-buffer` com
    limites de colagem, grafemas, LaTeX com teto de profundidade, cache incremental de markdown por bloco, remoção de
@@ -33,11 +33,11 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` upstream) e a TUI do p
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Linha larga demais | corta e segue | derruba a TUI | Kimi: um bug de componente não mata a sessão |
 | Colagem sem bracketed paste | segura `Enter` | envia | Kimi: evita submit acidental em terminais antigos |
-| Teclado, markdown, grafemas | base upstream | mais maduro | nycode |
+| Teclado, markdown, grafemas | base upstream | mais maduro | Nycode |
 | Transcrição | dobrável por turno | bloco por tool | Kimi em sessões longas; UX |
 | Tool call truncada por `max_tokens` | marcada | não marcada | Kimi em clareza |
 
@@ -56,4 +56,4 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` upstream) e a TUI do p
 
 ## Veredito
 
-A TUI do nycode é mais madura no núcleo; vale importar do fork do Kimi as três correções de robustez pequenas.
+A TUI do Nycode é mais madura no núcleo; vale importar do fork do Kimi as três correções de robustez pequenas.

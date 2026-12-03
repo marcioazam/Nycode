@@ -48,7 +48,7 @@ export interface Controller extends PermissionModes {
 	dispose(): void;
 }
 
-/** Linha de status (antes só `⏵⏵ auto on` e/ou o bypass, Ask vazio e Plan só no HUD do nycode): o modo
+/** Linha de status (antes só `⏵⏵ auto on` e/ou o bypass, Ask vazio e Plan só no HUD do Nycode): o modo
  * sempre aparece, junto ao bypass: `⏵ ask` · `⏵⏵ auto` · `⏸ plan`, depois `▲ bypass ligado` quando ligado. */
 const ICONE: Record<PermissionMode, [string, string]> = {
 	default: ["⏵", ">"],
@@ -81,7 +81,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	const bypassAvailable = () => !isBypassDisabledByPolicy() && (eligible || optIn);
 
 	// Modo ausente/vazio = default; não vazio inválido falha fechado em default (o bypass não muda por isso).
-	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do nycode).
+	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do Nycode).
 	const rawMode = env[MODE_ENV]?.trim();
 	const parsed = rawMode ? parseMode(rawMode) : undefined;
 	const initialMode: PermissionMode =
@@ -134,7 +134,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	function setPlan(enabled: boolean): string | undefined {
 		const p = plan();
 		if (!p)
-			return "Controle do plan mode indisponível (patch permission-control do nycode não aplicado); nada foi alterado.";
+			return "Controle do plan mode indisponível (patch permission-control do Nycode não aplicado); nada foi alterado.";
 		transitioning = true;
 		try {
 			if (!p.set(enabled) || p.active() !== enabled)
@@ -168,8 +168,8 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 		commit(mode, on);
 		sink?.notify(
 			on
-				? "Bypass ligado: o nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
-				: "Bypass desligado: o nycode volta a perguntar",
+				? "Bypass ligado: o Nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
+				: "Bypass desligado: o Nycode volta a perguntar",
 			on ? "warning" : "info",
 		);
 		return { ok: true, mode, bypass };

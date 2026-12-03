@@ -6,9 +6,9 @@
 - **Tamanho:** M
 - **Extensoes de origem:** `@quintinshaw/pi-dynamic-workflows` (`3.15.3`, licenca `MIT`, [24-quintinshaw-pi-dynamic-workflows.md](../fichas/24-quintinshaw-pi-dynamic-workflows.md)), `gentle-pi` (`5.1.0`, licenca `MIT`, [16-gentle-pi.md](../fichas/16-gentle-pi.md)) e `pi-subagents` (`0.90.0`, licenca `MIT`, [01-pi-subagents.md](../fichas/01-pi-subagents.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
-O subsistema de subagentes do nycode (`packages/coding-agent/src/extensions/subagent/`) ja se destaca pelo isolamento real via subprocessos `nycode --mode json -p` (`subagent/core/child.ts:189-216`), worktrees (`core/worktree.ts:51-87`) e respawn em foreground (`subagent/respawn/index.ts:45-66`). Porem, seis lacunas concretas afetam custo, seguranca e resiliencia:
+O subsistema de subagentes do Nycode (`packages/coding-agent/src/extensions/subagent/`) ja se destaca pelo isolamento real via subprocessos `nycode --mode json -p` (`subagent/core/child.ts:189-216`), worktrees (`core/worktree.ts:51-87`) e respawn em foreground (`subagent/respawn/index.ts:45-66`). Porem, seis lacunas concretas afetam custo, seguranca e resiliencia:
 
 1. **Sobrepreco de cache write 1h em subagentes efemeros (`subagent/core/child.ts:189-216`):** `agentInvocationArgs()` nao define `cacheRetention: "short"` para filhos efemeros. Quando a sessao pai usa retencao longa (1h), cada subagente que vive 15-60 segundos paga tarifa 2x de escrita de cache 1h sem jamais reutilizar o cache alem de poucos minutos.
 2. **Extensoes visuais carregadas em filhos e destrutivos renunciaveis em `NYCODE_SUBAGENT=1`:** `extensions/memory/index.ts:506-509` ja faz short-circuit em `NYCODE_SUBAGENT=1`, mas extensoes visuais/TUI (status, banners, widgets) ainda inicializam handlers/timers dentro de processos filhos headless (`--mode json -p`). Alem disso, se o pai ativou bypass de permissoes, filhos nao possuem bloqueio nao-renunciavel especifico para comandos destrutivos de workspace/sistema.

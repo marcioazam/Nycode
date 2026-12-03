@@ -79,13 +79,13 @@ describe("LoginDialogComponent OAuth prompts", () => {
 	test("preserves neutral information and links when showing a prompt", () => {
 		const dialog = createDialog();
 
-		dialog.showInfo("Configure credentials outside nycode.", [
+		dialog.showInfo("Configure credentials outside Nycode.", [
 			{ label: "Provider documentation", url: "https://example.invalid/docs" },
 		]);
 		dialog.showPrompt("Press Enter to continue:");
 
 		const output = renderDialog(dialog).join("\n");
-		expect(output).toContain("Configure credentials outside nycode.");
+		expect(output).toContain("Configure credentials outside Nycode.");
 		expect(output).toContain("Provider documentation: https://example.invalid/docs");
 		expect(output).toContain("Press Enter to continue:");
 	});

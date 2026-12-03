@@ -12,7 +12,7 @@
    com parênteses CJK balanceados (`packages/pi-tui/src/components/markdown.ts:52-117`).
 4. Saída de bash em primeiro plano é saneada contra escapes que mudam o estado do terminal (CHANGELOG 2.2.0).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/tui/src/tui-main-screen.ts:521-548`: linha larga demais grava `nycode-tui-crash.log`, para a TUI e lança erro. Um
 componente de extensão com bug de largura derruba a sessão interativa. Itens 2 e 3 não existem; para o item 4, conferir se o

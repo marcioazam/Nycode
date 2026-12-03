@@ -145,7 +145,7 @@ test('interrompido: stopReason aborted e a chamada que lançou "Subagent was abo
 		const a = card({}, [feito({ exitCode: 1, stopReason: "aborted" })], 0).map(plain);
 		assert.match(a[0]!, /Subagent · gate-runner · interrompido/); // antes nome e estado na linha └
 		assert.doesNotMatch(a.join("\n"), /\berro\b/);
-		// pelo renderizador: erro sem detalhes + texto do nycode
+		// pelo renderizador: erro sem detalhes + texto do Nycode
 		const resolver = (() => {
 			let r: any;
 			mod.default({
@@ -293,7 +293,7 @@ test("cabeçalho: faixa neutra de ponta a ponta (rodando, concluído e paralelo)
 			assert.ok(ls[0]!.startsWith(BG) && ls[0]!.endsWith("\x1b[49m"), "faixa de ponta a ponta");
 			assert.equal(cols(ls)[0], 80, "a faixa cobre a largura inteira (margens do chat)");
 			assert.match(plain0(ls[0]!).trimEnd(), / 10:41$/, "hora dim dentro da faixa");
-			// ícone: mesma coluna do cabeçalho do Read (0, o recuo é do shell do nycode); `├/└` na coluna da palavra Subagent, texto 2 colunas depois
+			// ícone: mesma coluna do cabeçalho do Read (0, o recuo é do shell do Nycode); `├/└` na coluna da palavra Subagent, texto 2 colunas depois
 			const p = plain0(ls[0]!);
 			assert.equal(p.indexOf(icon("agent")), 0, "ícone na coluna 0, como o Read");
 			assert.equal(p.indexOf("Subagent"), colSub());

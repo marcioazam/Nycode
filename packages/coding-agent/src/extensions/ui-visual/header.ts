@@ -1,4 +1,4 @@
-/** Cabeçalho: marca nycode, versão e atalhos; sem NO_COLOR (_shared/ui/a11y.ts põe o cabeçalho plano). */
+/** Cabeçalho: marca Nycode, versão e atalhos; sem NO_COLOR (_shared/ui/a11y.ts põe o cabeçalho plano). */
 
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
 import { VERSION } from "../../config.ts";
@@ -13,7 +13,7 @@ export { ABERTURA_MS };
 export const PASSO_MAX_MS = 34; // 2 quadros de 60 fps
 const TETO_MS = 4 * ABERTURA_MS; // travado demais: assenta de vez
 // Partida calma: o 1º desenho chega no meio da carga do início (skills, hooks, MCP;
-// ~200 ms de laço ocupado medidos no nycode real), e a abertura congelava. Ela só começa depois de CALMA_QUADROS desenhos
+// ~200 ms de laço ocupado medidos no Nycode real), e a abertura congelava. Ela só começa depois de CALMA_QUADROS desenhos
 // seguidos a menos de CALMA_GAP_MS um do outro, ou ESPERA_MAX_MS após o 1º desenho; até lá, só o cursor parado.
 export const CALMA_QUADROS = 6,
 	CALMA_GAP_MS = 28,
@@ -51,7 +51,7 @@ const claro = (t: Style): boolean => {
 };
 
 /**
- * Marca nycode (7 linhas, 70 colunas) no lugar do logo do nycode, uma linha em branco e
+ * Marca Nycode (7 linhas, 70 colunas) no lugar do logo do Nycode, uma linha em branco e
  * `nycode versão   atalhos`. Abaixo de 71 colunas fica só a linha de texto. `t`: ms desde a abertura (Infinity = assentada).
  */
 export function buildHeaderLines(version: string, theme: Style, width: number, t = Infinity): string[] {

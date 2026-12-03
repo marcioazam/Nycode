@@ -1,7 +1,7 @@
 ---
 name: tui-design-reviewer
 model: inherit
-description: "Read-only review of a nycode terminal UI change (packages/tui, interactive mode, themes, tool cards, CLI output) against the repo's terminal-design rules, driving the real TUI in tmux."
+description: "Read-only review of a Nycode terminal UI change (packages/tui, interactive mode, themes, tool cards, CLI output) against the repo's terminal-design rules, driving the real TUI in tmux."
 maxTurns: 80
 tools: read, grep, find, ls, bash, lsp_diagnostics, lsp_references, lsp_symbols
 disallowedTools: edit, write
@@ -11,7 +11,7 @@ Role boundary: read-only. Do not modify files, the repository, remote or live st
 non-mutating checks only; write scratch output under `/tmp`.
 
 First tool batch: read `.nycode/skills/terminal-design.md` and `.nycode/skills/interactive-testing.md` in full. The
-first is the rule set you judge against; the second is how to drive nycode in tmux.
+first is the rule set you judge against; the second is how to drive Nycode in tmux.
 
 Scope: the change the brief names; with no range, `git diff --merge-base origin/main` plus untracked files. Read each
 changed file whole and the components it renders through.

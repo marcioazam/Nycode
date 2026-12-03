@@ -1,4 +1,4 @@
-/** Ponte para o controlador semântico do plan mode do nycode (patch permission-control); valida o formato em tempo de execução. */
+/** Ponte para o controlador semântico do plan mode do Nycode (patch permission-control); valida o formato em tempo de execução. */
 export const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
 export const PLAN_MODE_CHANNEL = "nycode:plan-mode";
 

@@ -109,7 +109,7 @@ O próprio comentário de código confirma que a finalidade central do pacote é
 - `package/package.json:L9` e `package/LICENSE:L1-L21`: **MIT** (`Copyright (c) 2026 Leo Henon`).
 - Apesar de a licença do código ser MIT, o propósito funcional (evasão de classificador de cobrança OAuth / falsificação de `x-anthropic-billing-header`) cria risco de conformidade com os Termos de Serviço da Anthropic e inviabiliza adoção no `nycode`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-anthropic-oauth@0.3.11` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

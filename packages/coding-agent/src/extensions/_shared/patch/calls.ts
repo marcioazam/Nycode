@@ -13,7 +13,7 @@ export interface ResolvedOp {
 	moveAbs: string | undefined;
 }
 
-/** One file of a patch as the `edit` or `write` call it is judged as (nycode input shape, absolute real path). */
+/** One file of a patch as the `edit` or `write` call it is judged as (Nycode input shape, absolute real path). */
 export type FileCall =
 	| { tool: "edit"; input: { path: string; edits: Array<{ oldText: string; newText: string }> } }
 	| { tool: "write"; input: { path: string; content: string } };

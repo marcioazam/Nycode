@@ -62,8 +62,8 @@ async function main() {
 ## 4. Vetting de Segurança
 
 - **Scanner automático (`2026-11-30-vetting-grego-50.json`)**: `1` high (`npm-lifecycle-script`: `prepare` executa `node ./scripts/prepare.mjs`), `2` medium (`pi-package-manifest` e `pi-extension-code` em `package/dist/index.js`), `0` low.
-- **Avaliação do achado `high`**: `scripts/prepare.mjs:86-97` chama `npm install --include=dev --ignore-scripts` (com acesso à rede para baixar `typescript`, `playwright`, `node-pty`, etc. em instalações via fonte/git) e depois `npm prune --omit=dev`. Embora desative lifecycle scripts dos subpacotes, violaria a política estrita de instalação segura sem scripts de lifecycle do nycode.
-- **Contorno do gate de permissões (risco crítico)**: ao delegar execução de bash/edição/MCP ao agente interno de `@cursor/sdk`, as ações acontecem fora do `gateToolCall` do nycode (`packages/coding-agent/src/core/permissions/gate.ts:86-123`).
+- **Avaliação do achado `high`**: `scripts/prepare.mjs:86-97` chama `npm install --include=dev --ignore-scripts` (com acesso à rede para baixar `typescript`, `playwright`, `node-pty`, etc. em instalações via fonte/git) e depois `npm prune --omit=dev`. Embora desative lifecycle scripts dos subpacotes, violaria a política estrita de instalação segura sem scripts de lifecycle do Nycode.
+- **Contorno do gate de permissões (risco crítico)**: ao delegar execução de bash/edição/MCP ao agente interno de `@cursor/sdk`, as ações acontecem fora do `gateToolCall` do Nycode (`packages/coding-agent/src/core/permissions/gate.ts:86-123`).
 - **Autenticação e ToS**: postura correta — exige explicitamente chave de API oficial (`CURSOR_API_KEY` ou `/login`, `src/cursor-api-key.ts:4-51`) e recusa reutilizar login/cookies do Cursor Desktop ou Agent CLI (`src/cursor-provider-errors.ts:6-13`). Hosts externos restritos a `api.cursor.com` e `cursor.com`.
 - **Rede local e spawns**: sobe servidor HTTP/MCP local via `hono` + `@hono/node-server` e executa `execFileSync`/`spawnSync` em `src/cursor-cloud-local-state.ts:1` e `src/cursor-pi-tool-bridge.ts:1`.
 
@@ -76,13 +76,13 @@ async function main() {
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: `MIT` (`package.json:6`, `LICENSE`) para o wrapper; porém depende diretamente do pacote proprietário/SaaS `@cursor/sdk` (sujeito aos Termos de Serviço da Cursor e cobrança Max Mode / API Cursor).
-- **Viabilidade**: inadequada para incorporação no core open-source do nycode.
+- **Viabilidade**: inadequada para incorporação no core open-source do Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-cursor-sdk@0.5.48` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
-| Modelo de provedor | Wrapper de agente proprietário (`@cursor/sdk`) com loop, shell e ferramentas próprios fora do host. | **Arquitetura limpa**: 30+ provedores stateless em `packages/ai/src/providers/` (`anthropic.ts`, `openai.ts`, `openai-codex.ts`, `google.ts`, `deepseek.ts`, `xai.ts`, `github-copilot.ts`, etc.), onde o nycode mantém 100% do controle do loop e das ferramentas. |
+| Modelo de provedor | Wrapper de agente proprietário (`@cursor/sdk`) com loop, shell e ferramentas próprios fora do host. | **Arquitetura limpa**: 30+ provedores stateless em `packages/ai/src/providers/` (`anthropic.ts`, `openai.ts`, `openai-codex.ts`, `google.ts`, `deepseek.ts`, `xai.ts`, `github-copilot.ts`, etc.), onde o Nycode mantém 100% do controle do loop e das ferramentas. |
 | Aplicação do guard de permissões | **Contornado** para ferramentas nativas do Cursor (`README.md:61,81`). | **Integral e fail-closed**: `packages/coding-agent/src/core/permissions/gate.ts:86-123` + `PR #464` governam todas as chamadas antes de qualquer execução. |
 | Ponte para CLI/agente externo | Específica para Cursor, 34,9k LOC + 2.403 arquivos vendored. | **Mais genérico e seguro**: `PR #464 (packages/coding-agent/src/modes/acp/)` (servidor ACP nativo `--mode acp`) e `PR #464 (packages/coding-agent/src/extensions/_shared/cli-bridge/)` (ponte defensiva sem bloat). |
 
@@ -90,4 +90,4 @@ async function main() {
 
 - **Ação**: **REJEITAR**
 - **Classe**: **C**
-- **Justificativa objetiva**: Wrapper de SaaS/agente proprietário (`@cursor/sdk`) que contorna diretamente o `gateToolCall` e os controles de ferramentas do host, carrega 2.682 arquivos (2.403 vendored em `bundledDependencies`), executa `npm install --include=dev` em `prepare` e exige 34,9k LOC de manutenção acoplada ao ciclo de quebra de um único fornecedor. O nycode já cobre provedores diretos sem perda de controle em `packages/ai/src/providers/` e interoperabilidade de agente em `PR #464 (modes/acp + _shared/cli-bridge)`.
+- **Justificativa objetiva**: Wrapper de SaaS/agente proprietário (`@cursor/sdk`) que contorna diretamente o `gateToolCall` e os controles de ferramentas do host, carrega 2.682 arquivos (2.403 vendored em `bundledDependencies`), executa `npm install --include=dev` em `prepare` e exige 34,9k LOC de manutenção acoplada ao ciclo de quebra de um único fornecedor. O Nycode já cobre provedores diretos sem perda de controle em `packages/ai/src/providers/` e interoperabilidade de agente em `PR #464 (modes/acp + _shared/cli-bridge)`.

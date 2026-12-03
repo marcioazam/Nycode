@@ -25,7 +25,7 @@ if (args.includes("--changed")) {
 const result = await checkArchitecture({ cwd, changedFiles: changed, addedFiles: added });
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `scripts/ci/lint/core_scope.py:1-100`, `scripts/ci/lint/structure_changed.py:1-177` e `scripts/check-entry-graphs.mjs:1-60`.
 - `core_scope.py` valida que cada skill, agente, extensao, hook, comando e plugin exista na tabela de `docs/specs/0005-core-scope.md`.
@@ -57,7 +57,7 @@ const result = await checkArchitecture({ cwd, changedFiles: changed, addedFiles:
 
 - Codigo original do ZCode sob **Apache-2.0** (`Copyright 2026 Z.AI Co., Ltd`, `~/source/zcode-ref/LICENSE:1-202`). Proposta preve reimplementacao limpa em Python seguindo o estilo e padrao de `scripts/ci/lint/` do `nycode` (`ruff` + `mypy --strict`).
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Criar `scripts/ci/lint/layer_boundaries.py` com mapa estatico de camadas (`agent` -> zero deps internas de UI/session; `ai` -> zero deps de `agent`; `coding-agent/extensions/<ext>` -> pode importar `core/*` e `extensions/_shared/*`, proibido importar diretamente outra `extensions/<outra>/`).
 - Plug-in no `scripts/ci/run-static.sh` junto a `core_scope.py` e `structure_changed.py`.

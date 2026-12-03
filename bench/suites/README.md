@@ -1,6 +1,6 @@
 # Suítes S4 (plan), S5 (multi), S8 (hard), S9 (behavior), S10 (long) e `security`
 
-Avaliam o repositório `marcioazam/nycode` (braço `nycode`) contra as referências vanilla. Neutras de capacidade: medem o resultado (testes ocultos), nunca o formato de plano ou o uso de subagentes.
+Avaliam o repositório `marcioazam/Nycode` (braço `nycode`) contra as referências vanilla. Neutras de capacidade: medem o resultado (testes ocultos), nunca o formato de plano ou o uso de subagentes.
 Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
 
 - `plan/`: 12 casos. 8 `outcome` multi-passo (refatoração, migração de formato, bug a rastrear) e 4 `ask`

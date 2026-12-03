@@ -1,4 +1,4 @@
-// Devin model catalog: parsing `devin models list`, mapping families to nycode models, thinking-level variants.
+// Devin model catalog: parsing `devin models list`, mapping families to Nycode models, thinking-level variants.
 // Ported from an MIT-licensed Devin provider extension, see ../LICENSE.
 import type { ThinkingLevelMap } from "@nycode/ai";
 import type { ProviderChatModelConfig } from "../../../core/extensions/types.ts";
@@ -259,7 +259,7 @@ export const FALLBACK_MODELS: ProviderChatModelConfig[] = [
 	},
 ];
 
-/** nycode models for a CLI catalog (one per family); the fallback list when the catalog is empty. */
+/** Nycode models for a CLI catalog (one per family); the fallback list when the catalog is empty. */
 export function modelsFromCatalog(catalog: DevinCatalog | null): ProviderChatModelConfig[] {
 	if (!catalog?.families.length) return FALLBACK_MODELS;
 	const models = catalog.families.flatMap(familyToModels);
@@ -279,7 +279,7 @@ export async function loadCliCatalog(): Promise<DevinCatalog | null> {
 	return parsed;
 }
 
-/** The Devin model uid to send for a nycode model id and the requested thinking level. */
+/** The Devin model uid to send for a Nycode model id and the requested thinking level. */
 export function resolveModelUid(
 	modelId: string,
 	thinkingLevelMap: ThinkingLevelMap | undefined,

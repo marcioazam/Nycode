@@ -2,7 +2,7 @@
 
 Raiz `scripts` (outro), 52 arquivos, 7605 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `scripts/canary-linux.test.mjs` | 85 | teste: Linux ${canary ? 'Canary' : 'stable'} packaging emits isolated applica (1 casos) | `scripts` | parcial: scripts de build, CI e release do monorepo alvo; guardas relevantes já verificados |
 | `scripts/canary-provider.test.mjs` | 73 | teste: ${platform} Canary resolves its own installer and blockmaps from the C (2 casos) | `scripts` | parcial: scripts de build, CI e release do monorepo alvo; guardas relevantes já verificados |

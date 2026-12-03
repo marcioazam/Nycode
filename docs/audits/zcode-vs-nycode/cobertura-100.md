@@ -13,7 +13,7 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 | Repositorio | Baseline / Tag | Arquivos Validos Lidos | Linhas Lidas | Fatias (`slices`) | Partes | Verificacao Canario EOF |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | **ZCode (`zai-org/ZCode`)** | `v4.0.0` (`a4b44451`) | **9,454** (`9,212` codigo + `197` `.md` + `18` CSS + `27` scripts/macros/HTML) | **2,226,084** | **511** | **3,238** | `511/511` fatias OK (`0` erros) |
-| **nycode** | `origin/main` (`00fed2ae`) | **4,958** | **1,007,738** | **189** | **1,423** | `189/189` fatias OK (`0` erros) |
+| **Nycode** | `origin/main` (`00fed2ae`) | **4,958** | **1,007,738** | **189** | **1,423** | `189/189` fatias OK (`0` erros) |
 
 ## Cobertura ZCode por Shard (Bucket 1 Codigo + Bucket 1B Prompts/Estilos/Scripts)
 
@@ -32,7 +32,7 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 
 ### Detalhamento do Balde `1B_md` (197 Arquivos `.md` de Primeira Parte Lidos 100%)
 
-| Raiz / Plugin | Arq. `.md` | Linhas | Direto | Parcial | Sem Equiv. | Fora Escopo | Destinos Principais no nycode |
+| Raiz / Plugin | Arq. `.md` | Linhas | Direto | Parcial | Sem Equiv. | Fora Escopo | Destinos Principais no Nycode |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
 | `.agents/skills/*` | 16 | 1,039 | 0 | 4 | 10 | 2 | `scripts/ci/lint`, `packages/coding-agent/src/core/session-manager.ts` |
 | `apps/zcode-cli/packages/android-emulator-plugin` | 3 | 450 | 0 | 0 | 3 | 0 | - |
@@ -60,7 +60,7 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 
 Todo o codigo valido, scripts, extensoes nativas (`.c`, `.h`, `.m`, `.rs`, `.swift`), regras GritQL (`.grit`), estilos (`.css`), templates e workflows de CI do `nycode` foi lido em 189 fatias (`189/189` canarios SHA-12 OK). A tabela abaixo mostra a distribuicao por modulo e quantas referencias de arquivos do ZCode apontam diretamente para cada modulo do `nycode`:
 
-| Modulo nycode | Arq. Lidos | Linhas | Referencias ZCode -> nycode | Papel Arquitetural no Harness |
+| Modulo Nycode | Arq. Lidos | Linhas | Referencias ZCode -> nycode | Papel Arquitetural no Harness |
 | :--- | ---: | ---: | ---: | :--- |
 | `.github/` | 10 | 894 | 0 | Coberto em 100% das fatias verificadas |
 | `.husky/` | 1 | 73 | 1 | Coberto em 100% das fatias verificadas |
@@ -121,4 +121,4 @@ Todo o codigo valido, scripts, extensoes nativas (`.c`, `.h`, `.m`, `.rs`, `.swi
   - `packages/ui/src/hooks/useWorkflowRunNodeResult.ts` (`2` ocorrencia(s) de byte `0x00`)
 - **Arquivos `.env*` no ZCode (5)**: `.env.development`, `.env.e2e.local.example`, `.env.example`, `.env.production` e `apps/zcode-cli/.env.template` permaneceram estritamente intocados.
 - **Extensoes de borda 100% lidas nos dois lados**: alem de `{.ts,.tsx,.mts,.cts,.js,.jsx,.mjs,.cjs,.py,.sh,.bash,.rs,.c,.h,.cpp,.kt,.kts,.cs,.sql,.nsi,.nsh}`, foram lidos 100% com canario SHA-12 `darwin-platform.m`, `model-type-comparison.grit`, `nycode-test.{bat,ps1}`, todos os `27` arquivos `.swift` (`apps/p2-mac/`), todos os `28` `.css`, `Dockerfile`s, `Makefile`, `template.html`, `.pre-commit-config.yaml`, unidades `systemd` e `.github/workflows/*.yml` no `nycode`, bem como `.husky/pre-commit`, `headless-linux.Dockerfile`, os `4` modulos StarBasic `ZCode.xba`, `gradlew`, `proguard-rules.pro`, `mise.toml`, `SHA256SUMS` e os `17` templates `.html` de primeira parte no ZCode.
-- **Exclusoes de higiene no empacotamento do nycode**: excluidos apenas `docs/audits/**`, `*.d.ts`, `packages/ai/src/models.generated.ts`, `/vendor/`, `scripts/fixtures/leak/**`, binarios (`.node`, `.wasm`, `.sqlite*`, `.png`) e fixtures isoladas `bench/suites/*/*/{repo,hidden,oracle}/**`.
+- **Exclusoes de higiene no empacotamento do Nycode**: excluidos apenas `docs/audits/**`, `*.d.ts`, `packages/ai/src/models.generated.ts`, `/vendor/`, `scripts/fixtures/leak/**`, binarios (`.node`, `.wasm`, `.sqlite*`, `.png`) e fixtures isoladas `bench/suites/*/*/{repo,hidden,oracle}/**`.

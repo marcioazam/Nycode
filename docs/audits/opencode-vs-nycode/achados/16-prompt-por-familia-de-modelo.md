@@ -14,7 +14,7 @@ Classe: **B**. Prioridade: **P3** (engorda o prompt; só com eval por família).
 - Medido (o200k): base renderizado 413 tok; gpt 563; gpt-astra 794; gpt-6.2 1559; meta 1613; trinity 1660; kimi 1804.
 - `CHANGELOG.md:9` (v2.4.2): prompt próprio para GPT-6.2 "derived from Codex's prompts" (`optimize.ts:29`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Um prompt (`packages/coding-agent/src/core/system-prompt.ts:188-209`), 447 tok medidos com as 4 tools default, mais o
 contrato K7 (250 tok) quando ligado.
@@ -54,7 +54,7 @@ Snapshot do prompt por família.
 
 ## Plano de eval
 
-Mesmo modelo GPT, prompt nycode vs prompt GPT do OC adaptado; bench com tarefas de edição. Métricas: acerto, tokens
+Mesmo modelo GPT, prompt Nycode vs prompt GPT do OC adaptado; bench com tarefas de edição. Métricas: acerto, tokens
 totais.
 
 ## Aceite

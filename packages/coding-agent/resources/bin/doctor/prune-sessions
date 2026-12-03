@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prune-sessions — política de retenção dos transcritos JSONL do nycode (nada no nycode os remove).
+# prune-sessions — política de retenção dos transcritos JSONL do Nycode (nada no Nycode os remove).
 #
 #   prune-sessions                 # dry-run, 90 dias
 #   prune-sessions --apply         # remove, com backup .tar.gz ao lado

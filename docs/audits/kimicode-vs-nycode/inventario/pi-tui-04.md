@@ -2,7 +2,7 @@
 
 Raiz `packages/pi-tui` (outro), 29 arquivos, 8427 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/pi-tui/test/regression-slice-by-column-ansi-order.test.ts` | 17 | teste: sliceByColumn ANSI order regression (2 casos) | `packages/tui` | parcial: testes e benchmarks do fork pi-tui; todo o src/ e native/ foram lidos em pi-tui-01 e pi-tui-02 |
 | `packages/pi-tui/test/render-churn-bench.ts` | 204 | módulo sem exports nomeados (render-churn-bench.ts) | `packages/tui` | parcial: testes e benchmarks do fork pi-tui; todo o src/ e native/ foram lidos em pi-tui-01 e pi-tui-02 |

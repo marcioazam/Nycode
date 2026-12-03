@@ -2,7 +2,7 @@
 
 Raiz `packages/app-components` (app), 164 arquivos, 36676 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-components/src/composer/nativeMenus.ts` | 27 | define interface ComposerNativeMenu, interface ComposerNativeMenuHost, ComposerNativeMenuHostKey, useComposerNativeMenuHost | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-components/src/dialogs/AddWorkspaceDialog.vue` | 808 | componente Vue AddWorkspaceDialog | `apps/p2` | fora de escopo: superfície de app |

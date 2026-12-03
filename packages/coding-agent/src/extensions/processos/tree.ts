@@ -1,4 +1,4 @@
-// The session's process tree read from Linux /proc: every descendant of the nycode process (MCP servers, run jobs,
+// The session's process tree read from Linux /proc: every descendant of the Nycode process (MCP servers, run jobs,
 // subagents, hooks) with its resident memory and swap. Pure over a small reader so tests feed a fake /proc.
 
 export interface Proc {

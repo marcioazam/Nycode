@@ -17,7 +17,7 @@ Duas falhas conhecidas em summarizers de compactacao degradam sessoes longas:
   2. `buildCompactSummaryMessage` usa explicitamente funcao callback `.replace(..., () => summary)` (`apps/zcode-cli/packages/core/src/compact/prompt.ts`) para neutralizar sequencias `$'` / `$$` quando o resumo contem trechos de Shell, Regex ou PHP/Perl.
   3. `compactPreservedSegmentMessages` (`compact-session.ts`) preserva mensagens iniciais ancoradas + segmento final verbatim.
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/compaction/compaction.ts:507-593,952-1104` e `packages/coding-agent/src/core/compaction/utils.ts:162-164`.
 - O prompt do `nycode` e **muito mais enxuto** (**56** system + **197** user = **253 tokens** + **120 tokens** para `TURN_PREFIX_SUMMARIZATION_PROMPT`, contra **2.391 tokens** em `apps/zcode-cli/packages/core/src/compact/prompt.ts` do ZCode!), o que economiza ~2.000 tokens em toda chamada de compactacao — vantagem que o `nycode` deve preservar!
@@ -49,7 +49,7 @@ Duas falhas conhecidas em summarizers de compactacao degradam sessoes longas:
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao original sobre `compaction.ts` / `compaction.test.ts`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/compaction/compaction.ts:507-538,1038`: adicionar parser `extractSummaryCheckpoint(rawText)` que extrai bloco `<summary>` se presente ou recorta do primeiro `## Goal` para frente, rejeitando preambulos como `"Sure, here is..."`, usando concatenacao pura (sem `.replace` com string dinamica).
 

@@ -2,7 +2,7 @@
 
 Raiz `packages/app-client` (app), 135 arquivos, 28926 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-client/src/client/adminBatchToast.ts` | 30 | define tipo SessionAdminBatchDirection, interface AdminBatchToastPlan, planAdminBatchToast, undoBatchDirectionOf | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-client/src/client/attachmentsToContent.ts` | 57 | define promptAttachmentToTurnAttachment, attachmentsToContent | `apps/p2` | fora de escopo: superfície de app |

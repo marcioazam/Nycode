@@ -1,7 +1,7 @@
-# Auditoria: Kimi Code x nycode
+# Auditoria: Kimi Code x Nycode
 
-Comparação do Kimi Code (MoonshotAI/kimi-code, MIT, TypeScript) com o nycode, para listar o que agregaria ao harness sem
-piorar o custo x benefício. Só documentação: nenhum código, teste, config ou prompt do nycode é alterado por esta
+Comparação do Kimi Code (MoonshotAI/kimi-code, MIT, TypeScript) com o Nycode, para listar o que agregaria ao harness sem
+piorar o custo x benefício. Só documentação: nenhum código, teste, config ou prompt do Nycode é alterado por esta
 auditoria.
 
 Estado: **Fases 0 a 4 concluídas**. Inventário 100% (núcleo 2.839/2.839 `lido`), matriz de 26 áreas, 111 candidatos com
@@ -16,7 +16,7 @@ revalidação dos 27 contra a `main` de 2026-12-02 e o andamento da implementaç
 | Kimi Code | <https://github.com/MoonshotAI/kimi-code> | tag `@moonshot-ai/kimi-code@2.8.1` (2026-11-26) | `62402f173c5a838a1c1f8fa263b637a22486fa39` |
 | Kimi Code Desktop | mesmo monorepo | tag `kimi-code-desktop@1.5.1` (2026-11-26) | mesma árvore |
 | kimi-cli (histórico) | <https://github.com/MoonshotAI/kimi-cli> | tag `1.52.0` (2026-09-22), arquivado | `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82` |
-| nycode | este repositório | `origin/main` | `34ac275fc` |
+| Nycode | este repositório | `origin/main` | `34ac275fc` |
 
 ## Índice
 
@@ -27,7 +27,7 @@ Documentos desta auditoria, com o estado de cada um:
 | [STATUS.md](STATUS.md) | fase a fase: o que está finalizado, o que falta, evidência | **pronto** |
 | [PROMPT-GOAL.md](PROMPT-GOAL.md) | prompt de continuação para fechar as Fases 1-4 | **pronto** |
 | [arquitetura.md](arquitetura.md) | mapa de camadas lado a lado e o delta kimi-cli → kimi-code | **pronto** |
-| [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | **pronto** (2.839/2.839 núcleo + 128 `outro` `lido`, 519 `parcial`, 2.193 `fora de escopo`; `erros=0`) |
+| [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no Nycode, status de leitura | **pronto** (2.839/2.839 núcleo + 128 `outro` `lido`, 519 `parcial`, 2.193 `fora de escopo`; `erros=0`) |
 | [matriz.md](matriz.md) | matriz por área com arquivo:linha dos dois lados | **pronto** (26 áreas) |
 | `comparacoes/NN-<area>.md` | trace ponta a ponta por área | **pronto** (26 arquivos) |
 | `achados/NN-<tema>.md` | um por achado, com spec de execução | **pronto** (27 achados) |
@@ -73,15 +73,15 @@ Distribuição de código por pacote (top): `agent-core-v2` 1.443, `apps/desktop
 
 ## Mapa do alvo (rascunho da Fase 0)
 
-O Kimi Code não é fork do upstream do nycode, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` upstream. Este mapa foi
+O Kimi Code não é fork do upstream do Nycode, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` upstream. Este mapa foi
 confirmado ou corrigido linha a linha em [arquitetura.md](arquitetura.md); lá estão as entradas com `arquivo:linha`.
 
-| Camada | Kimi Code | Equivalente no nycode |
+| Camada | Kimi Code | Equivalente no Nycode |
 |---|---|---|
 | Motor do agente (v2, DI × Scope) | `packages/agent-core-v2` (1.431 `.ts`, `docs/en/llm.md`, `config-manifest.toml`) | `packages/agent` + `packages/coding-agent/src/core` |
 | Runtime do loop, LLM, tools, Store | `packages/core` (258 `.ts`) | `packages/agent`, `packages/ai` |
 | Servidor REST/WS (KAP) | `packages/kap-server` (266 `.ts`, `docs/kap.md`) | `packages/coding-agent/src/modes/rpc` + `apps/p3` |
-| ACP | `packages/acp-server` | sem equivalente (nycode não tem ACP) |
+| ACP | `packages/acp-server` | sem equivalente (Nycode não tem ACP) |
 | Parser bash | `packages/tree-sitter-bash` (TS puro) | `tree-sitter` via `packages/coding-agent` |
 | TUI | `packages/pi-tui` (fork do upstream) | `packages/tui` |
 | CLI / TUI do produto | `apps/kimi-code` (682) | `packages/coding-agent` |

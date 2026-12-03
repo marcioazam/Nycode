@@ -10,7 +10,7 @@
 subcomandos de leitura de `git` (bloqueando `-c`, `--output`, `--ext-diff`, `--textconv`) e `gh` (inclusive `gh api` GET).
 Desde a 2.8.0, em "Always Ask", esses comandos rodam sem pergunta; uma regra `ask` volta a pedir (CHANGELOG 2.8.0).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 O classificador do guard (`packages/coding-agent/src/core/permissions/guard/modes/classify.ts`) usa o lexer próprio, recusa
 qualquer redirecionamento ou atribuição e não trata `git`/`gh` de leitura; em modo default, `git log --oneline | head` é

@@ -1,6 +1,6 @@
 """Reads the event stream an arm prints: cost, tokens, turns, tool errors, the final text and the run's error.
 
-`kind` is the arm family: "cc" (Claude Code stream-json) or "pi" (nycode and pi JSON mode).
+`kind` is the arm family: "cc" (Claude Code stream-json) or "pi" (Nycode and pi JSON mode).
 """
 
 import json

@@ -1,11 +1,11 @@
 /**
- * ACP mode (`--mode acp`, audit finding 21 phase 2): nycode as an Agent Client Protocol agent for
+ * ACP mode (`--mode acp`, audit finding 21 phase 2): Nycode as an Agent Client Protocol agent for
  * editors such as Zed. JSON-RPC 2.0, one message per line on stdin/stdout; logs go to stderr only.
  *
  * Supported: `initialize`, `authenticate` (no methods), `session/new` (any absolute cwd; a session
  * per id, built like the SDK does), `session/prompt` (text, image, resource, resource_link blocks,
  * streamed back as `session/update` message, thought and tool-call updates) and `session/cancel`.
- * MCP servers of `session/new` (stdio and HTTP) join the session next to nycode's own `mcp.json`.
+ * MCP servers of `session/new` (stdio and HTTP) join the session next to Nycode's own `mcp.json`.
  * Each `session/new` cwd goes through project trust like the CLI's own cwd: an untrusted project's
  * settings, packages and extensions stay out (there is no UI to ask, so an unknown project is untrusted).
  * Confirmations (the permission gate's asks, guards' questions) go to the client as

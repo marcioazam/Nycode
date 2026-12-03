@@ -1,4 +1,4 @@
-# 02. Modelo de mensagens e mídia: Kimi Code x nycode
+# 02. Modelo de mensagens e mídia: Kimi Code x Nycode
 
 Escopo: como o histórico vira requisição (projeção, reparo, mídia, truncamento de resultados, estimativa de tokens).
 
@@ -20,7 +20,7 @@ Escopo: como o histórico vira requisição (projeção, reparo, mídia, truncam
    `packages/agent-core-v2/src/llm-adapter/contract/tokens.ts:10`) e usa teto fixo para imagem, áudio e vídeo
    (`MEDIA_TOKEN_ESTIMATE = 2000`, `:75`).
 
-## nycode
+## Nycode
 
 1. `transformMessages` (`packages/ai/src/api/transform-messages.ts:91`) normaliza, degrada imagens só para modelos sem
    visão (`downgradeUnsupportedImages`, `:62`) e, desde o #460, sintetiza resultados de chamadas órfãs e descarta
@@ -37,13 +37,13 @@ Escopo: como o histórico vira requisição (projeção, reparo, mídia, truncam
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Reparo estrutural | projeção + retry estrito em `request_structure` | projeção única, órfãos tratados | Kimi tem a segunda chance; o nycode já cobre o caso comum |
+| Reparo estrutural | projeção + retry estrito em `request_structure` | projeção única, órfãos tratados | Kimi tem a segunda chance; o Nycode já cobre o caso comum |
 | Mídia em 413 | degrada antigas, mantém 2, lembra por rota | sem tratamento | Kimi: sessão com muitas imagens não morre em 413 |
-| Mídia no journal | `blobref:` por hash | base64 inline | Kimi em tamanho de sessão; nycode em simplicidade |
+| Mídia no journal | `blobref:` por hash | base64 inline | Kimi em tamanho de sessão; Nycode em simplicidade |
 | Truncamento | camada central para toda tool | por ferramenta | Kimi: protege contra tool externa sem limite |
-| Estimativa CJK | 1 token por code point não-ASCII | 3,5 chars por token | Kimi: o nycode subestima texto CJK em 3-4x e pode atrasar a compactação |
+| Estimativa CJK | 1 token por code point não-ASCII | 3,5 chars por token | Kimi: o Nycode subestima texto CJK em 3-4x e pode atrasar a compactação |
 | Bomba de pixels | guarda por cabeçalho | guarda por cabeçalho | empate após #460 |
 
 ## Impacto
@@ -68,9 +68,9 @@ Escopo: como o histórico vira requisição (projeção, reparo, mídia, truncam
 4. **KA11. Retry estrito em `request_structure`** (A): segunda passada que descarta prefixo não-usuário e funde
    assistentes. Custo: P-M (`transform-messages.ts`). Novo.
 5. **KA12. Blob store `blobref:`** (C): ganho só em tamanho de arquivo de sessão; custo alto e quebra o JSONL legível.
-6. **KA13. Teto de tokens para áudio e vídeo** (C): o nycode não envia áudio nem vídeo hoje.
+6. **KA13. Teto de tokens para áudio e vídeo** (C): o Nycode não envia áudio nem vídeo hoje.
 
 ## Veredito
 
-O nycode já cobre órfãos e bomba de pixels; faltam a degradação de mídia em 413, a estimativa CJK e um teto central de
+O Nycode já cobre órfãos e bomba de pixels; faltam a degradação de mídia em 413, a estimativa CJK e um teto central de
 resultado.

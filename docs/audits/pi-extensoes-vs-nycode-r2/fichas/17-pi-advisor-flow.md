@@ -39,17 +39,17 @@ Extensão completa de padrão Executor/Advisor (24.778 LOC): permite que o model
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
 - **Custo do pacote completo:** `1.919` tokens (`o200k_base`) pelos schemas das 3 ferramentas + habilidade `pi-advisor-flow` + diretrizes injetadas em `before_agent_start`.
-- **Custo do conceito selecionado (`--no-ext-diff --no-textconv` + `-c core.fsmonitor=false`):** `0` tokens/turno, `0` latência adicional, `0` dependências novas (~15 LOC em código existente do nycode).
-- **Manutenção:** pacote original tem 24.778 LOC (bloat inviável); a blindagem cirúrgica de `git diff` no nycode tem manutenção praticamente nula.
+- **Custo do conceito selecionado (`--no-ext-diff --no-textconv` + `-c core.fsmonitor=false`):** `0` tokens/turno, `0` latência adicional, `0` dependências novas (~15 LOC em código existente do Nycode).
+- **Manutenção:** pacote original tem 24.778 LOC (bloat inviável); a blindagem cirúrgica de `git diff` no Nycode tem manutenção praticamente nula.
 
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença:** `MIT` (OSI-aprovada).
 - **Viabilidade:** replicação clean-room das flags padrão do próprio `git` (`--no-ext-diff`, `--no-textconv`, `-c core.fsmonitor=false`) não acarreta dependência nem vínculo de licença.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `pi-advisor-flow` | nycode (`origin/main` + PR #464) |
+| Dimensão | `pi-advisor-flow` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Ferramenta `/advisor` (segunda opinião) | 24.778 LOC, 3 tools, 6 comandos, 1.919 tok | Já existe enxuta em `packages/coding-agent/src/extensions/claude-compat/commands/agents/advisor.ts:1-170` (`defaultActive: false` = 0 tok quando desligada, `MAX_CHARS=20_000`, `DEADLINE_MS=120_000`, `usage` preservado mesmo em erro) |
 | Gate de conclusão e avaliação | Completion review via modelo Advisor | `packages/coding-agent/src/extensions/completion-gate/index.ts:1-171` (determinístico, 0 tok de LLM extra) + `packages/coding-agent/src/extensions/goal/` |
@@ -57,6 +57,6 @@ Extensão completa de padrão Executor/Advisor (24.778 LOC): permite que o model
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `ADOTAR ideia (clean-room)` (cirúrgico, descartando o pacote de 24,7K LOC) — o nycode já cobre `/advisor` de forma muito mais limpa em `claude-compat/commands/agents/advisor.ts`, mas `src/git.ts:142-147` expõe uma lacuna objetiva de segurança tanto em `origin/main` quanto no PR #464: as chamadas automáticas e interativas de `git diff` (`calm-statusline.mjs:86` e `ui/diff.ts:76,95`, centralizadas em `git-read.ts`) ainda permitem execução arbitrária de `diff.external`/`textconv` (e `core.fsmonitor`) em repositórios não confiáveis.
+- **Veredito:** `ADOTAR ideia (clean-room)` (cirúrgico, descartando o pacote de 24,7K LOC) — o Nycode já cobre `/advisor` de forma muito mais limpa em `claude-compat/commands/agents/advisor.ts`, mas `src/git.ts:142-147` expõe uma lacuna objetiva de segurança tanto em `origin/main` quanto no PR #464: as chamadas automáticas e interativas de `git diff` (`calm-statusline.mjs:86` e `ui/diff.ts:76,95`, centralizadas em `git-read.ts`) ainda permitem execução arbitrária de `diff.external`/`textconv` (e `core.fsmonitor`) em repositórios não confiáveis.
 - **Ação:** `ADOTAR ideia (clean-room)`
 - **Classe:** `Classe A` (`0` tok/turno, fora de prompt/schema/loop, zero dependências novas; `quem_faz_melhor`: `parcial-ext`)

@@ -1,4 +1,4 @@
-# 10. Plan mode: Kimi Code x nycode
+# 10. Plan mode: Kimi Code x Nycode
 
 Escopo: entrada no modo plano, entrega do plano, aprovação e lembretes.
 
@@ -12,7 +12,7 @@ Escopo: entrada no modo plano, entrega do plano, aprovação e lembretes.
    `inventario/agent-core-v2-22.md`).
 3. Lembretes: completo 617 tokens, inline 499, reentrada 303, esparso 66 (`features/plan/injection/*.md`, `medicoes`).
 
-## nycode
+## Nycode
 
 1. Extensão `plan-mode` (`packages/coding-agent/src/extensions/plan-mode/index.ts:64`) com `plan_mode_complete`
    (`:432-433`): aceita plano inline ou `@file` e aplica lint estrutural (tier, critérios de aceite, `check:` por tarefa,
@@ -21,12 +21,12 @@ Escopo: entrada no modo plano, entrega do plano, aprovação e lembretes.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Qualidade do plano | sem lint | lint por tier | nycode: rejeita plano sem aceite ou sem checagem |
 | Alternativas | até 3 opções escolhidas pelo usuário | um plano | Kimi quando há escolha real de abordagem |
 | Histórico | revisões com SHA-256 | arquivo do plano | Kimi em auditoria; baixo valor prático |
-| Lembretes | até 617 tokens | instrução no prompt da extensão | nycode mais barato |
+| Lembretes | até 617 tokens | instrução no prompt da extensão | Nycode mais barato |
 
 ## Candidatos a achado
 
@@ -36,4 +36,4 @@ Escopo: entrada no modo plano, entrega do plano, aprovação e lembretes.
 
 ## Veredito
 
-O nycode é mais rigoroso (lint) e mais barato; só a escolha entre abordagens é ideia nova, classe B.
+O Nycode é mais rigoroso (lint) e mais barato; só a escolha entre abordagens é ideia nova, classe B.

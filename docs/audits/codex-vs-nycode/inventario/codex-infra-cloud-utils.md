@@ -2,7 +2,7 @@
 
 Crates de cloud, CLI utils, OTEL, diagnóstico, voz, message-board e utilitários. Total nesta partição: **828** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/BUILD.bazel` | `codex-rs/raiz` | codigo | 109 | `packages/coding-agent/` |
 | `codex-rs/agent-graph-store/BUILD.bazel` | `codex-rs/agent-graph-store` | codigo | 6 | `sem equivalente` |

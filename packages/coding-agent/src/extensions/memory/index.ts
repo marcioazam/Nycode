@@ -653,7 +653,7 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		handler: async (
 			args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			const home = os.homedir();
 			const arg = args.trim().toLowerCase();
 
@@ -717,7 +717,7 @@ function showMemoryLocations(ctx: ExtensionCommandContext, home: string): void {
 
 /**
  * The CLAUDE.md locations /memory lists and edits. Claude's /memory lists every documented
- * location, including files that do not exist yet. The user file is nycode's own global context file in the agent
+ * location, including files that do not exist yet. The user file is Nycode's own global context file in the agent
  * directory (D-62).
  */
 function memoryFiles(cwd: string): Array<{ label: string; file: string }> {
@@ -742,10 +742,10 @@ function pickerEntry({ label, file }: { label: string; file: string }): string {
 
 /**
  * /memory edit: open a memory file in the user's editor, as Claude does. The editor gets the
- * terminal (nycode's TUI stopped and restarted around it, as nycode's own external editor does) and
- * writes the file itself. nycode never reads or rewrites the bytes: nycode's in-TUI editor
+ * terminal (Nycode's TUI stopped and restarted around it, as Nycode's own external editor does) and
+ * writes the file itself. Nycode never reads or rewrites the bytes: Nycode's in-TUI editor
  * normalises CRLF and tabs and trims, and a read-then-write would overwrite a change made
- * meanwhile. The command is nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
+ * meanwhile. The command is Nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
  */
 async function editMemoryFile(ctx: ExtensionCommandContext, store: string): Promise<void> {
 	if (!ctx.hasUI) {

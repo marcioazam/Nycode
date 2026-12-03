@@ -467,7 +467,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 	});
 
 	// Regression: reset hid only the topmost overlay, so lower extension overlays stayed and kept input.
-	test("resetExtensionUI removes every extension overlay but keeps nycode's own overlays", async () => {
+	test("resetExtensionUI removes every extension overlay but keeps Nycode's own overlays", async () => {
 		const terminal = new VirtualTerminal(80, 24);
 		const ui: TUI = new TuiMainScreen(terminal);
 		const editorContainer = new Container();

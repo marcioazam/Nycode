@@ -346,8 +346,8 @@ test("humano: correções das entradas que não são de provedor; a correção q
 		"interrompa com esc e revise o comando",
 	);
 	assert.equal(c("console", "warn", "qualquer"), undefined);
-	const p = humano({ fonte: "wrapper", tipo: "patch", msg: "falhou", detalhe: "falhou\n→ reinstale o nycode" });
-	assert.deepEqual([p.correcao, p.corpo], ["reinstale o nycode", "falhou"]);
+	const p = humano({ fonte: "wrapper", tipo: "patch", msg: "falhou", detalhe: "falhou\n→ reinstale o Nycode" });
+	assert.deepEqual([p.correcao, p.corpo], ["reinstale o Nycode", "falhou"]);
 });
 
 test("diag.jsonl nasce 0600 em diretório 0700", () => {

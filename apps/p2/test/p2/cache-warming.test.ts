@@ -1,5 +1,5 @@
 // Cache warming (plugins/cache-warming): a conversation's last request is sent again with one output token before its
-// prompt cache entry expires, while nycode's policy says it pays off. The warmers run on mocked timers with fake models;
+// prompt cache entry expires, while Nycode's policy says it pays off. The warmers run on mocked timers with fake models;
 // a worker runs them end to end with the fake provider given a short cache lifetime.
 
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 // Regression test for S02G3R1-002: exact Claude MCP tool names (including dashed, dotted,
-// slashed, overlong hashed, and collision-suffixed names) must translate to nycode's sanitized
+// slashed, overlong hashed, and collision-suffixed names) must translate to Nycode's sanitized
 // registered name rather than being treated as server prefixes.
 import { afterEach, describe, expect, it } from "vitest";
 import { agentInvocationArgs, setKnownMcpAliases } from "../../../../src/extensions/subagent/core/child.ts";

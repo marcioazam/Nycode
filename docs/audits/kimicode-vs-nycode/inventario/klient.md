@@ -2,7 +2,7 @@
 
 Raiz `packages/klient` (outro), 83 arquivos, 14170 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/klient/tsdown.config.ts` | 13 | config de build/teste (tsdown.config.ts) | `packages/coding-agent/src/modes/rpc/rpc-client.ts` | parcial: cliente RPC genérico (ipc/memória) para desktop/web; contratos do motor já lidos em kap-server e node-sdk |
 | `packages/klient/vitest.config.ts` | 10 | config de build/teste (vitest.config.ts) | `packages/coding-agent/src/modes/rpc/rpc-client.ts` | parcial: cliente RPC genérico (ipc/memória) para desktop/web; contratos do motor já lidos em kap-server e node-sdk |

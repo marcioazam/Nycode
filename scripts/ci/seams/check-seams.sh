@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the nycode seams listed in scripts/fork/seams.txt (08 section 4): every active (ativa) seam keeps its
+# Checks the Nycode seams listed in scripts/fork/seams.txt (08 section 4): every active (ativa) seam keeps its
 # `nycode: K<n>` marker in its files and its test exists; a pending seam has no marker yet. Prints "seams N/25".
 # Exit 1 when an active seam lost its marker or test, or a pending (pendente) one already has the marker. --strict also exits 1
 # unless all 25 are ativa and have a test (the acceptance criterion of 08 section 10.1, item 4).

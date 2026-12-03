@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/marcioazam/nycode/releases/latest"><img src="https://img.shields.io/badge/release-beta-orange?style=flat-square" alt="Beta"></a>
-  <a href="https://github.com/marcioazam/nycode/releases/latest"><img src="https://img.shields.io/github/v/release/marcioazam/nycode?style=flat-square" alt="Latest beta release"></a>
-  <a href="https://github.com/marcioazam/nycode/actions/workflows/ci.yml"><img src="https://github.com/marcioazam/nycode/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/marcioazam/nycode/actions/workflows/ci-security.yml"><img src="https://github.com/marcioazam/nycode/actions/workflows/ci-security.yml/badge.svg" alt="Security"></a>
-  <a href="https://github.com/marcioazam/nycode/actions/workflows/codeql.yml"><img src="https://github.com/marcioazam/nycode/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/marcioazam/nycode"><img src="https://api.scorecard.dev/projects/github.com/marcioazam/nycode/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/marcioazam/Nycode/releases/latest"><img src="https://img.shields.io/badge/release-beta-orange?style=flat-square" alt="Beta"></a>
+  <a href="https://github.com/marcioazam/Nycode/releases/latest"><img src="https://img.shields.io/github/v/release/marcioazam/Nycode?style=flat-square" alt="Latest beta release"></a>
+  <a href="https://github.com/marcioazam/Nycode/actions/workflows/ci.yml"><img src="https://github.com/marcioazam/Nycode/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/marcioazam/Nycode/actions/workflows/ci-security.yml"><img src="https://github.com/marcioazam/Nycode/actions/workflows/ci-security.yml/badge.svg" alt="Security"></a>
+  <a href="https://github.com/marcioazam/Nycode/actions/workflows/codeql.yml"><img src="https://github.com/marcioazam/Nycode/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/marcioazam/Nycode"><img src="https://api.scorecard.dev/projects/github.com/marcioazam/Nycode/badge" alt="OpenSSF Scorecard"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
 </p>
 
@@ -16,7 +16,7 @@
 
 Nycode is a terminal coding agent with its harness built in: extensions, hooks, skills, agents, themes, a status line and a native TypeScript permission engine ship inside one standalone binary. It reads and edits files, runs shell commands, talks to many model providers, and can be driven [interactively](packages/coding-agent/docs/usage.md), in [print or JSON mode](packages/coding-agent/docs/cli.md), over [RPC](packages/coding-agent/docs/rpc.md) or from the [TypeScript SDK](packages/coding-agent/docs/sdk.md).
 
-Nycode is in **beta**. The latest [GitHub Release](https://github.com/marcioazam/nycode/releases/latest) is the beta to install. Behavior can still change. Versions stay on `2.0.x`, the line opened by `2.0.0` when nycode broke from pi 1.x. Beta is the product stage, not part of the version: a `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
+Nycode is in **beta**. The latest [GitHub Release](https://github.com/marcioazam/Nycode/releases/latest) is the beta to install. Behavior can still change. Versions stay on `2.0.x`, the line opened by `2.0.0` when Nycode broke from pi 1.x. Beta is the product stage, not part of the version: a `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
 
 It is a fork of the pi coding agent. Everything that used to sit outside the agent (a wrapper script, runtime patches, a separate config directory) is part of the product.
 
@@ -46,12 +46,12 @@ Current numbers of `main` against Pi Vanilla and Claude Code: [Benchmarks](#benc
 
 ## Install
 
-Nycode ships as self-contained binaries (no Node.js, no `npm install`) on the [GitHub Releases](https://github.com/marcioazam/nycode/releases) page. It is not published to npm. The latest release is the current beta.
+Nycode ships as self-contained binaries (no Node.js, no `npm install`) on the [GitHub Releases](https://github.com/marcioazam/Nycode/releases) page. It is not published to npm. The latest release is the current beta.
 
 Download the archive for your platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64`) with `SHA256SUMS`, check the hash and put `nycode` on your `PATH` (Linux x64 shown; Windows ships `nycode-<platform>.zip`):
 
 ```bash
-b=https://github.com/marcioazam/nycode/releases/latest/download
+b=https://github.com/marcioazam/Nycode/releases/latest/download
 curl -fsSLO "$b/nycode-linux-x64.tar.gz"
 curl -fsSLO "$b/SHA256SUMS"
 grep " nycode-linux-x64.tar.gz\$" SHA256SUMS | sha256sum -c -
@@ -65,7 +65,7 @@ nycode --version
 Verify the build provenance with the [GitHub CLI](https://cli.github.com/) 2.49 or newer:
 
 ```bash
-gh attestation verify nycode-linux-x64.tar.gz -R marcioazam/nycode
+gh attestation verify nycode-linux-x64.tar.gz -R marcioazam/Nycode
 ```
 
 `nycode update` does not replace a standalone binary in place: it prints the Releases URL of the new version.
@@ -73,7 +73,7 @@ gh attestation verify nycode-linux-x64.tar.gz -R marcioazam/nycode
 **From source** (Node.js 22.19 or newer; `--ignore-scripts` is safe, no lifecycle script is needed):
 
 ```bash
-git clone https://github.com/marcioazam/nycode.git
+git clone https://github.com/marcioazam/Nycode.git
 cd nycode
 npm ci --ignore-scripts
 npm run build
@@ -121,7 +121,7 @@ This section shows only the current state of `main`; older rounds and comparison
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-12-02, nycode 2.0.3, `bc9519f`):** 420 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.55 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-02, Nycode 2.0.3, `bc9519f`):** 420 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.55 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
 The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
@@ -138,7 +138,7 @@ Ratios are paired against the `main` baseline. After a PASS, `bench-pr` commits 
 
 ### Against Pi Vanilla and Claude Code
 
-Latest comparison: nycode `main` at `0d39431` (2026-11-25), Claude Sonnet 5.5. Claude Code 2.1.323 and pi 1.5.2 are the stored references, not re-run (10 days apart, not paired in time). Source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md). Replace this table when a newer comparison runs.
+Latest comparison: Nycode `main` at `0d39431` (2026-11-25), Claude Sonnet 5.5. Claude Code 2.1.323 and pi 1.5.2 are the stored references, not re-run (10 days apart, not paired in time). Source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md). Replace this table when a newer comparison runs.
 
 | Suite | Nycode | Pi Vanilla | Claude Code |
 |---|---|---|---|
@@ -236,7 +236,7 @@ the consumer. Re-run both commands after changing Nycode source.
 
 ## Building standalone binaries
 
-The binaries on the [Releases](https://github.com/marcioazam/nycode/releases) page are built by the `publish.yml` workflow with this script. To build them from a checkout, hydrate the model data and run the build script:
+The binaries on the [Releases](https://github.com/marcioazam/Nycode/releases) page are built by the `publish.yml` workflow with this script. To build them from a checkout, hydrate the model data and run the build script:
 
 ```bash
 npm ci --ignore-scripts
@@ -279,7 +279,7 @@ We treat npm dependency changes as reviewed code changes.
 - `package-lock.json` is the dependency ground truth. Pre-commit blocks accidental lockfile commits unless `NYCODE_ALLOW_LOCKFILE_CHANGE=1` is set.
 - `npm run check` verifies pinned direct deps, native TypeScript import compatibility, and the generated coding-agent install lock.
 - `packages/coding-agent/install-lock/` is generated from the root lockfile to pin transitive dependencies for release installs, and `npm run check` fails when it is out of date. The npm package does not pin transitive dependencies.
-- Nycode is not published to npm. Releases are GitHub Releases of this repository with `SHA256SUMS` and build-provenance attestations (`gh attestation verify <file> -R marcioazam/nycode`). `npm run pack:packages` and `npm run release:local` build and smoke-test the tarballs locally.
+- Nycode is not published to npm. Releases are GitHub Releases of this repository with `SHA256SUMS` and build-provenance attestations (`gh attestation verify <file> -R marcioazam/Nycode`). `npm run pack:packages` and `npm run release:local` build and smoke-test the tarballs locally.
 - `nycode update` installs with `--ignore-scripts`.
 - CI installs with `npm ci --ignore-scripts`, and a scheduled GitHub workflow (`npm-audit.yml`) runs a production dependency audit and `npm audit signatures --omit=dev`.
 - Install lock generation has an explicit allowlist for dependency lifecycle scripts; new lifecycle-script deps fail checks until reviewed.

@@ -248,7 +248,7 @@ test("Ctrl+[ equivale a Esc; Unicode e multilinha: J, w e dd preservam grapheme"
 	assert.equal(e.getText(), "");
 });
 
-test("loadRemaps: settings.json do nycode vence (mesmo inválido/vazio); ui-state só sem a chave; só <Esc> vale", () => {
+test("loadRemaps: settings.json do Nycode vence (mesmo inválido/vazio); ui-state só sem a chave; só <Esc> vale", () => {
 	const dir = mkdtempSync(join(tmp, "remaps-"));
 	const settings = join(dir, "settings.json");
 	const ui = join(dir, "ui-state.json");

@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `sdk/python/omp-rpc/LICENSE` | codigo | omp-novo | sem equivalente | 21L; Arquivo de licença MIT (Copyright 2026 Stencil Labs, Inc.) do pacote SDK Python `omp-rpc`. |
 | `sdk/python/omp-rpc/README.md` | doc | omp-novo | sem equivalente | 535L; Documentacao do SDK Python omp-rpc descrevendo geracao de wire schema, ciclo de vida prompt_result vs session_settled, filtrage... |

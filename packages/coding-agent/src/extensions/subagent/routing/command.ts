@@ -23,7 +23,7 @@ import { SetupComponent, type SetupModel } from "./setup-ui.ts";
 type Handler = Parameters<ExtensionAPI["registerCommand"]>[1]["handler"];
 type CommandCtx = Parameters<Handler>[1];
 
-/** The efforts nycode reports for the model, in ladder order (`off` is a level too). */
+/** The efforts Nycode reports for the model, in ladder order (`off` is a level too). */
 function supportedEfforts(model: Parameters<typeof getSupportedThinkingLevels>[0]): Effort[] {
 	const levels = getSupportedThinkingLevels(model) as string[];
 	return EFFORTS.filter((e) => levels.includes(e));

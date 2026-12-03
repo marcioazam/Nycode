@@ -13,7 +13,7 @@ export const ACP_PROTOCOL_VERSION = 1;
 /** One ACP content block of a prompt as it arrives on the wire; fields are checked where read. */
 export type AcpContentBlock = { type: string; [field: string]: unknown };
 
-/** A prompt as nycode takes it: the text and any images. Unknown block types are skipped. */
+/** A prompt as Nycode takes it: the text and any images. Unknown block types are skipped. */
 export function promptFromBlocks(blocks: readonly AcpContentBlock[]): { text: string; images: ImageContent[] } {
 	const parts: string[] = [];
 	const images: ImageContent[] = [];
@@ -47,7 +47,7 @@ export function promptFromBlocks(blocks: readonly AcpContentBlock[]): { text: st
 }
 
 /**
- * The MCP servers of `session/new` as nycode server configs: stdio (`command`, `args`, `env` as
+ * The MCP servers of `session/new` as Nycode server configs: stdio (`command`, `args`, `env` as
  * name/value pairs) and HTTP (`type: "http"`, `url`, `headers`). SSE, deprecated by MCP, and
  * malformed entries are skipped. Wire input: every field is checked.
  */
@@ -163,7 +163,7 @@ function toolTitle(toolName: string, args: unknown): string {
 	return typeof subject === "string" ? `${toolName} ${subject.slice(0, 120)}` : toolName;
 }
 
-/** The permission modes a client can pick (session/set_mode), named as nycode's `NYCODE_PERMISSION_MODE` values. */
+/** The permission modes a client can pick (session/set_mode), named as Nycode's `NYCODE_PERMISSION_MODE` values. */
 export const ACP_MODES: ReadonlyArray<{ id: string; name: string; description: string }> = [
 	{ id: "default", name: "Ask", description: "Asks before risky actions" },
 	{

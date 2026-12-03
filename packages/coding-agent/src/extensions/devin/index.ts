@@ -1,4 +1,4 @@
-// Built-in `devin` provider: Devin subscription models through the local Devin CLI sign-in. nycode keeps the tools,
+// Built-in `devin` provider: Devin subscription models through the local Devin CLI sign-in. Nycode keeps the tools,
 // the loop and the session; only the model call goes to Devin (no ACP, none of Devin's harness).
 //
 // Ported from an MIT-licensed Devin provider extension (MIT, Copyright (c) 2026 Kashyab Ambarani and contributors;

@@ -15,7 +15,7 @@ export type TuiLocalPreferences = {
 	keybindings: KeybindingsConfig;
 	theme?: string;
 	settings: TuiSettings;
-	/** Validated custom themes by name (nycode's `~/.nycode/agent/themes/*.json`). */
+	/** Validated custom themes by name (Nycode's `~/.nycode/agent/themes/*.json`). */
 	themes: Record<string, ThemeJson>;
 	/** Display-only diagnostics: invalid entries and unreadable files, without paths or contents. */
 	problems: string[];
@@ -85,7 +85,7 @@ export function sanitizeServerPreferences(raw: unknown): TuiServerPreferences {
 }
 
 /**
- * Effective preferences in the worker: built-in < server defaults < nycode files < p2 prefs (the launcher already merged
+ * Effective preferences in the worker: built-in < server defaults < Nycode files < p2 prefs (the launcher already merged
  * the last two). Server bindings for privileged ids are ignored even if a server sends them.
  */
 export function effectivePreferences(

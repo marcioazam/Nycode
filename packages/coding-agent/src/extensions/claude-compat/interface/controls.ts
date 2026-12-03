@@ -25,7 +25,7 @@ export function getControls(holder: object = globalThis): Controls | undefined {
 }
 
 export const MISSING =
-	"Capacidade ausente: o core do nycode não tem o controle de interface (patch ui-controls, ainda não portado). Nada foi alterado.";
+	"Capacidade ausente: o core do Nycode não tem o controle de interface (patch ui-controls, ainda não portado). Nada foi alterado.";
 
 /** Eco seguro de um argumento digitado: sem controles/escape nas mensagens. */
 export const echo = (raw: string): string =>

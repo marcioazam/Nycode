@@ -1,4 +1,4 @@
-# 11. Permissões, aprovações e trust: Kimi Code x nycode
+# 11. Permissões, aprovações e trust: Kimi Code x Nycode
 
 Escopo: como uma chamada de ferramenta é liberada, pedida ou negada; modos; regras configuráveis; trust de workspace.
 
@@ -18,7 +18,7 @@ Escopo: como uma chamada de ferramenta é liberada, pedida ou negada; modos; reg
    agregado por várias raízes (`packages/agent-core-v2/src/workspace/workspaceTrust/workspaceTrustStore.ts:241`). Modos ACP: `default`, `plan`, `auto`, `yolo`
    (`packages/acp-server/src/modes.ts:4-25`).
 
-## nycode
+## Nycode
 
 1. `gateToolCall` (`packages/coding-agent/src/core/permissions/gate.ts:59`) com motor `decide`
    (`guard/decide.ts:55`) de regras embutidas; em caso de dúvida pergunta `Allow <tool>?` (`gate.ts:72`).
@@ -33,12 +33,12 @@ Escopo: como uma chamada de ferramenta é liberada, pedida ou negada; modos; reg
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Regras configuráveis | `Tool(padrão)` em 4 escopos | não há | Kimi: o usuário libera `Bash(npm test)` uma vez e não é mais perguntado |
 | Aprovação por sessão | sim, no journal | não | Kimi: menos interrupções |
 | Bash só leitura | liberado por AST | classificação conservadora | Kimi: menos aprovações falsas |
-| Guard embutido | políticas + `dangerous-command-ask` | motor `decide` com regras de bloqueio sempre ativas | empate; o nycode tem lista "always deny" própria |
+| Guard embutido | políticas + `dangerous-command-ask` | motor `decide` com regras de bloqueio sempre ativas | empate; o Nycode tem lista "always deny" própria |
 | Divulgação no trust | lista o que ativa | aviso genérico | Kimi: o usuário vê o MCP que vai rodar antes de confiar |
 | Instrução a subagente negado | sim | não | Kimi: evita contorno por outra tool |
 

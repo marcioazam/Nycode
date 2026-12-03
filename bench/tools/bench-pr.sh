@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local poster of the required `bench-pr` commit status (L1: no self-hosted runner).
 # usage: bench-pr.sh --poll | --pr N
-# Runs the nycode PR tier in a throwaway worktree of the PR head, gates it against the main baseline and posts
+# Runs the Nycode PR tier in a throwaway worktree of the PR head, gates it against the main baseline and posts
 # pending -> success|failure|error through `bench/run.py post-status`. Fail closed: anything unverifiable is `error`.
 set -euo pipefail
 

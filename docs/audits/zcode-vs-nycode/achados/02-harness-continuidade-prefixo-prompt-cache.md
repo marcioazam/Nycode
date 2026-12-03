@@ -25,7 +25,7 @@ return previous.every(
 );
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/cache-stats.ts:1-60`, `packages/ai/src/api/anthropic-messages.ts:322-385`, `packages/coding-agent/src/extensions/prefix-cache-1h/index.ts:19-47`, e `packages/coding-agent/src/core/agent-session.ts:1870-1898`.
 - `nycode` ja tem excelente infraestrutura de runtime: `cache-stats.ts` estima desperdicio de cache em tokens e dolares por sessao (`CACHE_TTL_MS`, `NOISE_FLOOR_TOKENS=1024`), `anthropic-messages.ts` verifica prefixo por hash (`hashThreadPrefix`) para `thread.continue`, e `prefix-cache-1h` promove o prefixo `tools+system` a TTL de 1h em sessoes interativas.
@@ -54,7 +54,7 @@ return previous.every(
 
 - Referencia ZCode sob **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa especifica para os formatos `Context` e `SystemMessage` do `@nycode/ai`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Criar helper local em `packages/coding-agent/test/suite/prefix-continuity.ts` inspecionando `capturedRequests[]` retornados pelo provider `faux` (`packages/ai/src/providers/faux.ts`).
 - Adicionar casos na suite de regressoes multi-turno (`agent_loop` + `tool_search` + `goal` + `steering` + `subagent`) exigindo `isAppendOnly(req[i], req[i+1]) === true` fora de eventos `compaction`.

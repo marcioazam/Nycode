@@ -63,7 +63,7 @@ Loop de animação `setInterval` a 30 fps durante `thinking` (`src/index.ts:475-
 - **Licença**: MIT (`package/LICENSE`, `package.json:18`).
 - **Viabilidade**: compatível juridicamente, mas sem justificativa técnica.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `@heyhuynhgiabuu/pi-pretty` 0.10.3 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

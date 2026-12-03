@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `sdk/go/omp-rpc/README.md` | doc | omp-novo | sem equivalente | 170L; Documentação do SDK Go (omprpc) para o protocolo RPC do omp, detalhando geração de wire.go, negociação v2, PromptAndWait, host ... |
 | `sdk/go/omp-rpc/client.go` | codigo | omp-novo | sem equivalente | 624L; Núcleo do cliente RPC em Go: handshake com negociação de protocolo v2 e registro de host tools/URIs, correlação de comandos via... |

@@ -1,4 +1,4 @@
-# Auditoria: economia de contexto (relatório de terceiros x nycode)
+# Auditoria: economia de contexto (relatório de terceiros x Nycode)
 
 Data: 2026-12-01. Código auditado: `main` em `17d117a78` (worktree `feat/context-economy`). Relatório auditado:
 [relatorio-origem.md](relatorio-origem.md). Evidência: [fontes.md](fontes.md) (web), [medicao.md](medicao.md) (uso real) e
@@ -9,7 +9,7 @@ fora e o achado F-08 estão em [implementacao.md](implementacao.md).
 
 ## 1. Resultado
 
-1. **O relatório acerta a ordem das camadas, mas quase nada dele é novo para o nycode.** O `main` já tem, nativo, o
+1. **O relatório acerta a ordem das camadas, mas quase nada dele é novo para o Nycode.** O `main` já tem, nativo, o
    equivalente de cada camada: descoberta tardia de ferramentas, execução programática (`codemode`), LSP, limite e
    arquivo bruto para saídas, poda de resultados antigos, compactação, cache de prefixo, orçamentos e telemetria.
 2. **O que falta é avaliar e ligar, não implementar.** Dezenove mecanismos de contexto estão no `main` desligados
@@ -49,7 +49,7 @@ cache no resumo) → A5 (unificar a poda) → A6 (quebras de cache) → A7 (teto
   as sessões gravadas; `npm run check`, `./test.sh` e os testes das áreas dos achados foram rodados na worktree
   (saídas em [mapa-codigo.md](mapa-codigo.md) e [medicao.md](medicao.md)).
 - **Uso real**: 541 sessões de `~/.nycode/agent/sessions` dos últimos 14 dias, somente leitura.
-- **Limites**: custo é preço de tabela gravado pelo nycode (a conta do dono é assinatura); resultados de ferramenta
+- **Limites**: custo é preço de tabela gravado pelo Nycode (a conta do dono é assinatura); resultados de ferramenta
   medidos em caracteres/4; a decomposição por componente explica 59% dos token-turnos (o resto é erro de atribuição:
   mensagens recentes mantidas após compactação e tokenização); as sessões medidas rodaram em binários 2.0.0 a 2.0.3,
   anteriores às flags do `main`; o uso de subagentes vem do resumo gravado no resultado da ferramenta, e execuções
@@ -156,7 +156,7 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 
 ### 4.1 Princípios
 
-| ID | afirmação do relatório | verificação | nycode | veredito |
+| ID | afirmação do relatório | verificação | Nycode | veredito |
 |:-|:-|:-|:-|:-|
 | P1 | separar 7 métricas (entrada, saída, raciocínio, schemas, cache, bytes de saída, custo) | conceito; coerente com a doc de cache da Anthropic e da OpenAI | `usage` grava `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning`, `cost` por mensagem; faltam bytes por ferramenta e tokens de schema agregados | ação A2 |
 | P2.1 | não introduzir contexto desnecessário | Anthropic: -85% com Tool Search; Gloaguen: arquivos de contexto +20% de custo sem ganho | MCP diferido, `headless-lean`, `docs-pointer`, ADR-0003; prefixo ainda é 19,8% dos token-turnos | ação A1, A9 |
@@ -170,7 +170,7 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 
 ### 4.2 Ferramentas
 
-| ID | item | fonte verificada | divergência do relatório | estado no nycode | veredito |
+| ID | item | fonte verificada | divergência do relatório | estado no Nycode | veredito |
 |:-|:-|:-|:-|:-|:-|
 | T01 | OpenAI Tool Search | doc oficial: `tool_search`, `defer_loading`, só `gpt-5.4` ou posterior | nenhuma | `extensions/tool-search/tool.ts` (BM25); `exposure: deferred`; carga tardia nativa do provedor em `packages/ai/src/api/openai-responses-shared.ts:253` e `anthropic-messages.ts:363` | tem |
 | T02 | OpenAI Programmatic Tool Calling | doc oficial: JavaScript em runtime hospedado, `allowed_callers` | sem número publicado | `codemode` (QuickJS em worker) | tem |
@@ -213,20 +213,20 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 
 ### 4.3 Harnesses
 
-| ID | afirmação | verificação | relevância para o nycode |
+| ID | afirmação | verificação | relevância para o Nycode |
 |:-|:-|:-|:-|
 | H1 | hooks de plugin do ChatGPT dependem do ambiente de execução | verificado: "Hook scripts must exist in the execution environment"; hooks não gerenciados exigem revisão | nenhuma |
 | H2 | Codex: `codex mcp add --url`, `[mcp_servers.x]`, config compartilhada | verificado, incluindo `enabled_tools` e `default_tools_approval_mode` em plugins | referência: `tool_output_token_limit = 12000`, compactação a 80% da janela útil |
-| H3 | Claude Code: `claude mcp add --transport http` | verificado, com `--scope user`; o changelog oficial registra que o aviso de "arquivo inalterado" na releitura foi removido | referência: bash 30.000 caracteres (nycode 50 KB), MCP 25.000 tokens, skills em 1% da janela, auto-compactação em ~967 mil tokens em modelos de 1M |
+| H3 | Claude Code: `claude mcp add --transport http` | verificado, com `--scope user`; o changelog oficial registra que o aviso de "arquivo inalterado" na releitura foi removido | referência: bash 30.000 caracteres (Nycode 50 KB), MCP 25.000 tokens, skills em 1% da janela, auto-compactação em ~967 mil tokens em modelos de 1M |
 | H4 | Cursor: lista de hooks e `failClosed` | verificado; padrão é falhar aberto | nenhuma ação |
 | H5 | Gemini CLI: `BeforeToolSelection`, `PreCompress` | verificado; `PreCompress` é só consultivo | nenhuma ação |
-| H6 | OpenCode: `mcp.servers`, `compaction.auto` | verificado; `tool_output` 2.000 linhas e 51.200 bytes; `prune` desligado por padrão e sem efeito na v2 | os limites do nycode são iguais aos do OpenCode |
-| H7 | harness próprio: Responses API; Assistants encerrada em 2026-08-26 | verificado | o nycode já usa Responses |
+| H6 | OpenCode: `mcp.servers`, `compaction.auto` | verificado; `tool_output` 2.000 linhas e 51.200 bytes; `prune` desligado por padrão e sem efeito na v2 | os limites do Nycode são iguais aos do OpenCode |
+| H7 | harness próprio: Responses API; Assistants encerrada em 2026-08-26 | verificado | o Nycode já usa Responses |
 | H8 | pipeline de referência (descoberta → executor → bruto externo → síntese com ID) | conceito | corresponde a `tool_search` + `codemode` + arquivo de saída completo |
 
 ### 4.4 Stacks e combinações
 
-| ID | recomendação | nycode | veredito |
+| ID | recomendação | Nycode | veredito |
 |:-|:-|:-|:-|
 | S1 | código: estrutural, depois terminal, depois docs | `lsp_*`, `bash-minimizer`, context7 pessoal | tem |
 | S2 | MCP: Tool Search, depois compressor, depois PTC | diferido + `codemode` | tem |
@@ -245,18 +245,18 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 
 ### 4.5 Riscos
 
-| ID | risco | nycode | veredito |
+| ID | risco | Nycode | veredito |
 |:-|:-|:-|:-|
 | Q1 | compactar com ponteiro para o bruto | `bash` e MCP gravam a saída completa e citam o caminho; `shake` também. O microcompact e o pruner **não** deixam ponteiro: o marcador manda reexecutar | ação A5 |
 | Q2 | perda só em material não crítico | só o resumo de compactação tem perda | tem |
-| Q3 | MCP como superfície de ataque | spec: anotações de ferramenta são não confiáveis; nycode tem confiança por digest e teto de schema | tem |
+| Q3 | MCP como superfície de ataque | spec: anotações de ferramenta são não confiáveis; Nycode tem confiança por digest e teto de schema | tem |
 | Q4 | hooks que reescrevem saída são privilegiados | hooks de projeto só carregam com o projeto confiável (confiança por digest, auditoria zcode, achado 04); hash por hook foi rejeitado (auditoria codex, R-26) | tem |
 | Q5 | privacidade | tudo nativo e local | tem |
 | Q6 | custos ocultos: reidratação, overhead, perda de cache | perda de cache medida (147 M tokens); reidratação não é medida | ação A2, A3 |
 
 ### 4.6 Protocolo A/B
 
-| ID | requisito | bench do nycode | veredito |
+| ID | requisito | bench do Nycode | veredito |
 |:-|:-|:-|:-|
 | M1 | unidade é a tarefa concluída | sim (`bench/metrics/README.md`) | tem |
 | M2 | tarefas estratificadas, incluindo longa multi-turno e MCP | não há sessão longa nem tarefa que chame MCP | ação A3 (F-02) |
@@ -271,7 +271,7 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 ### 4.7 Síntese do relatório
 
 A ordem final do relatório (descoberta tardia → execução programática → recuperação estrutural → compactação
-determinística → cache e memória → perda seletiva → roteamento) está sustentada pelas fontes. Para o nycode as três
+determinística → cache e memória → perda seletiva → roteamento) está sustentada pelas fontes. Para o Nycode as três
 primeiras camadas estão ligadas; o trabalho está na quarta e na quinta, e na medição que o relatório chama de
 "não opcional".
 
@@ -481,7 +481,7 @@ Regras de entrega que valem para todos (do `AGENTS.md` do repositório):
 - **Evidência**: doc da OpenAI: `24h` é o padrão em gpt-5.5 e posteriores; medição: 5 a 9% de entrada sem cache
   nesses modelos contra 0% nos da Anthropic.
 - **Como**: ler a resposta de uma sessão `openai-codex` e conferir o campo de retenção; se o modelo aceitar `24h`
-  e o padrão do nycode ainda mandar "short", trocar o padrão para esses modelos.
+  e o padrão do Nycode ainda mandar "short", trocar o padrão para esses modelos.
 - **Aceite**: entrada sem cache abaixo de 3% nas sessões `openai-codex`.
 - **Risco**: a retenção longa guarda o prefixo por até 24h no provedor (política de retenção de dados).
   **Rollback**: voltar a "short".
@@ -494,7 +494,7 @@ Regras de entrega que valem para todos (do `AGENTS.md` do repositório):
 | Serena, Codebase Memory MCP, jCodeMunch, Claude Context | licença (GPL-3.0, não comercial) ou infraestrutura extra; números só do autor; grafo aumenta contexto residente |
 | LLMLingua, LLMLingua-2, SuperCompress | sem evidência em agentes de código com APIs de fronteira; latência extra; perda em erros, diffs e contratos |
 | cache semântico (LiteLLM, GPTCache) | a doc do LiteLLM diz que repete respostas velhas em tráfego agêntico; AUC 0,62 a 0,74 em multi-turno |
-| TOON | as saídas de ferramenta do nycode não são tabelas uniformes; avaliações independentes mostram acerto menor que JSON |
+| TOON | as saídas de ferramenta do Nycode não são tabelas uniformes; avaliações independentes mostram acerto menor que JSON |
 | Mem0 | a memória nativa já é limitada e não custa chamada de modelo; com modelo forte a memória externa não vence o contexto completo (arXiv:2610.29823) |
 | regras de concisão extras (Caveman) | saída é 21% do custo e o `ponytail` já foi medido; JetBrains mediu -8,5% |
 | ampliar os filtros do `bash-minimizer` | teto de 6,7% |
@@ -533,8 +533,8 @@ Fechado na segunda rodada (fontes em [fontes.md](fontes.md), "Rodada 2"):
 | leitura de arquivo no Claude Code | 25.000 tokens por chamada, recusa arquivo inteiro acima de 256 KB (nycode: 2.000 linhas ou 50 KB) |
 | Tokenade | o autor declara que o THOL não é independente; leitura de terceiro confirma os números e a ressalva |
 | `cacheWarming: "idle"` | aquece a requisição inteira, por até 30 minutos, quando a economia esperada compensa |
-| raciocínio antigo | a Anthropic mantém ou remove conforme o modelo; o nycode devolve os blocos com assinatura e só limpa com `contextManagement` |
-| `tool_search` nativo | o nycode usa `defer_loading` nativo da OpenAI e da Anthropic onde o modelo aceita |
+| raciocínio antigo | a Anthropic mantém ou remove conforme o modelo; o Nycode devolve os blocos com assinatura e só limpa com `contextManagement` |
+| `tool_search` nativo | o Nycode usa `defer_loading` nativo da OpenAI e da Anthropic onde o modelo aceita |
 | principal x subagente | subagentes em primeiro plano somam US$ 403; a sessão do filho fica em diretório temporário |
 | F-01 e F-03 | reproduzidos por execução |
 

@@ -314,7 +314,7 @@ export function bugReportArchiveFileName(id: string): string {
 	return `nycode-bug-report-${id}.zip`;
 }
 
-const BUG_SUMMARY_SYSTEM_PROMPT = `You are helping a user file a bug report about nycode, the coding agent they are talking to. You will be shown the conversation transcript. Write a report for the nycode developers describing what the user was doing and what went wrong.
+const BUG_SUMMARY_SYSTEM_PROMPT = `You are helping a user file a bug report about Nycode, the coding agent they are talking to. You will be shown the conversation transcript. Write a report for the Nycode developers describing what the user was doing and what went wrong.
 
 Do NOT continue the conversation. Do NOT respond to any questions in the conversation. ONLY output the report.`;
 

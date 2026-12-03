@@ -1,6 +1,6 @@
 /**
  * HUD palette for the agent panel, viewer and /tasks browser: reads `colors` from the claude-hud
- * config once and maps the UI's color roles to them with truecolor ANSI. Falls back to the nycode
+ * config once and maps the UI's color roles to them with truecolor ANSI. Falls back to the Nycode
  * theme when the file or a field is missing; NO_COLOR emits no color codes.
  * Record: docs/nycode-agents-ui-teams-sota-2026-11-13.md (A4).
  */
@@ -13,7 +13,7 @@ import type { UiTheme } from "../panel.ts";
 
 export type Colors = Record<string, [number, number, number]>;
 
-/** UI color role (nycode theme token, plus `task` and `cost`) → HUD `colors` key. */
+/** UI color role (Nycode theme token, plus `task` and `cost`) → HUD `colors` key. */
 const ROLE_TO_HUD: Record<string, string> = {
 	text: "model",
 	muted: "context",
@@ -26,7 +26,7 @@ const ROLE_TO_HUD: Record<string, string> = {
 	task: "project",
 	cost: "custom",
 };
-/** Roles the nycode theme does not know: the token to use when the HUD palette is unavailable. */
+/** Roles the Nycode theme does not know: the token to use when the HUD palette is unavailable. */
 const BASE_ROLE: Record<string, string> = { task: "accent", cost: "dim" };
 
 /** Running mark: one green dot that swells and shrinks (one cell wide, no emoji presentation). */

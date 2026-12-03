@@ -116,10 +116,10 @@ Cobertura de todos os **408** pacotes/módulos com código no `dsh` (e ver [inve
 | `apps/desktop-publisher` | 45 | 3783 | 28 | 17 | 0 | `sem equivalente` | publicador/notarizador desktop |
 | `apps/plugin-market-generator` | 15 | 2538 | 9 | 6 | 0 | `sem equivalente` | gerador de indice de marketplace |
 | `apps/web` | 329 | 89106 | 10 | 319 | 0 | `apps/p2/` | aplicacao frontend Web |
-| `native/system` | 31 | 3003 | 17 | 14 | 0 | `packages/tui/src/` | addon C nativo flock/pty/processo (nycode tem addons C no TUI e proper-lockfile) |
+| `native/system` | 31 | 3003 | 17 | 14 | 0 | `packages/tui/src/` | addon C nativo flock/pty/processo (Nycode tem addons C no TUI e proper-lockfile) |
 | `packages/account/deepseek-account` | 17 | 4742 | 7 | 10 | 0 | `sem equivalente` | conta e login DeepSeek |
 | `packages/account/deepseek-auth` | 6 | 740 | 2 | 4 | 0 | `sem equivalente` | conta e login DeepSeek |
-| `packages/acp/acp` | 19 | 5387 | 7 | 12 | 0 | `packages/coding-agent/src/modes/rpc/` | servidor ACP stdio (nycode usa RPC v1) |
+| `packages/acp/acp` | 19 | 5387 | 7 | 12 | 0 | `packages/coding-agent/src/modes/rpc/` | servidor ACP stdio (Nycode usa RPC v1) |
 | `packages/api/gateway` | 30 | 18047 | 13 | 17 | 0 | `apps/p2/` | BFF remoto sobre Typert |
 | `packages/api/job-controller` | 16 | 2465 | 9 | 7 | 0 | `apps/p2/` | BFF remoto sobre Typert |
 | `packages/api/remote-access` | 10 | 2215 | 8 | 2 | 0 | `apps/p2/` | BFF remoto sobre Typert |
@@ -458,7 +458,7 @@ Cobertura de todos os **408** pacotes/módulos com código no `dsh` (e ver [inve
 | `packages/subagent/subagent-codex` | 13 | 5187 | 3 | 10 | 0 | `sem equivalente` | backend externo Codex |
 | `packages/subagent/subagent-dsh-sdk` | 10 | 2135 | 2 | 8 | 0 | `sem equivalente` | subagente via SDK |
 | `packages/subagent/subagent-fork-in-process` | 4 | 568 | 1 | 3 | 0 | `packages/coding-agent/src/extensions/subagent/` | fork de sessao em subagente |
-| `packages/subagent/subagent-spawn-in-process` | 4 | 586 | 1 | 3 | 0 | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no nycode |
+| `packages/subagent/subagent-spawn-in-process` | 4 | 586 | 1 | 3 | 0 | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no Nycode |
 | `packages/subagent/tool-subagent` | 16 | 4259 | 7 | 9 | 0 | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
 | `packages/subagent/tool-subagent-control` | 8 | 1914 | 3 | 5 | 0 | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
 | `packages/subprocess/subprocess` | 9 | 925 | 5 | 4 | 0 | `packages/coding-agent/src/core/exec.ts` | processos filhos / arvore de processos |

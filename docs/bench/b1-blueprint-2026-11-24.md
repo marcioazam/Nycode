@@ -3,7 +3,7 @@
 ## Origem
 
 Em 14 e 15/11 o plano B do harness Nycode era adotar as regras de `~/source/blueprint/base-software-rules` (commit
-`cb9f303`) no repositório do Nycode pré-migração. Esse repositório foi arquivado; o alvo agora é `marcioazam/nycode`.
+`cb9f303`) no repositório do Nycode pré-migração. Esse repositório foi arquivado; o alvo agora é `marcioazam/Nycode`.
 O registro original fica no registro do mantenedor, lido sem
 alteração. A lista do dono continua valendo acima do blueprint: 80% de cobertura por arquivo de código, E2E primeiro,
 800 linhas por arquivo, 7 arquivos de código por diretório, README.md em todo diretório, DRY, enums no lugar de
@@ -72,9 +72,9 @@ Pesquisa refeita e plano montado. Aprovado pelo dono (D-66); a execução das 6 
 ## Execução
 
 - Etapa 1, 2026-11-24 13:10 (D-66): ruleset de tags `tags v*` (id 27998902, `refs/tags/v*`, ativo, sem bypass) bloqueia
-  apagar, mover e forçar tag; releases imutáveis ligados (`gh api repos/marcioazam/nycode/immutable-releases` →
+  apagar, mover e forçar tag; releases imutáveis ligados (`gh api repos/marcioazam/Nycode/immutable-releases` →
   `{"enabled":true}`). O `publish.yml` já cria o release como rascunho, anexa os binários e só depois publica, o que é
   compatível com release imutável. Milestones ficam para quando houver plano aberto que precise delas.
-  Reverter: `gh api -X DELETE repos/marcioazam/nycode/rulesets/27998902` e
-  `gh api -X DELETE repos/marcioazam/nycode/immutable-releases`.
+  Reverter: `gh api -X DELETE repos/marcioazam/Nycode/rulesets/27998902` e
+  `gh api -X DELETE repos/marcioazam/Nycode/immutable-releases`.
 - Etapas 2 a 6: depois do placar do backlog, uma PR cada.

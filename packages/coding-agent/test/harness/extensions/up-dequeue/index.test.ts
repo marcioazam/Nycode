@@ -27,7 +27,7 @@ test("Shift+← e Shift+Backspace são reconhecidos pelo @nycode/tui e ↑ fica 
 	assert.equal(matchesKey("\x1b[A", "up"), true);
 });
 
-test("dequeueKeyLabel: formata a tecla ativa do nycode e cai em shift+←", () => {
+test("dequeueKeyLabel: formata a tecla ativa do Nycode e cai em shift+←", () => {
 	assert.equal(dequeueKeyLabel("Shift+Left"), "shift+←");
 	assert.equal(dequeueKeyLabel("Shift+Left/Ctrl+Shift+Left"), "shift+←");
 	assert.equal(dequeueKeyLabel("Ctrl+Shift+Up"), "ctrl+shift+↑");
@@ -114,7 +114,7 @@ test("fila: estreita encurta as teclas progressivamente e trunca a mensagem; al�
 	assert.match(many.at(-1) as never, /^▎ … {2}mais 2 /);
 });
 
-test("fila: texto que não casa (o nycode mudou) passa intacto; contêiner ausente não quebra; /reload não embrulha duas vezes", () => {
+test("fila: texto que não casa (o Nycode mudou) passa intacto; contêiner ausente não quebra; /reload não embrulha duas vezes", () => {
 	const other = ["", " Queued: x", " ↳ outra dica"];
 	assert.deepEqual(restyleQueue(other, 60, st), other);
 	attachQueueView(undefined, () => st);

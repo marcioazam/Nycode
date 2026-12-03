@@ -294,9 +294,9 @@ export function createLocalShellOperations(
 }
 
 /**
- * Create bash operations using nycode's built-in local shell execution backend.
+ * Create bash operations using Nycode's built-in local shell execution backend.
  *
- * This is useful for extensions that intercept user_bash and still want nycode's
+ * This is useful for extensions that intercept user_bash and still want Nycode's
  * standard local shell behavior while wrapping or rewriting commands.
  */
 export function createLocalBashOperations(options?: {

@@ -25,7 +25,7 @@ export function site(url: string) {
 - `packages/core/src/permission/policy.ts:27-37`: aprovações salvas são a camada `fallback`, que nunca sobrepõe
   `deny` nem `allow` explícitos.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Sem aprovação persistida: `rg -n -i 'always allow|allow always|sempre permitir|remember'` em
 `packages/coding-agent/src/core/permissions`, `extensions/hooks` e `extensions/claude-compat/permissions` não acha nada.
@@ -33,7 +33,7 @@ Cada `ask` do guard (`core/permissions/guard/decide.ts:78`) pergunta de novo.
 
 ## Diferença
 
-Em modo seguro o nycode repete a mesma pergunta para o mesmo comando/caminho/site a cada chamada.
+Em modo seguro o Nycode repete a mesma pergunta para o mesmo comando/caminho/site a cada chamada.
 
 ## Benefício
 
