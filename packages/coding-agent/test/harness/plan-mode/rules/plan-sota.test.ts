@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, test } from "vitest";
+import { lintPlan } from "../../../../src/extensions/plan-mode/actions/plan-lint.ts";
 import * as utils from "../../../../src/extensions/plan-mode/utils.ts";
 import { bindPlanModeChannel, planReadOnlyEnv } from "../../../../src/extensions/subagent/core/child.ts";
 import { fakeCtx, fakeNycode, type Loose } from "../support.ts";
@@ -369,7 +370,7 @@ const T2 = `## Resumo
 2. Gate e revisão
    - rodar o gate do repositório
 `;
-const lint = (p: string): string[] => utils.lintPlan(p);
+const lint = (p: string): string[] => lintPlan(p);
 
 test("lintPlan: planos válidos", () => {
 	assert.deepEqual(lint("Tier: T0 (typo)\n1. corrigir typo\n- trocar a palavra"), []);
@@ -529,6 +530,41 @@ test("lintPlan: R5 aceita intervalo AC1–AC3 como cobertura", () => {
 		"   - AC: AC1–AC3",
 		"   - check: `python -m unittest`",
 	].join("\n");
-	assert.deepEqual(utils.lintPlan(plan), []);
-	assert.deepEqual(utils.lintPlan(plan.replace("AC1–AC3", "AC1-AC2")), ["AC3 is not covered by any task"]);
+	assert.deepEqual(lintPlan(plan), []);
+	assert.deepEqual(lintPlan(plan.replace("AC1–AC3", "AC1-AC2")), ["AC3 is not covered by any task"]);
+});
+
+// P1 of docs/harness/research/juizes-e-especificacao-2026-12-03.md: seeded-defect lint rules (placeholder, ids, SHALL).
+const P1 = [
+	"Tier: T1 (teste)",
+	"- A1 (~90%): a fila cabe em memória",
+	"- AC1: WHEN a THE SYSTEM SHALL b",
+	"- AC2: THE SYSTEM SHALL c",
+	"1. Implementar a regra nova",
+	"   - AC: AC1, AC2; usar o todo do plano e `TBD` citado",
+	"   - check: `npm test`",
+].join("\n");
+
+test("lintPlan: P1 plano limpo passa (AC ubíquo sem gatilho, todo minúsculo, TBD entre crases)", () => {
+	assert.deepEqual(lint(P1), []);
+});
+
+test("lintPlan: P1 placeholder literal é rejeitado", () => {
+	for (const ph of ["TBD", "TODO: decidir", "XXX", "???"])
+		assert.deepEqual(lint(P1.replace("a fila cabe", `${ph} a fila cabe`)), [
+			`line 2 has placeholder "${ph.replace(/\s*:.*$/, "")}" (decide it or state an A# assumption)`,
+		]);
+});
+
+test("lintPlan: P1 id definido duas vezes", () => {
+	assert.deepEqual(lint(P1.replace("- AC2: THE SYSTEM SHALL c", "- AC1: THE SYSTEM SHALL c")), [
+		"AC1 is defined twice",
+	]);
+	assert.deepEqual(lint(`${P1}\n- A1 (~80%): outra`), ["assumption A1 is defined twice"]);
+});
+
+test("lintPlan: P1 cada AC precisa de SHALL", () => {
+	assert.deepEqual(lint(P1.replace("- AC2: THE SYSTEM SHALL c", "- AC2: o sistema fica rápido")), [
+		"AC2 has no SHALL (EARS: [WHEN …] THE SYSTEM SHALL …)",
+	]);
 });
