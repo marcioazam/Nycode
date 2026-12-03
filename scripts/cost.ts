@@ -54,7 +54,7 @@ function readSessionHeaderCwd(filepath: string): string | undefined {
 	}
 }
 
-function findMatchingSessionFiles(
+export function findMatchingSessionFiles(
 	sessionsBase: string,
 	resolvedDir: string,
 ): { files: string[]; hasAnyDir: boolean; expectedDir: string } {
