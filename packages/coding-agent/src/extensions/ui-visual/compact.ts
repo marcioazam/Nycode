@@ -1,6 +1,6 @@
-// Cola chamadas de tool consecutivas (Onda 3): o nycode 1.5.2 põe uma linha em branco antes de toda tool com
+// Cola chamadas de tool consecutivas (Onda 3): o Nycode 1.5.2 põe uma linha em branco antes de toda tool com
 // renderShell 'self'; entre duas tools seguidas ela some, e cada chamada ocupa uma linha só.
-// Limite: embrulha o render do contêiner do chat, achado pela forma (filho com toolCallId). Se o nycode mudar essa
+// Limite: embrulha o render do contêiner do chat, achado pela forma (filho com toolCallId). Se o Nycode mudar essa
 // forma nada é embrulhado e as tools voltam a ter a linha em branco.
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 

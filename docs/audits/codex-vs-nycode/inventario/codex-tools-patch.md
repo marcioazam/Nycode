@@ -2,7 +2,7 @@
 
 Crates `tools`, `apply-patch`, `file-search`, `file-system`. Total nesta partição: **78** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/apply-patch/BUILD.bazel` | `codex-rs/apply-patch` | codigo | 6 | `packages/coding-agent/src/core/tools/edit.ts` |
 | `codex-rs/apply-patch/src/file_update.rs` | `codex-rs/apply-patch` | codigo | 204 | `packages/coding-agent/src/core/tools/edit.ts` |

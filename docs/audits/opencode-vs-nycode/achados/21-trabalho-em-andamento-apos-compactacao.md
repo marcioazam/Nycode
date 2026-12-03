@@ -4,7 +4,7 @@ Classe: **B**. Prioridade: **P2**. Achado da leitura de 2026-11-30 (`leitura.md`
 
 ## Estado no main `025eaf3be` (2026-11-30)
 
-**Aberto.** Nenhuma extensão do nycode reage à compactação para listar runs ainda ativos: os handlers de
+**Aberto.** Nenhuma extensão do Nycode reage à compactação para listar runs ainda ativos: os handlers de
 `session_compact` são de UI, memória, todo, regras e hooks (`rg -n session_compact packages/coding-agent/src/extensions`);
 o do subagente só limpa uso (`packages/coding-agent/src/extensions/subagent/fleet-ui/index.ts:94`).
 
@@ -26,7 +26,7 @@ local/dev, desligado em release, `packages/core/src/flag/resolve.ts:21-22`):
 - Fora do flag, o relatório de um subagente que termina com trabalho próprio ainda rodando ganha a linha "Background
   work still running:" com a lista (`packages/core/src/session/subagent-completion.ts:45-63`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 O resumo da compactação tem a seção "In Progress" escrita pelo modelo
 (`packages/coding-agent/src/core/compaction/compaction.ts:562`). Runs de subagente em background seguem no registro da
@@ -35,7 +35,7 @@ ID garantido.
 
 ## Diferença
 
-No OC a lista vem do estado real (IDs e status), não da memória do modelo; no nycode um run em andamento pode sumir do
+No OC a lista vem do estado real (IDs e status), não da memória do modelo; no Nycode um run em andamento pode sumir do
 contexto e o modelo pode refazer o trabalho ou não esperar pelo resultado.
 
 ## Benefício

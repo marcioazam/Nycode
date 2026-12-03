@@ -1,4 +1,4 @@
-// The four built-in output styles ship with nycode as the lowest-precedence source. In nycode they sat next to the
+// The four built-in output styles ship with Nycode as the lowest-precedence source. In Nycode they sat next to the
 // extension; embedded, the directory resolves through getBuiltinStylesDir and copy-assets puts it in dist.
 import * as fs from "node:fs";
 import * as os from "node:os";

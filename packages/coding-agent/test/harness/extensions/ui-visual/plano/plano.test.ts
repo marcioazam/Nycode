@@ -194,7 +194,7 @@ test("Desliza: 12 colunas da direita em 400 ms; só ao chegar; histórico e expa
 		agora = 9e6; // histórico (ou depois da entrada): pronto, sem repetir
 		assert.deepEqual(rd()!.render(80).map(plain), base);
 		agora = 1000;
-		assert.equal(rd(true), undefined, "alt+o: o nycode mostra o texto original");
+		assert.equal(rd(true), undefined, "alt+o: o Nycode mostra o texto original");
 		assert.equal(plain(deslizar(["x"], 40, 0)[0]!), `${" ".repeat(12)}x`);
 	}));
 
@@ -226,7 +226,7 @@ test("Desliza: movimento reduzido e NO_COLOR entram prontos; pede redesenho só 
 	});
 });
 
-// Bloco de progresso do plano (lab /progplano, desenho 10 "Trilho" sem a barra + "Pulso"): plano/bloco.ts, gancho __nyPlanoBloco do nycode.
+// Bloco de progresso do plano (lab /progplano, desenho 10 "Trilho" sem a barra + "Pulso"): plano/bloco.ts, gancho __nyPlanoBloco do Nycode.
 const ST = ["Um", "Dois", "Três", "Quatro", "Cinco"].map((text, i) => ({ step: i + 1, text, completed: false }));
 const bl = (o: object = {}) => ({
 	kind: "progresso",

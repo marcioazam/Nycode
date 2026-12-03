@@ -2,7 +2,7 @@
 
 Raiz `packages/kap-server` (nucleo), 41 arquivos, 12795 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/kap-server/src/routes/action-dispatch.ts` | 78 | tabela de ações por sufixo :ação nas rotas (resolve alvo, valida body da ação com zod e executa) | sem equivalente | lido |
 | `packages/kap-server/src/routes/action-suffix.ts` | 43 | parser do sufixo id:ação nos caminhos REST com ação padrão opcional | sem equivalente | lido |
@@ -48,8 +48,8 @@ Raiz `packages/kap-server` (nucleo), 41 arquivos, 12795 linhas. Lidos inteiros n
 
 ## Notas da lane
 
-1. Superfície REST completa por sessão (`src/routes/sessions.ts`): fork por turno, compactar, desfazer, cancelar, `:wait` (bloqueia até 60 s pelo fim do turno ou por interação pendente), `:continue` (retoma turno interrompido injetando lembrete), `:btw`, predição de prompt, arquivar/restaurar e `:takeover` do lock. O RPC do nycode (`packages/coding-agent/src/modes/rpc/rpc-types.ts`) cobre prompt, abort, compactar, fork e troca de sessão; `:wait`, `:continue` e predição de prompt não têm par.
-2. Idempotência de prompt (`src/routes/prompts.ts`, usada também por `src/routes/skills.ts`): `prompt_id` do cliente; uma repetição com o mesmo id devolve o resultado da primeira tentativa em vez de enfileirar de novo. Sem par no RPC do nycode.
+1. Superfície REST completa por sessão (`src/routes/sessions.ts`): fork por turno, compactar, desfazer, cancelar, `:wait` (bloqueia até 60 s pelo fim do turno ou por interação pendente), `:continue` (retoma turno interrompido injetando lembrete), `:btw`, predição de prompt, arquivar/restaurar e `:takeover` do lock. O RPC do Nycode (`packages/coding-agent/src/modes/rpc/rpc-types.ts`) cobre prompt, abort, compactar, fork e troca de sessão; `:wait`, `:continue` e predição de prompt não têm par.
+2. Idempotência de prompt (`src/routes/prompts.ts`, usada também por `src/routes/skills.ts`): `prompt_id` do cliente; uma repetição com o mesmo id devolve o resultado da primeira tentativa em vez de enfileirar de novo. Sem par no RPC do Nycode.
 3. Escrita de arquivo com concorrência otimista (`src/routes/workspaceFs.ts`): PUT exige o SHA-256 dos bytes lidos (ou `missing` para criar) e devolve 412 se o arquivo mudou; caminho restrito a uma allowlist, UTF-8 estrito e limite de tamanho. É o mesmo controle que a ferramenta `edit` faria ao detectar arquivo alterado entre leitura e escrita; comparar com `packages/coding-agent/src/core/tools/edit.ts` na Fase 2.
 4. Paginação multi-host (`src/routes/sessionsAcrossHosts.ts`): token de página amarrado a um fingerprint da query e do conjunto de hosts, rejeitado se a query mudar. Específico do produto multi-host (classe C provável).
 5. Trust de workspace por API (`src/routes/workspaces.ts`): trust/untrust persistido por conjunto de raízes, que liga ou desliga o MCP do projeto. Par no nycode: `packages/coding-agent/src/core/project-trust.ts`.

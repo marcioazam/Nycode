@@ -1,4 +1,4 @@
-// Desenho das chamadas read/bash/edit/write/grep/find/ls em uma linha, dentro do shell padrão do nycode (Box com
+// Desenho das chamadas read/bash/edit/write/grep/find/ls em uma linha, dentro do shell padrão do Nycode (Box com
 // fundo toolPendingBg/SuccessBg/ErrorBg e padding horizontal = outputPad, aplicado pelo nycode: não somamos o nosso):
 // `estado ícone verbo  alvo ……… resumo · tempo`; detalhe (saída, erro) recuado sob o verbo com `│`.
 // O diff do edit (colapsado ou expandido) sai pelo renderer inline de diff.ts (estilo Xcode), na largura inteira e sem

@@ -12,7 +12,7 @@
 3. Servidor que exige login vira a tool `mcp__<srv>__authenticate` que o modelo chama
    (`packages/agent-core-v2/src/agent/mcp/tools/auth.ts:24`, `:51`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Reconexão preguiçosa na próxima chamada, fechando ociosos após 30 s
 (`packages/coding-agent/src/extensions/mcp/runtime/runtime.ts:91`); resultado ao modelo descarta `_meta` e só usa o

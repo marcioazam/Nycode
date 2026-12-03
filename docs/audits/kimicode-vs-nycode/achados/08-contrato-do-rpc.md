@@ -10,7 +10,7 @@
 2. `POST /sessions/{id}:wait` bloqueia até o fim do turno ou até uma interação pendente, com teto de 60 s (CHANGELOG 2.7.0).
 3. OpenAPI e AsyncAPI com golden e digest amarrado a `HOST_API_LEVEL` (`packages/kap-server/test/apiSurface.test.ts`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Comandos JSONL com `id?` opcional só para casar resposta (`packages/coding-agent/src/modes/rpc/rpc-types.ts:22-26`); reenvio
 do mesmo `prompt` após queda do pipe cria outro turno. Esperar o fim do turno é feito no cliente (`RpcClient`,

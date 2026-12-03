@@ -106,7 +106,7 @@ async function readCatalog(
 	};
 }
 
-/** Whether a remote catalog is newer than the model data shipped with nycode. */
+/** Whether a remote catalog is newer than the model data shipped with Nycode. */
 function isNewer(lastModified: number | undefined, localGeneratedAt: number | undefined): boolean {
 	return localGeneratedAt === undefined || (lastModified !== undefined && lastModified > localGeneratedAt);
 }
@@ -116,7 +116,7 @@ function remoteModels(entry: ModelsStoreEntry | undefined, localGeneratedAt: num
 }
 
 /**
- * Request one provider's catalog from the configured catalog server. The User-Agent carries this nycode's
+ * Request one provider's catalog from the configured catalog server. The User-Agent carries this Nycode's
  * version, and the server may serve the newest catalog published for a minimum version at or below it (see
  * `scripts/model-catalog-minimum-version.mjs` and `selectModelCatalog()` in
  * `scripts/model-catalog-protocol.ts`). So a client receives catalogs published after its release,
@@ -186,7 +186,7 @@ export function withRemoteCatalog(
 			}
 			if (!context.allowNetwork || context.signal.aborted) return;
 			// Skip the request if the catalog server was checked less than REMOTE_CATALOG_REFRESH_INTERVAL_MS ago.
-			// An entry without lastModified (saved by an older nycode, or after a failed first request) is
+			// An entry without lastModified (saved by an older Nycode, or after a failed first request) is
 			// always refetched: remoteModels() ignores it, so waiting would leave the overlay empty.
 			if (
 				!context.force &&
@@ -248,7 +248,7 @@ export function withRemoteCatalog(
  * remote catalog, when a catalog server is configured) is passed through `personalize` and the result is saved. The saved entry holds
  * the personalized list, not the remote catalog, and replaces the catalog, including offline.
  * The refresh interval and etag revalidation are skipped. An empty list (nothing saved yet, or an
- * empty catalog saved by an older nycode after a failed or missing remote catalog) falls back to the
+ * empty catalog saved by an older Nycode after a failed or missing remote catalog) falls back to the
  * built-in models.
  */
 export function withPersonalizedCatalog(

@@ -71,7 +71,7 @@ Em 208 execuções controladas (US$ 3,48), o Pi stock derrotou `pi-hashline-read
 
 - Licença **MIT** verificada em `package/package.json:L21` e `package/LICENSE:L1-L21` (`Copyright (c) 2026 Maxwell Newman`; adapta porções MIT do `oh-my-pi` citadas em `package/src/hashline.ts:L4`).
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-hashline-readmap@0.25.0` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

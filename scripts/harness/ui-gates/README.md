@@ -1,6 +1,6 @@
 # Portões de ui (paridade visual com o Nycode pré-migração)
 
-Prova de C-F7-27: o nycode não tem diferença visual em relação ao Nycode pré-migração. Os scripts só leem o repositório; tudo que
+Prova de C-F7-27: o Nycode não tem diferença visual em relação ao Nycode pré-migração. Os scripts só leem o repositório; tudo que
 escrevem fica num `mktemp -d`, apagado ao sair. Saem 0 só se todos os checks passam.
 
 Pré-requisitos: `npm ci --ignore-scripts`, `npm run build` (o binário é `packages/coding-agent/dist/bundle/cli.js`),
@@ -17,8 +17,8 @@ O e2e usa o modelo de `NYCODE_E2E_MODEL` (padrão `anthropic/claude-haiku-5-5`, 
 (umask 077, apagado ao sair, conteúdo nunca impresso). Sem `auth.json`, os passos 4 a 6 (modelo) imprimem SKIP e o
 script sai 1: pulo não é verde.
 
-Não aponte `NYCODE_E2E_AUTH_DIR` para o diretório do nycode: o `settings.json` dele lista pacotes do nycode (`nycode`), que o
-nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com o `auth.json`.
+Não aponte `NYCODE_E2E_AUTH_DIR` para o diretório do nycode: o `settings.json` dele lista pacotes do Nycode (`nycode`), que o
+Nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com o `auth.json`.
 
 ## Mapa: check antigo → novo
 
@@ -28,7 +28,7 @@ nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 | --- | --- |
 | 1 ui + cobertura | `vitest --coverage` nos testes de `test/harness/extensions/ui`, cobertura de linhas ≥ 80 em cada arquivo de `src/extensions/ui/` (1b: o mesmo para `ui-visual`) |
 | 2 patches da tarefa | rewind-tree, todo-collapse e notify-focus são extensões do core: testes de `git-checkpoint`, `todo`, `notify` (a extensão única de avisos, som e notificação) com cobertura ≥ 80 nos arquivos de cada extensão |
-| 3 nycode, todos os testes | `vitest --run test/harness` (pacote coding-agent inteiro de harness) |
+| 3 Nycode, todos os testes | `vitest --run test/harness` (pacote coding-agent inteiro de harness) |
 | 4 hud | removido: claude-hud é dependência externa do dono; os testes dele migram na F8 (R13/R14) |
 | 5 syntax-check, nycode-docs | os dois testes vitest (`syntax-check`, `docs-pointer`) com cobertura ≥ 80; o som agora é testado com `notify` (2) |
 | 6 hooks, dispatch | removido: testes python migram na F8 (R10) e rodam no pytest do `run-static.sh` |

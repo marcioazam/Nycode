@@ -39,7 +39,7 @@ Este documento reconcilia **100% dos arquivos rastreados** por `git -C ~/source/
 
 ## Mapa Pacote-a-Pacote (Reconciliado 1:1 com os Registros Lidos)
 
-| Pacote ZCode | Grupo | Arq. Codigo | Equiv. Direto | Equiv. Parcial | Sem Equiv. | Fora Escopo | Principais Destinos Verificados no nycode |
+| Pacote ZCode | Grupo | Arq. Codigo | Equiv. Direto | Equiv. Parcial | Sem Equiv. | Fora Escopo | Principais Destinos Verificados no Nycode |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
 | `apps/zcode-cli/packages/cli` | `01-harness-core-cli-tui` | 141 | 28 | 77 | 30 | 6 | `packages/coding-agent/src/modes/interactive`; `scripts`; `packages/coding-agent/src/cli/args.ts`; `packages/coding-agent/src/modes/print-mode.ts` (+38) |
 | `apps/zcode-cli/packages/contracts` | `01-harness-core-cli-tui` | 168 | 10 | 105 | 51 | 2 | `packages/coding-agent/src/core/tools`; `packages/durable/src/harness`; `packages/coding-agent/src/extensions/subagent`; `packages/coding-agent/src/extensions/codemode` (+61) |

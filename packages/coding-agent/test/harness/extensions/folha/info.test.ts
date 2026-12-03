@@ -13,7 +13,7 @@ const HOME = "/home/u";
 const tick = () => new Promise((r) => setImmediate(r));
 const bar = (n: number) => "━".repeat(n) + "─".repeat(30 - n);
 
-// Fixtures: saída literal das funções do nycode.
+// Fixtures: saída literal das funções do Nycode.
 // context-usage.ts:19 formatContextUsage
 const CONTEXT = "Context usage\n  Used:   4,800 tokens (15.0%)\n  Window: 32,000 tokens\n  Free:   27,200 tokens";
 // memory.ts:579-587 showMemoryLocations

@@ -161,7 +161,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("session_start", async (event, ctx) => {
-		// nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
+		// Nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
 		// reuse one across sessions. A mid-turn /new there fires session_start on
 		// the same instance after turn_start took the pre-run snapshot but before turn_end saved
 		// it; that pending ref belongs to the previous session and must not attach to the next
@@ -245,7 +245,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	 * file first edited in that turn had its baseline folded into the discarded ref. */
 	function continuedCheckpoint(ctx: ExtensionContext): Checkpoint | undefined {
 		// A queued follow-up is a new user message and needs its own snapshot. Optional: the
-		// supported nycode range reaches runtimes that may not have the method.
+		// supported Nycode range reaches runtimes that may not have the method.
 		if (ctx.hasPendingMessages?.()) return undefined;
 		const target = findLastUserMessage(ctx);
 		return target ? checkpoints.get(target.entryId) : undefined;

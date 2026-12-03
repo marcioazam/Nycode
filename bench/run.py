@@ -6,7 +6,7 @@
   affects      functional|non-functional verdict of a PR diff (bench/classify/affects.py); bench-pr skips non-functional PRs
   post-status  publish the `bench-pr` commit status of a PR (L1: owner-authored PRs only)
   report       tables per suite and arm from rounds, used for the BASELINE
-  scoreboard   the owner's three goal rules (accuracy, cost ceiling, exception) of nycode against reference rounds
+  scoreboard   the owner's three goal rules (accuracy, cost ceiling, exception) of Nycode against reference rounds
   evidence     per-run log paths, tool usage and cross-arm divergences (local only)
   probe        S6 offline capability probes (`<arm> --help` contains the flag)
 
@@ -496,7 +496,7 @@ def execute(
 def probe(
     arms: dict[str, Any], caps: dict[str, Any], env: dict[str, str] | None = None
 ) -> str:
-    """S6: offline flag probes via `--help`; nycode uses the pi-vanilla binary (same pi core)."""
+    """S6: offline flag probes via `--help`; Nycode uses the pi-vanilla binary (same pi core)."""
     helps: dict[str, str | None] = {}
     for arm in ("cc-vanilla", "pi-vanilla"):
         try:

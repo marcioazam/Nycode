@@ -10,7 +10,7 @@ import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir } from "../../../config.ts"
 
 type Env = Record<string, string | undefined>;
 
-/** nycode's thinking levels in ascending order; the router's ladder is built on this order. */
+/** Nycode's thinking levels in ascending order; the router's ladder is built on this order. */
 export const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 

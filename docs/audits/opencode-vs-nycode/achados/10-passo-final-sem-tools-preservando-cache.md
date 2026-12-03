@@ -22,7 +22,7 @@ toolChoice: stepLimitReached ? "none" : undefined,
 `session/runner/max-steps.ts:1-16`: instrução exigindo resumo do que foi feito, pendências e próximos passos, sem tools.
 `session/runner/step.ts:120`: qualquer tool nesse passo falha com "Tools are disabled after the maximum agent steps".
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/extensions/subagent/core/run.ts:512-515`: o filho é encerrado no limite de `maxTurns`;
 `registry/registry-text.ts:56-61` anexa "[Output is partial ... Resume it with {resume: ...}]" e um `partialSummary`
@@ -30,7 +30,7 @@ montado pelo harness (`render/render.ts:203`, "last actions"). A sessão princip
 
 ## Diferença
 
-O pai do nycode recebe a última mensagem do filho + as últimas ações, não um resumo escrito pelo filho. O OC gasta um
+O pai do Nycode recebe a última mensagem do filho + as últimas ações, não um resumo escrito pelo filho. O OC gasta um
 passo para o filho resumir, com cache intacto (tools mantidas, `toolChoice: none`).
 
 ## Benefício

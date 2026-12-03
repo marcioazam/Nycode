@@ -29,7 +29,7 @@ expect(bare.has("typescript")).toBe(false);
 expect(walk(join(distDir, "index.js")).bare.has("typescript")).toBe(true);
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `scripts/check-entry-graphs.mjs`, `scripts/biome/model-type-comparison.grit:1-16`, `packages/durable/src/storage/sqlite/migrations.ts:11-90`, `scripts/build-binaries.sh:170-195` e `scripts/ci/local.sh:41-52`.
 - `check-ts-relative-imports.mjs` ja usa AST TypeScript para extensoes `.ts` e o Biome aplica plugins GritQL rapidos em `npm run check` (`scripts/biome/model-type-comparison.grit:4-15`), mas `check-entry-graphs.mjs` opera por regex em `src/` e nao ha plugin GritQL/AST barrando `await import()` inline ou globais impuros.
@@ -64,7 +64,7 @@ expect(walk(join(distDir, "index.js")).bare.has("typescript")).toBe(true);
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Scripts proprios adaptados as convencoes `scripts/ci/` do `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `scripts/check-ts-relative-imports.mjs` (ou novo script `scripts/ci/lint/no-inline-imports.mjs`): usar a AST ja parsed do TypeScript para barrar `ImportTypeNode` inline e `CallExpression(ImportKeyword)`.
 - `scripts/ci/check-sqlite-schema.mjs` + baselines `.sql` para `@nycode/durable` e `@nycode/chord`.

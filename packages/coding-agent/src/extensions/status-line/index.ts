@@ -138,7 +138,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 	let styleDirty = false;
 	// Lines changed, counted from successful edit/write inputs: newText and content
 	// lines add, oldText lines remove. An approximation of Claude's counters, which
-	// is honest for the tools nycode has; bash-side changes are invisible to both.
+	// is honest for the tools Nycode has; bash-side changes are invisible to both.
 	let linesAdded = 0;
 	let linesRemoved = 0;
 	// API timing and the last message's token usage, from provider/message events:
@@ -219,7 +219,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 			);
 			widgetShown = rows.length > 0;
 			footer.claim(widgetShown);
-			// nycode moves a re-set widget last: the Plan section, when showing, goes back below the status line.
+			// Nycode moves a re-set widget last: the Plan section, when showing, goes back below the status line.
 			if (widgetShown) sectionBridge.reassertPlan();
 		} catch {
 			// Session gone: the widget went with it.
@@ -229,7 +229,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 	/** Rows of the last script run: 2+ rows are the widget, none means the footer-only path. */
 	let scriptRows: string[] = [];
 	let lastBuiltIn = "";
-	/** Footer-only status promoted into the widget: nycode renders the footer below every widget, which would put it
+	/** Footer-only status promoted into the widget: Nycode renders the footer below every widget, which would put it
 	 * under the Plan section; while Plan shows, the one-row (or built-in) status joins the widget above it. */
 	let promoted = false;
 
@@ -277,11 +277,11 @@ export default function statusLine(nycode: ExtensionAPI) {
 			hook_event_name: "Status",
 			session_id: ctx.sessionManager.getSessionId(),
 			cwd: ctx.cwd,
-			// Claude sends its CLI version; nycode's own version is the honest analogue.
+			// Claude sends its CLI version; Nycode's own version is the honest analogue.
 			version: PACKAGE_VERSION,
 			// Claude documents project_dir as the directory it was launched in, even inside a
 			// repository. git_worktree names a linked worktree and is absent in a main checkout, as
-			// Claude sends it. added_dirs comes from the --add-dir flag nycode registers.
+			// Claude sends it. added_dirs comes from the --add-dir flag Nycode registers.
 			workspace: {
 				current_dir: ctx.cwd,
 				project_dir: ctx.cwd,
@@ -385,7 +385,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 		try {
 			// Everything below can touch ctx after an await, and every ctx getter throws
 			// once the session is disposed. This promise is started from a timer with no
-			// awaiter, so an escaping rejection becomes an uncaughtException and exits nycode.
+			// awaiter, so an escaping rejection becomes an uncaughtException and exits Nycode.
 			const payload = buildPayload(ctx);
 			const result = await runHookCommand(config.command, payload, COMMAND_TIMEOUT_MS, {
 				onChild: (kill) => {
@@ -694,7 +694,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 		clearInterval(refreshTimer);
 		clearTimeout(debounceTimer);
 		clearTimeout(expiryTimer);
-		// nycode's CLI loads a fresh extension instance for every session replacement, so no later
+		// Nycode's CLI loads a fresh extension instance for every session replacement, so no later
 		// session_start reaches this watcher: left armed, it polls for the life of the process.
 		disposeSettingsWatch();
 		disposeSettingsWatch = () => {};

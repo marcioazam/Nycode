@@ -18,7 +18,7 @@ sobre um índice SQLite FTS5 preguiçoso (`packages/coding-agent/src/core/sessio
   `packages/schema/src/config/flag.ts:31-32`), desligado em release (`packages/core/src/flag/resolve.ts:21-22`); a
   requisição de release capturada em `verificacoes.md`, V2, não tem a tool.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/cli/session-picker.ts:16` (`selectSession`): busca só para o usuário no `/resume`. Sem tool para o modelo
 (`rg -n session_search packages/coding-agent/src` vazio). A memória persistente fica em `extensions/memory/`.

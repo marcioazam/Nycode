@@ -91,7 +91,7 @@ reset
 prs
 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "elegibilidade: só o PR do dono, mesmo repo" test "$(runs)" = 1
-check "run no worktree do head, braço nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA --resume" "$T/calls"
+check "run no worktree do head, braço Nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA --resume" "$T/calls"
 check "seleção antes do run, contra a baseline" grep -q ":: -m bench.cli select --model claude-sonnet-5-5 --base $T/state/base-main/docs/bench/baseline-main --out $T/state/runs/$SHA" "$T/calls"
 check "execuções medidas vão para o cache" grep -q ":: -m bench.cli cache-store --out $T/state/runs/$SHA" "$T/calls"
 check "gate contra baseline da main" grep -q "gate --base $T/state/base-main/docs/bench/baseline-main --cand $T/state/runs/$SHA" "$T/calls"

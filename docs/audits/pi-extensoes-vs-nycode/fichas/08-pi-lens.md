@@ -18,7 +18,7 @@
 | Optional / Peer deps (`package.json:141-160`) | Optional: `jiti` `^2.7.0`, `web-tree-sitter` `0.25.10`; Peer (opcionais): `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui`, `typebox` `^1.0.0` |
 | Lifecycle scripts (`package.json:20-22`) | `prepare` (`build:dist && download-grammars && setup-git-hooks && stamp-package-lock && warm-loader-cache`), `prepack`, `postpack` |
 | Origem local inspecionada (read-only) | `~/source/pi-ext-ref/08-pi-lens/pkg/package/` |
-| Baseline nycode comparado | `nycode` SHA `34ac275fc` (`packages/coding-agent/src/extensions/lsp/` e `packages/coding-agent/src/extensions/syntax-check/`) |
+| Baseline Nycode comparado | `nycode` SHA `34ac275fc` (`packages/coding-agent/src/extensions/lsp/` e `packages/coding-agent/src/extensions/syntax-check/`) |
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -114,7 +114,7 @@ Verificacao manual detalhada:
 | Telemetria local (`telem_hits`) | `dist/chunk-6JUR6LMP.js:45-100`, `dist/index.js:165515-165540, 166115` | **Falso positivo de exfiltracao**: logs de latencia, memoria e cache usage ficam estritamente locais (NDJSON sob `~/.pi-lens/`). Nenhuma transmissao de telemetria externa encontrada. |
 | Licencas mistas nas regras | `rules/ast-grep-rules/coderabbit/LICENSE:1-201` | **Atencao juridica**: pacote e MIT, mas 184 regras de seguranca em `coderabbit/` sao Apache-2.0. |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-lens` v4.5.3 | `nycode` (SHA `34ac275fc`) | Avaliacao |
 |---|---|---|---|

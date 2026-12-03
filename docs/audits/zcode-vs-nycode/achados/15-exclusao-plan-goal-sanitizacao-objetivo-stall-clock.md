@@ -26,7 +26,7 @@ if (nextState.planEnabled && nextState.hasActiveTarget) {
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/extensions/goal/index.ts:1-200`, `packages/coding-agent/src/extensions/_shared/goal/goal-evaluator.ts:21-99`, `packages/coding-agent/src/extensions/plan-mode/index.ts:65-100`, e `packages/coding-agent/src/extensions/subagent/index.ts:54-75`.
 - `goal` e `plan-mode` são extensoes independentes que conversam parcialmente (check-in de 30 min caso um subagente ainda esteja rodando), mas:
@@ -60,7 +60,7 @@ if (nextState.planEnabled && nextState.hasActiveTarget) {
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/extensions/_shared/goal/goal-evaluator.ts:78-83`: sanitizar `condition` (`&`, `<`, `>`) dentro de `<goal_condition>` no `evaluatorPrompt`.
 - `packages/coding-agent/src/extensions/goal/index.ts` & `packages/coding-agent/src/extensions/plan-mode/index.ts`: publicar estado ativo em canal compartilhado ou recusar `/plan` quando `/goal` esta ativo (oferecendo `/goal clear` primeiro).

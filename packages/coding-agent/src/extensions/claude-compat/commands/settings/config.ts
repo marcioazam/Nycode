@@ -1,7 +1,7 @@
 /**
  * /config-set (de /config k=v), /theme, /tui, /scroll-speed, /autocompact, /effort.
  * Persistência: SettingsManager nativo (store.ts). Aplicação ao vivo: tema por ui.setTheme, thinking por nycode.setThinkingLevel,
- * demais chaves por ctx.reload() quando ocioso (o reload do nycode relê as configurações); tuiMode ao vivo pelo controlador ui-controls (setTuiMode), senão no próximo início.
+ * demais chaves por ctx.reload() quando ocioso (o reload do Nycode relê as configurações); tuiMode ao vivo pelo controlador ui-controls (setTuiMode), senão no próximo início.
  */
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
 import { type Controls, getControls } from "../../interface/controls.ts";
@@ -40,7 +40,7 @@ function setLevel(nycode: Levels, level: Thinking, ctx: Pick<Ctx, "ui">): void {
 	);
 }
 
-const NEXT_START = "O modo de tela vale a partir do próximo início do nycode.";
+const NEXT_START = "O modo de tela vale a partir do próximo início do Nycode.";
 
 /** Só depois de gravar: aplica pelo controlador nativo; nunca diz "aplicado" se o core recusou. */
 function applyTuiMode(mode: string, ctx: Pick<Ctx, "ui">, d?: Deps): void {

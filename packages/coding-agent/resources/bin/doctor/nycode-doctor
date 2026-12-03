@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# nycode-doctor — valida a config do nycode antes que o erro apareça como aviso silencioso no startup.
+# nycode-doctor — valida a config do Nycode antes que o erro apareça como aviso silencioso no startup.
 #
 # Checa, nesta ordem:
 #   1. JSON válido em settings.json, mcp.json e keybindings.json (um deles quebrado derruba a feature inteira);
-#   2. todo caminho local de packages/extensions/skills/prompts/themes do settings.json, resolvido como o nycode faz
+#   2. todo caminho local de packages/extensions/skills/prompts/themes do settings.json, resolvido como o Nycode faz
 #      (`~` via HOME, o resto contra ~/.nycode/agent, prefixos +/!/- ignorados);
 #   3. diretórios de extensão em ~/.nycode/agent/extensions sem index.ts/index.js (não carregam).
 # Sai 1 se algo falhar. Somente leitura.
@@ -56,7 +56,7 @@ for kind, raw in entries():
     total += 1
     p = raw.lstrip("+!-")
     p = os.path.join(home, p[1:].lstrip("/")) if p.startswith("~") else os.path.normpath(os.path.join(agent, p))
-    if any(ch in p for ch in "*?["):  # glob: o nycode expande, não é caminho literal
+    if any(ch in p for ch in "*?["):  # glob: o Nycode expande, não é caminho literal
         continue
     if not os.path.exists(p):
         missing += 1

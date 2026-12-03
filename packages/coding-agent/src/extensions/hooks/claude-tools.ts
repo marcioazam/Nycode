@@ -1,28 +1,28 @@
 /**
- * Claude-vocabulary translation for hook payloads on nycode's built-in tools.
+ * Claude-vocabulary translation for hook payloads on Nycode's built-in tools.
  *
  * Claude-written hook scripts branch on documented names ("Bash", "Edit") and read
- * documented input shapes (`tool_input.file_path`); nycode's tools carry their own
+ * documented input shapes (`tool_input.file_path`); Nycode's tools carry their own
  * names (`bash`, `edit`) and shapes (`path`, `edits[]`). Payloads report the
  * Claude form, exactly as MCP aliases and user_bash already do, and the decision
  * outputs that reference input/output shapes (`updatedInput`, `updatedToolOutput`)
- * are translated back. Mappings against nycode's schemas in
+ * are translated back. Mappings against Nycode's schemas in
  * packages/coding-agent/src/core/tools and Claude's hooks
  * reference (per-tool input tables, PostToolUse response shapes).
  *
  * NAMES and SHAPES cover different sets on purpose. Names come from
- * _shared/rules/claude-tool-names.ts and cover every nycode tool the tools reference has a
+ * _shared/rules/claude-tool-names.ts and cover every Nycode tool the tools reference has a
  * counterpart for, because a hook matcher written in Claude's vocabulary has to fire.
  * Shapes are translated only for the file and shell tools below, because those are
  * the only tools the hooks reference gives a per-tool input table for; for the rest
- * there is no documented Claude shape to conform to, so the nycode input passes through
- * unchanged and a hook reads the fields nycode's own schema defines.
+ * there is no documented Claude shape to conform to, so the Nycode input passes through
+ * unchanged and a hook reads the fields Nycode's own schema defines.
  *
  * Translation choices the shapes force, each documented on its function:
- * - nycode's multi-entry `edits[]` maps to Claude's single Edit with the first entry in
+ * - Nycode's multi-entry `edits[]` maps to Claude's single Edit with the first entry in
  *   `old_string`/`new_string` and the full array carried alongside as `edits`.
- * - Bash `timeout` converts between nycode's seconds and Claude's milliseconds.
- * - nycode's bash output is one combined stream, so the Bash response reports it all as
+ * - Bash `timeout` converts between Nycode's seconds and Claude's milliseconds.
+ * - Nycode's bash output is one combined stream, so the Bash response reports it all as
  *   `stdout` with an empty `stderr`.
  */
 
@@ -33,9 +33,9 @@ import { asNycodeReadsIt } from "../_shared/rules/tool-target.ts";
 
 export { claudeToolName };
 
-/** Claude file-tool paths are always absolute before hooks run, and resolved the way nycode's
+/** Claude file-tool paths are always absolute before hooks run, and resolved the way Nycode's
  * tools resolve them (a leading @ stripped, `~` expanded, a file:// URL decoded), so a
- * path guard judges the file nycode opens rather than another spelling of it. */
+ * path guard judges the file Nycode opens rather than another spelling of it. */
 function absolutePath(value: unknown, cwd: string): unknown {
 	if (typeof value !== "string" || value.length === 0) return value;
 	return path.resolve(cwd, asNycodeReadsIt(value));
@@ -55,7 +55,7 @@ function pick(entries: Record<string, unknown>): Record<string, unknown> {
 type InputMapper = (raw: Record<string, unknown>, cwd: string) => Record<string, unknown>;
 
 const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
-	// nycode timeout is seconds, Claude's is milliseconds.
+	// Nycode timeout is seconds, Claude's is milliseconds.
 	bash: (raw) =>
 		pick({ command: raw.command, timeout: typeof raw.timeout === "number" ? raw.timeout * 1000 : undefined }),
 	powershell: (raw) =>
@@ -71,7 +71,7 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 			offset: raw.offset,
 			limit: raw.limit,
 		}),
-	// Claude's Edit is a single replacement; nycode's edit call carries one or more. The
+	// Claude's Edit is a single replacement; Nycode's edit call carries one or more. The
 	// documented fields expose the first entry, and the full array rides along as
 	// `edits` so a hook auditing the whole call loses nothing.
 	edit: (raw, cwd) => {
@@ -111,8 +111,8 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 		}),
 };
 
-/** nycode input -> Claude `tool_input` for the translated built-ins; undefined keeps the
- * nycode shape (MCP and unknown tools). */
+/** Nycode input -> Claude `tool_input` for the translated built-ins; undefined keeps the
+ * Nycode shape (MCP and unknown tools). */
 export function claudeToolInput(nycodeName: string, input: unknown, cwd: string): Record<string, unknown> | undefined {
 	const raw = record(input);
 	if (!raw) return undefined;
@@ -220,11 +220,11 @@ const FROM_CLAUDE_INPUT: Record<string, RewriteMapper> = {
 			: undefined,
 };
 
-/** Claude-shaped `updatedInput` back into nycode's input shape for a translated tool.
+/** Claude-shaped `updatedInput` back into Nycode's input shape for a translated tool.
  * Returns undefined when the rewrite is missing the tool's required fields, so the
- * caller keeps the ORIGINAL input rather than handing nycode a corrupted one; for an
+ * caller keeps the ORIGINAL input rather than handing Nycode a corrupted one; for an
  * untranslated tool the caller applies the rewrite verbatim. Claude's Edit
- * `replace_all` has no nycode counterpart (nycode requires a unique oldText) and is dropped. */
+ * `replace_all` has no Nycode counterpart (Nycode requires a unique oldText) and is dropped. */
 export function nycodeToolInput(
 	nycodeName: string,
 	updated: Record<string, unknown>,
@@ -232,9 +232,9 @@ export function nycodeToolInput(
 	return FROM_CLAUDE_INPUT[nycodeName]?.(updated);
 }
 
-/** nycode result -> Claude `tool_response` where the docs pin a shape: Bash's structured
- * object (nycode's single combined stream reported as stdout) and Write's
- * `{filePath, success}`. Other tools keep nycode's `{content, details, isError}`. */
+/** Nycode result -> Claude `tool_response` where the docs pin a shape: Bash's structured
+ * object (Nycode's single combined stream reported as stdout) and Write's
+ * `{filePath, success}`. Other tools keep Nycode's `{content, details, isError}`. */
 export function claudeToolResponse(
 	nycodeName: string,
 	input: unknown,
@@ -253,7 +253,7 @@ export function claudeToolResponse(
 	}
 }
 
-/** A hook's `updatedToolOutput` back into nycode text content. Claude validates built-in
+/** A hook's `updatedToolOutput` back into Nycode text content. Claude validates built-in
  * replacements against the tool's output schema and ignores mismatches (returns
  * undefined here, keeping the original); MCP output passes through unvalidated. */
 export function nycodeToolOutput(nycodeName: string, value: unknown, isMcp: boolean): string | undefined {
@@ -267,7 +267,7 @@ export function nycodeToolOutput(nycodeName: string, value: unknown, isMcp: bool
 		const stderr = typeof raw.stderr === "string" && raw.stderr.length > 0 ? `\n${raw.stderr}` : "";
 		return `${raw.stdout}${stderr}`;
 	}
-	// nycode's other tool outputs are text content, so a string replacement is
-	// shape-valid; a structured value has no nycode counterpart and is ignored.
+	// Nycode's other tool outputs are text content, so a string replacement is
+	// shape-valid; a structured value has no Nycode counterpart and is ignored.
 	return typeof value === "string" ? value : undefined;
 }

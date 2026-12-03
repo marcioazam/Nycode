@@ -86,14 +86,14 @@ consolida. Veredito: remover, substituir (por quê) ou manter (exceção D-12).
 - Linha 19: "skips features like sub-agents and plan mode". Veredito: substituir: o harness vem como extensões
   embutidas (04, A12). Fase: F6.
 - Linha 28: `curl` de `pi.dev/install.sh` com pipe para o shell. Veredito: substituir pelo
-  download do binário do GitHub Release de `marcioazam/nycode` (D-17: sem npm; [06, F11](06-guia-de-execucao.md#f11)); até
+  download do binário do GitHub Release de `marcioazam/Nycode` (D-17: sem npm; [06, F11](06-guia-de-execucao.md#f11)); até
   F11 o README fica na instalação por código-fonte. Fase: F2, F11.
 - Linha 34: `irm` de `pi.dev/install.ps1` (PowerShell). Veredito: remover o bloco do Windows até F11. Fase: F2, F11.
 - Linha 37: "The installer pins all dependencies and updates ... `nycode update`". Veredito: reescrever para o npm; o
   instalador volta em F11. Fase: F11.
 - Linha 54: "See the documentation (`pi.dev/docs/latest`) ... or visit pi.dev for demos". Veredito: substituir por
   link para `packages/coding-agent/docs/`; remover "demos". Fase: F2.
-- Linha 59: `nix run github:marcioazam/nycode-cli/stable`. Veredito: corrigir para `marcioazam/nycode`; se o ref
+- Linha 59: `nix run github:marcioazam/nycode-cli/stable`. Veredito: corrigir para `marcioazam/Nycode`; se o ref
   `stable` existe: não verificado. Fase: F11.
 - Linha 66: "bundled model data comes from a pi.dev model catalog ... overlays newer catalog data from pi.dev".
   Veredito: **manter**: exceção D-12 (catálogo do upstream). Fase: —.
@@ -159,7 +159,7 @@ O README do Nycode pré-migração tem 450 linhas (`origin/main`). Seções: `Co
 
 ### 4.1 Regra de honestidade
 
-Todo número do README do nycode vem de uma medição do braço `nycode` (D-14, D-25). **Até F10**, nenhum número do Nycode pré-migração
+Todo número do README do Nycode vem de uma medição do braço `nycode` (D-14, D-25). **Até F10**, nenhum número do Nycode pré-migração
 entra como se fosse do Nycode: se aparecer, a frase é "measured on the Nycode harness ... on pi 1.5.2" (D-48; antes "medido como Nycode pré-migração") e a tabela de comparação
 **não** entra. Depois de F10 o número antigo é substituído, não mantido ao lado do novo (regra do harness Nycode, README:36-37).
 Os números atuais do README do Nycode pré-migração (97,8% de 42 tarefas, 134 de 168 no Terminal-Bench, 0,57x de custo) não foram

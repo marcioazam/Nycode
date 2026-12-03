@@ -14,7 +14,7 @@ export { PLAN_MODE_CHANNEL };
 const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan", "dontask", "dont-ask"];
 type Events = Pick<ExtensionAPI, "events">;
 
-/** Observa o plan mode pelo barramento do nycode (sem importar o módulo dele). */
+/** Observa o plan mode pelo barramento do Nycode (sem importar o módulo dele). */
 export function trackPlanMode(nycode: Events): () => boolean {
 	let active = false;
 	nycode.events.on(PLAN_MODE_CHANNEL, (d: unknown) => {

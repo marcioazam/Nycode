@@ -1,4 +1,4 @@
-// The ACP client as nycode's confirmation UI (audit finding 20): a `confirm` (the permission gate's "Allow bash?", a
+// The ACP client as Nycode's confirmation UI (audit finding 20): a `confirm` (the permission gate's "Allow bash?", a
 // guard's question) becomes `session/request_permission` on the tool call that is running, with allow-once and
 // reject-once options. Anything but a selected allow is a denial, and every other dialog (select, input, editor,
 // custom components) answers as a session without a UI does, so nothing is ever approved by default.

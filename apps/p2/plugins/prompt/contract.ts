@@ -30,7 +30,7 @@ export const PromptResources = remote("p2.prompt-resources", {
 			state: { templates: arr(TemplateInfoSchema), skills: arr(SkillInfoSchema) },
 			methods: {
 				/**
-				 * nycode's expansion: `/skill:name args` becomes the skill block plus the args, `/name args` the template with
+				 * Nycode's expansion: `/skill:name args` becomes the skill block plus the args, `/name args` the template with
 				 * its arguments substituted. Other text, unknown names and unreadable skills come back unchanged.
 				 */
 				expand: method(

@@ -23,7 +23,7 @@ Suite de 4 extensões combinadas: (1) executor de workflows JavaScript escritos 
 ## 3. Trechos Técnicos Relevantes
 
 - **Sandbox frágil via `node:vm` (`package/dist/src/index.js:4048`, `package/dist/subagents/index.js:3021`, origem `package/src/execution.ts`):** executa código JavaScript gerado pelo modelo dentro de `vm.Script` em um worker filho Node, passando objetos do host (`Promise`, `JSON`, `args`) no contexto. A própria documentação do Node.js alerta que `node:vm` não é uma fronteira de segurança V8 contra fuga de sandbox via cadeia de protótipos (`constructor.constructor`).
-- **Proxy para esquecimento de `await` (`package/src/execution.ts:67-72,151-155`):** `guardedResult` envolve Promises retornadas por tools para avisar se o script acessar propriedades sem `await`. Embora didático, envolver `Promise` em `Proxy` quebra slots internos (`[[PromiseState]]`) em chamadas como `Promise.prototype.then.call(promise, ...)` (exatamente o padrão usado em `packages/codemode/src/runtime/prelude-source.ts:142,494` do nycode).
+- **Proxy para esquecimento de `await` (`package/src/execution.ts:67-72,151-155`):** `guardedResult` envolve Promises retornadas por tools para avisar se o script acessar propriedades sem `await`. Embora didático, envolver `Promise` em `Proxy` quebra slots internos (`[[PromiseState]]`) em chamadas como `Promise.prototype.then.call(promise, ...)` (exatamente o padrão usado em `packages/codemode/src/runtime/prelude-source.ts:142,494` do Nycode).
 - **Servidor HTTP/WS local em processo detached (`package/trajectory/src/server.ts:607`):** sobe servidor HTTP/WS localhost para visualizar sessões.
 - **Exportação externa via GitHub CLI (`package/trajectory/src/export.ts:78`):** invoca `gh gist create` e constrói URL para viewer externo em `vekexasia.github.io`.
 
@@ -35,7 +35,7 @@ Suite de 4 extensões combinadas: (1) executor de workflows JavaScript escritos 
   - `3M spawns-process`: `child_process` em `dist/src/index.js:772`, `dist/subagents/index.js:460` e `dist/trajectory/index.js:2`.
   - `4M pi-extension-code` + `1M pi-package-manifest` + `1L network-hosts` (`cli.github.com`, `vekexasia.github.io`).
 - **Auditoria manual:** confirma execução de JS gerado por LLM em `node:vm` (sem isolamento WASM real), spawn de subprocessos/worktrees/servidor HTTP detached e exportação para Gist/viewer externo.
-- **Classificação de segurança:** `BLOQUEAR` para adoção (`node:vm` sobre código gerado por modelo é regressão de segurança frente ao QuickJS WASM do nycode).
+- **Classificação de segurança:** `BLOQUEAR` para adoção (`node:vm` sobre código gerado por modelo é regressão de segurança frente ao QuickJS WASM do Nycode).
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
@@ -46,11 +46,11 @@ Suite de 4 extensões combinadas: (1) executor de workflows JavaScript escritos 
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença:** `MIT` (OSI-aprovada).
-- **Viabilidade:** livre juridicamente, mas tecnicamente inferior e redundante em todos os subsistemas frente ao nycode.
+- **Viabilidade:** livre juridicamente, mas tecnicamente inferior e redundante em todos os subsistemas frente ao Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `pi-extensible-workflows` | nycode (`origin/main` + PR #464) |
+| Dimensão | `pi-extensible-workflows` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Sandbox para código gerado por LLM | `node:vm` (`vm.Script`) em processo Node — não é boundary de segurança V8 | `packages/codemode/src/runtime/vm.ts` + `prelude-source.ts:58-139,511-522` em **QuickJS WASM** com lockdown de intrínsecos, budget de interrupção e detecção de deadlock (`stalled()`) |
 | Execução de tools via código (PTC) | Workflow JS com 8.543 tok de schema/docs | `packages/coding-agent/src/extensions/codemode/index.ts:1-49` (`defaultActive: false`) + especulação PTC em `PR #464 (packages/coding-agent/src/extensions/codemode/index.ts:39-95)` + `packages/durable/` |
@@ -59,6 +59,6 @@ Suite de 4 extensões combinadas: (1) executor de workflows JavaScript escritos 
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — já coberto com arquitetura muito mais segura e enxuta pelo nycode (QuickJS WASM em `packages/codemode`, `packages/durable`, `extensions/subagent` + PR #464), enquanto o pacote introduz `node:vm` sobre código de LLM (4H no `grego.py`), servidor detached e 8.543 tokens de overhead.
+- **Veredito:** `REJEITAR` — já coberto com arquitetura muito mais segura e enxuta pelo Nycode (QuickJS WASM em `packages/codemode`, `packages/durable`, `extensions/subagent` + PR #464), enquanto o pacote introduz `node:vm` sobre código de LLM (4H no `grego.py`), servidor detached e 8.543 tokens de overhead.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

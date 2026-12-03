@@ -34,7 +34,7 @@ function semanticExitOneInterpretation(commandName: string): string | undefined 
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - `packages/coding-agent/src/core/tools/write.ts:57-89`: usa `fsWriteFile` sem leitura previa nem preservacao explicita de modo (a escrita direta preserva o inode/modo existente se o arquivo ja existir, mas se trocar para escrita atomica via temp+rename como no `Achado 18/Write`, perde o `0o755` a menos que copie `stat.mode`, como ja faz `atomic-write.ts`).
 - `packages/coding-agent/src/core/tools/edit.ts:154-213`: le do disco na hora e aplica BOM/EOL preserve + `edit-diff.ts`, sem exigir leitura previa pelo modelo nem staleness contra o `read` anterior.
@@ -69,7 +69,7 @@ function semanticExitOneInterpretation(commandName: string): string | undefined 
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/core/tools/bash.ts:469-477`: helper pequeno verificando ultimo comando simples (`grep`/`rg`/`git grep`/`diff`/`git diff`/`test`/`[`) em `exitCode === 1`.
 - `packages/coding-agent/src/core/tools/{write,edit,edit-diff}.ts`: adicionar `line_number_prefix_stripped`, preservacao de `stat.mode` se `write.ts` usar escrita atomica, e feature flag/candidato para `readFileState` (staleness + read-before-edit).

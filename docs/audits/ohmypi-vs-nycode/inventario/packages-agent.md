@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/agent/CHANGELOG.md` | doc | omp-novo | `packages/agent/CHANGELOG.md` | mesmo caminho; Pi 073b0ba; 1981L; Histórico de versões 19.2.1 até 18.1.19 do pacote @oh-my-pi/pi-agent-core, cobrindo entrega/peek de filas, requisitos soft de f... |
 | `packages/agent/LICENSE` | codigo | omp-novo | `packages/agent` | 23L; Licença MIT do pacote @oh-my-pi/pi-agent-core. |

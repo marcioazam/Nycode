@@ -12,8 +12,8 @@ import { resolvePath } from "./utils/paths.ts";
 import { stripBom } from "./utils/text.ts";
 
 const MIGRATION_GUIDE_URL =
-	"https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/CHANGELOG.md#extensions-migration";
-const EXTENSIONS_DOC_URL = "https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/docs/extensions.md";
+	"https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/CHANGELOG.md#extensions-migration";
+const EXTENSIONS_DOC_URL = "https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/docs/extensions.md";
 
 /**
  * Migrate legacy oauth.json and settings.json apiKeys to auth.json.
@@ -218,8 +218,8 @@ function migrateToolsToBin(): void {
 
 /**
  * Check for a deprecated tools/ directory.
- * Note: tools/ may contain fd/rg binaries extracted by nycode, so only warn if it has other files.
- * hooks/ is not checked: in nycode it holds the command-hook scripts settings.json points at (Claude Code layout).
+ * Note: tools/ may contain fd/rg binaries extracted by Nycode, so only warn if it has other files.
+ * hooks/ is not checked: in Nycode it holds the command-hook scripts settings.json points at (Claude Code layout).
  */
 function checkDeprecatedExtensionDirs(baseDir: string, label: string): string[] {
 	const toolsDir = join(baseDir, "tools");

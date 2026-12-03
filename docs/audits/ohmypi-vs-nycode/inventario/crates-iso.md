@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/iso/BUILD.bazel` | codigo | omp-novo | sem equivalente | 28L; Definição Bazel para a biblioteca `omp_iso` e sua suíte de testes `iso_test`. |
 | `crates/iso/Cargo.toml` | config_ou_dado | omp-novo | sem equivalente | 27L; Manifesto Cargo do crate `omp-iso` com dependências cross-platform (`omp-diff`, `tokio`, `xutf`, `libc`, `parking_lot`, `window... |

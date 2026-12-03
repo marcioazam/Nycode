@@ -16,7 +16,7 @@ export function playerCommand(
 	exists: (bin: string) => boolean = onPath,
 	hasSound: boolean = fs.existsSync(COMPLETE_SOUND),
 ): string[] | undefined {
-	if (exists("canberra-gtk-play")) return ["canberra-gtk-play", "-i", "complete", "-d", "nycode turn complete"];
+	if (exists("canberra-gtk-play")) return ["canberra-gtk-play", "-i", "complete", "-d", "Nycode turn complete"];
 	if (hasSound && exists("pw-play")) return ["pw-play", COMPLETE_SOUND];
 	return undefined;
 }

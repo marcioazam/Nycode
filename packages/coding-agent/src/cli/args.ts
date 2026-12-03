@@ -662,7 +662,7 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} install <source> [-l]     Install extension source and add to settings
   ${APP_NAME} remove <source> [-l]      Remove extension source from settings
   ${APP_NAME} uninstall <source> [-l]   Alias for remove
-  ${APP_NAME} update [source|self|nycode]   Update nycode, extensions, or model catalogs
+  ${APP_NAME} update [source|self|nycode]   Update Nycode, extensions, or model catalogs
   ${APP_NAME} list                      List installed extensions from settings
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
@@ -876,7 +876,7 @@ ${chalk.bold("Environment Variables:")}
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory (overridden by --session-dir)
   NYCODE_PACKAGE_DIR                   - Override package directory (for Nix/Guix store paths)
   NYCODE_OFFLINE                       - Disable startup network operations when set to 1/true/yes
-  NYCODE_SELF_UPDATE_COMMAND           - Command nycode update runs to update nycode itself ({packageName}, {version}, {installSpec})
+  NYCODE_SELF_UPDATE_COMMAND           - Command nycode update runs to update Nycode itself ({packageName}, {version}, {installSpec})
   NYCODE_TELEMETRY                     - Override provider attribution headers when set to 1/true/yes or 0/false/no
   NYCODE_MODEL_CATALOG_URL             - Model catalog server base URL (no default: only the bundled model data is used)
   NYCODE_SHARE_VIEWER_URL              - Viewer base URL for /share (no default: without it /share prints only the gist link)

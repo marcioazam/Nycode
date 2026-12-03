@@ -1,6 +1,6 @@
 /**
  * Subagent display formatters: the pure helpers that turn a run's messages and usage
- * into the strings the subagent tool renders. No process spawning, no nycode API, no state,
+ * into the strings the subagent tool renders. No process spawning, no Nycode API, no state,
  * so they render the same way for the live tool and for tests.
  */
 

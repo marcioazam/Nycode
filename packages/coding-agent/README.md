@@ -3,7 +3,7 @@
   <a href="https://www.npmjs.com/package/@nycode/coding-agent"><img alt="npm" src="https://img.shields.io/npm/v/@nycode/coding-agent?style=flat-square&logo=npm&logoColor=white" /></a>
 </p>
 
-> New issues and PRs from new contributors are closed automatically. Maintainers review closed submissions daily. See [CONTRIBUTING.md](https://github.com/marcioazam/nycode/blob/main/CONTRIBUTING.md).
+> New issues and PRs from new contributors are closed automatically. Maintainers review closed submissions daily. See [CONTRIBUTING.md](https://github.com/marcioazam/Nycode/blob/main/CONTRIBUTING.md).
 
 # Nycode
 
@@ -19,7 +19,7 @@ Use Nycode [interactively](docs/usage.md), automate it in [print or JSON mode](d
 
 ## Getting started
 
-Download the release for your platform from <https://github.com/marcioazam/nycode/releases>. Alternatively, install directly with npm, which does not pin transitive dependencies:
+Download the release for your platform from <https://github.com/marcioazam/Nycode/releases>. Alternatively, install directly with npm, which does not pin transitive dependencies:
 
 ```bash
 npm install -g --ignore-scripts @nycode/coding-agent
@@ -56,7 +56,7 @@ To publish sessions, use [`badlogic/nycode-share-hf`](https://github.com/badlogi
 Clone the repository, install its dependencies, and run Nycode from source:
 
 ```bash
-git clone https://github.com/marcioazam/nycode
+git clone https://github.com/marcioazam/Nycode
 cd nycode
 npm install --ignore-scripts
 ./nycode-test.sh
@@ -71,7 +71,7 @@ npm run check
 ./test.sh
 ```
 
-Read [CONTRIBUTING.md](https://github.com/marcioazam/nycode/blob/main/CONTRIBUTING.md) before opening an issue or pull request. It defines the contribution gate, issue quality bar, and required checks. Read [AGENTS.md](https://github.com/marcioazam/nycode/blob/main/AGENTS.md) for repository-specific implementation, testing, dependency, and release rules.
+Read [CONTRIBUTING.md](https://github.com/marcioazam/Nycode/blob/main/CONTRIBUTING.md) before opening an issue or pull request. It defines the contribution gate, issue quality bar, and required checks. Read [AGENTS.md](https://github.com/marcioazam/Nycode/blob/main/AGENTS.md) for repository-specific implementation, testing, dependency, and release rules.
 
 ## License
 

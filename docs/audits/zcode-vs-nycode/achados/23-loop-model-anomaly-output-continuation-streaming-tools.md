@@ -25,7 +25,7 @@ export const OUTPUT_TOKEN_CONTINUE_PROMPT =
   "Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought if that is where the cut happened. Break remaining work into smaller pieces.";
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - `packages/agent/src/agent-loop.ts:251-287`: so retoma turno automaticamente se `toolCalls.length > 0` ou se `finishTurn` devolver `{ action: "continue" }`. Truncamento por `length` sem tool calls termina o turno imediatamente (`print-mode.ts:160-163` falha com exit 1).
 - `agent-loop.ts:518-533`: ou roda *todas* em `executeToolCallsParallel`, ou *todas* em `executeToolCallsSequential` se `hasSequentialToolCall` for `true`.
@@ -59,7 +59,7 @@ export const OUTPUT_TOKEN_CONTINUE_PROMPT =
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `@nycode/agent`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/agent/src/agent-loop.ts:272-308,518-533`:
   - Agrupar `toolCalls` em runs contiguos por `executionMode !== "sequential"` vs `"sequential"` preservando ordem exata de resultados.

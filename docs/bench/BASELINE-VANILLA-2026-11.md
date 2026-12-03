@@ -23,11 +23,11 @@ Este é o baseline do benchmark do repositório **Nycode pré-migração**, tira
 | sonnet | cc-vanilla | 76 | 73/76 (96.1%) | 5.57 | 0.0645 | 17.6 |
 | sonnet | pi-vanilla | 76 | 74/76 (97.4%) | 2.10 | 0.0231 | 13.6 |
 | sonnet | omp | 76 | 69/76 (90.8%) | 7.54 | 0.0931 | 17.2 |
-| sonnet | nycode | 76 | 62/76 (81.6%) | 7.06 | 0.0861 | 18.8 |
+| sonnet | Nycode | 76 | 62/76 (81.6%) | 7.06 | 0.0861 | 18.8 |
 | opus | cc-vanilla | 22 | 20/22 (90.9%) | 3.36 | 0.1585 | 34.3 |
 | opus | pi-vanilla | 22 | 22/22 (100.0%) | 1.74 | 0.0780 | 27.9 |
 | opus | omp | 22 | 21/22 (95.5%) | 6.63 | 0.2831 | 43.4 |
-| opus | nycode | 22 | 20/22 (90.9%) | 5.43 | 0.2462 | 52.2 |
+| opus | Nycode | 22 | 20/22 (90.9%) | 5.43 | 0.2462 | 52.2 |
 
 **Leitura** (Sonnet, as mesmas 76 unidades nos quatro braços):
 
@@ -81,9 +81,9 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 1/6 | `risk-scorer-replay` | 3.15 | 40 |
 | pi-vanilla | 1/6 | `risk-scorer-replay` | 2.05 | 17 |
 | omp | 1/6 | `risk-scorer-replay` | 1.83 | 40 |
-| nycode | 2/6 | `fin-saccr-rwa`, `risk-scorer-replay` | 2.79 | 23 |
+| Nycode | 2/6 | `fin-saccr-rwa`, `risk-scorer-replay` | 2.79 | 23 |
 
-| tarefa | cc-vanilla | pi-vanilla | omp | nycode |
+| tarefa | cc-vanilla | pi-vanilla | omp | Nycode |
 |---|---|---|---|---|
 | `cad-model` | falhou | falhou | falhou | falhou |
 | `fin-saccr-rwa` | falhou | falhou | falhou | passou |
@@ -105,7 +105,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 2.1.323 (Claude Code) | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:35:53+00:00 | 20.0 | False |
 | pi-vanilla | 1.5.2 | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:34:25+00:00 | 20.0 | False |
 | omp | 18.20.0 | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:40:34+00:00 | 20.0 | False |
-| nycode | 1.5.2 | claude-sonnet-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T20:37:57+00:00 | 20.0 | False |
+| Nycode | 1.5.2 | claude-sonnet-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T20:37:57+00:00 | 20.0 | False |
 
 ## s1
 
@@ -114,7 +114,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 16 | 28 | 0.938 | [0.62, 1.00] | 0.0645 | 9.6 | 8/8 | 0 | 0 |
 | pi-vanilla | 16 | 28 | 0.938 | [0.62, 1.00] | 0.0085 | 7.2 | 7/8 | 0 | 0 |
 | omp | 16 | 28 | 0.906 | [0.62, 0.97] | 0.0718 | 9.7 | 7/8 | 0 | 0 |
-| nycode | 16 | 28 | 0.969 | [0.78, 1.00] | 0.0672 | 13.0 | 7/8 | 0 | 0 |
+| Nycode | 16 | 28 | 0.969 | [0.78, 1.00] | 0.0672 | 13.0 | 7/8 | 0 | 0 |
 
 ## s2
 
@@ -123,7 +123,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 4 | 4 | 1.000 | [1.00, 1.00] | 0.1545 | 113.0 | - | 0 | 0 |
 | pi-vanilla | 4 | 4 | 1.000 | [1.00, 1.00] | 0.0897 | 68.1 | - | 0 | 0 |
 | omp | 4 | 4 | 0.750 | [0.00, 1.00] | 0.1571 | 97.3 | - | 0 | 0 |
-| nycode | 4 | 4 | 1.000 | [1.00, 1.00] | 0.2206 | 134.2 | - | 0 | 0 |
+| Nycode | 4 | 4 | 1.000 | [1.00, 1.00] | 0.2206 | 134.2 | - | 0 | 0 |
 
 ## s4
 
@@ -132,7 +132,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 12 | 24 | 1.000 | [1.00, 1.00] | 0.0546 | 20.1 | - | 0 | 0 |
 | pi-vanilla | 12 | 24 | 1.000 | [1.00, 1.00] | 0.0234 | 13.6 | - | 0 | 0 |
 | omp | 12 | 24 | 0.875 | [0.54, 0.96] | 0.0926 | 17.7 | - | 0 | 0 |
-| nycode | 12 | 24 | 0.583 | [0.33, 0.75] | 0.0880 | 20.1 | - | 0 | 0 |
+| Nycode | 12 | 24 | 0.583 | [0.33, 0.75] | 0.0880 | 20.1 | - | 0 | 0 |
 
 ## s5
 
@@ -141,7 +141,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 10 | 20 | 0.900 | [0.40, 1.00] | 0.0683 | 22.5 | - | 0 | 0 |
 | pi-vanilla | 10 | 20 | 1.000 | [1.00, 1.00] | 0.0351 | 17.1 | - | 0 | 0 |
 | omp | 10 | 20 | 1.000 | [1.00, 1.00] | 0.1050 | 19.3 | - | 0 | 0 |
-| nycode | 10 | 20 | 0.850 | [0.45, 0.95] | 0.0932 | 21.8 | - | 0 | 0 |
+| Nycode | 10 | 20 | 0.850 | [0.45, 0.95] | 0.0932 | 21.8 | - | 0 | 0 |
 
 ## Opus 5.5 (S4 e S5), por suíte
 
@@ -150,7 +150,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 2.1.323 (Claude Code) | claude-opus-5-5 | - | 6d2e408ed390 | 2026-11-14T20:46:00+00:00 | 20.0 | False |
 | pi-vanilla | 1.5.2 | claude-opus-5-5 | - | 6d2e408ed390 | 2026-11-14T20:42:44+00:00 | 20.0 | False |
 | omp | 18.20.0 | claude-opus-5-5 | - | 6d2e408ed390 | 2026-11-14T21:34:39+00:00 | 11.0 | False |
-| nycode | 1.5.2 | claude-opus-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T20:47:02+00:00 | 20.0 | False |
+| Nycode | 1.5.2 | claude-opus-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T20:47:02+00:00 | 20.0 | False |
 
 ## s4
 
@@ -159,7 +159,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 12 | 12 | 0.917 | [0.50, 1.00] | 0.1283 | 25.8 | - | 0 | 0 |
 | pi-vanilla | 12 | 12 | 1.000 | [1.00, 1.00] | 0.0693 | 27.6 | - | 0 | 0 |
 | omp | 12 | 12 | 1.000 | [1.00, 1.00] | 0.2831 | 37.9 | - | 0 | 0 |
-| nycode | 12 | 12 | 0.833 | [0.42, 0.92] | 0.2567 | 49.6 | - | 0 | 0 |
+| Nycode | 12 | 12 | 0.833 | [0.42, 0.92] | 0.2567 | 49.6 | - | 0 | 0 |
 
 ## s5
 
@@ -168,7 +168,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 10 | 10 | 0.900 | [0.40, 1.00] | 0.1729 | 38.6 | - | 0 | 0 |
 | pi-vanilla | 10 | 10 | 1.000 | [1.00, 1.00] | 0.0828 | 28.2 | - | 0 | 0 |
 | omp | 10 | 10 | 0.900 | [0.40, 1.00] | 0.2972 | 45.7 | - | 0 | 0 |
-| nycode | 10 | 10 | 1.000 | [1.00, 1.00] | 0.2418 | 53.4 | - | 0 | 0 |
+| Nycode | 10 | 10 | 1.000 | [1.00, 1.00] | 0.2418 | 53.4 | - | 0 | 0 |
 
 ## Terminal-Bench 4.1, por braço
 
@@ -177,7 +177,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 2.1.323 (Claude Code) | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:36:53+00:00 | 40.0 | False |
 | pi-vanilla | 1.5.2 | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:27:19+00:00 | 40.0 | False |
 | omp | 18.20.0 | claude-sonnet-5-5 | - | 6d2e408ed390 | 2026-11-14T20:27:18+00:00 | 40.0 | False |
-| nycode | 1.5.2 | claude-sonnet-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T21:17:16+00:00 | 40.0 | False |
+| Nycode | 1.5.2 | claude-sonnet-5-5 | 00cb354716d14d16 | 6d2e408ed390 | 2026-11-14T21:17:16+00:00 | 40.0 | False |
 
 ## s6
 
@@ -186,7 +186,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
 | cc-vanilla | 6 | 6 | 0.167 | [0.00, 0.33] | 0.2757 | 184.8 | - | 0 | 0 |
 | pi-vanilla | 6 | 6 | 0.167 | [0.00, 0.33] | 0.1602 | 114.3 | - | 0 | 0 |
 | omp | 6 | 6 | 0.167 | [0.00, 0.33] | 0.2002 | 142.1 | - | 0 | 0 |
-| nycode | 6 | 6 | 0.333 | [0.00, 0.67] | 0.2129 | 160.3 | - | 0 | 0 |
+| Nycode | 6 | 6 | 0.333 | [0.00, 0.67] | 0.2129 | 160.3 | - | 0 | 0 |
 
 ## Capacidades, micro, exclusões e pontuação D7
 
@@ -197,7 +197,7 @@ Suíte `s6`: 6 tarefas de CPU do `terminal-bench/terminal-bench@4.1.0`, k1, Sonn
   | braço | partida média (s) | RSS máximo (MB) | prefixo fixo (tokens da 1ª requisição) |
   |---|---|---|---|
   | pi-vanilla | 0,132 | 105 | não registrado nas rodadas k2 (captura sem custo: cerca de 2,7 mil) |
-  | nycode | 0,162 | 107 | 28 837 (mediana de 264 execuções do baseline main) |
+  | Nycode | 0,162 | 107 | 28 837 (mediana de 264 execuções do baseline main) |
   | omp | 0,355 | 330 | não registrado |
   | cc-vanilla | não medido (o braço exige credencial até para `--version`) | não medido | não registrado |
 

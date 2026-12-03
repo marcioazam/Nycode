@@ -28,7 +28,7 @@ export const CAUSAS: Record<CausaId, CausaInfo> = {
 	pedido: {
 		rotulo: "pedido recusado pelo provedor",
 		titulo: "O provedor recusou o pedido",
-		acao: "↑ traz o pedido de volta · /bug relata ao nycode",
+		acao: "↑ traz o pedido de volta · /bug relata ao Nycode",
 	},
 	fora: { rotulo: "provedor fora do ar", titulo: "O provedor está fora do ar", acao: "↑ traz o pedido de volta" },
 	rede: {
@@ -36,7 +36,7 @@ export const CAUSAS: Record<CausaId, CausaInfo> = {
 		titulo: "Sem conexão com o provedor",
 		acao: "↑ traz o pedido de volta",
 	},
-	outro: { rotulo: "falha no nycode", titulo: "Algo falhou no nycode", acao: "/bug relata ao nycode" },
+	outro: { rotulo: "falha no Nycode", titulo: "Algo falhou no Nycode", acao: "/bug relata ao Nycode" },
 };
 
 const POR_STATUS: Record<string, CausaId> = {
@@ -49,7 +49,7 @@ const POR_STATUS: Record<string, CausaId> = {
 	"422": "pedido",
 };
 const PALAVRAS: Array<[CausaId, string[]]> = [
-	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to "outro" (falha no nycode).
+	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to "outro" (falha no Nycode).
 	["limite", ["rate_limit", "rate limit", "usage limit", "quota", "resource_exhausted"]],
 	["conta", ["authentication", "unauthorized", "permission_error", "invalid_grant"]],
 	["pedido", ["invalid_request", "invalid_argument", "terms of service", "rejected", "thin client"]],

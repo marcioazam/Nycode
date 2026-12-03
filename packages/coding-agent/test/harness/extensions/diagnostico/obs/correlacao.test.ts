@@ -270,11 +270,11 @@ test("aviso do wrapper: vira contagem no rodapé, sem notify, e o texto fica int
 		sev: 13,
 		fonte: "wrapper",
 		tipo: "patch",
-		msg: "nycode: nycode 9.9.9 is not 1.7.0, skipping harness patches",
+		msg: "nycode: Nycode 9.9.9 is not 1.7.0, skipping harness patches",
 	});
 	assert.equal(t.status.at(-1), "▲ 1 aviso · ctrl+e abre");
 	assert.deepEqual(t.notices, [], "nenhum notify: o aviso só aparece no rodapé e no modal");
-	assert.equal(t.log().at(-1).body, "nycode: nycode 9.9.9 is not 1.7.0, skipping harness patches");
+	assert.equal(t.log().at(-1).body, "nycode: Nycode 9.9.9 is not 1.7.0, skipping harness patches");
 });
 
 test("detectores de ponta a ponta: hook lento, tool em laço, modelo lento e falhas de modelo", async () => {

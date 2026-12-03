@@ -15,7 +15,7 @@ from nycode_agent import _dashdash, _models_merge
 
 
 class PiVanillaApiAgent(Pi):  # type: ignore[misc]
-    """Stock pi agent whose `pi --print` gets `-- <instruction>`, as in the nycode arm (nycode_agent).
+    """Stock pi agent whose `pi --print` gets `-- <instruction>`, as in the Nycode arm (nycode_agent).
 
     Without it an instruction starting with "-" is parsed as a pi option ("Unknown option").
     """

@@ -1,5 +1,5 @@
-// Ported from subagent-panel/fleet-spawn.test.ts (nycode patch tests); same cases and expectations.
-// Integração dos ganchos de parada da frota atravessando um processo filho real (nycode falso)
+// Ported from subagent-panel/fleet-spawn.test.ts (Nycode patch tests); same cases and expectations.
+// Integração dos ganchos de parada da frota atravessando um processo filho real (Nycode falso)
 import assert from "node:assert/strict";
 import { mkdirSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -450,7 +450,7 @@ function startForegroundWith(signal: AbortSignal): { id: () => string; result: P
 	return { id: () => id, result };
 }
 
-test("getNycodeInvocation: o script do processo, o runtime genérico (nycode no PATH) e o binário empacotado", () => {
+test("getNycodeInvocation: o script do processo, o runtime genérico (Nycode no PATH) e o binário empacotado", () => {
 	const savedArgv = process.argv[1];
 	const savedExec = process.execPath;
 	try {
@@ -460,7 +460,7 @@ test("getNycodeInvocation: o script do processo, o runtime genérico (nycode no 
 		assert.deepEqual(
 			runMod.getNycodeInvocation(["-p"]),
 			{ command: APP_NAME, args: ["-p"] },
-			"script virtual do bun: cai no nycode do PATH",
+			"script virtual do bun: cai no Nycode do PATH",
 		);
 		process.argv[1] = join(tmp, "nao-existe.mjs");
 		assert.deepEqual(runMod.getNycodeInvocation(["-p"]), { command: APP_NAME, args: ["-p"] });

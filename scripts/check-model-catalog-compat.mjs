@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
-// Checks that released nycode versions can use the model catalog we are about to publish.
+// Checks that released Nycode versions can use the model catalog we are about to publish.
 //
-// Problem: a configured catalog server serves each published catalog to every released nycode at or above
-// MINIMUM_PI_VERSION. Released clients use it right away, without updating nycode.
+// Problem: a configured catalog server serves each published catalog to every released Nycode at or above
+// MINIMUM_PI_VERSION. Released clients use it right away, without updating Nycode.
 // If the catalog needs code they don't have, they break.
 //
 // Example: a catalog moved the kimi-coding models from anthropic-messages to
-// openai-completions. nycode 1.2.0's kimi-coding provider only implements
+// openai-completions. Nycode 1.2.0's kimi-coding provider only implements
 // anthropic-messages, so 1.2.0 sent requests to the wrong API and they failed.
 //
 // Check: build the model list a released client would end up with (its built-in
@@ -16,7 +16,7 @@
 // model with an API its provider lacks is a type error.
 //
 // Only the latest release on npm is checked. If it is older than
-// MINIMUM_PI_VERSION, no released nycode receives the catalog, and the check is skipped.
+// MINIMUM_PI_VERSION, no released Nycode receives the catalog, and the check is skipped.
 //
 // Usage: node scripts/check-model-catalog-compat.mjs [--catalog <file>]
 //   --catalog <file>  catalog to check (default: .artifacts/model-catalog/models.all.json,
@@ -79,7 +79,7 @@ function main() {
 	const release = run("npm", ["view", NYCODE_AI_PACKAGE, "version"], root).trim();
 	if (compareModelCatalogNycodeVersions(release, MINIMUM_PI_VERSION) < 0) {
 		console.log(
-			`Skipped: the latest release ${release} is older than MINIMUM_PI_VERSION ${MINIMUM_PI_VERSION}, so no released nycode receives this catalog.`,
+			`Skipped: the latest release ${release} is older than MINIMUM_PI_VERSION ${MINIMUM_PI_VERSION}, so no released Nycode receives this catalog.`,
 		);
 		return;
 	}
@@ -87,7 +87,7 @@ function main() {
 	const temporaryDir = mkdtempSync(join(tmpdir(), "nycode-model-catalog-compat-"));
 	const releaseDir = join(temporaryDir, "release");
 	try {
-		console.log(`Checking the model catalog against nycode ${release}...`);
+		console.log(`Checking the model catalog against Nycode ${release}...`);
 		// The release's source code.
 		const archive = join(temporaryDir, "release.tar");
 		run("git", ["archive", "--prefix=release/", "--output", archive, `v${release}`], root);
@@ -120,15 +120,15 @@ function main() {
 				[
 					error.message,
 					"",
-					`The model catalog does not type-check against nycode ${release}'s nycode-ai (errors above).`,
-					`A configured catalog server serves it to released nycode >= ${MINIMUM_PI_VERSION}, so those clients would receive models`,
+					`The model catalog does not type-check against Nycode ${release}'s nycode-ai (errors above).`,
+					`A configured catalog server serves it to released Nycode >= ${MINIMUM_PI_VERSION}, so those clients would receive models`,
 					"their code cannot handle, e.g. a model whose api its provider does not implement.",
 					"If the change is intended, set MINIMUM_PI_VERSION in scripts/model-catalog-minimum-version.mjs",
 					"to the next release in the same commit.",
 				].join("\n"),
 			);
 		}
-		console.log(`The model catalog is compatible with nycode ${release}.`);
+		console.log(`The model catalog is compatible with Nycode ${release}.`);
 	} finally {
 		rmSync(temporaryDir, { recursive: true, force: true });
 	}

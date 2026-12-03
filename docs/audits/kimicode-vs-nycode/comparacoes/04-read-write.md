@@ -1,4 +1,4 @@
-# 04. Read, Write e mídia: Kimi Code x nycode
+# 04. Read, Write e mídia: Kimi Code x Nycode
 
 Escopo: leitura de texto (paginação, codificação, teto), leitura de mídia e escrita.
 
@@ -17,7 +17,7 @@ Escopo: leitura de texto (paginação, codificação, teto), leitura de mídia e
 5. `Write` com `mode: overwrite | append` (`packages/agent-core-v2/src/agent/tools/os/write/write.ts:17-21`) e criação de
    diretórios pais.
 
-## nycode
+## Nycode
 
 1. `read` com `path`, `offset`, `limit` (`packages/coding-agent/src/core/tools/read.ts:15-18`), 152 tokens; imagens
    pelo mesmo `read` (`:36`, `:312`), sem vídeo nem recorte.
@@ -29,19 +29,19 @@ Escopo: leitura de texto (paginação, codificação, teto), leitura de mídia e
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Cauda | `line_offset < 0` | não | Kimi: ler o fim de log sem saber o tamanho poupa uma chamada `wc` |
 | Linha longa | `column_offset` | sugere bash | Kimi: JSON minificado lido sem shell |
 | UTF-16 | transcodifica | ilegível | Kimi |
-| Teto | 100k chars / ~25k tokens | 2.000 linhas / 50 KB (~12k tokens) | nycode mais conservador em tokens |
-| Mídia | tool própria, crop, vídeo | `read` única, imagem | Kimi em detalhe visual; nycode mais barato em schema |
-| Append | sim | não | Kimi; o nycode cobre com `bash` |
-| Schema | read.md 298 + write.md 177 tokens (só descrição) | 152 + 84 tokens com schema | nycode muito mais barato |
+| Teto | 100k chars / ~25k tokens | 2.000 linhas / 50 KB (~12k tokens) | Nycode mais conservador em tokens |
+| Mídia | tool própria, crop, vídeo | `read` única, imagem | Kimi em detalhe visual; Nycode mais barato em schema |
+| Append | sim | não | Kimi; o Nycode cobre com `bash` |
+| Schema | read.md 298 + write.md 177 tokens (só descrição) | 152 + 84 tokens com schema | Nycode muito mais barato |
 
 ## Impacto
 
-- Tokens: adicionar `line_offset` negativo e `column_offset` ao schema do nycode custa cerca de 40-60 tokens fixos por
+- Tokens: adicionar `line_offset` negativo e `column_offset` ao schema do Nycode custa cerca de 40-60 tokens fixos por
   sessão; o Kimi gasta pelo menos 239 tokens a mais só em descrição.
 - Assertividade: cauda e coluna reduzem chamadas de bash auxiliares.
 - Manutenção: baixa.
@@ -53,9 +53,9 @@ Escopo: leitura de texto (paginação, codificação, teto), leitura de mídia e
 2. **KB5. Decodificação UTF-16 por BOM no `read`** (A): detectar BOM UTF-16 e transcodificar. Custo: P (`read.ts`).
    Novo.
 3. **KB6. `ReadMediaFile` com recorte e vídeo** (C): custo de schema alto e só útil com modelos de visão fortes; o
-   nycode já lê imagens no `read`.
+   Nycode já lê imagens no `read`.
 4. **KB7. `append` no `write`** (C): coberto por `bash` e `edit`; somaria tokens ao schema de toda sessão.
 
 ## Veredito
 
-O nycode é mais barato e suficiente; vale a cauda/coluna (B, com eval) e o UTF-16 (A).
+O Nycode é mais barato e suficiente; vale a cauda/coluna (B, com eval) e o UTF-16 (A).

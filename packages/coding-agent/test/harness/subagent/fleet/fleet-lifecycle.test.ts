@@ -1,4 +1,4 @@
-// Ported from subagent-panel/fleet.test.ts (nycode patch tests); same cases and expectations.
+// Ported from subagent-panel/fleet.test.ts (Nycode patch tests); same cases and expectations.
 // Testes do plano de dados da frota (subagent/fleet/*): detach, raceDetach, status, inbox, onChange e regressões F1-F6.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -196,7 +196,7 @@ test("D8 fleetStatusLines lists every lane of the tree (any depth, running + fin
 	);
 });
 
-test("inbox: pollInboxOnce steers each message and acks; a throwing nycode acks too-late", () => {
+test("inbox: pollInboxOnce steers each message and acks; a throwing Nycode acks too-late", () => {
 	const dir = tempDir();
 	const rid = id(80);
 	store.appendInbox(dir, rid, { id: "m1", t: 1, text: "first" });

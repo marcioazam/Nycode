@@ -182,7 +182,7 @@ describe("Anthropic OAuth tool name normalization (offline)", () => {
 		expect(toolCall).toMatchObject({ type: "toolCall", name: "todowrite", arguments: { task: "buy milk" } });
 	});
 
-	it("normalizes nycode built-in tools (read, write, edit, bash) outbound and back inbound", async () => {
+	it("normalizes Nycode built-in tools (read, write, edit, bash) outbound and back inbound", async () => {
 		const tools: Tool[] = [
 			{
 				name: "read",

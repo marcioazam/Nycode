@@ -108,7 +108,7 @@
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 /* The marker column: an item's status or a group's icon, as wide as the icon; kept when empty. One --nav-icon box
-   whatever it holds, so an icon, a dot and nycode's dots share their centre. */
+   whatever it holds, so an icon, a dot and Nycode's dots share their centre. */
 .nav-marker {
 	display: inline-flex;
 	flex: none;
@@ -121,7 +121,7 @@
 .nav-marker + .nav-link {
 	margin-inline-start: var(--s1);
 }
-/* What an item's status looks like (Row.tsx), in the marker column. Working is the only motion: nycode's dots (the
+/* What an item's status looks like (Row.tsx), in the marker column. Working is the only motion: Nycode's dots (the
    Familiar's row frames its logo instead). Wanting the owner is steady: a blue dot for an unread answer (the name is
    bold too), a red one for a failure (its tooltip says what failed). A collapsed heading counts them at its end. */
 
@@ -158,8 +158,8 @@
 		stroke-dashoffset: -100;
 	}
 }
-/* Working, as nycode's terminal UI shows it (NycodeDots): one braille frame at a time, a strip of the ten stepped through by
-   transform, slowly (160ms a frame against nycode's 80ms) and in the icons' colour, so many running agents stay calm.
+/* Working, as Nycode's terminal UI shows it (NycodeDots): one braille frame at a time, a strip of the ten stepped through by
+   transform, slowly (160ms a frame against Nycode's 80ms) and in the icons' colour, so many running agents stay calm.
    The strip starts at the box's left edge, left to right in any writing direction, so the box shows one whole frame
    at each step; every strip's delay puts it on the page's one clock (NycodeDots), so running items step together. Still
    on its first frame without motion. A frame is drawn, not a font's glyph: Android 10's braille font puts ⠸'s dots in
@@ -247,7 +247,7 @@
 		forced-color-adjust: none;
 	}
 }
-/* How many of a collapsed group's or rollup's sessions run: nycode's dots and the count. */
+/* How many of a collapsed group's or rollup's sessions run: Nycode's dots and the count. */
 .working-count {
 	display: inline-flex;
 	flex: none;

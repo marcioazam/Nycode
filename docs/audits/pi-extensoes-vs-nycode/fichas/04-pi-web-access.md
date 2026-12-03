@@ -169,7 +169,7 @@ Resultado do scanner `grego.py`: `1` `medium` (`pi-package-manifest` em `package
 | Telemetria / terceiros | Sem telemetria propria (`upgrade-notice.ts` e local). Porem Curator carrega `cdn.jsdelivr.net` (sem SRI) e Google Fonts (`curator-page.ts:100-103`), e ~50 dominios de provedores estao hardcoded no pacote. | Medio |
 | Prompt injection e XSS | DOM XSS em `curator-page.ts:1611-1624` eleva payload de pagina web ao privilegio de curadoria manual do usuario. `page-query.ts:143-155` e `gemini-pdf-extract.ts:58` delimitam com `<untrusted_page_content>`, mas `summary-review.ts:77-116` nao escapa tags de fechamento e `web_search`/`fetch_content`/`github-extract` retornam texto cru sem delimitacao. | **Critico** (via DOM XSS) |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-web-access` v0.48.0 | `nycode` (`SHA 34ac275fc`) | Vantagem |
 |---|---|---|---|

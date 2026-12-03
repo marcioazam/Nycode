@@ -2,7 +2,7 @@
 
 Crates `exec` e `exec-server*`. Total nesta partição: **273** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/exec-server-cli/BUILD.bazel` | `codex-rs/exec-server-cli` | codigo | 17 | `packages/env/` |
 | `codex-rs/exec-server-cli/src/command.rs` | `codex-rs/exec-server-cli` | codigo | 484 | `packages/env/` |

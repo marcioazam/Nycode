@@ -4,7 +4,7 @@ import type { SettingsManager } from "./settings-manager.ts";
 import { isInstallTelemetryEnabled } from "./telemetry.ts";
 
 /**
- * How nycode's requests identify it to providers: a detailed `User-Agent` with nycode's version, and attribution to nycode as a
+ * How Nycode's requests identify it to providers: a detailed `User-Agent` with Nycode's version, and attribution to Nycode as a
  * CLI agent while install telemetry is enabled.
  */
 export function getClientIdentity(settingsManager: SettingsManager): ClientIdentity {

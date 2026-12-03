@@ -6,9 +6,9 @@
 - **Tamanho:** M
 - **Extensoes de origem:** `pi-mcp-extension` (`1.16.8`, licenca `MIT`, [19-pi-mcp-extension.md](../fichas/19-pi-mcp-extension.md)), `pi-mcp-adapter` (`7.0.1`, licenca `MIT`, [02-pi-mcp-adapter.md](../fichas/02-pi-mcp-adapter.md)) e `pi-agent-browser-native` (`0.9.47`, licenca `MIT`, [17-pi-agent-browser-native.md](../fichas/17-pi-agent-browser-native.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
-A pilha MCP nativa do nycode (`packages/mcp/src/` + `packages/coding-agent/src/extensions/mcp/`) ja e superior em economia de contexto (`exposure: "codemode"` por padrao em `extensions/mcp/index.ts:136-138`, limite de `20 KiB` em `packages/mcp/src/output-limit.ts:9,28-77` e `idle-disconnect` em `extensions/mcp/runtime/runtime.ts:55-61,429-436`). Ainda assim, a auditoria encontrou cinco lacunas concretas:
+A pilha MCP nativa do Nycode (`packages/mcp/src/` + `packages/coding-agent/src/extensions/mcp/`) ja e superior em economia de contexto (`exposure: "codemode"` por padrao em `extensions/mcp/index.ts:136-138`, limite de `20 KiB` em `packages/mcp/src/output-limit.ts:9,28-77` e `idle-disconnect` em `extensions/mcp/runtime/runtime.ts:55-61,429-436`). Ainda assim, a auditoria encontrou cinco lacunas concretas:
 
 1. **Invalidacao de prompt cache por ordem nao-deterministica de tools `direct`/`deferred`:** quando dois servidores MCP conectam em ordem assincrona diferente ou apos `/tree`, as declaracoes de tools MCP no payload outgoing mudam de posicao, quebrando o prefixo cacheavel e deslocando marcadores `cache_control`.
 2. **Fallback silencioso para servidor global em override de projeto quebrado (`extensions/mcp/config.ts:108-138`):**

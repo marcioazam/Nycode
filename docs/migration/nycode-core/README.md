@@ -1,7 +1,7 @@
 # Migração do harness Nycode para o core do Nycode
 
 Plano e guias para levar o harness Nycode pré-migração para dentro do
-[`marcioazam/nycode`](https://github.com/marcioazam/nycode), o fork do pi.
+[`marcioazam/Nycode`](https://github.com/marcioazam/Nycode), o fork do pi.
 
 **Estado: plano. Nada foi implementado.** Estes documentos descrevem o trabalho; nenhuma linha de código, regra do
 GitHub ou arquivo fora desta pasta foi alterado.

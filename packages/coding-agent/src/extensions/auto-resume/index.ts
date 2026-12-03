@@ -1,5 +1,5 @@
 /**
- * Auto-resume: resumes the session by itself when the provider fails with a transient error AFTER nycode's internal
+ * Auto-resume: resumes the session by itself when the provider fails with a transient error AFTER Nycode's internal
  * retries are exhausted (settings retry.maxRetries=10, ~6 min). Reason: the 2026-11-13 503 incidents (Anthropic
  * outage) left sessions stopped mid-work, in the main session and in `subagent` children (NYCODE_SUBAGENT=1), so it
  * applies to both.
@@ -260,7 +260,7 @@ const TECLA_CANCELA = /^(?:\x1b|\x03|\x1b\[27(?:;1)?(?::[12])?u|\x1b\[99;5(?::[1
 const POLL_FILA_MS = 250;
 
 /** Sinal próprio da espera. Nesta fase (agent_before_settle) o run do agente já terminou: `ctx.signal` é undefined e o abort
- * do nycode não acorda ninguém, então a sessão ficava presa até o reset (bug observado). Acordam a espera:
+ * do Nycode não acorda ninguém, então a sessão ficava presa até o reset (bug observado). Acordam a espera:
  * `ctx.signal` (se houver), esc/ctrl+c, mensagem do usuário na fila e o enviar-agora (`globalThis.__piAutoResumeCancel`). */
 function cancelavel(
 	ctx: any,
@@ -274,7 +274,7 @@ function cancelavel(
 	try {
 		off = ctx.ui?.onTerminalInput?.((data: string) => {
 			if (TECLA_CANCELA.test(data)) abortar();
-			return undefined; // a tecla segue para o nycode
+			return undefined; // a tecla segue para o Nycode
 		});
 	} catch {
 		off = undefined; // sem UI interativa

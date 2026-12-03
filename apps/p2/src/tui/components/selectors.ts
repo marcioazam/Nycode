@@ -15,7 +15,7 @@ import {
 } from "@nycode/tui";
 import { keyHint, lineText, type RenderContext } from "../render-context.ts";
 
-/** Key matching over nycode's ids (the runtime's manager, installed with setKeybindings). */
+/** Key matching over Nycode's ids (the runtime's manager, installed with setKeybindings). */
 export type SelectorContext = RenderContext & { keys: { matches(data: string, id: string): boolean } };
 
 export class DynamicBorder implements Component {
@@ -139,7 +139,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	}
 
 	private sortModels(models: SelectorModel[]): SelectorModel[] {
-		// Current model first, default second, then by provider (nycode).
+		// Current model first, default second, then by provider (Nycode).
 		return models.sort(
 			(a, b) =>
 				Number(same(b, this.current)) - Number(same(a, this.current)) ||
@@ -358,7 +358,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 }
 
 /**
- * nycode's `/scoped-models` (scoped-models-selector.ts), reduced: every catalog model with a check mark when enabled;
+ * Nycode's `/scoped-models` (scoped-models-selector.ts), reduced: every catalog model with a check mark when enabled;
  * Enter or Space toggles, Ctrl+S saves the scope as exact `provider/modelId` patterns in catalog order (the owner's
  * settings.json `enabledModels`, replacing hand-written globs), Escape cancels.
  */

@@ -2,7 +2,7 @@
 
 Raiz `packages/oauth` (nucleo), 54 arquivos, 16369 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/oauth/tsdown.config.ts` | 9 | config de build ESM com d.ts para index, device e provider-credential | sem equivalente | lido |
 | `packages/oauth/vitest.config.ts` | 8 | config do vitest (test/\*\*/\*.test.ts) | sem equivalente | lido |
@@ -61,8 +61,8 @@ Raiz `packages/oauth` (nucleo), 54 arquivos, 16369 linhas. Lidos inteiros na ses
 
 ## Notas da lane
 
-1. O pacote é o login do produto Kimi (device flow RFC 8628 em `auth.kimi.com`/`auth.kimi.ai`) mais a provisão do catálogo de modelos do provedor gerenciado (`packages/oauth/src/managed-kimi-code.ts`). O nycode já tem um login Kimi Code próprio em `packages/ai/src/auth/oauth/kimi-coding.ts:263` (`kimiCodingOAuth`) e o device flow genérico em `packages/ai/src/auth/oauth/device-code.ts:8` (slow_down +5 s, mesma regra de `packages/oauth/src/oauth-manager.ts` `login`).
-2. Refresh entre processos: Kimi usa `proper-lockfile` por token com stale de 5 s e falha fechada (`packages/oauth/src/oauth-manager.ts` `acquireRefreshLock`; teste `test/oauth-manager-lock-failure.test.ts`). O nycode também trava com `proper-lockfile`, mas no `auth.json` inteiro (`packages/coding-agent/src/core/auth-storage.ts:9`, `:132`). A diferença a medir na Fase 2: Kimi relê o token depois do lock e reaproveita o token rotacionado por outro processo, e grava um tombstone em vez de apagar quando o refresh_token é rejeitado.
-3. `oauth-token-transaction.ts` resolve corrida de refresh para SDKs OAuth de terceiros (MCP): serializa por chave, detecta vencedor e só invalida se o token ainda é o que falhou. É candidato a comparar com o OAuth de MCP do nycode (`packages/mcp`).
+1. O pacote é o login do produto Kimi (device flow RFC 8628 em `auth.kimi.com`/`auth.kimi.ai`) mais a provisão do catálogo de modelos do provedor gerenciado (`packages/oauth/src/managed-kimi-code.ts`). O Nycode já tem um login Kimi Code próprio em `packages/ai/src/auth/oauth/kimi-coding.ts:263` (`kimiCodingOAuth`) e o device flow genérico em `packages/ai/src/auth/oauth/device-code.ts:8` (slow_down +5 s, mesma regra de `packages/oauth/src/oauth-manager.ts` `login`).
+2. Refresh entre processos: Kimi usa `proper-lockfile` por token com stale de 5 s e falha fechada (`packages/oauth/src/oauth-manager.ts` `acquireRefreshLock`; teste `test/oauth-manager-lock-failure.test.ts`). O Nycode também trava com `proper-lockfile`, mas no `auth.json` inteiro (`packages/coding-agent/src/core/auth-storage.ts:9`, `:132`). A diferença a medir na Fase 2: Kimi relê o token depois do lock e reaproveita o token rotacionado por outro processo, e grava um tombstone em vez de apagar quando o refresh_token é rejeitado.
+3. `oauth-token-transaction.ts` resolve corrida de refresh para SDKs OAuth de terceiros (MCP): serializa por chave, detecta vencedor e só invalida se o token ainda é o que falhou. É candidato a comparar com o OAuth de MCP do Nycode (`packages/mcp`).
 4. Sem equivalente no nycode: região (mainland-cn/global por fuso e locale), perfil `/me`, cota com carteira booster e plataformas abertas filtradas por prefixo `kimi-k`. São específicos do serviço Kimi (classe C provável).
 5. `custom-registry.ts` importa um `api.json` de provedores com Bearer e bloqueia troca de endpoint quando `api_key_env` está configurado, para não vazar a chave do ambiente para um host novo. É uma defesa a comparar com `packages/coding-agent/src/core/remote-catalog-provider.ts`.

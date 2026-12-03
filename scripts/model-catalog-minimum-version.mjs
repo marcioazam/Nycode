@@ -3,7 +3,7 @@
 // last catalog published under the previous minimum and stop receiving updates.
 //
 // Bump this only when generated model metadata requires behavior unavailable in
-// older nycode clients, in the same commit as the change that requires it.
+// older Nycode clients, in the same commit as the change that requires it.
 // 1.2.1: kimi-coding models use openai-completions at /coding/v1; older clients only
 // implement anthropic-messages for kimi-coding and ignore a model's api.
 // 1.5.3: Chat Completions models no longer carry supportsDeveloperRole: false; older

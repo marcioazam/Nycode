@@ -55,7 +55,7 @@ test("a local session working below the data directory gets the global AGENTS.md
 	assert.equal(linked.agents.match(/LOCAL GLOBAL/g)?.length, 1, linked.agents);
 });
 
-test("skills follow nycode's discovery: root .md files, SKILL.md directories, invalid files skipped", async (t) => {
+test("skills follow Nycode's discovery: root .md files, SKILL.md directories, invalid files skipped", async (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "p2-skills-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
 	const skills = join(directory, "skills");
@@ -69,7 +69,7 @@ test("skills follow nycode's discovery: root .md files, SKILL.md directories, in
 	write("deploy/SKILL.md", "---\ndescription: Directory skill, named after its directory.\n---\n");
 	write("deploy/notes.md", "---\nname: notes\ndescription: Inside a skill directory: not a skill.\n---\n");
 	write("group/nested.md", "---\nname: nested\ndescription: Below the root without SKILL.md: not a skill.\n---\n");
-	write("group/odd/SKILL.md", "---\nname: Odd Name\ndescription: nycode only warns about the name.\n---\n");
+	write("group/odd/SKILL.md", "---\nname: Odd Name\ndescription: Nycode only warns about the name.\n---\n");
 	write("node_modules/dep/SKILL.md", "---\nname: dep\ndescription: Skipped.\n---\n");
 	write(".hidden/SKILL.md", "---\nname: hidden\ndescription: Skipped.\n---\n");
 	const loaded = await loadPromptResources(directory, directory);

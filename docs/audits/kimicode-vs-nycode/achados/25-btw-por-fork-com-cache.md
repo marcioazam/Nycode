@@ -10,7 +10,7 @@ para acertar o cache, e veta em runtime tudo fora de `Read`, `Grep` e `Glob`
 (`packages/agent-core-v2/src/features/btw/btw.ts:3`, `packages/agent-core-v2/src/features/btw/btwService.ts:39-40`); aceita
 perguntas de seguimento.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `/btw` (`packages/coding-agent/src/extensions/ui/btw.ts:62`) achata o histórico em texto até 200.000 caracteres (`:14`), sem
 tools, em turno único e com `cacheRetention: "none"` (`:92`).

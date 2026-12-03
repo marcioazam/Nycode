@@ -1,6 +1,6 @@
 # Release channel (D-17, D-42): a `v*` tag builds the self-contained binaries, smoke-tests them on three hosted OSes,
 # attests their provenance and publishes the GitHub Release. No registry, no long-lived token: the only secret is the
-# run's own GITHUB_TOKEN. Verify a download with `gh attestation verify <file> -R marcioazam/nycode`.
+# run's own GITHUB_TOKEN. Verify a download with `gh attestation verify <file> -R marcioazam/Nycode`.
 # Adapted from the removed build-binaries.yml (git show f523ebd25^:.github/workflows/build-binaries.yml), without npm and R2.
 name: Publish
 

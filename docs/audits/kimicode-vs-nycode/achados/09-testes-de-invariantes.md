@@ -10,7 +10,7 @@
 2. Todo teste de agente falha no `afterEach` se um turno quebrar o prefixo de cache do anterior
    (`packages/agent-core-v2/test/harness/prompt-cache-guard.ts:60`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Testes por caso em `packages/ai/test/` e provedor `faux` sem camada HTTP (`packages/ai/src/providers/faux.ts`). A checagem de
 continuidade de prefixo existe em testes dedicados (`packages/coding-agent/test/suite/prefix-continuity.ts`, zcode achado

@@ -2,16 +2,16 @@
  * Shutdown Command Extension
  *
  * Adds a /quit command that allows extensions to trigger clean shutdown.
- * Demonstrates how extensions can use ctx.shutdown() to exit nycode cleanly.
+ * Demonstrates how extensions can use ctx.shutdown() to exit Nycode cleanly.
  */
 
 import type { ExtensionAPI } from "@nycode/coding-agent";
 import { Type } from "typebox";
 
 export default function (nycode: ExtensionAPI) {
-	// Register a /quit command that cleanly exits nycode
+	// Register a /quit command that cleanly exits Nycode
 	nycode.registerCommand("quit", {
-		description: "Exit nycode cleanly",
+		description: "Exit Nycode cleanly",
 		handler: async (_args, ctx) => {
 			ctx.shutdown();
 		},
@@ -21,7 +21,7 @@ export default function (nycode: ExtensionAPI) {
 	nycode.registerTool({
 		name: "finish_and_exit",
 		label: "Finish and Exit",
-		description: "Complete a task and exit nycode",
+		description: "Complete a task and exit Nycode",
 		parameters: Type.Object({}),
 		async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
 			// Do any final work here...
@@ -40,7 +40,7 @@ export default function (nycode: ExtensionAPI) {
 	nycode.registerTool({
 		name: "deploy_and_exit",
 		label: "Deploy and Exit",
-		description: "Deploy the application and exit nycode",
+		description: "Deploy the application and exit Nycode",
 		parameters: Type.Object({
 			environment: Type.String({ description: "Target environment (e.g., production, staging)" }),
 		}),

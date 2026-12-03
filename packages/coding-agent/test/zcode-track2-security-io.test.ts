@@ -560,7 +560,7 @@ describe("Track 2 — Achado 19 & 20: linear JSONL, RPC abort/stop, image data U
 		// achado 01 (A-05): the breakdown is per category (system, project docs, skills, tools by origin, messages by kind)
 		const breakdown = estimateContextBreakdown(
 			{
-				getSystemPrompt: () => "You are nycode.\n\n<available_skills>\n  <skill>a</skill>\n</available_skills>",
+				getSystemPrompt: () => "You are Nycode.\n\n<available_skills>\n  <skill>a</skill>\n</available_skills>",
 				sessionManager: sm,
 			},
 			{

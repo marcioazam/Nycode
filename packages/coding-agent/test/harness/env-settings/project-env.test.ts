@@ -1,4 +1,4 @@
-// F2 (C-F8-13): the nycode settings `env` of a project is sanitized like the Claude project scope; only the global
+// F2 (C-F8-13): the Nycode settings `env` of a project is sanitized like the Claude project scope; only the global
 // settings.json may set NYCODE_* and the other keys a repository must not control.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,7 +37,7 @@ function start(global: { env: Record<string, string> }, merged: { env: Record<st
 	return () => handlers.get("session_shutdown")?.({}, ctx);
 }
 
-describe("project env in the nycode settings", () => {
+describe("project env in the Nycode settings", () => {
 	it("cannot set NYCODE_* or XDG_* keys: process.env stays as it was", () => {
 		delete process.env.NYCODE_BYPASS_PERMISSIONS;
 		delete process.env.NYCODE_RESOURCES;
