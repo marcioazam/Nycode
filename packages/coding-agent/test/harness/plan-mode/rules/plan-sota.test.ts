@@ -598,13 +598,13 @@ test("WP-12 (#61): lintPlan valida dependências after: (DAG válido, pendente, 
 		"3. Rodar integração",
 		"   - after: 1, T2 — wait for schema v4",
 	].join("\n");
-	assert.deepEqual(utils.lintPlan(valid), []);
+	assert.deepEqual(lintPlan(valid), []);
 
 	const dangling = ["Tier: T0 (dangling)", "1. Criar schema base", "   - after: 99"].join("\n");
-	assert.ok(utils.lintPlan(dangling).some((p) => /unknown dependency task 99/.test(p)));
+	assert.ok(lintPlan(dangling).some((p) => /unknown dependency task 99/.test(p)));
 
 	const selfRef = ["Tier: T0 (self)", "1. Criar schema base", "   - after: 1"].join("\n");
-	assert.ok(utils.lintPlan(selfRef).some((p) => /cannot depend on itself/.test(p)));
+	assert.ok(lintPlan(selfRef).some((p) => /cannot depend on itself/.test(p)));
 
 	const cycle = [
 		"Tier: T0 (cycle)",
@@ -615,5 +615,5 @@ test("WP-12 (#61): lintPlan valida dependências after: (DAG válido, pendente, 
 		"3. Passo três",
 		"   - after: 2",
 	].join("\n");
-	assert.ok(utils.lintPlan(cycle).some((p) => /dependency cycle/.test(p)));
+	assert.ok(lintPlan(cycle).some((p) => /dependency cycle/.test(p)));
 });
