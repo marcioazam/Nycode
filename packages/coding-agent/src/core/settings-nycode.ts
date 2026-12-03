@@ -47,6 +47,7 @@ export const EXPERIMENTAL_ENV = {
 	outputTokenContinue: "NYCODE_EXP_OUTPUT_CONTINUE",
 	subagentMaxTurnsSummary: "NYCODE_EXP_MAXTURNS_SUMMARY",
 	editMissHint: "NYCODE_EXP_EDIT_MISS_HINT",
+	runWaitHandoff: "NYCODE_EXP_RUN_WAIT_HANDOFF",
 	hideDeniedTools: "NYCODE_EXP_HIDE_DENIED_TOOLS",
 	openaiLowVerbosity: "NYCODE_EXP_OPENAI_LOW_VERBOSITY",
 	gptPrompt: "NYCODE_EXP_GPT_PROMPT",

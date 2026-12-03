@@ -1,6 +1,7 @@
 import { type AssistantMessage, type Context, normalizeContext, type Tool } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import {
+	CACHE_TTL_MS,
 	cacheMissComponentLabel,
 	collectCacheMisses,
 	computeCacheWaste,
@@ -8,6 +9,7 @@ import {
 	detectCacheMiss,
 	diffRequestFingerprints,
 	type ModelPriceSource,
+	modelSwitchCacheLoss,
 	RequestFingerprintTracker,
 } from "../src/core/cache-stats.ts";
 import type { SessionEntry } from "../src/core/session-manager.ts";
@@ -293,5 +295,68 @@ describe("RequestFingerprintTracker retries", () => {
 		tracker.record(ctx("b"));
 		const { previous, current } = tracker.snapshot();
 		expect(previous && current && diffRequestFingerprints(previous, current)?.component).toBe("messages");
+	});
+});
+
+describe("modelSwitchCacheLoss", () => {
+	const now = 1_000_000;
+	const warm = { input: 2_000, cacheRead: 150_000, cacheWrite: 30_000, timestamp: now - 60_000 };
+
+	it("returns the prompt tokens of the last assistant message for a warm cache and a different model", () => {
+		const entries = [
+			entry(assistant({ input: 50_000, cacheWrite: 1, timestamp: now - 90_000 })),
+			entry(assistant(warm)),
+		];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now, models)).toBe(182_000);
+	});
+
+	it("returns undefined for the same model", () => {
+		expect(modelSwitchCacheLoss([entry(assistant(warm))], "test/test-model", now, models)).toBeUndefined();
+	});
+
+	it("returns undefined once the cache TTL has expired", () => {
+		const entries = [entry(assistant({ ...warm, timestamp: now - CACHE_TTL_MS }))];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now, models)).toBeUndefined();
+		const justInside = [entry(assistant({ ...warm, timestamp: now - CACHE_TTL_MS + 1 }))];
+		expect(modelSwitchCacheLoss(justInside, "test/other-model", now, models)).toBe(182_000);
+	});
+
+	it("returns undefined when the message reported no cache activity", () => {
+		const entries = [entry(assistant({ input: 182_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now, models)).toBeUndefined();
+	});
+
+	it("returns undefined at or below the noise floor", () => {
+		const atFloor = [entry(assistant({ input: 24, cacheRead: 1_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(atFloor, "test/other-model", now, models)).toBeUndefined();
+		const above = [entry(assistant({ input: 25, cacheRead: 1_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(above, "test/other-model", now, models)).toBe(1_025);
+	});
+
+	it("returns undefined for a branch with no assistant message", () => {
+		expect(modelSwitchCacheLoss([], "test/other-model", now, models)).toBeUndefined();
+	});
+
+	// One rule with the miss scan: its previous request is what the next request would read from the cache.
+	it("counts a cache_warm usage entry as the previous request", () => {
+		expect(modelSwitchCacheLoss([usageEntry("cache_warm", now - 1_000)], "test/other-model", now, models)).toBe(
+			100_000,
+		);
+		const keptWarm = [
+			entry(assistant({ ...warm, timestamp: now - CACHE_TTL_MS - 60_000 })),
+			usageEntry("cache_warm", now - 60_000),
+		];
+		expect(modelSwitchCacheLoss(keptWarm, "test/other-model", now, models)).toBe(100_000);
+		expect(modelSwitchCacheLoss(keptWarm, "test/test-model", now, models)).toBeUndefined();
+	});
+
+	it("returns undefined after a compaction: the next request sends the compacted context", () => {
+		const reset = { type: "compaction", id: "c", parentId: null, timestamp: "" } as SessionEntry;
+		expect(modelSwitchCacheLoss([entry(assistant(warm)), reset], "test/other-model", now, models)).toBeUndefined();
+	});
+
+	it("looks past an assistant message with zero usage (an error) to the warm request before it", () => {
+		const entries = [entry(assistant(warm)), entry(assistant({ timestamp: now - 1_000 }))];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now, models)).toBe(182_000);
 	});
 });

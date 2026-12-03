@@ -94,6 +94,8 @@
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
 - `NYCODE_TIMING=1` prints one line per model request with the time to first token and the stream duration
 - The cache-miss notice names the request component that changed (`(tools changed)`, `(system changed)`, `(message #N changed)`); a retried request no longer replaces the request the diff is taken against
+- `experimental.runWaitHandoff` (`NYCODE_EXP_RUN_WAIT_HANDOFF`, off by default): in the main interactive session, a `run wait` that times out marks the run as awaited, so its finish starts a turn, and the answer tells the model not to wait again
+- Switching model mid-session while the prompt cache is warm now says, in the status message of the switch, how many prompt tokens the next request re-reads uncached (the prompt cache is per model)
 - SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
 - Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
 - The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
