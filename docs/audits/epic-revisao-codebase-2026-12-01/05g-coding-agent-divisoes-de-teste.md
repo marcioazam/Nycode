@@ -105,3 +105,21 @@ existe).
 Prova: 19 testes, mesmos nomes nas duas partes; linhas de código: 0 faltando, 36 a mais (a segunda cópia do bloco).
 Achado da revisão do script nesta divisão: a decisão de exportar ignorava o texto por arquivo, e `createRuntimeHost`
 (usado só por `startRpcMode`) ficaria sem `export` com as partes importando-o; corrigido antes do commit.
+
+### Lote 8: `entry-points/package-manager-cli/package-command-paths.test.ts` (1326 linhas)
+
+Preparo do `describe("package commands")` (20 instruções: diretório temporário, projeto, npm falso em template
+literal, ganchos, drivers dos comandos) levado ao apoio; o `describe` foi cortado nas linhas 508 e 755. Partes no mesmo
+diretório (`package-manager-cli/`, onde já estava `update-binary.test.ts`):
+
+| Arquivo | Linhas | Conteúdo |
+| --- | ---: | --- |
+| `package-commands-test-support.ts` | 239 | preparo e ganchos, npm falso, `prepareSelfUpdateCommand`, versões |
+| `package-paths-and-trust.test.ts` | 270 | caminhos de pacote local, confiança do projeto em list, update e install |
+| `package-commands-models-and-config.test.ts` | 269 | projeto não confiável, ajuda do install, `update --models`, modos de config, erros amigáveis |
+| `self-update.test.ts` | 612 | checagens de self-update, releases gerenciadas, comando configurado, npm e pnpm |
+
+Prova: 43 testes, mesmos nomes; linhas de código (só os quatro arquivos, `split-compare-files.py`): só a assinatura de
+`prepareSelfUpdateCommand` quebrada pelo Biome e os títulos e fechamentos do corte. O script de divisão aceita agora
+import padrão (`import lockfile from "proper-lockfile"`); a primeira tentativa recusou-o, e um `| cut` sem `pipefail`
+deixou a cadeia seguir e apagar o original do índice, restaurado de HEAD antes de refazer.
