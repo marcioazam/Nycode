@@ -149,6 +149,11 @@ function makeTempPath(target: string): string {
 	return join(dirname(target), `.${basename(target)}.nycode-tmp-${suffix}`);
 }
 
+function isTempDenied(error: unknown): boolean {
+	const code = (error as NodeJS.ErrnoException).code;
+	return code === "EACCES" || code === "EPERM" || code === "EROFS";
+}
+
 function isIgnorableSyncError(error: unknown): boolean {
 	if (!(error instanceof Error) || !("code" in error)) return false;
 	const code = (error as NodeJS.ErrnoException).code;
@@ -171,6 +176,8 @@ export interface AtomicWriteOptions {
  * - Rejects the write when `options.expectedIdentity` no longer matches the file right before the commit.
  * - A file with other hardlinks (`nlink > 1`) is rewritten in place (`O_NOFOLLOW`), since a rename would detach
  *   the other links; that write is not atomic.
+ * - An existing file whose directory forbids the sibling temp file (EACCES, EPERM, EROFS: a bind-mounted file in a
+ *   read-only directory) is also rewritten in place; that write is not atomic either.
  * - Otherwise creates a unique sibling temp file exclusively, flushes via `datasync`, renames into place,
  *   and removes the temp file on failure.
  */
@@ -182,7 +189,7 @@ export async function atomicWriteFile(
 	const target = await resolveTargetAsync(filePath);
 	const current = await identityOf(target);
 	assertIdentityMatches(filePath, options?.expectedIdentity, current);
-	if (current && current.nlink > 1) {
+	const writeInPlace = async (): Promise<void> => {
 		await options?.beforeRename?.(target);
 		assertIdentityMatches(filePath, options?.expectedIdentity, await identityOf(target));
 		const handle = await fsPromises.open(
@@ -194,14 +201,19 @@ export async function atomicWriteFile(
 		} finally {
 			await handle.close();
 		}
-		return;
-	}
+	};
+	if (current && current.nlink > 1) return writeInPlace();
 	const mode = options?.mode ?? (current ? current.mode & 0o777 : undefined);
 	const tmpPath = makeTempPath(target);
 	const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
 	let handle: fsPromises.FileHandle | undefined;
 	try {
 		handle = await fsPromises.open(tmpPath, flags, mode ?? 0o666);
+	} catch (error) {
+		if (current && isTempDenied(error)) return writeInPlace();
+		throw error;
+	}
+	try {
 		await handle.writeFile(data);
 		try {
 			await handle.datasync();

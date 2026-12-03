@@ -14,7 +14,7 @@ import { hasSessionCwd, sessionCwdTransition, type TransitionHost } from "../../
 import type { ExtensionCommandContext } from "../../../core/extensions/index.ts";
 import { resolveModelScopeFromModels } from "../../../core/model-resolver.ts";
 import { MissingSessionCwdError } from "../../../core/session-cwd.ts";
-import { SessionManager } from "../../../core/session-manager.ts";
+import { SessionLockError, SessionManager } from "../../../core/session-manager.ts";
 import { copyToClipboard } from "../../../utils/clipboard.ts";
 import { ScopedModelsSelectorComponent } from "../components/scoped-models-selector.ts";
 import { SessionSelectorComponent } from "../components/session-selector.ts";
@@ -423,6 +423,11 @@ export const sessionSelectorMethods = {
 			mostrarRetomada(this as unknown as ResumeHost); // nycode: K20
 			return result;
 		} catch (error: unknown) {
+			// SessionManager.open takes the lock before the teardown: the current session is intact, so refuse instead of crashing.
+			if (error instanceof SessionLockError) {
+				this.showError(`Cannot resume: ${error.message}. Close that nycode first.`);
+				return { cancelled: true };
+			}
 			if (error instanceof MissingSessionCwdError) {
 				const choice = await this.promptForMissingSessionCwd(error);
 				// The recovery switches below are session replacements like the first one: a failure
