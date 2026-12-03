@@ -133,7 +133,8 @@ const semanticallyAligned = (left: JsonValue, right: JsonValue): boolean => {
 	const leftObject = left as Record<string, JsonValue>;
 	const rightObject = right as Record<string, JsonValue>;
 	for (const key of Object.keys(leftObject)) {
-		const value = leftObject[key];
+		// An own key of a JSON object always has a value; Object.entries would allocate a pair per key on this path.
+		const value = leftObject[key]!;
 		if (isContainer(value) && Object.hasOwn(rightObject, key) && value === rightObject[key]) return true;
 	}
 	return false;
