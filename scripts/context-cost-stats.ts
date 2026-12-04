@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/prompt-cache/cache-stats.ts";
-import { estimateTokens } from "../packages/coding-agent/src/core/compaction/compaction.ts";
+import { estimateTokens } from "../packages/coding-agent/src/core/compaction/estimation/message-tokens.ts";
 import {
 	planMicrocompact,
 	planMicrocompaction,
