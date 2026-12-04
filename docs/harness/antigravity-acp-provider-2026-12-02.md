@@ -57,6 +57,13 @@ Política do Google:
   os tempos passaram a 250 ms e 1000 ms, abaixo dos atrasos que os cenários exercitam.
 - `acp/setup/setup.ts` passou de 800 linhas no porte: o cache do manifesto e do registro foi para `runtime-cache.ts`.
 
+- 2026-12-03: o binário instalado `2.0.3-be0f055be-acp` não tinha `antigravity-acp/` ao lado do executável
+  (`scripts/build-binaries.sh` não copiava os assets; só o `copy-binary-assets` do `package.json` copiava). Em binário
+  Bun, `getAntigravityAcpAssetsDir()` aponta para lá, o spawn do `supervisor.mjs` falhava na hora e todo prompt ACP
+  (inclusive de subagentes) terminava com `ACP connection closed`, sem log do servidor. Corrigido no script (com
+  `builtin-styles/` e `builtin-agents/`, que faltavam pelo mesmo motivo) e reparado na instalação copiando os três
+  diretórios; uma sonda `gemini-4-neon` passou em seguida.
+
 ## Decisões
 
 - As suposições A1-A10 do plano valem como decisões (aprovadas com o plano); ADR-0023.

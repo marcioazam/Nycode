@@ -34,7 +34,7 @@ if __package__ in (None, ""):
 
 from bench import evidence, gate, report, runners
 from bench.classify import affects
-from bench.harbor import datasets
+from bench.harbor import datasets, sota_cli
 from bench.metrics import summary as metrics_summary
 from bench.power import midrange
 from bench.power import sim as power_sim
@@ -543,6 +543,9 @@ def probe(
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw = sys.argv[1:] if argv is None else argv
+    if raw and raw[0] == "sota":
+        return sota_cli.main(raw[1:])
     p = argparse.ArgumentParser(prog="bench")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
