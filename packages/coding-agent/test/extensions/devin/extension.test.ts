@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OAuthLoginCallbacks } from "@nycode/ai";
+import { type Api, type Model, normalizeContext, type OAuthLoginCallbacks } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { createEventBus } from "../../../src/core/event-bus.ts";
@@ -67,18 +67,47 @@ async function load() {
 }
 
 function lastConfig(runtime: Awaited<ReturnType<typeof load>>["runtime"]): ProviderConfig {
-	const entries = runtime.pendingProviderRegistrations.filter((entry) => entry.name === "devin");
-	return entries[entries.length - 1].config;
+	const last = runtime.pendingProviderRegistrations.filter((entry) => entry.name === "devin").at(-1);
+	if (!last) throw new Error("expected devin provider registration");
+	return last.config;
+}
+
+function toProviderModel(runtime: Awaited<ReturnType<typeof load>>["runtime"]): Model<Api> {
+	const first = lastConfig(runtime).models?.[0];
+	if (!first || first.type === "image" || first.type === "classifier") throw new Error("expected a chat model");
+	return {
+		id: first.id,
+		name: first.name,
+		api: "devin-local",
+		provider: "devin",
+		baseUrl: "https://server.codeium.com",
+		reasoning: first.reasoning,
+		...(first.thinkingLevelMap !== undefined ? { thinkingLevelMap: first.thinkingLevelMap } : {}),
+		input: first.input,
+		cost: first.cost,
+		contextWindow: first.contextWindow,
+		maxTokens: first.maxTokens,
+	};
 }
 
 function cliCallbacks(): OAuthLoginCallbacks {
-	return { onSelect: async () => "cli" } as unknown as OAuthLoginCallbacks;
+	return {
+		onAuth: () => {},
+		onDeviceCode: () => {},
+		onPrompt: async () => "",
+		onSelect: async () => "cli",
+	};
 }
 
 function notifier(apiKey?: string) {
-	const notify = vi.fn();
+	const notify = vi.fn<(message: string, type?: "info" | "warning" | "error") => void>();
 	const modelRegistry = { getApiKeyForProvider: async () => apiKey };
-	return { notify, ctx: { ui: { notify }, modelRegistry } as unknown as ExtensionCommandContext };
+	return {
+		notify,
+		firstText: () => notify.mock.calls[0]?.[0] ?? "",
+		firstLevel: () => notify.mock.calls[0]?.[1],
+		ctx: { ui: { notify }, modelRegistry } as unknown as ExtensionCommandContext,
+	};
 }
 
 describe("devin extension", () => {
@@ -115,10 +144,11 @@ describe("devin extension", () => {
 		const { runtime } = await load();
 		const oauth = lastConfig(runtime).oauth;
 		const credentials = await oauth?.login(cliCallbacks());
+		if (!credentials) throw new Error("expected OAuth credentials");
 		expect(credentials).toMatchObject({ refresh: "", access: API_KEY });
-		expect(credentials?.expires).toBeGreaterThan(Date.now());
-		expect(oauth?.getApiKey(credentials!)).toBe(API_KEY);
-		expect((await oauth?.refreshToken(credentials!, new AbortController().signal))?.access).toBe(API_KEY);
+		expect(credentials.expires).toBeGreaterThan(Date.now());
+		expect(oauth?.getApiKey(credentials)).toBe(API_KEY);
+		expect((await oauth?.refreshToken(credentials, new AbortController().signal))?.access).toBe(API_KEY);
 		expect(readCatalogCache()?.catalog).toEqual(CATALOG);
 		expect(lastConfig(runtime).models?.map((m) => m.id)).toEqual(["claude-opus-5"]);
 		// the CLI's own file was only read
@@ -189,12 +219,12 @@ describe("devin extension", () => {
 			stubApi(() => rpcCatalogResponse([{ uid: "claude-opus-5-high", supportsImages: true }]));
 			const { runtime } = await load();
 			const stream = lastConfig(runtime).streamSimple;
-			const model = { ...lastConfig(runtime).models?.[0], api: "devin-local", provider: "devin" } as never;
-			const context = { systemPrompt: "", messages: [], tools: [] } as never;
-			stream?.(model, context, { apiKey: API_KEY } as never);
+			const model = toProviderModel(runtime);
+			const context = normalizeContext({ messages: [], tools: [] });
+			stream?.(model, context, { apiKey: API_KEY });
 			await vi.waitFor(() => expect(readCatalogCache()?.source).toBe("cli+rpc"));
 			expect(lastConfig(runtime).models?.map((m) => m.id)).toEqual(["claude-opus-5"]);
-			stream?.(model, context, { apiKey: API_KEY } as never);
+			stream?.(model, context, { apiKey: API_KEY });
 		});
 	});
 
@@ -213,14 +243,9 @@ describe("devin extension", () => {
 			}),
 		);
 		const { runtime, extension } = await load();
-		const model = { ...lastConfig(runtime).models?.[0], api: "devin-local", provider: "devin" } as never;
-		lastConfig(runtime).streamSimple?.(
-			model,
-			{ systemPrompt: "", messages: [], tools: [] } as never,
-			{
-				apiKey: API_KEY,
-			} as never,
-		);
+		lastConfig(runtime).streamSimple?.(toProviderModel(runtime), normalizeContext({ messages: [], tools: [] }), {
+			apiKey: API_KEY,
+		});
 		const n = notifier(API_KEY);
 		let done = false;
 		const refreshing = extension.commands.get("devin-refresh")?.handler("", n.ctx);
@@ -273,48 +298,48 @@ describe("devin extension", () => {
 		const status = extension.commands.get("devin-status");
 		let n = notifier();
 		await status?.handler("", n.ctx);
-		let text = n.notify.mock.calls[0][0] as string;
+		let text = n.firstText();
 		expect(text).toContain("CLI version: devin 1.2.3");
 		expect(text).toContain("CLI credentials:");
 		expect(text).toContain("Catalog: not cached yet");
 		expect(text).toContain("Auth: Devin CLI credentials found");
-		expect(n.notify.mock.calls[0][1]).toBe("info");
+		expect(n.firstLevel()).toBe("info");
 
 		writeCatalogCache(CATALOG, catalogCachePath(), Date.now() - 7 * 60 * 60 * 1000);
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toContain("(stale; run /devin-refresh)");
+		expect(n.firstText()).toContain("(stale; run /devin-refresh)");
 		writeCatalogCache(CATALOG);
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toMatch(/Catalog: .*cached \d+ min ago$/m);
+		expect(n.firstText()).toMatch(/Catalog: .*cached \d+ min ago$/m);
 		writeCatalogCache(CATALOG, catalogCachePath(), Date.now(), "cli", "Devin API: returned no models");
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toContain("Devin CLI (API unavailable: Devin API: returned no models)");
+		expect(n.firstText()).toContain("Devin CLI (API unavailable: Devin API: returned no models)");
 		writeCatalogCache(CATALOG, catalogCachePath(), Date.now(), "cli+rpc");
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toContain("Catalog: Devin CLI + API enrichment, cached");
+		expect(n.firstText()).toContain("Catalog: Devin CLI + API enrichment, cached");
 		writeCatalogCache(CATALOG, catalogCachePath(), Date.now(), "rpc");
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toContain("Catalog: Devin API only (no CLI), cached");
+		expect(n.firstText()).toContain("Catalog: Devin API only (no CLI), cached");
 		writeFileSync(catalogCachePath(), "{bad");
 		n = notifier();
 		await status?.handler("", n.ctx);
-		expect(n.notify.mock.calls[0][0]).toContain("cache unreadable");
+		expect(n.firstText()).toContain("cache unreadable");
 
 		vi.stubEnv("DEVIN_CLI", join(binDir, "gone"));
 		vi.stubEnv("HOME", tempDir());
 		n = notifier();
 		await status?.handler("", n.ctx);
-		text = n.notify.mock.calls[0][0] as string;
+		text = n.firstText();
 		expect(text).toMatch(/CLI: (not found|\/)/);
 		clearClientIdentityCache();
 		n = notifier();
 		await status?.handler("", n.ctx);
-		text = n.notify.mock.calls[0][0] as string;
+		text = n.firstText();
 		if (text.includes("CLI: not found"))
 			expect(text).toContain("Identity: windsurf 2.0.0 (fallback: no Devin CLI found)");
 	});

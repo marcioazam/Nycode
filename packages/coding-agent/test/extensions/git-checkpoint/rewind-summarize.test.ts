@@ -6,6 +6,7 @@ import type { AssistantMessage } from "@nycode/ai";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { prepareCompactionUpTo } from "../../../src/core/compaction/compaction.ts";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { setCompactUpToHandler } from "../../../src/extensions/_shared/seams/rewind-files.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
@@ -45,6 +46,11 @@ function makeAssistant(text: string, timestamp: number): AssistantMessage {
 async function setupExtension(opts: { checkpointEntryId: string; branch?: ReturnType<SessionManager["getBranch"]> }) {
 	const handlers = new Map<string, (...args: never[]) => unknown>();
 	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
+	const runRewind = async (c: unknown) => {
+		const cmd = commands.get("rewind");
+		if (!cmd) throw new Error("rewind command not registered");
+		await cmd.handler("", c);
+	};
 	const gitCalls: string[][] = [];
 	const nycode = {
 		on: (name: string, fn: (...args: never[]) => unknown) => handlers.set(name, fn),
@@ -56,7 +62,7 @@ async function setupExtension(opts: { checkpointEntryId: string; branch?: Return
 			return { code: 0, stdout: "", stderr: "", killed: false, truncated: false };
 		},
 	};
-	gitCheckpointExtension(nycode as never);
+	gitCheckpointExtension(nycode as unknown as ExtensionAPI);
 
 	const checkpoint: ckpt.Checkpoint = {
 		entryId: opts.checkpointEntryId,
@@ -100,6 +106,7 @@ async function setupExtension(opts: { checkpointEntryId: string; branch?: Return
 	return {
 		ctx,
 		commands,
+		runRewind,
 		notes,
 		answers,
 		setInput: (value: string | undefined) => {
@@ -121,12 +128,12 @@ describe("/rewind summarize_to_here", () => {
 		const s = await setupExtension({ checkpointEntryId: u2, branch: sm.getBranch() });
 		const calls: Array<{ entryId: string; instructions?: string }> = [];
 		s.ctx.compactUpTo = async (entryId, instructions) => {
-			calls.push({ entryId, instructions });
+			calls.push({ entryId, ...(instructions !== undefined ? { instructions } : {}) });
 		};
 		s.answers.push(SUMMARIZE_TO_HERE);
 		s.setInput("keep API contracts");
 
-		await s.commands.get("rewind")!.handler("", s.ctx);
+		await s.runRewind(s.ctx);
 
 		expect(calls).toEqual([{ entryId: u2, instructions: "keep API contracts" }]);
 		expect(s.getCheckouts()).toBe(0);
@@ -146,7 +153,7 @@ describe("/rewind summarize_to_here", () => {
 		});
 		const s1 = await setupExtension({ checkpointEntryId: u2, branch: sm.getBranch() });
 		s1.answers.push(SUMMARIZE_TO_HERE);
-		await s1.commands.get("rewind")!.handler("", s1.ctx);
+		await s1.runRewind(s1.ctx);
 		expect(seamCalls).toEqual([u2]);
 
 		setCompactUpToHandler(undefined);
@@ -154,12 +161,15 @@ describe("/rewind summarize_to_here", () => {
 		const s2 = await setupExtension({ checkpointEntryId: u2, branch: sm.getBranch() });
 		s2.ctx.compact = (options) => {
 			const opts = options as { firstKeptEntryId?: string; customInstructions?: string; onComplete?: () => void };
-			compactCalls.push({ firstKeptEntryId: opts.firstKeptEntryId, customInstructions: opts.customInstructions });
+			compactCalls.push({
+				...(opts.firstKeptEntryId !== undefined ? { firstKeptEntryId: opts.firstKeptEntryId } : {}),
+				...(opts.customInstructions !== undefined ? { customInstructions: opts.customInstructions } : {}),
+			});
 			opts.onComplete?.();
 		};
 		s2.answers.push(SUMMARIZE_TO_HERE);
 		s2.setInput("focus on tests");
-		await s2.commands.get("rewind")!.handler("", s2.ctx);
+		await s2.runRewind(s2.ctx);
 		expect(compactCalls).toEqual([{ firstKeptEntryId: u2, customInstructions: "focus on tests" }]);
 	});
 
@@ -174,7 +184,7 @@ describe("/rewind summarize_to_here", () => {
 			invoked += 1;
 		};
 		s.answers.push(SUMMARIZE_TO_HERE);
-		await s.commands.get("rewind")!.handler("", s.ctx);
+		await s.runRewind(s.ctx);
 		expect(invoked).toBe(0);
 		expect(s.notes).toContain("Nada antes deste ponto para resumir");
 
@@ -184,7 +194,7 @@ describe("/rewind summarize_to_here", () => {
 		};
 		sCancel.answers.push(SUMMARIZE_TO_HERE);
 		sCancel.setInput(undefined);
-		await sCancel.commands.get("rewind")!.handler("", sCancel.ctx);
+		await sCancel.runRewind(sCancel.ctx);
 		expect(invoked).toBe(0);
 	});
 
@@ -197,8 +207,8 @@ describe("/rewind summarize_to_here", () => {
 		sm.appendMessage({ role: "user", content: "kept turn 3", timestamp: 5 });
 
 		const prep = prepareCompactionUpTo(sm.getBranch(), u2);
-		expect(prep).toBeDefined();
-		sm.appendCompaction("## Summary\nOld turn 1 summarized.", prep!.firstKeptEntryId, prep!.tokensBefore);
+		if (!prep) throw new Error("expected compaction preparation");
+		sm.appendCompaction("## Summary\nOld turn 1 summarized.", prep.firstKeptEntryId, prep.tokensBefore);
 
 		const ctx = sm.buildSessionContext();
 		expect(ctx.messages[0]?.role).toBe("compactionSummary");

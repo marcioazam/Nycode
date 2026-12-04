@@ -146,7 +146,10 @@ export function buildContextEntries(
 			contextEntries.push(entry);
 		}
 	}
-	contextEntries.push(...path.slice(compactionIdx + 1));
+	for (let i = compactionIdx + 1; i < path.length; i++) {
+		const entry = path[i];
+		if (entry !== undefined) contextEntries.push(entry);
+	}
 	return contextEntries;
 }
 

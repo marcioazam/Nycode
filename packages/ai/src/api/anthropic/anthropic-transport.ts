@@ -137,7 +137,7 @@ async function* iterateSseMessages(
 	const reader = body.getReader();
 	const sse = new SseDecoder({
 		maxEventChars: MAX_SSE_EVENT_CHARS,
-		createOversizedError: () => new Error(`Anthropic SSE event exceeds ${MAX_SSE_EVENT_CHARS} characters`),
+		createOversizedError: (kind) => new Error(`Anthropic SSE ${kind} exceeds ${MAX_SSE_EVENT_CHARS} characters`),
 	});
 	let complete = false;
 	const cancelReader = () => {

@@ -224,6 +224,16 @@ describe("checks", () => {
 			'rename: column "1st": expected',
 		],
 		[
+			"adding a __proto__ column",
+			() => evolveTable(EditsV1, (t) => t.add("__proto__", opt(str()))),
+			'column "__proto__"',
+		],
+		[
+			"renaming a column to __proto__",
+			() => evolveTable(EditsV1, (t) => t.rename("at", "__proto__")),
+			'column "__proto__"',
+		],
+		[
 			"an index name outside [a-z0-9_]+",
 			() => evolveTable(EditsV1, (t) => t.index("By", ["file"])),
 			"expected [a-z0-9_]+",

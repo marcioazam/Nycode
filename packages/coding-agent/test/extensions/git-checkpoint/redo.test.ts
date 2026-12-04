@@ -4,7 +4,8 @@ import { makeRoot, startSession } from "./checkpoint-session-driver.ts";
 
 const area = makeRoot();
 let seq = 0;
-const start = (name = `redo-${++seq}`, settings?: Record<string, unknown>) => startSession({ ...area, name, settings });
+const start = (name = `redo-${++seq}`, settings?: Record<string, unknown>) =>
+	startSession({ ...area, name, ...(settings !== undefined ? { settings } : {}) });
 const SHELL_ON = { experimental: { checkpointShellChanges: true } };
 
 afterEach(() => vi.unstubAllEnvs());

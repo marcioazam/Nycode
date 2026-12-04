@@ -230,16 +230,16 @@ describe("shellFingerprint", () => {
 				}
 			};
 			const top = await repoTop(runner, dir);
-			expect(top).toBeTruthy();
-			expect((await shellFingerprint(runner, dir, top!)).size).toBe(0);
+			if (!top) throw new Error("expected repoTop");
+			expect((await shellFingerprint(runner, dir, top)).size).toBe(0);
 
 			writeFileSync(join(dir, "a.txt"), "22");
 			writeFileSync(join(dir, "sub", "new.txt"), "n");
-			const dirty = await shellFingerprint(runner, dir, top!);
+			const dirty = await shellFingerprint(runner, dir, top);
 			expect([...dirty.keys()].sort()).toEqual(["a.txt", "sub/new.txt"]);
 
 			writeFileSync(join(dir, "a.txt"), "333");
-			expect((await shellFingerprint(runner, dir, top!)).get("a.txt")).not.toBe(dirty.get("a.txt"));
+			expect((await shellFingerprint(runner, dir, top)).get("a.txt")).not.toBe(dirty.get("a.txt"));
 			expect(await repoTop(runner, tmpdir())).toBeUndefined();
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -252,8 +252,8 @@ describe("removeShellCreated", () => {
 		const dir = mkdtempSync(join(tmpdir(), "created-"));
 		try {
 			writeFileSync(join(dir, "x.txt"), "x");
-			const select = vi.fn();
-			await removeShellCreated({ hasUI: false, ui: { select, notify: vi.fn() } as never }, dir, ["x.txt"], {});
+			const select = vi.fn(async () => undefined);
+			await removeShellCreated({ hasUI: false, ui: { select, notify: vi.fn() } }, dir, ["x.txt"], {});
 			expect(select).not.toHaveBeenCalled();
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -266,8 +266,8 @@ describe("removeShellCreated", () => {
 			const names = Array.from({ length: 20 }, (_, i) => `f${i}.txt`);
 			for (const name of names) writeFileSync(join(dir, name), "x");
 			const select = vi.fn(async (_title: string) => "no");
-			await removeShellCreated({ hasUI: true, ui: { select, notify: vi.fn() } as never }, dir, names, {});
-			expect(select.mock.calls[0]![0]).toContain("… e mais 5");
+			await removeShellCreated({ hasUI: true, ui: { select, notify: vi.fn() } }, dir, names, {});
+			expect(select.mock.calls[0]?.[0]).toContain("… e mais 5");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

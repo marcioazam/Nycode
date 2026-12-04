@@ -40,7 +40,7 @@ function makeEvent(): BeforeAgentStartEvent {
 		get systemPrompt() {
 			return buildSystemPrompt(systemPromptOptions);
 		},
-	} as unknown as BeforeAgentStartEvent;
+	};
 }
 
 const staticPrefix = (prompt: string) => prompt.slice(0, prompt.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY));

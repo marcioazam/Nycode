@@ -15,7 +15,7 @@ export const MAX_CATALOG_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 export class ResponseBodyTooLargeError extends Error {
 	readonly maxBytes: number;
-	readonly status?: number;
+	declare readonly status?: number;
 
 	constructor(maxBytes: number, status?: number) {
 		super(

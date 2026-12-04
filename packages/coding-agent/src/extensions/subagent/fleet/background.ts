@@ -11,73 +11,33 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
+import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree, readProcessStartTime } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
-import { prepareTaskArg } from "../core/child.ts";
-import { removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
+import {
+	agentInvocationArgs,
+	applyCallOverrides,
+	childPromptBody,
+	prepareTaskArg,
+	withMemoryTools,
+} from "../core/child.ts";
+import { getNycodeInvocation, removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
 import { childNestingEnv, recordSpawnCost } from "../nesting/index.ts";
+import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
+import {
+	NO_SKILLS_ENV,
+	PARENT_EFFORT_ENV,
+	PARENT_MODEL_ENV,
+	resolveSpawn,
+	type SpawnRequest,
+} from "../routing/apply.ts";
 import { activeAutoBatchSlots } from "./detach.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "./store.ts";
 import { configuredRuntime, startTracking, stopNote } from "./tracker.ts";
+import type { BackgroundRun, BackgroundSpawn, ResumeBackgroundOptions } from "./types.ts";
 
-export interface BackgroundRun {
-	id: string;
-	agent: string;
-	task: string;
-	state: "running" | "done" | "failed" | "cancelled";
-	exitCode?: number;
-	output?: string;
-	turns: number;
-	/** Accumulated USD cost across this run (and any resumes), charged against NYCODE_SUBAGENT_COST_BUDGET. */
-	cost?: number;
-	/** Temp dir holding a prompt-file brief created for a resume; removed on close or eviction. */
-	resumeTaskDir?: string;
-	/** Last stderr bytes of a failed child; the only diagnostics a boot failure leaves. */
-	stderr?: string;
-	/** Claude's partial marker: the run stopped at its maxTurns limit. */
-	partial?: boolean;
-	/** Temp dir holding a prompt file rebuilt for a resume; removed with the run. */
-	rebuiltPromptDir?: string;
-	/** Temp dir the child persists its session in, apart from the project's session dir;
-	 * removed with the run. */
-	sessionDir?: string;
-	/** Set while running so the run can be cancelled; cleared on completion. */
-	kill?: () => void;
-	/** True until the child process actually closes: a cancelled child that ignores
-	 * SIGTERM is still alive and must keep holding its concurrency slot. */
-	live?: boolean;
-	/** The "last actions" block of a maxTurns-capped run, built at close for the completion notice. */
-	partialSummary?: string;
-	/** The run's last tool call was a team message to its parent or the lead, and only closing text followed:
-	 * the completion notice omits that text instead of repeating the report. */
-	reportedToParent?: boolean;
-	/** Last real progress of the child (message_end, tool_execution_start), or its spawn time; the stall clock
-	 * (stall/index.ts) measures quiet time from it. */
-	progressAt: number;
-	/** Monotonic finish order, stamped when the run completes. Eviction drops the
-	 * earliest-finished runs by this, not Map insertion (start) order: a long run
-	 * started first but finished last must not vanish the instant it completes. */
-	finishedAt?: number;
-	/** Nycode session the child ran under, so a follow-up can continue its context. */
-	sessionId: string;
-	/** How the child was spawned, so a follow-up can repeat it with a new task. */
-	spawn: BackgroundSpawn;
-}
-
-export interface BackgroundSpawn {
-	command: string;
-	args: string[];
-	cwd: string;
-	/** Extra child environment (agent-frontmatter hooks ride here). */
-	env?: Record<string, string>;
-	/** The --system-prompt body, kept so a resume can rebuild the file the
-	 * completing run deleted. Without it the resumed child is handed a path that no
-	 * longer exists, and Nycode falls back to using that path as the prompt text. */
-	promptBody?: string;
-	/** Claude's maxTurns: kill the child once it has produced this many turns. */
-	maxTurns?: number;
-}
+export type { BackgroundRun, BackgroundSpawn, ResumeBackgroundOptions } from "./types.ts";
 
 /** The registry, held on globalThis rather than in module state. /reload and a /resume into
  * another directory clear Nycode's extension cache and evaluate this module again; a registry
@@ -305,55 +265,199 @@ export function backgroundRun(id: string): BackgroundRun | undefined {
 	return runs.get(id);
 }
 
-/** Re-spawn a finished run's session with a new task. The child is started with the
- * same --session-id, so it continues with everything it already saw rather than
- * re-deriving context the parent would have to repeat. */
+const ROUTING_ENV_KEYS: readonly string[] = [
+	"NYCODE_SUBAGENT_ROUTING_FILE",
+	PARENT_MODEL_ENV,
+	PARENT_EFFORT_ENV,
+	NO_SKILLS_ENV,
+];
+
+function applyUnroutedRequest(
+	agent: AgentConfig,
+	request: SpawnRequest | undefined,
+	routedByPolicy: boolean,
+): AgentConfig {
+	if (routedByPolicy || (!request?.model && !request?.effort)) return agent;
+	const { modelAlias: _drop, ...withoutAlias } = agent;
+	const base = request.model ? withoutAlias : agent;
+	return {
+		...base,
+		...(request.model ? { model: request.model } : {}),
+		...(request.effort ? { effort: request.effort } : {}),
+	};
+}
+
+function withSessionFlags(args: readonly string[], sessionId: string, sessionDir: string | undefined): string[] {
+	if (!sessionDir) return [...args];
+	return args.flatMap((arg) =>
+		arg === "--no-session" ? ["--session-id", sessionId, "--session-dir", sessionDir] : [arg],
+	);
+}
+
+function writeResumePromptFile(run: BackgroundRun, promptBody: string): string | undefined {
+	try {
+		const dir = run.rebuiltPromptDir ?? fs.mkdtempSync(path.join(os.tmpdir(), "nycode-subagent-"));
+		run.rebuiltPromptDir = dir;
+		const file = path.join(dir, "prompt.md");
+		fs.writeFileSync(file, promptBody, { mode: 0o600 });
+		return file;
+	} catch (error) {
+		console.warn(`nycode-subagent: resuming ${run.agent} without its agent prompt: ${errorMessage(error)}`);
+		return undefined;
+	}
+}
+
+function rebuildManagedResumeSpawn(
+	run: BackgroundRun,
+	rawAgent: AgentConfig,
+	task: string,
+	preparedTaskArgs: string[],
+	options: ResumeBackgroundOptions | undefined,
+): BackgroundSpawn {
+	const mergedAgent = applyCallOverrides(rawAgent, {
+		isolation: run.spawn.agentConfig?.isolation ?? rawAgent.isolation,
+		maxTurns: run.spawn.agentConfig?.maxTurns ?? rawAgent.maxTurns,
+	});
+	const routed = resolveSpawn(mergedAgent, options?.request, task);
+	if (routed.note !== undefined) options?.onRouteNote?.(routed.note);
+	const effectiveAgent = applyUnroutedRequest(routed.agent, options?.request, routed.note !== undefined);
+	const models = options?.availableModels ?? run.spawn.availableModels ?? [];
+	const skillRoots = options?.skillRoots ?? run.spawn.skillRoots ?? [];
+	const memorySection = run.spawn.memorySection;
+	const cliArgs = agentInvocationArgs(
+		memorySection ? { ...effectiveAgent, tools: withMemoryTools(effectiveAgent.tools) } : effectiveAgent,
+		resolveModelAlias(effectiveAgent.modelAlias, models),
+	);
+	cliArgs.push(...routed.args, ...cliSettings().forwardArgs);
+	const promptBody = childPromptBody(effectiveAgent, skillRoots, memorySection);
+	if (promptBody.trim()) {
+		const promptFile = writeResumePromptFile(run, promptBody);
+		if (promptFile) cliArgs.push("--system-prompt", promptFile);
+	}
+	cliArgs.push(...preparedTaskArgs);
+	const launcher =
+		run.spawn.launcher ??
+		(() => {
+			const inv = getNycodeInvocation([]);
+			return { command: inv.command, prefixArgs: inv.args };
+		})();
+	const args = withSessionFlags([...launcher.prefixArgs, ...cliArgs], run.sessionId, run.sessionDir);
+	const env = { ...(run.spawn.baseEnv ?? {}), ...routed.env };
+	const { promptBody: _oldPrompt, ...spawnBase } = run.spawn;
+	return {
+		...spawnBase,
+		command: launcher.command,
+		args,
+		env,
+		agentConfig: mergedAgent,
+		availableModels: models,
+		skillRoots,
+		...(promptBody.trim() ? { promptBody } : {}),
+	};
+}
+
+function rebuildRawResumeSpawn(
+	run: BackgroundRun,
+	baseArgs: string[],
+	task: string,
+	preparedTaskArgs: string[],
+	options: ResumeBackgroundOptions | undefined,
+): BackgroundSpawn {
+	const runtime = configuredRuntime(baseArgs);
+	const syntheticAgent: AgentConfig = {
+		name: run.agent,
+		description: "",
+		systemPrompt: "",
+		source: "user",
+		filePath: "",
+		...(runtime.model !== undefined ? { model: runtime.model } : {}),
+		...(runtime.effort !== undefined ? { effort: runtime.effort } : {}),
+	};
+	const routed = resolveSpawn(syntheticAgent, options?.request, task);
+	if (routed.note !== undefined) options?.onRouteNote?.(routed.note);
+	const hasOverride =
+		routed.note !== undefined || options?.request?.model !== undefined || options?.request?.effort !== undefined;
+	if (!hasOverride) {
+		return { ...run.spawn, args: [...baseArgs, ...preparedTaskArgs] };
+	}
+	const effective = applyUnroutedRequest(routed.agent, options?.request, routed.note !== undefined);
+	const nextBase: string[] = [];
+	for (let i = 0; i < baseArgs.length; i++) {
+		const arg = baseArgs[i];
+		if (arg === "--model" || arg === "--thinking") {
+			i++;
+			continue;
+		}
+		if (arg !== "--no-skills") nextBase.push(arg);
+	}
+	if (effective.model) {
+		nextBase.push("--model", effective.effort ? `${effective.model}:${effective.effort}` : effective.model);
+	} else if (effective.effort) {
+		nextBase.push("--thinking", effective.effort);
+	}
+	nextBase.push(...routed.args);
+	const nextEnv: Record<string, string> = {};
+	for (const [key, value] of Object.entries(run.spawn.env ?? {})) {
+		if (!ROUTING_ENV_KEYS.includes(key)) nextEnv[key] = value;
+	}
+	Object.assign(nextEnv, routed.env);
+	const { env: _oldEnv, ...spawnWithoutEnv } = run.spawn;
+	return {
+		...spawnWithoutEnv,
+		args: [...nextBase, ...preparedTaskArgs],
+		...(Object.keys(nextEnv).length > 0 ? { env: nextEnv } : {}),
+	};
+}
+
+/** Re-spawn a finished run's session with a new task, re-evaluating model overrides and the active routing policy. */
 export function resumeBackgroundRun(
 	id: string,
 	task: string,
 	onComplete: (run: BackgroundRun) => void,
+	options?: ResumeBackgroundOptions,
 ): "resumed" | "still-running" | "at-capacity" | "cwd-gone" | "unknown" {
 	const run = runs.get(id);
 	if (!run) return "unknown";
 	if (run.state === "running" || run.live) return "still-running";
-	// A resume spawns a child like a fresh start does, so it counts against the shared cap.
 	if (backgroundCapReached()) return "at-capacity";
-	// A worktree-isolated run's directory is removed once the run ends without
-	// changes; a resume cannot re-enter it, and spawning in a missing cwd would
-	// only produce an opaque ENOENT.
 	if (!fs.existsSync(run.spawn.cwd)) return "cwd-gone";
-	// Persisted so the rebuild happens once: rebuilding per resume leaked one temp
-	// prompt dir every follow-up.
-	const rebuilt = withRebuiltPrompt(run.spawn, run.agent);
-	run.spawn = { ...run.spawn, args: rebuilt.args };
-	if (rebuilt.dir) run.rebuiltPromptDir = rebuilt.dir;
-	// Replace the trailing prompt (either a `--prompt-file <path>` pair or a single positional
-	// argument) with the follow-up task, using `--prompt-file` when the brief exceeds 32 KiB.
-	const baseArgs =
-		rebuilt.args.length >= 2 && rebuilt.args[rebuilt.args.length - 2] === "--prompt-file"
-			? rebuilt.args.slice(0, -2)
-			: rebuilt.args.slice(0, -1);
 	if (run.resumeTaskDir) {
 		fs.rmSync(run.resumeTaskDir, { recursive: true, force: true });
 		run.resumeTaskDir = undefined;
 	}
 	const preparedTask = prepareTaskArg(task, []);
 	if (preparedTask.tmpFile) run.resumeTaskDir = preparedTask.tmpFile.dir;
-	const args = [...baseArgs, ...preparedTask.args];
+	const rawAgent = options?.agent ?? run.spawn.agentConfig;
+	let nextSpawn: BackgroundSpawn;
+	if (rawAgent) {
+		nextSpawn = rebuildManagedResumeSpawn(run, rawAgent, task, preparedTask.args, options);
+	} else {
+		const rebuilt = withRebuiltPrompt(run.spawn, run.agent);
+		if (rebuilt.dir) run.rebuiltPromptDir = rebuilt.dir;
+		const baseArgs =
+			rebuilt.args.length >= 2 && rebuilt.args[rebuilt.args.length - 2] === "--prompt-file"
+				? rebuilt.args.slice(0, -2)
+				: rebuilt.args.slice(0, -1);
+		nextSpawn = rebuildRawResumeSpawn(
+			{ ...run, spawn: { ...run.spawn, args: rebuilt.args } },
+			baseArgs,
+			task,
+			preparedTask.args,
+			options,
+		);
+	}
+	run.spawn = nextSpawn;
 	run.state = "running";
 	run.task = task;
 	run.output = undefined;
 	run.exitCode = undefined;
 	run.stderr = undefined;
 	run.finishedAt = undefined;
-	// Both belong to the child that ran: a resume that dies before its first turn would
-	// otherwise report the previous count, and a clean follow-up to a maxTurns-capped run
-	// would still be offered as partial.
 	run.turns = 0;
 	run.partial = undefined;
 	run.partialSummary = undefined;
 	run.reportedToParent = undefined;
-	driveRun(run, { ...run.spawn, args }, onComplete);
+	driveRun(run, nextSpawn, onComplete);
 	return "resumed";
 }
 
@@ -372,10 +476,6 @@ function withRebuiltPrompt(spawnSpec: BackgroundSpawn, agent: string): { args: s
 		rebuilt[flag + 1] = file;
 		return { args: rebuilt, dir };
 	} catch (error) {
-		// Cannot rewrite it: drop the pair rather than hand Nycode a path it will treat as
-		// prompt text, which would replace the agent persona with a temp path. The child then
-		// runs as a plain assistant instead of the agent asked for, and nothing in its output
-		// says so, hence the notice.
 		console.warn(`nycode-subagent: resuming ${agent} without its agent prompt: ${errorMessage(error)}`);
 		return { args: spawnSpec.args.filter((_arg, i) => i !== flag && i !== flag + 1) };
 	}

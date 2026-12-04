@@ -154,7 +154,7 @@ describe("settings file integrity", () => {
 		const errors = manager.drainErrors();
 		expect(errors).toHaveLength(1);
 		expect(errors[0]?.scope).toBe("project");
-		const backups = fs.readdirSync(projectSettingsDir).filter((name) => name.includes(".corrupt."));
+		const backups = fs.readdirSync(projectSettingsDir).filter((name) => name.includes(".corrupt-"));
 		expect(backups).toHaveLength(1);
 	});
 

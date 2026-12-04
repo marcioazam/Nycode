@@ -13,6 +13,7 @@ import {
 	backgroundStatusText,
 	cancelBackgroundRun,
 	MAX_BACKGROUND_RUNS,
+	type ResumeBackgroundOptions,
 	resumeBackgroundRun,
 } from "../fleet/background.ts";
 import { fleetStatusLines, sendEnabled, stopOwnRun } from "../fleet/source.ts";
@@ -102,13 +103,21 @@ export function resumeResultText(
 		stderr?: string;
 	}) => void,
 	onResumed?: (run: { id: string; agent: string }) => void,
+	options?: ResumeBackgroundOptions,
 ): string {
 	if (!task) return "Pass task with resume: the follow-up needs an instruction.";
-	const outcome = resumeBackgroundRun(id, task, onComplete);
+	let routeNote: string | undefined;
+	const outcome = resumeBackgroundRun(id, task, onComplete, {
+		...options,
+		onRouteNote: (note) => {
+			routeNote = note;
+			options?.onRouteNote?.(note);
+		},
+	});
 	if (outcome === "resumed") {
 		const run = backgroundRun(id);
 		if (run) onResumed?.({ id: run.id, agent: run.agent });
-		return `Resumed background run ${id} with the follow-up task; a notification will arrive on completion.`;
+		return `Resumed background run ${id} with the follow-up task; a notification will arrive on completion.${routeNote ? `\n${routeNote}` : ""}`;
 	}
 	if (outcome === "still-running") return `Background run ${id} is still running; wait for it or cancel it first.`;
 	if (outcome === "at-capacity")

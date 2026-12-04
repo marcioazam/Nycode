@@ -22,11 +22,15 @@ async function decodeWebSocketData(data: unknown): Promise<string | null> {
 	return null;
 }
 
-export async function* parseWebSocket(
+export interface WebSocketMessageStream extends AsyncIterable<Record<string, unknown>> {
+	close(): void;
+}
+
+export function parseWebSocket(
 	socket: WebSocketLike,
 	signal?: AbortSignal,
 	idleTimeoutMs?: number,
-): AsyncGenerator<Record<string, unknown>> {
+): WebSocketMessageStream {
 	const queue: Record<string, unknown>[] = [];
 	let pending: (() => void) | null = null;
 	let done = false;
@@ -106,52 +110,67 @@ export async function* parseWebSocket(
 		wake();
 	};
 
+	let cleanedUp = false;
+	const cleanup = () => {
+		if (cleanedUp) return;
+		cleanedUp = true;
+		socket.removeEventListener("message", onMessage);
+		socket.removeEventListener("error", onError);
+		socket.removeEventListener("close", onClose);
+		signal?.removeEventListener("abort", onAbort);
+	};
+
+	// Attach listeners eagerly so frames dispatched synchronously during socket.send() are never missed.
 	socket.addEventListener("message", onMessage);
 	socket.addEventListener("error", onError);
 	socket.addEventListener("close", onClose);
 	signal?.addEventListener("abort", onAbort);
 
-	try {
-		while (true) {
-			if (signal?.aborted) {
-				throw new Error("Request was aborted");
-			}
-			const next = queue.shift();
-			if (next !== undefined) {
-				yield next;
-				continue;
-			}
-			if (done) break;
-			let timeout: ReturnType<typeof setTimeout> | undefined;
-			await new Promise<void>((resolve, reject) => {
-				pending = resolve;
-				if (idleTimeoutMs !== undefined && idleTimeoutMs > 0) {
-					timeout = setTimeout(() => {
-						const error = new Error(`WebSocket idle timeout after ${idleTimeoutMs}ms`);
-						failed = error;
-						done = true;
-						pending = null;
-						closeWebSocketSilently(socket, 1000, "idle_timeout");
-						reject(error);
-					}, idleTimeoutMs);
+	async function* iterate(): AsyncGenerator<Record<string, unknown>> {
+		try {
+			while (true) {
+				if (signal?.aborted) {
+					throw new Error("Request was aborted");
 				}
-			}).finally(() => {
-				if (timeout) {
-					clearTimeout(timeout);
+				const next = queue.shift();
+				if (next !== undefined) {
+					yield next;
+					continue;
 				}
-			});
-		}
+				if (done) break;
+				let timeout: ReturnType<typeof setTimeout> | undefined;
+				await new Promise<void>((resolve, reject) => {
+					pending = resolve;
+					if (idleTimeoutMs !== undefined && idleTimeoutMs > 0) {
+						timeout = setTimeout(() => {
+							const error = new Error(`WebSocket idle timeout after ${idleTimeoutMs}ms`);
+							failed = error;
+							done = true;
+							pending = null;
+							closeWebSocketSilently(socket, 1000, "idle_timeout");
+							reject(error);
+						}, idleTimeoutMs);
+					}
+				}).finally(() => {
+					if (timeout) {
+						clearTimeout(timeout);
+					}
+				});
+			}
 
-		if (failed) {
-			throw failed;
+			if (failed) {
+				throw failed;
+			}
+			if (!sawCompletion) {
+				throw new Error("WebSocket stream closed before response.completed");
+			}
+		} finally {
+			cleanup();
 		}
-		if (!sawCompletion) {
-			throw new Error("WebSocket stream closed before response.completed");
-		}
-	} finally {
-		socket.removeEventListener("message", onMessage);
-		socket.removeEventListener("error", onError);
-		socket.removeEventListener("close", onClose);
-		signal?.removeEventListener("abort", onAbort);
 	}
+
+	return {
+		[Symbol.asyncIterator]: () => iterate(),
+		close: cleanup,
+	};
 }

@@ -119,9 +119,9 @@ describe("CLI catalog enriched by the API", () => {
 			inputPrice: 3,
 			outputPrice: 9,
 		});
-		const out = enrichCatalog(base, [priced("p-low"), priced("p-high")]).families[0].variants;
-		expect(out[0].cost_summary).toBe("$3 / 1M Input · $9 / 1M Output");
-		expect(out[1].cost_summary).toBe("$1 / 1M Input · $5 / 1M Output");
+		const out = enrichCatalog(base, [priced("p-low"), priced("p-high")]).families[0]?.variants ?? [];
+		expect(out[0]?.cost_summary).toBe("$3 / 1M Input · $9 / 1M Output");
+		expect(out[1]?.cost_summary).toBe("$1 / 1M Input · $5 / 1M Output");
 	});
 
 	it("drops disabled variants and empty families, fills missing limits, leaves unknown uids alone", () => {
@@ -147,10 +147,10 @@ describe("CLI catalog enriched by the API", () => {
 		];
 		const out = enrichCatalog(base, models);
 		expect(out.families.map((family) => family.slug)).toEqual(["a", "c"]);
-		expect(out.families[0].variants).toEqual([
+		expect(out.families[0]?.variants).toEqual([
 			{ model_uid: "a-low", label: "low", supports_images: true, max_context_tokens: 9, max_output_tokens: 3 },
 		]);
-		expect(out.families[1].variants).toEqual(base.families[2].variants);
+		expect(out.families[1]?.variants).toEqual(base.families[2]?.variants);
 	});
 
 	it("drops extra-cost variants (lightning, fast, priority) from CLI families", () => {
@@ -168,6 +168,6 @@ describe("CLI catalog enriched by the API", () => {
 				},
 			],
 		});
-		expect(Object.values(out[0].thinkingLevelMap ?? {})).not.toContain("s-low-lightning");
+		expect(Object.values(out[0]?.thinkingLevelMap ?? {})).not.toContain("s-low-lightning");
 	});
 });

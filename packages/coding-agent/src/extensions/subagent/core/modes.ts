@@ -306,33 +306,38 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 		}
 		worktree = created;
 	}
-	// The id is preset so SubagentStart hooks run pre-spawn with the id the run
-	// will actually carry, and their context lands before the child's first prompt.
+	// Preset id lets SubagentStart hooks run pre-spawn with the run's actual id.
 	const presetId = `bg-${randomUUID().slice(0, 8)}`;
 	const startContexts = await runSubagentStartHooks(agent.name, presetId);
 	const preparedTask = prepareTaskArg(task, startContexts);
 	args.push(...preparedTask.args);
-	const invocation = getNycodeInvocation(args);
+	const launcher = getNycodeInvocation([]);
+	const baseEnv: Record<string, string> = {
+		...agentHooksEnv(agent, presetId),
+		...childRunEnv(agent),
+		...worktreeIsolationEnv(worktree?.dir, runCwd),
+		...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
+	};
 	const watch = watchRun(presetId, worktree?.dir ?? runCwd, task, context.treeLimits);
-	// Checked here too, after the awaits above, with no await before the start: automatic batches may have taken the room meanwhile.
+	// Checked again after the awaits above: automatic batches may have taken the room meanwhile.
 	const id = backgroundCapReached()
 		? null
 		: startBackgroundRun(
 				agent.name,
 				task,
 				{
-					command: invocation.command,
-					args: invocation.args,
+					command: launcher.command,
+					args: [...launcher.args, ...args],
 					cwd: worktree?.dir ?? runCwd,
-					env: {
-						...agentHooksEnv(agent, presetId),
-						...childRunEnv(agent),
-						...routed.env,
-						...worktreeIsolationEnv(worktree?.dir, runCwd),
-						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
-					},
-					promptBody: tmpPrompt ? promptBody : undefined,
-					maxTurns: turnKillLimit(agent),
+					env: { ...baseEnv, ...routed.env },
+					baseEnv,
+					launcher: { command: launcher.command, prefixArgs: launcher.args },
+					agentConfig: agent,
+					...(memorySection !== undefined ? { memorySection } : {}),
+					skillRoots,
+					availableModels,
+					...(tmpPrompt ? { promptBody } : {}),
+					...(turnKillLimit(agent) !== undefined ? { maxTurns: turnKillLimit(agent) } : {}),
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);

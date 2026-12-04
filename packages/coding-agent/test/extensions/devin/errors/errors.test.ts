@@ -6,8 +6,27 @@ import { USAGE_URL } from "../../../../src/extensions/devin/errors/describe.ts";
 import { DevinError, type DevinFailure } from "../../../../src/extensions/devin/errors/failure.ts";
 import { parseHttpError, parseTrailerError } from "../../../../src/extensions/devin/errors/parse.ts";
 
+const EMPTY_USAGE: AssistantMessage["usage"] = {
+	input: 0,
+	output: 0,
+	cacheRead: 0,
+	cacheWrite: 0,
+	totalTokens: 0,
+	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
 const retryable = (message: string) =>
-	isRetryableAssistantError({ stopReason: "error", errorMessage: message } as AssistantMessage);
+	isRetryableAssistantError({
+		role: "assistant",
+		content: [],
+		api: "devin-local",
+		provider: "devin",
+		model: "devin",
+		usage: EMPTY_USAGE,
+		stopReason: "error",
+		errorMessage: message,
+		timestamp: 0,
+	});
 
 function fromHttp(status: number, body: string): DevinError {
 	return new DevinError(classifyFailure(parseHttpError(status, body)));

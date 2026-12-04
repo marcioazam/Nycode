@@ -73,9 +73,13 @@ export class AgentSession {
 		this.settingsManager = config.settingsManager;
 		this.#s = new SessionState(this, config, {
 			runAutoCompaction: (reason, willRetry, contextWindowOverride) =>
-				this._runAutoCompaction(reason, willRetry, contextWindowOverride),
+				contextWindowOverride === undefined
+					? this._runAutoCompaction(reason, willRetry)
+					: this._runAutoCompaction(reason, willRetry, contextWindowOverride),
 			checkCompaction: (assistantMessage, skipAbortedCheck) =>
-				this._checkCompaction(assistantMessage, skipAbortedCheck),
+				skipAbortedCheck === undefined
+					? this._checkCompaction(assistantMessage)
+					: this._checkCompaction(assistantMessage, skipAbortedCheck),
 			emitExtensionEvent: (event) => this._emitExtensionEvent(event),
 		});
 		const s = this.#s;

@@ -68,13 +68,15 @@ describe("request fields added for tool turns", () => {
 			{ role: "tool", content: "boom", tool_call_id: "c1", is_error: true },
 			{ role: "tool", content: "fine", tool_call_id: "c2" },
 		]);
-		expect(failed.find((f) => f.num === 9)?.value).toBe(1n);
-		expect(ok.some((f) => f.num === 9)).toBe(false);
+		expect(failed?.find((f) => f.num === 9)?.value).toBe(1n);
+		expect(ok?.some((f) => f.num === 9)).toBe(false);
 	});
 
 	it("sends tool_choice #12 as {1: option name} only when given", () => {
 		const choice = (toolChoice?: "auto" | "none") => {
-			const field = [...iterFields(buildGetChatMessageRequest({ ...base, toolChoice }))].find((f) => f.num === 12);
+			const field = [
+				...iterFields(buildGetChatMessageRequest({ ...base, ...(toolChoice !== undefined ? { toolChoice } : {}) })),
+			].find((f) => f.num === 12);
 			return field
 				? [...iterFields(field.value as Buffer)].map((f) => [f.num, (f.value as Buffer).toString()])
 				: null;
@@ -94,7 +96,7 @@ describe("request fields added for tool turns", () => {
 				gemini_thought_signature: bytes.toString("base64"),
 			},
 		]);
-		expect(assistant.find((f) => f.num === 17)?.value).toEqual(bytes);
-		expect(prompts([{ role: "assistant", content: "x" }])[0].some((f) => f.num === 17)).toBe(false);
+		expect(assistant?.find((f) => f.num === 17)?.value).toEqual(bytes);
+		expect(prompts([{ role: "assistant", content: "x" }])[0]?.some((f) => f.num === 17)).toBe(false);
 	});
 });

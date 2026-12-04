@@ -108,15 +108,34 @@ export async function dumpSchemaDdl(database: SqliteExecutor): Promise<string> {
 	return `${rows.map((row) => `${row.sql.replace(/\r\n/g, "\n").trim()};`).join("\n\n")}\n`;
 }
 
-/**
- * Whether node:sqlite can count compiles: `DatabaseSync.setAuthorizer` (Node 26 has it, Node 24.4 has not). Tests of
- * compiles are skipped without it, saying so in their names.
- */
-export const COUNTS_COMPILES = "setAuthorizer" in DatabaseSync.prototype;
-
 /** SQLite's authorizer action code of a `SELECT` and its answer allowing it (https://sqlite.org/c3ref/c_alter_table.html). */
 const SQLITE_SELECT = 21;
 const SQLITE_OK = 0;
+
+/**
+ * Whether node:sqlite can count compiles: `DatabaseSync.setAuthorizer` (Node 26 has it, Node 24.4 has not), and a
+ * prepared statement is reused. SQLite 3.54.0/3.54.1 under node:sqlite re-prepares every `col = ? ... ORDER BY`
+ * statement at each run (`sqlite3_clear_bindings` ignores `smimask`: https://github.com/nodejs/node/issues/66800),
+ * so no count would mean anything there. Tests of compiles are skipped without both, saying so in their names.
+ */
+export const COUNTS_COMPILES = "setAuthorizer" in DatabaseSync.prototype && reusesPreparedStatements();
+
+/** Runs one literal `LIMIT 1` statement twice: a second compile means the runtime re-prepares it (issue 66800). */
+function reusesPreparedStatements(): boolean {
+	const database = new DatabaseSync(":memory:");
+	database.exec("CREATE TABLE probe (a INTEGER, b INTEGER)");
+	let compiles = 0;
+	(database as unknown as { setAuthorizer(authorize: (action: number) => number): void }).setAuthorizer((action) => {
+		if (action === SQLITE_SELECT) compiles++;
+		return SQLITE_OK;
+	});
+	const statement = database.prepare("SELECT a FROM probe WHERE b = ? ORDER BY a LIMIT 1");
+	statement.all(1);
+	const first = compiles;
+	statement.all(2);
+	database.close();
+	return compiles === first;
+}
 
 /**
  * A Node SQLite facade on `:memory:` counting the `SELECT`s SQLite compiles: its authorizer is asked only while a

@@ -27,7 +27,7 @@ import {
 } from "./admission-test-support.ts";
 
 describe("a decision's value", () => {
-	it("an allow whose value has no canonical JSON breaks the decision: settle and now return it, neither throws", async () => {
+	it("a route allow is compared directly without JSON serialization: settle and now return it, neither throws", async () => {
 		const host = createHost({ onError: () => {} });
 		await host.load([], context);
 		const chord = host as ChordHost;
@@ -39,11 +39,11 @@ describe("a decision's value", () => {
 			version: undefined,
 			moved: () => {},
 		});
-		// A BigInt is no JSON: `JSON.stringify` throws on it.
+		// A BigInt has no JSON text (`JSON.stringify` throws on it); decisions compare directly (`sameJson`, hot-path pass).
 		decision.declare(() => constant({ kind: "allow", value: 1n } as never), context);
-		const broken = { kind: "broken", error: { message: expect.stringContaining("BigInt") } };
-		expect(await decision.settle({ blockedBy: () => {} }, context)).toMatchObject(broken);
-		expect(decision.now(context)).toMatchObject(broken);
+		const allowed = await decision.settle({ blockedBy: () => {} }, context);
+		expect(allowed).toMatchObject({ kind: "allow", value: 1n });
+		expect(decision.now(context)).toBe(allowed);
 		decision.release();
 		await host.close(context);
 	});

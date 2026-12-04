@@ -116,8 +116,8 @@ export type ColumnRecord = {
 	readonly host?: string;
 };
 
-/** The column name rule (decision "Restricted names"). */
-export const COLUMN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** The column name rule (decision "Restricted names"); `__proto__` is refused so column maps stay plain objects. */
+export const COLUMN_NAME = /^(?!__proto__$)[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * The columns of `columns` in declaration order, checked (declaration policy: JavaScript callers reach it): names
@@ -137,7 +137,13 @@ export function describeColumns(columns: Columns, table: string): Column[] {
 
 /** Throws unless `name` follows the column name rule (declaration policy); `what` names the table or the edit. */
 export function checkColumnName(name: string, what: string): void {
-	if (!COLUMN_NAME.test(name)) throw new Error(`${what}: column "${name}": expected [A-Za-z_][A-Za-z0-9_]*`);
+	if (!COLUMN_NAME.test(name)) {
+		throw new Error(
+			name === "__proto__"
+				? `${what}: column "__proto__" is reserved`
+				: `${what}: column "${name}": expected [A-Za-z_][A-Za-z0-9_]*`,
+		);
+	}
 }
 
 const SCALAR_TYPES: { readonly [type: string]: "str" | "int" | "num" | "bool" } = {

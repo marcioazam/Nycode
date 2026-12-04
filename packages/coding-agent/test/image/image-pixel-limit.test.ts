@@ -91,9 +91,12 @@ describe("decode pixel limit cannot be dodged", () => {
 		expect(oversizedImageDimensions(bmpHeader(100, 100))).toBeUndefined();
 		const os2 = Buffer.alloc(26);
 		os2.write("BM", 0, "ascii");
+		os2.writeUInt32LE(26, 10);
 		os2.writeUInt32LE(12, 14);
 		os2.writeUInt16LE(60_000, 18);
 		os2.writeUInt16LE(60_000, 20);
+		os2.writeUInt16LE(1, 22);
+		os2.writeUInt16LE(24, 24);
 		expect(oversizedImageDimensions(os2)).toEqual({ widthPx: 60_000, heightPx: 60_000 });
 		const result = await processImage(bmpHeader(30_000, 30_000), "image/bmp");
 		expect(result.ok).toBe(false);

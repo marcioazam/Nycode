@@ -1,4 +1,3 @@
-import type { Models } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHarness, type Harness } from "../../harness.ts";
 
@@ -118,26 +117,26 @@ describe("issue #7301 stalled availability refresh", () => {
 	it("does not let a stale provider-scoped failure overwrite a newer availability pass", async () => {
 		harness = await createHarness();
 		const runtime = harness.session.modelRuntime;
-		const models = Reflect.get(runtime, "models") as Models;
-		const originalGetAvailable = models.getAvailable.bind(models);
+		const targetProvider = harness.getModel().provider;
+		const originalRead = harness.authStorage.read.bind(harness.authStorage);
 		const started = createDeferred();
 		const gate = createDeferred();
 		let stall = true;
-		models.getAvailable = async (providerId, options) => {
-			if (!providerId || !stall) return originalGetAvailable(providerId, options);
+		harness.authStorage.read = async (providerId, options) => {
+			if (providerId !== targetProvider || !stall) return originalRead(providerId, options);
 			stall = false;
 			started.resolve();
 			await gate.promise;
 			throw new Error("stale provider availability failure");
 		};
 
-		const staleRefresh = runtime.getAvailable(harness.getModel().provider);
+		const staleRefresh = runtime.getAvailable(targetProvider);
 		await started.promise;
 		await runtime.getAvailable();
 		expect(runtime.getError()).toBeUndefined();
 
 		gate.resolve();
-		await expect(staleRefresh).rejects.toThrow("stale provider availability failure");
+		await expect(staleRefresh).rejects.toThrow(`Credential store read failed for ${targetProvider}`);
 		expect(runtime.getError()).toBeUndefined();
 	});
 });

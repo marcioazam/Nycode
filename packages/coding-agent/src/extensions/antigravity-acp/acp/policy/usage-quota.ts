@@ -47,12 +47,26 @@ export function parseUsageQuota(text: string, now = Date.now()): AntigravityQuot
 function resetIso(text: string): string | undefined {
 	const match = RESET.exec(text);
 	if (!match) return undefined;
-	const [, month, day, year, hours, minutes] = match;
+	const [, month, dayText, yearText, hoursText, minutesText] = match;
 	if (month === undefined) return undefined;
 	const monthIndex = MONTHS.indexOf(month);
 	if (monthIndex < 0) return undefined;
-	const timestamp = Date.UTC(Number(year), monthIndex, Number(day), Number(hours), Number(minutes));
+	const year = Number(yearText);
+	const day = Number(dayText);
+	const hours = Number(hoursText);
+	const minutes = Number(minutesText);
+	const timestamp = Date.UTC(year, monthIndex, day, hours, minutes);
 	if (!Number.isFinite(timestamp)) return undefined;
 	const date = new Date(timestamp);
-	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+	if (
+		Number.isNaN(date.getTime()) ||
+		date.getUTCFullYear() !== year ||
+		date.getUTCMonth() !== monthIndex ||
+		date.getUTCDate() !== day ||
+		date.getUTCHours() !== hours ||
+		date.getUTCMinutes() !== minutes
+	) {
+		return undefined;
+	}
+	return date.toISOString();
 }

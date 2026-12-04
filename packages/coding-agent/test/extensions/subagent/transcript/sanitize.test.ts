@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SingleResult } from "../../../../src/extensions/subagent/core/types.ts";
 import {
+	buildCappedRunSummary,
+	formatToolCall as formatLegacyToolCall,
+	formatUsageStats,
+} from "../../../../src/extensions/subagent/render/render.ts";
+import {
 	renderChainCall,
 	renderChainResult,
 	renderParallelCall,
@@ -9,6 +14,15 @@ import {
 	renderSingleCall,
 	renderSingleResult,
 } from "../../../../src/extensions/subagent/render/render-result.ts";
+import { renderSubagentCall } from "../../../../src/extensions/subagent/transcript/call.ts";
+import {
+	formatToolCall as formatTranscriptToolCall,
+	previewLine,
+	taskTitle,
+	toolLine,
+	toolParts,
+} from "../../../../src/extensions/subagent/transcript/format.ts";
+import { renderSubagentResult } from "../../../../src/extensions/subagent/transcript/index.ts";
 import { type Entry, renderSingle, renderTree } from "../../../../src/extensions/subagent/transcript/result.ts";
 import type { Theme } from "../../../../src/modes/interactive/theme/theme.ts";
 
@@ -134,4 +148,84 @@ test("S02R3-9: transcript/result renderSingle and renderTree strip OSC/CSI/DCS/C
 			joined,
 		);
 	}
+});
+
+// H-043: direct helpers in render/render.ts, transcript/format.ts, transcript/call.ts and transcript/index.ts
+test("H-043: render/render.ts formatters strip OSC/CSI/DCS/C1/C0 from model, tool args and capped summary", () => {
+	const stats = formatUsageStats(
+		{ input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 0.01, turns: 1 },
+		"claude\x1b]52;c;QQ==\x07\x1b[2J-sonnet",
+	);
+	assertClean([stats], "formatUsageStats");
+	assert.ok(stats.includes("claude-sonnet") && !stats.includes("QQ=="), stats);
+
+	const toolSamples: Array<[string, Record<string, unknown>, string]> = [
+		["bash", { command: "echo \x1b]52;c;QQ==\x07\x1b[2Jhi" }, "echo hi"],
+		["read", { path: "/tmp/\x1b]0;pwn\x07a.ts", offset: 1, limit: 5 }, "/tmp/a.ts"],
+		["write", { file_path: "/tmp/\x9b2Jb.ts", content: "a\nb" }, "/tmp/b.ts"],
+		["edit", { path: "/tmp/\x1bPdcs\x1b\\c.ts" }, "/tmp/c.ts"],
+		["ls", { path: "src/\x07dir" }, "src/dir"],
+		["find", { pattern: "*.\x1b[31mts", path: "src/\x1b]0;t\x07sub" }, "*.ts"],
+		["grep", { pattern: "foo\x1b]52;c;AA==\x07bar", path: "src/\x9b2Jsub" }, "/foobar/"],
+		["custom\x1b]0;pwn\x07_tool", { q: "x\x9b2J\x9d0;spoof\x9cy" }, "custom_tool"],
+	];
+	for (const [name, args, expected] of toolSamples) {
+		const out = formatLegacyToolCall(name, args, tagTheme.fg);
+		assertClean([out], `render.formatToolCall(${name})`);
+		assert.ok(out.includes(expected), `${name}: ${out}`);
+		assert.ok(!out.includes("QQ==") && !out.includes("AA==") && !out.includes("pwn") && !out.includes("spoof"), out);
+	}
+
+	const summary = buildCappedRunSummary([{ name: "bash\x1b]0;pwn\x07", args: '{"cmd":"hi\x9b2J"}' }], {
+		lastTextBeforeActions: true,
+		transcriptPath: "/tmp/\x1b]52;c;QQ==\x07log.jsonl",
+	});
+	assertClean(summary.split("\n"), "buildCappedRunSummary");
+	assert.ok(summary.includes("/tmp/log.jsonl") && !summary.includes("QQ==") && !summary.includes("pwn"), summary);
+});
+
+test("H-043: transcript/format.ts, call.ts and index.ts strip terminal control sequences from titles, previews, tool lines and calls", () => {
+	const title = taskTitle("Inspect \x1b]52;c;QQ==\x07\x1b[2Jthe repo\nmore", "fb\x07");
+	const fallbackTitle = taskTitle("", "agent\x1b]0;pwn\x07-x");
+	const preview = previewLine("status: complete\n\n## **Result \x1b]52;c;AA==\x07\x9b2Jok**");
+	assertClean([title, fallbackTitle, preview], "taskTitle/previewLine");
+	assert.equal(title, "Inspect the repo");
+	assert.equal(fallbackTitle, "agent-x");
+	assert.equal(preview, "Result ok");
+
+	const samples: Array<[string, Record<string, unknown>, string]> = [
+		["bash", { command: "echo \x1b]52;c;BB==\x07hi\nrm -rf /" }, "Bash echo hi"],
+		["read", { path: "/tmp/\x1b]0;pwn\x07r.ts", offset: 2, limit: 3 }, "Read /tmp/r.ts:2-4"],
+		["write", { path: "/tmp/\x9b2Jw.ts", content: "1\n2" }, "Write /tmp/w.ts (2 lines)"],
+		["edit", { file_path: "/tmp/\x1bPdcs\x1b\\e.ts" }, "Edit /tmp/e.ts"],
+		["ls", { path: "dir\x07a" }, "Ls dira"],
+		["find", { pattern: "*\x1b[2J.md", path: "docs\x1b]0;pwn\x07" }, "Find *.md in docs"],
+		["grep", { pattern: "pat\x1b]52;c;CC==\x07tern", path: "src\x9b2J" }, "Grep /pattern/ in src"],
+		["mcp\x1b]0;pwn\x07_call", { k: "v\x9b2J\x9d0;spoof\x9cw" }, 'mcp_call {"k":"vw"}'],
+	];
+	for (const [name, args, expected] of samples) {
+		const parts = toolParts(name, args);
+		const line = toolLine(name, args);
+		const colored = formatTranscriptToolCall(name, args, tagTheme.fg);
+		assertClean([parts.verb, parts.arg, line, colored], `transcript.format(${name})`);
+		assert.equal(line, expected);
+	}
+
+	const callBox = renderSubagentCall(
+		{ agent: "worker\x1b]52;c;DD==\x07\x1b[2J", task: "Check \x1b]0;pwn\x07files", agentScope: "user" },
+		tagTheme,
+	).render(120);
+	assertClean(callBox, "renderSubagentCall");
+	assert.ok(callBox.join("\n").includes("<toolTitle>*worker*</toolTitle>  Check files"), callBox.join("\n"));
+	assert.ok(!callBox.join("\n").includes("DD==") && !callBox.join("\n").includes("pwn"), callBox.join("\n"));
+
+	const fallbackBox = renderSubagentResult(
+		{ content: [{ type: "text", text: "error \x1b]52;c;EE==\x07\x1b[2Jtext" }] },
+		{ expanded: false, isPartial: false },
+		tagTheme,
+		undefined,
+		mdTheme,
+	).render(120);
+	assertClean(fallbackBox, "renderSubagentResult(fallback)");
+	assert.ok(fallbackBox.join("\n").includes("error text") && !fallbackBox.join("\n").includes("EE=="));
 });

@@ -32,7 +32,7 @@ test("S02R0-006: follow-up/steering dentro da mesma run gera snapshot e permite 
 	await s.edit("b.txt", "b-new");
 	await s.fire("turn_end");
 	assert.equal(s.appended.length, 2);
-	assert.equal(s.appended[1].data.entryId, "u2");
+	assert.equal(s.appended[1]?.data.entryId, "u2");
 
 	// Rewind to u2 restores pre-u2 state (a2, b-orig)
 	await s.doRewind(0, choice("code"));

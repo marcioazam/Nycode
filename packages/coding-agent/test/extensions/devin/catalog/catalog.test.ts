@@ -19,6 +19,7 @@ import { CATALOG, tempDir } from "../devin-fixtures.ts";
 describe("modelsFromCatalog", () => {
 	it("builds one model per family, with a thinking map that hides absent levels and skips priority variants", () => {
 		const [model] = modelsFromCatalog(CATALOG);
+		if (!model) throw new Error("expected model");
 		expect(model).toMatchObject({
 			id: "claude-opus-5",
 			name: "Claude Opus 5",
@@ -55,6 +56,7 @@ describe("modelsFromCatalog", () => {
 			],
 		};
 		const [model] = modelsFromCatalog(catalog);
+		if (!model) throw new Error("expected model");
 		expect(model).toMatchObject({ id: "solo", reasoning: false, contextWindow: 256_000, maxTokens: 128_000 });
 		expect(model.thinkingLevelMap).toBeUndefined();
 		expect(model.cost).toEqual({ input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 });
@@ -73,6 +75,7 @@ describe("modelsFromCatalog", () => {
 			],
 		};
 		const [model] = modelsFromCatalog(catalog);
+		if (!model) throw new Error("expected model");
 		expect(model.id).toBe("m");
 		expect(Object.values(model.thinkingLevelMap ?? {})).toEqual(uids);
 		expect(modelsFromCatalog(null)).toBe(FALLBACK_MODELS);
@@ -92,8 +95,9 @@ describe("modelsFromCatalog", () => {
 });
 
 describe("resolveModelUid", () => {
-	const [model] = modelsFromCatalog(CATALOG);
 	it("picks the variant of the requested level, else the preferred default, else the model id", () => {
+		const [model] = modelsFromCatalog(CATALOG);
+		if (!model) throw new Error("expected model");
 		expect(resolveModelUid(model.id, model.thinkingLevelMap, "low")).toBe("claude-opus-5-low");
 		expect(resolveModelUid(model.id, model.thinkingLevelMap, "medium")).toBe("claude-opus-5-high");
 		expect(resolveModelUid(model.id, model.thinkingLevelMap)).toBe("claude-opus-5-high");
@@ -103,15 +107,21 @@ describe("resolveModelUid", () => {
 });
 
 describe("catalog validation", () => {
+	const baseFamily = CATALOG.families[0] ?? {
+		family_label: "Claude Opus 5",
+		family_uid: "claude-opus-5",
+		slug: "claude-opus-5",
+		variants: [],
+	};
 	const family = (overrides: Record<string, unknown>) => ({
-		families: [{ ...CATALOG.families[0], ...overrides }],
+		families: [{ ...baseFamily, ...overrides }],
 	});
 
 	it("accepts the CLI shape and rejects bad shapes, ids and oversized labels", () => {
 		expect(isUsableCatalog(CATALOG)).toBe(true);
 		expect(isUsableCatalog(null)).toBe(false);
 		expect(isUsableCatalog({ families: [] })).toBe(false);
-		expect(isUsableCatalog({ families: [{ ...CATALOG.families[0], variants: [] }] })).toBe(false);
+		expect(isUsableCatalog({ families: [{ ...baseFamily, variants: [] }] })).toBe(false);
 		expect(isUsableCatalog(family({ slug: "has space" }))).toBe(false);
 		expect(isUsableCatalog(family({ slug: "../x" }))).toBe(false);
 		expect(isUsableCatalog(family({ family_uid: "a".repeat(101) }))).toBe(false);

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../src/extensions/git-checkpoint/index.ts";
 
@@ -49,6 +50,11 @@ export async function startSession(opts: SessionOptions) {
 
 	const handlers = new Map<string, (...args: unknown[]) => unknown>();
 	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
+	const getCommand = (name: string) => {
+		const cmd = commands.get(name);
+		if (!cmd) throw new Error(`command not registered: ${name}`);
+		return cmd;
+	};
 	const appended: Array<{ type: string; data: unknown }> = [];
 	const nycode = {
 		on: (name: string, handler: (...args: unknown[]) => unknown) => handlers.set(name, handler),
@@ -61,7 +67,12 @@ export async function startSession(opts: SessionOptions) {
 				const child = execFile(
 					cmd,
 					args,
-					{ cwd: execOpts?.cwd, env: { ...GIT_ENV, ...execOpts?.env }, encoding: "utf8", maxBuffer: 1 << 26 },
+					{
+						...(execOpts?.cwd !== undefined ? { cwd: execOpts.cwd } : {}),
+						env: { ...GIT_ENV, ...execOpts?.env },
+						encoding: "utf8",
+						maxBuffer: 1 << 26,
+					},
 					(err, stdout, stderr) => {
 						const code = err && "code" in err && typeof err.code === "number" ? err.code : err ? 1 : 0;
 						resolve({ code, stdout, stderr, killed: false, truncated: false });
@@ -70,7 +81,7 @@ export async function startSession(opts: SessionOptions) {
 				child.stdin?.end();
 			}),
 	};
-	gitCheckpointExtension(nycode as never);
+	gitCheckpointExtension(nycode as unknown as ExtensionAPI);
 
 	const entries: unknown[] = [];
 	let branch: unknown[] = [];
@@ -146,12 +157,12 @@ export async function startSession(opts: SessionOptions) {
 			return outer(title, options);
 		};
 		try {
-			await commands.get("rewind")!.handler("", ctx);
+			await getCommand("rewind").handler("", ctx);
 		} finally {
 			ui.select = outer;
 		}
 	};
-	const redo = () => commands.get("redo")!.handler("", ctx);
+	const redo = () => getCommand("redo").handler("", ctx);
 
 	await fire("session_start", { reason: "startup" });
 	return {

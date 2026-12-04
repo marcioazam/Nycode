@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const sourceRoot = fileURLToPath(new URL("../../src", import.meta.url));
+// Relative runtime specifiers: static `import`/`export ... from "./..."` (type-only erased), side-effect or dynamic `import`.
+const RELATIVE_MODULE_SPECIFIER =
+	/(?:^|[;\n])\s*(?:import|export)(\s+type\b)?[^;"'=()]*?\bfrom\s*["'](\.[^"']+)["']|\bimport\s*(?:\(\s*)?["'](\.[^"']+)["']/g;
 
 async function sourceGraph(entry: string): Promise<Set<string>> {
 	const visited = new Set<string>();
@@ -13,9 +16,9 @@ async function sourceGraph(entry: string): Promise<Set<string>> {
 		visited.add(path);
 		const source = await readFile(path, "utf8");
 		expect(source, `${path} imports a Node built-in`).not.toMatch(/(?:from\s+|import\s*)["']node:/);
-		// Type-only imports are erased and load nothing.
-		for (const match of source.matchAll(/\b(import|export)(\s+type\b)?[^;"']*?(?:from\s*)?["'](\.[^"']+)["']/g)) {
-			if (match[2] === undefined) pending.push(resolve(dirname(path), match[3]));
+		for (const match of source.matchAll(RELATIVE_MODULE_SPECIFIER)) {
+			const specifier = match[1] === undefined ? (match[2] ?? match[3]) : undefined;
+			if (specifier !== undefined) pending.push(resolve(dirname(path), specifier));
 		}
 	}
 	return visited;

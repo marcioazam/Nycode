@@ -37,6 +37,7 @@ function gistContext(overrides: { showError: (message: string) => void }): Recor
 		editorContainer: { clear() {}, addChild() {} },
 		editor: {},
 		showStatus: vi.fn(),
+		showTrustedStatus: vi.fn(),
 		...overrides,
 	};
 }
@@ -91,6 +92,7 @@ describe("shareSession", () => {
 			editorContainer: { clear() {}, addChild() {} },
 			editor: {},
 			showStatus() {},
+			showTrustedStatus() {},
 			showError(message: string) {
 				errors.push(message);
 			},
@@ -223,6 +225,7 @@ describe("shareSession", () => {
 			editorContainer: {},
 			editor: {},
 			showStatus: vi.fn(),
+			showTrustedStatus: vi.fn(),
 			showError: (message: string) => errors.push(message),
 		} as never);
 
@@ -244,6 +247,7 @@ describe("shareSession", () => {
 			editorContainer: { clear() {}, addChild() {} },
 			editor: {},
 			showStatus: vi.fn(),
+			showTrustedStatus: vi.fn(),
 			showError: (message: string) => errors.push(message),
 		} as never);
 

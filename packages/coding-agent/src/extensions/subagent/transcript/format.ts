@@ -6,6 +6,7 @@
 
 import * as os from "node:os";
 import type { Message } from "@nycode/ai";
+import { sanitizeInline, sanitizeMultiline } from "../../../core/tools/renderers/format.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 
 import { getDisplayItems } from "../render/render.ts";
@@ -36,19 +37,22 @@ function clipWords(text: string, max: number): string {
  */
 export function taskTitle(task: string, fallback: string, max = TITLE_MAX): string {
 	const line =
-		task
+		sanitizeMultiline(task)
 			.replaceAll("{previous}", "")
 			.split("\n")
-			.map((l) => l.replace(/\s+/g, " ").trim())
+			.map((l) => sanitizeInline(l).replace(/\s+/g, " ").trim())
 			.find(Boolean) ?? "";
 	const sentence = line.search(/\.(\s|$)/);
 	const title = sentence >= SENTENCE_MIN ? line.slice(0, sentence) : line;
-	return title ? clipWords(title, max) : fallback;
+	return title ? clipWords(title, max) : sanitizeInline(fallback);
 }
 
 /** The first non-empty line of an output without markdown emphasis, code ticks or heading marks. */
 export function previewLine(output: string, max = LINE_MAX): string {
-	const lines = output.split("\n").filter((l) => l.trim());
+	const lines = sanitizeMultiline(output)
+		.split("\n")
+		.map((l) => sanitizeInline(l))
+		.filter((l) => l.trim());
 	// Agent handbacks open with `status: complete` / `block_kind: none` headers; preview the first real line.
 	const line = lines.find((l) => !/^[a-z_]+: \S+$/.test(l.trim())) ?? lines[0] ?? "";
 	return clip(
@@ -65,7 +69,14 @@ function shortenPath(p: string): string {
 	return p === home || p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
 }
 
-const str = (v: unknown, fallback: string): string => (typeof v === "string" && v ? v : fallback);
+const str = (v: unknown, fallback: string): string => {
+	if (typeof v !== "string" || !v) return fallback;
+	return sanitizeInline(v) || fallback;
+};
+const firstCommandLine = (v: unknown): string => {
+	if (typeof v !== "string" || !v) return ELLIPSIS;
+	return sanitizeInline(sanitizeMultiline(v).split("\n")[0] ?? "") || ELLIPSIS;
+};
 const pathOf = (a: Record<string, unknown>, fallback: string): string =>
 	shortenPath(str(a.file_path ?? a.path, fallback));
 
@@ -81,7 +92,7 @@ function readArg(a: Record<string, unknown>): string {
 // A Map, not an object literal: a tool named after an Object.prototype key (constructor,
 // toString) must fall through to the generic preview.
 const TOOLS = new Map<string, [verb: string, arg: (a: Record<string, unknown>) => string]>([
-	["bash", ["Bash", (a) => clip(str(a.command, ELLIPSIS).split("\n")[0], 60)]],
+	["bash", ["Bash", (a) => clip(firstCommandLine(a.command), 60)]],
 	["read", ["Read", readArg]],
 	[
 		"write",
@@ -94,13 +105,16 @@ const TOOLS = new Map<string, [verb: string, arg: (a: Record<string, unknown>) =
 	["edit", ["Edit", (a) => pathOf(a, ELLIPSIS)]],
 	["ls", ["Ls", (a) => pathOf(a, ".")]],
 	["find", ["Find", (a) => `${str(a.pattern, "*")} in ${pathOf(a, ".")}`]],
-	["grep", ["Grep", (a) => `/${str(a.pattern, "")}/ in ${pathOf(a, ".")}`]],
+	[
+		"grep",
+		["Grep", (a) => `/${typeof a.pattern === "string" ? sanitizeInline(a.pattern) : ""}/ in ${pathOf(a, ".")}`],
+	],
 ]);
 
 export function toolParts(name: string, args: Record<string, unknown>): { verb: string; arg: string } {
 	const tool = TOOLS.get(name);
 	if (tool) return { verb: tool[0], arg: tool[1](args) };
-	return { verb: name, arg: clip(JSON.stringify(args), 50) };
+	return { verb: sanitizeInline(name) || ELLIPSIS, arg: clip(sanitizeInline(JSON.stringify(args) ?? "{}"), 50) };
 }
 
 export const toolLine = (name: string, args: Record<string, unknown>, max = LINE_MAX): string => {

@@ -105,7 +105,7 @@ describe("codemode execute hardening (U02-EXT38-002)", () => {
 			},
 		});
 		const code = `
-			const m = models.getModelOfType("classifier", "mock", "clf");
+			const m = await models.getModelOfType("classifier", "mock", "clf");
 			try {
 				await models.classify(m, {
 					state: {},

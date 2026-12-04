@@ -119,7 +119,7 @@ describe("OwnerTable", () => {
 	it("prepares reads that bind their values: a limit parameter, a literal 1, a key lookup", async () => {
 		const { entries } = await prepared();
 		const order = { columns: ["seq"], direction: "asc" } as const;
-		expect(entries.prepare(["id"], { eq: ["id", "x"] }, order)).toMatch(/LIMIT \?$/);
+		expect(entries.prepare(["id"], { eq: ["id", "x"] }, order)).toMatch(/LIMIT \+\?$/);
 		const first = entries.prepareFirst(["id"], undefined, order);
 		expect(first).toMatch(/LIMIT 1$/);
 		const sql = entries.prepareGet(["seq"]);

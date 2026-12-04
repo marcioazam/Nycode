@@ -5,11 +5,13 @@ export interface ServerSentEvent {
 	raw: string[];
 }
 
+export type SseOversizedKind = "line" | "event";
+
 export interface SseDecoderOptions {
 	/** Maximum character length for a pending line or accumulated event before throwing. */
 	maxEventChars?: number;
 	/** Custom error factory invoked when `maxEventChars` is exceeded. */
-	createOversizedError?: () => Error;
+	createOversizedError?: (kind: SseOversizedKind) => Error;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface SseDecoderOptions {
 export class SseDecoder {
 	private readonly decoder = new TextDecoder();
 	private readonly maxEventChars: number | undefined;
-	private readonly createOversizedError: (() => Error) | undefined;
+	private readonly createOversizedError: ((kind: SseOversizedKind) => Error) | undefined;
 	/** The incomplete last line. */
 	private pendingLine = "";
 	/** The last text ended with CR, so a leading LF of the next text completes that CRLF. */
@@ -51,9 +53,9 @@ export class SseDecoder {
 		return events;
 	}
 
-	private checkLimit(chars: number): void {
+	private checkLimit(chars: number, kind: SseOversizedKind): void {
 		if (this.maxEventChars !== undefined && chars > this.maxEventChars) {
-			throw this.createOversizedError?.() ?? new Error(`SSE event exceeded ${this.maxEventChars} characters`);
+			throw this.createOversizedError?.(kind) ?? new Error(`SSE ${kind} exceeded ${this.maxEventChars} characters`);
 		}
 	}
 
@@ -74,7 +76,7 @@ export class SseDecoder {
 			start = i + 1;
 		}
 		this.pendingLine += text.slice(start);
-		this.checkLimit(this.pendingLine.length);
+		this.checkLimit(this.pendingLine.length, "line");
 		return events;
 	}
 
@@ -84,7 +86,7 @@ export class SseDecoder {
 			return this.flush();
 		}
 		this.eventChars += line.length;
-		this.checkLimit(this.eventChars);
+		this.checkLimit(this.eventChars, "event");
 		this.raw.push(line);
 		if (line.startsWith(":")) return undefined;
 		const colon = line.indexOf(":");

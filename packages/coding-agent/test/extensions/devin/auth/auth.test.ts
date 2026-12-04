@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { devinVersion, findDevinBin, runDevin } from "../../../../src/extensions/devin/auth/cli.ts";
 import {
@@ -131,8 +132,7 @@ describe("loginWithCli", () => {
 		const home = tempDir();
 		vi.stubEnv("HOME", home);
 		const db = join(home, "state.vscdb");
-		const sqlite = await import("node:sqlite");
-		const database = new sqlite.DatabaseSync(db);
+		const database = new DatabaseSync(db);
 		database.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)");
 		database
 			.prepare("INSERT INTO ItemTable VALUES (?, ?)")
@@ -170,7 +170,6 @@ describe("Devin Desktop state database", () => {
 		expect(desktopStateDbExists(junk)).toBe(junk);
 		expect(await readDevinDesktopApiKey(junk)).toBeNull();
 
-		const sqlite = await import("node:sqlite");
 		for (const [name, value] of [
 			["short", JSON.stringify({ apiKey: "short" })],
 			["spaces", JSON.stringify({ apiKey: "has some spaces in it here" })],
@@ -179,7 +178,7 @@ describe("Devin Desktop state database", () => {
 			["nokey", JSON.stringify({})],
 		] as const) {
 			const path = join(dir, `${name}.vscdb`);
-			const database = new sqlite.DatabaseSync(path);
+			const database = new DatabaseSync(path);
 			database.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)");
 			database.prepare("INSERT INTO ItemTable VALUES (?, ?)").run("windsurfAuthStatus", value);
 			database.close();

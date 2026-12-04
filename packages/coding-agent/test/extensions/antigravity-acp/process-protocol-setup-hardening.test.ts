@@ -40,7 +40,7 @@ describe("antigravity-acp process, protocol, and setup hardening", () => {
 		let errorCancelCount = 0;
 		const oversizedInput = new ReadableStream<Uint8Array>({
 			start(controller) {
-				controller.enqueue(new TextEncoder().encode("x".repeat(256)));
+				controller.enqueue(new TextEncoder().encode("x".repeat(2048)));
 			},
 			cancel() {
 				errorCancelCount += 1;
@@ -48,7 +48,7 @@ describe("antigravity-acp process, protocol, and setup hardening", () => {
 		});
 		const errors: Error[] = [];
 		const stream2 = boundedNdjsonStream(new WritableStream<Uint8Array>({ write() {} }), oversizedInput, {
-			maxFrameBytes: 32,
+			maxFrameBytes: 1024,
 			closeOnProtocolError: true,
 			onProtocolError: (err) => errors.push(err),
 		});

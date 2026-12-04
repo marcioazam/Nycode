@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { type Address, arr, bool, hostKind, int, num, obj, opt, str } from "../../../src/contracts/index.ts";
 import {
+	COLUMN_NAME,
 	type Columns,
 	columnRecord,
 	describeColumns,
@@ -48,6 +49,8 @@ describe("column descriptors", () => {
 		expect(() => describeColumns({ "a-b": str() }, "t")).toThrow("[A-Za-z_][A-Za-z0-9_]*");
 		expect(() => describeColumns({ a$v: str() }, "t")).toThrow('column "a$v"');
 		expect(() => describeColumns({ path: str(), Path: str() }, "t")).toThrow("only in case");
+		expect(COLUMN_NAME.test("__proto__")).toBe(false);
+		expect(() => describeColumns({ ["__proto__"]: str() }, "t")).toThrow('column "__proto__"');
 		expect(describeColumns({ camelCase: str(), _x1: int() }, "t")).toHaveLength(2);
 	});
 

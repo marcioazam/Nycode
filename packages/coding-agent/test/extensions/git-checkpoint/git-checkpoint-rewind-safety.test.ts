@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, test, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { getRewindFilesHandler } from "../../../src/extensions/_shared/seams/rewind-files.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
@@ -72,7 +73,12 @@ async function startSession(opts: SessionOpts = {}) {
 				const child = execFile(
 					cmd,
 					args,
-					{ cwd: execOpts?.cwd, env: GIT_ENV, encoding: "utf8", maxBuffer: 1 << 26 },
+					{
+						...(execOpts?.cwd !== undefined ? { cwd: execOpts.cwd } : {}),
+						env: GIT_ENV,
+						encoding: "utf8",
+						maxBuffer: 1 << 26,
+					},
 					(err, stdout, stderr) => {
 						const code = err && "code" in err && typeof err.code === "number" ? err.code : err ? 1 : 0;
 						resolve({ code, stdout, stderr, killed: false, truncated: false });
@@ -82,7 +88,7 @@ async function startSession(opts: SessionOpts = {}) {
 			}),
 	};
 
-	gitCheckpointExtension(nycode as never);
+	gitCheckpointExtension(nycode as unknown as ExtensionAPI);
 	const sessionFile = join(tmp, opts.session ?? `sess-${id}.jsonl`);
 	const entries: unknown[] = (opts.stored ?? []).map((data) => ({
 		type: "custom",
@@ -145,7 +151,9 @@ async function startSession(opts: SessionOpts = {}) {
 			return modeLabel;
 		};
 		try {
-			await commands.get("rewind")!.handler("", ctx);
+			const rewindCmd = commands.get("rewind");
+			if (!rewindCmd) throw new Error("rewind command not registered");
+			await rewindCmd.handler("", ctx);
 		} finally {
 			ui.select = originalSelect;
 		}
@@ -283,7 +291,9 @@ test("Finding 06: session_start with reason=fork captures baseline snapshot when
 	child.appended.length = 0;
 	await child.fire("session_start", { reason: "fork", previousSessionFile: parent.sessionFile });
 	assert.equal(child.appended.length, 1);
-	assert.equal((child.appended[0]!.data as ckpt.Checkpoint).entryId, "u-forked");
+	const firstAppended = child.appended[0];
+	if (!firstAppended) throw new Error("expected appended checkpoint");
+	assert.equal((firstAppended.data as ckpt.Checkpoint).entryId, "u-forked");
 });
 
 test("Finding 06: fileCheckpointingEnabled honors user settings.json, managed-settings.json precedence, and default true", async () => {

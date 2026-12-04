@@ -84,10 +84,16 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	/** Files bash created in this checkpoint's run and in every later one, with their stamps: what rewinding to it would remove. */
 	function shellCreatedSince(checkpoint: Checkpoint): { files: string[]; stamps: Record<string, string> } {
 		const all = [...checkpoints.values()];
-		const later = all.slice(all.findIndex((c) => c.entryId === checkpoint.entryId));
+		const start = all.findIndex((c) => c.entryId === checkpoint.entryId);
+		if (start < 0) return { files: [], stamps: {} };
+		const later = all.slice(start);
+		const stamps: Record<string, string> = {};
+		for (const item of later) {
+			if (item.shellStamps) Object.assign(stamps, item.shellStamps);
+		}
 		return {
 			files: [...new Set(later.flatMap((c) => c.shellCreated ?? []))],
-			stamps: Object.assign({}, ...later.map((c) => c.shellStamps)),
+			stamps,
 		};
 	}
 
@@ -147,7 +153,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			return;
 		}
 		const restoresCode = mode !== "conversation" && mode !== "summary";
-		const shellCreated = shellCreatedSince(checkpoint);
+		const shellCreated = restoresCode ? shellCreatedSince(checkpoint) : { files: [], stamps: {} };
 		// What this rewind is about to overwrite or delete, kept for /redo: the files bash created go too.
 		const overwritten = restoresCode && checkpoint.ref ? await rewindFileSet(shadow, checkpoint.ref) : [];
 		await redo.record(ctx, ctx.sessionManager.getLeafId(), [...new Set([...overwritten, ...shellCreated.files])]);
@@ -311,9 +317,16 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	 * rejects it before writing anything.
 	 */
 	function patchTargets(input: unknown): string[] {
+		if (
+			typeof input !== "object" ||
+			input === null ||
+			!("patchText" in input) ||
+			typeof input.patchText !== "string"
+		) {
+			return [];
+		}
 		try {
-			// Wire input: the model's tool arguments, not yet checked against the tool's schema here.
-			return parsePatch((input as { patchText: string }).patchText).flatMap((op) =>
+			return parsePatch(input.patchText).flatMap((op) =>
 				op.kind === "update" && op.moveTo ? [op.path, op.moveTo] : [op.path],
 			);
 		} catch {

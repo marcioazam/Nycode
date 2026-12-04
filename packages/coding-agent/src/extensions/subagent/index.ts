@@ -20,7 +20,7 @@
  */
 import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { deadlineMs } from "../../core/subagent/deadline.ts";
 import { enterScratch } from "../../core/subagent/scratch.ts";
 import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../process/tree-cleanup.ts";
@@ -61,8 +61,10 @@ import { delegationFlags, delegationOf, registerStructuredOutput } from "./deleg
 import {
 	activeBackgroundRuns,
 	allBackgroundRuns,
+	backgroundRun,
 	cancelAllBackgroundRuns,
 	MAX_BACKGROUND_RUNS,
+	type ResumeBackgroundOptions,
 	resumeBackgroundRun,
 } from "./fleet/background.ts";
 import { activeAutoBatchSlots, raceDetach, reserveAutoBatchSlot } from "./fleet/detach.ts";
@@ -143,6 +145,7 @@ function backgroundRegistryResult(
 	nycode: ExtensionAPI,
 	notifyBackgroundCompletion: CompletionSink,
 	makeDetails: MakeDetails,
+	resumeOptions?: ResumeBackgroundOptions,
 ): ToolResult | undefined {
 	if (params.send) {
 		return {
@@ -162,7 +165,10 @@ function backgroundRegistryResult(
 		};
 		return {
 			content: [
-				{ type: "text", text: resumeResultText(params.resume, params.task, notifyBackgroundCompletion, onResumed) },
+				{
+					type: "text",
+					text: resumeResultText(params.resume, params.task, notifyBackgroundCompletion, onResumed, resumeOptions),
+				},
 			],
 			details: makeDetails("single")([]),
 		};
@@ -209,12 +215,7 @@ function runForegroundMode(params: SubagentParamsStatic, mode: ModeContext): Pro
 	if (params.chain?.length) return runChainMode(params.chain, mode);
 	if (params.tasks?.length) return runParallelMode(params.tasks, mode);
 	if (params.agent && params.task) return runSingleMode(params.agent, params.task, params.cwd, mode, params);
-
-	// Unreachable: execute()'s modeCount guard returns unless exactly one of these three
-	// is set, and nothing between it and here touches params. It was a second copy of
-	// that guard's message, which no input could ever produce, so a reader had to work
-	// out for themselves that it was dead. Stated as the invariant it actually is, so a
-	// future edit that breaks it says so instead of printing a confusing refusal.
+	// Unreachable: execute()'s modeCount === 1 guard returns before reaching here.
 	throw new Error("subagent: exactly one mode must be set here; the mode guard should have returned");
 }
 
@@ -408,16 +409,34 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	// (cwd, scope), dropped on session_start. The tool's execute() keeps rediscovering
 	// per invocation, so a just-added agent is still runnable without a restart.
 	let rosterCache: { key: string; agents: AgentConfig[] } | null = null;
+	let routingPolicy = loadPolicy();
+	let delegation: DelegationFlags = { fork: false, schema: false };
+
+	const syncSession = (ctx: ExtensionContext) => {
+		const projectApproved = isProjectApprovedSilently(ctx);
+		const skillRoots = skillDirs(ctx.cwd, os.homedir(), projectApproved);
+		let availableModels: ReturnType<ExtensionContext["modelRegistry"]["getAvailable"]> = [];
+		try {
+			availableModels = ctx.modelRegistry?.getAvailable?.() ?? [];
+		} catch {
+			// Minimal extension stubs may omit or fail getAvailable().
+		}
+		setRoutingSession({
+			catalog: availableModels.map((m) => ({ key: `${m.provider}/${m.id}`, cost: m.cost?.output })),
+			model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
+			effort: nycode.getThinkingLevel?.(),
+			trustedCwd: projectApproved ? ctx.cwd : undefined,
+			treeLimits: delegation.v2 === true,
+		});
+		return { projectApproved, skillRoots, availableModels };
+	};
 
 	nycode.on("session_start", (_event, ctx) => {
 		rosterCache = null;
-		hookCwd = ctx.cwd;
-		hookApproved = isProjectApprovedSilently(ctx);
-		hookAgentScope = hookApproved ? "both" : "user";
-		hookSkillRoots = skillDirs(ctx.cwd, os.homedir(), hookApproved);
-		routingCwd = hookApproved ? ctx.cwd : undefined;
-		const projectPolicy = loadPolicy(policyFile(process.env, routingCwd));
 		const flags = delegationFlags(nycode);
+		const approved = isProjectApprovedSilently(ctx);
+		routingCwd = approved ? ctx.cwd : undefined;
+		const projectPolicy = loadPolicy(policyFile(process.env, routingCwd));
 		// Re-register only on a change: the tool's description and schema carry the policy and delegation fields.
 		if (
 			JSON.stringify(projectPolicy) !== JSON.stringify(routingPolicy) ||
@@ -427,17 +446,14 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			delegation = flags;
 			registerSubagentTool();
 		}
-		try {
-			hookModels = ctx.modelRegistry?.getAvailable?.() ?? [];
-		} catch {
-			hookModels = [];
-		}
+		const sessionState = syncSession(ctx);
+		hookCwd = ctx.cwd;
+		hookApproved = sessionState.projectApproved;
+		hookAgentScope = hookApproved ? "both" : "user";
+		hookSkillRoots = sessionState.skillRoots;
+		hookModels = sessionState.availableModels;
 		setAgentRunner(async (request) => {
-			// Agent hooks inside a subagent are skipped (the seam rejection is non-blocking in
-			// runAgentHook); nesting is for the subagent tool, under its depth cap and budget.
 			if (process.env.NYCODE_SUBAGENT) throw new Error("agent hooks do not run inside a subagent");
-			// A context: fork skill names its agent, or runs with the full toolset;
-			// agent hooks keep the read-only hook shape.
 			const named = request.agent
 				? discoverAgents(hookCwd, hookAgentScope).agents.find((a) => a.name === request.agent)
 				: undefined;
@@ -467,9 +483,6 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			pruneOrphanTreeDirs(os.tmpdir());
 		}
 		stallWatch?.arm();
-		// The fleet (panel data) exists only for an interactive main session: a headless `nycode -p` at
-		// depth 0 (scripts, hooks) has nobody to show it to, so it writes nothing, unless team mode
-		// (NYCODE_TEAMS=1) needs the dir for the roster, the peer messages and the lead inbox.
 		if (subagentDepth() === 0 && (ctx.hasUI || teamEnabled() || sendEnabled())) {
 			ensureFleetDir(); // undefined (unsafe root) disables the fleet: currentFleetDir stays unset
 			const holder = globalThis as Record<symbol, boolean>;
@@ -501,13 +514,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		results.detach(nycode);
 		stopInboxWatcher();
 		stallWatch?.stop();
-		// On quit Nycode is exiting, so a detached background child would keep running (and
-		// spending tokens) with its completion swallowed: SIGTERM every live run, killing the
-		// process group the way a cancel does. On a same-process session switch
-		// (new/resume/fork) the children keep running under the new session, so leave them be
-		// and warn once that they are still spending; /tasks inspects them. reload keeps the
-		// registry (held on globalThis, see background.ts), so its runs stay listed and
-		// cancellable and it neither kills nor warns.
+		// Quit kills detached children; same-process session switch (new/resume/fork) keeps them and warns once; reload keeps registry silent.
 		if (event.reason === "quit") {
 			cancelAllBackgroundRuns();
 			if (subagentDepth() === 0) {
@@ -529,19 +536,12 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		}
 	});
 
-	// Claude surfaces each agent's description so the model can pick one autonomously.
-	// Served from the session-level cache above (keyed on cwd and scope, so an approval
-	// granted mid-session still widens it); project agents are included only when the
-	// project is already approved, read without prompting, since a trust dialog must
-	// not appear mid-turn and their descriptions are project text.
+	// Injects discovered agent descriptions into the prompt; project agents require silent prior trust.
 	nycode.on("before_agent_start", (event, ctx) => {
-		// A session at the depth cap cannot nest (the tool refuses there), and a session with the
-		// tool excluded cannot call it: a roster telling either to delegate only misleads.
 		if (!canSpawnSubagents() || !nycode.getActiveTools().includes("subagent")) return;
 		const scope: AgentScope = isProjectApprovedSilently(ctx) ? "both" : "user";
 		const key = `${scope}\n${ctx.cwd}`;
 		if (rosterCache?.key !== key) rosterCache = { key, agents: discoverAgents(ctx.cwd, scope).agents };
-		// An `agents:` allowlist from the parent narrows what this session may spawn (and advertise).
 		const agents = filterAllowed(rosterCache.agents);
 		if (agents.length === 0) return;
 		const roster = formatAgentRoster(agents, ctx.model?.contextWindow);
@@ -550,8 +550,6 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		return { systemPrompt: `${event.systemPrompt}\n\n## Subagents\n\n${text}` };
 	});
 
-	let routingPolicy = loadPolicy();
-	let delegation: DelegationFlags = { fork: false, schema: false };
 	// A function so /subagents-setup can re-register it: the description and schema carry the routing policy.
 	const registerSubagentTool = (): void => {
 		nycode.registerTool({
@@ -563,12 +561,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			// The call id rides an AsyncLocalStorage: every lane the call starts (any mode, fg or bg) records it in its fleet record.
 			execute: (toolCallId, params, signal, onUpdate, ctx) =>
 				toolCallScope.run(toolCallId, async (): Promise<AgentToolResult<SubagentDetails>> => {
-					// Claude merges project agents into the default roster (project wins on a name
-					// clash), and the roster above advertises them under the same approval check,
-					// so a default call can reach every agent it lists. An explicit agentScope
-					// still narrows or widens; the invocation gate below applies either way.
 					const agentScope: AgentScope = params.agentScope ?? (isProjectApprovedSilently(ctx) ? "both" : "user");
-					// Children carry their depth; without this check they could nest without limit.
 					if (!canSpawnSubagents()) {
 						return {
 							content: [
@@ -594,7 +587,31 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							results,
 						});
 
-					const registryResult = backgroundRegistryResult(params, nycode, notifyBackgroundCompletion, makeDetails);
+					let resumeOptions: ResumeBackgroundOptions | undefined;
+					if (params.resume) {
+						const { projectApproved, skillRoots, availableModels } = syncSession(ctx);
+						const targetRun = backgroundRun(params.resume);
+						const matched = targetRun
+							? agents
+									.map(withTeamTool)
+									.find((a) => a.name === targetRun.agent && (a.source !== "project" || projectApproved))
+							: undefined;
+						// The routing fields join the schema only while a policy is saved.
+						const request: SubagentParamsStatic = params;
+						resumeOptions = {
+							request,
+							...(matched ? { agent: matched } : {}),
+							availableModels,
+							skillRoots,
+						};
+					}
+					const registryResult = backgroundRegistryResult(
+						params,
+						nycode,
+						notifyBackgroundCompletion,
+						makeDetails,
+						resumeOptions,
+					);
 					if (registryResult) return registryResult;
 
 					if (params.fork === true) {
@@ -605,15 +622,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						const budgetError = claimSpawns(1);
 						if (budgetError)
 							return { content: [{ type: "text", text: budgetError }], details: makeDetails("single")([]) };
-						const projectApproved = isProjectApprovedSilently(ctx);
+						const { projectApproved, skillRoots, availableModels } = syncSession(ctx);
 						const forkMode: ModeContext = {
 							agents,
 							defaultCwd: ctx.cwd,
 							signal,
 							onUpdate,
 							makeDetails,
-							skillRoots: skillDirs(ctx.cwd, os.homedir(), projectApproved),
-							availableModels: ctx.modelRegistry?.getAvailable?.() ?? [],
+							skillRoots,
+							availableModels,
 							projectApproved,
 						};
 						return runForkMode(params, ctx, toolCallId, forkMode, nycode);
@@ -641,22 +658,8 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							details: makeDetails(gateModeOf(hasChain, hasTasks))([]),
 						};
 
-					// Project skills only preload and project/local agent memory stores only load
-					// once the project is approved, matching the gate the skills extension applies
-					// to discovery itself. Read after the project-agent gate above so an approval
-					// the user just granted there counts.
-					const projectApproved = isProjectApprovedSilently(ctx);
-					const skillRoots = skillDirs(ctx.cwd, os.homedir(), projectApproved);
-					// Tier aliases resolve against what this user is authenticated for; an
-					// unavailable tier still falls back to the session model.
-					const availableModels = ctx.modelRegistry?.getAvailable?.() ?? [];
-					setRoutingSession({
-						catalog: availableModels.map((m) => ({ key: `${m.provider}/${m.id}`, cost: m.cost?.output })),
-						model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
-						effort: nycode.getThinkingLevel?.(),
-						trustedCwd: projectApproved ? ctx.cwd : undefined,
-						treeLimits: delegation.v2 === true,
-					});
+					// Read after the project-agent gate above so an approval granted there counts.
+					const { projectApproved, skillRoots, availableModels } = syncSession(ctx);
 					// Cast: timeout_ms is in the registered schema only under the flag, so the static type cannot carry it.
 					const timeoutMs = deadlineMs((params as SubagentParamsStatic).timeout_ms);
 					const treeLimits = delegation.v2 ? { timeoutMs } : undefined;

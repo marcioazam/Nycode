@@ -14,7 +14,7 @@ const usage = {
 
 function context(messages: Message[], systemPrompt?: string): TranscriptContext {
 	return normalizeContext({
-		systemPrompt,
+		...(systemPrompt !== undefined ? { systemPrompt } : {}),
 		messages,
 		tools: [{ name: "read", description: "Read a file", parameters: { type: "object", properties: {} } }],
 	});
@@ -74,7 +74,7 @@ describe("mapContextToChat", () => {
 			{ name: "read", description: "Read a file", parameters: { type: "object", properties: {} } },
 		]);
 		expect(mapped.messages[0]).toEqual({ role: "user", content: "hello" });
-		expect(mapped.messages[1].content).toEqual([
+		expect(mapped.messages[1]?.content).toEqual([
 			{ type: "text", text: "look" },
 			{ type: "image", mimeType: "image/png", base64Data: "AAAA" },
 		]);
@@ -106,7 +106,9 @@ describe("mapContextToChat", () => {
 			]),
 		);
 		expect(mapped.systemPrompt).toBeUndefined();
-		expect(mapped.messages[0].thinking).toBeUndefined();
-		expect(mapped.messages[0].tool_calls).toBeUndefined();
+		const first = mapped.messages[0];
+		if (!first || first.role !== "assistant") throw new Error("expected assistant item");
+		expect(first.thinking).toBeUndefined();
+		expect(first.tool_calls).toBeUndefined();
 	});
 });

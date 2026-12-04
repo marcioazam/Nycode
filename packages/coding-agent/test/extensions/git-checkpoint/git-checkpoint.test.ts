@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../src/extensions/git-checkpoint/index.ts";
 import { AGENT, choice, git, real, tmp } from "./rewind/real-session.ts";
@@ -25,14 +26,47 @@ const MODE_TITLE = "Voltar para “p” · o que desfazer:";
 
 const CP = { entryId: "u1", ref: "refs/nycode/checkpoints/1", prompt: "p", createdAt: "2026-01-01T00:00:00Z" };
 
+interface StubUI {
+	select: (title: string, options: string[]) => Promise<string | undefined>;
+	notify: (m: string) => void;
+	setEditorText: (t: string) => void;
+}
+
+interface StubContext {
+	cwd: string;
+	hasUI: boolean;
+	ui: StubUI;
+	navigateTree?: (id: string, opts?: { summarize?: boolean }) => Promise<{ cancelled: boolean; editorText?: string }>;
+	sessionManager: {
+		getSessionFile: () => string;
+		getEntries: () => Array<{ type: string; customType: string; data: object }>;
+		getBranch: () => object[];
+		getLeafId: () => string | null;
+	};
+}
+
+type StubHandler = (event: unknown, ctx: StubContext) => unknown;
+
+interface StubCommand {
+	handler: (args: string, ctx: StubContext) => Promise<void> | void;
+}
+
+class StubCommandMap extends Map<string, StubCommand> {
+	override get(name: string): StubCommand {
+		const cmd = super.get(name);
+		if (!cmd) throw new Error(`command not registered: ${name}`);
+		return cmd;
+	}
+}
+
 /** Loads the extension, runs session_start with the given stored checkpoints. */
 async function setup(opts: { checkout?: number; stored?: object[] } = {}) {
-	const handlers = new Map<string, (...a: any[]) => any>();
-	const commands = new Map<string, any>();
+	const handlers = new Map<string, StubHandler>();
+	const commands = new StubCommandMap();
 	const calls: string[][] = [];
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		registerCommand: (n: string, c: any) => commands.set(n, c),
+	const nycode = {
+		on: (n: string, h: StubHandler) => handlers.set(n, h),
+		registerCommand: (n: string, c: StubCommand) => commands.set(n, c),
 		appendEntry: () => {},
 		exec: async (_c: string, args: string[]) => {
 			calls.push(args);
@@ -43,11 +77,11 @@ async function setup(opts: { checkout?: number; stored?: object[] } = {}) {
 			return { code: 0, stdout: "", stderr: "", killed: false, truncated: false };
 		},
 	};
-	gitCheckpointExtension(nycode);
+	gitCheckpointExtension(nycode as unknown as ExtensionAPI);
 	const notes: string[] = [];
 	const answers: (string | undefined)[] = [];
 	const selects: string[] = [];
-	const ui = {
+	const ui: StubUI = {
 		select: async (title: string, options: string[]) => {
 			selects.push(title);
 			if (title === "Voltar para:") return options[0];
@@ -57,7 +91,7 @@ async function setup(opts: { checkout?: number; stored?: object[] } = {}) {
 		setEditorText: () => {},
 	};
 	const entries = (opts.stored ?? [CP]).map((data) => ({ type: "custom", customType: "git-checkpoint", data }));
-	const ctx: any = {
+	const ctx: StubContext = {
 		cwd: tmp,
 		hasUI: true,
 		ui,
@@ -68,12 +102,18 @@ async function setup(opts: { checkout?: number; stored?: object[] } = {}) {
 			getLeafId: () => null,
 		},
 	};
-	await handlers.get("session_start")!({ reason: "startup" }, ctx);
+	const startHandler = handlers.get("session_start");
+	if (!startHandler) throw new Error("session_start not registered");
+	await startHandler({ reason: "startup" }, ctx);
 	notes.length = 0; // drop session_start's own warnings (the stub exec has no real repo)
 	const checkouts = () => calls.filter((a) => a.includes("checkout") && a.includes(CP.ref)).length;
 	return { handlers, commands, ctx, notes, answers, selects, checkouts };
 }
-const before = (h: any, ctx: any, targetId: string) => h.get("session_before_tree")({ preparation: { targetId } }, ctx);
+const before = (h: Map<string, StubHandler>, ctx: StubContext, targetId: string) => {
+	const fn = h.get("session_before_tree");
+	if (!fn) throw new Error("session_before_tree not registered");
+	return fn({ preparation: { targetId } }, ctx);
+};
 
 test("registra o handler session_before_tree", async () => {
 	assert.ok((await setup()).handlers.has("session_before_tree"));
@@ -139,11 +179,11 @@ test("/tree: exceção na restauração vira aviso", async () => {
 });
 
 /** /rewind drives navigateTree, which in Nycode fires session_before_tree: simulate it. */
-async function rewind(mode: string, navigated: { opts?: any }) {
+async function rewind(mode: string, navigated: { opts?: { summarize?: boolean } }) {
 	const s = await setup();
 	s.answers.push(mode);
-	s.ctx.navigateTree = async (id: string, opts: any) => {
-		navigated.opts = opts;
+	s.ctx.navigateTree = async (id: string, opts?: { summarize?: boolean }) => {
+		if (opts !== undefined) navigated.opts = opts;
 		await before(s.handlers, s.ctx, id);
 		return { cancelled: false, editorText: "texto" };
 	};
@@ -152,15 +192,15 @@ async function rewind(mode: string, navigated: { opts?: any }) {
 }
 
 test('guarda: /rewind "Code and conversation" não pergunta de novo na navegação', async () => {
-	const nav: any = {};
+	const nav: { opts?: { summarize?: boolean } } = {};
 	const s = await rewind(choice("code-and-conversation"), nav);
 	assert.deepEqual(s.selects, ["Voltar para:", MODE_TITLE]);
 	assert.equal(s.checkouts(), 1);
-	assert.equal(nav.opts.summarize, false);
+	assert.equal(nav.opts?.summarize, false);
 });
 
 test("Summarize from here: navega com summarize e não toca o código", async () => {
-	const nav: any = {};
+	const nav: { opts?: { summarize?: boolean } } = {};
 	const s = await rewind(choice("summary"), nav);
 	assert.deepEqual(nav.opts, { summarize: true });
 	assert.equal(s.checkouts(), 0);
@@ -178,7 +218,7 @@ test("a guarda é liberada depois do /rewind (cancelado ou não)", async () => {
 	assert.equal(s.checkouts(), 1);
 });
 
-// ---- shadow repo de ponta a ponta, com git de verdade ----
+// ---- end-to-end shadow repo with real git ----
 
 test("pruneCheckpointRepos: remove repos antigos, mantém recentes, o vivo e arquivos; raiz ausente é ignorada", () => {
 	const root = mkdtempSync(join(tmpdir(), "prune-"));
@@ -213,8 +253,10 @@ test('fluxo real: baseline do primeiro edit, snapshot por prompt e /rewind "Code
 		await s.edit("a.txt", "a2");
 	});
 	assert.equal(s.appended.length, 1);
-	assert.deepEqual(Object.keys(s.appended[0].data).sort(), ["createdAt", "entryId", "prompt", "ref"]);
-	assert.match(s.appended[0].data.ref, /^refs\/nycode\/checkpoints\//);
+	const firstCp = s.appended[0];
+	if (!firstCp) throw new Error("expected first checkpoint");
+	assert.deepEqual(Object.keys(firstCp.data).sort(), ["createdAt", "entryId", "prompt", "ref"]);
+	assert.match(firstCp.data.ref, /^refs\/nycode\/checkpoints\//);
 	await s.run("u2", async () => {
 		await s.edit("b.txt", "b-new");
 		await s.edit("a.txt", "a3");
@@ -223,12 +265,12 @@ test('fluxo real: baseline do primeiro edit, snapshot por prompt e /rewind "Code
 	assert.equal(s.appended.length, 2);
 	assert.equal(s.read("a.txt"), "a3");
 
-	await s.doRewind(1, choice("code")); // mais antigo: u1
-	assert.equal(s.read("a.txt"), "a1"); // antes do primeiro edit
-	assert.equal(s.read("b.txt"), "b-orig"); // primeiro edit posterior ao checkpoint: baseline restaurada
-	assert.equal(s.read("c.txt"), "created later"); // arquivo criado depois permanece
+	await s.doRewind(1, choice("code")); // oldest: u1
+	assert.equal(s.read("a.txt"), "a1"); // before the first edit
+	assert.equal(s.read("b.txt"), "b-orig"); // first edit after the checkpoint: baseline restored
+	assert.equal(s.read("c.txt"), "created later"); // file created later stays
 	assert.deepEqual(s.notes.at(-1), ["✓ Voltou para “prompt u1” · só o código", "info"]);
-	assert.equal(s.edits.length, 0); // Code only não mexe na conversa
+	assert.equal(s.edits.length, 0); // Code only leaves the conversation untouched
 });
 
 test("/rewind lista do mais novo ao mais antigo com prompt truncado e escolha cancelada não faz nada", async () => {
@@ -237,13 +279,15 @@ test("/rewind lista do mais novo ao mais antigo com prompt truncado e escolha ca
 	await s.run("u2", undefined, "x".repeat(100));
 	s.answers.push(undefined);
 	await s.commands.get("rewind").handler("", s.ctx);
-	const options = s.selects.at(-1)!.options;
-	assert.equal(options.length, 2);
-	assert.ok(options[0].startsWith("1. ") && options[0].endsWith(`${"x".repeat(60)}…`));
-	assert.ok(options[1].startsWith("2. ") && options[1].endsWith("first prompt"));
+	const lastSelect = s.selects.at(-1);
+	if (!lastSelect) throw new Error("expected select call");
+	const [opt0, opt1] = lastSelect.options;
+	assert.equal(lastSelect.options.length, 2);
+	assert.ok(opt0?.startsWith("1. ") && opt0.endsWith(`${"x".repeat(60)}…`));
+	assert.ok(opt1?.startsWith("2. ") && opt1.endsWith("first prompt"));
 	assert.equal(s.selects.length, 1);
 	const n = s.notes.length;
-	await s.doRewind(0, undefined); // modo cancelado
+	await s.doRewind(0, undefined); // mode cancelled
 	assert.equal(s.notes.length, n);
 });
 
@@ -262,8 +306,10 @@ test("/rewind sem checkpoints avisa; sem UI não faz nada; label marca checkpoin
 	});
 	r.answers.push(undefined);
 	await r.commands.get("rewind").handler("", r.ctx);
-	assert.equal(r.selects[0].options.length, 1); // entrada sem entryId descartada
-	assert.ok(r.selects[0].options[0].endsWith("(prompt vazio) [sem snapshot de código]"));
+	const firstSelect = r.selects[0];
+	if (!firstSelect) throw new Error("expected select call");
+	assert.equal(firstSelect.options.length, 1); // entry without entryId discarded
+	assert.ok(firstSelect.options[0]?.endsWith("(prompt vazio) [sem snapshot de código]"));
 });
 
 test("restauração: checkpoint sem ref e snapshot vazio deixam o código intacto", async () => {
@@ -274,7 +320,7 @@ test("restauração: checkpoint sem ref e snapshot vazio deixam o código intact
 
 	const e = await real();
 	writeFileSync(join(e.work, "keep.txt"), "keep");
-	await e.run("u1"); // nenhum arquivo editado: árvore vazia
+	await e.run("u1"); // no edited files: empty tree
 	await e.doRewind(0, choice("code"));
 	assert.ok(e.notes.some(([m]) => m === "Este ponto não tem arquivos · o código não foi alterado"));
 	assert.equal(e.read("keep.txt"), "keep");
@@ -300,7 +346,7 @@ test('modos de conversa: "Conversation only" não toca o código; editorText, ca
 	await s.run("u1", async () => {
 		await s.edit("a.txt", "a2");
 	});
-	let opts: any;
+	let opts: [string, unknown] | undefined;
 	await s.doRewind(0, choice("conversation"), async (id, o) => {
 		opts = [id, o];
 		return { cancelled: false, editorText: "refill" };
@@ -312,7 +358,7 @@ test('modos de conversa: "Conversation only" não toca o código; editorText, ca
 
 	const before = s.notes.length;
 	await s.doRewind(0, choice("conversation"), async () => ({ cancelled: true }));
-	assert.equal(s.notes.length, before); // cancelado: sem "✓ Voltou"
+	assert.equal(s.notes.length, before); // cancelled: no "✓ Voltou"
 	await s.doRewind(0, choice("conversation"), async () => {
 		throw new Error("nav down");
 	});
@@ -326,7 +372,7 @@ test('modos de conversa: "Conversation only" não toca o código; editorText, ca
 test("arquivo ignorado (.git/info/exclude) não entra no checkpoint nem é restaurado; edição fora da árvore é ignorada", async () => {
 	const s = await real();
 	writeFileSync(join(s.work, ".git", "info", "exclude"), "secret.txt\n");
-	await s.fire("session_start", { reason: "resume" }); // espelha o exclude no shadow
+	await s.fire("session_start", { reason: "resume" }); // mirrors exclude into the shadow
 	writeFileSync(join(s.work, "secret.txt"), "s1");
 	writeFileSync(join(s.work, "a.txt"), "a1");
 	const outside = join(tmp, `outside-${s.work.split("-").at(-1)}.txt`);
@@ -334,8 +380,8 @@ test("arquivo ignorado (.git/info/exclude) não entra no checkpoint nem é resta
 		await s.edit("secret.txt", "s2");
 		await s.edit("a.txt", "a2");
 		await s.fire("tool_call", { toolName: "write", input: { path: outside } });
-		await s.fire("tool_call", { toolName: "read", input: { path: join(s.work, "ignored-read.txt") } }); // read não entra
-		await s.fire("tool_call", { toolName: "edit", input: {} }); // sem alvo
+		await s.fire("tool_call", { toolName: "read", input: { path: join(s.work, "ignored-read.txt") } }); // read is not tracked
+		await s.fire("tool_call", { toolName: "edit", input: {} }); // no target
 	});
 	await s.run("u2", async () => {
 		await s.edit("a.txt", "a3");
@@ -359,7 +405,7 @@ test("arquivo apagado depois do checkpoint volta no rewind; diretório via symli
 	await s.run("u2");
 	rmSync(join(s.work, "a.txt"));
 	writeFileSync(join(s.work, "real", "f.txt"), "f3");
-	await s.run("u3"); // a.txt rastreado e apagado: remoção é registrada
+	await s.run("u3"); // tracked a.txt deleted: deletion is recorded
 	await s.doRewind(2, choice("code"));
 	assert.equal(s.read("a.txt"), "a1");
 	assert.equal(s.read("real/f.txt"), "f1");
@@ -377,7 +423,7 @@ test("rewind a um checkpoint intermediário restaura a versão daquele ponto", a
 	await s.run("u3", async () => {
 		await s.edit("a.txt", "a4");
 	});
-	await s.doRewind(1, choice("code")); // u2: estado antes do edit do run 2
+	await s.doRewind(1, choice("code")); // u2: state before run 2's edit
 	assert.equal(s.read("a.txt"), "a2");
 });
 
@@ -389,24 +435,24 @@ test("execução continuada (agent_start sem prompt) reaproveita o checkpoint; f
 	});
 	const execsBefore = s.execs.length;
 	await s.fire("agent_start");
-	await s.fire("turn_start"); // retry: sem before_agent_start
+	await s.fire("turn_start"); // retry: without before_agent_start
 	await s.fire("turn_end");
 	assert.equal(s.appended.length, 1);
 	assert.ok(!s.execs.slice(execsBefore).some((a) => a.includes("commit")));
-	// follow-up enfileirado: novo snapshot, mas turn_end reencontra a mensagem já registrada
+	// queued follow-up: new snapshot, but turn_end finds the already-recorded message
 	s.ctx.hasPendingMessages = () => true;
 	await s.fire("agent_start");
 	await s.fire("turn_start");
 	await s.fire("turn_end");
 	assert.equal(s.appended.length, 1);
-	// prompt que repete a mensagem já registrada: descarta o snapshot novo
+	// prompt repeating an already-recorded message: drops the new snapshot
 	s.ctx.hasPendingMessages = () => false;
 	await s.fire("agent_start");
 	await s.fire("before_agent_start");
 	await s.fire("turn_start");
 	await s.fire("turn_end");
 	assert.equal(s.appended.length, 1);
-	// sem mensagem de usuário no ramo: nada é gravado
+	// no user message in the branch: nothing is recorded
 	const e = await real();
 	await e.fire("agent_start");
 	await e.fire("before_agent_start");
@@ -438,15 +484,16 @@ test("retenção: lista de rewind limitada a 100 ao retomar e ao gravar o 101º"
 	const s = await real({ stored });
 	s.answers.push(undefined);
 	await s.commands.get("rewind").handler("", s.ctx);
-	assert.equal(s.selects.at(-1)!.options.length, 100);
-	assert.ok(s.selects.at(-1)!.options[0].includes("old 104"));
+	const initialOptions = s.selects.at(-1)?.options ?? [];
+	assert.equal(initialOptions.length, 100);
+	assert.ok(initialOptions[0]?.includes("old 104"));
 	await s.run("new1", undefined, "brand new");
 	s.answers.push(undefined);
 	await s.commands.get("rewind").handler("", s.ctx);
-	const options = s.selects.at(-1)!.options;
+	const options = s.selects.at(-1)?.options ?? [];
 	assert.equal(options.length, 100);
-	assert.ok(options[0].endsWith("brand new"));
-	assert.ok(options.at(-1)!.includes("old 6")); // old 5 e anteriores saíram
+	assert.ok(options[0]?.endsWith("brand new"));
+	assert.ok(options.at(-1)?.includes("old 6")); // old 5 and earlier were evicted
 });
 
 test("retomar com checkpoints guardados e arquivos já rastreados: continua rastreando o conjunto", async () => {
@@ -455,10 +502,10 @@ test("retomar com checkpoints guardados e arquivos já rastreados: continua rast
 	await s.run("u1", async () => {
 		await s.edit("a.txt", "a2");
 	});
-	await s.run("u2"); // commita a.txt
+	await s.run("u2"); // commits a.txt
 	const r = await real({ session: "resume.jsonl", cwd: s.work, stored: s.entries });
 	writeFileSync(join(r.work, "a.txt"), "a-resumed");
-	await r.run("u3"); // a.txt veio de committedPaths: entra no snapshot
+	await r.run("u3"); // a.txt came from committedPaths: included in the snapshot
 	await r.doRewind(1, choice("code")); // u2
 	assert.equal(r.read("a.txt"), "a2");
 });
@@ -475,7 +522,7 @@ test("retomar em outro diretório avisa e usa shadow novo; checkpoints antigos n
 	);
 	writeFileSync(join(b.work, "a.txt"), "b-file");
 	await b.doRewind(0, choice("code"));
-	assert.equal(b.read("a.txt"), "b-file"); // nunca sobrescreve a árvore de outro diretório
+	assert.equal(b.read("a.txt"), "b-file"); // never overwrites another directory's work tree
 });
 
 test("fork: session_start herda os refs do shadow pai e session_before_fork restaura o código", async () => {
@@ -492,11 +539,11 @@ test("fork: session_start herda os refs do shadow pai e session_before_fork rest
 	await f.fire("session_before_fork", { entryId: "u1" });
 	assert.equal(f.read("a.txt"), "a1");
 	assert.deepEqual(f.notes.at(-1), ["Código restaurado para este ponto", "info"]);
-	assert.equal(f.selects.at(-1)!.title, ASK);
-	// fork de sessão cujo pai não existe mais: segue sem falhar
-	await assert.doesNotReject(
-		f.fire("session_start", { reason: "fork", previousSessionFile: join(tmp, "ghost.jsonl") }),
-	);
+	assert.equal(f.selects.at(-1)?.title, ASK);
+	// fork from a session whose parent no longer exists: continues without failing
+	await assert.doesNotReject(async () => {
+		await f.fire("session_start", { reason: "fork", previousSessionFile: join(tmp, "ghost.jsonl") });
+	});
 });
 
 test("session_before_fork: recusa, sem UI, sem ref, entrada desconhecida, snapshot vazio e falha do git", async () => {
@@ -507,7 +554,7 @@ test("session_before_fork: recusa, sem UI, sem ref, entrada desconhecida, snapsh
 		],
 	});
 	writeFileSync(join(s.work, "a.txt"), "a1");
-	await s.run("u1"); // snapshot vazio
+	await s.run("u1"); // empty snapshot
 	const asked = () => s.selects.length;
 	s.answers.push(NO);
 	await s.fire("session_before_fork", { entryId: "u1" });
@@ -520,10 +567,10 @@ test("session_before_fork: recusa, sem UI, sem ref, entrada desconhecida, snapsh
 	s.answers.push(YES);
 	await s.fire("session_before_fork", { entryId: "u1" });
 	assert.deepEqual(s.notes.at(-1), ["Este ponto não tem arquivos · o código não foi alterado", "warning"]);
-	// ref ruim: ls-tree falha, checkout falha
+	// bad ref: ls-tree fails, checkout fails
 	s.answers.push(YES);
 	await s.fire("session_before_fork", { entryId: "bad" });
-	assert.ok(s.notes.at(-1)![0].startsWith("Não foi possível restaurar o código:"));
+	assert.ok(s.notes.at(-1)?.[0].startsWith("Não foi possível restaurar o código:"));
 });
 
 test("session_before_tree com git real restaura o arquivo; falha de init desativa com aviso", async () => {
@@ -561,9 +608,9 @@ test("add falha em um pathspec: os demais são snapshotados e o recusado sai do 
 		await s.edit("good.txt", "g3");
 	});
 	assert.equal(s.appended.length, 2);
-	await s.doRewind(0, choice("code")); // u2 = estado antes do edit g3
+	await s.doRewind(0, choice("code")); // u2 = state before edit g3
 	assert.equal(s.read("good.txt"), "g2");
-	// tudo recusado: o arquivo sai do conjunto e os checkpoints seguintes continuam possíveis
+	// everything rejected: file leaves the tracked set and subsequent checkpoints remain possible
 	const t = await real({ fail: (a) => (a.includes("add") ? { code: 128 } : undefined) });
 	writeFileSync(join(t.work, "x.txt"), "x1");
 	await t.run("u1", async () => {

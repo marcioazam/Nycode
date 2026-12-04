@@ -254,7 +254,18 @@ test("chaves de Object.prototype em comandos, ferramentas e limites não poluem 
 		user("/toString"),
 		user("/valueOf"),
 		user("/constructor"),
-		asst(["__proto__", "constructor", "prototype", "toString", "mcp____proto____t"], "claude-opus-5"),
+		asst(
+			[
+				"__proto__",
+				"constructor",
+				"prototype",
+				"toString",
+				"mcp__constructor__t",
+				"mcp__prototype__t",
+				"mcp____proto____t",
+			],
+			"claude-opus-5",
+		),
 	]);
 	const u = collectUsage({ dir: d, now: () => NOW });
 	assert.equal(u.commands.tostring, 1);
@@ -262,7 +273,9 @@ test("chaves de Object.prototype em comandos, ferramentas e limites não poluem 
 	assert.equal(u.commands["(invalid)"], 1);
 	assert.equal(u.tools.toString, 1);
 	assert.equal(u.tools["(invalid)"], 3);
-	assert.equal(u.mcp["(invalid)"], 1);
+	assert.equal(u.mcp["(invalid)"], 2);
+	assert.equal(u.mcp.__proto, 1);
+	assert.equal(Object.getPrototypeOf(u.mcp), Object.prototype);
 	assert.throws(
 		() => resolveLimits({ toString: 1 } as unknown as Parameters<typeof resolveLimits>[0]),
 		/unknown limit/,

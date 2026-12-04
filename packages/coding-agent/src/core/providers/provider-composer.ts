@@ -118,11 +118,11 @@ function adaptOAuth(config: ExtensionOAuthConfig): OAuthAuth {
  * that would make `undici` throw `Invalid character in header content`.
  */
 export function normalizeBearerToken(rawKey: string): string {
-	let token = rawKey.trim();
+	let token = rawKey.trimStart();
 	while (/^bearer\s+/i.test(token)) {
-		token = token.replace(/^bearer\s+/i, "").trim();
+		token = token.replace(/^bearer\s+/i, "").trimStart();
 	}
-	return token.replace(/[^\x21-\x7e]+/g, "");
+	return token.trim().replace(/[^\x21-\x7e]+/g, "");
 }
 
 function withConfiguredAuth(

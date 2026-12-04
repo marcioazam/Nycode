@@ -13,9 +13,9 @@ import { abortRecoveryInput, planAbortRecovery } from "../../../core/subagent/ab
 export const MAX_RESPAWNS = 2;
 /** Espera antes do 1º e do 2º respawn; NYCODE_SUBAGENT_RESPAWN_DELAY_MS substitui ambas (testes). */
 const DELAYS_MS = [20_000, 60_000];
-/** Erros que reiniciar não resolve (cota, cobrança, credencial, requisição inválida, modelo inexistente). */
+/** Erros que reiniciar não resolve (cota, cobrança, credencial, requisição inválida, modelo ou módulo inexistente). */
 const NON_RETRYABLE =
-	/insufficient_quota|billing|quota exceeded|out of budget|usage limit|authentication_error|invalid_api_key|permission_error|invalid_request_error|no api key found|model "[^"]*" not found/i;
+	/insufficient_quota|billing|quota exceeded|out of budget|usage limit|authentication_error|invalid_api_key|permission_error|invalid_request_error|no api key found|model "[^"]*" not found|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_INVALID_MODULE_SPECIFIER/i;
 
 type Env = Record<string, string | undefined>;
 interface Msg {

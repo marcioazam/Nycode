@@ -22,14 +22,21 @@ describe("antigravity-acp policy, MCP, stream, and config hardening", () => {
 		expect(quotaExhaustion(overflowRelative, 1_700_000_000_000)).toEqual({});
 		expect(quotaExhaustion(overflowRelative, Number.NaN)).toEqual({});
 
+		const invalidCalendar =
+			"Usage Limit Reached\n\nYou have reached your current quota for this period. " +
+			"Your limit will reset on Feb 99, 9999 99:99 UTC.";
+		expect(quotaExhaustion(invalidCalendar, 1_700_000_000_000)).toEqual({});
+
 		const usageReply =
 			"### Quota Limits\n" +
 			"- **Gemini Models**\n" +
-			"  - **Weekly Limit:** 50% remaining · Resets Jan 1, 9999 00:00 UTC\n" +
-			"  - **Five Hour Limit:** 25% remaining · Resets Feb 99, 9999 99:99 UTC\n";
+			"  - **Weekly Limit:** 50% remaining (resets Jan 1, 9999, 00:00 UTC)\n" +
+			"  - **Five Hour Limit:** 25% remaining (resets Feb 99, 9999, 99:99 UTC)\n";
 		const parsed = parseUsageQuota(usageReply, 1_700_000_000_000);
 		expect(parsed.groups).toHaveLength(1);
 		expect(parsed.groups[0]?.buckets).toHaveLength(2);
+		expect(parsed.groups[0]?.buckets[0]?.resetTime).toBe("9999-01-01T00:00:00.000Z");
+		expect(parsed.groups[0]?.buckets[1]?.resetTime).toBeUndefined();
 	});
 
 	it("writes OAuth capture file atomically and wraps malformed redirect/callback URLs", async () => {
@@ -37,7 +44,7 @@ describe("antigravity-acp policy, MCP, stream, and config hardening", () => {
 		const relay = new HeadlessOAuthRelay({});
 		try {
 			const browserPath = relay.env.BROWSER;
-			const capturePath = relay.env.PI_ANTIGRAVITY_OAUTH_CAPTURE_FILE;
+			const capturePath = relay.env.NYCODE_ANTIGRAVITY_ACP_OAUTH_CAPTURE_FILE;
 			expect(browserPath).toBeDefined();
 			expect(capturePath).toBeDefined();
 			if (browserPath) {

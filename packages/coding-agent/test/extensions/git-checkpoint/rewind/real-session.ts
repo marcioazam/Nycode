@@ -1,12 +1,13 @@
 // Real work tree + real shadow repo harness shared by the git-checkpoint rewind tests; exec runs the real git.
 
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { type ExecFileException, execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll } from "vitest";
 import { ENV_AGENT_DIR } from "../../../../src/config.ts";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import * as ckpt from "../../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../../src/extensions/git-checkpoint/index.ts";
 
@@ -32,6 +33,42 @@ interface Opts {
 	fail?: Fail;
 	cwd?: string;
 	stored?: object[];
+	settings?: Record<string, unknown>;
+}
+
+type EventHandler = (event: unknown, ctx: RealContext) => unknown;
+
+interface RealCommand {
+	handler: (args: string, ctx: RealContext) => Promise<void> | void;
+	description?: string;
+}
+
+class CommandMap extends Map<string, RealCommand> {
+	override get(name: string): RealCommand {
+		const cmd = super.get(name);
+		if (!cmd) throw new Error(`command not registered: ${name}`);
+		return cmd;
+	}
+}
+
+interface RealUI {
+	select: (title: string, options: string[]) => Promise<string | undefined>;
+	notify: (m: string, l: string) => void;
+	setEditorText: (t: string) => void;
+}
+
+interface RealContext {
+	cwd: string;
+	hasUI: boolean;
+	ui: RealUI;
+	hasPendingMessages: () => boolean;
+	navigateTree?: (id: string, opts?: unknown) => Promise<{ cancelled: boolean; editorText?: string }>;
+	sessionManager: {
+		getSessionFile: () => string | undefined;
+		getEntries: () => object[];
+		getBranch: () => object[];
+		getLeafId: () => string | null;
+	};
 }
 
 /** One extension instance over a real work tree; exec runs the real git (stdin closed, no hang). */
@@ -40,15 +77,16 @@ export async function real(opts: Opts = {}) {
 	const work = opts.cwd ?? join(tmp, `work-${id}`);
 	mkdirSync(work, { recursive: true });
 	if (opts.gitRepo !== false && !existsSync(join(work, ".git"))) git(work, "init", "-q", "-b", "main");
-	const handlers = new Map<string, (...a: any[]) => any>();
-	const commands = new Map<string, any>();
-	const appended: any[] = [];
+	const handlers = new Map<string, EventHandler>();
+	const commands = new CommandMap();
+	const appended: Array<{ type: string; data: ckpt.Checkpoint }> = [];
 	const execs: string[][] = [];
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		registerCommand: (n: string, c: any) => commands.set(n, c),
-		appendEntry: (type: string, data: any) => appended.push({ type, data }),
-		exec: (cmd: string, args: string[], o: any) => {
+	const nycode = {
+		on: (n: string, h: EventHandler) => handlers.set(n, h),
+		registerCommand: (n: string, c: RealCommand) => commands.set(n, c),
+		appendEntry: (type: string, data: ckpt.Checkpoint) => appended.push({ type, data }),
+		getSettings: () => opts.settings ?? {},
+		exec: (cmd: string, args: string[], o?: { cwd?: string; env?: NodeJS.ProcessEnv }) => {
 			execs.push(args);
 			const injected = opts.fail?.(args);
 			if (injected)
@@ -63,8 +101,13 @@ export async function real(opts: Opts = {}) {
 				const child = execFile(
 					cmd,
 					args,
-					{ cwd: o?.cwd, env: GIT_ENV, encoding: "utf8", maxBuffer: 1 << 26 },
-					(err: any, stdout: string, stderr: string) =>
+					{
+						...(o?.cwd !== undefined ? { cwd: o.cwd } : {}),
+						env: { ...GIT_ENV, ...o?.env },
+						encoding: "utf8",
+						maxBuffer: 1 << 26,
+					},
+					(err: ExecFileException | null, stdout: string, stderr: string) =>
 						resolve({
 							code: err ? (typeof err.code === "number" ? err.code : 1) : 0,
 							stdout,
@@ -77,17 +120,17 @@ export async function real(opts: Opts = {}) {
 			});
 		},
 	};
-	gitCheckpointExtension(nycode);
+	gitCheckpointExtension(nycode as unknown as ExtensionAPI);
 	const sessionFile = opts.session === null ? undefined : join(tmp, opts.session ?? `sess-${id}.jsonl`);
-	const entries: any[] = (opts.stored ?? []).map((d: any) =>
-		d.type ? d : { type: "custom", customType: "git-checkpoint", data: d },
+	const entries: object[] = (opts.stored ?? []).map((d) =>
+		"type" in d ? d : { type: "custom", customType: "git-checkpoint", data: d },
 	);
-	let branch: any[] = [];
+	let branch: object[] = [];
 	const notes: Array<[string, string]> = [];
 	const answers: (string | undefined)[] = [];
 	const selects: Array<{ title: string; options: string[] }> = [];
 	const edits: string[] = [];
-	const ui = {
+	const ui: RealUI = {
 		select: async (title: string, options: string[]) => {
 			selects.push({ title, options });
 			return answers.shift();
@@ -95,7 +138,7 @@ export async function real(opts: Opts = {}) {
 		notify: (m: string, l: string) => notes.push([m, l]),
 		setEditorText: (t: string) => edits.push(t),
 	};
-	const ctx: any = {
+	const ctx: RealContext = {
 		cwd: work,
 		hasUI: true,
 		ui,
@@ -107,7 +150,11 @@ export async function real(opts: Opts = {}) {
 			getLeafId: () => null,
 		},
 	};
-	const fire = (name: string, event: any = {}, c: any = ctx) => handlers.get(name)!(event, c);
+	const fire = (name: string, event: unknown = {}, c: RealContext = ctx) => {
+		const handler = handlers.get(name);
+		if (!handler) throw new Error(`handler not registered: ${name}`);
+		return handler(event, c);
+	};
 	const user = (entryId: string, text = `prompt ${entryId}`) => {
 		branch = [...branch, { type: "message", id: entryId, message: { role: "user", content: text } }];
 	};
@@ -132,7 +179,11 @@ export async function real(opts: Opts = {}) {
 		answers.push(index === 0 ? "FIRST" : `NTH${index}`, mode);
 	};
 	/** Picks the n-th (0 = newest) checkpoint in /rewind. */
-	const doRewind = async (n: number, mode: string | undefined, nav?: (id: string, o: any) => any) => {
+	const doRewind = async (
+		n: number,
+		mode: string | undefined,
+		nav?: (id: string, o?: unknown) => Promise<{ cancelled: boolean; editorText?: string }>,
+	) => {
 		const original = ui.select;
 		let first = true;
 		ui.select = async (title: string, options: string[]) => {

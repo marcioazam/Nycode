@@ -5,6 +5,7 @@
 import type { Finding } from "../lex/tokens.ts";
 import { abspath, expanduser, isabs, join, realpath } from "../py-path.ts";
 import { gitMetadataFinding, protectedPlaceFinding, standingFinding } from "../rules/edit.ts";
+import { QUOTED_PUNCT } from "../shlex.ts";
 import { stripRedirects, targetDirs } from "./commands.ts";
 
 const WRITE_REDIRECTS = new Set([">", ">>", ">|", "&>", "&>>", "<>"]);
@@ -16,7 +17,10 @@ const LAST_OPERAND = new Set(["cp", "mv", "install", "ln"]);
 /** Findings of `name args` (and the redirections of `argv`) that write a protected path. */
 export function protectedWriteFindings(name: string, argv: string[], args: string[], cwd: string): Finding[] {
 	const targets: string[] = [];
-	for (const [i, t] of argv.entries()) if (WRITE_REDIRECTS.has(t) && i + 1 < argv.length) targets.push(argv[i + 1]);
+	for (const [i, t] of argv.entries()) {
+		const next = argv[i + 1];
+		if (WRITE_REDIRECTS.has(t) && next !== undefined) targets.push(next);
+	}
 	const operands = stripRedirects(args).filter((a) => !a.startsWith("-"));
 	if (EVERY_OPERAND.has(name)) targets.push(...operands);
 	if (LAST_OPERAND.has(name)) {
@@ -26,7 +30,9 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 	// `chmod` changes a mode, not content: `chmod 600 ~/.ssh/config` stays allowed (git metadata still is not).
 	const modeOnly = new Set(name === "chmod" ? operands : []);
 	const found: Finding[] = [];
-	for (const target of targets) {
+	for (const rawTarget of targets) {
+		const target = rawTarget.startsWith(QUOTED_PUNCT) ? rawTarget.slice(QUOTED_PUNCT.length) : rawTarget;
+		if (target === "" || target.includes("\0")) continue;
 		const raw = expanduser(target);
 		const p = abspath(isabs(raw) ? raw : join(cwd || process.cwd(), raw));
 		// The real path too: a symlink to the credentials folder is the same write.
@@ -34,7 +40,7 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 			const hit =
 				gitMetadataFinding(form) ??
 				standingFinding(form) ??
-				(modeOnly.has(target) ? undefined : protectedPlaceFinding(form));
+				(modeOnly.has(rawTarget) ? undefined : protectedPlaceFinding(form));
 			if (hit) {
 				found.push(hit);
 				break;

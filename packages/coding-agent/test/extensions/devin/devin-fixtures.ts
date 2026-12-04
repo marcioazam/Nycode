@@ -129,13 +129,15 @@ export function stubDevinFetch(chat: () => Response): Array<{ url: string; init:
 }
 
 /** Top-level fields of a captured GetChatMessage request (one gzip Connect frame). */
-export function chatRequestFields(call: { init: RequestInit }): ProtoField[] {
+export function chatRequestFields(call: { init: RequestInit } | undefined): ProtoField[] {
+	if (!call) throw new Error("expected a captured GetChatMessage call");
 	return [...iterFields(zlib.gunzipSync(Buffer.from(call.init.body as Uint8Array).subarray(5)))];
 }
 
 /** Fields of the CompletionConfiguration (#8) of a captured request, by field number. */
-export function completionConfig(call: { init: RequestInit }): Map<number, bigint | Buffer> {
-	const config = chatRequestFields(call).find((field) => field.num === 8)?.value as Buffer;
+export function completionConfig(call: { init: RequestInit } | undefined): Map<number, bigint | Buffer> {
+	const config = chatRequestFields(call).find((field) => field.num === 8)?.value;
+	if (!Buffer.isBuffer(config)) throw new Error("expected CompletionConfiguration (#8)");
 	return new Map([...iterFields(config)].map((field) => [field.num, field.value]));
 }
 

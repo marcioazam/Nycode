@@ -57,10 +57,13 @@ test("append: vazio, sem vírgula final, com vírgula final, comentário no fim 
 });
 
 test("appendToRootArray/undoEdits propriedade: preserva exatamente o texto original e acrescenta o item", () => {
-	const itemArb = fc.record({
-		k: fc.string({ maxLength: 10 }),
-		v: fc.integer({ min: -100, max: 100 }),
-	});
+	const itemArb = fc.record(
+		{
+			k: fc.string({ maxLength: 10 }),
+			v: fc.integer({ min: -100, max: 100 }),
+		},
+		{ noNullPrototype: true },
+	);
 	fc.assert(
 		fc.property(
 			fc.array(itemArb, { maxLength: 6 }),

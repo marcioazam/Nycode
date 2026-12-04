@@ -103,10 +103,10 @@ describe("proto fuzz", () => {
 						[num, 1],
 						[num, 2],
 					]);
-					expect((fields[0].value as Buffer).toString("utf8")).toBe(s);
-					expect(fields[1].value).toBe(v);
-					expect((fields[2].value as Buffer).readDoubleLE(0)).toBe(d);
-					expect(fields[3].value).toEqual(body);
+					expect((fields[0]?.value as Buffer).toString("utf8")).toBe(s);
+					expect(fields[1]?.value).toBe(v);
+					expect((fields[2]?.value as Buffer).readDoubleLE(0)).toBe(d);
+					expect(fields[3]?.value).toEqual(body);
 				},
 			),
 			params,

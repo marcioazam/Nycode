@@ -104,7 +104,7 @@ describe("loopback server", () => {
 
 describe("code exchange", () => {
 	const stubExchange = (response: Response | Error) => {
-		const fetchMock = vi.fn(async () => {
+		const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
 			if (response instanceof Error) throw response;
 			return response;
 		});
@@ -116,9 +116,11 @@ describe("code exchange", () => {
 		const fetchMock = stubExchange(new Response(JSON.stringify({ token: "tok123" }), { status: 200 }));
 		const result = await exchangeCode("the-code", "the-verifier");
 		expect(result).toEqual({ apiKey: `${TOKEN_PREFIX}tok123` });
-		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+		const firstCall = fetchMock.mock.calls[0];
+		if (!firstCall) throw new Error("expected a fetch call");
+		const [url, init] = firstCall;
 		expect(url).toBe(`${AUTH_API_URL}/auth/cli/token`);
-		expect(JSON.parse(init.body as string)).toEqual({ code: "the-code", code_verifier: "the-verifier" });
+		expect(JSON.parse(String(init.body))).toEqual({ code: "the-code", code_verifier: "the-verifier" });
 		expect(init.redirect).toBe("error");
 	});
 
@@ -212,9 +214,16 @@ describe("sign-in state and host", () => {
 
 describe("runLogin", () => {
 	function callbacks(choice: string | undefined, extra: Partial<OAuthLoginCallbacks> = {}) {
-		const onSelect = vi.fn(async () => choice);
-		const onAuth = vi.fn();
-		return { onSelect, onAuth, cb: { onSelect, onAuth, ...extra } as unknown as OAuthLoginCallbacks };
+		const onSelect = vi.fn<OAuthLoginCallbacks["onSelect"]>(async () => choice);
+		const onAuth = vi.fn<OAuthLoginCallbacks["onAuth"]>();
+		const cb: OAuthLoginCallbacks = {
+			onAuth,
+			onDeviceCode: () => {},
+			onPrompt: async () => "",
+			onSelect,
+			...extra,
+		};
+		return { onSelect, onAuth, cb };
 	}
 
 	it("offers the CLI option only when the Devin CLI is installed", async () => {
@@ -224,17 +233,13 @@ describe("runLogin", () => {
 			vi.fn(async () => new Response(JSON.stringify({ token: "t" }), { status: 200 })),
 		);
 		await runLogin(without.cb);
-		const ids = (without.onSelect.mock.calls[0] as unknown as [{ options: Array<{ id: string }> }])[0].options.map(
-			(o) => o.id,
-		);
+		const ids = without.onSelect.mock.calls[0]?.[0].options.map((o) => o.id);
 		expect(ids).toEqual(["browser", "code"]);
 
 		vi.stubEnv("DEVIN_CLI", writeFakeDevin(tempDir(), { loggedIn: true }));
 		const withCli = callbacks("code", { onPrompt: async () => "c" });
 		await runLogin(withCli.cb);
-		const ids2 = (withCli.onSelect.mock.calls[0] as unknown as [{ options: Array<{ id: string }> }])[0].options.map(
-			(o) => o.id,
-		);
+		const ids2 = withCli.onSelect.mock.calls[0]?.[0].options.map((o) => o.id);
 		expect(ids2).toEqual(["cli", "browser", "code"]);
 	});
 
@@ -247,17 +252,19 @@ describe("runLogin", () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (_url: string, init: RequestInit) => {
-				body = JSON.parse(init.body as string);
+				body = JSON.parse(String(init.body)) as { code: string; code_verifier: string };
 				return new Response(JSON.stringify({ token: "tok" }), { status: 200 });
 			}),
 		);
 		const { cb, onAuth } = callbacks("code", { onPrompt: async () => "  pasted  " });
 		const outcome = await runLogin(cb);
 		expect(outcome).toEqual({ apiKey: `${TOKEN_PREFIX}tok`, source: "code" });
-		const url = new URL((onAuth.mock.calls[0] as unknown as [{ url: string }])[0].url);
+		const authInfo = onAuth.mock.calls[0]?.[0];
+		if (!authInfo) throw new Error("expected onAuth call");
+		const url = new URL(authInfo.url);
 		expect(url.searchParams.has("redirect_uri")).toBe(false);
 		expect(body?.code).toBe("pasted");
-		expect(challengeFor(body?.code_verifier as string)).toBe(url.searchParams.get("code_challenge"));
+		expect(challengeFor(body?.code_verifier ?? "")).toBe(url.searchParams.get("code_challenge"));
 		await expect(runLogin(callbacks("code", { onPrompt: async () => "   " }).cb)).rejects.toThrow(
 			"needs the pasted code",
 		);
@@ -269,7 +276,7 @@ describe("runLogin", () => {
 			"fetch",
 			vi.fn(async (url: string, init?: RequestInit) => {
 				if (url.startsWith("http://127.0.0.1")) return realFetch(url, init);
-				exchanged = JSON.parse(init?.body as string);
+				exchanged = JSON.parse(String(init?.body)) as { code: string; code_verifier: string };
 				return new Response(JSON.stringify({ token: "tok", api_server_url: "https://team.devin.ai" }), {
 					status: 200,
 				});
@@ -277,12 +284,12 @@ describe("runLogin", () => {
 		);
 		const onAuth = vi.fn((info: { url: string }) => {
 			const url = new URL(info.url);
-			const redirect = new URL(url.searchParams.get("redirect_uri") as string);
-			redirect.searchParams.set("state", url.searchParams.get("state") as string);
+			const redirect = new URL(url.searchParams.get("redirect_uri") ?? "");
+			redirect.searchParams.set("state", url.searchParams.get("state") ?? "");
 			redirect.searchParams.set("code", "browser-code");
 			void realFetch(redirect);
 		});
-		const cb = { onSelect: async () => "browser", onAuth } as unknown as OAuthLoginCallbacks;
+		const { cb } = callbacks("browser", { onAuth });
 		expect(await runLogin(cb)).toEqual({
 			apiKey: `${TOKEN_PREFIX}tok`,
 			source: "browser",
@@ -293,20 +300,20 @@ describe("runLogin", () => {
 
 	it("browser login can be cancelled through the abort signal", async () => {
 		const controller = new AbortController();
-		const cb = {
-			onSelect: async () => "browser",
+		const { cb } = callbacks("browser", {
 			onAuth: () => queueMicrotask(() => controller.abort()),
 			signal: controller.signal,
-		} as unknown as OAuthLoginCallbacks;
+		});
 		await expect(runLogin(cb)).rejects.toThrow("cancelled");
 		const already = new AbortController();
 		already.abort();
 		await expect(
-			runLogin({
-				onSelect: async () => "browser",
-				onAuth: () => {},
-				signal: already.signal,
-			} as unknown as OAuthLoginCallbacks),
+			runLogin(
+				callbacks("browser", {
+					onAuth: () => {},
+					signal: already.signal,
+				}).cb,
+			),
 		).rejects.toThrow("cancelled");
 	});
 

@@ -248,4 +248,60 @@ describe("fleet/background hardening (S02G3R3-002, S02G3R3-001, S02G3R3-003, S02
 		}).trim();
 		expect(agentBranches).toBe("");
 	});
+
+	it("updates --model, clears stale routing env, and records new runtime on direct resumeBackgroundRun (H-044)", async () => {
+		const fleetDir = ensureFleetDir();
+		if (!fleetDir) throw new Error("expected fleetDir");
+		const echoChild = join(tmp, "echo-resume-child.mjs");
+		fs.writeFileSync(
+			echoChild,
+			`const payload = { args: process.argv.slice(2), parentModel: process.env.NYCODE_SUBAGENT_PARENT_MODEL ?? null, keepHook: process.env.KEEP_HOOK ?? null };
+process.stdout.write(JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: JSON.stringify(payload) }], stopReason: "stop" } }) + "\\n");
+`,
+		);
+
+		let done1: (run: BackgroundRun) => void = () => {};
+		const firstPromise = new Promise<BackgroundRun>((resolve) => {
+			done1 = resolve;
+		});
+		const id = startBackgroundRun(
+			"worker",
+			"first brief",
+			{
+				command: process.execPath,
+				args: [echoChild, "--mode", "json", "-p", "--no-session", "--model", "anthropic3/old:low", "first brief"],
+				cwd: tmp,
+				env: { NYCODE_SUBAGENT_PARENT_MODEL: "anthropic3/old", KEEP_HOOK: "1" },
+			},
+			(run) => done1(run),
+		);
+		if (!id) throw new Error("expected run id");
+		const firstRun = await firstPromise;
+		expect(firstRun.state).toBe("done");
+
+		let done2: (run: BackgroundRun) => void = () => {};
+		const secondPromise = new Promise<BackgroundRun>((resolve) => {
+			done2 = resolve;
+		});
+		const outcome = resumeBackgroundRun(id, "second brief", (run) => done2(run), {
+			request: { model: "anthropic/claude-opus-5-5", effort: "high" },
+		});
+		expect(outcome).toBe("resumed");
+		const secondRun = await secondPromise;
+		expect(secondRun.state).toBe("done");
+		const parsed: {
+			args: string[];
+			parentModel: string | null;
+			keepHook: string | null;
+		} = JSON.parse(secondRun.output ?? "{}");
+		expect(parsed.args.filter((a) => a === "--model")).toEqual(["--model"]);
+		expect(parsed.args[parsed.args.indexOf("--model") + 1]).toBe("anthropic/claude-opus-5-5:high");
+		expect(parsed.args.at(-1)).toBe("Task: second brief");
+		expect(parsed.parentModel).toBeNull();
+		expect(parsed.keepHook).toBe("1");
+
+		const record = readRecord(fleetDir, id);
+		expect(record?.model).toBe("anthropic/claude-opus-5-5");
+		expect(record?.effort).toBe("high");
+	});
 });

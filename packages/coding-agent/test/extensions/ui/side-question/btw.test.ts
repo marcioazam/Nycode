@@ -398,8 +398,15 @@ describe("/btw commands", () => {
 			},
 		};
 		await s.commands.get("btw")?.("q", streamCtx);
-		const rendered = s.view()?.render(80).join("\n") ?? "";
+		const lines = s.view()?.render(80) ?? [];
+		const errorLine = lines.find((line) => line.includes("/btw falhou:")) ?? "";
+		expect(errorLine).toContain("boomend");
+		expect(errorLine).not.toContain("\x1b]52");
+		expect(errorLine).not.toContain("\x1b[2J");
+		expect(errorLine).not.toContain("\x07");
+		const rendered = lines.join("\n").replaceAll("\x1b_nycode:fc\x07", "").replaceAll("\x1b_nycode:/fc\x07", "");
 		expect(rendered).not.toContain("\x1b]52");
+		expect(rendered).not.toContain("\x1b[2J");
 		expect(rendered).not.toContain("\x07");
 		expect(rendered).toContain("boomend");
 

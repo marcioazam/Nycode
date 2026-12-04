@@ -7,9 +7,9 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { SettingsManager } from "../../../../core/settings/settings-manager.ts";
+import { FileSettingsStorage, type SettingsStorage } from "../../../../core/settings/storage/settings-storage.ts";
 
-/** Backend de armazenamento aceito por `SettingsManager.fromStorage` (o Nycode 1.5.2 não exporta `SettingsStorage` na raiz). */
-export type SettingsStorage = Parameters<typeof SettingsManager.fromStorage>[0];
+export type { SettingsStorage };
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Thinking = (typeof THINKING_LEVELS)[number];
@@ -41,21 +41,14 @@ export interface Handle {
 export type Opener = (cwd: string) => Promise<Handle>;
 
 /**
- * Gerenciador real do Nycode (import tardio: só existe dentro do Nycode). O `FileSettingsStorage` nativo (lockfile + retry) não é
- * exportado na raiz do pacote, mas `SettingsManager.create` o instala em `.storage` (TS `private`, propriedade pública em
- * runtime no SDK gerenciado 1.5.2, versão fixada). Reusa-se esse mesmo storage, validado; se o formato mudar, falha fechada.
+ * Gerenciador real do Nycode com `FileSettingsStorage` nativo (lockfile + retry).
  * `projectTrusted: false`: só o settings GLOBAL é lido/gravado (nenhuma config de projeto não vetada); logo `getPackages()`
  * devolve apenas os pacotes globais e `setPackages` grava no global.
  */
 export const realOpener: Opener = async (cwd) => {
-	const sm = SettingsManager.create(cwd, agentDir(), { projectTrusted: false });
-	const storage: unknown = Reflect.get(sm, "storage");
-	if (!storage || typeof storage !== "object" || typeof Reflect.get(storage, "withLock") !== "function") {
-		throw new Error(
-			"SettingsManager.storage.withLock ausente: API interna do Nycode mudou (esperado SDK 1.5.2); nada foi lido nem gravado",
-		);
-	}
-	return { sm, storage: storage as SettingsStorage };
+	const storage = new FileSettingsStorage(cwd, agentDir());
+	const sm = SettingsManager.fromStorage(storage, { projectTrusted: false });
+	return { sm, storage };
 };
 
 type Parsed<T = unknown> = { ok: true; value: T } | { ok: false; error: string };

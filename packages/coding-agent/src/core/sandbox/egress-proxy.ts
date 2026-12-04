@@ -421,7 +421,10 @@ export class EgressProxy {
 		}
 
 		const resolved = await this.resolveAndPin(normalizedHost, port);
-		if (clientSocket.destroyed) return;
+		if (clientSocket.destroyed || clientSocket.readableEnded) {
+			clientSocket.destroy();
+			return;
+		}
 		if (resolved.kind === "blocked") {
 			clientSocket.end(
 				`HTTP/1.1 403 Forbidden\r\nX-Nycode-Sandbox: blocked-ssrf\r\nConnection: close\r\n\r\n${resolved.reason}`,
@@ -607,7 +610,10 @@ export class EgressProxy {
 			return;
 		}
 		const resolved = await this.resolveAndPin(normalized, port);
-		if (sock.destroyed) return;
+		if (sock.destroyed || sock.readableEnded) {
+			sock.destroy();
+			return;
+		}
 		if (resolved.kind === "blocked") {
 			failSocks(0x02);
 			return;

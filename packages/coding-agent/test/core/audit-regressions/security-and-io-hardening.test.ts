@@ -429,8 +429,8 @@ describe("Track 2 — Achado 18: crash/bug-report redaction, bearer normalizatio
 
 		const root = makeTempDir("nycode-ca-");
 		const pemFile = join(root, "corp-ca.pem");
-		const fakePem = "-----BEGIN CERTIFICATE-----\nMIIB+TCCAWGgAwIBAgIJAN==\n-----END CERTIFICATE-----";
-		writeFileSync(pemFile, `# Corporate Root\n${fakePem}\n`);
+		const fakePem = "-----BEGIN CERTIFICATE-----\nMIIB+TCCAWGgAwIBAgIJAA==\n-----END CERTIFICATE-----\n";
+		writeFileSync(pemFile, `# Corporate Root\n${fakePem}`);
 		const merged = resolveMergedCaCertificates(pemFile);
 		expect(merged).toBeDefined();
 		expect(merged).toContain(fakePem);

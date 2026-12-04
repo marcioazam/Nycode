@@ -41,7 +41,7 @@ describe("protobuf codec", () => {
 			[2, 0],
 			[3, 1],
 		]);
-		expect((fields[0].value as Buffer).toString()).toBe("hi");
+		expect((fields[0]?.value as Buffer).toString()).toBe("hi");
 		expect([...iterFields(Buffer.concat([buf, Buffer.from([0x0b])]))]).toHaveLength(3); // wire type 3: unknown
 		expect([...iterFields(Buffer.from([0x0a, 0x05, 0x61]))]).toHaveLength(0); // length past the end
 		expect([...iterFields(Buffer.from([0x09, 0x01]))]).toHaveLength(0); // truncated fixed64
@@ -158,7 +158,7 @@ describe("request building", () => {
 	};
 
 	it("puts identity, key and JWT in the metadata", () => {
-		const noJwt = { ...base, userJwt: undefined };
+		const { userJwt: _omit, ...noJwt } = base;
 		const strings = [...iterFields(buildMetadata(noJwt))]
 			.filter((f) => f.wire === 2)
 			.map((f) => (f.value as Buffer).toString());
@@ -196,12 +196,13 @@ describe("request building", () => {
 		expect(text(21)).toEqual(["model-uid"]);
 		expect(top.filter((f) => f.num === 3)).toHaveLength(3);
 		const tool = [...iterFields(top.find((f) => f.num === 10)?.value as Buffer)];
-		expect((tool[1].value as Buffer).toString()).toHaveLength(6998);
-		const assistant = [...iterFields(top.filter((f) => f.num === 3)[1].value as Buffer)].map((f) => f.num);
+		expect((tool[1]?.value as Buffer).toString()).toHaveLength(6998);
+		const promptFields = top.filter((f) => f.num === 3);
+		const assistant = [...iterFields(promptFields[1]?.value as Buffer)].map((f) => f.num);
 		expect(assistant).toEqual(expect.arrayContaining([6, 11, 12, 13, 18]));
-		const user = [...iterFields(top.filter((f) => f.num === 3)[0].value as Buffer)].map((f) => f.num);
+		const user = [...iterFields(promptFields[0]?.value as Buffer)].map((f) => f.num);
 		expect(user).toContain(10);
-		const toolMsg = [...iterFields(top.filter((f) => f.num === 3)[2].value as Buffer)].find((f) => f.num === 7);
+		const toolMsg = [...iterFields(promptFields[2]?.value as Buffer)].find((f) => f.num === 7);
 		expect((toolMsg?.value as Buffer).toString()).toBe("c1");
 		expect(
 			buildGetChatMessageRequest({ ...base, messages: [{ role: "user", content: "x" }], maxTokens: 100 }).length,
@@ -219,7 +220,7 @@ describe("parsePartialToolArguments", () => {
 		expect(parsePartialToolArguments('{"a":')).toEqual({ a: "" });
 		expect(parsePartialToolArguments('{"a":"x\\')).toEqual({ a: "x" });
 		expect(parsePartialToolArguments('{"a":1,"b":"x')).toEqual({ a: 1, b: "x" });
-		expect(parsePartialToolArguments("[1,2]")).toEqual([1, 2]);
+		expect(parsePartialToolArguments("[1,2]")).toEqual({});
 		expect(parsePartialToolArguments("null")).toEqual({});
 		expect(parsePartialToolArguments("{nope")).toEqual({});
 	});

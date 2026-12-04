@@ -49,6 +49,8 @@ test("não respawna falta de credencial nem modelo inexistente, mesmo com a ajud
 	for (const stderr of [
 		`No API key found for anthropic.${ajuda}`,
 		'Error: Model "nope/zzz" not found. Use --list-models',
+		"Error [ERR_MODULE_NOT_FOUND]: Cannot find module '@nycode/ai/dist/utils/sse.js'",
+		"Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './utils/sse' is not defined",
 	])
 		assert.equal(r.shouldRespawn({ ...base, messages: [], stderr }), undefined, stderr.slice(0, 40));
 });

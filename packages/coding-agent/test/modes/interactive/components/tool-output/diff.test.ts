@@ -1,11 +1,20 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import chalk from "chalk";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderDiff } from "../../../../../src/modes/interactive/components/tool-output/diff.ts";
 import { theme } from "../../../../../src/modes/interactive/theme/instance/theme-instance.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 describe("renderDiff", () => {
-	beforeAll(() => initTheme("dark"));
+	const savedChalkLevel = chalk.level;
+	beforeAll(() => {
+		// Non-TTY test workers start with chalk.level === 0, where theme.inverse(text) returns bare text.
+		chalk.level = 1;
+		initTheme("dark");
+	});
+	afterAll(() => {
+		chalk.level = savedChalkLevel;
+	});
 
 	it.each([
 		{
@@ -28,6 +37,7 @@ describe("renderDiff", () => {
 		const rendered = renderDiff(" 1 keep\n-2 old a\n-3 old b\n+2 new\n 4 tail");
 
 		expect(stripAnsi(rendered).split("\n")).toEqual([" 1 keep", "-2 old a", "-3 old b", "+2 new", " 4 tail"]);
+		expect(theme.inverse("new")).not.toBe("new");
 		expect(rendered).not.toContain(theme.inverse("new"));
 	});
 

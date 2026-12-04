@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RpcClientEvent } from "../../../../src/modes/rpc/client/client-types.ts";
 import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
@@ -9,6 +9,9 @@ import type { RpcExtensionUIRequest } from "../../../../src/modes/rpc/rpc-types.
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcRoot = join(__dirname, "..", "..", "..", "..", "src");
+// Preload the workspace tsconfig source resolver before importing the TypeScript harness so spawned Node processes
+// resolve @nycode/* to source instead of falling through to stale package dist files.
+const sourceResolverUrl = pathToFileURL(join(srcRoot, "experimental", "source-resolver.ts")).href;
 
 function createRpcHarnessScript(
 	dir: string,
@@ -33,8 +36,9 @@ function createRpcHarnessScript(
 	const sessionMgrPath = join(srcRoot, "core", "session", "session-manager.ts");
 	const settingsMgrPath = join(srcRoot, "core", "settings", "settings-manager.ts");
 	const authStoragePath = join(srcRoot, "core", "auth", "auth-storage.ts");
+	const eventBusPath = join(srcRoot, "core", "event-bus.ts");
+	const extensionLoaderPath = join(srcRoot, "core", "extensions", "loader.ts");
 	const modelTestUtilsPath = join(__dirname, "..", "..", "..", "session-builders", "in-memory-model-registry.ts");
-	const testUtilsPath = join(__dirname, "..", "..", "..", "session-builders", "session-builders.ts");
 
 	if (options.withBlockingHookUnsupported) {
 		writeFileSync(
@@ -87,8 +91,9 @@ import { AgentSession } from ${JSON.stringify(agentSessionPath)};
 import { SessionManager } from ${JSON.stringify(sessionMgrPath)};
 import { SettingsManager } from ${JSON.stringify(settingsMgrPath)};
 import { AuthStorage } from ${JSON.stringify(authStoragePath)};
+import { createEventBus } from ${JSON.stringify(eventBusPath)};
+import { createExtensionRuntime, loadExtensionFromFactory } from ${JSON.stringify(extensionLoaderPath)};
 import { createInMemoryModelRegistry, getModelRuntime } from ${JSON.stringify(modelTestUtilsPath)};
-import { createTestExtensionsResult, createTestResourceLoader } from ${JSON.stringify(testUtilsPath)};
 
 const workDir = ${JSON.stringify(dir)};
 const opts = ${JSON.stringify(options)};
@@ -197,7 +202,8 @@ const agent = new Agent({
 	},
 });
 
-const extensionsResult = await createTestExtensionsResult([
+const extensionRuntime = createExtensionRuntime();
+const inlineExtension = await loadExtensionFromFactory(
 	(nycode) => {
 		nycode.registerTool(echoTool);
 		if (opts.withUiDialogs) {
@@ -218,7 +224,25 @@ const extensionsResult = await createTestExtensionsResult([
 			});
 		}
 	},
-]);
+	workDir,
+	createEventBus(),
+	extensionRuntime,
+	"<inline:1>",
+);
+const extensionsResult = { extensions: [inlineExtension], errors: [], runtime: extensionRuntime };
+const resourceLoader = {
+	getExtensions: () => extensionsResult,
+	getSkills: () => ({ skills: [], diagnostics: [] }),
+	getPrompts: () => ({ prompts: [], diagnostics: [] }),
+	getThemes: () => ({ themes: [], diagnostics: [] }),
+	getAgentsFiles: () => ({ agentsFiles: [] }),
+	getSystemPrompt: () => undefined,
+	getSystemPromptSource: () => undefined,
+	getAppendSystemPrompt: () => [],
+	getAppendSystemPromptSources: () => [],
+	extendResources: () => {},
+	reload: async () => {},
+};
 
 const sessionManager = SessionManager.inMemory(workDir);
 const settingsManager = SettingsManager.create(workDir, workDir);
@@ -232,7 +256,7 @@ const session = new AgentSession({
 	settingsManager,
 	cwd: workDir,
 	modelRuntime: getModelRuntime(modelRegistry),
-	resourceLoader: createTestResourceLoader({ extensionsResult }),
+	resourceLoader,
 });
 
 if (opts.failPromptAfterPreflight) {
@@ -262,7 +286,12 @@ const runtimeHost = {
 void runRpcMode(runtimeHost as never);
 `,
 	);
-	return scriptPath;
+	const entryPath = join(dir, "rpc-bidirectional-entry.mjs");
+	writeFileSync(
+		entryPath,
+		`import ${JSON.stringify(sourceResolverUrl)};\nawait import(${JSON.stringify(pathToFileURL(scriptPath).href)});\n`,
+	);
+	return entryPath;
 }
 
 describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {

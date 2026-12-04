@@ -147,9 +147,9 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 		expect(functionCalls[0]).toMatchObject({
 			type: "function_call",
 			call_id: "call_abc",
-			id: undefined,
 			name: "double_number",
 		});
+		expect(functionCalls[0]).not.toHaveProperty("id");
 		const outputs = input.filter((item) => item.type === "function_call_output");
 		expect(outputs).toHaveLength(1);
 		expect(outputs[0]).toMatchObject({ type: "function_call_output", call_id: "call_abc", output: "42" });
@@ -215,9 +215,9 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 		expect(functionCalls[0]).toMatchObject({
 			type: "function_call",
 			call_id: "toolu_01CrossProvider",
-			id: undefined,
 			name: "double_number",
 		});
+		expect(functionCalls[0]).not.toHaveProperty("id");
 		const outputs = input.filter((item) => item.type === "function_call_output");
 		expect(outputs).toHaveLength(1);
 		expect(outputs[0]).toMatchObject({

@@ -26,7 +26,7 @@ import {
 	writeFakeDevin,
 } from "../devin-fixtures.ts";
 
-const model = {
+const model: Model<Api> = {
 	id: "claude-opus-5",
 	name: "Opus",
 	api: "devin-local",
@@ -38,7 +38,7 @@ const model = {
 	cost: { input: 10, output: 20, cacheRead: 1, cacheWrite: 2 },
 	contextWindow: 1000,
 	maxTokens: 100,
-} as unknown as Model<Api>;
+};
 
 const context = normalizeContext({
 	systemPrompt: "sys",
@@ -46,8 +46,8 @@ const context = normalizeContext({
 	tools: [],
 });
 
-async function run(options: Partial<SimpleStreamOptions> = { apiKey: API_KEY }): Promise<AssistantMessage> {
-	return streamDevin(model, context, options as SimpleStreamOptions).result();
+async function run(options: SimpleStreamOptions = { apiKey: API_KEY }): Promise<AssistantMessage> {
+	return streamDevin(model, context, options).result();
 }
 
 beforeEach(() => {
@@ -103,8 +103,8 @@ describe("streamDevin", () => {
 			"https://server.codeium.com/exa.auth_pb.AuthService/GetUserJwt",
 			"https://server.codeium.com/exa.api_server_pb.ApiServerService/GetChatMessage",
 		]);
-		expect(calls[1].init.redirect).toBe("error");
-		const fields = [...iterFields(decodeBody(calls[1].init.body as Uint8Array))];
+		expect(calls[1]?.init.redirect).toBe("error");
+		const fields = [...iterFields(decodeBody(calls[1]?.init.body as Uint8Array))];
 		expect((fields.find((f) => f.num === 21)?.value as Buffer).toString()).toBe("claude-opus-5-low");
 	});
 
@@ -248,7 +248,7 @@ describe("user JWT", () => {
 		const token = jwtWithExp(Math.floor(Date.now() / 1000) + 3600);
 		let capturedSignal: AbortSignal | undefined;
 		let finishFetch: (() => void) | undefined;
-		let fetchStarted!: () => void;
+		let fetchStarted: () => void = () => {};
 		const started = new Promise<void>((resolve) => {
 			fetchStarted = resolve;
 		});
@@ -288,7 +288,7 @@ describe("user JWT", () => {
 
 		// Case 2: all concurrent waiters abort -> upstream signal aborts and both reject.
 		clearCachedUserJwt();
-		let started2Resolve!: () => void;
+		let started2Resolve: () => void = () => {};
 		const started2 = new Promise<void>((resolve) => {
 			started2Resolve = resolve;
 		});

@@ -18,7 +18,7 @@ describe("stackless", () => {
 		expect(error.stack).toBe("ChordError: a thing: ended");
 		// The limit is the caller's again: an error made right after has its frames.
 		expect(Error.stackTraceLimit).toBe(limit);
-		expect(new ChordError({ code: "gone", message: "m" }).stack).toContain("errors.test.ts");
+		expect(new ChordError({ code: "gone", message: "m" }).stack).toContain("chord-error.test.ts");
 	});
 });
 

@@ -78,6 +78,7 @@ describe("DefaultPackageManager", () => {
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -118,7 +119,16 @@ describe("DefaultPackageManager", () => {
 			);
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["uninstall", "@scope/pkg", "--prefix", realNpmRoot, "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				[
+					"uninstall",
+					"@scope/pkg",
+					"--prefix",
+					realNpmRoot,
+					"--legacy-peer-deps",
+					"--no-audit",
+					"--no-fund",
+					"--ignore-scripts",
+				],
 				undefined,
 			);
 		});

@@ -151,7 +151,8 @@ describe("xAI Responses provider", () => {
 				cacheWrite: 0,
 				tiers: [
 					{
-						inputTokensAbove: 200000,
+						// models.dev's inclusive gte: 200000 tier maps to strictly-above 199999.
+						inputTokensAbove: 199999,
 						input: 4,
 						output: 12,
 						cacheRead: 1,

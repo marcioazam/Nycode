@@ -70,7 +70,11 @@ const shellChar = fc.constantFrom(
 	"#",
 	"$",
 );
-const shellText = fc.array(shellChar, { maxLength: 40 }).map((cs) => cs.join(""));
+// Exclude bash `$'...'` and `$"..."` quoting: the port deliberately decodes them like bash, while CPython shlex keeps `$`.
+const shellText = fc
+	.array(shellChar, { maxLength: 40 })
+	.map((cs) => cs.join(""))
+	.filter((text) => !text.includes("$'") && !text.includes('$"'));
 
 const PATHOLOGICAL = [
 	"",

@@ -27,13 +27,17 @@ describe("InteractiveMode.showStatus", () => {
 		initTheme("dark");
 	});
 
+	const createStatusHost = () => ({
+		chatContainer: new Container(),
+		ui: { requestRender: vi.fn() },
+		lastStatusSpacer: undefined,
+		lastStatusText: undefined,
+		lastStatusMessage: "",
+		showTrustedStatus: interactiveModeMethod("showTrustedStatus"),
+	});
+
 	test("coalesces immediately-sequential status messages", () => {
-		const fakeThis = {
-			chatContainer: new Container(),
-			ui: { requestRender: vi.fn() },
-			lastStatusSpacer: undefined,
-			lastStatusText: undefined,
-		};
+		const fakeThis = createStatusHost();
 
 		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_ONE");
 		expect(fakeThis.chatContainer.children).toHaveLength(2);
@@ -47,12 +51,7 @@ describe("InteractiveMode.showStatus", () => {
 	});
 
 	test("appends a new status line if something else was added in between", () => {
-		const fakeThis = {
-			chatContainer: new Container(),
-			ui: { requestRender: vi.fn() },
-			lastStatusSpacer: undefined,
-			lastStatusText: undefined,
-		};
+		const fakeThis = createStatusHost();
 
 		interactiveModeMethod("showStatus").call(fakeThis, "STATUS_ONE");
 		expect(fakeThis.chatContainer.children).toHaveLength(2);

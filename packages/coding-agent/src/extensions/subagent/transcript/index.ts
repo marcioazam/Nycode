@@ -4,6 +4,7 @@
  */
 
 import { Text } from "@nycode/tui";
+import { sanitizeMultiline } from "../../../core/tools/renderers/format.ts";
 import { getMarkdownTheme, type Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { SingleResult, SubagentDetails } from "../core/types.ts";
 import { noColor } from "../fleet-ui/style/palette.ts";
@@ -102,7 +103,11 @@ export function renderSubagentResult(
 	mdTheme = getMarkdownTheme(),
 ) {
 	const text = result.content[0];
-	const fallback = new Text(text?.type === "text" ? (text.text ?? "(no output)") : "(no output)", 0, 0);
+	const fallback = new Text(
+		sanitizeMultiline(text?.type === "text" ? (text.text ?? "(no output)") : "(no output)"),
+		0,
+		0,
+	);
 	const details = result.details as SubagentDetails | undefined;
 	if (!details) return fallback;
 	const entries = entriesOf(details, args ?? {}, options.isPartial);

@@ -14,6 +14,29 @@ function validIso(timestamp: number): string | undefined {
 	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
+function validCalendarIso(
+	year: number,
+	monthIndex: number,
+	day: number,
+	hours: number,
+	minutes: number,
+): string | undefined {
+	const timestamp = Date.UTC(year, monthIndex, day, hours, minutes);
+	if (!Number.isFinite(timestamp)) return undefined;
+	const date = new Date(timestamp);
+	if (
+		Number.isNaN(date.getTime()) ||
+		date.getUTCFullYear() !== year ||
+		date.getUTCMonth() !== monthIndex ||
+		date.getUTCDate() !== day ||
+		date.getUTCHours() !== hours ||
+		date.getUTCMinutes() !== minutes
+	) {
+		return undefined;
+	}
+	return date.toISOString();
+}
+
 export function quotaExhaustion(text: string, now = Date.now()): { resetAt?: string } | undefined {
 	const match = NOTICE.exec(text.trim());
 	if (!match) return undefined;
@@ -31,7 +54,7 @@ export function quotaExhaustion(text: string, now = Date.now()): { resetAt?: str
 		const monthIndex = MONTHS.indexOf(month);
 		const resetAt =
 			monthIndex >= 0
-				? validIso(Date.UTC(Number(year), monthIndex, Number(day), Number(hours), Number(minutes)))
+				? validCalendarIso(Number(year), monthIndex, Number(day), Number(hours), Number(minutes))
 				: undefined;
 		return resetAt ? { resetAt } : {};
 	}

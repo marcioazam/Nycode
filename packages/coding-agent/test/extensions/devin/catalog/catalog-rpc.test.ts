@@ -76,11 +76,11 @@ describe("RPC model decoding", () => {
 	});
 
 	it("falls back to the top-level max_tokens (#18) when model_info has none", () => {
-		expect(decodeModelConfigs(rpcModelConfig({ uid: "m", topLevelMaxTokens: 4242 }))[0].contextWindow).toBe(4242);
+		expect(decodeModelConfigs(rpcModelConfig({ uid: "m", topLevelMaxTokens: 4242 }))[0]?.contextWindow).toBe(4242);
 		expect(
-			decodeModelConfigs(rpcModelConfig({ uid: "m", topLevelMaxTokens: 4242, contextWindow: 9 }))[0].contextWindow,
+			decodeModelConfigs(rpcModelConfig({ uid: "m", topLevelMaxTokens: 4242, contextWindow: 9 }))[0]?.contextWindow,
 		).toBe(9);
-		expect(decodeModelConfigs(rpcModelConfig({ uid: "m" }))[0].contextWindow).toBeUndefined();
+		expect(decodeModelConfigs(rpcModelConfig({ uid: "m" }))[0]?.contextWindow).toBeUndefined();
 	});
 });
 
@@ -132,8 +132,8 @@ describe("catalog from RPC", () => {
 		);
 		expect(catalog.families.map((f) => f.slug)).toEqual(["vision", "textonly"]);
 		const [vision, textonly] = modelsFromCatalog(catalog);
-		expect(vision.input).toEqual(["text", "image"]);
-		expect(textonly.input).toEqual(["text"]);
+		expect(vision?.input).toEqual(["text", "image"]);
+		expect(textonly?.input).toEqual(["text"]);
 	});
 
 	it("drops a bare uid that sits next to effort-suffixed siblings, keeps a lone bare one as high", () => {
@@ -160,7 +160,7 @@ describe("catalog from RPC", () => {
 				},
 			]),
 		);
-		expect(catalog.families[0].family_label).toBe("Model One");
+		expect(catalog.families[0]?.family_label).toBe("Model One");
 		const [model] = modelsFromCatalog(catalog);
 		expect(model).toMatchObject({ contextWindow: 200_000, maxTokens: 32_000, cost: { input: 3, output: 15 } });
 	});
@@ -179,9 +179,11 @@ describe("fetchRpcCatalog", () => {
 			}),
 		);
 		const catalog = await fetchRpcCatalog(API_KEY, "https://server.codeium.com");
-		expect(catalog.families[0].variants[0].model_uid).toBe("swe-2-medium");
-		expect(calls[1].url).toBe("https://server.codeium.com/exa.api_server_pb.ApiServerService/GetCascadeModelConfigs");
-		expect(Buffer.from(calls[1].body).includes("eyJ")).toBe(true);
+		expect(catalog.families[0]?.variants[0]?.model_uid).toBe("swe-2-medium");
+		const second = calls[1];
+		if (!second) throw new Error("expected catalog RPC call");
+		expect(second.url).toBe("https://server.codeium.com/exa.api_server_pb.ApiServerService/GetCascadeModelConfigs");
+		expect(Buffer.from(second.body).includes("eyJ")).toBe(true);
 	});
 
 	// Live 2026-11-26: ide devin-cli gets an empty body from this RPC; windsurf 2.0.0 gets the catalog. The identity is
@@ -198,7 +200,9 @@ describe("fetchRpcCatalog", () => {
 			}),
 		);
 		await fetchRpcCatalog(API_KEY, "https://server.codeium.com");
-		const metadata = [...iterFields(Buffer.from(calls[1].body))].find((f) => f.num === 1)?.value as Buffer;
+		const second = calls[1];
+		if (!second) throw new Error("expected catalog RPC call");
+		const metadata = [...iterFields(Buffer.from(second.body))].find((f) => f.num === 1)?.value as Buffer;
 		const strings = [...iterFields(metadata)].filter((f) => f.wire === 2).map((f) => (f.value as Buffer).toString());
 		expect(strings).toEqual(expect.arrayContaining(["windsurf", "2.0.0"]));
 		expect(strings).not.toContain("devin-cli");

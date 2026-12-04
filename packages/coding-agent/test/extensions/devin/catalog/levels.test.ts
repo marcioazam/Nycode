@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getSupportedThinkingLevels, type Model } from "@nycode/ai";
+import { type Api, getSupportedThinkingLevels, type Model } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import { DEVIN_THINKING_LEVELS } from "../../../../src/extensions/devin/catalog/levels.ts";
 import {
@@ -18,7 +18,20 @@ const byId = new Map(modelsFromCatalog(live).map((model) => [model.id, model]));
 function pickerLevels(id: string): string[] {
 	const model = byId.get(id);
 	if (!model) throw new Error(`no model ${id}`);
-	return getSupportedThinkingLevels({ ...model, provider: "devin", api: "devin" } as unknown as Model<"devin">);
+	const fullModel: Model<Api> = {
+		id: model.id,
+		name: model.name,
+		api: "devin-local",
+		provider: "devin",
+		baseUrl: "https://server.codeium.com",
+		reasoning: model.reasoning,
+		...(model.thinkingLevelMap !== undefined ? { thinkingLevelMap: model.thinkingLevelMap } : {}),
+		input: model.input,
+		cost: model.cost,
+		contextWindow: model.contextWindow,
+		maxTokens: model.maxTokens,
+	};
+	return getSupportedThinkingLevels(fullModel);
 }
 
 describe("hand-mapped Devin thinking levels", () => {
@@ -67,7 +80,7 @@ describe("hand-mapped Devin thinking levels", () => {
 		if (!swe2) throw new Error("swe-2 missing from the fixture");
 		const trimmed = { ...swe2, variants: swe2.variants.filter((variant) => variant.model_uid !== "swe-2-max") };
 		const [model] = modelsFromCatalog({ families: [trimmed] });
-		expect(model.thinkingLevelMap?.max).toBeNull();
-		expect(model.thinkingLevelMap?.high).toBe("swe-2-high");
+		expect(model?.thinkingLevelMap?.max).toBeNull();
+		expect(model?.thinkingLevelMap?.high).toBe("swe-2-high");
 	});
 });

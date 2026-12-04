@@ -59,7 +59,7 @@ describe("antigravity-acp runtime hardening", () => {
 	it("aborts verifyApiKey immediately when signal is already aborted and forwards signal to initialize", async () => {
 		const initialize = vi.fn(async (_signal?: AbortSignal) => ({
 			protocolVersion: 1,
-			authMethods: [],
+			authMethods: [{ id: "gemini-api-key", name: "Gemini API key" }],
 		}));
 		const close = vi.fn(async () => {});
 		const factory = vi.fn(

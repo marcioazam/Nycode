@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
+import { pathToFileURL } from "node:url";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { Message, Usage } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
@@ -86,15 +87,15 @@ export function getNycodeInvocation(args: string[]): { command: string; args: st
 	const currentScript = process.argv[1];
 	const isBunVirtualScript = currentScript?.startsWith("/$bunfs/root/");
 	if (currentScript && !isBunVirtualScript && fs.existsSync(currentScript)) {
-		return { command: process.execPath, args: [currentScript, ...args] };
+		const resolver = path.join(path.dirname(currentScript), "experimental", "source-resolver.ts");
+		const preload =
+			currentScript.endsWith(".ts") && fs.existsSync(resolver) ? ["--import", pathToFileURL(resolver).href] : [];
+		return { command: process.execPath, args: [...preload, currentScript, ...args] };
 	}
 
 	const execName = path.basename(process.execPath).toLowerCase();
 	const isGenericRuntime = /^(node|bun)(\.exe)?$/.test(execName);
-	if (!isGenericRuntime) {
-		return { command: process.execPath, args };
-	}
-
+	if (!isGenericRuntime) return { command: process.execPath, args };
 	return { command: APP_NAME, args };
 }
 
@@ -247,15 +248,12 @@ function parseEventLine(
 
 export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | undefined): void {
 	if (!tmpPrompt) return;
-	try {
-		fs.unlinkSync(tmpPrompt.filePath);
-	} catch {
-		/* ignore */
-	}
-	try {
-		fs.rmdirSync(tmpPrompt.dir);
-	} catch {
-		/* ignore */
+	for (const op of [() => fs.unlinkSync(tmpPrompt.filePath), () => fs.rmdirSync(tmpPrompt.dir)]) {
+		try {
+			op();
+		} catch {
+			// Best-effort cleanup of temp prompt file/dir.
+		}
 	}
 }
 

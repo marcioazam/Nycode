@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -131,7 +131,10 @@ describe("Background sessions hardening (U01-RA-005..007)", () => {
 			cwd: root,
 			version: "1.0.0",
 		});
-		(failingDaemon.meta as { socketPath: string }).socketPath = join(root, "no-such-dir", "sub", "control.sock");
+		(failingDaemon.meta as { socketPath: string }).socketPath = join(
+			dirname(failingDaemon.meta.socketPath),
+			`${"x".repeat(150)}.sock`,
+		);
 		await expect(failingDaemon.start()).rejects.toThrow();
 		expect(readSessionLock(badSessionFile)).toBeUndefined();
 	});

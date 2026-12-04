@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { npmOps } from "../src/core/resources/package-manager/npm-operations.ts";
 import { DefaultPackageManager } from "../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { allowNetwork } from "./vitest-environment/allow-network.ts";
 
 let tempDir: string;
 let agentDir: string;
@@ -52,6 +54,7 @@ function state(): Record<string, string> {
 const backups = (): string[] => readdirSync(agentDir).filter((name) => name.includes("backup"));
 
 beforeEach(() => {
+	allowNetwork();
 	tempDir = mkdtempSync(join(tmpdir(), "pm-npm-rollback-"));
 	agentDir = join(tempDir, "agent");
 	npmRoot = join(agentDir, "npm");
@@ -65,6 +68,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.restoreAllMocks();
 	rmSync(tempDir, { recursive: true, force: true });
 });
@@ -72,7 +76,7 @@ afterEach(() => {
 describe("npm install rollback (K15)", () => {
 	it("restores the previous package, project file and lock when npm fails", async () => {
 		const before = state();
-		vi.spyOn(packageManager as any, "runNpmCommand").mockImplementation(async () => {
+		vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async () => {
 			fakeInstall({ name: "example", version: "2.0.0" }, {});
 			throw new Error("npm install example failed with code 1");
 		});
@@ -87,7 +91,7 @@ describe("npm install rollback (K15)", () => {
 
 	it("refuses an install whose declared extension entry is missing and restores the previous one", async () => {
 		const before = state();
-		vi.spyOn(packageManager as any, "runNpmCommand").mockImplementation(async () => {
+		vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async () => {
 			fakeInstall({ name: "example", version: "2.0.0", nycode: { extensions: ["extensions/index.ts"] } }, {});
 		});
 
@@ -101,7 +105,7 @@ describe("npm install rollback (K15)", () => {
 
 	it("refuses an install whose package.json names another package", async () => {
 		const before = state();
-		vi.spyOn(packageManager as any, "runNpmCommand").mockImplementation(async () => {
+		vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async () => {
 			fakeInstall({ name: "other", version: "2.0.0" }, {});
 		});
 
@@ -111,7 +115,7 @@ describe("npm install rollback (K15)", () => {
 
 	it("removes a package that was not installed before when its first install fails", async () => {
 		rmSync(pkgDir, { recursive: true, force: true });
-		vi.spyOn(packageManager as any, "runNpmCommand").mockImplementation(async () => {
+		vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async () => {
 			fakeInstall({ name: "example", version: "2.0.0", nycode: { skills: ["skills/missing"] } }, {});
 		});
 
@@ -122,7 +126,7 @@ describe("npm install rollback (K15)", () => {
 	});
 
 	it("keeps the new install and removes the backups when everything is in place", async () => {
-		vi.spyOn(packageManager as any, "runNpmCommand").mockImplementation(async () => {
+		vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async () => {
 			fakeInstall(
 				{
 					name: "example",

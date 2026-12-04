@@ -33,7 +33,7 @@ import {
 	writeFakeDevin,
 } from "../devin-fixtures.ts";
 
-function makeModel(overrides: Record<string, unknown> = {}): Model<Api> {
+function makeModel(overrides: Partial<Model<Api>> = {}): Model<Api> {
 	return {
 		id: "claude-opus-5",
 		name: "Opus",
@@ -46,7 +46,28 @@ function makeModel(overrides: Record<string, unknown> = {}): Model<Api> {
 		contextWindow: 1000,
 		maxTokens: 100,
 		...overrides,
-	} as unknown as Model<Api>;
+	};
+}
+
+function errorAssistant(errorMessage: string): AssistantMessage {
+	return {
+		role: "assistant",
+		content: [],
+		api: "devin-local",
+		provider: "devin",
+		model: "claude-opus-5",
+		usage: {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		},
+		stopReason: "error",
+		errorMessage,
+		timestamp: 0,
+	};
 }
 
 const context = normalizeContext({
@@ -55,8 +76,8 @@ const context = normalizeContext({
 	tools: [],
 });
 const ok = () => streamResponse([rawFrame(0, encodeString(3, "ok")), eosFrame()]);
-const run = (options: Partial<SimpleStreamOptions> = {}, model = makeModel()): Promise<AssistantMessage> =>
-	streamDevin(model, context, { apiKey: API_KEY, ...options } as SimpleStreamOptions).result();
+const run = (options: SimpleStreamOptions = {}, model = makeModel()): Promise<AssistantMessage> =>
+	streamDevin(model, context, { apiKey: API_KEY, ...options }).result();
 const unauthorized = () => new Response('{"code":"unauthenticated","message":"jwt expired"}', { status: 401 });
 
 beforeEach(() => {
@@ -163,7 +184,7 @@ describe("credentials", () => {
 		const calls = stubDevinFetch(ok);
 		const message = await streamDevin(makeModel(), context).result();
 		expect(message.stopReason).toBe("stop");
-		expect(Buffer.from(calls[0].init.body as Uint8Array).includes("devin-session-token$fromenv000000")).toBe(true);
+		expect(Buffer.from(calls[0]?.init.body as Uint8Array).includes("devin-session-token$fromenv000000")).toBe(true);
 	});
 
 	it("names both ways to sign in when there is none", async () => {
@@ -248,9 +269,7 @@ describe("time limits and cancellation", () => {
 			(caught: Error) => caught,
 		);
 		expect(error.message).toBe("Devin stream stalled for 0s (timeout)");
-		expect(isRetryableAssistantError({ stopReason: "error", errorMessage: error.message } as AssistantMessage)).toBe(
-			true,
-		);
+		expect(isRetryableAssistantError(errorAssistant(error.message))).toBe(true);
 	});
 
 	it("an oversized error body is cut instead of buffered", async () => {
@@ -277,9 +296,7 @@ describe("time limits and cancellation", () => {
 			}
 			throw new Error("expected a timeout");
 		})();
-		expect(isRetryableAssistantError({ stopReason: "error", errorMessage: error.message } as AssistantMessage)).toBe(
-			true,
-		);
+		expect(isRetryableAssistantError(errorAssistant(error.message))).toBe(true);
 	});
 });
 

@@ -93,32 +93,31 @@ export async function processWebSocketStream(
 			await options?.onResponse?.({ status: 101, headers: handshakeHeaders }, model);
 			await notifyCodexRateLimitHeaders(handshakeHeaders, model, options?.onCodexRateLimits);
 		}
-		socket.send(JSON.stringify({ type: "response.create", ...requestBody }));
-		await processResponsesStream(
-			startWebSocketOutputOnFirstEvent(
-				mapCodexEvents(
-					parseWebSocket(socket, options?.signal, idleTimeoutMs),
-					output,
-					model,
-					options?.onProviderStreamEvent,
-					{
+		const wsEvents = parseWebSocket(socket, options?.signal, idleTimeoutMs);
+		try {
+			socket.send(JSON.stringify({ type: "response.create", ...requestBody }));
+			await processResponsesStream(
+				startWebSocketOutputOnFirstEvent(
+					mapCodexEvents(wsEvents, output, model, options?.onProviderStreamEvent, {
 						onTurnStateHeaders,
 						onResponse: options?.onResponse,
 						onCodexRateLimits: options?.onCodexRateLimits,
-					},
+					}),
+					onStart,
 				),
-				onStart,
-			),
-			output,
-			stream,
-			model,
-			{
-				...(options?.serviceTier === undefined ? {} : { serviceTier: options.serviceTier }),
-				grammarToolInputProperties,
-				resolveServiceTier: resolveCodexServiceTier,
-				applyServiceTierPricing: (usage, serviceTier) => applyServiceTierPricing(usage, serviceTier, model),
-			},
-		);
+				output,
+				stream,
+				model,
+				{
+					...(options?.serviceTier === undefined ? {} : { serviceTier: options.serviceTier }),
+					grammarToolInputProperties,
+					resolveServiceTier: resolveCodexServiceTier,
+					applyServiceTierPricing: (usage, serviceTier) => applyServiceTierPricing(usage, serviceTier, model),
+				},
+			);
+		} finally {
+			wsEvents.close();
+		}
 		if (options?.signal?.aborted) {
 			keepConnection = false;
 		} else if (useCachedContext && entry && output.responseId) {

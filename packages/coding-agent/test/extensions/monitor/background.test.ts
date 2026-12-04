@@ -303,24 +303,29 @@ describe("monitor hardening regressions and properties (U02-EXT30)", () => {
 		const gate = eventGate({
 			send: (event) => sent.push(event),
 			stop: (notice) => stops.push(notice),
-			capacity: 1,
+			capacity: 2,
 			refillMs: 1_000,
 			suppressionLimitMs: 2_000,
 			now: () => clock,
 		});
 		gate.offer("first");
+		gate.offer("second");
 		gate.offer("suppressed-1");
-		clock = 2_500;
-		// Advance without enough quiet time to clear suppression, exhaust refilled token, then flood past limit.
+		clock = 1_000;
+		// Refill 1 token (< capacity = 2) so allowance is not whole again and suppression stays unbroken.
 		gate.offer("after-1");
+		gate.offer("suppressed-2");
+		clock = 2_500;
 		gate.offer("after-2");
-		clock = 5_000;
 		gate.offer("flood-trigger");
+		expect(stops).toHaveLength(1);
+		const sentAtStop = sent.length;
 		gate.offer("flood-again");
 		clock = 20_000;
 		expect(gate.admit()).toBe(false);
 		gate.offer("late-event");
 		expect(stops).toHaveLength(1);
+		expect(sent).toHaveLength(sentAtStop);
 	});
 
 	it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(

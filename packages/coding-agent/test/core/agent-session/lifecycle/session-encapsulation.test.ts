@@ -66,6 +66,7 @@ const PUBLIC_MEMBERS = [
 	"recordBashResult",
 	"refreshContext",
 	"reload",
+	"requestFingerprintPair",
 	"resourceLoader",
 	"retryAttempt",
 	"routedModel",

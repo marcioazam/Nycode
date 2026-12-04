@@ -23,6 +23,7 @@ describe("status, warning and error rows", () => {
 			lastStatusSpacer: undefined,
 			lastStatusMessage: "",
 			managedToolStatusStarted: false,
+			showTrustedStatus: eventMethods.showTrustedStatus,
 		};
 	}
 

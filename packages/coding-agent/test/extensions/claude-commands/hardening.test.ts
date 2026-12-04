@@ -140,7 +140,15 @@ describe("claude-commands hardening", () => {
 
 		const events = new Map<string, Handler>();
 		const commands = new Map<string, { handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }>();
-		const sendUserMessage = vi.fn();
+		let onDispatched: (() => void) | undefined;
+		const nextDispatch = () =>
+			new Promise<void>((resolve) => {
+				onDispatched = resolve;
+			});
+		const sendUserMessage = vi.fn(() => {
+			onDispatched?.();
+			onDispatched = undefined;
+		});
 		const fake = {
 			on: (event: string, handler: Handler) => void events.set(event, handler),
 			registerCommand: (
@@ -163,18 +171,21 @@ describe("claude-commands hardening", () => {
 		expect(hello).toBeDefined();
 
 		// Case 1: agent_settled fires before isIdle flips to false -> polling timer must be cleared.
+		const dispatched1 = nextDispatch();
 		const run1 = hello?.handler("", {
 			...base,
 			hasUI: false,
 			isIdle: () => true,
 			ui: { notify: vi.fn() },
 		} as unknown as ExtensionCommandContext);
-		await Promise.resolve();
+		await dispatched1;
+		expect(vi.getTimerCount()).toBe(1);
 		(events.get("agent_settled") as () => void)();
 		await run1;
 		expect(vi.getTimerCount()).toBe(0);
 
 		// Case 2: session_shutdown fires mid-run -> pending print-mode handler unblocks instead of hanging.
+		const dispatched2 = nextDispatch();
 		let settled = false;
 		const run2 = hello
 			?.handler("", {
@@ -186,6 +197,7 @@ describe("claude-commands hardening", () => {
 			.then(() => {
 				settled = true;
 			});
+		await dispatched2;
 		await Promise.resolve();
 		expect(settled).toBe(false);
 		await (events.get("session_shutdown") as () => Promise<void>)();

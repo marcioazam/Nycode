@@ -6,6 +6,7 @@
 
 import * as os from "node:os";
 import type { Message } from "@nycode/ai";
+import { sanitizeInline } from "../../../core/tools/renderers/format.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 
 export function formatTokens(count: number): string {
@@ -37,7 +38,10 @@ export function formatUsageStats(
 	if (usage.contextTokens && usage.contextTokens > 0) {
 		parts.push(`ctx:${formatTokens(usage.contextTokens)}`);
 	}
-	if (model) parts.push(model);
+	if (model) {
+		const cleanModel = sanitizeInline(model);
+		if (cleanModel) parts.push(cleanModel);
+	}
 	return parts.join(" ");
 }
 
@@ -47,19 +51,23 @@ function shortenPath(p: string): string {
 	return p === home || p.startsWith(`${home}/`) || p.startsWith(`${home}\\`) ? `~${p.slice(home.length)}` : p;
 }
 
+const cleanArg = (value: unknown, fallback: string): string => {
+	if (typeof value !== "string" || !value) return fallback;
+	return sanitizeInline(value) || fallback;
+};
+
 type ToolCallFormatter = (args: Record<string, unknown>, themeFg: Theme["fg"]) => string;
 
 function formatBashCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const command = (args.command as string) || "...";
+	const command = cleanArg(args.command, "...");
 	const preview = command.length > 60 ? `${command.slice(0, 60)}...` : command;
 	return themeFg("muted", "$ ") + themeFg("toolOutput", preview);
 }
 
 function formatReadCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const rawPath = (args.file_path || args.path || "...") as string;
-	const filePath = shortenPath(rawPath);
-	const offset = args.offset as number | undefined;
-	const limit = args.limit as number | undefined;
+	const filePath = shortenPath(cleanArg(args.file_path || args.path, "..."));
+	const offset = typeof args.offset === "number" ? args.offset : undefined;
+	const limit = typeof args.limit === "number" ? args.limit : undefined;
 	let text = themeFg("accent", filePath);
 	if (offset !== undefined || limit !== undefined) {
 		const startLine = offset ?? 1;
@@ -71,9 +79,8 @@ function formatReadCall(args: Record<string, unknown>, themeFg: Theme["fg"]): st
 }
 
 function formatWriteCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const rawPath = (args.file_path || args.path || "...") as string;
-	const filePath = shortenPath(rawPath);
-	const content = (args.content || "") as string;
+	const filePath = shortenPath(cleanArg(args.file_path || args.path, "..."));
+	const content = typeof args.content === "string" ? args.content : "";
 	const lines = content.split("\n").length;
 	let text = themeFg("muted", "write ") + themeFg("accent", filePath);
 	if (lines > 1) text += themeFg("dim", ` (${lines} lines)`);
@@ -81,24 +88,22 @@ function formatWriteCall(args: Record<string, unknown>, themeFg: Theme["fg"]): s
 }
 
 function formatEditCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const rawPath = (args.file_path || args.path || "...") as string;
-	return themeFg("muted", "edit ") + themeFg("accent", shortenPath(rawPath));
+	return themeFg("muted", "edit ") + themeFg("accent", shortenPath(cleanArg(args.file_path || args.path, "...")));
 }
 
 function formatLsCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const rawPath = (args.path || ".") as string;
-	return themeFg("muted", "ls ") + themeFg("accent", shortenPath(rawPath));
+	return themeFg("muted", "ls ") + themeFg("accent", shortenPath(cleanArg(args.path, ".")));
 }
 
 function formatFindCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const pattern = (args.pattern || "*") as string;
-	const rawPath = (args.path || ".") as string;
+	const pattern = cleanArg(args.pattern, "*");
+	const rawPath = cleanArg(args.path, ".");
 	return themeFg("muted", "find ") + themeFg("accent", pattern) + themeFg("dim", ` in ${shortenPath(rawPath)}`);
 }
 
 function formatGrepCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
-	const pattern = (args.pattern || "") as string;
-	const rawPath = (args.path || ".") as string;
+	const pattern = typeof args.pattern === "string" ? sanitizeInline(args.pattern) : "";
+	const rawPath = cleanArg(args.path, ".");
 	return themeFg("muted", "grep ") + themeFg("accent", `/${pattern}/`) + themeFg("dim", ` in ${shortenPath(rawPath)}`);
 }
 
@@ -117,9 +122,10 @@ const TOOL_CALL_FORMATTERS = new Map<string, ToolCallFormatter>([
 export function formatToolCall(toolName: string, args: Record<string, unknown>, themeFg: Theme["fg"]): string {
 	const formatter = TOOL_CALL_FORMATTERS.get(toolName);
 	if (formatter) return formatter(args, themeFg);
-	const argsStr = JSON.stringify(args);
+	const cleanName = sanitizeInline(toolName) || "...";
+	const argsStr = sanitizeInline(JSON.stringify(args) ?? "{}");
 	const preview = argsStr.length > 50 ? `${argsStr.slice(0, 50)}...` : argsStr;
-	return themeFg("accent", toolName) + themeFg("dim", ` ${preview}`);
+	return themeFg("accent", cleanName) + themeFg("dim", ` ${preview}`);
 }
 
 export function getFinalOutput(messages: Message[]): string {
@@ -169,7 +175,7 @@ const PARTIAL_SUMMARY_CHARS = 2048;
 export function compactArgsLine(args: Record<string, unknown>): string {
 	let json = "{}";
 	try {
-		json = JSON.stringify(args) ?? "{}";
+		json = sanitizeInline(JSON.stringify(args) ?? "{}");
 	} catch {
 		// unstringifiable input renders as {}
 	}
@@ -191,7 +197,7 @@ export function tailCappedActions(
 		if (item.type === "text") lastText = index;
 		else {
 			lastCall = index;
-			calls.push({ name: item.name, args: compactArgsLine(item.args) });
+			calls.push({ name: sanitizeInline(item.name), args: compactArgsLine(item.args) });
 		}
 	});
 	return {
@@ -210,12 +216,12 @@ export function buildCappedRunSummary(
 	if (actions.length > 0) {
 		lines.push("Last actions before the cap (newest last):");
 		for (const action of actions.slice(-PARTIAL_ACTIONS_MAX)) {
-			const line = `- ${action.name} ${action.args}`;
+			const line = `- ${sanitizeInline(action.name)} ${sanitizeInline(action.args)}`;
 			lines.push(line.length > PARTIAL_LINE_CHARS ? `${line.slice(0, PARTIAL_LINE_CHARS - 3)}...` : line);
 		}
 		if (opts.lastTextBeforeActions) lines.push("The last assistant text was written before these calls.");
 	}
-	if (opts.transcriptPath) lines.push(`Transcript saved to ${opts.transcriptPath}`);
+	if (opts.transcriptPath) lines.push(`Transcript saved to ${sanitizeInline(opts.transcriptPath)}`);
 	const out = lines.join("\n");
 	return out.length > PARTIAL_SUMMARY_CHARS ? out.slice(0, PARTIAL_SUMMARY_CHARS) : out;
 }

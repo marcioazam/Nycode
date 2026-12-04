@@ -409,7 +409,9 @@ export class AntigravityAcpConnection {
 
 	async cancel(sessionId: string): Promise<void> {
 		this.diagnostics.cancel();
-		await this.connection.agent.notify(methods.agent.session.cancel, { sessionId });
+		await this.connection.agent
+			.notify(methods.agent.session.cancel, { sessionId })
+			.catch((error: unknown) => this.rethrowOperationError(error));
 	}
 
 	get closed(): boolean {
@@ -526,9 +528,9 @@ export class AntigravityAcpConnection {
 		try {
 			return await this.diagnostics.operation("session/prompt", () =>
 				Promise.race([
-					this.connection.agent.request(methods.agent.session.prompt, request).catch((error: unknown) => {
-						throw classifyError(error);
-					}),
+					this.connection.agent
+						.request(methods.agent.session.prompt, request)
+						.catch((error: unknown) => this.rethrowOperationError(error)),
 					this.protocolFailure,
 					this.processFailure,
 					stalled,
@@ -547,9 +549,7 @@ export class AntigravityAcpConnection {
 		try {
 			return await this.diagnostics.operation(phase, () =>
 				Promise.race([
-					promise.catch((error: unknown) => {
-						throw classifyError(error);
-					}),
+					promise.catch((error: unknown) => this.rethrowOperationError(error)),
 					this.protocolFailure,
 					this.processFailure,
 					new Promise<never>((_resolve, reject) => {
@@ -565,6 +565,30 @@ export class AntigravityAcpConnection {
 			if (timer) clearTimeout(timer);
 		}
 	}
+
+	private async rethrowOperationError(error: unknown): Promise<never> {
+		// Child stdout EOF reaches the SDK before SIGCHLD settles process.exited;
+		// wait briefly for processFailure unless close() was initiated locally.
+		if (isBareConnectionClosed(error) && this.closePromise === undefined) {
+			await Promise.race([this.processFailure, delay(250)]);
+		}
+		throw classifyError(error);
+	}
+}
+
+function isBareConnectionClosed(error: unknown): boolean {
+	if (!(error instanceof Error)) return false;
+	if (error instanceof AntigravityAcpError || error instanceof RequestError) return false;
+	// Caught SDK/RPC error boundary: structured JSON-RPC errors carry a numeric code.
+	if ("code" in error && typeof error.code === "number") return false;
+	return error.message === "ACP connection closed";
+}
+
+function delay(ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, ms);
+		timer.unref?.();
+	});
 }
 
 function classifyError(error: unknown): Error {

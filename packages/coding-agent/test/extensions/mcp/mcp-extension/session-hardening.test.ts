@@ -45,9 +45,16 @@ describe("MCP session orchestration hardening regressions and properties (U02-EX
 			notify: (message, level) => notifications.push({ message, level }),
 		});
 		await harness.session.bindExtensions({ uiContext });
-		await vi.waitFor(() => expect(notifications.length).toBeGreaterThan(0), { timeout: 10_000 });
+		await vi.waitFor(
+			() => expect(notifications.some((n) => n.message.includes("MCP servers need attention:"))).toBe(true),
+			{ timeout: 10_000 },
+		);
 		const joined = notifications.map((n) => n.message).join("\n");
 		expect(joined).toContain("MCP servers need attention:");
+		expect(joined).toContain("evil: failed: boom red");
+		expect(joined).toContain("badconfig");
+		expect(joined).not.toContain("pwn");
+		expect(joined).not.toContain("spoof");
 		expect(joined).not.toMatch(/[\u001b\u0007\u009d\u009c]/);
 		await harness.session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
 	});

@@ -11,8 +11,48 @@ import {
 	searchArchive,
 } from "../../../../src/core/compaction/layered/archive.ts";
 
+type WriteSyncHook = (
+	realWriteSync: typeof fs.writeSync,
+	fd: number,
+	buffer: NodeJS.ArrayBufferView,
+	offset?: number | null,
+	length?: number | null,
+	position?: number | null,
+) => number;
+
+const writeSyncOverride = vi.hoisted((): { current: WriteSyncHook | undefined } => ({ current: undefined }));
+vi.mock("node:fs", async (importOriginal) => {
+	const actual = await importOriginal<typeof fs>();
+	const writeSync = (
+		fd: number,
+		data: NodeJS.ArrayBufferView | string,
+		offsetOrPosition?: number | null,
+		lengthOrEncoding?: number | BufferEncoding | null,
+		position?: number | null,
+	): number => {
+		if (typeof data === "string") {
+			const enc = typeof lengthOrEncoding === "string" ? lengthOrEncoding : null;
+			return actual.writeSync(fd, data, offsetOrPosition ?? null, enc);
+		}
+		const length = typeof lengthOrEncoding === "number" ? lengthOrEncoding : null;
+		if (writeSyncOverride.current) {
+			return writeSyncOverride.current(
+				actual.writeSync,
+				fd,
+				data,
+				offsetOrPosition ?? null,
+				length,
+				position ?? null,
+			);
+		}
+		return actual.writeSync(fd, data, offsetOrPosition ?? null, length, position ?? null);
+	};
+	return { ...actual, writeSync };
+});
+
 const dirs: string[] = [];
 afterEach(() => {
+	writeSyncOverride.current = undefined;
 	vi.restoreAllMocks();
 	for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -69,17 +109,16 @@ describe("compaction archive security and durability", () => {
 		const dir = makeTempDir("archive-short-write-");
 		const archiveFile = path.join(dir, "session.archive.ndjson");
 
-		const realWriteSync = fs.writeSync.bind(fs);
 		let calls = 0;
-		vi.spyOn(fs, "writeSync").mockImplementation((fd: number, data: unknown, ...rest: unknown[]) => {
+		writeSyncOverride.current = (realWriteSync, fd, data, offset, length, position) => {
 			calls++;
 			if (data instanceof Uint8Array && calls === 1) {
-				const offset = typeof rest[0] === "number" ? rest[0] : 0;
-				const sliceLen = Math.min(8, data.byteLength - offset);
-				return realWriteSync(fd, data, offset, sliceLen);
+				const start = offset ?? 0;
+				const sliceLen = Math.min(8, data.byteLength - start);
+				return realWriteSync(fd, data, start, sliceLen);
 			}
-			return (realWriteSync as (...args: unknown[]) => number)(fd, data, ...rest);
-		});
+			return realWriteSync(fd, data, offset, length, position);
+		};
 
 		const confirmed = recordArchive(
 			archiveFile,
@@ -91,8 +130,7 @@ describe("compaction archive security and durability", () => {
 		expect(calls).toBeGreaterThanOrEqual(2);
 		expect(readArchive(archiveFile)).toHaveLength(1);
 
-		vi.restoreAllMocks();
-		vi.spyOn(fs, "writeSync").mockReturnValue(0);
+		writeSyncOverride.current = () => 0;
 		const stalled = recordArchive(
 			archiveFile,
 			[{ role: "user", content: [{ type: "text", text: "stalled write" }], timestamp: 2 }],

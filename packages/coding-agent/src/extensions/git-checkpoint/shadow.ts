@@ -18,6 +18,7 @@ import {
 	checkpointRetentionDays,
 	cwdSlug,
 	firstAdditions,
+	isOutsideBase,
 	isUnsafeCheckpointTarget,
 	parseNumstatSummary,
 	partitionSafeCheckpointFiles,
@@ -28,7 +29,7 @@ import {
 } from "./checkpoints.ts";
 
 export class ShadowRepo {
-	readonly nycode: ExtensionAPI;
+	readonly nycode: Pick<ExtensionAPI, "exec">;
 	shadowDir: string | undefined;
 	workTree: string | undefined;
 	// Set in ensureShadow: whether the live session has no session file (--no-session),
@@ -42,7 +43,7 @@ export class ShadowRepo {
 	runRef: string | undefined;
 	refSeq = 0;
 
-	constructor(nycode: ExtensionAPI) {
+	constructor(nycode: Pick<ExtensionAPI, "exec">) {
 		this.nycode = nycode;
 	}
 
@@ -163,7 +164,7 @@ export class ShadowRepo {
 	workTreePath(file: string): string | undefined {
 		if (!this.workTree) return undefined;
 		const rel = path.relative(this.workTree, file);
-		if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) return undefined;
+		if (rel === "" || isOutsideBase(rel)) return undefined;
 		return rel.split(path.sep).join("/");
 	}
 
@@ -230,7 +231,7 @@ export class ShadowRepo {
 			const realTree = fs.realpathSync(this.workTree);
 			const realDir = fs.realpathSync(path.dirname(file));
 			const inside = path.relative(realTree, realDir);
-			if (inside.startsWith("..") || path.isAbsolute(inside)) return file;
+			if (isOutsideBase(inside)) return file;
 			return path.join(this.workTree, inside, path.basename(file));
 		} catch {
 			return file;
@@ -275,7 +276,14 @@ export class ShadowRepo {
 		if (!this.workTree) return;
 		const blob = await this.gitShadow(["hash-object", "-w", "--", rel]);
 		if (blob.code !== 0) return;
-		const executable = (fs.statSync(path.join(this.workTree, rel)).mode & 0o111) !== 0;
+		let executable = false;
+		try {
+			const st = fs.lstatSync(path.join(this.workTree, rel));
+			if (!st.isFile() || st.nlink > 1) return;
+			executable = (st.mode & 0o111) !== 0;
+		} catch {
+			return;
+		}
 		await this.gitShadow([
 			"update-index",
 			"--add",

@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { test } from "vitest";
 import skillsExtension from "../../../../src/extensions/claude-skills/index.ts";
 import { subagentParams } from "../../../../src/extensions/subagent/core/params.ts";
-import { resetBackgroundRuns } from "../../../../src/extensions/subagent/fleet/background.ts";
+import {
+	backgroundRun,
+	resetBackgroundRuns,
+	resumeBackgroundRun,
+} from "../../../../src/extensions/subagent/fleet/background.ts";
 import subagentExtension from "../../../../src/extensions/subagent/index.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 import { parseAgentsField } from "../../../../src/extensions/subagent/registry/agents.ts";
@@ -273,6 +277,79 @@ test("background: single em segundo plano também é roteado e a linha route vai
 		assert.match(res.content[0].text, /Started background run[\s\S]*route: a\/haiku · medium \(orchestrator/);
 	} finally {
 		await new Promise((r) => setTimeout(r, 300));
+		resetBackgroundRuns();
+		h.restore();
+	}
+});
+
+test("H-044: retomar execução em background aplica novo model e revalida a política de roteamento vigente mantendo a sessão", async () => {
+	writePolicy({ "a/haiku": ALL, "a/sonnet": ALL, "a/opus": ALL });
+	const h = boot();
+	const waitDone = async (id: string): Promise<{ args: string[]; env: Record<string, string | undefined> }> => {
+		const deadline = Date.now() + 5000;
+		for (;;) {
+			const current = backgroundRun(id);
+			if (current && current.state !== "running" && !current.live) {
+				assert.equal(current.state, "done", current.stderr ?? "run failed");
+				return JSON.parse(current.output ?? "{}");
+			}
+			if (Date.now() > deadline) throw new Error(`timeout waiting for ${id}`);
+			await new Promise((r) => setTimeout(r, 20));
+		}
+	};
+	try {
+		const started = await h.run({
+			agent: "worker",
+			task: "primeira",
+			background: true,
+			model: "a/haiku",
+			effort: "low",
+		});
+		const match = /Started background run (bg-[0-9a-f]+)/.exec(started.content[0]?.text ?? "");
+		assert.ok(match?.[1], started.content[0]?.text);
+		const id = match[1];
+		const first = await waitDone(id);
+		assert.equal(first.args[first.args.indexOf("--model") + 1], "a/haiku:low");
+		const sessionId = first.args[first.args.indexOf("--session-id") + 1];
+		assert.ok(sessionId);
+
+		// 1) Novo model/effort pedido na retomada substitui o inicial e inclui nota route:
+		const resumed1 = await h.run({ resume: id, task: "segunda", model: "a/opus", effort: "high" });
+		assert.match(
+			resumed1.content[0]?.text ?? "",
+			/Resumed background run[\s\S]*route: a\/opus · high \(orchestrator: as requested\)/,
+		);
+		const second = await waitDone(id);
+		assert.equal(second.args.filter((a) => a === "--model").length, 1);
+		assert.equal(second.args[second.args.indexOf("--model") + 1], "a/opus:high");
+		assert.equal(second.args[second.args.indexOf("--session-id") + 1], sessionId);
+		assert.equal(second.env.parent, "a/opus");
+		assert.equal(second.env.effort, "high");
+
+		// 2) Política vigente muda (a/opus e a/haiku deixam de ser permitidos): a retomada não reusa o provedor/modelo antigo
+		writePolicy({ "a/sonnet": ["medium"] });
+		const resumed2 = await h.run({ resume: id, task: "terceira", model: "a/opus", effort: "high" });
+		assert.match(resumed2.content[0]?.text ?? "", /route: a\/sonnet · medium \(clamped: a\/opus not allowed/);
+		const third = await waitDone(id);
+		assert.equal(third.args.filter((a) => a === "--model").length, 1);
+		assert.equal(third.args[third.args.indexOf("--model") + 1], "a/sonnet:medium");
+		assert.equal(third.args[third.args.indexOf("--session-id") + 1], sessionId);
+		assert.equal(third.env.parent, "a/sonnet");
+		assert.equal(third.env.effort, "medium");
+
+		// 3) Sem política ativa, chamada direta a resumeBackgroundRun com novo model limpa flags/env de roteamento antigos
+		clearPolicy();
+		const outcome = resumeBackgroundRun(id, "quarta", () => {}, {
+			request: { model: "b/custom", effort: "low" },
+		});
+		assert.equal(outcome, "resumed");
+		const fourth = await waitDone(id);
+		assert.equal(fourth.args.filter((a) => a === "--model").length, 1);
+		assert.equal(fourth.args[fourth.args.indexOf("--model") + 1], "b/custom:low");
+		assert.equal(fourth.args[fourth.args.indexOf("--session-id") + 1], sessionId);
+		assert.equal(fourth.args.includes("--no-skills"), false);
+		assert.equal(fourth.env.noSkills, undefined);
+	} finally {
 		resetBackgroundRuns();
 		h.restore();
 	}

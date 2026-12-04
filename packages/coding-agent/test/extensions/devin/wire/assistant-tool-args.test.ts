@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { createAssistantAssembler } from "../../../../src/extensions/devin/wire/assistant.ts";
 
-const model = {
+const model: Model<Api> = {
 	id: "claude-opus-5",
 	name: "Opus",
 	api: "devin-local",
@@ -21,7 +21,7 @@ const model = {
 	cost: { input: 10, output: 20, cacheRead: 1, cacheWrite: 2 },
 	contextWindow: 1000,
 	maxTokens: 100,
-} as unknown as Model<Api>;
+};
 
 function runToolStream(deltas: string[]): {
 	events: AssistantMessageEvent[];
