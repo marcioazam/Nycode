@@ -508,7 +508,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 
 - Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
   O `@nycode/mcp` está híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` manda
-  `initialize` com essa versão. O upstream (`earendil-works/pi`, tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
   (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
   recusa.
 - Opções: (a) implementação própria, com probe `server/discover` primeiro; (b) trocar o cliente pelo SDK oficial
