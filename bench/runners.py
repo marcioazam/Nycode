@@ -266,15 +266,17 @@ def harbor_agent(
     pi-vanilla uses the subclass that writes the header into models.json."""
     m = f"anthropic/{model}"
     if arm == "cc-vanilla":
+        # same pin as bench/arms/claude-vanilla and arms.toml; unpinned, Harbor installs "latest" per container
+        cc = ["-a", "claude-code", "--ak", "version=2.1.336"]
         if api:
             hdr = ["--ae", f"ANTHROPIC_CUSTOM_HEADERS=anthropic-workspace-id: {workspace}"] if workspace else []  # fmt: skip
-            return ["-a", "claude-code", *hdr, "-m", m], {}, "ANTHROPIC_API_KEY"
-        return ["-a", "claude-code", "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
+            return [*cc, *hdr, "-m", m], {}, "ANTHROPIC_API_KEY"
+        return [*cc, "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
     if arm == "pi-vanilla":
         if api:
-            args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.5.2", "-m", m]  # fmt: skip
+            args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.8.0", "-m", m]  # fmt: skip
             return args, {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_API_KEY"
-        return ["-a", "pi", "--ak", "version=1.5.2", "-m", m], {}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
+        return ["-a", "pi", "--ak", "version=1.8.0", "-m", m], {}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
     # bench/harbor/nycode_agent.py; run.py builds its bundle (bench/harbor/bundle.sh) first
     return ["-a", "nycode_agent:NycodeAgent", "-m", m], {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
 
@@ -292,6 +294,9 @@ def harbor_cmd(
     timeout_mult: float | None = None,
 ) -> list[str]:
     cmd = [*harbor_bin(), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    # agent setup is not scored: Harbor's 360 s default lost Claude Code installs (apt nodejs+npm behind the egress
+    # proxy, 8 jobs) to AgentSetupTimeoutError on TB 2.1, 2026-12-04
+    cmd += ["--agent-setup-timeout-multiplier", "3"]
     # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
     if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]

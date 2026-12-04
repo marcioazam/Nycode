@@ -118,3 +118,31 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca). Na rodada seguinte, com
   outra sessão carregando a máquina (load 25-29 em 24 threads), `state-fuzz.test.ts` (100 sementes, ~2 s sozinho)
   estourou os mesmos 5 s e ganhou o mesmo teto.
+- 2026-12-04 bench: o `mypy` do `scripts/ci/run-static.sh` roda cada arquivo com `MYPYPATH=<dir>` e vê
+  `bench/cli/__init__.py` como `__main__`: qualquer `from bench.cli import x` (ou `from . import x`) dentro dele falha
+  (`Source file found twice` / `__main__ does not explicitly export`). Módulo novo de CLI vai para outro pacote
+  (`bench/classify/prcli.py`) e o `__init__` só importa de lá. Evidência: mypy no HEAD limpo vs. com o import.
+- 2026-12-04 bench: os traces guardados do braço `nycode` no tier `pr` (base `bc9519f7e`, 428 runs) só chamam `bash`
+  (ou `Bash`) e `read` (ou `Read`); nenhuma ferramenta de extensão, skill ou agente aparece. O mapa peça->tarefa do
+  bench-pr adaptativo cobre 2 de 55 peças, e as outras ficam em `known_uncovered` (rodam como core). Evidência:
+  `docs/bench/pieces-map.json`, `bench.metrics.trace.parse` sobre `harbor/*/agent/events`.
+- 2026-12-04 bench: rodadas guardadas do bench-pr anteriores a 2026-11-26 (antes de `docs/bench/baseline-main`
+  existir no git) compararam contra `~/.local/state/bench/baseline-nycode-2026-11-24` (mesmo `arm_version` 2.0.2 e
+  `overlay_sha`); várias não têm merge-base com o `main` atual (histórico reescrito), e os arquivos do PR vêm da API do
+  GitHub (`gh api .../pulls/N/files --paginate`; `gh pr view --json files` corta em 100). Evidência:
+  `runs/53b614262*/meta.json`, `python3 -m bench.cli pr-replay --legacy-base ...`.
+- 2026-12-04 bench: as soluções oráculo do TB 2.1 baixam de hosts fora dos registros de pacote: `download.qemu.org` e
+  `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
+  (build-pov-ray). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a
+  tarefa como se fosse quebrada. Evidência: `agent/oracle.txt` da validação de 2026-12-04, `_TB21_PKG_HOSTS`.
+- 2026-12-04 bench: o allowlist de hosts do TB 2.1 passa de 512 caracteres e usa curinga (`*.us.archive.org`);
+  `sota validate` não passa por `sota_exec.validate_host_policy`, mas `sota run` passa, e a regex antiga recusava os
+  dois (`ValueError: invalid setup_allowed_hosts`) só depois do dry-run. A regex aceita agora hosts separados por
+  vírgula com `*.` opcional no início, até 2048 caracteres. Mais hosts de oráculo: `data.rcsb.org`,
+  `pubchem.ncbi.nlm.nih.gov`, `www.fpbase.org` (protein-assembly, que mesmo assim falha por deriva dos dados),
+  `ossci-datasets.s3.amazonaws.com` (MNIST do torchvision no verificador de pytorch-model-cli), Launchpad
+  (rstan-to-pystan). Evidência: `bench/tests/sota/test_harbor_exec.py`, `bench/tasks/tb21.excluded.json`.
+- 2026-12-04 bench: o estado local em `~/.local/state/bench` não é durável: uma limpeza de disco apagou as 50 pastas
+  de novembro, com todas as referências do Claude Code e do Pi. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
+  sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
+  parágrafo depois de "Referências guardadas".

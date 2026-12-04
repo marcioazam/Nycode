@@ -17,6 +17,19 @@ from bench.sota import interleave, official, planner, reporting, stats_sota
 
 BENCH = Path(__file__).resolve().parent.parent
 REPO = BENCH.parent
+# Package registries TB 2.1 tasks and their verifiers fetch from (apt, PyPI, uv, PyTorch, CRAN, GitHub, Hugging Face).
+_TB21_PKG_HOSTS = (
+    "archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,"
+    "releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,"
+    "objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,"
+    "huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,"
+    "transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,"
+    # task sources the oracle solutions fetch (install-windows-3.11, compile-compcert, build-pov-ray, protein-assembly,
+    # sam-cell-seg, pytorch-model-cli, rstan-to-pystan: add-apt-repository talks to Launchpad)
+    "download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,"
+    "data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,"
+    "ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com"
+)
 
 DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
     "sota_tb2": {
@@ -31,12 +44,21 @@ DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
     },
     "sota_tb21": {
         "kind": "harbor",
-        "dataset": "terminal-bench@2.1",
+        "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",  # Harbor 0.27 registry name, pinned
         "n_official": 89,
+        # written by `sota validate --write-manifest`; without it the run gets placeholder ids Harbor cannot resolve
+        "tasks_file": "tasks/tb21.json",
+        "excluded_file": "tasks/tb21.excluded.json",
         "est_cost_usd": 0.28,
         "est_wall_s": 210.0,
         "seed": 20261113,
         "heldout_pct": 30,
+        # Every TB 2.1 task declares allow_internet = true and its oracle installs packages: the agent gets the LLM
+        # host plus package registries only, the same for every arm (docs/bench/panorama-2026-12-04.md).
+        "agent_allowed_hosts": "api.anthropic.com," + _TB21_PKG_HOSTS,
+        # setup installs each arm: Nycode needs Node, Claude Code its bootstrap.sh release host
+        "setup_allowed_hosts": "nodejs.org,downloads.claude.ai," + _TB21_PKG_HOSTS,
+        "verifier_mode": "allowlist:" + _TB21_PKG_HOSTS,
     },
     "sota_swe_pro": {
         "kind": "harbor",

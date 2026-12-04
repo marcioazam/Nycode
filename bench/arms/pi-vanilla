@@ -27,4 +27,4 @@ while [ $# -gt 0 ]; do
     ;;
   esac
 done
-exec "${BENCH_PI_BIN:-$HOME/.pi/agent/bin/pi}" --thinking medium "${args[@]}"
+exec "${BENCH_PI_BIN:-$HOME/.local/state/bench/pi-install-1.8.0/releases/1.8.0/node_modules/.bin/pi}" --thinking medium "${args[@]}"

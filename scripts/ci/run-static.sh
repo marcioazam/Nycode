@@ -330,6 +330,7 @@ step "criterio2" python3 "$CIDIR/lint/criterio2/criterio2.py"
 step "residuo" python3 "$CIDIR/lint/residuo/residuo.py"
 step "bench oracles (no-op fails, oracle passes)" bench_oracles
 step "bench publish --check (README blocks match docs/bench)" bench_publish_check
+step "readme-blocks (package table and extension catalogue match the code)" python3 "$CIDIR/lint/readme/readme_blocks.py" --root "$ROOT"
 step "pytest + coverage" pytest_cov
 step "diff-cover >= 80" diff_cover
 
