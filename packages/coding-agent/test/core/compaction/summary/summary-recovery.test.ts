@@ -18,8 +18,11 @@ import {
 	type CompactionPreparation,
 	type CompactionResult,
 	DEFAULT_COMPACTION_SETTINGS,
-	SummarizationOverflowError,
 } from "../../../../src/core/compaction/compaction.ts";
+import {
+	generateSummaryWithUsage,
+	SummarizationOverflowError,
+} from "../../../../src/core/compaction/summary/llm-summary.ts";
 import { createFileOps } from "../../../../src/core/compaction/summary/summarization-input.ts";
 import {
 	CacheReuseSummaryError,
@@ -66,6 +69,8 @@ function scriptedStream(reply: (call: number) => AssistantMessage) {
 		const stream = createAssistantMessageEventStream();
 		void Promise.resolve().then(() => {
 			if (message.stopReason === "error") stream.push({ type: "error", reason: "error", error: message });
+			else if (message.stopReason === "aborted") stream.push({ type: "error", reason: "aborted", error: message });
+			else if (message.stopReason === "length") stream.push({ type: "done", reason: "length", message });
 			else stream.push({ type: "done", reason: "stop", message });
 		});
 		return stream;
@@ -122,7 +127,9 @@ describe("compactWithTrimRetry", () => {
 			}),
 		).rejects.toBeInstanceOf(SummarizationOverflowError);
 		expect(seen).toHaveLength(MAX_TRIM_ATTEMPTS + 1);
-		expect(seen[1]).toBeLessThan(seen[0]);
+		const [firstCount, secondCount] = seen;
+		if (firstCount === undefined || secondCount === undefined) throw new Error("expected retry counts");
+		expect(secondCount).toBeLessThan(firstCount);
 	});
 
 	it("returns the first successful result and does not retry other errors", async () => {
@@ -149,6 +156,36 @@ describe("compactWithTrimRetry", () => {
 			}),
 		).rejects.toBeInstanceOf(SummarizationOverflowError);
 	});
+
+	it("escalates length-stop overflow with zero output and full context window as SummarizationOverflowError (U01-CMP-013)", async () => {
+		const { streamFn } = scriptedStream(() =>
+			reply("", {
+				stopReason: "length",
+				usage: {
+					input: model.contextWindow,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: model.contextWindow,
+					cost: ZERO_COST,
+				},
+			}),
+		);
+		await expect(
+			generateSummaryWithUsage(
+				[user("large conversation")],
+				model,
+				undefined,
+				"k",
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				streamFn,
+			),
+		).rejects.toBeInstanceOf(SummarizationOverflowError);
+	});
 });
 
 describe("compactWithCacheReuse", () => {
@@ -171,14 +208,16 @@ describe("compactWithCacheReuse", () => {
 		expect(result.summary.startsWith("## Goal\nfix")).toBe(true);
 		expect(result.summary).toContain("src/a.ts");
 		expect(result).toMatchObject({ firstKeptEntryId: "kept", tokensBefore: 1234, usage: USAGE });
-		const sent = calls[0].context.messages;
+		const firstCall = calls[0];
+		if (!firstCall) throw new Error("expected provider call");
+		const sent = firstCall.context.messages;
 		expect(sent.slice(0, 2)).toEqual(session);
 		const prompt = sent.at(-1);
 		expect(prompt?.role).toBe("user");
 		expect(JSON.stringify(prompt)).toContain("do not call any tool");
 		expect(JSON.stringify(prompt)).toContain("Additional focus: focus on tests");
-		expect(calls[0].options?.cacheRetention).toBeUndefined();
-		expect(calls[0].options?.sessionId).toBe("session-1");
+		expect(firstCall.options?.cacheRetention).toBeUndefined();
+		expect(firstCall.options?.sessionId).toBe("session-1");
 	});
 
 	it("rejects tool calls, empty summaries and error responses", async () => {
@@ -211,6 +250,34 @@ describe("compactWithCacheReuse", () => {
 		await expect(
 			compactWithCacheReuse(preparation([]), session, request, undefined, signal, rejected.streamFn),
 		).rejects.toBeInstanceOf(CacheReuseSummaryError);
+	});
+
+	it("does not trigger textual fallback when aborted by signal or stopReason (U01-CMP-003)", async () => {
+		const controller = new AbortController();
+		controller.abort();
+		const abortedBySignal = scriptedStream(() => reply("", { stopReason: "aborted" }));
+		const runSignal = compactWithCacheReuse(
+			preparation([]),
+			session,
+			request,
+			undefined,
+			controller.signal,
+			abortedBySignal.streamFn,
+		);
+		await expect(runSignal).rejects.toThrow("aborted");
+		await expect(runSignal).rejects.not.toBeInstanceOf(CacheReuseSummaryError);
+
+		const abortedByStopReason = scriptedStream(() => reply("", { stopReason: "aborted" }));
+		const runStopReason = compactWithCacheReuse(
+			preparation([]),
+			session,
+			request,
+			undefined,
+			new AbortController().signal,
+			abortedByStopReason.streamFn,
+		);
+		await expect(runStopReason).rejects.toThrow("aborted");
+		await expect(runStopReason).rejects.not.toBeInstanceOf(CacheReuseSummaryError);
 	});
 
 	it("is gated by its flags", () => {
@@ -272,8 +339,10 @@ describe("AgentSession compaction with finding 22 flags", () => {
 		const result = await session.compact();
 		expect(calls).toHaveLength(1);
 		expect(result.summary.startsWith("## Goal\nreused")).toBe(true);
-		expect(JSON.stringify(calls[0].context.messages[0])).toContain("question 0");
-		expect(JSON.stringify(calls[0].context.messages)).not.toContain("<conversation>");
+		const firstCall = calls[0];
+		if (!firstCall) throw new Error("expected provider call");
+		expect(JSON.stringify(firstCall.context.messages[0])).toContain("question 0");
+		expect(JSON.stringify(firstCall.context.messages)).not.toContain("<conversation>");
 	});
 
 	it("falls back to the textual summary when the cache-reuse request fails", async () => {
@@ -284,7 +353,9 @@ describe("AgentSession compaction with finding 22 flags", () => {
 		session.agent.streamFunction = streamFn;
 		const result = await session.compact();
 		expect(result.summary.startsWith("## Goal\ntext")).toBe(true);
-		expect(JSON.stringify(calls[1].context.messages)).toContain("<conversation>");
+		const secondCall = calls[1];
+		if (!secondCall) throw new Error("expected fallback call");
+		expect(JSON.stringify(secondCall.context.messages)).toContain("<conversation>");
 	});
 
 	it("retries an overflowing textual summary with trimmed history when PTL retry is on", async () => {

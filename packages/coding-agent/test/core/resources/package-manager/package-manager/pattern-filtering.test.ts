@@ -3,11 +3,11 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { commandOps } from "../../../../../src/core/resources/package-manager/command-runner.ts";
 import {
 	agentDir,
 	isDisabled,
 	isEnabled,
-	type PackageManagerInternals,
 	packageManager,
 	pathEndsWith,
 	settingsManager,
@@ -396,7 +396,7 @@ describe("DefaultPackageManager", () => {
 				{ source: "npm:pi-tools", autoload: false, extensions: ["-extensions/foo.ts"] },
 			]);
 			const runCommandSpy = vi
-				.spyOn(packageManager as unknown as PackageManagerInternals, "runCommand")
+				.spyOn(commandOps, "runCommand")
 				.mockRejectedValue(new Error("unexpected install"));
 
 			const result = await packageManager.resolve();

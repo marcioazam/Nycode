@@ -81,8 +81,8 @@ export function reportCompactError(
 export async function compactWhenOverLimit(input: CompactThresholdInput): Promise<void> {
 	const { limit, contextWindow } = input;
 	if (input.aborted || input.isCompacting) return;
-	// A window below the limit never reaches it (usage is unknown without a model or window); native overflow compaction covers it.
-	if (contextWindow === undefined || contextWindow <= 0 || contextWindow < limit) return;
+	// A non-positive limit or window below the limit never reaches it (usage is unknown without a model or window); native overflow compaction covers it.
+	if (limit <= 0 || contextWindow === undefined || contextWindow <= 0 || contextWindow < limit) return;
 	const tokens = input.getTokens();
 	if (tokens == null || tokens < limit) return;
 	const ctx = input.getContext();

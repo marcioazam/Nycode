@@ -140,6 +140,7 @@ describe("observed context ceiling (K12 item 1)", () => {
 		};
 		record(250_000);
 		record(0);
+		expect(planObservedCeiling(manager.getBranch(), model, 0.5)).toBeUndefined();
 		expect(getObservedCeiling(manager.getBranch(), "p", "m")).toBeUndefined();
 		record(150_000);
 		record(170_000);

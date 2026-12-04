@@ -244,4 +244,73 @@ describe("branch summarization", () => {
 		expect(result.summary).toContain("<read-files>\nread-only.ts\n</read-files>");
 		expect(result.summary).toContain("<modified-files>\nx.ts\n</modified-files>");
 	});
+
+	it("rejects empty or whitespace-only branch summaries instead of persisting preamble (U01-CMP-004)", async () => {
+		const streamFn: StreamFn = () => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() =>
+				stream.push({ type: "done", reason: "stop", message: response([{ type: "text", text: "   \n\t  " }]) }),
+			);
+			return stream;
+		};
+
+		const result = await generateBranchSummary(entries, {
+			model,
+			signal: new AbortController().signal,
+			streamFn,
+		});
+
+		expect(result.summary).toBeUndefined();
+		expect(result.error).toBe("Branch summarization failed: empty summary response");
+	});
+
+	it("returns aborted when signal is aborted even if response stopReason is stop (U01-CMP-004)", async () => {
+		const controller = new AbortController();
+		controller.abort();
+		const streamFn: StreamFn = () => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() =>
+				stream.push({ type: "done", reason: "stop", message: response([{ type: "text", text: "summary" }]) }),
+			);
+			return stream;
+		};
+
+		const result = await generateBranchSummary(entries, {
+			model,
+			signal: controller.signal,
+			streamFn,
+		});
+
+		expect(result).toEqual({ aborted: true });
+	});
+
+	it("clamps non-positive tokenBudget instead of treating reserveTokens >= contextWindow as unlimited (U01-CMP-005)", async () => {
+		const smallModel: Model<"anthropic-messages"> = { ...model, contextWindow: 100 };
+		const bigEntries: SessionEntry[] = Array.from({ length: 5 }, (_, i) => ({
+			type: "message",
+			id: `u-${i}`,
+			parentId: i === 0 ? null : `u-${i - 1}`,
+			timestamp: new Date(i + 1).toISOString(),
+			message: { role: "user", content: "x".repeat(1000), timestamp: i + 1 },
+		}));
+		let called = false;
+		const streamFn: StreamFn = () => {
+			called = true;
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() =>
+				stream.push({ type: "done", reason: "stop", message: response([{ type: "text", text: "summary" }]) }),
+			);
+			return stream;
+		};
+
+		const result = await generateBranchSummary(bigEntries, {
+			model: smallModel,
+			reserveTokens: 16384,
+			signal: new AbortController().signal,
+			streamFn,
+		});
+
+		expect(called).toBe(false);
+		expect(result).toEqual({ summary: "No content to summarize" });
+	});
 });

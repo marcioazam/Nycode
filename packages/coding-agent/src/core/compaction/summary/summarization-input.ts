@@ -35,13 +35,10 @@ export function extractFileOpsFromMessage(message: AgentMessage, fileOps: FileOp
 		return;
 	}
 	if (message.role !== "assistant") return;
-	if (!("content" in message) || !Array.isArray(message.content)) return;
 
 	for (const block of message.content) {
-		if (typeof block !== "object" || block === null) continue;
-		if (!("type" in block) || block.type !== "toolCall") continue;
-		if (!("arguments" in block) || !("name" in block)) continue;
-		addFileOp(block.name, block.arguments as Record<string, unknown> | undefined, fileOps);
+		if (block.type !== "toolCall") continue;
+		addFileOp(block.name, block.arguments, fileOps);
 	}
 }
 
@@ -100,8 +97,9 @@ const TOOL_RESULT_MAX_CHARS = 2000;
  */
 function truncateForSummary(text: string, maxChars: number): string {
 	if (text.length <= maxChars) return text;
-	const truncatedChars = text.length - maxChars;
-	return `${sliceHead(text, maxChars)}\n\n[... ${truncatedChars} more characters truncated]`;
+	const head = sliceHead(text, maxChars);
+	const truncatedChars = text.length - head.length;
+	return `${head}\n\n[... ${truncatedChars} more characters truncated]`;
 }
 
 /**
@@ -130,8 +128,7 @@ export function serializeConversation(messages: Message[]): string {
 
 			for (const block of msg.content) {
 				if (block.type === "toolCall") {
-					const args = block.arguments as Record<string, unknown>;
-					const argsStr = Object.entries(args)
+					const argsStr = Object.entries(block.arguments)
 						.map(([k, v]) => `${k}=${JSON.stringify(v)}`)
 						.join(", ");
 					toolCalls.push(`${block.name}(${argsStr})`);

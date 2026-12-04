@@ -4,7 +4,7 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ToolResultMessage } from "@nycode/ai";
 import type { ReadRange } from "../../tools/read/read.ts";
-import { estimateTokens } from "../compaction.ts";
+import { estimateTokens } from "../estimation/message-tokens.ts";
 
 /** What a superseded read shows the model instead of the stale file text. */
 export const SUPERSEDED_NOTICE = "[Superseded: a later read of this file in this conversation covers these lines.]";
@@ -24,8 +24,7 @@ export function readSupersedeEnabled(env: NodeJS.ProcessEnv = process.env): bool
 export function findSupersededReads(messages: readonly AgentMessage[]): ToolResultMessage[] {
 	const laterRanges = new Map<string, ReadRange[]>();
 	const superseded: ToolResultMessage[] = [];
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const message = messages[i];
+	for (const message of messages.toReversed()) {
 		if (message.role !== "toolResult" || message.toolName !== "read" || message.isError) continue;
 		const range = (message.details as { range?: ReadRange } | undefined)?.range;
 		if (!range || isNotice(message)) continue;
@@ -54,6 +53,7 @@ export function shouldPruneReads(
 	if (!lastAssistant || now - lastAssistant.timestamp >= READ_SUPERSEDE_IDLE_MS) return true;
 	const targets = new Set<AgentMessage>(superseded);
 	const earliest = messages.findIndex((m) => targets.has(m));
+	if (earliest === -1) return false;
 	const savedTokens = superseded.reduce((sum, m) => sum + estimateTokens(m), 0);
 	const suffixTokens = messages.slice(earliest + 1).reduce((sum, m) => sum + estimateTokens(m), 0);
 	return savedTokens >= suffixTokens;
@@ -76,7 +76,8 @@ export function findShakeTargets(messages: readonly AgentMessage[], keepRecentTo
 	let boundary = messages.length;
 	while (boundary > 0 && recent < keepRecentTokens) {
 		boundary--;
-		recent += estimateTokens(messages[boundary]);
+		const message = messages[boundary];
+		if (message) recent += estimateTokens(message);
 	}
 	const targets: ToolResultMessage[] = [];
 	for (const message of messages.slice(0, boundary)) {
@@ -100,17 +101,11 @@ export function shakeNotice(tokens: number, path: string): string {
 }
 
 function isShakeNotice(message: ToolResultMessage): boolean {
-	return (
-		message.content.length === 1 &&
-		message.content[0].type === "text" &&
-		message.content[0].text.startsWith(SHAKE_NOTICE_PREFIX)
-	);
+	const first = message.content[0];
+	return message.content.length === 1 && first?.type === "text" && first.text.startsWith(SHAKE_NOTICE_PREFIX);
 }
 
 function isNotice(message: ToolResultMessage): boolean {
-	return (
-		message.content.length === 1 &&
-		message.content[0].type === "text" &&
-		message.content[0].text === SUPERSEDED_NOTICE
-	);
+	const first = message.content[0];
+	return message.content.length === 1 && first?.type === "text" && first.text === SUPERSEDED_NOTICE;
 }

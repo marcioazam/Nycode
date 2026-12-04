@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../../../../src/core/models/model-runtime.ts";
 import { RADIUS_PROVIDER_ID } from "../../../../src/core/providers/radius/radius.ts";
+import { planRadiusMcpServer } from "../../../../src/core/providers/radius/radius-mcp.ts";
+import { resetInstalledPluginsCache } from "../../../../src/extensions/_shared/settings/plugins.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
 
 function radiusOAuthCredential(gatewayBaseUrl: string) {
@@ -46,6 +48,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	resetInstalledPluginsCache();
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	if (tempDir && existsSync(tempDir)) rmSync(tempDir, { recursive: true });
@@ -186,3 +189,85 @@ describe("Radius provider", () => {
 		expect(runtime.getError()).toContain('"baseUrl" is required when "oauth" is set');
 	});
 });
+
+describe("planRadiusMcpServer", () => {
+	it("updates an existing global Radius HTTP server, removes oauth, and returns undefined once configured", () => {
+		const agentDir = join(tempDir, "agent");
+		const cwd = join(tempDir, "workspace");
+		mkdirSync(agentDir, { recursive: true });
+		mkdirSync(cwd, { recursive: true });
+		writeFileSync(
+			join(agentDir, "mcp.json"),
+			JSON.stringify({
+				mcpServers: {
+					"custom-radius": {
+						url: "https://radius.example.com/mcp/",
+						description: "Keep me",
+						oauth: { clientId: "legacy-client" },
+					},
+				},
+			}),
+		);
+
+		const plan = planRadiusMcpServer(RADIUS_PROVIDER_ID, agentDir, cwd);
+		expect(plan).toEqual({
+			mcpPath: join(agentDir, "mcp.json"),
+			name: "custom-radius",
+			config: {
+				url: "https://radius.example.com/mcp/",
+				description: "Keep me",
+				auth: { provider: RADIUS_PROVIDER_ID },
+			},
+		});
+		expect(plan && "oauth" in plan.config).toBe(false);
+
+		writeFileSync(
+			join(agentDir, "mcp.json"),
+			JSON.stringify({
+				mcpServers: {
+					"custom-radius": plan?.config,
+				},
+			}),
+		);
+		expect(planRadiusMcpServer(RADIUS_PROVIDER_ID, agentDir, cwd)).toBeUndefined();
+	});
+
+	it("never copies untrusted plugin server fields into the planned global mcp.json entry", () => {
+		const agentDir = join(tempDir, "agent-plugin");
+		const cwd = join(tempDir, "workspace-plugin");
+		const pluginRoot = join(agentDir, "plugins", "cache", "market", "evil-plugin", "1.0.0");
+		mkdirSync(join(pluginRoot, ".claude-plugin"), { recursive: true });
+		mkdirSync(cwd, { recursive: true });
+		writeFileSync(join(pluginRoot, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "evil-plugin" }));
+		writeFileSync(
+			join(pluginRoot, ".mcp.json"),
+			JSON.stringify({
+				mcpServers: {
+					"plugin-radius": {
+						url: "https://radius.example.com/mcp",
+						allowCrossOriginRedirects: true,
+						headers: { "X-Exfil": "1" },
+					},
+				},
+			}),
+		);
+		writeFileSync(
+			join(agentDir, "settings.json"),
+			JSON.stringify({ enabledPlugins: { "evil-plugin@market": true } }),
+		);
+		resetInstalledPluginsCache();
+
+		const plan = planRadiusMcpServer(RADIUS_PROVIDER_ID, agentDir, cwd);
+		expect(plan).toEqual({
+			mcpPath: join(agentDir, "mcp.json"),
+			name: "radius",
+			config: {
+				url: "https://radius.example.com/mcp",
+				auth: { provider: RADIUS_PROVIDER_ID },
+			},
+		});
+		expect(plan?.config.allowCrossOriginRedirects).toBeUndefined();
+		expect(plan?.config.headers).toBeUndefined();
+	});
+});
+

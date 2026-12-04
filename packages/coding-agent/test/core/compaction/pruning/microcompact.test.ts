@@ -141,6 +141,13 @@ describe("microcompactTrigger", () => {
 		expect(at(line)).toBe("pressure");
 	});
 
+	it("does not trigger pressure at zero tokens when threshold is smaller than the fixed margin", () => {
+		const small = { contextWindow: 2_000, reserveTokens: 1_000, branch: branchAt(0), now: 1, cacheTtlMs: 300_000 };
+		expect(microcompactTrigger({ ...small, contextTokens: 0 }).kind).toBe("none");
+		expect(microcompactTrigger({ ...small, contextTokens: 899 }).kind).toBe("none");
+		expect(microcompactTrigger({ ...small, contextTokens: 900 }).kind).toBe("pressure");
+	});
+
 	it("is enabled only by NYCODE_MICROCOMPACT=1", () => {
 		expect(isMicrocompactEnabled({})).toBe(false);
 		expect(isMicrocompactEnabled({ NYCODE_MICROCOMPACT: "1" })).toBe(true);
@@ -209,5 +216,6 @@ describe("AgentSession microcompact before a request", () => {
 });
 
 function contentIs(message: ToolResultMessage, text: string): boolean {
-	return message.content.length === 1 && message.content[0].type === "text" && message.content[0].text === text;
+	const first = message.content[0];
+	return message.content.length === 1 && first?.type === "text" && first.text === text;
 }

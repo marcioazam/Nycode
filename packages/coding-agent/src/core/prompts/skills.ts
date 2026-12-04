@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "fs";
 import ignore from "ignore";
-import { basename, dirname, join, relative, resolve, sep } from "path";
-import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
+import { basename, dirname, join, relative, resolve } from "path";
+import { CONFIG_DIR_NAME } from "../../config.ts";
 import { isPathWithin, resolvePath } from "../../fs/paths.ts";
 import { parseFrontmatter } from "../../text/frontmatter.ts";
+import { addIgnoreRules, type IgnoreMatcher, toPosixPath } from "../resources/discovery/ignore-rules.ts";
 import type { ResourceDiagnostic } from "../resources/resource-diagnostics.ts";
 import { createSyntheticSourceInfo, getResourcePathKey, type SourceInfo } from "../resources/source-info.ts";
 
@@ -13,58 +14,8 @@ const MAX_NAME_LENGTH = 64;
 /** Max description length per spec */
 const MAX_DESCRIPTION_LENGTH = 1024;
 
-const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
 const MAX_SKILL_SCAN_DEPTH = 8;
 const SKIPPED_SKILL_DIRS = new Set(["node_modules", "dist", "build", ".venv", "__pycache__", "target"]);
-
-type IgnoreMatcher = ReturnType<typeof ignore>;
-
-function toPosixPath(p: string): string {
-	return p.split(sep).join("/");
-}
-
-function prefixIgnorePattern(line: string, prefix: string): string | null {
-	const trimmed = line.trim();
-	if (!trimmed) return null;
-	if (trimmed.startsWith("#") && !trimmed.startsWith("\\#")) return null;
-
-	let pattern = line;
-	let negated = false;
-
-	if (pattern.startsWith("!")) {
-		negated = true;
-		pattern = pattern.slice(1);
-	} else if (pattern.startsWith("\\!")) {
-		pattern = pattern.slice(1);
-	}
-
-	if (pattern.startsWith("/")) {
-		pattern = pattern.slice(1);
-	}
-
-	const prefixed = prefix ? `${prefix}${pattern}` : pattern;
-	return negated ? `!${prefixed}` : prefixed;
-}
-
-function addIgnoreRules(ig: IgnoreMatcher, dir: string, rootDir: string): void {
-	const relativeDir = relative(rootDir, dir);
-	const prefix = relativeDir ? `${toPosixPath(relativeDir)}/` : "";
-
-	for (const filename of IGNORE_FILE_NAMES) {
-		const ignorePath = join(dir, filename);
-		if (!existsSync(ignorePath)) continue;
-		try {
-			const content = readFileSync(ignorePath, "utf-8");
-			const patterns = content
-				.split(/\r?\n/)
-				.map((line) => prefixIgnorePattern(line, prefix))
-				.filter((line): line is string => Boolean(line));
-			if (patterns.length > 0) {
-				ig.add(patterns);
-			}
-		} catch {}
-	}
-}
 
 export interface SkillFrontmatter {
 	name?: string;
@@ -316,7 +267,11 @@ function loadSkillsFromDirInternal(
 			}
 			diagnostics.push(...result.diagnostics);
 		}
-	} catch {}
+	} catch (error) {
+		// An unreadable directory keeps the skills found before the failure and reports itself.
+		const message = error instanceof Error ? error.message : "failed to read skill directory";
+		diagnostics.push({ type: "warning", message, path: dir });
+	}
 
 	return { skills, diagnostics };
 }
@@ -603,22 +558,23 @@ export function formatSkillsForPrompt(
 	// open the skill with a file reader.
 	const includeLocation = !useSkillTool;
 	const sizeOf = (skill: Skill, desc: string | undefined) => renderSkillEntry(skill, desc, false).length + 1;
-	const totalOf = (list: Array<string | undefined>) =>
-		header.length + footer.length + visibleSkills.reduce((sum, skill, i) => sum + sizeOf(skill, list[i]), 0);
+	const describeAll = (cap: number) => visibleSkills.map((skill) => ({ skill, desc: combinedDesc(skill, cap) }));
+	const totalOf = (list: Array<{ skill: Skill; desc: string | undefined }>) =>
+		header.length + footer.length + list.reduce((sum, entry) => sum + sizeOf(entry.skill, entry.desc), 0);
 
-	let descs = visibleSkills.map((skill) => combinedDesc(skill, maxDescChars));
-	let total = totalOf(descs);
+	let entries = describeAll(maxDescChars);
+	let total = totalOf(entries);
 	if (total > budgetChars) {
-		const tightCap = Math.min(maxDescChars, SKILL_OVER_BUDGET_DESC_CHARS);
-		descs = visibleSkills.map((skill) => combinedDesc(skill, tightCap));
-		total = totalOf(descs);
+		entries = describeAll(Math.min(maxDescChars, SKILL_OVER_BUDGET_DESC_CHARS));
+		total = totalOf(entries);
 	}
 	// Drop trailing descriptions so every visible skill name stays listed.
-	for (let i = descs.length - 1; i >= 0 && total > budgetChars; i--) {
-		total -= sizeOf(visibleSkills[i], descs[i]) - sizeOf(visibleSkills[i], undefined);
-		descs[i] = undefined;
+	for (const entry of entries.toReversed()) {
+		if (total <= budgetChars) break;
+		total -= sizeOf(entry.skill, entry.desc) - sizeOf(entry.skill, undefined);
+		entry.desc = undefined;
 	}
-	const body = visibleSkills.map((skill, i) => renderSkillEntry(skill, descs[i], includeLocation)).join("\n");
+	const body = entries.map((entry) => renderSkillEntry(entry.skill, entry.desc, includeLocation)).join("\n");
 
 	return `${header}\n${body}${footer}`;
 }
@@ -650,9 +606,8 @@ export interface LoadSkillsOptions {
 export function loadSkills(options: LoadSkillsOptions): LoadSkillsResult {
 	const { agentDir, skillPaths, includeDefaults } = options;
 
-	// Resolve agentDir - if not provided, use default from config
 	const resolvedCwd = resolvePath(options.cwd);
-	const resolvedAgentDir = resolvePath(agentDir ?? getAgentDir());
+	const resolvedAgentDir = resolvePath(agentDir);
 
 	const skillMap = new Map<string, Skill>();
 	const realPathSet = new Set<string>();

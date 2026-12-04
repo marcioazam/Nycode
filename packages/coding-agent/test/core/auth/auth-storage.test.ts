@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type CredentialStore, createModels, type Provider } from "@nycode/ai";
 import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { AuthStorage, FileAuthStorageBackend } from "../../../src/core/auth/auth-storage.ts";
+import { AuthStorage, FileAuthStorageBackend, readStoredCredential } from "../../../src/core/auth/auth-storage.ts";
 
 describe("AuthStorage", () => {
 	const tempDir = join(tmpdir(), `nycode-test-auth-storage-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -650,5 +650,76 @@ describe("AuthStorage", () => {
 		writeFileSync(authJsonPath, "{invalid-json", "utf8");
 		await expect(storage.modify("openai", async () => ({ type: "api_key", key: "new" }))).rejects.toThrow();
 		expect(readFileSync(authJsonPath, "utf8")).toBe("{invalid-json");
+	});
+
+	test("rotates across a 3-account pool without session affinity and keeps the rotated account sticky", async () => {
+		const storage = AuthStorage.create(authJsonPath);
+		await storage.setCredentialPool("anthropic", [
+			{ type: "api_key", key: "sk-0" },
+			{ type: "api_key", key: "sk-1" },
+			{ type: "api_key", key: "sk-2" },
+		]);
+
+		const baseNow = Date.now();
+		expect(await storage.read("anthropic")).toMatchObject({ key: "sk-0" });
+
+		// Account 0 hits quota error and goes on a short 1ms cooldown; active pin moves to account 1.
+		expect(await storage.rotateOnQuotaError("anthropic", { env: {}, now: baseNow - 10_000, cooldownMs: 1_000 })).toBe(
+			true,
+		);
+		// Even after account 0's cooldown has already expired relative to Date.now(), account 1 stays pinned.
+		expect(await storage.read("anthropic")).toMatchObject({ key: "sk-1" });
+
+		// Now account 1 hits quota error after account 0's cooldown expired: must put account 1 on cooldown and rotate to account 2.
+		expect(await storage.rotateOnQuotaError("anthropic", { env: {}, now: baseNow, cooldownMs: 60_000 })).toBe(true);
+		expect(await storage.read("anthropic")).toMatchObject({ key: "sk-2" });
+	});
+
+	test("ignores malformed provider entries on read/list/rotation while keeping valid siblings usable", async () => {
+		writeAuthJson({
+			brokenString: "raw-secret",
+			brokenPool: { type: "pool", accounts: null },
+			emptyPool: { type: "pool", accounts: [] },
+			brokenOauth: { type: "oauth", access: "only-access" },
+			openai: { type: "api_key", key: "sk-openai" },
+		});
+		const storage = AuthStorage.create(authJsonPath);
+
+		expect(await storage.read("brokenString")).toBeUndefined();
+		expect(await storage.read("brokenPool")).toBeUndefined();
+		expect(await storage.read("emptyPool")).toBeUndefined();
+		expect(await storage.read("brokenOauth")).toBeUndefined();
+		expect(await storage.read("openai")).toEqual({ type: "api_key", key: "sk-openai" });
+		expect(await storage.list()).toEqual([{ providerId: "openai", type: "api_key" }]);
+		expect(await storage.rotateOnQuotaError("brokenPool", { env: {} })).toBe(false);
+
+		expect(readStoredCredential("brokenString", authJsonPath)).toBeUndefined();
+		expect(readStoredCredential("brokenPool", authJsonPath)).toBeUndefined();
+		expect(readStoredCredential("openai", authJsonPath)).toEqual({ type: "api_key", key: "sk-openai" });
+	});
+
+	test("omits unresolved key references and returns cloned credentials so caller edits do not mutate cache", async () => {
+		delete process.env.TEST_MISSING_AUTH_KEY_9999;
+		writeAuthJson({
+			missingKey: { type: "api_key", key: "$TEST_MISSING_AUTH_KEY_9999", env: { REGION: "us-east-1" } },
+			oauthProv: { type: "oauth", access: "acc-1", refresh: "ref-1", expires: 12345 },
+		});
+		const storage = AuthStorage.create(authJsonPath);
+
+		const unresolved = await storage.read("missingKey");
+		expect(unresolved).toEqual({ type: "api_key", env: { REGION: "us-east-1" } });
+		expect(unresolved && "key" in unresolved).toBe(false);
+
+		const oauth = await storage.read("oauthProv");
+		expect(oauth).toEqual({ type: "oauth", access: "acc-1", refresh: "ref-1", expires: 12345 });
+		if (oauth?.type === "oauth") {
+			oauth.access = "mutated-by-caller";
+		}
+		expect(await storage.read("oauthProv")).toEqual({
+			type: "oauth",
+			access: "acc-1",
+			refresh: "ref-1",
+			expires: 12345,
+		});
 	});
 });

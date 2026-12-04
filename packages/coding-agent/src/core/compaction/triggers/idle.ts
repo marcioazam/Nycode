@@ -76,13 +76,15 @@ export function computeIdleCompactionThreshold(
 	return Math.floor(effectiveWindow * Math.min(1, Math.max(0, idleThresholdRatio)));
 }
 
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 /** Schedules at most one background compaction per idle leaf in interactive sessions. */
 export class IdleCompactionController {
 	private readonly host: IdleCompactionHost;
 	private readonly clock: IdleCompactionClock;
 	private readonly env: NodeJS.ProcessEnv;
-	private timer?: ReturnType<typeof setTimeout>;
-	private scheduledAt?: number;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private scheduledAt: number | undefined;
 	private lastCompactedLeafId: string | null = null;
 	private disposed = false;
 	private running = false;
@@ -97,7 +99,7 @@ export class IdleCompactionController {
 		return {
 			armed: this.timer !== undefined,
 			lastCompactedLeafId: this.lastCompactedLeafId,
-			scheduledAt: this.scheduledAt,
+			...(this.scheduledAt !== undefined ? { scheduledAt: this.scheduledAt } : {}),
 		};
 	}
 
@@ -107,11 +109,23 @@ export class IdleCompactionController {
 		if (idleMinutes === undefined) return;
 		const delayMs = Math.round(idleMinutes * 60_000);
 		this.scheduledAt = this.clock.now() + delayMs;
-		this.timer = this.clock.setTimeout(() => {
+		this.scheduleHop();
+	}
+
+	private scheduleHop(): void {
+		if (this.scheduledAt === undefined) return;
+		const remaining = this.scheduledAt - this.clock.now();
+		if (remaining <= 0) {
 			this.timer = undefined;
 			this.scheduledAt = undefined;
 			void this.checkAndRunNow();
-		}, delayMs);
+			return;
+		}
+		const hopMs = Math.min(remaining, MAX_TIMEOUT_MS);
+		this.timer = this.clock.setTimeout(() => {
+			this.timer = undefined;
+			this.scheduleHop();
+		}, hopMs);
 	}
 
 	onCacheWarmerIdleStopped(): void {

@@ -3,8 +3,7 @@
 // on every turn. Found by comparing what a handler returns with what it received; reported once per extension.
 import type { AgentMessage } from "@nycode/agent-core";
 
-const keyOf = (message: AgentMessage): string =>
-	`${message.role}:${"timestamp" in message ? String(message.timestamp) : ""}`;
+const keyOf = (message: AgentMessage): string => `${message.role}:${message.timestamp}`;
 
 /** The index of the first message the handler added before the last user message, or undefined when it added none. */
 export function prefixInjection(
@@ -13,8 +12,8 @@ export function prefixInjection(
 ): number | undefined {
 	const known = new Set(received.map(keyOf));
 	const lastUser = returned.findLastIndex((message) => message.role === "user");
-	for (let i = 0; i < lastUser; i++) {
-		if (!known.has(keyOf(returned[i] as AgentMessage))) return i;
+	for (const [i, message] of returned.slice(0, Math.max(0, lastUser)).entries()) {
+		if (!known.has(keyOf(message))) return i;
 	}
 	return undefined;
 }

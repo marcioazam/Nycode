@@ -135,10 +135,11 @@ export function collectRecentFilesFromEntries(
 	const selected: string[] = [];
 	const seen = new Set<string>();
 	for (const list of [modifiedOrder, readOrder]) {
-		for (let i = list.length - 1; i >= 0 && selected.length < maxFiles; i--) {
-			if (!seen.has(list[i])) {
-				seen.add(list[i]);
-				selected.push(list[i]);
+		for (const filePath of list.toReversed()) {
+			if (selected.length >= maxFiles) break;
+			if (!seen.has(filePath)) {
+				seen.add(filePath);
+				selected.push(filePath);
 			}
 		}
 	}
@@ -216,7 +217,7 @@ export function buildPostCompactionAttachment(options: PostCompactAttachmentOpti
 			const tokens = estimateTextTokens(body);
 			if (skillTokensUsed + tokens > budgets.maxTotalSkillTokens) continue;
 			skillTokensUsed += tokens;
-			kept.push({ order: item.order, name, block: `<skill name="${name}">\n${body}\n</skill>` });
+			kept.push({ order: item.order, name, block: `<skill name="${escapeXmlAttr(name)}">\n${body}\n</skill>` });
 		}
 		if (kept.length > 0) {
 			kept.sort((a, b) => a.order - b.order);

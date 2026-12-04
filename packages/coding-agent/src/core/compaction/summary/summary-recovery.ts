@@ -19,6 +19,7 @@
 
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import {
+	type Api,
 	contentText,
 	isRetryableAssistantError,
 	type Message,
@@ -27,17 +28,16 @@ import {
 	type RetryPolicy,
 	retryAssistantCall,
 } from "@nycode/ai";
-import type { AssistantMessage, Model, SimpleStreamOptions, Usage } from "@nycode/ai/compat";
+import type { AssistantMessage, Model, Usage } from "@nycode/ai/compat";
 import { completeSimple } from "@nycode/ai/compat";
+import type { CompactionDetails, CompactionPreparation, CompactionResult } from "../compaction.ts";
+import { estimateTokens } from "../estimation/message-tokens.ts";
 import {
-	type CompactionDetails,
-	type CompactionPreparation,
-	type CompactionResult,
-	estimateTokens,
+	createSummarizationOptions,
 	getSummarizationFailure,
 	SUMMARIZATION_PROMPT,
 	SummarizationOverflowError,
-} from "../compaction.ts";
+} from "./llm-summary.ts";
 import { computeFileLists, formatFileOperations } from "./summarization-input.ts";
 import { extractSummaryCheckpoint, HISTORY_CHECKPOINT_HEADINGS } from "./summary-checkpoint.ts";
 
@@ -59,7 +59,7 @@ export function isCompactPtlRetryEnabled(env: NodeJS.ProcessEnv = process.env): 
 
 /** Provider request settings for a cache-reuse summary: the session's own auth, thinking level and session ID. */
 export interface CacheReuseRequest {
-	model: Model<any>;
+	model: Model<Api>;
 	apiKey?: string;
 	headers?: Record<string, string>;
 	env?: Record<string, string>;
@@ -67,11 +67,6 @@ export interface CacheReuseRequest {
 	sessionId?: string;
 }
 
-/**
- * Compact by summarizing `sessionMessages` (the session's provider-visible messages, system and
- * tools included) with one appended prompt message. Keeps the default cache retention and the
- * session ID so the provider can read the session's cached prefix. Throws on any unusable response.
- */
 /**
  * A cache-reuse summary that cannot be used but that the textual summary may still produce (a tool call, an empty or
  * truncated answer, a rejected request); `usage` is what the attempt cost. The caller falls back only on this error:
@@ -86,6 +81,11 @@ export class CacheReuseSummaryError extends Error {
 	}
 }
 
+/**
+ * Compact by summarizing `sessionMessages` (the session's provider-visible messages, system and
+ * tools included) with one appended prompt message. Keeps the default cache retention and the
+ * session ID so the provider can read the session's cached prefix. Throws on any unusable response.
+ */
 export async function compactWithCacheReuse(
 	preparation: CompactionPreparation,
 	sessionMessages: Message[],
@@ -104,19 +104,25 @@ export async function compactWithCacheReuse(
 			{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() },
 		],
 	});
-	const options: SimpleStreamOptions = {
-		signal,
-		apiKey: request.apiKey,
-		headers: request.headers,
-		env: request.env,
-		sessionId: request.sessionId,
-	};
-	if (request.model.reasoning && request.thinkingLevel !== "off") options.reasoning = request.thinkingLevel;
+	const options = createSummarizationOptions(
+		request.model,
+		{
+			signal,
+			apiKey: request.apiKey,
+			headers: request.headers,
+			env: request.env,
+			sessionId: request.sessionId,
+		},
+		request.thinkingLevel,
+	);
 	const produce = async (): Promise<AssistantMessage> =>
 		streamFn
 			? (await streamFn(request.model, context, options)).result()
 			: completeSimple(request.model, context, options);
 	const response = await retryAssistantCall(produce, retry, signal, callbacks);
+	if (signal.aborted || response.stopReason === "aborted") {
+		throw new Error("Cache-reuse summarization aborted");
+	}
 	const failure = getSummarizationFailure(response, "Cache-reuse summarization");
 	// A transient error that outlived the retries would hit the textual request too: fail instead of falling back.
 	if (failure && response.stopReason === "error" && isRetryableAssistantError(response)) {
@@ -172,9 +178,11 @@ export function trimOldestMessages(messages: AgentMessage[]): AgentMessage[] | u
 	let dropped = 0;
 	let index = 0;
 	while (index < messages.length && (index === 0 || dropped < target)) {
-		dropped += estimateTokens(messages[index]);
+		const message = messages[index];
+		if (!message) break;
+		dropped += estimateTokens(message);
 		index++;
 	}
-	while (index < messages.length && messages[index].role === "toolResult") index++;
+	while (index < messages.length && messages[index]?.role === "toolResult") index++;
 	return index < messages.length ? messages.slice(index) : undefined;
 }

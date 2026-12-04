@@ -72,9 +72,10 @@ export type SystemPromptSections = Record<string, string>;
 const SYSTEM_PROMPT_SECTION_NAME = /^[a-z][a-z0-9_-]*$/;
 /** Normalize prompt input into the mutable, collection-complete shape exposed to extensions. */
 export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOptions): NormalizedBuildSystemPromptOptions {
+	// The result is a public contract type (ADR-0023): optional keys are absent, never `undefined`.
 	return {
-		customPrompt: input.customPrompt,
-		forceSystemPrompt: input.forceSystemPrompt,
+		...(input.customPrompt === undefined ? {} : { customPrompt: input.customPrompt }),
+		...(input.forceSystemPrompt === undefined ? {} : { forceSystemPrompt: input.forceSystemPrompt }),
 		selectedTools: [...(input.selectedTools ?? ["read", "bash", "edit", "write"])],
 		hiddenTools: [...(input.hiddenTools ?? [])],
 		toolSnippets: { ...(input.toolSnippets ?? {}) },
@@ -87,8 +88,8 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		cwd: input.cwd,
 		contextFiles: (input.contextFiles ?? []).map((file) => ({ ...file })),
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
-		includeDynamicBoundary: input.includeDynamicBoundary,
-		excludeDynamicSections: input.excludeDynamicSections,
+		...(input.includeDynamicBoundary === undefined ? {} : { includeDynamicBoundary: input.includeDynamicBoundary }),
+		...(input.excludeDynamicSections === undefined ? {} : { excludeDynamicSections: input.excludeDynamicSections }),
 	};
 }
 
@@ -107,18 +108,18 @@ function splitComparablePromptBlocks(content: string): string[] {
  */
 export function dedupeContainedContextFiles<T extends { path: string; content: string }>(contextFiles: T[]): T[] {
 	if (contextFiles.length <= 1) return contextFiles;
-	const blockSets = contextFiles.map((file) => {
+	const entries = contextFiles.map((file) => {
 		const blocks = splitComparablePromptBlocks(file.content);
-		return { blocks, set: new Set(blocks) };
+		return { file, blocks, set: new Set(blocks) };
 	});
-	return contextFiles.filter((_file, index) => {
-		const current = blockSets[index];
-		return !blockSets.some((candidate, candidateIndex) => {
-			if (candidateIndex <= index) return false;
-			if (current.blocks.length === 0) return candidate.blocks.length === 0;
-			return current.blocks.every((block) => candidate.set.has(block));
-		});
-	});
+	return entries
+		.filter((current, index) =>
+			entries.slice(index + 1).every((later) => {
+				if (current.blocks.length === 0) return later.blocks.length !== 0;
+				return !current.blocks.every((block) => later.set.has(block));
+			}),
+		)
+		.map((entry) => entry.file);
 }
 
 function renderProjectContext(contextFiles: Array<{ path: string; content: string }>): string {
@@ -250,10 +251,11 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 
 	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
 	const staticSections: Record<string, string> = {};
+	let preamble: string;
 	if (customPrompt) {
-		staticSections.preamble = customPrompt;
+		preamble = customPrompt;
 	} else {
-		staticSections.preamble =
+		preamble =
 			"You are a coding assistant running inside nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
@@ -269,9 +271,9 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
 	}
 
-	const sections: SystemPromptSections = { preamble: staticSections.preamble };
+	const sections: SystemPromptSections = { preamble };
 	for (const [name, content] of Object.entries(staticSections)) {
-		if (name !== "preamble") sections[name] = `<${name}>\n${content}\n</${name}>`;
+		sections[name] = `<${name}>\n${content}\n</${name}>`;
 	}
 
 	if (!excludeDynamicSections) {
@@ -330,7 +332,7 @@ const PROJECT_FILE_BLOCK =
 
 /** The context files of a built `project_context` section, or undefined when the text is not exactly that. */
 function parseProjectContext(section: string): Array<{ path: string; content: string }> | undefined {
-	const files = [...section.matchAll(PROJECT_FILE_BLOCK)].map((match) => ({ path: match[1], content: match[2] }));
+	const files = [...section.matchAll(PROJECT_FILE_BLOCK)].map(([, path = "", content = ""]) => ({ path, content }));
 	// The round trip guards against text the pattern only partly understood: a note must never hide a change.
 	return files.length > 0 && `<project_context>\n${renderProjectContext(files)}\n</project_context>` === section
 		? files

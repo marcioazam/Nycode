@@ -21,6 +21,13 @@ describe("store", () => {
 		expect(chunks.at(-1)).toContain("c");
 	});
 
+	it("terminates when max is smaller than a code point and never splits UTF-16 surrogate pairs", () => {
+		expect(chunkText("😀a", 2)).toEqual(["😀", "a"]);
+		const chunks = chunkText("a😀b", 4);
+		expect(chunks).toEqual(["a", "😀", "b"]);
+		expect(chunks.every((c) => c.isWellFormed())).toBe(true);
+	});
+
 	it("finds words (stemmed), substrings and identifiers, fusing both rankings, per handle", () => {
 		const index = new ContextIndex();
 		expect(index.search("x")).toEqual([]);
@@ -90,6 +97,14 @@ describe("postReplace", () => {
 		const noIntent = run({ content: [{ type: "text", text }] }, "  ");
 		expect(noIntent.kind === "replaced" && noIntent.text.includes("[chunks matching")).toBe(false);
 	});
+
+	it("never splits multi-byte UTF-8 characters in head or tail excerpts", () => {
+		const text = `${"a".repeat(1499)}😀${"b".repeat(7000)}😀${"c".repeat(1499)}`;
+		const decision = run({ content: [{ type: "text", text }] }, " ");
+		if (decision.kind !== "replaced") throw new Error("expected a replacement");
+		expect(decision.text).not.toContain("\uFFFD");
+		expect(decision.text.isWellFormed()).toBe(true);
+	});
 });
 
 describe("journal", () => {
@@ -118,6 +133,13 @@ describe("journal", () => {
 		expect(Buffer.byteLength(big)).toBeLessThanOrEqual(STATE_MAX_BYTES);
 		for (const section of ["error ", "request: ", "edited "]) expect(big).toContain(section);
 		expect(journal.snapshot(10)).toBeUndefined();
+	});
+
+	it("preserves valid UTF-16 surrogate pairs when clipping long lines", () => {
+		const journal = new SessionJournal();
+		journal.recordPrompt(`${"a".repeat(239)}😀tail`);
+		const state = journal.snapshot() ?? "";
+		expect(state.isWellFormed()).toBe(true);
 	});
 });
 

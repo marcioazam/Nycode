@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, vi } from "vitest";
-import { DefaultPackageManager, type ResolvedResource } from "../../../../../src/core/resources/package-manager.ts";
+import { DefaultPackageManager } from "../../../../../src/core/resources/package-manager.ts";
+import type { ResolvedResource } from "../../../../../src/core/resources/package-manager/types.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 
 function normalizeForMatch(value: string): string {
@@ -25,32 +26,6 @@ export class MockSpawnedProcess extends EventEmitter {
 		this.emit("close", null, "SIGTERM");
 		return true;
 	}
-}
-
-export interface PackageManagerInternals {
-	runCommand(command: string, args: string[], options?: { cwd?: string }): Promise<void>;
-	getPackageManagerName(): string;
-	getGitDependencyInstallArgs(): string[];
-	runCommandCapture(
-		command: string,
-		args: string[],
-		options?: { cwd?: string; timeoutMs?: number; env?: Record<string, string> },
-	): Promise<string>;
-	getLocalGitUpdateTarget(installedPath: string): Promise<{ ref: string; head: string; fetchArgs: string[] }>;
-	parseSource(
-		source: string,
-	):
-		| { type: "npm"; spec: string; name: string; pinned: boolean }
-		| { type: "git"; repo: string; host: string; path: string; pinned: boolean; ref?: string }
-		| { type: "local"; path: string };
-	getNpmInstallPath(
-		source: { type: "npm"; spec: string; name: string; pinned: boolean },
-		scope: "user" | "project" | "temporary",
-	): string;
-	getGitInstallPath(
-		source: { type: "git"; repo: string; host: string; path: string; pinned: boolean; ref?: string },
-		scope: "user" | "project" | "temporary",
-	): string;
 }
 
 // Helper to check if a resource is enabled

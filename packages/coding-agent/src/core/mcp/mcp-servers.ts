@@ -57,7 +57,7 @@ export function isMcpToolName(name: string): boolean {
 export function orderMcpSlots(names: readonly string[]): string[] {
 	const mcp = names.filter(isMcpToolName).sort();
 	let next = 0;
-	return names.map((name) => (isMcpToolName(name) ? (mcp[next++] as string) : name));
+	return names.map((name) => (isMcpToolName(name) ? (mcp[next++] ?? name) : name));
 }
 
 /**
@@ -150,7 +150,9 @@ function isExposure(value: unknown): value is McpExposure {
 
 /** The exposure an alias stands for; other values are returned unchanged. */
 function resolveExposureAlias(value: unknown): unknown {
-	return typeof value === "string" ? (MCP_EXPOSURE_ALIASES[value] ?? value) : value;
+	return typeof value === "string" && Object.hasOwn(MCP_EXPOSURE_ALIASES, value)
+		? MCP_EXPOSURE_ALIASES[value]
+		: value;
 }
 
 /** A copy of the server entry with exposure aliases replaced by their current names. */
@@ -174,7 +176,7 @@ function resolveExposureAliases(value: Record<string, unknown>): Record<string, 
  */
 export function getMcpToolExposure(config: McpServerConfig, toolName: string): McpExposure {
 	const overrides = config.toolExposure ?? {};
-	const exact = overrides[toolName];
+	const exact = Object.hasOwn(overrides, toolName) ? overrides[toolName] : undefined;
 	if (exact !== undefined) return exact;
 	for (const [pattern, exposure] of Object.entries(overrides)) {
 		if (pattern.includes("*") && toolPatternRegExp(pattern).test(toolName)) return exposure;
@@ -204,7 +206,7 @@ const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 /** Checks `auth` of an HTTP server, which sends a provider's credential to `url`. Returns an error message. */
 function checkAuth(auth: unknown, url: string): string | undefined {
 	if (auth === undefined) return undefined;
-	if (!isRecord(auth) || typeof auth.provider !== "string" || !auth.provider) {
+	if (!isRecord(auth) || typeof auth.provider !== "string" || !auth.provider.trim()) {
 		return "auth.provider must be a provider name";
 	}
 	const parsed = new URL(url);
@@ -221,9 +223,13 @@ function checkAuth(auth: unknown, url: string): string | undefined {
 export function validateMcpServerConfig(name: string, raw: unknown): McpServerConfig | string {
 	const result = validateMcpServerFields(name, isRecord(raw) ? resolveExposureAliases(raw) : raw);
 	if (result.kind === "invalid") return result.error;
-	const error =
-		checkExposures(result.config) ??
-		(result.kind === "http" ? checkAuth(result.config.auth, result.config.url) : undefined);
+	const authError =
+		result.kind === "http"
+			? checkAuth(result.config.auth, result.config.url)
+			: result.config.auth !== undefined
+				? "auth is only supported for HTTP servers"
+				: undefined;
+	const error = checkExposures(result.config) ?? authError;
 	if (error) return `server "${name}": ${error}`;
 	// The cast holds because nycode's fields were checked above, which the types cannot express.
 	return result.config as McpServerConfig;
@@ -244,7 +250,7 @@ export class McpServerRegistry {
 
 	/** Register or replace a server. The caller checks ownership. */
 	register(server: RegisteredMcpServer): void {
-		this.servers.set(server.name, server);
+		this.servers.set(server.name, { ...server, config: structuredClone(server.config) });
 		this.changeListener?.();
 	}
 
@@ -256,7 +262,8 @@ export class McpServerRegistry {
 	}
 
 	get(name: string): RegisteredMcpServer | undefined {
-		return this.servers.get(name);
+		const server = this.servers.get(name);
+		return server ? { ...server, config: structuredClone(server.config) } : undefined;
 	}
 
 	/** Copies of the registered servers, in registration order. */

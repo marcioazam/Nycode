@@ -236,12 +236,25 @@ const integerAtLeast = (min: number): Field<number> => {
 		fromSettings: (raw) => valid(typeof raw === "number" ? raw : undefined),
 	};
 };
-const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+type ThinkingLevelOverride = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+const THINKING_LEVELS: ReadonlySet<string> = new Set<ThinkingLevelOverride>([
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+]);
+
+function isThinkingLevelOverride(value: unknown): value is ThinkingLevelOverride {
+	return typeof value === "string" && THINKING_LEVELS.has(value);
+}
 
 /** The model (`provider/id`) and thinking level a plan phase runs with. */
 export interface PhaseProfileOverride {
 	readonly model?: string;
-	readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+	readonly thinking?: ThinkingLevelOverride;
 }
 
 /** `plan.profiles`: optional overrides per plan phase. */
@@ -258,10 +271,9 @@ function phaseProfiles(raw: unknown): PhaseProfileSettings {
 		const entry = (raw as Record<string, unknown>)[phase];
 		if (typeof entry !== "object" || entry === null) continue;
 		const { model, thinking } = entry as Record<string, unknown>;
-		const override: { model?: string; thinking?: PhaseProfileOverride["thinking"] } = {};
+		const override: { model?: string; thinking?: ThinkingLevelOverride } = {};
 		if (typeof model === "string" && model.includes("/")) override.model = model;
-		if (typeof thinking === "string" && THINKING_LEVELS.has(thinking))
-			override.thinking = thinking as PhaseProfileOverride["thinking"];
+		if (isThinkingLevelOverride(thinking)) override.thinking = thinking;
 		if (override.model || override.thinking) out[phase] = override;
 	}
 	return out;
@@ -286,7 +298,7 @@ export function isBypassEnvUnrecognised(env: Env): boolean {
  * Fail closed: a variable that is set but unrecognised (empty included) is false, never a fall-through to settings.json.
  * `settings` must be the global layer: a project must not switch its own permission prompts off.
  */
-export function resolveBypassPermissions(input: { flag?: boolean; env: Env; settings: Settings }): boolean {
+export function resolveBypassPermissions(input: { flag?: boolean | undefined; env: Env; settings: Settings }): boolean {
 	if (input.flag !== undefined) return input.flag;
 	const raw = input.env.NYCODE_BYPASS_PERMISSIONS;
 	if (raw !== undefined) return envBoolean(raw) ?? false;
@@ -386,26 +398,36 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				extension_tool_call: toolTimeout("extension_tool_call", settings),
 			},
 		},
-		fallback: {
-			model: pickOptional(TEXT, undefined, settings.fallback?.model),
-			onOverload: pick(BOOLEAN, undefined, settings.fallback?.onOverload, d.fallback.onOverload),
-			onRefusal: pick(
-				REFUSAL_FALLBACK,
-				env.NYCODE_REFUSAL_FALLBACK,
-				settings.fallback?.onRefusal,
-				d.fallback.onRefusal,
-			),
-			refusalTarget: pickOptional(TEXT, undefined, settings.fallback?.refusalTarget),
-		},
-		web: {
-			fetchModel: pickOptional(TEXT, undefined, settings.web?.fetchModel),
-			rawWhenShort: pick(BOOLEAN, undefined, settings.web?.rawWhenShort, d.web.rawWhenShort),
-			search: {
-				provider: pickOptional(WEB_SEARCH_PROVIDER, undefined, settings.web?.search?.provider),
-				apiKeyEnv: pickOptional(TEXT, undefined, settings.web?.search?.apiKeyEnv),
-				endpoint: pickOptional(TEXT, undefined, settings.web?.search?.endpoint),
-			},
-		},
+		fallback: (() => {
+			const model = pickOptional(TEXT, undefined, settings.fallback?.model);
+			const refusalTarget = pickOptional(TEXT, undefined, settings.fallback?.refusalTarget);
+			return {
+				...(model === undefined ? {} : { model }),
+				onOverload: pick(BOOLEAN, undefined, settings.fallback?.onOverload, d.fallback.onOverload),
+				onRefusal: pick(
+					REFUSAL_FALLBACK,
+					env.NYCODE_REFUSAL_FALLBACK,
+					settings.fallback?.onRefusal,
+					d.fallback.onRefusal,
+				),
+				...(refusalTarget === undefined ? {} : { refusalTarget }),
+			};
+		})(),
+		web: (() => {
+			const fetchModel = pickOptional(TEXT, undefined, settings.web?.fetchModel);
+			const provider = pickOptional(WEB_SEARCH_PROVIDER, undefined, settings.web?.search?.provider);
+			const apiKeyEnv = pickOptional(TEXT, undefined, settings.web?.search?.apiKeyEnv);
+			const endpoint = pickOptional(TEXT, undefined, settings.web?.search?.endpoint);
+			return {
+				...(fetchModel === undefined ? {} : { fetchModel }),
+				rawWhenShort: pick(BOOLEAN, undefined, settings.web?.rawWhenShort, d.web.rawWhenShort),
+				search: {
+					...(provider === undefined ? {} : { provider }),
+					...(apiKeyEnv === undefined ? {} : { apiKeyEnv }),
+					...(endpoint === undefined ? {} : { endpoint }),
+				},
+			};
+		})(),
 		todo: {
 			staleReminder: pick(BOOLEAN, env.NYCODE_TODO_SYNC, settings.todo?.staleReminder, d.todo.staleReminder),
 			sync: pick(BOOLEAN, env.NYCODE_TODO_SYNC_V2, settings.todo?.sync, d.todo.sync),

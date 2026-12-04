@@ -17,8 +17,7 @@ export function getObservedCeiling(
 	provider: string,
 	modelId: string,
 ): number | undefined {
-	for (let i = branch.length - 1; i >= 0; i--) {
-		const entry = branch[i];
+	for (const entry of branch.toReversed()) {
 		if (entry.type !== "custom" || entry.customType !== OBSERVED_CEILING_ENTRY) continue;
 		const data = entry.data as ObservedCeilingData | undefined;
 		if (data?.provider === provider && data.modelId === modelId && data.tokens > 0) return data.tokens;
@@ -32,10 +31,11 @@ export function planObservedCeiling(
 	model: { provider: string; id: string; contextWindow: number },
 	tokens: number,
 ): ObservedCeilingData | undefined {
-	if (!(tokens > 0) || tokens >= model.contextWindow) return undefined;
+	const floored = Math.floor(tokens);
+	if (!Number.isFinite(floored) || floored <= 0 || floored >= model.contextWindow) return undefined;
 	const known = getObservedCeiling(branch, model.provider, model.id);
-	if (known !== undefined && known <= tokens) return undefined;
-	return { provider: model.provider, modelId: model.id, tokens: Math.floor(tokens) };
+	if (known !== undefined && known <= floored) return undefined;
+	return { provider: model.provider, modelId: model.id, tokens: floored };
 }
 
 /** The window the threshold check measures against: the declared one, lowered by an observed ceiling. */

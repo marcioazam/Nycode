@@ -79,10 +79,16 @@ function setup(overrides: Partial<Control> = {}) {
 /** Let the promise callbacks of a settled run execute. */
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+function runAt<T>(runs: readonly T[], index: number): T {
+	const run = runs[index];
+	if (!run) throw new Error(`expected run at index ${index}`);
+	return run;
+}
+
 async function readyPrecompute(overrides: Partial<Control> = {}) {
 	const ctx = setup(overrides);
 	expect(ctx.precompute.maybeStart(ctx.host)).toBe(true);
-	ctx.runs[0].resolve(summary);
+	runAt(ctx.runs, 0).resolve(summary);
 	await flush();
 	return ctx;
 }
@@ -100,7 +106,7 @@ describe("CompactionPrecompute start conditions", () => {
 		const { precompute, host, runs, control } = setup();
 		precompute.maybeStart(host);
 		expect(precompute.maybeStart(host)).toBe(false);
-		runs[0].resolve(summary);
+		runAt(runs, 0).resolve(summary);
 		await flush();
 		expect(precompute.state.kind).toBe("ready");
 		expect(precompute.maybeStart(host)).toBe(false);
@@ -152,6 +158,7 @@ describe("CompactionPrecompute start conditions", () => {
 		["unknown context size", { tokens: null }],
 		["unknown window", { window: undefined }],
 		["a zero window", { window: 0 }],
+		["a non-positive threshold (U01-CMP-015)", { window: RESERVE, tokens: 0 }],
 	] as Array<[string, Partial<Control>]>)("does not start with %s", (_name, overrides) => {
 		const { precompute, host, runs } = setup(overrides);
 		expect(precompute.maybeStart(host)).toBe(false);
@@ -173,16 +180,16 @@ describe("CompactionPrecompute take", () => {
 		expect(precompute.take(host)).toBeUndefined();
 		precompute.maybeStart(host);
 		expect(precompute.take(host)).toBeUndefined();
-		expect(runs[0].signal.aborted).toBe(true);
+		expect(runAt(runs, 0).signal.aborted).toBe(true);
 		expect(precompute.state.kind).toBe("idle");
 	});
 
 	it("keeps a summary while the tail grew less than 40% of its budget, drops it at 40%", async () => {
 		const small = await readyPrecompute();
-		small.control.tokens = (small.control.tokens as number) + TAIL_BUDGET * 0.4 - 1;
+		small.control.tokens = (small.control.tokens ?? 0) + TAIL_BUDGET * 0.4 - 1;
 		expect(small.precompute.take(small.host)).toBe(summary);
 		const grown = await readyPrecompute();
-		grown.control.tokens = (grown.control.tokens as number) + TAIL_BUDGET * 0.4;
+		grown.control.tokens = (grown.control.tokens ?? 0) + TAIL_BUDGET * 0.4;
 		expect(grown.precompute.take(grown.host)).toBeUndefined();
 		expect(grown.precompute.state.kind).toBe("idle");
 	});
@@ -214,9 +221,9 @@ describe("CompactionPrecompute invalidation and failures", () => {
 		const { precompute, host, runs } = setup();
 		precompute.maybeStart(host);
 		precompute.invalidate();
-		expect(runs[0].signal.aborted).toBe(true);
+		expect(runAt(runs, 0).signal.aborted).toBe(true);
 		expect(precompute.state.kind).toBe("idle");
-		runs[0].resolve(summary);
+		runAt(runs, 0).resolve(summary);
 		await flush();
 		expect(precompute.state.kind).toBe("idle");
 		expect(precompute.take(host)).toBeUndefined();
@@ -234,7 +241,7 @@ describe("CompactionPrecompute invalidation and failures", () => {
 		const { precompute, host, runs, onError } = setup();
 		precompute.maybeStart(host);
 		precompute.invalidate();
-		runs[0].reject(new Error("aborted"));
+		runAt(runs, 0).reject(new Error("aborted"));
 		await flush();
 		expect(onError).not.toHaveBeenCalled();
 		expect(precompute.maybeStart(host)).toBe(true);
@@ -244,7 +251,7 @@ describe("CompactionPrecompute invalidation and failures", () => {
 		const { precompute, host, runs, onError } = setup();
 		for (let attempt = 1; attempt <= PRECOMPUTE_MAX_FAILURES; attempt++) {
 			expect(precompute.maybeStart(host)).toBe(true);
-			runs[attempt - 1].reject(new Error(`boom ${attempt}`));
+			runAt(runs, attempt - 1).reject(new Error(`boom ${attempt}`));
 			await flush();
 		}
 		expect(precompute.state.kind).toBe("disabled");
@@ -257,16 +264,16 @@ describe("CompactionPrecompute invalidation and failures", () => {
 	it("a success resets the failure count, and a non-Error rejection is wrapped", async () => {
 		const { precompute, host, runs, onError } = setup();
 		precompute.maybeStart(host);
-		runs[0].reject("plain string" as unknown as Error);
+		runAt(runs, 0).reject("plain string" as unknown as Error);
 		await flush();
-		expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
+		expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
 		expect(precompute.state.kind).toBe("idle");
 		precompute.maybeStart(host);
-		runs[1].resolve(summary);
+		runAt(runs, 1).resolve(summary);
 		await flush();
 		precompute.take(host);
 		precompute.maybeStart(host);
-		runs[2].reject(new Error("again"));
+		runAt(runs, 2).reject(new Error("again"));
 		await flush();
 		expect(precompute.state.kind).toBe("idle");
 	});
@@ -275,7 +282,7 @@ describe("CompactionPrecompute invalidation and failures", () => {
 		const { precompute, host, runs } = setup();
 		for (let attempt = 0; attempt < PRECOMPUTE_MAX_FAILURES; attempt++) {
 			precompute.maybeStart(host);
-			runs[attempt].reject(new Error("boom"));
+			runAt(runs, attempt).reject(new Error("boom"));
 			await flush();
 		}
 		expect(precompute.state.kind).toBe("disabled");
@@ -288,13 +295,14 @@ describe("CompactionPrecompute invalidation and failures", () => {
 		const { precompute, host, runs } = setup();
 		precompute.maybeStart(host);
 		precompute.dispose();
-		expect(runs[0].signal.aborted).toBe(true);
+		expect(runAt(runs, 0).signal.aborted).toBe(true);
 		expect(precompute.maybeStart(host)).toBe(false);
 	});
 
 	it("uses the real clock when the host gives none", () => {
 		const { precompute, host, control } = setup();
 		control.lastAssistantAt = Date.now() - 1_000;
-		expect(precompute.maybeStart({ ...host, clock: undefined })).toBe(true);
+		const { clock: _, ...hostWithoutClock } = host;
+		expect(precompute.maybeStart(hostWithoutClock)).toBe(true);
 	});
 });

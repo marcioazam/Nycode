@@ -9,12 +9,13 @@
  */
 
 import type { AgentMessage } from "@nycode/agent-core";
-import type { AssistantMessage } from "@nycode/ai/compat";
+import { sliceHead } from "../../tools/truncate.ts";
 
 export const DEFAULT_CHARS_PER_TOKEN = 4;
 export const MIN_CHARS_PER_TOKEN = 2;
 export const MAX_CHARS_PER_TOKEN = 6;
 export const DEFAULT_ALGORITHMIC_MAX_CHARS = 6000;
+const TRUNCATION_SUFFIX = "\n\n[algorithmic summary truncated]";
 
 /**
  * Calibrate `charsPerToken` from observed provider token usage (`sourceChars / tokensBefore`),
@@ -106,7 +107,7 @@ function extractPlainText(content: string | readonly { type: string; text?: stri
 function compactSingleLine(text: string, maxLen: number): string {
 	const cleaned = text.replace(/\s+/g, " ").trim();
 	if (cleaned.length <= maxLen) return cleaned;
-	return `${cleaned.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+	return `${sliceHead(cleaned, Math.max(1, maxLen - 1)).trimEnd()}…`;
 }
 
 function extractOpenObjectivesFromPrevious(previousSummary: string | undefined): string[] {
@@ -161,20 +162,18 @@ export function buildAlgorithmicSummary(
 	const seenCommands = new Set<string>();
 	const total = Math.max(1, messages.length);
 
-	for (let idx = 0; idx < messages.length; idx++) {
-		const msg = messages[idx]!;
+	for (const [idx, msg] of messages.entries()) {
 		const recencyBonus = (idx + 1) / total;
 
 		switch (msg.role) {
 			case "user": {
-				const raw = extractPlainText((msg as { content: string | Array<{ type: string; text?: string }> }).content);
+				const raw = extractPlainText(msg.content);
 				const compact = compactSingleLine(raw, 280);
 				if (compact) userPrompts.push(compact);
 				break;
 			}
 			case "assistant": {
-				const assistant = msg as AssistantMessage;
-				for (const block of assistant.content) {
+				for (const block of msg.content) {
 					if (block.type === "text") {
 						for (const rawLine of block.text.split("\n")) {
 							const line = compactSingleLine(rawLine, 220);
@@ -190,9 +189,9 @@ export function buildAlgorithmicSummary(
 							}
 						}
 					} else if (block.type === "toolCall") {
-						const args = block.arguments as Record<string, unknown> | undefined;
-						if (block.name === "bash" && typeof args?.command === "string") {
-							const cmd = compactSingleLine(args.command, 140);
+						const command = block.arguments.command;
+						if (block.name === "bash" && typeof command === "string") {
+							const cmd = compactSingleLine(command, 140);
 							if (cmd && !seenCommands.has(cmd)) {
 								seenCommands.add(cmd);
 								commands.push(cmd);
@@ -318,15 +317,16 @@ export function buildAlgorithmicSummary(
 
 	sections.push("");
 	sections.push("## Next Steps");
+	const latestUser = recentUsers.at(-1);
 	if (topErrors.length > 0) {
 		sections.push("1. Resolve the active error(s) listed above and re-run verification.");
-	} else if (recentUsers.length > 0) {
-		sections.push(`1. Continue addressing the latest request: ${recentUsers[recentUsers.length - 1]}`);
+	} else if (latestUser !== undefined) {
+		sections.push(`1. Continue addressing the latest request: ${latestUser}`);
 	} else {
 		sections.push("1. Resume work on the open objective(s) listed above.");
 	}
 
 	const raw = sections.join("\n").trim();
 	if (raw.length <= maxChars) return raw;
-	return `${raw.slice(0, Math.max(1, maxChars - 32)).trimEnd()}\n\n[algorithmic summary truncated]`;
+	return `${sliceHead(raw, Math.max(1, maxChars - TRUNCATION_SUFFIX.length)).trimEnd()}${TRUNCATION_SUFFIX}`;
 }

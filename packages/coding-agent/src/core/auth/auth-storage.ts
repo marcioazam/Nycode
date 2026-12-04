@@ -3,11 +3,11 @@
  * Provider auth orchestration belongs to ModelRuntime and nycode-ai Models.
  */
 
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { AuthOperationOptions, Credential, CredentialInfo, CredentialStore } from "@nycode/ai";
-import { existsSync, mkdirSync, readFileSync } from "fs";
-import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
-import { setTimeout as sleep } from "timers/promises";
 import { raceWithAbortSignal } from "../../async/abort.ts";
 import { getAgentDir } from "../../config.ts";
 import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
@@ -30,6 +30,23 @@ export interface CredentialPoolEntry {
 
 export type StoredAuthEntry = Credential | CredentialPoolEntry;
 type AuthStorageData = Record<string, StoredAuthEntry>;
+
+/**
+ * Parse auth.json text into its top-level object. The error never quotes the text: V8's SyntaxError message
+ * includes a slice of the input, which can hold characters of a credential.
+ */
+function parseAuthObject(content: string): Record<string, unknown> {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(stripBom(content));
+	} catch {
+		throw new Error("Failed to read auth.json: not valid JSON");
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		throw new Error("Invalid auth.json: expected an object");
+	}
+	return parsed as Record<string, unknown>;
+}
 
 function isValidSingleCredential(credential: unknown): credential is Credential {
 	if (typeof credential !== "object" || credential === null || Array.isArray(credential)) return false;
@@ -55,8 +72,44 @@ function isValidSingleCredential(credential: unknown): credential is Credential 
 	return false;
 }
 
+function isValidPoolAccount(credential: unknown): credential is PooledCredential {
+	if (!isValidSingleCredential(credential)) return false;
+	const label = (credential as { label?: unknown }).label;
+	return label === undefined || typeof label === "string";
+}
+
+function isValidCredentialPoolEntry(entry: unknown): entry is CredentialPoolEntry {
+	if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return false;
+	const candidate = entry as { type?: unknown; accounts?: unknown };
+	return (
+		candidate.type === "pool" &&
+		Array.isArray(candidate.accounts) &&
+		candidate.accounts.length > 0 &&
+		candidate.accounts.every(isValidPoolAccount)
+	);
+}
+
+function asStoredAuthEntry(entry: unknown): StoredAuthEntry | undefined {
+	if (isValidSingleCredential(entry)) return entry;
+	if (isValidCredentialPoolEntry(entry)) return entry;
+	return undefined;
+}
+
 function isCredentialPoolEntry(entry: StoredAuthEntry | undefined): entry is CredentialPoolEntry {
 	return entry !== undefined && entry.type === "pool";
+}
+
+function resolveStoredCredential(credential: Credential, options: { allowCommands: boolean }): Credential {
+	const cloned = structuredClone(credential);
+	if (cloned.type !== "api_key" || !cloned.key) return cloned;
+	if (!options.allowCommands && isCommandConfigValue(cloned.key)) return cloned;
+	const resolvedKey = resolveConfigValue(cloned.key, cloned.env);
+	if (resolvedKey === undefined) {
+		delete cloned.key;
+		return cloned;
+	}
+	cloned.key = resolvedKey;
+	return cloned;
 }
 
 // On Windows, a just-removed lock directory can stay "delete pending" while another process
@@ -87,8 +140,9 @@ type AuthFileReload = {
 
 type AuthFileReadState = {
 	data: AuthStorageData;
-	revision?: string;
-	reload?: AuthFileReload;
+	// Read only by `=== undefined` and equality, so undefined means no revision.
+	revision?: string | undefined;
+	reload?: AuthFileReload | undefined;
 };
 
 let sharedAuthFileReadState: { authPath: string; readState: AuthFileReadState } | undefined;
@@ -116,8 +170,13 @@ export class FileAuthStorageBackend implements AuthStorageBackend {
 	}
 
 	private ensureFileExists(): void {
-		if (!existsSync(this.authPath)) {
-			writeFileAtomicSync(this.authPath, "{}", AUTH_FILE_MODE);
+		if (existsSync(this.authPath)) return;
+		try {
+			// Exclusive create: another process may write credentials between the check above and this write, and an
+			// unconditional write of "{}" would erase them.
+			writeFileSync(this.authPath, "{}", { flag: "wx", mode: AUTH_FILE_MODE });
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		}
 	}
 
@@ -256,9 +315,9 @@ export class ReadOnlyAuthStorage implements CredentialStore {
 	private load(): AuthStorageData {
 		if (this.data) return this.data;
 
-		let parsed: unknown;
+		let content: string;
 		try {
-			parsed = JSON.parse(stripBom(readFileSync(this.authPath, "utf-8")));
+			content = readFileSync(this.authPath, "utf-8");
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") {
 				this.data = {};
@@ -267,26 +326,17 @@ export class ReadOnlyAuthStorage implements CredentialStore {
 			throw new Error(`Failed to read auth.json: ${error instanceof Error ? error.message : String(error)}`);
 		}
 
-		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-			throw new Error("Invalid auth.json: expected an object");
-		}
-		for (const [providerId, entry] of Object.entries(parsed)) {
-			if (isValidSingleCredential(entry)) continue;
-			if (
-				typeof entry === "object" &&
-				entry !== null &&
-				!Array.isArray(entry) &&
-				(entry as { type?: unknown }).type === "pool" &&
-				Array.isArray((entry as { accounts?: unknown }).accounts) &&
-				(entry as { accounts: unknown[] }).accounts.length > 0 &&
-				(entry as { accounts: unknown[] }).accounts.every(isValidSingleCredential)
-			) {
-				continue;
+		const parsed = parseAuthObject(content);
+		const validated: AuthStorageData = {};
+		for (const [providerId, rawEntry] of Object.entries(parsed)) {
+			const entry = asStoredAuthEntry(rawEntry);
+			if (!entry) {
+				throw new Error(`Invalid auth.json credential for provider "${providerId}"`);
 			}
-			throw new Error(`Invalid auth.json credential for provider "${providerId}"`);
+			validated[providerId] = entry;
 		}
 
-		this.data = parsed as AuthStorageData;
+		this.data = validated;
 		return this.data;
 	}
 
@@ -296,10 +346,7 @@ export class ReadOnlyAuthStorage implements CredentialStore {
 		const credential = isCredentialPoolEntry(entry) ? entry.accounts[0] : entry;
 		options?.signal?.throwIfAborted();
 		if (!credential) return undefined;
-		if (credential.type !== "api_key" || !credential.key || isCommandConfigValue(credential.key)) {
-			return structuredClone(credential);
-		}
-		return { ...credential, key: resolveConfigValue(credential.key, credential.env) };
+		return resolveStoredCredential(credential, { allowCommands: false });
 	}
 
 	async list(options?: AuthOperationOptions): Promise<readonly CredentialInfo[]> {
@@ -367,6 +414,7 @@ export class AuthStorage implements CredentialStore {
 	private authPath: string | undefined;
 	private readState: AuthFileReadState;
 	private activeSessionId: string | undefined;
+	private readonly defaultPins = new Map<string, string>();
 	private readonly sessionPins = new Map<string, Map<string, string>>();
 	private readonly accountCooldowns = new Map<string, number>();
 
@@ -400,11 +448,20 @@ export class AuthStorage implements CredentialStore {
 		return AuthStorage.fromStorage(storage);
 	}
 
+	private extractValidEntries(raw: Record<string, unknown>): AuthStorageData {
+		const data: AuthStorageData = {};
+		for (const [providerId, entry] of Object.entries(raw)) {
+			const valid = asStoredAuthEntry(entry);
+			if (valid) data[providerId] = valid;
+		}
+		return data;
+	}
+
 	private parseStorageData(content: string | undefined): AuthStorageData {
 		if (!content) {
 			return {};
 		}
-		return JSON.parse(stripBom(content)) as AuthStorageData;
+		return this.extractValidEntries(parseAuthObject(content));
 	}
 
 	private updateReadState(data: AuthStorageData, revision?: string): void {
@@ -492,32 +549,51 @@ export class AuthStorage implements CredentialStore {
 		return this.sessionPins.get(sessionId)?.get(providerId);
 	}
 
-	private setSessionPinHash(providerId: string, hash: string, sessionId = this.activeSessionId): void {
-		if (!sessionId) return;
-		let map = this.sessionPins.get(sessionId);
+	private getActivePinHash(providerId: string): string | undefined {
+		if (this.activeSessionId) return this.sessionPins.get(this.activeSessionId)?.get(providerId);
+		return this.defaultPins.get(providerId);
+	}
+
+	private setActivePinHash(providerId: string, hash: string): void {
+		if (!this.activeSessionId) {
+			this.defaultPins.set(providerId, hash);
+			return;
+		}
+		let map = this.sessionPins.get(this.activeSessionId);
 		if (!map) {
 			map = new Map();
-			this.sessionPins.set(sessionId, map);
+			this.sessionPins.set(this.activeSessionId, map);
 		}
 		map.set(providerId, hash);
 	}
 
-	private selectPoolAccountIndex(providerId: string, accounts: readonly PooledCredential[], now = Date.now()): number {
-		if (accounts.length <= 1) return 0;
-		const pinnedHash = this.getSessionPinHash(providerId);
+	/** The account a request uses: the session's pinned account while healthy, else the first healthy one. */
+	private selectPoolAccount(
+		providerId: string,
+		accounts: readonly PooledCredential[],
+		now = Date.now(),
+	): { index: number; account: PooledCredential } | undefined {
+		const [first] = accounts;
+		if (first === undefined) return undefined;
+		if (accounts.length === 1) return { index: 0, account: first };
+		const isHealthy = (account: PooledCredential) =>
+			(this.accountCooldowns.get(`${providerId}:${credentialPinHash(providerId, account)}`) ?? 0) <= now;
+		const pinnedHash = this.getActivePinHash(providerId);
 		if (pinnedHash) {
-			const pinnedIdx = accounts.findIndex((acc) => credentialPinHash(providerId, acc) === pinnedHash);
-			if (pinnedIdx !== -1 && (this.accountCooldowns.get(`${providerId}:${pinnedHash}`) ?? 0) <= now) {
-				return pinnedIdx;
+			for (const [index, account] of accounts.entries()) {
+				if (credentialPinHash(providerId, account) !== pinnedHash) continue;
+				if (isHealthy(account)) return { index, account };
+				break;
 			}
 		}
-		const healthyIdx = accounts.findIndex((acc) => {
-			const hash = credentialPinHash(providerId, acc);
-			return (this.accountCooldowns.get(`${providerId}:${hash}`) ?? 0) <= now;
-		});
-		const chosenIdx = healthyIdx !== -1 ? healthyIdx : 0;
-		this.setSessionPinHash(providerId, credentialPinHash(providerId, accounts[chosenIdx]!));
-		return chosenIdx;
+		let chosen = { index: 0, account: first };
+		for (const [index, account] of accounts.entries()) {
+			if (!isHealthy(account)) continue;
+			chosen = { index, account };
+			break;
+		}
+		this.setActivePinHash(providerId, credentialPinHash(providerId, chosen.account));
+		return chosen;
 	}
 
 	/**
@@ -527,24 +603,32 @@ export class AuthStorage implements CredentialStore {
 	 */
 	async rotateOnQuotaError(
 		providerId: string,
-		options: { cooldownMs?: number; now?: number; env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {},
+		options: {
+			// Read only via `??` / truthiness; `undefined` means absent.
+			cooldownMs?: number | undefined;
+			now?: number | undefined;
+			env?: NodeJS.ProcessEnv | undefined;
+			signal?: AbortSignal | undefined;
+		} = {},
 	): Promise<boolean> {
 		const env = options.env ?? process.env;
 		if (env.NYCODE_BENCH === "1" || isOfflineModeEnabled(env)) return false;
-		const entry = (await this.readLatestData({ signal: options.signal }))[providerId];
+		const entry = (await this.readLatestData(options.signal ? { signal: options.signal } : undefined))[providerId];
 		if (!isCredentialPoolEntry(entry) || entry.accounts.length <= 1) return false;
 		const now = options.now ?? Date.now();
 		const cooldownMs = options.cooldownMs ?? 60_000;
-		const currentIdx = this.selectPoolAccountIndex(providerId, entry.accounts, now);
-		const currentHash = credentialPinHash(providerId, entry.accounts[currentIdx]!);
+		const current = this.selectPoolAccount(providerId, entry.accounts, now);
+		if (!current) return false;
+		const currentIdx = current.index;
+		const currentHash = credentialPinHash(providerId, current.account);
 		this.accountCooldowns.set(`${providerId}:${currentHash}`, now + cooldownMs);
 
 		for (let offset = 1; offset < entry.accounts.length; offset++) {
-			const nextIdx = (currentIdx + offset) % entry.accounts.length;
-			const nextAcc = entry.accounts[nextIdx]!;
+			const nextAcc = entry.accounts[(currentIdx + offset) % entry.accounts.length];
+			if (!nextAcc) continue;
 			const nextHash = credentialPinHash(providerId, nextAcc);
 			if ((this.accountCooldowns.get(`${providerId}:${nextHash}`) ?? 0) <= now) {
-				this.setSessionPinHash(providerId, nextHash);
+				this.setActivePinHash(providerId, nextHash);
 				return true;
 			}
 		}
@@ -557,20 +641,19 @@ export class AuthStorage implements CredentialStore {
 		accounts: readonly PooledCredential[],
 		options?: AuthOperationOptions,
 	): Promise<void> {
-		if (accounts.length === 0) {
+		const [only] = accounts;
+		if (only === undefined) {
 			await this.delete(providerId, options);
 			return;
 		}
 		let latestData = this.readState.data;
 		await this.storage.withLockAsync(async (content) => {
-			const currentData = this.parseStorageData(content);
+			const currentRaw = content ? parseAuthObject(content) : {};
 			const nextEntry: StoredAuthEntry =
-				accounts.length === 1
-					? structuredClone(accounts[0]!)
-					: { type: "pool", accounts: structuredClone([...accounts]) };
-			const merged: AuthStorageData = { ...currentData, [providerId]: nextEntry };
-			latestData = merged;
-			return { result: undefined, next: JSON.stringify(merged, null, 2) };
+				accounts.length === 1 ? structuredClone(only) : { type: "pool", accounts: structuredClone([...accounts]) };
+			const mergedRaw: Record<string, unknown> = { ...currentRaw, [providerId]: nextEntry };
+			latestData = this.extractValidEntries(mergedRaw);
+			return { result: undefined, next: JSON.stringify(mergedRaw, null, 2) };
 		}, options);
 		this.updateReadState(latestData);
 	}
@@ -579,13 +662,9 @@ export class AuthStorage implements CredentialStore {
 		const entry = (await this.readLatestData(options))[provider];
 		options?.signal?.throwIfAborted();
 		if (!entry) return undefined;
-		const credential = isCredentialPoolEntry(entry)
-			? entry.accounts[this.selectPoolAccountIndex(provider, entry.accounts)]
-			: entry;
+		const credential = isCredentialPoolEntry(entry) ? this.selectPoolAccount(provider, entry.accounts)?.account : entry;
 		if (!credential) return undefined;
-		if (credential.type !== "api_key") return credential;
-		if (credential.key === undefined) return credential;
-		return { ...credential, key: resolveConfigValue(credential.key, credential.env) };
+		return resolveStoredCredential(credential, { allowCommands: true });
 	}
 
 	async modify(
@@ -596,38 +675,40 @@ export class AuthStorage implements CredentialStore {
 		let latestData = this.readState.data;
 		let revision: string | undefined;
 		const result = await this.storage.withLockAsync(async (content) => {
-			const currentData = this.parseStorageData(content);
+			const currentRaw = content ? parseAuthObject(content) : {};
+			const currentData = this.extractValidEntries(currentRaw);
 			const currentEntry = currentData[provider];
 			if (isCredentialPoolEntry(currentEntry)) {
-				const idx = this.selectPoolAccountIndex(provider, currentEntry.accounts);
-				const currentAccount = currentEntry.accounts[idx];
-				const next = await fn(currentAccount);
+				const selected = this.selectPoolAccount(provider, currentEntry.accounts);
+				const idx = selected?.index ?? 0;
+				const currentAccount = selected?.account;
+				const next = await fn(currentAccount ? structuredClone(currentAccount) : undefined);
 				if (next === undefined) {
 					latestData = currentData;
 					revision = this.authPath ? getFileRevision(this.authPath) : undefined;
-					return { result: currentAccount };
+					return { result: currentAccount ? structuredClone(currentAccount) : undefined };
 				}
 				const nextAccounts = [...currentEntry.accounts];
 				nextAccounts[idx] = { ...(currentAccount?.label ? { label: currentAccount.label } : {}), ...next };
-				const merged: AuthStorageData = {
-					...currentData,
+				const mergedRaw: Record<string, unknown> = {
+					...currentRaw,
 					[provider]: { type: "pool", accounts: nextAccounts },
 				};
-				latestData = merged;
-				this.setSessionPinHash(provider, credentialPinHash(provider, next));
-				return { result: next, next: JSON.stringify(merged, null, 2) };
+				latestData = this.extractValidEntries(mergedRaw);
+				this.setActivePinHash(provider, credentialPinHash(provider, next));
+				return { result: structuredClone(next), next: JSON.stringify(mergedRaw, null, 2) };
 			}
 
-			const next = await fn(currentEntry);
+			const next = await fn(currentEntry ? structuredClone(currentEntry) : undefined);
 			if (next === undefined) {
 				latestData = currentData;
 				revision = this.authPath ? getFileRevision(this.authPath) : undefined;
-				return { result: currentEntry };
+				return { result: currentEntry ? structuredClone(currentEntry) : undefined };
 			}
 
-			const merged: AuthStorageData = { ...currentData, [provider]: next };
-			latestData = merged;
-			return { result: next, next: JSON.stringify(merged, null, 2) };
+			const mergedRaw: Record<string, unknown> = { ...currentRaw, [provider]: next };
+			latestData = this.extractValidEntries(mergedRaw);
+			return { result: structuredClone(next), next: JSON.stringify(mergedRaw, null, 2) };
 		}, options);
 		this.updateReadState(latestData, revision);
 		return result;
@@ -636,10 +717,10 @@ export class AuthStorage implements CredentialStore {
 	async delete(provider: string, options?: AuthOperationOptions): Promise<void> {
 		let latestData = this.readState.data;
 		await this.storage.withLockAsync(async (content) => {
-			const currentData = this.parseStorageData(content);
-			delete currentData[provider];
-			latestData = currentData;
-			return { result: undefined, next: JSON.stringify(currentData, null, 2) };
+			const currentRaw = content ? parseAuthObject(content) : {};
+			delete currentRaw[provider];
+			latestData = this.extractValidEntries(currentRaw);
+			return { result: undefined, next: JSON.stringify(currentRaw, null, 2) };
 		}, options);
 		this.updateReadState(latestData);
 	}
@@ -666,9 +747,11 @@ export function readStoredCredential(
 	authPath: string = join(getAgentDir(), "auth.json"),
 ): Credential | undefined {
 	try {
-		const data = JSON.parse(stripBom(readFileSync(normalizePath(authPath), "utf-8"))) as AuthStorageData;
-		const entry = data[providerId];
-		return isCredentialPoolEntry(entry) ? entry.accounts[0] : entry;
+		const raw = parseAuthObject(readFileSync(normalizePath(authPath), "utf-8"));
+		const entry = asStoredAuthEntry(raw[providerId]);
+		if (!entry) return undefined;
+		const credential = isCredentialPoolEntry(entry) ? entry.accounts[0] : entry;
+		return credential ? structuredClone(credential) : undefined;
 	} catch {
 		return undefined;
 	}

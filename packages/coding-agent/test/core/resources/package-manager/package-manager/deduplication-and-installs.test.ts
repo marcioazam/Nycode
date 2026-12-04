@@ -3,11 +3,19 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { DefaultPackageManager, type ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
+import { commandOps } from "../../../../../src/core/resources/package-manager/command-runner.ts";
+import { resolutionOps } from "../../../../../src/core/resources/package-manager/resource-resolution.ts";
+import { getPackageIdentity } from "../../../../../src/core/resources/package-manager/source-parsing.ts";
+import {
+	createPackageManagerState,
+	type ProgressEvent,
+} from "../../../../../src/core/resources/package-manager/types.ts";
 import { agentDir, packageManager, pathEndsWith, settingsManager, tempDir } from "./package-manager-test-support.ts";
 
 describe("DefaultPackageManager", () => {
 	describe("package deduplication", () => {
+		const createState = () => createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });
+
 		it("should dedupe same local package in global and project (project wins)", async () => {
 			const pkgDir = join(tempDir, "shared-pkg");
 			mkdirSync(join(pkgDir, "extensions"), { recursive: true });
@@ -27,7 +35,7 @@ describe("DefaultPackageManager", () => {
 			// Should only appear once (deduped), with project scope
 			const sharedPaths = result.extensions.filter((r) => r.path.includes("shared-pkg"));
 			expect(sharedPaths.length).toBe(1);
-			expect(sharedPaths[0].metadata.scope).toBe("project");
+			expect(sharedPaths[0]?.metadata.scope).toBe("project");
 		});
 
 		it("should keep both if different packages", async () => {
@@ -48,11 +56,12 @@ describe("DefaultPackageManager", () => {
 
 		it("should dedupe SSH and HTTPS URLs for same repo", async () => {
 			// Same repository, different URL formats
+			const state = createState();
 			const httpsUrl = "https://github.com/user/repo";
 			const sshUrl = "git:git@github.com:user/repo";
 
-			const httpsIdentity = (packageManager as any).getPackageIdentity(httpsUrl);
-			const sshIdentity = (packageManager as any).getPackageIdentity(sshUrl);
+			const httpsIdentity = getPackageIdentity(state, httpsUrl);
+			const sshIdentity = getPackageIdentity(state, sshUrl);
 
 			// Both should resolve to the same identity
 			expect(httpsIdentity).toBe("git:github.com/user/repo");
@@ -61,11 +70,12 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should dedupe SSH and HTTPS with refs", async () => {
+			const state = createState();
 			const httpsUrl = "https://github.com/user/repo@v1.0.0";
 			const sshUrl = "git:git@github.com:user/repo@v1.0.0";
 
-			const httpsIdentity = (packageManager as any).getPackageIdentity(httpsUrl);
-			const sshIdentity = (packageManager as any).getPackageIdentity(sshUrl);
+			const httpsIdentity = getPackageIdentity(state, httpsUrl);
+			const sshIdentity = getPackageIdentity(state, sshUrl);
 
 			// Identity should ignore ref (version)
 			expect(httpsIdentity).toBe("git:github.com/user/repo");
@@ -74,11 +84,12 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should dedupe SSH URL with ssh:// protocol and git@ format", async () => {
+			const state = createState();
 			const sshProtocol = "ssh://git@github.com/user/repo";
 			const gitAt = "git:git@github.com:user/repo";
 
-			const sshProtocolIdentity = (packageManager as any).getPackageIdentity(sshProtocol);
-			const gitAtIdentity = (packageManager as any).getPackageIdentity(gitAt);
+			const sshProtocolIdentity = getPackageIdentity(state, sshProtocol);
+			const gitAtIdentity = getPackageIdentity(state, gitAt);
 
 			// Both SSH formats should resolve to same identity
 			expect(sshProtocolIdentity).toBe("git:github.com/user/repo");
@@ -87,6 +98,7 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should dedupe all supported URL formats for same repo", async () => {
+			const state = createState();
 			const urls = [
 				"https://github.com/user/repo",
 				"https://github.com/user/repo.git",
@@ -97,7 +109,7 @@ describe("DefaultPackageManager", () => {
 				"git:git@github.com:user/repo.git",
 			];
 
-			const identities = urls.map((url) => (packageManager as any).getPackageIdentity(url));
+			const identities = urls.map((url) => getPackageIdentity(state, url));
 
 			// All should produce the same identity
 			const uniqueIdentities = [...new Set(identities)];
@@ -106,11 +118,12 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should keep different repos separate (HTTPS vs SSH)", async () => {
+			const state = createState();
 			const repo1Https = "https://github.com/user/repo1";
 			const repo2Ssh = "git:git@github.com:user/repo2";
 
-			const id1 = (packageManager as any).getPackageIdentity(repo1Https);
-			const id2 = (packageManager as any).getPackageIdentity(repo2Ssh);
+			const id1 = getPackageIdentity(state, repo1Https);
+			const id2 = getPackageIdentity(state, repo2Ssh);
 
 			// Different repos should have different identities
 			expect(id1).toBe("git:github.com/user/repo1");
@@ -229,21 +242,14 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 describe("DefaultPackageManager", () => {
 	// #11264: interactive mode runs installs while the TUI draws on the terminal, so their output is captured.
 	describe("captured command output", () => {
-		const createCapturingManager = () =>
-			new DefaultPackageManager({
-				cwd: tempDir,
-				agentDir,
-				settingsManager,
-				commandOutput: "capture",
-			}) as unknown as {
-				runCommand(command: string, args: string[], options?: { cwd?: string }): Promise<void>;
-			};
+		const runCapturing = (command: string, args: string[]) =>
+			commandOps.runCommand(command, args, { commandOutput: "capture" });
 
 		it("reports the end of a failing command's output in the error", async () => {
 			const script =
 				"process.stdout.write('npm out\\n'); process.stderr.write('npm ERR! broken\\n'); process.exit(3)";
 
-			await expect(createCapturingManager().runCommand(process.execPath, ["-e", script])).rejects.toThrow(
+			await expect(runCapturing(process.execPath, ["-e", script])).rejects.toThrow(
 				/failed with code 3:\nnpm out\nnpm ERR! broken/,
 			);
 		});
@@ -253,7 +259,7 @@ describe("DefaultPackageManager", () => {
 				"require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'inherit', detached: true }).unref()";
 			const started = Date.now();
 
-			await createCapturingManager().runCommand(process.execPath, ["-e", script]);
+			await runCapturing(process.execPath, ["-e", script]);
 
 			expect(Date.now() - started).toBeLessThan(3000);
 		});
@@ -272,19 +278,22 @@ describe("DefaultPackageManager", () => {
 				vi.stubEnv("PATH", `${binDir}:${process.env.PATH ?? ""}`);
 				vi.stubEnv("GIT_SSH_COMMAND", undefined);
 
-				const error = await createCapturingManager()
-					.runCommand("git", ["clone", "https://example.com/private.git"])
-					.catch((caught: Error) => caught);
+				const error = await runCapturing("git", ["clone", "https://example.com/private.git"]).catch(
+					(caught: unknown) => caught,
+				);
 
 				expect(error).toBeInstanceOf(Error);
-				expect((error as Error).message).toContain("prompt=0 ssh=ssh -o BatchMode=yes");
-				expect((error as Error).message).toContain("Set up a git credential helper or an ssh agent");
+				if (!(error instanceof Error)) {
+					throw new Error("Expected Error");
+				}
+				expect(error.message).toContain("prompt=0 ssh=ssh -o BatchMode=yes");
+				expect(error.message).toContain("Set up a git credential helper or an ssh agent");
 			},
 		);
 
 		it("announces a package that resolve() installs", async () => {
 			settingsManager.setProjectPackages(["npm:new-package"]);
-			vi.spyOn(packageManager as any, "installParsedSource").mockResolvedValue(undefined);
+			vi.spyOn(resolutionOps, "installParsedSource").mockResolvedValue(undefined);
 			const events: ProgressEvent[] = [];
 			packageManager.setProgressCallback((event) => events.push(event));
 
@@ -306,7 +315,7 @@ describe("DefaultPackageManager", () => {
 		it("should skip a package source that fails to install and report it", async () => {
 			settingsManager.setProjectPackages(["npm:broken-package"]);
 			const installParsedSource = vi
-				.spyOn(packageManager as any, "installParsedSource")
+				.spyOn(resolutionOps, "installParsedSource")
 				.mockRejectedValue(new Error("npm install broken-package failed with code 1"));
 
 			const result = await packageManager.resolve();
@@ -324,7 +333,7 @@ describe("DefaultPackageManager", () => {
 
 		it("should not report install failures for sources that are skipped", async () => {
 			settingsManager.setProjectPackages(["npm:missing-package"]);
-			const installParsedSource = vi.spyOn(packageManager as any, "installParsedSource");
+			const installParsedSource = vi.spyOn(resolutionOps, "installParsedSource");
 
 			const result = await packageManager.resolve(async () => "skip");
 

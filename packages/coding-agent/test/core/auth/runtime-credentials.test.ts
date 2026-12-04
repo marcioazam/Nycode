@@ -32,22 +32,22 @@ describe("RuntimeCredentials", () => {
 
 	test("forwards operation signals to the persistent store", async () => {
 		const controller = new AbortController();
-		const received: AbortSignal[] = [];
+		const received: Array<AbortSignal | undefined> = [];
 		const storage: CredentialStore = {
 			read: async (_providerId, options) => {
-				received.push(options?.signal as AbortSignal);
+				received.push(options?.signal);
 				return undefined;
 			},
 			list: async (options) => {
-				received.push(options?.signal as AbortSignal);
+				received.push(options?.signal);
 				return [];
 			},
 			modify: async (_providerId, _fn, options) => {
-				received.push(options?.signal as AbortSignal);
+				received.push(options?.signal);
 				return undefined;
 			},
 			delete: async (_providerId, options) => {
-				received.push(options?.signal as AbortSignal);
+				received.push(options?.signal);
 			},
 		};
 		const credentials = new RuntimeCredentials(storage);
@@ -77,7 +77,7 @@ describe("RuntimeCredentials", () => {
 	test("settled waits until pending modifications are written", async () => {
 		const storage = AuthStorage.inMemory({ anthropic: { type: "api_key", key: "old" } });
 		const credentials = new RuntimeCredentials(storage);
-		let respond!: () => void;
+		let respond: (() => void) | undefined;
 		const response = new Promise<void>((resolve) => {
 			respond = resolve;
 		});
@@ -93,7 +93,7 @@ describe("RuntimeCredentials", () => {
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(settled).toBe(false);
 
-		respond();
+		respond?.();
 		await settling;
 		expect(await storage.read("anthropic")).toEqual({ type: "api_key", key: "rotated" });
 		await modification;

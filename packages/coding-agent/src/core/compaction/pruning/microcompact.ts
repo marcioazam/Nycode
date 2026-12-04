@@ -13,7 +13,8 @@ import { contentText } from "@nycode/ai";
 import type { SessionEntry, SessionManager, SessionProjection } from "../../session/session-manager.ts";
 import { buildSessionProjection } from "../../session/session-manager.ts";
 import type { ContextManagementSettings, MicrocompactSettings } from "../../settings/settings-schema.ts";
-import { estimateProjectedContextTokens, estimateTokens } from "../compaction.ts";
+import { estimateProjectedContextTokens } from "../estimation/context-tokens.ts";
+import { estimateTokens } from "../estimation/message-tokens.ts";
 
 export const CLEARED_TOOL_RESULT_MARKER =
 	"[Old tool result content cleared — re-read file or re-run command if needed]";
@@ -95,10 +96,13 @@ export interface MicrocompactApplyResult {
 function parseMicrocompactMode(raw: string | undefined): MicrocompactMode | undefined {
 	switch (raw?.trim().toLowerCase()) {
 		case "off":
+			return "off";
 		case "auto":
+			return "auto";
 		case "server":
+			return "server";
 		case "client":
-			return raw.trim().toLowerCase() as MicrocompactMode;
+			return "client";
 		default:
 			return undefined;
 	}
@@ -167,8 +171,7 @@ export function buildAnthropicContextManagementConfig(options: {
 }
 
 function lastAssistantTimestamp(entries: readonly SessionEntry[]): number | undefined {
-	for (let i = entries.length - 1; i >= 0; i--) {
-		const entry = entries[i];
+	for (const entry of entries.toReversed()) {
 		if (entry.type === "message" && entry.message.role === "assistant") {
 			return entry.message.timestamp;
 		}
@@ -181,8 +184,7 @@ function countTurnsSinceLastContextEdit(entries: readonly SessionEntry[]): {
 	turnsSinceLastEdit: number;
 } {
 	let turns = 0;
-	for (let i = entries.length - 1; i >= 0; i--) {
-		const entry = entries[i];
+	for (const entry of entries.toReversed()) {
 		if (entry.type === "context_edit") {
 			return { hasPriorEdit: true, turnsSinceLastEdit: turns };
 		}
@@ -269,8 +271,7 @@ export function planMicrocompaction(
 	const edits: MicrocompactEditTarget[] = [];
 	let savedTokensEstimate = 0;
 
-	for (let i = 0; i < cutoff; i++) {
-		const { entryId, message } = activeToolResults[i];
+	for (const { entryId, message } of activeToolResults.slice(0, cutoff)) {
 		if (editedTargetIds.has(entryId) || isAlreadyCleared(message)) continue;
 		if (!isEligibleTool(message.toolName, config)) continue;
 		const tokensBefore = estimateTokens(message);
@@ -338,7 +339,7 @@ export const KEEP_RECENT_TOOL_GROUPS = 5;
 export const MIN_TOTAL_SAVED_TOKENS = 256;
 /** Results this small are left alone: clearing them saves less than the edit entry costs to read. */
 const MIN_RESULT_TOKENS = 64;
-/** Pressure line: min(90% of the compaction threshold, threshold - PRESSURE_MARGIN_TOKENS). */
+/** Pressure line: min(90% of the compaction threshold, threshold - PRESSURE_MARGIN_TOKENS) when threshold > margin. */
 const PRESSURE_RATIO = 0.9;
 const PRESSURE_MARGIN_TOKENS = 2000;
 
@@ -386,8 +387,12 @@ export function microcompactTrigger(params: {
 }): MicrocompactTrigger {
 	const threshold = params.contextWindow - params.reserveTokens;
 	if (threshold > 0) {
-		const pressureLine = Math.min(Math.floor(threshold * PRESSURE_RATIO), threshold - PRESSURE_MARGIN_TOKENS);
-		if (params.contextTokens >= pressureLine) return { kind: "pressure", tokens: params.contextTokens };
+		const ratioLine = Math.floor(threshold * PRESSURE_RATIO);
+		const pressureLine =
+			threshold > PRESSURE_MARGIN_TOKENS ? Math.min(ratioLine, threshold - PRESSURE_MARGIN_TOKENS) : ratioLine;
+		if (pressureLine > 0 && params.contextTokens >= pressureLine) {
+			return { kind: "pressure", tokens: params.contextTokens };
+		}
 	}
 	if (params.cacheTtlMs === undefined) return { kind: "none" };
 	const lastRequestAt = lastProviderRequestAt(params.branch);
@@ -398,8 +403,7 @@ export function microcompactTrigger(params: {
 
 /** Time of the newest request that refreshed the provider cache: an assistant response or a cache-warming usage entry. */
 function lastProviderRequestAt(branch: SessionEntry[]): number | undefined {
-	for (let i = branch.length - 1; i >= 0; i--) {
-		const entry = branch[i];
+	for (const entry of branch.toReversed()) {
 		if (entry.type === "message" && entry.message.role === "assistant") return entry.message.timestamp;
 		if (entry.type === "usage") return new Date(entry.timestamp).getTime();
 	}
@@ -415,13 +419,16 @@ export function planMicrocompact(projection: SessionProjection): MicrocompactEdi
 	for (const entry of projection.entries) {
 		if (entry.sourceEntry.type !== "message" || entry.messages.length !== 1) continue;
 		const message = entry.messages[0];
-		if (message.role !== "toolResult" || message.isError || protectedCallIds.has(message.toolCallId)) continue;
+		if (!message || message.role !== "toolResult" || message.isError || protectedCallIds.has(message.toolCallId)) {
+			continue;
+		}
 		if (!ELIGIBLE_TOOLS.has(message.toolName)) continue;
 		if (message.content.some((block) => block.type !== "text")) continue;
+		const firstBlock = message.content[0];
 		if (
 			message.content.length === 1 &&
-			message.content[0].type === "text" &&
-			message.content[0].text === MICROCOMPACT_CLEARED_TEXT
+			firstBlock?.type === "text" &&
+			firstBlock.text === MICROCOMPACT_CLEARED_TEXT
 		) {
 			continue;
 		}
@@ -438,8 +445,8 @@ export function planMicrocompact(projection: SessionProjection): MicrocompactEdi
 function recentToolCallIds(messages: AgentMessage[]): Set<string> {
 	const ids = new Set<string>();
 	let groups = 0;
-	for (let i = messages.length - 1; i >= 0 && groups < KEEP_RECENT_TOOL_GROUPS; i--) {
-		const message = messages[i];
+	for (const message of messages.toReversed()) {
+		if (groups >= KEEP_RECENT_TOOL_GROUPS) break;
 		if (message.role !== "assistant") continue;
 		const calls = message.content.filter((block) => block.type === "toolCall");
 		if (calls.length === 0) continue;

@@ -44,7 +44,11 @@ export function exportResourcesRoot(): void {
 /** The built-in directory of `kind`, or undefined when it does not exist. */
 export function builtinResourceDir(kind: BuiltinResourceKind, root = getBuiltinResourcesRoot()): string | undefined {
 	const dir = join(root, kind);
-	return existsSync(dir) && statSync(dir).isDirectory() ? dir : undefined;
+	try {
+		return statSync(dir).isDirectory() ? dir : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 /** `text` with every `${NYCODE_RESOURCES}` replaced by the resources root. */

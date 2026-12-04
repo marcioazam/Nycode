@@ -71,7 +71,7 @@ export type PrecomputeState =
 /** Holds at most one background summary per session branch. */
 export class CompactionPrecompute {
 	private current: PrecomputeState = { kind: "idle" };
-	private controller?: AbortController;
+	private controller: AbortController | undefined;
 	private generation = 0;
 	private failures = 0;
 	private disposed = false;
@@ -89,6 +89,7 @@ export class CompactionPrecompute {
 		const window = host.getContextWindow();
 		if (!leafId || tokens == null || window === undefined || window <= 0) return false;
 		const threshold = window - host.getReserveTokens();
+		if (threshold <= 0) return false;
 		const lead = Math.min(PRECOMPUTE_LEAD_TOKENS, window * PRECOMPUTE_LEAD_WINDOW_SHARE);
 		// At or past the threshold compaction is due now: a held summary would arrive too late.
 		if (tokens <= threshold - lead || tokens > threshold) return false;

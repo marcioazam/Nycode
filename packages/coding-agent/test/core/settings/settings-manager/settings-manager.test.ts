@@ -3,7 +3,8 @@ import { homedir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS } from "../../../../src/core/http/http-dispatcher.ts";
-import { type Settings, SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import type { Settings } from "../../../../src/core/settings/settings-schema.ts";
 
 describe("SettingsManager", () => {
 	const testDir = join(process.cwd(), "test-settings-tmp");

@@ -56,6 +56,31 @@ export function appendArchive(
 	return outcome.foldId;
 }
 
+const SAFE_FOLD_ID = /^[a-zA-Z0-9_-]+$/;
+
+function writeAllSync(fd: number, data: Buffer): void {
+	let offset = 0;
+	while (offset < data.byteLength) {
+		const written = fs.writeSync(fd, data, offset, data.byteLength - offset);
+		if (written <= 0) throw new Error("short write to compaction archive");
+		offset += written;
+	}
+}
+
+function sliceCodePointRange(text: string, start: number, end: number): string {
+	let s = Math.max(0, start);
+	let e = Math.min(text.length, end);
+	if (s > 0 && s < text.length) {
+		const code = text.charCodeAt(s);
+		if (code >= 0xdc00 && code <= 0xdfff) s++;
+	}
+	if (e > s && e < text.length) {
+		const prev = text.charCodeAt(e - 1);
+		if (prev >= 0xd800 && prev <= 0xdbff) e--;
+	}
+	return text.slice(s, e);
+}
+
 /** Appends one block and says what happened, without throwing: the caller reports the outcome instead. */
 export function recordArchive(
 	file: string | undefined,
@@ -68,6 +93,7 @@ export function recordArchive(
 	const foldId = `b${at.toString(36)}-${randomUUID().slice(0, 6)}`;
 	const sha256 = createHash("sha256").update(JSON.stringify(archived)).digest("hex");
 	const line = `${JSON.stringify({ foldId, at, tokensBefore, sha256, messages: archived } satisfies ArchiveRecord)}\n`;
+	const buf = Buffer.from(line, "utf8");
 	const flags = fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW;
 	let fd: number;
 	try {
@@ -76,7 +102,7 @@ export function recordArchive(
 		return { kind: "failed", reason: errorText(error) };
 	}
 	try {
-		fs.writeSync(fd, line);
+		writeAllSync(fd, buf);
 		return { kind: "confirmed", foldId };
 	} catch (error) {
 		// Part of the line may be on disk; readArchive skips a block whose checksum does not match.
@@ -125,7 +151,7 @@ function archiveMessage(message: Message): ArchivedMessage[] {
 const blocksText = (blocks: readonly { type: string; text?: string }[]): string =>
 	blocks.map((block) => (block.type === "text" ? (block.text ?? "") : `[${block.type}]`)).join("\n");
 
-/** The archive's intact blocks: a line that does not parse or whose sha256 does not match is skipped. */
+/** The archive's intact blocks: a line that does not parse, has an invalid foldId, or fails sha256 is skipped. */
 export function readArchive(file: string): ArchiveRecord[] {
 	let text: string;
 	try {
@@ -137,9 +163,12 @@ export function readArchive(file: string): ArchiveRecord[] {
 	return text.split("\n").flatMap((line) => {
 		if (!line) return [];
 		try {
-			const record = JSON.parse(line) as ArchiveRecord;
+			const record = JSON.parse(line) as Partial<ArchiveRecord>;
+			if (typeof record.foldId !== "string" || !SAFE_FOLD_ID.test(record.foldId) || !Array.isArray(record.messages)) {
+				return [];
+			}
 			const sum = createHash("sha256").update(JSON.stringify(record.messages)).digest("hex");
-			return sum === record.sha256 ? [record] : [];
+			return sum === record.sha256 ? [record as ArchiveRecord] : [];
 		} catch {
 			return [];
 		}
@@ -149,29 +178,42 @@ export function readArchive(file: string): ArchiveRecord[] {
 /** Messages containing every word of `query` (case-insensitive), newest block first, with a snippet at the match. */
 export function searchArchive(records: readonly ArchiveRecord[], query: string, limit = 10): ArchiveHit[] {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	if (words.length === 0) return [];
+	const [firstWord] = words;
+	if (!firstWord) return [];
 	const hits: ArchiveHit[] = [];
 	for (const record of [...records].reverse()) {
 		record.messages.forEach((message, index) => {
 			const lower = message.text.toLowerCase();
 			if (hits.length >= limit || !words.every((word) => lower.includes(word))) return;
-			const at = lower.indexOf(words[0] as string);
-			const snippet = message.text.slice(Math.max(0, at - 120), at + 280).replace(/\s+/g, " ");
+			const at = lower.indexOf(firstWord);
+			const snippet = sliceCodePointRange(message.text, at - 120, at + 280).replace(/\s+/g, " ");
 			hits.push({ foldId: record.foldId, index, role: message.role, snippet });
 		});
 	}
 	return hits;
 }
 
-/** Writes one block as readable text to a 0600 file under `dir` and returns its path. */
+/** Writes one block as readable text to a 0600 file under `dir` (without following symlinks) and returns its path. */
 export function materializeBlock(record: ArchiveRecord, dir: string): string {
+	if (!SAFE_FOLD_ID.test(record.foldId)) {
+		throw new Error(`Invalid archive foldId: ${record.foldId}`);
+	}
 	fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-	const file = path.join(dir, `${record.foldId}.md`);
+	const resolvedDir = path.resolve(dir);
+	const file = path.resolve(resolvedDir, `${record.foldId}.md`);
+	if (path.dirname(file) !== resolvedDir) {
+		throw new Error(`Invalid archive foldId: ${record.foldId}`);
+	}
 	const body = record.messages
 		.map((m, i) => `## ${i} ${m.role}${m.toolName ? ` (${m.toolName})` : ""}\n\n${m.text}`)
 		.join("\n\n");
-	fs.writeFileSync(file, `# Archived block ${record.foldId} (${new Date(record.at).toISOString()})\n\n${body}\n`, {
-		mode: 0o600,
-	});
+	const content = `# Archived block ${record.foldId} (${new Date(record.at).toISOString()})\n\n${body}\n`;
+	const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW;
+	const fd = fs.openSync(file, flags, 0o600);
+	try {
+		writeAllSync(fd, Buffer.from(content, "utf8"));
+	} finally {
+		fs.closeSync(fd);
+	}
 	return file;
 }

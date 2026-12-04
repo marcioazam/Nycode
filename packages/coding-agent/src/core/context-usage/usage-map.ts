@@ -34,22 +34,27 @@ export function mapScale(mode: UsageMapMode, used: number, window: number): numb
  * compaction reserve sits at the end, where it is kept back.
  */
 export function usageMap(categories: readonly CategoryUsage[], scale: number, width: number): string {
-	const shown = categories.filter((c) => c.tokens > 0);
+	const safeWidth = Math.floor(width);
+	if (safeWidth <= 0 || !Number.isFinite(scale) || scale <= 0) return "";
+	const shown = categories.filter((c) => Number.isFinite(c.tokens) && c.tokens > 0);
 	const ordered = [
 		...shown.filter((c) => c.id !== "compaction-reserve"),
 		...shown.filter((c) => c.id === "compaction-reserve"),
 	];
-	const cells = ordered.map((c) => Math.max(1, Math.round((c.tokens / scale) * width)));
+	const cells = ordered.map((c) => Math.max(1, Math.round((c.tokens / scale) * safeWidth)));
 	// shrink the largest runs until the categories fit, so no category disappears and the line keeps its width
-	while (cells.reduce((a, b) => a + b, 0) > width && cells.some((n) => n > 1)) {
+	while (cells.reduce((a, b) => a + b, 0) > safeWidth && cells.some((n) => n > 1)) {
 		const largest = cells.indexOf(Math.max(...cells));
-		cells[largest] = (cells[largest] as number) - 1;
+		const current = cells[largest];
+		if (current === undefined || current <= 1) break;
+		cells[largest] = current - 1;
 	}
 	const used = cells.reduce((a, b) => a + b, 0);
 	const reserveAt = ordered.findIndex((c) => c.id === "compaction-reserve");
-	const runs = ordered.map((c, i) => GLYPHS[c.id].repeat(cells[i] as number));
-	const free = FREE.repeat(Math.max(0, width - used));
-	return reserveAt < 0 ? runs.join("") + free : runs.slice(0, reserveAt).join("") + free + runs[reserveAt];
+	const runs = ordered.map((c, i) => GLYPHS[c.id].repeat(cells[i] ?? 0));
+	const free = FREE.repeat(Math.max(0, safeWidth - used));
+	if (reserveAt < 0) return runs.join("") + free;
+	return runs.slice(0, reserveAt).join("") + free + (runs[reserveAt] ?? "");
 }
 
 /** The legend of the glyphs that appear in a map. */

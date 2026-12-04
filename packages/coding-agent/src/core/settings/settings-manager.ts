@@ -2,17 +2,22 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@nycode/tui";
 import { randomUUID } from "crypto";
-import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
-import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
-import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../../fs/atomic-write.ts";
 import { normalizePath, resolvePath } from "../../fs/paths.ts";
-import { stripBom } from "../../text/bom.ts";
-import { reserveWithSessionLimit } from "../compaction/triggers/session-limit.ts";
-import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "../http/http-dispatcher.ts";
+import { DEFAULT_HTTP_IDLE_TIMEOUT_MS } from "../http/http-dispatcher.ts";
 import { resolvePathScopedModels } from "../models/model-resolver.ts";
 import { isBypassDisabledByPolicy } from "../permissions/bypass-state.ts";
+import {
+	compactionReserveTokens,
+	compactionTokenSetting,
+	providerRetrySettings,
+	type ResolvedCompactionSettings,
+	resolveCompactionSettings,
+	retrySettings,
+	terminalCapabilityOverrides,
+	timeoutSetting,
+} from "./readers/derived-settings.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import {
 	isBypassEnvUnrecognised,
@@ -23,7 +28,6 @@ import {
 import type { HooksSettings, StatusLineSettings } from "./settings-nycode-schema.ts";
 import type {
 	CacheWarmingMode,
-	CompactionModelOverride,
 	DefaultProjectTrust,
 	FullscreenExitOutput,
 	MermaidRenderingMode,
@@ -36,6 +40,15 @@ import type {
 	TuiMode,
 	WarningSettings,
 } from "./settings-schema.ts";
+import {
+	FileSettingsStorage,
+	InMemorySettingsStorage,
+	type SettingsError,
+	type SettingsStorage,
+} from "./storage/settings-storage.ts";
+import { resolveDefaultTools } from "./store/settings-merge.ts";
+import { parseSettingsText } from "./store/settings-migration.ts";
+import { type SettingsPaths, SettingsStore } from "./store/settings-store.ts";
 
 export type {
 	BranchSummarySettings,
@@ -61,230 +74,21 @@ export type {
 	TuiMode,
 	WarningSettings,
 } from "./settings-schema.ts";
+// epic-integration: importers move to ./storage/settings-storage.ts and ./store/settings-merge.ts, then these go
+export {
+	FileSettingsStorage,
+	InMemorySettingsStorage,
+	type SettingsError,
+	type SettingsScope,
+	type SettingsStorage,
+} from "./storage/settings-storage.ts";
+export { applyToolModifiers, DEFAULT_TOOL_NAMES, getToolListError, isToolModifier } from "./store/settings-merge.ts";
+
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];
 
-const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<Pick<CompactionModelOverride, "reserveTokens" | "keepRecentTokens">> =
-	{
-		reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
-		keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
-	};
-
-function isMergeableObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function deepMergeObjects(base: Record<string, unknown>, overrides: Record<string, unknown>): Record<string, unknown> {
-	const result = { ...base };
-
-	for (const key of Object.keys(overrides)) {
-		const overrideValue = overrides[key];
-		if (overrideValue === undefined) {
-			continue;
-		}
-
-		const baseValue = base[key];
-		result[key] =
-			isMergeableObject(baseValue) && isMergeableObject(overrideValue)
-				? deepMergeObjects(baseValue, overrideValue)
-				: overrideValue;
-	}
-
-	return result;
-}
-
-/** Tools enabled at startup when `defaultTools` does not change them. */
-export const DEFAULT_TOOL_NAMES: readonly string[] = ["read", "bash", "edit", "write"];
-
-/** Whether a tool selection entry is a `+name` or `-name` modifier. */
-export function isToolModifier(entry: unknown): boolean {
-	return typeof entry === "string" && (entry.startsWith("+") || entry.startsWith("-"));
-}
-
-/**
- * Validate a tool list from `--tools` or the SDK `tools` option. It is either an allowlist of plain
- * names and patterns or a list of only `+name`/`-name` entries with exact names. Returns the
- * problem, or undefined when the list is valid.
- */
-export function getToolListError(entries: readonly string[]): string | undefined {
-	const modifiers = entries.filter(isToolModifier);
-	if (modifiers.length === 0) return undefined;
-	if (modifiers.length < entries.length) return "tool names cannot be mixed with +name or -name entries";
-	const pattern = modifiers.find((entry) => entry.includes("*"));
-	if (pattern) return `+name and -name entries take exact tool names, not patterns: ${pattern}`;
-	return undefined;
-}
-
-/**
- * Apply the `+name` and `-name` entries of `entries` to `base` in order: `+name` adds a tool and
- * `-name` removes one. Other entries are ignored.
- */
-export function applyToolModifiers(base: readonly string[], entries: readonly string[]): string[] {
-	const tools = [...base];
-	for (const entry of entries) {
-		if (!isToolModifier(entry)) continue;
-		const name = entry.slice(1);
-		const index = tools.indexOf(name);
-		if (entry.startsWith("+") && index === -1 && name) tools.push(name);
-		else if (entry.startsWith("-") && index !== -1) tools.splice(index, 1);
-	}
-	return tools;
-}
-
-/**
- * Merge `defaultTools` of two settings layers. A list with plain tool names replaces the inherited
- * one; a list of only `+name`/`-name` entries is appended, so it modifies the inherited selection.
- */
-function mergeDefaultTools(base: string[] | undefined, overrides: string[] | undefined): string[] | undefined {
-	if (overrides === undefined) return base;
-	// Settings files are not validated; a malformed value replaces instead of throwing here.
-	if (!Array.isArray(base) || !Array.isArray(overrides) || !overrides.every(isToolModifier)) return overrides;
-	return [...base, ...overrides];
-}
-
-/**
- * Resolve a merged `defaultTools` list: plain names replace `DEFAULT_TOOL_NAMES`, then `+name` adds
- * and `-name` removes a tool, in list order.
- */
-function resolveDefaultTools(entries: string[]): string[] {
-	const plain = entries.filter((entry) => !isToolModifier(entry));
-	return applyToolModifiers(plain.length > 0 || entries.length === 0 ? plain : DEFAULT_TOOL_NAMES, entries);
-}
-
-/** Deep merge settings: project/overrides take precedence, nested objects merge recursively */
-function deepMergeSettings(base: Settings, overrides: Settings): Settings {
-	const merged = deepMergeObjects(base as Record<string, unknown>, overrides as Record<string, unknown>) as Settings;
-	const defaultTools = mergeDefaultTools(base.defaultTools, overrides.defaultTools);
-	return defaultTools === undefined ? merged : { ...merged, defaultTools };
-}
-
-function parseTimeoutSetting(value: unknown, settingName: string): number | undefined {
-	const timeoutMs = parseHttpIdleTimeoutMs(value);
-	if (timeoutMs !== undefined) {
-		return timeoutMs;
-	}
-	if (value !== undefined) {
-		throw new Error(`Invalid ${settingName} setting: ${String(value)}`);
-	}
-	return undefined;
-}
-
-export type SettingsScope = "global" | "project";
-
 export interface SettingsManagerCreateOptions {
 	projectTrusted?: boolean;
-}
-
-export interface SettingsStorage {
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void;
-}
-
-export interface SettingsError {
-	scope: SettingsScope;
-	path?: string;
-	error: Error;
-}
-
-type SettingsPaths = Partial<Record<SettingsScope, string>>;
-
-function toSettingsError(scope: SettingsScope, error: unknown, path?: string): SettingsError {
-	return {
-		scope,
-		...(path ? { path } : {}),
-		error: error instanceof Error ? error : new Error(String(error)),
-	};
-}
-
-export class FileSettingsStorage implements SettingsStorage {
-	private globalSettingsPath: string;
-	private projectSettingsPath: string;
-
-	constructor(cwd: string, agentDir: string) {
-		const resolvedCwd = resolvePath(cwd);
-		const resolvedAgentDir = resolvePath(agentDir);
-		this.globalSettingsPath = join(resolvedAgentDir, "settings.json");
-		this.projectSettingsPath = join(resolvedCwd, CONFIG_DIR_NAME, "settings.json");
-	}
-
-	private acquireLockSyncWithRetry(path: string): () => void {
-		const maxAttempts = 10;
-		const delayMs = 20;
-		let lastError: unknown;
-
-		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-			try {
-				return lockfile.lockSync(path, { realpath: false });
-			} catch (error) {
-				const code =
-					typeof error === "object" && error !== null && "code" in error
-						? String((error as { code?: unknown }).code)
-						: undefined;
-				if (code !== "ELOCKED" || attempt === maxAttempts) {
-					throw error;
-				}
-				lastError = error;
-				const start = Date.now();
-				while (Date.now() - start < delayMs) {
-					// Sleep synchronously to avoid changing callers to async.
-				}
-			}
-		}
-
-		throw (lastError as Error) ?? new Error("Failed to acquire settings lock");
-	}
-
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
-		const path = scope === "global" ? this.globalSettingsPath : this.projectSettingsPath;
-		const dir = dirname(path);
-
-		let release: (() => void) | undefined;
-		try {
-			if (existsSync(dir)) {
-				release = this.acquireLockSyncWithRetry(path);
-				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
-				const next = fn(current);
-				if (next !== undefined) {
-					writeFileAtomicSync(path, next);
-				}
-				return;
-			}
-
-			// Directory does not exist yet: avoid creating it for read-only calls.
-			let next = fn(undefined);
-			if (next === undefined) {
-				return;
-			}
-			mkdirSync(dir, { recursive: true });
-			release = this.acquireLockSyncWithRetry(path);
-			if (existsSync(path)) {
-				next = fn(readFileSync(path, "utf-8"));
-			}
-			if (next !== undefined) {
-				writeFileAtomicSync(path, next);
-			}
-		} finally {
-			if (release) {
-				release();
-			}
-		}
-	}
-}
-
-export class InMemorySettingsStorage implements SettingsStorage {
-	private global: string | undefined;
-	private project: string | undefined;
-
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
-		const current = scope === "global" ? this.global : this.project;
-		const next = fn(current);
-		if (next !== undefined) {
-			if (scope === "global") {
-				this.global = next;
-			} else {
-				this.project = next;
-			}
-		}
-	}
 }
 
 /** The external editor from the environment ($VISUAL, then $EDITOR), else the platform's default. */
@@ -292,41 +96,13 @@ export function environmentExternalEditorCommand(): string {
 	return process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "nano");
 }
 
+/** Settings: getters read global and project merged (project only when trusted); setters write the global file. */
 export class SettingsManager {
-	private storage: SettingsStorage;
-	private globalSettings: Settings;
-	private projectSettings: Settings;
-	private settings: Settings;
-	private projectTrusted: boolean;
-	private modifiedFields = new Set<keyof Settings>(); // Track global fields modified during session
-	private modifiedNestedFields = new Map<keyof Settings, Set<string>>(); // Track global nested field modifications
-	private modifiedProjectFields = new Set<keyof Settings>(); // Track project fields modified during session
-	private modifiedProjectNestedFields = new Map<keyof Settings, Set<string>>(); // Track project nested field modifications
-	private globalSettingsLoadError: Error | null = null; // Track if global settings file had parse errors
-	private projectSettingsLoadError: Error | null = null; // Track if project settings file had parse errors
-	private writeQueue: Promise<void> = Promise.resolve();
-	private errors: SettingsError[];
-	private settingsPaths: SettingsPaths;
+	readonly #store: SettingsStore;
+	#bypassEnvWarned = false;
 
-	private constructor(
-		storage: SettingsStorage,
-		initialGlobal: Settings,
-		initialProject: Settings,
-		globalLoadError: Error | null = null,
-		projectLoadError: Error | null = null,
-		initialErrors: SettingsError[] = [],
-		projectTrusted = true,
-		settingsPaths: SettingsPaths = {},
-	) {
-		this.storage = storage;
-		this.globalSettings = initialGlobal;
-		this.projectSettings = initialProject;
-		this.projectTrusted = projectTrusted;
-		this.globalSettingsLoadError = globalLoadError;
-		this.projectSettingsLoadError = projectLoadError;
-		this.errors = [...initialErrors];
-		this.settingsPaths = settingsPaths;
-		this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
+	private constructor(store: SettingsStore) {
+		this.#store = store;
 	}
 
 	/** Create a SettingsManager that loads from files */
@@ -337,451 +113,128 @@ export class SettingsManager {
 	): SettingsManager {
 		const resolvedCwd = resolvePath(cwd);
 		const resolvedAgentDir = resolvePath(agentDir);
-		const storage = new FileSettingsStorage(resolvedCwd, resolvedAgentDir);
-		return SettingsManager.fromStorageWithPaths(storage, options, {
+		const paths: SettingsPaths = {
 			global: join(resolvedAgentDir, "settings.json"),
 			project: join(resolvedCwd, CONFIG_DIR_NAME, "settings.json"),
-		});
+		};
+		const storage = new FileSettingsStorage(resolvedCwd, resolvedAgentDir);
+		return new SettingsManager(SettingsStore.load(storage, options.projectTrusted ?? true, paths));
 	}
 
 	/** Create a SettingsManager from an arbitrary storage backend */
 	static fromStorage(storage: SettingsStorage, options: SettingsManagerCreateOptions = {}): SettingsManager {
-		return SettingsManager.fromStorageWithPaths(storage, options);
-	}
-
-	/** Create a manager while retaining optional file paths for reported storage errors. */
-	private static fromStorageWithPaths(
-		storage: SettingsStorage,
-		options: SettingsManagerCreateOptions,
-		settingsPaths: SettingsPaths = {},
-	): SettingsManager {
-		const projectTrusted = options.projectTrusted ?? true;
-		const globalLoad = SettingsManager.tryLoadFromStorage(storage, "global");
-		const projectLoad = SettingsManager.tryLoadFromStorage(storage, "project", projectTrusted);
-		const initialErrors: SettingsError[] = [];
-		if (globalLoad.error) {
-			if (settingsPaths.global) backupCorruptFileOnceSync(settingsPaths.global);
-			initialErrors.push(toSettingsError("global", globalLoad.error, settingsPaths.global));
-		}
-		if (projectLoad.error) {
-			if (settingsPaths.project) backupCorruptFileOnceSync(settingsPaths.project);
-			initialErrors.push(toSettingsError("project", projectLoad.error, settingsPaths.project));
-		}
-
-		return new SettingsManager(
-			storage,
-			globalLoad.settings,
-			projectLoad.settings,
-			globalLoad.error,
-			projectLoad.error,
-			initialErrors,
-			projectTrusted,
-			settingsPaths,
-		);
+		return new SettingsManager(SettingsStore.load(storage, options.projectTrusted ?? true));
 	}
 
 	/** Create an in-memory SettingsManager (no file I/O) */
 	static inMemory(settings: Partial<Settings> = {}, options: SettingsManagerCreateOptions = {}): SettingsManager {
 		const storage = new InMemorySettingsStorage();
-		const initialSettings = SettingsManager.migrateSettings(structuredClone(settings) as Record<string, unknown>);
+		// The JSON round trip copies the object and runs the same parse and migration as a settings file.
+		const initialSettings = parseSettingsText(JSON.stringify(settings));
 		storage.withLock("global", () => JSON.stringify(initialSettings, null, 2));
 		return SettingsManager.fromStorage(storage, options);
 	}
 
-	private static loadFromStorage(storage: SettingsStorage, scope: SettingsScope, projectTrusted = true): Settings {
-		if (scope === "project" && !projectTrusted) {
-			return {};
-		}
-
-		let content: string | undefined;
-		storage.withLock(scope, (current) => {
-			content = current;
-			return undefined;
-		});
-
-		if (!content) {
-			return {};
-		}
-		const settings = JSON.parse(stripBom(content));
-		return SettingsManager.migrateSettings(settings);
-	}
-
-	private static tryLoadFromStorage(
-		storage: SettingsStorage,
-		scope: SettingsScope,
-		projectTrusted = true,
-	): { settings: Settings; error: Error | null } {
-		try {
-			return { settings: SettingsManager.loadFromStorage(storage, scope, projectTrusted), error: null };
-		} catch (error) {
-			return { settings: {}, error: error as Error };
-		}
-	}
-
-	/** Migrate old settings format to new format */
-	private static migrateSettings(settings: Record<string, unknown>): Settings {
-		// Migrate queueMode -> steeringMode
-		if ("queueMode" in settings && !("steeringMode" in settings)) {
-			settings.steeringMode = settings.queueMode;
-			delete settings.queueMode;
-		}
-
-		// Migrate legacy websockets boolean -> transport enum
-		if (!("transport" in settings) && typeof settings.websockets === "boolean") {
-			settings.transport = settings.websockets ? "websocket" : "sse";
-			delete settings.websockets;
-		}
-
-		// Migrate old skills object format to new array format
-		if (
-			"skills" in settings &&
-			typeof settings.skills === "object" &&
-			settings.skills !== null &&
-			!Array.isArray(settings.skills)
-		) {
-			const skillsSettings = settings.skills as {
-				enableSkillCommands?: boolean;
-				customDirectories?: unknown;
-			};
-			if (skillsSettings.enableSkillCommands !== undefined && settings.enableSkillCommands === undefined) {
-				settings.enableSkillCommands = skillsSettings.enableSkillCommands;
-			}
-			if (Array.isArray(skillsSettings.customDirectories) && skillsSettings.customDirectories.length > 0) {
-				settings.skills = skillsSettings.customDirectories;
-			} else {
-				delete settings.skills;
-			}
-		}
-
-		// Migrate retry.maxDelayMs -> retry.provider.maxRetryDelayMs
-		if (
-			"retry" in settings &&
-			typeof settings.retry === "object" &&
-			settings.retry !== null &&
-			!Array.isArray(settings.retry)
-		) {
-			const retrySettings = settings.retry as Record<string, unknown>;
-			const providerSettings =
-				typeof retrySettings.provider === "object" && retrySettings.provider !== null
-					? (retrySettings.provider as Record<string, unknown>)
-					: undefined;
-			if (
-				typeof retrySettings.maxDelayMs === "number" &&
-				(providerSettings?.maxRetryDelayMs === undefined || providerSettings?.maxRetryDelayMs === null)
-			) {
-				retrySettings.provider = {
-					...(providerSettings ?? {}),
-					maxRetryDelayMs: retrySettings.maxDelayMs,
-				};
-			}
-			delete retrySettings.maxDelayMs;
-		}
-
-		return settings as Settings;
-	}
-
 	/** A copy of the effective settings: global and project settings merged, with overrides. */
 	getSettings(): Settings {
-		return structuredClone(this.settings);
+		return structuredClone(this.#store.settings);
 	}
 
 	getGlobalSettings(): Settings {
-		return structuredClone(this.globalSettings);
+		return structuredClone(this.#store.global);
 	}
 
 	getProjectSettings(): Settings {
-		return structuredClone(this.projectSettings);
+		return structuredClone(this.#store.project);
 	}
 
 	isProjectTrusted(): boolean {
-		return this.projectTrusted;
+		return this.#store.projectTrusted;
 	}
 
 	setProjectTrusted(trusted: boolean): void {
-		if (this.projectTrusted === trusted) {
-			return;
-		}
-
-		this.projectTrusted = trusted;
-		this.modifiedProjectFields.clear();
-		this.modifiedProjectNestedFields.clear();
-
-		if (!trusted) {
-			this.projectSettings = {};
-			this.projectSettingsLoadError = null;
-			this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
-			return;
-		}
-
-		const projectLoad = SettingsManager.tryLoadFromStorage(this.storage, "project", trusted);
-		this.projectSettings = projectLoad.settings;
-		this.projectSettingsLoadError = projectLoad.error;
-		if (projectLoad.error) {
-			this.recordError("project", projectLoad.error);
-		}
-		this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
+		this.#store.setProjectTrusted(trusted);
 	}
 
 	async reload(): Promise<void> {
-		await this.writeQueue;
-		const globalLoad = SettingsManager.tryLoadFromStorage(this.storage, "global");
-		if (!globalLoad.error) {
-			this.globalSettings = globalLoad.settings;
-			this.globalSettingsLoadError = null;
-		} else {
-			this.globalSettingsLoadError = globalLoad.error;
-			this.recordError("global", globalLoad.error);
-		}
-
-		this.modifiedFields.clear();
-		this.modifiedNestedFields.clear();
-		this.modifiedProjectFields.clear();
-		this.modifiedProjectNestedFields.clear();
-
-		const projectLoad = SettingsManager.tryLoadFromStorage(this.storage, "project", this.projectTrusted);
-		if (!projectLoad.error) {
-			this.projectSettings = projectLoad.settings;
-			this.projectSettingsLoadError = null;
-		} else {
-			this.projectSettingsLoadError = projectLoad.error;
-			this.recordError("project", projectLoad.error);
-		}
-
-		this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
+		await this.#store.reload();
 	}
 
 	/** Apply additional overrides on top of current settings */
 	applyOverrides(overrides: Partial<Settings>): void {
-		this.settings = deepMergeSettings(this.settings, overrides);
-	}
-
-	/** Mark a global field as modified during this session */
-	private markModified(field: keyof Settings, nestedKey?: string): void {
-		this.modifiedFields.add(field);
-		if (nestedKey) {
-			if (!this.modifiedNestedFields.has(field)) {
-				this.modifiedNestedFields.set(field, new Set());
-			}
-			this.modifiedNestedFields.get(field)!.add(nestedKey);
-		}
-	}
-
-	/** Mark a project field as modified during this session */
-	private markProjectModified(field: keyof Settings, nestedKey?: string): void {
-		this.modifiedProjectFields.add(field);
-		if (nestedKey) {
-			if (!this.modifiedProjectNestedFields.has(field)) {
-				this.modifiedProjectNestedFields.set(field, new Set());
-			}
-			this.modifiedProjectNestedFields.get(field)!.add(nestedKey);
-		}
-	}
-
-	private assertProjectTrustedForWrite(): void {
-		if (!this.projectTrusted) {
-			throw new Error("Project is not trusted; refusing to write project settings");
-		}
-	}
-
-	private bypassEnvWarned = false;
-
-	private recordError(scope: SettingsScope, error: unknown): void {
-		this.errors.push(toSettingsError(scope, error, this.settingsPaths[scope]));
-	}
-
-	private clearModifiedScope(scope: SettingsScope): void {
-		if (scope === "global") {
-			this.modifiedFields.clear();
-			this.modifiedNestedFields.clear();
-			return;
-		}
-
-		this.modifiedProjectFields.clear();
-		this.modifiedProjectNestedFields.clear();
-	}
-
-	private enqueueWrite(scope: SettingsScope, task: () => void): void {
-		this.writeQueue = this.writeQueue
-			.then(() => {
-				if (scope === "project") {
-					this.assertProjectTrustedForWrite();
-				}
-				task();
-				this.clearModifiedScope(scope);
-			})
-			.catch((error) => {
-				this.recordError(scope, error);
-			});
-	}
-
-	private cloneModifiedNestedFields(source: Map<keyof Settings, Set<string>>): Map<keyof Settings, Set<string>> {
-		const snapshot = new Map<keyof Settings, Set<string>>();
-		for (const [key, value] of source.entries()) {
-			snapshot.set(key, new Set(value));
-		}
-		return snapshot;
-	}
-
-	private persistScopedSettings(
-		scope: SettingsScope,
-		snapshotSettings: Settings,
-		modifiedFields: Set<keyof Settings>,
-		modifiedNestedFields: Map<keyof Settings, Set<string>>,
-	): void {
-		this.storage.withLock(scope, (current) => {
-			const currentFileSettings = current
-				? SettingsManager.migrateSettings(JSON.parse(stripBom(current)) as Record<string, unknown>)
-				: {};
-			const mergedSettings: Settings = { ...currentFileSettings };
-			for (const field of modifiedFields) {
-				const value = snapshotSettings[field];
-				if (modifiedNestedFields.has(field) && typeof value === "object" && value !== null) {
-					const nestedModified = modifiedNestedFields.get(field)!;
-					const baseNested = (currentFileSettings[field] as Record<string, unknown>) ?? {};
-					const inMemoryNested = value as Record<string, unknown>;
-					const mergedNested = { ...baseNested };
-					for (const nestedKey of nestedModified) {
-						mergedNested[nestedKey] = inMemoryNested[nestedKey];
-					}
-					(mergedSettings as Record<string, unknown>)[field] = mergedNested;
-				} else {
-					(mergedSettings as Record<string, unknown>)[field] = value;
-				}
-			}
-
-			return JSON.stringify(mergedSettings, null, 2);
-		});
-	}
-
-	private save(): void {
-		this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
-
-		if (this.globalSettingsLoadError) {
-			return;
-		}
-
-		const snapshotGlobalSettings = structuredClone(this.globalSettings);
-		const modifiedFields = new Set(this.modifiedFields);
-		const modifiedNestedFields = this.cloneModifiedNestedFields(this.modifiedNestedFields);
-
-		this.enqueueWrite("global", () => {
-			this.persistScopedSettings("global", snapshotGlobalSettings, modifiedFields, modifiedNestedFields);
-		});
-	}
-
-	private saveProjectSettings(settings: Settings): void {
-		this.assertProjectTrustedForWrite();
-		this.projectSettings = structuredClone(settings);
-		this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
-
-		if (this.projectSettingsLoadError) {
-			return;
-		}
-
-		const snapshotProjectSettings = structuredClone(this.projectSettings);
-		const modifiedFields = new Set(this.modifiedProjectFields);
-		const modifiedNestedFields = this.cloneModifiedNestedFields(this.modifiedProjectNestedFields);
-		this.enqueueWrite("project", () => {
-			this.persistScopedSettings("project", snapshotProjectSettings, modifiedFields, modifiedNestedFields);
-		});
-	}
-
-	private updateProjectSettings(field: keyof Settings, update: (settings: Settings) => void): void {
-		this.assertProjectTrustedForWrite();
-		const projectSettings = structuredClone(this.projectSettings);
-		update(projectSettings);
-		this.markProjectModified(field);
-		this.saveProjectSettings(projectSettings);
+		this.#store.applyOverrides(overrides);
 	}
 
 	async flush(): Promise<void> {
-		await this.writeQueue;
+		await this.#store.flush();
 	}
 
 	drainErrors(): SettingsError[] {
-		const drained = [...this.errors];
-		this.errors = [];
-		return drained;
+		return this.#store.drainErrors();
 	}
 
 	getLastChangelogVersion(): string | undefined {
-		return this.settings.lastChangelogVersion;
+		return this.#store.settings.lastChangelogVersion;
 	}
-
 	setLastChangelogVersion(version: string): void {
-		this.globalSettings.lastChangelogVersion = version;
-		this.markModified("lastChangelogVersion");
-		this.save();
+		this.#store.setGlobal("lastChangelogVersion", version);
 	}
 
 	getExtensionChangelogVersion(key: string): string | undefined {
-		return this.settings.extensionChangelogVersions?.[key];
+		return this.#store.settings.extensionChangelogVersions?.[key];
 	}
-
 	setExtensionChangelogVersion(key: string, version: string): void {
-		this.globalSettings.extensionChangelogVersions = {
-			...(this.globalSettings.extensionChangelogVersions ?? {}),
+		this.#store.global.extensionChangelogVersions = {
+			...(this.#store.global.extensionChangelogVersions ?? {}),
 			[key]: version,
 		};
-		this.markModified("extensionChangelogVersions", key);
-		this.save();
+		this.#store.saveGlobal("extensionChangelogVersions", key);
 	}
 
 	getSessionDir(): string | undefined {
-		const sessionDir = this.settings.sessionDir;
+		const sessionDir = this.#store.settings.sessionDir;
 		return sessionDir ? normalizePath(sessionDir) : sessionDir;
 	}
 
 	getDefaultProvider(): string | undefined {
-		return this.settings.defaultProvider;
+		return this.#store.settings.defaultProvider;
 	}
 
 	getDefaultModel(): string | undefined {
-		return this.settings.defaultModel;
+		return this.#store.settings.defaultModel;
 	}
 
 	setDefaultProvider(provider: string): void {
-		this.globalSettings.defaultProvider = provider;
-		this.markModified("defaultProvider");
-		this.save();
+		this.#store.setGlobal("defaultProvider", provider);
 	}
 
 	setDefaultModel(modelId: string): void {
-		this.globalSettings.defaultModel = modelId;
-		this.markModified("defaultModel");
-		this.save();
+		this.#store.setGlobal("defaultModel", modelId);
 	}
 
 	setDefaultModelAndProvider(provider: string, modelId: string): void {
-		this.globalSettings.defaultProvider = provider;
-		this.globalSettings.defaultModel = modelId;
-		this.markModified("defaultProvider");
-		this.markModified("defaultModel");
-		this.save();
+		this.#store.global.defaultProvider = provider;
+		this.#store.global.defaultModel = modelId;
+		this.#store.markGlobalModified("defaultProvider");
+		this.#store.saveGlobal("defaultModel");
 	}
 
 	getSteeringMode(): "all" | "one-at-a-time" {
-		return this.settings.steeringMode || SETTINGS_DEFAULTS.steeringMode;
+		return this.#store.settings.steeringMode || SETTINGS_DEFAULTS.steeringMode;
 	}
-
 	setSteeringMode(mode: "all" | "one-at-a-time"): void {
-		this.globalSettings.steeringMode = mode;
-		this.markModified("steeringMode");
-		this.save();
+		this.#store.setGlobal("steeringMode", mode);
 	}
 
 	getFollowUpMode(): "all" | "one-at-a-time" {
-		return this.settings.followUpMode || SETTINGS_DEFAULTS.followUpMode;
+		return this.#store.settings.followUpMode || SETTINGS_DEFAULTS.followUpMode;
 	}
-
 	setFollowUpMode(mode: "all" | "one-at-a-time"): void {
-		this.globalSettings.followUpMode = mode;
-		this.markModified("followUpMode");
-		this.save();
+		this.#store.setGlobal("followUpMode", mode);
 	}
 
 	getThemeSetting(): string | undefined {
-		const value = this.settings.theme;
+		const value = this.#store.settings.theme;
 		if (typeof value === "string") return value;
 		return undefined;
 	}
@@ -790,179 +243,105 @@ export class SettingsManager {
 		const theme = this.getThemeSetting();
 		return theme?.includes("/") ? undefined : theme;
 	}
-
 	setTheme(theme: string): void {
-		this.globalSettings.theme = theme;
-		this.markModified("theme");
-		this.save();
+		this.#store.setGlobal("theme", theme);
 	}
 
 	getDefaultThinkingLevel(): ThinkingLevel | undefined {
-		return this.settings.defaultThinkingLevel;
+		return this.#store.settings.defaultThinkingLevel;
 	}
-
 	setDefaultThinkingLevel(level: ThinkingLevel): void {
-		this.globalSettings.defaultThinkingLevel = level;
-		this.markModified("defaultThinkingLevel");
-		this.save();
+		this.#store.setGlobal("defaultThinkingLevel", level);
 	}
 
 	getModelThinkingLevel(provider: string, modelId: string): ThinkingLevel | undefined {
-		return this.settings.modelThinkingLevels?.[`${provider}/${modelId}`];
+		return this.#store.settings.modelThinkingLevels?.[`${provider}/${modelId}`];
 	}
 
 	getAllModelThinkingLevels(): Record<string, ThinkingLevel> {
-		return { ...(this.settings.modelThinkingLevels ?? {}) };
+		return { ...(this.#store.settings.modelThinkingLevels ?? {}) };
 	}
 
 	setModelThinkingLevel(provider: string, modelId: string, level: ThinkingLevel): void {
-		if (!this.globalSettings.modelThinkingLevels) {
-			this.globalSettings.modelThinkingLevels = {};
-		}
-		this.globalSettings.modelThinkingLevels[`${provider}/${modelId}`] = level;
-		this.markModified("modelThinkingLevels");
-		this.save();
+		this.#store.global.modelThinkingLevels ??= {};
+		this.#store.global.modelThinkingLevels[`${provider}/${modelId}`] = level;
+		this.#store.saveGlobal("modelThinkingLevels");
 	}
 
 	removeModelThinkingLevel(provider: string, modelId: string): void {
-		if (!this.globalSettings.modelThinkingLevels) return;
-		delete this.globalSettings.modelThinkingLevels[`${provider}/${modelId}`];
-		if (Object.keys(this.globalSettings.modelThinkingLevels).length === 0) {
-			delete this.globalSettings.modelThinkingLevels;
+		if (!this.#store.global.modelThinkingLevels) return;
+		delete this.#store.global.modelThinkingLevels[`${provider}/${modelId}`];
+		if (Object.keys(this.#store.global.modelThinkingLevels).length === 0) {
+			delete this.#store.global.modelThinkingLevels;
 		}
-		this.markModified("modelThinkingLevels");
-		this.save();
+		this.#store.saveGlobal("modelThinkingLevels");
 	}
 
 	getTransport(): TransportSetting {
-		return this.settings.transport ?? SETTINGS_DEFAULTS.transport;
+		return this.#store.settings.transport ?? SETTINGS_DEFAULTS.transport;
 	}
-
 	setTransport(transport: TransportSetting): void {
-		this.globalSettings.transport = transport;
-		this.markModified("transport");
-		this.save();
+		this.#store.setGlobal("transport", transport);
 	}
 
 	getSessionShareDestination(): SessionShareDestination {
-		const destination = this.settings.sessionShareDestination;
+		const destination = this.#store.settings.sessionShareDestination;
 		return destination === "gist" || destination === "radius"
 			? destination
 			: SETTINGS_DEFAULTS.sessionShareDestination;
 	}
-
 	setSessionShareDestination(destination: SessionShareDestination): void {
-		this.globalSettings.sessionShareDestination = destination;
-		this.markModified("sessionShareDestination");
-		this.save();
+		this.#store.setGlobal("sessionShareDestination", destination);
 	}
 
 	getCompactionEnabled(): boolean {
-		return this.settings.compaction?.enabled ?? SETTINGS_DEFAULTS.compaction.enabled;
+		return this.#store.settings.compaction?.enabled ?? SETTINGS_DEFAULTS.compaction.enabled;
 	}
-
 	setCompactionEnabled(enabled: boolean): void {
-		if (!this.globalSettings.compaction) {
-			this.globalSettings.compaction = {};
-		}
-		this.globalSettings.compaction.enabled = enabled;
-		this.markModified("compaction", "enabled");
-		this.save();
-	}
-
-	private getCompactionTokenSetting(
-		field: "reserveTokens" | "keepRecentTokens",
-		model?: Pick<Model<string>, "provider" | "id">,
-	): number {
-		const compaction = this.settings.compaction;
-		const ordinary = compaction?.[field];
-		if (ordinary !== undefined && (typeof ordinary !== "number" || !Number.isSafeInteger(ordinary) || ordinary < 0)) {
-			throw new Error(
-				`Invalid compaction.${field} setting: ${String(ordinary)}. Expected a non-negative safe integer.`,
-			);
-		}
-
-		const modelKey = model ? `${model.provider}/${model.id}` : undefined;
-		const entry = modelKey !== undefined ? compaction?.modelOverrides?.[modelKey] : undefined;
-		if (entry !== undefined && !isMergeableObject(entry)) {
-			throw new Error(
-				`Invalid compaction.modelOverrides["${modelKey}"] setting: ${String(entry)}. Expected an object.`,
-			);
-		}
-		const override = entry?.[field];
-		if (override !== undefined && (typeof override !== "number" || !Number.isSafeInteger(override) || override < 0)) {
-			throw new Error(
-				`Invalid compaction.modelOverrides["${modelKey}"].${field} setting: ${String(override)}. Expected a non-negative safe integer.`,
-			);
-		}
-		return override ?? ordinary ?? DEFAULT_COMPACTION_TOKEN_SETTINGS[field];
+		this.#store.global.compaction ??= {};
+		this.#store.global.compaction.enabled = enabled;
+		this.#store.saveGlobal("compaction", "enabled");
 	}
 
 	getCompactionReserveTokens(model?: Pick<Model<string>, "provider" | "id"> & { contextWindow?: number }): number {
-		// nycode: K18 per-session compaction limit (/contexto) moves the native threshold
-		return reserveWithSessionLimit(this.getCompactionTokenSetting("reserveTokens", model), model?.contextWindow);
+		return compactionReserveTokens(this.#store.settings, model);
 	}
 
 	getCompactionKeepRecentTokens(model?: Pick<Model<string>, "provider" | "id">): number {
-		return this.getCompactionTokenSetting("keepRecentTokens", model);
+		return compactionTokenSetting(this.#store.settings, "keepRecentTokens", model);
 	}
 
 	/** Resolve each token setting through model override, ordinary setting, then built-in default. */
-	getCompactionSettings(model?: Pick<Model<string>, "provider" | "id"> & { contextWindow?: number }): {
-		enabled: boolean;
-		reserveTokens: number;
-		keepRecentTokens: number;
-		mode: "llm" | "algorithmic";
-		algorithmicFallback: boolean;
-		calibrateCharsPerToken: boolean;
-	} {
-		const compaction = this.settings.compaction;
-		const mode = compaction?.mode ?? SETTINGS_DEFAULTS.compaction.mode;
-		if (mode !== "llm" && mode !== "algorithmic") {
-			throw new Error(`Invalid compaction.mode setting: ${String(mode)}. Expected "llm" or "algorithmic".`);
-		}
-		return {
-			mode,
-			algorithmicFallback: compaction?.algorithmicFallback ?? SETTINGS_DEFAULTS.compaction.algorithmicFallback,
-			calibrateCharsPerToken:
-				compaction?.calibrateCharsPerToken ?? SETTINGS_DEFAULTS.compaction.calibrateCharsPerToken,
-			enabled: this.getCompactionEnabled(),
-			reserveTokens: this.getCompactionReserveTokens(model),
-			keepRecentTokens: this.getCompactionKeepRecentTokens(model),
-		};
+	getCompactionSettings(
+		model?: Pick<Model<string>, "provider" | "id"> & { contextWindow?: number },
+	): ResolvedCompactionSettings {
+		return resolveCompactionSettings(this.#store.settings, model);
 	}
 
 	getBranchSummarySettings(): { reserveTokens: number; skipPrompt: boolean } {
+		const branchSummary = this.#store.settings.branchSummary;
+		const d = SETTINGS_DEFAULTS.branchSummary;
 		return {
-			reserveTokens: this.settings.branchSummary?.reserveTokens ?? SETTINGS_DEFAULTS.branchSummary.reserveTokens,
-			skipPrompt: this.settings.branchSummary?.skipPrompt ?? SETTINGS_DEFAULTS.branchSummary.skipPrompt,
+			reserveTokens: branchSummary?.reserveTokens ?? d.reserveTokens,
+			skipPrompt: branchSummary?.skipPrompt ?? d.skipPrompt,
 		};
 	}
 
 	getBranchSummarySkipPrompt(): boolean {
-		return this.settings.branchSummary?.skipPrompt ?? SETTINGS_DEFAULTS.branchSummary.skipPrompt;
+		return this.#store.settings.branchSummary?.skipPrompt ?? SETTINGS_DEFAULTS.branchSummary.skipPrompt;
 	}
 
 	getRetryEnabled(): boolean {
-		return this.settings.retry?.enabled ?? SETTINGS_DEFAULTS.retry.enabled;
+		return this.#store.settings.retry?.enabled ?? SETTINGS_DEFAULTS.retry.enabled;
 	}
-
 	setRetryEnabled(enabled: boolean): void {
-		if (!this.globalSettings.retry) {
-			this.globalSettings.retry = {};
-		}
-		this.globalSettings.retry.enabled = enabled;
-		this.markModified("retry", "enabled");
-		this.save();
+		this.#store.global.retry ??= {};
+		this.#store.global.retry.enabled = enabled;
+		this.#store.saveGlobal("retry", "enabled");
 	}
 
-	getRetrySettings(): { enabled: boolean; maxRetries: number; baseDelayMs: number; maxAgentDelayMs: number } {
-		return {
-			enabled: this.getRetryEnabled(),
-			maxRetries: this.settings.retry?.maxRetries ?? SETTINGS_DEFAULTS.retry.maxRetries,
-			baseDelayMs: this.settings.retry?.baseDelayMs ?? SETTINGS_DEFAULTS.retry.baseDelayMs,
-			maxAgentDelayMs: this.settings.retry?.maxAgentDelayMs ?? SETTINGS_DEFAULTS.retry.maxAgentDelayMs,
-		};
+	getRetrySettings(): ReturnType<typeof retrySettings> {
+		return retrySettings(this.#store.settings);
 	}
 
 	/**
@@ -971,83 +350,74 @@ export class SettingsManager {
 	 */
 	getBypassPermissions(cliFlag?: boolean): boolean {
 		if (isBypassDisabledByPolicy()) return false;
-		if (cliFlag === undefined && !this.bypassEnvWarned && isBypassEnvUnrecognised(process.env)) {
-			this.bypassEnvWarned = true;
-			this.recordError(
+		if (cliFlag === undefined && !this.#bypassEnvWarned && isBypassEnvUnrecognised(process.env)) {
+			this.#bypassEnvWarned = true;
+			this.#store.recordError(
 				"global",
 				new Error(
 					"NYCODE_BYPASS_PERMISSIONS is not a recognised boolean (1/true/yes/on, 0/false/no/off); bypass stays off",
 				),
 			);
 		}
-		return resolveBypassPermissions({ flag: cliFlag, env: process.env, settings: this.globalSettings });
+		return resolveBypassPermissions({ flag: cliFlag, env: process.env, settings: this.#store.global });
 	}
 
 	/** The nycode keys of docs/migration/nycode-core section 5, each with its NYCODE_* variable applied over settings.json. */
 	getNycodeSettings(): NycodeSettings {
-		return resolveNycodeSettings(this.settings, process.env);
+		return resolveNycodeSettings(this.#store.settings, process.env);
 	}
 
 	getHooks(): HooksSettings | undefined {
-		return this.settings.hooks;
+		return this.#store.settings.hooks;
 	}
 
 	getStatusLine(): StatusLineSettings | undefined {
-		return this.settings.statusLine;
+		return this.#store.settings.statusLine;
 	}
 
 	getEnv(): Record<string, string> | undefined {
-		return this.settings.env;
+		return this.#store.settings.env;
 	}
 
 	getHttpIdleTimeoutMs(): number {
-		return parseTimeoutSetting(this.settings.httpIdleTimeoutMs, "httpIdleTimeoutMs") ?? DEFAULT_HTTP_IDLE_TIMEOUT_MS;
+		return (
+			timeoutSetting(this.#store.settings.httpIdleTimeoutMs, "httpIdleTimeoutMs") ?? DEFAULT_HTTP_IDLE_TIMEOUT_MS
+		);
 	}
-
 	setHttpIdleTimeoutMs(timeoutMs: number): void {
 		if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
 			throw new Error(`Invalid httpIdleTimeoutMs setting: ${String(timeoutMs)}`);
 		}
-		this.globalSettings.httpIdleTimeoutMs = Math.floor(timeoutMs);
-		this.markModified("httpIdleTimeoutMs");
-		this.save();
+		this.#store.setGlobal("httpIdleTimeoutMs", Math.floor(timeoutMs));
 	}
 
 	/** Read from global settings only because warming costs money. */
 	getCacheWarmingMode(): CacheWarmingMode {
-		const mode = this.globalSettings.cacheWarming;
+		const mode = this.#store.global.cacheWarming;
 		return mode !== undefined && CACHE_WARMING_MODES.includes(mode) ? mode : SETTINGS_DEFAULTS.cacheWarming;
 	}
-
 	setCacheWarmingMode(mode: CacheWarmingMode): void {
-		this.globalSettings.cacheWarming = mode;
-		this.markModified("cacheWarming");
-		this.save();
+		this.#store.setGlobal("cacheWarming", mode);
 	}
 
-	getProviderRetrySettings(): { timeoutMs?: number; maxRetries?: number; maxRetryDelayMs: number } {
-		return {
-			timeoutMs: this.settings.retry?.provider?.timeoutMs,
-			maxRetries: this.settings.retry?.provider?.maxRetries,
-			maxRetryDelayMs:
-				this.settings.retry?.provider?.maxRetryDelayMs ?? SETTINGS_DEFAULTS.retry.provider.maxRetryDelayMs,
-		};
+	getProviderRetrySettings(): ReturnType<typeof providerRetrySettings> {
+		return providerRetrySettings(this.#store.settings);
 	}
 
 	getWebSocketConnectTimeoutMs(): number | undefined {
-		return parseTimeoutSetting(this.settings.websocketConnectTimeoutMs, "websocketConnectTimeoutMs");
+		return timeoutSetting(this.#store.settings.websocketConnectTimeoutMs, "websocketConnectTimeoutMs");
 	}
 
 	getHideThinkingBlock(): boolean {
-		return this.settings.hideThinkingBlock ?? SETTINGS_DEFAULTS.hideThinkingBlock;
+		return this.#store.settings.hideThinkingBlock ?? SETTINGS_DEFAULTS.hideThinkingBlock;
 	}
 
 	getShowCacheMissNotices(): boolean {
-		return this.settings.showCacheMissNotices ?? SETTINGS_DEFAULTS.showCacheMissNotices;
+		return this.#store.settings.showCacheMissNotices ?? SETTINGS_DEFAULTS.showCacheMissNotices;
 	}
 
 	getExternalEditorCommand(): string {
-		const configuredEditor = this.settings.externalEditor;
+		const configuredEditor = this.#store.settings.externalEditor;
 		if (typeof configuredEditor === "string" && configuredEditor.trim() !== "") {
 			return configuredEditor;
 		}
@@ -1055,107 +425,81 @@ export class SettingsManager {
 	}
 
 	setHideThinkingBlock(hide: boolean): void {
-		this.globalSettings.hideThinkingBlock = hide;
-		this.markModified("hideThinkingBlock");
-		this.save();
+		this.#store.setGlobal("hideThinkingBlock", hide);
 	}
 
 	setShowCacheMissNotices(show: boolean): void {
-		this.globalSettings.showCacheMissNotices = show;
-		this.markModified("showCacheMissNotices");
-		this.save();
+		this.#store.setGlobal("showCacheMissNotices", show);
 	}
 
 	getShellPath(): string | undefined {
-		const shellPath = this.settings.shellPath;
+		const shellPath = this.#store.settings.shellPath;
 		return shellPath ? normalizePath(shellPath) : shellPath;
 	}
-
 	setShellPath(path: string | undefined): void {
-		this.globalSettings.shellPath = path;
-		this.markModified("shellPath");
-		this.save();
+		this.#store.setGlobal("shellPath", path);
 	}
 
 	getQuietStartup(): QuietStartup {
-		const value = this.settings.quietStartup;
+		const value = this.#store.settings.quietStartup;
 		return typeof value === "boolean" || value === "header" ? value : SETTINGS_DEFAULTS.quietStartup;
 	}
-
 	setQuietStartup(quiet: QuietStartup): void {
-		this.globalSettings.quietStartup = quiet;
-		this.markModified("quietStartup");
-		this.save();
+		this.#store.setGlobal("quietStartup", quiet);
 	}
 
 	getDefaultProjectTrust(): DefaultProjectTrust {
-		const value = this.globalSettings.defaultProjectTrust;
+		const value = this.#store.global.defaultProjectTrust;
 		return value === "ask" || value === "always" || value === "never" ? value : SETTINGS_DEFAULTS.defaultProjectTrust;
 	}
-
 	setDefaultProjectTrust(defaultProjectTrust: DefaultProjectTrust): void {
-		this.globalSettings.defaultProjectTrust = defaultProjectTrust;
-		this.markModified("defaultProjectTrust");
-		this.save();
+		this.#store.setGlobal("defaultProjectTrust", defaultProjectTrust);
 	}
 
 	getShellCommandPrefix(): string | undefined {
-		return this.settings.shellCommandPrefix ?? SETTINGS_DEFAULTS.shellCommandPrefix;
+		return this.#store.settings.shellCommandPrefix ?? SETTINGS_DEFAULTS.shellCommandPrefix;
 	}
-
 	setShellCommandPrefix(prefix: string | undefined): void {
-		this.globalSettings.shellCommandPrefix = prefix;
-		this.markModified("shellCommandPrefix");
-		this.save();
+		this.#store.setGlobal("shellCommandPrefix", prefix);
 	}
 
 	getNpmCommand(): string[] | undefined {
-		return this.settings.npmCommand ? [...this.settings.npmCommand] : undefined;
+		return this.#store.settings.npmCommand ? [...this.#store.settings.npmCommand] : undefined;
 	}
-
 	setNpmCommand(command: string[] | undefined): void {
-		this.globalSettings.npmCommand = command ? [...command] : undefined;
-		this.markModified("npmCommand");
-		this.save();
+		this.#store.setGlobal("npmCommand", command ? [...command] : undefined);
 	}
 
 	getCollapseChangelog(): boolean {
-		return this.settings.collapseChangelog ?? SETTINGS_DEFAULTS.collapseChangelog;
+		return this.#store.settings.collapseChangelog ?? SETTINGS_DEFAULTS.collapseChangelog;
 	}
-
 	setCollapseChangelog(collapse: boolean): void {
-		this.globalSettings.collapseChangelog = collapse;
-		this.markModified("collapseChangelog");
-		this.save();
+		this.#store.setGlobal("collapseChangelog", collapse);
 	}
 
 	getEnableInstallTelemetry(): boolean {
-		return this.settings.enableInstallTelemetry ?? SETTINGS_DEFAULTS.enableInstallTelemetry;
+		return this.#store.settings.enableInstallTelemetry ?? SETTINGS_DEFAULTS.enableInstallTelemetry;
 	}
-
 	setEnableInstallTelemetry(enabled: boolean): void {
-		this.globalSettings.enableInstallTelemetry = enabled;
-		this.markModified("enableInstallTelemetry");
-		this.save();
+		this.#store.setGlobal("enableInstallTelemetry", enabled);
 	}
 
 	getEnableAnalytics(): boolean {
-		return this.settings.enableAnalytics ?? SETTINGS_DEFAULTS.enableAnalytics;
+		return this.#store.settings.enableAnalytics ?? SETTINGS_DEFAULTS.enableAnalytics;
 	}
 
 	getTrackingId(): string | undefined {
-		return this.settings.trackingId;
+		return this.#store.settings.trackingId;
 	}
 
 	/** Set the analytics opt-in preference; generates a tracking identifier on first opt-in */
 	setEnableAnalytics(enabled: boolean): void {
-		this.globalSettings.enableAnalytics = enabled;
-		this.markModified("enableAnalytics");
-		if (enabled && !this.globalSettings.trackingId) {
-			this.globalSettings.trackingId = randomUUID();
-			this.markModified("trackingId");
+		this.#store.global.enableAnalytics = enabled;
+		if (enabled && !this.#store.global.trackingId) {
+			this.#store.global.trackingId = randomUUID();
+			this.#store.markGlobalModified("trackingId");
 		}
-		this.save();
+		this.#store.saveGlobal("enableAnalytics");
 	}
 
 	/**
@@ -1164,366 +508,282 @@ export class SettingsManager {
 	 * settings file cannot give every clone the same ID.
 	 */
 	getOrCreateDeviceId(): string {
-		if (!this.globalSettings.deviceId) {
-			this.globalSettings.deviceId = randomUUID();
-			this.markModified("deviceId");
-			this.save();
+		if (!this.#store.global.deviceId) {
+			this.#store.global.deviceId = randomUUID();
+			this.#store.saveGlobal("deviceId");
 		}
-		return this.globalSettings.deviceId;
+		return this.#store.global.deviceId;
 	}
 
 	getPackages(): PackageSource[] {
-		return [...(this.settings.packages ?? [])];
+		return [...(this.#store.settings.packages ?? [])];
 	}
-
 	setPackages(packages: PackageSource[]): void {
-		this.globalSettings.packages = packages;
-		this.markModified("packages");
-		this.save();
+		this.#store.setGlobal("packages", packages);
 	}
 
 	setProjectPackages(packages: PackageSource[]): void {
-		this.updateProjectSettings("packages", (settings) => {
+		this.#store.updateProject("packages", (settings) => {
 			settings.packages = packages;
 		});
 	}
 
 	getExtensionPaths(): string[] {
-		return [...(this.settings.extensions ?? [])];
+		return [...(this.#store.settings.extensions ?? [])];
 	}
-
 	setExtensionPaths(paths: string[]): void {
-		this.globalSettings.extensions = paths;
-		this.markModified("extensions");
-		this.save();
+		this.#store.setGlobal("extensions", paths);
 	}
 
 	setProjectExtensionPaths(paths: string[]): void {
-		this.updateProjectSettings("extensions", (settings) => {
+		this.#store.updateProject("extensions", (settings) => {
 			settings.extensions = paths;
 		});
 	}
 
 	getSkillPaths(): string[] {
-		return [...(this.settings.skills ?? [])];
+		return [...(this.#store.settings.skills ?? [])];
 	}
-
 	setSkillPaths(paths: string[]): void {
-		this.globalSettings.skills = paths;
-		this.markModified("skills");
-		this.save();
+		this.#store.setGlobal("skills", paths);
 	}
 
 	setProjectSkillPaths(paths: string[]): void {
-		this.updateProjectSettings("skills", (settings) => {
+		this.#store.updateProject("skills", (settings) => {
 			settings.skills = paths;
 		});
 	}
 
 	getPromptTemplatePaths(): string[] {
-		return [...(this.settings.prompts ?? [])];
+		return [...(this.#store.settings.prompts ?? [])];
 	}
-
 	setPromptTemplatePaths(paths: string[]): void {
-		this.globalSettings.prompts = paths;
-		this.markModified("prompts");
-		this.save();
+		this.#store.setGlobal("prompts", paths);
 	}
 
 	setProjectPromptTemplatePaths(paths: string[]): void {
-		this.updateProjectSettings("prompts", (settings) => {
+		this.#store.updateProject("prompts", (settings) => {
 			settings.prompts = paths;
 		});
 	}
 
 	getThemePaths(): string[] {
-		return [...(this.settings.themes ?? [])];
+		return [...(this.#store.settings.themes ?? [])];
 	}
-
 	setThemePaths(paths: string[]): void {
-		this.globalSettings.themes = paths;
-		this.markModified("themes");
-		this.save();
+		this.#store.setGlobal("themes", paths);
 	}
 
 	setProjectThemePaths(paths: string[]): void {
-		this.updateProjectSettings("themes", (settings) => {
+		this.#store.updateProject("themes", (settings) => {
 			settings.themes = paths;
 		});
 	}
 
 	getEnableSkillCommands(): boolean {
-		return this.settings.enableSkillCommands ?? SETTINGS_DEFAULTS.enableSkillCommands;
+		return this.#store.settings.enableSkillCommands ?? SETTINGS_DEFAULTS.enableSkillCommands;
 	}
-
 	setEnableSkillCommands(enabled: boolean): void {
-		this.globalSettings.enableSkillCommands = enabled;
-		this.markModified("enableSkillCommands");
-		this.save();
+		this.#store.setGlobal("enableSkillCommands", enabled);
 	}
 
 	getThinkingBudgets(): ThinkingBudgetsSettings | undefined {
-		return this.settings.thinkingBudgets;
+		return this.#store.settings.thinkingBudgets;
 	}
 
 	getTerminalCapabilityOverrides(): Partial<TerminalCapabilities> {
-		const terminal = this.settings.terminal;
-		const images = terminal?.images;
-		return {
-			...(images === "kitty" || images === "iterm2" ? { images } : images === false ? { images: null } : {}),
-			...(typeof terminal?.trueColor === "boolean" ? { trueColor: terminal.trueColor } : {}),
-			...(typeof terminal?.hyperlinks === "boolean" ? { hyperlinks: terminal.hyperlinks } : {}),
-		};
+		return terminalCapabilityOverrides(this.#store.settings);
 	}
 
 	getShowImages(): boolean {
-		return this.settings.terminal?.showImages ?? SETTINGS_DEFAULTS.terminal.showImages;
+		return this.#store.settings.terminal?.showImages ?? SETTINGS_DEFAULTS.terminal.showImages;
 	}
-
 	setShowImages(show: boolean): void {
-		if (!this.globalSettings.terminal) {
-			this.globalSettings.terminal = {};
-		}
-		this.globalSettings.terminal.showImages = show;
-		this.markModified("terminal", "showImages");
-		this.save();
+		this.#store.global.terminal ??= {};
+		this.#store.global.terminal.showImages = show;
+		this.#store.saveGlobal("terminal", "showImages");
 	}
 
 	getImageWidthCells(): number {
-		const width = this.settings.terminal?.imageWidthCells;
+		const width = this.#store.settings.terminal?.imageWidthCells;
 		if (typeof width !== "number" || !Number.isFinite(width)) {
 			return SETTINGS_DEFAULTS.terminal.imageWidthCells;
 		}
 		return Math.max(1, Math.floor(width));
 	}
-
 	setImageWidthCells(width: number): void {
-		if (!this.globalSettings.terminal) {
-			this.globalSettings.terminal = {};
-		}
-		this.globalSettings.terminal.imageWidthCells = Math.max(1, Math.floor(width));
-		this.markModified("terminal", "imageWidthCells");
-		this.save();
+		this.#store.global.terminal ??= {};
+		this.#store.global.terminal.imageWidthCells = Math.max(1, Math.floor(width));
+		this.#store.saveGlobal("terminal", "imageWidthCells");
 	}
 
 	getClearOnShrink(): boolean {
 		// Settings takes precedence, then env var, then default false
-		if (this.settings.terminal?.clearOnShrink !== undefined) {
-			return this.settings.terminal.clearOnShrink;
+		if (this.#store.settings.terminal?.clearOnShrink !== undefined) {
+			return this.#store.settings.terminal.clearOnShrink;
 		}
 		if (process.env.NYCODE_CLEAR_ON_SHRINK === "1") return true;
 		return SETTINGS_DEFAULTS.terminal.clearOnShrink;
 	}
-
 	setClearOnShrink(enabled: boolean): void {
-		if (!this.globalSettings.terminal) {
-			this.globalSettings.terminal = {};
-		}
-		this.globalSettings.terminal.clearOnShrink = enabled;
-		this.markModified("terminal", "clearOnShrink");
-		this.save();
+		this.#store.global.terminal ??= {};
+		this.#store.global.terminal.clearOnShrink = enabled;
+		this.#store.saveGlobal("terminal", "clearOnShrink");
 	}
 
 	getShowTerminalProgress(): boolean {
-		return this.settings.terminal?.showTerminalProgress ?? SETTINGS_DEFAULTS.terminal.showTerminalProgress;
+		return this.#store.settings.terminal?.showTerminalProgress ?? SETTINGS_DEFAULTS.terminal.showTerminalProgress;
 	}
-
 	setShowTerminalProgress(enabled: boolean): void {
-		if (!this.globalSettings.terminal) {
-			this.globalSettings.terminal = {};
-		}
-		this.globalSettings.terminal.showTerminalProgress = enabled;
-		this.markModified("terminal", "showTerminalProgress");
-		this.save();
+		this.#store.global.terminal ??= {};
+		this.#store.global.terminal.showTerminalProgress = enabled;
+		this.#store.saveGlobal("terminal", "showTerminalProgress");
 	}
 
 	getTuiMode(): TuiMode {
-		return this.settings.tuiMode === "regular" ? "regular" : SETTINGS_DEFAULTS.tuiMode;
+		return this.#store.settings.tuiMode === "regular" ? "regular" : SETTINGS_DEFAULTS.tuiMode;
 	}
-
 	setTuiMode(mode: TuiMode): void {
-		this.globalSettings.tuiMode = mode;
-		this.markModified("tuiMode");
-		this.save();
+		this.#store.setGlobal("tuiMode", mode);
 	}
 
 	getFullscreenExitOutput(): FullscreenExitOutput {
-		return this.settings.fullscreenExitOutput === "resume-hint"
+		return this.#store.settings.fullscreenExitOutput === "resume-hint"
 			? "resume-hint"
 			: SETTINGS_DEFAULTS.fullscreenExitOutput;
 	}
-
 	setFullscreenExitOutput(output: FullscreenExitOutput): void {
-		this.globalSettings.fullscreenExitOutput = output;
-		this.markModified("fullscreenExitOutput");
-		this.save();
+		this.#store.setGlobal("fullscreenExitOutput", output);
 	}
 
 	getFullscreenScrollbar(): ScrollViewScrollbar {
-		const mode = this.settings.fullscreenScrollbar;
+		const mode = this.#store.settings.fullscreenScrollbar;
 		return mode === "always" || mode === "hidden" ? mode : SETTINGS_DEFAULTS.fullscreenScrollbar;
 	}
-
 	setFullscreenScrollbar(mode: ScrollViewScrollbar): void {
-		this.globalSettings.fullscreenScrollbar = mode;
-		this.markModified("fullscreenScrollbar");
-		this.save();
+		this.#store.setGlobal("fullscreenScrollbar", mode);
 	}
 
 	getFullscreenCopyOnSelect(): boolean {
-		return this.settings.fullscreenCopyOnSelect ?? SETTINGS_DEFAULTS.fullscreenCopyOnSelect;
+		return this.#store.settings.fullscreenCopyOnSelect ?? SETTINGS_DEFAULTS.fullscreenCopyOnSelect;
 	}
-
 	setFullscreenCopyOnSelect(enabled: boolean): void {
-		this.globalSettings.fullscreenCopyOnSelect = enabled;
-		this.markModified("fullscreenCopyOnSelect");
-		this.save();
+		this.#store.setGlobal("fullscreenCopyOnSelect", enabled);
 	}
 
 	getFullscreenWheelScrollLines(): WheelScrollLines {
-		const lines = this.settings.fullscreenWheelScrollLines;
+		const lines = this.#store.settings.fullscreenWheelScrollLines;
 		return typeof lines === "number" && Number.isFinite(lines)
 			? Math.max(1, Math.min(100, Math.floor(lines)))
 			: SETTINGS_DEFAULTS.fullscreenWheelScrollLines;
 	}
-
 	setFullscreenWheelScrollLines(lines: WheelScrollLines): void {
-		this.globalSettings.fullscreenWheelScrollLines =
+		this.#store.global.fullscreenWheelScrollLines =
 			lines === "auto" ? lines : Math.max(1, Math.min(100, Math.floor(lines)));
-		this.markModified("fullscreenWheelScrollLines");
-		this.save();
+		this.#store.saveGlobal("fullscreenWheelScrollLines");
 	}
 
 	getImageAutoResize(): boolean {
-		return this.settings.images?.autoResize ?? SETTINGS_DEFAULTS.images.autoResize;
+		return this.#store.settings.images?.autoResize ?? SETTINGS_DEFAULTS.images.autoResize;
 	}
-
 	setImageAutoResize(enabled: boolean): void {
-		if (!this.globalSettings.images) {
-			this.globalSettings.images = {};
-		}
-		this.globalSettings.images.autoResize = enabled;
-		this.markModified("images", "autoResize");
-		this.save();
+		this.#store.global.images ??= {};
+		this.#store.global.images.autoResize = enabled;
+		this.#store.saveGlobal("images", "autoResize");
 	}
 
 	getBlockImages(): boolean {
-		return this.settings.images?.blockImages ?? SETTINGS_DEFAULTS.images.blockImages;
+		return this.#store.settings.images?.blockImages ?? SETTINGS_DEFAULTS.images.blockImages;
 	}
-
 	setBlockImages(blocked: boolean): void {
-		if (!this.globalSettings.images) {
-			this.globalSettings.images = {};
-		}
-		this.globalSettings.images.blockImages = blocked;
-		this.markModified("images", "blockImages");
-		this.save();
+		this.#store.global.images ??= {};
+		this.#store.global.images.blockImages = blocked;
+		this.#store.saveGlobal("images", "blockImages");
 	}
 
 	getEnabledModels(cwd?: string): string[] | undefined {
 		const effectiveCwd =
-			cwd ?? (this.settingsPaths.project ? dirname(dirname(this.settingsPaths.project)) : process.cwd());
-		return resolvePathScopedModels(effectiveCwd, this.settings.pathScopedModels, this.settings.enabledModels);
+			cwd ?? (this.#store.paths.project ? dirname(dirname(this.#store.paths.project)) : process.cwd());
+		return resolvePathScopedModels(
+			effectiveCwd,
+			this.#store.settings.pathScopedModels,
+			this.#store.settings.enabledModels,
+		);
 	}
 
 	/** The resolved `defaultTools` selection, or undefined when no settings layer sets it. */
 	getDefaultTools(): string[] | undefined {
-		const tools = this.settings.defaultTools;
+		const tools = this.#store.settings.defaultTools;
 		if (tools === undefined) return undefined;
 		return resolveDefaultTools(Array.isArray(tools) ? tools.filter((tool) => typeof tool === "string") : []);
 	}
 
 	setEnabledModels(patterns: string[] | undefined): void {
-		this.globalSettings.enabledModels = patterns;
-		this.markModified("enabledModels");
-		this.save();
+		this.#store.setGlobal("enabledModels", patterns);
 	}
 
 	getDoubleEscapeAction(): "fork" | "tree" | "none" {
-		return this.settings.doubleEscapeAction ?? SETTINGS_DEFAULTS.doubleEscapeAction;
+		return this.#store.settings.doubleEscapeAction ?? SETTINGS_DEFAULTS.doubleEscapeAction;
 	}
-
 	setDoubleEscapeAction(action: "fork" | "tree" | "none"): void {
-		this.globalSettings.doubleEscapeAction = action;
-		this.markModified("doubleEscapeAction");
-		this.save();
+		this.#store.setGlobal("doubleEscapeAction", action);
 	}
 
 	getTreeFilterMode(): "default" | "no-tools" | "user-only" | "labeled-only" | "all" {
-		const mode = this.settings.treeFilterMode;
+		const mode = this.#store.settings.treeFilterMode;
 		const valid = ["default", "no-tools", "user-only", "labeled-only", "all"];
 		return mode && valid.includes(mode) ? mode : SETTINGS_DEFAULTS.treeFilterMode;
 	}
-
 	setTreeFilterMode(mode: "default" | "no-tools" | "user-only" | "labeled-only" | "all"): void {
-		this.globalSettings.treeFilterMode = mode;
-		this.markModified("treeFilterMode");
-		this.save();
+		this.#store.setGlobal("treeFilterMode", mode);
 	}
 
 	getShowHardwareCursor(): boolean {
-		return this.settings.showHardwareCursor ?? process.env.NYCODE_HARDWARE_CURSOR === "1";
+		return this.#store.settings.showHardwareCursor ?? process.env.NYCODE_HARDWARE_CURSOR === "1";
 	}
-
 	setShowHardwareCursor(enabled: boolean): void {
-		this.globalSettings.showHardwareCursor = enabled;
-		this.markModified("showHardwareCursor");
-		this.save();
+		this.#store.setGlobal("showHardwareCursor", enabled);
 	}
 
 	getEditorPaddingX(): number {
-		return this.settings.editorPaddingX ?? SETTINGS_DEFAULTS.editorPaddingX;
+		return this.#store.settings.editorPaddingX ?? SETTINGS_DEFAULTS.editorPaddingX;
 	}
-
 	setEditorPaddingX(padding: number): void {
-		this.globalSettings.editorPaddingX = Math.max(0, Math.min(3, Math.floor(padding)));
-		this.markModified("editorPaddingX");
-		this.save();
+		this.#store.setGlobal("editorPaddingX", Math.max(0, Math.min(3, Math.floor(padding))));
 	}
 
 	getOutputPad(): 0 | 1 {
-		return this.settings.outputPad === 0 ? 0 : SETTINGS_DEFAULTS.outputPad;
+		return this.#store.settings.outputPad === 0 ? 0 : SETTINGS_DEFAULTS.outputPad;
 	}
-
 	setOutputPad(padding: 0 | 1): void {
-		this.globalSettings.outputPad = padding;
-		this.markModified("outputPad");
-		this.save();
+		this.#store.setGlobal("outputPad", padding);
 	}
 
 	getAutocompleteMaxVisible(): number {
-		return this.settings.autocompleteMaxVisible ?? SETTINGS_DEFAULTS.autocompleteMaxVisible;
+		return this.#store.settings.autocompleteMaxVisible ?? SETTINGS_DEFAULTS.autocompleteMaxVisible;
 	}
-
 	setAutocompleteMaxVisible(maxVisible: number): void {
-		this.globalSettings.autocompleteMaxVisible = Math.max(3, Math.min(20, Math.floor(maxVisible)));
-		this.markModified("autocompleteMaxVisible");
-		this.save();
+		this.#store.setGlobal("autocompleteMaxVisible", Math.max(3, Math.min(20, Math.floor(maxVisible))));
 	}
 
 	getCodeBlockIndent(): string {
-		return this.settings.markdown?.codeBlockIndent ?? SETTINGS_DEFAULTS.markdown.codeBlockIndent;
+		return this.#store.settings.markdown?.codeBlockIndent ?? SETTINGS_DEFAULTS.markdown.codeBlockIndent;
 	}
 
 	getMermaidRenderingMode(): MermaidRenderingMode {
-		const mode = this.settings.markdown?.mermaid;
+		const mode = this.#store.settings.markdown?.mermaid;
 		return mode === "off" || mode === "final" ? mode : SETTINGS_DEFAULTS.markdown.mermaid;
 	}
-
 	setMermaidRenderingMode(mode: MermaidRenderingMode): void {
-		this.globalSettings.markdown ??= {};
-		this.globalSettings.markdown.mermaid = mode;
-		this.markModified("markdown", "mermaid");
-		this.save();
+		this.#store.global.markdown ??= {};
+		this.#store.global.markdown.mermaid = mode;
+		this.#store.saveGlobal("markdown", "mermaid");
 	}
 
 	getWarnings(): WarningSettings {
-		return { ...(this.settings.warnings ?? {}) };
+		return { ...(this.#store.settings.warnings ?? {}) };
 	}
-
 	setWarnings(warnings: WarningSettings): void {
-		this.globalSettings.warnings = { ...warnings };
-		this.markModified("warnings");
-		this.save();
+		this.#store.setGlobal("warnings", { ...warnings });
 	}
 }

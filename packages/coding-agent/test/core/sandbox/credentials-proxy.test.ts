@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, X509Certificate } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -6,7 +7,7 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as tls from "node:tls";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultSandboxConfig } from "../../../src/core/sandbox/config.ts";
 import { PhantomCredentialStore } from "../../../src/core/sandbox/credentials.ts";
 import { EgressProxy, type SandboxViolation } from "../../../src/core/sandbox/egress-proxy.ts";
@@ -165,6 +166,7 @@ function verifyAwsSigV4Independent(params: {
 		);
 	if (!m) return false;
 	const [, accessKey, dateStamp, region, service, signedHeadersStr, receivedSig] = m;
+	if (!accessKey || !dateStamp || !region || !service || !signedHeadersStr || !receivedSig) return false;
 	if (accessKey !== params.expectedAccessKeyId) return false;
 
 	const u = new URL(params.url, "https://placeholder.invalid");
@@ -376,7 +378,9 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 		});
 		const maskedFiles = credStore.materializeMaskedFiles();
 		expect(maskedFiles).toHaveLength(1);
-		const maskedFileContent = fs.readFileSync(maskedFiles[0].maskedPath, "utf-8").trim();
+		const firstMaskedFile = maskedFiles[0];
+		if (!firstMaskedFile) throw new Error("expected masked file");
+		const maskedFileContent = fs.readFileSync(firstMaskedFile.maskedPath, "utf-8").trim();
 
 		// Child never sees any real secret
 		expect(childEnv.API_TOKEN).toMatch(/^nycode_msk_[0-9a-f]{32}$/);
@@ -389,11 +393,14 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 		expect(maskedFileContent).not.toBe(realFileSecret);
 
 		// Child JWT preserves structural exp/iss/aud while masking email/scope
-		const phantomJwt = childEnv.SESSION_JWT!;
+		const phantomJwt = childEnv.SESSION_JWT;
+		if (!phantomJwt) throw new Error("expected phantom JWT");
 		expect(phantomJwt).not.toBe(realJwt);
 		const jwtParts = phantomJwt.split(".");
 		expect(jwtParts).toHaveLength(3);
-		const decodedPayload = JSON.parse(Buffer.from(jwtParts[1], "base64url").toString("utf8")) as Record<
+		const jwtPayloadPart = jwtParts[1];
+		if (!jwtPayloadPart) throw new Error("expected JWT payload segment");
+		const decodedPayload = JSON.parse(Buffer.from(jwtPayloadPart, "base64url").toString("utf8")) as Record<
 			string,
 			unknown
 		>;
@@ -435,7 +442,8 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 		if (ep.kind !== "tcp") throw new Error("expected tcp endpoint");
 
 		// 1. HTTPS to api.trusted.test (in injectHosts): plain + file + extract + query sentinels injected
-		const extractedSentinel = /secret=(nycode_msk_[0-9a-f]{32})/.exec(childEnv.EXTRACT_DSN!)![1];
+		const extractedSentinel = /secret=(nycode_msk_[0-9a-f]{32})/.exec(childEnv.EXTRACT_DSN ?? "")?.[1];
+		if (!extractedSentinel) throw new Error("expected extracted sentinel");
 		const okResp = await httpsViaConnectProxy({
 			proxyPort: ep.httpPort,
 			connectHost: "api.trusted.test",
@@ -472,6 +480,8 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 		const amzDate = "20261129T200000Z";
 		const dateStamp = "20261129";
 		const payloadSha = createHash("sha256").update(bodyPayload, "utf8").digest("hex");
+		const phantomAwsToken = childEnv.AWS_SESSION_TOKEN;
+		if (!phantomAwsToken) throw new Error("expected phantom AWS session token");
 		const sigv4Resp = await httpsViaConnectProxy({
 			proxyPort: ep.httpPort,
 			connectHost: "api.trusted.test",
@@ -483,13 +493,14 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 				"content-type": "application/json",
 				"x-amz-date": amzDate,
 				"x-amz-content-sha256": payloadSha,
-				"x-amz-security-token": childEnv.AWS_SESSION_TOKEN!,
+				"x-amz-security-token": phantomAwsToken,
 				Authorization: `AWS4-HMAC-SHA256 Credential=${childEnv.AWS_ACCESS_KEY_ID}/${dateStamp}/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token, Signature=${"0".repeat(64)}`,
 			},
 			caPem: tlsCa.getCaCertPem(),
 		});
 		expect(sigv4Resp.statusCode).toBe(200);
-		const lastAwsReq = trustedUpstream.captured.at(-1)!;
+		const lastAwsReq = trustedUpstream.captured.at(-1);
+		if (!lastAwsReq) throw new Error("expected captured AWS request");
 		expect(lastAwsReq.headers["x-amz-security-token"]).toBe(realAwsToken);
 		expect(
 			verifyAwsSigV4Independent({
@@ -699,8 +710,69 @@ describe("Phase 2: Ephemeral TLS CA, Zero-Secret Credential Masking, JWT maskCla
 			expect(out).toContain("UPSTREAM_STATUS=200");
 
 			expect(upstream.captured).toHaveLength(1);
-			expect(upstream.captured[0].headers.authorization).toBe(`Bearer ${realEnvSecret}`);
-			expect(upstream.captured[0].headers["x-file"]).toBe(realFileSecret);
+			expect(upstream.captured[0]?.headers.authorization).toBe(`Bearer ${realEnvSecret}`);
+			expect(upstream.captured[0]?.headers["x-file"]).toBe(realFileSecret);
 		},
 	);
+});
+
+const opensslAvailable = spawnSync("openssl", ["version"]).status === 0;
+
+describe("EphemeralTlsCa lifetime and user-supplied CAs", () => {
+	// U01-SET-020: the session CA and its leaves were valid for 24 hours and leaves were cached forever, so a session
+	// running longer served expired certificates to every TLS-terminated host.
+	it("keeps the session CA valid past a day and reissues a cached leaf at half its life", () => {
+		const ca = EphemeralTlsCa.create(makeTempDir("tls-ca-life-"));
+		const caValidFor = Date.parse(new X509Certificate(ca.getCaCertPem()).validTo) - Date.now();
+		expect(caValidFor).toBeGreaterThan(30 * 24 * 60 * 60 * 1000);
+
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		try {
+			const first = ca.getSecureContextForHost("api.test");
+			expect(ca.getSecureContextForHost("api.test")).toBe(first);
+			vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000);
+			expect(ca.getSecureContextForHost("api.test")).not.toBe(first);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// U01-SET-021: a leaf's AuthorityKeyIdentifier was computed by Nycode's own SKI method, not read from the user's CA,
+	// so OpenSSL (which compares AKI with the issuer's SKI) refused the user's CA as the issuer.
+	it.skipIf(!opensslAvailable)("issues leaves that a user-supplied CA verifies as their issuer", () => {
+		const dir = makeTempDir("tls-ca-custom-");
+		const caCertPath = path.join(dir, "ca.crt");
+		const caKeyPath = path.join(dir, "ca.key");
+		execFileSync(
+			"openssl",
+			[
+				"req",
+				"-x509",
+				"-newkey",
+				"ec",
+				"-pkeyopt",
+				"ec_paramgen_curve:prime256v1",
+				"-nodes",
+				"-keyout",
+				caKeyPath,
+				"-out",
+				caCertPath,
+				"-days",
+				"1",
+				"-subj",
+				"/CN=Custom Test CA",
+				"-addext",
+				"basicConstraints=critical,CA:TRUE",
+				"-addext",
+				"keyUsage=critical,keyCertSign",
+			],
+			{ stdio: "ignore" },
+		);
+		const ca = EphemeralTlsCa.create(makeTempDir("tls-ca-run-"), { caCertPath, caKeyPath });
+
+		const leaf = new X509Certificate(ca.issueLeafCert("api.test").certPem);
+		const userCa = new X509Certificate(fs.readFileSync(caCertPath, "utf-8"));
+		expect(leaf.checkIssued(userCa)).toBe(true);
+		expect(leaf.verify(userCa.publicKey)).toBe(true);
+	});
 });

@@ -5,7 +5,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseArgs } from "../../../src/cli/args/args.ts";
 import { printHelp } from "../../../src/cli/args/help.ts";
-import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import { InMemorySettingsStorage } from "../../../src/core/settings/storage/settings-storage.ts";
 
 const manager = (settings: Parameters<typeof SettingsManager.inMemory>[0] = {}) => SettingsManager.inMemory(settings);
 const bypass = (argv: string[], settings = manager()) =>
@@ -100,8 +101,8 @@ describe("bypass precedence", () => {
 		settings.getBypassPermissions();
 		const errors = settings.drainErrors();
 		expect(errors).toHaveLength(1);
-		expect(errors[0].error.message).toContain("NYCODE_BYPASS_PERMISSIONS");
-		expect(errors[0].error.message).not.toContain("s3cr3t-nope");
+		expect(errors[0]?.error.message).toContain("NYCODE_BYPASS_PERMISSIONS");
+		expect(errors[0]?.error.message).not.toContain("s3cr3t-nope");
 		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "off");
 		expect(manager().getBypassPermissions()).toBe(false);
 		expect(settings.drainErrors()).toEqual([]);

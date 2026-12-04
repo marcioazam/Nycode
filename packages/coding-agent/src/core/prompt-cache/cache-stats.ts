@@ -172,11 +172,12 @@ function scan(
 		}
 		if (entry.type === "usage" && entry.kind === "cache_warm") {
 			const promptTokens = entry.usage.input + entry.usage.cacheRead + entry.usage.cacheWrite;
-			if (promptTokens > 0) {
+			const parsedTs = Date.parse(entry.timestamp);
+			if (promptTokens > 0 && Number.isFinite(parsedTs)) {
 				prev = {
 					promptTokens,
 					modelKey: `${entry.provider}/${entry.model}`,
-					timestamp: Date.parse(entry.timestamp),
+					timestamp: parsedTs,
 					reportedCache: true,
 				};
 			}
@@ -224,7 +225,7 @@ export function computePromptCacheSummary(
 	const scanned = scan(entries, models);
 	return {
 		...scanned.totals,
-		hitRate: scanned.promptTokensTotal > 0 ? scanned.cacheReadTotal / scanned.promptTokensTotal : undefined,
+		...(scanned.promptTokensTotal > 0 ? { hitRate: scanned.cacheReadTotal / scanned.promptTokensTotal } : {}),
 	};
 }
 

@@ -2,7 +2,7 @@
 // skills; declared tools by origin (built-in, MCP, extensions); messages split into user, assistant text, thinking and
 // tool calls with their results; plus the reserve compaction keeps free. Estimates at 4 characters per token.
 import type { AgentMessage } from "@nycode/agent-core";
-import { estimateTokens } from "../compaction/compaction.ts";
+import { estimateTokens } from "../compaction/estimation/message-tokens.ts";
 import type { ToolInfo } from "../extensions/types.ts";
 import { isMcpToolName } from "../mcp/mcp-servers.ts";
 

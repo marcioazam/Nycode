@@ -14,10 +14,11 @@ type ModelsFileReload = {
 	readers: number;
 };
 
+// `revision` and `reload` are read only by `=== undefined` and equality, so undefined means absent.
 type ModelsFileReadState = {
 	data: StoredModels;
-	revision?: string;
-	reload?: ModelsFileReload;
+	revision?: string | undefined;
+	reload?: ModelsFileReload | undefined;
 };
 
 // Optimize the common path without retaining an unbounded set of custom paths.
@@ -63,8 +64,15 @@ export class FileModelsStore implements ModelsStore {
 		if (!content) return {};
 		// Trust boundary: manual edits and older writes can leave entries that are not objects
 		// or lack a `models` array; drop them so consumers never see a malformed entry.
-		const raw: unknown = JSON.parse(stripBom(content));
 		const data: StoredModels = {};
+		let raw: unknown;
+		try {
+			raw = JSON.parse(stripBom(content));
+		} catch {
+			// The file only caches catalogs that the next refresh downloads again. A corrupt file would otherwise fail every
+			// read and every write, so it could never be repaired; the next write replaces it.
+			return data;
+		}
 		if (typeof raw !== "object" || raw === null) return data;
 		for (const [providerId, entry] of Object.entries(raw)) {
 			if (typeof entry === "object" && entry !== null && "models" in entry && Array.isArray(entry.models)) {

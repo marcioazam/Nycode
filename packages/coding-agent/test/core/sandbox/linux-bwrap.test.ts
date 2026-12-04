@@ -27,7 +27,7 @@ async function execSandboxed(
 	const chunks: Buffer[] = [];
 	const res = await ops.exec(command, cwd, {
 		onData: (chunk) => chunks.push(chunk),
-		env,
+		...(env === undefined ? {} : { env }),
 		timeout: 15,
 	});
 	return { exitCode: res.exitCode, output: Buffer.concat(chunks).toString("utf-8") };
@@ -91,10 +91,9 @@ describe("linux-bwrap probe & fail-closed", () => {
 	it("builds a valid classic seccomp-bpf socket family filter for x64 and arm64", () => {
 		const x64 = buildSeccompSocketFilter("x64");
 		const arm64 = buildSeccompSocketFilter("arm64");
-		expect(x64).toBeDefined();
-		expect(arm64).toBeDefined();
-		expect(x64!.length % 8).toBe(0);
-		expect(arm64!.length % 8).toBe(0);
+		if (!x64 || !arm64) throw new Error("expected seccomp filters for x64 and arm64");
+		expect(x64.length % 8).toBe(0);
+		expect(arm64.length % 8).toBe(0);
 		expect(buildSeccompSocketFilter("riscv64")).toBeUndefined();
 	});
 });

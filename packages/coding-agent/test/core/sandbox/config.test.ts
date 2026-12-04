@@ -230,7 +230,7 @@ describe("sandbox config resolution & hostile-repo locks", () => {
 			cwd,
 			layers: [{ scope: "managed", raw: { enabled: true, failIfUnavailable: false } }],
 		});
-		const notes: Array<{ msg: string; level?: string }> = [];
+		const notes: Array<{ msg: string; level?: string | undefined }> = [];
 		const ctx = {
 			cwd,
 			ui: {

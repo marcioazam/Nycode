@@ -1,5 +1,5 @@
 import { canonicalizePath, getPathComparisonKey } from "../../fs/paths.ts";
-import type { PathMetadata } from "./package-manager.ts";
+import type { PathMetadata } from "./package-manager/types.ts";
 
 export type SourceScope = "user" | "project" | "temporary";
 export type SourceOrigin = "package" | "top-level";
@@ -53,7 +53,8 @@ export function createSourceInfo(path: string, metadata: PathMetadata): SourceIn
 		source: metadata.source,
 		scope: metadata.scope,
 		origin: metadata.origin,
-		baseDir: metadata.baseDir,
+		// SourceInfo is a public contract type (ADR-0023): the key is absent, never `undefined`.
+		...(metadata.baseDir === undefined ? {} : { baseDir: metadata.baseDir }),
 		...(metadata.changelogPath ? { changelogPath: metadata.changelogPath } : {}),
 	};
 }
@@ -73,7 +74,7 @@ export function createSyntheticSourceInfo(
 		source: options.source,
 		scope: options.scope ?? "temporary",
 		origin: options.origin ?? "top-level",
-		baseDir: options.baseDir,
+		...(options.baseDir === undefined ? {} : { baseDir: options.baseDir }),
 		...(options.changelogPath ? { changelogPath: options.changelogPath } : {}),
 	};
 }

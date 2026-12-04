@@ -118,6 +118,8 @@ packages/coding-agent/src/self-update/changelog.ts:GITHUB_REPO = "marcioazam/nyc
 packages/coding-agent/test/self-update/changelog.test.ts:github\.com/marcioazam/nycode/(blob|tree|pull|issues)/
 packages/coding-agent/test/scripts/generate-schemas.test.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
 packages/coding-agent/test/core/resources/resource-loader/context-dedupe-and-deadline.test.ts:"/home/u/\.nycode/agent/AGENTS\.md"
+# Epic lane CORE-SET (2026-12-03): fake home as a redirect target in a sandbox exclusion test. Verified benign.
+packages/coding-agent/test/core/sandbox/config-hardening.test.ts:> /home/u/\.ssh/authorized_keys"
 packages/coding-agent/test/core/bug-report/crash-log.test.ts:/home/fedora/\.(nycode|local)/
 packages/coding-agent/test/extensions/claude-skills/skill-tool-and-nested.test.ts:"/home/u[/"]
 packages/coding-agent/test/core/audit-regressions/cli-bridge.test.ts:"/home/u[/"]

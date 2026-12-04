@@ -160,8 +160,9 @@ describe("adaptive charsPerToken calibration (Achado 06)", () => {
 			calibrateCharsPerToken: true,
 		});
 		expect(prep).toBeDefined();
-		expect(prep!.charsPerToken).toBeGreaterThanOrEqual(2);
-		expect(prep!.charsPerToken).toBeLessThan(4);
+		if (!prep) return;
+		expect(prep.charsPerToken).toBeGreaterThanOrEqual(2);
+		expect(prep.charsPerToken).toBeLessThan(4);
 
 		// Without opt-in calibrateCharsPerToken, charsPerToken is still computed for observability while cut-point keeps default chars/4.
 		const defaultPrep = prepareCompaction(entries, {
@@ -170,7 +171,8 @@ describe("adaptive charsPerToken calibration (Achado 06)", () => {
 			keepRecentTokens: 100,
 		});
 		expect(defaultPrep).toBeDefined();
-		expect(defaultPrep!.charsPerToken).toBe(prep!.charsPerToken);
+		if (!defaultPrep) return;
+		expect(defaultPrep.charsPerToken).toBe(prep.charsPerToken);
 	});
 });
 
@@ -287,10 +289,33 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 	it("respects maxChars bound in buildAlgorithmicSummary", () => {
 		const prep = makeSamplePreparation();
 		const bounded = buildAlgorithmicSummary(prep.messagesToSummarize, {
-			previousSummary: prep.previousSummary,
+			...(prep.previousSummary !== undefined ? { previousSummary: prep.previousSummary } : {}),
 			maxChars: 700,
 		});
 		expect(bounded.length).toBeLessThanOrEqual(700);
 		expect(bounded).toContain("## Goal");
+	});
+
+	it("never exceeds maxChars by 1 when truncating mid-word and never splits UTF-16 surrogate pairs", () => {
+		const messages: AgentMessage[] = [
+			{
+				role: "user",
+				content: "😀".repeat(200),
+				timestamp: 1000,
+			},
+			makeAssistant(
+				[
+					`decided ${"a".repeat(200)}`,
+					`implemented ${"b".repeat(200)}`,
+					`verified ${"😀".repeat(120)}`,
+					`fixed ${"c".repeat(200)}`,
+				].join("\n"),
+			),
+		];
+		for (const maxChars of [600, 601, 602, 603, 604]) {
+			const summary = buildAlgorithmicSummary(messages, { maxChars });
+			expect(summary.length).toBeLessThanOrEqual(maxChars);
+			expect(summary.isWellFormed()).toBe(true);
+		}
 	});
 });

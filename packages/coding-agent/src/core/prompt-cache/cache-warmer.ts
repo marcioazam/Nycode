@@ -22,12 +22,11 @@ export type { CacheWarmingAction, CacheWarmingDecision };
 
 /** Prompt size of the most recent real request on the branch, as reported by the provider. */
 function lastPromptTokens(entries: SessionEntry[]): number {
-	for (let index = entries.length - 1; index >= 0; index--) {
-		const entry = entries[index];
-		if (entry.type === "message" && entry.message.role === "assistant") {
-			const usage = entry.message.usage;
-			return usage.input + usage.cacheRead + usage.cacheWrite;
-		}
+	for (const entry of entries.toReversed()) {
+		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+		if (entry.message.stopReason === "aborted" || entry.message.stopReason === "error") continue;
+		const usage = entry.message.usage;
+		return usage.input + usage.cacheRead + usage.cacheWrite;
 	}
 	return 0;
 }
@@ -78,7 +77,7 @@ interface ActiveRun extends CacheWarmRequest {
 	nextWarmAt: number;
 	/** Set while a refresh that an extension forced is in flight. */
 	extensionOverride: boolean;
-	timer?: ReturnType<typeof setTimeout>;
+	timer?: ReturnType<typeof setTimeout> | undefined;
 }
 
 export interface CacheWarmerOptions {
@@ -95,7 +94,7 @@ export interface CacheWarmerOptions {
  * replaces any previous run; warm requests never extend the fixed safety windows.
  */
 export class CacheWarmer {
-	private run?: ActiveRun;
+	private run?: ActiveRun | undefined;
 	private inactive: CacheWarmingStatus;
 	private readonly models: Pick<ModelRuntime, "streamSimple">;
 	private readonly sessionManager: Pick<SessionManager, "appendUsage" | "getBranch">;
@@ -105,9 +104,9 @@ export class CacheWarmer {
 	private readonly allowPrewarm: boolean;
 	private readonly prewarmRefused: Set<string>;
 	/** Called with the persisted usage entry after each successful refresh. */
-	onWarmed?: (entry: UsageEntry) => void;
+	onWarmed?: ((entry: UsageEntry) => void) | undefined;
 	/** Called when an idle warming run stops (e.g., idle safety limit reached), so idleCompaction can coordinate. */
-	onIdleStopped?: (reason: string) => void;
+	onIdleStopped?: ((reason: string) => void) | undefined;
 
 	constructor(
 		models: Pick<ModelRuntime, "streamSimple">,

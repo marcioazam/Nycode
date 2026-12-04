@@ -4,11 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../../../../src/config.ts";
-import {
-	assertSafeGitUrlUserinfo,
-	DefaultPackageManager,
-	renameWithRetrySync,
-} from "../../../../src/core/resources/package-manager.ts";
+import { commandOps, renameWithRetrySync } from "../../../../src/core/resources/package-manager/command-runner.ts";
+import { npmOps } from "../../../../src/core/resources/package-manager/npm-operations.ts";
+import { assertSafeGitUrlUserinfo } from "../../../../src/core/resources/package-manager/source-parsing.ts";
+import { DefaultPackageManager } from "../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import { pruneManagedReleases } from "../../../../src/package-manager-cli.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
@@ -171,9 +170,12 @@ describe("Achado 36 package staging, rename retry, and Git URL userinfo guard", 
 				if (canLock) {
 					const retired = entriesAfterFirst.find((entry) => /^0\.2\.0\.retired\.\d+\.[0-9a-f]{8}$/.test(entry));
 					expect(retired).toBeDefined();
+					if (!retired) {
+						throw new Error("Expected retired release directory");
+					}
 
 					// Unlock and verify the next prune sweeps up the previously retired directory.
-					chmodSync(join(releasesRoot, retired!, "locked"), 0o700);
+					chmodSync(join(releasesRoot, retired, "locked"), 0o700);
 					pruneManagedReleases(managedRoot, activeVersion);
 					expect(readdirSync(releasesRoot).sort()).toEqual([VERSION, activeVersion, "not-a-release"].sort());
 				}
@@ -225,17 +227,13 @@ describe("Achado 36 package staging, rename retry, and Git URL userinfo guard", 
 			const v2Commit = createCommit(remoteDir, "index.ts", "export const v = 2;\n", "v2");
 
 			const renames: Array<[string, string]> = [];
-			const internals = packageManager as unknown as {
-				renameGitDirectory: (oldPath: string, newPath: string) => void;
-				runNpmCommand: (args: string[], options?: { cwd?: string }) => Promise<void>;
-			};
-			const originalRename = internals.renameGitDirectory.bind(packageManager);
-			vi.spyOn(internals, "renameGitDirectory").mockImplementation((oldPath, newPath) => {
+			const originalRename = commandOps.renameGitDirectory;
+			vi.spyOn(commandOps, "renameGitDirectory").mockImplementation((oldPath, newPath) => {
 				renames.push([oldPath, newPath]);
 				originalRename(oldPath, newPath);
 			});
 			let npmCwd: string | undefined;
-			vi.spyOn(internals, "runNpmCommand").mockImplementation(async (_args, options) => {
+			vi.spyOn(npmOps, "runNpmCommand").mockImplementation(async (_state, _args, options) => {
 				npmCwd = options?.cwd;
 			});
 
@@ -260,10 +258,7 @@ describe("Achado 36 package staging, rename retry, and Git URL userinfo guard", 
 			writeFileSync(join(installedDir, "node_modules", "keep-me", "index.js"), "module.exports = 1;\n");
 			createCommit(remoteDir, "index.ts", "export const v = 2;\n", "v2");
 
-			const internals = packageManager as unknown as {
-				runNpmCommand: (args: string[], options?: { cwd?: string }) => Promise<void>;
-			};
-			vi.spyOn(internals, "runNpmCommand").mockRejectedValue(new Error("npm install failed in stage"));
+			vi.spyOn(npmOps, "runNpmCommand").mockRejectedValue(new Error("npm install failed in stage"));
 
 			await expect(packageManager.update()).rejects.toThrow("npm install failed in stage");
 
@@ -280,14 +275,10 @@ describe("Achado 36 package staging, rename retry, and Git URL userinfo guard", 
 			const { remoteDir, installedDir, packageManager, v1Commit } = createManager();
 			createCommit(remoteDir, "index.ts", "export const v = 2;\n", "v2");
 
-			const internals = packageManager as unknown as {
-				renameGitDirectory: (oldPath: string, newPath: string) => void;
-				runNpmCommand: (args: string[], options?: { cwd?: string }) => Promise<void>;
-			};
-			vi.spyOn(internals, "runNpmCommand").mockResolvedValue(undefined);
-			const originalRename = internals.renameGitDirectory.bind(packageManager);
+			vi.spyOn(npmOps, "runNpmCommand").mockResolvedValue(undefined);
+			const originalRename = commandOps.renameGitDirectory;
 			let callCount = 0;
-			vi.spyOn(internals, "renameGitDirectory").mockImplementation((oldPath, newPath) => {
+			vi.spyOn(commandOps, "renameGitDirectory").mockImplementation((oldPath, newPath) => {
 				callCount++;
 				if (callCount === 2) {
 					throw new Error("simulated stage activation failure");
@@ -327,10 +318,7 @@ describe("Achado 36 package staging, rename retry, and Git URL userinfo guard", 
 				agentDir,
 				settingsManager: SettingsManager.inMemory(),
 			});
-			const internals = packageManager as unknown as {
-				runCommand: (command: string, args: string[]) => Promise<void>;
-			};
-			const runSpy = vi.spyOn(internals, "runCommand");
+			const runSpy = vi.spyOn(commandOps, "runCommand");
 
 			await expect(packageManager.install(maliciousUrl)).rejects.toThrow(/backslash in userinfo/i);
 			expect(runSpy).not.toHaveBeenCalled();

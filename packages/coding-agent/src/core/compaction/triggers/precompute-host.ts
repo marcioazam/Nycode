@@ -1,7 +1,7 @@
 // Adapts an AgentSession to the CompactionPrecomputeHost the background-summary state machine reads
 // (experimental.compactPrecompute). The session supplies what only it knows; the rules live here.
 import type { AgentMessage } from "@nycode/agent-core";
-import { getPromptCacheTtlMs } from "@nycode/ai";
+import { type Api, getPromptCacheTtlMs } from "@nycode/ai";
 import type { AssistantMessage, Model } from "@nycode/ai/compat";
 import { isVirtualModel } from "../../models/virtual-models.ts";
 import type { CompactionResult, CompactionSettings } from "../compaction.ts";
@@ -12,11 +12,11 @@ export interface PrecomputeSession {
 	isEnabled(): boolean;
 	isCompacting(): boolean;
 	/** The session model; undefined when none is selected. */
-	model(): Model<any> | undefined;
+	model(): Model<Api> | undefined;
 	/** Context window of the model whose limits apply to the conversation. */
 	contextWindow(): number | undefined;
 	contextTokens(): number | null | undefined;
-	compactionSettings(model: Model<any>): CompactionSettings;
+	compactionSettings(model: Model<Api>): CompactionSettings;
 	hasBeforeCompactHandler(): boolean;
 	messages(): readonly AgentMessage[];
 	leafId(): string | null;

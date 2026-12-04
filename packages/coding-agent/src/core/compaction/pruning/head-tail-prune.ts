@@ -7,7 +7,8 @@
 
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ContextEditableContent, SessionProjection } from "../../session/session-manager.ts";
-import { estimateTokens } from "../compaction.ts";
+import { sliceHead, sliceTail } from "../../tools/truncate.ts";
+import { estimateTokens } from "../estimation/message-tokens.ts";
 
 export const PRUNE_THRESHOLD_CHARS = 8192;
 export const PRUNE_HEAD_CHARS = 4096;
@@ -27,8 +28,11 @@ function textOnlyToolResult(message: AgentMessage): string | undefined {
 
 /** Head and tail of `text` around a marker naming how much was cut. */
 export function pruneText(text: string): string {
-	const cut = text.length - PRUNE_HEAD_CHARS - PRUNE_TAIL_CHARS;
-	return `${text.slice(0, PRUNE_HEAD_CHARS)}\n[... ${cut} characters of this old tool result were pruned to save context ...]\n${text.slice(-PRUNE_TAIL_CHARS)}`;
+	if (text.length <= PRUNE_HEAD_CHARS + PRUNE_TAIL_CHARS) return text;
+	const head = sliceHead(text, PRUNE_HEAD_CHARS);
+	const tail = sliceTail(text, PRUNE_TAIL_CHARS);
+	const cut = text.length - head.length - tail.length;
+	return `${head}\n[... ${cut} characters of this old tool result were pruned to save context ...]\n${tail}`;
 }
 
 /** Edits for every text-only tool result over the threshold that lies before the protected recent tail. */
@@ -38,8 +42,10 @@ export function planToolResultPrune(projection: SessionProjection, keepRecentTok
 	// Walk back from the newest entry; the entry that crosses the budget is still protected, so the
 	// recent tail holds at least `keepRecentTokens` and the newest result is never cut.
 	for (let i = projection.entries.length - 1; i >= 0; i--) {
+		const entry = projection.entries[i];
+		if (!entry) continue;
 		protectedFrom = i;
-		for (const message of projection.entries[i].messages) {
+		for (const message of entry.messages) {
 			if (message.role !== "system") recentTokens += estimateTokens(message);
 		}
 		if (recentTokens >= keepRecentTokens) break;

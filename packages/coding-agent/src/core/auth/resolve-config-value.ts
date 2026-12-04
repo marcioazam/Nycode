@@ -3,7 +3,7 @@
  * Used by auth-storage.ts and model-registry.ts.
  */
 
-import { execSync, spawnSync } from "child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { getShellConfig } from "../../process/shell.ts";
 
 /** How long a `!cmd` result is reused before the command runs again (picks up rotated tokens). */
@@ -20,7 +20,7 @@ type ConfigValueReference = { type: "command"; config: string } | { type: "templ
 
 function appendLiteral(parts: TemplatePart[], value: string): void {
 	if (!value) return;
-	const previousPart = parts[parts.length - 1];
+	const previousPart = parts.at(-1);
 	if (previousPart?.type === "literal") {
 		previousPart.value += value;
 		return;
@@ -66,10 +66,10 @@ function parseConfigValueTemplate(config: string): TemplatePart[] {
 			continue;
 		}
 
-		const match = config.slice(dollarIndex + 1).match(ENV_VAR_NAME_PREFIX_RE);
-		if (match) {
-			parts.push({ type: "env", name: match[0] });
-			index = dollarIndex + 1 + match[0].length;
+		const matchedName = config.slice(dollarIndex + 1).match(ENV_VAR_NAME_PREFIX_RE)?.[0];
+		if (matchedName) {
+			parts.push({ type: "env", name: matchedName });
+			index = dollarIndex + 1 + matchedName.length;
 			continue;
 		}
 

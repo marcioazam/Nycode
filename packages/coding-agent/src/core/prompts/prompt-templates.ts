@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "fs";
-import { basename, dirname, join, resolve, sep } from "path";
+import { basename, dirname, join, resolve } from "path";
 import { CONFIG_DIR_NAME } from "../../config.ts";
-import { resolvePath } from "../../fs/paths.ts";
+import { isPathWithin, resolvePath } from "../../fs/paths.ts";
 import { parseFrontmatter } from "../../text/frontmatter.ts";
 import type { ResourceDiagnostic } from "../resources/resource-diagnostics.ts";
 import { createSyntheticSourceInfo, type SourceInfo } from "../resources/source-info.ts";
@@ -32,7 +32,7 @@ export function parseCommandArgs(argsString: string): string[] {
 	let quoteStart = 0;
 
 	for (let i = 0; i < argsString.length; i++) {
-		const char = argsString[i];
+		const char = argsString.charAt(i);
 
 		if (inQuote) {
 			if (char === "\\" && argsString[i + 1] === inQuote) {
@@ -64,7 +64,7 @@ export function parseCommandArgs(argsString: string): string[] {
 			// Unclosed quote: keep the quote character as text and parse the rest normally
 			// (current was empty when the quote opened, because quotes only open a new argument)
 			inQuote = null;
-			current = argsString[quoteStart];
+			current = argsString.charAt(quoteStart);
 			i = quoteStart;
 		}
 	}
@@ -150,7 +150,7 @@ function readDefaultPlaceholder(
 		cursor += 1;
 	} else {
 		const start = cursor;
-		while (cursor < content.length && isDigit(content[cursor]!)) cursor++;
+		while (cursor < content.length && isDigit(content.charAt(cursor))) cursor++;
 		if (cursor === start) return undefined;
 		target = content.slice(start, cursor);
 	}
@@ -168,19 +168,19 @@ function readSlicePlaceholder(
 	if (!content.startsWith("${@:", index)) return undefined;
 	let cursor = index + 4;
 	const startAt = cursor;
-	while (cursor < content.length && isDigit(content[cursor]!)) cursor++;
+	while (cursor < content.length && isDigit(content.charAt(cursor))) cursor++;
 	if (cursor === startAt) return undefined;
 	const start = content.slice(startAt, cursor);
 	let length: string | undefined;
 	if (content[cursor] === ":") {
 		const lengthAt = cursor + 1;
 		cursor = lengthAt;
-		while (cursor < content.length && isDigit(content[cursor]!)) cursor++;
+		while (cursor < content.length && isDigit(content.charAt(cursor))) cursor++;
 		if (cursor === lengthAt || content[cursor] !== "}") return undefined;
 		length = content.slice(lengthAt, cursor);
 	}
 	if (content[cursor] !== "}") return undefined;
-	return { start, length, next: cursor + 1 };
+	return { start, ...(length === undefined ? {} : { length }), next: cursor + 1 };
 }
 
 function readSimplePlaceholder(content: string, index: number): { target: string; next: number } | undefined {
@@ -188,7 +188,7 @@ function readSimplePlaceholder(content: string, index: number): { target: string
 	if (content.startsWith("$@", index)) return { target: "@", next: index + 2 };
 	let cursor = index + 1;
 	const start = cursor;
-	while (cursor < content.length && isDigit(content[cursor]!)) cursor++;
+	while (cursor < content.length && isDigit(content.charAt(cursor))) cursor++;
 	if (cursor === start) return undefined;
 	return { target: content.slice(start, cursor), next: cursor };
 }
@@ -239,7 +239,7 @@ function loadTemplateFromFile(
 		template: {
 			name,
 			description,
-			...(argumentHint && { argumentHint }),
+			...(argumentHint ? { argumentHint } : {}),
 			content: body,
 			sourceInfo,
 			filePath,
@@ -285,8 +285,10 @@ function loadTemplatesFromDir(dir: string, getSourceInfo: (filePath: string) => 
 				diagnostics.push(...result.diagnostics);
 			}
 		}
-	} catch {
-		return { templates, diagnostics };
+	} catch (error) {
+		// An unreadable directory keeps the templates found before the failure and reports itself.
+		const message = error instanceof Error ? error.message : "failed to read prompt template directory";
+		diagnostics.push({ type: "warning", message, path: dir });
 	}
 
 	return { templates, diagnostics };
@@ -330,24 +332,15 @@ export function loadPromptTemplates(options: LoadPromptTemplatesOptions): LoadPr
 	const globalPromptsDir = join(resolvedAgentDir, "prompts");
 	const projectPromptsDir = resolve(resolvedCwd, CONFIG_DIR_NAME, "prompts");
 
-	const isUnderPath = (target: string, root: string): boolean => {
-		const normalizedRoot = resolve(root);
-		if (target === normalizedRoot) {
-			return true;
-		}
-		const prefix = normalizedRoot.endsWith(sep) ? normalizedRoot : `${normalizedRoot}${sep}`;
-		return target.startsWith(prefix);
-	};
-
 	const getSourceInfo = (resolvedPath: string): SourceInfo => {
-		if (isUnderPath(resolvedPath, globalPromptsDir)) {
+		if (isPathWithin(globalPromptsDir, resolvedPath)) {
 			return createSyntheticSourceInfo(resolvedPath, {
 				source: "local",
 				scope: "user",
 				baseDir: globalPromptsDir,
 			});
 		}
-		if (isUnderPath(resolvedPath, projectPromptsDir)) {
+		if (isPathWithin(projectPromptsDir, resolvedPath)) {
 			return createSyntheticSourceInfo(resolvedPath, {
 				source: "local",
 				scope: "project",

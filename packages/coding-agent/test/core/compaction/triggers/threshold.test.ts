@@ -97,11 +97,13 @@ describe("compactWhenOverLimit", () => {
 	});
 
 	it.each([
-		["a window below the limit", 200_000],
-		["no model", undefined],
-		["a zero window", 0],
-	])("exits early on %s: no usage read, no context built", async (_name, contextWindow) => {
-		const { compact, input } = setup({ contextWindow });
+		["a window below the limit", { contextWindow: 200_000 }],
+		["no model", { contextWindow: undefined }],
+		["a zero window", { contextWindow: 0 }],
+		["a zero limit (U01-CMP-015)", { limit: 0 }],
+		["a negative limit (U01-CMP-015)", { limit: -100 }],
+	])("exits early on %s: no usage read, no context built", async (_name, over) => {
+		const { compact, input } = setup(over);
 		await compactWhenOverLimit(input);
 		expect(input.getTokens).not.toHaveBeenCalled();
 		expect(input.getContext).not.toHaveBeenCalled();

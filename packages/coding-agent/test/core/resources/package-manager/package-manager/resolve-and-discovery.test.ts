@@ -174,10 +174,10 @@ Content`,
 
 				// Project auto-discovered has higher precedence than user auto-discovered,
 				// so the surviving entry should be scoped to project.
-				expect(result.extensions[0].metadata.scope).toBe("project");
-				expect(result.skills[0].metadata.scope).toBe("project");
-				expect(result.prompts[0].metadata.scope).toBe("project");
-				expect(result.themes[0].metadata.scope).toBe("project");
+				expect(result.extensions[0]?.metadata.scope).toBe("project");
+				expect(result.skills[0]?.metadata.scope).toBe("project");
+				expect(result.prompts[0]?.metadata.scope).toBe("project");
+				expect(result.themes[0]?.metadata.scope).toBe("project");
 			} finally {
 				if (previousHome === undefined) {
 					delete process.env.HOME;

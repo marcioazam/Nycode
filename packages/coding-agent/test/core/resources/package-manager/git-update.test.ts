@@ -10,7 +10,13 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commandOps } from "../../../../src/core/resources/package-manager/command-runner.ts";
+import { parseSource } from "../../../../src/core/resources/package-manager/source-parsing.ts";
+import {
+	createPackageManagerState,
+	getGitInstallPath,
+} from "../../../../src/core/resources/package-manager/types.ts";
 import { DefaultPackageManager } from "../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
@@ -51,20 +57,6 @@ function getFileContent(repoDir: string, filename: string): string {
 	return readFileSync(join(repoDir, filename), "utf-8");
 }
 
-type GitSourceForTest = {
-	type: "git";
-	repo: string;
-	host: string;
-	path: string;
-	pinned: boolean;
-	ref?: string;
-};
-
-interface PackageManagerPathInternals {
-	parseSource(source: string): GitSourceForTest;
-	getGitInstallPath(source: GitSourceForTest, scope: "temporary"): string;
-}
-
 describe("DefaultPackageManager git update", () => {
 	let tempDir: string;
 	let remoteDir: string; // Simulates the "remote" repository
@@ -99,6 +91,7 @@ describe("DefaultPackageManager git update", () => {
 	});
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		if (tempDir && existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true, force: true });
 		}
@@ -133,22 +126,19 @@ describe("DefaultPackageManager git update", () => {
 			settingsManager.setPackages([gitSource]);
 
 			const executedCommands: string[] = [];
-			const managerWithInternals = packageManager as unknown as {
-				runCommand: (command: string, args: string[], options?: { cwd?: string }) => Promise<void>;
-			};
-			managerWithInternals.runCommand = async (command, args, options) => {
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args, options) => {
 				executedCommands.push(`${command} ${args.join(" ")}`);
 				if (command === "npm") {
 					return;
 				}
 				const result = spawnSync(command, args, {
-					cwd: options?.cwd,
+					...(options?.cwd !== undefined ? { cwd: options.cwd } : {}),
 					encoding: "utf-8",
 				});
 				if (result.status !== 0) {
 					throw new Error(`Command failed: ${command} ${args.join(" ")}\n${result.stderr}`);
 				}
-			};
+			});
 
 			const updated: string[] = [];
 			packageManager.setProgressCallback((event) => {
@@ -202,21 +192,21 @@ describe("DefaultPackageManager git update", () => {
 
 			const executedCommands: string[] = [];
 			let failClean = true;
-			const managerWithInternals = packageManager as unknown as {
-				runCommand: (command: string, args: string[], options?: { cwd?: string }) => Promise<void>;
-			};
-			managerWithInternals.runCommand = async (command, args, options) => {
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args, options) => {
 				const commandLine = `${command} ${args.join(" ")}`;
 				executedCommands.push(commandLine);
 				if (command === "npm") return;
 				if (commandLine === "git clean -fdx" && failClean) {
 					throw new Error("git clean -fdx failed with code 1");
 				}
-				const result = spawnSync(command, args, { cwd: options?.cwd, encoding: "utf-8" });
+				const result = spawnSync(command, args, {
+					...(options?.cwd !== undefined ? { cwd: options.cwd } : {}),
+					encoding: "utf-8",
+				});
 				if (result.status !== 0) {
 					throw new Error(`Command failed: ${commandLine}\n${result.stderr}`);
 				}
-			};
+			});
 			const progressMessages: string[] = [];
 			packageManager.setProgressCallback((event) => {
 				if (event.type === "progress" && event.message) progressMessages.push(event.message);
@@ -299,8 +289,12 @@ describe("DefaultPackageManager git update", () => {
 
 	describe("temporary git sources", () => {
 		it("should refresh cached temporary git sources when resolving", async () => {
-			const managerWithPaths = packageManager as unknown as PackageManagerPathInternals;
-			const cachedDir = managerWithPaths.getGitInstallPath(managerWithPaths.parseSource(gitSource), "temporary");
+			const parsedGit = parseSource(gitSource);
+			if (parsedGit.type !== "git") {
+				throw new Error("Expected git source");
+			}
+			const state = createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });
+			const cachedDir = getGitInstallPath(state, parsedGit, "temporary");
 			const extensionFile = join(cachedDir, "nycode-extensions", "session-breakdown.ts");
 
 			rmSync(cachedDir, { recursive: true, force: true });
@@ -312,17 +306,13 @@ describe("DefaultPackageManager git update", () => {
 			writeFileSync(extensionFile, "// stale");
 
 			const executedCommands: string[] = [];
-			const managerWithInternals = packageManager as unknown as {
-				runCommand: (command: string, args: string[], options?: { cwd?: string }) => Promise<void>;
-				runCommandCapture: (command: string, args: string[], options?: { cwd?: string }) => Promise<string>;
-			};
-			managerWithInternals.runCommand = async (command, args) => {
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
 				executedCommands.push(`${command} ${args.join(" ")}`);
 				if (command === "git" && args[0] === "reset") {
 					writeFileSync(extensionFile, "// fresh");
 				}
-			};
-			managerWithInternals.runCommandCapture = async (_command, args) => {
+			});
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) => {
 				if (args[0] === "rev-parse" && args[1] === "HEAD") {
 					return "local-head";
 				}
@@ -333,7 +323,7 @@ describe("DefaultPackageManager git update", () => {
 					return "origin/main";
 				}
 				return "";
-			};
+			});
 
 			await packageManager.resolveExtensionSources([gitSource], { temporary: true });
 

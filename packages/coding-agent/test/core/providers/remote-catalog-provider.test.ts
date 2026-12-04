@@ -55,6 +55,12 @@ function testProvider(localGeneratedAt?: number) {
 	return withRemoteCatalog(builtinProvider(), "https://catalog.example.test", localGeneratedAt);
 }
 
+function nextResponse(responses: Response[]): Response {
+	const next = responses.shift();
+	if (!next) throw new Error("unexpected extra fetch call");
+	return next;
+}
+
 async function refreshProvider(
 	provider: Provider,
 	store: InMemoryModelsStore,
@@ -66,12 +72,13 @@ async function refreshProvider(
 		publication.update?.();
 		return true;
 	};
+	const stored = await store.read(provider.id);
 	await provider.refreshModels?.({
 		credential: { type: "api_key" },
-		stored: await store.read(provider.id),
+		...(stored !== undefined ? { stored } : {}),
 		publish,
 		allowNetwork: overrides.allowNetwork ?? true,
-		force: overrides.force,
+		...(overrides.force !== undefined ? { force: overrides.force } : {}),
 		signal: overrides.signal ?? neverAbortedSignal,
 	});
 }
@@ -162,7 +169,7 @@ describe("remote catalog provider", () => {
 				headers: { "last-modified": newerHeader },
 			}),
 		];
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => nextResponse(responses));
 		const provider = testProvider(localGeneratedAt);
 		const store = new InMemoryModelsStore();
 
@@ -181,7 +188,7 @@ describe("remote catalog provider", () => {
 			}),
 			new Response(null, { status: 304, headers: { etag: '"catalog-1"' } }),
 		];
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => nextResponse(responses));
 		const provider = testProvider();
 		const store = new InMemoryModelsStore();
 
@@ -207,7 +214,7 @@ describe("remote catalog provider", () => {
 			}),
 			new Response("not implemented", { status: 501 }),
 		];
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => nextResponse(responses));
 		const provider = testProvider();
 		const store = new InMemoryModelsStore();
 
@@ -226,7 +233,11 @@ describe("remote catalog provider", () => {
 			async () =>
 				new Response(
 					JSON.stringify({
-						static: { id: "static" },
+						static: { ...model("static"), baseUrl: "   " },
+						zeroContext: { ...model("zero-context"), contextWindow: 0 },
+						negativeMaxTokens: { ...model("negative-max"), maxTokens: -1 },
+						badHeadersArray: { ...model("bad-headers-array"), headers: ["x"] },
+						badHeadersValue: { ...model("bad-headers-val"), headers: { Authorization: 123 } },
 						badImage: { type: "image", id: "bad-image", name: "Bad", api: "openrouter-images", baseUrl: "" },
 						badClassifier: {
 							type: "classifier",
@@ -237,7 +248,17 @@ describe("remote catalog provider", () => {
 							input: ["text"],
 							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 						},
-						valid: model("valid-dynamic"),
+						zeroClassifier: {
+							type: "classifier",
+							id: "zero-classifier",
+							name: "Zero",
+							api: "typesafe-system-one",
+							baseUrl: "https://example.test/v1",
+							input: ["text"],
+							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+							contextWindow: 0,
+						},
+						valid: { ...model("valid-dynamic"), headers: { "X-Catalog": "ok" } },
 					}),
 					{ status: 200, headers: { "content-type": "application/json" } },
 				),
@@ -266,7 +287,7 @@ describe("remote catalog provider", () => {
 			new Response("rate limited", { status: 429 }),
 			new Response(null, { status: 304, headers: { etag: '"catalog-1"' } }),
 		];
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => nextResponse(responses));
 		const provider = testProvider();
 		const store = new InMemoryModelsStore();
 

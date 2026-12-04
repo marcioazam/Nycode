@@ -59,7 +59,9 @@ export class RuntimeCredentials implements CredentialStore {
 	 * leave only the spent token in auth.json.
 	 */
 	async settled(): Promise<void> {
-		await Promise.all(this.pendingModifications);
+		while (this.pendingModifications.size > 0) {
+			await Promise.all([...this.pendingModifications]);
+		}
 	}
 
 	async delete(providerId: string, options?: AuthOperationOptions): Promise<void> {

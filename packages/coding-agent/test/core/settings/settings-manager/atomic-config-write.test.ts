@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FileAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
-import { FileSettingsStorage } from "../../../../src/core/settings/settings-manager.ts";
+import { FileSettingsStorage } from "../../../../src/core/settings/storage/settings-storage.ts";
 import { writeFileAtomicSync } from "../../../../src/fs/atomic-write.ts";
 
 let dir: string;

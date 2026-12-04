@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "../../../src/core/settings/settings-diagnostics.ts";
-import { SettingsManager, type SettingsStorage } from "../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import type { SettingsStorage } from "../../../src/core/settings/storage/settings-storage.ts";
 
 describe("settings diagnostics", () => {
 	it("includes the settings file path for file-backed storage", () => {

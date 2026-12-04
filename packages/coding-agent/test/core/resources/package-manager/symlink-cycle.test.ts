@@ -50,7 +50,7 @@ describe("DefaultPackageManager cyclic directory symlinks (S01B0-002)", () => {
 
 		const pkgSkills = result.skills.filter((s) => s.metadata.source === pkgDir);
 		expect(pkgSkills.length).toBe(1);
-		expect(normalize(pkgSkills[0].path).endsWith("/skills/real/SKILL.md")).toBe(true);
+		expect(normalize(pkgSkills[0]?.path ?? "").endsWith("/skills/real/SKILL.md")).toBe(true);
 	});
 
 	it("terminates cleanly on cyclic symlinks in local package prompts and themes", async () => {
@@ -81,7 +81,7 @@ describe("DefaultPackageManager cyclic directory symlinks (S01B0-002)", () => {
 
 		const themePaths = result.themes.filter((t) => t.metadata.source === pkgDir).map((t) => normalize(t.path));
 		expect(themePaths.length).toBe(1);
-		expect(themePaths[0].endsWith("/themes/dark.json")).toBe(true);
+		expect(themePaths[0]?.endsWith("/themes/dark.json")).toBe(true);
 	});
 
 	it("terminates cleanly on cyclic symlinks in a git package fixture", async () => {
@@ -106,11 +106,11 @@ describe("DefaultPackageManager cyclic directory symlinks (S01B0-002)", () => {
 
 		const gitSkills = result.skills.filter((s) => s.metadata.source === gitSource);
 		expect(gitSkills.length).toBe(1);
-		expect(normalize(gitSkills[0].path).endsWith("/skills/helper/SKILL.md")).toBe(true);
+		expect(normalize(gitSkills[0]?.path ?? "").endsWith("/skills/helper/SKILL.md")).toBe(true);
 
 		const gitPrompts = result.prompts.filter((p) => p.metadata.source === gitSource);
 		expect(gitPrompts.length).toBe(1);
-		expect(normalize(gitPrompts[0].path).endsWith("/prompts/review.md")).toBe(true);
+		expect(normalize(gitPrompts[0]?.path ?? "").endsWith("/prompts/review.md")).toBe(true);
 	});
 
 	it("still follows non-cyclic symlinked subdirectories", async () => {
@@ -133,10 +133,10 @@ describe("DefaultPackageManager cyclic directory symlinks (S01B0-002)", () => {
 
 		const pkgSkills = result.skills.filter((s) => s.metadata.source === pkgDir);
 		expect(pkgSkills.length).toBe(1);
-		expect(normalize(pkgSkills[0].path).endsWith("/skills/linked-skill/SKILL.md")).toBe(true);
+		expect(normalize(pkgSkills[0]?.path ?? "").endsWith("/skills/linked-skill/SKILL.md")).toBe(true);
 
 		const pkgPrompts = result.prompts.filter((p) => p.metadata.source === pkgDir);
 		expect(pkgPrompts.length).toBe(1);
-		expect(normalize(pkgPrompts[0].path).endsWith("/prompts/linked-prompts/shared.md")).toBe(true);
+		expect(normalize(pkgPrompts[0]?.path ?? "").endsWith("/prompts/linked-prompts/shared.md")).toBe(true);
 	});
 });

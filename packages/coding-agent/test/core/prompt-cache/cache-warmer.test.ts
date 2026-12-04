@@ -44,7 +44,8 @@ const openaiModel: Model<Api> = {
 	...getBuiltinModel("openai", "gpt-5"),
 	promptCache: { short: 300, long: 86_400 },
 };
-const unknownModel: Model<Api> = { ...adaptiveModel, promptCache: undefined };
+const { promptCache: _omittedPromptCache, ...unknownModelBase } = adaptiveModel;
+const unknownModel: Model<Api> = unknownModelBase;
 
 const warmUsage: Usage = {
 	input: 0,
@@ -155,7 +156,8 @@ describe("cache warming", () => {
 		warmer.start(request(adaptiveModel, { reasoning: "high", signal, sessionId: "s", transformHeaders }), current);
 		await vi.advanceTimersByTimeAsync(270_000);
 
-		expect(calls[0]).toMatchObject({
+		const firstCall = calls[0];
+		expect(firstCall).toMatchObject({
 			model: adaptiveModel,
 			options: {
 				reasoning: "high",
@@ -166,14 +168,15 @@ describe("cache warming", () => {
 				disableContinuation: true,
 			},
 		});
-		expect(calls[0].options?.signal).not.toBe(signal);
-		expect(events[0]).toMatchObject({
+		expect(firstCall?.options?.signal).not.toBe(signal);
+		const firstEvent = events[0];
+		expect(firstEvent).toMatchObject({
 			type: "cache_warming_decision",
 			continuationProbability: 1,
 			action: "warm",
 		});
-		expect(events[0].missCost).toBeCloseTo(0.575);
-		expect(events[0].warmCost).toBeCloseTo(0.050025);
+		expect(firstEvent?.missCost).toBeCloseTo(0.575);
+		expect(firstEvent?.warmCost).toBeCloseTo(0.050025);
 		expect(appendUsage).toHaveBeenCalledWith(
 			"cache_warm",
 			adaptiveModel.provider,
@@ -261,6 +264,41 @@ describe("cache warming", () => {
 		expect(unavailable.calls).toHaveLength(0);
 	});
 
+	it("skips trailing error and aborted assistant entries when reading last prompt tokens", async () => {
+		vi.useFakeTimers();
+		const zeroUsage: Usage = {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		};
+		const branch: SessionEntry[] = [
+			...branchWithPrompt(100_000),
+			{
+				type: "message",
+				id: "b",
+				parentId: "a",
+				timestamp: new Date(1000).toISOString(),
+				message: { ...response(adaptiveModel, "error"), usage: zeroUsage },
+			},
+			{
+				type: "message",
+				id: "c",
+				parentId: "b",
+				timestamp: new Date(2000).toISOString(),
+				message: { ...response(adaptiveModel, "aborted"), usage: zeroUsage },
+			},
+		];
+		const runtime = fakeRuntime({ branch });
+		runtime.warmer.start(request(), current);
+		expect(runtime.warmer.status.state).toBe("scheduled");
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(runtime.calls).toHaveLength(1);
+		runtime.warmer.cancel();
+	});
+
 	it("takes the idle chance of continuation from the time since the request", () => {
 		expect([0, 270_000, 419_999].map(getIdleContinuationProbability)).toEqual([0.3, 0.3, 0.3]);
 		expect([420_000, 540_000, 689_999].map(getIdleContinuationProbability)).toEqual([0.2, 0.2, 0.2]);
@@ -341,7 +379,7 @@ describe("cache warming", () => {
 		pending.warmer.start(request(), current);
 		await vi.advanceTimersByTimeAsync(270_000);
 		pending.warmer.start(request(), current);
-		expect(pending.calls[0].options?.signal?.aborted).toBe(true);
+		expect(pending.calls[0]?.options?.signal?.aborted).toBe(true);
 		release();
 		pending.warmer.cancel();
 		await vi.advanceTimersByTimeAsync(600_000);
@@ -363,7 +401,7 @@ describe("cache warming", () => {
 		const warmer = new CacheWarmer(
 			{
 				streamSimple: (model, _ctx, opts) => {
-					calls.push({ maxTokens: opts?.maxTokens });
+					calls.push(opts?.maxTokens !== undefined ? { maxTokens: opts.maxTokens } : {});
 					attempt++;
 					// First attempt (maxTokens: 0) rejected with error; fallback (maxTokens: 1) succeeds
 					const msg =
