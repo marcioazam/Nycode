@@ -191,7 +191,7 @@ impl Server {
                 number(json, "size")?,
             )),
             "fsync" => plain(operations::fsync(field(json, "path")?)),
-            "fsyncdir" => plain(fs::fsync_dir(field(json, "path")?)),
+            "fsyncdir" => plain(operations::fsync_dir(field(json, "path")?)),
             "rename" => plain(operations::rename(field(json, "path")?, field(json, "to")?)),
             "mkdir" => plain(operations::mkdir(
                 field(json, "path")?,

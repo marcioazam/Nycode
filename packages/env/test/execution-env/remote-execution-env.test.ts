@@ -96,7 +96,7 @@ describe("RemoteExecutionEnv", () => {
 		const { env } = environment();
 		expect((await env.connection.info()).features).toContain("fsyncdir");
 		expect(await env.flushDir(".", context)).toEqual({ ok: true, value: undefined });
-		const connection = new Connection({ command: [process.execPath, join(import.meta.dirname, "old-daemon.ts")] });
+		const connection = new Connection({ command: scriptedDaemon("pre-features") });
 		connections.push(connection);
 		const old = new RemoteExecutionEnv({ connection, id: "nycode-env:old", cwd: env.cwd });
 		const flushed = await old.flushDir(".", context);

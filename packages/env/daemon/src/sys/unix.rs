@@ -444,10 +444,11 @@ pub fn on_exit_signal(on_signal: impl FnOnce(i32) + Send + 'static) {
 /// in a group of its own, so a terminal's `sleep 9 &` is reached too; only what left the session (`setsid`) is not.
 /// Call it only while `pid` is not reaped: until then it names no other process, and no other session has its id.
 pub fn kill_tree(pid: u32) {
+    let pid = pid as i32;
     // Only the group: every program leads one, and a group that is gone means the pid may name another process.
     // SAFETY: plain signal delivery.
     unsafe {
-        libc::kill(-(pid as i32), libc::SIGKILL);
+        libc::kill(-pid, libc::SIGKILL);
     }
     // A member may fork while the others are killed: again until none is found, or only the same ones (killed, not
     // reaped yet).
