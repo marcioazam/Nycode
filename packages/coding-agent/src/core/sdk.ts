@@ -7,6 +7,7 @@ import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
+import { RequestFingerprintTracker } from "./cache-stats.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { buildAnthropicContextManagementConfig } from "./compaction/index.ts";
@@ -79,7 +80,7 @@ export interface CreateAgentSessionOptions {
 	/**
 	 * Optional allowlist of tool names or patterns, where `*` matches any characters.
 	 *
-	 * When omitted, nycode uses the resolved `defaultTools` setting for the initial
+	 * When omitted, Nycode uses the resolved `defaultTools` setting for the initial
 	 * selection when configured. Otherwise it enables the default built-in tools
 	 * (read, bash, edit, write). Extension/custom tools remain enabled unless
 	 * `noTools` changes that default. When provided, only matching tools are
@@ -394,6 +395,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
 	);
+	const requestFingerprints = new RequestFingerprintTracker();
 	const sessionOutputSchema = options.outputSchema;
 	// A subagent routes its provider requests (cache affinity) with its parent's key; the session keeps its own id.
 	const cacheAffinityKey = process.env.NYCODE_CACHE_AFFINITY_KEY || undefined;
@@ -520,6 +522,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			// shallow-copy the messages array or refresh the model object without changing
 			// the provider request, so top-level object identity is not a valid cache key.
 			if (options?.sessionId === requestSessionId()) {
+				requestFingerprints.record(context);
 				cacheWarmer.start({ model, context, options: requestOptions }, cacheContextIsCurrent(model));
 			}
 			return modelRuntime.streamSimple(model, context, requestOptions);
@@ -565,6 +568,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		customTools: options.customTools,
 		modelRuntime,
 		cacheWarmer,
+		requestFingerprints,
 		initialActiveToolNames,
 		usesDefaultTools: (options.tools === undefined || toolModifiers !== undefined) && !options.noTools,
 		defaultToolModifiers: toolModifiers,

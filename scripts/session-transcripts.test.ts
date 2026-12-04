@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { encodeSessionDir } from "./cost.ts";
 
 const SCRIPT_PATH = resolve(fileURLToPath(new URL("./session-transcripts.ts", import.meta.url)));
 
@@ -12,6 +13,48 @@ function cwdToSessionDir(cwd: string): string {
 	const normalized = resolve(cwd).replace(/\//g, "-");
 	return `--${normalized.slice(1)}--`;
 }
+
+test("finds sessions in the hashed session directory", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-session-transcripts-hashed-"));
+	try {
+		const fakeHome = join(dir, "home");
+		const workDir = join(dir, "work");
+		const outputDir = join(dir, "out");
+		mkdirSync(workDir, { recursive: true });
+		const sessionDir = join(fakeHome, ".nycode", "agent", "sessions", encodeSessionDir(resolve(workDir)));
+		mkdirSync(sessionDir, { recursive: true });
+		const entries = [
+			{ type: "session", id: "s", timestamp: "2026-12-02T00:00:00.000Z", cwd: workDir },
+			{
+				type: "message",
+				id: "m1",
+				parentId: null,
+				timestamp: "2026-12-02T00:00:00.000Z",
+				message: { role: "user", content: [{ type: "text", text: "hashed dir prompt" }] },
+			},
+		];
+		writeFileSync(join(sessionDir, "s1.jsonl"), `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`, "utf8");
+		// A newer session of the same cwd in a dir that sorts first by path (a moved project, found by its header).
+		const movedDir = join(fakeHome, ".nycode", "agent", "sessions", "--aaa-moved--");
+		mkdirSync(movedDir, { recursive: true });
+		const newer = [entries[0], { ...entries[1], message: { role: "user", content: [{ type: "text", text: "newer prompt" }] } }];
+		writeFileSync(join(movedDir, "s2.jsonl"), `${newer.map((e) => JSON.stringify(e)).join("\n")}\n`, "utf8");
+
+		const run = spawnSync(process.execPath, [SCRIPT_PATH, "--output", outputDir, workDir], {
+			encoding: "utf8",
+			env: { PATH: dirname(process.execPath), HOME: fakeHome, TMPDIR: dir, NO_COLOR: "1" },
+		});
+
+		assert.equal(run.status, 0, `session-transcripts failed: ${run.stderr}`);
+		assert.match(run.stdout, /Found 2 session files/);
+		const transcript = readFileSync(join(outputDir, "session-transcripts-000.txt"), "utf8");
+		// Sessions stay in file-name (timestamp) order across dirs.
+		assert.ok(transcript.indexOf("hashed dir prompt") >= 0);
+		assert.ok(transcript.indexOf("hashed dir prompt") < transcript.indexOf("newer prompt"), transcript);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
 
 // Match any C0 control char (except \n and \t), DEL, or C1 control char.
 const FORBIDDEN_MULTILINE_CONTROLS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
@@ -37,7 +80,7 @@ test("sanitizes subagent text deltas, tool names/paths, and stderr before printi
 		});
 		writeFileSync(join(sessionDir, "s1.jsonl"), `${sessionEntry}\n`, "utf8");
 
-		// Fake nycode subagent emitting malicious ANSI/OSC/C1/control sequences in text, tool args, and stderr.
+		// Fake Nycode subagent emitting malicious ANSI/OSC/C1/control sequences in text, tool args, and stderr.
 		const fakeNycodePath = join(binDir, "nycode");
 		const fakeNycodeScript = [
 			`#!${process.execPath}`,
@@ -129,7 +172,7 @@ test("reports missing summary and skips aggregation when outputDir only has stal
 		});
 		writeFileSync(join(sessionDir, "s1.jsonl"), `${sessionEntry}\n`, "utf8");
 
-		// Fake nycode subagent exits 0 without writing any summary file.
+		// Fake Nycode subagent exits 0 without writing any summary file.
 		const fakeNycodePath = join(binDir, "nycode");
 		const fakeNycodeScript = [
 			`#!${process.execPath}`,

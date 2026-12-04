@@ -2,7 +2,7 @@
 
 Raiz `packages/app-composer` (app), 98 arquivos, 14223 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-composer/src/features/attachment/adopt.ts` | 72 | define interface AttachmentAdoptionEditor, interface AdoptAttachmentInput, adoptAttachment | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-composer/src/features/attachment/clipboard.ts` | 411 | define mergePastedEntries, COMPOSER_CLIPBOARD_MIME, interface ComposerClipboardPayload, parseComposerClipboardPayload (+12) | `apps/p2` | fora de escopo: superfície de app |

@@ -1,4 +1,4 @@
-// Maps a nycode transcript to the Devin chat history, system prompt and tool list. Ported from an MIT-licensed Devin provider extension, see ../LICENSE.
+// Maps a Nycode transcript to the Devin chat history, system prompt and tool list. Ported from an MIT-licensed Devin provider extension, see ../LICENSE.
 import {
 	type AssistantMessage,
 	collapseSystemMessages,

@@ -13,7 +13,7 @@
 | Tarball / SHA-256 | `betterwright-2.9.1.tgz` / `fce1a0cb3289c642619d143dbaf4ff70645d2405a61e99a691541a2427e449f6` |
 | Commit upstream (`git_head`) | `7aee003e7b627e292f852963b4ae40b569f41e21` |
 | Diretório auditado | `~/source/pi-ext-ref/21-betterwright/pkg/package/` |
-| Baseline nycode | Worktree limpa no SHA `34ac275fc` |
+| Baseline Nycode | Worktree limpa no SHA `34ac275fc` |
 | Dependências runtime | `@ghostery/adblocker-playwright` (`2.18.2`), `playwright-core` (`1.61.1`), `tldts` (`7.4.9`); `optionalDependencies`: `ws` (`8.21.0`), `patchright-core` (`1.61.1`), `rookie-cookies` (`0.6.0`) (`package/package.json:131-135, 183-187`) |
 | Scripts de lifecycle npm | Nenhum script de install (`package/package.json:101-118` tem apenas `prepublishOnly` e scripts de dev); `engines.bun: ">=1.4.0"` (`119-121`) |
 
@@ -185,14 +185,14 @@ A triagem automatizada (`2026-11-29-vetting-grego.json`) apontou apenas `2` iten
 
 Classificação de segurança: **ALTO RISCO — NÃO CARREGAR IN-PROCESS**.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
-| Dimensão | `betterwright` (`v2.9.1`) | nycode (`34ac275fc` + `~/.nycode/agent/mcp.json`) |
+| Dimensão | `betterwright` (`v2.9.1`) | Nycode (`34ac275fc` + `~/.nycode/agent/mcp.json`) |
 | --- | --- | --- |
 | Modelo de execução | 58.957 LOC in-process no Pi + spawn de worker/Chromium fork + `node:vm` | MCP diferido isolado por processo (`playwright` em `http://127.0.0.1:6041/mcp` e `computer-use-linux` em `~/.nycode/agent/mcp.json`, via `packages/coding-agent/src/extensions/mcp/index.ts`) |
 | Custo de tokens base | ~1.870 tokens em todo turno (`before_agent_start` incondicional) + PNG automático em toda chamada `browser` | **0 tokens** até `tool_search` ativar as tools (`exposure: "deferred"`, `mcp/index.ts:13-14`) |
-| Permissões e fronteira de confiança | Injeta sensor de senha por padrão, `vault.key` em texto puro, bypass de CAPTCHA, `live-view` em `0.0.0.0` | Todas as chamadas MCP passam pelo pipeline de permissões e hooks `tool_call`/`tool_result` do nycode (`mcp/index.ts:20-21`), zero captura de senhas, zero bypass de CAPTCHA |
-| Proteção anti-SSRF / DNS rebinding | `guard-proxy.js:559-576` (forte contra metadados cloud e DNS rebinding, mas permissivo para localhost/LAN por padrão) | Responsabilidade do servidor MCP Playwright / rede local (sem proxy SOCKS5 integrado no nycode) |
+| Permissões e fronteira de confiança | Injeta sensor de senha por padrão, `vault.key` em texto puro, bypass de CAPTCHA, `live-view` em `0.0.0.0` | Todas as chamadas MCP passam pelo pipeline de permissões e hooks `tool_call`/`tool_result` do Nycode (`mcp/index.ts:20-21`), zero captura de senhas, zero bypass de CAPTCHA |
+| Proteção anti-SSRF / DNS rebinding | `guard-proxy.js:559-576` (forte contra metadados cloud e DNS rebinding, mas permissivo para localhost/LAN por padrão) | Responsabilidade do servidor MCP Playwright / rede local (sem proxy SOCKS5 integrado no Nycode) |
 | Compactação e diff de snapshots | `snapshot.js:544-565` (compressão ARIA + LCS com checkpoints < 700 KiB) | `mcp/tools.ts:85-107` trunca texto > 20 KB e grava saída completa em temp file (`limitMcpContent`) |
 | Compatibilidade de host | Hardcoded para `@earendil-works/pi-*` via `process.argv[1]` (`pi-extension.js:250-268`) e `engines.bun` | Nativo em Node 24/26 no monorepo `@nycode/*` |
 
@@ -201,4 +201,4 @@ Classificação de segurança: **ALTO RISCO — NÃO CARREGAR IN-PROCESS**.
 - **Ação**: `REJEITAR`
 - **Classe**: `C`
 
-**Justificativa**: `betterwright` acumula risco de segurança, compliance e superfície de ataque incompatíveis com o nycode — em especial automação de bypass de CAPTCHA/Turnstile, suporte a injeção de processo no Chrome do Windows (`rookie-cookies`), captura silenciosa de senhas ligada por padrão com `vault.key` em texto puro, spoofing de OAuth sobre `~/.codex/auth.json`/`~/.grok/auth.json`, exposição de `live-view` em `0.0.0.0` contradizendo a documentação, execução de scripts comunitários do HuggingFace, dependência MPL-2.0 e imposto fixo de ~1.870 tokens + auto-screenshots em todo turno. A automação de navegador no nycode já é atendida com mais segurança e custo inicial zero via MCP `playwright` diferido. Se no futuro o nycode precisar endurecer um cliente/proxy de browser próprio, apenas dois conceitos isolados merecem referência arquitetural em implementação clean-room separada: o proxy SOCKS5 com validação de todos os IPs literais anti-DNS-rebinding (`guard-proxy.js`) e o diff LCS com checkpoints de árvores ARIA (`snapshot.js`).
+**Justificativa**: `betterwright` acumula risco de segurança, compliance e superfície de ataque incompatíveis com o Nycode — em especial automação de bypass de CAPTCHA/Turnstile, suporte a injeção de processo no Chrome do Windows (`rookie-cookies`), captura silenciosa de senhas ligada por padrão com `vault.key` em texto puro, spoofing de OAuth sobre `~/.codex/auth.json`/`~/.grok/auth.json`, exposição de `live-view` em `0.0.0.0` contradizendo a documentação, execução de scripts comunitários do HuggingFace, dependência MPL-2.0 e imposto fixo de ~1.870 tokens + auto-screenshots em todo turno. A automação de navegador no Nycode já é atendida com mais segurança e custo inicial zero via MCP `playwright` diferido. Se no futuro o Nycode precisar endurecer um cliente/proxy de browser próprio, apenas dois conceitos isolados merecem referência arquitetural em implementação clean-room separada: o proxy SOCKS5 com validação de todos os IPs literais anti-DNS-rebinding (`guard-proxy.js`) e o diff LCS com checkpoints de árvores ARIA (`snapshot.js`).

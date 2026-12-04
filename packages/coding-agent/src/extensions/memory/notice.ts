@@ -39,8 +39,12 @@ export function memoryNotice(
 		const file = /\]\(([^)]+)\)/.exec(line)?.[1];
 		if (file && path.dirname(path.resolve(dir, file)) === path.resolve(dir)) {
 			try {
-				const head = fs.readFileSync(path.resolve(dir, file), "utf8").slice(0, 400);
-				const found = /^---\n[\s\S]*?^type:[ \t]*(\w+)/m.exec(head)?.[1] ?? "";
+				const head = fs.readFileSync(path.resolve(dir, file), "utf8").slice(0, 2000).replace(/\r\n/g, "\n");
+				const fm = /^---\n([\s\S]*?)(?:\n---|$)/.exec(head)?.[1] ?? "";
+				const found =
+					/^type:[ \t]*(\w+)/m.exec(fm)?.[1] ??
+					/^metadata:[ \t]*\n(?:[ \t]+[^\n]+\n)*?[ \t]+type:[ \t]*(\w+)/m.exec(fm)?.[1] ??
+					"";
 				if (NOTICE_TYPES.some(([key]) => key === found)) type = found;
 			} catch {
 				// unreadable note: counted as "sem tipo"

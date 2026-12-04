@@ -6,7 +6,7 @@
 - **Tamanho:** `M`
 - **Extensoes de origem:** `context-mode` v2.2.4 (`Elastic-2.0`, [Ficha 03](../fichas/03-context-mode.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 No `nycode` (SHA `34ac275fc`), toda saida grande produzida por `bash`, `read`, `codemode` ou servidores MCP sofre truncamento fixo em janela linear (`DEFAULT_MAX_LINES = 2000` ou `DEFAULT_MAX_BYTES = 50 * 1024` em `packages/coding-agent/src/core/tools/truncate.ts:11-12`), gravando o restante em arquivo temporario (`full_output_path` em `packages/coding-agent/src/core/tools/bash.ts:66`, `packages/coding-agent/src/extensions/codemode/execute.ts:30-32`). Isso produz dois modos de falha mensuraveis em sessoes de depuracao e testes longos:
 

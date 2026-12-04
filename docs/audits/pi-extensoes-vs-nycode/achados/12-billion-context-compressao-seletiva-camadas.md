@@ -6,7 +6,7 @@
 - **Tamanho:** `G`
 - **Extensoes de origem:** `billion-context` v0.1.218 (`MIT` modificado com clausula adicional nao-padrao em `package/LICENSE:25-56`, [Ficha 05](../fichas/05-billion-context.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 No `nycode` (SHA `34ac275fc`), a compactacao ocorre em passo unico integral via `compact()` (`packages/coding-agent/src/core/compaction/compaction.ts:952-1057`), acionada pela regra de limiar K9 (`packages/coding-agent/src/core/compaction/threshold.ts:50-64`) ou manualmente em `/contexto` (com condensacao de resumo > 40k chars em `packages/coding-agent/src/extensions/contexto/index.ts:35-48`). Em sessoes longas de engenharia (60 a 150+ turnos), esse desenho tem tres custos estruturais:
 

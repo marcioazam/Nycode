@@ -305,7 +305,7 @@ const SECRET_ENV_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
 
 /**
  * `env` without credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, ...), so commands the model runs cannot
- * read the provider keys nycode itself uses. Opt-in through NYCODE_SHELL_ENV_FILTER=1: many workflows (gh, cloud
+ * read the provider keys Nycode itself uses. Opt-in through NYCODE_SHELL_ENV_FILTER=1: many workflows (gh, cloud
  * CLIs, scripts calling APIs) need those variables.
  */
 export function withoutSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

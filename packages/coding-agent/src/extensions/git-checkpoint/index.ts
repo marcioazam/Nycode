@@ -3,7 +3,9 @@
  *
  * Commits files touched by this session's edit tools (honoring .gitignore and .git/info/exclude)
  * into a bare repo under <agent dir>/checkpoints/<session> without touching the project's git state.
- * Each user prompt gets one checkpoint {entryId, ref, prompt, createdAt} persisted in the session file.
+ * Each user prompt gets one checkpoint {entryId, ref, prompt, createdAt} persisted in the session file; when its run
+ * ends the checkpoint gains `endRef` (a start/end pair, which MAX_CHECKPOINTS_PER_SESSION counts). A rewind lists the
+ * files edited by hand between a run's end and the next run's start and offers to keep them (manual-edits.ts).
  * The shadow repo operations live in shadow.ts; /redo in redo.ts; bash-made changes in bash-changes.ts.
  */
 
@@ -42,6 +44,7 @@ import {
 	summarizeUpToCheckpoint,
 	YES_RESTORE_CODE,
 } from "./checkpoints.ts";
+import { restoreCodeKeepingManualEdits } from "./manual-edits.ts";
 import { RedoStore, rewindFileSet } from "./redo.ts";
 import { ShadowRepo } from "./shadow.ts";
 
@@ -126,6 +129,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		return { canRewind: true, restored: res.changed, restoredFiles: res.restoredFiles, ...stats };
 	};
 
+	/** Restore the checkpoint's code, keeping files edited by hand between runs when the user agrees. */
+	function restoreCode(ctx: Pick<ExtensionContext, "ui" | "hasUI">, checkpoint: Checkpoint) {
+		return restoreCodeKeepingManualEdits(shadow, ctx, [...checkpoints.values()], checkpoint);
+	}
+
 	async function runRestoreMode(ctx: ExtensionCommandContext, checkpoint: Checkpoint): Promise<void> {
 		const chosen = await ctx.ui.select(
 			`Voltar para “${checkpoint.prompt || "(prompt vazio)"}” · o que desfazer:`,
@@ -144,7 +152,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		const overwritten = restoresCode && checkpoint.ref ? await rewindFileSet(shadow, checkpoint.ref) : [];
 		await redo.record(ctx, ctx.sessionManager.getLeafId(), [...new Set([...overwritten, ...shellCreated.files])]);
 		if (restoresCode) {
-			const res = await shadow.restoreCode(ctx, checkpoint);
+			const res = await restoreCode(ctx, checkpoint);
 			if (!res.ok) return;
 			redo.markRecreated();
 			if (shadow.workTree) {
@@ -161,7 +169,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("session_start", async (event, ctx) => {
-		// nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
+		// Nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
 		// reuse one across sessions. A mid-turn /new there fires session_start on
 		// the same instance after turn_start took the pre-run snapshot but before turn_end saved
 		// it; that pending ref belongs to the previous session and must not attach to the next
@@ -245,7 +253,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	 * file first edited in that turn had its baseline folded into the discarded ref. */
 	function continuedCheckpoint(ctx: ExtensionContext): Checkpoint | undefined {
 		// A queued follow-up is a new user message and needs its own snapshot. Optional: the
-		// supported nycode range reaches runtimes that may not have the method.
+		// supported Nycode range reaches runtimes that may not have the method.
 		if (ctx.hasPendingMessages?.()) return undefined;
 		const target = findLastUserMessage(ctx);
 		return target ? checkpoints.get(target.entryId) : undefined;
@@ -384,6 +392,21 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		nycode.appendEntry(CUSTOM_TYPE, checkpoint);
 	});
 
+	// The run ended: snapshot again, so the files changed before the next run's start are the user's own edits.
+	nycode.on("agent_end", async (_event, ctx) => {
+		if (!checkpointingEnabled(ctx.cwd)) return;
+		const target = findLastUserMessage(ctx);
+		const recorded = target ? checkpoints.get(target.entryId) : undefined;
+		if (!recorded?.ref) return;
+		const runRef = shadow.runRef; // snapshot() publishes a run ref; the next run takes its own
+		const end = await shadow.snapshot();
+		shadow.runRef = runRef;
+		if (!end) return;
+		const updated: Checkpoint = { ...recorded, endRef: end.ref };
+		checkpoints.set(updated.entryId, updated);
+		nycode.appendEntry(CUSTOM_TYPE, updated);
+	});
+
 	nycode.registerCommand("rewind", {
 		description: "Voltar o código e/ou a conversa a um ponto anterior",
 		handler: async (_args, ctx) => {
@@ -422,7 +445,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		if (choice !== YES_RESTORE_CODE) return;
 		try {
-			const res = await shadow.restoreCode(ctx, checkpoint);
+			const res = await restoreCode(ctx, checkpoint);
 			if (res.ok && res.changed) ctx.ui.notify("Código restaurado para este ponto", "info");
 		} catch (error) {
 			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
@@ -439,7 +462,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		if (choice !== YES_RESTORE_CODE) return;
 		try {
-			const res = await shadow.restoreCode(ctx, checkpoint);
+			const res = await restoreCode(ctx, checkpoint);
 			if (res.ok && res.changed) ctx.ui.notify("Código restaurado para este ponto", "info");
 		} catch (error) {
 			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");

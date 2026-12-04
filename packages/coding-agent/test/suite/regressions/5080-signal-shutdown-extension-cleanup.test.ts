@@ -196,7 +196,7 @@ describe("InteractiveMode.shutdown ordering (#5080)", () => {
 
 // Regression for the `read EIO` crash reports (crash_tty_read_eio) and #12317.
 //
-// When the terminal goes away, stdin reads and setRawMode fail with EIO (nycode is
+// When the terminal goes away, stdin reads and setRawMode fail with EIO (Nycode is
 // left in an orphaned background process group) or ENOTTY (macOS revoked the
 // tty), and writes fail with EIO or EPIPE. On Windows a dead console host sends
 // no signal at all: every write fails with EPIPE. Node emits these as `error`

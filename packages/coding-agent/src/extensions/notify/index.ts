@@ -3,7 +3,7 @@
  * sound, terminal-tab progress and the `/notifications` panel (alias `/avisos`). `notify.desktop` turns the system
  * notification off and `notify.sound` the sound (NYCODE_SOUND_NOTIFY wins); the bell channel still follows avisos.json.
  *
- * `precisa` = pergunta aberta (REMOTE_QUESTION_CHANNEL do question.ts do nycode). Pedido de permissão não tem evento
+ * `precisa` = pergunta aberta (REMOTE_QUESTION_CHANNEL do question.ts do Nycode). Pedido de permissão não tem evento
  * de extensão confiável: fica de fora.
  */
 
@@ -67,7 +67,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			notificador.enviar(
 				canal(),
 				evento,
-				(info.resultado || info.pergunta) && nome ? `nycode · ${nome}` : titulo(),
+				(info.resultado || info.pergunta) && nome ? `Nycode · ${nome}` : titulo(),
 				info,
 			);
 		}

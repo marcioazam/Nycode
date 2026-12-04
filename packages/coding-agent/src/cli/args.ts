@@ -340,13 +340,14 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 				result.messages.push(next);
 				i++;
 			}
-		} else if (arg === "--output-schema") {
-			const path = args[i + 1];
-			if (path === undefined || path.startsWith("-")) {
+		} else if (arg === "--output-schema" || arg.startsWith("--output-schema=")) {
+			const hasEquals = arg.startsWith("--output-schema=");
+			const path = hasEquals ? arg.slice("--output-schema=".length) : args[i + 1];
+			if (!path || (!hasEquals && path.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--output-schema requires a JSON Schema file path" });
 			} else {
 				result.outputSchema = path;
-				i++;
+				if (!hasEquals) i++;
 			}
 		} else if (arg === "--output-last-message" || arg === "-o") {
 			const path = args[i + 1];
@@ -532,13 +533,15 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.forkFromSnapshot = args[++i];
 		} else if (arg === "--managed-only") {
 			result.managedOnly = true;
-		} else if (arg === "--json-schema") {
-			const raw = args[i + 1];
-			if (raw === undefined || raw.startsWith("-")) {
+		} else if (arg === "--json-schema" || arg.startsWith("--json-schema=")) {
+			const hasEquals = arg.startsWith("--json-schema=");
+			const raw = hasEquals ? arg.slice("--json-schema=".length) : args[i + 1];
+			if (!raw || (!hasEquals && raw.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--json-schema requires a JSON schema or @file path" });
 				continue;
 			}
-			result.jsonSchemaRaw = args[++i];
+			result.jsonSchemaRaw = raw;
+			if (!hasEquals) i++;
 		} else if (arg === "--output-format") {
 			const fmt = args[i + 1];
 			if (fmt === undefined || fmt.startsWith("-")) {
@@ -712,7 +715,7 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} install <source> [-l]     Install extension source and add to settings
   ${APP_NAME} remove <source> [-l]      Remove extension source from settings
   ${APP_NAME} uninstall <source> [-l]   Alias for remove
-  ${APP_NAME} update [source|self|nycode]   Update nycode, extensions, or model catalogs
+  ${APP_NAME} update [source|self|nycode]   Update Nycode, extensions, or model catalogs
   ${APP_NAME} list                      List installed extensions from settings
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
@@ -927,7 +930,7 @@ ${chalk.bold("Environment Variables:")}
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory (overridden by --session-dir)
   NYCODE_PACKAGE_DIR                   - Override package directory (for Nix/Guix store paths)
   NYCODE_OFFLINE                       - Disable startup network operations when set to 1/true/yes
-  NYCODE_SELF_UPDATE_COMMAND           - Command nycode update runs to update nycode itself ({packageName}, {version}, {installSpec})
+  NYCODE_SELF_UPDATE_COMMAND           - Command nycode update runs to update Nycode itself ({packageName}, {version}, {installSpec})
   NYCODE_MODEL_CATALOG_URL             - Model catalog server base URL (no default: only the bundled model data is used)
   NYCODE_SHARE_VIEWER_URL              - Viewer base URL for /share (no default: without it /share prints only the gist link)
 

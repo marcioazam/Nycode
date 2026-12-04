@@ -1,15 +1,15 @@
 ---
 name: release
-description: Prepare, publish, verify, and recover nycode releases. Use for release preparation, local release smoke tests, publishing, and a failed release workflow.
+description: Prepare, publish, verify, and recover Nycode releases. Use for release preparation, local release smoke tests, publishing, and a failed release workflow.
 ---
 
-# Releasing nycode
+# Releasing Nycode
 
 Run repository commands from the repo root (two directories above this skill), unless instructed otherwise.
 
 **Lockstep versioning**: all packages share one version; every release updates all together. `patch` = fixes + additions, `minor` = breaking changes. No major releases, with one exception: `2.0.0` (D-13) is the first release with the embedded harness and ships once, through `npm run release:major` from `1.x`, after a complete `release:local` run (step 2, no skipped checks or tests). After it, `major` is closed again.
 
-The repository is the only channel: a GitHub Release of `marcioazam/nycode` with self-contained binaries, `SHA256SUMS` and a provenance attestation. Nothing is published to npm and no long-lived token exists.
+The repository is the only channel: a GitHub Release of `marcioazam/Nycode` with self-contained binaries, `SHA256SUMS` and a provenance attestation. Nothing is published to npm and no long-lived token exists.
 
 Nycode is in beta. Publish the Release with the title `vX.Y.Z (Beta)`. `scripts/release-notes.mjs extract` opens the notes with the beta line. Leave the GitHub prerelease flag unset. GitHub omits prereleases from `/releases/latest`, and that URL is how the README and `nycode update` find the release, so the beta stays the latest release. The version itself stays `X.Y.Z` on the `2.0` line opened by `2.0.0` (D-13, the break from the pi 1.x line). Do not renumber a beta to `0.x` and do not add a `-beta` suffix: either one compares below the releases already published, so `nycode update` would not offer it.
 
@@ -70,13 +70,13 @@ Nycode is in beta. Publish the Release with the title `vX.Y.Z (Beta)`. `scripts/
 6. **Verify and open the next cycle**: confirm the Release and its provenance (`gh` 2.49 or newer):
 
    ```bash
-   gh release view vX.Y.Z -R marcioazam/nycode --json assets,name,isDraft,isPrerelease
+   gh release view vX.Y.Z -R marcioazam/Nycode --json assets,name,isDraft,isPrerelease
    # name is "vX.Y.Z (Beta)", isDraft is false, isPrerelease is false
-   gh release download vX.Y.Z -R marcioazam/nycode -D /tmp/nycode-release
+   gh release download vX.Y.Z -R marcioazam/Nycode -D /tmp/nycode-release
    (cd /tmp/nycode-release && sha256sum -c SHA256SUMS)
-   gh attestation verify /tmp/nycode-release/nycode-linux-x64.tar.gz -R marcioazam/nycode
+   gh attestation verify /tmp/nycode-release/nycode-linux-x64.tar.gz -R marcioazam/Nycode
    ```
 
    Then add the fresh `## [Unreleased]` section after `# Changelog` in each package CHANGELOG, commit `Add [Unreleased] section for next cycle` and open it as a second PR, after the tag. Do not name its branch `release/*`: that prefix selects the version PR changelog check, which only accepts dating the `## [Unreleased]` heading.
 
-7. **If the workflow fails**: inspect the failed job and rerun it, or dispatch `publish.yml` again with the same tag; the draft Release is published only after every asset is uploaded. A published Release with a wrong asset is removed with `gh release delete vX.Y.Z --cleanup-tag -R marcioazam/nycode` and the fix ships as the next patch version. Never move or reuse a tag and never rerun the release script for the same version.
+7. **If the workflow fails**: inspect the failed job and rerun it, or dispatch `publish.yml` again with the same tag; the draft Release is published only after every asset is uploaded. A published Release with a wrong asset is removed with `gh release delete vX.Y.Z --cleanup-tag -R marcioazam/Nycode` and the fix ships as the next patch version. Never move or reuse a tag and never rerun the release script for the same version.

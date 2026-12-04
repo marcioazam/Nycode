@@ -53,6 +53,20 @@ Nycode resolves `@path` from the current working directory. The working director
 
 RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protocol records. See [JSON Event Stream](json.md) and [RPC Protocol](rpc.md).
 
+### Goal in print mode
+
+`nycode -p "/goal <condition>"` holds the process open until the goal resolves, then exits with a code that says how it ended:
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The goal was met (or no goal was set, or it is still set but paused: the run's own result applies) |
+| `1` | The run failed (provider error, aborted, truncated reply) |
+| `2` | Structured output (`--json-schema`) failed validation |
+| `3` | The evaluator judged the goal impossible or blocked |
+| `6` | The goal's token or time budget (`--budget-tokens`, `--max-minutes`) was exhausted |
+
+A code `1` or `2` is never replaced by `3` or `6`. With `--mode json`, the last line is `{"type":"goal_result","state":"met|impossible|budget|paused","iterations":N}`, where `iterations` is the number of turns the evaluator judged.
+
 <a id="model-options"></a>
 
 ## Models

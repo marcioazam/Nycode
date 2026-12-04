@@ -22,6 +22,26 @@ it("exposes GLM-5.3-Flash on the China Coding Plan catalog", () => {
 	});
 });
 
+it("exposes image input on multimodal GLM-5.4 in the China Coding Plan catalog", () => {
+	const model = getBuiltinModel("zai-coding-cn", "glm-5.4");
+
+	expect(model).toMatchObject({
+		id: "glm-5.4",
+		provider: "zai-coding-cn",
+		api: "openai-completions",
+		baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1000000,
+		maxTokens: 131072,
+		compat: {
+			maxTokensField: "max_tokens",
+			thinkingFormat: "zai",
+			zaiToolStream: true,
+		},
+	});
+});
+
 it("uses API-equivalent reference costs for Coding Plan models", () => {
 	expect(getBuiltinModel("zai", "glm-5.2").cost).toEqual({
 		input: 1.4,

@@ -12,7 +12,13 @@ import type { AssistantMessage } from "@nycode/ai/compat";
 import { Spacer, TuiAltScreen } from "@nycode/tui";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
 import { parseSkillBlock } from "../../../core/agent-session.ts";
-import { CACHE_TTL_MS, type CacheMiss, collectCacheMisses, detectCacheMiss } from "../../../core/cache-stats.ts";
+import {
+	CACHE_TTL_MS,
+	type CacheMiss,
+	cacheMissComponentLabel,
+	collectCacheMisses,
+	detectCacheMiss,
+} from "../../../core/cache-stats.ts";
 import { formatCacheWarmingUsage } from "../../../core/cache-warmer.ts";
 import { type SessionEntry, sessionEntryToContextMessages, type UsageEntry } from "../../../core/session-manager.ts";
 import type { TruncationResult } from "../../../core/tools/truncate.ts";
@@ -397,7 +403,12 @@ export const chatMethods = {
 		if (!this.settingsManager.getNotices().cacheMisses) return;
 
 		// Entries don't contain `message` yet: message_end fires before persistence.
-		const miss = detectCacheMiss(this.sessionManager.getEntries(), message, this.session.modelRuntime);
+		const miss = detectCacheMiss(
+			this.sessionManager.getEntries(),
+			message,
+			this.session.modelRuntime,
+			this.session.requestFingerprintPair,
+		);
 		if (miss) this.addCacheMissNotice(miss);
 	},
 
@@ -413,6 +424,7 @@ export const chatMethods = {
 			label = `Cache miss after ${Math.round(miss.idleMs / 60_000)}m idle`;
 		}
 		this.chatContainer.addChild(new Spacer(1));
+		label += cacheMissComponentLabel(miss);
 		this.chatContainer.addChild(new ThemedText(() => theme.fg("warning", `${label}: ${reBilled}`), 1, 0));
 	},
 
@@ -447,7 +459,7 @@ export const chatMethods = {
 					() =>
 						theme.fg(
 							"warning",
-							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart nycode.`,
+							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart Nycode.`,
 						),
 					1,
 					0,

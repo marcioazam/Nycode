@@ -10,7 +10,7 @@
 arquivo fica intacto. O `Read` detecta BOM e distribuição de bytes nulos de UTF-16 e transcodifica até 10 MiB
 (`packages/agent-core-v2/src/_base/text/encoding.ts`, `packages/agent-core-v2/src/agent/tools/os/read/readTool.ts`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `edit` lê com `buffer.toString("utf-8")` (`packages/coding-agent/src/core/tools/edit.ts:211`), separa o BOM (`:215`),
 aplica as trocas e regrava o arquivo inteiro. Qualquer byte inválido vira U+FFFD no arquivo todo, inclusive fora do trecho

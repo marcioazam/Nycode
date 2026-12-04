@@ -49,7 +49,6 @@ packages/* | @oh-my-pi/[\w.-]+ | terceiros | package of another project, compare
 packages/schema/test/bench/cases.ts | earendil[- ]works | terceiros | sample owner of a GitHub repository in a schema case
 packages/* | (radius|pkg)\.earendil\.com | terceiros | hosts of services Earendil operates
 apps/* | (radius|pkg)\\?\.earendil\\?\.com | terceiros | hosts of services Earendil operates
-scripts/* | pkg\.earendil\.com | terceiros | host of the preview-package service
 apps/p2-mac/* | com\.earendil\.nycode | protocolo | bundle identifier of the macOS app: changing it loses the user's defaults and updates
 packages/* | [\w.-]*mariozechner\.at | terceiros | hosts of the owner's infrastructure
 apps/* | [\w.-]*mariozechner\.at | terceiros | hosts of the owner's infrastructure
@@ -73,15 +72,15 @@ packages/coding-agent/docs/extensions.md | @mariozechner/\*`, `@earendil-works/n
 packages/coding-agent/test/extensions-discovery.test.ts | @mariozechner/\* | compat | proves the legacy module name is not resolved
 apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p2 packages
 packages/coding-agent/* | (?<![\w.])\.pi(?![\w-]) | compat | the legacy `.pi` directory: tests assert it is ignored (D-33) and comments name it
-docs/audits/dsh-vs-nycode/* | llm-pi-ai|external_packages/pi-(ai|coding-agent)\.ts|pi-ai-provider-e2e\.yml|@earendil-works__pi-ai|earendil-announcement\.ts | terceiros | literal file and package paths from deepseek-harness and nycode inventory tables
-docs/audits/dsh-vs-nycode/* | bench/arms/pi-vanilla | produto-externo | literal path of the benchmark arm in the nycode reverse inventory
+docs/audits/dsh-vs-nycode/* | llm-pi-ai|external_packages/pi-(ai|coding-agent)\.ts|pi-ai-provider-e2e\.yml|@earendil-works__pi-ai|earendil-announcement\.ts | terceiros | literal file and package paths from deepseek-harness and Nycode inventory tables
+docs/audits/dsh-vs-nycode/* | bench/arms/pi-vanilla | produto-externo | literal path of the benchmark arm in the Nycode reverse inventory
 packages/tui/src/latex.ts | \b[Pp]i: "[πΠ]" | falso-positivo | LaTeX Greek letter pi symbol mapping
 packages/tui/test/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek letter pi test cases
 packages/tui/test/markdown.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
 apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
 docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items
-docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboard|pi-tui|earendil-announcement | terceiros | Kimi Code package and dependency names cited by path (packages/pi-tui, @mariozechner/clipboard) and the nycode file earendil-announcement.ts
-docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against nycode
+docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboard|pi-tui|earendil-announcement | terceiros | Kimi Code package and dependency names cited by path (packages/pi-tui, @mariozechner/clipboard) and the Nycode file earendil-announcement.ts
+docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against Nycode
 docs/audits/engenharia-harness-pesquisa/fontes* | \bPi\b|oh-my-pi | terceiros | the deep-search reports kept verbatim (fontes/) and the citation table (fontes-web.md) name the external agents the cited studies measure
 docs/audits/engenharia-harness-pesquisa/medicao.md | pi-vanilla|agent/pi\.txt | produto-externo | literal names of the stored benchmark arm and of the Harbor trace file the measurement read
 packages/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
@@ -98,3 +97,7 @@ apps/p3-windows/* | Earendil\.Nycode(\.Dev)? | protocolo | app data folder and a
 apps/p3-windows/* | earendil\.com | terceiros | a foreign site as navigation test data, never requested
 apps/p2/third-party/pi.LICENSE | Earendil Inc\. | legal | copyright line of the adapted MIT code
 apps/p2/test/p2/radius-client.test.ts | (https?|ws)://radius\.pi\.dev | terceiros | gateway strings in a validation test, never requested
+docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
+docs/ADR.md | zacbemis/pi-antigravity-acp-provider | terceiros | upstream MIT repository the antigravity-acp provider was ported from
+packages/coding-agent/src/extensions/antigravity-acp/* | * | terceiros | MIT port of zacbemis/pi-antigravity-acp-provider keeping persisted markers and upstream provenance
+packages/coding-agent/test/antigravity-acp/* | * | terceiros | tests for the MIT port of zacbemis/pi-antigravity-acp-provider

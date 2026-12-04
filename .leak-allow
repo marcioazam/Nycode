@@ -6,7 +6,7 @@ scripts/check-leaks.sh:/home/someuser
 README.md:securityscorecards\.dev/projects/github\.com/
 .github/CODEOWNERS:^\* @
 .github/ISSUE_TEMPLATE/config.yml:github\.com/
-# Public GitHub account and repositories (marcioazam/nycode, ny-pi, ponytail, ralph-loop, nycode-cli: all PUBLIC, checked 2026-11-26)
+# Public GitHub account and repositories (marcioazam/Nycode, ny-pi, ponytail, ralph-loop, nycode-cli: all PUBLIC, checked 2026-11-26)
 bench/suites/README.md:marcioazam
 docs/bench/RUNBOOK.md:marcioazam
 docs/harness/auditoria-core-vs-harness-2026-11-23.md:marcioazam
@@ -38,7 +38,7 @@ packages/mcp/package.json:marcioazam
 packages/schema/package.json:marcioazam
 packages/telemetry/package.json:marcioazam
 packages/tui/package.json:marcioazam
-packages/coding-agent/docs/security.md:github\.com/marcioazam/nycode/blob/main/SECURITY\.md
+packages/coding-agent/docs/security.md:github\.com/marcioazam/Nycode/blob/main/SECURITY\.md
 packages/tui/CHANGELOG.md:marcioazam
 README.md:marcioazam
 # Example home path in a released changelog entry; not a real user
@@ -69,5 +69,5 @@ packages/coding-agent/resources/commands/ralph-loop.md:marcioazam
 packages/coding-agent/schemas/settings.schema.json:marcioazam
 packages/coding-agent/test/harness/permissions/guard/decide-table.test.ts:/home/guard-test-user
 packages/coding-agent/test/harness/core/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/src/migrations.ts:github\.com/marcioazam/nycode/blob/main/
-packages/ai/CHANGELOG.md:github\.com/marcioazam/nycode
+packages/coding-agent/src/migrations.ts:github\.com/marcioazam/Nycode/blob/main/
+packages/ai/CHANGELOG.md:github\.com/marcioazam/Nycode

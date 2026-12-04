@@ -1,4 +1,4 @@
-# 26. Configuração, login, atualização e migração: Kimi Code x nycode
+# 26. Configuração, login, atualização e migração: Kimi Code x Nycode
 
 Escopo: arquivos de configuração e sua escrita, overlays de ambiente, OAuth de provedor e de MCP, diagnóstico de config,
 auto-update e migração de dados.
@@ -18,7 +18,7 @@ auto-update e migração de dados.
 6. Auto-update em segundo plano com rollout por bucket, SHA-256 no stream, smoke `--version`, `.bak` e rollback
    (`apps/kimi-code/src/cli/update/*`); migração `~/.kimi` → `~/.kimi-code` (`packages/migration-legacy`).
 
-## nycode
+## Nycode
 
 1. `settings.json` reescrito inteiro sob `proper-lockfile`, com merge dos campos alterados; não grava quando a leitura
    global falhou (`globalSettingsLoadError`, `packages/coding-agent/src/core/settings-manager.ts:297`, `:317`); escrita
@@ -33,7 +33,7 @@ auto-update e migração de dados.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Escrita de config | por chave, preserva formato | JSON inteiro, atômico | Kimi em TOML editável à mão; empate em segurança |
 | Leitura falhou | bloqueia escrita | não grava | empate |
@@ -54,5 +54,5 @@ auto-update e migração de dados.
 
 ## Veredito
 
-O nycode já cobre a parte de segurança (escrita atômica, trust, lock); o Kimi é mais completo em distribuição, que não é o
+O Nycode já cobre a parte de segurança (escrita atômica, trust, lock); o Kimi é mais completo em distribuição, que não é o
 foco desta auditoria.

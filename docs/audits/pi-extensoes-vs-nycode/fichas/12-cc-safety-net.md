@@ -8,7 +8,7 @@
 - **Diretorio local auditado**: `~/source/pi-ext-ref/12-cc-safety-net/pkg/package/`
 - **Categoria / Ranking na auditoria**: `permissoes-seguranca` — Rank `#12` (score `66.19`, `201.975` downloads/mes, `2.122` stars, `1` mencao independente, Pi Gallery `#12`)
 - **Manifesto Pi (`package.json:141-145`)**: `{"extensions": ["./dist/pi/index.js"]}`; `dependencies` diretas: `0` (tudo empacotado em bundles JS/ESM); `lifecycle_scripts`: nenhum
-- **Baseline nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/core/permissions/`, `packages/coding-agent/src/extensions/bash-main-guard/`)
+- **Baseline Nycode comparado**: worktree limpa em `34ac275fc` (`packages/coding-agent/src/core/permissions/`, `packages/coding-agent/src/extensions/bash-main-guard/`)
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -97,7 +97,7 @@ Em `dist/chunks/index-7378s4m6.js` (estagio `policy-protection`), antes mesmo de
   - `README.md:43,52,61` contem 3 pixels de rastreamento 1x1 de patrocinadores (`https://ccsafetynet.com/go/*/view?from=readme`), apenas na documentacao web, sem impacto no runtime.
   - Nenhum `eval`, nenhum script de lifecycle npm (`postinstall`/`prepare`), nenhuma leitura/exfiltracao de credenciais.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `cc-safety-net` (2.9.0) | `nycode` (`34ac275fc`) |
 | --- | --- | --- |
@@ -113,4 +113,4 @@ Em `dist/chunks/index-7378s4m6.js` (estagio `policy-protection`), antes mesmo de
 
 - **Acao**: **MELHORAR existente** (adotar ideias em clean-room diretamente no motor TypeScript nativo `packages/coding-agent/src/core/permissions/guard/`; nao instalar a extensao nem copiar bundle minificado)
 - **Classe**: **A**
-- **Justificativa objetiva**: O motor de permissoes nativo do nycode (`core/permissions/gate.ts` + `guard/`) ja supera `cc-safety-net` em arquitetura (core pre-extension, veredito tri-estado `allow`/`ask`/`deny`, protecao de `--no-verify`, `gh pr merge --admin`, self-kill e fork bomb). Entretanto, a auditoria revelou **4 lacunas concretas de seguranca** que valem prioridade alta em clean-room no nycode: (1) expandir `guard/rules/git.ts` para `git stash drop/clear`, `git restore`, `git switch --discard-changes/-f`, `git worktree remove --force`, `git reflog delete` e mutacao direta de `.git/`; (2) estender `readDenied` (`guard/rules/read.ts`) para inspecionar operandos de comandos `Bash` (fechando o bypass `cat .env` / `cat ~/.ssh/id_rsa`) e adicionar `~/.gcloud` ao catalogo de segredos; (3) inspecionar one-liners de interpretadores (`python -c`, `node -e`, `ruby -e`, `perl -e`) em `guard/bash/rules.ts`; e (4) adotar `ruleId` estavel + trilha de auditoria JSONL/dry-run `explain` e promover a protecao de `settings.json` / arquivos de politica para `deny` quando aplicavel.
+- **Justificativa objetiva**: O motor de permissoes nativo do Nycode (`core/permissions/gate.ts` + `guard/`) ja supera `cc-safety-net` em arquitetura (core pre-extension, veredito tri-estado `allow`/`ask`/`deny`, protecao de `--no-verify`, `gh pr merge --admin`, self-kill e fork bomb). Entretanto, a auditoria revelou **4 lacunas concretas de seguranca** que valem prioridade alta em clean-room no nycode: (1) expandir `guard/rules/git.ts` para `git stash drop/clear`, `git restore`, `git switch --discard-changes/-f`, `git worktree remove --force`, `git reflog delete` e mutacao direta de `.git/`; (2) estender `readDenied` (`guard/rules/read.ts`) para inspecionar operandos de comandos `Bash` (fechando o bypass `cat .env` / `cat ~/.ssh/id_rsa`) e adicionar `~/.gcloud` ao catalogo de segredos; (3) inspecionar one-liners de interpretadores (`python -c`, `node -e`, `ruby -e`, `perl -e`) em `guard/bash/rules.ts`; e (4) adotar `ruleId` estavel + trilha de auditoria JSONL/dry-run `explain` e promover a protecao de `settings.json` / arquivos de politica para `deny` quando aplicavel.

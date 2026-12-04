@@ -1,4 +1,4 @@
-// P0c (identities, layout, reading position, snapshot, Ctrl+C/Ctrl+D) and P2 (nycode's message/tool rendering, footer
+// P0c (identities, layout, reading position, snapshot, Ctrl+C/Ctrl+D) and P2 (Nycode's message/tool rendering, footer
 // provenance) of p2-tui-port.md, on a bare host; the sandboxed run is in the last test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -83,7 +83,7 @@ const userEntry = (id: number, text: string) =>
 const answerEntry = (id: number, text: string, timestamp = id) =>
 	entry(id, { kind: "nycode.assistant", model: [assistant([{ type: "text", text }], { timestamp })] });
 
-test("nycode's message components: Markdown, hidden thinking, error notices, sanitized text", () => {
+test("Nycode's message components: Markdown, hidden thinking, error notices, sanitized text", () => {
 	const message = assistant([
 		{ type: "thinking", thinking: "private reasoning" },
 		{ type: "text", text: "**Answer** with `code`\x1b]52;c;evil\x07" },
@@ -115,7 +115,7 @@ test("nycode's message components: Markdown, hidden thinking, error notices, san
 	assert.equal(safeText("safe\x1b]52;c;evil\x07\x1b[2J\x00 text"), "safe text");
 });
 
-test("tool cards: nycode's bash, read, edit diff, generic fallback, code mode with nested calls, theme swap", () => {
+test("tool cards: Nycode's bash, read, edit diff, generic fallback, code mode with nested calls, theme swap", () => {
 	const output = Array.from({ length: 15 }, (_, i) => `output-${i}`).join("\n");
 	const tool = (patch: Partial<ToolView>): ToolView => ({
 		id: "call",
@@ -145,7 +145,7 @@ test("tool cards: nycode's bash, read, edit diff, generic fallback, code mode wi
 	);
 	assert.match(plain(running.render(60)), /partial[\s\S]*Elapsed/);
 	running.dispose();
-	// Unknown tools: nycode's generic call line and the first 10 result lines.
+	// Unknown tools: Nycode's generic call line and the first 10 result lines.
 	const generic = plain(
 		new ToolExecutionComponent(tool({ name: "mcp_thing", args: { q: 1 } }), undefined, ctx()).render(80),
 	);
@@ -731,7 +731,7 @@ test(
 		// quiet-tools draws the call as one line; Ctrl+O expands it into the full card.
 		await poll(async () => /› codemode 2 calls: bash, read ✓/.test(await screen()), "quiet code mode line");
 		terminal.sendInput("\x0f");
-		// nycode's code mode card: the script, its nested bash/read calls and the output.
+		// Nycode's code mode card: the script, its nested bash/read calls and the output.
 		// Live rows can settle before the result commits; the output comes with the result.
 		await poll(async () => /✓ bash[\s\S]*✓ read[\s\S]*bash: written/.test(await screen()), "code mode card");
 		const shown = await screen();

@@ -1,8 +1,8 @@
-# STATUS: auditoria Kimi Code x nycode
+# STATUS: auditoria Kimi Code x Nycode
 
 O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 
-- Repositório: `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`,
+- Repositório: `marcioazam/Nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`,
   PR #461 (só documentação). A branch inclui o merge de `origin/main` `acfac5cf6` (com o #460, que implementou os achados
   do Codex, e o #455 do ZCode); fora de `docs/audits/kimicode-vs-nycode/` o diff contra `origin/main` é só uma linha em
   `scripts/ci/lint/residuo/residuo-allow.txt` (nomes de pacotes do Kimi Code; ver Verificação executada).
@@ -31,7 +31,7 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 | Cruzamento com auditorias irmãs | **Finalizado** | codex e zcode na `origin/main`; `opencode-vs-nycode` e `ohmypi-vs-nycode` não existem na `origin/main` |
 | Pesquisa web | **Finalizado com desvio** | Perplexity falhou (sessão expirada); Parallel + Exa, 11 fatos verificados em `fontes.md` |
 | Changelog das últimas 20 releases | **Finalizado** | lido no clone (`apps/kimi-code/CHANGELOG.md:1-690`) |
-| Medição de tokens | **Finalizado** | o200k_base: system 415 (nycode) × 1.563 (Kimi); 4 tools 618 × ≥921 |
+| Medição de tokens | **Finalizado** | o200k_base: system 415 (Nycode) × 1.563 (Kimi); 4 tools 618 × ≥921 |
 | Correções da Fase 1 | **Registrado** | 6 notas desatualizadas pelo #460, lista em `rejeitados.md` |
 | `markdownlint` | **Limpo** | `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` em todos os arquivos da auditoria |
 
@@ -52,7 +52,7 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 | Leitura integral do núcleo | **Finalizado: 2.839 de 2.839 (100%)** | lidos inteiros, código e testes, com papel lido, dono conferido na worktree e `## Notas da lane`: `acp-server` (47), `oauth` (54), `node-sdk` (86), `kap-server` (266, `-01`..`-06`), `core` (258, `-01`..`-03`), `apps/kimi-code` (682, `-01`..`-13`) e `agent-core-v2` (1.446, `-01`..`-28`) |
 | Outros pacotes (Passo 3, 647 arquivos em 17 grupos) | **Finalizado** | 128 arquivos `lido` em 5 grupos de alto valor (`pi-tui-01`, `pi-tui-02`, `diversos`, `tree-sitter-bash`, `session-import`) e 519 `parcial: <motivo>` em 12 grupos (decisão grupo a grupo abaixo) |
 | Superfícies de app (`apps/desktop`, `apps/vis`, `apps/vscode`, `packages/app-*`) | **Finalizado** | 2.193 arquivos `fora de escopo: superfície de app` (decisão 1) |
-| Donos no nycode | **Finalizado e conferido** | 4.023 arquivos com dono e 1.656 `sem equivalente`; todo caminho citado existe na worktree (`check.py` `erros=0`) |
+| Donos no Nycode | **Finalizado e conferido** | 4.023 arquivos com dono e 1.656 `sem equivalente`; todo caminho citado existe na worktree (`check.py` `erros=0`) |
 | `arquitetura.md` | **Finalizado e atualizado** | camadas lado a lado com `arquivo:linha`, correções pós-leitura (execução remota em `packages/env`, `btw`, `agent/prompt`, `startServer` em `apps/p2`, falsos cognatos em `packages/telemetry`, `tower`, `goal`, compactação, `extensions/run`) e lista ampliada de insumos da Fase 2 |
 | Correção do censo | **Finalizado** | os arquivos `.ts/.tsx/.vue/.mjs/.js` são 5.636, não 5.638; mais 45 de outras extensões de código, menos 2 manifestos gerados |
 
@@ -68,7 +68,7 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 | `minidb-01`..`-04` | 134 | **parcial** | banco de busca embutido sem equivalente e fora do caminho do agente; contrato de uso já lido em `agent-core-v2-10` e `-25` |
 | `klient` | 83 | **parcial** | cliente RPC genérico (`ipc`/memória) para desktop/web; contratos do motor já lidos em `kap-server` e `node-sdk` |
 | `testkit` | 63 | **parcial** | infraestrutura de fixtures/mocks do alvo; uso efetivo já lido via `agent-core-v2-24` |
-| `migration-legacy` | 65 | **parcial** | migração específica do `kimi-cli` Python (`~/.kimi` → `~/.kimi-code`), sem aplicabilidade ao nycode |
+| `migration-legacy` | 65 | **parcial** | migração específica do `kimi-cli` Python (`~/.kimi` → `~/.kimi-code`), sem aplicabilidade ao Nycode |
 | `product` | 29 | **parcial** | constantes de produto, branding e URLs do Kimi Code, fora do caminho do harness |
 | `scripts` | 52 | **parcial** | scripts de build, CI e release do monorepo alvo; guardas relevantes já verificados |
 | `tests` | 36 | **parcial** | testes E2E Playwright e cenários integrados do monorepo alvo; contratos já lidos nas suítes de núcleo |
@@ -89,7 +89,7 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 | `fill.py` | preenche só as linhas que ainda têm `?` |
 | `dump.py <grupo>` | fatias legíveis do grupo em `/tmp/kinv/dump/` (arquivo inteiro, sem linhas em branco, imports numa linha) |
 | `apply.py <grupo>` | aplica `roles/<grupo>.tsv` (papel e dono lidos) e `roles/<grupo>.notes.md`; marca `lido` |
-| `check.py <grupo>...` | conferência: cobertura, campos, vocabulário de status, núcleo `lido`, caminhos do nycode existem |
+| `check.py <grupo>...` | conferência: cobertura, campos, vocabulário de status, núcleo `lido`, caminhos do Nycode existem |
 | `index.py` | regenera `inventario.md` a partir das tabelas |
 | `BRIEF.md` | brief de uma lane de leitura (um ou mais grupos por lane) |
 | `acp_roles.py` | exemplo de grupo escrito a partir da leitura (o `acp-server`) |
@@ -126,9 +126,9 @@ achado 10. Durante os gates, `run-static` falhou duas vezes em testes instáveis
 
 1. **Escopo de leitura**: só o núcleo do agente exige leitura integral (2.839 arquivos, 100% lidos). `apps/desktop`, `apps/vis`, `apps/vscode` e os `packages/app-*` entram com papel e mapeamento, sem leitura linha a linha.
 2. **kimi-cli não é alvo de porte**: Apache-2.0 e arquivado, serve só para explicar o que a reescrita abandonou.
-3. **`packages/pi-tui` é fork do `packages/tui` upstream**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do nycode (11 idênticos), 6 de 18 em `src/components/` são idênticos e `native/*` (8 arquivos) só difere no branding; divergências bilaterais registradas em `inventario/pi-tui-01.md` e `pi-tui-02.md`.
+3. **`packages/pi-tui` é fork do `packages/tui` upstream**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do Nycode (11 idênticos), 6 de 18 em `src/components/` são idênticos e `native/*` (8 arquivos) só difere no branding; divergências bilaterais registradas em `inventario/pi-tui-01.md` e `pi-tui-02.md`.
 4. **Nada foi executado do alvo**: nenhum `pnpm install`, teste, build ou script.
-5. **Nenhum código do nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`, mais uma
+5. **Nenhum código do Nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`, mais uma
    exceção `terceiros` em `scripts/ci/lint/residuo/residuo-allow.txt`.
 6. **Código** = `.ts/.tsx/.vue/.mjs/.js/.cjs/.mts/.c/.h/.mm/.swift/.sh/.nsh`. Dentro do código só saem os 2 manifestos com cabeçalho "do not edit by hand". Fixtures em `.ts`/`.mjs` são código de teste e ficam.
 7. **Passo 3 (`outro`)**: lidos na íntegra os 5 grupos de alto valor para a Fase 2 (128 arquivos); os 12 restantes (519 arquivos) permanecem `parcial: <motivo>` justificados grupo a grupo.
@@ -138,7 +138,7 @@ achado 10. Durante os gates, `run-static` falhou duas vezes em testes instáveis
 - `git ls-files | wc -l` no clone = 6.505; o manifesto inclui 5.679 e exclui 826.
 - `python3 /tmp/kinv/check.py` em todos os 87 grupos: `erros=0 linhas=5679 stats={'lido': 2967, 'parcial': 519, 'fora de escopo': 2193}`.
 - `python3 /tmp/kinv/index.py`: regenerou `inventario.md` com 4.023 arquivos com dono e 1.656 `sem equivalente`.
-- Todo caminho do nycode citado nas tabelas existe na worktree (conferido pelo `check.py`).
+- Todo caminho do Nycode citado nas tabelas existe na worktree (conferido pelo `check.py`).
 - `presente-de-grego` no clone do kimi-cli: 2 achados `HIGH` `remote-exec` em `scripts/install.sh:6` e `:11` (instalador do uv para usuário final, não executado).
 - `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` em todos os arquivos desta auditoria (0 erros).
 - Fases 2-4 (2026-11-30, após integrar `origin/main` `acfac5cf6`): `python3 /tmp/kinv/check.py` de novo com

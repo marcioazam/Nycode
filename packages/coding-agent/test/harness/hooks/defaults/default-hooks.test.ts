@@ -1,4 +1,4 @@
-// The hooks nycode registers by default (settings-defaults.ts `hooks`): the hooks extension, started on default
+// The hooks Nycode registers by default (settings-defaults.ts `hooks`): the hooks extension, started on default
 // settings. The permission guard is native (gate.ts), not a hook, so no PreToolUse hook is registered by default, and
 // the ralph-loop Stop hook is not a default either (ralph-stop.test.ts).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

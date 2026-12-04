@@ -14,11 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { atomicWriteFile } from "../src/core/tools/atomic-write.ts";
 import { createFindTool } from "../src/core/tools/find.ts";
 import { OutputAccumulator } from "../src/core/tools/output-accumulator.ts";
 import { DEFAULT_MAX_BYTES } from "../src/core/tools/truncate.ts";
 import { createWriteTool } from "../src/core/tools/write.ts";
+import { atomicWriteFile } from "../src/utils/atomic-write.ts";
 import {
 	ensureOutputDirSync,
 	getOutputDir,
@@ -57,7 +57,7 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		if (process.platform !== "win32") {
 			expect(statSync(realTarget).mode & 0o777).toBe(0o755);
 		}
-		expect(readdirSync(tempRoot).some((name) => name.startsWith(".nycode-tmp-"))).toBe(false);
+		expect(readdirSync(tempRoot).some((name) => name.includes(".nycode-tmp-"))).toBe(false);
 
 		const writeTool = createWriteTool(tempRoot);
 		await writeTool.execute("w1", { path: "nested/created.txt", content: "hello atomic" });

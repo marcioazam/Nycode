@@ -55,7 +55,7 @@ export function watchSettingsFiles(files: string[], reload: () => void): () => v
 		const next = files.map(snapshot);
 		if (next.some((content, index) => content !== last[index])) {
 			last = next;
-			// The poll has no awaiter: a throw here is an uncaughtException, and nycode exits on
+			// The poll has no awaiter: a throw here is an uncaughtException, and Nycode exits on
 			// one. A reload that cannot cope with what it read costs that reload, not the session.
 			try {
 				reload();

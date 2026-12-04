@@ -37,12 +37,12 @@ This file is the repository contract for humans and agents. The repository map l
 - Do not preserve backward compatibility unless the user asks for it.
 - Never hardcode key checks (e.g. `matchesKey(keyData, "ctrl+x")`). Add defaults to `TUI_KEYBINDINGS` (`packages/tui/src/keybindings.ts`) or `KEYBINDINGS` (`packages/coding-agent/src/core/keybindings.ts`) so they stay configurable.
 - TypeScript formatting is the repository's Biome config (`biome.json`: tabs, indent width 3, line width 120). Python and shell under `scripts/ci/` follow the tools configured there (`ruff`, `mypy --strict`, `shellcheck`, `shfmt -i 2`).
-- Files created by nycode (`packages/coding-agent/src/extensions/<name>/`, `src/core/permissions/`, `src/migrations/`, `resources/`, `scripts/ci/`, `scripts/harness/`, `bench/`) stay under 800 lines each, with at most 7 code files per directory. Pre-existing upstream files over the limit are listed in `scripts/ci/lint/structure-upstream.txt`; do not add to that list.
+- Files created by Nycode (`packages/coding-agent/src/extensions/<name>/`, `src/core/permissions/`, `src/migrations/`, `resources/`, `scripts/ci/`, `scripts/harness/`, `bench/`) stay under 800 lines each, with at most 7 code files per directory. Pre-existing upstream files over the limit are listed in `scripts/ci/lint/structure-upstream.txt`; do not add to that list.
 - Never modify `packages/ai/src/models.generated.ts` directly; update the catalog definitions in `packages/ai/catalog/` instead (see its README), then regenerate. Including the resulting `models.generated.ts` diff is always OK, even if regeneration includes unrelated upstream model metadata changes. The generated model data in `packages/ai/src/providers/data/` is gitignored: never stage it, and don't look for it in git history.
 
 ## Chord v2 Code Style
 
-Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.claude/rules/chord-v2.md](.claude/rules/chord-v2.md) in full first (nycode attaches it when you touch a Chord file).
+Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.nycode/rules/chord-v2.md](.nycode/rules/chord-v2.md) in full first.
 
 ## Repo Harness and Docs
 
@@ -50,7 +50,7 @@ Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read 
 - Before changing behavior a decision governs, read [docs/ADR.md](docs/ADR.md); a new or reverted decision adds an entry there in the same change.
 - Before diagnosing a failure or choosing a design, search [docs/MEMORY.md](docs/MEMORY.md) (`rg -i <terms> docs/MEMORY.md`). When you confirm a non-obvious repo fact the next session would get wrong, add an entry in its format.
 - Terminal UI work (`packages/tui`, interactive mode, themes, CLI output): load [.nycode/skills/terminal-design.md](.nycode/skills/terminal-design.md); for review, the `tui-design-reviewer` agent.
-- Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions), `.claude/settings.json` (hooks, scripts in `scripts/harness/repo/`) and `.claude/rules/`. A hook denies the git commands the Git section forbids.
+- Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions, rules). The repository has no `.claude/` (ADR-0021). `scripts/harness/repo/git_guard.py` denies the git commands the Git section forbids when the developer's user settings run it as a PreToolUse hook.
 
 ## Reviews
 
@@ -151,9 +151,9 @@ Work on a p3 (Nycode Roam) package in `apps/p3` starts by reading [apps/p3/docs/
 
 For building or changing p2's web UI (`apps/p2`), load and follow [.nycode/skills/p2-ui.md](.nycode/skills/p2-ui.md).
 
-## Testing nycode Interactive Mode with tmux
+## Testing Nycode Interactive Mode with tmux
 
-For testing nycode's interactive mode, load and follow [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
+For testing Nycode's interactive mode, load and follow [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
 
 ## Changelog
 

@@ -335,7 +335,7 @@ describe("sidebar rollups", { skip: !browserTests }, () => {
 		);
 	});
 
-	it("shows what sessions do: nycode's dots while working, bold with a dot when unread, summed up when hidden", async () => {
+	it("shows what sessions do: Nycode's dots while working, bold with a dot when unread, summed up when hidden", async () => {
 		const place = folder("work");
 		await setProjects({ work: place });
 		const runs = await createIn("Runs", place, "work");
@@ -346,7 +346,7 @@ describe("sidebar rollups", { skip: !browserTests }, () => {
 		await browser.wait(`Boolean(${item})`);
 		const chat = await holdWith(fixture.browser(), Chat, { session: runs.id, conversation: 1 }, ...CHAT_PARTICIPANT);
 		await chat.send({ text: "slow-tool", requestId: "working" }, BACKGROUND_CONTEXT);
-		// Working: nycode's dots in the status column, named "Working".
+		// Working: Nycode's dots in the status column, named "Working".
 		await browser.wait(`Boolean(${item}.querySelector('.nav-marker .nycode-dots'))`);
 		assert.deepEqual(
 			await browser.evaluate(
@@ -597,7 +597,7 @@ describe("sidebar rollups", { skip: !browserTests }, () => {
 		const touch = (type: string, point?: { x: number; y: number }) =>
 			browser.call("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
 		const title = `${itemTitled("Touch me")}.querySelector('.session-title')`;
-		/** Waits until the drawer stopped moving (nycode's dots run forever). */
+		/** Waits until the drawer stopped moving (Nycode's dots run forever). */
 		const still = () =>
 			browser.wait(
 				`!document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)`,

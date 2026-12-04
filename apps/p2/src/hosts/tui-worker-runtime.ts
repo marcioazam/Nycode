@@ -152,7 +152,7 @@ class BridgeLink implements Link {
 export async function setupTui(bridge: Bridge, facets: readonly PluginFacet<P2Principal>[]): Promise<void> {
 	setCapabilityOverrides({ images: null, hyperlinks: false });
 	const terminal = new BridgeTerminal(bridge);
-	// nycode's fullscreen, as is: the mouse is captured (wheel scrolling, selection, copy on select) unless the visitor's
+	// Nycode's fullscreen, as is: the mouse is captured (wheel scrolling, selection, copy on select) unless the visitor's
 	// launcher policy turns it off. Only the clipboard write differs: nycode-tui's OSC 52 would be filtered, so its
 	// `copySelection` hook asks the launcher, which accepts only right after it saw the release itself.
 	let requestCopy: (text: string) => Promise<boolean | string> = async () => "Copy unavailable";
@@ -214,7 +214,7 @@ export async function setupTui(bridge: Bridge, facets: readonly PluginFacet<P2Pr
 	let reported: { target?: string; suspend?: boolean; busy?: boolean } = {};
 	let wheelLines: unknown;
 	const report = (): void => {
-		// nycode's fullscreenWheelScrollLines and fullscreenCopyOnSelect settings, applied as nycode does.
+		// Nycode's fullscreenWheelScrollLines and fullscreenCopyOnSelect settings, applied as Nycode does.
 		const settings = runtime.appearance.settings;
 		const lines = settings.fullscreenWheelScrollLines ?? "auto";
 		if (lines !== wheelLines) {

@@ -1,10 +1,10 @@
 /**
- * Agregador de uso para /team-onboarding. Lê os JSONL de sessão do nycode (`$NYCODE_CODING_AGENT_DIR/sessions`) e devolve
+ * Agregador de uso para /team-onboarding. Lê os JSONL de sessão do Nycode (`$NYCODE_CODING_AGENT_DIR/sessions`) e devolve
  * SOMENTE contagens: nomes de ferramenta, nomes de comando, servidores MCP e categoria de modelo. Nunca devolve texto de
  * mensagem, argumentos de ferramenta, caminhos, e-mails ou tokens; sem chamada de modelo nem de rede.
  * Resultado parcial é declarado (`complete: false` + `truncated`), nunca apresentado como completo. A listagem de
  * diretórios também é limitada (diretórios, entradas, prazo) e falhas de leitura/stat são contadas, nunca ignoradas.
- * Contagem de comandos = só mensagens de USUÁRIO gravadas que começam com `/nome`; comandos nativos consumidos pelo nycode
+ * Contagem de comandos = só mensagens de USUÁRIO gravadas que começam com `/nome`; comandos nativos consumidos pelo Nycode
  * não viram turno de usuário e não aparecem: não é histórico completo de uso de comandos.
  */
 import { closeSync, lstatSync, opendirSync, openSync, readSync, realpathSync } from "node:fs";
@@ -246,7 +246,7 @@ export function collectUsage(d: Deps): Usage {
 		mcp: {},
 		models: {},
 		notes: [
-			"commands: só mensagens de usuário gravadas que começam com /nome; comandos nativos consumidos pelo nycode não são registrados como turno, então isto NÃO é o histórico completo de comandos",
+			"commands: só mensagens de usuário gravadas que começam com /nome; comandos nativos consumidos pelo Nycode não são registrados como turno, então isto NÃO é o histórico completo de comandos",
 		],
 	};
 	const cut = (why: string): void => {

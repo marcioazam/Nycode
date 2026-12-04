@@ -1,5 +1,5 @@
 {
-  "_doc": "AC8: capability -> repo path globs (nycode monorepo layout, regenerated 2026-12-01); covered_by_vanilla = exercised by the vanilla baseline suites (S4 plan, S5 multi-agent, S1 headless). A PR touching paths of an uncovered capability gets the suggestion 'retest vanilla'.",
+  "_doc": "AC8: capability -> repo path globs (Nycode monorepo layout, regenerated 2026-12-01); covered_by_vanilla = exercised by the vanilla baseline suites (S4 plan, S5 multi-agent, S1 headless). A PR touching paths of an uncovered capability gets the suggestion 'retest vanilla'.",
   "capabilities": {
     "headless_json": {
       "paths": [

@@ -164,6 +164,9 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 									serverInfo: { name: "srv", version: "1.0.0" },
 								},
 							});
+						} else if (req.method === "ping") {
+							// The retry after a drop pings the reconnected server first.
+							await pair.server.send({ jsonrpc: "2.0", id: req.id, result: {} });
 						} else if (req.method === "tools/list") {
 							await pair.server.send({
 								jsonrpc: "2.0",

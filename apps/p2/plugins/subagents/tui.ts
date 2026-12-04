@@ -102,7 +102,7 @@ const sessionSource: TuiSessionSource = {
 };
 
 /**
- * `/agents` (nycode's DurableTui `selectConversation`, the web sidebar's subagent rows): the session's main conversation,
+ * `/agents` (Nycode's DurableTui `selectConversation`, the web sidebar's subagent rows): the session's main conversation,
  * its subagents and one-shot agents. Enter opens one, keeping each conversation's draft and reading position (P0c);
  * participants archive or restore a subagent (one-shot agents are read-only), the archived ones shown on request.
  */

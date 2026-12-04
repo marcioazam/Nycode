@@ -368,7 +368,7 @@ export function getSelfUpdateUnavailableInstruction(
 	const method = detectInstallMethod();
 	const target = normalizeSelfUpdatePackageTarget(updatePackageTarget);
 	if (method === "bun-binary") {
-		return `Download from: https://github.com/marcioazam/nycode/releases/latest`;
+		return `Download from: https://github.com/marcioazam/Nycode/releases/latest`;
 	}
 	const command = getSelfUpdateCommandForMethod(method, packageName, target, npmCommand);
 	// Path-based detection also matches installs that only live under a package manager's directory,
@@ -473,6 +473,21 @@ export function getBuiltinAgentsDir(): string {
 	const packageDir = getPackageDir();
 	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
 	return join(packageDir, srcOrDist, "extensions", "subagent", "agents");
+}
+
+/**
+ * Get path to the Antigravity ACP provider's runtime assets (supervisor.mjs, runtime-manifest.json)
+ * - For Bun binary: antigravity-acp/ next to executable
+ * - For Node.js (dist/): dist/extensions/antigravity-acp/assets/
+ * - For source (src/): src/extensions/antigravity-acp/assets/
+ */
+export function getAntigravityAcpAssetsDir(): string {
+	if (isBunBinary) {
+		return join(getPackageDir(), "antigravity-acp");
+	}
+	const packageDir = getPackageDir();
+	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
+	return join(packageDir, srcOrDist, "extensions", "antigravity-acp", "assets");
 }
 
 /**

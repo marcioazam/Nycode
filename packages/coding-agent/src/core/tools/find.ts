@@ -256,8 +256,8 @@ export function createFindToolDefinition(
 								);
 								notices.push(
 									fullOutputPath
-										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
-										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern. Full output: ${fullOutputPath}`
+										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern`,
 								);
 								details.truncation = truncation;
 								if (fullOutputPath) details.fullOutputPath = fullOutputPath;
@@ -365,7 +365,6 @@ export function createFindToolDefinition(
 									child.kill();
 								}
 							};
-
 							const timer = setTimeout(
 								() => {
 									// Already killed (scan cap): the stop was not caused by the timeout.
@@ -486,8 +485,8 @@ export function createFindToolDefinition(
 											);
 											notices.push(
 												fullOutputPath
-													? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
-													: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+													? `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern. Full output: ${fullOutputPath}`
+													: `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern`,
 											);
 											details.truncation = truncation;
 											if (fullOutputPath) details.fullOutputPath = fullOutputPath;

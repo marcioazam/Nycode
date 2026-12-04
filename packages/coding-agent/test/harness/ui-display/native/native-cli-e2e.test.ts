@@ -1,4 +1,4 @@
-// E2E of the built nycode CLI in tmux against a LOCAL fake provider (OpenAI-compatible HTTP server): no network, no paid model.
+// E2E of the built Nycode CLI in tmux against a LOCAL fake provider (OpenAI-compatible HTTP server): no network, no paid model.
 // The fake model asks for `bash sleep <marker>`; while the tool runs the test types a draft and presses Ctrl+Enter or Ctrl+X Ctrl+S
 // (send now, K22), checks the queue edit and that a queued custom message is not lost. Every tmux call uses a PRIVATE socket and
 // `-f /dev/null`, and each app gets its own HOME, agent dir and cwd under a short /tmp root. NYCODE_E2E_CLI overrides the CLI.
@@ -335,7 +335,7 @@ test("native e2e: Shift+Left returns the queue for editing without aborting; Ctr
 		await waitFor("edited message in the queue", () => queuedRow(s.pane()) === "QUEUED-MSG-EDITED");
 		spawnSync("pkill", ["-f", marker]);
 		await waitFor("edited message at the model", () => userTexts(s.bodies).includes("QUEUED-MSG-EDITED"));
-		// The agent turn, not the session-title request nycode sends to the same provider.
+		// The agent turn, not the session-title request Nycode sends to the same provider.
 		const turn = s.bodies.filter((b) => JSON.stringify(b).includes("QUEUED-MSG-EDITED")).at(-1);
 		assert.ok(turn, "a request carries the edited message");
 		const texts = turn.messages

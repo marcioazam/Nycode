@@ -1,13 +1,13 @@
 # Mega plano: migrar o harness Nycode para o core do Nycode (fork do pi)
 
 Estado: **plano, nada implementado**. Este conjunto de documentos é o único entregável desta etapa.
-Levantamento feito em 2026-11-20 sobre Nycode pré-migração (origem) e `marcioazam/nycode@fb05db936` (destino).
+Levantamento feito em 2026-11-20 sobre Nycode pré-migração (origem) e `marcioazam/Nycode@fb05db936` (destino).
 
 ## 1. Objetivo
 
 Levar tudo o que hoje é o harness **harness Nycode** (montado por fora do pi, com wrapper, patches aplicados no boot,
 extensões, hooks, agentes, skills, regras, benchmark e instalador) para **dentro do core do Nycode**, o fork de
-`earendil-works/pi@073b0ba` que já vive em `marcioazam/nycode`. Ao final:
+`earendil-works/pi@073b0ba` que já vive em `marcioazam/Nycode`. Ao final:
 
 1. O binário `nycode` entrega, sem wrapper e sem patch em tempo de boot, o mesmo comportamento medido do harness Nycode.
 2. Todas as regras de repositório do Nycode pré-migração valem no Nycode (configuração do GitHub e arquivos versionados).
@@ -70,7 +70,7 @@ Detalhe em [02-arquitetura-alvo.md](02-arquitetura-alvo.md).
 | 23 extensões próprias | `packages/coding-agent/src/extensions/<nome>/` ou core, conforme a peça | Embutidas; as que dependem de campo interno viram API nativa |
 | `claude-home/agents`, `skills`, `commands`, `rules*`, `CLAUDE.md` | `packages/coding-agent/resources/` (novo) | Recursos embarcados, carregados pelo `resource-loader` com a menor precedência |
 | `claude-home/hooks` (guard etc.) | Fase A: scripts embarcados em `resources/hooks/`; fase B: motor de permissão nativo em `core/permissions/` | Paridade primeiro, porta nativa depois, com o corpus do `test_guard.py` como oráculo |
-| `claude-home/bin` (ferramentas) | `packages/coding-agent/resources/bin/` (D-53, **supera** `scripts/harness/`; só `ui-gates`, `port-agents` e `cache-misses` ficam no repositório) e subcomandos `nycode doctor`, `nycode deliver` | Ferramentas do repositório ou do CLI |
+| `claude-home/bin` (ferramentas) | `packages/coding-agent/resources/bin/` (D-53, **supera** `scripts/harness/`; só `ui-gates` e `cache-misses` ficam no repositório; `port-agents` saiu pela D-67) e subcomandos `nycode doctor`, `nycode deliver` | Ferramentas do repositório ou do CLI |
 | Terceiros (`pi-lsp`, `ponytail`, `ralph-loop`, `pr-review-toolkit`, `claude-red`) | `pi-lsp` embutido; os demais como pacotes opcionais | Sem `third-party.json` com patch por fora |
 | `bench/` | `bench/` na raiz | Braço `nycode` novo; referências guardadas preservadas |
 | `scripts/ci`, workflows | `scripts/ci/` + `.github/workflows/` unificados | Um conjunto de checks obrigatórios |
@@ -145,7 +145,7 @@ Tamanho: P até 5 PRs, M até 15, G até 40, GG acima de 40. A ordem de grandeza
   [07-ci-qualidade-seguranca.md](07-ci-qualidade-seguranca.md) e
   [09-paridade-e-benchmark.md](09-paridade-e-benchmark.md).
 - Saída: um PR de teste passa em todos os checks obrigatórios do conjunto unificado; o ruleset `main` está ativo no
-  nycode e a proteção clássica foi removida; `bench run --arm nycode --tier smoke` roda.
+  Nycode e a proteção clássica foi removida; `bench run --arm nycode --tier smoke` roda.
 
 ### F4. Core nativo
 
@@ -206,7 +206,7 @@ Tamanho: P até 5 PRs, M até 15, G até 40, GG acima de 40. A ordem de grandeza
 ### F11. Distribuição
 
 - Trabalho: workflow `publish.yml` por etiqueta `v*`, binários `bun` autocontidos com atestação de proveniência no
-  GitHub Release de `marcioazam/nycode`, Nix fora da distribuição (P-18), README de instalação, aviso de versão pelo
+  GitHub Release de `marcioazam/Nycode`, Nix fora da distribuição (P-18), README de instalação, aviso de versão pelo
   GitHub Releases (já assim desde o K15) e `release.md` reescrito (D-17, D-42).
 - Saída: o binário baixado do Release `v2.0.0` instala e imprime `2.0.0` num contêiner limpo, e
   `gh attestation verify` o aceita.

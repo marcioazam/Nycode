@@ -54,6 +54,8 @@ Granting project trust allows Nycode to load:
 - missing packages configured through project settings
 - project-local and project-package extensions
 
+The trust prompt lists what granting trust would activate: project MCP servers (stdio command line or URL), hooks (event and command), skills, and the context and configuration files. Each section shows at most 20 entries followed by "... and N more", and command lines are cut at 200 characters. A config file that cannot be parsed is listed as "(unreadable)".
+
 Declining project trust skips those protected resources, except for the initial `sessionDir` lookup described above.
 
 Context files such as `AGENTS.override.md`, `AGENTS.md`, and `CLAUDE.md` load regardless of project trust unless you disable context loading. Treat instructions in a folder as untrusted input even when you decline project trust.
@@ -96,6 +98,6 @@ These practices do not replace isolation, but they reduce exposure or make recov
 
 ## Report a security issue
 
-Follow the repository [Security Policy](https://github.com/marcioazam/nycode/blob/main/SECURITY.md). Do not open a public issue for a security-sensitive report.
+Follow the repository [Security Policy](https://github.com/marcioazam/Nycode/blob/main/SECURITY.md). Do not open a public issue for a security-sensitive report.
 
 Expected local-agent behavior, prompt injection from untrusted content, lack of a built-in sandbox, and behavior from user-installed extensions or skills are generally outside the security boundary unless the report demonstrates a privilege-boundary bypass or access that the local user did not already have.

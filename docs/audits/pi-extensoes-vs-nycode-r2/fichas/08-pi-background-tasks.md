@@ -76,7 +76,7 @@ return `x-anthropic-billing-header: cc_version=${CLAUDE_CODE_VERSION}.${fingerpr
 - **Licença**: `ISC` (`package.json:6`, `LICENSE`) — permissiva em tese, mas o módulo `anthropic-attribution.ts` embute falsificação de cabeçalhos de assinatura/billing da Anthropic (risco contratual/ToS severo).
 - **Viabilidade**: inviável e inaceitável sob política de segurança e conformidade.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-background-tasks@2.6.10` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -88,4 +88,4 @@ return `x-anthropic-billing-header: cc_version=${CLAUDE_CODE_VERSION}.${fingerpr
 
 - **Ação**: **REJEITAR**
 - **Classe**: **C**
-- **Justificativa objetiva**: Rejeição imediata por risco crítico de segurança/conformidade (extensão `anthropic-attribution.js` ativada por padrão lê `~/.claude.json`, sequestra o provedor `anthropic` e falsifica identidade/billing headers do Claude Code), somado a bloat severo (40k LOC, 11 ferramentas, 11 comandos) em uma área já coberta com arquitetura muito superior pelo nycode (`extensions/run/`, `extensions/monitor/` e `extensions/subagent/` + PR #464).
+- **Justificativa objetiva**: Rejeição imediata por risco crítico de segurança/conformidade (extensão `anthropic-attribution.js` ativada por padrão lê `~/.claude.json`, sequestra o provedor `anthropic` e falsifica identidade/billing headers do Claude Code), somado a bloat severo (40k LOC, 11 ferramentas, 11 comandos) em uma área já coberta com arquitetura muito superior pelo Nycode (`extensions/run/`, `extensions/monitor/` e `extensions/subagent/` + PR #464).

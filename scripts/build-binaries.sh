@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build nycode binaries for all platforms locally.
+# Build Nycode binaries for all platforms locally.
 # Mirrors .github/workflows/build-binaries.yml
 #
 # Usage:
@@ -154,8 +154,8 @@ for platform in "${PLATFORMS[@]}"; do
     # for the worker specifiers in the runtime to resolve.
     #
     # Disable cwd bunfig.toml autoload so project preload scripts cannot crash the
-    # standalone binary before nycode starts (see #7684). Disable cwd .env autoload so
-    # project env files do not leak into nycode's environment (see #10473). Enable
+    # standalone binary before Nycode starts (see #7684). Disable cwd .env autoload so
+    # project env files do not leak into Nycode's environment (see #10473). Enable
     # package.json autoload so extension dependencies resolve through their
     # package.json main/exports entries instead of only a root index.* (see #12012).
     #
@@ -163,10 +163,10 @@ for platform in "${PLATFORMS[@]}"; do
     # the 11 MiB bundle (nycode --version 0.25 s -> 0.05 s, docs/perf/render-leveza-2026-11-24.md). Bytecode needs
     # the Bun that made it; the executable embeds that same Bun (bun docs/bundler/index.mdx, "Bytecode").
     if [[ "$platform" == windows-* ]]; then
-        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
+        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
         python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode.exe"
     else
-        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
+        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
         python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode"
     fi
 done
@@ -214,7 +214,7 @@ for platform in "${PLATFORMS[@]}"; do
     if [[ "$platform" == windows-* ]]; then
         # Windows (zip)
         echo "Creating nycode-$platform.zip..."
-        (cd "$platform" && zip -r ../nycode-$platform.zip .)
+        (cd "$platform" && zip -r "../nycode-$platform.zip" .)
     else
         # Unix platforms (deterministic tar.gz: mtime=0, uid/gid=0, sorted entries)
         echo "Creating nycode-$platform.tar.gz..."
@@ -227,16 +227,16 @@ echo "==> Extracting archives for testing..."
 for platform in "${PLATFORMS[@]}"; do
     rm -rf "$platform"
     if [[ "$platform" == windows-* ]]; then
-        mkdir -p "$platform" && (cd "$platform" && unzip -q ../nycode-$platform.zip)
+        mkdir -p "$platform" && (cd "$platform" && unzip -q "../nycode-$platform.zip")
     else
-        tar -xzf nycode-$platform.tar.gz && mv nycode "$platform"
+        tar -xzf "nycode-$platform.tar.gz" && mv nycode "$platform"
     fi
 done
 
 echo ""
 echo "==> Build complete!"
 echo "Archives available in $OUTPUT_DIR/"
-ls -lh *.tar.gz *.zip 2>/dev/null || true
+ls -lh -- *.tar.gz *.zip 2>/dev/null || true
 echo ""
 echo "Extracted directories for testing:"
 for platform in "${PLATFORMS[@]}"; do

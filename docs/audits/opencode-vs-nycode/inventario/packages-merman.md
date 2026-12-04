@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 89 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/merman/script/layout-audit.ts` | 98 | codigo | sem equivalente | renderizador mermaid |
 | `packages/merman/src/core/canvas.test.ts` | 203 | teste | sem equivalente | renderizador mermaid |

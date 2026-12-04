@@ -5,10 +5,10 @@ rules are in `workflow.md`. An entry marked **(Superseded …)** is kept as the 
 older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/docs/archive/<file>` (moved 2026-11-14).
 
 - **(Superseded by "p3 lives on main", 2026-11-07.)** **Work on branch `p3` in `/home/badlogic/nycode`, no worktrees (owner, 2026-11-06: "no worktree. work in a branch in the
-  nycode folder"):** the shared checkout is switched to `p3`; p3 work, and Chord changes p3 needs, are committed there and
+  Nycode folder"):** the shared checkout is switched to `p3`; p3 work, and Chord changes p3 needs, are committed there and
   pushed to `origin/p3`; Chord changes are brought to main afterwards. Build subagents work in the same checkout.
 - **p3 lives on main (owner, 2026-11-07: "switch to main, p3 can live there too, branch sucks"; supersedes "Work on
-  branch p3"):** `apps/p3/` on main of marcioazam/nycode; commit only your own files, never `git add -A`.
+  branch p3"):** `apps/p3/` on main of marcioazam/Nycode; commit only your own files, never `git add -A`.
 - **Reloads first (owner, 2026-11-06: "first order is actually the whole reload shit. that needs to be smooth and
   perfect ... keep [server restarts] to its absolute minimum"):** base code is vocabulary (the API re-exports Chord's
   plugin surface once; the principal, `defineFacet`, host kinds; the start script, the worker entry, a web entry

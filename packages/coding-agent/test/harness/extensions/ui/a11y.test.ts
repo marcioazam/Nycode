@@ -131,7 +131,7 @@ function run(
 	return calls;
 }
 
-// O nycode grava em settings.json o tema trocado por nome (interactive-mode.js: setTheme(name) chama
+// O Nycode grava em settings.json o tema trocado por nome (interactive-mode.js: setTheme(name) chama
 // settingsManager.setTheme); por objeto (setThemeInstance) vale só para a sessão. Antes do conserto, uma única
 // sessão com NO_COLOR deixou "theme": "mono" salvo e todas as sessões seguintes ficaram sem cor.
 test("NO_COLOR aplica o tema mono só nesta sessão (objeto, não nome); falha vira aviso", () => {

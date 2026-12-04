@@ -1,7 +1,7 @@
 // MCP tools in a session worker, end to end with the fake provider: the worker leases the owner's servers at the
 // session's location with the project `.nycode/mcp.json` it read there, the `codemode` section lists each server's namespace
 // with its summary, `describeNamespace()` describes it, a code mode script's call returns the server's whole
-// `CallToolResult`, uncut past the harness's output bound (the model is not offered the tools, as in nycode), a relocation moves the lease, a subagent's own location is leased while it
+// `CallToolResult`, uncut past the harness's output bound (the model is not offered the tools, as in Nycode), a relocation moves the lease, a subagent's own location is leased while it
 // is not archived (its project's servers stay out of the main conversation), and with code mode off `tool_search` loads
 // the tools for the model and the `mcp_servers` section lists the servers.
 import assert from "node:assert/strict";
@@ -99,7 +99,7 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 			),
 		).at(-1)!;
 	};
-	// As in nycode, the tools are for code mode scripts: the model is not offered them, and `tool_search` is not installed.
+	// As in Nycode, the tools are for code mode scripts: the model is not offered them, and `tool_search` is not installed.
 	const echo = async (said: string) => {
 		const result = await call(
 			`codemode return (await tools.mcp__files__echo({ text: ${JSON.stringify(said)} })).content[0].text;`,
@@ -108,7 +108,7 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 		return scriptOutput(result);
 	};
 	assert.equal(await echo("hello"), "echo: hello");
-	// Past Durable's 50KB output bound and nycode's 20KB MCP limit, the script still gets every character.
+	// Past Durable's 50KB output bound and Nycode's 20KB MCP limit, the script still gets every character.
 	const large = await call(
 		'codemode const r = await tools.mcp__files__echo({ text: "x".repeat(100000) }); return r.content[0].text.length;',
 	);
@@ -162,7 +162,7 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 	assert.match(text(unreachable), /tools\.mcp__lint__echo does not exist\./);
 	await call(`subagent ${JSON.stringify({ action: "archive", name: "own" })}`);
 	await until(mcp.instances, (instances) => instances.length === 1 && instances[0]!.location?.cwd === moved);
-	// Code mode off: as nycode falls back, `tool_search` loads the tools and the model calls them. The worker's settings
+	// Code mode off: as Nycode falls back, `tool_search` loads the tools and the model calls them. The worker's settings
 	// observer is asynchronous: turns go until one runs with `tool_search` installed.
 	writeFileSync(join(fixture.dataDir, "settings.json"), JSON.stringify({ codemode: false }));
 	let found: ToolResultMessage | undefined;
@@ -176,7 +176,7 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 	assert.equal(echoed.isError, false, text(echoed));
 	assert.equal(text(echoed), "echo: hello");
 	assert.deepEqual(echoed.details, { server: "files", tool: "echo" });
-	// Without code mode, the model learns of the servers from the `mcp_servers` section, as in nycode.
+	// Without code mode, the model learns of the servers from the `mcp_servers` section, as in Nycode.
 	const fallback = sections(await until(chat.view, Boolean));
 	assert.equal(fallback.codemode, undefined);
 	assert.match(fallback.mcp_servers ?? "", /^- mcp__files \(tool_search\): Files of the fixture\.$/m);

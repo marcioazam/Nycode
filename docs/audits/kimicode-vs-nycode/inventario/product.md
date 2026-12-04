@@ -2,7 +2,7 @@
 
 Raiz `packages/product` (outro), 29 arquivos, 6430 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/product/tsdown.config.ts` | 13 | config de build/teste (tsdown.config.ts) | sem equivalente | parcial: constantes de produto, branding e URLs do Kimi Code, fora do caminho do harness |
 | `packages/product/vitest.config.ts` | 11 | config de build/teste (vitest.config.ts) | sem equivalente | parcial: constantes de produto, branding e URLs do Kimi Code, fora do caminho do harness |

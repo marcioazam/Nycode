@@ -25,7 +25,7 @@ describe("Durable Object SQLite adapter", () => {
 		).toBeUndefined();
 	});
 
-	it("prefixes nycode's tables and indexes without changing host tables", async () => {
+	it("prefixes Nycode's tables and indexes without changing host tables", async () => {
 		const sqlite = new DatabaseSync(":memory:");
 		const storage = durableObjectStorage(sqlite);
 		const database = new DurableObjectSqliteDatabase(storage);

@@ -11,7 +11,7 @@ The human-readable plan with background lives at <https://radius.earendil.com/ar
 
 ## 1. Repository and rules
 
-Everything is in `marcioazam/nycode` (local checkout `~/Development/nycode-mono`, branch `main`): the packages under
+Everything is in `marcioazam/Nycode` (local checkout `~/Development/nycode-mono`, branch `main`): the packages under
 `packages/` (`env`, `mcp`, `durable`, `coding-agent`, `chord`, ...) and p2 at `apps/p2`. Until p2 moved there (commit
 `05dc8d239`), it lived in the private repository `earendil-works/pi-private`, which is no longer used.
 
@@ -150,7 +150,7 @@ export class RemoteProcess {
 - OAuth in `src/oauth/`: `McpOAuthProvider` and `McpOAuthStateStore` (`provider.ts`; the state persists
   `codeVerifier` and `oauthState`, so a sign-in can complete in another request with the same store),
   `authorizeMcp` (`flow.ts`), `OAuthCallbackServer` (`callback.ts`), discovery and errors.
-- No dependency on other nycode packages, and only `cross-spawn` at runtime. Keep it that way.
+- No dependency on other Nycode packages, and only `cross-spawn` at runtime. Keep it that way.
 
 ### 4.4 p2 today and after the port
 
@@ -217,11 +217,11 @@ export class RemoteProcess {
 
 ### 4.7 As built (WP8): differences from section 11
 
-- **Which servers sign in:** as in nycode, an owner HTTP server without an `Authorization` header (`oauthServerOf` in
+- **Which servers sign in:** as in Nycode, an owner HTTP server without an `Authorization` header (`oauthServerOf` in
   `placement.ts`); its instances list `auth: "oauth"`. Only those wait for a sign-in on a 401 (`McpAuthRequiredError` or
   `McpOAuthAuthorizationRequiredError`), also when a call's tokens are refused for good; a server refusing its
   configured headers fails and retries instead.
-- **Credentials:** `credentials.ts`, `<P2_DATA_DIR>/mcp-auth.json` through p2's `LockedFile` (0600), keyed like nycode's
+- **Credentials:** `credentials.ts`, `<P2_DATA_DIR>/mcp-auth.json` through p2's `LockedFile` (0600), keyed like Nycode's
   (`mcpNamespace(name)|url`). The refresh lock is a promise chain per server in the process, not `proper-lockfile`: one
   p2 server owns a data directory (process lock), and nothing else reads this file.
 - **Flows:** `sign-in.ts` (`SignIns`, a native of the manager), in memory, one per server (a new one replaces it),
@@ -400,7 +400,7 @@ nothing user-visible, so no entry unless behavior changed).
 **Where:** `packages/mcp` (new `src/naming.ts`, `src/config.ts`), callers in
 `packages/coding-agent/src/core/mcp-servers.ts` and `src/extensions/mcp/tools.ts`.
 
-**Why:** p2 must name tools exactly like nycode, so `tool_search` ranking and code mode namespaces behave the same.
+**Why:** p2 must name tools exactly like Nycode, so `tool_search` ranking and code mode namespaces behave the same.
 
 **Build:**
 
@@ -535,17 +535,17 @@ export const Mcp = remote("p2.mcp", {
   ...)` rebuilds it. Tools:
   - name via `createMcpToolName` (WP4, else copied), description from the MCP tool, `parameters` normalized to an object
     schema;
-  - exposed as nycode's default (`"exposure": "codemode"`): `deferred: true` and `callers: ["tools"]`, so only code mode
+  - exposed as Nycode's default (`"exposure": "codemode"`): `deferred: true` and `callers: ["tools"]`, so only code mode
     scripts call them (`searchTools()` finds them; neither the `codemode` section nor `tool_search` lists them). While
     code mode is off or its plugin is not loaded (its `ExtensionSwitches` entry is not `true`), nycode's fallback:
     `deferred: true` alone, loaded through `tool_search`;
-  - the `mcp_servers` section, as nycode's: each server's namespace and how its tools are reached (no summaries yet: p2
+  - the `mcp_servers` section, as Nycode's: each server's namespace and how its tools are reached (no summaries yet: p2
     has no `description` field and does not pass on the servers' `instructions`);
   - `execute`: locate the calling conversation (`api.conversationId`, through the harness's environments), pick the
     instance for that location, call `view.call` from Durable code (design §24's helper), convert the result with
     `toLlmContent()`, pass `structuredContent` through as `structuredOutput` only if the tool declares an output schema,
     `isError` from the MCP result; replay stays `unsafe`.
-- Install `createToolSearchExtension()` only while it reaches the MCP tools (code mode off, servers present), as nycode
+- Install `createToolSearchExtension()` only while it reaches the MCP tools (code mode off, servers present), as Nycode
   activates `tool_search` only for `deferred` servers. Per-server `exposure` and `toolExposure` are not read yet.
 
 ### 9.5 Owner configuration (`<P2_DATA_DIR>/mcp.json`)
@@ -610,7 +610,7 @@ untrusted (a repository wrote them, and the agent can edit them). Rules:
 | stdio runs at its location only; `runOn` and `shared` are refused | the agent can already run commands there; anywhere else a repository would gain code execution on the p2 host or another machine |
 | no `${VAR}` from the p2 host's environment | a project could otherwise put the host's secrets in a header or argument; variables in `env` resolve at the location |
 | no `auth.provider`, no reuse of another server's OAuth client | as in nycode: a repository does not choose where a credential goes |
-| an entry without `command`/`url`/`type` only overrides `enabled` of the owner entry with the same name | as in nycode (`packages/coding-agent/src/extensions/mcp/config.ts`) |
+| an entry without `command`/`url`/`type` only overrides `enabled` of the owner entry with the same name | as in Nycode (`packages/coding-agent/src/extensions/mcp/config.ts`) |
 | HTTP entries: **refused** in this WP | open decision (section 14); the p2 host would make the requests, so a project could reach addresses only the host can see |
 
 **Tests:** placement on a local "environment" through the local daemon (`localDaemon()`, as nycode-env's tests do) so no
@@ -685,7 +685,7 @@ the redirect back (section 14).
 - A fix to `packages/env` or `packages/mcp` found during p2 work is its own commit, with its package's changelog entry.
 - Do not run MCP processes in session workers. Everything that spawns, connects or holds a token is in the manager.
 - Do not trust project `mcp.json`: validate at the manager, apply section 10.2.
-- Tool names must match nycode's (`createMcpToolName`), including the hash suffix for long names.
+- Tool names must match Nycode's (`createMcpToolName`), including the hash suffix for long names.
 - Windows: `npx`/`uvx` are batch files; host stdio uses `cross-spawn` through `StdioTransport` (fine), environments need
   the `cmd.exe` wrapping (WP7).
 - The daemon kills a remote server when its connection drops; reconnect logic must expect that and restart it.

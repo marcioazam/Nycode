@@ -6,11 +6,11 @@
 - **Tamanho:** P
 - **Extensoes de origem:** `pi-context-view` (`0.9.0`, licenca `MIT`, [25-pi-context-view.md](../fichas/25-pi-context-view.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 Hoje, o comando `/context` em `packages/coding-agent/src/extensions/context-usage/index.ts:19-48` le apenas os tres campos agregados de `ctx.getContextUsage()` (`tokens`, `contextWindow`, `percent`) e exibe um toast de quatro linhas (`Used`, `Window`, `Free`). Quando uma sessao cresce rapidamente ou sofre compactacoes precoces, o operador nao consegue descobrir qual componente domina a janela (system prompt base, arquivos de instrucao, habilidades, schemas de ferramentas built-in/custom/MCP, historico de mensagens, blocos de `thinking` ou saidas de ferramentas) nem identificar extensoes que ampliam o prompt ou alteram o payload HTTP antes do envio ao provedor.
 
-Trace concreto no nycode (`34ac275fc`):
+Trace concreto no Nycode (`34ac275fc`):
 
 1. O usuario executa `/context` apos conectar dois servidores MCP e rodar testes com saidas extensas.
 2. `contextUsageExtension` (`packages/coding-agent/src/extensions/context-usage/index.ts:38-47`) executa `ctx.ui.notify(formatContextUsage(ctx.getContextUsage(), ctx.model?.contextWindow), "info")`.
@@ -31,7 +31,7 @@ Os ganchos necessarios ja estao presentes no core do nycode: `context_with_syste
 ### Essencial vs. Descartado
 
 - **Essencial (adotar em clean-room):** decomposicao de uso por categoria, mapa proporcional `Window`/`Fit`, subcomando `/context injections` observe-only sobre `context_with_system` + `before_provider_request`, redacao antes da retencao em memoria e `PayloadGuard` diferido com `setImmediate`.
-- **Descartado (complexidade desnecessaria no nycode):** `SilentProbe` (`src/probe/silent-probe.ts`, `src/probe/trigger.ts`, ~611+ LOC), que injeta um turno sintetico vazio e aborta em `turn_start` correndo risco de acionar hooks de terceiros; no nycode, antes do primeiro turno basta ler `ctx.getSystemPrompt()`, ferramentas ativas e `buildSessionProjection()`. Tambem descartar os ~3.900 LOC de TUI dedicada (`usage-view.ts` + `injections-view.ts`), mantendo a apresentacao enxuta com componentes de `@nycode/tui`.
+- **Descartado (complexidade desnecessaria no Nycode):** `SilentProbe` (`src/probe/silent-probe.ts`, `src/probe/trigger.ts`, ~611+ LOC), que injeta um turno sintetico vazio e aborta em `turn_start` correndo risco de acionar hooks de terceiros; no Nycode, antes do primeiro turno basta ler `ctx.getSystemPrompt()`, ferramentas ativas e `buildSessionProjection()`. Tambem descartar os ~3.900 LOC de TUI dedicada (`usage-view.ts` + `injections-view.ts`), mantendo a apresentacao enxuta com componentes de `@nycode/tui`.
 
 ## 3. Beneficio, Custo e Riscos
 

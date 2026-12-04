@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/vfs/BUILD.bazel` | codigo | omp-novo | sem equivalente | 26L; Regras Bazel para compilar a biblioteca `omp_vfs` (Rust edition 2024) e sua suite de testes `vfs_test`. |
 | `crates/vfs/Cargo.toml` | config_ou_dado | omp-novo | sem equivalente | 28L; Manifesto Cargo da crate `omp-vfs`, declarando dependencias `async-trait`, `parking_lot`, `tokio`, `tokio-util` e crates especi... |

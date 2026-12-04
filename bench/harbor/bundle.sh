@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the nycode Harbor bundle (09 §2.2): the build of THIS checkout plus the owner layer of the arm stage, rooted
+# Builds the Nycode Harbor bundle (09 §2.2): the build of THIS checkout plus the owner layer of the arm stage, rooted
 # at the container home (/opt/nycode-home). Usage: HOME=<stage> bundle.sh [OUT]; OUT defaults to
 # /tmp/nycode-bundle.tgz. The checkout must already be built (arms/nycode does `npm ci` + `npm run build`).
 # Never includes credentials: only the files of overlay-nycode.list are copied from the stage, and the result is asserted.

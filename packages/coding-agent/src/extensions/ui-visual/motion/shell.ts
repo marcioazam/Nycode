@@ -106,7 +106,7 @@ export function cartaoShell(theme: Theme, ctx: CtxShell, o: OpcoesShell): Compon
 	let k: string | undefined,
 		ks: SaidaShell | undefined,
 		out: string[] = [];
-	// Quando cada letra do comando chegou (Tinta longa): no estado da chamada, porque o nycode refaz o renderCall a cada args novo.
+	// Quando cada letra do comando chegou (Tinta longa): no estado da chamada, porque o Nycode refaz o renderCall a cada args novo.
 	let chegada: number[] = [];
 	if (ctx.state) {
 		ctx.state.uiChegada ??= [];

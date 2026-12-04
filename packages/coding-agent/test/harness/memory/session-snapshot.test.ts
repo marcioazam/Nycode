@@ -54,6 +54,7 @@ describe("memory extension session-frozen prompt snapshot", () => {
 		const { projectDir, handlers, tool, ctx } = createHarness();
 		const storeDir = memoryDir(projectDir);
 		mkdirSync(storeDir, { recursive: true });
+		writeFileSync(join(storeDir, "initial.md"), "Initial note\n");
 		writeFileSync(join(storeDir, INDEX_FILE), "# Memory index\n- [initial](initial.md): Initial note\n");
 
 		handlers.get("session_start")?.({}, ctx);

@@ -1,5 +1,5 @@
-// `!cmd`/`!!cmd` in the TUI (p2-tui-port.md section 10.8): nycode's bash mode border, `Chat.shell`, the live command as
-// nycode's bash execution component at the end of the transcript, Escape cancels, one command at a time, and finished
+// `!cmd`/`!!cmd` in the TUI (p2-tui-port.md section 10.8): Nycode's bash mode border, `Chat.shell`, the live command as
+// Nycode's bash execution component at the end of the transcript, Escape cancels, one command at a time, and finished
 // `p2.shell` entries rendered by the chat facet.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -54,7 +54,7 @@ const view: ConversationView = {
 	docs: { "nycode.agent": { model: { provider: "faux", modelId: "faux-1" } } } as ConversationView["docs"],
 };
 
-test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; entries render as nycode", async (t) => {
+test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; entries render as Nycode", async (t) => {
 	const calls: Record<string, unknown[]> = {};
 	const record = (name: string, args: unknown) => {
 		calls[name] = [...(calls[name] ?? []), args];
@@ -121,7 +121,7 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 		write(data);
 	};
 	runtime.navigate("chat", "s");
-	// A finished command: nycode's component with the author, its output (sanitized) and how it ended.
+	// A finished command: Nycode's component with the author, its output (sanitized) and how it ended.
 	await poll(async () => (await screen()).includes("$ make test · Alice (guest)"));
 	let shown = await screen();
 	assert.match(shown, /FAIL parser/);
@@ -134,7 +134,7 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 		false,
 		"OSC 52 must never reach the terminal",
 	);
-	// Bash mode: the editor border takes nycode's bash color while the text starts with `!`.
+	// Bash mode: the editor border takes Nycode's bash color while the text starts with `!`.
 	const chat = runtime.ctx.surface("chat");
 	assert(chat instanceof ChatSurface);
 	const theme = runtime.theme.current;
@@ -150,7 +150,7 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 	await poll(async () => (await screen()).includes("$ ls -la") && (await screen()).includes("partial output"));
 	assert.match(await screen(), /Running\.\.\./);
 	await poll(() => chat.editor.getText() === "");
-	// One at a time: a second command is refused with nycode's text and stays in the editor.
+	// One at a time: a second command is refused with Nycode's text and stays in the editor.
 	typed(send, "!!pwd");
 	send(ENTER);
 	await poll(() => runtime.notices.some((notice) => notice.text === SHELL_BUSY));

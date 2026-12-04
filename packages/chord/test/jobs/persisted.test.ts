@@ -1009,7 +1009,8 @@ describe("deferred state (D8)", () => {
 		// A new base prunes the older revisions (`history: none`): the start's base is gone.
 		expect(await stateRevisions(store)).toEqual([["base", expect.objectContaining({ done: 1 })]]);
 		await jobs.close();
-	});
+		// A ceiling, not a latency bound: 10,001 changes take ~0.8 s alone and passed 5 s under the full ./test.sh load.
+	}, 60_000);
 
 	it("is stored by the close writer at a clean stop, and after withinMs by the object's timer", async () => {
 		const open = await storeFile();

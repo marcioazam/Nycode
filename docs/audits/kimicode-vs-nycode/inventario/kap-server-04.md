@@ -2,7 +2,7 @@
 
 Raiz `packages/kap-server` (nucleo), 37 arquivos, 13313 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/kap-server/test/apiSurface.test.ts` | 125 | contrato da API: golden do OpenAPI e AsyncAPI sem rotas de debug, digest do contrato amarrado a HOST\_API\_LEVEL (mudança exige subir o nível), lista das rotas de debug e raiz sem página | sem equivalente | lido |
 | `packages/kap-server/test/approvals.test.ts` | 234 | interações de aprovação por REST: responder pendente, 40902 em resolução duplicada, 40001 com kind errado, 40404 id desconhecido, ids distintos quando o provedor reusa tool\_call id, listagem de pendentes | sem equivalente | lido |
@@ -44,8 +44,8 @@ Raiz `packages/kap-server` (nucleo), 37 arquivos, 13313 linhas. Lidos inteiros n
 
 ## Notas da lane
 
-1. Contrato da API congelado por teste (`test/apiSurface.test.ts`): golden do OpenAPI e do AsyncAPI e um digest amarrado a `HOST_API_LEVEL`; mudar a superfície visível ao cliente quebra o teste até alguém subir o nível ou revisar o golden. O nycode não tem teste de contrato para os tipos do RPC (`packages/coding-agent/src/modes/rpc/rpc-types.ts`). Candidato a classe A (só teste, zero custo de modelo).
+1. Contrato da API congelado por teste (`test/apiSurface.test.ts`): golden do OpenAPI e do AsyncAPI e um digest amarrado a `HOST_API_LEVEL`; mudar a superfície visível ao cliente quebra o teste até alguém subir o nível ou revisar o golden. O Nycode não tem teste de contrato para os tipos do RPC (`packages/coding-agent/src/modes/rpc/rpc-types.ts`). Candidato a classe A (só teste, zero custo de modelo).
 2. Gestão de provedores e modelos com escrita segura do config (`test/modelCatalogProviderWrite.test.ts`, `test/modelCatalogCatalog.test.ts`): default global só semeado em setup novo e nunca reescrito, rename migra aliases e alvos de upgrade, campos desconhecidos preservados, `api_key` e `api_key_env` mutuamente exclusivos, provedor OAuth protegido, importação do diretório models.dev com cache e fallback. Par no nycode: `packages/coding-agent/src/core/models-store.ts` e `packages/coding-agent/src/core/remote-catalog-provider.ts`; comparar na Fase 2 as mesmas invariantes.
-3. Testes de segurança do servidor local por camada (`test/hostnames.test.ts`, `test/origin.test.ts`, `test/hostExposure.e2e.test.ts`, `test/debugNonloopback.e2e.test.ts`, `test/authTokenStore.test.ts`): Host contra DNS rebinding, Origin com loopback equivalente sem ampliar para host público, recusa de bind público sem TLS, rate limit 429 na 11ª falha, rotas de debug nunca fora do loopback, arquivos de credencial 0600 lidos só com permissão fechada. São a lista de casos para testar o `apps/p2` do nycode na Fase 2.
+3. Testes de segurança do servidor local por camada (`test/hostnames.test.ts`, `test/origin.test.ts`, `test/hostExposure.e2e.test.ts`, `test/debugNonloopback.e2e.test.ts`, `test/authTokenStore.test.ts`): Host contra DNS rebinding, Origin com loopback equivalente sem ampliar para host público, recusa de bind público sem TLS, rate limit 429 na 11ª falha, rotas de debug nunca fora do loopback, arquivos de credencial 0600 lidos só com permissão fechada. São a lista de casos para testar o `apps/p2` do Nycode na Fase 2.
 4. Ponte SSH testada com ssh falso (`test/hosts.test.ts`): classificação de falhas, sem retry em falha de autenticação, UTF-8 partido no handshake, cancelamento propagado. Específico do produto multi-host (classe C provável).
 5. Uso e cota da conta (`test/oauthUsage.test.ts`): cota de 5 h, mensal e de código com reset e saldo extra. Par no nycode: `packages/coding-agent/src/extensions/status-line/rate-limits.ts`.

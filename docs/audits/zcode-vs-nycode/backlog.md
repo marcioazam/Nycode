@@ -4,7 +4,7 @@ Ordenacao estrita segundo as regras da Fase 3 e Fase 4:
 1. Todos os **12** achados **Classe A** primeiro (custo zero de tokens no modelo, zero mudanca em prompts/schemas/loop/assertividade — podem ser implementados e verificados via CI/testes unitarios sem eval pago).
 2. Todos os **14** achados **Classe B** depois, ordenados por beneficio x custo (tokens, latencia, complexidade de manutencao), cada um bloqueado por eval obrigatorio em `packages/evals` ou `bench/` antes da adocao padrao.
 
-| Ordem | ID | Titulo | Classe | Prioridade | Delta Tokens (`o200k_base`) | Manutencao | Pacotes nycode Alvo | Gate Principal de Aceite |
+| Ordem | ID | Titulo | Classe | Prioridade | Delta Tokens (`o200k_base`) | Manutencao | Pacotes Nycode Alvo | Gate Principal de Aceite |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- |
 | 1 | [01](achados/01-governanca-arquitetural-declarativa.md) | Governanca arquitetural declarativa entre camadas e extensoes | **A** | P1 | 0 | Baixa | `scripts/ci/lint/` | `run-static.sh` + testes `layer_boundaries` |
 | 2 | [02](achados/02-harness-continuidade-prefixo-prompt-cache.md) | Harness offline de continuidade `isAppendOnly` de prefixo cache | **A** | P1 | 0 | Muito baixa | `packages/coding-agent/test/suite/` | Vitest suite sobre provider `faux` |

@@ -2,7 +2,7 @@
 
 Raiz `packages/node-sdk` (nucleo), 18 arquivos, 8769 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/node-sdk/test/catalog.test.ts` | 315 | teste do catálogo models.dev: fetch e erros, catálogo embutido, alias com reasoningKey intercalado, esforços declarados, override de protocolo/baseUrl por modelo, always\_thinking e offEffort, limpeza de aliases antigos | `packages/coding-agent/src/core/models-store.ts` | lido |
 | `packages/node-sdk/test/config.test.ts` | 216 | teste do config TOML: caminho via RPC, issues de validação com path, api\_key\_env, bedrock com env, seção environments (ssh/comando), metadados de upgrade e search/feedback\_url | `packages/coding-agent/src/core/settings-manager.ts` | lido |
@@ -25,8 +25,8 @@ Raiz `packages/node-sdk` (nucleo), 18 arquivos, 8769 linhas. Lidos inteiros na s
 
 ## Notas da lane
 
-1. Estabilidade de prefixo para cache: `test/sdk-rpc-client-v2.test.ts` ("gates NotifyUser ... preserves fork prompts") e `test/session-prompt-events.test.ts` (primeiro caso) exigem que ligar/desligar uma flag experimental com a sessão viva não mude o system prompt nem a lista de tools enviados ao modelo; a tool continua lá e responde "Notifications are disabled". É uma regra explícita de cache de prompt a comparar com `packages/coding-agent/src/core/cache-warmer.ts` e `system-prompt.ts` do nycode.
-2. Fork por turno histórico (`forkSession({ turnIndex })`) que achata o ramo desfeito por undo e omite subagentes criados depois do turno. No nycode, `/fork` e `/rewind` vivem em `packages/coding-agent/src/core/session-manager.ts`; a Fase 2 deve comparar a semântica com undo no meio.
+1. Estabilidade de prefixo para cache: `test/sdk-rpc-client-v2.test.ts` ("gates NotifyUser ... preserves fork prompts") e `test/session-prompt-events.test.ts` (primeiro caso) exigem que ligar/desligar uma flag experimental com a sessão viva não mude o system prompt nem a lista de tools enviados ao modelo; a tool continua lá e responde "Notifications are disabled". É uma regra explícita de cache de prompt a comparar com `packages/coding-agent/src/core/cache-warmer.ts` e `system-prompt.ts` do Nycode.
+2. Fork por turno histórico (`forkSession({ turnIndex })`) que achata o ramo desfeito por undo e omite subagentes criados depois do turno. No Nycode, `/fork` e `/rewind` vivem em `packages/coding-agent/src/core/session-manager.ts`; a Fase 2 deve comparar a semântica com undo no meio.
 3. O título automático vindo do prompt já sai com segredo redigido (`api_key=[redacted]`) e prompt só de imagem vira `[image]` (`test/session-prompt-events.test.ts`). Paralelo no nycode: `packages/coding-agent/src/extensions/session-title/index.ts`.
 4. Os testes cobrem corrida e concorrência de sessão de forma sistemática (criação com o mesmo id, retomada coalescida, título temporário × retomada pública, sessão ocupada por outro processo aberta só para leitura). Isso é evidência para o tema "concorrência de sessão" da Fase 2.
 5. `turn.step.completed` publica a decomposição do tempo do LLM (primeiro token, montagem do pedido, primeiro token no servidor, decode, consumo e bloqueio no cliente), segundo `test/session-event-types.test.ts`. A comparar com `packages/coding-agent/src/core/timings.ts`.

@@ -2,7 +2,7 @@
 
 Crate `codex-rs/tui`. Total nesta partição: **1305** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/tui/BUILD.bazel` | `codex-rs/tui` | codigo | 37 | `packages/tui/` |
 | `codex-rs/tui/src/activation_key_guard.rs` | `codex-rs/tui` | codigo | 77 | `packages/tui/` |

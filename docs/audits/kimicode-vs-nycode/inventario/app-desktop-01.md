@@ -2,7 +2,7 @@
 
 Raiz `apps/desktop` (app), 189 arquivos, 30575 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/desktop/build/installer-stable.nsh` | 2 | script NSIS do instalador (installer-stable.nsh) | `apps/p2` | fora de escopo: superfície de app |
 | `apps/desktop/build/installer.nsh` | 24 | script NSIS do instalador (installer.nsh) | `apps/p2` | fora de escopo: superfície de app |

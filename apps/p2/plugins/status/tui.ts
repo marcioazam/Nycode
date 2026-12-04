@@ -1,4 +1,4 @@
-// nycode's footer (coding-agent interactive/components/footer.ts) on p2 data, registered as the runtime's `footer` slot.
+// Nycode's footer (coding-agent interactive/components/footer.ts) on p2 data, registered as the runtime's `footer` slot.
 // Provenance (p2-tui-port.md section 1.16): token and cost stats are the viewed conversation's (`nycode.usage`), the cache
 // hit rate is its latest committed response's, context tokens are its active-context estimate, and the context window
 // comes from the owner's model catalog, else from the conversation's guest-safe model metadata (`Chat.model`, P3);
@@ -156,7 +156,7 @@ export class FooterSurface implements TuiSurface {
 		const stats = this.stats;
 		// Line 1: where (env:cwd), the session title, and a subagent's conversation.
 		let where = session ? `${session.env ? `${session.env}:` : ""}${session.cwd}` : "";
-		// nycode's `cwd (branch)`: the git branch from a plugin's `footer:` slot (the workspace's), when one is mounted.
+		// Nycode's `cwd (branch)`: the git branch from a plugin's `footer:` slot (the workspace's), when one is mounted.
 		const branch = session ? this.runtime.slots("footer:").flatMap((surface) => surface.render(width))[0] : undefined;
 		if (branch) where += ` (${branch})`;
 		if (session?.title) where += `${where ? " • " : ""}${session.title}`;

@@ -16,6 +16,9 @@ const READ_DENY_FILE_NAMES = [
 	...[".nycode/agent/.credentials.json", ".nycode/agent/local.env"],
 	...[".aws/credentials", ".netrc", ".git-credentials", ".config/gh/hosts.yml", ".docker/config.json", ".kube/config"],
 	...[".npmrc", ".pypirc"],
+	// Credential stores of other agent CLIs.
+	...[".local/share/opencode/auth.json", ".local/share/opencode/mcp-auth.json"],
+	...[".config/github-copilot/apps.json"],
 ];
 const READ_ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
 const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/i;
@@ -55,7 +58,11 @@ function agentDirs(): string[] {
 }
 
 export function inside(path: string, root: string): boolean {
-	return root !== "" && (path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`));
+	if (root === "") return false;
+	if (path === root) return true;
+	let end = root.length;
+	while (end > 0 && root.charCodeAt(end - 1) === 47) end--;
+	return path.startsWith(`${root.slice(0, end)}/`);
 }
 
 /** Writing to /dev/* is denied outside null, zero, full, stdout, stderr, stdin, tty and fd, pts and shm entries. */

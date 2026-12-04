@@ -1,4 +1,4 @@
-# 03. Edit: Kimi Code x nycode
+# 03. Edit: Kimi Code x Nycode
 
 Escopo: a ferramenta de edição por substituição (schema, codificação, finais de linha, correspondência).
 
@@ -13,7 +13,7 @@ Escopo: a ferramenta de edição por substituição (schema, codificação, fina
 4. Sem correspondência aproximada: a cópia precisa ser exata. Desde a 2.6.0 não exige reler o arquivo antes de editar
    nem proíbe várias edições no mesmo arquivo (`apps/kimi-code/CHANGELOG.md`, 2.6.0).
 
-## nycode
+## Nycode
 
 1. Schema com lista de edições num arquivo: `path` + `edits[]` de `oldText`/`newText`
    (`packages/coding-agent/src/core/tools/edit.ts:20-34`); 238 tokens com o schema completo (`medicoes`).
@@ -26,13 +26,13 @@ Escopo: a ferramenta de edição por substituição (schema, codificação, fina
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Lote | 1 substituição por chamada | várias por chamada | nycode: menos voltas em edições múltiplas |
-| Arquivo não UTF-8 | recusa sem tocar | corrompe o arquivo inteiro com U+FFFD | Kimi: o nycode perde dados em arquivos Latin-1 ou binários |
+| Arquivo não UTF-8 | recusa sem tocar | corrompe o arquivo inteiro com U+FFFD | Kimi: o Nycode perde dados em arquivos Latin-1 ou binários |
 | Finais de linha mistos | preservados | preservados por linha | empate |
 | Tolerância de cópia | exata | aproximada | nycode: menos falhas de correspondência |
-| Custo do schema | 50 tokens de descrição + schema Zod | 238 tokens com schema | Kimi mais curto; o nycode compensa com lote |
+| Custo do schema | 50 tokens de descrição + schema Zod | 238 tokens com schema | Kimi mais curto; o Nycode compensa com lote |
 
 ## Impacto
 
@@ -46,10 +46,10 @@ Escopo: a ferramenta de edição por substituição (schema, codificação, fina
 1. **KB1. Recusar edição e escrita parcial em arquivo não UTF-8** (A): decodificar com `TextDecoder("utf-8", { fatal: true })`
    e devolver erro explicando a codificação, sem regravar. Custo: P (`packages/coding-agent/src/core/tools/edit.ts`).
    Novo; o zcode achado 24 trata `read-before-edit`, não codificação.
-2. **KB2. Edição única com `replace_all`** (C): o lote do nycode já é mais econômico em voltas.
-3. **KB3. Remover a correspondência aproximada** (C): o Kimi não tem; no nycode ela reduz falhas e já está coberta por
+2. **KB2. Edição única com `replace_all`** (C): o lote do Nycode já é mais econômico em voltas.
+3. **KB3. Remover a correspondência aproximada** (C): o Kimi não tem; no Nycode ela reduz falhas e já está coberta por
    testes.
 
 ## Veredito
 
-O `edit` do nycode é melhor em lote e tolerância, mas corrompe arquivos não UTF-8; KB1 é classe A de custo mínimo.
+O `edit` do Nycode é melhor em lote e tolerância, mas corrompe arquivos não UTF-8; KB1 é classe A de custo mínimo.

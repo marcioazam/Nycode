@@ -6,6 +6,10 @@
 import type { AgentConfig } from "../registry/agents.ts";
 
 export const ALLOWED_AGENTS_ENV = "NYCODE_SUBAGENT_ALLOWED_AGENTS";
+export const ALLOWED_TOOLS_ENV = "NYCODE_SUBAGENT_ALLOWED_TOOLS";
+export const DISALLOWED_TOOLS_ENV = "NYCODE_SUBAGENT_DISALLOWED_TOOLS";
+/** Sentinel inserted when parent-child tool intersection empties a restricted tool list so launch fails closed. */
+const EMPTY_MONOTONICITY_SENTINEL = "__nycode_monotonicity_empty__";
 
 const fold = (name: string): string => name.toLowerCase().replaceAll("-", "_");
 const strings = (value: unknown): string[] | undefined =>
@@ -78,3 +82,84 @@ export const filterAllowed = <T extends { name: string }>(
 	const allowed = allowedAgents(env);
 	return allowed ? agents.filter((a) => allowed.includes(a.name)) : agents;
 };
+
+function parseToolEnvList(raw: string | undefined): string[] | undefined {
+	if (!raw) return undefined;
+	const trimmed = raw.trim();
+	if (!trimmed) return undefined;
+	try {
+		const parsed = JSON.parse(trimmed);
+		return strings(parsed);
+	} catch {
+		const parts = trimmed
+			.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return parts.length > 0 ? parts : undefined;
+	}
+}
+
+/**
+ * Monotonic parent->child tool privilege narrowing: a spawned subagent can only keep tools
+ * covered by its parent's inherited allowlist (if restricted) and always inherits the union
+ * of parent + child `disallowedTools`. Never widens privileges; fails closed if a restricted
+ * child's tool allowlist intersects to empty.
+ */
+export function enforceToolMonotonicity(
+	agent: AgentConfig,
+	env: Record<string, string | undefined> = process.env,
+): { agent: AgentConfig; env: Record<string, string> } {
+	const parentAllowed = parseToolEnvList(env[ALLOWED_TOOLS_ENV]);
+	const parentDisallowed = parseToolEnvList(env[DISALLOWED_TOOLS_ENV]);
+
+	let effectiveTools = agent.tools;
+	if (parentAllowed && parentAllowed.length > 0) {
+		if (!agent.tools || agent.tools.length === 0) {
+			effectiveTools = [...parentAllowed];
+		} else {
+			const kept = new Set<string>();
+			for (const tool of agent.tools) {
+				const matchedByParent = parentAllowed.find((entry) => covers(entry, tool));
+				if (matchedByParent !== undefined) {
+					kept.add(tool);
+					continue;
+				}
+				// Child has a broader wildcard (`mcp__*`) and parent has narrower concrete grants (`mcp__docs__get`).
+				if (tool.endsWith("*")) {
+					for (const entry of parentAllowed) {
+						if (covers(tool, entry)) kept.add(entry);
+					}
+				}
+			}
+			effectiveTools = kept.size > 0 ? [...kept] : [EMPTY_MONOTONICITY_SENTINEL];
+		}
+	}
+
+	const disallowedChanged = Boolean(parentDisallowed && parentDisallowed.length > 0);
+	const disallowedSet = disallowedChanged
+		? new Set<string>([...(agent.disallowedTools ?? []), ...(parentDisallowed ?? [])])
+		: undefined;
+	const effectiveDisallowed = disallowedSet && disallowedSet.size > 0 ? [...disallowedSet] : agent.disallowedTools;
+
+	const childEnv: Record<string, string> = {};
+	if (effectiveTools && effectiveTools.length > 0 && effectiveTools[0] !== EMPTY_MONOTONICITY_SENTINEL) {
+		childEnv[ALLOWED_TOOLS_ENV] = JSON.stringify(effectiveTools);
+	}
+	if (effectiveDisallowed && effectiveDisallowed.length > 0) {
+		childEnv[DISALLOWED_TOOLS_ENV] = JSON.stringify(effectiveDisallowed);
+	}
+
+	const toolsChanged = effectiveTools !== agent.tools;
+	if (!toolsChanged && !disallowedChanged) {
+		return { agent, env: childEnv };
+	}
+
+	return {
+		agent: {
+			...agent,
+			...(effectiveTools !== undefined ? { tools: effectiveTools } : {}),
+			...(effectiveDisallowed !== undefined ? { disallowedTools: effectiveDisallowed } : {}),
+		},
+		env: childEnv,
+	};
+}

@@ -80,3 +80,13 @@ paths = ['''(^|/)node_modules/''']
 description = "Hydrated model data (gitignored): content hashes, not credentials"
 targetRules = ["generic-api-key"]
 paths = ['''packages/ai/src/providers/data/''']
+
+[[allowlists]]
+description = "Known fake Google API key in antigravity-acp redaction test and fixture"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''packages/coding-agent/test/antigravity-acp/acp/protocol/connection\.test\.ts$''',
+  '''packages/coding-agent/test/antigravity-acp/fixtures/fake-agent\.mjs$''',
+]
+regexes = ['''AIza1234567890abcdefghijkl''']

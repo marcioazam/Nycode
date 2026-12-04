@@ -1,7 +1,7 @@
-"""Harbor agent that runs the nycode build of this checkout (+ the owner layer) in the task container (09 §2.2).
+"""Harbor agent that runs the Nycode build of this checkout (+ the owner layer) in the task container (09 §2.2).
 
 Subclasses Harbor's built-in Pi agent, so the CLI flags, the session-dir
-trajectory and the cost parsing are inherited (nycode keeps pi's `--print --mode json` contract and session format).
+trajectory and the cost parsing are inherited (Nycode keeps pi's `--print --mode json` contract and session format).
 Only install() (ships the bundle of bundle.sh instead of `npm i -g pi`) and the final invocation differ: the bundled
 `cli.js` runs under Node from nvm, with HOME and NYCODE_CODING_AGENT_DIR inside /opt/nycode-home.
 Build the bundle first with bundle.sh. The OAuth token (ANTHROPIC_OAUTH_TOKEN) comes from the harbor process env.

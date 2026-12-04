@@ -48,6 +48,10 @@ export interface BuildSystemPromptOptions {
 	 * `sections`) from the system prompt so they can be sent via `buildDynamicPromptSections()`.
 	 */
 	excludeDynamicSections?: boolean;
+	/** Optional character budget for `<available_skills>` listing. */
+	skillBudgetChars?: number;
+	/** Optional per-skill listing overrides (`off`, `user-invocable-only`, `name-only`, `on`). */
+	skillOverrides?: Record<string, string>;
 }
 
 export type NormalizedBuildSystemPromptOptions = BuildSystemPromptOptions & {
@@ -89,6 +93,8 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
 		includeDynamicBoundary: input.includeDynamicBoundary,
 		excludeDynamicSections: input.excludeDynamicSections,
+		skillBudgetChars: input.skillBudgetChars,
+		skillOverrides: input.skillOverrides ? { ...input.skillOverrides } : undefined,
 	};
 }
 
@@ -185,6 +191,8 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		cwd,
 		contextFiles,
 		skills,
+		skillBudgetChars,
+		skillOverrides,
 	} = options;
 	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
 	const dynamicSections: Record<string, string> = {};
@@ -199,7 +207,14 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		readers.find((tool) => declaredTools.includes(tool)) ??
 		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
 	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
+		const formatOpts =
+			skillBudgetChars !== undefined || skillOverrides !== undefined
+				? {
+						...(skillBudgetChars !== undefined ? { budgetChars: skillBudgetChars } : {}),
+						...(skillOverrides !== undefined ? { skillOverrides } : {}),
+					}
+				: undefined;
+		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool, formatOpts).trim();
 		if (skillsPrompt) dynamicSections.skills = skillsPrompt;
 	}
 	if (cwd) dynamicSections.cwd = cwd.replace(/\\/g, "/");
@@ -254,7 +269,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		staticSections.preamble = customPrompt;
 	} else {
 		staticSections.preamble =
-			"You are a coding assistant running inside nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
+			"You are a coding assistant running inside Nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
@@ -264,7 +279,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 - Main documentation: ${getReadmePath()}
 - Additional docs: ${getDocsPath()}
 - Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
-- When reading nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
+- When reading Nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
 	}

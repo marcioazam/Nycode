@@ -60,7 +60,7 @@ abstract class Themed extends Container {
 
 export class UserMessageComponent extends Themed {
 	private item: UserItem;
-	/** A `/skill:` invocation (10.8): nycode's collapsible skill block, then the user's own text. */
+	/** A `/skill:` invocation (10.8): Nycode's collapsible skill block, then the user's own text. */
 	private skill: SkillInvocationComponent | undefined;
 	private expanded = false;
 	setExpanded(expanded: boolean): void {
@@ -89,7 +89,7 @@ export class UserMessageComponent extends Themed {
 			this.addChild(this.skill);
 		}
 		const item = block ? { ...this.item, text: block.userMessage ?? "" } : this.item;
-		// Nothing of the user's own besides the skill: the block alone, as nycode.
+		// Nothing of the user's own besides the skill: the block alone, as Nycode.
 		if (block && !item.text && !item.files.length && !item.images.length) return;
 		const bg = (text: string) => theme.bg("userMessageBg", text);
 		const markdown = (paddingY: number) =>
@@ -108,7 +108,7 @@ export class UserMessageComponent extends Themed {
 			);
 		const head: string[] = [];
 		const name = item.author?.name ?? item.peer?.title;
-		// Guests, peers and chat-mode messages are labeled; the owner's own inputs look like nycode's.
+		// Guests, peers and chat-mode messages are labeled; the owner's own inputs look like Nycode's.
 		if (name && (item.author?.kind === "guest" || item.peer || item.chat)) {
 			const label = theme.fg("accent", theme.bold(lineText(name)));
 			const note = item.author?.kind === "guest" ? theme.fg("muted", " (guest, unverified name)") : "";
@@ -124,7 +124,7 @@ export class UserMessageComponent extends Themed {
 				: []),
 		];
 		if (head.length === 0 && tail.length === 0) {
-			// The Markdown pads and colors its own background, as nycode's.
+			// The Markdown pads and colors its own background, as Nycode's.
 			this.addChild(markdown(1));
 			return;
 		}
@@ -321,7 +321,7 @@ export class CompactionSummaryComponent extends Themed {
 	}
 }
 
-/** A one-line muted or error notice in the transcript (DTUI `#addText`, nycode's `showError`). */
+/** A one-line muted or error notice in the transcript (DTUI `#addText`, Nycode's `showError`). */
 export class NoticeComponent extends Themed {
 	private text: string;
 	private color: "muted" | "error" | "warning";

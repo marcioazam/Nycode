@@ -190,7 +190,7 @@ class ConversationImpl<Tool extends ToolRegistration> implements Conversation {
 	}
 }
 
-/** Request identity of a Harness's model requests: nycode-ai's defaults with provider attribution to nycode. */
+/** Request identity of a Harness's model requests: nycode-ai's defaults with provider attribution to Nycode. */
 export const DEFAULT_HARNESS_IDENTITY: ClientIdentity = { attribution: NYCODE_ATTRIBUTION };
 
 /**

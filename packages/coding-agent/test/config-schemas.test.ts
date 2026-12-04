@@ -12,7 +12,7 @@ import { SettingsSchema } from "../src/core/settings-schema.ts";
 import { loadMcpConfig, OVERRIDE_KEYS, updateMcpServerConfig } from "../src/extensions/mcp/config.ts";
 import { validateThemeJson } from "../src/modes/interactive/theme/theme-schema.ts";
 
-const schemaBaseUrl = "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas";
+const schemaBaseUrl = "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas";
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {

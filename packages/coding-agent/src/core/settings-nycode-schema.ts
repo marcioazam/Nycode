@@ -1,4 +1,4 @@
-// Schemas of the nycode settings blocks (docs/migration/nycode-core/02-arquitetura-alvo.md section 5).
+// Schemas of the Nycode settings blocks (docs/migration/nycode-core/02-arquitetura-alvo.md section 5).
 // The keys only exist, validate and are read here; the extensions that consume them arrive in later phases.
 import { type Static, Type } from "typebox";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
@@ -274,6 +274,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"editMissHint",
 		"NYCODE_EXP_EDIT_MISS_HINT",
 		"When edit cannot find oldText, add the likely matching lines or note that newText is already present.",
+	),
+	runWaitHandoff: exp(
+		"runWaitHandoff",
+		"NYCODE_EXP_RUN_WAIT_HANDOFF",
+		"In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again.",
 	),
 	hideDeniedTools: exp(
 		"hideDeniedTools",

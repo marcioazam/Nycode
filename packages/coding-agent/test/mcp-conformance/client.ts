@@ -3,9 +3,9 @@
  * and runs this script with the server URL as the last argument, the scenario name in
  * `MCP_CONFORMANCE_SCENARIO`, and scenario data in `MCP_CONFORMANCE_CONTEXT`.
  *
- * It drives the code nycode runs for an `mcp.json` HTTP server: `McpServerConnection` connects and calls
+ * It drives the code Nycode runs for an `mcp.json` HTTP server: `McpServerConnection` connects and calls
  * tools, and `signInMcpServer` runs the OAuth sign-in that `/mcp` starts. The browser is simulated: the
- * authorization URL is fetched without following its redirect, and the redirect is delivered to nycode's
+ * authorization URL is fetched without following its redirect, and the redirect is delivered to Nycode's
  * loopback callback server. Credentials stay in memory.
  *
  * Run through run.ts, which writes the outcome to `NYCODE_MCP_CONFORMANCE_REPORT`.
@@ -24,7 +24,7 @@ import {
 } from "../../src/extensions/mcp/runtime/runtime.ts";
 
 /**
- * Sign-ins nycode asks the user for are not limited, so a user who keeps approving them would loop
+ * Sign-ins Nycode asks the user for are not limited, so a user who keeps approving them would loop
  * forever against a server that never accepts the granted scope. This simulated user gives up after
  * three, the limit `auth/scope-retry-limit` checks.
  */

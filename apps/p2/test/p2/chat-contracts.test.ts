@@ -173,7 +173,7 @@ test("enabledModels: patterns resolve to the scope; the owner saves them to sett
 });
 
 test("FileIndex ranks files and directories in the session directory, follows changes, refuses viewers", async (t) => {
-	// Pure ranking: nycode's name scores, directories first on ties, then depth, length and name; fuzzy matches last.
+	// Pure ranking: Nycode's name scores, directories first on ties, then depth, length and name; fuzzy matches last.
 	const items = withDirectories(["src/app.ts", "src/web/app.tsx", "docs/apple.md", "README.md", "src/main.ts"]);
 	assert.deepEqual(
 		items.filter((item) => item.dir).map((item) => item.path),

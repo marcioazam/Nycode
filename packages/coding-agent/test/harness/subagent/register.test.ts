@@ -61,7 +61,7 @@ describe("subagent extension", () => {
 		expect(recorded.events).toContain("session_start");
 	});
 
-	it("names the nycode agent directories in the tool description", () => {
+	it("names the Nycode agent directories in the tool description", () => {
 		const [tool] = load().tools;
 		expect(tool?.description).toContain("~/.nycode/agent/agents");
 		expect(tool?.description).toContain(".nycode/agents");

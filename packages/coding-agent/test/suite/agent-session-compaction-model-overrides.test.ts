@@ -66,6 +66,7 @@ describe("AgentSession compaction model overrides", () => {
 				},
 			],
 		});
+		if (path === "overflow") harness.allowPrefixBreak("overflow compaction rewrites the history");
 		harnesses.push(harness);
 		const recentUserId = seedHistory(harness, path === "pre-prompt" ? 2500 : 650);
 
@@ -89,7 +90,7 @@ describe("AgentSession compaction model overrides", () => {
 			reserveTokens: 2000,
 			keepRecentTokens: 150,
 			mode: "llm",
-			algorithmicFallback: false,
+			algorithmicFallback: true,
 			calibrateCharsPerToken: false,
 		});
 		expect(preparations[0]?.reason).toBe(
@@ -132,6 +133,7 @@ describe("AgentSession compaction model overrides", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction after a model switch rewrites the history");
 		harnesses.push(harness);
 		seedHistory(harness, 2500);
 		harness.setResponses([fauxAssistantMessage("small response"), fauxAssistantMessage("big response")]);

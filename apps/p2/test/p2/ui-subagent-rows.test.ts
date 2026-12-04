@@ -1,4 +1,4 @@
-// A session's subagent items in the sidebar, in Chromium, end to end: nycode's working dots while a subagent works, a red
+// A session's subagent items in the sidebar, in Chromium, end to end: Nycode's working dots while a subagent works, a red
 // dot after a provider error (its label says why), nothing once stopped or idle; the age of its newest message in the
 // session's age column; its model and where it works as its tooltip. Its action on hover: Cancel stops only its run,
 // Archive moves it under "N archived". The fake provider answers; a local provider that refuses every request
@@ -121,7 +121,7 @@ describe("subagent rows in the sidebar", { skip: !browserTests }, () => {
 		});
 	});
 
-	it("shows nycode's dots while a subagent works; its Cancel stops its run only", async () => {
+	it("shows Nycode's dots while a subagent works; its Cancel stops its run only", async () => {
 		const owner = fixture.browser();
 		const sub = await holdWith(owner, Chat, { session, conversation: helper().conversationId }, ...CHAT_PARTICIPANT);
 		const main = await holdWith(owner, Chat, { session, conversation: 1 }, ...CHAT_PARTICIPANT);

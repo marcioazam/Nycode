@@ -140,8 +140,8 @@ function normalizeCost(cost: ModelsDevV2Model["cost"]): ModelsDevCost {
 	const perToken = (unit: string | undefined) => unit === undefined || unit === "token";
 	if (!input || !output || !perToken(input.unit) || !perToken(output.unit)) return {};
 
-	// Only context-size overrides map onto nycode's cost tiers. Region, service-tier,
-	// and time-based prices have no nycode equivalent yet.
+	// Only context-size overrides map onto Nycode's cost tiers. Region, service-tier,
+	// and time-based prices have no Nycode equivalent yet.
 	const tiers = new Map<number, NonNullable<ModelsDevCost["tiers"]>[number]>();
 	const tier = (above: number) => {
 		let entry = tiers.get(above);
@@ -215,7 +215,7 @@ export function roundCost(value: number): number {
 	return Number(value.toFixed(6));
 }
 
-/** Converts models.dev prices to nycode's cost shape. Missing rates are free. */
+/** Converts models.dev prices to Nycode's cost shape. Missing rates are free. */
 export function modelsDevCost(cost: ModelsDevCost): ModelCost {
 	const base = {
 		input: cost.input || 0,
@@ -241,7 +241,7 @@ export function modelsDevModelsOfType(
 ): ModelsDevModel[] {
 	return (
 		Object.values(catalog[provider]?.models ?? {})
-			// Unlike nycode models, models.dev v2 always states the type.
+			// Unlike Nycode models, models.dev v2 always states the type.
 			.filter((model) => model.type === type)
 			.map(normalizeModelsDevModel)
 	);

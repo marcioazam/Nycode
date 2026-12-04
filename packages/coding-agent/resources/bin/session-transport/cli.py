@@ -36,7 +36,7 @@ def err(msg: Any) -> Any:
 
 
 def resolve_launcher(env: Any = None) -> Any:
-    """The nycode that supervises itself: the override, else the first `nycode` of the PATH."""
+    """The Nycode that supervises itself: the override, else the first `nycode` of the PATH."""
     env = os.environ if env is None else env
     override = env.get(C["launcherEnv"])
     candidate = override or shutil.which("nycode", path=env.get("PATH"))
@@ -44,7 +44,7 @@ def resolve_launcher(env: Any = None) -> Any:
         real = os.path.realpath(candidate)
         if os.path.isfile(real) and os.access(real, os.X_OK):
             return real
-    raise st.TransportError("nycode não encontrado (defina NYCODE_SESSION_LAUNCHER)")
+    raise st.TransportError("Nycode não encontrado (defina NYCODE_SESSION_LAUNCHER)")
 
 
 def headless(args: Any, is_tty: Any = None) -> Any:
@@ -120,7 +120,7 @@ def cmd_start(args: Any, env: Any = None) -> Any:
         sock = st.socket_path(rdir)
     except (st.TransportError, OSError) as e:
         return err(str(e))
-    committed = False  # handoff sinalizado: o nycode pode já estar rodando; dali em diante nada é morto nem apagado
+    committed = False  # handoff sinalizado: o Nycode pode já estar rodando; dali em diante nada é morto nem apagado
     try:
         tx.start_server(tx.server_args(tmux_bin, sock, tid, rdir, HERE))
         tx.handoff(tmux_bin, sock, payload)

@@ -105,7 +105,10 @@ describe("edit with the hint", () => {
 
 	it("keeps the plain error when the option is off", async () => {
 		const message = await edit(file, "let sum = 0;\nfor (const x of xs) sum += x;", "x", false);
-		expect(message).toMatch(/whitespace and newlines\.$/);
+		expect(message).toMatch(
+			/whitespace and newlines\. Re-read the relevant line range with the read tool before retrying\.$/,
+		);
+		expect(message).not.toContain("closest lines");
 	});
 
 	it("is off by default and follows NYCODE_EXP_EDIT_MISS_HINT=1", async () => {

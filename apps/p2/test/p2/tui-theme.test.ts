@@ -127,7 +127,7 @@ test("server defaults: whitelisted, no privileged bindings, below the visitor's 
 	});
 });
 
-test("launcher reads nycode's files and p2 prefs, validates themes and hot-reloads custom themes", async (t) => {
+test("launcher reads Nycode's files and p2 prefs, validates themes and hot-reloads custom themes", async (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "p2-tui-prefs-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
 	const agentDir = join(directory, "agent");

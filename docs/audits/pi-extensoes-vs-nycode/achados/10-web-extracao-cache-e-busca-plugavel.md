@@ -6,9 +6,9 @@
 - **Tamanho:** G
 - **Extensoes de origem:** `pi-web-access` (`0.48.0`, licenca `MIT`, [04-pi-web-access.md](../fichas/04-pi-web-access.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
-O modulo web nativo do nycode (`packages/coding-agent/src/extensions/web/index.ts:1-539` e `packages/coding-agent/src/extensions/_shared/web/web-transport.ts:38-74`) ja possui um transporte de rede superior em seguranca contra SSRF — com DNS pinning real por hop (`resolveAndPin` + `pinnedLookup` + `httpFetch`), bloqueio completo de faixas privadas IPv4/IPv6/NAT64 (`web/index.ts:128-150`), teto fail-closed de 10 MiB (`web/index.ts:32`) e bloqueio de redirect cross-host (`web/index.ts:504-514`).
+O modulo web nativo do Nycode (`packages/coding-agent/src/extensions/web/index.ts:1-539` e `packages/coding-agent/src/extensions/_shared/web/web-transport.ts:38-74`) ja possui um transporte de rede superior em seguranca contra SSRF — com DNS pinning real por hop (`resolveAndPin` + `pinnedLookup` + `httpFetch`), bloqueio completo de faixas privadas IPv4/IPv6/NAT64 (`web/index.ts:128-150`), teto fail-closed de 10 MiB (`web/index.ts:32`) e bloqueio de redirect cross-host (`web/index.ts:504-514`).
 
 Contudo, quatro lacunas funcionais e de seguranca limitam o aproveitamento real desse transporte:
 
@@ -43,7 +43,7 @@ Contudo, quatro lacunas funcionais e de seguranca limitam o aproveitamento real 
 | Tokens por turno (`o200k_base`) | `web_fetch` ja ativo: ~+40 a +80 tokens pelos novos parametros opcionais (`offset`, `limit`, `find`); `web_search` (quando configurado provedor ou habilitado): ~150-220 tokens (ou **0 tokens** em modo `deferred` via `tool_search`). Reducao forte de tokens **por resposta** ao eliminar navbars/boilerplate e `data:` URIs |
 | Latencia no caminho critico | Extracao Readability/DOM ~10-40 ms (com limites pre-parse de DOM); `answerFromPage` fica significativamente mais rapido e barato usando modelo rapido; hits de cache em disco em < 2 ms |
 | Manutencao / LOC | ~900-1.300 LOC em 5-6 arquivos modulares sob `packages/coding-agent/src/extensions/web/` (cada arquivo < 800 linhas e <= 7 arquivos/dir) |
-| Seguranca | Preserva 100% do DNS pinning anti-SSRF do nycode; adiciona `O_NOFOLLOW`/`0o600` no cache, escape em `<untrusted_page_content>`, respeito fail-closed a `NYCODE_OFFLINE` e integracao a `core/permissions/gate.ts` |
+| Seguranca | Preserva 100% do DNS pinning anti-SSRF do Nycode; adiciona `O_NOFOLLOW`/`0o600` no cache, escape em `<untrusted_page_content>`, respeito fail-closed a `NYCODE_OFFLINE` e integracao a `core/permissions/gate.ts` |
 | Licenca / atribuicao | Implementacao clean-room inspirada em `pi-web-access@0.48.0` (`MIT`); dependencias novas opcionais (`@mozilla/readability` Apache-2.0, `linkedom` ISC, `turndown` MIT, `unpdf` MIT) exigem pin de versao exata, `--ignore-scripts` e revisao de lockfile conforme `AGENTS.md` |
 
 Riscos operacionais: (1) HTML patologico causando consumo excessivo de CPU/RAM no parser DOM — mitigar com limites pre-parse (max 2M chars, max 50k nos, profundidade max 128, inspirado em `28-pi-antigravity.md`) caindo para o `htmlToMarkdown` linear existente; (2) mudanca de comportamento do modelo ao usar `web_fetch` paginado ou `web_search` — por isso este achado e **Classe B** e exige eval pareado antes de promover a padrao.
@@ -89,8 +89,8 @@ export type CacheReadResult =
 
 - **Por que e Classe B:** altera o formato do conteudo retornado por `web_fetch`, introduz parametros de paginacao e habilita `web_search` plugavel — impactando diretamente a selecao de ferramentas, o numero de turnos e a qualidade das respostas do modelo.
 - **Eval pareado obrigatorio (baseline vs. candidato):**
-  1. Criar/estender suite pareada deterministica em `packages/evals/` (fixtures locais servidas via loopback com paginas HTML densas, PDFs e docs > 30k chars) e rodar comparacao pareada **nycode baseline vs. nycode candidato** em `bench/` sob `--budget-usd` explicito.
-  2. **Regra de custo:** nao rerodar bracos de referencia guardados (`cc-vanilla` / `pi-vanilla`); comparar sempre contra o baseline nycode pareado e as referencias ja armazenadas em `docs/bench/RUNBOOK.md`.
+  1. Criar/estender suite pareada deterministica em `packages/evals/` (fixtures locais servidas via loopback com paginas HTML densas, PDFs e docs > 30k chars) e rodar comparacao pareada **Nycode baseline vs. Nycode candidato** em `bench/` sob `--budget-usd` explicito.
+  2. **Regra de custo:** nao rerodar bracos de referencia guardados (`cc-vanilla` / `pi-vanilla`); comparar sempre contra o baseline Nycode pareado e as referencias ja armazenadas em `docs/bench/RUNBOOK.md`.
   3. **Criterios estatisticos de promocao (gate Classe B):**
      - Taxa de resolucao: limite inferior do **IC90 >= -10 pp** em relacao ao baseline (sem regressao significativa; ganho esperado nas tarefas com docs longos/PDF/busca).
      - Eficiencia: razao de **custo USD e turnos <= 1,10** vs. baseline (idealmente <= 1,00 gracas ao modelo rapido em `answerFromPage` e menos boilerplate).

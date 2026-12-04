@@ -6,9 +6,9 @@
 - **Tamanho:** M
 - **Extensoes de origem:** `@narumitw/pi-tui-kit` (`0.75.0`, licenca `MIT`, [11-narumitw-pi-tui-kit.md](../fichas/11-narumitw-pi-tui-kit.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
-O pacote `packages/tui` e as extensoes UI do nycode ja cobrem ~70% dos recursos do `@narumitw/pi-tui-kit` (busca no alt-screen em `packages/tui/src/alt-screen-search.ts:1-327`, realce + copia OSC 8 em `packages/coding-agent/src/extensions/code-blocks/index.ts:1-323`, diff intraline LCS em `extensions/ui-visual/diff.ts:65-120` e folhas em `extensions/folha/sheet.ts:1-183`). Porem quatro primitivos especificos ainda faltam:
+O pacote `packages/tui` e as extensoes UI do Nycode ja cobrem ~70% dos recursos do `@narumitw/pi-tui-kit` (busca no alt-screen em `packages/tui/src/alt-screen-search.ts:1-327`, realce + copia OSC 8 em `packages/coding-agent/src/extensions/code-blocks/index.ts:1-323`, diff intraline LCS em `extensions/ui-visual/diff.ts:65-120` e folhas em `extensions/folha/sheet.ts:1-183`). Porem quatro primitivos especificos ainda faltam:
 
 1. **Ausencia de input mascarado seguro (`MaskedInput`):** quando uma extensao ou fluxo de login precisa ler uma chave API ou token interativamente, usa `ctx.ui.input` generico (que ecoa caracteres ou cai em plaintext em hosts RPC) sem zeragem explicita dos buffers internos (`value`, `undoStack`, `killRing`) ao encerrar.
 2. **Clique em widgets colapsaveis sem roubar selecao nativa:** `packages/tui/src/index.ts:40-207` e `packages/tui/src/tui.ts:28-220` ja fornecem `MouseRegion` e `getOsc8LinkAtColumn`, mas nao existe um primitivo padrao para widgets colapsaveis acima do editor que observe `press` sem captura-lo — evitando quebrar arraste de selecao do terminal nem interceptar cliques em hyperlinks OSC 8.
@@ -27,7 +27,7 @@ O pacote `packages/tui` e as extensoes UI do nycode ja cobrem ~70% dos recursos 
 ### Essencial vs. Descartado
 
 - **Essencial (adotar em clean-room):** `MaskedInput` com zeragem de buffers e recusa em RPC plaintext, helper de clique passivo em widgets colapsaveis, utilitario `BoundedFrameLayout` com `contentRows` para roteamento de mouse, e renderizacao lazy de blocos `mermaid` em `extensions/code-blocks/` com fallback seguro por largura (alinhado a `.nycode/skills/terminal-design.md`).
-- **Descartado:** importar `@narumitw/pi-tui-kit` como dependencia externa (acopla a `@earendil-works/pi-tui` e duplica ~70% do que o nycode ja possui em `packages/tui`, `code-blocks`, `folha` e `question-nav`) e adicionar `FloatingFrame` arrastavel antes que haja demanda real de multiplos overlays simultaneos.
+- **Descartado:** importar `@narumitw/pi-tui-kit` como dependencia externa (acopla a `@earendil-works/pi-tui` e duplica ~70% do que o Nycode ja possui em `packages/tui`, `code-blocks`, `folha` e `question-nav`) e adicionar `FloatingFrame` arrastavel antes que haja demanda real de multiplos overlays simultaneos.
 
 ## 3. Beneficio, Custo e Riscos
 

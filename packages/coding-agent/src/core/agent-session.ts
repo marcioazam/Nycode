@@ -13,7 +13,6 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
-import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import {
 	type AfterToolCallContext,
@@ -78,7 +77,6 @@ import {
 } from "../extensions/_shared/seams/rewind-files.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import type { RpcContextUsageBreakdown } from "../modes/rpc/rpc-types.ts";
-import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
 import { writeOutputFile } from "../utils/output-files.ts";
 import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
@@ -88,6 +86,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
+import type { RequestFingerprintPair, RequestFingerprintTracker } from "./cache-stats.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
@@ -105,6 +104,7 @@ import {
 	estimateContextTokens,
 	estimateProjectedContextTokens,
 	estimateTokens,
+	extractCompactInstructions,
 	generateBranchSummary,
 	generateSummary,
 	IdleCompactionController,
@@ -112,6 +112,7 @@ import {
 	type PostCompactSkillInput,
 	type PostCompactTodoItem,
 	planMicrocompaction,
+	planToolResultClearing,
 	prepareCompaction,
 	prepareCompactionUpTo,
 	resolveMicrocompactConfig,
@@ -200,6 +201,7 @@ import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { gateToolCall, gateUserBash } from "./permissions/gate.ts";
+import { SessionApprovals } from "./permissions/saved.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
 import { getActiveSandboxRuntime, SandboxRuntime, setActiveSandboxRuntime } from "./sandbox/runtime.ts";
@@ -225,6 +227,7 @@ import {
 	type SettingsManager,
 } from "./settings-manager.ts";
 import { type ExperimentalFeature, experimentalEnabled } from "./settings-nycode.ts";
+import { expandSkillTokens } from "./skill-expansion.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
@@ -236,6 +239,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
+import { timeRequest } from "./timings.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
 import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
@@ -403,6 +407,8 @@ export interface AgentSessionConfig {
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
+	/** Fingerprints of the session's last requests, used to name the component behind a cache miss. */
+	requestFingerprints?: RequestFingerprintTracker;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**
@@ -595,6 +601,9 @@ export class AgentSession {
 	readonly sessionManager: SessionManager;
 	readonly settingsManager: SettingsManager;
 
+	/** "Allow for this session" rules of the permission prompt: in memory, this session only, cleared on dispose. */
+	private readonly _sessionApprovals = new SessionApprovals();
+
 	private _scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
 
 	// Event subscription state
@@ -667,6 +676,11 @@ export class AgentSession {
 	private _imageOffloadAttempted = false;
 	private readonly _toolLoopGuard = new ToolLoopGuard();
 	private readonly _autoCompactBreaker = new AutoCompactBreaker();
+	private _consecutiveThrashCompactions = 0;
+	/** Assistant turns completed in this child session for graceful `NYCODE_SUBAGENT_MAX_TURNS` wrap-up. */
+	private _subagentAssistantTurns = 0;
+	private _subagentWrapUpPending = false;
+	private _subagentWrapUpArmed = false;
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -735,6 +749,7 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
+	private _requestFingerprints?: RequestFingerprintTracker;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 
@@ -774,6 +789,7 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
+		this._requestFingerprints = config.requestFingerprints;
 		const sessionSelf = this;
 		this._idleCompaction = new IdleCompactionController({
 			get hasUI() {
@@ -1035,7 +1051,12 @@ export class AgentSession {
 		}
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
-		const gated = await gateToolCall(toolCall.name, args, { runner });
+		const annotations = this._toolDefinitions.get(toolCall.name)?.definition.annotations;
+		const gated = await gateToolCall(toolCall.name, args, {
+			runner,
+			annotations,
+			sessionApprovals: this._sessionApprovals,
+		});
 		if (gated) return gated;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -1054,7 +1075,11 @@ export class AgentSession {
 			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
 			return (
 				this._recheckRewrittenToolCall(toolCall, args) ??
-				(await gateToolCall(toolCall.name, args, { runner })) ??
+				(await gateToolCall(toolCall.name, args, {
+					runner,
+					annotations,
+					sessionApprovals: this._sessionApprovals,
+				})) ??
 				result
 			);
 		} catch (err) {
@@ -1338,7 +1363,12 @@ export class AgentSession {
 		if (!model || isVirtualModel(model) || !this._exceedsCompactionThreshold(model, projection)) {
 			return { ...context, messages: projection.messages };
 		}
-		await this._runAutoCompaction("threshold", false);
+		const settings = this.settingsManager.getCompactionSettings(this.model);
+		const effectiveWindow = this._compactionWindow(
+			effectiveContextWindow(this.sessionManager.getBranch(), model),
+			settings.reserveTokens,
+		);
+		await this._runThresholdCompactionGate(effectiveWindow, settings);
 		return { ...context, messages: this.sessionManager.buildSessionProjection().messages };
 	}
 
@@ -1398,7 +1428,12 @@ export class AgentSession {
 			// The route stands: the router already decided this request. The state entry does not change
 			// the projection.
 			if (this._exceedsCompactionThreshold(route.model, projection)) {
-				await this._runAutoCompaction("threshold", false);
+				const settings = this.settingsManager.getCompactionSettings(this.model);
+				const effectiveWindow = this._compactionWindow(
+					effectiveContextWindow(this.sessionManager.getBranch(), route.model),
+					settings.reserveTokens,
+				);
+				await this._runThresholdCompactionGate(effectiveWindow, settings);
 				({ previous, context } = await prepare());
 			}
 			this.sessionManager.flush();
@@ -1882,8 +1917,28 @@ export class AgentSession {
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this._lastAssistantMessage = assistantMsg;
+				timeRequest(assistantMsg.usage);
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
+				}
+				// Graceful maxTurns wrap-up: when running as a turn-capped subagent (maxTurns >= 2)
+				// and experimental MaxTurnsSummary is not active, arm wrap-up on the penultimate non-error
+				// toolUse turn to strip tools and steer a final plain-text synthesis turn at turn_end.
+				const maxTurnsRaw = this._maxTurnsSummary ? Number.NaN : Number(process.env.NYCODE_SUBAGENT_MAX_TURNS);
+				if (
+					Number.isSafeInteger(maxTurnsRaw) &&
+					maxTurnsRaw >= 2 &&
+					assistantMsg.stopReason !== "error" &&
+					assistantMsg.stopReason !== "aborted"
+				) {
+					this._subagentAssistantTurns += 1;
+					if (
+						!this._subagentWrapUpArmed &&
+						this._subagentAssistantTurns === maxTurnsRaw - 1 &&
+						assistantMsg.stopReason === "toolUse"
+					) {
+						this._subagentWrapUpPending = true;
+					}
 				}
 
 				// Reset retry counter immediately on successful assistant response
@@ -1910,6 +1965,23 @@ export class AgentSession {
 		// handlers queued.
 		if (event.type === "turn_end") {
 			this._flushPendingCustomMessages();
+			if (this._subagentWrapUpPending && !this._subagentWrapUpArmed) {
+				this._subagentWrapUpPending = false;
+				this._subagentWrapUpArmed = true;
+				this.setActiveToolsByName([]);
+				// Queue directly on the agent loop (no UserPromptSubmit / input hook dispatch)
+				// after turn N-1's tool calls have completed so turn N runs tool-free.
+				this.agent.steer({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Final turn (maxTurns limit reached): do not call any tools. Summarize your completed work, key findings/paths, and any remaining gaps concisely in plain text.",
+						},
+					],
+					timestamp: Date.now(),
+				});
+			}
 		}
 	};
 
@@ -2137,6 +2209,7 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._sessionApprovals.clear();
 		try {
 			this.abortRetry();
 			this.abortCompaction();
@@ -2148,7 +2221,7 @@ export class AgentSession {
 		}
 
 		this._extensionRunner.invalidate(
-			"This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+			"This extension ctx is stale after session replacement or reload. Do not use a captured Nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
 		this._unsubscribeWritesLost?.();
@@ -2201,6 +2274,11 @@ export class AgentSession {
 	/** Full agent state */
 	get state(): AgentState {
 		return this.agent.state;
+	}
+
+	/** Fingerprints of the last two session requests (empty before the first request). */
+	get requestFingerprintPair(): RequestFingerprintPair {
+		return this._requestFingerprints?.snapshot() ?? {};
 	}
 
 	/** Current cache-warming state and the policy inputs that produced it. */
@@ -3179,6 +3257,9 @@ export class AgentSession {
 			this._promptPreflightCount--;
 		}
 		if (preflightAbort.signal.aborted) return;
+		if (options?.source !== "extension") {
+			this._consecutiveThrashCompactions = 0;
+		}
 		// Check again: validating auth and returning from the awaits above yield, so a prompt sent in
 		// the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
 		// agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
@@ -3308,34 +3389,13 @@ export class AgentSession {
 	}
 
 	/**
-	 * Expand skill commands (/skill:name args) to their full content.
-	 * Returns the expanded text, or the original text if not a skill command or skill not found.
-	 * Emits errors via extension runner if file read fails.
+	 * Expand every valid `/skill:name` token (any position, each skill once) to its full content.
+	 * Unknown skills stay as typed. File read errors are emitted via the extension runner.
 	 */
 	private _expandSkillCommand(text: string): string {
-		if (!text.startsWith("/skill:")) return text;
-
-		const spaceIndex = text.indexOf(" ");
-		const skillName = spaceIndex === -1 ? text.slice(7) : text.slice(7, spaceIndex);
-		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1).trim();
-
-		const skill = this.resourceLoader.getSkills().skills.find((s) => s.name === skillName);
-		if (!skill || skill.userInvocable === false) return text; // Unknown or non-user-invocable skill, pass through
-
-		try {
-			const content = readFileSync(skill.filePath, "utf-8");
-			const body = stripFrontmatter(content).trim();
-			const skillBlock = `<skill name="${skill.name}" location="${skill.filePath}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
-			return args ? `${skillBlock}\n\n${args}` : skillBlock;
-		} catch (err) {
-			// Emit error like extension commands do
-			this._extensionRunner.emitError({
-				extensionPath: skill.filePath,
-				event: "skill_expansion",
-				error: err instanceof Error ? err.message : String(err),
-			});
-			return text; // Return original on error
-		}
+		return expandSkillTokens(text, this.resourceLoader.getSkills().skills, (extensionPath, error) =>
+			this._extensionRunner.emitError({ extensionPath, event: "skill_expansion", error }),
+		);
 	}
 
 	private async _queueUserInput(
@@ -3647,6 +3707,7 @@ export class AgentSession {
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
+		this._consecutiveThrashCompactions = 0;
 		await this._extensionRunner.emit({
 			type: "model_select",
 			model: nextModel,
@@ -4111,6 +4172,22 @@ export class AgentSession {
 	 *
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
+	/** Merge caller custom instructions, PreCompact hook output, and `## Compact Instructions` sections. */
+	private _mergeCompactionInstructions(
+		callerInstructions: string | undefined,
+		extensionInstructions: string | undefined,
+	): string | undefined {
+		const parts: string[] = [];
+		const add = (value: string | undefined): void => {
+			const trimmed = value?.trim();
+			if (trimmed && !parts.includes(trimmed)) parts.push(trimmed);
+		};
+		add(extractCompactInstructions(this._resourceLoader.getAgentsFiles().agentsFiles));
+		add(extensionInstructions);
+		add(callerInstructions);
+		return parts.length > 0 ? parts.join("\n\n") : undefined;
+	}
+
 	async compact(customInstructions?: string): Promise<CompactionResult> {
 		return this._runManualCompaction(customInstructions);
 	}
@@ -4128,6 +4205,7 @@ export class AgentSession {
 		targetFirstKeptEntryId?: string,
 		usePrecomputed = false,
 	): Promise<CompactionResult> {
+		this._consecutiveThrashCompactions = 0;
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -4160,6 +4238,7 @@ export class AgentSession {
 			}
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const result = (await this._extensionRunner.emit({
@@ -4181,6 +4260,9 @@ export class AgentSession {
 					extensionCompaction = result.compaction;
 					fromExtension = true;
 				}
+				if (result?.customInstructions) {
+					extensionInstructions = result.customInstructions;
+				}
 			}
 
 			let summary: string;
@@ -4199,12 +4281,13 @@ export class AgentSession {
 			} else {
 				// Shared default summary generator, also used by automatic compaction. Only the idle path (no custom
 				// instructions, no partial target) may apply the background summary.
+				const mergedInstructions = this._mergeCompactionInstructions(customInstructions, extensionInstructions);
 				const result =
-					(usePrecomputed ? this._precompute.take(this._precomputeHost) : undefined) ??
+					(usePrecomputed && !mergedInstructions ? this._precompute.take(this._precomputeHost) : undefined) ??
 					(await this._runDefaultCompaction(
 						preparation,
 						model,
-						customInstructions,
+						mergedInstructions,
 						this._compactionAbortController.signal,
 						"manual",
 					));
@@ -4232,6 +4315,7 @@ export class AgentSession {
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			this._consecutiveThrashCompactions = 0;
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
@@ -4486,13 +4570,15 @@ export class AgentSession {
 		else if (this._limitReachPending) this._limitOutOfReach = true;
 		this._limitReachPending = false;
 		const observedWindow = messageModel ? effectiveContextWindow(branch, messageModel) : contextWindow;
-		if (shouldCompact(contextTokens, this._compactionWindow(observedWindow, settings.reserveTokens), settings)) {
+		const effectiveWindow = this._compactionWindow(observedWindow, settings.reserveTokens);
+		if (shouldCompact(contextTokens, effectiveWindow, settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
-			return await this._runAutoCompaction("threshold", false);
+			return await this._runThresholdCompactionGate(effectiveWindow, settings);
 		}
 		this._precompute.maybeStart(this._precomputeHost);
+		this._consecutiveThrashCompactions = 0;
 		return false;
 	}
 
@@ -4520,6 +4606,63 @@ export class AgentSession {
 	}
 
 	/**
+	 * Shared threshold-compaction gate used across post-run, mid-run, and virtual-model paths:
+	 * enforces the 3-attempt thrashing breaker and runs deterministic Stage-1 tool-result clearing
+	 * before falling back to LLM summarization.
+	 */
+	private async _runThresholdCompactionGate(contextWindow: number, settings: CompactionSettings): Promise<boolean> {
+		if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
+			return false;
+		}
+		const thresholdTokens = Math.max(1, contextWindow - settings.reserveTokens);
+		if (this._consecutiveThrashCompactions >= 3) {
+			const errorMessage =
+				"Auto-compaction paused after 3 consecutive ineffective compactions. Run /compact <focus>, trim large tool output, or switch to a larger-context model.";
+			this._emit({
+				type: "compaction_end",
+				reason: "threshold",
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage,
+			});
+			await this._emitSessionCompactFailed({
+				reason: "threshold",
+				errorMessage,
+				aborted: false,
+				willRetry: false,
+				fromExtension: false,
+			});
+			return false;
+		}
+		// Stage-1 deterministic pre-compaction tool-result clearing (fires only after threshold is crossed,
+		// preserving 100% prompt-cache prefix on normal turns and avoiding LLM summarization when sufficient).
+		// Defer to main's explicit opt-in shake/pruneToolResults strategies when enabled.
+		if (
+			process.env.NYCODE_COMPACT_CLEAR_TOOLS !== "0" &&
+			!shakeEnabled() &&
+			!this._experimental("pruneToolResults")
+		) {
+			const branch = this.sessionManager.getBranch();
+			const clearPlan = planToolResultClearing(branch, settings, thresholdTokens);
+			if (clearPlan.shouldApply) {
+				this._precompute.invalidate();
+				for (const edit of clearPlan.edits) {
+					const editId = this.sessionManager.appendContextEdit(edit.targetId, edit.replacement);
+					const entry = this.sessionManager.getEntry(editId);
+					if (entry) this._emit({ type: "entry_appended", entry });
+				}
+				this._refreshFinalizedContext();
+				this._consecutiveThrashCompactions = 0;
+				return this.agent.hasQueuedMessages();
+			}
+		}
+		return contextWindow !== this.model?.contextWindow
+			? await this._runAutoCompaction("threshold", false, contextWindow)
+			: await this._runAutoCompaction("threshold", false);
+	}
+
+	/**
 	 * Execute threshold or overflow compaction. Manual compaction uses
 	 * `AgentSession.compact()` instead. Both paths call the lower-level `compact()`
 	 * function imported from `./compaction/index.ts` after preparation and extension
@@ -4527,9 +4670,14 @@ export class AgentSession {
 	 *
 	 * @param reason Automatic trigger selected by `_checkCompaction()`
 	 * @param willRetry Whether to continue the interrupted turn after overflow compaction
+	 * @param contextWindowOverride Optional routed/effective context window for threshold accounting
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
-	private async _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+	private async _runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean> {
 		if (this._isAutoCompactCircuitBreakerTripped(reason)) {
 			return false;
 		}
@@ -4575,6 +4723,7 @@ export class AgentSession {
 			abortController.signal.throwIfAborted();
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const extensionResult = (await this._extensionRunner.emit({
@@ -4596,6 +4745,9 @@ export class AgentSession {
 					extensionCompaction = extensionResult.compaction;
 					fromExtension = true;
 				}
+				if (extensionResult?.customInstructions) {
+					extensionInstructions = extensionResult.customInstructions;
+				}
 			}
 			abortController.signal.throwIfAborted();
 
@@ -4614,10 +4766,19 @@ export class AgentSession {
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by manual compaction. A still-valid background summary
-				// replaces the request; the extension hook above has already had its say.
+				// replaces the request when no custom/extension/AGENTS compact instructions apply.
+				const mergedInstructions = this._mergeCompactionInstructions(undefined, extensionInstructions);
 				const compactResult =
-					(reason === "threshold" ? this._precompute.take(this._precomputeHost) : undefined) ??
-					(await this._runDefaultCompaction(preparation, model, undefined, abortController.signal, reason));
+					(reason === "threshold" && !mergedInstructions
+						? this._precompute.take(this._precomputeHost)
+						: undefined) ??
+					(await this._runDefaultCompaction(
+						preparation,
+						model,
+						mergedInstructions,
+						abortController.signal,
+						reason,
+					));
 				summary = compactResult.summary;
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
@@ -4639,6 +4800,17 @@ export class AgentSession {
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			if (reason === "threshold") {
+				const effectiveWindow =
+					contextWindowOverride ?? this._compactionWindow(model.contextWindow, settings.reserveTokens);
+				const thresholdTokens = Math.max(1, effectiveWindow - settings.reserveTokens);
+				const reducedFraction = tokensBefore > 0 ? (tokensBefore - estimatedTokensAfter) / tokensBefore : 1;
+				if (estimatedTokensAfter >= thresholdTokens || reducedFraction < 0.05) {
+					this._consecutiveThrashCompactions += 1;
+				} else {
+					this._consecutiveThrashCompactions = 0;
+				}
+			}
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
@@ -5140,7 +5312,7 @@ export class AgentSession {
 				)
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages, fileReadState: this._fileReadState },
-					// nycode: K8 background-on-timeout comes from the resolved nycode settings
+					// nycode: K8 background-on-timeout comes from the resolved Nycode settings
 					grep: { searchV2: this._experimental("searchV2") },
 					find: { searchV2: this._experimental("searchV2") },
 					bash: {
@@ -5641,6 +5813,7 @@ export class AgentSession {
 			return { cancelled: false };
 		}
 		this._autoCompactBreaker.reset();
+		this._consecutiveThrashCompactions = 0;
 
 		// Model required for summarization
 		if (options.summarize && !this.model) {

@@ -1082,8 +1082,10 @@ describe("Coding Agent Tools", () => {
 				limit: 1000,
 			});
 
-			// The full output spills to a file (Achado 09); the notice names it.
-			expect(getTextOutput(result)).toMatch(/\[50\.0KB limit reached\. Full output: [^\]]+\]/);
+			// The full output spills to a file (Achado 09); the notice includes WP-16 guidance and names it.
+			expect(getTextOutput(result)).toMatch(
+				/\[50\.0KB limit reached; narrow path, add a glob filter, or tighten pattern\. Full output: [^\]]+\]/,
+			);
 			expect(readFileSync(result.details!.fullOutputPath!, "utf8").split("\n")).toHaveLength(105);
 			expect(result.details?.truncation?.totalLines).toBe(105);
 		});
@@ -1391,7 +1393,9 @@ describe("Coding Agent Tools", () => {
 			expect(result.details?.truncation).toEqual({ ...expected, content: result.details?.truncation?.content });
 			expect(result.details?.truncation?.content.split("\n")).toHaveLength(expected.outputLines);
 			expect(result.details?.resultLimitReached).toBeUndefined();
-			expect(getTextOutput(result)).toMatch(/\n\n\[50\.0KB limit reached\. Full output: [^\]]+\]$/);
+			expect(getTextOutput(result)).toMatch(
+				/\n\n\[50\.0KB limit reached; narrow path or tighten pattern\. Full output: [^\]]+\]$/,
+			);
 		});
 
 		it("should ask custom glob operations for one result past the limit", async () => {
@@ -2027,5 +2031,45 @@ describe("edit tool CRLF handling", () => {
 
 			expect(normalizeToLF(applyReplacementsToOriginal(original, applied.replacements))).toBe(applied.newContent);
 		}
+	});
+
+	it("WP-16 (#96): edit errors report actionable ENOENT/EISDIR/EACCES guidance and 1-based duplicate lines (capped at 10)", async () => {
+		const dupContent = Array.from({ length: 12 }, (_, i) => `row ${i + 1}: DUP`).join("\n");
+		expect(() => applyEditsToNormalizedContent(dupContent, [{ oldText: "DUP", newText: "X" }], "dup.ts")).toThrow(
+			/Found 12 occurrences of the text in dup\.ts \(at lines 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, \.\.\.\)/,
+		);
+		expect(() =>
+			applyEditsToNormalizedContent("alpha\nbeta\n", [{ oldText: "gamma", newText: "x" }], "f.ts"),
+		).toThrow(/Re-read the relevant line range with the read tool/);
+
+		const enoentTool = createEditTool("/tmp", {
+			operations: {
+				access: async () => {
+					const e = new Error("missing") as NodeJS.ErrnoException;
+					e.code = "ENOENT";
+					throw e;
+				},
+				readFile: async () => Buffer.from(""),
+				writeFile: async () => {},
+			},
+		});
+		await expect(
+			enoentTool.execute("c1", { path: "missing.ts", edits: [{ oldText: "a", newText: "b" }] }),
+		).rejects.toThrow(/verify the path with find\/ls, or use write/);
+
+		const eisdirTool = createEditTool("/tmp", {
+			operations: {
+				access: async () => {
+					const e = new Error("dir") as NodeJS.ErrnoException;
+					e.code = "EISDIR";
+					throw e;
+				},
+				readFile: async () => Buffer.from(""),
+				writeFile: async () => {},
+			},
+		});
+		await expect(eisdirTool.execute("c2", { path: "src/", edits: [{ oldText: "a", newText: "b" }] })).rejects.toThrow(
+			/is a directory, not a file/,
+		);
 	});
 });

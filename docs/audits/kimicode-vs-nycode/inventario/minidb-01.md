@@ -2,7 +2,7 @@
 
 Raiz `packages/minidb` (outro), 20 arquivos, 4235 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/minidb/tsdown.config.ts` | 13 | config de build/teste (tsdown.config.ts) | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |
 | `packages/minidb/vitest.config.ts` | 12 | config de build/teste (vitest.config.ts) | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |

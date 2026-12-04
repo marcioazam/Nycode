@@ -1,0 +1,196 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { resolveConfigRoot } from "../../config.ts";
+import { AntigravityAcpError } from "../protocol/errors.ts";
+
+const LOG_RETENTION_MS = 3 * 24 * 60 * 60_000;
+
+export interface AntigravityLaunch {
+	command: string;
+	args: string[];
+	source: "env" | "user-bin" | "managed" | "path";
+}
+
+export function resolveAntigravityAcpLaunch(): AntigravityLaunch {
+	const env = process.env.AGY_ACP_BIN?.trim();
+	if (env) {
+		const command = expandHome(env);
+		if (executable(command)) return directOrWrapper(command, "env");
+	}
+
+	// Prefer the provider's verified active release over ambient executables.
+	// AGY_ACP_BIN remains the explicit opt-out for user-managed installations.
+	const managedRoot = path.join(os.homedir(), ".local", "opt", "agy-acp", "current");
+	for (const name of ["agy_acp_server.par", "agy_acp_server.exe"]) {
+		const managed = path.join(managedRoot, name);
+		if (executable(managed)) return directOrWrapper(managed, "managed");
+	}
+
+	const userBin = path.join(os.homedir(), ".local", "bin", "agy_acp_server.par");
+	if (executable(userBin)) return directOrWrapper(userBin, "user-bin");
+
+	for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
+		if (!path.isAbsolute(directory)) continue; // nycode port (intake F7): relative PATH entries depend on cwd
+		const candidate = path.join(directory, "agy_acp_server.par");
+		if (executable(candidate)) return directOrWrapper(candidate, "path");
+	}
+
+	throw new AntigravityAcpError(
+		"spawn",
+		"Google Antigravity ACP server is not installed. Install/enable agy ACP or set AGY_ACP_BIN.",
+	);
+}
+
+export type AntigravityAuthStatus =
+	| "api-key-env"
+	| "oauth-refreshable"
+	| "configured-not-authenticated"
+	| "corrupt"
+	| "missing";
+
+export interface AntigravityAuthHealth {
+	status: AntigravityAuthStatus;
+	authType?: string;
+	tokenFile: boolean;
+	settingsFile: boolean;
+}
+
+/** Resolves `<home>/antigravity-acp` for the given environment: `<home>` is
+ * `$GEMINI_HOME` when set and non-empty, otherwise `<HOME>/.gemini`. The server
+ * relocates its whole tree -- including `acp_token.json` -- under an explicit
+ * `GEMINI_HOME` (an embedding host may set it per workspace), and a child
+ * process can run with a different `HOME`/`GEMINI_HOME` than the one that
+ * spawned it, so credential inspection must pass the child's environment. */
+export function resolveAntigravityAcpDirectory(env: NodeJS.ProcessEnv = process.env): string {
+	const home = effectiveHome(env);
+	const geminiHome = env.GEMINI_HOME?.trim();
+	const base = geminiHome ? expandHome(geminiHome, home) : path.join(home, ".gemini");
+	return path.join(base, "antigravity-acp");
+}
+
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** Best-effort removal of the conversation store agy writes for one session:
+ * `conversations/<id>.db`, `.db-shm`, `.db-wal` and `.meta`. Only for a session
+ * this provider created and whose process has exited; any id that is not a
+ * strict UUID is ignored so the path can never leave that directory. */
+export function removeConversation(sessionId: string, directory = resolveAntigravityAcpDirectory()): void {
+	if (!SESSION_ID.test(sessionId)) return;
+	for (const suffix of [".db", ".db-shm", ".db-wal", ".meta"]) {
+		try {
+			fs.rmSync(path.join(directory, "conversations", sessionId + suffix), { force: true });
+		} catch {
+			// Best effort: a locked or unexpected entry stays in place.
+		}
+	}
+}
+
+/** Structural local health only. A network probe is required to call an OAuth
+ * token valid; secret values are never returned or logged. `env` is the
+ * environment whose credentials are inspected, not necessarily this process's. */
+export function inspectAntigravityAuth(
+	directory = resolveAntigravityAcpDirectory(),
+	env: NodeJS.ProcessEnv = process.env,
+): AntigravityAuthHealth {
+	const tokenPath = path.join(directory, "acp_token.json");
+	const settingsPath = path.join(directory, "settings.json");
+	const tokenFile = regularFile(tokenPath);
+	const settingsFile = regularFile(settingsPath);
+	let authType: string | undefined;
+	if (settingsFile) {
+		try {
+			const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8")) as {
+				auth?: { type?: unknown };
+			};
+			if (typeof settings.auth?.type === "string") authType = settings.auth.type;
+		} catch {
+			return { status: "corrupt", tokenFile, settingsFile };
+		}
+	}
+	if (env.GEMINI_API_KEY) return { status: "api-key-env", authType: "gemini-api-key", tokenFile, settingsFile };
+	if (tokenFile) {
+		try {
+			const token = JSON.parse(fs.readFileSync(tokenPath, "utf8")) as { refresh_token?: unknown };
+			if (typeof token.refresh_token === "string" && token.refresh_token.length > 0) {
+				return { status: "oauth-refreshable", authType: authType ?? "oauth-personal", tokenFile, settingsFile };
+			}
+			return { status: "corrupt", ...(authType ? { authType } : {}), tokenFile, settingsFile };
+		} catch {
+			return { status: "corrupt", ...(authType ? { authType } : {}), tokenFile, settingsFile };
+		}
+	}
+	if (authType) return { status: "configured-not-authenticated", authType, tokenFile, settingsFile };
+	return { status: "missing", tokenFile, settingsFile };
+}
+
+export function clearAntigravityCredentials(directory: string): void {
+	fs.rmSync(path.join(directory, "acp_token.json"), { force: true });
+	// Gemini Enterprise (oauth-business) keeps its own token file (acp_server/paths.py).
+	fs.rmSync(path.join(directory, "acp_business_token.json"), { force: true });
+}
+
+function directOrWrapper(command: string, source: AntigravityLaunch["source"]): AntigravityLaunch {
+	try {
+		const fd = fs.openSync(command, "r");
+		const bytes = Buffer.alloc(64);
+		const count = fs.readSync(fd, bytes, 0, bytes.length, 0);
+		fs.closeSync(fd);
+		if (bytes.subarray(0, count).toString("utf8").startsWith("#!")) {
+			return { command, args: [], source };
+		}
+	} catch {
+		// Native executable; use the server's required empty uid argument.
+	}
+	// agy 1.5.2 logs the model's 429 retries ("harness stderr: … RESOURCE_EXHAUSTED … retrying in") at INFO to its
+	// /tmp glog file only; INFO on stderr lets ResourceExhaustionTracker fail the prompt instead of a silent hang.
+	// --log_dir keeps those glog files out of world-readable /tmp (they were 0664 there).
+	return {
+		command,
+		args: process.platform === "linux" ? ["--uid=", "--stderrthreshold=0", `--log_dir=${privateLogDirectory()}`] : [],
+		source,
+	};
+}
+
+/** 0700 glog directory; files older than LOG_RETENTION_MS are pruned at launch (glog never rotates across runs). */
+export function privateLogDirectory(root = resolveConfigRoot(), now = Date.now()): string {
+	const directory = path.join(root, "logs");
+	fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+	fs.chmodSync(directory, 0o700);
+	for (const name of fs.readdirSync(directory)) {
+		const file = path.join(directory, name);
+		try {
+			if (now - fs.lstatSync(file).mtimeMs > LOG_RETENTION_MS) fs.rmSync(file, { force: true });
+		} catch {
+			// A concurrent launch pruned it first.
+		}
+	}
+	return directory;
+}
+
+function executable(file: string): boolean {
+	try {
+		fs.accessSync(file, fs.constants.X_OK);
+		return fs.statSync(file).isFile();
+	} catch {
+		return false;
+	}
+}
+
+function regularFile(file: string): boolean {
+	try {
+		return fs.statSync(file).isFile();
+	} catch {
+		return false;
+	}
+}
+
+/** The home directory a child resolves `~` and the default store against. */
+function effectiveHome(env: NodeJS.ProcessEnv): string {
+	return env.HOME?.trim() || os.homedir();
+}
+
+function expandHome(file: string, home = os.homedir()): string {
+	return file === "~" || file.startsWith("~/") ? path.join(home, file.slice(1)) : file;
+}

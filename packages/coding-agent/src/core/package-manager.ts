@@ -55,6 +55,7 @@ import {
 import { stripBom } from "../utils/text.ts";
 import { type NycodeManifest, readNycodeManifest } from "./nycode-manifest.ts";
 import { isStdoutTakenOver } from "./output-guard.ts";
+import { backupNpmProject } from "./package-install/npm-backup.ts";
 import type { PackageSource, SettingsManager } from "./settings-manager.ts";
 import { BUILTIN_PATH_PREFIX, getResourcePathKey } from "./source-info.ts";
 
@@ -68,7 +69,7 @@ const GIT_PROMPT_FAILURE =
 	/terminal prompts disabled|could not read (Username|Password)|Permission denied \(publickey|Host key verification failed|passphrase/i;
 
 const GIT_CREDENTIALS_HINT =
-	"git cannot ask for a password or passphrase while nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
+	"git cannot ask for a password or passphrase while Nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
 
 /** Make git and ssh fail instead of prompting on the terminal, which a captured command cannot answer. */
 function getNonInteractiveGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -1486,7 +1487,11 @@ export class DefaultPackageManager implements PackageManager {
 		const specs = sources.map((entry) => (entry.parsed.version ? entry.parsed.spec : `${entry.parsed.name}@latest`));
 
 		await this.withProgress("update", sourceLabel, message, async () => {
-			await this.installNpmBatch(specs, scope);
+			await this.installNpmBatch(
+				sources.map((entry) => entry.parsed.name),
+				specs,
+				scope,
+			);
 		});
 
 		this.reportUnchangedNpmUpdates(sources, scope);
@@ -1515,10 +1520,10 @@ export class DefaultPackageManager implements PackageManager {
 		}
 	}
 
-	private async installNpmBatch(specs: string[], scope: InstalledSourceScope): Promise<void> {
+	private async installNpmBatch(names: string[], specs: string[], scope: InstalledSourceScope): Promise<void> {
 		const installRoot = this.getNpmInstallRoot(scope, false);
 		this.ensureNpmProject(installRoot);
-		await this.runNpmCommand(this.getNpmInstallArgs(specs, installRoot));
+		await this.runNpmInstallWithRollback(names, installRoot, this.getNpmInstallArgs(specs, installRoot));
 	}
 
 	async checkForAvailableUpdates(): Promise<PackageUpdate[]> {
@@ -2191,10 +2196,10 @@ export class DefaultPackageManager implements PackageManager {
 		const installRoot = existsSync(root) ? realpathSync(root) : root;
 		const packageManagerName = this.getPackageManagerName();
 		const scriptFlag = this.shouldAllowScripts(allowScripts) ? [] : ["--ignore-scripts"];
-		// Extension packages run inside nycode and resolve nycode APIs through loader aliases/virtual modules.
+		// Extension packages run inside Nycode and resolve Nycode APIs through loader aliases/virtual modules.
 		// Disable peer dependency resolution for managed installs (npm's --legacy-peer-deps, and
 		// equivalent bun/pnpm settings) so package managers do not install or solve host-provided
-		// @nycode/nycode-* peers. Stale auto-installed nycode peers can otherwise block updates.
+		// @nycode/nycode-* peers. Stale auto-installed Nycode peers can otherwise block updates.
 		if (packageManagerName === "bun") {
 			return ["install", ...specs, "--cwd", installRoot, "--omit=peer", ...scriptFlag];
 		}
@@ -2210,7 +2215,7 @@ export class DefaultPackageManager implements PackageManager {
 				...scriptFlag,
 			];
 		}
-		// npm audit fix would run without --legacy-peer-deps and install nycode peers, so skip audit advice.
+		// npm audit fix would run without --legacy-peer-deps and install Nycode peers, so skip audit advice.
 		return [
 			"install",
 			...specs,
@@ -2231,7 +2236,67 @@ export class DefaultPackageManager implements PackageManager {
 	): Promise<void> {
 		const installRoot = this.getNpmInstallRoot(scope, temporary);
 		this.ensureNpmProject(installRoot);
-		await this.runNpmCommand(this.getNpmInstallArgs([source.spec], installRoot, allowScripts));
+		const args = this.getNpmInstallArgs([source.spec], installRoot, allowScripts);
+		// Temporary installs are disposable cache: no backup.
+		if (temporary) await this.runNpmCommand(args);
+		else await this.runNpmInstallWithRollback([source.name], installRoot, args);
+	}
+
+	/**
+	 * Run an npm install of `names` into the shared project and check the result. npm already verifies each tarball's
+	 * integrity against the registry and the lockfile; this guards the outcome: any failure (npm's, or an installed
+	 * package that is missing, misnamed or lacks a resource its manifest declares) restores the previous project files and
+	 * packages and throws.
+	 */
+	private async runNpmInstallWithRollback(names: string[], installRoot: string, args: string[]): Promise<void> {
+		const backup = backupNpmProject(installRoot, names, renameWithRetrySync);
+		try {
+			await this.runNpmCommand(args);
+			for (const name of names) this.assertInstalledNpmPackage(installRoot, name);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			// Limit: only `names` are restored; dependencies npm hoisted or changed elsewhere in node_modules are not.
+			try {
+				backup.restore();
+			} catch (restoreError) {
+				throw new AggregateError(
+					[error, restoreError],
+					`${reason}; the previous install could not be restored, backup kept at ${backup.dir}`,
+				);
+			}
+			throw new Error(`rolled back to the previous install: ${reason}`, { cause: error });
+		}
+		backup.discard();
+	}
+
+	/** The installed package exists, carries the expected name and has every plain resource path its manifest declares. */
+	private assertInstalledNpmPackage(installRoot: string, name: string): void {
+		const packageRoot = join(installRoot, "node_modules", name);
+		const packageJsonPath = join(packageRoot, "package.json");
+		if (!existsSync(packageJsonPath)) {
+			throw new Error(`npm did not install ${name}: ${packageJsonPath} is missing`);
+		}
+		let installedName: unknown;
+		try {
+			installedName = (JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8"))) as { name?: unknown }).name;
+		} catch {
+			throw new Error(`npm installed ${name} with an unreadable package.json`);
+		}
+		if (installedName !== name) {
+			throw new Error(`npm installed a package named "${String(installedName)}" where ${name} was expected`);
+		}
+		const manifest = readNycodeManifest(packageJsonPath);
+		for (const resourceType of RESOURCE_TYPES) {
+			// Patterns (globs, `!`/`+`/`-` overrides) can legitimately match nothing; only plain paths must exist.
+			for (const entry of manifest?.[resourceType] ?? []) {
+				if (isOverridePattern(entry) || hasGlobPattern(entry)) continue;
+				if (!existsSync(resolve(packageRoot, entry))) {
+					throw new Error(
+						`${name}: ${resourceType} entry "${entry}" declared in package.json is missing from the installed package`,
+					);
+				}
+			}
+		}
 	}
 
 	private async uninstallNpm(source: NpmSource, scope: SourceScope): Promise<void> {
@@ -2382,7 +2447,7 @@ export class DefaultPackageManager implements PackageManager {
 
 	private async cleanAndInstallGitDependenciesInDir(workDir: string, displayDir: string): Promise<boolean> {
 		// Clean untracked files (extensions should be pristine). On Windows, files loaded by
-		// another process (e.g. a native module of this extension in another nycode session) cannot
+		// another process (e.g. a native module of this extension in another Nycode session) cannot
 		// be deleted, so git clean fails. Still install dependencies for the new commit, and return
 		// false so the caller keeps the incomplete marker to retry the clean on the next update.
 		let cleaned = true;
@@ -2395,7 +2460,7 @@ export class DefaultPackageManager implements PackageManager {
 				type: "progress",
 				action: "update",
 				source: displayDir,
-				message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another nycode session; close it and run the update again.`,
+				message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another Nycode session; close it and run the update again.`,
 			});
 		}
 
@@ -2950,7 +3015,7 @@ export class DefaultPackageManager implements PackageManager {
 			prompts: join(projectBaseDir, "prompts"),
 			themes: join(projectBaseDir, "themes"),
 		};
-		// D-62: the home directory's .agents/skills belongs to other tools; nycode's user skills live in the agent dir.
+		// D-62: the home directory's .agents/skills belongs to other tools; Nycode's user skills live in the agent dir.
 		const userAgentsSkillsDir = join(getHomeDir(), ".agents", "skills");
 		const projectTrusted = this.settingsManager.isProjectTrusted();
 		const projectAgentsSkillDirs = projectTrusted

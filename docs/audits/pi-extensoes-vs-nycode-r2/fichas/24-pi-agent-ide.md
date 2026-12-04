@@ -64,7 +64,7 @@ Revisão de código em background via classificador externo Jev (`src/code-revie
 - **Licença**: MIT (`package/LICENSE`, `package.json:70`).
 - **Viabilidade**: compatível juridicamente, mas inviável tecnicamente pelo peso e sobreposição com o núcleo do `nycode`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `pi-agent-ide` 1.1.0 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

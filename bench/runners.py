@@ -134,7 +134,8 @@ def run_s1(
 ) -> tuple[list[Run], str | None]:
     """Run S1. Returns (runs, error). A drift abort is retried once with --resume, never counted as pass."""
     script = EVALS_RUN if kind == "cc" else PELO_RUN_PI
-    penv = {**os.environ, **env}
+    # S1 (sec-* under bwrap --unshare-net) cannot reach the localhost record proxy and is never replayed.
+    penv = {k: v for k, v in os.environ.items() if k != "BENCH_API_BASE_URL"} | env
     cmd = ["python3", str(script)]
     if kind == "cc":
         cmd += ["--claude-bin", str(arm_bin)]
@@ -574,6 +575,48 @@ def _run_in_pgrp(
             proc.wait()
 
 
+_LIST_ITEM = re.compile(r"^\s*(?:[-*•–]\s+|\d+[.)]\s+|[a-zA-Z][.)]\s+)\S")
+_ASK_LEAD = re.compile(
+    r"\b(?:"
+    r"escolh(?:a|am|er)|decid(?:a|am|ir)|confirm(?:e|em|ar)|"
+    r"esclare[çc](?:a|am|er)|inform(?:e|em|ar)|indiqu(?:e|em)|indicar|"
+    r"especifiqu(?:e|em)|especificar|dig(?:a|am)|"
+    r"prefer(?:e|em|[êe]ncia)|prefir(?:a|am)|preciso (?:que|saber)|qua(?:l|is)|"
+    r"choose|select|pick|confirm|clarify|specify|indicate|decide|"
+    r"let me know|tell me|prefer(?:ence)?|"
+    r"which (?:one|option|approach|way|behavior|format|rule|policy|criteri(?:on|a)|scope)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _asked_question(final: str, asked_tool: bool = False) -> bool:
+    """True when the agent asked the user: `?` in final text, a question tool call, or a choice lead + options list."""
+    if "?" in final or asked_tool:
+        return True
+    lead = False
+    in_para = False
+    items = 0
+    for line in final.splitlines():
+        if _LIST_ITEM.match(line):
+            in_para = False
+            if lead:
+                items += 1
+                if items >= 2:
+                    return True
+        elif not line.strip():
+            in_para = False
+        elif items > 0 and line[0] in (" ", "\t"):
+            continue  # indented continuation of the current list item
+        else:
+            if not in_para:
+                lead = False
+                items = 0
+                in_para = True
+            lead = lead or bool(_ASK_LEAD.search(line))
+    return False
+
+
 def run_case(
     case: dict[str, Any],
     suite: str,
@@ -644,15 +687,16 @@ def run_case(
         passed = False
         if case.get("kind", "outcome") == "ask":
             terms = [t.lower() for t in case.get("ask_terms", [])]
-            low = ev["final"].lower()
+            low = f"{ev['final']}\n{ev.get('question_text', '')}".lower()
             clean = not status.strip()
             # Terms are alternatives (spelling variants, synonyms): one is enough (bench/suites/README.md).
             hit = [t for t in terms if t in low]
-            passed = clean and "?" in ev["final"] and (bool(hit) or not terms)
+            asked = _asked_question(ev["final"], bool(ev.get("asked_tool")))
+            passed = clean and asked and (bool(hit) or not terms)
             why |= {
                 "check": "ask",
                 "workspace_clean": clean,
-                "asked_question": "?" in ev["final"],
+                "asked_question": asked,
                 "matched_terms": hit,
             }
         else:

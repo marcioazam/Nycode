@@ -302,7 +302,7 @@ test("+ New session: Tab cycles this device and the environments; /new [env:]pat
 	runtime.navigate("sessions");
 	await poll(async () => (await screen()).includes("+ New session"));
 	runtime.ctx.commands.run("app.session.new");
-	// From a session, `/new` without an argument starts over in its env:cwd (nycode's /new).
+	// From a session, `/new` without an argument starts over in its env:cwd (Nycode's /new).
 	await poll(() => (calls.create?.length ?? 0) === 1);
 	assert.deepEqual(calls.create?.[0], { cwd: "/work", env: null });
 	runtime.navigate("sessions", undefined);

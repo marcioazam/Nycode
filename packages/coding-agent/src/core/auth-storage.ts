@@ -59,7 +59,7 @@ function isCredentialPoolEntry(entry: StoredAuthEntry | undefined): entry is Cre
 }
 
 // On Windows, a just-removed lock directory can stay "delete pending" while another process
-// (antivirus, indexer, another nycode checking the lock) still has it open. mkdir then fails with
+// (antivirus, indexer, another Nycode checking the lock) still has it open. mkdir then fails with
 // EPERM until that handle closes. Retry this briefly so real permission errors still fail fast.
 const MAX_EPERM_RETRIES = 5;
 

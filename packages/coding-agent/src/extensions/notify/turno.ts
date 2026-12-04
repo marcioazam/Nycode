@@ -69,7 +69,7 @@ const PEDIDO: Base = {
 	id: "pedido",
 	rotulo: "pedido recusado pelo provedor",
 	titulo: "O provedor recusou o pedido",
-	acao: "↑ traz o pedido de volta · /bug relata ao nycode",
+	acao: "↑ traz o pedido de volta · /bug relata ao Nycode",
 };
 const FORA: Base = {
 	id: "fora",
@@ -85,13 +85,13 @@ const REDE: Base = {
 };
 const OUTRO: Base = {
 	id: "outro",
-	rotulo: "falha no nycode",
-	titulo: "Algo falhou no nycode",
-	acao: "/bug relata ao nycode",
+	rotulo: "falha no Nycode",
+	titulo: "Algo falhou no Nycode",
+	acao: "/bug relata ao Nycode",
 };
 
 const POR_PALAVRA: Array<[RegExp, Base]> = [
-	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to OUTRO (falha no nycode).
+	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to OUTRO (falha no Nycode).
 	[/rate_limit|rate limit|usage limit|quota|resource_exhausted/i, LIMITE],
 	[/authentication|unauthorized|permission_error|invalid_grant/i, CONTA],
 	[/invalid_request|invalid_argument|terms of service|rejected|thin client/i, PEDIDO],

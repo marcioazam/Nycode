@@ -1,4 +1,4 @@
-// K5: extensions/index.ts holds one registration line per embedded nycode extension. The registry must list them, each as a
+// K5: extensions/index.ts holds one registration line per embedded Nycode extension. The registry must list them, each as a
 // built-in with a factory, once, in the order the K5 block keeps: claude-rules first, the rest after the third-party-style
 // built-ins (llama.cpp, codemode, tool-search, mcp).
 import { describe, expect, it } from "vitest";
@@ -8,9 +8,10 @@ const entries = builtInExtensions.flatMap((extension) => (typeof extension === "
 const names = entries.map((extension) => extension.name);
 
 describe("embedded extension registry (K5)", () => {
-	it("lists the embedded nycode extensions", () => {
+	it("lists the embedded Nycode extensions", () => {
 		for (const name of [
 			"claude-rules",
+			"accounts",
 			"auto-resume",
 			"bash-main-guard",
 			"bypass-permissions",
@@ -41,7 +42,7 @@ describe("embedded extension registry (K5)", () => {
 		expect(names.indexOf("todo-turn-check")).toBeGreaterThan(names.indexOf("plan-gate"));
 	});
 
-	it("keeps claude-rules ahead of the other embedded nycode extensions", () => {
+	it("keeps claude-rules ahead of the other embedded Nycode extensions", () => {
 		expect(names.indexOf("claude-rules")).toBeLessThan(names.indexOf("status-line"));
 		expect(names.indexOf("mcp")).toBeLessThan(names.indexOf("claude-rules"));
 	});

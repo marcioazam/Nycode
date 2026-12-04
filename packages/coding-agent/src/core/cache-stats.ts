@@ -1,4 +1,6 @@
-import type { AnthropicContextManagementDiagnostic, AssistantMessage } from "@nycode/ai";
+import { createHash } from "node:crypto";
+import type { AnthropicContextManagementDiagnostic, AssistantMessage, Message, TranscriptContext } from "@nycode/ai";
+import { getInitialSystemMessage } from "@nycode/ai";
 import type { SessionEntry } from "./session-manager.ts";
 
 /**
@@ -31,6 +33,133 @@ export interface CacheMiss {
 	modelChanged: boolean;
 	/** Classified cause of this cache miss. */
 	cause: CacheMissCause;
+	/** Request component whose content differed from the previous request; absent when no fingerprints were available or nothing differed. */
+	component?: CacheBreakComponent;
+	/** For `component: "messages"`: transcript index of the first message that differs (0 is the leading system message) (or the new length when the history shrank). */
+	firstDivergentIndex?: number;
+}
+
+/** Which part of the prompt prefix changed between two consecutive session requests. */
+export type CacheBreakComponent = "system" | "tools" | "messages";
+
+/**
+ * SHA-256 fingerprint of one session request. Computed from the `TranscriptContext` the agent hands to the model
+ * runtime (leading system message = prompt + tool declarations, then the history), not from the final provider
+ * payload: that payload is built per API behind the runtime and is a pure function of the transcript, so a change
+ * here is a change on the wire.
+ */
+export interface RequestFingerprint {
+	/** Prompt text and sections of the leading system message. */
+	systemHash: string;
+	/** Tool declarations of the leading system message. */
+	toolsHash: string;
+	/** One hash per transcript message (the leading system message included), in order. */
+	messagePrefixHashes: string[];
+}
+
+/** The last two session requests, oldest first; `current` is the request the message being checked answered. */
+export interface RequestFingerprintPair {
+	previous?: RequestFingerprint;
+	current?: RequestFingerprint;
+}
+
+function sha256(text: string): string {
+	return createHash("sha256").update(text).digest("hex");
+}
+
+// Completed messages are immutable in a request context, so one hash per object is enough.
+const messageHashes = new WeakMap<object, string>();
+
+function hashMessage(message: Message): string {
+	const cached = messageHashes.get(message);
+	if (cached !== undefined) return cached;
+	// Only fields that reach the wire: timestamps and usage never do.
+	let wire: unknown;
+	switch (message.role) {
+		case "system":
+			wire = {
+				role: message.role,
+				content: message.content,
+				sections: message.sections,
+				sectionUpdates: message.sectionUpdates,
+				toolsAdded: message.toolsAdded,
+				toolsRemoved: message.toolsRemoved,
+			};
+			break;
+		case "user":
+		case "assistant":
+			wire = { role: message.role, content: message.content };
+			break;
+		case "toolResult":
+			wire = {
+				role: message.role,
+				toolCallId: message.toolCallId,
+				toolName: message.toolName,
+				content: message.content,
+				isError: message.isError,
+			};
+			break;
+	}
+	const hash = sha256(JSON.stringify(wire));
+	messageHashes.set(message, hash);
+	return hash;
+}
+
+export function fingerprintRequest(context: TranscriptContext): RequestFingerprint {
+	const lead = getInitialSystemMessage(context.messages);
+	return {
+		systemHash: sha256(JSON.stringify([lead?.content ?? "", lead?.sections ?? {}])),
+		toolsHash: sha256(JSON.stringify(lead?.toolsAdded ?? [])),
+		messagePrefixHashes: context.messages.map(hashMessage),
+	};
+}
+
+/** First component that differs between two requests, or undefined when the prefix is intact (appends are fine). */
+export function diffRequestFingerprints(
+	previous: RequestFingerprint,
+	current: RequestFingerprint,
+): { component: CacheBreakComponent; firstDivergentIndex?: number } | undefined {
+	if (previous.toolsHash !== current.toolsHash) return { component: "tools" };
+	if (previous.systemHash !== current.systemHash) return { component: "system" };
+	const prev = previous.messagePrefixHashes;
+	const cur = current.messagePrefixHashes;
+	const shared = Math.min(prev.length, cur.length);
+	for (let i = 0; i < shared; i++) {
+		if (prev[i] !== cur[i]) return { component: "messages", firstDivergentIndex: i };
+	}
+	return cur.length < prev.length ? { component: "messages", firstDivergentIndex: cur.length } : undefined;
+}
+
+/** Short suffix naming the request component that changed, or "" when unknown (for the transcript notice). */
+export function cacheMissComponentLabel(miss: CacheMiss): string {
+	if (miss.component === "messages") {
+		return miss.firstDivergentIndex === undefined ? "" : ` (message #${miss.firstDivergentIndex} changed)`;
+	}
+	return miss.component ? ` (${miss.component} changed)` : "";
+}
+
+/** Remembers the fingerprints of the last two session requests. */
+export class RequestFingerprintTracker {
+	private pair: RequestFingerprintPair = {};
+
+	record(context: TranscriptContext): void {
+		const current = fingerprintRequest(context);
+		// A retry resends the same request: replacing `previous` with it would hide the diff against the request
+		// the cache was actually built from.
+		const last = this.pair.current;
+		if (
+			last &&
+			diffRequestFingerprints(last, current) === undefined &&
+			last.messagePrefixHashes.length === current.messagePrefixHashes.length
+		) {
+			return;
+		}
+		this.pair = { previous: last, current };
+	}
+
+	snapshot(): RequestFingerprintPair {
+		return this.pair;
+	}
 }
 
 export interface CacheWasteTotals {
@@ -77,6 +206,7 @@ function detectMiss(
 	prev: PreviousRequest | undefined,
 	message: AssistantMessage,
 	models: ModelPriceSource,
+	fingerprints?: RequestFingerprintPair,
 ): CacheMiss | undefined {
 	const usage = message.usage;
 	const promptTokens = usage.input + usage.cacheRead + usage.cacheWrite;
@@ -109,12 +239,18 @@ function detectMiss(
 			? "ttl_expired"
 			: "prefix_mutated";
 
+	const diff =
+		fingerprints?.previous && fingerprints.current
+			? diffRequestFingerprints(fingerprints.previous, fingerprints.current)
+			: undefined;
+
 	return {
 		missedTokens,
 		missedCost: missedTokens * Math.max(0, paidPerToken - readPerToken),
 		idleMs,
 		modelChanged,
 		cause,
+		...diff,
 	};
 }
 
@@ -243,12 +379,33 @@ export function collectCacheMisses(
 /**
  * Detect a cache miss on a just-completed assistant message.
  * `entries` must not yet contain `message` (message_end fires before persistence).
+ * `fingerprints` (the last two session requests) names the component that changed.
  */
 export function detectCacheMiss(
 	entries: SessionEntry[],
 	message: AssistantMessage,
 	models: ModelPriceSource,
+	fingerprints?: RequestFingerprintPair,
 ): CacheMiss | undefined {
 	if (hasAppliedContextManagementEdits(message)) return undefined;
-	return detectMiss(scan(entries, models).prev, message, models);
+	return detectMiss(scan(entries, models).prev, message, models, fingerprints);
+}
+
+/**
+ * Prompt tokens the next request re-reads uncached if the user switches to `nextModelKey`
+ * (`provider/model`) now, or undefined when the switch loses no warm cache. The prompt cache is per model.
+ * The previous request is the miss scan's: after resets, zero-usage messages and cache_warm entries.
+ */
+export function modelSwitchCacheLoss(
+	entries: readonly SessionEntry[],
+	nextModelKey: string,
+	now: number,
+	models: ModelPriceSource,
+): number | undefined {
+	const prev = scan(entries, models).prev;
+	// shortcut: assumes the 5 min TTL, so a cache the provider keeps for 1 h gets no notice after 5 idle minutes; take the TTL from the request's retention if that matters.
+	if (!prev?.reportedCache || prev.modelKey === nextModelKey || now - prev.timestamp >= CACHE_TTL_MS) {
+		return undefined;
+	}
+	return prev.promptTokens > NOISE_FLOOR_TOKENS ? prev.promptTokens : undefined;
 }

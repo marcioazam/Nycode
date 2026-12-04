@@ -6,7 +6,7 @@
   affects      functional|non-functional verdict of a PR diff (bench/classify/affects.py); bench-pr skips non-functional PRs
   post-status  publish the `bench-pr` commit status of a PR (L1: owner-authored PRs only)
   report       tables per suite and arm from rounds, used for the BASELINE
-  scoreboard   the owner's three goal rules (accuracy, cost ceiling, exception) of nycode against reference rounds
+  scoreboard   the owner's three goal rules (accuracy, cost ceiling, exception) of Nycode against reference rounds
   evidence     per-run log paths, tool usage and cross-arm divergences (local only)
   probe        S6 offline capability probes (`<arm> --help` contains the flag)
 
@@ -205,6 +205,7 @@ def arm_meta(
             capture_output=True,
             text=True,
             timeout=120,
+            env={k: v for k, v in os.environ.items() if k != "BENCH_API_BASE_URL"},
             check=False,
         )
         if p.returncode == 0 and p.stdout.strip():
@@ -480,10 +481,16 @@ def execute(
             if spent[0] >= budget:
                 meta["not_verified"] = True
 
-    with ThreadPoolExecutor(len(steps) if jobs > 1 and steps else 1) as ex:
-        list(
-            ex.map(step, steps)
-        )  # list(): a stage's exception fails the round, as before
+    # Record proxy writes baseUrl into shared stage models.json: run S1 (internal) before S4/S5.
+    if os.environ.get("BENCH_API_BASE_URL"):
+        s1 = [s for s in steps if s["kind"] == "internal"]
+        rest = [s for s in steps if s["kind"] != "internal"]
+        phases = [g for g in (s1, rest) if g]
+    else:
+        phases = [steps] if steps else []
+    for group in phases:
+        with ThreadPoolExecutor(len(group) if jobs > 1 else 1) as ex:
+            list(ex.map(step, group))  # stage exceptions fail the round, as before
     meta["cost_usd"] = round(spent[0], 4)
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     print(f"round: {out} cost=US${spent[0]:.4f} not_verified={meta['not_verified']}")
@@ -496,7 +503,7 @@ def execute(
 def probe(
     arms: dict[str, Any], caps: dict[str, Any], env: dict[str, str] | None = None
 ) -> str:
-    """S6: offline flag probes via `--help`; nycode uses the pi-vanilla binary (same pi core)."""
+    """S6: offline flag probes via `--help`; Nycode uses the pi-vanilla binary (same pi core)."""
     helps: dict[str, str | None] = {}
     for arm in ("cc-vanilla", "pi-vanilla"):
         try:

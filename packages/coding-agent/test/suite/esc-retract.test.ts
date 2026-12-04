@@ -62,6 +62,7 @@ describe("Esc retracts a prompt the model never answered", () => {
 
 	it("before the first token: removes the pair, puts the text back, and the next request omits both", async () => {
 		const { harness, mode, editor, esc, settle } = await setup();
+		harness.allowPrefixBreak("retracting a prompt removes it from the history");
 		const gate = Promise.withResolvers<void>();
 		const started = Promise.withResolvers<void>();
 		harness.setResponses([

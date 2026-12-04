@@ -3,7 +3,7 @@
 ## Baseline
 
 - Rodada: `bench run --arm nycode --tier baseline --model claude-sonnet-5-5 --jobs 6` na `main` `bc9519f7e` (#491;
-  nycode 2.0.3, overlay `4e2b061ce284eb72`), worktree em `~/.local/state/bench/wt/`, com `select --fresh` antes
+  Nycode 2.0.3, overlay `4e2b061ce284eb72`), worktree em `~/.local/state/bench/wt/`, com `select --fresh` antes
   (as chaves por tarefa estão em `baseline-main/keys.json`).
 - Resultado: 416 de 428 execuções aprovadas (97,2%), US$ 12,50, `not_verified=false`, nenhum erro. Gate da base contra
   ela mesma: PASS.

@@ -2,7 +2,7 @@
  * The pure half of /goal: the directive Claude Code sends when a goal is set, the
  * evaluator prompt its small fast model judges the condition with, the transcript
  * rendering that prompt sees, verdict parsing, the classifier for the errors that
- * clear a goal, the check-in schedule, and the status text. No nycode state lives here,
+ * clear a goal, the check-in schedule, and the status text. No Nycode state lives here,
  * so goal.ts stays the lifecycle wiring and each contract is pinned on its own.
  */
 
@@ -33,7 +33,7 @@ export const EVALUATOR_SYSTEM = [
 	'- {"ok": false, "impossible": true, "reason": "<explain why the condition can never be satisfied>"}',
 	'Always include a "reason" field, quoting specific text from the transcript whenever possible. If the transcript does not contain clear evidence that the condition is satisfied, return {"ok": false, "reason": "insufficient evidence in transcript"}.',
 	'Only use {"ok": false, "impossible": true} when the condition is genuinely unachievable in this session, for example: the condition is self-contradictory, it depends on a resource or capability that is unavailable, or the assistant has explicitly tried, exhausted reasonable approaches, and stated it cannot be done. Apply your own judgment when deciding this: the assistant claiming the goal is impossible is evidence, not proof; independently confirm the condition is genuinely unachievable rather than deferring to the assistant\'s self-assessment. Do not use it just because the goal has not been reached yet or because progress is slow. When in doubt, return {"ok": false} without "impossible".',
-	// Claude pins the reply with a JSON schema; nycode's one-off completion cannot, so the
+	// Claude pins the reply with a JSON schema; Nycode's one-off completion cannot, so the
 	// instruction has to carry that weight.
 	"Output the JSON object only, with no text before or after it and no code fence.",
 ].join("\n");
@@ -429,4 +429,55 @@ export function checkinText(
 	}
 	const list = running.map((work) => `- ${work.id} · subagent ${work.agentType}`).join("\n");
 	return `Goal check-in: «${condition}» is still active, and evaluation has been deferred for ${minutes} min because background work is still running:\n${list}\nCheck on their progress (e.g. read their output). If they are progressing, say so briefly and keep waiting; if they are stuck or no longer needed, fix or stop them and continue toward the goal.${pausedNote}`;
+}
+
+/** Default consecutive stagnant-delta turns before /goal pauses (independent of tool usage). */
+export const DEFAULT_GOAL_STAGNATION_CAP = 4;
+
+/**
+ * Normalize a not-met evaluator reason by stripping volatile numbers, hex hashes, and punctuation
+ * so repeated identical blockers can be detected across repair iterations.
+ */
+export function normalizeDeltaReason(reason: string): string {
+	return reason
+		.toLowerCase()
+		.replace(/\b[0-9a-f]{7,40}\b/g, " ")
+		.replace(/:\d+(?::\d+)?/g, "")
+		.replace(/\b\d+\b/g, " ")
+		.replace(/[^a-z\u00c0-\u024f]+/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/**
+ * Return true when two consecutive `not_met` evaluator reasons represent the same stagnant blocker
+ * (exact normalized match, or token Jaccard similarity >= 0.85 on multi-token reasons).
+ */
+export function isStagnantDelta(previousReason: string | undefined, currentReason: string): boolean {
+	if (!previousReason) return false;
+	const a = normalizeDeltaReason(previousReason);
+	const b = normalizeDeltaReason(currentReason);
+	if (!a || !b) return false;
+	if (a === b) return true;
+	const tokensA = new Set(a.split(" ").filter((t) => t.length > 1));
+	const tokensB = new Set(b.split(" ").filter((t) => t.length > 1));
+	if (tokensA.size < 2 || tokensB.size < 2) return false;
+	let intersection = 0;
+	for (const tok of tokensA) {
+		if (tokensB.has(tok)) intersection += 1;
+	}
+	const union = tokensA.size + tokensB.size - intersection;
+	return union > 0 && intersection / union >= 0.85;
+}
+
+/** Stagnant-delta streak cap for /goal (`NYCODE_GOAL_STAGNATION_CAP`, default 4; `0` disables). */
+export function goalStagnationCap(env: Record<string, string | undefined> = process.env): number {
+	const parsed = parseNumericEnv(env.NYCODE_GOAL_STAGNATION_CAP);
+	return parsed !== undefined && parsed >= 0 ? Math.floor(parsed) : DEFAULT_GOAL_STAGNATION_CAP;
+}
+
+/** Optional hard turn ceiling for /goal (`NYCODE_GOAL_MAX_TURNS`, positive integer). */
+export function goalMaxTurns(env: Record<string, string | undefined> = process.env): number | undefined {
+	const parsed = parseNumericEnv(env.NYCODE_GOAL_MAX_TURNS);
+	return parsed !== undefined && parsed > 0 ? Math.floor(parsed) : undefined;
 }

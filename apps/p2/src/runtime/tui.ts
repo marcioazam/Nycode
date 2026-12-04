@@ -264,7 +264,7 @@ export class TuiRuntime implements Component, Focusable {
 	get header(): Component {
 		return this.surfaces.get("header") ?? this.builtInHeader;
 	}
-	/** Adds a status line; an identical last line collapses into a count (nycode's showStatus). */
+	/** Adds a status line; an identical last line collapses into a count (Nycode's showStatus). */
 	notify(message: string, kind: Notice["kind"] = "info"): void {
 		const text = lineText(message);
 		const last = this.notices.at(-1);

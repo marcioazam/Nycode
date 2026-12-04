@@ -149,7 +149,7 @@ class UserView implements ItemView {
 		this.message.update(item);
 		return true;
 	}
-	/** A skill block follows the tools toggle, as nycode's (Ctrl+O). */
+	/** A skill block follows the tools toggle, as Nycode's (Ctrl+O). */
 	setState(state: ViewState): void {
 		this.message.setExpanded(state.expanded);
 	}

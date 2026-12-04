@@ -1,7 +1,7 @@
 /**
  * Input Transform Example - demonstrates the `input` event for intercepting user input.
  *
- * Start nycode with this extension:
+ * Start Nycode with this extension:
  *   nycode -e ./examples/extensions/input-transform.ts
  *
  * Then type these inside nycode:

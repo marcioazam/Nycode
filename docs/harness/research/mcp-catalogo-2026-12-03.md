@@ -122,6 +122,6 @@ Decisão autônoma (regra do dono de 2026-11-15): "Adicionar" foi lido como apro
 - Evidência para N1: o scanner já fala 2026-07-28, e os servidores locais de 2025 o recusam. A incompatibilidade entre versões existe na prática, nas duas direções.
 - **N1, revisto no mesmo dia.** O upstream `earendil-works/pi` lançou o suporte dual-era a 2026-07-28 no `v1.8.0`
   (2026-12-03, commits `981a5ee961` e `57310f8ce8`). N1 passa a ser um port fiel desses commits, não uma implementação
-  própria: `specs/0010-mcp-cliente-dual-era.md` e ADR-0020. Correção do "Estado de partida": em `origin/main` o
+  própria: `specs/0010-mcp-cliente-dual-era.md` e ADR-0032. Correção do "Estado de partida": em `origin/main` o
   `LATEST_PROTOCOL_VERSION` já é `2026-07-28` desde o PR #465, mas o `initialize` continua sendo o único fluxo. A
   afirmação "negocia só até `2025-11-25`" valia para o checkout antigo (`5845b49b6`).

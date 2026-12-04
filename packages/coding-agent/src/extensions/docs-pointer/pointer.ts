@@ -2,7 +2,7 @@
  * Mode and rules for the one-line `docs` pointer.
  *
  * Mode `auto` (default) keeps the full section when the cwd is the home directory, sits under the agent
- * directory, or has a package.json naming nycode (its package or the "nycode-package" keyword); every other cwd
+ * directory, or has a package.json naming Nycode (its package or the "nycode-package" keyword); every other cwd
  * gets the pointer. `on` = full section, `off` = pointer.
  */
 
@@ -40,7 +40,7 @@ export function wantsFullDocs(m: DocsPointerMode, cwd: string, home: string = ho
 	}
 }
 
-/** The one-line pointer to the nycode docs. */
+/** The one-line pointer to the Nycode docs. */
 export function docsPointerLine(): string {
-	return `nycode docs live in ${getDocsPath()} (README at ${getReadmePath()}, examples at ${getExamplesPath()}); read them only when the task is about nycode itself.`;
+	return `Nycode docs live in ${getDocsPath()} (README at ${getReadmePath()}, examples at ${getExamplesPath()}); read them only when the task is about Nycode itself.`;
 }

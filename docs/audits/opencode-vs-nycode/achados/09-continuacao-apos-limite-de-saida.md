@@ -8,9 +8,9 @@ Classe: **B**. Prioridade: **P2**.
 (desligado por padrão) o loop empurra `OUTPUT_TOKEN_CONTINUE_PROMPT` (`packages/agent/src/agent-loop.ts:120-121`) após
 `length` sem tool calls, até 3 vezes seguidas (`:461-476`; `maxOutputTokenContinuations` em
 `packages/agent/src/types.ts:349-351`). Diferenças que restam frente ao OC, observadas por execução (`verificacoes.md`, V4): os
-dois mandam a instrução como mensagem `user` (OC 32 tok, nycode 39 tok); o teto do nycode é 3 (OC: 2 e depois falha);
+dois mandam a instrução como mensagem `user` (OC 32 tok, Nycode 39 tok); o teto do Nycode é 3 (OC: 2 e depois falha);
 tool calls truncadas continuam falhando sem a instrução de dividir o trabalho
-(`packages/agent/src/agent-loop.ts:427-435`). Sem o flag o nycode encerra o turno na parada por `max_tokens` (V4). Resta o eval para ligar por padrão.
+(`packages/agent/src/agent-loop.ts:427-435`). Sem o flag o Nycode encerra o turno na parada por `max_tokens` (V4). Resta o eval para ligar por padrão.
 
 ## O que o OpenCode faz
 
@@ -26,7 +26,7 @@ tool calls truncadas continuam falhando sem a instrução de dividir o trabalho
   a instrução "Break large payloads into smaller tool calls and reissue the call with complete arguments" (achada na
   leitura de 2026-11-30, `leitura.md`); JSON inválido e argumentos incompletos têm mensagens próprias.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/agent/src/agent-loop.ts:427-435`: com `stopReason === "length"` as tool calls da mensagem falham
 (`failToolCallsFromTruncatedMessage`) e o loop continua só porque há resultados de tool. Uma resposta só de texto
@@ -34,7 +34,7 @@ cortada encerra o turno. `packages/coding-agent/src/core/agent-session.ts:1484` 
 
 ## Diferença
 
-No nycode, texto truncado espera o usuário; com tool calls truncadas o modelo recebe erro de tool, não a instrução de
+No Nycode, texto truncado espera o usuário; com tool calls truncadas o modelo recebe erro de tool, não a instrução de
 dividir o trabalho.
 
 ## Benefício

@@ -16,7 +16,7 @@ Classe: **B**. Prioridade: **P2**.
 - `:427-437`: se `execute` (Code Mode) é negado, as tools do catálogo aparecem diretas.
 - Bug corrigido em `CHANGELOG.md:33` (#65899).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 O guard nega na execução (`core/permissions/guard/decide.ts:62`); a tool continua no schema. Só subagentes removem
 tools antes (`extensions/subagent/core/child.ts:210-211`, `--exclude-tools`). No plan mode, `extensions/plan-mode/`
@@ -36,7 +36,7 @@ Schema medido das tools default do nycode: read 153, bash 145, edit 239, write 8
 
 Manutenção baixa se houver regras declarativas (achado 05); sem elas, o ganho fica restrito a configs explícitas
 (`--exclude-tools` já cobre). Mudar o conjunto de tools no meio da sessão quebra o cache se não usar
-`tool_addition`/`tool_removal` (o nycode já tem: `ai/src/api/anthropic-messages.ts:1524-1529`).
+`tool_addition`/`tool_removal` (o Nycode já tem: `ai/src/api/anthropic-messages.ts:1524-1529`).
 
 ## Riscos
 

@@ -1,10 +1,10 @@
-// Launcher do claude-hud para o nycode (porte do scripts/statusline.mjs do plugin claude-hud 0.10.0).
+// Launcher do claude-hud para o Nycode (porte do scripts/statusline.mjs do plugin claude-hud 0.10.0).
 // O /claude-hud-setup copia este arquivo para ~/.nycode/agent/plugins/claude-hud/statusline.mjs.
 // Diferença do original: a instalação mais nova do claude-hud é procurada só em ~/.nycode/agent/plugins/cache.
-// A config do HUD continua em ~/.nycode/agent/plugins/claude-hud/config.json (a do nycode, separada da do Claude).
-// O transcript do nycode tem outro formato: antes de chamar o HUD, a sessão do nycode é traduzida (claude-hud-nycode-transcript.mjs)
+// A config do HUD continua em ~/.nycode/agent/plugins/claude-hud/config.json (a do Nycode, separada da do Claude).
+// O transcript do Nycode tem outro formato: antes de chamar o HUD, a sessão do Nycode é traduzida (claude-hud-nycode-transcript.mjs)
 // para um transcript no formato do Claude em plugins/claude-hud/nycode-transcripts/, e o transcript_path do stdin aponta
-// para ele. Assim as linhas de tools, agents, todos, skills e MCP funcionam no nycode.
+// para ele. Assim as linhas de tools, agents, todos, skills e MCP funcionam no Nycode.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,7 +39,7 @@ const list = (dir) => {
     return [];
   }
 };
-// D-62: só o diretório do nycode; nenhum diretório de outra ferramenta é lido.
+// D-62: só o diretório do Nycode; nenhum diretório de outra ferramenta é lido.
 const cacheDirs = [path.join(configDir, 'plugins', 'cache')];
 const entry = process.versions.bun ? path.join('src', 'index.ts') : path.join('dist', 'index.js');
 const parseVersion = (name) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(name)?.slice(1).map(Number);
@@ -59,7 +59,7 @@ for (const cacheDir of [...new Set(cacheDirs)]) {
   }
 }
 
-/** O stdin do nycode, com transcript_path trocado pela tradução quando ele aponta uma sessão do nycode. */
+/** O stdin do Nycode, com transcript_path trocado pela tradução quando ele aponta uma sessão do Nycode. */
 async function translatedStdin() {
   if (process.stdin.isTTY) return null;
   const chunks = [];
@@ -67,7 +67,7 @@ async function translatedStdin() {
   const raw = Buffer.concat(chunks).toString('utf8');
   try {
     const payload = JSON.parse(raw);
-    // Provedor ativo, lido da sessão original do nycode antes de o transcript ser traduzido (claude-hud-provider.mjs).
+    // Provedor ativo, lido da sessão original do Nycode antes de o transcript ser traduzido (claude-hud-provider.mjs).
     const here0 = path.dirname(fileURLToPath(import.meta.url));
     const providerFile = [path.join(here0, 'claude-hud-provider.mjs'), path.join(resources, 'statusline', 'claude-hud-provider.mjs')].find((file) => fs.existsSync(file));
     const provider = providerFile ? (await import(pathToFileURL(providerFile).href)).activeModelProvider(payload) : undefined;
@@ -99,7 +99,7 @@ async function translatedStdin() {
   return raw;
 }
 
-// "renderer": "calm" na config troca o claude-hud pelo desenho próprio do nycode (calm-statusline.mjs).
+// "renderer": "calm" na config troca o claude-hud pelo desenho próprio do Nycode (calm-statusline.mjs).
 const readConfig = () => {
   try {
     return JSON.parse(fs.readFileSync(path.join(configDir, 'plugins', 'claude-hud', 'config.json'), 'utf8'));

@@ -104,7 +104,7 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 			"fetch",
 			vi.fn(async (input: string | URL | Request) => {
 				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				if (url === "https://api.github.com/repos/marcioazam/nycode/releases/latest") {
+				if (url === "https://api.github.com/repos/marcioazam/Nycode/releases/latest") {
 					return Response.json({ tag_name: `v${targetVersion}` });
 				}
 				const releaseUrl = `https://example.test/api/installer/releases/${targetVersion}`;
@@ -373,6 +373,14 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 		}
 	});
 
+	/** Script text for a fake npm: on `install` it leaves `fake-package` with this package.json in the prefix, as npm does. */
+	function fakeNpmInstallsPackage(packageJson: string): string {
+		return `if (process.argv.includes("install")) {
+const fs=require("node:fs"),path=require("node:path");
+const dir=path.join(process.argv[process.argv.indexOf("--prefix")+1],"node_modules","fake-package");
+fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,"package.json"),${JSON.stringify(packageJson)});}`;
+	}
+
 	/** Install `npm:fake-package` at `installedVersion` with an npm whose registry reports `registryVersion`. */
 	function prepareStaleNpmPackage(installedVersion: string, registryVersion: string): void {
 		const installedPath = join(agentDir, "npm", "node_modules", "fake-package");
@@ -385,7 +393,8 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 		const fakeNpmPath = join(tempDir, "fake-stale-npm.cjs");
 		writeFileSync(
 			fakeNpmPath,
-			`if (process.argv.includes("view")) console.log(${JSON.stringify(JSON.stringify(registryVersion))});`,
+			`if (process.argv.includes("view")) console.log(${JSON.stringify(JSON.stringify(registryVersion))});
+${fakeNpmInstallsPackage(JSON.stringify({ name: "fake-package", version: installedVersion }))}`,
 		);
 		writeFileSync(
 			join(agentDir, "settings.json"),
@@ -427,7 +436,8 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 		const recordPath = join(tempDir, "trusted-project-update.json");
 		writeFileSync(
 			fakeNpmPath,
-			`const fs=require("node:fs");fs.writeFileSync(${JSON.stringify(recordPath)},JSON.stringify(process.argv.slice(2)));`,
+			`const fs=require("node:fs");fs.writeFileSync(${JSON.stringify(recordPath)},JSON.stringify(process.argv.slice(2)));
+${fakeNpmInstallsPackage(JSON.stringify({ name: "fake-package", version: "1.0.0" }))}`,
 		);
 		writeFileSync(
 			join(projectDir, ".nycode", "settings.json"),
@@ -797,7 +807,7 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 		vi.stubEnv("NYCODE_INSTALLER_API_BASE", "");
 		const fetchMock = vi.fn(async (input: string | URL | Request) => {
 			const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-			if (url === "https://api.github.com/repos/marcioazam/nycode/releases/latest") {
+			if (url === "https://api.github.com/repos/marcioazam/Nycode/releases/latest") {
 				return Response.json({ tag_name: `v${targetVersion}` });
 			}
 			throw new Error(`Unexpected fetch: ${url}`);
@@ -809,7 +819,7 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
 
 		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			"https://github.com/marcioazam/nycode/releases",
+			"https://github.com/marcioazam/Nycode/releases",
 		);
 		expect(existsSync(join(managedRoot, "releases", targetVersion))).toBe(false);
 		expect(process.exitCode).toBe(1);

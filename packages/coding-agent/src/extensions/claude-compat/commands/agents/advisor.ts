@@ -22,7 +22,7 @@ export type Reply = Pick<AssistantMessage, "content" | "usage" | "stopReason" | 
 type Registry = Pick<ExtensionToolContext["modelRegistry"], "find" | "complete">;
 export type Consult = (spec: ModelSpec, question: string, signal: AbortSignal, registry: Registry) => Promise<Reply>;
 
-/** Transporte real: modelRegistry do nycode (usa a autenticação já configurada; testes injetam um stub). */
+/** Transporte real: modelRegistry do Nycode (usa a autenticação já configurada; testes injetam um stub). */
 export const defaultConsult: Consult = async (spec, question, signal, registry) => {
 	const model = registry.find(spec.provider, spec.id);
 	if (!model) throw new Error(`modelo ${spec.provider}/${spec.id} indisponível`);
@@ -47,7 +47,7 @@ const PARAMS = {
 	properties: { question: { type: "string", description: "Pergunta com o contexto necessário" } },
 	required: ["question"],
 	additionalProperties: false,
-} as unknown as TSchema; // JSON Schema puro é aceito pelo nycode
+} as unknown as TSchema; // JSON Schema puro é aceito pelo Nycode
 
 const fail = (text: string, usage?: Reply["usage"]) => ({
 	content: [{ type: "text" as const, text }],

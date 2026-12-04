@@ -1,5 +1,5 @@
 /*
- * Elanor, Earendil's design system (its npm packages): the fonts, the nycode brand's design tokens and the
+ * Elanor, Earendil's design system (its npm packages): the fonts, the Nycode brand's design tokens and the
  * components' styles, which p2 uses for Markdown (ElanorMarkdown.tsx). Loaded before style.css. The tokens switch to
  * dark colours on <html data-color-scheme="dark"> (src/web/theme.ts sets it with data-theme).
  */
@@ -8,7 +8,7 @@
 
 @import "@earendil-works/elanor-fonts/mallos-serif.css";
 @import "@earendil-works/elanor-fonts/commit-mono.css";
-/* The rebrand named this nycode.css, but @earendil-works/design-tokens ships no nycode brand (0.1.0):
+/* The rebrand named this nycode.css, but @earendil-works/design-tokens ships no Nycode brand (0.1.0):
    pi.css is the brand these styles were designed for; anything else is a redesign, not a fix. */
 @import "@earendil-works/design-tokens/pi.css";
 /* Elanor's component styles, all in its "elanor" cascade layer: p2's unlayered rules win over them. */

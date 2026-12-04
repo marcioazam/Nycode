@@ -458,6 +458,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("partial response", { stopReason: "length" }),
@@ -521,6 +522,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		let resumedRequest = "";
 		harness.setResponses([
@@ -545,7 +547,7 @@ describe("AgentSession compaction characterization", () => {
 			reserveTokens: 400,
 			keepRecentTokens: 1750,
 			mode: "llm",
-			algorithmicFallback: false,
+			algorithmicFallback: true,
 			calibrateCharsPerToken: false,
 		});
 		expect(harness.eventsOfType("agent_start")).toHaveLength(agentStartsBefore + 1);
@@ -598,6 +600,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		let resumedRequest = "";
 		harness.setResponses([
@@ -698,6 +701,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			() => fauxAssistantMessage("x".repeat(64), { stopReason: "length", timestamp: Date.now() + 10_000 }),

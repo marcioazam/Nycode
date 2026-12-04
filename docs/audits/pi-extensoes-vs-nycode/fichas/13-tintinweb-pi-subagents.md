@@ -168,7 +168,7 @@ Resultado do scanner `grego.py`: `3` achados `medium` (`pi-package-manifest` em 
 | Telemetria | `0` ocorrencias; metricas permanecem locais. | Nenhum |
 | Prompt injection e bugs | `<active_agent name="${config.name}"/>` sem escape XML (`src/prompts.ts:69`); `<result>` de subagente entra como `steer` com `triggerTurn: true` (`src/index.ts:445`); `ensureMemoryDir` verifica symlink apenas no diretorio folha (`src/memory.ts:97`), nao em ancestrais; `validateCronExpression` (`src/schedule.ts:378`) instancia `new Cron(...)` sem `.stop()`, vazando timers. | Medio |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `@tintinweb/pi-subagents` v0.26.3 | `nycode` (`SHA 34ac275fc`) | Vantagem |
 |---|---|---|---|

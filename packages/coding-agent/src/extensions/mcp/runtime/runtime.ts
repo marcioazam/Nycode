@@ -48,22 +48,24 @@ import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
 import type { McpResourceServer } from "../resources.ts";
 import type { McpCallToolOptions, McpToolCaller } from "../tools.ts";
+import { collectMcpSecrets, redactMcpText } from "./redact.ts";
 import {
 	errorMessage,
 	formatSanitizedStderrTail,
 	isExpiredMcpSession,
 	isRecoverableMcpSessionError,
 	isTransientError,
-} from "./errors.ts";
-import { collectMcpSecrets, redactMcpText } from "./redact.ts";
+} from "./session-errors.ts";
 import { RESTART_CONNECT_TIMEOUT_MS, shouldRestartStateless, watchToolChanges } from "./stateless.ts";
+import { canonicalizeMcpTools, mcpToolsFingerprint } from "./tool-canonical.ts";
 import { McpToolPins, reportChangedTools } from "./tool-pins.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
-export { formatSanitizedStderrTail, isRecoverableMcpSessionError } from "./errors.ts";
 export { collectMcpSecrets, redactMcpText } from "./redact.ts";
+export { formatSanitizedStderrTail, isRecoverableMcpSessionError } from "./session-errors.ts";
+export { canonicalizeMcpTools, mcpToolsFingerprint } from "./tool-canonical.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
 
@@ -77,15 +79,11 @@ function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number):
 	return Math.min(requestTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS);
 }
 
+/** How long a reconnected server has to answer the ping that precedes the retry of a dropped tool call. */
+const PING_TIMEOUT_MS = 5_000;
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
-/**
- * A server that no call or resource request has used yet is disconnected this long after it connected. Connecting
- * only discovered its tools and instructions, which stay known (the state stays `connected`), and the first use
- * connects again. Most sessions never call most servers: an idle stdio server held a process of ~100 MB, an idle HTTP
- * server an open TLS connection and its client (perf 2026-11-24). A server that was used stays connected, so its own
- * state (an open page, a session) is never lost.
- */
+/** Disconnect an unused server after discovery (tools/instructions stay cached; first use reconnects; used servers stay up). */
 const UNUSED_CLOSE_MS = 30_000;
 /** Coalesce window for bursts of `notifications/tools/list_changed` per client. */
 const DEFAULT_TOOLS_REFRESH_COALESCE_MS = 250;
@@ -101,10 +99,7 @@ interface ToolRefreshState {
 	closed: boolean;
 }
 
-/**
- * `disconnected`: the connection dropped (for example the stdio server exited); the next call
- * reconnects.
- */
+/** `disconnected`: the connection dropped (e.g. stdio exited); the next call reconnects. */
 type ServerState = "connecting" | "connected" | "disconnected" | "needs-auth" | "failed" | "closed";
 
 export type McpTransportFactory = (
@@ -231,7 +226,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		cwd: string;
 		createTransport: McpTransportFactory;
 		credentials: McpOAuthCredentialStore;
-		/** The current token of a nycode provider, for servers with `auth.provider`. */
+		/** The current token of a Nycode provider, for servers with `auth.provider`. */
 		providerToken?: (provider: string) => Promise<string | undefined>;
 		onTools: (connection: McpServerConnection) => void;
 		/** Called when the server's prompt list is discovered or updated. */
@@ -388,6 +383,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				const offered = this.tools.find((tool) => tool.name === name);
 				return Boolean(offered?.annotations?.readOnlyHint || offered?.annotations?.idempotentHint);
 			},
+			true,
 		);
 	}
 
@@ -426,11 +422,29 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private async withClient<T>(
 		run: (client: McpClient) => Promise<T>,
 		readOnly: boolean | (() => boolean) = false,
+		pingBeforeRetry = false,
 	): Promise<T> {
 		this.used = true;
 		clearTimeout(this.unusedTimer);
+		// Set when a retry follows a transport drop of a call that is safe to repeat: the fresh connection must answer
+		// a ping first. Never retry a call the server may have run: only `allowRetry` calls (read-only, idempotent or
+		// opted in) are retried at all, and only after a transport failure, never after a JSON-RPC error result.
+		let dropped: unknown;
 		for (let attempt = 1; ; attempt++) {
+			// A failed reconnect keeps its own error and state (`needs-auth`, `failed`): only the ping can mark down.
 			const client = await this.getClient();
+			if (dropped !== undefined) {
+				try {
+					await client.ping({ timeoutMs: PING_TIMEOUT_MS });
+				} catch (pingError) {
+					// A JSON-RPC error reply (e.g. method not found) means the server answered: it is alive.
+					if (!(pingError instanceof McpError)) {
+						await this.markDown(dropped);
+						if (dropped instanceof Error) dropped.message = this.redactErrorText(dropped.message);
+						throw dropped;
+					}
+				}
+			}
 			const allowRetry = typeof readOnly === "function" ? readOnly() : readOnly;
 			try {
 				return await run(client);
@@ -445,6 +459,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					(error instanceof McpConnectionClosedError || error instanceof TypeError)
 				) {
 					if (this.client === client) this.client = undefined;
+					if (pingBeforeRetry) dropped = error;
 					continue;
 				}
 				if (attempt === 1 && (allowRetry ? isRecoverableMcpSessionError(error) : isExpiredMcpSession(error))) {
@@ -453,6 +468,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					// mutable tool call, so only read-only requests retry it. The old client is detached but not
 					// closed: closing would fail its other in-flight calls, which instead retry the same way.
 					if (this.client === client) this.client = undefined;
+					if (pingBeforeRetry && allowRetry && !isExpiredMcpSession(error)) dropped = error;
 					continue;
 				}
 				if (!this.needsSignIn(error)) {
@@ -466,6 +482,15 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				throw new Error(signInRequiredMessage(this.entry));
 			}
 		}
+	}
+
+	/** The server did not answer the ping after a drop: close the new connection and show why in the status. */
+	private async markDown(error: unknown): Promise<void> {
+		if (this.client) await this.dropClient(this.client);
+		if (this.closed) return;
+		this.state = "disconnected";
+		this.error = this.redactErrorText(errorMessage(error));
+		this.changed();
 	}
 
 	/** Connect again with fresh credentials, for example after signing in. */
@@ -596,7 +621,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					this.handleClientClose(client, stdio);
 				});
 				// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-				return client.serverCapabilities?.tools ? await client.listTools() : [];
+				return client.serverCapabilities?.tools ? canonicalizeMcpTools(await client.listTools()) : [];
 			};
 			const tools = !this.used
 				? await Promise.race([
@@ -690,10 +715,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (state.closed || this.closed) return;
 		state.requestedRevision++;
 		if (state.running || state.timer) return;
-		const now = Date.now();
-		if (now - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) {
-			state.burstCount = 0;
-		}
+		if (Date.now() - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) state.burstCount = 0;
 		if (state.burstCount >= 2 && this.toolsRefreshCoalesceMs > 0) {
 			this.armToolsRefreshTimer(client, state);
 			return;
@@ -707,9 +729,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			state.timer = undefined;
 			state.burstCount = 0;
 			if (state.closed || this.closed || this.client !== client) return;
-			if (state.completedRevision < state.requestedRevision && !state.running) {
-				this.startToolsRefresh(client, state);
-			}
+			if (state.completedRevision < state.requestedRevision && !state.running) this.startToolsRefresh(client, state);
 		}, this.toolsRefreshCoalesceMs);
 		state.timer.unref?.();
 	}
@@ -723,18 +743,18 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			state.lastFinishedAt = Date.now();
 			state.burstCount++;
 			if (state.closed || this.closed || this.client !== client) return;
-			if (state.completedRevision < state.requestedRevision) {
-				if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
-				else this.startToolsRefresh(client, state);
-			}
+			if (state.completedRevision >= state.requestedRevision) return;
+			if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
+			else this.startToolsRefresh(client, state);
 		});
 	}
 
 	private async refreshTools(client: McpClient, state: ToolRefreshState, revision: number): Promise<void> {
 		try {
-			const tools = await client.listTools();
+			const tools = canonicalizeMcpTools(await client.listTools());
 			if (state.closed || this.client !== client || this.closed || revision < state.appliedRevision) return;
 			state.appliedRevision = revision;
+			if (mcpToolsFingerprint(tools) === mcpToolsFingerprint(this.tools)) return;
 			this.tools = tools;
 			this.toolPins.check(tools);
 			this.onTools(this);

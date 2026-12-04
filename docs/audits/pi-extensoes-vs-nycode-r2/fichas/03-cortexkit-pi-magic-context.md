@@ -87,7 +87,7 @@ E em `package.json:45-53`: `"onnxruntime-web": "1.26.0-dev.20260416-b7804b056c"`
 - **Licença**: `MIT` declarada em `package.json:7` (sem arquivo `LICENSE` incluído no tarball; além disso, reempacota código de terceiros como `@huggingface/transformers`, `emscripten` e `typebox` sem `THIRD_PARTY_NOTICES`).
 - **Viabilidade**: juridicamente aproveitável apenas como referência conceitual; inadequada para adoção direta.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@cortexkit/pi-magic-context@0.49.93` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -100,4 +100,4 @@ E em `package.json:45-53`: `"onnxruntime-web": "1.26.0-dev.20260416-b7804b056c"`
 
 - **Ação**: **REJEITAR**
 - **Classe**: **C**
-- **Justificativa objetiva**: Bloat extremo (11,18 MB de JS compilado sem `src/`, 226k LOC, 39 hooks, 6 ferramentas, 7 dependências pesadas incluindo build dev do `onnxruntime-web`, QuickJS WASM e downloads de modelos do HuggingFace, além de subagentes LLM ocultos que drenam tokens em segundo plano). Todas as capacidades úteis (fold seletivo com arquivo imutável, indexação FTS5 pós-`tool_result`, memória pesquisável com guarda de segurança e `/context`) já estão implementadas no nycode (`main` + PR #464) com zero dependências externas.
+- **Justificativa objetiva**: Bloat extremo (11,18 MB de JS compilado sem `src/`, 226k LOC, 39 hooks, 6 ferramentas, 7 dependências pesadas incluindo build dev do `onnxruntime-web`, QuickJS WASM e downloads de modelos do HuggingFace, além de subagentes LLM ocultos que drenam tokens em segundo plano). Todas as capacidades úteis (fold seletivo com arquivo imutável, indexação FTS5 pós-`tool_result`, memória pesquisável com guarda de segurança e `/context`) já estão implementadas no Nycode (`main` + PR #464) com zero dependências externas.

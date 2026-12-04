@@ -1,16 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { getPublicWorkspacePackages } from "./release-packages.mjs";
 import { execNpmSync } from "./npm-command.mjs";
 
 const manifestSchemaVersion = 1;
+// Top-level entries this script and local-release.mjs write; --force replaces only a directory made of them.
+const artifactEntries = new Set(["manifest.json", "tarballs", "bun", "node", "bun-install", "binary-build"]);
+const binaryArchive = /^nycode-[a-z0-9-]+\.(tar\.gz|zip)$/;
 
 function isInsidePath(child, parent) {
 	const relativePath = relative(parent, child);
-	return relativePath === "" || (!relativePath.startsWith("..") && !isAbsolute(relativePath));
+	if (relativePath === "") return true;
+	return relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath);
 }
 
 function getGitSource(repoRoot) {
@@ -67,6 +71,12 @@ function prepareOutputDirectory(outDir, options) {
 	}
 	if (existsSync(outputDirectory)) {
 		if (!options.force) throw new Error(`Output directory already exists. Use --force to replace it: ${outputDirectory}`);
+		const foreign = readdirSync(outputDirectory).filter((name) => !artifactEntries.has(name) && !binaryArchive.test(name));
+		if (foreign.length > 0) {
+			throw new Error(
+				`Output directory is not a package artifact directory (unexpected: ${foreign.join(", ")}); --force will not remove it: ${outputDirectory}`,
+			);
+		}
 		rmSync(outputDirectory, { force: true, recursive: true });
 	}
 	mkdirSync(outputDirectory, { recursive: true });

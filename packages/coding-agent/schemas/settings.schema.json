@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/settings.schema.json",
+  "$id": "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas/settings.schema.json",
   "$comment": "This file is generated from TypeScript source. Do not edit it manually; run npm run generate:schemas.",
   "type": "object",
   "properties": {
@@ -149,7 +149,7 @@
         "algorithmicFallback": {
           "type": "boolean",
           "description": "Fall back to algorithmic compaction when LLM compaction fails with a recoverable error.",
-          "default": false
+          "default": true
         },
         "calibrateCharsPerToken": {
           "type": "boolean",
@@ -480,7 +480,7 @@
     "shellCommandPrefix": {
       "type": "string",
       "description": "Prefix prepended to every bash command, for example to enable shell aliases.",
-      "default": "export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat AWS_PAGER= LESS=FRX"
+      "default": "export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1"
     },
     "npmCommand": {
       "type": "array",
@@ -1869,6 +1869,11 @@
         "editMissHint": {
           "type": "boolean",
           "description": "When edit cannot find oldText, add the likely matching lines or note that newText is already present. Eval-gated, off by default. NYCODE_EXP_EDIT_MISS_HINT takes precedence.",
+          "default": false
+        },
+        "runWaitHandoff": {
+          "type": "boolean",
+          "description": "In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again. Eval-gated, off by default. NYCODE_EXP_RUN_WAIT_HANDOFF takes precedence.",
           "default": false
         },
         "hideDeniedTools": {

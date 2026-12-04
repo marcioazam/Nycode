@@ -429,7 +429,7 @@ function getAnthropicCompat(model: Model<"anthropic-messages">) {
 
 /**
  * Message threads: the server keeps the conversation of a thread, so a request can continue
- * from the previous reply and send only the new messages. nycode still builds the full request;
+ * from the previous reply and send only the new messages. Nycode still builds the full request;
  * `prepareThreadRequest()` compares it with the previous request of the session and sends
  * only the new part when nothing earlier changed.
  */
@@ -462,7 +462,7 @@ const NEW_THREAD_ERRORS: ReadonlySet<string> = new Set([
 /**
  * Sets a session's thread state, keeping at most `MAX_THREAD_STATE_ENTRIES` sessions.
  *
- * State is normally freed by `cleanupSessionResources(sessionId)` when a session ends, as nycode's
+ * State is normally freed by `cleanupSessionResources(sessionId)` when a session ends, as Nycode's
  * coding agent does. The cap bounds memory for library users that never call it, for example a
  * server passing a new `sessionId` per conversation. Dropping the least recently updated session
  * is cheap: its thread has most likely expired on the server already (after a few minutes idle),
@@ -515,7 +515,7 @@ function hashThreadPrefix(
 		context_management,
 	]);
 	const conversation = JSON.stringify(messages, (key, value: unknown) => {
-		// Cache markers don't change what a message means, but they move: nycode puts one on the newest
+		// Cache markers don't change what a message means, but they move: Nycode puts one on the newest
 		// message, so the message that had it in the last request has none in this one. Extensions
 		// may add markers anywhere too.
 		if (key === "cache_control") return undefined;
@@ -754,7 +754,7 @@ function assertRequestAuth(provider: string, apiKey: string | undefined, headers
  * Anthropic SDK client that never runs the SDK's own credential chain
  * (ANTHROPIC_PROFILE config files, federation env vars). Without this, every
  * client built with `apiKey: null, authToken: null` for header-owned auth would
- * also resolve and exchange SDK credentials behind nycode's auth resolver.
+ * also resolve and exchange SDK credentials behind Nycode's auth resolver.
  */
 class NycodeAnthropic extends Anthropic {
 	protected override _shouldResolveDefaultCredentials(): boolean {
@@ -794,7 +794,7 @@ function getAnthropicFederation(
 }
 
 /**
- * The SDK caches the federated access token per client, but nycode creates a client
+ * The SDK caches the federated access token per client, but Nycode creates a client
  * per request. Keep one client for the current federation config and fetch, and
  * clone it per request with `withOptions()`, which shares the token cache.
  */
@@ -1019,6 +1019,18 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 						error.type !== "invalid_request_error" ||
 						!isStrictToolLimitErrorMessage(error.message)
 					) {
+						const apiError =
+							error instanceof Anthropic.APIError
+								? error
+								: error instanceof Error && error.cause instanceof Anthropic.APIError
+									? error.cause
+									: undefined;
+						if (apiError && apiError.status !== undefined) {
+							await options?.onResponse?.(
+								{ status: apiError.status, headers: apiError.headers ? headersToRecord(apiError.headers) : {} },
+								model,
+							);
+						}
 						throw error;
 					}
 					disablePreferredStrictTools = true;

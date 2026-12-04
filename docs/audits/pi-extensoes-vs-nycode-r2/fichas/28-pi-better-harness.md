@@ -61,7 +61,7 @@ Deduplicação de contexto em linked worktrees (`extensions/worktree-context.ts:
 - **Licença**: MIT (`package/LICENSE`, `package.json:5`).
 - **Viabilidade**: juridicamente livre, mas totalmente redundante com o core do `nycode`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `pi-better-harness` 0.63.3 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

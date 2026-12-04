@@ -29,6 +29,7 @@ import {
 } from "../mode/helpers.ts";
 import { theme } from "../theme/theme.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
+import { cacheLossNotice } from "./selectors.ts";
 
 /** An assistant reply that was aborted before any text or tool call: thinking blocks do not count as an answer. */
 function isEmptyAbortedReply(entry: SessionEntry | undefined): boolean {
@@ -273,7 +274,7 @@ export const lifecycleMethods = {
 
 		// Restore the terminal before the process dies on any uncaught throw.
 		// Without this, an unhandled exception from extension code (or anywhere
-		// in nycode) leaves the terminal in raw mode with no cursor.
+		// in Nycode) leaves the terminal in raw mode with no cursor.
 		const uncaughtExceptionHandler = (error: Error) => this.uncaughtCrash(error);
 		process.prependListener("uncaughtException", uncaughtExceptionHandler);
 		this.signalCleanupHandlers.push(() => process.off("uncaughtException", uncaughtExceptionHandler));
@@ -400,7 +401,9 @@ export const lifecycleMethods = {
 				this.updateEditorBorderColor();
 				const thinkingStr =
 					result.model.reasoning && result.thinkingLevel !== "off" ? ` (thinking: ${result.thinkingLevel})` : "";
-				this.showStatus(`Switched to ${result.model.name || result.model.id}${thinkingStr}`);
+				this.showStatus(
+					`Switched to ${result.model.name || result.model.id}${thinkingStr}${cacheLossNotice(this, result.model)}`,
+				);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(result.model);
 			}
 		} catch (error) {

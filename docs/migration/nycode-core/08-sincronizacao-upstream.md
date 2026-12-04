@@ -23,7 +23,7 @@ canônicos do plano; "não verificado" = não foi possível conferir.
 | Distância da tag | O commit base está 28 commits depois de `v1.6.0` | medido: `git log up-v1.6.0..073b0ba` |
 | Renome | `f523ebd25` mudou 2316 arquivos (+15151/-17891), pai `4ecc500eb7` | medido: `git show --stat` |
 | HEAD do worktree | `fb05db936` (merge do PR #194) | medido |
-| Remoto do repositório | só `origin` = `https://github.com/marcioazam/nycode.git` | medido: `git remote -v` |
+| Remoto do repositório | só `origin` = `https://github.com/marcioazam/Nycode.git` | medido: `git remote -v` |
 
 ### 1.2 O remoto `upstream` não existe
 
@@ -31,7 +31,7 @@ canônicos do plano; "não verificado" = não foi possível conferir.
   renomeado para `~/source/nycode` (medido: `ls`, `git --git-dir` falhou com "not a git repository").
 - `~/source/nycode` e o worktree `nycode.wt/migration` têm apenas `origin`. Não há remoto `upstream` em
   nenhum dos dois (medido: `git remote -v`). O objeto do commit base existe porque o histórico do upstream veio junto.
-- O nome do repositório no GitHub é `marcioazam/nycode`; o registro do fork ainda diz `marcioazam/nycode-cli`
+- O nome do repositório no GitHub é `marcioazam/Nycode`; o registro do fork ainda diz `marcioazam/nycode-cli`
   (documento). A diferença é um resíduo de nome; a política usa o remoto real.
 
 ### 1.3 Ritmo do upstream (coleta em 2026-11-20)
@@ -310,12 +310,12 @@ num worktree temporário (pais `R_prev` e `U`; trailers `Upstream-Commit` e `Ren
 `all.sh`, `biome.sh`, `post*.sh` e `rename.py` concatenados em ordem `LC_ALL=C`, mais a versão do `biome` fixado;
 qualquer mudança de P muda o trailer).
 
-Mudança de regra: o #195 (`f76fb03b9`) renomeou o repositório para `marcioazam/nycode`; `rename.py`, `post.sh` e
+Mudança de regra: o #195 (`f76fb03b9`) renomeou o repositório para `marcioazam/Nycode`; `rename.py`, `post.sh` e
 `post2.sh` passaram a emitir esse nome em vez de `marcioazam/nycode-cli`, neste PR de squash, antes de qualquer fusão
 (seção "Quando o script de renome muda").
 
 Teste: `scripts/fork/test_reproduction.sh` aplica `P` a `073b0bae8` (lado upstream da base) e compara com a árvore de
-`f523ebd25`. Única normalização: `marcioazam/nycode-cli` vira `marcioazam/nycode` no lado de `f523ebd25` (98 linhas), com
+`f523ebd25`. Única normalização: `marcioazam/nycode-cli` vira `marcioazam/Nycode` no lado de `f523ebd25` (98 linhas), com
 o `biome` reformatando as linhas que encurtam; nenhum caminho é excluído, locks inclusos. Medido em 2026-11-21, 13 a 19 s:
 
 | Execução | Resultado |

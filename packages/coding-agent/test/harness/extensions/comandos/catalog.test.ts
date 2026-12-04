@@ -66,7 +66,7 @@ test("aliases: canônico e “via alias”; /copy e /copy-code, /todos e /plan-t
 	assert.equal(cat.findCommand("skill:qualquer"), undefined);
 });
 
-test("ações: todo id de tecla do nycode tem rótulo pt-BR e contexto; extensão tem origem", async () => {
+test("ações: todo id de tecla do Nycode tem rótulo pt-BR e contexto; extensão tem origem", async () => {
 	const kb = await gerenteLocal();
 	const ids = Object.keys(kb.getResolvedBindings());
 	const sem = ids.filter((id) => !cat.ACTION_LABELS[id]);

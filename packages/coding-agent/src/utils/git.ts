@@ -262,7 +262,7 @@ export function parseGitUrl(source: string): GitSource | null {
 }
 
 // `git rev-parse --local-env-vars`: variables that select or reconfigure a repository. Inherited from the
-// user's shell they would point nycode's own git commands at another repository, index or config.
+// user's shell they would point Nycode's own git commands at another repository, index or config.
 const REPO_LOCAL_GIT_ENV: ReadonlySet<string> = new Set([
 	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
 	"GIT_CONFIG",
@@ -302,7 +302,7 @@ export function scrubRepoLocalGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv 
 }
 
 /**
- * `-c` options for git commands nycode runs on its own (footer, /diff, worktrees, checkpoints, packages):
+ * `-c` options for git commands Nycode runs on its own (footer, /diff, worktrees, checkpoints, packages):
  * no embedded bare repositories, no repository hooks and no fsmonitor command, so opening a hostile
  * checkout never runs code it ships.
  */

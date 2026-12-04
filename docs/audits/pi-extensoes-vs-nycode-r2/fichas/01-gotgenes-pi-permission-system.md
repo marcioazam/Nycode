@@ -116,9 +116,9 @@ Resolve tanto symlinks quanto a capitalização real em disco via `realpathSync.
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: `MIT` (`package.json:44`, `LICENSE`).
-- **Viabilidade**: totalmente permissiva para estudo e implementação clean-room no nycode sem contaminação de licença.
+- **Viabilidade**: totalmente permissiva para estudo e implementação clean-room no Nycode sem contaminação de licença.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@gotgenes/pi-permission-system@46.1.0` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -133,6 +133,6 @@ Resolve tanto symlinks quanto a capitalização real em disco via `realpathSync.
 
 - **Ação**: **MELHORAR existente** (não instalar o pacote nem adicionar `web-tree-sitter`/33k LOC; fechar em clean-room os 2 bypasses pontuais no guard nativo).
 - **Classe**: **A** (`0` tokens/turno, fora de prompt/schema/loop, `0` dependências novas).
-- **Justificativa objetiva**: A arquitetura de permissões do nycode (`main` + PR #464) já supera `@gotgenes/pi-permission-system` em profundidade (gate pré-extensão, catálogo nativo de segredos/Git/interpretadores, zero dependências WASM e pilha nativa de diálogos). Contudo, o contraste direto revelou **2 brechas reais e fecháveis em ~40 LOC** sem dependência externa:
+- **Justificativa objetiva**: A arquitetura de permissões do Nycode (`main` + PR #464) já supera `@gotgenes/pi-permission-system` em profundidade (gate pré-extensão, catálogo nativo de segredos/Git/interpretadores, zero dependências WASM e pilha nativa de diálogos). Contudo, o contraste direto revelou **2 brechas reais e fecháveis em ~40 LOC** sem dependência externa:
   1. Estender `checkIndirection` em `packages/coding-agent/src/core/permissions/guard/bash/rules.ts` para desempacotar `fd`/`fdfind` com `-x`/`--exec` e `-X`/`--exec-batch` (mesmo padrão de `find -exec`), bloqueando `fd -x cat .env` e `fd -x rm -rf {}`.
   2. Endurecer `packages/coding-agent/src/core/permissions/guard/rules/read.ts` e `packages/coding-agent/src/core/permissions/guard/py-path.ts` com `fs.realpathSync.native` (fallback ancestral) e correspondência case-insensitive para segredos (`.env`, `.ssh`, credenciais) em plataformas case-insensitive (`darwin`/`win32`).

@@ -1,4 +1,4 @@
-// Ported from rewind-tree.test.ts (nycode patch tests). The "patch applies to the original and reverts" case has no
+// Ported from rewind-tree.test.ts (Nycode patch tests). The "patch applies to the original and reverts" case has no
 // counterpart (there is no patch any more); every other case and expectation is unchanged.
 import assert from "node:assert/strict";
 import {
@@ -138,7 +138,7 @@ test("/tree: exceção na restauração vira aviso", async () => {
 	assert.deepEqual(s.notes, ["Não foi possível restaurar o código: ui down"]);
 });
 
-/** /rewind drives navigateTree, which in nycode fires session_before_tree: simulate it. */
+/** /rewind drives navigateTree, which in Nycode fires session_before_tree: simulate it. */
 async function rewind(mode: string, navigated: { opts?: any }) {
 	const s = await setup();
 	s.answers.push(mode);

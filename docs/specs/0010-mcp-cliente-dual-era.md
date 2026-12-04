@@ -11,7 +11,7 @@ viraram a lista de conferência da seção 6.
 
 Revisão 2 (2026-12-03): o dono pediu a sincronização completa ("deixar 100% sincronizado com a versão atual no pi").
 O port parcial das seções 5 e 9 deu lugar ao merge do upstream até a ponta de `main` (`b31a89194`: `v1.8.0` mais 61
-commits não lançados), e o cliente dual-era chegou com ele (ADR-0020, opção d). Os números de atraso abaixo estavam
+commits não lançados), e o cliente dual-era chegou com ele (ADR-0033, opção d). Os números de atraso abaixo estavam
 errados: o último upstream absorvido era `9c4652688` (sync #313), e faltavam 2220 commits até `v1.8.0`. A7 foi feito
 no merge: `initialize` oferece `2025-11-25` e nunca aceita `2026-07-28`, e `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28`
 fala só a revisão sem estado. O plano da seção 5 fica como histórico.

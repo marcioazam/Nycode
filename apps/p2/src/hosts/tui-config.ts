@@ -314,7 +314,7 @@ export function parseTuiArgs(args: readonly string[], env: NodeJS.ProcessEnv = p
 			joinLink = args[++i];
 			if (!joinLink) throw new Error("--join needs a share link");
 		} else if (arg === "--theme") {
-			// nycode's --theme: this run's theme setting (a name or "light/dark" pair).
+			// Nycode's --theme: this run's theme setting (a name or "light/dark" pair).
 			theme = args[++i];
 			if (!theme) throw new Error("--theme needs a value");
 		} else if (arg === "--no-themes") noThemes = true;

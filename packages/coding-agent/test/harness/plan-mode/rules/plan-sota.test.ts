@@ -1,9 +1,10 @@
-// Port of the plan-sota patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-sota patch test (Nycode 1.7.0) to vitest against the embedded source.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, test } from "vitest";
+import { lintPlan } from "../../../../src/extensions/plan-mode/actions/plan-lint.ts";
 import * as utils from "../../../../src/extensions/plan-mode/utils.ts";
 import { bindPlanModeChannel, planReadOnlyEnv } from "../../../../src/extensions/subagent/core/child.ts";
 import { fakeCtx, fakeNycode, type Loose } from "../support.ts";
@@ -369,7 +370,7 @@ const T2 = `## Resumo
 2. Gate e revisão
    - rodar o gate do repositório
 `;
-const lint = (p: string): string[] => utils.lintPlan(p);
+const lint = (p: string): string[] => lintPlan(p);
 
 test("lintPlan: planos válidos", () => {
 	assert.deepEqual(lint("Tier: T0 (typo)\n1. corrigir typo\n- trocar a palavra"), []);
@@ -529,6 +530,90 @@ test("lintPlan: R5 aceita intervalo AC1–AC3 como cobertura", () => {
 		"   - AC: AC1–AC3",
 		"   - check: `python -m unittest`",
 	].join("\n");
-	assert.deepEqual(utils.lintPlan(plan), []);
-	assert.deepEqual(utils.lintPlan(plan.replace("AC1–AC3", "AC1-AC2")), ["AC3 is not covered by any task"]);
+	assert.deepEqual(lintPlan(plan), []);
+	assert.deepEqual(lintPlan(plan.replace("AC1–AC3", "AC1-AC2")), ["AC3 is not covered by any task"]);
+});
+
+// P1 of docs/harness/research/juizes-e-especificacao-2026-12-03.md: seeded-defect lint rules (placeholder, ids, SHALL).
+const P1 = [
+	"Tier: T1 (teste)",
+	"- A1 (~90%): a fila cabe em memória",
+	"- AC1: WHEN a THE SYSTEM SHALL b",
+	"- AC2: THE SYSTEM SHALL c",
+	"1. Implementar a regra nova",
+	"   - AC: AC1, AC2; usar o todo do plano e `TBD` citado",
+	"   - check: `npm test`",
+].join("\n");
+
+test("lintPlan: P1 plano limpo passa (AC ubíquo sem gatilho, todo minúsculo, TBD entre crases)", () => {
+	assert.deepEqual(lint(P1), []);
+});
+
+test("lintPlan: P1 placeholder literal é rejeitado", () => {
+	for (const ph of ["TBD", "TODO: decidir", "XXX", "???"])
+		assert.deepEqual(lint(P1.replace("a fila cabe", `${ph} a fila cabe`)), [
+			`line 2 has placeholder "${ph.replace(/\s*:.*$/, "")}" (decide it, state an A# assumption, or wrap a literal mention in backticks)`,
+		]);
+});
+
+test("lintPlan: P1 id definido duas vezes", () => {
+	assert.deepEqual(lint(P1.replace("- AC2: THE SYSTEM SHALL c", "- AC1: THE SYSTEM SHALL c")), [
+		"AC1 is defined twice",
+	]);
+	assert.deepEqual(lint(`${P1}\n- A1 (~80%): outra`), ["assumption A1 is defined twice"]);
+});
+
+test("lintPlan: P1 cada AC precisa de SHALL", () => {
+	assert.deepEqual(lint(P1.replace("- AC2: THE SYSTEM SHALL c", "- AC2: o sistema fica rápido")), [
+		"AC2 has no SHALL (EARS: [WHEN …] THE SYSTEM SHALL …)",
+	]);
+});
+
+test("lintPlan: P1 sem falso positivo nas formas que o plan-workflow gera (review do #510)", () => {
+	// AC quebrado na linha de baixo; AC e A# citados em bullets de tarefa; TODO em bloco cercado e "TBD" entre aspas.
+	const p = [
+		"Tier: T1 (teste)",
+		"- A1 (~90%): a fila cabe em memória",
+		"- AC1: WHEN a chega,",
+		"  THE SYSTEM SHALL gravar b",
+		'- AC2: QUANDO c O SISTEMA DEVERÁ rejeitar "TBD"',
+		"1. Implementar a regra nova",
+		"   - AC1: teste passa",
+		"   - A1 vale (~90%)",
+		"   - check: `npm test` (AC2)",
+		"```",
+		"// TODO: exemplo de código, XXX ???",
+		"```",
+	].join("\n");
+	assert.deepEqual(lint(p), []);
+});
+
+test("WP-12 (#61): lintPlan valida dependências after: (DAG válido, pendente, auto-dependência e ciclo)", () => {
+	const valid = [
+		"Tier: T0 (dag)",
+		"1. Criar schema base",
+		"   - after: (nenhum)",
+		"2. Adicionar migração",
+		"   - after: T1 (phase 9)",
+		"3. Rodar integração",
+		"   - after: 1, T2 — wait for schema v4",
+	].join("\n");
+	assert.deepEqual(lintPlan(valid), []);
+
+	const dangling = ["Tier: T0 (dangling)", "1. Criar schema base", "   - after: 99"].join("\n");
+	assert.ok(lintPlan(dangling).some((p) => /unknown dependency task 99/.test(p)));
+
+	const selfRef = ["Tier: T0 (self)", "1. Criar schema base", "   - after: 1"].join("\n");
+	assert.ok(lintPlan(selfRef).some((p) => /cannot depend on itself/.test(p)));
+
+	const cycle = [
+		"Tier: T0 (cycle)",
+		"1. Passo um",
+		"   - after: 3",
+		"2. Passo dois",
+		"   - after: 1",
+		"3. Passo três",
+		"   - after: 2",
+	].join("\n");
+	assert.ok(lintPlan(cycle).some((p) => /dependency cycle/.test(p)));
 });

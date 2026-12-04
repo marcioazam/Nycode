@@ -353,6 +353,14 @@ test("run A: nome, estado e resumo em uma linha; id, log e saída expandidos, se
 	assert.match(espera.linhas[0]!, /^ ▸ gw-lean {2}rodando · 00:40 · shell {2,}rhwep1$/);
 	assert.ok(espera.cru.startsWith("[customMessageBg]") && !/toolPendingBg|toolSuccessBg/.test(espera.cru));
 	assert.ok(espera.cru.includes("<syntaxType>rodando</c>"));
+	// experimental.runWaitHandoff (run/tool.ts) adds a notice to the head line: the card stays the same.
+	const handoff = draw(
+		{ action: "wait", id: "rhwep1", timeout_s: 30 },
+		`ainda rodando após 30s; você será avisado quando terminar (novo turno): não repita run wait nem faça polling.\nrhwep1 [shell] running · 00:40 · gw-lean · aguardado · log ${log}\n(sem output)`,
+	);
+	assert.deepEqual(handoff.call, espera.call);
+	assert.deepEqual(handoff.res, espera.res);
+	assert.match(handoff.linhas[0]!, /^ ▸ gw-lean {2}rodando · 00:40 · shell {2,}rhwep1$/);
 	const falhou = draw(
 		{ action: "wait", id: "rhwep1" },
 		`rhwep1 [shell] failed exit 1 · 01:05 · gw-lean · aguardado · log ${log}\nerror[E0308]: mismatched types\ngate lean: 1 de 7 falhou`,
@@ -421,7 +429,7 @@ test("run A: nome, estado e resumo em uma linha; id, log e saída expandidos, se
 	);
 });
 
-// "Uma linha" com a Barra: enquanto o run segue vivo no registro do nycode (nycode.run.registry), o tempo
+// "Uma linha" com a Barra: enquanto o run segue vivo no registro do Nycode (nycode.run.registry), o tempo
 // corre a partir do início e a barra ━ do Bash anda ao lado do estado; terminado no registro, a faixa para e fica como veio.
 test("run vivo: tempo corrente e barra enquanto o registro diz running; terminado, sem barra", () => {
 	const { resolver } = comHora();

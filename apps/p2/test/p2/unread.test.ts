@@ -1,5 +1,5 @@
 // Unread answers: the server keeps, per session, the latest root answer and how far the owner has read (persisted, any
-// device); the sidebar's item shows nycode's working dots while the agent works, then a steady dot for an unread answer.
+// device); the sidebar's item shows Nycode's working dots while the agent works, then a steady dot for an unread answer.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -78,7 +78,7 @@ describe("unread answers", () => {
 	});
 
 	it(
-		"shows nycode's working dots, then a steady unread dot and a bold title, cleared by opening the session",
+		"shows Nycode's working dots, then a steady unread dot and a bold title, cleared by opening the session",
 		{
 			skip: !browserTests,
 		},

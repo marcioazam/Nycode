@@ -6,7 +6,7 @@ worktree com Node 24 (strip-types), sem rede externa e sem provider.
 ## V1. MCP com URL configurada com query string (OC #66036)
 
 Prova: no cenário do teste do PR #66036 do OpenCode (URL configurada `.../mcp?oauth=initialize`, servidor publica o
-recurso `.../mcp` sem query), o nycode manda no pedido de autorização o `resource` publicado, sem a query. O OC enviava a
+recurso `.../mcp` sem query), o Nycode manda no pedido de autorização o `resource` publicado, sem a query. O OC enviava a
 URL configurada até esse PR.
 
 Rodar: salvar o bloco abaixo como `mcp-query-check.ts` na raiz do worktree, `node mcp-query-check.ts`, apagar o arquivo.
@@ -69,7 +69,7 @@ Resultado (2026-11-30, HEAD `6ffac13e7`):
 PASS: nycode sends the published resource without the configured query
 ```
 
-## V2. Custo fixo por requisição, por execução (OpenCode e nycode)
+## V2. Custo fixo por requisição, por execução (OpenCode e Nycode)
 
 Prova: a primeira requisição que cada harness manda ao provedor num `run "Say ok"` (Claude Sonnet 4.6, diretório vazio,
 HOME limpo), capturada por um endpoint Anthropic falso que grava o corpo e responde `ok` em SSE. Fecha a lacuna "nenhum
@@ -80,7 +80,7 @@ Isolamento do OpenCode: cópia por `git archive` do clone `fc31a485` em `/tmp/oc
 `ubuntu:24.04` com `--network none`, usuário sem privilégio e o binário local do Bun montado só leitura. Nada do OC roda
 fora do contêiner.
 
-Endpoint falso (`/tmp/oc-work/mock.ts`; também usado para o nycode na porta 8788):
+Endpoint falso (`/tmp/oc-work/mock.ts`; também usado para o Nycode na porta 8788):
 
 ```ts
 // Mock Anthropic Messages endpoint: saves every request body under /work/out and answers with a minimal SSE stream.
@@ -169,7 +169,7 @@ docker run --rm --network none -u $(id -u):$(id -g) -e HOME=/work/home2 -v $BUN:
   -v /tmp/oc-work:/work ubuntu:24.04 bash /work/run-oc.sh
 ```
 
-nycode (`025eaf3be`, `npm ci --ignore-scripts && npm run build` no worktree), sem variáveis do usuário:
+Nycode (`025eaf3be`, `npm ci --ignore-scripts && npm run build` no worktree), sem variáveis do usuário:
 
 ```bash
 mkdir -p /tmp/ny-mock/{agent,home,proj,out}
@@ -211,15 +211,15 @@ nycode     ny-01: model=claude-sonnet-4-6 system_blocks=[1357, 15] system_total=
 nycode system[0] por seção: tools 114, rules 211, project_context (contrato headless) 219, ponytail 649, headless 137, resto 28
 ```
 
-`oc-02` é o pedido de título da sessão (modelo pequeno), que o OC faz uma vez por sessão; o nycode `-p` faz uma
+`oc-02` é o pedido de título da sessão (modelo pequeno), que o OC faz uma vez por sessão; o Nycode `-p` faz uma
 requisição só.
 
-## V3. Referências `arquivo:linha` (OpenCode e nycode)
+## V3. Referências `arquivo:linha` (OpenCode e Nycode)
 
 Prova: toda referência `caminho:linhas` e toda referência curta `` `:linhas` `` (que herda o último arquivo citado no
 mesmo parágrafo, item ou linha de tabela) dos documentos desta pasta, fora `inventario/`, resolve para exatamente um
-arquivo do clone `fc31a485` ou do nycode `025eaf3be` e todas as linhas existem. A única referência externa
-(`typescript-sdk@5ee54ee3`) é ignorada. Com `--remap <sha-antigo>` o script remapeia referências do nycode citadas no
+arquivo do clone `fc31a485` ou do Nycode `025eaf3be` e todas as linhas existem. A única referência externa
+(`typescript-sdk@5ee54ee3`) é ignorada. Com `--remap <sha-antigo>` o script remapeia referências do Nycode citadas no
 SHA antigo, só quando o bloco citado tem conteúdo idêntico no novo; o resto vai para revisão manual. Foi assim que as
 refs saíram de `00fed2ae` para `025eaf3be` (2026-11-30): 71 completas e 5 curtas remapeadas automaticamente; 21
 com código alterado relidas e corrigidas à mão; 4 que apontavam para linhas inexistentes no clone corrigidas; e as
@@ -418,7 +418,7 @@ Counter({('oc', 'ok'): 410, ('ny', 'ok'): 204})
 exit=0
 ```
 
-## V4. Comportamento em vários turnos, por execução (OpenCode e nycode)
+## V4. Comportamento em vários turnos, por execução (OpenCode e Nycode)
 
 Prova: o que cada harness manda ao modelo depois de tool calls reais, um erro de edição e uma parada por `max_tokens`,
 com o mesmo roteiro de respostas falsas dos dois lados. Cobre as transformações do loop que não dependem de onde o
@@ -426,7 +426,7 @@ código mora (truncamento, formato de resultado, dica de erro, continuação, br
 
 Roteiro (`/tmp/oc-work/mock2.ts`): 1) `read big.txt` (3000 linhas de 101 caracteres); 2) shell `seq 1 300000`;
 3) `edit` com texto ausente; 4) texto com `stop_reason: max_tokens`; 5) `done`. Variante `MOCK_SCRIPT=hint`: um `edit`
-cujo `oldString` difere só na indentação de 2 das 4 linhas. OC em contêiner sem rede, canal `latest`, `--auto`; nycode
+cujo `oldString` difere só na indentação de 2 das 4 linhas. OC em contêiner sem rede, canal `latest`, `--auto`; Nycode
 `025eaf3be` com `NYCODE_BYPASS_PERMISSIONS=1` (equivalente ao `--auto`; sem ele o modo headless nega `bash` e `edit`).
 
 ```ts
@@ -519,7 +519,7 @@ kill $MOCK
 ls /work/out/multi-oc
 ```
 
-nycode (com e sem `NYCODE_OUTPUT_TOKEN_CONTINUE=1`; mesmo `big.txt`, gerado por `awk`):
+Nycode (com e sem `NYCODE_OUTPUT_TOKEN_CONTINUE=1`; mesmo `big.txt`, gerado por `awk`):
 
 ```bash
 bun /tmp/oc-work/mock2.ts 8789 /tmp/ny-mock/multi-default ny ny &
@@ -578,7 +578,7 @@ for f in sorted(d.glob("*.json")):
 
 Resultado (2026-11-30):
 
-| Passo | OpenCode | nycode |
+| Passo | OpenCode | Nycode |
 |---|---|---|
 | `read` de 3000 linhas | 501 linhas (50 KiB), cada uma prefixada pelo número da linha e dois-pontos; 10043 tok; "Continue reading with offset: 502" | 501 linhas (50 KiB) sem prefixo; 9043 tok; "Use offset=502 to continue" |
 | `seq 1 300000` | últimas 2000 linhas + caminho do arquivo completo; 6075 tok | últimas 2000 linhas + caminho do arquivo completo; 6045 tok |
@@ -824,9 +824,9 @@ vazias, que só se conhecem lendo o fim do arquivo. Linhas que não batem não c
 novas lanes até todos baterem.
 
 Quem leu (primeira linha que bateu, por arquivo): Devin CLI com SWE-2.1 Flash (gratuito), 2 por vez, 3200 arquivos
-(lanes `lane-001`, `lane-002` e `fix-001`..`fix-171`); subagentes `claude-haiku-5-5` do nycode (a política de roteamento
+(lanes `lane-001`, `lane-002` e `fix-001`..`fix-171`); subagentes `claude-haiku-5-5` do Nycode (a política de roteamento
 mudou para Anthropic durante a rodada), até 4 por vez, 2131 arquivos (`fix-172`..`fix-279`); a sessão principal, 11
-arquivos que falharam duas vezes no selo (lidos por inteiro com `read`, `out/main-session.md`). Os subagentes do nycode
+arquivos que falharam duas vezes no selo (lidos por inteiro com `read`, `out/main-session.md`). Os subagentes do Nycode
 com Devin estavam sem cota semanal (V5).
 
 Brief dos workers (`/tmp/oc-work/oc-read/BRIEF.md`; a versão do Devin troca os nomes das ferramentas):

@@ -209,7 +209,7 @@ export class InteractiveMode {
 	nextBlockingOverlayId = 0;
 	/**
 	 * Open extension overlays (custom with overlay: true) and the function that removes each, in opening
-	 * order. Reset removes only these, not nycode's own overlays.
+	 * order. Reset removes only these, not Nycode's own overlays.
 	 */
 	readonly extensionOverlays = new Map<OverlayHandle, () => void>();
 	extensionTerminalInputSubscriptions = new Set<{
@@ -389,7 +389,7 @@ export class InteractiveMode {
 
 		// An external SIGTSTP (kill -TSTP) restores the terminal like Ctrl+Z (#12272).
 		this.ui.setSuspendSignalHandler(() => this.handleCtrlZ());
-		// The footer and ui extensions set the nycode footer and editor on session_start; drawing the built-in ones first flashed them.
+		// The footer and ui extensions set the Nycode footer and editor on session_start; drawing the built-in ones first flashed them.
 		this.footer.hidden = true;
 		this.defaultEditor.hidden = true;
 		// Start the UI before initializing extensions so session_start handlers can use interactive dialogs
@@ -464,12 +464,12 @@ export class InteractiveMode {
 				1,
 				0,
 			);
-			// The ui-visual extension sets the nycode header on session_start; drawing this one first flashed it.
+			// The ui-visual extension sets the Nycode header on session_start; drawing this one first flashed it.
 			header.hidden = true;
 			this.chatContainer.held = true;
 			this.builtInHeader = header;
 
-			// Setup UI layout. No spacer above: the nycode mark's top rows are already mostly blank.
+			// Setup UI layout. No spacer above: the Nycode mark's top rows are already mostly blank.
 			this.headerContainer.addChild(this.builtInHeader);
 			this.headerContainer.addChild(new Spacer(1));
 		} else {

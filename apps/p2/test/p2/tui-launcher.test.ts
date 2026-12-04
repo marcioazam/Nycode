@@ -99,7 +99,7 @@ test(
 		for (const char of "hello terminal") terminal.sendInput(char);
 		terminal.sendInput("\r");
 		await poll(async () => (await screen()).includes("Echo: hello terminal"), "bundled chat answer");
-		// nycode's footer: conversation context against the owner's model catalog, model on the right.
+		// Nycode's footer: conversation context against the owner's model catalog, model on the right.
 		await poll(async () => /\d%\/\d/.test(await screen()));
 		assert((await screen()).includes("(faux) faux-1"));
 		for (const char of "unsent draft") terminal.sendInput(char);
@@ -124,7 +124,7 @@ test(
 		// a loaded machine takes (ERNDL-1412: the 4 s "slow" stream ended first and sent the queued text).
 		for (const char of "endless stream") terminal.sendInput(char);
 		terminal.sendInput("\r");
-		// nycode's working indicator in the editor border.
+		// Nycode's working indicator in the editor border.
 		await poll(async () => (await screen()).includes("Working..."));
 		for (const char of "queued text") terminal.sendInput(char);
 		// Alt+Enter in kitty's encoding: the virtual terminal reports the kitty protocol, which the worker now knows.

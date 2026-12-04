@@ -922,7 +922,7 @@ function viewTarget(
 }
 
 /**
- * The bar above the main conversation's composer while the session's subagents or one-shot agents run: nycode's dots and
+ * The bar above the main conversation's composer while the session's subagents or one-shot agents run: Nycode's dots and
  * their names, each opening its conversation. The main conversation idle shows no wheel, so this says work goes on.
  */
 function RunningAgents({ agents, onOpen }: { agents: readonly Child[]; onOpen: (conversation: number) => void }) {

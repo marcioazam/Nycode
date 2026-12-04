@@ -4,7 +4,7 @@
 
 This reference lists the fields of `models.json`. See [Configure a compatible endpoint](models.md#configure-a-compatible-endpoint) for examples and [Configuration](configuration.md#agent-directory) for the file location.
 
-Add `"$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/models.schema.json"` to `models.json` for editor validation and completion.
+Add `"$schema": "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas/models.schema.json"` to `models.json` for editor validation and completion.
 
 ## Providers
 
@@ -116,7 +116,7 @@ See [Describe model input and caching](models.md#describe-model-input-and-cachin
 | `supportsDeveloperRole` | boolean |  | Whether to send system messages of reasoning models (the system prompt and mid-conversation system messages) with the developer role instead of system. Default: true only for api.openai.com. |
 | `supportsReasoningEffort` | boolean |  | Whether the provider supports reasoning_effort. Default: auto-detected from URL. |
 | `supportsUsageInStreaming` | boolean | `true` | Whether the provider supports stream_options.include_usage for token usage in streaming responses. |
-| `supportsFinishReason` | boolean | `true` | Whether streamed responses include finish_reason. When false, nycode infers stop or toolUse when the stream ends. |
+| `supportsFinishReason` | boolean | `true` | Whether streamed responses include finish_reason. When false, Nycode infers stop or toolUse when the stream ends. |
 | `maxTokensField` | `"max_completion_tokens" \| "max_tokens"` |  | Which field to use for max tokens. Default: auto-detected from URL. |
 | `requiresToolResultName` | boolean |  | Whether tool results require the name field. Default: auto-detected from URL. |
 | `requiresAssistantAfterToolResult` | boolean |  | Whether a user message after tool results requires an assistant message in between. Default: auto-detected from URL. |

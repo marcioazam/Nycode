@@ -34,7 +34,7 @@ interface RedoState {
 
 /** Every file a rewind to `ref` can overwrite: the ref's own files and the files first edited after it. */
 export async function rewindFileSet(shadow: ShadowRepo, ref: string): Promise<string[]> {
-	const listed = await shadow.gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
+	const listed = await shadow.gitShadow(["ls-tree", "-r", "-z", "--name-only", "--end-of-options", ref]);
 	const files = new Set(listed.code === 0 ? listed.stdout.split("\0").filter(Boolean) : []);
 	for (const group of (await shadow.collectLaterBaselines(ref)).values()) for (const file of group) files.add(file);
 	return [...files];
@@ -136,10 +136,10 @@ export class RedoStore {
 	}
 
 	private async restoreFiles(ctx: Pick<ExtensionCommandContext, "ui">, ref: string): Promise<boolean> {
-		const listed = await this.shadow.gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
+		const listed = await this.shadow.gitShadow(["ls-tree", "-r", "-z", "--name-only", "--end-of-options", ref]);
 		const files = listed.code === 0 ? listed.stdout.split("\0").filter(Boolean) : [];
 		if (files.length === 0) return true;
-		const result = await this.shadow.gitShadow(["checkout", "-f", ref, "--", ...files]);
+		const result = await this.shadow.gitShadow(["checkout", "-f", "--end-of-options", ref, "--", ...files]);
 		if (result.code === 0) return true;
 		ctx.ui.notify(`Não foi possível refazer o código: ${result.stderr.trim() || "git checkout failed"}`, "warning");
 		return false;

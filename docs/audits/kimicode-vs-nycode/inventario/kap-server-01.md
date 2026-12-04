@@ -2,7 +2,7 @@
 
 Raiz `packages/kap-server` (nucleo), 70 arquivos, 7328 linhas. Lidos inteiros na sessão principal em 2026-11-29 (linhas em branco omitidas, imports condensados).
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/kap-server/tsdown.config.ts` | 19 | build ESM com d.ts, plugin de texto cru e catálogo de modelos embutido | sem equivalente | lido |
 | `packages/kap-server/vitest.bench.config.ts` | 12 | config do vitest para benchmarks (test/\*\*/\*.bench.ts) | sem equivalente | lido |
@@ -77,8 +77,8 @@ Raiz `packages/kap-server` (nucleo), 70 arquivos, 7328 linhas. Lidos inteiros na
 
 ## Notas da lane
 
-1. Correção do mapa de camadas: o nycode tem um servidor web local, o `apps/p2` (protótipo experimental, fora do check e dos testes da raiz). Ele escuta em 127.0.0.1 com token de login impresso no start e checa origem/host (`apps/p2/src/hosts/server.ts:290`, `:718`). Para a parte HTTP/WS do KAP ele é o par mais próximo; para o transporte de controle do agente o par continua sendo `packages/coding-agent/src/modes/rpc/rpc-mode.ts` (stdio JSONL). O `arquitetura.md` dizia "só `modes/rpc`" e precisa desta correção.
+1. Correção do mapa de camadas: o Nycode tem um servidor web local, o `apps/p2` (protótipo experimental, fora do check e dos testes da raiz). Ele escuta em 127.0.0.1 com token de login impresso no start e checa origem/host (`apps/p2/src/hosts/server.ts:290`, `:718`). Para a parte HTTP/WS do KAP ele é o par mais próximo; para o transporte de controle do agente o par continua sendo `packages/coding-agent/src/modes/rpc/rpc-mode.ts` (stdio JSONL). O `arquitetura.md` dizia "só `modes/rpc`" e precisa desta correção.
 2. Defesa de servidor local no KAP (`src/start.ts`, `src/middleware/*`): recusa bind fora do loopback sem TLS, checa o cabeçalho Host contra DNS rebinding, valida Origin, exige Bearer (também no upgrade WS, por cabeçalho ou subprotocolo), redige o Authorization no log, bane IP após 10 falhas por minuto e põe CSP/nosniff/no-referrer fora do loopback. É a lista de controles para comparar item a item com o `apps/p2` na Fase 2.
-3. Protocolo documentado por máquina: OpenAPI (Fastify swagger com pós-processamento em `src/openapi/transforms.ts`) e AsyncAPI 3.1 gerado das mesmas definições zod do WebSocket (`src/protocol/asyncapi.ts`, `src/protocol/ws-control.ts`). O RPC do nycode tem tipos TypeScript (`packages/coding-agent/src/modes/rpc/rpc-types.ts`), mas não publica schema.
-4. Registro de instâncias (`src/instanceRegistry.ts`): um JSON por servidor com heartbeat e limpeza de PIDs mortos, para os clientes acharem o daemon vivo. Sem equivalente no nycode.
-5. Conversa como "turnos e itens" com frames incrementais e substituição autoritativa (`src/protocol/conversation.ts`): `item.delta`, `item.updated`, `item.removed` (passo reiniciado por retry), `turns.removed` (undo/clear). O cliente reconstrói o estado sem reler o histórico. O nycode emite eventos de agente (`packages/coding-agent/src/core/event-bus.ts`) sem esse modelo de documento.
+3. Protocolo documentado por máquina: OpenAPI (Fastify swagger com pós-processamento em `src/openapi/transforms.ts`) e AsyncAPI 3.1 gerado das mesmas definições zod do WebSocket (`src/protocol/asyncapi.ts`, `src/protocol/ws-control.ts`). O RPC do Nycode tem tipos TypeScript (`packages/coding-agent/src/modes/rpc/rpc-types.ts`), mas não publica schema.
+4. Registro de instâncias (`src/instanceRegistry.ts`): um JSON por servidor com heartbeat e limpeza de PIDs mortos, para os clientes acharem o daemon vivo. Sem equivalente no Nycode.
+5. Conversa como "turnos e itens" com frames incrementais e substituição autoritativa (`src/protocol/conversation.ts`): `item.delta`, `item.updated`, `item.removed` (passo reiniciado por retry), `turns.removed` (undo/clear). O cliente reconstrói o estado sem reler o histórico. O Nycode emite eventos de agente (`packages/coding-agent/src/core/event-bus.ts`) sem esse modelo de documento.

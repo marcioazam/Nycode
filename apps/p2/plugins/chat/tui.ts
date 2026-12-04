@@ -1,6 +1,6 @@
 // The chat screen: coding-agent's fullscreen chat layout (chat-viewport.ts, DurableTui) over a p2 conversation.
 // The transcript is incremental components in a ScrollView (nycode-tui's scroll and search keys), the dock holds the
-// pending area and nycode's editor with the working indicator in its border. Everything the reader leaves behind is kept
+// pending area and Nycode's editor with the working indicator in its border. Everything the reader leaves behind is kept
 // per viewed conversation, (session, conversation): references, drafts, pending send IDs and the reading position (P0c).
 
 import { randomUUID } from "node:crypto";
@@ -267,7 +267,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 		);
 		// Editor clears before onSubmit: restore until admission succeeds, including failed/offline sends.
 		this.editor.onSubmit = (text) => {
-			// nycode's bash mode: `!cmd` runs a command whose output joins the context, `!!cmd` one that stays out of it.
+			// Nycode's bash mode: `!cmd` runs a command whose output joins the context, `!!cmd` one that stays out of it.
 			const bang = /^\s*(!!?)\s*([\s\S]*)$/.exec(text);
 			if (bang?.[2]?.trim()) {
 				this.editor.setText(text);
@@ -283,7 +283,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 					runtime.notify(`/${name} is not available here`, "warning");
 					return;
 				}
-				// A prompt template or /skill: (10.8) is expanded on the session worker, then sent as nycode does.
+				// A prompt template or /skill: (10.8) is expanded on the session worker, then sent as Nycode does.
 				if (name && runtime.ctx.commands.expandable(name)) {
 					this.editor.setText(text);
 					void runtime.ctx.commands.expand(text.trimStart()).then((expanded) => {
@@ -478,7 +478,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 		);
 	}
 
-	/** The latest answer's text (nycode's /copy and Ctrl+X): the last assistant message's text parts. */
+	/** The latest answer's text (Nycode's /copy and Ctrl+X): the last assistant message's text parts. */
 	/** Uploaded attachments (P9) waiting for the next send, by identity; added only by the launcher's uploads. */
 	readonly attachments = new Map<string, LauncherUpload[]>();
 	addAttachment(file: LauncherUpload): boolean {
@@ -573,7 +573,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 			bash ? theme.current.getBashModeBorderColor()(text) : theme.current.getThinkingBorderColor(level)(text);
 	}
 
-	/** The running command as nycode's bash execution component at the end of the transcript. */
+	/** The running command as Nycode's bash execution component at the end of the transcript. */
 	private syncShell(): void {
 		const live = this.shownShell;
 		if (!live) {
@@ -631,7 +631,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 	}
 
 	/**
-	 * `!cmd`/`!!cmd`: runs the command (`Chat.shell`); one at a time, as nycode. Its block shows as running at once and the
+	 * `!cmd`/`!!cmd`: runs the command (`Chat.shell`); one at a time, as Nycode. Its block shows as running at once and the
 	 * editor clears; a refused command comes back to the editor with the error.
 	 */
 	shell(command: string, includeInContext: boolean): void {
@@ -912,7 +912,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 	}
 
 	/**
-	 * `app.interrupt` (nycode's Escape): aborts a running compaction and stops the generation; the caller's own queued
+	 * `app.interrupt` (Nycode's Escape): aborts a running compaction and stops the generation; the caller's own queued
 	 * texts come back to the editor.
 	 */
 	interrupt(): void {
@@ -921,7 +921,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 		if (!ref || !identity) return;
 		const live = this.view?.docs["nycode.live"] as unknown as LiveState | undefined;
 		const shell = this.liveShell;
-		// nycode's order: a running agent, a running command, bash mode's text, then the double Escape on an empty editor.
+		// Nycode's order: a running agent, a running command, bash mode's text, then the double Escape on an empty editor.
 		if (!live?.run && !live?.compactions?.length) {
 			if (shell?.running) {
 				this.runtime.perform(ref.abortShell({ shellId: shell.id }, BACKGROUND_CONTEXT));
@@ -940,7 +940,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 			this.runtime.perform(ref.stop(BACKGROUND_CONTEXT).then(({ restored }) => this.restore(identity, restored)));
 	}
 
-	/** nycode's `doubleEscapeAction` (default "tree"): "tree" opens `/tree`, "fork" `/fork`'s picker. */
+	/** Nycode's `doubleEscapeAction` (default "tree"): "tree" opens `/tree`, "fork" `/fork`'s picker. */
 	private doubleEscape(): void {
 		const action = this.runtime.ctx.settings.doubleEscapeAction ?? "tree";
 		if (action === "none" || this.runtime.role !== "owner") return;
@@ -953,7 +953,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 	}
 
 	/**
-	 * nycode's `/tree` (docs/tree.md): the session's branches as one tree; Enter continues the session at the chosen
+	 * Nycode's `/tree` (docs/tree.md): the session's branches as one tree; Enter continues the session at the chosen
 	 * message (`SessionTree.navigate`), a user message waiting in the editor of the conversation it switched to. The
 	 * label key renames the selected message's branch (`SessionTree.rename`); a null label shows the session title.
 	 */
@@ -1013,7 +1013,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 	}
 
 	/**
-	 * nycode's `/fork`: pick a person's message of the loaded transcript; a new session holds what came before it and the
+	 * Nycode's `/fork`: pick a person's message of the loaded transcript; a new session holds what came before it and the
 	 * message waits in its editor (`Sessions.fork`). The main conversation only.
 	 */
 	openFork(): void {
@@ -1061,7 +1061,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 		);
 	}
 
-	/** nycode's `/clone`: the whole session as a new one (`Sessions.clone`), opened at once. */
+	/** Nycode's `/clone`: the whole session as a new one (`Sessions.clone`), opened at once. */
 	cloneSession(): void {
 		const session = this.session;
 		const catalog = liveWith(this.catalog, ...SESSIONS_OWNER);
@@ -1108,7 +1108,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 		);
 	}
 
-	/** `app.clear` (nycode's Ctrl+C): clears the editor; a second press within 500 ms exits. */
+	/** `app.clear` (Nycode's Ctrl+C): clears the editor; a second press within 500 ms exits. */
 	clear(): void {
 		const now = Date.now();
 		if (now - this.lastCtrlC < DOUBLE_CTRL_C_MS) {
@@ -1122,7 +1122,7 @@ export class ChatSurface implements TuiSurface, ChatSurfaceApi {
 	}
 
 	/**
-	 * `app.message.dequeue` (nycode's Alt+Up): every queued input of the caller back to the editor, in order, before the
+	 * `app.message.dequeue` (Nycode's Alt+Up): every queued input of the caller back to the editor, in order, before the
 	 * current text; other people's stay queued (`Chat.dequeueOwn`).
 	 */
 	dequeueOwn(): void {

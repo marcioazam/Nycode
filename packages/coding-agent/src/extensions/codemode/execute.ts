@@ -55,7 +55,7 @@ const ERROR_PREVIEW_CHARS = 500;
 /** `models.classify()` and `models.generateImages()` calls one script may have in flight; `Promise.all` over many items queues the rest. */
 const MAX_CONCURRENT_MODEL_CALLS = 4;
 /**
- * Heap limit for the QuickJS VM. The worker shares nycode's process, so without a limit a runaway
+ * Heap limit for the QuickJS VM. The worker shares Nycode's process, so without a limit a runaway
  * script can grow to wasm32's 4 GiB and take the session down. Overruns throw
  * `InternalError: out of memory` inside the script.
  */
@@ -721,7 +721,7 @@ export async function executeCodemode(
 		if (Object.keys(set).length > 0 || deleted.length > 0) {
 			options.appendEntry?.(CODEMODE_STORE_ENTRY_TYPE, { set, delete: deleted });
 		}
-		// nycode extension: a returned value is appended like text().
+		// Nycode extension: a returned value is appended like text().
 		if (result.value !== undefined) scriptOutput.push({ type: "text", text: valueText(result.value) });
 	}
 	const items = formatOutput(scriptOutput);

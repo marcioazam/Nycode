@@ -6,7 +6,7 @@
 - **Tamanho:** PP
 - **Extensoes de origem:** `@juicesharp/rpiv-ask-user-question` (`2.16.0`, licenca `MIT`, [15-juicesharp-rpiv-ask-user-question.md](../fichas/15-juicesharp-rpiv-ask-user-question.md)) e `@dietrichgebert/ponytail` (`5.3.3`, licenca `MIT`, [07-dietrichgebert-ponytail.md](../fichas/07-dietrichgebert-ponytail.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 Dois pequenos polimentos com alto retorno pratico apareceram na comparacao direta contra as extensoes Pi de referencia:
 
@@ -15,7 +15,7 @@ Dois pequenos polimentos com alto retorno pratico apareceram na comparacao diret
    - **Payloads defeituosos de LLMs (`question/index.ts:30-31`, `question/types.ts:91-103`):** `questionList()` nao decodifica JSON double-encoded (`questions` ou `options` serializados como string JSON por servidores vLLM/LiteLLM) nem remove `\r` isolado que sobrescreve linhas no terminal.
    - **Lacunas de ergonomia TUI (`question/types.ts:33-36`, `question/ask.ts:93-96`):** `OptionSchema` nao aceita `preview` markdown lado a lado para comparar opcoes (mockups/codigo/config); `Type something.` e bloqueado em `multiSelect` (`ask.ts:93-96`); e nao ha atalho (`ctrl+]`, via `KEYBINDINGS`) para recolher o dialogo inline para 1 linha enquanto o usuario rola o transcript.
 2. **Extensao `ponytail` (`packages/coding-agent/src/extensions/ponytail/index.ts`):**
-   - **Perda de sincronia de modo em `/tree` (`ponytail/index.ts:219-236`):** o port do nycode registra `session_start` (`index.ts:219`), mas nao registra `session_tree` (ja suportado em `core/extensions/types.ts:876,1670`). Ao navegar para um ramo anterior da sessao onde o modo era outro, `currentMode` fica obsoleto.
+   - **Perda de sincronia de modo em `/tree` (`ponytail/index.ts:219-236`):** o port do Nycode registra `session_start` (`index.ts:219`), mas nao registra `session_tree` (ja suportado em `core/extensions/types.ts:876,1670`). Ao navegar para um ramo anterior da sessao onde o modo era outro, `currentMode` fica obsoleto.
    - **Sem autocomplete em `/ponytail` (`ponytail/index.ts:178-203`):** `registerCommand("ponytail", ...)` omite `getArgumentCompletions` (ja suportado em `core/extensions/types.ts:1619`), obrigando o usuario a memorizar os modos e subcomandos (`off`, `terse`, `medium`, `verbose`, `ultra`, `status`, `default`).
 
 ## 2. Como as Extensoes Pi Resolvem
@@ -26,13 +26,13 @@ Dois pequenos polimentos com alto retorno pratico apareceram na comparacao diret
   - `view/components/preview/preview-layout-decider.ts:36-38,160-176`: painel de `preview` markdown lado a lado em terminais >= 100 colunas (com largura de coluna estabilizada entre abas) ou empilhado abaixo em terminais estreitos, ecoando `selected preview:` na resposta (`tool/response-envelope.ts:59`).
   - `state/key-router.ts:132-139` e `ask-user-question.ts:183-211`: habilita `Type something.` tambem em `multiSelect` (combinando itens marcados + texto livre) e recolhimento inline via `Ctrl+]` preservando o estado do rascunho.
 - **`@dietrichgebert/ponytail@5.3.3`:**
-  - `pi-extension/index.js:26-30,129`: `getArgumentCompletions` sugerindo `off`, `terse`, `medium`, `verbose`, `ultra`, `status` (e no nycode tambem `default`).
+  - `pi-extension/index.js:26-30,129`: `getArgumentCompletions` sugerindo `off`, `terse`, `medium`, `verbose`, `ultra`, `status` (e no Nycode tambem `default`).
   - `pi-extension/index.js:214-218`: listener `session_tree` restaurando `currentMode` a partir de `ctx.sessionManager.getBranch()` e atualizando o status da barra.
 
 ### Essencial vs. Descartado
 
 - **Essencial (adotar em clean-room):** omissoes em `!ctx.hasUI`, `prepareArguments` + sanitizacao de `\r`, `options[].preview` lado a lado/empilhado, `Type something.` em `multiSelect`, recolhimento inline configuravel (`ctrl+]` em `KEYBINDINGS`), e `session_tree` + `getArgumentCompletions` em `ponytail`.
-- **Descartado:** substituir o schema plano amigavel do nycode (`question/types.ts:53-81`) pelo formato aninhado obrigatorio de `rpiv`, remover o timeout com countdown (`askUserQuestionTimeout`) ou os atalhos semanticos exclusivos do nycode (`Chat about this`, pular, delegar, recomendada, menu de saida no `Esc`), adicionar dependencia `@juicesharp/rpiv-config` ou portar os 9 locales externos.
+- **Descartado:** substituir o schema plano amigavel do Nycode (`question/types.ts:53-81`) pelo formato aninhado obrigatorio de `rpiv`, remover o timeout com countdown (`askUserQuestionTimeout`) ou os atalhos semanticos exclusivos do Nycode (`Chat about this`, pular, delegar, recomendada, menu de saida no `Esc`), adicionar dependencia `@juicesharp/rpiv-config` ou portar os 9 locales externos.
 
 ## 3. Beneficio, Custo e Riscos
 

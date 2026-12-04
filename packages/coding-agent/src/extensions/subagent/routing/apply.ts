@@ -9,7 +9,13 @@ import { applyToolCeiling, ceilingEnv, toolCeiling } from "../../../core/subagen
 import { childSurfaces, surfacesEnv } from "../../../core/subagents/surfaces.ts";
 import { maxSubagentDepth, subagentDepth } from "../nesting/index.ts";
 import type { AgentConfig } from "../registry/agents.ts";
-import { ALLOWED_AGENTS_ENV, childAllowedAgents, narrowList, narrowSkills } from "./capabilities.ts";
+import {
+	ALLOWED_AGENTS_ENV,
+	childAllowedAgents,
+	enforceToolMonotonicity,
+	narrowList,
+	narrowSkills,
+} from "./capabilities.ts";
 import { loadPolicy, policyFile } from "./policy.ts";
 import { type CatalogModel, routeSpawn } from "./route.ts";
 
@@ -83,8 +89,13 @@ function withTreeLimits(resolved: ResolvedSpawn, brief: string, env: Env): Resol
 }
 
 function routedSpawn(agent: AgentConfig, request: SpawnRequest | undefined, brief: string, env: Env): ResolvedSpawn {
-	const base: ResolvedSpawn = { agent, env: { [ALLOWED_AGENTS_ENV]: childAllowedAgents(agent, env) }, args: [] };
-	if (base.env[ALLOWED_AGENTS_ENV] === "") delete base.env[ALLOWED_AGENTS_ENV];
+	const monoBase = enforceToolMonotonicity(agent, env);
+	const baseEnv: Record<string, string> = {
+		...monoBase.env,
+		[ALLOWED_AGENTS_ENV]: childAllowedAgents(monoBase.agent, env),
+	};
+	if (baseEnv[ALLOWED_AGENTS_ENV] === "") delete baseEnv[ALLOWED_AGENTS_ENV];
+	const base: ResolvedSpawn = { agent: monoBase.agent, env: baseEnv, args: [] };
 	try {
 		const file = policyFile(env, session.trustedCwd);
 		const policy = loadPolicy(file);
@@ -95,28 +106,34 @@ function routedSpawn(agent: AgentConfig, request: SpawnRequest | undefined, brie
 			catalog: session.catalog,
 			parent: { model: env[PARENT_MODEL_ENV] ?? session.model, effort: env[PARENT_EFFORT_ENV] ?? session.effort },
 			degree,
-			agent: { name: agent.name, tools: agent.tools, pin: agent.model ?? agent.modelAlias },
+			agent: {
+				name: monoBase.agent.name,
+				tools: monoBase.agent.tools,
+				pin: monoBase.agent.model ?? monoBase.agent.modelAlias,
+			},
 			brief,
 			request,
 		});
-		const tools = narrowList(agent.tools, request?.tools);
-		const skills = narrowSkills(agent.skills, request?.skills);
+		const tools = narrowList(monoBase.agent.tools, request?.tools);
+		const skills = narrowSkills(monoBase.agent.skills, request?.skills);
 		const atCeiling = degree >= maxSubagentDepth(env);
-		const routed: AgentConfig = {
-			...agent,
+		const narrowedAgent: AgentConfig = {
+			...monoBase.agent,
 			...(route ? { model: route.model, modelAlias: undefined, effort: route.effort } : {}),
 			...(tools.value ? { tools: tools.value } : {}),
 			...(skills.value ? { skills: skills.value } : {}),
-			...(atCeiling ? { disallowedTools: [...(agent.disallowedTools ?? []), "subagent"] } : {}),
+			...(atCeiling ? { disallowedTools: [...(monoBase.agent.disallowedTools ?? []), "subagent"] } : {}),
 		};
+		const monoFinal = enforceToolMonotonicity(narrowedAgent, env);
 		const ignored = [
 			...(tools.ignored.length ? [`tools ${tools.ignored.join(",")}`] : []),
 			...(skills.ignored.length ? [`skills ${skills.ignored.join(",")}`] : []),
 		];
 		return {
-			agent: routed,
+			agent: monoFinal.agent,
 			env: {
 				...base.env,
+				...monoFinal.env,
 				// The child reads the parent's file even from another cwd, so a nested spawn keeps the project policy.
 				NYCODE_SUBAGENT_ROUTING_FILE: file,
 				...(route ? { [PARENT_MODEL_ENV]: route.model, [PARENT_EFFORT_ENV]: route.effort } : {}),

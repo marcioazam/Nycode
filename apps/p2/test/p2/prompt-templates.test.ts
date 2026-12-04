@@ -1,4 +1,4 @@
-// Prompt templates and `/skill:` (p2-tui-port.md 10.8): nycode's parsing and expansion, the loader, the worker's
+// Prompt templates and `/skill:` (p2-tui-port.md 10.8): Nycode's parsing and expansion, the loader, the worker's
 // PromptResources object (participants only, live reload, expand), and the TUI's completion, expansion and skill block.
 
 import assert from "node:assert/strict";
@@ -33,21 +33,21 @@ import { BUILTIN_THEMES, createTheme } from "../../src/tui/theme/theme.ts";
 import { expectChord, holdWith, poll, startFixture, until } from "./helpers.ts";
 import { topology } from "./tui-fixture.ts";
 
-test("nycode's argument parsing and substitution", () => {
+test("Nycode's argument parsing and substitution", () => {
 	assert.deepEqual(parseCommandArgs(`one "two words" 'three'  four`), ["one", "two words", "three", "four"]);
 	const args = ["a", "b", "c"];
 	assert.equal(substituteArgs("$1-$2-$3-$4", args), "a-b-c-");
 	assert.equal(substituteArgs("$@|$ARGUMENTS", args), "a b c|a b c");
-	// biome-ignore lint/suspicious/noTemplateCurlyInString: nycode's template syntax, not a JS template.
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: Nycode's template syntax, not a JS template.
 	assert.equal(substituteArgs("${2:-x} ${5:-default}", args), "b default");
-	// biome-ignore lint/suspicious/noTemplateCurlyInString: nycode's template syntax, not a JS template.
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: Nycode's template syntax, not a JS template.
 	assert.equal(substituteArgs("${@:-none}", []), "none");
-	// biome-ignore lint/suspicious/noTemplateCurlyInString: nycode's template syntax, not a JS template.
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: Nycode's template syntax, not a JS template.
 	assert.equal(substituteArgs("${@:2}|${@:2:1}|${@:0}", args), "b c|b|a b c");
 	assert.equal(substituteArgs("$1", ["$2"]), "$2", "values are not substituted again");
 });
 
-test("templates: nycode's file format; expansion of templates and skill blocks", async () => {
+test("templates: Nycode's file format; expansion of templates and skill blocks", async () => {
 	const withHint = parseTemplate(
 		"review.md",
 		"---\ndescription: Review a file\nargument-hint: <file>\n---\nReview $1 carefully.",
@@ -179,7 +179,7 @@ test("PromptResources on the worker: participants only, live templates, expand w
 	);
 });
 
-test("TUI: a skill invocation shows nycode's collapsed skill block, then the user's text", () => {
+test("TUI: a skill invocation shows Nycode's collapsed skill block, then the user's text", () => {
 	const ctx = {
 		theme: new ThemeRef(createTheme(BUILTIN_THEMES.dark!, "truecolor")),
 		keyText: () => "ctrl+o",

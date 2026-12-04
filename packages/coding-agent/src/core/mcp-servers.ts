@@ -4,7 +4,7 @@
  * The core only validates and stores registrations. The MCP extension (built in, or another
  * extension that handles `mcp_servers_change`) connects them next to the servers from `mcp.json`.
  * The configuration types are those of the published `mcp.json` schema (`mcp-config-schema.ts`:
- * nycode-mcp's shared `mcpServers` fields and nycode's own), as validated here.
+ * nycode-mcp's shared `mcpServers` fields and Nycode's own), as validated here.
  */
 
 import { validateMcpServerConfig as validateMcpServerFields } from "@nycode/mcp";

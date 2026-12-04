@@ -2,7 +2,7 @@
 
 Crates `hooks`, `skills`, `memories/*`, `prompts`, `agent-roles`, `ext/*`. Total nesta partição: **472** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/agent-roles/BUILD.bazel` | `codex-rs/agent-roles` | codigo | 6 | `packages/coding-agent/src/extensions/subagent/registry/` |
 | `codex-rs/agent-roles/src/agent_role_config.rs` | `codex-rs/agent-roles` | codigo | 209 | `packages/coding-agent/src/extensions/subagent/registry/` |

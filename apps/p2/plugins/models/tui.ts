@@ -1,4 +1,4 @@
-// Model and thinking selection in the TUI (p2-tui-port.md section 1.7, P4): nycode's model selector, thinking selector
+// Model and thinking selection in the TUI (p2-tui-port.md section 1.7, P4): Nycode's model selector, thinking selector
 // and scoped models selector as overlays, Shift+Tab thinking cycling and Ctrl+P / Shift+Ctrl+P model cycling over the
 // owner's scope (`enabledModels`, else every signed-in model). The model is the owner's choice and cost: `Models` and
 // `Chat.configure` are owner-only, so guests get a read-only line. Without a session, a choice sets the default for
@@ -308,7 +308,7 @@ function openThinkingSelector(ctx: TuiContext): void {
 	);
 }
 
-/** nycode's Ctrl+P / Shift+Ctrl+P: the next model of the scope (or of every signed-in model), with its scoped level. */
+/** Nycode's Ctrl+P / Shift+Ctrl+P: the next model of the scope (or of every signed-in model), with its scoped level. */
 function cycleModel(ctx: TuiContext, direction: 1 | -1): void {
 	const state = stateOf(ctx);
 	if (!state || readOnly(ctx, state)) return;
@@ -329,7 +329,7 @@ function cycleModel(ctx: TuiContext, direction: 1 | -1): void {
 	);
 }
 
-/** nycode's Shift+Tab: the next of the model's thinking levels. */
+/** Nycode's Shift+Tab: the next of the model's thinking levels. */
 function cycleThinking(ctx: TuiContext): void {
 	const state = stateOf(ctx);
 	if (!state || readOnly(ctx, state)) return;

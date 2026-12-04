@@ -1,4 +1,4 @@
-"""Does a PR change the nycode product's FUNCTIONAL behavior? Decides whether bench-pr spends a benchmark round.
+"""Does a PR change the Nycode product's FUNCTIONAL behavior? Decides whether bench-pr spends a benchmark round.
 
 Fail closed: any path not proven non-functional is functional. The lists are the owner's proposal of
 docs/migration/nycode-core/09 §3.2 (D-21); the rule record is docs/bench/RUNBOOK.md.

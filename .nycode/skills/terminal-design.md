@@ -1,9 +1,9 @@
 ---
 name: terminal-design
-description: Terminal UI design rules for nycode's TUI (packages/tui, interactive mode, tool cards, composer, status line, themes, CLI output). Use when building, changing or reviewing anything the user sees in the terminal.
+description: Terminal UI design rules for Nycode's TUI (packages/tui, interactive mode, tool cards, composer, status line, themes, CLI output). Use when building, changing or reviewing anything the user sees in the terminal.
 ---
 
-# Terminal design for nycode
+# Terminal design for Nycode
 
 Evidence for every rule (ids `P-*` and `R*`) is in `docs/harness/research/terminal-design-sota-2026-11-26.md`.
 Read the cited line there only when a rule is disputed.

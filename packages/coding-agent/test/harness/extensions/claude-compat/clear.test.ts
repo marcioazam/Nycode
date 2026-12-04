@@ -148,7 +148,7 @@ test("registra clear, reset, help, skills, compat e os comandos locais; nunca fo
 	await reg.reset.handler("", s.ctx);
 	assert.deepEqual(s.calls, ["newSession:"]);
 	await reg.compat.handler("", s.ctx);
-	assert.match(s.notes[0]!, /\/fork do nycode ≠/);
+	assert.match(s.notes[0]!, /\/fork do Nycode ≠/);
 	await reg.help.handler("", s.ctx);
 	assert.match(s.notes[1]!, /\/foo \/tpl/);
 	assert.ok(!s.notes[1]!.includes("/skill:a"));

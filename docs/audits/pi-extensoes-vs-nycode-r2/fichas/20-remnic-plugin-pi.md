@@ -32,7 +32,7 @@ Plugin cliente que conecta sessões do Pi a um daemon HTTP externo **Remnic** ro
 - **Achados da auditoria manual:**
   - **MÉDIO — `spawnSync("bun", ...)` fora da superfície escaneada:** `package/dist/publisher.js:62,144,547,679` escapou do `grego.py` por estar em módulo secundário não listado em `pi.extensions`.
   - **MÉDIO — Daemon HTTP localhost não autenticado (`127.0.0.1:4318`):** expõe superfície IPC adicional e envia todo o transcript de sessão para processo externo.
-- **Classificação de segurança:** `OK COM RESTRIÇÕES` (dependência de daemon externo + `spawnSync` em publisher; desnecessário para o nycode).
+- **Classificação de segurança:** `OK COM RESTRIÇÕES` (dependência de daemon externo + `spawnSync` em publisher; desnecessário para o Nycode).
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
@@ -43,11 +43,11 @@ Plugin cliente que conecta sessões do Pi a um daemon HTTP externo **Remnic** ro
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença:** `MIT` (OSI-aprovada).
-- **Viabilidade:** sem bloqueio jurídico, mas arquiteturalmente inferior e redundante frente à memória nativa do nycode.
+- **Viabilidade:** sem bloqueio jurídico, mas arquiteturalmente inferior e redundante frente à memória nativa do Nycode.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `@remnic/plugin-pi` | nycode (`origin/main` + PR #464) |
+| Dimensão | `@remnic/plugin-pi` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Memória persistente e busca | Requer daemon HTTP externo (`127.0.0.1:4318`) + `@remnic/core` | Embutida e local em `packages/coding-agent/src/extensions/memory/index.ts:1-768` + SQLite FTS5 dual (`porter`+`trigram`) com `0o600` em `PR #464 (packages/coding-agent/src/extensions/memory/fts-index.ts:1-627)` e scanner anti-injeção em `PR #464 (packages/coding-agent/src/extensions/memory/content-scanner.ts:1-294)` |
 | Compactação de sessão | Substitui compactação LLM por dump bruto truncado de 24K chars (`dist/index.js:1135-1156`) | Compactação estruturada em `packages/coding-agent/src/core/compaction/compaction.ts:1-1104` + folding seletivo em camadas (Tier-1 + archive) em `PR #464 (packages/coding-agent/src/core/compaction/layered-fold.ts:1-363)` |
@@ -55,6 +55,6 @@ Plugin cliente que conecta sessões do Pi a um daemon HTTP externo **Remnic** ro
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — conector de daemon HTTP externo que ainda degrada a compactação da sessão ao trocar resumo LLM por dump bruto truncado de 24K chars; o nycode (especialmente com PR #464) já entrega memória local SQLite/FTS5, standing notes e compactação em camadas sem daemon externo.
+- **Veredito:** `REJEITAR` — conector de daemon HTTP externo que ainda degrada a compactação da sessão ao trocar resumo LLM por dump bruto truncado de 24K chars; o Nycode (especialmente com PR #464) já entrega memória local SQLite/FTS5, standing notes e compactação em camadas sem daemon externo.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

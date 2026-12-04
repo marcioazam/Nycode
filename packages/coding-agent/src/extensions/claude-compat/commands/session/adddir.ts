@@ -1,6 +1,6 @@
 /**
  * /add-dir: diretórios de trabalho adicionais. Persistido na sessão (appendEntry) e anunciado ao modelo numa seção do prompt.
- * Não amplia permissões: as ferramentas e guardas do nycode não dependem do cwd.
+ * Não amplia permissões: as ferramentas e guardas do Nycode não dependem do cwd.
  */
 import { realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";

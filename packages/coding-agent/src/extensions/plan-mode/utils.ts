@@ -352,7 +352,7 @@ export function restoredPlanState(data: unknown): RestoredPlanState {
 	return state;
 }
 
-function cleanStepText(text: string, cut = true): string {
+export function cleanStepText(text: string, cut = true): string {
 	let cleaned = text
 		.replace(/\*{1,2}([^*]+)\*{1,2}/g, "$1") // Remove bold/italic
 		.replace(/`([^`]+)`/g, "$1") // Remove code
@@ -378,8 +378,8 @@ function cleanStepText(text: string, cut = true): string {
 // following \n. The runs are bounded rather than unbounded: an unbounded run retried
 // from every position on a long whitespace-only line is what backtracks super-linearly,
 // and a real header carries at most a few spaces of indentation.
-const PLAN_HEADER = /^[^\S\n]{0,8}\*{0,2}Plan:\*{0,2}[^\S\n]{0,8}\n/im;
-const LINT_LINE_MAX = 1000;
+export const PLAN_HEADER = /^[^\S\n]{0,8}\*{0,2}Plan:\*{0,2}[^\S\n]{0,8}\n/im;
+export const LINT_LINE_MAX = 1000;
 
 const isBlank = (ch: string | undefined): boolean => ch !== undefined && ch !== "\n" && ch.trim() === "";
 
@@ -389,7 +389,7 @@ const isBlank = (ch: string | undefined): boolean => ch !== undefined && ch !== 
  * pattern needs adjacent quantifiers over overlapping classes, which backtracks
  * super-linearly on a long line that turns out not to be a step.
  */
-function numberedMarker(line: string): { num: string; start: number } | undefined {
+export function numberedMarker(line: string): { num: string; start: number } | undefined {
 	let i = 0;
 	while (isBlank(line[i])) i++;
 
@@ -407,7 +407,7 @@ function numberedMarker(line: string): { num: string; start: number } | undefine
 	return { num, start: i };
 }
 
-function numberedStepText(line: string): string | undefined {
+export function numberedStepText(line: string): string | undefined {
 	const marker = numberedMarker(line);
 	if (!marker) return undefined;
 	let i = marker.start;
@@ -423,7 +423,7 @@ function numberedStepText(line: string): string | undefined {
 
 const DESCRIPTION_MAX = 1200;
 
-interface PlanTask {
+export interface PlanTask {
 	item: TodoItem;
 	/** The number written in the plan (lint messages cite it). */
 	num: string;
@@ -437,7 +437,7 @@ interface PlanTask {
  * lines, up to the next numbered line, a heading or a flush-left prose line. A numbered line that is
  * not accepted as a task ends the previous task's description too.
  */
-function planTasks(message: string): PlanTask[] {
+export function planTasks(message: string): PlanTask[] {
 	const tasks: PlanTask[] = [];
 	const headerMatch = PLAN_HEADER.exec(message);
 	if (!headerMatch) return tasks;
@@ -526,84 +526,6 @@ export function markCompletedSteps(text: string, items: TodoItem[]): number {
 export function planToTodos(plan: string): TodoItem[] {
 	const withHeader = PLAN_HEADER.test(plan) ? plan : `Plan:\n${plan}`;
 	return extractTodoItems(withHeader);
-}
-
-const LINT_TIER = /Tier:\s*T([0-3])\b/i;
-const LINT_ASSUMPTION = /^\s*[-*]?\s*A(\d+)\b/;
-const LINT_PERCENT = /(?<!\d)\d{1,3}%/;
-const LINT_AC_DEF = /^\s*[-*]?\s*AC(\d+)\s*[:(]/;
-const LINT_EARS_TRIGGER = /\b(WHEN|IF|WHILE|WHERE|QUANDO|SE|ENQUANTO)\b/i;
-const LINT_EARS_RESPONSE = /\b(SHALL|DEVE)\b/i;
-
-/**
- * Check the shape of a submitted plan: tier line, tasks, assumption confidence, EARS
- * acceptance criteria, their coverage, a check command, risks and rollback.
- * One message per failed rule; lines are cut at LINT_LINE_MAX so no regex runs long.
- */
-export function lintPlan(plan: string): string[] {
-	const lines = plan.split("\n").map((l) => l.slice(0, LINT_LINE_MAX));
-	const problems: string[] = [];
-	let tier = -1;
-	for (const l of lines) {
-		const m = LINT_TIER.exec(l);
-		if (m) {
-			tier = Number(m[1]);
-			break;
-		}
-	}
-	if (tier < 0) problems.push('missing "Tier: Tn (signals)" line');
-	const tasks = planTasks(PLAN_HEADER.test(plan) ? plan : `Plan:\n${plan}`);
-	if (tasks.length === 0) problems.push("no numbered tasks");
-	for (const task of tasks) {
-		if (task.bullets === 0)
-			problems.push(`task ${task.num} has no description (add '-' bullets under it: action, done criterion)`);
-	}
-	for (const l of lines) {
-		const m = LINT_ASSUMPTION.exec(l);
-		if (m && !LINT_PERCENT.test(l)) problems.push(`assumption A${m[1]} has no confidence %`);
-	}
-	for (const l of lines) {
-		const marker = numberedMarker(l);
-		const step = marker ? numberedStepText(l) : undefined;
-		if (!marker || step === undefined) continue;
-		// Measured as the todo list shows it (markdown stripped, before its 47+... cut).
-		const shown = cleanStepText(step, false);
-		if (shown.length > 50)
-			problems.push(`task ${marker.num} title is ${shown.length} characters (max 50, as shown): "${shown}"`);
-	}
-	if (tier < 0) return problems;
-	const any = (re: RegExp): boolean => lines.some((l) => re.test(l));
-	if (tier >= 1) {
-		const defs = new Map<string, number>();
-		let ears = false;
-		lines.forEach((l, i) => {
-			const m = LINT_AC_DEF.exec(l);
-			if (!m) return;
-			if (!defs.has(m[1])) defs.set(m[1], i);
-			const shall = LINT_EARS_RESPONSE.exec(l);
-			if (shall && LINT_EARS_TRIGGER.test(l.slice(0, shall.index))) ears = true;
-		});
-		if (!ears) problems.push("no EARS acceptance criterion (AC1: WHEN … THE SYSTEM SHALL …)");
-		// Ids a line cites, a range such as AC1–AC4 included (bounded: at most 200 ids per range).
-		const cited = lines.map((l) => {
-			const ids = new Set<string>();
-			for (const m of l.matchAll(/\bAC(\d{1,3})(?:\s?[–—-]\s?(?:AC)?(\d{1,3})\b)?/g)) {
-				const from = Number(m[1]);
-				const to = m[2] === undefined ? from : Math.min(Number(m[2]), from + 200);
-				for (let n = from; n <= to; n++) ids.add(String(n));
-				ids.add(m[1]);
-			}
-			return ids;
-		});
-		for (const [id, defLine] of defs) {
-			if (!cited.some((ids, i) => i !== defLine && ids.has(String(Number(id)))))
-				problems.push(`AC${id} is not covered by any task`);
-		}
-		if (!any(/check:|verific/i)) problems.push("no check command in any task");
-	}
-	if (tier >= 2 && !any(/rollback|revers|risco|risk/i)) problems.push("no risks/rollback section");
-	if (tier === 3 && !any(/rollback|revers/i)) problems.push("T3 plan without rollback");
-	return problems;
 }
 
 /**

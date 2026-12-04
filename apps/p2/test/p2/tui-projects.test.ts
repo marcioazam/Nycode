@@ -55,9 +55,9 @@ const PROJECTS: Project[] = [
 		],
 	},
 ];
-/** Other rows of the catalog: one more in nycode, one of no project, one of a project archived or deleted. */
+/** Other rows of the catalog: one more in Nycode, one of no project, one of a project archived or deleted. */
 const ROWS: Session[] = [
-	{ ...SESSION, id: "s2", title: "Second nycode", cwd: "/home/me/projects/nycode/nycode", updatedAt: 4 },
+	{ ...SESSION, id: "s2", title: "Second Nycode", cwd: "/home/me/projects/nycode/nycode", updatedAt: 4 },
 	{ ...SESSION, id: "free", title: "Free work", cwd: "/tmp/free", updatedAt: 3 },
 	{ ...SESSION, id: "old", title: "Old one", cwd: "/srv/old", updatedAt: 2 },
 ];
@@ -256,7 +256,7 @@ test("project rows: places probed on showing the selector; Enter takes the first
 	const probes = calls.list?.length ?? 0;
 	// Enter waits for mac (preferred), then creates there at its resolved path.
 	send(ENTER);
-	await poll(async () => (await screen()).includes("Checking nycode's places…"));
+	await poll(async () => (await screen()).includes("Checking Nycode's places…"));
 	openMac();
 	await poll(() => (calls.create?.length ?? 0) === 1);
 	assert.deepEqual(calls.create?.[0], { env: "mac", cwd: "/Users/me/projects/nycode/nycode" });
@@ -377,7 +377,7 @@ test("/move <env> follows the stored project, keeps the subfolder, works while t
 	assert(!calls.list?.slice(listed).some((each) => String(each).startsWith("mac:")));
 	await poll(async () => /^\/home\/me\/projects\/nycode\/nycode\/apps • Fixture/m.test(await screen()));
 	for (const [command, notice] of [
-		["/move gpu", "Project nycode has no place on gpu"],
+		["/move gpu", "Project Nycode has no place on gpu"],
 		["/move mac", "mac is unreachable: connect ECONNREFUSED"],
 		["/move local", "The session is already at /home/me/projects/nycode/nycode/apps"],
 	] as const) {
@@ -460,14 +460,14 @@ test("/move without an argument: a picker of the project's places, the current o
 	send(DOWN);
 	send(ENTER);
 	await poll(() => runtime.notices.some((each) => each.text === "Already here"));
-	await poll(async () => !(await screen()).includes("Move within nycode"));
+	await poll(async () => !(await screen()).includes("Move within Nycode"));
 	assert.equal(calls.relocate, undefined);
 	// Escape cancels.
 	typed(send, "/move");
 	send(ENTER);
 	await poll(async () => /→ ✓ mac/.test(await screen()));
 	send("\x1b");
-	await poll(async () => !(await screen()).includes("Move within nycode"));
+	await poll(async () => !(await screen()).includes("Move within Nycode"));
 	assert.equal(calls.relocate, undefined);
 	// Enter on a reachable place is `/move <it>`: the subfolder kept, the move confirmed.
 	typed(send, "/move");
@@ -484,7 +484,7 @@ test("/move without an argument: a picker of the project's places, the current o
 	await poll(async () => (await screen()).includes("mac:/Users/me/projects/nycode/nycode/apps • Fixture"));
 	typed(send, "/move");
 	send(ENTER);
-	await poll(() => runtime.notices.some((each) => each.text === "Project nycode has no place on another machine"));
+	await poll(() => runtime.notices.some((each) => each.text === "Project Nycode has no place on another machine"));
 	members().replace(undefined, {});
 	await poll(() => surface.projectOf("s") === undefined);
 	typed(send, "/move");

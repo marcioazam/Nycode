@@ -48,7 +48,7 @@ export async function cdCommand(ctx: Ctx, args: string, deps: Deps = defaults): 
 	if (!deps.patched()) return refuse("a transição de cwd do core não está disponível neste modo; nada foi alterado");
 	if (!ctx.isIdle() || ctx.hasPendingMessages()) return refuse("sessão ocupada; aguarde o turno terminar");
 	const file = ctx.sessionManager.getSessionFile();
-	if (!file) return refuse("sessão efêmera (sem arquivo); inicie o nycode no diretório desejado");
+	if (!file) return refuse("sessão efêmera (sem arquivo); inicie o Nycode no diretório desejado");
 	const target = deps.resolve(args, ctx.cwd);
 	if (!target.ok) return refuse(target.error);
 	if (target.dir === ctx.cwd) {

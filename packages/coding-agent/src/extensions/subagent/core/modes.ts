@@ -44,6 +44,7 @@ import {
 	prepareTaskArg,
 	unresolvedToolsError,
 	withMemoryTools,
+	worktreeIsolationEnv,
 } from "./child.ts";
 import {
 	classifyProviderStopReason,
@@ -130,7 +131,7 @@ export async function checkProjectAgentGate(
 	// user-scope run never prompts or persists a trust decision it does not need.
 	if (requestedProjectAgents.length === 0) return null;
 
-	// isProjectTrusted alone is true for a repo nycode never asked about; see project-approval.
+	// isProjectTrusted alone is true for a repo Nycode never asked about; see project-approval.
 	const approved = await isProjectApproved(ctx);
 	const gate = projectAgentGate(
 		requestedProjectAgents.length,
@@ -240,7 +241,7 @@ export interface BackgroundContext {
 	defaultCwd: string;
 	nycode: ExtensionAPI;
 	/** Hands the completion to the session current when the run ends, which after a
-	 * /new, /resume, /fork or /reload is not the one whose nycode started it. */
+	 * /new, /resume, /fork or /reload is not the one whose Nycode started it. */
 	deliver: SessionMailbox["deliver"];
 	makeDetails: MakeDetails;
 	skillRoots: string[];
@@ -323,7 +324,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...childRunEnv(agent), ...routed.env },
+					env: {
+						...agentHooksEnv(agent, presetId),
+						...childRunEnv(agent),
+						...routed.env,
+						...worktreeIsolationEnv(worktree?.dir, runCwd),
+						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
+					},
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: turnKillLimit(agent),
 				},
@@ -647,7 +654,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		content: [
 			{
 				type: "text",
-				// Full reports, so a fan-out can be synthesized from; capped at nycode's tool-output budget.
+				// Full reports, so a fan-out can be synthesized from; capped at Nycode's tool-output budget.
 				text: capForContext(`Parallel: ${successCount}/${results.length} succeeded\n\n${summaries.join("\n\n")}`),
 			},
 		],

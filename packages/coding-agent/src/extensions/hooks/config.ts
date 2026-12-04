@@ -15,7 +15,7 @@ import { claudeSettingsChain, claudeSettingsSources, readSettingsChain } from ".
 import { errorMessage, escapeRegExp, isRecord } from "../_shared/util/values.ts";
 import { internalHook, internalHookNames } from "./internal/registry.ts";
 
-/** All supported Claude Code / nycode hook lifecycle events. */
+/** All supported Claude Code / Nycode hook lifecycle events. */
 export const HOOK_EVENTS = [
 	"PreToolUse",
 	"PostToolUse",
@@ -158,7 +158,7 @@ export function settingsSourceStamps(cwd: string, home: string, trusted: boolean
 	return stamps;
 }
 
-/** The chain files whose `hooks` loadHooks reads: all but nycode's own settings.json, the user-scope file (D-62),
+/** The chain files whose `hooks` loadHooks reads: all but Nycode's own settings.json, the user-scope file (D-62),
  * whose hooks loadSettingsHooks already merges over the defaults. */
 export function hookSourceFiles(files: string[]): string[] {
 	const own = path.join(userConfigDir(), "settings.json");
@@ -325,7 +325,7 @@ export function loadHooks(
 	return config;
 }
 
-/** The hooks of nycode's own settings: the embedded defaults, each event replaced whole by the settings.json
+/** The hooks of Nycode's own settings: the embedded defaults, each event replaced whole by the settings.json
  * `hooks` entry of the same name (an empty list turns that event's default off). */
 export function loadSettingsHooks(
 	settingsHooks: Record<string, unknown> | undefined,
@@ -336,7 +336,7 @@ export function loadSettingsHooks(
 	mergeHooksJson(
 		config,
 		JSON.stringify({ hooks: { ...SETTINGS_DEFAULTS.hooks, ...settingsHooks } }),
-		"nycode settings",
+		"Nycode settings",
 		sources,
 		undefined,
 		undefined,
@@ -528,7 +528,7 @@ function loadPluginHooksEntry(
 	}
 }
 
-/** A matcher entry nycode can run: an object whose `hooks` is a list. Anything else
+/** A matcher entry Nycode can run: an object whose `hooks` is a list. Anything else
  * is reported by name and skipped, so one bad entry costs its own hooks, not the
  * session's tool calls. */
 function isUsableMatcher(entry: unknown, file: string, event: string): entry is HookMatcher {

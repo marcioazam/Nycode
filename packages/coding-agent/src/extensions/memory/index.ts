@@ -35,6 +35,15 @@ import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
+import {
+	auditMemoryStore,
+	buildConsolidatePrompt,
+	filterMissingIndexEntries,
+	formatAuditReport,
+	formatListAnomalyNotice,
+	formatMemoryAgeHeader,
+	withMemoryStoreLock,
+} from "./hygiene.ts";
 import { memoryNotice } from "./notice.ts";
 import { registerMemorySearch } from "./search-tool.ts";
 
@@ -215,6 +224,7 @@ function indexReadState(index: string): "ok" | "near" | "over" {
 }
 
 type MemoryToolResult = { content: Array<{ type: "text"; text: string }>; details: Record<string, never> };
+const textResult = (text: string): MemoryToolResult => ({ content: [{ type: "text", text }], details: {} });
 
 /** Write a memory and its index line, or say why it cannot be written. The whole
  * read-modify-write holds the queues of the index and the memory file: tool calls run in parallel, so two unqueued
@@ -230,69 +240,49 @@ async function saveMemory(
 	content: string | undefined,
 	now: string = new Date().toISOString(),
 ): Promise<MemoryToolResult> {
-	if (!name || !description || !content) {
-		return { content: [{ type: "text", text: "save requires name, description, and content." }], details: {} };
-	}
-	return withOrderedFileMutationQueues(
-		[indexPath, path.join(dir, `${name}.md`)],
-		async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - the queue takes a Promise-returning function */ {
+	if (!name || !description || !content) return textResult("save requires name, description, and content.");
+	return withOrderedFileMutationQueues([indexPath, path.join(dir, `${name}.md`)], () =>
+		withMemoryStoreLock(dir, (): MemoryToolResult => {
 			const index = readIndex(dir);
 			fs.mkdirSync(dir, { recursive: true });
 			// A memory with frontmatter records its write time; one without is left as-is in Nycode's own store and
 			// given Claude Code's frontmatter in Claude's.
 			const cleanContent = sanitizeMemoryText(content);
 			const file = storage === "claude" ? claudeFrontmatter(cleanContent, name, description) : cleanContent;
-			fs.writeFileSync(path.join(dir, `${name}.md`), stampModified(file, now));
+			atomicWriteFile(path.join(dir, `${name}.md`), stampModified(file, now));
 			const nextIndex = upsertIndexLine(index, name, sanitizeMemoryText(description));
 			writeIndex(indexPath, nextIndex);
-			// Claude measures the index after the write: over a read limit the write still
-			// succeeds, but an error tells Claude to rewrite the index (everything past
-			// the limit is dropped on the next load); near a limit, a reminder to shorten.
 			const state = indexReadState(nextIndex);
 			if (state === "over") {
-				return {
-					content: [
-						{
-							type: "text",
-							text: `Saved memory ${name}, but the memory index is over its read limit (${INDEX_MAX_LINES} lines / ${INDEX_MAX_BYTES} bytes): rewrite MEMORY.md now. Keep one line per entry, move detail into topic files, and merge or drop stale entries; everything past the limit is dropped on the next load.`,
-						},
-					],
-					details: {},
-				};
+				return textResult(
+					`Saved memory ${name}, but the memory index is over its read limit (${INDEX_MAX_LINES} lines / ${INDEX_MAX_BYTES} bytes): rewrite MEMORY.md now. Keep one line per entry, move detail into topic files, and merge or drop stale entries; everything past the limit is dropped on the next load.`,
+				);
 			}
 			if (state === "near") {
-				return {
-					content: [
-						{
-							type: "text",
-							text: `Saved memory ${name}. The memory index is near its read limit; shorten it: keep one line per entry, move detail into topic files, and merge or drop stale entries.`,
-						},
-					],
-					details: {},
-				};
+				return textResult(
+					`Saved memory ${name}. The memory index is near its read limit; shorten it: keep one line per entry, move detail into topic files, and merge or drop stale entries.`,
+				);
 			}
-			return { content: [{ type: "text", text: `Saved memory ${name}.` }], details: {} };
-		},
+			return textResult(`Saved memory ${name}.`);
+		}),
 	);
 }
 
-/** The read action: a memory's body, capped for context, or a not-found message. */
+/** The read action: a memory's body with age metadata, capped for context, or a not-found message. */
 function readMemory(dir: string, name: string, section?: string): MemoryToolResult {
 	try {
-		const body = fs.readFileSync(path.join(dir, `${name}.md`), "utf-8");
+		const filePath = path.join(dir, `${name}.md`);
+		const body = fs.readFileSync(filePath, "utf-8");
 		// `note#section` (from memory_search) reads one section; an unknown heading falls back to the whole note
 		const text = (section ? sectionOf(body, section) : undefined) ?? body;
-		return { content: [{ type: "text", text: capForContext(sanitizeMemoryText(text)) }], details: {} };
+		return textResult(`${formatMemoryAgeHeader(filePath, body)}${capForContext(sanitizeMemoryText(text))}`);
 	} catch (error) {
 		// Only a missing file is "no such memory"; anything else (a directory in its place, a
 		// permission problem) sends the model hunting for a name that is actually there.
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-			return {
-				content: [{ type: "text", text: `Memory ${name} could not be read: ${errorMessage(error)}` }],
-				details: {},
-			};
+			return textResult(`Memory ${name} could not be read: ${errorMessage(error)}`);
 		}
-		return { content: [{ type: "text", text: `No memory named ${name}.` }], details: {} };
+		return textResult(`No memory named ${name}.`);
 	}
 }
 
@@ -302,9 +292,8 @@ function readMemory(dir: string, name: string, section?: string): MemoryToolResu
  * pointing at a file that is gone. Each outcome is reported as what actually happened. */
 async function deleteMemory(dir: string, indexPath: string, name: string): Promise<MemoryToolResult> {
 	try {
-		return await withOrderedFileMutationQueues(
-			[indexPath, path.join(dir, `${name}.md`)],
-			async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - the queue takes a Promise-returning function */ {
+		return await withOrderedFileMutationQueues([indexPath, path.join(dir, `${name}.md`)], () =>
+			withMemoryStoreLock(dir, (): MemoryToolResult => {
 				const index = readIndex(dir);
 				const remaining = removeIndexLine(index, name);
 				if (remaining) writeIndex(indexPath, remaining);
@@ -312,26 +301,15 @@ async function deleteMemory(dir: string, indexPath: string, name: string): Promi
 				try {
 					fs.rmSync(path.join(dir, `${name}.md`), { force: true });
 				} catch (error) {
-					// Out of the index, so it is gone from every surface the user sees; saying the
-					// delete failed would be false, and silence would leave the stray file unexplained.
-					return {
-						content: [
-							{
-								type: "text",
-								text: `Deleted memory ${name} from the index, but its file could not be removed: ${errorMessage(error)}.`,
-							},
-						],
-						details: {},
-					};
+					return textResult(
+						`Deleted memory ${name} from the index, but its file could not be removed: ${errorMessage(error)}.`,
+					);
 				}
-				return { content: [{ type: "text", text: `Deleted memory ${name}.` }], details: {} };
-			},
+				return textResult(`Deleted memory ${name}.`);
+			}),
 		);
 	} catch (error) {
-		return {
-			content: [{ type: "text", text: `Memory delete failed: ${errorMessage(error)}. Nothing was deleted.` }],
-			details: {},
-		};
+		return textResult(`Memory delete failed: ${errorMessage(error)}. Nothing was deleted.`);
 	}
 }
 
@@ -518,7 +496,7 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	let searchRegistered = false;
 	nycode.on("session_start", (_event, ctx) => {
 		if (inSubagent()) return;
-		if (!searchRegistered && experimentalEnabled(nycode.getSettings(), process.env, "memorySearch")) {
+		if (!searchRegistered && experimentalEnabled(nycode.getSettings?.() ?? {}, process.env, "memorySearch")) {
 			searchRegistered = true;
 			registerMemorySearch(nycode, () => dir);
 		}
@@ -545,7 +523,7 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
-		const index = getSessionPromptIndex();
+		const index = filterMissingIndexEntries(dir, getSessionPromptIndex());
 		const standing = standingPromptText(readStanding(dir));
 		const memory = index.trim()
 			? `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`
@@ -637,8 +615,11 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 			if (params.action === "delete") return deleteAction(indexPath, name);
 
 			const index = readIndexQuietly(dir);
+			const baseText = index.trim() || "No memories saved for this project yet.";
 			return {
-				content: [{ type: "text" as const, text: index.trim() || "No memories saved for this project yet." }],
+				content: [
+					{ type: "text" as const, text: `${baseText}${formatListAnomalyNotice(auditMemoryStore(dir, index))}` },
+				],
 				details: {},
 			};
 		},
@@ -649,29 +630,38 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	// in the same session.
 	nycode.registerCommand("memory", {
 		description:
-			"Show memory file locations, open one in your editor, toggle auto memory, or pin standing instructions (/memory [edit|on|off|pin <text>|unpin <n>])",
+			"Show memory locations, edit, toggle, pin standing instructions, check hygiene, or consolidate (/memory [edit|on|off|pin <text>|unpin <n>|check|consolidate])",
 		handler: async (
 			args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			const home = os.homedir();
 			const arg = args.trim().toLowerCase();
-
 			if (arg === "on" || arg === "off") return toggleAutoMemory(ctx, arg === "on");
-
 			if (arg === "edit") return editMemoryFile(ctx, dir);
-
 			const [verb] = arg.split(/\s+/);
 			if (verb === "pin" || verb === "unpin")
-				return standingCommand(verb, args.trim().slice(verb.length), dir, (message, level) =>
-					ctx.ui.notify(message, level),
-				);
-
-			if (arg.length > 0) {
-				ctx.ui.notify("Usage: /memory [edit|on|off|pin <text>|unpin <n>]", "error");
+				return standingCommand(verb, args.trim().slice(verb.length), dir, (m, l) => ctx.ui.notify(m, l));
+			if (arg === "check" || arg === "audit" || arg === "consolidate") {
+				const settings = readMemorySettings(memorySettingsFiles(ctx.cwd, home, isProjectApprovedSilently(ctx)));
+				const override =
+					typeof settings.autoMemoryDirectory === "string" ? settings.autoMemoryDirectory : undefined;
+				const store = resolveMemoryDir(ctx.cwd, override, memoryStorageSetting(settings.autoMemoryStorage));
+				const audit = auditMemoryStore(store, readIndexQuietly(store));
+				if (arg === "consolidate") {
+					nycode.sendUserMessage(
+						buildConsolidatePrompt(store, audit, ctx.sessionManager?.getSessionDir?.()),
+						ctx.isIdle() ? {} : { deliverAs: "followUp" },
+					);
+					return;
+				}
+				ctx.ui.notify(formatAuditReport(store, audit), "info");
 				return;
 			}
-
+			if (arg.length > 0) {
+				ctx.ui.notify("Usage: /memory [edit|on|off|pin <text>|unpin <n>|check|consolidate]", "error");
+				return;
+			}
 			showMemoryLocations(ctx, home);
 		},
 	});
@@ -698,26 +688,33 @@ function toggleAutoMemory(ctx: ExtensionCommandContext, next: boolean): void {
 
 /** /memory with no argument: the memory locations and whether auto memory is on. */
 function showMemoryLocations(ctx: ExtensionCommandContext, home: string): void {
-	const approved = isProjectApprovedSilently(ctx);
-	const settings = readMemorySettings(memorySettingsFiles(ctx.cwd, home, approved));
+	const settings = readMemorySettings(memorySettingsFiles(ctx.cwd, home, isProjectApprovedSilently(ctx)));
 	const isEnabled = autoMemoryEnabled(settings.autoMemoryEnabled, process.env);
 	const override = typeof settings.autoMemoryDirectory === "string" ? settings.autoMemoryDirectory : undefined;
 	const store = resolveMemoryDir(ctx.cwd, override, memoryStorageSetting(settings.autoMemoryStorage));
+	const audit = auditMemoryStore(store, readIndexQuietly(store));
+	const hygiene =
+		audit.brokenLinks.length > 0 || audit.orphanFiles.length > 0
+			? [
+					`  Hygiene:     ${audit.brokenLinks.length} broken link(s), ${audit.orphanFiles.length} orphan file(s) (run /memory check)`,
+				]
+			: [];
 	const lines = [
 		"Memory",
 		`  Auto memory: ${isEnabled ? "on" : "off"}`,
 		`  Store:       ${store}`,
 		`  Index:       ${path.join(store, INDEX_FILE)}`,
 		`  Standing instructions: ${path.join(store, STANDING_FILE)}`,
+		...hygiene,
 		...memoryFiles(ctx.cwd).map(({ label, file }) => `  ${label}: ${file}`),
-		"Edit one with /memory edit. Toggle with /memory on or /memory off. Pin with /memory pin <text>.",
+		"Edit one with /memory edit. Toggle with /memory on or /memory off. Pin with /memory pin <text>. Inspect with /memory check.",
 	];
 	ctx.ui.notify(lines.join("\n"), "info");
 }
 
 /**
  * The CLAUDE.md locations /memory lists and edits. Claude's /memory lists every documented
- * location, including files that do not exist yet. The user file is nycode's own global context file in the agent
+ * location, including files that do not exist yet. The user file is Nycode's own global context file in the agent
  * directory (D-62).
  */
 function memoryFiles(cwd: string): Array<{ label: string; file: string }> {
@@ -742,10 +739,10 @@ function pickerEntry({ label, file }: { label: string; file: string }): string {
 
 /**
  * /memory edit: open a memory file in the user's editor, as Claude does. The editor gets the
- * terminal (nycode's TUI stopped and restarted around it, as nycode's own external editor does) and
- * writes the file itself. nycode never reads or rewrites the bytes: nycode's in-TUI editor
+ * terminal (Nycode's TUI stopped and restarted around it, as Nycode's own external editor does) and
+ * writes the file itself. Nycode never reads or rewrites the bytes: Nycode's in-TUI editor
  * normalises CRLF and tabs and trims, and a read-then-write would overwrite a change made
- * meanwhile. The command is nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
+ * meanwhile. The command is Nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
  */
 async function editMemoryFile(ctx: ExtensionCommandContext, store: string): Promise<void> {
 	if (!ctx.hasUI) {

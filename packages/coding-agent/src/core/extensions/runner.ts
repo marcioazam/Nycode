@@ -744,7 +744,7 @@ export class ExtensionRunner {
 	}
 
 	invalidate(
-		message = "This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+		message = "This extension ctx is stale after session replacement or reload. Do not use a captured Nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 	): void {
 		if (!this.staleMessage) {
 			this.staleMessage = message;
@@ -1152,9 +1152,29 @@ export class ExtensionRunner {
 					const handlerResult = await handler(event, ctx);
 
 					if (this.isSessionBeforeEvent(event) && handlerResult) {
-						result = handlerResult as SessionBeforeEventResult;
-						if (result.cancel) {
-							return result as RunnerEmitResult<TEvent>;
+						const next = handlerResult as SessionBeforeEventResult;
+						if (next.cancel) {
+							return next as RunnerEmitResult<TEvent>;
+						}
+						if (event.type === "session_before_compact") {
+							const prev = (result as SessionBeforeCompactResult | undefined) ?? {};
+							const compactNext = next as SessionBeforeCompactResult;
+							const prevInstructions = prev.customInstructions?.trim();
+							const nextInstructions = compactNext.customInstructions?.trim();
+							const mergedInstructions =
+								prevInstructions && nextInstructions
+									? `${prevInstructions}\n\n${nextInstructions}`
+									: nextInstructions || prevInstructions || undefined;
+							result = {
+								...prev,
+								...compactNext,
+								...(prev.compaction !== undefined || compactNext.compaction !== undefined
+									? { compaction: compactNext.compaction ?? prev.compaction }
+									: {}),
+								...(mergedInstructions !== undefined ? { customInstructions: mergedInstructions } : {}),
+							};
+						} else {
+							result = next;
 						}
 					}
 				} catch (err) {

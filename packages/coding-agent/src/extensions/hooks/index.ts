@@ -1,16 +1,16 @@
 /**
  * Claude Hooks Extension
  *
- * Runs Claude Code's `.claude/settings.json` hooks on nycode's lifecycle events, so
+ * Runs Claude Code's `.claude/settings.json` hooks on Nycode's lifecycle events, so
  * a project's existing hooks work under nycode:
  * - PreToolUse      -> nycode `tool_call` (can block the tool or rewrite its input), plus
- *                      nycode `user_bash` for a `!`/`!!` command the user runs directly (the
+ *                      Nycode `user_bash` for a `!`/`!!` command the user runs directly (the
  *                      model never issues these, so a deny-list guard would otherwise miss
- *                      them). No nycode tool call exists there, so the payload reports the
- *                      Claude name "Bash"; a deny hands nycode a synthetic failed result so
+ *                      them). No Nycode tool call exists there, so the payload reports the
+ *                      Claude name "Bash"; a deny hands Nycode a synthetic failed result so
  *                      the command never runs. UserBashEvent carries no execution result
  *                      and fires only before the command runs, so it has no PostToolUse
- *                      counterpart (nycode never delivers the output to observe).
+ *                      counterpart (Nycode never delivers the output to observe).
  * - PostToolUse     -> nycode `tool_result` (block reasons and additionalContext are
  *                      appended next to the tool result, as Claude documents)
  * - SessionStart    -> nycode `session_start` (stdout/additionalContext is injected as
@@ -25,7 +25,7 @@
  *                      when a session continues after compaction
  * - PostModelSwitch -> nycode `model_select` (after the change, matched against the new
  *                      model id; stdout context rides the next agent start;
- *                      PreModelSwitch stays unbridged, nycode has no veto seam)
+ *                      PreModelSwitch stays unbridged, Nycode has no veto seam)
  * - PostToolUseFailure -> nycode `tool_result` error branch (stderr/additionalContext
  *                      appended to the failed result; it cannot block, the tool failed)
  * - SessionEnd      -> nycode `session_shutdown` (fire-and-forget)
@@ -37,21 +37,21 @@
  *                      path_glob_match. Strictly observational: exit codes and
  *                      JSON output, systemMessage included, are ignored.
  *
- * Every payload carries session_id, transcript_path (nycode's session file), cwd,
+ * Every payload carries session_id, transcript_path (Nycode's session file), cwd,
  * permission_mode (plan-mode state off the shared bus) and effort; tool events add
  * tool_use_id. The universal `systemMessage` output (a user-facing warning) is
  * honored on the decision-bearing events; the observational paths (Notification,
  * InstructionsLoaded) ignore it, as Claude documents for them.
- * `suppressOutput` is accepted and inert: nycode never echoes hook stdout to the
+ * `suppressOutput` is accepted and inert: Nycode never echoes hook stdout to the
  * transcript in the first place.
- * Payloads speak Claude's vocabulary for nycode's built-in tools: tool_name Bash/Edit/
+ * Payloads speak Claude's vocabulary for Nycode's built-in tools: tool_name Bash/Edit/
  * Write/Read/Grep/Glob, the documented tool_input shapes with absolute file_path,
  * and the documented Bash/Write tool_response shapes, with `updatedInput`
- * translated back to nycode's shape (see claude-tools; an incomplete rewrite keeps
+ * translated back to Nycode's shape (see claude-tools; an incomplete rewrite keeps
  * the original input). PreToolUse `additionalContext` lands next to the tool
  * result; `updatedToolOutput` replaces the output the model sees (schema-checked
  * for built-ins, unvalidated for MCP); `permissionDecision: "defer"` blocks the
- * call, since nycode cannot resume a deferred one. The `if` permission-rule filter is
+ * call, since Nycode cannot resume a deferred one. The `if` permission-rule filter is
  * honored on tool events, and a hook carrying it never runs elsewhere; Stop and
  * UserPromptSubmit ignore a stray matcher, and a Stop hook's `additionalContext`
  * continues the conversation under the same block cap.
@@ -88,7 +88,7 @@
  * resolved chain per event with each entry's source. Matchers follow Claude's rule:
  * `*`/empty match all, plain names are exact (with `|`/`,` list separators), and
  * anything with other regex characters is an unanchored regex. Claude matchers
- * are PascalCase (`Bash`); nycode tool names are lowercase (`bash`), so comparison
+ * are PascalCase (`Bash`); Nycode tool names are lowercase (`bash`), so comparison
  * is case-insensitive and folds `-` to `_`.
  *
  * Docs: https://code.claude.com/docs/en/hooks.md
@@ -209,14 +209,14 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	/** Whether this process is a subagent's child. Claude runs settings hooks inside a
 	 * subagent for tool events, but Stop is the main agent's, a subagent completes with
 	 * SubagentStop, and a subagent run is neither a session (SessionStart, SessionEnd) nor
-	 * a prompt the user submitted (UserPromptSubmit). The child is a full nycode process loading
+	 * a prompt the user submitted (UserPromptSubmit). The child is a full Nycode process loading
 	 * the same settings, so without this every one of them fired in it. */
 	const inSubagentChild = (): boolean => process.env.NYCODE_SUBAGENT === "1";
 	/** Stops the settings watcher of the previous session. */
 	let disposeSettingsWatch: () => void = () => {};
 	/** Claude's disableAllHooks escape hatch was set somewhere in the honored chain. */
 	let hooksDisabled = false;
-	/** The `hooks` key of nycode's settings.json, refreshed from disk on live reload. */
+	/** The `hooks` key of Nycode's settings.json, refreshed from disk on live reload. */
 	let settingsHooks: Record<string, unknown> | undefined;
 	let initialSettingsHooks: Record<string, unknown> | undefined;
 	/** Which settings file each resolved entry came from, for the /hooks viewer. */
@@ -230,7 +230,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		};
 		const transcript = ctx.sessionManager.getSessionFile();
 		if (transcript) common.transcript_path = transcript;
-		// Claude vocabulary only: nycode's minimal maps to low and off carries no effort.
+		// Claude vocabulary only: Nycode's minimal maps to low and off carries no effort.
 		const effort = claudeEffortLevel(ctx.thinkingLevel);
 		if (effort) common.effort = { level: effort };
 		return common;
@@ -376,8 +376,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		mergeSkillHooks(config, data.skillName, data.hooks, hookSources);
 	});
 
-	// Claude matchers name MCP tools mcp__<server>__<tool>; nycode registers them as
-	// <server>_<tool>. The mcp extension publishes the mapping on nycode's shared bus.
+	// Claude matchers name MCP tools mcp__<server>__<tool>; Nycode registers them as
+	// <server>_<tool>. The mcp extension publishes the mapping on Nycode's shared bus.
 	const mcpAliases = new Map<string, string>();
 	nycode.events.on(MCP_TOOLS_CHANNEL, (data) => {
 		if (!isMcpToolAliases(data)) return;
@@ -421,7 +421,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	// dispatch is fire-and-forget on all paths. `nested_traversal` arrives from
 	// context-imports when a CLAUDE.md below cwd is attached on a file touch. The
 	// `compact` reason can never fire honestly and is a deliberate gap, not an
-	// approximation: nycode does not re-load instruction files after compaction.
+	// approximation: Nycode does not re-load instruction files after compaction.
 	const fireInstructionsLoaded = (payload: Record<string, unknown>): void => {
 		if (!sessionCtx) return;
 		const commands = matchingCommands(config.InstructionsLoaded, String(payload.load_reason));
@@ -444,7 +444,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		fireInstructionsLoaded({ ...data });
 	});
 
-	// Subagent lifecycle arrives over the bus without a nycode context; the session context
+	// Subagent lifecycle arrives over the bus without a Nycode context; the session context
 	// captured at session_start supplies the common payload fields.
 	nycode.events.on(SUBAGENT_CHANNEL, async (data) => {
 		// SubagentStart runs through the pre-spawn seam below (so its context can
@@ -577,7 +577,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 
 	nycode.on("session_start", async (event, ctx) => {
 		sessionCtx = ctx;
-		// nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
+		// Nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
 		// reuse one across sessions. A mid-turn /new there fires session_start on
 		// the same instance while a Stop-hook continuation streak is in flight; it must not
 		// carry into the next session, so reset before any early return (disableAllHooks below).
@@ -596,7 +596,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		resolveConfig(ctx.cwd, trusted, false);
 		// Claude picks up direct settings edits mid-session via a file watcher. The reload
 		// closes over the cwd value, never ctx: the poll has no awaiter, and every getter of
-		// a replaced session's ctx throws, which would exit nycode as an uncaughtException.
+		// a replaced session's ctx throws, which would exit Nycode as an uncaughtException.
 		const watchCwd = ctx.cwd;
 		// The reload asks again rather than reusing `trusted`: see approvalRecheck.
 		const stillApproved = approvalRecheck(ctx);
@@ -635,7 +635,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	});
 
 	// Claude adds a SessionStart hook's additionalContext (or plain stdout) to the
-	// conversation before the first prompt; nycode's seam for that is a message injected
+	// conversation before the first prompt; Nycode's seam for that is a message injected
 	// on the next agent start. The session_start InstructionsLoaded events arrive
 	// over the bus from context-imports, which owns claudeMdExcludes; announcing
 	// the raw contextFiles here would fire for a file the exclusion removed.
@@ -664,7 +664,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			hookSink(ctx, "UserPromptSubmit", true),
 		);
 		if (decision.block) {
-			// nycode's input result has no reason channel, so surface why before consuming it.
+			// Nycode's input result has no reason channel, so surface why before consuming it.
 			ctx.ui.notify(
 				hookAttention("UserPromptSubmit bloqueou", decision.reason ?? "Prompt blocked by hook"),
 				"warning",
@@ -674,8 +674,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		// "UserPromptSubmit: can't replace the prompt; it only injects additionalContext
 		// alongside it", as a system reminder with no visible transcript entry. So the context
 		// is a hidden message next to the prompt and the prompt text is left alone: prepended,
-		// it moved a `/skill:` or `/template` invocation off position 0 and nycode stopped
-		// expanding it. nycode appends a "nextTurn" message to this very prompt (after this handler
+		// it moved a `/skill:` or `/template` invocation off position 0 and Nycode stopped
+		// expanding it. Nycode appends a "nextTurn" message to this very prompt (after this handler
 		// runs); one typed mid-stream never reaches before_agent_start, so it is queued in the
 		// prompt's own mode. suppressOriginalPrompt scopes to the block message, which never
 		// carries the prompt here, so it needs nothing of its own.
@@ -688,7 +688,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_shutdown", async (event, ctx) => {
-		// nycode's CLI loads a fresh extension instance for every session replacement, so no later
+		// Nycode's CLI loads a fresh extension instance for every session replacement, so no later
 		// session_start reaches this watcher: left armed, it polls for the life of the process.
 		disposeSettingsWatch();
 		disposeSettingsWatch = () => {};
@@ -719,7 +719,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		backgroundKills.clear();
 	});
 
-	// Claude's /hooks manages hook configuration; nycode's is a viewer: hook failures
+	// Claude's /hooks manages hook configuration; Nycode's is a viewer: hook failures
 	// are otherwise opaque, so showing the resolved chain per event, with the settings
 	// file each entry came from, is the debugging surface.
 	nycode.registerCommand("hooks", {
@@ -727,7 +727,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		handler: async (
 			_args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			// With a settings-level disable, managed policy hooks stay active and the
 			// viewer still shows them; only a fully empty config reports disabled.
 			if (hooksDisabled && Object.keys(config).length === 0) {

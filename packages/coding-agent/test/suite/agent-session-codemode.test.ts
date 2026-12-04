@@ -143,6 +143,7 @@ describe("AgentSession codemode tool", () => {
 
 	it("presents callable tools per codemode.mode", async () => {
 		const harness = await setup();
+		harness.allowPrefixBreak("changing codemode.mode changes the tool declarations on purpose");
 		const description = (name: string) =>
 			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		const requestTools: string[][] = [];
@@ -723,6 +724,7 @@ describe("codemode options and store", () => {
 
 	it("loads the values written on the current branch", async () => {
 		const harness = await setup();
+		harness.allowPrefixBreak("branching to an earlier entry replaces the history");
 		await run(harness, increment);
 		const firstPrompt = harness.sessionManager.getBranch().find((entry) => entry.type === "message");
 		if (!firstPrompt) throw new Error("No first prompt entry");

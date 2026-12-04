@@ -78,6 +78,7 @@ describe("Request-size overflow recovery", () => {
 			provider,
 			models: [{ id: `faux-${provider}`, contextWindow: 1_000_000 }],
 		});
+		harness.allowPrefixBreak("overflow compaction rewrites the history", 2);
 		harnesses.push(harness);
 		// Synthetic base64 only; no image decoding or network calls are involved.
 		seedImageHistory(harness, "A".repeat(384 * 1024));

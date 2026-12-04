@@ -9,7 +9,7 @@
 do que o usuário editou à mão entre turnos (`packages/agent-core-v2/src/features/fileHistory/fileHistoryService.ts:50`,
 nota de `inventario/agent-core-v2-21.md`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `git-checkpoint` tira o snapshot no início do turno (`packages/coding-agent/src/extensions/git-checkpoint/index.ts`, captura de
 base) e `/rewind` (`:572`) volta àquele ponto.

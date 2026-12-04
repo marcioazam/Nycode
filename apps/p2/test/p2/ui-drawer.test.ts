@@ -214,7 +214,7 @@ describe("drawer and new-session parity", { skip: !browserTests }, () => {
 		await browser.wait(`!${conversations}.hidden && ${conversations}.querySelector('.subagent-row')`);
 		await browser.click(`${header} .subagent-toggle`);
 		await browser.wait(`${conversations}.hidden`);
-		// While only the subagent works, its collapsed session shows nycode's dots as its status, as when its main
+		// While only the subagent works, its collapsed session shows Nycode's dots as its status, as when its main
 		// conversation works; shown, the subagent's item has them as its status too.
 		const childChat = await holdWith(
 			owner,
@@ -227,7 +227,7 @@ describe("drawer and new-session parity", { skip: !browserTests }, () => {
 		await browser.wait(
 			`document.querySelector('${header} > .nav-marker > .nycode-dots') && !document.querySelector('${header} .background-work')`,
 		);
-		// The main conversation's dock says which agent runs, with nycode's dots; its subagent's view has its own bar instead.
+		// The main conversation's dock says which agent runs, with Nycode's dots; its subagent's view has its own bar instead.
 		await browser.wait(
 			`document.querySelector('.dock .running-agents > .nycode-dots') && document.querySelector('.dock .running-agents .running-agent')?.textContent === ${JSON.stringify(child.name)}`,
 		);

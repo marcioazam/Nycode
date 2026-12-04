@@ -188,7 +188,7 @@ describe("runPrintMode", () => {
 		}
 	});
 
-	// A signal during the final disposal used to hit no handler and kill nycode mid-dispose.
+	// A signal during the final disposal used to hit no handler and kill Nycode mid-dispose.
 	it("waits for the final disposal when SIGTERM arrives during it, and exits on a repeated SIGTERM", async () => {
 		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
 		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "done" }));
@@ -221,7 +221,7 @@ describe("runPrintMode", () => {
 		expect(process.listenerCount("SIGTERM")).toBe(listenersBefore);
 	});
 
-	// Windows emits SIGHUP when the console window is closed. nycode used to listen for it only on POSIX,
+	// Windows emits SIGHUP when the console window is closed. Nycode used to listen for it only on POSIX,
 	// so closing the window skipped session_shutdown and left the bash tool's processes running.
 	it("disposes and exits on SIGHUP on Windows", async () => {
 		const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");

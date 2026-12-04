@@ -1,6 +1,7 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { isBypassOn } from "../../../core/permissions/bypass-state.ts";
 import { gateToolCall } from "../../../core/permissions/gate.ts";
 import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../_shared/hooks/slots.ts";
 import { patchFileCalls } from "../../_shared/patch/calls.ts";
@@ -101,15 +102,16 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			return undefined;
 		}
 		// Claude's "ask" (and interactive "defer"): prompt the user and let the call through if they approve.
-		// With no UI (headless) the block stands, which is the safe default.
+		// With no UI (headless) the block stands, which is the safe default. Bypass approves an "ask" without prompting.
 		const canConfirm = decision.ask || (decision.defer && extendedHooksEnabled());
 		if (
-			canConfirm &&
-			ctx.hasUI &&
-			(await ctx.ui.confirm(
-				`Allow ${event.toolName}?`,
-				decision.reason ?? "A hook asks you to confirm this tool call.",
-			))
+			(decision.ask && isBypassOn()) ||
+			(canConfirm &&
+				ctx.hasUI &&
+				(await ctx.ui.confirm(
+					`Allow ${event.toolName}?`,
+					decision.reason ?? "A hook asks you to confirm this tool call.",
+				)))
 		) {
 			// Claude's duration_ms also excludes time in permission prompts.
 			toolStartTimes.set(event.toolCallId, Date.now());
@@ -140,11 +142,11 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			nycode.events.emit("nycode:deferred_tool_call", deferredRecord);
 			deferredToolCallSlot.get()?.(deferredRecord);
 		}
-		// Stopping here would abort before nycode records the block, and nycode then reports
+		// Stopping here would abort before Nycode records the block, and Nycode then reports
 		// "Operation aborted" in place of the reason; tool_execution_end stops the run once
 		// the blocked result is in.
 		deferToolStop(event.toolCallId, decision);
-		// A continue false stop also terminates, or nycode starts the next model request before
+		// A continue false stop also terminates, or Nycode starts the next model request before
 		// the abort lands. A declined prompt keeps ending the run, with the user there to say
 		// what next.
 		return blockedToolCall(
@@ -171,7 +173,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	});
 
 	// A call these hooks allowed can still be blocked by a later extension (the first block
-	// wins), and a blocked call never reaches tool_result. nycode emits tool_execution_end for
+	// wins), and a blocked call never reaches tool_result. Nycode emits tool_execution_end for
 	// every call, after tool_result for one that ran, so a stop still pending here belongs
 	// to a call that never ran.
 	nycode.on("tool_execution_end", (event, ctx) => {
@@ -182,7 +184,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	});
 
 	/** The PostToolUse or PostToolUseFailure hooks that match this tool result, under
-	 * the nycode name and its Claude spelling. */
+	 * the Nycode name and its Claude spelling. */
 	const postToolCommands = (
 		event: HookedResult,
 		ctx: ExtensionContext,
@@ -214,7 +216,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		toolStartTimes.delete(event.toolCallId);
 		// Claude delivers a failure as top-level fields rather than a tool_response: "error
 		// information as top-level fields ... error ... is_interrupt". is_interrupt is false
-		// here because nycode reports a cancelled tool through the result, not this event.
+		// here because Nycode reports a cancelled tool through the result, not this event.
 		const failure = event.isError
 			? { error: contentText(event.content, "\n"), is_interrupt: false }
 			: { tool_response: response };
@@ -281,9 +283,9 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	});
 
 	// Claude's PreToolUse for Bash, extended to a command the user runs directly with the
-	// `!`/`!!` prefix. nycode fires user_bash before executing it, and the model never sees it,
+	// `!`/`!!` prefix. Nycode fires user_bash before executing it, and the model never sees it,
 	// so without this a guard that blocks `git push -f` from the model would not stop the
-	// same command typed by hand. There is no nycode tool call, so the matcher sees both nycode's
+	// same command typed by hand. There is no Nycode tool call, so the matcher sees both Nycode's
 	// "bash" and the Claude name "Bash" (exactly as an MCP alias is bridged) and the payload
 	// reports "Bash", the tool_name a Claude-written PreToolUse Bash hook expects. The
 	// payload carries no tool_use_id (no model tool call produced it). UserBashEventResult

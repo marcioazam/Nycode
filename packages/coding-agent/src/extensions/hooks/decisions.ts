@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { escapeSystemReminderTags, stripInvisibleChars } from "../../utils/sanitize-invisible.ts";
 import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
@@ -73,6 +73,26 @@ export function combinedStopBlock(
 	return reasons.length > 0 ? { block: true, reason: reasons.join("\n\n") } : undefined;
 }
 
+export { MAX_HOOK_CONTEXT_CHARS };
+
+const HOOK_CONTEXT_PREVIEW_CHARS = 2_000;
+const SYSTEM_REMINDER_TAG = /<(\/?system-reminder\b)/gi;
+
+/** Escape `<system-reminder>` spoofing tags and spill oversized model-bound hook context (>10k chars) to disk. */
+export function boundHookContext(text: string, spillDir = tmpdir()): string {
+	const escaped = stripInvisibleChars(text).replace(SYSTEM_REMINDER_TAG, "\\<$1");
+	if (escaped.length <= MAX_HOOK_CONTEXT_CHARS) return escaped;
+	const preview = escaped.slice(0, HOOK_CONTEXT_PREVIEW_CHARS);
+	try {
+		mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+		const filePath = join(spillDir, `nycode-hook-ctx-${randomUUID()}.txt`);
+		writeFileSync(filePath, escaped, { encoding: "utf-8", mode: 0o600, flag: "wx" });
+		return `${preview}\n[Hook output truncated (${escaped.length} chars); full output saved to ${filePath}]`;
+	} catch {
+		return `${preview}\n[Hook output truncated (${escaped.length} chars)]`;
+	}
+}
+
 export interface HookDecision {
 	block: boolean;
 	reason?: string;
@@ -115,6 +135,7 @@ export function tryParseJson(text: string):
 			stopReason?: string;
 			systemMessage?: string;
 			ok?: boolean;
+			impossible?: boolean;
 	  }
 	| undefined {
 	const trimmed = text.trim();
@@ -140,6 +161,7 @@ const OUTPUT_FIELDS = new Set([
 	"suppressOutput",
 	"hookSpecificOutput",
 	"ok",
+	"impossible",
 ]);
 
 /** Claude reports a `<hook> hook error` notice when {..}-shaped stdout cannot be
@@ -192,7 +214,7 @@ function jsonBlockingReason(parsed: ReturnType<typeof tryParseJson>): string | u
 
 /** A blocking verdict in any of the JSON spellings a hook can answer with: the
  * command-hook fields, and the prompt/agent reply schemas (`permissionDecision:
- * "deny"` from nycode's prompt-hook system prompt, `ok: false` from Claude's documented
+ * "deny"` from Nycode's prompt-hook system prompt, `ok: false` from Claude's documented
  * prompt-hook response). Undefined when the body renders no block. */
 export function jsonBlockVerdict(
 	parsed: ReturnType<typeof tryParseJson>,
@@ -254,7 +276,7 @@ function fieldDecision(parsed: ReturnType<typeof tryParseJson>): HookDecision {
 	return { block: false };
 }
 
-/** Claude's updatedInput replaces the whole tool_input, and nycode's tool_call contract is
+/** Claude's updatedInput replaces the whole tool_input, and Nycode's tool_call contract is
  * in-place mutation, so the target object is emptied and refilled rather than reassigned. */
 function replaceRecord(target: Record<string, unknown>, next: Record<string, unknown>): void {
 	for (const key of Object.keys(target)) delete target[key];
@@ -303,7 +325,7 @@ export interface PreToolUseOutcome extends HookDecision {
 }
 
 /** Apply a hook's updatedInput rewrite in place, translating a built-in rewrite
- * back to the nycode shape; an incomplete built-in rewrite keeps the original input
+ * back to the Nycode shape; an incomplete built-in rewrite keeps the original input
  * rather than corrupting it. Returns whether the input was replaced. */
 function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boolean, stdout: string): boolean {
 	const updated = tryParseJson(stdout)?.hookSpecificOutput?.updatedInput;
@@ -379,10 +401,10 @@ function preToolContexts(results: HookRunResult[]): string[] {
 
 /** Run PreToolUse hooks for a tool, in parallel as Claude does; the first blocking
  * verdict in config order wins. The payload reports the Claude vocabulary: the MCP
- * alias for MCP tools, and the documented name and tool_input shape for nycode's
+ * alias for MCP tools, and the documented name and tool_input shape for Nycode's
  * built-ins (see claude-tools). Every hook sees the original tool input;
  * hookSpecificOutput.updatedInput replaces the input in place as each hook
- * completes, translated back to the nycode shape for a built-in (an incomplete rewrite
+ * completes, translated back to the Nycode shape for a built-in (an incomplete rewrite
  * keeps the original input rather than corrupting it), so with several rewrites
  * the last to finish takes effect (the docs leave multi-rewrite ordering
  * unspecified). */
@@ -399,7 +421,7 @@ export async function runPreToolUse(
 	const call = claudePreCall(toolName, toolInput, cwd);
 	const translatedName = claudeName ?? call.name;
 	// A built-in's payload input is the translated Claude shape; MCP and unknown
-	// tools keep the nycode shape (MCP input passes through untranslated in Claude too).
+	// tools keep the Nycode shape (MCP input passes through untranslated in Claude too).
 	const translatedInput = claudeName === undefined ? call.input : undefined;
 	const names = translatedName ? [toolName, translatedName, ...claudeToolAliases(toolName)] : [toolName];
 	const target = anchors ? { nycodeName: toolName, claudeName: translatedName, input: toolInput, anchors } : undefined;
@@ -555,8 +577,8 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
 }
 
 /** A blocked tool_call verdict. Claude shows a deny's reason to the model, which goes on
- * working, so a plain block leaves nycode's follow-up model call in place. `terminate` makes
- * nycode skip that call once every tool in the batch agrees, ending the run: only for blocks
+ * working, so a plain block leaves Nycode's follow-up model call in place. `terminate` makes
+ * Nycode skip that call once every tool in the batch agrees, ending the run: only for blocks
  * Claude ends the turn on. */
 export function blockedToolCall(reason: string | undefined, terminate: boolean): ToolCallEventResult {
 	return terminate ? { block: true, reason, terminate: true } : { block: true, reason };
