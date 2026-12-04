@@ -22,29 +22,29 @@
 - Inline single-line helpers that have only one call site.
 - Check node_modules for external API types; don't guess.
 - **No inline imports** (`await import()`, `import("pkg").Type`, dynamic type imports). Top-level imports only.
+- Relative imports name the `.ts` file (`./keys.ts`); relative `.js` specifiers fail `check:ts-imports`.
 - In `packages/coding-agent`, resolve package assets through helpers in `src/config.ts`. Do not use `__dirname` directly; the helpers account for source checkouts, npm installations, and standalone binaries.
 - Never remove or downgrade code to fix type errors from outdated deps; upgrade the dep instead.
 - Use only erasable TypeScript syntax (Node strip-only mode) in code checked by the root config (`packages/*/src`, `packages/*/test`, `packages/coding-agent/examples`): no parameter properties, `enum`, `namespace`/`module`, `import =`, `export =`, or other constructs needing JS emit. Use explicit fields with constructor assignments.
 - Always ask before removing functionality or code that appears intentional.
 - Do not preserve backward compatibility unless the user asks for it.
-- Never hardcode key checks (e.g. `matchesKey(keyData, "ctrl+x")`). Add defaults to `DEFAULT_EDITOR_KEYBINDINGS` or `DEFAULT_APP_KEYBINDINGS` so they stay configurable.
+- Never hardcode key checks (e.g. `matchesKey(keyData, "ctrl+x")`). Add defaults to `TUI_KEYBINDINGS` (`packages/tui/src/keybindings.ts`) or `KEYBINDINGS` (`packages/coding-agent/src/core/keybindings.ts`) so they stay configurable.
 - TypeScript formatting is the repository's Biome config (`biome.json`: tabs, indent width 3, line width 120). Python and shell under `scripts/ci/` follow the tools configured there (`ruff`, `mypy --strict`, `shellcheck`, `shfmt -i 2`).
 - Files created by nycode (`packages/coding-agent/src/extensions/<name>/`, `src/core/permissions/`, `src/migrations/`, `resources/`, `scripts/ci/`, `scripts/harness/`, `bench/`) stay under 800 lines each, with at most 7 code files per directory. Pre-existing upstream files over the limit are listed in `scripts/ci/lint/structure-upstream.txt`; do not add to that list.
 - Never modify `packages/ai/src/models.generated.ts` directly; update the catalog definitions in `packages/ai/catalog/` instead (see its README), then regenerate. Including the resulting `models.generated.ts` diff is always OK, even if regeneration includes unrelated upstream model metadata changes. The generated model data in `packages/ai/src/providers/data/` is gitignored: never stage it, and don't look for it in git history.
 
 ## Chord v2 Code Style
 
-Binding for Chord v2 (`packages/chord/src/`) and its tests, when writing and when reviewing. The model is nycode-durable's source.
+Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.claude/rules/chord-v2.md](.claude/rules/chord-v2.md) in full first (nycode attaches it when you touch a Chord file).
 
-- Files: one concept per file, named after it; no one-helper files, no grab-bag files. First line: a comment saying what the file is for. Order: imports, exported types, then the public entry point first and its helpers below it in the order they are used; constants right above their first user. A blank line between top-level declarations. Split files by concept, never by size: one concept may take a long file (up to about 1,000 lines is fine); a second concept in a file is the reason to split.
-- Functions: every export has a one-line doc comment saying what it does or guarantees. Inline comments explain a non-obvious why (cost, race, decided rule), never what the next line does. Short functions with one job (about 40 lines needs a reason; one `switch` over a tagged union is fine). No boolean flag parameters that switch behaviour: two functions or a tagged value. Never write the same lines twice. Context last: required args, then `context`/`ctx` (always required, as in Durable; optional only on error-reporting paths), then optional args.
-- Types and checks: tagged unions for every state and result. Casts only where TypeScript cannot express a decided invariant, each with a short why. Every remaining runtime check names the trust boundary it serves (wire input, schema-checked params and arguments, declaration policy the types cannot express). Same-host values are plain data, immutable by convention: never copied, frozen or walked to enforce it; freeze only Chord-owned metadata when a decision says so. No defensive code against broken adapters, callers or our own modules.
-- Cost and memory: no hot-path work a decision did not ask for (walks, copies, compilations, per-call allocations). The function doing counted work counts it through its context; call sites never count for others. Caches are `WeakMap`s keyed by their owner, each with a GC test; no module-level strong caches.
-- Names and API: the design's vocabulary (`params`, `binding`, `principal key`), no invented synonyms; decided `ChordError` codes and reasons. Export only what a later layer or app needs. No dev or test modes, no unrequested options.
-- Tests: one test file per source file, one `describe` per mechanism, the layer spec's test list case by case; cost guards through the in-memory telemetry adapter; GC tests for every cache and binding. Every slice also adds one or more runnable examples in `packages/chord/test/examples/NN-topic.ts`, one topic each, numbered across slices, written as references for Chord's users (Durable's `test/examples/` format: header with what it shows and how to run it, commented steps, printed results).
-- Slices: Chord v2 is built in vertical slices (`packages/chord/docs/slices.md`). Implementers and reviewers read the slice spec, the feature map in `slices.md` and the whole of `packages/chord/docs/design.md` in full, and check the work against all three; slice specs cite design sections for orientation, not as a reading limit.
-- Deferred work: anything left to a later slice goes into the section "Carry-over" of `packages/chord/docs/slices.md` under that slice, in the same change; a slice's spec and build include every entry of its section.
-- Before reporting: re-read every changed file top to bottom as a stranger would; each file must be understandable without jumping around. Then `npm run check` and the layer's tests.
+## Repo Harness and Docs
+
+- Map of the repository, docs and this harness: [docs/README.md](docs/README.md). Product goal and limits: [docs/PRD.md](docs/PRD.md).
+- Before changing behavior a decision governs, read [docs/ADR.md](docs/ADR.md); a new or reverted decision adds an entry there in the same change.
+- Before diagnosing a failure or choosing a design, search [docs/MEMORY.md](docs/MEMORY.md) (`rg -i <terms> docs/MEMORY.md`). When you confirm a non-obvious repo fact the next session would get wrong, add an entry in its format.
+- Terminal UI work (`packages/tui`, interactive mode, themes, CLI output): load [.nycode/skills/terminal-design.md](.nycode/skills/terminal-design.md); for review, the `tui-design-reviewer` agent.
+- Benchmark selection, SOTA evaluation and cost-saving policy: load [.nycode/skills/benchmark-selection.md](.nycode/skills/benchmark-selection.md) or run `python3 bench/run.py sota recommend`.
+- Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions), `.claude/settings.json` (hooks, scripts in `scripts/harness/repo/`) and `.claude/rules/`. A hook denies the git commands the Git section forbids.
 
 ## Reviews
 
@@ -52,15 +52,16 @@ Binding for Chord v2 (`packages/chord/src/`) and its tests, when writing and whe
 
 ## Commands
 
-- After code changes (not docs): `npm run check` (full output, no tail). Fix all errors, warnings, and infos before committing. Does not run tests.
-- Full verification before a commit is `npm run check` and `./test.sh`. Own files need at least 80% coverage, measured on the diff (`scripts/ci/run-static.sh`); there is no retroactive coverage requirement for upstream code. In a repository phase of `pre-launch` (`.project-phase`), only critical modules block.
-- `npx vitest` run directly in `packages/coding-agent` gets a throwaway `HOME` and loses the shell's `NYCODE_*` variables and provider keys (`vitest.config.ts`), so it never writes to `~/.nycode/agent` or calls a real provider. `NYCODE_TEST_LIVE=1` keeps the keys for the live tests.
+- After code changes (not docs): `npm run check` (full output, no tail). Fix all errors, warnings, and infos before committing. Does not run tests. It runs Biome with `--write`, so it reformats files in place.
+- Full verification before a commit is `npm run check` and `./test.sh`. Own files need at least 80% coverage, measured on the diff (`scripts/ci/run-static.sh`, which diffs committed `BASE..HEAD`: commit before running it or it checks nothing); there is no retroactive coverage requirement for upstream code. In a repository phase of `pre-launch` (`.project-phase`), only critical modules block.
+- `npx vitest` run directly in `packages/coding-agent` gets a throwaway `HOME` and loses the shell's `NYCODE_*` variables and provider keys (`vitest.config.ts`), so it never writes to `~/.nycode/agent` or calls a real provider. `NYCODE_TEST_LIVE=1` keeps the keys for the live tests. Its tests run offline (`NYCODE_OFFLINE=1`); a test that needs the network calls `allowNetwork()` from `test/test-network-env.ts`.
 - `apps/p2` is outside the root check and the root tests. After p2 changes also run `cd apps/p2 && npm run check`; p2's suite is `cd apps/p2 && npm test` (TUI tests need Node 26, browser tests need `CHROMIUM_BIN`).
 - Run `npm run build` whenever something needs built output (`dist/`): tests or benchmarks that import built packages, Durable's workerd suite. The full suites of Chord and Durable need it: Chord's tests that start Node processes or bundle with esbuild load workspace packages from `dist/` (the rest run from source by its vitest config), and Durable imports nycode-ai's `utils/*`, which have no source export. Never use it to type check or lint: that is `npm run check`, the preferred check.
 - Never run `npm test` unless requested by the user.
-- Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. `./test.sh` from the repo root is the authorized full non-e2e run. It runs `packages/*` only. Otherwise run specific tests from the package root:
-  - Vitest: `node "$(git rev-parse --show-toplevel)/node_modules/vitest/dist/cli.js" --run test/specific.test.ts`
-  - `packages/tui` (`node:test`): `node --test test/specific.test.ts`
+- Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. `./test.sh` from the repo root is the authorized full non-e2e run (empty env, throwaway `HOME`). It runs `scripts/*.test.*` and `packages/*`, not `apps/`. Otherwise run specific tests from the package root:
+  - Vitest: `node "$(git rev-parse --show-toplevel)/node_modules/vitest/dist/cli.js" --run test/specific.test.ts` (one case: add `-t "name"`)
+  - `packages/tui` (`node:test`): `node --test test/specific.test.ts` (one case: `--test-name-pattern "name"`)
+  - `packages/coding-agent` also has `node:test` files outside vitest: `resources/**/*.test.cjs` and `test/harness/statusline/*.test.mjs`.
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.
 - For `packages/*/test` (including `packages/coding-agent/test/suite/`, which uses `test/suite/harness.ts` + the faux provider), use no real provider APIs, keys, or paid tokens. Only `bench/` spends tokens, under an explicit `--budget-usd`.
 - Never rerun a vanilla reference bench arm (Claude Code or the upstream agent) on a task it already ran (owner rule 2026-11-25, cost): compare `nycode` against the stored references listed in `docs/bench/RUNBOOK.md` ("Referências guardadas") and run a reference arm only on tasks missing there, or when the owner explicitly asks for that round.
@@ -102,6 +103,11 @@ If rebase conflicts occur:
 ## Issues and PRs
 
 See `CONTRIBUTING.md`.
+
+When opening or merging PRs:
+
+- `bench-pr` is a required check on `main` (`.github/rulesets/main.json`). Always check whether the diff affects functional product behavior (`python3 bench/run.py affects --base main --head HEAD`, classified fail-closed by `bench/classify/affects.py`) and never treat a PR as merge-ready without `bench-pr` at `success` on the final head integrated with `main`.
+- Functional PRs require a passing `bench-pr` round (`bench/tools/bench-pr.sh --pr <N>` or the local `bench-pr.timer`, following the single-queue rule in `docs/bench/RUNBOOK.md`). Non-functional PRs still require the posted `bench-pr` `success` status (`não funcional, sem rodada`). Never bypass `bench-pr`.
 
 When reviewing PRs:
 

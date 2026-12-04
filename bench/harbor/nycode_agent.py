@@ -29,7 +29,13 @@ _AGENT_ENV = {
 }
 # Arm switches (bench/arms.toml `env`): run.py sets them in its own env, the container only sees what is forwarded here.
 # Allowlist, never a blanket copy of os.environ: the host env holds secrets.
-_ARM_ENV = ("NYCODE_TODO_SYNC_V2", "NYCODE_MCP_TOOL_SEARCH", "NYCODE_HEADLESS_TRIM")
+_ARM_ENV = (
+    "NYCODE_TODO_SYNC_V2",
+    "NYCODE_MCP_TOOL_SEARCH",
+    "NYCODE_HEADLESS_TRIM",
+    "NYCODE_REASONING_EFFORT",
+    "NYCODE_SOTA_EXPORT_DIFF",
+)
 
 
 def _agent_env() -> dict[str, str]:
@@ -168,8 +174,26 @@ class NycodeAgent(Pi):  # type: ignore[misc]
                 raise RuntimeError(
                     "Harbor Pi.run() did not invoke expected 'pi --print --mode json' command via exec_as_agent"
                 )
+            if os.environ.get("NYCODE_SOTA_EXPORT_DIFF") == "1":
+                await self._export_agent_diff(environment)
         finally:
             self._in_run = False
+
+    async def _export_agent_diff(self, environment: BaseEnvironment) -> None:
+        """Best-effort diff/status snapshot into /logs/agent before verifier runs."""
+        cmd = (
+            "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then "
+            "  mkdir -p /logs/agent && "
+            "  git diff HEAD > /logs/agent/agent.diff 2>/dev/null || true; "
+            "  git status --porcelain > /logs/agent/agent.status 2>/dev/null || true; "
+            "fi"
+        )
+        try:
+            await super().exec_as_agent(
+                environment, cmd, env=_agent_env(), timeout_sec=30
+            )
+        except (OSError, RuntimeError, TimeoutError):
+            return
 
     @override
     async def exec_as_agent(
@@ -184,9 +208,15 @@ class NycodeAgent(Pi):  # type: ignore[misc]
         if "pi --print --mode json" in command:
             # An instruction starting with "-" is parsed as an option: end options before the trailing instruction.
             command = _dashdash(command)
+            effort = os.environ.get("NYCODE_REASONING_EFFORT", "").strip()
+            thinking_flag = (
+                f" --thinking {shlex.quote(effort)}"
+                if effort and "--thinking" not in command
+                else ""
+            )
             command = command.replace(
                 "pi --print --mode json",
-                f"node {shlex.quote(_CLI)} --print --mode json",
+                f"node {shlex.quote(_CLI)} --print --mode json{thinking_flag}",
                 1,
             )
             env = {**(env or {}), **_agent_env()}

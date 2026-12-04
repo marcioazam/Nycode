@@ -7,6 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import * as path from "node:path";
+import type { Usage } from "@nycode/ai";
 
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import type { SessionMailbox } from "../../_shared/events/session-mailbox.ts";
@@ -30,9 +31,11 @@ import {
 	agentInvocationArgs,
 	agentMemoryPromptSection,
 	childPromptBody,
+	sanitizeSubagentOutput,
 	taskWithStartContext,
 	unresolvedToolsError,
 	withMemoryTools,
+	worktreeIsolationEnv,
 } from "./child.ts";
 import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
 import type {
@@ -284,7 +287,12 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...routed.env },
+					env: {
+						...agentHooksEnv(agent, presetId),
+						...routed.env,
+						...worktreeIsolationEnv(worktree?.dir, runCwd),
+						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
+					},
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: agent.maxTurns,
 				},
@@ -361,6 +369,31 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	};
 }
 
+function aggregateSubagentUsage(results: readonly SingleResult[]): Usage | undefined {
+	let input = 0;
+	let output = 0;
+	let cacheRead = 0;
+	let cacheWrite = 0;
+	let cost = 0;
+	for (const r of results) {
+		input += r.usage.input;
+		output += r.usage.output;
+		cacheRead += r.usage.cacheRead;
+		cacheWrite += r.usage.cacheWrite;
+		cost += r.usage.cost;
+	}
+	const totalTokens = input + output + cacheRead + cacheWrite;
+	if (totalTokens === 0 && cost === 0) return undefined;
+	return {
+		input,
+		output,
+		cacheRead,
+		cacheWrite,
+		totalTokens,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: cost },
+	};
+}
+
 export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const results: SingleResult[] = [];
@@ -406,19 +439,31 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 
 		const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 		if (isError) {
-			const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+			const errorMsg =
+				sanitizeSubagentOutput(result.errorMessage || result.stderr || getFinalOutput(result.messages)) ||
+				"(no output)";
+			const usage = aggregateSubagentUsage(results);
 			return {
 				content: [
 					{ type: "text", text: capForContext(`Chain stopped at step ${i + 1} (${step.agent}): ${errorMsg}`) },
 				],
 				details: makeDetails("chain")(results),
+				...(usage ? { usage } : {}),
 			};
 		}
-		previousOutput = capForContext(getFinalOutput(result.messages));
+		previousOutput = capForContext(sanitizeSubagentOutput(getFinalOutput(result.messages)));
 	}
+	const usage = aggregateSubagentUsage(results);
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text:
+					capForContext(sanitizeSubagentOutput(getFinalOutput(results.at(-1)?.messages ?? []))) || "(no output)",
+			},
+		],
 		details: makeDetails("chain")(results),
+		...(usage ? { usage } : {}),
 	};
 }
 
@@ -513,9 +558,12 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		const detail = output || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
+		const detail = sanitizeSubagentOutput(
+			output || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)",
+		);
 		return `[${r.agent}] ${status}: ${detail}`;
 	});
+	const usage = aggregateSubagentUsage(results);
 	return {
 		content: [
 			{
@@ -525,6 +573,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 			},
 		],
 		details: makeDetails("parallel")(results),
+		...(usage ? { usage } : {}),
 	};
 }
 
@@ -551,16 +600,26 @@ export async function runSingleMode(
 		projectApproved: mode.projectApproved,
 		request,
 	});
+	const usage = aggregateSubagentUsage([result]);
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {
-		const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+		const errorMsg = sanitizeSubagentOutput(
+			result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)",
+		);
 		return {
 			content: [{ type: "text", text: capForContext(`Agent ${result.stopReason || "failed"}: ${errorMsg}`) }],
 			details: makeDetails("single")([result]),
+			...(usage ? { usage } : {}),
 		};
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text: capForContext(sanitizeSubagentOutput(getFinalOutput(result.messages))) || "(no output)",
+			},
+		],
 		details: makeDetails("single")([result]),
+		...(usage ? { usage } : {}),
 	};
 }

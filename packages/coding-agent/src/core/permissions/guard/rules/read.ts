@@ -6,14 +6,14 @@ import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const GREP_LISTING_LIMIT = 20_000;
-const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"];
-const AGENT_DIR_SECRET_FILES = ["auth.json", "mcp-auth.json", ".credentials.json", "local.env"];
-const READ_DENY_FILE_NAMES = [
+export const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"] as const;
+export const AGENT_DIR_SECRET_FILES = ["auth.json", "mcp-auth.json", ".credentials.json", "local.env"] as const;
+export const READ_DENY_FILE_NAMES = [
 	...[".codex/auth.json", ".config/mcp/secrets.env", ".nycode/agent/auth.json", ".nycode/agent/mcp-auth.json"],
 	...[".nycode/agent/.credentials.json", ".nycode/agent/local.env"],
 	...[".aws/credentials", ".netrc", ".git-credentials", ".config/gh/hosts.yml", ".docker/config.json", ".kube/config"],
 	...[".npmrc", ".pypirc"],
-];
+] as const;
 const READ_ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
 const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/;
 const PROC_ENVIRON_RE = /^\/proc\/[^/]+(\/task\/[^/]+)?\/environ\n?$/;

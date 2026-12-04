@@ -35,6 +35,8 @@ export interface McpStdioServerConfig extends McpServerConfigBase {
 	env?: Record<string, string>;
 	/** The application decides what relative paths resolve against. */
 	cwd?: string;
+	/** Opt-in escape hatch to inherit the full parent process environment (default: false / safe allowlist). */
+	inheritEnv?: boolean;
 }
 
 /** OAuth client settings for servers that do not support dynamic client registration. */
@@ -163,12 +165,13 @@ function validateHttpFields(
 }
 
 function validateStdioFields(entry: Record<string, unknown>): string | undefined {
-	const { args, env, cwd } = entry;
+	const { args, env, cwd, inheritEnv } = entry;
 	if (args !== undefined && !(Array.isArray(args) && args.every((arg) => typeof arg === "string"))) {
 		return "args must be an array of strings";
 	}
 	if (env !== undefined && !isStringRecord(env)) return "env must map names to strings";
 	if (cwd !== undefined && typeof cwd !== "string") return "cwd must be a string";
+	if (inheritEnv !== undefined && typeof inheritEnv !== "boolean") return "inheritEnv must be a boolean";
 	return undefined;
 }
 

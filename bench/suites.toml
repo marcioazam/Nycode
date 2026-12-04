@@ -178,3 +178,91 @@ steps = [
 steps = [
   { suite = "s9", splits = ["dev", "heldout"], k = 3 },
 ]
+
+# ------------------------------------------------------------------------------------ SOTA official
+# Official Harbor 0.27.0 suites pinned by immutable sha256 digest (ADR-0007, bench/sota/).
+# Default fast SOTA standard: sota_tb21 (100% of valid tasks, n = N, k = 2 in 2 waves, locked egress).
+
+[suite.sota_tb21]
+kind = "harbor"
+dataset = "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8"
+n_official = 89
+est_cost_usd = 0.28
+est_wall_s = 210
+seed = 20261203
+heldout_pct = 30
+tasks_file = "tasks/sota_tb21.json"
+excluded_file = "tasks/sota_tb21.excluded.json"
+network_policy = "locked"
+verifier_mode = "allowlist:astral.sh,*.astral.sh,github.com,*.github.com,*.githubusercontent.com,pypi.org,*.pypi.org,files.pythonhosted.org,*.pythonhosted.org,deb.debian.org,*.debian.org,archive.ubuntu.com,security.ubuntu.com"
+timeout_mode = "official"
+
+[suite.sota_tb2]
+kind = "harbor"
+dataset = "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b"
+n_official = 77
+est_cost_usd = 0.28
+est_wall_s = 210
+seed = 20261113
+heldout_pct = 30
+tasks_file = "tasks/tb2.json"
+excluded_file = "tasks/tb2.excluded.json"
+network_policy = "locked"
+verifier_mode = "allowlist:astral.sh,*.astral.sh,github.com,*.github.com,*.githubusercontent.com,pypi.org,*.pypi.org,files.pythonhosted.org,*.pythonhosted.org,deb.debian.org,*.debian.org,archive.ubuntu.com,security.ubuntu.com"
+timeout_mode = "official"
+
+[suite.sota_swe_pro]
+kind = "harbor"
+dataset = "scale-ai/swe-bench-pro@sha256:88411d32ff27e53a4c1a7e29f0c2aeba180c8e5d60f221cab5ed56325f33549d"
+n_official = 731
+est_cost_usd = 1.20
+est_wall_s = 360
+seed = 20261203
+heldout_pct = 30
+tasks_file = "tasks/swebenchpro.json"
+excluded_file = "tasks/swebenchpro.excluded.json"
+network_policy = "locked"
+verifier_mode = "no_network"
+timeout_mode = "official"
+
+[suite.sota_swe_verified]
+kind = "harbor"
+dataset = "swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341"
+n_official = 500
+est_cost_usd = 0.65
+est_wall_s = 240
+seed = 20261203
+heldout_pct = 30
+tasks_file = "tasks/sota_swe_verified.json"
+excluded_file = "tasks/sota_swe_verified.excluded.json"
+network_policy = "locked"
+verifier_mode = "no_network"
+timeout_mode = "official"
+
+[suite.sota_tb4_cpu]
+kind = "harbor"
+dataset = "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73"
+n_official = 63
+est_cost_usd = 2.50
+est_wall_s = 600
+seed = 20261203
+heldout_pct = 0
+tasks_file = "tasks/sota_tb4_cpu.json"
+excluded_file = "tasks/sota_tb4_cpu.excluded.json"
+network_policy = "locked"
+verifier_mode = "no_network"
+timeout_mode = "official"
+
+[suite.sota_mcp]
+kind = "harbor"
+dataset = "blobfishai/domainbench-24@sha256:ee0a6a15923e11bfa1a6e5034481f4446b759054d48d485d9d133fd408af662a"
+n_official = 24
+est_cost_usd = 0.45
+est_wall_s = 180
+seed = 20261203
+heldout_pct = 30
+tasks_file = "tasks/sota_mcp.json"
+excluded_file = "tasks/sota_mcp.excluded.json"
+network_policy = "locked"
+verifier_mode = "no_network"
+timeout_mode = "official"

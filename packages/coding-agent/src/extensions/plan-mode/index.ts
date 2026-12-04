@@ -28,8 +28,8 @@ import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
-	CANCEL_RULE,
-	DONE_RULE,
+	buildPlanNextActionChoices,
+	buildPlanResetHandoff,
 	findLast,
 	findLastExecuteIndex,
 	getTextContent,
@@ -38,7 +38,14 @@ import {
 	isCancelled,
 	PLAN_ENDED_NOTE,
 	PLAN_MODE_TOOLS,
+	PLAN_RESET_CHOICE,
 	PLAN_STATE_CHANNEL,
+	planExecuteMessage,
+	planExecutionContextPrompt,
+	planModeContextPrompt,
+	readPlanFileSafe,
+	registerPlanPermissionController,
+	resolveSentAt,
 } from "./messages.ts";
 import { PlanModal, planTitle } from "./modal.ts";
 import { donePaint, fmtSent } from "./render/done-paint.ts";
@@ -138,21 +145,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	nycode.registerMarkdownTransformer?.(
 		(markdown, context) => {
 			const paint = donePaint(lastCtx, context.isStreaming);
-			let ts =
-				typeof context.timestamp === "number"
-					? context.timestamp
-					: context.timestamp
-						? Date.parse(String(context.timestamp))
-						: Number.NaN;
-			if (!Number.isFinite(ts)) {
-				const key = String(context.messageId ?? markdown.slice(0, 120));
-				ts = sentTimes.get(key) ?? Number.NaN;
-				if (!Number.isFinite(ts) && (/PLAN/i.test(markdown) || /PLANO/i.test(markdown))) {
-					if (sentTimes.size >= 200) sentTimes.clear();
-					ts = Date.now();
-					sentTimes.set(key, ts);
-				}
-			}
+			const ts = resolveSentAt(context, markdown, sentTimes);
 			const sentAt = Number.isFinite(ts) && ts > 0 ? fmtSent(ts) : "";
 			const activeSteps =
 				todoItems.length > 0 ? todoItems : finishedTodos.length > 0 ? finishedTodos : externalTodos;
@@ -169,6 +162,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	let planFile = "";
 	/** Lint rejections since the last accepted plan or the last entry into plan mode. */
 	let lintRejections = 0;
+	/** One-shot deterministic handoff summary armed when the user picks fresh-context execution. */
+	let pendingPlanReset: string | undefined;
 
 	function ensurePlanFile(ctx: ExtensionContext): void {
 		if (planFile) return;
@@ -357,28 +352,40 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		publishPlanState();
 		updateStatus(ctx);
 
-		// Persist before the turn: a crash before the first turn_end must resume into
-		// execution, not back into plan mode.
+		// Persist before the turn: a crash before the first turn_end must resume into execution, not back into plan mode.
 		persistState();
-		const execMessage =
-			todoItems.length > 0
-				? `Execute the plan. Start with: ${todoItems[0].text}\n${DONE_RULE}\nThe plan steps are already in the todo list and follow the tags; do not add them again.\n${CANCEL_RULE}\nFirst materialize the plan file ${planFile} into the repository's /docs record (or the task's existing record) before changing code.\n${PLAN_ENDED_NOTE}`
-				: `Execute the plan you just created.\n${PLAN_ENDED_NOTE}`;
 		nycode.sendMessage(
-			{ customType: "plan-mode-execute", content: execMessage, display: true },
+			{ customType: "plan-mode-execute", content: planExecuteMessage(planFile, todoItems), display: true },
 			{ triggerTurn: true },
 		);
 	}
 
+	function startFreshExecution(ctx: ExtensionContext): void {
+		pendingPlanReset = buildPlanResetHandoff(planFile || undefined, readPlanFileSafe(planFile), todoItems);
+		// Append a custom boundary entry so compaction drops prior exploration while keeping plan-gate / /tree intact.
+		nycode.appendEntry("plan-mode-reset", { planFile });
+		let finished = false;
+		const resume = () => {
+			if (finished) return;
+			finished = true;
+			pendingPlanReset = undefined;
+			startExecution(ctx);
+		};
+		if (typeof ctx.compact === "function") ctx.compact({ onComplete: resume, onError: resume });
+		else resume();
+	}
+
 	// Ask the user how to proceed after a plan is ready
 	async function promptPlanNextAction(ctx: ExtensionContext): Promise<void> {
-		const choice = await ctx.ui.select("Plan mode - what next?", [
-			todoItems.length > 0 ? "Execute the plan (track progress)" : "Execute the plan",
-			"Stay in plan mode",
-			"Refine the plan",
-		]);
+		const hasPlanOrTodos = todoItems.length > 0 || (Boolean(planFile) && existsSync(planFile));
+		const choice = await ctx.ui.select(
+			"Plan mode - what next?",
+			buildPlanNextActionChoices(todoItems.length, hasPlanOrTodos),
+		);
 
-		if (choice?.startsWith("Execute")) {
+		if (choice === PLAN_RESET_CHOICE) {
+			startFreshExecution(ctx);
+		} else if (choice?.startsWith("Execute")) {
 			startExecution(ctx);
 		} else if (choice === "Refine the plan") {
 			planFromTool = false;
@@ -566,6 +573,21 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		}
 	});
 
+	// One-shot zero-LLM compaction handler for "Clear context and execute the plan" (#93).
+	nycode.on("session_before_compact", (event) => {
+		if (pendingPlanReset === undefined) return;
+		const summary = pendingPlanReset;
+		pendingPlanReset = undefined;
+		const latestEntryId = event.branchEntries.at(-1)?.id ?? event.preparation.firstKeptEntryId;
+		return {
+			compaction: {
+				summary,
+				firstKeptEntryId: latestEntryId,
+				tokensBefore: event.preparation.tokensBefore,
+			},
+		};
+	});
+
 	// Inject plan/execution context before agent starts
 	nycode.on("before_agent_start", (_event, ctx) => {
 		if (hold) {
@@ -577,33 +599,17 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			return {
 				message: {
 					customType: "plan-mode-context",
-					content: `[PLAN MODE ACTIVE]
-Read-only planning mode. Allowed: read, bash (allowlisted), lsp_*, tool_search with read-only MCP tools, web_fetch, subagent with read-only agents only, question, todo. Use write/edit (bash cannot write) ONLY on the plan file ${planFile}, and only for draft notes in a long session.
-Triage first. T0 = a mechanical edit with no behavior change (typo, rename, comment) and nothing ambiguous: skip the skill, verify with one lookup, submit 1-3 tasks. Anything else: read ${join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")} and follow it (tier, questions, decomposition, checklists).
-Submit the full plan once with plan_mode_complete, which lints it and saves it to the plan file. Lint: first line "Tier: Tn (signals)"; task titles ≤50 chars; every task has ≥1 '-' bullet under it (shown as its description); every A# line has a %; T1+ has "AC1: WHEN … THE SYSTEM SHALL …" lines, each AC cited by a task, and a "check:" per task; T2+ a risks line; T3 a rollback line.
-Only tracked tasks are numbered (1., 2., … globally); phases are headings, steps and checklists are '-' bullets, never numbered.
-Never settle these yourself, ask with the question tool: a contradiction in the request; a choice of data format, public contract, security or deletion.
-Make no other changes.
-${CANCEL_RULE}`,
+					content: planModeContextPrompt(planFile, join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")),
 					display: false,
 				},
 			};
 		}
 
 		if (executionMode && todoItems.length > 0) {
-			const remaining = todoItems.filter((t) => !t.completed);
-			const todoList = remaining.map((t) => `${t.step}. ${t.text}`).join("\n");
 			return {
 				message: {
 					customType: "plan-execution-context",
-					content: `[EXECUTING PLAN - Full tool access enabled]
-
-Remaining steps:
-${todoList}
-
-Execute each step in order.
-${DONE_RULE}
-${CANCEL_RULE}`,
+					content: planExecutionContextPrompt(todoItems),
 					display: false,
 				},
 			};
@@ -667,6 +673,7 @@ ${CANCEL_RULE}`,
 		finishedTodos = [];
 		planFromTool = false;
 		planFile = "";
+		pendingPlanReset = undefined;
 		steps.reset();
 
 		hold = undefined;
@@ -761,34 +768,12 @@ ${CANCEL_RULE}`,
 		persistState();
 	});
 
-	// nycode permission-control BEGIN
 	// Controle semântico para Shift+Tab e /permissions plan (claude-compat).
-	const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
-	let permissionCtx: ExtensionContext | undefined;
-	const planController = {
-		active: (): boolean => planModeEnabled === true,
-		set: (enabled: boolean): boolean => {
-			if (typeof enabled !== "boolean") return false;
-			if (planModeEnabled === enabled) return true;
-			if (!permissionCtx) return false;
-			try {
-				togglePlanMode(permissionCtx);
-			} catch {
-				return false;
-			}
-			return planModeEnabled === enabled;
-		},
-	};
-	nycode.on("session_start", (_event, ctx) => {
-		permissionCtx = ctx;
-		(globalThis as Record<symbol, unknown>)[PLAN_CONTROLLER_SLOT] = planController;
-	});
-	nycode.on("session_shutdown", () => {
-		permissionCtx = undefined;
-		const g = globalThis as Record<symbol, unknown>;
-		if (g[PLAN_CONTROLLER_SLOT] === planController) delete g[PLAN_CONTROLLER_SLOT];
-	});
-	// nycode permission-control END
+	registerPlanPermissionController(
+		nycode as unknown as { on: (event: string, fn: (event: unknown, ctx: unknown) => void) => void },
+		() => planModeEnabled === true,
+		(ctx) => togglePlanMode(ctx as ExtensionContext),
+	);
 
 	nycode.on("session_shutdown", (_event, ctx) => planSection.shutdown(ctx));
 }

@@ -3,6 +3,87 @@
 import { createHash, randomBytes } from "node:crypto";
 
 export type Attrs = Record<string, string | number | boolean>;
+export type ErrorCategory = "model" | "tool" | "permission" | "hook" | "mcp" | "budget" | "loop";
+export const ERROR_CATEGORY_ATTR = "nycode.error.category";
+
+const ERROR_CATEGORIES: ReadonlySet<string> = new Set<ErrorCategory>([
+	"model",
+	"tool",
+	"permission",
+	"hook",
+	"mcp",
+	"budget",
+	"loop",
+]);
+const RE_BUDGET_CHAT =
+	/\b(?:429|rate[_ -]?limit|quota|context[_ -]?length|token[_ -]?limit|max[_ -]?tokens|context[_ -]?window|prompt is too long|too many tokens|budget|insufficient_quota)\b/i;
+const MCP_RESOURCE_TOOLS: ReadonlySet<string> = new Set([
+	"list_mcp_resources",
+	"list_mcp_resource_templates",
+	"read_mcp_resource",
+]);
+
+export function classificarErroChat(erro: string): ErrorCategory {
+	return RE_BUDGET_CHAT.test(erro) ? "budget" : "model";
+}
+
+export function classificarErroTool(nomeTool: string): ErrorCategory {
+	return nomeTool.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(nomeTool) ? "mcp" : "tool";
+}
+
+export function categoriaDoSink(e: { fonte: string; tipo: string; sev: number }): ErrorCategory | undefined {
+	if (e.fonte === "permissions" && e.sev >= 13) return "permission";
+	if ((e.fonte === "budget" && e.sev >= 13) || e.tipo === "budget-exceeded") return "budget";
+	if (e.fonte === "mcp" && e.sev >= 13) return "mcp";
+	if (e.tipo === "tool-em-laco-bloqueio") return "loop";
+	return undefined;
+}
+
+export interface EntradaSink {
+	sev: number;
+	fonte: string;
+	tipo: string;
+	msg: string;
+	detalhe?: string;
+	quieto?: boolean;
+	spanId?: string;
+}
+
+export function registrarSinkNaTrilha(
+	trilha: ReturnType<typeof criarTrilha>,
+	e: EntradaSink,
+	dados: unknown,
+	redigir: (s: string) => string,
+	maxLinha: number,
+): boolean {
+	if (e.tipo === "hook" && dados && typeof dados === "object") {
+		const d = dados as Record<string, unknown>;
+		const a: Attrs = {};
+		if (typeof d.comando === "string") a["nycode.hook.command"] = redigir(d.comando).slice(0, 500);
+		if (typeof d.code === "number") a["nycode.hook.exit_code"] = d.code;
+		if (typeof d.durMs === "number") a["nycode.hook.duration_ms"] = d.durMs;
+		if (typeof d.timedOut === "boolean") a["nycode.hook.timed_out"] = d.timedOut;
+		if (e.detalhe) a["nycode.hook.stderr"] = redigir(e.detalhe).slice(0, maxLinha);
+		const nome = `nycode.hook ${typeof d.evento === "string" ? d.evento : "hook"}`;
+		const erro = e.sev >= 13 ? redigir(e.msg).slice(0, 300) : undefined;
+		if (erro !== undefined) a[ERROR_CATEGORY_ATTR] = "hook";
+		e.spanId = (
+			typeof d.durMs === "number" && d.durMs >= 0
+				? trilha.medido(nome, d.durMs, a, erro)
+				: trilha.evento(nome, a, erro)
+		).spanId;
+		return Boolean(e.quieto && e.sev < 13);
+	}
+	const cat = categoriaDoSink(e);
+	if (cat) {
+		e.spanId = trilha.evento(
+			`nycode.${cat}`,
+			{ [ERROR_CATEGORY_ATTR]: cat, "nycode.diag.fonte": e.fonte, "nycode.diag.tipo": e.tipo },
+			redigir(e.msg).slice(0, 300),
+		).spanId;
+	}
+	return false;
+}
 export interface Span {
 	traceId: string;
 	spanId: string;
@@ -118,15 +199,23 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 			let tokensEntrada = 0;
 			let tokensSaida = 0;
 			const porNome: Record<string, number> = {};
+			const errosPorCategoria: Partial<Record<ErrorCategory, number>> = {};
 			for (const s of anel) {
-				if (s.erro !== undefined) erros++;
+				if (s.erro !== undefined) {
+					erros++;
+					const cat = s.attrs[ERROR_CATEGORY_ATTR];
+					if (typeof cat === "string" && ERROR_CATEGORIES.has(cat)) {
+						const k = cat as ErrorCategory;
+						errosPorCategoria[k] = (errosPorCategoria[k] ?? 0) + 1;
+					}
+				}
 				porNome[s.nome] = (porNome[s.nome] ?? 0) + 1;
 				const i = s.attrs["gen_ai.usage.input_tokens"];
 				const t = s.attrs["gen_ai.usage.output_tokens"];
 				if (typeof i === "number") tokensEntrada += i;
 				if (typeof t === "number") tokensSaida += t;
 			}
-			return { spans: anel.length, erros, tokensEntrada, tokensSaida, porNome };
+			return { spans: anel.length, erros, tokensEntrada, tokensSaida, porNome, errosPorCategoria };
 		},
 	};
 }

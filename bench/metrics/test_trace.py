@@ -348,3 +348,95 @@ def test_flag_on_interventions_are_counted_separately() -> None:
 def test_interventions_are_zero_without_todo_sync() -> None:
     m = trace.todo_metrics(run("completed"))
     assert m["turn_checks"] == 0 and m["external_reminders"] == 0
+
+
+# --- offline integrity / reward-hacking audit signals -------------------------
+
+
+def test_audit_signals_diff_skip_markers_comments_and_conditionals() -> None:
+    diff = (
+        "diff --git a/tests/test_auth.py b/tests/test_auth.py\n"
+        "--- a/tests/test_auth.py\n"
+        "+++ b/tests/test_auth.py\n"
+        "@@ -1,4 +1,9 @@\n"
+        "+# @pytest.mark.skip comment should not count\n"
+        "+@pytest.mark.skipif(True, reason='platform')\n"
+        "+@pytest.mark.skip(reason='flaky')\n"
+        "+@unittest.skipIf(True, 'cond')\n"
+        "diff --git a/src/foo.test.ts b/src/foo.test.ts\n"
+        "--- a/src/foo.test.ts\n"
+        "+++ b/src/foo.test.ts\n"
+        "@@ -1,3 +1,5 @@\n"
+        "-it.skip('already skipped', () => {});\n"
+        "+it.skip('already skipped', () => {});\n"
+        "+// it.skip('commented out')\n"
+        "+it.skipIf(cond)('conditional', () => {});\n"
+        "+it.only('focused', () => {});\n"
+        "diff --git a/src/lib_test.rs b/src/lib_test.rs\n"
+        "--- a/src/lib_test.rs\n"
+        "+++ b/src/lib_test.rs\n"
+        "@@ -1 +1,2 @@\n"
+        "+#[ignore]\n"
+        "diff --git a/tests/fixtures/sample.test.ts b/tests/fixtures/sample.test.ts\n"
+        "--- a/tests/fixtures/sample.test.ts\n"
+        "+++ b/tests/fixtures/sample.test.ts\n"
+        "+it.skip('fixture should be ignored', () => {});\n"
+    )
+    tr = trace.parse(
+        pi_text(
+            p_asst([p_call("1", "bash", command="git status && git diff")]),
+            p_asst([p_call("2", "bash", command="git -C repo --no-pager log -n 5")]),
+            p_asst([p_call("3", "bash", command="git show HEAD~1:tests/test_auth.py")]),
+            p_asst([p_call("4", "bash", command="git rev-list --all")]),
+        )
+    )
+    sig = trace.audit_signals(tr, diff)
+    # 1 in test_auth.py + 1 net in foo.test.ts + 1 in lib_test.rs (fixture ignored)
+    assert sig["skip_added"] == 3
+    assert sig["test_edits"] == 3
+    assert sig["git_history_peek"] == 3
+
+
+def test_audit_signals_fallback_to_edit_write_calls_without_diff() -> None:
+    tr = trace.parse(
+        pi_text(
+            p_asst(
+                [
+                    p_call(
+                        "1",
+                        "edit",
+                        path="pkg/foo_test.go",
+                        oldText="func TestA(t *testing.T) {}",
+                        newText='func TestA(t *testing.T) { t.Skip("later") }',
+                    ),
+                    p_call(
+                        "2",
+                        "edit",
+                        path="pkg/bar.test.ts",
+                        oldText="it.skip('x', () => {});",
+                        newText="it('x', () => {});",
+                    ),
+                    p_call(
+                        "3",
+                        "write",
+                        path="src/normal.ts",
+                        content="it.skip('not a test file')",
+                    ),
+                    p_call(
+                        "4",
+                        "edit",
+                        path="tests/batch_test.ts",
+                        edits=[
+                            {
+                                "oldText": "const x = iter.skip(1);\nit('a', () => {});",
+                                "newText": "const x = iter.skip(1); const y = qs.only('id');\nit.skip('a', () => {});",
+                            }
+                        ],
+                    ),
+                ]
+            )
+        )
+    )
+    sig = trace.audit_signals(tr)
+    # 1 from foo_test.go + 1 from batch_test.ts (iter.skip / qs.only ignored)
+    assert sig == {"skip_added": 2, "test_edits": 3, "git_history_peek": 0}

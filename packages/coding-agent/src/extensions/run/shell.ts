@@ -9,6 +9,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
+import { wrapSandboxedSpawn } from "../../core/permissions/sandbox.ts";
+import { NON_INTERACTIVE_SHELL_ENV } from "../../core/settings-defaults.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
 
@@ -185,7 +187,13 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	try {
 		rec = reg.add({ ...base, id, logPath });
 		const entry = rec;
-		const child = spawn("bash", ["-lc", opts.command], { cwd: opts.cwd, detached: true, stdio: ["ignore", fd, fd] });
+		const wrapped = wrapSandboxedSpawn("bash", ["-lc", opts.command], opts.cwd);
+		const child = spawn(wrapped.command, wrapped.args, {
+			cwd: opts.cwd,
+			detached: true,
+			stdio: ["ignore", fd, fd],
+			env: { ...process.env, ...NON_INTERACTIVE_SHELL_ENV },
+		});
 		entry.pid = entry.pgid = child.pid;
 		child.on("error", (err) => {
 			reg.push(entry, `${err.message}\n`);

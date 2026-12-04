@@ -53,6 +53,13 @@ export function registerCompactionEvents(nycode: ExtensionAPI, deps: CompactionE
 			ctx.ui.notify(hookAttention("bloqueou a compactação", blocked.reason), "warning");
 			return { cancel: true };
 		}
+		const guidance = results
+			.filter((result) => !result.timedOut && !result.spawnFailed && result.code === 0)
+			.map((result) => promptContext(result.stdout))
+			.filter(Boolean);
+		if (guidance.length > 0) {
+			return { customInstructions: guidance.join("\n\n") };
+		}
 	});
 
 	nycode.on("session_compact", async (event, ctx) => {

@@ -43,26 +43,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
-import {
-	type DiscoveredCommand,
-	type ParsedCommand,
-	type PathRuleTool,
-	parseCommandFile,
-	substituteVars,
-} from "../_shared/commands/command-file.ts";
+import { type DiscoveredCommand, type ParsedCommand, parseCommandFile } from "../_shared/commands/command-file.ts";
+import { createToolScopeController } from "../_shared/commands/tool-scope.ts";
 import { createTurnOverride } from "../_shared/commands/turn-override.ts";
-import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isProjectApproved } from "../_shared/project/project-approval.ts";
-import { checkoutRoot } from "../_shared/project/project-root.ts";
-import { matchesBashRules } from "../_shared/rules/bash-rules.ts";
-import { matchesPathRules } from "../_shared/rules/path-rules.ts";
-import {
-	agentNamesIn,
-	matchesAgentRules,
-	matchesDomainRules,
-	matchesSkillRules,
-} from "../_shared/rules/scope-rules.ts";
-import { fileToolTarget } from "../_shared/rules/tool-target.ts";
 import { installedPlugins } from "../_shared/settings/plugins.ts";
 import { errorMessage, parseNumericEnv } from "../_shared/util/values.ts";
 import { capForContext } from "../_shared/web/output-guard.ts";
@@ -76,7 +60,7 @@ import {
 	shellExecutionDisabled,
 	type VarContext,
 } from "./expand.ts";
-import { type ModelLike, resolveCommandModel, scopedPathRules, scopeVerdict } from "./scope.ts";
+import { type ModelLike, resolveCommandModel } from "./scope.ts";
 
 export interface SlashCommandEntry {
 	name: string;
@@ -157,21 +141,7 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 	let toolRegistered = false;
 	/** The session_start approval decision, reused for per-invocation settings reads. */
 	let projectApproved = false;
-	/** Tool set to put back once the run a restricted command drove has ended. */
-	let pendingRestore: string[] | undefined;
-	/** The tools this run's restriction took out of the set. Put back as a delta on whatever is
-	 * active by then: overwriting with the snapshot undid every change made meanwhile. */
-	let tookAway = new Set<string>();
-	/** `Bash(...)` scopes enforced while that run lasts; lifted with the restriction. */
-	let pendingBashRules: string[] | undefined;
-	/** `WebFetch(domain:...)` scopes enforced the same way. */
-	let pendingDomainRules: string[] | undefined;
-	/** `Agent(...)`/`Task(...)` agent-name scopes enforced the same way. */
-	let pendingAgentRules: string[] | undefined;
-	/** `Skill(...)` name-pattern scopes enforced the same way. */
-	let pendingSkillRules: string[] | undefined;
-	/** Read/Edit path scopes enforced the same way, per nycode file tool. */
-	let pendingPathRules: Partial<Record<PathRuleTool, string[]>> | undefined;
+	const toolScope = createToolScopeController(nycode, "command", { autoLiftOnSettled: false });
 	/** The session model to restore after a command's `model:` override drove its run,
 	 * captured once per turn so a second command restores the original session model. */
 	const modelOverride = createTurnOverride<ModelLike>({
@@ -210,15 +180,7 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 		for (const resolve of settledWaiters.splice(0)) resolve();
 		void modelOverride.settle();
 		void effortOverride.settle();
-		liftToolScope();
-	});
-
-	// "Execute the plan" continues the very run a scoped command started, so the scope it set
-	// for planning would judge every call of the execution and the tools it narrowed away
-	// would stay gone. Leaving plan mode is the point the user approved more than the command
-	// asked for; the model and effort overrides still last until the run settles.
-	nycode.events?.on(PLAN_MODE_CHANNEL, (data) => {
-		if (isPlanModeState(data) && !data.active) liftToolScope();
+		toolScope.lift();
 	});
 
 	// agent_settled never fires when nycode is quit mid-run (double Ctrl+C, Ctrl+D, a closed
@@ -229,130 +191,6 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 		await modelOverride.settle();
 		await effortOverride.settle();
 	});
-
-	// The active-tool set has no argument dimension, so a scoped grant hands the turn
-	// the whole tool; the scope is enforced here instead, when the call arrives. Same
-	// steering-not-sandbox caveat as plan mode's guard.
-	//
-	// PAIRED WITH hooks/matcher.ts's matchesToolPattern, which dispatches the same tools
-	// to the same matchers for hook `if` filters. Deliberately not merged: bash differs
-	// (here every segment of a compound command must match a rule; there the filter is
-	// best effort and errs toward running the hook). A new scoped tool must be added in
-	// both; the shared roster is ARG_RULE_TOOLS in internal/command-file.ts.
-	nycode.on("tool_call", (event, ctx) => {
-		const input = event.input as Record<string, unknown>;
-		const text = (value: unknown): string => (typeof value === "string" ? value : "");
-		// The four scalar-scope tools share one shape: rules in force, the part of the call
-		// they judge, and the sentence naming both when it blocks. One helper keeps the arms
-		// from drifting; only the subject and the matcher differ.
-		if (event.toolName === "bash")
-			return scopeVerdict(pendingBashRules, "bash", "Command", text(input.command), (rules) =>
-				matchesBashRules(text(input.command), rules),
-			);
-		if (event.toolName === "web_fetch")
-			return scopeVerdict(pendingDomainRules, "web_fetch", "Url", text(input.url), (rules) =>
-				matchesDomainRules(text(input.url), rules),
-			);
-		if (event.toolName === "subagent") {
-			const names = agentNamesIn(input);
-			return scopeVerdict(pendingAgentRules, "subagent", "Agents", names.join(", "), (rules) =>
-				matchesAgentRules(names, rules),
-			);
-		}
-		if (event.toolName === "slash_command")
-			return scopeVerdict(pendingSkillRules, "slash_command", "Command", text(input.command), (rules) =>
-				matchesSkillRules(text(input.command), rules),
-			);
-		const rules = pendingPathRules?.[event.toolName as PathRuleTool];
-		if (!rules) return;
-		// The shared reader takes nycode's `path` (or Claude's `file_path`) and normalises the
-		// value as nycode resolves it. The paired guard in
-		// hooks/matcher.ts judges the same paths against the same rules, so it normalises
-		// through the same helper rather than only aliasing the two keys.
-		const filePath = fileToolTarget(event) ?? "";
-		const anchors = { cwd: ctx.cwd, projectRoot: checkoutRoot(ctx.cwd), home: os.homedir() };
-		if (filePath && matchesPathRules(filePath, rules, anchors)) return;
-		return {
-			block: true,
-			reason: `allowed-tools: ${event.toolName} is scoped for this command.\nAllowed: ${rules.join(", ")}\nPath: ${filePath}`,
-		};
-	});
-
-	/** Take the tool set to restore when this run ends, captured once per turn so a
-	 * second restricted command narrows against the original unrestricted set. */
-	function captureRestorePoint(): string[] {
-		const original = pendingRestore ?? nycode.getActiveTools();
-		pendingRestore = original;
-		return original;
-	}
-
-	/** Record what the restriction just applied took out, against the set captured before it. */
-	function noteTakenAway(): void {
-		if (!pendingRestore) return;
-		const active = new Set(nycode.getActiveTools());
-		tookAway = new Set(pendingRestore.filter((tool) => !active.has(tool)));
-	}
-
-	/** End the run's tool restriction: drop its scopes and put back what it took away, as a
-	 * delta on the set in force. A snapshot overwrite undid whatever else changed the set
-	 * meanwhile: plan mode's Execute (the session finished read-only, plan mode off, with edit
-	 * and write gone) and a tool registered during the run (dropped until a /reload). */
-	function liftToolScope(): void {
-		pendingBashRules = undefined;
-		pendingDomainRules = undefined;
-		pendingAgentRules = undefined;
-		pendingSkillRules = undefined;
-		pendingPathRules = undefined;
-		const original = pendingRestore;
-		if (!original) return;
-		const active = nycode.getActiveTools();
-		const keep = new Set([...active, ...tookAway]);
-		nycode.setActiveTools([
-			...original.filter((tool) => keep.has(tool)),
-			...active.filter((tool) => !original.includes(tool)),
-		]);
-		pendingRestore = undefined;
-		tookAway = new Set();
-	}
-
-	/** Apply a command's allowed-tools to the run it drives: intersect with the tools
-	 * nycode actually has, keep the bash and path scopes for the tool_call guard, and let
-	 * agent_settled restore the previous set. */
-	function applyAllowedTools(parsed: ParsedCommand, vars: Record<string, string | undefined>): void {
-		const allowed = parsed.allowedTools;
-		if (!allowed) return;
-		// Only the first restriction in a turn sees the unrestricted set; a second
-		// command must grant and restore against that original set, or its own tools
-		// are intersected away by the first command's narrowing.
-		const original = captureRestorePoint();
-		const granted = allowed.filter((tool) => original.includes(tool));
-		// `allowed-tools: []` says no tools, and is honored. A non-empty list that
-		// intersects to nothing named only tools nycode has none of: that restriction cannot
-		// be expressed, and applying it as "no tools" is not what the command asked for.
-		if (granted.length > 0 || allowed.length === 0) nycode.setActiveTools(granted);
-		noteTakenAway();
-		// The latest restricted command speaks for the turn: a later unscoped grant
-		// lifts an earlier command's scopes rather than stacking under them. Rules get
-		// the same ${CLAUDE_*} substitution as the body, so a rule can name a bundled
-		// script by its real path, as the skills docs show.
-		pendingBashRules = granted.includes("bash")
-			? parsed.bashRules?.map((rule) => substituteVars(rule, vars))
-			: undefined;
-		pendingDomainRules = granted.includes("web_fetch") ? parsed.domainRules : undefined;
-		pendingAgentRules = granted.includes("subagent") ? parsed.agentRules : undefined;
-		pendingSkillRules = granted.includes("slash_command") ? parsed.skillRules : undefined;
-		pendingPathRules = parsed.pathRules ? scopedPathRules(parsed.pathRules, granted, vars) : undefined;
-	}
-
-	/** Claude removes disallowed-tools from the pool while the command is active; with
-	 * both fields present the removal wins, as in subagent tool lists. */
-	function applyDisallowedTools(parsed: ParsedCommand): void {
-		const disallowed = parsed.disallowedTools;
-		if (!disallowed || disallowed.length === 0) return;
-		captureRestorePoint();
-		nycode.setActiveTools(nycode.getActiveTools().filter((tool) => !disallowed.includes(tool)));
-		noteTakenAway();
-	}
 
 	/** Claude's `model:` frontmatter overrides the model for this run only, then the
 	 * session model resumes; restore happens on agent_settled like the tool-set restore.
@@ -423,8 +261,7 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 		}
 		let dispatched = false;
 		try {
-			applyAllowedTools(parsed, vars);
-			applyDisallowedTools(parsed);
+			toolScope.apply(parsed, vars);
 			await applyModelOverride(parsed, varCtx);
 			applyEffortOverride(parsed, varCtx);
 			if (ctx.hasUI) {
@@ -459,7 +296,7 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 			if (await Promise.race([settled.then(() => false), started])) await settled;
 		} finally {
 			if (!dispatched) {
-				liftToolScope();
+				toolScope.lift();
 				try {
 					await effortOverride.settle();
 				} finally {
@@ -496,12 +333,7 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 		// never came). Carrying that into the next session would restore an unrelated tool set,
 		// bash/path scope, model, or effort onto it, so drop the pending state here. Drop only:
 		// no setActiveTools/setModel/setThinkingLevel, since the new session owns its own state.
-		pendingRestore = undefined;
-		pendingBashRules = undefined;
-		pendingDomainRules = undefined;
-		pendingAgentRules = undefined;
-		pendingSkillRules = undefined;
-		pendingPathRules = undefined;
+		toolScope.reset();
 		modelOverride.reset();
 		effortOverride.reset();
 		const trusted = await isProjectApproved(ctx);

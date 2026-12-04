@@ -61,7 +61,10 @@ import {
 	GOAL_CONDITION_MAX_CHARS,
 	type GoalSummary,
 	type GoalVerdict,
+	goalMaxTurns,
+	goalStagnationCap,
 	isClearAlias,
+	isStagnantDelta,
 	kickoffPrompt,
 	MAX_IDLE_CHECKINS,
 	MAX_TURN_RETRIES,
@@ -103,6 +106,8 @@ import {
 
 /** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
 const GOAL_MESSAGE = "goal";
+/** Custom session entry recording each evaluated /goal iteration as an audit trail. */
+export const GOAL_ITERATION_ENTRY = "goal-iteration";
 /** Claude's prompt hooks allow 30 s, but the evaluator reads up to half a 1M-token window;
  * a slow evaluator is still an error, not a stall. */
 const EVALUATOR_TIMEOUT_MS = 90_000;
@@ -155,6 +160,9 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let turnUsedTools = false;
 	/** Not-met verdicts in a row on turns that used no tool. */
 	let noProgressStreak = 0;
+	/** Consecutive not-met verdicts carrying the same/stagnant blocker (independent of tool usage). */
+	let stagnantDeltaStreak = 0;
+	let lastNotMetReason: string | undefined;
 	/** The error the last run ended on, judged once the run settles (past nycode's retries). */
 	let lastTurnError: string | undefined;
 	/** Subagents still running, by id, from the subagent extension's bus events. */
@@ -244,6 +252,8 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
 		generation += 1;
 		noProgressStreak = 0;
+		stagnantDeltaStreak = 0;
+		lastNotMetReason = undefined;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
 		endDeferral();
@@ -285,7 +295,30 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	function continueGoal(ctx: ExtensionContext, active: ActiveGoal, reason: string): void {
 		noProgressStreak = turnUsedTools ? 0 : noProgressStreak + 1;
 		const cap = stopHookBlockCap();
+		const maxTurns = goalMaxTurns(process.env);
+		const stagnationCap = goalStagnationCap(process.env);
 		showIndicator(ctx);
+		if (maxTurns !== undefined && active.iterations >= maxTurns) {
+			noProgressStreak = 0;
+			stagnantDeltaStreak = 0;
+			lastNotMetReason = undefined;
+			tell(
+				ctx,
+				`Objetivo pausado após atingir o limite de ${maxTurns} turnos (NYCODE_GOAL_MAX_TURNS); continua definido e a checagem volta após o seu próximo prompt.`,
+				"warning",
+			);
+			return;
+		}
+		if (stagnationCap > 0 && stagnantDeltaStreak >= stagnationCap) {
+			stagnantDeltaStreak = 0;
+			lastNotMetReason = undefined;
+			tell(
+				ctx,
+				`Objetivo pausado após ${stagnationCap} turnos seguidos com o mesmo bloqueio (${reason.slice(0, 160)}); continua definido e a checagem volta após o seu próximo prompt.`,
+				"warning",
+			);
+			return;
+		}
 		if (noProgressStreak >= cap) {
 			noProgressStreak = 0;
 			tell(
@@ -429,6 +462,23 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		turnRetries = 0;
 		active.iterations += 1;
 		active.lastReason = verdict.reason;
+		if (!verdict.ok && !verdict.impossible) {
+			stagnantDeltaStreak = isStagnantDelta(lastNotMetReason, verdict.reason) ? stagnantDeltaStreak + 1 : 1;
+			lastNotMetReason = verdict.reason;
+		} else {
+			stagnantDeltaStreak = 0;
+			lastNotMetReason = undefined;
+		}
+		const summary = currentSummary(ctx);
+		nycode.appendEntry(GOAL_ITERATION_ENTRY, {
+			turn: active.iterations,
+			ok: verdict.ok,
+			impossible: verdict.impossible,
+			reason: verdict.reason.slice(0, 400),
+			usedTools: turnUsedTools,
+			stagnantDeltaStreak,
+			tokens: summary?.tokens ?? 0,
+		});
 		if (verdict.ok) finish(ctx, "achieved", verdict.reason);
 		else if (verdict.impossible) finish(ctx, "failed", verdict.reason);
 		else continueGoal(ctx, active, verdict.reason);
@@ -643,6 +693,8 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		generation += 1;
 		turnUsedTools = false;
 		noProgressStreak = 0;
+		stagnantDeltaStreak = 0;
+		lastNotMetReason = undefined;
 		lastTurnError = undefined;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
@@ -676,6 +728,8 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		// check-in allowance on the user's next prompt.
 		if (event.source === "extension") return;
 		noProgressStreak = 0;
+		stagnantDeltaStreak = 0;
+		lastNotMetReason = undefined;
 		idleCheckins = 0;
 		// The user's prompt starts the next turn itself; a pending automatic retry would
 		// only stack another one behind it.

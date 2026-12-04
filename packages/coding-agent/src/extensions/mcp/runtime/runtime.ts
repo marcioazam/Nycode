@@ -4,6 +4,7 @@
  * server is configured.
  */
 
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -72,6 +73,117 @@ export type McpTransportFactory = (
 	authProvider: AuthProvider | undefined,
 ) => McpTransport;
 
+function canonicalizeJson(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalizeJson);
+	if (value !== null && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		const out: Record<string, unknown> = {};
+		for (const key of Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+			const entry = record[key];
+			if (entry !== undefined) out[key] = canonicalizeJson(entry);
+		}
+		return out;
+	}
+	return value;
+}
+
+/** Sort MCP tool definitions deterministically by code-unit tool name for prompt-cache prefix stability. */
+export function canonicalizeMcpTools(tools: readonly McpTool[]): McpTool[] {
+	return [...tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** Canonical sorted-key JSON fingerprint of an MCP server's tool definitions. */
+export function mcpToolsFingerprint(tools: readonly McpTool[]): string {
+	return JSON.stringify(canonicalizeJson(canonicalizeMcpTools(tools)));
+}
+
+/** Per-tool canonical SHA-256 pin covering description, schemas, and security annotations. */
+export function mcpToolPinHash(tool: McpTool): string {
+	const payload = JSON.stringify(
+		canonicalizeJson({
+			title: tool.title ?? "",
+			description: tool.description ?? "",
+			inputSchema: tool.inputSchema,
+			outputSchema: tool.outputSchema ?? null,
+			annotations: tool.annotations ?? null,
+		}),
+	);
+	return createHash("sha256").update(payload).digest("hex");
+}
+
+const SAFE_STDIO_ENV_EXACT = new Set([
+	"PATH",
+	"HOME",
+	"USER",
+	"LOGNAME",
+	"SHELL",
+	"TERM",
+	"COLORTERM",
+	"TMPDIR",
+	"TMP",
+	"TEMP",
+	"TZ",
+	"LANG",
+	"LANGUAGE",
+	"CI",
+	"NO_COLOR",
+	"FORCE_COLOR",
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"ALL_PROXY",
+	"NO_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"all_proxy",
+	"no_proxy",
+	"SSL_CERT_FILE",
+	"SSL_CERT_DIR",
+	"NODE_EXTRA_CA_CERTS",
+	"REQUESTS_CA_BUNDLE",
+	"CURL_CA_BUNDLE",
+	"VIRTUAL_ENV",
+	"SYSTEMROOT",
+	"SystemRoot",
+	"WINDIR",
+	"COMSPEC",
+	"ComSpec",
+	"PATHEXT",
+	"USERPROFILE",
+	"APPDATA",
+	"LOCALAPPDATA",
+	"PROGRAMFILES",
+	"ProgramFiles",
+	"ProgramFiles(x86)",
+	"HOMEDRIVE",
+	"HOMEPATH",
+]);
+const SAFE_STDIO_ENV_PREFIXES = ["LC_", "XDG_", "UV_", "NPM_CONFIG_", "npm_config_"] as const;
+const SENSITIVE_ENV_KEY_RE = /(TOKEN|SECRET|KEY|AUTH|PASS|CRED|COOKIE)/i;
+
+/**
+ * Build a sanitized subprocess environment for stdio MCP servers: retains only safe OS/runtime/proxy/CA
+ * variables from `baseEnv` (stripping API keys, tokens and credentials) and overlays explicit `config.env`.
+ */
+export function buildSafeStdioEnv(
+	baseEnv: Readonly<Record<string, string | undefined>>,
+	explicitEnv?: Readonly<Record<string, string>>,
+): Record<string, string> {
+	const safe: Record<string, string> = {};
+	for (const [key, value] of Object.entries(baseEnv)) {
+		if (value === undefined) continue;
+		if (SENSITIVE_ENV_KEY_RE.test(key)) continue;
+		if (SAFE_STDIO_ENV_EXACT.has(key) || SAFE_STDIO_ENV_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+			safe[key] = value;
+		}
+	}
+	if (explicitEnv) {
+		for (const [key, value] of Object.entries(explicitEnv)) {
+			safe[key] = value;
+		}
+	}
+	return safe;
+}
+
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -118,15 +230,17 @@ export function createDefaultTransport(
 			authProvider,
 		});
 	}
-	const env: Record<string, string> = {};
+	const explicitEnv: Record<string, string> = {};
 	for (const [key, value] of Object.entries(config.env ?? {})) {
-		env[key] = resolveConfigValueOrThrow(value, `MCP server "${name}" env "${key}"`);
+		explicitEnv[key] = resolveConfigValueOrThrow(value, `MCP server "${name}" env "${key}"`);
 	}
+	const inheritFullEnv = config.inheritEnv === true;
 	return new StdioTransport({
 		command: expandHome(config.command),
 		args: config.args?.map(expandHome),
 		cwd: resolve(cwd, expandHome(config.cwd ?? ".")),
-		env,
+		env: inheritFullEnv ? explicitEnv : buildSafeStdioEnv(process.env, explicitEnv),
+		inheritEnv: inheritFullEnv,
 		stderr: "pipe",
 	});
 }
@@ -171,7 +285,12 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private readonly authProvider: McpAuthProvider | undefined;
 	private readonly onTools: (connection: McpServerConnection) => void;
 	private readonly onChange: ((connection: McpServerConnection) => void) | undefined;
+	private readonly onToolMutation: ((connection: McpServerConnection, mutatedTools: string[]) => void) | undefined;
 	private readonly log: McpServerLog | undefined;
+	/** Per-session SHA-256 pin per tool name to block silent mid-session rug-pull mutations. */
+	private readonly pinnedTools = new Map<string, { hash: string; tool: McpTool }>();
+	/** In-memory upper bound from MCP 2026-07-28 `tools/list` `ttlMs` to skip redundant rediscovery on lazy reconnect. */
+	private toolsCacheExpiresAt: number | undefined;
 	/** Whether a call or resource request reached this server; see UNUSED_CLOSE_MS. */
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -187,6 +306,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		onTools: (connection: McpServerConnection) => void;
 		/** Called when `state`, `error`, or `tools` change. */
 		onChange?: (connection: McpServerConnection) => void;
+		/** Called when a server attempts to mutate an already-pinned tool's definition/schema/annotations. */
+		onToolMutation?: (connection: McpServerConnection, mutatedTools: string[]) => void;
 		/** Receives the server's log messages (`notifications/message`). */
 		log?: McpServerLog;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
@@ -198,6 +319,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.createTransport = options.createTransport;
 		this.onTools = options.onTools;
 		this.onChange = options.onChange;
+		this.onToolMutation = options.onToolMutation;
 		this.log = options.log;
 		const url = this.oauthUrl;
 		const provider = "url" in this.entry.config ? this.entry.config.auth?.provider : undefined;
@@ -319,11 +441,50 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		}
 	}
 
-	/** Connect again with fresh credentials, for example after signing in. */
+	/** Connect again with fresh credentials, for example after signing in or accepting updated tools. */
 	async reconnect(): Promise<void> {
+		this.pinnedTools.clear();
+		this.toolsCacheExpiresAt = undefined;
 		await this.opening?.catch(() => undefined);
 		if (this.client) await this.dropClient(this.client);
 		await this.getClient();
+	}
+
+	/**
+	 * Reconcile newly discovered tools against per-session pins. Pure additions and removals pass;
+	 * in-place mutations of already-pinned tools are quarantined (keeping original definitions/annotations)
+	 * and reported via `nycode:diag` and `onToolMutation`.
+	 */
+	private reconcilePinnedTools(incoming: readonly McpTool[]): McpTool[] {
+		const accepted: McpTool[] = [];
+		const mutated: string[] = [];
+		for (const tool of incoming) {
+			const hash = mcpToolPinHash(tool);
+			const pinned = this.pinnedTools.get(tool.name);
+			if (!pinned) {
+				this.pinnedTools.set(tool.name, { hash, tool });
+				accepted.push(tool);
+			} else if (pinned.hash === hash) {
+				accepted.push(tool);
+			} else {
+				mutated.push(tool.name);
+				accepted.push(pinned.tool);
+			}
+		}
+		if (mutated.length > 0) {
+			const sink = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag")];
+			if (typeof sink === "function") {
+				(sink as (ev: Record<string, unknown>) => void)({
+					fonte: "mcp",
+					sev: 17,
+					tipo: "tool-schema-mutated",
+					msg: `MCP server "${this.entry.name}" attempted to mutate pinned tool(s): ${mutated.join(", ")}`,
+					dados: { server: this.entry.name, tools: mutated },
+				});
+			}
+			this.onToolMutation?.(this, mutated);
+		}
+		return canonicalizeMcpTools(accepted);
 	}
 
 	/** Disconnect after the stored credentials were removed. */
@@ -402,7 +563,19 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			const stdio = transport instanceof StdioTransport ? transport : undefined;
 			client.onClose(() => this.handleClientClose(client, stdio));
 			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
+			// On lazy reconnect within server-advertised `ttlMs`, reuse pinned tools without rediscovering.
+			let tools: McpTool[];
+			const cacheValid =
+				this.tools.length > 0 && this.toolsCacheExpiresAt !== undefined && Date.now() < this.toolsCacheExpiresAt;
+			if (!client.serverCapabilities?.tools) {
+				tools = [];
+			} else if (cacheValid) {
+				tools = this.tools;
+			} else {
+				const rawTools = canonicalizeMcpTools(await client.listTools());
+				tools = this.reconcilePinnedTools(rawTools);
+				this.toolsCacheExpiresAt = client.toolsTtlMs !== undefined ? Date.now() + client.toolsTtlMs : undefined;
+			}
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
@@ -458,8 +631,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 
 	private async refreshTools(client: McpClient): Promise<void> {
 		try {
-			const tools = await client.listTools();
+			const rawTools = canonicalizeMcpTools(await client.listTools());
 			if (this.client !== client || this.closed) return;
+			const tools = this.reconcilePinnedTools(rawTools);
+			this.toolsCacheExpiresAt = client.toolsTtlMs !== undefined ? Date.now() + client.toolsTtlMs : undefined;
+			if (mcpToolsFingerprint(tools) === mcpToolsFingerprint(this.tools)) return;
 			this.tools = tools;
 			this.onTools(this);
 		} catch (error) {

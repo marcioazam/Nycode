@@ -581,3 +581,27 @@ def test_scoreboard_counts_dropped_tasks(tmp_path: Path) -> None:
         0,
     )
     assert "| cc-vanilla | 0 | 1 | 0 | 0 |" in md
+
+
+def test_cost_per_solved_in_suite_row_and_scoreboard(tmp_path: Path) -> None:
+    # Heterogeneous k: task a has k=3 reps (cost 0.3 each, rate 1.0), task b has k=1 (cost 0.9, rate 0.0)
+    # Task-averaged cost_per_solved = (0.3 + 0.9) / (1.0 + 0.0) = 1.2 (invariant to k=3 on task a)
+    runs = [
+        mk("a", 0, True, cost=0.3),
+        mk("a", 1, True, cost=0.3),
+        mk("a", 2, True, cost=0.3),
+        mk("b", 0, False, cost=0.9),
+        mk("c", 0, False, cost=None),  # infra error excluded
+    ]
+    row = rp.suite_row(runs)
+    assert row["cost_per_solved"] == pytest.approx(1.2)
+    assert rp.suite_row([mk("f", 0, False, cost=0.5)])["cost_per_solved"] is None
+
+    ny = write_round(tmp_path / "ny", tasks(4, {0}, cost=0.3), arm="nycode")
+    pi = write_round(tmp_path / "pi", tasks(4, {0, 1}, cost=0.2), arm="pi-vanilla")
+    data, md = rp.scoreboard(ny, [pi])
+    r = data["rows"][0]
+    # ny: 4 tasks * 0.3 = 1.2 total, 3 solved -> 0.4; pi: 4 * 0.2 = 0.8 total, 2 solved -> 0.4
+    assert r["ny_cost_per_solved"] == pytest.approx(0.4)
+    assert r["ref_cost_per_solved"] == pytest.approx(0.4)
+    assert "US$/resolvida" in md

@@ -1,5 +1,5 @@
 import type { Usage } from "@nycode/ai";
-import type { AgentSessionEvent } from "../core/agent-session.ts";
+import type { AgentSessionEvent, SessionStats } from "../core/agent-session.ts";
 
 type WithoutPartial<T> = T extends { partial: unknown } ? Omit<T, "partial"> : T;
 
@@ -14,8 +14,18 @@ type JsonMessageUpdateEvent = {
 	assistantMessageEvent: ToJsonAssistantMessageEvent<MessageUpdateEvent["assistantMessageEvent"]>;
 };
 
+/** Terminal aggregated statistics event emitted at the end of `--mode json` runs. */
+export interface SessionStatsJsonEvent {
+	type: "session_stats";
+	stats: SessionStats;
+	exitCode: number;
+}
+
 /** Session event shape emitted by the JSON and RPC stdout protocols. */
-export type JsonAgentSessionEvent = Exclude<AgentSessionEvent, { type: "message_update" }> | JsonMessageUpdateEvent;
+export type JsonAgentSessionEvent =
+	| Exclude<AgentSessionEvent, { type: "message_update" }>
+	| JsonMessageUpdateEvent
+	| SessionStatsJsonEvent;
 
 function toJsonAssistantMessageEvent(
 	event: MessageUpdateEvent["assistantMessageEvent"],

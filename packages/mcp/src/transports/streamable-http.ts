@@ -284,10 +284,31 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 
 	async send(message: JsonRpcMessage, { signal }: McpTransportSendOptions = {}): Promise<void> {
 		if (!this.started || this.closed) throw new McpConnectionClosedError();
+		const headers: Record<string, string> = {
+			accept: "application/json, text/event-stream",
+			"content-type": "application/json",
+		};
+		// Additive MCP 2026-07-28 routing headers (method/tool names only, never arguments or secrets).
+		// Only set visible ASCII tokens so non-ASCII or control characters never throw ByteString errors in Headers.set().
+		const isAsciiHeaderToken = (v: string): boolean => /^[\x21-\x7E]+$/.test(v);
+		if ("method" in message && typeof message.method === "string" && isAsciiHeaderToken(message.method)) {
+			headers["mcp-method"] = message.method;
+			if (
+				message.method === "tools/call" &&
+				"params" in message &&
+				typeof message.params === "object" &&
+				message.params !== null &&
+				!Array.isArray(message.params) &&
+				typeof (message.params as Record<string, unknown>).name === "string" &&
+				isAsciiHeaderToken((message.params as Record<string, unknown>).name as string)
+			) {
+				headers["mcp-name"] = (message.params as Record<string, unknown>).name as string;
+			}
+		}
 		const response = await this.authorizedFetch(
 			"POST",
 			{
-				headers: { accept: "application/json, text/event-stream", "content-type": "application/json" },
+				headers,
 				body: JSON.stringify(message),
 			},
 			signal,

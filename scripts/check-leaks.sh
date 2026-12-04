@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Leak scanner: gitleaks + trufflehog + personal identifiers.
 # Modes: --tree (default) | --staged FILES... | --history | --selftest
-set -eu
+set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 TH_VERSION=3.99.9
@@ -10,11 +10,11 @@ TH_URL=https://github.com/trufflesecurity/trufflehog/releases/download/v$TH_VERS
 export PATH="$HOME/.local/bin:$PATH"
 CFG="$ROOT/.gitleaks.toml"
 IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
-# Path regexes trufflehog must skip (it has no allowlist): fixtures, the known fake AWS key test and the
-# fake user:pass URL and PEM fixtures of the p2 and bug-report tests (same files as the .gitleaks.toml allowlists).
+# Path regexes trufflehog must skip (it has no allowlist): fixtures and the fake user:pass URL and PEM
+# fixtures of the p2 and bug-report tests (same files as the .gitleaks.toml allowlists).
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
-printf '%s\n' 'scripts/fixtures/leak/' 'atualizador/scripts/tests/test_core\.py$' '(^|/)\.git/' '(^|/)node_modules/' \
+printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
   'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/bug-report\.test\.ts$' >"$TH_EXCL"
 
 install_trufflehog() {
@@ -98,7 +98,7 @@ scan_identifiers() { # args: paths...   (path:line:content printed; patterns nev
         case "$a" in '' | '#'*) continue ;; esac
         ap=${a%%:*}
         are=${a#*:}
-        if [ "$ap" = "$p" ] && printf '%s' "$content" | grep -Eq -- "$are"; then
+        if [ "$ap" = "$p" ] && grep -Eq -- "$are" <<<"$content"; then
           ignored=1
           break
         fi
@@ -147,7 +147,7 @@ run_all() { # mode; remaining args: targets
     ;;
   history)
     # LEAKS_LOG_OPTS narrows the history (local CI passes HEAD: a shared clone holds other branches).
-    scan_gitleaks git ${LEAKS_LOG_OPTS:+--log-opts="$LEAKS_LOG_OPTS"} "$ROOT" && rc=0 || rc=$?
+    scan_gitleaks git ${LEAKS_LOG_OPTS:+"--log-opts=$LEAKS_LOG_OPTS"} "$ROOT" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
     ;;

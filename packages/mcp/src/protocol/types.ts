@@ -3,10 +3,16 @@ import type { JsonRpcId } from "./jsonrpc.ts";
 
 export const LATEST_PROTOCOL_VERSION = "2025-11-25";
 /**
- * Versions the client accepts from a server. Servers that do not support the requested version answer
- * with their own latest one, so older versions stay accepted for servers built on older SDKs.
+ * Versions the client accepts from a server. Includes `"2026-07-28"` for stateless/next-gen MCP
+ * gateways alongside `"2025-11-25"` and earlier revisions for backward compatibility.
  */
-export const SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = [
+	"2026-07-28",
+	LATEST_PROTOCOL_VERSION,
+	"2025-06-18",
+	"2025-03-26",
+	"2024-11-05",
+] as const;
 export type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
 
 export interface Implementation {
@@ -87,6 +93,8 @@ export interface Tool {
 export interface ListToolsResult {
 	tools: Tool[];
 	nextCursor?: string;
+	/** Optional server-advertised cache lifetime (ms) for discovered tools (MCP 2026-07-28). */
+	ttlMs?: number;
 	_meta?: Record<string, unknown>;
 }
 

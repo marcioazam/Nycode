@@ -154,5 +154,12 @@ test("resumo soma tokens, conta por nome e erros", () => {
 	);
 	trilha.evento("ev");
 	const r = trilha.resumo();
-	assert.deepEqual(r, { spans: 3, erros: 1, tokensEntrada: 15, tokensSaida: 3, porNome: { "chat m": 2, ev: 1 } });
+	assert.deepEqual(r, {
+		spans: 3,
+		erros: 1,
+		tokensEntrada: 15,
+		tokensSaida: 3,
+		porNome: { "chat m": 2, ev: 1 },
+		errosPorCategoria: {},
+	});
 });

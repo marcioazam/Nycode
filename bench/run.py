@@ -34,6 +34,8 @@ if __package__ in (None, ""):
 
 from bench import evidence, gate, report, runners
 from bench.classify import affects
+from bench.classify import scope as diff_scope
+from bench.harbor import sota_cli
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
 
@@ -607,10 +609,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="compare two different arms: ignore arm_version and overlay_sha (model and jobs still must match), cost margin 1.10",
     )
+    g.add_argument(
+        "--scoped",
+        action="store_true",
+        help="filter frozen baseline to the candidate's scoped_suites (diff-scoped PR economy)",
+    )
     af = sub.add_parser("affects")
     af.add_argument("--base", required=True)
     af.add_argument("--head", required=True)
     af.add_argument("--repo", type=Path, default=REPO)
+    af.add_argument("--scopes", action="store_true", help="also emit fail-closed impacted PR suites")
     s = sub.add_parser("post-status")
     s.add_argument("--pr", type=int, required=True)
     s.add_argument(
@@ -656,6 +664,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     pw.add_argument("--json", type=Path, dest="json_out")
     sub.add_parser("probe")
+    st_p = sub.add_parser("sota", help="SOTA official benchmark (validate, plan, run, report, audit, scope, refs)")
+    st_p.add_argument("sota_args", nargs=argparse.REMAINDER)
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "sota":
+        return sota_cli.main(argv[1:])
     a = p.parse_args(argv)
 
     if a.cmd == "run":
@@ -710,16 +724,11 @@ def main(argv: list[str] | None = None) -> int:
             / f"bench-{a.arm}-{a.tier}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
         )
         rc = execute(
-            a.arm,
-            a.tier,
-            a.model,
-            a.budget_usd,
-            steps,
-            arms,
-            out,
-            a.resume,
-            max(1, a.jobs),
+            a.arm, a.tier, a.model, a.budget_usd, steps, arms, out, a.resume, max(1, a.jobs),
         )
+        if a.suites and (out / "meta.json").is_file():
+            m = json.loads((out / "meta.json").read_text()) | {"scoped_suites": list(a.suites)}
+            (out / "meta.json").write_text(json.dumps(m, indent=2) + "\n")
         if a.extension and (out / "runs.jsonl").exists():
             with open(os.environ["BENCH_EXTEND_OUT"], "a") as f:
                 f.write((out / "runs.jsonl").read_text())
@@ -727,11 +736,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "gate":
         cmf = REPO / "docs/bench/coverage-map.json"
         v, md, code = gate.gate(
-            a.base,
-            a.cand,
-            a.extend_with_cmd,
-            json.loads(cmf.read_text()) if cmf.exists() else {},
-            a.parity,
+            a.base, a.cand, a.extend_with_cmd,
+            json.loads(cmf.read_text()) if cmf.exists() else {}, a.parity, a.scoped,
         )
         print(md)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -741,7 +747,10 @@ def main(argv: list[str] | None = None) -> int:
         return code
     if a.cmd == "affects":
         try:
-            print(affects.render(*affects.evaluate(a.base, a.head, a.repo)))
+            if a.scopes:
+                print(diff_scope.render_scope(diff_scope.evaluate_scope(a.base, a.head, a.repo)))
+            else:
+                print(affects.render(*affects.evaluate(a.base, a.head, a.repo)))
         except (
             subprocess.CalledProcessError
         ) as e:  # fail closed: unknown diff = functional

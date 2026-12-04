@@ -53,7 +53,10 @@ export async function createAgentWorktree(
 	agentName: string,
 ): Promise<AgentWorktree | { error: string }> {
 	try {
-		await git(repoCwd, "rev-parse", "--is-inside-work-tree");
+		const inside = await git(repoCwd, "rev-parse", "--is-inside-work-tree");
+		if (inside !== "true") {
+			return { error: `${repoCwd} is not a git working tree` };
+		}
 	} catch {
 		return { error: `${repoCwd} is not a git repository` };
 	}

@@ -6,11 +6,13 @@ Audit changelog entries for all commits since the last release.
 ## Process
 
 1. **Find the last release tag:**
+
    ```bash
    git tag --sort=-version:refname | head -1
    ```
 
 2. **List all commits since that tag:**
+
    ```bash
    git log <tag>..HEAD --oneline
    ```
@@ -50,5 +52,5 @@ Sections (in order):
 - `### Removed` - Removed features
 
 Attribution:
-- Internal: `Fixed foo ([#123](https://github.com/earendil-works/pi/issues/123))`
-- External: `Added bar ([#456](https://github.com/earendil-works/pi/pull/456) by [@user](https://github.com/user))`
+- Internal: `Fixed foo ([#123](https://github.com/marcioazam/nycode/issues/123))`
+- External: `Added bar ([#456](https://github.com/marcioazam/nycode/pull/456) by [@user](https://github.com/user))`

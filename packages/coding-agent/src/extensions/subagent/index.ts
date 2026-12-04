@@ -380,7 +380,24 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			const named = request.agent
 				? discoverAgents(hookCwd, hookAgentScope).agents.find((a) => a.name === request.agent)
 				: undefined;
-			const agent = named ?? (request.fullTools ? forkAgent(request) : buildHookAgent(request));
+			const baseAgent = named ?? (request.fullTools ? forkAgent(request) : buildHookAgent(request));
+			// Monotonically narrow tools/disallowedTools declared by a forked skill (never widen a named agent).
+			let tools = baseAgent.tools;
+			if (request.allowedTools !== undefined) {
+				tools = tools ? tools.filter((tool) => request.allowedTools!.includes(tool)) : [...request.allowedTools];
+			}
+			const disallowed = [...(baseAgent.disallowedTools ?? []), ...(request.disallowedTools ?? [])];
+			if (tools && disallowed.length > 0) {
+				tools = tools.filter((tool) => !disallowed.includes(tool));
+			}
+			if (tools !== undefined && tools.length === 0) {
+				throw new Error("Forked skill tool restrictions leave zero permitted tools.");
+			}
+			const agent: AgentConfig = {
+				...baseAgent,
+				...(tools !== undefined ? { tools } : {}),
+				...(disallowed.length > 0 ? { disallowedTools: [...new Set(disallowed)] } : {}),
+			};
 			const result = await runSingleAgent({
 				defaultCwd: hookCwd,
 				agents: [agent],

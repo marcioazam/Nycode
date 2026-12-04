@@ -21,6 +21,13 @@ const PermissionsSettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.permissions.engine,
 		}),
 	),
+	sandbox: Type.Optional(
+		Type.Union([Type.Literal("off"), Type.Literal("read-only"), Type.Literal("workspace-write")], {
+			description:
+				'Opt-in OS sandbox wrapper for shell commands ("off", "read-only", "workspace-write"). Fail-closed on missing backend. Global setting only. NYCODE_SANDBOX and --sandbox take precedence.',
+			default: SETTINGS_DEFAULTS.permissions.sandbox,
+		}),
+	),
 });
 
 const HarnessSettingsSchema = Type.Object({
@@ -142,6 +149,21 @@ const McpSettingsSchema = Type.Object({
 	),
 });
 
+const WebSettingsSchema = Type.Object({
+	allowedDomains: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Allowlist of domains (including subdomains) web_fetch/web_search may contact. Global/managed setting only; unset imposes no allowlist and [] denies all hosts.",
+		}),
+	),
+	blockedDomains: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Denylist of domains (including subdomains) web_fetch must refuse before DNS resolution. Global/managed setting only; wins over allowedDomains.",
+		}),
+	),
+});
+
 const HookCommandSchema = Type.Union([
 	Type.Object({
 		type: Type.Literal("command"),
@@ -184,6 +206,7 @@ export const NycodeSettingsProperties = {
 	),
 	notify: Type.Optional(NotifySettingsSchema),
 	mcp: Type.Optional(McpSettingsSchema),
+	web: Type.Optional(WebSettingsSchema),
 	hooks: Type.Optional(
 		Type.Record(Type.String(), Type.Array(HookMatcherSchema), {
 			description: "Command hooks by event name, read by the hooks extension.",

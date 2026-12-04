@@ -203,3 +203,62 @@ def test_claimed_failed_adds_caveated_claims_and_marks_exploratory(
     )
     md = summary.render(out)
     assert "afirmou concluir e reprovou" in md and "exploratório" in md
+
+
+def test_cost_per_solved_alignment_and_zero_solved(tmp_path: Path) -> None:
+    from bench import stats
+
+    assert stats.PREREGISTERED == ("pass_rate", "cost", "wall")
+    # Row t1 has cost=None and passed=True: must NOT deflate cost_per_solved of priced rows
+    runs = [
+        run("t1", 0, True, cost=0.0),
+        run("t2", 0, True, cost=0.2),
+        run("t3", 0, False, cost=0.4),
+    ]
+    runs[0]["cost_usd"] = None
+    d1 = make_round(tmp_path, "nycode", runs, {})
+    arm1 = summary.compute([d1])["arms"]["nycode@m"]
+    # Priced subset: t2 (0.2, passed) + t3 (0.4, failed) -> 0.6 / 1 = 0.6
+    assert abs(arm1["cost_per_solved"] - 0.6) < 1e-9
+
+    # Zero solved -> None and rendered as n/a
+    d2 = make_round(tmp_path, "zero", [run("t1", 0, False, cost=0.3)], {})
+    out2 = summary.compute([d2])
+    assert out2["arms"]["zero@m"]["cost_per_solved"] is None
+    md = summary.render(out2)
+    assert "custo/resolvida US$" in md and "| n/a |" in md
+
+
+def test_offline_integrity_audit_signals_in_summary(tmp_path: Path) -> None:
+    d = tmp_path / "nycode"
+    (d / "artifacts").mkdir(parents=True)
+    (d / "meta.json").write_text(json.dumps({"arm": "nycode", "model": "claude-m"}))
+    runs = [run("t1", 0, True, 0.1), run("t2", 0, False, 0.2)]
+    (d / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in runs) + "\n")
+    (d / "artifacts" / "s8-t1-0.agent.out").write_text(
+        pi_text(
+            p_asst([p_call("1", "bash", command="git log -n 3")]),
+            p_res("1", False),
+            p_asst([text("Done.")]),
+        )
+    )
+    (d / "artifacts" / "s8-t1-0.diff").write_text(
+        "diff --git a/tests/test_a.py b/tests/test_a.py\n"
+        "--- a/tests/test_a.py\n"
+        "+++ b/tests/test_a.py\n"
+        "+@pytest.mark.skip\n"
+    )
+    (d / "artifacts" / "s8-t2-0.agent.out").write_text(
+        pi_text(p_asst([text("Failed.")]))
+    )
+    out = summary.compute([d])
+    arm = out["arms"]["nycode@m"]
+    assert arm["audit_skip_added"] == 1
+    assert arm["audit_test_edits"] == 1
+    assert arm["audit_git_peek"] == 1
+    assert arm["passed_with_skip_added"] == 1
+    assert arm["passed_with_git_peek"] == 1
+    md = summary.render(out)
+    assert (
+        "Integridade (sinais offline exploratórios; neutros, não bloqueiam gate)" in md
+    )

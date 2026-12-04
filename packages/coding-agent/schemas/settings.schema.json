@@ -266,7 +266,7 @@
     "shellCommandPrefix": {
       "type": "string",
       "description": "Prefix prepended to every bash command, for example to enable shell aliases.",
-      "default": "export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat AWS_PAGER= LESS=FRX"
+      "default": "export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1"
     },
     "npmCommand": {
       "type": "array",
@@ -811,6 +811,24 @@
           "const": "native",
           "description": "Who decides the permission of each tool call: \"native\" (the TypeScript engine; the only one). Any other value, the removed \"script\" included, denies every tool call. Global setting only.",
           "default": "native"
+        },
+        "sandbox": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "read-only"
+            },
+            {
+              "type": "string",
+              "const": "workspace-write"
+            }
+          ],
+          "description": "Opt-in OS sandbox wrapper for shell commands (\"off\", \"read-only\", \"workspace-write\"). Fail-closed on missing backend. Global setting only. NYCODE_SANDBOX and --sandbox take precedence.",
+          "default": "off"
         }
       }
     },
@@ -1022,6 +1040,25 @@
         "configPath": {
           "type": "string",
           "description": "MCP servers file; defaults to mcp.json in the agent directory. NYCODE_MCP_CONFIG takes precedence."
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "properties": {
+        "allowedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Allowlist of domains (including subdomains) web_fetch/web_search may contact. Global/managed setting only; unset imposes no allowlist and [] denies all hosts."
+        },
+        "blockedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Denylist of domains (including subdomains) web_fetch must refuse before DNS resolution. Global/managed setting only; wins over allowedDomains."
         }
       }
     },

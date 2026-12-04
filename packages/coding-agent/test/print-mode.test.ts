@@ -19,6 +19,9 @@ type FakeSession = {
 	subscribe: ReturnType<typeof vi.fn>;
 	prompt: ReturnType<typeof vi.fn>;
 	reload: ReturnType<typeof vi.fn>;
+	getSessionStats: ReturnType<typeof vi.fn>;
+	budgetExceeded?: { kind: "turns" | "cost"; limit: number; actual: number };
+	maxCostUsd?: number;
 };
 
 type FakeRuntimeHost = {
@@ -72,6 +75,17 @@ function createRuntimeHost(assistantMessage: AssistantMessage): FakeRuntimeHost 
 		subscribe: vi.fn(() => () => {}),
 		prompt: vi.fn(async () => {}),
 		reload: vi.fn(async () => {}),
+		getSessionStats: vi.fn(() => ({
+			sessionFile: undefined,
+			sessionId: "test-session",
+			userMessages: 1,
+			assistantMessages: 1,
+			toolCalls: 2,
+			toolResults: 2,
+			totalMessages: 4,
+			tokens: { input: 100, output: 50, cacheRead: 20, cacheWrite: 10, total: 180 },
+			cost: 0.0125,
+		})),
 	};
 
 	return {
@@ -223,5 +237,96 @@ describe("runPrintMode", () => {
 		} finally {
 			if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
 		}
+	});
+
+	it("emits terminal session_stats event in json mode (never type: result)", async () => {
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "done" }));
+		const chunks: string[] = [];
+		const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation(((
+			chunk: string | Uint8Array,
+			encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+			cb?: (err?: Error | null) => void,
+		) => {
+			chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf-8"));
+			const done = typeof encodingOrCb === "function" ? encodingOrCb : cb;
+			done?.(null);
+			return true;
+		}) as typeof process.stdout.write);
+
+		const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "json",
+			messages: ["hello"],
+		});
+
+		writeSpy.mockRestore();
+		expect(exitCode).toBe(0);
+		const lines = chunks.join("").trim().split("\n").filter(Boolean);
+		expect(lines.length).toBeGreaterThanOrEqual(1);
+		const last = JSON.parse(lines[lines.length - 1]);
+		expect(last.type).toBe("session_stats");
+		expect(last.exitCode).toBe(0);
+		expect(last.stats.cost).toBe(0.0125);
+		expect(last.stats.tokens.total).toBe(180);
+		expect(last.stats.assistantMessages).toBe(1);
+		expect(last.stats.toolCalls).toBe(2);
+		expect("toolCall" in last || "tool_use" in last || "toolName" in last).toBe(false);
+	});
+
+	it("keeps text mode stderr clean by default and prints one-line summary only with --stats", async () => {
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "hello" }));
+		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const outSpy = vi.spyOn(process.stdout, "write").mockImplementation(((
+			_chunk: string | Uint8Array,
+			encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+			cb?: (err?: Error | null) => void,
+		) => {
+			const done = typeof encodingOrCb === "function" ? encodingOrCb : cb;
+			done?.(null);
+			return true;
+		}) as typeof process.stdout.write);
+
+		await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "text",
+			initialMessage: "hi",
+		});
+		expect(errSpy).not.toHaveBeenCalled();
+
+		await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "text",
+			initialMessage: "hi",
+			stats: true,
+		});
+		outSpy.mockRestore();
+		expect(errSpy).toHaveBeenCalledTimes(1);
+		expect(errSpy.mock.calls[0]?.[0]).toContain("[stats] cost=$0.0125 tokens=180");
+	});
+
+	it("returns exitCode 1 and prints budget diagnostic on stderr when budgetExceeded is set", async () => {
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "partial" }));
+		runtimeHost.session.budgetExceeded = { kind: "cost", limit: 0.01, actual: 0.0125 };
+		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const chunks: string[] = [];
+		const outSpy = vi.spyOn(process.stdout, "write").mockImplementation(((
+			chunk: string | Uint8Array,
+			encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+			cb?: (err?: Error | null) => void,
+		) => {
+			chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf-8"));
+			const done = typeof encodingOrCb === "function" ? encodingOrCb : cb;
+			done?.(null);
+			return true;
+		}) as typeof process.stdout.write);
+
+		const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "json",
+			initialMessage: "work",
+		});
+
+		outSpy.mockRestore();
+		expect(exitCode).toBe(1);
+		expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("Budget exceeded (cost)"));
+		const last = JSON.parse(chunks.join("").trim().split("\n").pop() ?? "{}");
+		expect(last.type).toBe("session_stats");
+		expect(last.exitCode).toBe(1);
 	});
 });

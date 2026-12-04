@@ -696,3 +696,41 @@ Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
   `overlay_sha`; `model` e `jobs` continuam exigindo igualdade; margem de custo 1,10; o `verdict.json` ganha
   `parity.ignored_meta` e `parity.cost_max`.
 - Runner do `pi`: continua o `run_pi.py` da pelo-em-ovo, fora do repositório, via `BENCH_PELO_RUN_PI` (a skill sai de `claude-home` em F8).
+
+## Padrão oficial SOTA (`bench sota`, ADR-0007)
+
+Fluxo oficial com imagens/testes oficiais pinados por `sha256` (Harbor `0.27.0`), isolamento de rede fail-closed (`LockedDockerEnvironment`), certeza > 90% individual por harness e comparativa, cofre permanente de referências (`cc-vanilla`, `pi-vanilla`) e auditoria determinística de integridade das pontuações.
+
+### Comandos
+
+0. **Recomendador determinístico a custo US$ 0 (escolhe a suíte mais barata e mostra economia do cofre)**:
+   ```bash
+   python3 bench/run.py sota recommend                        # auto (diff + cofre)
+   python3 bench/run.py sota recommend --goal fast            # funil estágio 1 (n=45, k=1, ~US$ 12,60 quente)
+   python3 bench/run.py sota recommend --goal sota            # certificação >90% com Onda 2 adaptativa em micro-lotes
+   python3 bench/run.py sota recommend --goal sota --wave2-n 45  # teto explícito na Onda 2 (-25% tokens)
+   ```
+1. **Validação a custo US$ 0 (`nop = 0`, `oracle = 1`, bloqueio real de egresso e `image_digest`)**:
+   ```bash
+   python3 bench/run.py sota validate --suite sota_tb21 --jobs 4 --write-manifest
+   ```
+2. **Planejamento a custo US$ 0 (precisão individual IC90 + Onda 2 parcial + poder comparativo ≥ 90%)**:
+   ```bash
+   python3 bench/run.py sota plan --suite sota_tb21 --arms nycode,cc-vanilla --eps-bench 0.04 --budget-usd 100
+   ```
+3. **Dry-run e execução intercalada com cofre de referências e Onda 2 adaptativa**:
+   ```bash
+   python3 bench/run.py sota run --suite sota_tb21 --arms nycode,cc-vanilla,pi-vanilla --model claude-sonnet-5-5 --k 2 --jobs 8 --budget-usd 140 --dry-run
+   ```
+   - Na Onda 2 (`rep = 1`), as tarefas seguem uma permutação pré-registrada (`wave2_order`, congelada antes da Onda 1 para zero viés) em micro-lotes de até 15 tarefas: a execução para automaticamente assim que todos os braços atingem `PRECISÃO OK` (≤ ±4 pp com quantil Student-$t$ calibrado) e o pareado decide (`-16%` a `-33%` de tokens), ou pode ser limitada previamente com `--wave2-n 45`.
+   - `cc-vanilla` e `pi-vanilla` são gravados automaticamente em `$BENCH_SOTA_REF_STORE` (padrão `~/.local/state/bench/sota-refs`) e reutilizados a **US$ 0** em todas as rodadas futuras do mesmo `(suíte@sha256, modelo, effort)` (use `--force-rerun-ref` somente se pedir explicitamente re-execução).
+   - Inspecione o cofre com `python3 bench/run.py sota refs`.
+   - Execuções idênticas do `nycode` (mesmo `git_sha`, modelo, effort, tarefa e rep) também são reaproveitadas via `$BENCH_RESULT_CACHE`.
+4. **Relatório SOTA e auditoria de integridade das pontuações**:
+   ```bash
+   python3 bench/run.py sota report --round <dir> --suite sota_tb21 --out <dir>/report.md --json <dir>/verdict.json
+   python3 bench/run.py sota audit --round <dir> --suite sota_tb21
+   ```
+5. **Economia por escopo de diff no `bench-pr` (opt-in, fail-closed)**:
+   - Defina `BENCH_PR_SCOPED=1` em `~/.config/nycode/bench.env` para que PRs restritos a extensões isoladas (`plan`, `subagents`, `permissions`, `mcp`, `todo`) rodem somente as suítes impactadas (`bench/classify/scope.py`), filtrando a base congelada com `bench gate --scoped`. Qualquer mudança no núcleo (`packages/ai`, `packages/agent`, `core/`, `package.json` ou caminho não reconhecido) falha fechado rodando o tier `pr` completo.
+   - Diagnóstico offline: `python3 bench/run.py sota scope --base main --head HEAD`.

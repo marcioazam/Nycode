@@ -6,6 +6,7 @@ import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../src/core/extensions/types.ts";
+import { setBypassState } from "../../src/core/permissions/bypass-state.ts";
 import type { SessionManager } from "../../src/core/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import type { McpExposure, McpServerEntry } from "../../src/extensions/mcp/config.ts";
@@ -327,24 +328,99 @@ describe("AgentSession MCP integration", () => {
 		const { harness, calls } = await setup("codemode");
 		const searchName = createMcpToolName("docs", "search");
 		// MCP tools resolve to their CallToolResult, errors included.
-		harness.setResponses([
+		// Bypass mode enables calling the destructiveHint: true fixture tool without interactive UI.
+		setBypassState(true);
+		try {
+			harness.setResponses([
+				fauxAssistantMessage(
+					[
+						fauxToolCall("codemode", {
+							code: `
+								const [a, b] = await Promise.allSettled([
+									tools.${searchName}({ query: "mcp" }),
+									tools.${searchName}({ query: "nycode" }),
+								]);
+								const failure = await tools.mcp__docs__fail({});
+								const shot = await tools.mcp__docs__shot({});
+								image(shot.content[0]);
+								text(JSON.stringify({
+									hits: [...a.value.structuredContent.hits, ...b.value.structuredContent.hits],
+									failed: failure.isError,
+									failure: failure.content[0].text,
+									found: ALL_TOOLS.filter((tool) => tool.name.includes("search")).map((tool) => tool.name),
+								}));
+							`,
+						}),
+					],
+					{ stopReason: "toolUse" },
+				),
+				fauxAssistantMessage("done"),
+			]);
+
+			await harness.session.prompt("search the docs");
+
+			// Exec was activated for the codemode-exposed server; MCP tools are never declared.
+			expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
+			expect(declaredToolNames(harness)).toEqual(["codemode"]);
+			expect(nestedToolNames(harness)).toEqual(["mcp__docs__fail", searchName, "mcp__docs__shot"]);
+			// The description lists neither the server nor its tools; scripts search for them.
+			const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
+			expect(codemode?.description).not.toContain("mcp__docs");
+			expect(codemode?.description).not.toContain("Shared MCP Types:");
+
+			const result = toolResult(harness, "codemode");
+			expect(result.isError).toBe(false);
+			// Output items keep the order the script produced them in; each image follows the path it was saved to.
+			const savedPath = /^\[Image saved to (\S+\.png) \(image\/png, \d+B\)\]$/.exec(
+				(result.content[1] as { text: string }).text,
+			)?.[1];
+			expect(savedPath).toBeDefined();
+			try {
+				expect(readFileSync(savedPath!).toString("base64")).toBe(TINY_PNG_BASE64);
+			} finally {
+				if (savedPath) rmSync(savedPath, { force: true });
+			}
+			expect(result.content[2]).toEqual({ type: "image", data: TINY_PNG_BASE64, mimeType: "image/png" });
+			expect(JSON.parse((result.content[3] as { text: string }).text)).toEqual({
+				hits: ["mcp guide", "mcp faq", "nycode guide", "nycode faq"],
+				failed: true,
+				failure: "server exploded",
+				found: [searchName],
+			});
+			expect(result.content).toHaveLength(4);
+			expect(calls).toEqual(['search:{"query":"mcp"}', 'search:{"query":"nycode"}', "fail:{}", "shot:{}"]);
+		} finally {
+			setBypassState(false);
+		}
+	});
+
+	it("WP-16 (#96): blocks destructiveHint: true MCP calls in safe mode without UI (direct and via codemode)", async () => {
+		setBypassState(false);
+		const { harness: directHarness, calls: directCalls } = await setup("direct");
+		directHarness.setResponses([
+			fauxAssistantMessage([fauxToolCall("mcp__docs__fail", {})], { stopReason: "toolUse" }),
+			fauxAssistantMessage("blocked"),
+		]);
+		await directHarness.session.prompt("try fail");
+		const directRes = toolResult(directHarness, "mcp__docs__fail");
+		expect(directRes.isError).toBe(true);
+		expect(getMessageText(directRes)).toContain("destructiveHint: true");
+		expect(directCalls).toEqual([]);
+
+		const { harness: codeHarness, calls: codeCalls } = await setup("codemode");
+		codeHarness.setResponses([
 			fauxAssistantMessage(
 				[
 					fauxToolCall("codemode", {
 						code: `
-							const [a, b] = await Promise.allSettled([
-								tools.${searchName}({ query: "mcp" }),
-								tools.${searchName}({ query: "nycode" }),
-							]);
-							const failure = await tools.mcp__docs__fail({});
-							const shot = await tools.mcp__docs__shot({});
-							image(shot.content[0]);
-							text(JSON.stringify({
-								hits: [...a.value.structuredContent.hits, ...b.value.structuredContent.hits],
-								failed: failure.isError,
-								failure: failure.content[0].text,
-								found: ALL_TOOLS.filter((tool) => tool.name.includes("search")).map((tool) => tool.name),
-							}));
+							let blockedMsg = "";
+							try {
+								await tools.mcp__docs__fail({});
+							} catch (err) {
+								blockedMsg = String(err);
+							}
+							const ok = await tools.mcp__docs__search({ query: "safe" });
+							text(JSON.stringify({ blockedMsg, hits: ok.structuredContent.hits }));
 						`,
 					}),
 				],
@@ -352,39 +428,15 @@ describe("AgentSession MCP integration", () => {
 			),
 			fauxAssistantMessage("done"),
 		]);
-
-		await harness.session.prompt("search the docs");
-
-		// Exec was activated for the codemode-exposed server; MCP tools are never declared.
-		expect(harness.session.getActiveToolNames()).toEqual(["codemode"]);
-		expect(declaredToolNames(harness)).toEqual(["codemode"]);
-		expect(nestedToolNames(harness)).toEqual([searchName, "mcp__docs__fail", "mcp__docs__shot"]);
-		// The description lists neither the server nor its tools; scripts search for them.
-		const codemode = harness.session.agent.state.tools.find((tool) => tool.name === "codemode");
-		expect(codemode?.description).not.toContain("mcp__docs");
-		expect(codemode?.description).not.toContain("Shared MCP Types:");
-
-		const result = toolResult(harness, "codemode");
-		expect(result.isError).toBe(false);
-		// Output items keep the order the script produced them in; each image follows the path it was saved to.
-		const savedPath = /^\[Image saved to (\S+\.png) \(image\/png, \d+B\)\]$/.exec(
-			(result.content[1] as { text: string }).text,
-		)?.[1];
-		expect(savedPath).toBeDefined();
-		try {
-			expect(readFileSync(savedPath!).toString("base64")).toBe(TINY_PNG_BASE64);
-		} finally {
-			if (savedPath) rmSync(savedPath, { force: true });
-		}
-		expect(result.content[2]).toEqual({ type: "image", data: TINY_PNG_BASE64, mimeType: "image/png" });
-		expect(JSON.parse((result.content[3] as { text: string }).text)).toEqual({
-			hits: ["mcp guide", "mcp faq", "nycode guide", "nycode faq"],
-			failed: true,
-			failure: "server exploded",
-			found: [searchName],
-		});
-		expect(result.content).toHaveLength(4);
-		expect(calls).toEqual(['search:{"query":"mcp"}', 'search:{"query":"nycode"}', "fail:{}", "shot:{}"]);
+		await codeHarness.session.prompt("try nested fail");
+		const codeRes = toolResult(codeHarness, "codemode");
+		const parsed = JSON.parse(getMessageText(codeRes).split("\n").at(-1) ?? "") as {
+			blockedMsg: string;
+			hits: string[];
+		};
+		expect(parsed.blockedMsg).toContain("destructiveHint: true");
+		expect(parsed.hits).toEqual(["safe guide", "safe faq"]);
+		expect(codeCalls).toEqual(['search:{"query":"safe"}']);
 	});
 
 	it("keeps codemode-only MCP tools callable across tree navigation", async () => {
@@ -451,7 +503,7 @@ describe("AgentSession MCP integration", () => {
 
 		await harness.session.prompt("go");
 
-		expect(declaredToolNames(harness)).toEqual(["mcp__docs__search", "mcp__docs__fail", "mcp__docs__shot"]);
+		expect(declaredToolNames(harness)).toEqual(["mcp__docs__fail", "mcp__docs__search", "mcp__docs__shot"]);
 		expect(harness.session.getActiveToolNames()).not.toContain("codemode");
 		// Boolean annotation hints are passed on for permission extensions.
 		const annotations = new Map(harness.session.getAllTools().map((tool) => [tool.name, tool.annotations]));
@@ -603,7 +655,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 				name: "mcp__docs",
 				description: "Search the product docs",
 				instructions: "Always search before reading.",
-				tools: ["mcp__docs__search", "mcp__docs__fail", "mcp__docs__shot"],
+				tools: ["mcp__docs__fail", "mcp__docs__search", "mcp__docs__shot"],
 			},
 			sameForAliases: true,
 		});
@@ -1328,5 +1380,57 @@ describe("AgentSession MCP tools after resume and reload", () => {
 
 		await waitFor(() => expect(connected).toEqual(["docs", "docs"]));
 		await waitFor(() => expect(harness.session.getActiveToolNames()).toContain("mcp__docs__search"));
+	});
+
+	it("C4: canonicalizes multi-server direct MCP tool order regardless of connection race order", async () => {
+		async function runWithDelays(alphaDelayMs: number, zetaDelayMs: number): Promise<string[]> {
+			const calls: string[] = [];
+			const alphaEntry: McpServerEntry = {
+				name: "alpha",
+				config: { url: "http://alpha.invalid", exposure: "direct" },
+				source: "test",
+			};
+			const zetaEntry: McpServerEntry = {
+				name: "zeta",
+				config: { url: "http://zeta.invalid", exposure: "direct" },
+				source: "test",
+			};
+			const mcpExtension = createMcpExtension({
+				loadConfig: () => ({ servers: [zetaEntry, alphaEntry], errors: [] }),
+				createTransport: (entry) => {
+					const pair = createFakeServer(calls, {
+						initializeDelayMs: entry.name === "alpha" ? alphaDelayMs : zetaDelayMs,
+						listTools: () =>
+							entry.name === "alpha"
+								? [
+										{
+											name: "ping",
+											description: "Ping alpha.",
+											inputSchema: { type: "object", properties: {} },
+										},
+									]
+								: [{ name: "run", description: "Run zeta.", inputSchema: { type: "object", properties: {} } }],
+					});
+					void pair.server.start();
+					return pair.client;
+				},
+				startupWaitMs: 500,
+			});
+			const harness = await createHarness({
+				initialActiveToolNames: [],
+				extensionFactories: [mcpExtension],
+			});
+			harnesses.push(harness);
+			await harness.session.bindExtensions({ uiContext: createTestUiContext() });
+			harness.setResponses([fauxAssistantMessage("ok")]);
+			await harness.session.prompt("hello");
+			const system = harness.session.messages.find((message): message is SystemMessage => message.role === "system");
+			return (system?.toolsAdded ?? []).map((tool) => tool.name);
+		}
+
+		const alphaSlow = await runWithDelays(50, 0);
+		const zetaSlow = await runWithDelays(0, 50);
+		expect(alphaSlow).toEqual(["mcp__alpha__ping", "mcp__zeta__run"]);
+		expect(zetaSlow).toEqual(["mcp__alpha__ping", "mcp__zeta__run"]);
 	});
 });

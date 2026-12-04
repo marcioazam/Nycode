@@ -2,7 +2,7 @@
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
 import { eventoModelo, MARCA_FIO, mensagem, seguro } from "../base.ts";
 import { redigir } from "../registro.ts";
-import type { Attrs, criarTrilha } from "./trilha.ts";
+import { type Attrs, classificarErroChat, type criarTrilha, ERROR_CATEGORY_ATTR } from "./trilha.ts";
 
 type Trilha = ReturnType<typeof criarTrilha>;
 type ModeloLike = { provider?: string; id?: string };
@@ -65,6 +65,7 @@ export function criarFio(d: DepsFio): Fio {
 					: msg?.stopReason === "error"
 						? String(msg.errorMessage ?? "erro sem mensagem")
 						: undefined;
+			if (bruto !== undefined) a[ERROR_CATEGORY_ATTR] = classificarErroChat(bruto);
 			trilha.fechar(id, a, bruto === undefined ? undefined : redigir(bruto).slice(0, 500));
 			if (bruto !== undefined) reportarModelo("fio", bruto, "chamada", id);
 		};

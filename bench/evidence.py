@@ -79,15 +79,43 @@ def _tail(path: Path | None, lines: int = 12, width: int = 200) -> list[str]:
     return [ln[:width] for ln in path.read_text(errors="replace").strip().splitlines()[-lines:]]  # fmt: skip
 
 
-def harbor_trials(round_dir: Path) -> dict[str, Path]:
-    """task -> trial dir; later jobs (resumes) win for the same task."""
-    found: dict[str, Path] = {}
-    for res in sorted(round_dir.glob("harbor/*/*/result.json"), key=lambda p: p.stat().st_mtime):  # fmt: skip
-        try:  # an interrupted trial leaves an empty or partial result.json
-            name = str(json.loads(res.read_text()).get("task_name", ""))
-        except json.JSONDecodeError:
-            continue
-        found[name.split("/")[-1]] = res.parent
+def _rep_from_path(path: Path) -> int | None:
+    m = re.search(r"(?:__rep|wave-)(\d+)(?:[^0-9]|$)", str(path))
+    return int(m.group(1)) if m else None
+
+
+def harbor_trials(round_dir: Path) -> dict[tuple[str, int], Path]:
+    """(short_task, rep) -> trial dir; preserves distinct trials when k > 1 (ordered by started_at)."""
+    entries: list[tuple[str, str, float, Path]] = []
+    seen_dirs: set[Path] = set()
+    for pat in ("harbor/*/*/result.json", "trials/*/result.json"):
+        for res in sorted(round_dir.glob(pat)):
+            tdir = res.parent
+            if tdir in seen_dirs:
+                continue
+            seen_dirs.add(tdir)
+            try:  # an interrupted trial leaves an empty or partial result.json
+                d = json.loads(res.read_text())
+                name = str(d.get("task_name", "")).split("/")[-1]
+                started = str(d.get("started_at") or "")
+            except (OSError, json.JSONDecodeError):
+                continue
+            if name:
+                entries.append((name, started, res.stat().st_mtime, tdir))
+
+    found: dict[tuple[str, int], Path] = {}
+    counts: dict[str, int] = {}
+    for name, _, _, tdir in sorted(
+        entries, key=lambda x: (x[0], x[1], x[2], str(x[3]))
+    ):
+        explicit = _rep_from_path(tdir.relative_to(round_dir))
+        if explicit is not None:
+            found[(name, explicit)] = tdir
+            counts[name] = max(counts.get(name, 0), explicit + 1)
+        else:
+            rep = counts.get(name, 0)
+            counts[name] = rep + 1
+            found[(name, rep)] = tdir
     return found
 
 
@@ -103,9 +131,14 @@ def s1_raw(arm: str, case: str, rep: int, cost: float | None) -> Path | None:
     return hits[-1] if hits else None
 
 
-def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[str, Path]:  # fmt: skip
+def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[tuple[str, int], Path]) -> dict[str, Path]:  # fmt: skip
     suite, task, rep = r["suite"], str(r["task_id"]).split("/")[-1], int(r["rep"])
     out: dict[str, Path] = {}
+    direct = r.get("trial_dir") or r.get("stored_trial_dir")
+    t_direct = Path(str(direct)) if direct else None
+    t_match = t_direct if (t_direct and t_direct.is_dir()) else trials.get((task, rep))
+    if t_match is None and rep == 0:
+        t_match = trials.get((task, 0))
     if suite == "s1":
         raw = s1_raw(arm, task, rep, r.get("cost_usd"))
         if raw:
@@ -113,8 +146,8 @@ def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[
             unit = raw.parent.parent / "unit" / f"{task}-{rep}"
             if unit.is_dir():
                 out["unit"] = unit
-    elif task in trials:
-        t = trials[task]
+    elif t_match is not None:
+        t = t_match
         out["trial"] = t
         for rel in AGENT_LOGS:
             if (t / rel).is_file():
@@ -122,6 +155,10 @@ def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[
         for rel in VERIFIER:
             if (t / rel).is_file():
                 out["verifier" if rel == VERIFIER[0] else rel.split("/")[-1]] = t / rel
+        if (t / "agent/agent.diff").is_file():
+            out["diff"] = t / "agent/agent.diff"
+        if (t / "agent/sota_provenance.json").is_file():
+            out["provenance"] = t / "agent/sota_provenance.json"
     else:
         stem = round_dir / "artifacts" / f"{suite}-{task}-{rep}"
         names = {"agent.out": "events", "test.out": "verifier", "verdict.json": "verdict", "diff": "diff", "agent.err": "stderr"}  # fmt: skip

@@ -524,3 +524,95 @@ test("claim race on overlapping files: both pass the pre-check, the lower task n
 	assert.equal(list.find((t: { id: string }) => t.id === "t2")?.claimedBy, undefined, "rolled back");
 	assert.equal(claimTask(dir, self(2, "b"), "t2").ok, false, "still reserved by t1");
 });
+
+test("WP-12 (#61): blockedBy DAG validates IDs, blocks claim until prerequisites done, supports diamond graph", () => {
+	const dir = mkdtempSync(join(tmp, "dag-"));
+	const lead = { id: teamTypes.LEAD_ID, agent: "lead", depth: 0 };
+	const a = self(1, "worker-a");
+	const b = self(2, "worker-b");
+
+	const t1 = addTask(dir, lead, "root task", ["src/root.ts"]);
+	assert.equal(t1.ok, true);
+	assert.equal(addTask(dir, lead, "bad ref", [], ["t99"]).ok, false);
+	assert.equal(addTask(dir, lead, "malformed ref", [], ["invalid"]).ok, false);
+
+	const t2 = addTask(dir, lead, "branch left", ["src/left.ts"], ["t1", "t1"]);
+	assert.equal(t2.ok, true);
+	const t3 = addTask(dir, lead, "branch right", ["src/right.ts"], ["t1"]);
+	assert.equal(t3.ok, true);
+	const t4 = addTask(dir, lead, "merge task", ["src/merge.ts"], ["t2", "t3"]);
+	assert.equal(t4.ok, true);
+
+	// Deduplication persisted on listTasks
+	const listed = tasks.listTasks(dir);
+	assert.deepEqual(listed.find((t) => t.id === "t2")?.blockedBy, ["t1"]);
+	assert.deepEqual(listed.find((t) => t.id === "t4")?.blockedBy, ["t2", "t3"]);
+
+	// Cannot claim t2 or t4 while t1 is open
+	const blocked2 = claimTask(dir, a, "t2");
+	assert.equal(blocked2.ok, false);
+	assert.match(blocked2.error, /blocked by unfinished tasks: t1/);
+
+	// Complete t1 -> t2 and t3 become claimable
+	assert.equal(claimTask(dir, a, "t1").ok, true);
+	assert.equal(doneTask(dir, a, "t1", "done").ok, true);
+
+	assert.equal(claimTask(dir, a, "t2").ok, true);
+	assert.equal(claimTask(dir, b, "t3").ok, true);
+	// t4 still blocked while t2/t3 are unfinished
+	const blocked4 = claimTask(dir, self(3, "worker-c"), "t4");
+	assert.equal(blocked4.ok, false);
+	assert.match(blocked4.error, /blocked by unfinished tasks: t2, t3/);
+
+	assert.equal(doneTask(dir, a, "t2", "left ok").ok, true);
+	assert.equal(doneTask(dir, b, "t3", "right ok").ok, true);
+	assert.equal(claimTask(dir, a, "t4").ok, true);
+});
+
+test("WP-12 (#61): releaseTask allows self, lead, or non-running holder and frees reserved files", () => {
+	const dir = mkdtempSync(join(tmp, "rel-"));
+	const lead = { id: teamTypes.LEAD_ID, agent: "lead", depth: 0 };
+	const a = self(1, "worker-a");
+	const b = self(2, "worker-b");
+	store.writeRecord(dir, rec(1, "worker-a", { state: "running" }) as never);
+	store.writeRecord(dir, rec(2, "worker-b", { state: "running" }) as never);
+
+	addTask(dir, lead, "edit api", ["src/api.ts"]);
+	addTask(dir, lead, "edit api v2", ["./src/api.ts"]);
+	assert.equal(claimTask(dir, a, "t1").ok, true);
+
+	// Normalized path overlap (#63): "./src/api.ts" conflicts with "src/api.ts"
+	const conflict = claimTask(dir, b, "t2");
+	assert.equal(conflict.ok, false);
+	assert.match(conflict.error, /file conflict/);
+
+	// Unrelated running peer cannot release t1
+	const denied = tasks.releaseTask(dir, b, "t1");
+	assert.equal(denied.ok, false);
+
+	// Self release frees both t1 and file reservation
+	assert.equal(tasks.releaseTask(dir, a, "t1").ok, true);
+	assert.equal(claimTask(dir, b, "t2").ok, true);
+	assert.equal(tasks.releaseTask(dir, lead, "t2").ok, true);
+
+	// Reclaim via release when prior holder transitioned to failed
+	assert.equal(claimTask(dir, a, "t1").ok, true);
+	store.writeRecord(dir, rec(1, "worker-a", { state: "failed" }) as never);
+	assert.equal(tasks.releaseTask(dir, b, "t1").ok, true);
+	assert.equal(claimTask(dir, b, "t1").ok, true);
+
+	// runTeamTool wires add.blockedBy and release
+	const added = teamIndex.runTeamTool(dir, {
+		action: "tasks",
+		add: { title: "chained", files: ["src\\sub\\file.ts", "src/sub/"], blockedBy: ["t1"] },
+	});
+	assert.match(added, /^added t3$/);
+	assert.deepEqual(tasks.listTasks(dir).find((t) => t.id === "t3")?.files, ["src/sub/file.ts", "src/sub"]);
+});
+
+test("WP-12 (#63): normalizeOwnedPath collapses ./, trailing /, .., and backslashes", () => {
+	assert.equal(tasks.normalizeOwnedPath("./src/a.ts"), "src/a.ts");
+	assert.equal(tasks.normalizeOwnedPath("src/dir/"), "src/dir");
+	assert.equal(tasks.normalizeOwnedPath("src/foo/../bar.ts"), "src/bar.ts");
+	assert.equal(tasks.normalizeOwnedPath("src\\win\\file.ts"), "src/win/file.ts");
+});

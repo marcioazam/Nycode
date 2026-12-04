@@ -12,6 +12,7 @@ STATE=${BENCH_STATE:-$HOME/.local/state/bench}
 MODEL=${BENCH_MODEL:-claude-sonnet-5-5}
 BUDGET=${BENCH_PR_BUDGET:-12}
 EXT_BUDGET=${BENCH_PR_EXT_BUDGET:-6}
+PR_SCOPED=${BENCH_PR_SCOPED:-0}
 
 mode=${1:-}
 pr_arg=${2:-}
@@ -68,8 +69,12 @@ run_pr() {
   # Declared policy (owner, 2026-11-17; D-21): the benchmark runs only for PRs that change the product's functional behavior.
   # Anything the classifier cannot read counts as functional (fail closed).
   mkdir -p "$out"
-  verdict=$(cd "$wt" && python3 bench/run.py affects --base main --head "$sha" 2>/dev/null) || verdict=functional
-  if [[ $(head -n1 <<<"$verdict") == non-functional ]]; then
+  local affects_args=(--base main --head "$sha")
+  if [[ $PR_SCOPED == 1 ]]; then affects_args+=(--scopes); fi
+  verdict=$(cd "$wt" && python3 bench/run.py affects "${affects_args[@]}" 2>/dev/null) || verdict=functional
+  local first_line
+  first_line=$(head -n1 <<<"$verdict")
+  if [[ $first_line == non-functional ]]; then
     {
       echo "## bench-pr: N/A"
       echo
@@ -101,7 +106,16 @@ run_pr() {
 
   rm -rf "$out"
   mkdir -p "$out"
-  (cd "$wt" && python3 bench/run.py run --arm nycode --tier pr --model "$MODEL" --budget-usd "$BUDGET" --out "$out") || rc=$?
+  local suite_flags=() gate_flags=() ext_suites=""
+  if [[ $PR_SCOPED == 1 && $first_line =~ suites=([a-z0-9,]+) ]]; then
+    IFS=',' read -r -a scoped_arr <<<"${BASH_REMATCH[1]}"
+    if ((${#scoped_arr[@]} > 0 && ${#scoped_arr[@]} < 4)); then
+      suite_flags=(--suites "${scoped_arr[@]}")
+      gate_flags=(--scoped)
+      ext_suites=" --suites ${scoped_arr[*]}"
+    fi
+  fi
+  (cd "$wt" && python3 bench/run.py run --arm nycode --tier pr "${suite_flags[@]}" --model "$MODEL" --budget-usd "$BUDGET" --out "$out") || rc=$?
   if [[ $rc -ne 0 && $rc -ne 5 ]]; then
     post error "run falhou (exit $rc)" || true
     cleanup
@@ -112,8 +126,8 @@ run_pr() {
   # Sequential gate (RUNBOOK "Gate sequencial"): the run above is look 1 (k1, security k3). When look 1 does not decide,
   # the gate calls this command to complete k3 (+2) and, if still in doubt, +3 on the discordant tasks (or a single failed
   # security rep); each call runs only the tasks and reps the gate names in BENCH_EXTEND_*.
-  ext="python3 bench/run.py run --extension --arm nycode --tier pr --model '$MODEL' --budget-usd '$EXT_BUDGET' >&2"
-  (cd "$wt" && python3 bench/run.py gate --base "$base" --cand "$out" --extend-with-cmd "$ext") >"$out/summary.md" || rc=$?
+  ext="python3 bench/run.py run --extension --arm nycode --tier pr${ext_suites} --model '$MODEL' --budget-usd '$EXT_BUDGET' >&2"
+  (cd "$wt" && python3 bench/run.py gate --base "$base" --cand "$out" "${gate_flags[@]}" --extend-with-cmd "$ext") >"$out/summary.md" || rc=$?
   case $rc in
   0) state=success desc=PASS ;;
   1) state=failure desc=FAIL ;;

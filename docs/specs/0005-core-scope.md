@@ -148,6 +148,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | prefix-cache-1h | core | Cache do prefixo |
 | extension | processos | core | `/ps`: árvore de processos da sessão com memória e `kill` |
 | extension | question | core | Pergunta ao usuário com opções |
+| extension | read-dedup | core | Deduplicação de releituras idênticas de arquivos na sessão ativa (ADR-0006; desligável com `NYCODE_READ_DEDUP=0`) |
 | extension | run | core | Processos em segundo plano e a seção de execução |
 | extension | session-title | ui | Título da sessão |
 | extension | settings-flags | core | Flags de settings do Claude |

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from bench import stats
+from bench.classify import scope as diff_scope
 
 REPO = Path(__file__).resolve().parent.parent
 EXTEND_REPS = (
@@ -156,8 +157,9 @@ def gate(
     extend_cmd: str | None = None,
     cmap: dict[str, Any] | None = None,
     parity: bool = False,
+    scoped: bool = False,
 ) -> tuple[dict[str, Any], str, int]:
-    """parity: compare two different arms (D-28); see stats.PARITY_IGNORED_META."""
+    """parity: compare two different arms (D-28); scoped: filter frozen base to candidate scoped_suites."""
     pkw: dict[str, Any] = (
         {"ignore_meta": stats.PARITY_IGNORED_META, "cost_max": stats.PARITY_COST_MAX}
         if parity
@@ -165,6 +167,9 @@ def gate(
     )
     b_runs, b_meta = load_round(base_dir)
     c_runs, c_meta = load_round(cand_dir)
+    scoped_suites = list(c_meta.get("scoped_suites") or []) if scoped else []
+    if scoped_suites:
+        b_runs = diff_scope.filter_baseline_for_suites(b_runs, scoped_suites)
     refused = sorted(
         {r["task_id"] for r in b_runs + c_runs if r.get("error") == "refusal"}
     )
@@ -187,6 +192,8 @@ def gate(
             "ignored_meta": list(stats.PARITY_IGNORED_META),
             "cost_max": stats.PARITY_COST_MAX,
         }
+    if scoped_suites:
+        v["scoped_suites"] = scoped_suites
     if b_meta.get("not_verified") or c_meta.get("not_verified"):
         v["verdict"] = "NOT_VERIFIED"  # AC6: budget stop is never a pass
     held_b = [r for r in b_runs if r.get("split") == "heldout"]
@@ -202,6 +209,8 @@ def gate(
     )
     if parity:
         md += f"- Modo paridade (D-28): ignora {', '.join(stats.PARITY_IGNORED_META)}; margem de custo {stats.PARITY_COST_MAX:.2f}\n"
+    if scoped_suites:
+        md += f"- Escopo econômico de diff: suítes impactadas {', '.join(scoped_suites)} (base filtrada às mesmas suítes)\n"
     code = 5 if v["verdict"] == "NOT_VERIFIED" else stats.EXIT[v["verdict"]]
     return v, md, code
 
