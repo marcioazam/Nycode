@@ -130,6 +130,13 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `0ed4c70f8` | merge de `origin/main` (`ca986040f`, PR #503), 2 conflitos em blocos de import | ver "Depois da drenagem 4"; `pre-commit.sh` 0 (`Checked 4080 files ... No fixes applied`) |
 | `5b5f692b1` | checkpoint 5 (a mensagem do commit saiu com o texto do checkpoint 4 por erro do orquestrador: o arquivo de mensagem não foi regravado; o conteúdo é o desta linha): fase 2 do `tui` (T1 a T6), layout dos testes do `coding-agent` (780 arquivos) e do `ai` (224), revisão do `env`, 15 extensões renomeadas, correção das ferramentas de movimento, trabalho parcial das 4 lanes interrompidas | ver "Drenagem 5"; `pre-commit.sh` 0 (`Checked 4165 files ... No fixes applied`) |
 | `10721e2f5` | merge de `origin/main` `ab160f5f3` (com #531; lanes M1–M6), correções de tipo F1–F5, revisões CORE-CMP, CORE-MOD, CORE-REST-A, CORE-REST-B, EXT24, EXT25, EXT30, EXT38, orçamentos do `check-entry-graphs` recalibrados, bloco do `.leak-allow`, regra 10 do GOAL | `tsc --noEmit` 0 erros; `npm run check` 0 (`Checked 5342 files ... No fixes applied`, grafos dentro do orçamento); varredura de vazamentos staged rc=0; `./test.sh` ainda não rodou |
+| `7b5b9c6ec`, `ccf965f04`, `d8e6f2a1e` | regra 10: H-061 (`check-leaks.sh` falha fechado), H-006 (Node 24 no `npm-audit`), inventários `erros-historico*.md`; import de `estimateTokens` em `scripts/context-cost-stats.ts` | selftest do scanner verde; `context-cost-stats.test.ts` 7/7 |
+| `1cc756fae` | `env`: daemon volta a compilar após o merge (`operations::fsync_dir`, tipo do pid em `kill_tree`); teste de `flushDir` usa o daemon roteirizado `pre-features` | `cargo build` e clippy limpos; suíte do `env` verde |
+| `a0883ea11` | 8 lanes de correção (TF-AI, TF-CHORD, TF-DUR, TF-CA-CORE, TF-CA-MODES, TF-EXT-A, TF-EXT-B) e revisão EXT28; H-043, H-044, H-045, L-011; `usage.mjs` regenerado; `COUNTS_COMPILES` testa reuso de statements (SQLite 3.54.1, nodejs/node#66800) | `tsc` 0, `npm run check` 0, `./test.sh` exit 0 (11 min) |
+
+Estrutura em `a0883ea11` (sem saída de build, 2026-12-04): 251 achados (134 arquivos acima de 800 linhas, 117 diretórios
+acima de 7); por área: `apps/p3` 63, `apps/p2` 58, `chord` 44, `apps/p4` 43, `coding-agent` 11, `durable` 10, `ai` 5, outros 17.
+A maior parte veio dos apps adicionados pela `main`.
 
 Estrutura (sem saída de build): 327 (base) -> 275 -> 257 em `ab68d66dd` -> 236 na drenagem 4 (193 arquivos acima de
 800 linhas, 43 diretórios acima de 7). Acima de 7 arquivos: `apps/p2` 29, `apps/p3` 6, `ai` 3 (`src` 22, `src/providers`
