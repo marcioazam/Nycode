@@ -100,9 +100,22 @@ scan_identifiers() { # args: paths...   (path:line:content printed; patterns nev
     rm -f "$pat"
     return 0
   }
+  local -a targets=()
+  for p in "$@"; do [ -e "$p" ] && targets+=("$p"); done # a missing path would make rg exit 2
+  [ "${#targets[@]}" -gt 0 ] || {
+    rm -f "$pat"
+    return 0
+  }
+  local rgrc=0
+  # rg exits 1 for no match and 2 for an error (an invalid pattern): fail closed on 2. Its stderr stays hidden:
+  # it would echo the private pattern.
   hits=$(rg --hidden --no-ignore -n --no-heading --with-filename -f "$pat" \
-    -g '!.git' -g '!.leak-allow' -g '!scripts/fixtures/leak' -- "$@" 2>/dev/null || true)
+    -g '!.git' -g '!.leak-allow' -g '!scripts/fixtures/leak' -- "${targets[@]}" 2>/dev/null) || rgrc=$?
   rm -f "$pat"
+  [ "$rgrc" -le 1 ] || {
+    echo "identifiers: rg failed (exit $rgrc); check the patterns in $IDFILE" >&2
+    return 2
+  }
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     p=${line%%:*}
@@ -217,6 +230,10 @@ PY
   chk "gitleaks passes clean" 0 scan_gitleaks dir "$d/clean"
   chk "identifiers catch path" 1 scan_identifiers "$d/path"
   chk "identifiers pass clean" 0 scan_identifiers "$d/clean"
+  printf 'unclosed(\n' >"$TMPD/ids" # an invalid pattern must fail closed, not scan nothing
+  chk "identifiers fail closed on an invalid pattern" 1 scan_identifiers "$d/clean"
+  printf '/home/someuser\n' >"$TMPD/ids"
+  chk "identifiers pass when a named path is gone" 0 scan_identifiers "$d/gone.txt" "$d/clean"
   if install_trufflehog; then
     chk "trufflehog catches token" 1 scan_trufflehog "$d/tok"
     chk "trufflehog passes clean" 0 scan_trufflehog "$d/clean"

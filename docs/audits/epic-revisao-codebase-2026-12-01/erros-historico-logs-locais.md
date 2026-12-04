@@ -3,7 +3,7 @@
 Varredura de 2026-12-04 por assinatura (contagens agregadas; nenhum conteúdo de sessão copiado). Fontes lidas:
 `~/.nycode/agent/crashes.json` (4 entradas), `diag/diag.jsonl*` (5169 eventos), `diag/traces.jsonl*` (spans com
 `status.code = 2`), `mcp.log`. `~/.local/state/nycode-runs/*.log` (1231 logs, 1,6 GB; a maioria de outros projetos: nybot,
-bedrock). Ainda por ler: erros e abortos nas sessões JSONL (1,9 GB), logs do épico e do bench. As fontes do GitHub, da CI e dos relatórios
+bedrock). Sessões JSONL (`errorMessage` agregado por assinatura). Ainda por ler: logs do épico e do bench. As fontes do GitHub, da CI e dos relatórios
 estão em `erros-historico.md` (lane HIST-A).
 
 ## Defeitos do produto (corrigir com teste)
@@ -17,9 +17,11 @@ estão em `erros-historico.md` (lane HIST-A).
 | L-005 | `ENOENT ... skills/plan-workflow/SKILL.md` | 12 | referência a skill removida | aberto: achar quem ainda aponta para `plan-workflow` |
 | L-006 | `/subagents-setup project needs a trusted project (/trust).` como ERROR | 11 | `extensions/subagent` | aberto: nível e texto da mensagem |
 | L-007 | `Antigravity ACP session/prompt timed out: no progress for 600000ms` | 3 | `extensions/antigravity-acp` | aberto: lane EXT24 revisou a área; confirmar |
-
 | L-008 | testes de `test/harness/question/question-nav.test.ts` com `Test timed out` (19 casos numa rodada, caminho antigo, hoje `test/extensions/question/`) | 1 log | lentidão ou espera de tecla sem fim sob carga | aberto: rodar o arquivo no gate final; se repetir, é flaky e se corrige |
 | L-009 | `TypeError: nycode.events.on is not a function` em `extensions/todo/index.ts:251` a partir do stub de `todo-collapse.test.ts` | 1 log | stub de teste sem `events` | aberto: conferir se o teste atual já dá `events` |
+| L-010 | `errorMessage` da Anthropic mostra o corpo JSON cru (`429 {"type":"error","error":{"type":"rate_limit_error",...`), sem extrair `error.message` | 147 (rate limit) + 25 (auth) + 11 (invalid_request) + 4 (permission) | provedor `anthropic-messages` em `packages/ai` | aberto: extrair tipo e mensagem do corpo, teste com o corpo real |
+| L-011 | `ACP connection closed` como erro final da resposta | 137 (sessões até 2026-12-03) | `extensions/antigravity-acp` (processo do agente encerra) | aberto: ver se a causa (saída do processo, stderr) chega à mensagem e se há nova tentativa |
+| L-012 | `503 credential validation failed` | 19 | texto do servidor da Anthropic (HTTP 503), não do Nycode; `auto-resume` já o trata como transitório (`test/extensions/auto-resume/index.test.ts:114`) | falso como defeito do produto: externo, já coberto |
 
 ## Harness pessoal e provedores (fora do código do repositório ou externos)
 
@@ -37,3 +39,6 @@ estão em `erros-historico.md` (lane HIST-A).
 
 Bloqueios do plan mode (100), `sleep` em primeiro plano (89), timeout acima do teto (79), `rm` recursivo forçado
 (47) e `pkill -f` que casa com o próprio shell (29). São o guard funcionando; nada a corrigir.
+
+Nas sessões, os demais erros são de cota, rede (`EAI_AGAIN`, `ENETUNREACH`), abortos pedidos (465 `Operation aborted`) e
+políticas de provedor (L-103 a L-106); nenhum defeito do produto.
