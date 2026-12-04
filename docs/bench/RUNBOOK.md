@@ -967,6 +967,17 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 | Suíte difícil (12 tarefas, k3) | `cc-vanilla`, `pi-vanilla` | `hard-2026-11/{cc-vanilla,pi-vanilla,pi-vanilla-new4}` | 2026-11-15, Sonnet 5.5 |
 | Terminal-Bench 2.0, amostra 1 (24 tarefas, k1, semente 20261115) | `cc-vanilla`, `pi-vanilla` | `tb2-sample-2026-11/{cc-vanilla,pi-vanilla}` (lista em `tasks.txt`) | 2026-11-15, Sonnet 5.5, esforço padrão |
 
+Em 2026-12-04, às 13:48, uma limpeza de disco pedida pelo dono (outra sessão) apagou as 50 pastas de novembro do
+estado local, e com elas todos os diretórios da tabela acima. O que sobrou:
+
+- **42 tarefas:** os `runs.jsonl` versionados em `docs/bench/baseline-vanilla-2026-11/{sonnet,opus,tb41}/<braço>/`.
+  Têm acerto, custo e tempo por run, mas não as transcrições, então as métricas de processo e de honestidade não
+  podem ser recalculadas.
+- **Suíte difícil:** os agregados de `docs/bench/sota-2026-11-25.md`.
+- **Amostra 1 do TB 2.0:** só o texto dos relatórios.
+
+Uma tarefa sem `runs.jsonl` versionado conta como não medida para a regra de não repetir.
+
 ## nycode: braços, tier `smoke` e modo de paridade (F3)
 
 Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):

@@ -135,3 +135,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
   (build-pov-ray). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a
   tarefa como se fosse quebrada. Evidência: `agent/oracle.txt` da validação de 2026-12-04, `_TB21_PKG_HOSTS`.
+- 2026-12-04 bench: o allowlist de hosts do TB 2.1 passa de 512 caracteres e usa curinga (`*.us.archive.org`);
+  `sota validate` não passa por `sota_exec.validate_host_policy`, mas `sota run` passa, e a regex antiga recusava os
+  dois (`ValueError: invalid setup_allowed_hosts`) só depois do dry-run. A regex aceita agora hosts separados por
+  vírgula com `*.` opcional no início, até 2048 caracteres. Mais hosts de oráculo: `data.rcsb.org`,
+  `pubchem.ncbi.nlm.nih.gov`, `www.fpbase.org` (protein-assembly, que mesmo assim falha por deriva dos dados),
+  `ossci-datasets.s3.amazonaws.com` (MNIST do torchvision no verificador de pytorch-model-cli), Launchpad
+  (rstan-to-pystan). Evidência: `bench/tests/sota/test_harbor_exec.py`, `bench/tasks/tb21.excluded.json`.
+- 2026-12-04 bench: o estado local em `~/.local/state/bench` não é durável: uma limpeza de disco apagou as 50 pastas
+  de novembro, com todas as referências do Claude Code e do Pi. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
+  sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
+  parágrafo depois de "Referências guardadas".

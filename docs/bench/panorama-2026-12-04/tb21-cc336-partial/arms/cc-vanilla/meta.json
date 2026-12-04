@@ -1,0 +1,27 @@
+{
+  "arm": "cc-vanilla",
+  "arm_version": "claude-code 2.1.336",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "git_sha": "8f14257ecb8995ecf4c6bb6f47586e38efb5ede4",
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 81,
+  "jobs": 8,
+  "source_mode": "CONCURRENT",
+  "reused_count": 16,
+  "pricing_snapshot": {
+    "version": "2026-12-03",
+    "model_rates": {
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "cache_read_per_mtok": 0.3,
+      "cache_write_per_mtok": 3.75,
+      "reasoning_per_mtok": 15.0
+    }
+  },
+  "preregistration_hash": "3f10e77098da6ff9d6c691e3c54c6f33156124872bd0dc759c11e1028b7de256",
+  "not_verified": false,
+  "started": "2026-12-04T18:04:21+00:00",
+  "budget_usd": 62.0
+}

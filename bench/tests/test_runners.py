@@ -208,6 +208,8 @@ def test_harbor_cmd_and_agents(monkeypatch: MP) -> None:
         and "-x" not in cmd
     )
     assert cmd[cmd.index("-k") + 1] == "3" and cmd[cmd.index("-n") + 1] == "4"
+    # setup is unscored: every Harbor run gets 3x the 360 s default (TB 2.1 Claude Code install timeouts)
+    assert cmd[cmd.index("--agent-setup-timeout-multiplier") + 1] == "3"
     cmd = rn.harbor_cmd("ds@1", [], "j", Path("/o"), None, 5, ["z", "a"])
     assert cmd[cmd.index("-l") + 1] == "5" and cmd.count("-x") == 2 and "-i" not in cmd
     cc = rn.harbor_agent("cc-vanilla", "m", Path("/hd"))

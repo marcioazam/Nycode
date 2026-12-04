@@ -294,6 +294,9 @@ def harbor_cmd(
     timeout_mult: float | None = None,
 ) -> list[str]:
     cmd = [*harbor_bin(), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    # agent setup is not scored: Harbor's 360 s default lost Claude Code installs (apt nodejs+npm behind the egress
+    # proxy, 8 jobs) to AgentSetupTimeoutError on TB 2.1, 2026-12-04
+    cmd += ["--agent-setup-timeout-multiplier", "3"]
     # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
     if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]

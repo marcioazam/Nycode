@@ -24,8 +24,11 @@ _TB21_PKG_HOSTS = (
     "objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,"
     "huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,"
     "transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,"
-    # task sources the oracle solutions fetch (install-windows-3.11, compile-compcert, build-pov-ray)
-    "download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org"
+    # task sources the oracle solutions fetch (install-windows-3.11, compile-compcert, build-pov-ray, protein-assembly,
+    # sam-cell-seg, pytorch-model-cli, rstan-to-pystan: add-apt-repository talks to Launchpad)
+    "download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,"
+    "data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,"
+    "ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com"
 )
 
 DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
@@ -53,7 +56,8 @@ DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
         # Every TB 2.1 task declares allow_internet = true and its oracle installs packages: the agent gets the LLM
         # host plus package registries only, the same for every arm (docs/bench/panorama-2026-12-04.md).
         "agent_allowed_hosts": "api.anthropic.com," + _TB21_PKG_HOSTS,
-        "setup_allowed_hosts": "nodejs.org," + _TB21_PKG_HOSTS,
+        # setup installs each arm: Nycode needs Node, Claude Code its bootstrap.sh release host
+        "setup_allowed_hosts": "nodejs.org,downloads.claude.ai," + _TB21_PKG_HOSTS,
         "verifier_mode": "allowlist:" + _TB21_PKG_HOSTS,
     },
     "sota_swe_pro": {

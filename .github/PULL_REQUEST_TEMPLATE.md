@@ -22,6 +22,7 @@
 ## Checklist
 
 - [ ] Docs updated where behavior, configuration or a contract changed
+- [ ] README reviewed for this change: features and extension catalogue, packages, install, permissions, benchmark numbers (`python3 scripts/ci/lint/readme/readme_blocks.py --write` and `python3 -m bench.cli publish --render` regenerate the generated parts)
 - [ ] No secrets, credentials, personal identifiers or absolute home paths in the diff (gitleaks runs in the pre-commit hook and in CI)
 - [ ] New dependencies verified (exact pin, maintainer, license, lockfile diff and `install-lock`)
 - [ ] Workflow changes: actions pinned to full SHAs, minimal `permissions:`, no untrusted `${{ }}` in `run:`
