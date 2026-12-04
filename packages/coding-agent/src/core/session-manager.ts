@@ -1476,6 +1476,7 @@ export class SessionManager {
 		const legacySessionDir = join(
 			resolvePath(getDefaultAgentDir()),
 			"sessions",
+			// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- getDefaultAgentDir() is the configured agent directory and encodeLegacySessionDirName encodes separators into a single safe directory name
 			encodeLegacySessionDirName(this.cwd),
 		);
 		// The cwd's own default (or legacy pre-hash) directory counts as default storage, as in list() and continueRecent().

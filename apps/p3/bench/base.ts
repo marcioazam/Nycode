@@ -224,6 +224,7 @@ async function settled(pid: number): Promise<number> {
 /** The USS of `pid` in KiB: `Private_Clean + Private_Dirty`. */
 async function uss(pid: number): Promise<number> {
 	const rollup = await readFile(`/proc/${pid}/smaps_rollup`, "utf8");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- field is one of the fixed smaps_rollup keys ("Private_Clean" | "Private_Dirty")
 	const kb = (field: string) => Number(new RegExp(`^${field}:\\s+(\\d+)`, "m").exec(rollup)?.[1] ?? 0);
 	return kb("Private_Clean") + kb("Private_Dirty");
 }

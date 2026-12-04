@@ -12,7 +12,7 @@ terminals item ([ERNDL-1263 p4: terminals reimplemented](https://linear.app/eare
 machine's terminal host and nycode-env's daemon (moved there from [ERNDL-1261 p4: environments
 reimplemented](https://linear.app/earendil/issue/ERNDL-1261)). p3 builds that daemon today, and
 p4 will once that item brings it: a checkout builds it with Rust (`cargo`, on the `PATH` or in rustup's
-`~/.cargo/bin`; https://rustup.rs), in `apps/p3` with `npm run build:daemon`, which p3's `npm test` runs first (a single
+`~/.cargo/bin`; <https://rustup.rs>), in `apps/p3` with `npm run build:daemon`, which p3's `npm test` runs first (a single
 test file run by hand needs it built once, and again after a change of `packages/env/daemon`). On slayer `cc` is a zig
 shim, whose linker warning ("ignoring deprecated linker optimization setting") each build prints:
 harmless. The daemon's own Rust tests (`cargo test` in `packages/env/daemon`) need a temporary directory outside a git
@@ -56,16 +56,16 @@ root's worker scripts as a Nycode does (`plugins/runner/test/runner.test.ts`, wi
 ```ts
 import { testPlugin } from "@earendil-works/p4/v1/testing";
 const t = await testPlugin(fileURLToPath(new URL("../", import.meta.url)), {
-	kind: "server",                            // or { kind: "worker", session: "s1" }
-	stubs: [],                                 // small facets serving the contracts t.unserved() lists
+  kind: "server",                            // or { kind: "worker", session: "s1" }
+  stubs: [],                                 // small facets serving the contracts t.unserved() lists
 }, context);
 try {
-	// A principal is identity only: what a person may do is data the plugins read.
-	const person = { kind: "person", id: "p1", name: "Ann" } as const;
-	await t.root(async (ctx) => { /* ctx.get(...), calls, asserts */ }, context, { principal: person });
-	assert.deepEqual(t.unserved(), []);
+  // A principal is identity only: what a person may do is data the plugins read.
+  const person = { kind: "person", id: "p1", name: "Ann" } as const;
+  await t.root(async (ctx) => { /* ctx.get(...), calls, asserts */ }, context, { principal: person });
+  assert.deepEqual(t.unserved(), []);
 } finally {
-	await t.close(context);                    // also removes the test's directory
+  await t.close(context);                    // also removes the test's directory
 }
 ```
 
@@ -102,11 +102,11 @@ worker plugin serving one value), `alive`, and for launched processes `launch` (
 import { testServer } from "@earendil-works/p4/v1/testing";
 const t = await testServer({ plugins: [PROBE, fileURLToPath(new URL("../", import.meta.url))] }, context);
 try {
-	await letIn(t.host, "s1", ANN, context);                              // `test/support.ts`: the probe's SessionAgent
-	const client = await t.client(ANN, context);
-	const held = await client.get(MyWorkerContract, { session: "s1" }, context);   // the session's worker starts
+  await letIn(t.host, "s1", ANN, context);                              // `test/support.ts`: the probe's SessionAgent
+  const client = await t.client(ANN, context);
+  const held = await client.get(MyWorkerContract, { session: "s1" }, context);   // the session's worker starts
 } finally {
-	await t.close(context);
+  await t.close(context);
 }
 ```
 
@@ -244,20 +244,20 @@ provider (a session's models, the model picker, a make's `model` requirement) ma
 // plugins/notes/test/server.test.ts: every case gets its own server
 let n: KindServer<typeof NotesKind>;
 beforeEach(async () => {
-	n = await kindServer({ name: NOTES, root: ROOT, server: notesServer }, NotesKind, context);
+  n = await kindServer({ name: NOTES, root: ROOT, server: notesServer }, NotesKind, context);
 });
 afterEach(() => n.close());
 
 it("follows the grants live, on the same hold: Write withheld leaves a reader, removed from Nycode denied", async () => {
-	const ann = await n.person("Ann");
-	const notebook = await n.thingIn(n.nycode);
-	await n.holding(ann, n.nycode, notebook, async (notes, ctx) => {
-		await notes.add!({ text: "first" }, ctx);
-		await n.tick(n.nycode, notebook, { kind: "person", person: ann.id }, "write", false);
-		await until(notes.state, (state) => state.kind === "live" && notes.add === undefined, within("a reader", ctx));
-		assert.deepEqual([...notes.granted].sort(), READ);
-		// … then removed from Nycode: `notes.state` fails, denied
-	});
+  const ann = await n.person("Ann");
+  const notebook = await n.thingIn(n.nycode);
+  await n.holding(ann, n.nycode, notebook, async (notes, ctx) => {
+    await notes.add!({ text: "first" }, ctx);
+    await n.tick(n.nycode, notebook, { kind: "person", person: ann.id }, "write", false);
+    await until(notes.state, (state) => state.kind === "live" && notes.add === undefined, within("a reader", ctx));
+    assert.deepEqual([...notes.granted].sort(), READ);
+    // … then removed from Nycode: `notes.state` fails, denied
+  });
 });
 ```
 
@@ -338,18 +338,18 @@ exist yet. `/v1/testing` brings the driver, so every plugin's page tests stand a
 ```ts
 // a plugin's page test: its own server, a browser signed in as Anna, one page at the phone's viewport
 const page = await openPage(
-	{ plugins: ["test/plugins/things-probe"], as: ANNA, viewport: PHONE, colorScheme: "dark" },
-	context,
+  { plugins: ["test/plugins/things-probe"], as: ANNA, viewport: PHONE, colorScheme: "dark" },
+  context,
 );
 try {
-	await page.open(`/w/${family}/settings`);
-	await page.browser.wait(`document.querySelector("[data-things-settings]") !== null`);
-	await page.browser.click("[data-things-add]");
-	await page.browser.back();                                    // the browser's Back: the sheet closes first
-	assert.deepEqual(page.browser.errors, []);
-	assert.deepEqual(page.server.errors, []);
+  await page.open(`/w/${family}/settings`);
+  await page.browser.wait(`document.querySelector("[data-things-settings]") !== null`);
+  await page.browser.click("[data-things-add]");
+  await page.browser.back();                                    // the browser's Back: the sheet closes first
+  assert.deepEqual(page.browser.errors, []);
+  assert.deepEqual(page.server.errors, []);
 } finally {
-	await page.close(context);                                    // the browser, then the server, however the test ends
+  await page.close(context);                                    // the browser, then the server, however the test ends
 }
 ```
 

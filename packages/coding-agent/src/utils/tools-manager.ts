@@ -117,6 +117,7 @@ export function getToolPath(tool: "fd" | "rg"): string | null {
 	if (!config) return null;
 
 	// Check our tools directory first
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- getBinDir() is the app bin dir and config.binaryName is a fixed literal from TOOLS ("fd" | "rg")
 	const localPath = join(getBinDir(), config.binaryName + (platform() === "win32" ? ".exe" : ""));
 	if (existsSync(localPath)) {
 		return localPath;
@@ -322,6 +323,7 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- toolsDir is the app bin dir and uniqueId is alphanumeric
 	const extractDir = join(toolsDir, `extract_tmp_${uniqueId}`);
 	const binaryExt = plat === "win32" ? ".exe" : "";
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- toolsDir is the app bin dir and config.binaryName is a fixed literal from TOOLS ("fd" | "rg")
 	const binaryPath = join(toolsDir, config.binaryName + binaryExt);
 
 	try {

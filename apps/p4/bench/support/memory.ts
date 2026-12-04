@@ -120,6 +120,7 @@ export const SERVER_USS_THRESHOLD: Threshold = { kind: "absolute", amount: 12 };
 /** The USS of `pid` in bytes: `Private_Clean + Private_Dirty` of `/proc/<pid>/smaps_rollup` (which counts in KiB). */
 export async function uss(pid: number): Promise<number> {
 	const rollup = await readFile(`/proc/${pid}/smaps_rollup`, "utf8");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- field is one of the fixed smaps_rollup keys ("Private_Clean" | "Private_Dirty")
 	const kib = (field: string) => Number(new RegExp(`^${field}:\\s+(\\d+)`, "m").exec(rollup)?.[1] ?? 0);
 	return (kib("Private_Clean") + kib("Private_Dirty")) * 1024;
 }

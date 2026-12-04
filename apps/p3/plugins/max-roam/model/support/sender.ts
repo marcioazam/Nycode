@@ -31,4 +31,5 @@ export function authorSender(author: Author): Sender {
 }
 
 const escapeAttribute = (value: string): string =>
+	// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- XML attribute escaping for a plain-text model tag (<sender .../>), never rendered as HTML
 	value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

@@ -55,6 +55,7 @@ const memory = async (): Promise<{ heap: number; uss: number }> => {
 	gc();
 	gc();
 	const rollup = readFileSync("/proc/self/smaps_rollup", "utf8");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- field is one of the fixed smaps_rollup keys ("Private_Clean" | "Private_Dirty")
 	const kib = (field: string) => Number(new RegExp(`^${field}:\\s+(\\d+) kB`, "m").exec(rollup)![1]);
 	return { heap: process.memoryUsage().heapUsed / 1024, uss: kib("Private_Clean") + kib("Private_Dirty") };
 };
