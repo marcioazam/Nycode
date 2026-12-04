@@ -158,7 +158,7 @@ export function createFindToolDefinition(
 								details.resultLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern`);
 								details.truncation = truncation;
 							}
 							if (notices.length > 0) {
@@ -335,7 +335,7 @@ export function createFindToolDefinition(
 								details.resultLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path or tighten pattern`);
 								details.truncation = truncation;
 							}
 							if (notices.length > 0) {

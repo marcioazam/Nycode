@@ -100,6 +100,17 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 		errors.push(`${path}: expected an object with an "mcpServers" object`);
 		return;
 	}
+	const knownTopKeys = new Set(["$schema", "mcpServers", "autoEnableCodemode", "autoEnableToolSearch"]);
+	for (const key of Object.keys(parsed)) {
+		if (knownTopKeys.has(key)) continue;
+		if (key === "mcp_servers" || key === "servers") {
+			errors.push(`${path}: unknown top-level key "${key}" — did you mean "mcpServers"?`);
+		} else {
+			errors.push(
+				`${path}: unknown top-level key "${key}" (expected: mcpServers, autoEnableCodemode, autoEnableToolSearch)`,
+			);
+		}
+	}
 	if (typeof parsed.autoEnableCodemode === "boolean") state.autoEnableCodemode = parsed.autoEnableCodemode;
 	else if (parsed.autoEnableCodemode !== undefined) errors.push(`${path}: autoEnableCodemode must be a boolean`);
 	if (typeof parsed.autoEnableToolSearch === "boolean") state.autoEnableToolSearch = parsed.autoEnableToolSearch;
@@ -132,6 +143,10 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 		}
 		if (scope === "project" && "url" in config && config.auth) {
 			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
+			continue;
+		}
+		if (scope === "project" && !("url" in config) && config.inheritEnv === true) {
+			errors.push(`${path}: server "${name}": inheritEnv is only allowed in the global mcp.json`);
 			continue;
 		}
 		servers.set(name, { name, config, source: path, scope });

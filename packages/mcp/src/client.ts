@@ -49,6 +49,8 @@ export interface McpClientOptions extends Implementation {
 	protocolVersion?: SupportedProtocolVersion;
 	requestTimeoutMs?: number;
 	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
+	/** Optional MCP 2026-07-28 stateless discovery mode (`server/discover` with transparent fallback to `initialize`). */
+	stateless?: boolean;
 }
 
 export interface McpRequestOptions {
@@ -96,7 +98,7 @@ function validateListPage(
 	key: string,
 	value: unknown,
 	isItem: (item: Record<string, unknown>) => boolean,
-): { items: Record<string, unknown>[]; nextCursor?: string } {
+): { items: Record<string, unknown>[]; nextCursor?: string; ttlMs?: number } {
 	const items = isObject(value) ? value[key] : undefined;
 	if (!isObject(value) || !Array.isArray(items)) throw invalid(`Invalid MCP ${method} result`);
 	for (const item of items) {
@@ -105,7 +107,13 @@ function validateListPage(
 	// Some servers end pagination with `null` or `""` instead of omitting the cursor.
 	const nextCursor = value.nextCursor === null || value.nextCursor === "" ? undefined : value.nextCursor;
 	if (nextCursor !== undefined && typeof nextCursor !== "string") throw invalid(`Invalid MCP ${method} cursor`);
-	return { items, ...(nextCursor === undefined ? {} : { nextCursor }) };
+	const ttlMs =
+		typeof value.ttlMs === "number" && Number.isFinite(value.ttlMs) && value.ttlMs > 0 ? value.ttlMs : undefined;
+	return {
+		items,
+		...(nextCursor === undefined ? {} : { nextCursor }),
+		...(ttlMs === undefined ? {} : { ttlMs }),
+	};
 }
 
 const isTool = (tool: Record<string, unknown>) => typeof tool.name === "string" && isObject(tool.inputSchema);
@@ -197,6 +205,7 @@ export class McpClient {
 	private serverCapabilitiesValue: ServerCapabilities | undefined;
 	private instructionsValue: string | undefined;
 	private protocolVersionValue: string | undefined;
+	private toolsTtlMsValue: number | undefined;
 	private pending = new Map<JsonRpcId, PendingRequest>();
 	private progressRequests = new Map<JsonRpcId, JsonRpcId>();
 	private incoming = new Map<JsonRpcId, AbortController>();
@@ -237,6 +246,11 @@ export class McpClient {
 		return this.protocolVersionValue;
 	}
 
+	/** Optional server-advertised tools cache TTL (ms) returned by the latest `tools/list` response. */
+	get toolsTtlMs(): number | undefined {
+		return this.toolsTtlMsValue;
+	}
+
 	async connect(transport: McpTransport): Promise<InitializeResult> {
 		if (this.state !== "idle") throw new Error(`Cannot connect MCP client in ${this.state} state`);
 		this.state = "connecting";
@@ -252,22 +266,60 @@ export class McpClient {
 			await transport.start();
 			const capabilities: ClientCapabilities = { ...this.options.capabilities };
 			if (this.options.roots && capabilities.roots === undefined) capabilities.roots = {};
-			const result = validateInitializeResult(
-				await this.requestInternal(
-					"initialize",
-					{
-						protocolVersion: this.options.protocolVersion ?? LATEST_PROTOCOL_VERSION,
-						capabilities,
-						clientInfo: {
-							name: this.options.name,
-							version: this.options.version,
-							...(this.options.title === undefined ? {} : { title: this.options.title }),
+			const clientInfo: Implementation = {
+				name: this.options.name,
+				version: this.options.version,
+				...(this.options.title === undefined ? {} : { title: this.options.title }),
+			};
+			let result: InitializeResult;
+			let usedStatelessDiscover = false;
+			if (this.options.stateless === true) {
+				try {
+					const discoverResult = await this.requestInternal(
+						"server/discover",
+						{
+							_meta: {
+								protocolVersion: this.options.protocolVersion ?? "2026-07-28",
+								capabilities,
+								clientInfo,
+							},
 						},
-					},
-					{},
-					true,
-				),
-			);
+						{},
+						true,
+					);
+					result = validateInitializeResult(discoverResult);
+					usedStatelessDiscover = true;
+				} catch (discoverError) {
+					if (!(discoverError instanceof McpError && discoverError.code === JSON_RPC_ERROR_CODES.methodNotFound)) {
+						throw discoverError;
+					}
+					result = validateInitializeResult(
+						await this.requestInternal(
+							"initialize",
+							{
+								protocolVersion: this.options.protocolVersion ?? LATEST_PROTOCOL_VERSION,
+								capabilities,
+								clientInfo,
+							},
+							{},
+							true,
+						),
+					);
+				}
+			} else {
+				result = validateInitializeResult(
+					await this.requestInternal(
+						"initialize",
+						{
+							protocolVersion: this.options.protocolVersion ?? LATEST_PROTOCOL_VERSION,
+							capabilities,
+							clientInfo,
+						},
+						{},
+						true,
+					),
+				);
+			}
 			if (!(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(result.protocolVersion)) {
 				throw new Error(`MCP server selected unsupported protocol version ${result.protocolVersion}`);
 			}
@@ -276,7 +328,9 @@ export class McpClient {
 			this.serverCapabilitiesValue = result.capabilities;
 			this.instructionsValue = result.instructions;
 			transport.setProtocolVersion?.(result.protocolVersion);
-			await this.notifyInternal("notifications/initialized", undefined, true);
+			if (!usedStatelessDiscover) {
+				await this.notifyInternal("notifications/initialized", undefined, true);
+			}
 			this.state = "connected";
 			return result;
 		} catch (error) {
@@ -330,7 +384,12 @@ export class McpClient {
 	}
 
 	async listTools(options: McpRequestOptions = {}): Promise<Tool[]> {
-		return (await this.listAll("tools/list", "tools", isTool, options)) as unknown as Tool[];
+		let minTtlMs: number | undefined;
+		const items = await this.listAll("tools/list", "tools", isTool, options, (ttlMs) => {
+			if (ttlMs !== undefined) minTtlMs = minTtlMs === undefined ? ttlMs : Math.min(minTtlMs, ttlMs);
+		});
+		this.toolsTtlMsValue = minTtlMs;
+		return items as unknown as Tool[];
 	}
 
 	/** Every resource, following `nextCursor` through all pages. */
@@ -380,7 +439,7 @@ export class McpClient {
 		isItem: (item: Record<string, unknown>) => boolean,
 		cursor: string | undefined,
 		options: McpRequestOptions,
-	): Promise<{ items: Record<string, unknown>[]; nextCursor?: string }> {
+	): Promise<{ items: Record<string, unknown>[]; nextCursor?: string; ttlMs?: number }> {
 		return validateListPage(
 			method,
 			key,
@@ -395,12 +454,14 @@ export class McpClient {
 		key: string,
 		isItem: (item: Record<string, unknown>) => boolean,
 		options: McpRequestOptions,
+		onTtlMs?: (ttlMs: number | undefined) => void,
 	): Promise<Record<string, unknown>[]> {
 		const items: Record<string, unknown>[] = [];
 		const cursors = new Set<string>();
 		let cursor: string | undefined;
 		for (let pageNumber = 0; pageNumber < MAX_LIST_PAGES; pageNumber++) {
 			const page = await this.listPage(method, key, isItem, cursor, options);
+			onTtlMs?.(page.ttlMs);
 			items.push(...page.items);
 			if (page.nextCursor === undefined) return items;
 			if (cursors.has(page.nextCursor))

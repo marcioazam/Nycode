@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
-import { taskWithStartContext } from "../core/child.ts";
+import { sanitizeSubagentOutput, taskWithStartContext } from "../core/child.ts";
 import { spawnChild, utf8Chunks } from "../core/run.ts";
 import { childNestingEnv } from "../nesting/index.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
@@ -124,7 +124,7 @@ function evictFinishedRuns(): void {
  * bounded tail of the newest 10 tool calls (arguments pre-capped one-liners), so a
  * long run's JSONL stdout never accumulates whole in the parent's memory. The tail
  * feeds the partial note of a maxTurns-capped run, matching the foreground path. */
-export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
+export function createJsonlOutputParser(onTurn?: (turns: number, stopReason?: string) => void): {
 	push: (chunk: string) => void;
 	flush: () => { text: string; turns: number; actions: CappedAction[]; lastTextBeforeActions: boolean };
 } {
@@ -141,6 +141,7 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 			type?: string;
 			message?: {
 				role?: string;
+				stopReason?: string;
 				content?: Array<{ type: string; text?: string; name?: string; arguments?: Record<string, unknown> }>;
 			};
 		};
@@ -151,7 +152,7 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 		}
 		if (event.type !== "message_end" || event.message?.role !== "assistant") return;
 		turns++;
-		onTurn?.(turns);
+		onTurn?.(turns, event.message.stopReason);
 		// The complete text of the last assistant message, matching getFinalOutput on the
 		// foreground path so a multi-part message reads the same in both.
 		const content = event.message.content ?? [];
@@ -487,12 +488,28 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	// That is a clean boundary end (the foreground path treats the same cap as success),
 	// so remember it and do not misreport the run as failed.
 	let cappedByMaxTurns = false;
+	let wrapUpGraceTimer: ReturnType<typeof setTimeout> | undefined;
+	proc.once("close", () => {
+		if (wrapUpGraceTimer) {
+			clearTimeout(wrapUpGraceTimer);
+			wrapUpGraceTimer = undefined;
+		}
+	});
 	const parser = createJsonlOutputParser(
 		maxTurns
-			? (turns) => {
+			? (turns, stopReason) => {
 					if (turns < maxTurns) return;
 					cappedByMaxTurns = true;
-					run.kill?.();
+					if (turns === maxTurns && stopReason === "stop") {
+						wrapUpGraceTimer ??= setTimeout(() => run.kill?.(), 1_500);
+						wrapUpGraceTimer.unref();
+					} else {
+						if (wrapUpGraceTimer) {
+							clearTimeout(wrapUpGraceTimer);
+							wrapUpGraceTimer = undefined;
+						}
+						run.kill?.();
+					}
 				}
 			: undefined,
 	);
@@ -540,7 +557,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 				transcriptPath: copySessionTranscript(run),
 			});
 		}
-		run.output = text;
+		run.output = text ? sanitizeSubagentOutput(text) : text;
 		run.turns = turns;
 		run.stderr = stderrTail.trim() || undefined;
 		// The fleet's stop marker: how a parent process learns its child was stopped, and by whom.

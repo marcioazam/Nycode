@@ -523,13 +523,39 @@ async function executeToolCalls(
 	emit: AgentEventSink,
 ): Promise<ExecutedToolCallBatch> {
 	const toolCalls = assistantMessage.content.filter((c) => c.type === "toolCall");
-	const hasSequentialToolCall = toolCalls.some(
-		(tc) => currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential",
-	);
-	if (config.toolExecution === "sequential" || hasSequentialToolCall) {
+	if (config.toolExecution === "sequential") {
 		return executeToolCallsSequential(currentContext, assistantMessage, toolCalls, config, signal, emit);
 	}
-	return executeToolCallsParallel(currentContext, assistantMessage, toolCalls, config, signal, emit);
+	const isSequential = (tc: AgentToolCall) =>
+		currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential";
+	if (!toolCalls.some(isSequential)) {
+		return executeToolCallsParallel(currentContext, assistantMessage, toolCalls, config, signal, emit);
+	}
+	const messages: ToolResultMessage[] = [];
+	let allTerminated = toolCalls.length > 0;
+	let parallelSlice: AgentToolCall[] = [];
+	const flushParallelSlice = async () => {
+		if (parallelSlice.length === 0) return;
+		const batch =
+			parallelSlice.length === 1
+				? await executeToolCallsSequential(currentContext, assistantMessage, parallelSlice, config, signal, emit)
+				: await executeToolCallsParallel(currentContext, assistantMessage, parallelSlice, config, signal, emit);
+		messages.push(...batch.messages);
+		allTerminated = allTerminated && batch.terminate;
+		parallelSlice = [];
+	};
+	for (const tc of toolCalls) {
+		if (isSequential(tc)) {
+			await flushParallelSlice();
+			const batch = await executeToolCallsSequential(currentContext, assistantMessage, [tc], config, signal, emit);
+			messages.push(...batch.messages);
+			allTerminated = allTerminated && batch.terminate;
+		} else {
+			parallelSlice.push(tc);
+		}
+	}
+	await flushParallelSlice();
+	return { messages, terminate: allTerminated };
 }
 
 type ExecutedToolCallBatch = {

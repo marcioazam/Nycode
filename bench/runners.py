@@ -28,7 +28,7 @@ HOME = Path.home()
 EVALS_RUN = Path(os.environ.get("BENCH_EVALS_RUN", HOME / ".claude/evals/run.py"))
 _DEFAULT_PELO = HOME / ".pi/agent/claude-home/skills/pelo-em-ovo/scripts/run_pi.py"
 PELO_RUN_PI = Path(os.environ.get("BENCH_PELO_RUN_PI", _DEFAULT_PELO))
-HARBOR_VERSION = "0.25.0"
+HARBOR_VERSION = "0.27.0"
 # S1 of the record: run_pi.py stops the round when the live harness changes; staged arms see this as noise.
 DRIFT_MARK = "harness changed"
 SUBAGENT_NAMES = {"Task", "Agent", "subagent"}
@@ -50,6 +50,7 @@ _USAGE = {
     "cache_read": ("cacheRead", "cache_read_input_tokens"),
     "cache_write": ("cacheWrite", "cache_creation_input_tokens"),
 }
+_REASONING_KEYS = ("reasoning", "reasoning_tokens")
 
 
 def make_run(suite: str, task_id: str, rep: int, passed: bool, **kw: Any) -> Run:
@@ -286,19 +287,17 @@ def harbor_agent(
 
 
 def harbor_cmd(
-    dataset: str,
-    agent_args: list[str],
-    job: str,
-    out: Path,
-    tasks: list[str] | None = None,
-    limit: int | None = None,
-    exclude: Iterable[str] = (),
-    k: int = 1,
-    concurrent: int = 4,
+    dataset: str, agent_args: list[str], job: str, out: Path,
+    tasks: list[str] | None = None, limit: int | None = None,
+    exclude: Iterable[str] = (), k: int = 1, concurrent: int = 4,
     timeout_mult: float | None = None,
-) -> list[str]:
+    env_args: list[str] | None = None, effort: str | None = None,
+) -> list[str]:  # fmt: skip
     cmd = [*harbor_bin(), "run", "-d", dataset, *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
-    # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
+    if env_args:
+        cmd += list(env_args)
+    if effort:
+        cmd += ["--effort", effort]
     if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]
     cmd += ["--job-name", job, "-o", str(out)]
@@ -318,9 +317,7 @@ def _secs(a: str | None, b: str | None) -> float | None:
     if not a or not b:
         return None
     f = datetime.fromisoformat
-    return round(
-        (f(b.replace("Z", "+00:00")) - f(a.replace("Z", "+00:00"))).total_seconds(), 2
-    )
+    return round((f(b.replace("Z", "+00:00")) - f(a.replace("Z", "+00:00"))).total_seconds(), 2)  # fmt: skip
 
 
 def parse_harbor_job(
@@ -458,7 +455,10 @@ def _usage(u: Any, kind: str) -> dict[str, int] | None:
     i = 1 if kind == "cc" else 0
     if not isinstance(u, dict) or not any(names[i] in u for names in _USAGE.values()):
         return None  # a usage block with the cost only carries no token record
-    return {k: int(u.get(names[i]) or 0) for k, names in _USAGE.items()}
+    out = {k: int(u.get(names[i]) or 0) for k, names in _USAGE.items()}
+    if _REASONING_KEYS[i] in u and u.get(_REASONING_KEYS[i]):
+        out["reasoning"] = int(u[_REASONING_KEYS[i]])
+    return out
 
 
 def _pi_msg_cost(msg: dict[str, Any]) -> float:

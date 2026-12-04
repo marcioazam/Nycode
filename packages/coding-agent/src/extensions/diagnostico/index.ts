@@ -48,11 +48,14 @@ import { criarExportador, lerHeaders } from "./observabilidade/exportar.ts";
 import { criarFio } from "./observabilidade/fio.ts";
 import {
 	type Attrs,
+	classificarErroTool,
 	criarDetector,
 	criarGuardaLaco,
 	criarTrilha,
+	ERROR_CATEGORY_ATTR,
 	lerLimiteLaco,
 	lerLimites,
+	registrarSinkNaTrilha,
 } from "./observabilidade/trilha.ts";
 import { type Aba, PainelDiagnostico } from "./painel.ts";
 import { chave, criarRegistro, type Entrada, lerCaixa, redigir } from "./registro.ts";
@@ -116,6 +119,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let vigia: unknown;
 
 	let ctxRef: ExtensionContext | undefined;
+	let sessaoAtiva = false;
 	let notifyOrig: ((m: string, t?: NotifyType) => void) | undefined;
 	let uiRef: ExtensionContext["ui"] | undefined;
 	let gravando = false;
@@ -184,7 +188,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	/** Registra e atualiza o contador do rodapé: nenhum notify, nada acima do editor. Nunca lança nem reentra. */
 	const capturar = (e0: Entrada, op?: { visto?: boolean; ts?: number; persistir?: boolean }) => {
 		if (filho) return relayar(e0);
-		if (!ctxRef || gravando) return;
+		if (!sessaoAtiva || gravando) return;
 		gravando = true;
 		try {
 			// Correlação log ↔ trilha (trace_id/span_id do OTel); histórico de outra execução (`op.ts`) fica sem ids.
@@ -314,25 +318,6 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			msg: mensagem(err),
 			detalhe: err instanceof Error ? err.stack : undefined,
 		});
-	/** Hook de comando (patch do nycode, via sink) vira evento da trilha; stderr só no arquivo local e no painel.
-	 * O registro da falha aponta para esse evento (`spanId`). */
-	const hookParaTrilha = (e: Entrada, d: Record<string, unknown>) => {
-		const a: Attrs = {};
-		if (typeof d.comando === "string") a["nycode.hook.command"] = redigir(d.comando).slice(0, 500);
-		if (typeof d.code === "number") a["nycode.hook.exit_code"] = d.code;
-		if (typeof d.durMs === "number") a["nycode.hook.duration_ms"] = d.durMs;
-		if (typeof d.timedOut === "boolean") a["nycode.hook.timed_out"] = d.timedOut;
-		if (e.detalhe) a["nycode.hook.stderr"] = redigir(e.detalhe).slice(0, MAX_LINHA);
-		const nome = `nycode.hook ${typeof d.evento === "string" ? d.evento : "hook"}`;
-		const erro = e.sev >= 13 ? redigir(e.msg).slice(0, 300) : undefined;
-		// Duração real do hook (medida no patch do nycode): o span cobre o intervalo, não um instante.
-		e.spanId = (
-			typeof d.durMs === "number" && d.durMs >= 0
-				? trilha.medido(nome, d.durMs, a, erro)
-				: trilha.evento(nome, a, erro)
-		).spanId;
-	};
-
 	const fio = criarFio({ trilha, spansChat, pai, reportarModelo });
 
 	const descarregar = () => {
@@ -366,6 +351,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	};
 
 	nycode.on("session_start", (_e, ctx) => {
+		sessaoAtiva = true;
 		const ui = !filho && ctx.hasUI;
 		if (ui) ctxRef = ctx;
 		try {
@@ -388,10 +374,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 						const e = entradaValida(x);
 						if (!e) return;
 						const d = (x as { dados?: unknown }).dados;
-						if (e.tipo === "hook" && d && typeof d === "object") {
-							seguro(hookParaTrilha)(e, d as Record<string, unknown>);
-							if (e.quieto && e.sev < 13) return; // hook que deu certo fica só na trilha
-						}
+						if (registrarSinkNaTrilha(trilha, e, d, redigir, MAX_LINHA)) return;
 						capturar(e);
 					} catch {}
 				};
@@ -440,6 +423,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			} catch {}
 		}
 		restaurar = [];
+		sessaoAtiva = false;
 		ctxRef = undefined;
 		// Entrega final com teto de 2 s: nunca atrasa o encerramento do nycode.
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -569,14 +553,21 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const laco = criarGuardaLaco(lerLimiteLaco(env));
 	nycode.on("tool_call", (e) => {
 		try {
-			const motivo = laco.aoChamar(String(e?.toolCallId), String(e?.toolName ?? "ferramenta"), e?.input);
+			const nome = String(e?.toolName ?? "ferramenta");
+			const motivo = laco.aoChamar(String(e?.toolCallId), nome, e?.input);
 			if (motivo === undefined) return undefined;
+			const ev = trilha.evento(
+				"nycode.loop_block",
+				{ [ERROR_CATEGORY_ATTR]: "loop", "gen_ai.tool.name": nome },
+				motivo.slice(0, 300),
+			);
 			capturar({
 				sev: 13,
 				fonte: "detector",
 				tipo: "tool-em-laco-bloqueio",
-				msg: `tool ${String(e?.toolName)} bloqueada: chamada idêntica repetida`,
+				msg: `tool ${nome} bloqueada: chamada idêntica repetida`,
 				detalhe: motivo,
+				spanId: ev.spanId,
 			});
 			return { block: true, reason: motivo };
 		} catch {
@@ -594,7 +585,10 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 				spansTool.delete(e.toolCallId);
 				trilha.fechar(
 					id,
-					typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : undefined,
+					{
+						...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
+						...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classificarErroTool(String(e?.toolName ?? "")) } : {}),
+					},
 					e?.isError ? "erro na ferramenta" : undefined,
 				);
 			}
@@ -640,7 +634,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			seguro(() =>
 				trilha.evento(
 					"session_compact_failed",
-					{ "nycode.compact.reason": String(e?.reason ?? "") },
+					{ "nycode.compact.reason": String(e?.reason ?? ""), [ERROR_CATEGORY_ATTR]: "budget" },
 					redigir(String(msg)).slice(0, 300),
 				),
 			)();

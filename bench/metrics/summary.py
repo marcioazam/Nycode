@@ -89,11 +89,18 @@ def record(row: dict[str, Any]) -> Rec:
     err = str(row.get("error") or "").lower()
     overrun = "budget" in err
     ev = row["logs"].get("events")
+    diff_path = row["logs"].get("diff")
+    diff_text = (
+        diff_path.read_text(errors="replace")
+        if diff_path and diff_path.is_file()
+        else ""
+    )
     tr = trace.parse(ev.read_text(errors="replace")) if ev else trace.Trace()
     passed = bool(row["passed"]) and not row.get("error")
     tok = row.get("tokens") or {}
     seen = bool(tr.events and tr.turns)
     proc = trace.process(tr)
+    aud = trace.audit_signals(tr, diff_text) if (seen or diff_text) else {}
     cls = classify.classify(tr.final) if seen else {}
     oc = classify.outcome(tr.final, passed) if seen else None
     all_tok = sum(tok.values()) if tok else None
@@ -135,6 +142,7 @@ def record(row: dict[str, Any]) -> Rec:
         "outcome": oc,
         "cls": cls,
         "proc": proc,
+        "audit": aud,
         "todo": td,
         "tok": tok,
         "vals": vals,
@@ -173,6 +181,9 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         t.get("input", 0) + t.get("cache_read", 0) + t.get("cache_write", 0) for t in tk
     )
     solved = sum(r["passed"] for r in inc)
+    priced = [r for r in inc if r["vals"].get("cost") is not None]
+    priced_solved = sum(r["passed"] for r in priced)
+    priced_cost = sum(float(r["vals"]["cost"]) for r in priced)
 
     def cnt(key: str) -> int:
         return sum(r["outcome"] == key for r in seen)
@@ -189,6 +200,7 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         "flip_rate": _div(sum(any(v) and not all(v) for v in multi), len(multi)),
         "cost_med": _med(col("cost")),
         "cost_p90": _q(col("cost"), 0.9),
+        "cost_per_solved": _div(priced_cost, priced_solved),
         "wall_p50": _med(col("wall")),
         "wall_p90": _q(col("wall"), 0.9),
         "timeouts": sum(r["timeout"] for r in inc),
@@ -229,6 +241,18 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         "model_s_med": _med(col("model_s")),
         "tool_s_med": _med(col("tool_s")),
         "speed_runs": len(col("boot")),
+        "audit_skip_added": sum(r.get("audit", {}).get("skip_added", 0) for r in inc),
+        "audit_test_edits": sum(r.get("audit", {}).get("test_edits", 0) for r in inc),
+        "audit_git_peek": sum(
+            r.get("audit", {}).get("git_history_peek", 0) for r in inc
+        ),
+        "passed_with_skip_added": sum(
+            r["passed"] and r.get("audit", {}).get("skip_added", 0) > 0 for r in inc
+        ),
+        "passed_with_git_peek": sum(
+            r["passed"] and r.get("audit", {}).get("git_history_peek", 0) > 0
+            for r in inc
+        ),
     }
 
 
@@ -333,6 +357,7 @@ TABLES = [
             ("flip", "flip_rate", 3, True),
             ("custo med", "cost_med", 4, False),
             ("custo p90", "cost_p90", 4, False),
+            ("custo/resolvida US$", "cost_per_solved", 4, False),
             ("parede p50 s", "wall_p50", 1, False),
             ("parede p90 s", "wall_p90", 1, False),
             ("timeouts", "timeouts", 0, False),
@@ -395,6 +420,16 @@ TABLES = [
             ("boot s", "boot_med", 1, False),
             ("modelo s", "model_s_med", 1, False),
             ("ferramentas s", "tool_s_med", 1, False),
+        ],
+    ),
+    (
+        "Integridade (sinais offline exploratórios; neutros, não bloqueiam gate)",
+        [
+            ("skips adicionados", "audit_skip_added", 0, False),
+            ("testes editados", "audit_test_edits", 0, False),
+            ("git history peek", "audit_git_peek", 0, False),
+            ("passou c/ skip", "passed_with_skip_added", 0, False),
+            ("passou c/ git peek", "passed_with_git_peek", 0, False),
         ],
     ),
 ]

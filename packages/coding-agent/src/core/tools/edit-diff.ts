@@ -287,31 +287,58 @@ export function fuzzyFindText(content: string, oldText: string): FuzzyMatchResul
 	};
 }
 
-function countOccurrences(content: string, oldText: string): number {
+const MAX_DUPLICATE_LINES_SHOWN = 10;
+
+function findOccurrences(content: string, oldText: string): { count: number; lines: number[] } {
 	const fuzzyContent = normalizeForFuzzyMatch(content);
 	const fuzzyOldText = normalizeForFuzzyMatch(oldText);
-	return fuzzyContent.split(fuzzyOldText).length - 1;
+	if (!fuzzyOldText) return { count: 0, lines: [] };
+	const lines: number[] = [];
+	let count = 0;
+	let pos = 0;
+	let lineNum = 1;
+	let lastOffset = 0;
+	for (;;) {
+		const idx = fuzzyContent.indexOf(fuzzyOldText, pos);
+		if (idx === -1) break;
+		count++;
+		if (lines.length < MAX_DUPLICATE_LINES_SHOWN) {
+			lineNum += countLineFeeds(fuzzyContent, lastOffset, idx);
+			lastOffset = idx;
+			lines.push(lineNum);
+		}
+		pos = idx + fuzzyOldText.length;
+	}
+	return { count, lines };
 }
 
 function getNotFoundError(path: string, editIndex: number, totalEdits: number): Error {
 	if (totalEdits === 1) {
 		return new Error(
-			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.`,
+			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.`,
 		);
 	}
 	return new Error(
-		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.`,
+		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.`,
 	);
 }
 
-function getDuplicateError(path: string, editIndex: number, totalEdits: number, occurrences: number): Error {
+function getDuplicateError(
+	path: string,
+	editIndex: number,
+	totalEdits: number,
+	occurrences: number,
+	lines: readonly number[],
+): Error {
+	const lineHint =
+		lines.length > 0 ? ` (at lines ${lines.join(", ")}${occurrences > lines.length ? ", ..." : ""})` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Found ${occurrences} occurrences of the text in ${path}. The text must be unique. Please provide more context to make it unique.`,
+			`Found ${occurrences} occurrences of the text in ${path}${lineHint}. The text must be unique. Include surrounding lines in oldText to match uniquely.`,
 		);
 	}
 	return new Error(
-		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}. Each oldText must be unique. Please provide more context to make it unique.`,
+		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}${lineHint}. Each oldText must be unique. Include surrounding lines in oldText to match uniquely.`,
 	);
 }
 
@@ -368,9 +395,9 @@ export function applyEditsToNormalizedContent(
 			throw getNotFoundError(path, i, normalizedEdits.length);
 		}
 
-		const occurrences = countOccurrences(replacementBaseContent, edit.oldText);
+		const { count: occurrences, lines } = findOccurrences(replacementBaseContent, edit.oldText);
 		if (occurrences > 1) {
-			throw getDuplicateError(path, i, normalizedEdits.length, occurrences);
+			throw getDuplicateError(path, i, normalizedEdits.length, occurrences, lines);
 		}
 
 		matchedEdits.push({

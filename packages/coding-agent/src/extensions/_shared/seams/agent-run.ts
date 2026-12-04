@@ -24,6 +24,10 @@ export interface AgentRunRequest {
 	/** Run with the full toolset instead of the read-only hook shape, for
 	 * context: fork skills. */
 	fullTools?: boolean;
+	/** Monotonic allowlist of tool names declared by a forked skill (`allowed-tools`). */
+	allowedTools?: string[];
+	/** Monotonic denylist of tool names declared by a forked skill (`disallowed-tools`). */
+	disallowedTools?: string[];
 	/** Aborts the run at the hook's deadline. */
 	signal?: AbortSignal;
 }

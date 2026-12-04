@@ -54,6 +54,7 @@ import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
 import type { ProgressEvent } from "./core/package-manager.ts";
 import { setBypassState } from "./core/permissions/bypass-state.ts";
+import { setSandboxState } from "./core/permissions/sandbox.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
@@ -64,7 +65,7 @@ import {
 } from "./core/session-cwd.ts";
 import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
-import { SettingsManager } from "./core/settings-manager.ts";
+import { isToolModifier, SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
@@ -718,6 +719,7 @@ export async function main(args: string[], options?: MainOptions) {
 	const startupSettingsManager = SettingsManager.create(cwd, agentDir);
 	// nycode: K11 --bypass/--safe, NYCODE_BYPASS_PERMISSIONS and permissions.bypass set the state both engines read
 	setBypassState(startupSettingsManager.getBypassPermissions(parsed.bypassPermissions));
+	setSandboxState(startupSettingsManager.getSandboxMode(parsed.sandbox));
 	const startupSettingsDiagnostics = collectSettingsDiagnostics(startupSettingsManager);
 
 	// Experimental first-time setup: theme choice and analytics opt-in.
@@ -903,6 +905,24 @@ export async function main(args: string[], options?: MainOptions) {
 		);
 		diagnostics.push(...sessionOptionDiagnostics);
 
+		// Propagate root CLI --tools (explicit allowlist only, never +/- modifiers) and --exclude-tools
+		// restrictions monotonically to child subagents (#75).
+		if (
+			sessionOptions.tools &&
+			sessionOptions.tools.length > 0 &&
+			!sessionOptions.tools.some(isToolModifier) &&
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS = sessionOptions.tools.join(",");
+		}
+		if (
+			sessionOptions.excludeTools &&
+			sessionOptions.excludeTools.length > 0 &&
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS = sessionOptions.excludeTools.join(",");
+		}
+
 		if (parsed.apiKey) {
 			if (!sessionOptions.model) {
 				diagnostics.push({
@@ -911,6 +931,43 @@ export async function main(args: string[], options?: MainOptions) {
 				});
 			} else {
 				await modelRuntime.setRuntimeApiKey(sessionOptions.model.provider, parsed.apiKey);
+			}
+		}
+
+		let maxTurns = parsed.maxTurns;
+		if (maxTurns === undefined && process.env.NYCODE_MAX_TURNS !== undefined) {
+			const raw = process.env.NYCODE_MAX_TURNS.trim();
+			const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+			if (!Number.isSafeInteger(n) || n < 1) {
+				diagnostics.push({
+					type: "error",
+					message: `Invalid NYCODE_MAX_TURNS value "${process.env.NYCODE_MAX_TURNS}". Must be an integer >= 1`,
+				});
+			} else {
+				maxTurns = n;
+			}
+		}
+		let maxCostUsd = parsed.maxCostUsd;
+		if (maxCostUsd === undefined && process.env.NYCODE_MAX_COST_USD !== undefined) {
+			const raw = process.env.NYCODE_MAX_COST_USD.trim();
+			const n = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
+			if (!Number.isFinite(n) || n <= 0) {
+				diagnostics.push({
+					type: "error",
+					message: `Invalid NYCODE_MAX_COST_USD value "${process.env.NYCODE_MAX_COST_USD}". Must be a finite number > 0`,
+				});
+			} else {
+				maxCostUsd = n;
+			}
+		}
+		// Enforce parent-propagated remaining USD budget in child subagents so children cannot bypass --max-cost-usd.
+		if (process.env.NYCODE_SUBAGENT === "1" && process.env.NYCODE_SUBAGENT_COST_BUDGET !== undefined) {
+			const raw = process.env.NYCODE_SUBAGENT_COST_BUDGET.trim();
+			const subBudget = Number(raw);
+			if (!Number.isFinite(subBudget) || subBudget <= 0) {
+				maxCostUsd = 0;
+			} else {
+				maxCostUsd = maxCostUsd !== undefined ? Math.min(maxCostUsd, subBudget) : subBudget;
 			}
 		}
 
@@ -925,6 +982,8 @@ export async function main(args: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			maxTurns,
+			maxCostUsd,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {
@@ -1021,6 +1080,14 @@ export async function main(args: string[], options?: MainOptions) {
 		console.error(chalk.red("Error: NYCODE_STARTUP_BENCHMARK only supports interactive mode"));
 		process.exit(1);
 	}
+	if (parsed.outputSchema !== undefined && (appMode === "interactive" || appMode === "rpc")) {
+		console.error(
+			chalk.red(
+				"Error: --output-schema / --json-schema is only supported in print/headless mode (-p / --mode text|json)",
+			),
+		);
+		process.exit(1);
+	}
 
 	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
 	if (!offlineMode && appMode === "rpc") {
@@ -1079,6 +1146,8 @@ export async function main(args: string[], options?: MainOptions) {
 			messages: parsed.messages,
 			initialMessage,
 			initialImages,
+			outputSchema: parsed.outputSchema,
+			stats: parsed.stats,
 		});
 		stopThemeWatcher();
 		restoreStdout();

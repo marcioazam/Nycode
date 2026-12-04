@@ -87,7 +87,10 @@ function importTargets(content: string): string[] {
 		if (step.fenced) continue;
 		// Backreference so a multi-backtick span (``literal `@x` backticks``) strips whole.
 		const withoutSpans = line.replace(/(`+)[^`]*?\1/g, "");
-		for (const match of withoutSpans.matchAll(/(^|\s)@(\S+)/g)) targets.push(match[2]);
+		// Allow backslash-escaped spaces in @path targets (e.g. `@Design\ Docs/api\ spec.md`).
+		for (const match of withoutSpans.matchAll(/(^|\s)@((?:\\ |\S)+)/g)) {
+			targets.push(match[2].replace(/\\ /g, " "));
+		}
 	}
 	return targets;
 }

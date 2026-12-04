@@ -4,13 +4,37 @@
  * and shaping the PostToolUse feedback and system messages surfaced to the user.
  */
 
+import { randomUUID } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
+import { sanitizeUntrustedText } from "../_shared/security/untrusted-text.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { claudePreCall, nycodeToolInput } from "./claude-tools.ts";
 import type { HookCommand, HooksConfig } from "./config.ts";
 import { allCommands, matchingCommands, passesIfFilter } from "./matcher.ts";
 import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
+
+/** Maximum inline characters for model-bound hook context before spilling to a temp file. */
+export const MAX_HOOK_CONTEXT_CHARS = 10_000;
+const HOOK_CONTEXT_PREVIEW_CHARS = 2_000;
+
+/** Escape `<system-reminder>` spoofing tags, strip invisible bidi/ZW chars, and spill oversized hook context (>10k chars) to disk. */
+export function boundHookContext(text: string, spillDir = os.tmpdir()): string {
+	const escaped = sanitizeUntrustedText(text);
+	if (escaped.length <= MAX_HOOK_CONTEXT_CHARS) return escaped;
+	const preview = escaped.slice(0, HOOK_CONTEXT_PREVIEW_CHARS);
+	try {
+		fs.mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+		const filePath = path.join(spillDir, `nycode-hook-ctx-${randomUUID()}.txt`);
+		fs.writeFileSync(filePath, escaped, { encoding: "utf-8", mode: 0o600, flag: "wx" });
+		return `${preview}\n[Hook output truncated (${escaped.length} chars); full output saved to ${filePath}]`;
+	} catch {
+		return `${preview}\n[Hook output truncated (${escaped.length} chars)]`;
+	}
+}
 
 export interface HookDecision {
 	block: boolean;
@@ -50,6 +74,7 @@ export function tryParseJson(text: string):
 			stopReason?: string;
 			systemMessage?: string;
 			ok?: boolean;
+			impossible?: boolean;
 	  }
 	| undefined {
 	const trimmed = text.trim();
@@ -75,6 +100,7 @@ const OUTPUT_FIELDS = new Set([
 	"suppressOutput",
 	"hookSpecificOutput",
 	"ok",
+	"impossible",
 ]);
 
 /** Claude reports a `<hook> hook error` notice when {..}-shaped stdout cannot be
@@ -278,7 +304,7 @@ function preToolContexts(results: HookRunResult[]): string[] {
 		const parsed = tryParseJson(result.stdout);
 		if (parsed?.hookSpecificOutput?.permissionDecision === "defer") return [];
 		const text = parsed?.hookSpecificOutput?.additionalContext;
-		return typeof text === "string" && text.length > 0 ? [text] : [];
+		return typeof text === "string" && text.length > 0 ? [boundHookContext(text)] : [];
 	});
 }
 
@@ -369,10 +395,14 @@ export interface PromptDecision {
  * hookSpecificOutput.additionalContext, or the raw stdout of a plain exit-0 hook. */
 export function promptContext(stdout: string): string {
 	const parsed = tryParseJson(stdout);
-	if (parsed) return parsed.hookSpecificOutput?.additionalContext ?? "";
+	if (parsed) {
+		const ctx = parsed.hookSpecificOutput?.additionalContext ?? "";
+		return ctx ? boundHookContext(ctx) : "";
+	}
 	// Malformed JSON output is an error, not plain text: no context is added.
 	if (hookJsonError(stdout) !== undefined) return "";
-	return stdout.trim();
+	const trimmed = stdout.trim();
+	return trimmed ? boundHookContext(trimmed) : "";
 }
 
 /** Run UserPromptSubmit hooks, in parallel as Claude does: the first blocking
@@ -429,16 +459,16 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
 	// success, exit-2 / decision:block feed back as a block notice.
 	if (!result.timedOut && result.code === 2)
 		lines.push(
-			`${eventName} hook: ${result.stderr.trim() || (isError ? "hook reported an error" : "Blocked by hook")}`,
+			`${eventName} hook: ${boundHookContext(result.stderr.trim() || (isError ? "hook reported an error" : "Blocked by hook"))}`,
 		);
 	else if (!isError) {
 		// Any JSON blocking spelling feeds back, including the prompt/agent hook reply
 		// schemas (permissionDecision deny, ok:false), which arrive as stdout here.
 		const verdict = jsonBlockVerdict(parsed, "Blocked by hook");
-		if (verdict) lines.push(`PostToolUse hook: ${verdict.reason}`);
+		if (verdict) lines.push(`${eventName} hook: ${boundHookContext(verdict.reason)}`);
 	}
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (context) lines.push(context);
+	if (context) lines.push(boundHookContext(context));
 	return lines;
 }
 

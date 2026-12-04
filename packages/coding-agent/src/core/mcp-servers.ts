@@ -94,6 +94,8 @@ export interface McpStdioServerConfig extends McpStdioServerFields, McpServerCon
 	env?: Record<string, string>;
 	/** Relative paths resolve against the session working directory. */
 	cwd?: string;
+	/** Inherit full parent process.env (global mcp.json only). Default: false (safe allowlist). */
+	inheritEnv?: boolean;
 }
 
 /** OAuth client settings for servers that do not support dynamic client registration. */

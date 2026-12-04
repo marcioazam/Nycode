@@ -14,6 +14,7 @@ import {
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { wrapSandboxedSpawn } from "../permissions/sandbox.ts";
 import { applyBashTimeout } from "./bash-timeout.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
@@ -130,7 +131,9 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
 			}
 
 			const commandFromStdin = shellConfig.commandTransport === "stdin";
-			const child = spawn(shellConfig.shell, commandFromStdin ? shellConfig.args : [...shellConfig.args, command], {
+			const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, command];
+			const wrapped = wrapSandboxedSpawn(shellConfig.shell, rawArgs, cwd);
+			const child = spawn(wrapped.command, wrapped.args, {
 				cwd,
 				detached: process.platform !== "win32",
 				env: env ?? getShellEnv(),
@@ -296,6 +299,7 @@ export function createShellToolDefinition(
 		promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
 		parameters: bashSchema,
 		outputSchema: bashOutputSchema,
+		executionMode: "sequential",
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
 		async execute(
 			toolCallId,

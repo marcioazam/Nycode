@@ -41,6 +41,7 @@ import ponytailExtension from "./ponytail/index.ts";
 import prefixCache1hExtension from "./prefix-cache-1h/index.ts";
 import processosExtension from "./processos/index.ts";
 import questionExtension from "./question/index.ts";
+import readDedupExtension from "./read-dedup/index.ts";
 import runExtension from "./run/index.ts";
 import sessionTitleExtension from "./session-title/index.ts";
 import settingsFlagsExtension from "./settings-flags/index.ts";
@@ -122,6 +123,7 @@ export const builtInExtensions: InlineExtension[] = [
 	// After completion-gate and plan-gate: the todo turn check yields to a gate block already drafted in the same settle.
 	{ name: "todo-turn-check", factory: registerTurnCheck, builtin: true },
 	{ name: "prefix-cache-1h", factory: prefixCache1hExtension, builtin: true },
+	{ name: "read-dedup", factory: readDedupExtension, builtin: true },
 	{ name: "sticky-prompt", factory: stickyPromptExtension, builtin: true },
 	{ name: "syntax-check", factory: syntaxCheckExtension, builtin: true },
 	{ name: "travar-modelos", factory: travarModelosExtension, builtin: true },

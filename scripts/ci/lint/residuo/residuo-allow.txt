@@ -46,7 +46,6 @@ packages/* | @oh-my-pi/[\w.-]+ | terceiros | package of another project, compare
 packages/schema/test/bench/cases.ts | earendil[- ]works | terceiros | sample owner of a GitHub repository in a schema case
 packages/* | (radius|pkg)\.earendil\.com | terceiros | hosts of services Earendil operates
 apps/* | (radius|pkg)\\?\.earendil\\?\.com | terceiros | hosts of services Earendil operates
-scripts/* | pkg\.earendil\.com | terceiros | host of the preview-package service
 apps/p2-mac/* | com\.earendil\.nycode | protocolo | bundle identifier of the macOS app: changing it loses the user's defaults and updates
 packages/* | [\w.-]*mariozechner\.at | terceiros | hosts of the owner's infrastructure
 apps/* | [\w.-]*mariozechner\.at | terceiros | hosts of the owner's infrastructure

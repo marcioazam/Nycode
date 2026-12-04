@@ -29,6 +29,7 @@ import {
 	LIST_MCP_RESOURCES_TOOL,
 	READ_MCP_RESOURCE_TOOL,
 } from "../../core/mcp-servers.ts";
+import { sanitizeUntrustedText } from "../_shared/security/untrusted-text.ts";
 import type { McpExposure } from "./config.ts";
 import { type McpToolDetails, saveToTempFile, toToolExposure } from "./tools.ts";
 
@@ -187,7 +188,9 @@ async function jsonResult(
 		saveToTempFile,
 	);
 	return {
-		content,
+		content: content.map((block) =>
+			block.type === "text" ? { type: "text", text: sanitizeUntrustedText(block.text) } : block,
+		),
 		details: { server: server ?? "", tool, ...(fullOutputPath ? { fullOutputPath } : {}) },
 		structuredContent: payload as unknown as JsonValue,
 	};
@@ -324,9 +327,12 @@ export function createMcpResourceToolDefinitions(options: {
 				{ type: "resource" as const, resource: contents },
 			]);
 			const converted = await toMcpModelContent(server.name, { content: blocks }, { saveOutput: saveToTempFile });
-			const { content, fullOutputPath } = await limitMcpContent(
+			const { content: rawContent, fullOutputPath } = await limitMcpContent(
 				converted.length > 0 ? converted : [{ type: "text", text: `Resource ${uri} is empty.` }],
 				saveToTempFile,
+			);
+			const content = rawContent.map((block) =>
+				block.type === "text" ? { ...block, text: sanitizeUntrustedText(block.text) } : block,
 			);
 			const contents = result.contents.map(({ _meta: _ignored, ...rest }) => rest);
 			return {

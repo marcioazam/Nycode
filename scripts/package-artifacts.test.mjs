@@ -74,4 +74,26 @@ test("produces a verified, content-addressed artifact set", (t) => {
 		() => produceArtifactSet({ build: false, force: true, outDir: parse(repoRoot).root, repoRoot }),
 		/repository, its ancestor, or a filesystem root/,
 	);
+
+	// --force replaces an earlier artifact set, complete or interrupted, and nothing else.
+	const previous = join(temporaryRoot, "previous set");
+	produceArtifactSet({ build: false, outDir: previous, repoRoot });
+	mkdirSync(join(previous, "bun"));
+	writeFileSync(join(previous, "nycode-linux-x64.tar.gz"), "");
+	produceArtifactSet({ build: false, force: true, outDir: previous, repoRoot });
+	assert.equal(existsSync(join(previous, "bun")), false);
+
+	const interrupted = join(temporaryRoot, "interrupted set");
+	mkdirSync(join(interrupted, "tarballs"), { recursive: true });
+	produceArtifactSet({ build: false, force: true, outDir: interrupted, repoRoot });
+	assert.equal(existsSync(join(interrupted, "manifest.json")), true);
+
+	const foreign = join(temporaryRoot, "documents");
+	mkdirSync(foreign);
+	writeFileSync(join(foreign, "notes.txt"), "keep me\n");
+	assert.throws(
+		() => produceArtifactSet({ build: false, force: true, outDir: foreign, repoRoot }),
+		/not a package artifact directory.*notes\.txt/,
+	);
+	assert.equal(existsSync(join(foreign, "notes.txt")), true);
 });

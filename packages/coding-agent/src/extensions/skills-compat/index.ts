@@ -29,6 +29,7 @@ import { SettingsManager } from "../../core/settings-manager.ts";
 import { resolvePath } from "../../utils/paths.ts";
 import { parseCommandFile } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
+import { createToolScopeController, type ToolScopeController } from "../_shared/commands/tool-scope.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { SKILL_HOOKS_CHANNEL } from "../_shared/events/skill-hooks.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
@@ -38,7 +39,7 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { managedSettingsFile } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { errorMessage, isDirectory, isRecord } from "../_shared/util/values.ts";
-import { expandCommand, shellExecutionDisabled } from "../commands/expand.ts";
+import { commandVars, expandCommand, shellExecutionDisabled } from "../commands/expand.ts";
 import {
 	type ExpandSkill,
 	findPluginSkill,
@@ -101,8 +102,8 @@ function directSkillName(filePath: string): string | undefined {
 	const hasDescription = typeof frontmatter.description === "string" && frontmatter.description.trim() !== "";
 	if (!isDeclaredSkill && !hasDescription) return undefined;
 	const declared = frontmatter.name;
-	if (typeof declared === "string" && declared.trim()) return declared.trim();
-	return path.basename(path.dirname(filePath));
+	if (typeof declared === "string" && declared.trim()) return declared.trim().normalize("NFKC");
+	return path.basename(path.dirname(filePath)).trim().normalize("NFKC");
 }
 
 function collectDirectSkillNames(roots: string[], target: Set<string>): void {
@@ -233,10 +234,10 @@ function skillAt(root: string, dirName: string): { name: string; filePath: strin
 	} catch {
 		return undefined;
 	}
-	let name = dirName;
+	let name = dirName.trim().normalize("NFKC");
 	try {
 		const declared = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter.name;
-		if (typeof declared === "string" && declared.trim()) name = declared.trim();
+		if (typeof declared === "string" && declared.trim()) name = declared.trim().normalize("NFKC");
 	} catch {
 		// Malformed frontmatter: nycode's loader falls back to the directory name too.
 	}
@@ -282,10 +283,12 @@ function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined 
 
 export default function skillsExtension(nycode: ExtensionAPI) {
 	registerPluginsCommand(nycode);
+	const toolScope = createToolScopeController(nycode, "skill");
 	const syncPluginSkills = registerPluginSkills(nycode, (text, ctx, options) =>
-		expandSkillInvocation(nycode, text, ctx, options),
+		expandSkillInvocation(nycode, text, ctx, options, toolScope),
 	);
 	nycode.on("session_start", (_event, ctx) => {
+		toolScope.reset();
 		forkResults.attach(nycode, sessionHasTurns(ctx));
 		syncPluginSkills(ctx);
 	});
@@ -305,30 +308,50 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 		return skillPaths.length > 0 ? { skillPaths } : undefined;
 	});
 
+	nycode.on("before_agent_start", (event, ctx) => {
+		const trusted = isProjectApprovedSilently(ctx);
+		const overrides = resolveSkillOverrides(ctx.cwd, trusted);
+		const contextWindow = ctx.model?.contextWindow ?? 200_000;
+		// 1% of context window in chars (~4 chars/token) with an 8,000-char floor so compact catalogs stay intact.
+		const budgetChars = Math.max(8_000, Math.floor(contextWindow * 4 * 0.01));
+		event.systemPromptOptions.skillBudgetChars = budgetChars;
+		if (Object.keys(overrides).length > 0) {
+			event.systemPromptOptions.skillOverrides = {
+				...event.systemPromptOptions.skillOverrides,
+				...overrides,
+			};
+		}
+	});
+
 	// The dynamic-content shim: only for skills this extension contributed; nycode's own
 	// `.pi/skills` (or an unknown name) pass through to nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
 		if (event.source === "extension") return;
-		return expandSkillInvocation(nycode, event.text, ctx);
+		return expandSkillInvocation(nycode, event.text, ctx, {}, toolScope);
 	});
 }
 
-/** Claude's `skillOverrides` value for one skill from the settings chain, later
- * files winning: "off" hides the skill entirely, "name-only" trims its listing
- * (a nycode-loader surface, noted in docs). The managed-settings.json layer ends
- * the chain: Claude documents `skillOverrides` as settable in any file and managed
- * settings as the highest precedence, so an organization turning a skill off cannot
- * be re-enabled by user, project, local or flag settings. */
-function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
-	let value: string | undefined;
+/** Merge `skillOverrides` across the Claude settings chain + managed settings (later files win). */
+export function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, string> {
+	const merged: Record<string, string> = {};
 	for (const settings of readSettingsChain([
 		...claudeSettingsChain(cwd, os.homedir(), trusted),
 		managedSettingsFile(),
 	])) {
 		const overrides = settings.skillOverrides;
-		if (isRecord(overrides) && typeof overrides[name] === "string") value = overrides[name];
+		if (!isRecord(overrides)) continue;
+		for (const [k, v] of Object.entries(overrides)) {
+			if (typeof v === "string") merged[k.trim().normalize("NFKC")] = v;
+		}
 	}
-	return value;
+	return merged;
+}
+
+/** Claude's `skillOverrides` value for one skill from the settings chain, later
+ * files winning: "off" hides the skill entirely, "name-only" trims its listing.
+ * The managed-settings.json layer ends the chain so managed policy always wins. */
+function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
+	return resolveSkillOverrides(cwd, trusted)[name.trim().normalize("NFKC")];
 }
 
 /** Claude's skillOverrides "off": the skill is hidden and does not run; the
@@ -362,14 +385,29 @@ const forkResults = sessionMailbox("skill-fork-results");
  * surfacing as an unhandled rejection, which exits nycode. */
 function startForkedSkill(
 	ctx: ExtensionContext,
-	fork: { name: string; filePath: string; expanded: string; agentName: string | undefined },
+	fork: {
+		name: string;
+		filePath: string;
+		expanded: string;
+		agentName: string | undefined;
+		allowedTools?: string[];
+		disallowedTools?: string[];
+	},
 ): { action: "handled" } {
 	runningForks.add(fork.name);
 	ctx.ui.notify(
 		`Skill ${fork.name} is running in a forked subagent in the background; its result arrives here when it completes.`,
 		"info",
 	);
-	void runForkedSkill(fork.name, fork.filePath, fork.expanded, fork.agentName)
+	void runForkedSkill(
+		fork.name,
+		fork.filePath,
+		fork.expanded,
+		fork.agentName,
+		undefined,
+		fork.allowedTools,
+		fork.disallowedTools,
+	)
 		.then((result) =>
 			forkResults.deliver((current, startsTurn) =>
 				current.sendMessage(
@@ -392,11 +430,15 @@ async function runForkedSkill(
 	expanded: string,
 	agentName: string | undefined,
 	signal?: AbortSignal,
+	allowedTools?: string[],
+	disallowedTools?: string[],
 ): Promise<{ action: "transform"; text: string }> {
 	try {
 		const output = await runAgent({
 			prompt: expanded,
 			fullTools: true,
+			...(allowedTools !== undefined ? { allowedTools } : {}),
+			...(disallowedTools !== undefined ? { disallowedTools } : {}),
 			...(agentName ? { agent: agentName } : {}),
 			...(signal ? { signal } : {}),
 		});
@@ -450,6 +492,7 @@ async function expandSkillInvocation(
 	rawText: string,
 	ctx: ExtensionContext,
 	options: Parameters<ExpandSkill>[2] = {},
+	toolScope?: ToolScopeController,
 ): Promise<SkillExpansion> {
 	const invocation = parseSkillInvocation(rawText);
 	if (!invocation) return;
@@ -514,10 +557,47 @@ async function expandSkillInvocation(
 		return { action: "handled" };
 	}
 	if (fork) {
+		const hasArgScopes = Boolean(
+			parsed.bashRules?.length ||
+				parsed.domainRules?.length ||
+				parsed.agentRules?.length ||
+				parsed.skillRules?.length ||
+				(parsed.pathRules && Object.keys(parsed.pathRules).length > 0),
+		);
+		if (hasArgScopes) {
+			if (backgrounds) runningForks.delete(name);
+			const msg = `Forked skill "${name}" declares argument-scoped allowed-tools rules that cannot be enforced in a forked subagent; refusing fail-closed.`;
+			if (backgrounds) {
+				ctx.ui.notify(msg, "error");
+				return { action: "handled" };
+			}
+			return { action: "transform", text: `<skill name="${name}">\n${msg}\n</skill>` };
+		}
 		const agentName = typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined;
-		if (!backgrounds) return runForkedSkill(name, found.filePath, expanded, agentName, options.signal);
+		if (!backgrounds)
+			return runForkedSkill(
+				name,
+				found.filePath,
+				expanded,
+				agentName,
+				options.signal,
+				parsed.allowedTools,
+				parsed.disallowedTools,
+			);
 		// startForkedSkill takes the reservation over: its completion finally releases it.
-		return startForkedSkill(ctx, { name, filePath: found.filePath, expanded, agentName });
+		return startForkedSkill(ctx, {
+			name,
+			filePath: found.filePath,
+			expanded,
+			agentName,
+			allowedTools: parsed.allowedTools,
+			disallowedTools: parsed.disallowedTools,
+		});
+	}
+	// Enforce allowed-tools / disallowed-tools on user skill invocations when idle (monotonically restored on agent_settled).
+	if (!options.modelInvocation && toolScope && ctx.isIdle()) {
+		const vars = commandVars(ctx, found.filePath, pluginSkill?.plugin);
+		toolScope.apply(parsed, vars);
 	}
 	return {
 		action: "transform",

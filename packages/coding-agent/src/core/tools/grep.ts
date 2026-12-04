@@ -333,7 +333,9 @@ export function createGrepToolDefinition(
 								details.matchLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								notices.push(
+									`${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path, add a glob filter, or tighten pattern`,
+								);
 								details.truncation = truncation;
 							}
 							if (linesTruncated) {

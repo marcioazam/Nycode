@@ -41,10 +41,16 @@ export function findExistingContextFile(root: string): string | undefined {
 export interface InitPromptOptions {
 	/** Name of the context file already at the project root, when one exists. */
 	existingContextFile?: string;
+	/** Optional focus area supplied via `/init <focus>`. */
+	focus?: string;
 	/** Whether .cursor/rules/ or .cursorrules exists at the project root. */
 	cursorRules?: boolean;
 	/** Whether .github/copilot-instructions.md exists at the project root. */
 	copilotRules?: boolean;
+	/** Whether .windsurf/rules/ or .windsurfrules exists at the project root. */
+	windsurfRules?: boolean;
+	/** Whether .clinerules exists at the project root. */
+	clineRules?: boolean;
 }
 
 /** The prompt /init sends to the main agent. Pure so tests can pin its contract. */
@@ -54,8 +60,12 @@ export function buildInitPrompt(opts: InitPromptOptions = {}): string {
 			"Please analyze this codebase and distill what a coding agent needs to work in it effectively:",
 			"- Build, lint, and test commands, including how to run a single test.",
 			"- Code conventions: formatting, imports, naming, types, error handling.",
+			"- Treat config files and manifests (package.json, linter/formatter configs) as the source of truth; record only unwritten rules, non-obvious commands, and gotchas they do not state.",
+			"- Link existing documentation (such as docs/ or CONTRIBUTING.md) with short trigger pointers stating when to read it instead of duplicating its content.",
 		].join("\n"),
 	];
+	const focus = opts.focus?.trim();
+	if (focus) parts.push(`Focus area requested by the user: ${focus}`);
 	if (opts.cursorRules)
 		parts.push(
 			"Cursor rules exist in this repository (.cursor/rules/ or .cursorrules). Read them and fold the parts that still apply into the context file.",
@@ -64,9 +74,17 @@ export function buildInitPrompt(opts: InitPromptOptions = {}): string {
 		parts.push(
 			"Copilot instructions exist at .github/copilot-instructions.md. Read them and fold the parts that still apply into the context file.",
 		);
+	if (opts.windsurfRules)
+		parts.push(
+			"Windsurf rules exist in this repository (.windsurf/rules/ or .windsurfrules). Read them and fold the parts that still apply into the context file.",
+		);
+	if (opts.clineRules)
+		parts.push(
+			"Cline rules exist in this repository (.clinerules). Read them and fold the parts that still apply into the context file.",
+		);
 	if (opts.existingContextFile) {
 		parts.push(
-			`A context file already exists at the project root: ${opts.existingContextFile}. Read it, then propose improvements based on what you found and apply the ones that clearly help. Do not overwrite the file wholesale; keep its structure and voice and make targeted edits.`,
+			`A context file already exists at the project root: ${opts.existingContextFile}. Read it, then propose improvements based on what you found and apply the ones that clearly help—including removing or replacing stale, contradicted, or manifest-duplicated lines. Do not overwrite the file wholesale; keep its structure and voice and make targeted edits.`,
 		);
 	} else {
 		parts.push(
@@ -83,22 +101,32 @@ export default function initExtension(nycode: ExtensionAPI) {
 	nycode.registerCommand("init", {
 		description: "Analyze the codebase and create or improve the project context file (AGENTS.md)",
 		handler: async (
-			_args,
+			args,
 			ctx,
 		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
 			const root = checkoutRoot(ctx.cwd);
 			const existing = findExistingContextFile(root);
+			const focus = args.trim() || undefined;
 			const cursorRules =
 				statOf(path.join(root, ".cursor", "rules"))?.isDirectory() === true ||
 				statOf(path.join(root, ".cursorrules"))?.isFile() === true;
 			const copilotRules = statOf(path.join(root, ".github", "copilot-instructions.md"))?.isFile() === true;
+			const windsurfRules =
+				statOf(path.join(root, ".windsurf", "rules"))?.isDirectory() === true ||
+				statOf(path.join(root, ".windsurfrules"))?.isFile() === true;
+			const clineRules =
+				statOf(path.join(root, ".clinerules"))?.isFile() === true ||
+				statOf(path.join(root, ".clinerules"))?.isDirectory() === true;
 			// A bare send throws (and is silently swallowed) while the agent is
 			// streaming, so mid-stream invocations queue as a follow-up turn.
 			nycode.sendUserMessage(
 				buildInitPrompt({
 					...(existing !== undefined ? { existingContextFile: existing } : {}),
+					...(focus !== undefined ? { focus } : {}),
 					cursorRules,
 					copilotRules,
+					windsurfRules,
+					clineRules,
 				}),
 				ctx.isIdle() ? {} : { deliverAs: "followUp" },
 			);

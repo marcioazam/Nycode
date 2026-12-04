@@ -36,6 +36,7 @@ import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/t
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
+import { sanitizeUntrustedText } from "../_shared/security/untrusted-text.ts";
 import type { McpExposure } from "./config.ts";
 
 /**
@@ -96,7 +97,11 @@ export async function convertMcpResult(
 	if (result.isError && textOf(converted) === "") {
 		converted.push({ type: "text", text: `MCP tool ${server}/${tool} returned an error` });
 	}
-	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput);
+	const { content: rawContent, fullOutputPath } = await limitMcpContent(converted, saveOutput);
+	// Sanitize model-facing text blocks only; structuredContent stays untouched for codemode scripts.
+	const content = rawContent.map((block) =>
+		block.type === "text" ? { ...block, text: sanitizeUntrustedText(block.text) } : block,
+	);
 	const { _meta: _ignored, ...scriptResult } = result;
 	return {
 		content,
@@ -133,16 +138,18 @@ export function createMcpToolDefinition(options: {
 	const title = tool.title ?? tool.annotations?.title;
 	const annotations = toToolAnnotations(tool);
 	const label = `${server}/${tool.name}`;
+	const rawDescription = tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`;
 	return {
 		name: options.name,
 		label,
-		description: tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`,
+		description: sanitizeUntrustedText(rawDescription),
 		// An object schema, which is what TypeBox schemas are at runtime.
 		parameters: normalizeMcpInputSchema(tool.inputSchema) as unknown as TSchema,
 		// A JSON schema object, which is what TypeBox schemas are at runtime.
 		outputSchema: createMcpResultSchema(tool.outputSchema) as unknown as TSchema,
 		exposure: toToolExposure(options.exposure),
 		namespace: options.namespace,
+		...(annotations?.destructiveHint === true ? { executionMode: "sequential" as const } : {}),
 		...(annotations ? { annotations } : {}),
 		...createMcpToolRenderers(label),
 		async execute(_toolCallId, params, signal, onUpdate) {

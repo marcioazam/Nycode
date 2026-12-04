@@ -35,8 +35,10 @@ import { ModelRuntime } from "./core/model-runtime.ts";
 import { DefaultPackageManager, isOfflineModeEnabled } from "./core/package-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import { DefaultResourceLoader, formatPackageInstallWarning, isBuiltinExtension } from "./core/resource-loader.ts";
+import { explainSettings, formatSettingsExplain } from "./core/settings-explain.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+import { loadMcpConfig } from "./extensions/mcp/config.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./utils/child-process.ts";
 import { getNycodeUserAgent } from "./utils/nycode-user-agent.ts";
 import { canonicalizePath, getCwdRelativePath } from "./utils/paths.ts";
@@ -308,20 +310,24 @@ function getPackageCommandUsage(command: PackageCommand): string {
 	}
 }
 
-const CONFIG_COMMAND_USAGE = `${APP_NAME} config [-l] [--approve|--no-approve]`;
+const CONFIG_COMMAND_USAGE = `${APP_NAME} config [explain [--json]] [-l] [--approve|--no-approve]`;
 
 function printConfigCommandHelp(): void {
 	console.log(`${chalk.bold("Usage:")}
   ${CONFIG_COMMAND_USAGE}
 
-Open the resource configuration TUI to enable or disable package resources.
+Open the resource configuration TUI to enable or disable package resources,
+or run "${APP_NAME} config explain [--json]" to inspect effective settings,
+their precedence source (default/global/project/env/cli), and config warnings.
 Without -l, starts in global settings (~/${CONFIG_DIR_NAME}/agent/settings.json).
 Press Tab in the TUI to switch between global and project-local modes.
 
 Options:
+  explain           Show effective settings, provenance, and unknown-key warnings (read-only)
+  --json            Emit JSON output (with "config explain")
   -l, --local       Edit project overrides (${CONFIG_DIR_NAME}/settings.json)
-  -a, --approve     Trust project-local files for this command with -l
-  -na, --no-approve Ignore project-local files for this command with -l
+  -a, --approve     Trust project-local files for this command
+  -na, --no-approve Ignore project-local files for this command
 `);
 }
 
@@ -855,6 +861,45 @@ export async function handleConfigCommand(
 	const [command, ...rest] = args;
 	if (command !== "config") {
 		return false;
+	}
+
+	if (rest[0] === "explain") {
+		let asJson = false;
+		let explainTrustOverride: boolean | undefined;
+		for (const arg of rest.slice(1)) {
+			if (arg === "-h" || arg === "--help") {
+				printConfigCommandHelp();
+				return true;
+			} else if (arg === "--json") {
+				asJson = true;
+			} else if (arg === "-a" || arg === "--approve") {
+				explainTrustOverride = true;
+			} else if (arg === "-na" || arg === "--no-approve") {
+				explainTrustOverride = false;
+			} else {
+				console.error(chalk.red(`Unknown option ${arg} for "config explain".`));
+				process.exitCode = 1;
+				return true;
+			}
+		}
+		const cwd = process.cwd();
+		const agentDir = getAgentDir();
+		const { settingsManager } = await createCommandSettingsManager({
+			cwd,
+			agentDir,
+			projectTrustOverride: explainTrustOverride,
+			useSavedProjectTrustOnly: true,
+			extensionFactories: runtimeOptions.extensionFactories,
+		});
+		const mcp = loadMcpConfig({ agentDir, cwd, projectTrusted: settingsManager.isProjectTrusted() });
+		const report = explainSettings({
+			settingsManager,
+			globalPath: join(agentDir, "settings.json"),
+			projectPath: join(cwd, CONFIG_DIR_NAME, "settings.json"),
+			mcpDiagnostics: mcp.errors,
+		});
+		console.log(asJson ? JSON.stringify(report, null, 2) : formatSettingsExplain(report));
+		return true;
 	}
 
 	if (rest.includes("-h") || rest.includes("--help")) {

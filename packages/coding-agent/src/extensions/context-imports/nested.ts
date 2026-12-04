@@ -6,16 +6,8 @@ import { collectImports, createImportBudget, isUnder, realRoots, rootsForImporte
 import { instructionsBlock, refusedImportsAddition } from "./prompt-blocks.ts";
 import { readContextFile } from "./sources.ts";
 
-/** Every context file that could load on demand for a touched directory, shallowest
- * first, so the deepest instructions are read last as they are at launch. */
-function* nestedCandidates(
-	touchedDir: string,
-	realCwd: string,
-): Generator<{ file: string; dir: string; name: string }> {
-	for (const dir of nestedContextDirs(touchedDir, realCwd)) {
-		for (const name of NESTED_CONTEXT_NAMES) yield { file: path.join(dir, name), dir, name };
-	}
-}
+/** Agents context candidates in a subdirectory, in nycode's lookup precedence order. */
+const NESTED_AGENTS_NAMES = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD"] as const;
 
 /** Everything the on-demand load needs from the session and the tool call, grouped so
  * the per-file worker stays a three-argument function. */
@@ -39,20 +31,22 @@ function nestedContextBlock(
 	file: string,
 	dir: string,
 	load: NestedLoadContext,
-): { read: boolean; text?: string; events?: InstructionLoadEvent[] } {
+	alreadySeenReal: ReadonlySet<string>,
+): { read: boolean; real?: string; empty?: boolean; text?: string; events?: InstructionLoadEvent[] } {
 	if (isExcludedPath(file, load.excludeGlobs, load.home)) return { read: false };
 	// The file itself may be a link out of the project, whatever its directory is.
 	const [real] = realRoots([file]);
 	if (real === undefined || !isUnder(real, [load.realCwd])) return { read: false };
+	if (alreadySeenReal.has(real)) return { read: true, real };
 	const content = readContextFile(real);
 	if (content === undefined) return { read: false };
 	const body = stripBlockComments(content).trim();
-	if (body.length === 0) return { read: true };
+	if (body.length === 0) return { read: true, real, empty: true };
 	// Its own @imports resolve at project roots, on a budget of their own: this load is
 	// outside the launch-time expansion the shared budget covers. The launch-time paths
-	// seed the seen set, so a nested file importing the root CLAUDE.md does not pay for
-	// a body already in the system prompt.
-	const seen = new Set([...load.launchLoaded, real]);
+	// and already-attached nested realpaths seed the seen set, so a nested CLAUDE.md
+	// importing @AGENTS.md (or root CLAUDE.md) does not duplicate a body already attached.
+	const seen = new Set([...load.launchLoaded, ...alreadySeenReal, real]);
 	const budget = createImportBudget();
 	// The stripped body, as at launch: a commented-out @import never expands.
 	const imports = collectImports(body, dir, load.home, rootsForImporter(real, load.home, load.cwd), seen, {
@@ -62,6 +56,7 @@ function nestedContextBlock(
 	});
 	return {
 		read: true,
+		real,
 		// The refusal notice rides along, so an import this file names and does not get is
 		// as visible here as it is at launch.
 		text:
@@ -86,10 +81,6 @@ function nestedContextBlock(
 	};
 }
 
-/** The context files Claude loads on demand rather than at launch, in the order it
- * reads them within a directory. */
-const NESTED_CONTEXT_NAMES = ["CLAUDE.md", "CLAUDE.local.md"] as const;
-
 /** The directories between a touched file and cwd, nearest cwd first.
  *
  * Claude loads CLAUDE.md from cwd and every directory above it at launch, and the
@@ -110,8 +101,8 @@ function nestedContextDirs(from: string, cwd: string): string[] {
 }
 
 /** The blocks and instruction loads for one touched directory. `loaded` is the
- * session's set of already-attached files and is updated in place, so a file that
- * exists is attached once and a missing one can still appear later. */
+ * session's set of already-attached files and canonical realpaths and is updated
+ * in place, so a file that exists is attached once and a missing one can still appear later. */
 export function nestedContextAttachments(
 	touchedDir: string,
 	load: NestedLoadContext,
@@ -120,17 +111,34 @@ export function nestedContextAttachments(
 ): { bodies: string[]; events: InstructionLoadEvent[] } {
 	const bodies: string[] = [];
 	const events: InstructionLoadEvent[] = [];
-	for (const { file, dir, name } of nestedCandidates(touchedDir, load.realCwd)) {
-		if (loaded.has(file)) continue;
-		// A CLAUDE.local.md needs a decision, never the "nothing here to gate" shortcut:
-		// the approval walk only looks at or above cwd, so this is the one door it cannot
-		// see (see isGatedFileApproved).
-		if (name === "CLAUDE.local.md" && !localsApproved) continue;
-		const block = nestedContextBlock(file, dir, load);
-		if (block.read) loaded.add(file);
-		if (block.text === undefined) continue;
+	const tryAttach = (file: string, dir: string): { read: boolean; attached: boolean } => {
+		if (loaded.has(file)) return { read: true, attached: false };
+		const block = nestedContextBlock(file, dir, load, loaded);
+		if (block.read) {
+			loaded.add(file);
+			if (block.real !== undefined) loaded.add(block.real);
+		}
+		if (block.text === undefined) return { read: block.read, attached: false };
 		bodies.push(block.text);
 		events.push(...(block.events ?? []));
+		return { read: true, attached: true };
+	};
+
+	for (const dir of nestedContextDirs(touchedDir, load.realCwd)) {
+		// First non-empty AGENTS candidate wins in this directory (AGENTS.override.md > AGENTS.md > AGENTS.MD),
+		// matching core/resource-loader.ts precedence. An empty override falls through to AGENTS.md.
+		for (const name of NESTED_AGENTS_NAMES) {
+			const file = path.join(dir, name);
+			if (loaded.has(file)) break;
+			const result = tryAttach(file, dir);
+			if (result.attached) break;
+		}
+		// Sibling CLAUDE.md (skipped automatically via realpath dedup when symlinked to AGENTS.md;
+		// @AGENTS.md imports skip the already-attached body because loaded seeds seen).
+		tryAttach(path.join(dir, "CLAUDE.md"), dir);
+		// A CLAUDE.local.md needs an explicit decision, never the "nothing here to gate" shortcut:
+		// the approval walk only looks at or above cwd, so this is the one door it cannot see.
+		if (localsApproved) tryAttach(path.join(dir, "CLAUDE.local.md"), dir);
 	}
 	return { bodies, events };
 }

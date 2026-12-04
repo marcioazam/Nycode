@@ -66,6 +66,13 @@ const treeDir = (env: Env, root: string): string => path.join(root, `nycode-suba
 // ponytail: check-then-claim across processes can overshoot by the siblings claiming at the same
 // instant, and cost counts finished foreground runs only (background runs report no usage).
 export function claimSpawns(count: number, env: Env = process.env, root = os.tmpdir()): string | undefined {
+	const explicitCostRaw = env.NYCODE_SUBAGENT_COST_BUDGET;
+	if (explicitCostRaw !== undefined) {
+		const explicitCost = Number(explicitCostRaw);
+		if (!Number.isFinite(explicitCost) || explicitCost <= 0) {
+			return "Subagent cost budget spent: 0.00 USD remaining (NYCODE_SUBAGENT_COST_BUDGET); finish with what you have or report back.";
+		}
+	}
 	if (subagentDepth(env) === 0) return undefined;
 	const budget = intEnv(env.NYCODE_SUBAGENT_BUDGET, 64, 1, 10_000);
 	const costBudget = Number(env.NYCODE_SUBAGENT_COST_BUDGET ?? 20);
@@ -78,7 +85,7 @@ export function claimSpawns(count: number, env: Env = process.env, root = os.tmp
 		.reduce((sum, f) => sum + (Number(fs.readFileSync(path.join(dir, f), "utf-8")) || 0), 0);
 	if (used + count > budget)
 		return `Subagent budget spent: ${used} of ${budget} runs in this lane (NYCODE_SUBAGENT_BUDGET); finish with what you have or report back.`;
-	if (Number.isFinite(costBudget) && costBudget > 0 && spent >= costBudget)
+	if (Number.isFinite(costBudget) && (costBudget <= 0 || spent >= costBudget))
 		return `Subagent cost budget spent: ${spent.toFixed(2)} of ${costBudget} USD in this lane (NYCODE_SUBAGENT_COST_BUDGET); finish with what you have or report back.`;
 	for (let i = 0; i < count; i++) fs.writeFileSync(path.join(dir, `run-${randomUUID()}`), "", { flag: "wx" });
 	return undefined;

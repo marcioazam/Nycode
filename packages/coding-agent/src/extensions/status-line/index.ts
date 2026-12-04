@@ -28,16 +28,14 @@
  * Docs: https://code.claude.com/docs/en/statusline.md
  */
 
-import * as fs from "node:fs";
 import * as os from "node:os";
-import * as path from "node:path";
 import { exportResourcesRoot } from "../../core/builtin-resources.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { claudeEffortLevel } from "../_shared/model/effort.ts";
 import { approvalRecheck, isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
-import { gitRoot } from "../_shared/project/project-root.ts";
+import { linkedWorktreeName } from "../_shared/project/project-root.ts";
 import { addDirFlagValue } from "../_shared/seams/add-dir-flag.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
 import { PACKAGE_VERSION } from "../_shared/util/package-version.ts";
@@ -72,19 +70,7 @@ const WIDGET_KEY = "nycode-statusline";
  * the worktree's `.git` file points at. Undefined in a main checkout (whose `.git` is a
  * directory) and outside a repository. */
 function gitWorktreeName(cwd: string): string | undefined {
-	// gitRoot, not repoRoot: repoRoot resolves a worktree to its main checkout, which is
-	// exactly the thing this needs to see before it is resolved away.
-	const root = gitRoot(cwd);
-	if (root === undefined) return undefined;
-	try {
-		const line = fs
-			.readFileSync(path.join(root, ".git"), "utf-8")
-			.split("\n")
-			.find((entry) => entry.startsWith("gitdir:"));
-		return line === undefined ? undefined : path.basename(line.slice("gitdir:".length).trim());
-	} catch {
-		return undefined;
-	}
+	return linkedWorktreeName(cwd);
 }
 
 interface UsageEntry {

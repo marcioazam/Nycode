@@ -44,6 +44,7 @@ import {
 	taskWithStartContext,
 	unresolvedToolsError,
 	withMemoryTools,
+	worktreeIsolationEnv,
 } from "./child.ts";
 import type { SingleResult, SubagentDetails } from "./types.ts";
 import { type AgentWorktree, cleanupAgentWorktree, createAgentWorktree } from "./worktree.ts";
@@ -450,6 +451,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...childNestingEnv(),
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...routed.env,
+						...worktreeIsolationEnv(worktree?.dir, runCwd),
+						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
 						...fleetChildEnv(options.agentId ?? ""),
 					},
 				});
@@ -465,15 +468,27 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				let droppingLine = false;
 				let assistantTurns = 0;
 
+				let wrapUpGraceTimer: ReturnType<typeof setTimeout> | undefined;
 				const onAssistantTurn = (msg: AssistantMessage) => {
 					accumulateAssistantMessage(currentResult, msg);
 					assistantTurns++;
 					// Claude's maxTurns cap: end the child at the turn boundary once it has
 					// produced its Nth turn, so the collected output is kept and no turn is
 					// cut; the returned output is marked partial, as Claude documents.
+					// If turn N ended cleanly with plain-text synthesis (`stop`), allow a brief
+					// exit grace so the child finishes teardown and exits 0 before SIGTERM fires.
 					if (agent.maxTurns && assistantTurns >= agent.maxTurns) {
 						currentResult.partial = true;
-						terminateGroup();
+						if (assistantTurns === agent.maxTurns && msg.stopReason === "stop") {
+							wrapUpGraceTimer ??= setTimeout(terminateGroup, 1_500);
+							wrapUpGraceTimer.unref();
+						} else {
+							if (wrapUpGraceTimer) {
+								clearTimeout(wrapUpGraceTimer);
+								wrapUpGraceTimer = undefined;
+							}
+							terminateGroup();
+						}
 					}
 				};
 
@@ -484,7 +499,16 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					if (event.type === "message_end") {
 						const msg = event.message as Message;
 						currentResult.messages.push(msg);
-						if (msg.role === "assistant") onAssistantTurn(msg);
+						if (msg.role === "assistant") {
+							onAssistantTurn(msg);
+						} else if (msg.role === "toolResult" && msg.usage) {
+							// Roll up nested grandchild/tool usage into SingleResult so parent --max-cost-usd counts full tree spend.
+							currentResult.usage.input += msg.usage.input || 0;
+							currentResult.usage.output += msg.usage.output || 0;
+							currentResult.usage.cacheRead += msg.usage.cacheRead || 0;
+							currentResult.usage.cacheWrite += msg.usage.cacheWrite || 0;
+							currentResult.usage.cost += msg.usage.cost?.total || 0;
+						}
 						emitUpdate();
 					} else if (event.type === "tool_result_end") {
 						currentResult.messages.push(event.message as Message);
@@ -495,6 +519,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				let killTimer: ReturnType<typeof setTimeout> | undefined;
 				let onAbort: (() => void) | undefined;
 				const cleanup = () => {
+					if (wrapUpGraceTimer) clearTimeout(wrapUpGraceTimer);
 					if (killTimer) clearTimeout(killTimer);
 					if (onAbort && signal) signal.removeEventListener("abort", onAbort);
 				};

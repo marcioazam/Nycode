@@ -10,7 +10,14 @@ import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import {
+	resolveSandboxMode,
+	type SandboxMode,
+	type SandboxResolution,
+	VALID_SANDBOX_MODES,
+} from "./permissions/sandbox.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
+import { validateSettingsKeys } from "./settings-explain.ts";
 import {
 	isBypassEnvUnrecognised,
 	type NycodeSettings,
@@ -352,9 +359,25 @@ export class SettingsManager {
 		const initialErrors: SettingsError[] = [];
 		if (globalLoad.error) {
 			initialErrors.push(toSettingsError("global", globalLoad.error, settingsPaths.global));
+		} else {
+			for (const warning of validateSettingsKeys(
+				globalLoad.settings as Record<string, unknown>,
+				"global",
+				settingsPaths.global,
+			)) {
+				initialErrors.push(toSettingsError("global", new Error(warning.message), settingsPaths.global));
+			}
 		}
 		if (projectLoad.error) {
 			initialErrors.push(toSettingsError("project", projectLoad.error, settingsPaths.project));
+		} else if (projectTrusted) {
+			for (const warning of validateSettingsKeys(
+				projectLoad.settings as Record<string, unknown>,
+				"project",
+				settingsPaths.project,
+			)) {
+				initialErrors.push(toSettingsError("project", new Error(warning.message), settingsPaths.project));
+			}
 		}
 
 		return new SettingsManager(
@@ -957,6 +980,21 @@ export class SettingsManager {
 			);
 		}
 		return resolveBypassPermissions({ flag: cliFlag, env: process.env, settings: this.globalSettings });
+	}
+
+	/**
+	 * OS sandbox mode for shell spawns: CLI flag (--sandbox), then NYCODE_SANDBOX, then global settings.json only, then "off".
+	 * Fail-closed: an unrecognized env or global value returns `{ kind: "invalid" }` and records a diagnostic.
+	 */
+	getSandboxMode(cliFlag?: SandboxMode): SandboxResolution {
+		const resolution = resolveSandboxMode({ flag: cliFlag, env: process.env, globalSettings: this.globalSettings });
+		if (resolution.kind === "invalid") {
+			this.recordError(
+				"global",
+				new Error(`Invalid sandbox mode "${resolution.raw}". Valid values: ${VALID_SANDBOX_MODES.join(", ")}`),
+			);
+		}
+		return resolution;
 	}
 
 	/** The nycode keys of docs/migration/nycode-core section 5, each with its NYCODE_* variable applied over settings.json. */

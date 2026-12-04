@@ -6,6 +6,7 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
 import type { ExtensionFlag } from "../core/extensions/types.ts";
+import { isValidSandboxMode, type SandboxMode, VALID_SANDBOX_MODES } from "../core/permissions/sandbox.ts";
 import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
 
 export type Mode = "text" | "json" | "rpc";
@@ -53,6 +54,16 @@ export interface Args {
 	projectTrustOverride?: boolean;
 	/** --bypass/--dangerously-skip-permissions (true) or --safe/--no-bypass (false); undefined leaves the variable and settings in charge. */
 	bypassPermissions?: boolean;
+	/** Opt-in OS sandbox mode for shell spawns (--sandbox off|read-only|workspace-write). */
+	sandbox?: SandboxMode;
+	/** File path or inline JSON Schema to validate headless print-mode output against. */
+	outputSchema?: string;
+	/** Hard limit on assistant turns in the root session (--max-turns <int>=1>). */
+	maxTurns?: number;
+	/** Hard limit on accumulated session cost in USD (--max-cost-usd <float>0>). */
+	maxCostUsd?: number;
+	/** Print a one-line token/cost summary to stderr in print text mode (--stats). */
+	stats?: boolean;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -263,8 +274,85 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 			result.bypassPermissions = true;
 		} else if (arg === "--safe" || arg === "--no-bypass") {
 			result.bypassPermissions = false;
+		} else if (arg === "--sandbox" || arg.startsWith("--sandbox=")) {
+			const hasEquals = arg.startsWith("--sandbox=");
+			const rawMode = hasEquals ? arg.slice("--sandbox=".length) : args[i + 1];
+			if (!hasEquals && (rawMode === undefined || rawMode.startsWith("-"))) {
+				result.diagnostics.push({
+					type: "error",
+					message: `--sandbox requires one of: ${VALID_SANDBOX_MODES.join(", ")}`,
+				});
+				continue;
+			}
+			if (!hasEquals) i++;
+			const normalized = (rawMode ?? "").trim().toLowerCase();
+			if (!isValidSandboxMode(normalized)) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid sandbox mode "${rawMode}". Valid values: ${VALID_SANDBOX_MODES.join(", ")}`,
+				});
+				continue;
+			}
+			result.sandbox = normalized;
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (
+			arg === "--output-schema" ||
+			arg === "--json-schema" ||
+			arg.startsWith("--output-schema=") ||
+			arg.startsWith("--json-schema=")
+		) {
+			const eqIdx = arg.indexOf("=");
+			const hasEquals = eqIdx !== -1;
+			const flagLabel = hasEquals ? arg.slice(0, eqIdx) : arg;
+			const value = hasEquals ? arg.slice(eqIdx + 1) : args[i + 1];
+			if (!value || (!hasEquals && value.startsWith("-"))) {
+				result.diagnostics.push({
+					type: "error",
+					message: `${flagLabel} requires a JSON Schema file path or inline JSON object`,
+				});
+			} else {
+				if (!hasEquals) i++;
+				result.outputSchema = value;
+			}
+		} else if (arg === "--max-turns" || arg.startsWith("--max-turns=")) {
+			const hasEquals = arg.startsWith("--max-turns=");
+			const rawValue = hasEquals ? arg.slice("--max-turns=".length) : args[i + 1];
+			if (!hasEquals && (rawValue === undefined || rawValue.startsWith("-"))) {
+				result.diagnostics.push({ type: "error", message: "--max-turns requires a positive integer (>= 1)" });
+				continue;
+			}
+			if (!hasEquals) i++;
+			const trimmed = (rawValue ?? "").trim();
+			const parsedNum = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+			if (!Number.isSafeInteger(parsedNum) || parsedNum < 1) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-turns value "${rawValue}". Must be an integer >= 1`,
+				});
+				continue;
+			}
+			result.maxTurns = parsedNum;
+		} else if (arg === "--max-cost-usd" || arg.startsWith("--max-cost-usd=")) {
+			const hasEquals = arg.startsWith("--max-cost-usd=");
+			const rawValue = hasEquals ? arg.slice("--max-cost-usd=".length) : args[i + 1];
+			if (!hasEquals && (rawValue === undefined || rawValue.startsWith("-"))) {
+				result.diagnostics.push({ type: "error", message: "--max-cost-usd requires a positive number (> 0)" });
+				continue;
+			}
+			if (!hasEquals) i++;
+			const trimmed = (rawValue ?? "").trim();
+			const parsedNum = /^\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+			if (!Number.isFinite(parsedNum) || parsedNum <= 0) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-cost-usd value "${rawValue}". Must be a finite number > 0`,
+				});
+				continue;
+			}
+			result.maxCostUsd = parsedNum;
+		} else if (arg === "--stats") {
+			result.stats = true;
 		} else if (arg.startsWith("@")) {
 			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
 		} else if (arg.startsWith("--")) {
@@ -330,6 +418,10 @@ ${chalk.bold("Options:")}
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
   --mode <mode>                  Output mode: text (default), json, or rpc
   --print, -p                    Non-interactive mode: process prompt and exit
+  --output-schema <path|json>    Validate final headless output against a JSON Schema (alias: --json-schema)
+  --max-turns <n>                Hard limit on completed assistant turns (>= 1)
+  --max-cost-usd <usd>           Hard limit on accumulated session cost in USD (> 0)
+  --stats                        Print a one-line token/cost summary to stderr in print text mode
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume
   --session <path|id>            Open a session by file path or full/partial ID
@@ -368,6 +460,7 @@ ${chalk.bold("Options:")}
   --bypass, --dangerously-skip-permissions
                                  Auto-approve permission prompts for this run (deny rules still apply)
   --safe, --no-bypass            Keep permission prompts for this run (overrides NYCODE_BYPASS_PERMISSIONS and settings)
+  --sandbox <mode>               OS sandbox for shell spawns: off (default), read-only, or workspace-write
   --offline                      Disable startup network operations (same as NYCODE_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help

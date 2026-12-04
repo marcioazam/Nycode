@@ -81,4 +81,18 @@ test("skill-doctor: frontmatter, nome vs diretório, descrição e duplicatas", 
 	])
 		assert.match(j, re);
 	assert.deepEqual(skillDoctor([good]), []);
+
+	const multi = mk(
+		"multi",
+		"---\nname: multi\ndescription: >-\n  linha 1\n  linha 2\n---\n[ok](references/a.md)\n[falta](references/missing.md#sec)\n[escape](../outside.md)\n`[inline](references/inline-ignored.md)`\n```md\n[ignored](references/in-fence.md)\n```\n[ext](https://example.com)\n",
+	);
+	mkdirSync(join(root, "multi", "references"), { recursive: true });
+	writeFileSync(join(root, "multi", "references", "a.md"), "ok");
+	const mp = skillDoctor([multi]).join("\n");
+	assert.match(mp, /multi: referência ausente \(references\/missing\.md\)/);
+	assert.match(mp, /multi: referência escapa diretório da skill \(\.\.\/outside\.md\)/);
+	assert.doesNotMatch(mp, /references\/a\.md/);
+	assert.doesNotMatch(mp, /in-fence\.md/);
+	assert.doesNotMatch(mp, /inline-ignored\.md/);
+	assert.doesNotMatch(mp, /example\.com/);
 });

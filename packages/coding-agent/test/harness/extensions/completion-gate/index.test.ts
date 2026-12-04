@@ -221,4 +221,224 @@ describe("completion-gate", () => {
 			assert.equal(await load({})({ entries: [] }, {}), undefined);
 		});
 	});
+
+	describe("WP-11 hardening (#48/#100): exit masking and gate-runner verification", () => {
+		const resultText = (callId: string, toolName: string, text: string, isError = false): Entry => ({
+			type: "message",
+			id: id(),
+			message: { role: "toolResult", toolCallId: callId, toolName, isError, content: [{ type: "text", text }] },
+		});
+
+		it("rejects exit-masked bash commands (pipe without pipefail, || fallback, ; trailing non-check)", () => {
+			for (const cmd of [
+				"pytest | tail -20",
+				"pytest | head -n 10",
+				"pytest || true",
+				"pytest; echo done",
+				"pytest\necho done",
+				"pytest && echo ok || true",
+			]) {
+				assert.equal(isCheckCommand(cmd), false, cmd);
+				const d = decideCompletionGate([user(), edit("src/a.py"), ...bash(cmd, "m1"), say("ok")]);
+				assert.equal(d.action, "block", cmd);
+			}
+		});
+
+		it("accepts exit-preserving bash commands (pipefail, errexit, && chain, quoted pipe)", () => {
+			for (const cmd of [
+				"set -o pipefail && pytest | tail -20",
+				"set -o pipefail; pytest | tail -20",
+				"set -euo pipefail\npytest | tail -20",
+				"set -e; pytest; echo done",
+				"pytest && echo ok",
+				'pytest -k "foo|bar"',
+				"(cd sub && pytest)",
+			]) {
+				assert.equal(isCheckCommand(cmd), true, cmd);
+				const d = decideCompletionGate([user(), edit("src/a.py"), ...bash(cmd, "p1"), say("ok")]);
+				assert.equal(d.action, "none", cmd);
+			}
+		});
+
+		it("rejects bash check whose output carries EXIT=1 while accepting EXIT=0", () => {
+			const bad = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("bash", { command: "pytest" }, "b1"),
+				resultText("b1", "bash", "1 failed\nEXIT=1"),
+				say("ok"),
+			]);
+			assert.equal(bad.action, "block");
+
+			const ok = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("bash", { command: "pytest" }, "b2"),
+				resultText("b2", "bash", "10 passed\nEXIT=0"),
+				say("ok"),
+			]);
+			assert.equal(ok.action, "none");
+		});
+
+		it("rejects gate-runner background launch stubs and failing/incomplete reports", () => {
+			for (const badOutput of [
+				"Started background run bg-123 (gate-runner); wait for completion.",
+				"incomplete\nunit: EXIT=1",
+				'complete\n{"name":"test","exit":1}',
+				"Agent failed: timeout",
+				"check timed out after 60s",
+				"   ",
+			]) {
+				const d = decideCompletionGate([
+					user(),
+					edit("src/a.py"),
+					call("subagent", { agent: "gate-runner", task: "verify" }, "g1"),
+					resultText("g1", "subagent", badOutput),
+					say("ok"),
+				]);
+				assert.equal(d.action, "block", badOutput);
+			}
+
+			const ok = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "g2"),
+				resultText("g2", "subagent", "complete\nunit: EXIT=0"),
+				say("ok"),
+			]);
+			assert.equal(ok.action, "none");
+		});
+
+		it("accepts green subagent-background gate-runner completion after edit and blocks red completion", () => {
+			const green = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg1"),
+				resultText("bg1", "subagent", "Started background run bg-1 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					details: { agent: "gate-runner" },
+					content: "complete\nunit: EXIT=0",
+				},
+				say("ok"),
+			]);
+			assert.equal(green.action, "none");
+
+			const red = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg2"),
+				resultText("bg2", "subagent", "Started background run bg-2 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					details: { agent: "gate-runner" },
+					content: "incomplete\nunit: EXIT=1",
+				},
+				say("ok"),
+			]);
+			assert.equal(red.action, "block");
+		});
+
+		it("C5: parses real subagent-background headers, rejects failed/incomplete/partial/stale runs, and allows passing bash test titles mentioning EXIT=1", () => {
+			// Real background completion format with state=failed must block even if body looks benign.
+			const bgFailed = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg3"),
+				resultText("bg3", "subagent", "Started background run bg-3 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					content: "Background subagent run bg-3 (gate-runner) failed after 1 turns.\n\ncomplete",
+				},
+				say("ok"),
+			]);
+			assert.equal(bgFailed.action, "block");
+
+			// Real background completion format with state=done but incomplete body must block.
+			const bgIncomplete = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg4"),
+				resultText("bg4", "subagent", "Started background run bg-4 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					content: "Background subagent run bg-4 (gate-runner) done after 2 turns.\n\nincomplete\nmissing check",
+				},
+				say("ok"),
+			]);
+			assert.equal(bgIncomplete.action, "block");
+
+			// Real background completion with [Output is partial: ...] must block.
+			const bgPartial = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg5"),
+				resultText("bg5", "subagent", "Started background run bg-5 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					content:
+						'Background subagent run bg-5 (gate-runner) done after 2 turns.\n\ncomplete\n\n[Output is partial: the run stopped at its maxTurns limit. Resume it with {resume: "bg-5", task: "..."} to continue.]',
+				},
+				say("ok"),
+			]);
+			assert.equal(bgPartial.action, "block");
+
+			// Stale prior-turn background completion (no launch in this turn) must NOT clear edits made this turn.
+			const bgStale = decideCompletionGate([
+				user("turn 1"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg-old"),
+				resultText("bg-old", "subagent", "Started background run bg-old (gate-runner)"),
+				user("turn 2"),
+				edit("src/b.py"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					content: "Background subagent run bg-old (gate-runner) done after 1 turns.\n\ncomplete\nunit: EXIT=0",
+				},
+				say("ok"),
+			]);
+			assert.equal(bgStale.action, "block");
+
+			// Real background completion launched AFTER edit with state=done and green body must pass.
+			const bgRealGreen = decideCompletionGate([
+				user(),
+				edit("src/a.py"),
+				call("subagent", { agent: "gate-runner", task: "verify" }, "bg6"),
+				resultText("bg6", "subagent", "Started background run bg-6 (gate-runner)"),
+				{
+					type: "custom_message",
+					id: id(),
+					customType: "subagent-background",
+					content: "Background subagent run bg-6 (gate-runner) done after 1 turns.\n\ncomplete\nunit: EXIT=0",
+				},
+				say("ok"),
+			]);
+			assert.equal(bgRealGreen.action, "none");
+
+			// Passing bash test output that mentions EXIT=1 inside a test description must NOT false-block.
+			const bashTestTitle = decideCompletionGate([
+				user(),
+				edit("src/a.ts"),
+				call("bash", { command: "npx vitest run test/a.test.ts" }, "b3"),
+				resultText(
+					"b3",
+					"bash",
+					" ✓ rejects bash check whose output carries EXIT=1 while accepting EXIT=0\n1 passed",
+				),
+				say("ok"),
+			]);
+			assert.equal(bashTestTitle.action, "none");
+		});
+	});
 });

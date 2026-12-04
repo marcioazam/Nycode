@@ -5,7 +5,7 @@ import { createLocalBashOperations } from "../../core/tools/bash.ts";
 import { contentText, parseNumericEnv } from "../_shared/util/values.ts";
 import { nycodeToolOutput } from "./claude-tools.ts";
 import type { HookCommand } from "./config.ts";
-import { jsonBlockVerdict, tryParseJson } from "./decisions.ts";
+import { boundHookContext, jsonBlockVerdict, tryParseJson } from "./decisions.ts";
 import { passesIfFilter } from "./matcher.ts";
 import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
 
@@ -92,18 +92,25 @@ export function stopVerdict(
 		if (parsed.stopReason) stopMessages.push(String(parsed.stopReason));
 		return { block: false, reason: "", stop: true };
 	}
+	if (parsed?.ok === false && parsed.impossible === true) {
+		if (parsed.reason) stopMessages.push(String(parsed.reason));
+		return { block: false, reason: "", stop: true };
+	}
 	if (result.code === 2)
 		return {
 			block: true,
-			reason:
+			reason: boundHookContext(
 				jsonBlockVerdict(parsed, "Stop blocked by hook")?.reason ??
-				(result.stderr.trim() || "Stop blocked by hook"),
+					(result.stderr.trim() || "Stop blocked by hook"),
+			),
 			stop: false,
 		};
 	const verdict = jsonBlockVerdict(parsed, "Stop blocked by hook");
-	if (verdict) return { block: true, reason: verdict.reason, stop: false };
+	if (verdict) return { block: true, reason: boundHookContext(verdict.reason), stop: false };
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (typeof context === "string" && context.length > 0) return { block: true, reason: context, stop: false };
+	if (typeof context === "string" && context.length > 0) {
+		return { block: true, reason: boundHookContext(context), stop: false };
+	}
 	return { block: false, reason: "", stop: false };
 }
 

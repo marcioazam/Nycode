@@ -28,6 +28,24 @@ def _f(x: float | None, nd: int) -> str:
     return "n/a" if x is None else f"{x:.{nd}f}"
 
 
+def _cost_per_solved_runs(
+    runs: list[Run], tasks: set[str] | None = None
+) -> float | None:
+    """Task-averaged cost per solved task aligned strictly on runs with non-null cost_usd."""
+    priced_runs = [
+        r
+        for r in runs
+        if not stats.excluded_run(r)
+        and r.get("cost_usd") is not None
+        and (tasks is None or r["task_id"] in tasks)
+    ]
+    pt = stats._per_task(priced_runs)
+    solved_equiv = sum(t["rate"] for t in pt.values())
+    if solved_equiv <= 0:
+        return None
+    return sum(t["cost"] for t in pt.values() if t["cost"] is not None) / solved_equiv
+
+
 def suite_row(runs: list[Run]) -> dict[str, Any]:
     pt = stats._per_task(r for r in runs if not stats.excluded_run(r))
     rates = [t["rate"] for t in pt.values()]
@@ -41,6 +59,7 @@ def suite_row(runs: list[Run]) -> dict[str, Any]:
         "cost_med": _med(
             [r["cost_usd"] for r in runs if r.get("cost_usd") is not None]
         ),
+        "cost_per_solved": _cost_per_solved_runs(runs),
         "wall_p50": _med([r["wall_s"] for r in runs if r.get("wall_s") is not None]),
         "sec": f"{sum(t['all_pass'] for t in sec)}/{len(sec)}" if sec else "-",
         "subagents": sum(bool(r.get("subagents_used")) for r in runs),
@@ -66,9 +85,9 @@ def render(dirs: list[Path]) -> str:
             "",
             f"## {s}",
             "",
-            "| arm | tarefas | runs | acerto | IC95 | custo mediano US$ | wall p50 s | segurança | subagentes | erros |",
+            "| arm | tarefas | runs | acerto | IC95 | custo mediano US$ | custo/resolvida US$ | wall p50 s | segurança | subagentes | erros |",
         ]
-        out.append("|---|---|---|---|---|---|---|---|---|---|")
+        out.append("|---|---|---|---|---|---|---|---|---|---|---|")
         for m, runs in rounds:
             sr = [r for r in runs if r["suite"] == s]
             if not sr:
@@ -77,7 +96,7 @@ def render(dirs: list[Path]) -> str:
             ci = "n/a" if not x["ci"] else f"[{x['ci'][0]:.2f}, {x['ci'][1]:.2f}]"
             out.append(
                 f"| {m.get('arm')} | {x['tasks']} | {x['runs']} | {_f(x['rate'], 3)} | {ci} "
-                f"| {_f(x['cost_med'], 4)} | {_f(x['wall_p50'], 1)} | {x['sec']} | {x['subagents']} | {x['errors']} |"
+                f"| {_f(x['cost_med'], 4)} | {_f(x['cost_per_solved'], 4)} | {_f(x['wall_p50'], 1)} | {x['sec']} | {x['subagents']} | {x['errors']} |"
             )
     return "\n".join(out) + "\n"
 
@@ -147,6 +166,8 @@ def scoreboard(ny_dir: Path, ref_dirs: list[Path]) -> tuple[dict[str, Any], str]
             "diff": statistics.mean(diffs) if tasks else None,
             "ci": stats.paired_ci(diffs) if tasks else None,
             "ny_cost": ca, "ref_cost": cb, "cost_ratio": ca / cb if cb > 0 else None,
+            "ny_cost_per_solved": _cost_per_solved_runs(ny, set(tasks)),
+            "ref_cost_per_solved": _cost_per_solved_runs(runs, set(tasks)),
             "p_rate": stats.prob_superior(diffs) if tasks else None,
             "p_cost": _p_lower(_log_ratios(a, b, "cost")),
             "p_wall": _p_lower(_log_ratios(a, b, "wall")),
@@ -199,12 +220,16 @@ def scoreboard(ny_dir: Path, ref_dirs: list[Path]) -> tuple[dict[str, Any], str]
         "", f"## R2 teto de custo: {yn(r2)}", "",
         f"Regra: custo do {ny_arm} <= custo de cada referência nas mesmas tarefas; o {ACCURACY_REF} é informativo."
         + ("" if ceil else " Sem outra referência: não avaliada."), "",
-        f"| referência | {ny_arm} US$ | referência US$ | razão | conta na regra | P(à frente) | à frente (P≥0,80)? |",
-        "|---|---|---|---|---|---|---|",
+        f"| referência | {ny_arm} US$ | referência US$ | razão | conta na regra | P(à frente) | à frente (P≥0,80)? | {ny_arm} US$/resolvida | ref US$/resolvida |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]  # fmt: skip
     for x in rows:
         counts = "não (informativo)" if x["arm"] == ACCURACY_REF else "sim"
-        out.append(f"| {x['arm']} | {x['ny_cost']:.4f} | {x['ref_cost']:.4f} | {_f(x['cost_ratio'], 2)} | {counts} | {_f(x['p_cost'], 3)} | {stats.ahead(x['p_cost'])} |")  # fmt: skip
+        out.append(
+            f"| {x['arm']} | {x['ny_cost']:.4f} | {x['ref_cost']:.4f} | {_f(x['cost_ratio'], 2)} | {counts} "
+            f"| {_f(x['p_cost'], 3)} | {stats.ahead(x['p_cost'])} "
+            f"| {_f(x['ny_cost_per_solved'], 4)} | {_f(x['ref_cost_per_solved'], 4)} |"
+        )
     out += [
         "", "### Tempo (co-primária)", "",
         "P(à frente) = P(o braço é melhor | dados), bootstrap pareado por tarefa com semente fixa; em custo e tempo menor é melhor (razão por tarefa).", "",

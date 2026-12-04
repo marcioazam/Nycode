@@ -69,13 +69,16 @@ import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
+	type CompactionSettings,
 	calculateContextTokens,
 	collectEntriesForBranchSummary,
 	compact,
 	estimateContextTokens,
 	estimateProjectedContextTokens,
 	estimateTokens,
+	extractCompactInstructions,
 	generateBranchSummary,
+	planToolResultClearing,
 	prepareCompaction,
 	shouldCompact,
 } from "./compaction/index.ts";
@@ -269,7 +272,14 @@ export type AgentSessionEvent =
 			reason: "manual" | "threshold" | "overflow";
 	  }
 	| { type: "summarization_retry_finished" }
-	| { type: "bash_execution_update"; id?: string; delta: string };
+	| { type: "bash_execution_update"; id?: string; delta: string }
+	| { type: "budget_exceeded"; kind: "turns" | "cost"; limit: number; actual: number };
+
+export interface SessionBudgetExceeded {
+	kind: "turns" | "cost";
+	limit: number;
+	actual: number;
+}
 
 /** Listener function for agent session events */
 export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
@@ -332,6 +342,10 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Hard limit on completed assistant turns for this session (optional, >= 1). */
+	maxTurns?: number;
+	/** Hard limit on accumulated session cost in USD for this session (optional, > 0). */
+	maxCostUsd?: number;
 }
 
 export interface ExtensionBindings {
@@ -459,6 +473,11 @@ export class AgentSession {
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
+	private _consecutiveThrashCompactions = 0;
+	/** Assistant turns completed in this child session for graceful `NYCODE_SUBAGENT_MAX_TURNS` wrap-up. */
+	private _subagentAssistantTurns = 0;
+	private _subagentWrapUpPending = false;
+	private _subagentWrapUpArmed = false;
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -540,6 +559,10 @@ export class AgentSession {
 	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
 	/** Prompt options after before_agent_start mutations for the active run. */
 	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
+	private _maxTurns: number | undefined;
+	private _maxCostUsd: number | undefined;
+	private _budgetTurns = 0;
+	private _budgetExceeded: SessionBudgetExceeded | undefined;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -566,6 +589,9 @@ export class AgentSession {
 		this._excludedTools = config.excludedToolNames ? createToolNameMatcher(config.excludedToolNames) : undefined;
 		this._baseToolsOverride = config.baseToolsOverride;
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
+		this._maxTurns = config.maxTurns;
+		this._maxCostUsd = config.maxCostUsd;
+		this._syncSubagentBudgetEnv();
 
 		// Always subscribe to agent events for internal handling
 		// (session persistence, extensions, auto-compaction, retry logic)
@@ -748,7 +774,8 @@ export class AgentSession {
 	): Promise<BeforeToolCallResult | undefined> {
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
-		const gated = await gateToolCall(toolCall.name, args, { runner });
+		const annotations = this._toolDefinitions.get(toolCall.name)?.definition.annotations;
+		const gated = await gateToolCall(toolCall.name, args, { runner, annotations });
 		if (gated) return gated;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -873,13 +900,22 @@ export class AgentSession {
 		if (!model || isVirtualModel(model) || !this._exceedsCompactionThreshold(model, projection)) {
 			return { ...context, messages: projection.messages };
 		}
-		await this._runAutoCompaction("threshold", false);
+		await this._runThresholdCompactionGate(
+			model.contextWindow,
+			this.settingsManager.getCompactionSettings(this.model),
+		);
 		return { ...context, messages: this.sessionManager.buildSessionProjection().messages };
 	}
 
 	private _installAgentRequestProjection(): void {
 		const previousPrepareRequest = this.agent.prepareRequest;
 		this.agent.prepareRequest = async (request, signal) => {
+			const preBudget = this._checkPreRequestBudget();
+			if (preBudget) {
+				throw new Error(
+					`Session budget exceeded (${preBudget.kind}): limit=${preBudget.limit}, actual=${preBudget.actual}`,
+				);
+			}
 			const failed = this._failedResponse;
 			this._failedResponse = undefined;
 			const prepare = async () => {
@@ -929,7 +965,10 @@ export class AgentSession {
 			// The route stands: the router already decided this request. The state entry does not change
 			// the projection.
 			if (this._exceedsCompactionThreshold(route.model, projection)) {
-				await this._runAutoCompaction("threshold", false);
+				await this._runThresholdCompactionGate(
+					route.model.contextWindow,
+					this.settingsManager.getCompactionSettings(this.model),
+				);
 				({ previous, context } = await prepare());
 			}
 			return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
@@ -976,14 +1015,94 @@ export class AgentSession {
 		return boundary.continue;
 	}
 
+	private _notifyBudgetExceeded(info: SessionBudgetExceeded): void {
+		const ui = this._extensionRunner.getUIContext();
+		if (!ui) return;
+		const formattedActual = info.kind === "cost" ? `$${info.actual.toFixed(4)}` : String(info.actual);
+		const formattedLimit = info.kind === "cost" ? `$${info.limit.toFixed(4)}` : String(info.limit);
+		ui.notify(
+			`Session ${info.kind} budget reached (${formattedActual} / ${formattedLimit}); stopping run.`,
+			"warning",
+		);
+	}
+
+	private _triggerBudgetExceeded(kind: "turns" | "cost", limit: number, actual: number): SessionBudgetExceeded {
+		const firstTrigger = this._budgetExceeded === undefined;
+		const info: SessionBudgetExceeded = { kind, limit, actual };
+		this._budgetExceeded = info;
+		if (firstTrigger) {
+			this._emit({ type: "budget_exceeded", kind, limit, actual });
+			const sink = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag")];
+			if (typeof sink === "function") {
+				(sink as (ev: Record<string, unknown>) => void)({
+					fonte: "budget",
+					sev: 17,
+					tipo: "budget-exceeded",
+					msg: `session budget exceeded (${kind}: ${actual} >= ${limit})`,
+					dados: { kind, limit, actual },
+				});
+			}
+			this._notifyBudgetExceeded(info);
+		}
+		return info;
+	}
+
+	private _syncSubagentBudgetEnv(): void {
+		if (this._maxCostUsd === undefined) return;
+		const spent = this.getSessionStats().cost;
+		const remaining = Math.max(0, this._maxCostUsd - spent);
+		const existingSub =
+			process.env.NYCODE_SUBAGENT_COST_BUDGET !== undefined
+				? Number(process.env.NYCODE_SUBAGENT_COST_BUDGET)
+				: Number.NaN;
+		const cappedSub = Number.isFinite(existingSub) && existingSub >= 0 ? Math.min(existingSub, remaining) : remaining;
+		process.env.NYCODE_SUBAGENT_COST_BUDGET = String(cappedSub);
+	}
+
+	private _checkPreRequestBudget(): SessionBudgetExceeded | undefined {
+		if (this._budgetExceeded) return this._budgetExceeded;
+		if (this._maxCostUsd !== undefined) {
+			const cost = this.getSessionStats().cost;
+			if (cost >= this._maxCostUsd) {
+				return this._triggerBudgetExceeded("cost", this._maxCostUsd, cost);
+			}
+		}
+		if (this._maxTurns !== undefined && this._budgetTurns >= this._maxTurns) {
+			return this._triggerBudgetExceeded("turns", this._maxTurns, this._budgetTurns);
+		}
+		return undefined;
+	}
+
 	private _installAgentBoundaryHooks(): void {
 		const previousFinishTurn = this.agent.finishTurn;
 		this.agent.finishTurn = async (turn, signal) => {
 			this._boundaryDispatchedMessages.add(turn.message);
+			this._budgetTurns += 1;
+			this._syncSubagentBudgetEnv();
+			if (this._maxCostUsd !== undefined) {
+				const cost = this.getSessionStats().cost;
+				if (cost >= this._maxCostUsd) {
+					this._triggerBudgetExceeded("cost", this._maxCostUsd, cost);
+					return { action: "end" };
+				}
+			}
+			const turnsAtLimit = this._maxTurns !== undefined && this._budgetTurns >= this._maxTurns;
+			const willContinueFromTools =
+				turn.toolResults.length > 0 || turn.message.stopReason === "toolUse" || this.agent.hasQueuedMessages();
+			if (turnsAtLimit && willContinueFromTools && this._maxTurns !== undefined) {
+				this._triggerBudgetExceeded("turns", this._maxTurns, this._budgetTurns);
+				return { action: "end" };
+			}
 			const extensionContinue = await this._dispatchTurnEndBoundary(turn.message, turn.toolResults);
 			const previousDecision = await previousFinishTurn?.(turn, signal);
 			if (previousDecision?.action === "end") return previousDecision;
-			if (extensionContinue || previousDecision?.action === "continue") return { action: "continue" };
+			if (extensionContinue || previousDecision?.action === "continue") {
+				if (turnsAtLimit && this._maxTurns !== undefined) {
+					this._triggerBudgetExceeded("turns", this._maxTurns, this._budgetTurns);
+					return { action: "end" };
+				}
+				return { action: "continue" };
+			}
 			return undefined;
 		};
 	}
@@ -1169,6 +1288,13 @@ export class AgentSession {
 	}
 
 	private async _compactAtThreshold(aborted: boolean): Promise<void> {
+		if (
+			this._budgetExceeded !== undefined ||
+			(this._maxCostUsd !== undefined && this.getSessionStats().cost >= this._maxCostUsd) ||
+			(this._maxTurns !== undefined && this._budgetTurns >= this._maxTurns)
+		) {
+			return;
+		}
 		const limit = getSessionCompactAt() ?? this.settingsManager.getNycodeSettings().compaction.maxContextTokens;
 		warnInvalidCompactAt(process.env, limit);
 		await compactWhenOverLimit({
@@ -1279,13 +1405,36 @@ export class AgentSession {
 				entryId = this.sessionManager.appendMessage(event.message);
 			}
 			if (entryId) this._entryIdsByMessage.set(event.message, entryId);
+			if (event.message.role === "toolResult" && event.message.usage) {
+				this._syncSubagentBudgetEnv();
+			}
 			// Other message types (bashExecution, compactionSummary, branchSummary) are persisted elsewhere
 
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this._lastAssistantMessage = assistantMsg;
+				this._syncSubagentBudgetEnv();
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
+				}
+				// Graceful maxTurns wrap-up: when running as a turn-capped subagent (maxTurns >= 2)
+				// and the penultimate non-error turn invokes tools, arm wrap-up to strip tools and
+				// steer a final plain-text synthesis turn at turn_end (after this turn's tools finish).
+				const maxTurnsRaw = Number(process.env.NYCODE_SUBAGENT_MAX_TURNS);
+				if (
+					Number.isSafeInteger(maxTurnsRaw) &&
+					maxTurnsRaw >= 2 &&
+					assistantMsg.stopReason !== "error" &&
+					assistantMsg.stopReason !== "aborted"
+				) {
+					this._subagentAssistantTurns += 1;
+					if (
+						!this._subagentWrapUpArmed &&
+						this._subagentAssistantTurns === maxTurnsRaw - 1 &&
+						assistantMsg.stopReason === "toolUse"
+					) {
+						this._subagentWrapUpPending = true;
+					}
 				}
 
 				// Reset retry counter immediately on successful assistant response
@@ -1308,11 +1457,28 @@ export class AgentSession {
 		// handlers queued.
 		if (event.type === "turn_end") {
 			this._flushPendingCustomMessages();
+			if (this._subagentWrapUpPending && !this._subagentWrapUpArmed) {
+				this._subagentWrapUpPending = false;
+				this._subagentWrapUpArmed = true;
+				this.setActiveToolsByName([]);
+				// Queue directly on the agent loop (no UserPromptSubmit / input hook dispatch)
+				// after turn N-1's tool calls have completed so turn N runs tool-free.
+				this.agent.steer({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Final turn (maxTurns limit reached): do not call any tools. Summarize your completed work, key findings/paths, and any remaining gaps concisely in plain text.",
+						},
+					],
+					timestamp: Date.now(),
+				});
+			}
 		}
 	};
 
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
-		if (this._agentRunAbortRequested) return false;
+		if (this._agentRunAbortRequested || this._budgetExceeded !== undefined) return false;
 		const settings = this.settingsManager.getRetrySettings();
 		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
 			return false;
@@ -1609,6 +1775,16 @@ export class AgentSession {
 		return this._retryAttempt;
 	}
 
+	/** Details of the turn/cost budget violation if this session hit its hard cap. */
+	get budgetExceeded(): SessionBudgetExceeded | undefined {
+		return this._budgetExceeded;
+	}
+
+	/** Configured hard cost limit in USD, if any. */
+	get maxCostUsd(): number | undefined {
+		return this._maxCostUsd;
+	}
+
 	/**
 	 * Get the names of currently active tools, which are the tools declared to the model.
 	 * Tools with `codemode` or `deferred` exposure are callable from other tools without being active.
@@ -1715,8 +1891,16 @@ export class AgentSession {
 	 */
 	private _applyToolLoadout(toolNames: string[]): AgentTool[] {
 		const requested = new Set(toolNames);
-		const kept = this.getActiveToolNames().filter((name) => requested.has(name));
-		const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
+		// Once a system message has been persisted to the branch, preserve the declared tool order
+		// so reordering the same set never busts the provider prompt cache (#11495). Before the first
+		// system message exists (e.g., startup MCP canonicalization), honor the requested canonical order.
+		const hasPersistedSystemMessage = this.sessionManager
+			.getBranch()
+			.some((entry) => entry.type === "message" && entry.message.role === "system");
+		const orderedNames = hasPersistedSystemMessage
+			? [...new Set([...this.getActiveToolNames().filter((name) => requested.has(name)), ...requested])]
+			: [...requested];
+		const tools = orderedNames.flatMap((name) => {
 			const tool = this._toolRegistry.get(name);
 			return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name) ? [tool] : [];
 		});
@@ -2119,16 +2303,24 @@ export class AgentSession {
 	private async _handlePostAgentRun(): Promise<boolean> {
 		const message = this._lastAssistantMessage;
 		this._lastAssistantMessage = undefined;
-		if (this._agentRunAbortRequested) {
+		if (this._agentRunAbortRequested || this._budgetExceeded !== undefined) {
 			this._finishCancelledRetry();
 			return false;
 		}
-		if (!message) return this.agent.hasQueuedMessages();
+		if (!message) {
+			return this.agent.hasQueuedMessages() && !this._checkPreRequestBudget();
+		}
 
-		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
-			if (this._agentRunAbortRequested) this._finishCancelledRetry();
-			this._failedResponse = message;
-			return !this._agentRunAbortRequested;
+		if (this._isRetryableError(message)) {
+			if (this._checkPreRequestBudget()) {
+				this._finishCancelledRetry();
+				return false;
+			}
+			if (await this._prepareRetry(message)) {
+				if (this._agentRunAbortRequested) this._finishCancelledRetry();
+				this._failedResponse = message;
+				return !this._agentRunAbortRequested;
+			}
 		}
 		if (this._agentRunAbortRequested) {
 			this._finishCancelledRetry();
@@ -2145,17 +2337,39 @@ export class AgentSession {
 			this._retryAttempt = 0;
 		}
 
-		if (await this._checkCompaction(message)) {
+		if (this._maxCostUsd !== undefined && this.getSessionStats().cost >= this._maxCostUsd) {
+			this._triggerBudgetExceeded("cost", this._maxCostUsd, this.getSessionStats().cost);
+			return false;
+		}
+
+		// Do not fire an extra LLM compaction summarization call once the turn budget is exhausted.
+		if (
+			!(this._maxTurns !== undefined && this._budgetTurns >= this._maxTurns) &&
+			(await this._checkCompaction(message))
+		) {
+			if (this._checkPreRequestBudget()) return false;
 			return !this._agentRunAbortRequested;
 		}
 
 		// The low-level loop drains both queues before agent_end. Messages queued by
 		// agent_end handlers require a fresh run before pre-settlement handlers fire.
-		return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+		if (!this._agentRunAbortRequested && this.agent.hasQueuedMessages()) {
+			return !this._checkPreRequestBudget();
+		}
+		return false;
 	}
 
 	private async _runBeforeSettleBoundary(): Promise<boolean> {
-		if (!this._extensionRunner.hasHandlers("agent_before_settle")) return this.agent.hasQueuedMessages();
+		if (this._budgetExceeded !== undefined) return false;
+		if (this._maxCostUsd !== undefined && this.getSessionStats().cost >= this._maxCostUsd) {
+			this._triggerBudgetExceeded("cost", this._maxCostUsd, this.getSessionStats().cost);
+			return false;
+		}
+		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
+			if (this.agent.hasQueuedMessages() && this._checkPreRequestBudget()) return false;
+			return this.agent.hasQueuedMessages();
+		}
+		if (this.agent.hasQueuedMessages() && this._checkPreRequestBudget()) return false;
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
 		try {
@@ -2163,11 +2377,14 @@ export class AgentSession {
 				{ type: "agent_before_settle", outcome: this._lastActivityOutcome },
 				(entries) => this._buildBoundaryContext(entries, "agent_before_settle"),
 			);
+			if (this._abortDuringBeforeSettle) return false;
+			const shouldContinue = result.continue || this.agent.hasQueuedMessages();
+			if (shouldContinue && this._checkPreRequestBudget()) {
+				return false;
+			}
 			this._commitBoundaryDrafts(result.entries);
 			this._flushPendingCustomMessages();
 			const finalContext = this._buildBoundaryContext([], "agent_before_settle");
-			if (this._abortDuringBeforeSettle) return false;
-			const shouldContinue = result.continue || this.agent.hasQueuedMessages();
 			if (shouldContinue && !finalContext.canContinue) {
 				if (result.continue) this._reportInvalidBoundaryContinuation("agent_before_settle");
 				return false;
@@ -2252,6 +2469,12 @@ export class AgentSession {
 				"Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.",
 			);
 		}
+		const budgetHit = this._checkPreRequestBudget();
+		if (budgetHit) {
+			this._notifyBudgetExceeded(budgetHit);
+			preflightResult?.("handled");
+			return;
+		}
 
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154). _startRun marks the run active synchronously, so there is no gap.
@@ -2263,6 +2486,9 @@ export class AgentSession {
 			this._promptPreflightCount--;
 		}
 		if (!trigger) return;
+		if (options?.source !== "extension") {
+			this._consecutiveThrashCompactions = 0;
+		}
 		// Recheck synchronously right before claiming the run: a concurrent idle prompt may have
 		// entered _startRun() while this call awaited preflight hooks or auth checks.
 		if (this.isStreaming) {
@@ -2718,6 +2944,7 @@ export class AgentSession {
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
+		this._consecutiveThrashCompactions = 0;
 		await this._extensionRunner.emit({
 			type: "model_select",
 			model: nextModel,
@@ -3011,7 +3238,24 @@ export class AgentSession {
 	 *
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
+	/** Merge caller custom instructions, PreCompact hook output, and `## Compact Instructions` sections. */
+	private _mergeCompactionInstructions(
+		callerInstructions: string | undefined,
+		extensionInstructions: string | undefined,
+	): string | undefined {
+		const parts: string[] = [];
+		const add = (value: string | undefined): void => {
+			const trimmed = value?.trim();
+			if (trimmed && !parts.includes(trimmed)) parts.push(trimmed);
+		};
+		add(extractCompactInstructions(this._resourceLoader.getAgentsFiles().agentsFiles));
+		add(extensionInstructions);
+		add(callerInstructions);
+		return parts.length > 0 ? parts.join("\n\n") : undefined;
+	}
+
 	async compact(customInstructions?: string): Promise<CompactionResult> {
+		this._consecutiveThrashCompactions = 0;
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -3038,6 +3282,7 @@ export class AgentSession {
 			}
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const result = (await this._extensionRunner.emit({
@@ -3059,6 +3304,9 @@ export class AgentSession {
 					extensionCompaction = result.compaction;
 					fromExtension = true;
 				}
+				if (result?.customInstructions) {
+					extensionInstructions = result.customInstructions;
+				}
 			}
 
 			let summary: string;
@@ -3076,10 +3324,11 @@ export class AgentSession {
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by automatic compaction.
+				const mergedInstructions = this._mergeCompactionInstructions(customInstructions, extensionInstructions);
 				const result = await this._runDefaultCompaction(
 					preparation,
 					model,
-					customInstructions,
+					mergedInstructions,
 					this._compactionAbortController.signal,
 					"manual",
 				);
@@ -3098,6 +3347,7 @@ export class AgentSession {
 			const newEntries = this.sessionManager.getEntries();
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			this._consecutiveThrashCompactions = 0;
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
@@ -3195,6 +3445,7 @@ export class AgentSession {
 	 * @returns Whether the post-run loop should call `agent.continue()` for overflow recovery or queued messages
 	 */
 	private async _checkCompaction(assistantMessage: AssistantMessage, skipAbortedCheck = true): Promise<boolean> {
+		if (this._budgetExceeded !== undefined) return false;
 		const settings = this.settingsManager.getCompactionSettings(this.model);
 		if (!settings.enabled) return false;
 
@@ -3325,9 +3576,56 @@ export class AgentSession {
 			contextTokens = directContextTokens;
 		}
 		if (shouldCompact(contextTokens, contextWindow, settings)) {
-			return await this._runAutoCompaction("threshold", false);
+			return await this._runThresholdCompactionGate(contextWindow, settings);
 		}
+		this._consecutiveThrashCompactions = 0;
 		return false;
+	}
+
+	/**
+	 * Shared threshold-compaction gate used across post-run, mid-run, and virtual-model paths:
+	 * enforces the 3-attempt thrashing breaker and runs deterministic Stage-1 tool-result clearing
+	 * before falling back to LLM summarization.
+	 */
+	private async _runThresholdCompactionGate(contextWindow: number, settings: CompactionSettings): Promise<boolean> {
+		const thresholdTokens = Math.max(1, contextWindow - settings.reserveTokens);
+		if (this._consecutiveThrashCompactions >= 3) {
+			const errorMessage =
+				"Auto-compaction paused after 3 consecutive ineffective compactions. Run /compact <focus>, trim large tool output, or switch to a larger-context model.";
+			this._emit({
+				type: "compaction_end",
+				reason: "threshold",
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage,
+			});
+			await this._emitSessionCompactFailed({
+				reason: "threshold",
+				errorMessage,
+				aborted: false,
+				willRetry: false,
+				fromExtension: false,
+			});
+			return false;
+		}
+		// Stage-1 deterministic pre-compaction tool-result clearing (fires only after threshold is crossed,
+		// preserving 100% prompt-cache prefix on normal turns and avoiding LLM summarization when sufficient).
+		if (process.env.NYCODE_COMPACT_CLEAR_TOOLS !== "0") {
+			const branch = this.sessionManager.getBranch();
+			const clearPlan = planToolResultClearing(branch, settings, thresholdTokens);
+			if (clearPlan.shouldApply) {
+				for (const edit of clearPlan.edits) {
+					this.sessionManager.appendContextEdit(edit.targetId, edit.replacement);
+				}
+				this._refreshFinalizedContext();
+				this._consecutiveThrashCompactions = 0;
+				return this.agent.hasQueuedMessages();
+			}
+		}
+		return contextWindow !== this.model?.contextWindow
+			? await this._runAutoCompaction("threshold", false, contextWindow)
+			: await this._runAutoCompaction("threshold", false);
 	}
 
 	/**
@@ -3338,9 +3636,14 @@ export class AgentSession {
 	 *
 	 * @param reason Automatic trigger selected by `_checkCompaction()`
 	 * @param willRetry Whether to continue the interrupted turn after overflow compaction
+	 * @param contextWindowOverride Optional routed model context window for virtual models
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
-	private async _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+	private async _runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean> {
 		const model = this.model;
 		const settings = this.settingsManager.getCompactionSettings(model);
 		let abortController: AbortController | undefined;
@@ -3366,6 +3669,7 @@ export class AgentSession {
 			abortController.signal.throwIfAborted();
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this._extensionRunner.hasHandlers("session_before_compact")) {
 				const extensionResult = (await this._extensionRunner.emit({
@@ -3387,6 +3691,9 @@ export class AgentSession {
 					extensionCompaction = extensionResult.compaction;
 					fromExtension = true;
 				}
+				if (extensionResult?.customInstructions) {
+					extensionInstructions = extensionResult.customInstructions;
+				}
 			}
 			abortController.signal.throwIfAborted();
 
@@ -3405,10 +3712,11 @@ export class AgentSession {
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by manual compaction.
+				const mergedInstructions = this._mergeCompactionInstructions(undefined, extensionInstructions);
 				const compactResult = await this._runDefaultCompaction(
 					preparation,
 					model,
-					undefined,
+					mergedInstructions,
 					abortController.signal,
 					reason,
 				);
@@ -3424,6 +3732,16 @@ export class AgentSession {
 			const newEntries = this.sessionManager.getEntries();
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+			if (reason === "threshold") {
+				const effectiveWindow = contextWindowOverride ?? model.contextWindow;
+				const thresholdTokens = Math.max(1, effectiveWindow - settings.reserveTokens);
+				const reducedFraction = tokensBefore > 0 ? (tokensBefore - estimatedTokensAfter) / tokensBefore : 1;
+				if (estimatedTokensAfter >= thresholdTokens || reducedFraction < 0.05) {
+					this._consecutiveThrashCompactions += 1;
+				} else {
+					this._consecutiveThrashCompactions = 0;
+				}
+			}
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
@@ -3814,24 +4132,41 @@ export class AgentSession {
 			options?.activeToolNames ? [...options.activeToolNames] : [...previousActiveToolNames]
 		).filter((name) => this._isAllowedTool(name));
 
+		const pushNewlyActivated = (candidates: string[]): void => {
+			const nonMcp: string[] = [];
+			const mcp: string[] = [];
+			for (const name of candidates) {
+				if (name.startsWith("mcp__")) mcp.push(name);
+				else nonMcp.push(name);
+			}
+			mcp.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+			nextActiveToolNames.push(...nonMcp, ...mcp);
+		};
+
 		if (allowedTools) {
+			const matched: string[] = [];
 			for (const toolName of this._toolRegistry.keys()) {
 				// Naming or matching a tool activates it even when it is not active by default. MCP tools
 				// kept registered without being named stay inactive.
 				if (allowedTools(toolName) && this._isDeclarable(toolName)) {
-					nextActiveToolNames.push(toolName);
+					matched.push(toolName);
 				}
 			}
+			pushNewlyActivated(matched);
 		} else if (options?.includeAllExtensionTools) {
+			const matched: string[] = [];
 			for (const tool of wrappedExtensionTools) {
-				if (this._isActivatedOnRegistration(tool.name)) nextActiveToolNames.push(tool.name);
+				if (this._isActivatedOnRegistration(tool.name)) matched.push(tool.name);
 			}
+			pushNewlyActivated(matched);
 		} else if (!options?.activeToolNames) {
+			const matched: string[] = [];
 			for (const toolName of this._toolRegistry.keys()) {
 				if (!previousActivatedOnRegistration.has(toolName) && this._isActivatedOnRegistration(toolName)) {
-					nextActiveToolNames.push(toolName);
+					matched.push(toolName);
 				}
 			}
+			pushNewlyActivated(matched);
 		}
 		// Pending tools that are registered now become active.
 		nextActiveToolNames.push(...this._pendingToolNames);

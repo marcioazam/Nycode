@@ -7,7 +7,7 @@ import { rule, teclas } from "../folha/sheet.ts";
 import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { type Env, icon } from "../ui-visual/icons.ts";
 import { type Achado, blocosDoctor, contarDoctor, partesResumo } from "./doctor.ts";
-import { comandoCurto, type Span } from "./observabilidade/trilha.ts";
+import { comandoCurto, type ErrorCategory, type Span } from "./observabilidade/trilha.ts";
 import { chave, humano, type Registro } from "./registro.ts";
 
 interface ThemeLike {
@@ -24,7 +24,13 @@ export interface Acoes {
 	caminhoLog: string;
 	caminhoTrilha?: string; // padrão: traces.jsonl ao lado do registro
 	eventos?(): Span[]; // mais novo primeiro
-	resumo?(): { spans: number; erros: number; tokensEntrada: number; tokensSaida: number };
+	resumo?(): {
+		spans: number;
+		erros: number;
+		tokensEntrada: number;
+		tokensSaida: number;
+		errosPorCategoria?: Partial<Record<ErrorCategory, number>>;
+	};
 	saude?(): Achado[] | undefined; // undefined = /doctor ainda não rodou
 	copiar?(texto: string): void; // sem ela a tecla `c` não existe
 }
@@ -32,6 +38,7 @@ export interface Acoes {
 export type Aba = "problemas" | "eventos" | "saúde";
 /** `[tecla, verbo]`: a tecla sai em `accent`, o verbo em `dim`. */
 export type Dica = [string, string];
+const ORDEM_CATEGORIAS: readonly ErrorCategory[] = ["model", "tool", "permission", "hook", "mcp", "budget", "loop"];
 const DIV = "\u0000div"; // marca a divisória ├───┤ entre a lista e o detalhe
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 const hhmmss = (t: number) => new Date(t).toTimeString().slice(0, 8);
@@ -602,12 +609,18 @@ export class PainelDiagnostico {
 		else if (this.aberto) corpo = this.aberta(atual, B, iw, fitLine);
 		else if (this.acoes.resumo && B >= 3) {
 			const r = this.acoes.resumo();
+			const cats = r.errosPorCategoria
+				? ORDEM_CATEGORIAS.filter((c) => (r.errosPorCategoria?.[c] ?? 0) > 0)
+						.map((c) => `${c}:${r.errosPorCategoria?.[c]}`)
+						.join(", ")
+				: "";
+			const errosTxt = `${r.erros} com erro${r.erros > 0 && cats ? ` (${cats})` : ""}`;
 			const tokens =
 				iw >= 60
 					? `tokens ${r.tokensEntrada} entrada / ${r.tokensSaida} saída`
 					: `tok ${r.tokensEntrada}/${r.tokensSaida}`;
 			corpo = [
-				fitLine(dim(` ${pl(r.spans, "evento", "eventos")} · ${r.erros} com erro · ${tokens}`)),
+				fitLine(dim(` ${pl(r.spans, "evento", "eventos")} · ${errosTxt} · ${tokens}`)),
 				...this.lista(itens, B - 1, fitLine, (x, sel) => this.linhaEvento(x, sel, iw)),
 			];
 		} else corpo = this.lista(itens, B, fitLine, (x, sel) => this.linhaEvento(x, sel, iw));
