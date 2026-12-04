@@ -133,6 +133,9 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `7b5b9c6ec`, `ccf965f04`, `d8e6f2a1e` | regra 10: H-061 (`check-leaks.sh` falha fechado), H-006 (Node 24 no `npm-audit`), inventários `erros-historico*.md`; import de `estimateTokens` em `scripts/context-cost-stats.ts` | selftest do scanner verde; `context-cost-stats.test.ts` 7/7 |
 | `1cc756fae` | `env`: daemon volta a compilar após o merge (`operations::fsync_dir`, tipo do pid em `kill_tree`); teste de `flushDir` usa o daemon roteirizado `pre-features` | `cargo build` e clippy limpos; suíte do `env` verde |
 | `a0883ea11` | 8 lanes de correção (TF-AI, TF-CHORD, TF-DUR, TF-CA-CORE, TF-CA-MODES, TF-EXT-A, TF-EXT-B) e revisão EXT28; H-043, H-044, H-045, L-011; `usage.mjs` regenerado; `COUNTS_COMPILES` testa reuso de statements (SQLite 3.54.1, nodejs/node#66800) | `tsc` 0, `npm run check` 0, `./test.sh` exit 0 (11 min) |
+| `eecf17bb4` | revisão EXT23, EXT26, EXT27, EXT29 (87 achados); na integração: 23 erros de tipo dos testes das lanes, aviso de `sanitizeSubagentOutput` com tags cruas (fechava o envelope), arquivo de confiança do LSP recusado por symlink também na leitura | `tsc` 0, `npm run check` 0, `./test.sh` exit 0 (9 min), estrutura sem achado novo |
+
+Cota da acp2 (neon e carbon) esgotada até 2026-12-10T19:27Z: as células restantes (EXT31, 33–37, 39, 40–49, core, AI, chord, durable) esperam as lanes.
 
 Estrutura em `a0883ea11` (sem saída de build, 2026-12-04): 251 achados (134 arquivos acima de 800 linhas, 117 diretórios
 acima de 7); por área: `apps/p3` 63, `apps/p2` 58, `chord` 44, `apps/p4` 43, `coding-agent` 11, `durable` 10, `ai` 5, outros 17.
