@@ -9,7 +9,7 @@ import { stripAnsi } from "../src/utils/ansi.ts";
 
 type Notice = {
 	chatContainer: Container;
-	settingsManager: { getShowCacheMissNotices(): boolean };
+	settingsManager: { getNotices(): { cacheMisses: boolean } };
 	sessionManager: { getEntries(): SessionEntry[] };
 	session: { modelRuntime: { getModel(): { cost: { cacheRead: number } } }; requestFingerprintPair: unknown };
 	addCacheMissNotice(miss: CacheMiss): void;
@@ -53,7 +53,7 @@ const miss = (overrides: Partial<CacheMiss> = {}): CacheMiss => ({
 function fake(enabled = true, pair: unknown = {}, entries: SessionEntry[] = []): Notice {
 	return {
 		chatContainer: new Container(),
-		settingsManager: { getShowCacheMissNotices: () => enabled },
+		settingsManager: { getNotices: () => ({ cacheMisses: enabled }) },
 		sessionManager: { getEntries: () => entries },
 		session: { modelRuntime: { getModel: () => ({ cost: { cacheRead: 0.3 } }) }, requestFingerprintPair: pair },
 		addCacheMissNotice,

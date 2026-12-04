@@ -1019,18 +1019,6 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 						error.type !== "invalid_request_error" ||
 						!isStrictToolLimitErrorMessage(error.message)
 					) {
-						const apiError =
-							error instanceof Anthropic.APIError
-								? error
-								: error instanceof Error && error.cause instanceof Anthropic.APIError
-									? error.cause
-									: undefined;
-						if (apiError && apiError.status !== undefined) {
-							await options?.onResponse?.(
-								{ status: apiError.status, headers: apiError.headers ? headersToRecord(apiError.headers) : {} },
-								model,
-							);
-						}
 						throw error;
 					}
 					disablePreferredStrictTools = true;
