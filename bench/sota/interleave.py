@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from bench import runners
+from bench.harbor import sota_exec
 from bench.sota import official, planner, stats_sota
 
 BENCH = Path(__file__).resolve().parent.parent
@@ -257,18 +258,31 @@ def _make_harbor_executor(
     arms_cfg: dict[str, Any],
 ) -> RunFn:
     """Build real Harbor single-trial executor with locked Docker and non-overwriting wave dirs."""
-    dataset_ref = str(suite_cfg["dataset"])
-    timeout_mult = suite_cfg.get("agent_timeout_multiplier")
+    dataset_ref = sota_exec.validate_dataset_ref(str(suite_cfg["dataset"]))
+    clean_model = sota_exec.validate_model(model)
+    clean_effort = sota_exec.validate_effort(effort)
+    timeout_mult = sota_exec.validate_timeout_mult(
+        suite_cfg.get("agent_timeout_multiplier")
+    )
+    setup_hosts = sota_exec.validate_host_policy(
+        str(
+            suite_cfg.get(
+                "setup_allowed_hosts",
+                "raw.githubusercontent.com,nodejs.org,registry.npmjs.org",
+            )
+        ),
+        "setup_allowed_hosts",
+    )
+    agent_hosts = sota_exec.validate_host_policy(
+        str(suite_cfg.get("agent_allowed_hosts", "api.anthropic.com")),
+        "agent_allowed_hosts",
+    )
+    clean_vmode = sota_exec.validate_host_policy(verifier_mode, "verifier_mode")
     env_args, lock_env = (
         official.locked_env_args(
-            setup_hosts=str(
-                suite_cfg.get(
-                    "setup_allowed_hosts",
-                    "raw.githubusercontent.com,nodejs.org,registry.npmjs.org",
-                )
-            ),
-            agent_hosts=str(suite_cfg.get("agent_allowed_hosts", "api.anthropic.com")),
-            verifier_mode=verifier_mode,
+            setup_hosts=setup_hosts,
+            agent_hosts=agent_hosts,
+            verifier_mode=clean_vmode,
             probe_egress=False,
         )
         if locked
@@ -278,58 +292,32 @@ def _make_harbor_executor(
     def _run_one(
         arm: str, task_id: str, rep: int, arm_out: Path, job_name: str
     ) -> tuple[dict[str, Any], Path | None]:
-        kf = os.environ.get("BENCH_API_KEY_FILE")
-        ws = os.environ.get("BENCH_ANTHROPIC_WORKSPACE_ID")
-        agent_args, extra, tok_name = runners.harbor_agent(
-            arm, model, HARBOR_DIR, api=bool(kf), workspace=ws
+        clean_task = sota_exec.validate_task_id(task_id)
+        clean_job = sota_exec.validate_job_name(job_name)
+        harbor_root = Path(
+            sota_exec.validate_path_arg(arm_out / "harbor", "harbor_root")
         )
-        penv = {
-            **os.environ,
-            **arms_cfg.get(arm, {}).get("env", {}),
-            **lock_env,
-            **extra,
-        }
-        if "PYTHONPATH" in lock_env and "PYTHONPATH" in extra:
-            penv["PYTHONPATH"] = f"{HARBOR_DIR}:{lock_env['PYTHONPATH']}"
-        if kf:
-            penv["ANTHROPIC_API_KEY"] = Path(kf).read_text().strip()
-            if ws:
-                penv["ANTHROPIC_WORKSPACE_ID"] = ws
-            penv.pop("ANTHROPIC_OAUTH_TOKEN", None)
-            penv.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
-        else:
-            tok = subprocess.run(
-                ["bash", "-c", f'. "{BENCH}/arms/oauth-token.sh"; bench_oauth_token'],
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout.strip()
-            penv[tok_name] = tok
-        if arm in bundles:
-            penv["NYCODE_BUNDLE"] = str(bundles[arm])
-            penv["NYCODE_SOTA_EXPORT_DIFF"] = "1"
-            if effort and effort != "default":
-                penv["NYCODE_REASONING_EFFORT"] = effort
-
-        harbor_root = arm_out / "harbor"
-        harbor_root.mkdir(parents=True, exist_ok=True)
-        cmd = runners.harbor_cmd(
-            dataset_ref,
-            agent_args,
-            job_name,
-            harbor_root,
-            [official.canonical_task_id(dataset_ref, task_id)],
-            k=1,
-            concurrent=1,
+        cmd, penv = sota_exec.prepare_harbor_trial(
+            dataset_ref=dataset_ref,
+            arm=arm,
+            model=clean_model,
+            effort=clean_effort,
+            task_id=official.canonical_task_id(dataset_ref, clean_task),
+            job_name=clean_job,
+            harbor_root=harbor_root,
+            harbor_dir=HARBOR_DIR,
+            bench_dir=BENCH,
             timeout_mult=timeout_mult,
+            env_args=env_args,
+            lock_env=lock_env,
+            arms_cfg=arms_cfg,
+            bundle_path=bundles.get(arm),
         )
-        cmd += env_args
-        if effort and effort != "default" and arm == "cc-vanilla":
-            cmd += ["--ae", f"CLAUDE_CODE_EFFORT_LEVEL={effort}"]
+        harbor_root.mkdir(parents=True, exist_ok=True)
         proc = subprocess.run(
             cmd, env=penv, capture_output=True, text=True, check=False
         )
-        job_dir = harbor_root / job_name
+        job_dir = harbor_root / clean_job
         parsed = runners.parse_harbor_job(job_dir, suite) if job_dir.is_dir() else []
         if not parsed:
             r = runners.make_run(
