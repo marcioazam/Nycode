@@ -1,3 +1,5 @@
+import type { ProviderResponse } from "../types.ts";
+import { headersToRecord } from "./headers.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,
 	getContentFilterGuidance,
@@ -48,6 +50,11 @@ export interface ProviderRetryOptions {
 	onFallbackHttp?: (reason: string) => void | Promise<void>;
 	/** Optional observer invoked before each scheduled retry sleep. */
 	onRetry?: (info: ProviderRetryTelemetryInfo) => void;
+	/**
+	 * Called for each attempt that failed with an HTTP status, before the retry decision. SDKs reject non-2xx
+	 * responses, so this is the only place their status and headers reach the caller's `onResponse`.
+	 */
+	onErrorResponse?: (response: ProviderResponse) => void | Promise<void>;
 }
 
 export interface ProviderError extends Error {
@@ -255,6 +262,10 @@ export async function retryProviderRequest<T>(
 			return await request();
 		} catch (error) {
 			if (options.signal?.aborted) throw createAbortError();
+			if (isProviderError(error) && error.status !== undefined) {
+				const headers = error.headers ? headersToRecord(error.headers) : {};
+				await options.onErrorResponse?.({ status: error.status, headers });
+			}
 
 			if (
 				!attemptedUnauthorizedRecovery &&

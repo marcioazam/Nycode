@@ -17,7 +17,6 @@ test("SessionsSurface retries markRead for the currently viewed answer after a f
 		[
 			Sessions,
 			(_input, _principal, self) => ({
-				variant: "owner",
 				sessions: self.state([SESSION]),
 				defaultCwd: self.state("/work"),
 				defaultEnv: self.state(null),
@@ -32,13 +31,14 @@ test("SessionsSurface retries markRead for the currently viewed answer after a f
 				fork: () => SESSION,
 				restore: () => {},
 			}),
+			["owner"],
 		],
 		[
 			SessionStatus,
 			(_input, _principal, self) => ({
-				variant: "reader",
 				statuses: self.state({}),
 			}),
+			["viewer"],
 		],
 		[
 			SessionReads,
@@ -46,7 +46,6 @@ test("SessionsSurface retries markRead for the currently viewed answer after a f
 				const answers = self.state<Record<string, number>>({ [SESSION.id]: 42 });
 				readsCell = self.state<Record<string, number>>({});
 				return {
-					variant: "owner",
 					answers,
 					reads: readsCell,
 					markRead: (
@@ -67,13 +66,13 @@ test("SessionsSurface retries markRead for the currently viewed answer after a f
 
 	const ui = await topology(t, { server, worker: [], facets: [sessionsTui] });
 	// First attempt fires automatically on viewing the main conversation and fails.
-	await poll(() => attempts === 1, 3_000, "first markRead attempt runs");
+	await poll(() => attempts === 1, "first markRead attempt runs");
 	// Wait a beat for the rejection handler to settle.
 	await new Promise((resolve) => setTimeout(resolve, 25));
 
 	// Subsequent navigation/update while viewing the same answer must retry markRead instead of staying wedged.
 	ui.runtime.navigate("sessions");
 	ui.runtime.navigate("chat", SESSION.id, SESSION.main);
-	await poll(() => attempts >= 2, 2_000, "markRead is retried after previous rejection");
+	await poll(() => attempts >= 2, "markRead is retried after previous rejection");
 	assert.equal(readsCell?.value?.[SESSION.id], 42);
 });

@@ -6,7 +6,7 @@
 // A read/write guest talks (its transcripts are its own messages) but hears nothing yet: the answers are read aloud only
 // in the owner's browser. View-only guests have no voice mode. Only when the server has a speech service (voice.json).
 
-import { BACKGROUND_CONTEXT, contribute, defineFacet, type HeldIn, liveIn } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, contribute, defineFacet, live, liveWith } from "@p2/app/v1";
 import {
 	CheckIcon,
 	closeLayers,
@@ -26,7 +26,7 @@ import {
 	useSheet,
 } from "@p2/app/v1/web";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Chat } from "../chat/contract.ts";
+import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../chat/contract.ts";
 import { ChatMode, DEFAULT_AGENT_NAME } from "../chat-mode/contract.ts";
 import { engineLabel, languagesOf, resolved, resolveVoice, written } from "./choice.ts";
 import { VoiceMode, VoiceService } from "./contract.ts";
@@ -183,21 +183,16 @@ function useTalker(): { owner: boolean; talker: boolean } {
 
 const DEFAULT_VOICE: VoiceSettings = { engine: "", voice: "", speed: 1.05 };
 
-/** The voice mode switch of a conversation (the owner's variant or a guest's) and its shared voice. */
+/** The voice mode switch of a conversation (the owner's, or a guest's own) and its shared voice. */
 function useVoiceMode(input: { session: string; conversation: number } | undefined) {
 	const mode = useObject(VoiceMode, input);
-	const ownerMode = liveIn(mode, "owner");
-	const guestMode = liveIn(mode, "participant");
-	const enabled = useReadable(ownerMode?.enabled ?? guestMode?.enabled) ?? false;
-	const voice = useReadable(ownerMode?.voice ?? guestMode?.voice) ?? undefined;
+	const talking = live(mode);
+	const ownerMode = liveWith(mode, "choose");
+	const enabled = useReadable(talking?.enabled) ?? false;
+	const voice = useReadable(talking?.voice) ?? undefined;
 	const set = useMemo(
-		() =>
-			ownerMode
-				? (value: boolean) => ownerMode.set({ enabled: value }, BACKGROUND_CONTEXT)
-				: guestMode
-					? (value: boolean) => guestMode.set({ enabled: value }, BACKGROUND_CONTEXT)
-					: undefined,
-		[ownerMode, guestMode],
+		() => (talking ? (value: boolean) => talking.set({ enabled: value }, BACKGROUND_CONTEXT) : undefined),
+		[talking],
 	);
 	return { ownerMode, enabled, voice: voice ?? undefined, set };
 }
@@ -216,7 +211,7 @@ function VoiceChip() {
 	configRef.current = config;
 	const ownerRef = useRef(owner);
 	ownerRef.current = owner;
-	const chatRef = useRef<HeldIn<typeof Chat, "participant">>(undefined);
+	const chatRef = useRef<ChatParticipant>(undefined);
 	const chatModeRef = useRef({ enabled: false, name: DEFAULT_AGENT_NAME });
 	const orb = useRef<HTMLSpanElement>(null);
 	const settingsRef = useRef<VoiceSettings>(DEFAULT_VOICE);
@@ -251,7 +246,7 @@ function VoiceChip() {
 		);
 	}, [input]);
 	const key = input ? `${input.session}#${input.conversation}` : undefined;
-	const chat = useObject(Chat, input, { variant: "participant" });
+	const chat = liveWith(useObject(Chat, input), ...CHAT_PARTICIPANT);
 	const { ownerMode, enabled: modeEnabled, voice: shared, set: setMode } = useVoiceMode(input);
 	const modeRef = useRef({ ownerMode, setMode });
 	modeRef.current = { ownerMode, setMode };

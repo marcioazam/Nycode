@@ -11,15 +11,15 @@
 - `AgentLoopConfig.toolNameAliases`: names other harnesses use for a registered tool (`Bash` -> `bash`), tried only when no tool has the exact name of the call. The call runs with the resolved tool, the result says which name was used, and the transcript keeps the original name and id (OpenCode audit finding 01)
 - `AgentRequestUpdate.toolChoice`: tool selection for one request only; `"none"` keeps the tool definitions, and so the provider's cached prefix, but forbids calls. Nycode uses it for the tool-less summary turn of a subagent that reaches `maxTurns` (finding 10)
 
+### Changed
+
+- Automatic continuation after an output-token (`length`) stop defaults to 2 turns instead of 3 and is a setting: `experimental.outputTokenContinue` (`NYCODE_EXP_OUTPUT_CONTINUE`, off by default; `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still turns it on). When the cap is reached the run ends with an `errorMessage` saying the response is still truncated. The error for a tool call cut off by the limit now also asks the model to break large payloads into smaller calls (OpenCode audit finding 09)
+
 ### Fixed
 
 - Isolated per-tool `AbortController` instances linked one-way from the turn signal in `executeToolCallsParallel()` so a single tool failure or local timeout no longer aborts sibling parallel tool calls
 - An exception in the middle of a tool batch no longer leaves tool calls without results: every unsettled call gets an error result
 - The output-token continuation counter resets on any stop that is not `length`, so the cap counts only consecutive truncated replies (OpenCode audit finding 09)
-
-### Changed
-
-- Automatic continuation after an output-token (`length`) stop defaults to 2 turns instead of 3 and is a setting: `experimental.outputTokenContinue` (`NYCODE_EXP_OUTPUT_CONTINUE`, off by default; `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still turns it on). When the cap is reached the run ends with an `errorMessage` saying the response is still truncated. The error for a tool call cut off by the limit now also asks the model to break large payloads into smaller calls (OpenCode audit finding 09)
 
 ## [2.0.3] - 2026-11-26
 
@@ -32,6 +32,16 @@
 ### Changed
 
 - Changed the `CustomAgentMessages` declaration-merging example to the `@nycode/agent-core` module name.
+
+## [1.8.0] - 2026-12-03
+
+## [1.7.0] - 2026-11-27
+
+## [1.6.1] - 2026-11-25
+
+### Fixed
+
+- Fixed `streamProxy()` rescanning an incomplete line on every chunk, which made large proxy events take time quadratic in their size ([#12224](https://github.com/earendil-works/pi/issues/12224))
 
 ## [1.6.0] - 2026-11-20
 

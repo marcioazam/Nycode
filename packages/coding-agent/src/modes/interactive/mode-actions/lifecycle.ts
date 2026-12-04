@@ -21,7 +21,12 @@ import { DynamicBorder } from "../components/dynamic-border.ts";
 import { ThemedText } from "../components/themed-text.ts";
 import { editInExternalEditor } from "../external-editor.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode/helpers.ts";
+import {
+	formatResumeCommand,
+	isDeadTerminalError,
+	isExpandable,
+	TERMINAL_LOST_EXIT_TIMEOUT_MS,
+} from "../mode/helpers.ts";
 import { theme } from "../theme/theme.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
 import { cacheLossNotice } from "./selectors.ts";
@@ -94,13 +99,13 @@ export const lifecycleMethods = {
 		setTimeout(() => this.forceExitStuckShutdown(0), PROCESS_SHUTDOWN_TIMEOUT_MS).unref();
 
 		if (options?.fromSignal) {
-			// Signal-triggered shutdown (SIGTERM/SIGHUP). Emit extension cleanup
+			// Signal-triggered shutdown (SIGTERM/SIGHUP, SIGBREAK on Windows). Emit extension cleanup
 			// (session_shutdown) BEFORE touching the terminal. Extension teardown
 			// such as removing sockets does not write to the tty, so it must not be
 			// skipped if a later terminal-restore write fails on a dead or stalled
-			// terminal. If the terminal is gone, the restore writes below emit EIO,
-			// which the stdout/stderr error handler turns into emergencyTerminalExit;
-			// the render loop is already idle, so this cannot hot-spin (see #4144).
+			// terminal. If the terminal is gone, dispose() still runs to the end:
+			// the stream error handler only bounds the remaining shutdown with
+			// handleTerminalLost's timeout, and the restore writes fail harmlessly.
 			await this.runtimeHost.dispose();
 			this.themeController.disableAutoSync();
 			await this.ui.terminal.drainInput(1000);
@@ -117,6 +122,8 @@ export const lifecycleMethods = {
 		// This prevents escape sequences from leaking to the parent shell over slow SSH.
 		this.themeController.disableAutoSync();
 		await this.ui.terminal.drainInput(1000);
+		// The user ended nycode, so the terminal must not bring it back. Signal shutdowns above keep the command.
+		this.programResume?.clear();
 
 		this.stop();
 		await this.runtimeHost.dispose();
@@ -146,13 +153,32 @@ export const lifecycleMethods = {
 		process.exit(code);
 	},
 
-	emergencyTerminalExit(this: InteractiveMode): never {
+	/**
+	 * Shut down after the terminal went away (see DEAD_TERMINAL_ERROR_CODES). No output can be shown
+	 * and no input can arrive anymore, so running on would leave a headless process nobody can reach.
+	 * Unix usually sends SIGHUP as well, which starts the signal shutdown; Windows sends no signal when
+	 * the console host exits, so this is its only shutdown path (#12317).
+	 *
+	 * Like the signal shutdown, it settles the session and emits session_shutdown so the aborted turn is
+	 * saved and extensions can stop their work, but it writes nothing to the terminal. The error is
+	 * recorded instead, so the next start can say why nycode disappeared; stderr is the same dead terminal.
+	 * A shutdown that is already running (SIGHUP) finishes on its own and records nothing. Either way
+	 * the process exits with 129 (128 + SIGHUP) after at most TERMINAL_LOST_EXIT_TIMEOUT_MS.
+	 */
+	handleTerminalLost(this: InteractiveMode, error: Error): void {
+		if (this.terminalLost) return;
+		this.terminalLost = true;
+		const exit = () => {
+			// dispose() only starts killing a running `!` command (see shutdown()).
+			killTrackedDetachedChildren();
+			process.exit(129);
+		};
+		setTimeout(exit, TERMINAL_LOST_EXIT_TIMEOUT_MS);
+		if (this.isShuttingDown) return;
 		this.isShuttingDown = true;
-		this.unregisterSignalHandlers();
+		this.recordCrash("terminal_lost", error);
 		killTrackedDetachedChildren();
-		// The terminal is gone. Do not run normal shutdown because TUI and
-		// extension cleanup can write restore sequences and re-trigger EIO.
-		process.exit(129);
+		void this.runtimeHost.dispose().finally(exit);
 	},
 
 	/**
@@ -162,15 +188,16 @@ export const lifecycleMethods = {
 	 * tears down the process while leaving the terminal in raw mode with no
 	 * cursor, requiring `stty sane && reset` to recover.
 	 *
-	 * Unlike emergencyTerminalExit, the terminal is still alive here, so we
+	 * Unlike handleTerminalLost, the terminal is still alive here, so we
 	 * call ui.stop() to restore cooked mode, the cursor, and disable bracketed
 	 * paste / Kitty / modifyOtherKeys sequences.
+	 *
+	 * Terminal errors never get here: they are emitted on the std streams,
+	 * whose error handler takes them. An uncaught EPIPE or EIO comes from
+	 * something else, such as a write to the stdin of an exited child process,
+	 * and is a real crash (#12317).
 	 */
 	uncaughtCrash(this: InteractiveMode, error: Error): never {
-		// A dead terminal is not a Nycode crash. Do not try to restore it or record it.
-		if (isDeadTerminalError(error)) {
-			this.emergencyTerminalExit();
-		}
 		if (this.isShuttingDown) {
 			process.exit(1);
 		}
@@ -206,6 +233,11 @@ export const lifecycleMethods = {
 		this.unregisterSignalHandlers();
 
 		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		// Without a listener, a console Ctrl+Break ends the process without running any JavaScript,
+		// leaving the alternate screen, mouse reporting and keyboard modes on (#12133). Raw mode does
+		// not block it, and a console child calling GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT) on a
+		// process that is not a group leader sends it to every process in the console.
+		if (process.platform === "win32") signals.push("SIGBREAK");
 		let signalCount = 0;
 
 		for (const signal of signals) {
@@ -213,7 +245,9 @@ export const lifecycleMethods = {
 			const handler = () => {
 				signalCount += 1;
 				// SIGHUP no longer hard-exits on the first signal: graceful shutdown emits
-				// session_shutdown first, then attempts terminal restore. A repeated signal
+				// session_shutdown first, then attempts terminal restore. A genuinely dead terminal
+				// surfaces as EIO, which the stream error handler turns into a bounded
+				// wait for this shutdown (see #4144, #5080). A repeated signal
 				// while cleanup is already stuck escalates immediately instead of returning
 				// early from `if (this.isShuttingDown) return`.
 				killTrackedDetachedChildren();
@@ -227,10 +261,8 @@ export const lifecycleMethods = {
 		}
 
 		const terminalErrorHandler = (error: Error) => {
-			if (isDeadTerminalError(error)) {
-				this.emergencyTerminalExit();
-			}
-			throw error;
+			if (!isDeadTerminalError(error)) throw error;
+			this.handleTerminalLost(error);
 		};
 		// stdin needs the handler too: once the terminal is gone, reads and setRawMode
 		// fail with EIO (orphaned background process group) or ENOTTY (revoked tty).
@@ -276,6 +308,7 @@ export const lifecycleMethods = {
 			clearInterval(suspendKeepAlive);
 			process.removeListener("SIGINT", ignoreSigint);
 			this.ui.start();
+			this.programResume?.reportAgain();
 			this.ui.requestRender(true);
 		});
 

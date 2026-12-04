@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT } from "../../src/context/index.ts";
 import { hostKind, int, obj, str } from "../../src/contracts/index.ts";
 import { track } from "../../src/delta/index.ts";
-import { defineState, type JsonObject } from "../../src/documents/index.ts";
+import { defineDocument, type JsonObject } from "../../src/documents/index.ts";
 import { Persistence, type Stored, storedAfter } from "../../src/documents/persistence.ts";
 import type { AnyDefinition } from "../../src/documents/slot.ts";
 import { createDocument } from "../../src/store/engine.ts";
@@ -15,7 +15,7 @@ import { memoryStore, metered } from "../support.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-const Note = defineState("notes.note", {
+const Note = defineDocument("notes.note", {
 	schema: obj({ title: str(), n: int() }),
 	version: 1,
 	initial: () => ({ title: "", n: 0 }),
@@ -88,7 +88,7 @@ describe("loads", () => {
 	});
 
 	it("migrate an older stored version and check the result once", async () => {
-		const V1 = defineState("notes.note", {
+		const V1 = defineDocument("notes.note", {
 			schema: obj({ title: str() }),
 			version: 1,
 			initial: () => ({ title: "" }),
@@ -104,7 +104,7 @@ describe("loads", () => {
 			undefined,
 			V1,
 		);
-		const V2 = defineState("notes.note", {
+		const V2 = defineDocument("notes.note", {
 			schema: obj({ title: str(), n: int() }),
 			version: 2,
 			initial: () => ({ title: "", n: 0 }),
@@ -118,7 +118,7 @@ describe("loads", () => {
 			stored: { version: 1 },
 		});
 		expect(counts()["chord.data.validations"]).toBe(1);
-		const Bad = defineState("notes.note", {
+		const Bad = defineDocument("notes.note", {
 			schema: obj({ title: str(), n: int() }),
 			version: 2,
 			initial: () => ({ title: "", n: 0 }),
@@ -131,7 +131,7 @@ describe("loads", () => {
 	});
 
 	it("refuse a stored version newer than the code's and the same version with another fingerprint (D9)", async () => {
-		const Newer = defineState("notes.note", {
+		const Newer = defineDocument("notes.note", {
 			schema: obj({ title: str(), n: int() }),
 			version: 2,
 			initial: () => ({ title: "", n: 0 }),
@@ -156,7 +156,7 @@ describe("loads", () => {
 			},
 			undefined,
 		);
-		const Edited = defineState("notes.note", {
+		const Edited = defineDocument("notes.note", {
 			schema: obj({ title: str(), n: int(), extra: str() }),
 			version: 1,
 			initial: () => ({ title: "", n: 0, extra: "" }),
@@ -224,7 +224,7 @@ describe("staged writes", () => {
 			},
 			undefined,
 		);
-		const V2 = defineState("notes.note", {
+		const V2 = defineDocument("notes.note", {
 			schema: obj({ title: str(), n: int() }),
 			version: 2,
 			initial: () => ({ title: "", n: 0 }),

@@ -29,8 +29,8 @@ for (const { directory } of getPublicWorkspacePackages()) {
 	const tagged = gitFileAt(tag, path);
 	// A package first published after the tag has no released sections to compare.
 	if (tagged === undefined) continue;
-	const current = releasedPart(readFileSync(path, "utf8"));
 	const released = releasedPart(tagged);
+	const current = withoutUpstreamSections(releasedPart(readFileSync(path, "utf8")), released, tag);
 	if (current === released) continue;
 	failed = true;
 	console.error(`${path}: released sections differ from ${tag}:`);
@@ -60,6 +60,25 @@ function gitFileAt(ref, path) {
 function releasedPart(text) {
 	const match = RELEASED_HEADING.exec(text);
 	return match ? text.slice(match.index) : "";
+}
+
+// nycode: an upstream sync brings upstream's released sections (lower versions than the fork's tag) that the tag
+// lacks; they are upstream text, not Nycode releases. Sections the tag has stay compared as released.
+function withoutUpstreamSections(text, released, tag) {
+	const tagVersion = tag.slice(1).split(".").map(Number);
+	const older = (version) => {
+		const parts = version.split(".").map(Number);
+		const at = parts.findIndex((part, i) => part !== tagVersion[i]);
+		return at !== -1 && parts[at] < tagVersion[at];
+	};
+	return text
+		.split(/^(?=## \[\d+\.\d+\.\d+\])/m)
+		.filter((section) => {
+			const heading = section.split("\n")[0];
+			const version = heading.match(/^## \[(\d+\.\d+\.\d+)\]/)?.[1];
+			return !version || !older(version) || released.includes(`${heading}\n`);
+		})
+		.join("");
 }
 
 /** The lines only one side has, `+` for added and `-` for removed, each with the release heading it is under. */

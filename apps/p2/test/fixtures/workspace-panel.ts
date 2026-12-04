@@ -1,6 +1,6 @@
 // Browser-only component fixture for WorkspacePanel (S07G3R1-001, S07G3R1-002):
 // mounts WorkspacePanel with a controllable workspace stub, Navigation, and deferred onSend.
-import type { Held } from "@p2/app/v1";
+import type { Ref } from "@p2/app/v1";
 import { Navigation } from "@p2/app/v1/web";
 import { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -83,7 +83,7 @@ const workspaceStub = {
 		}
 	},
 	release: () => {},
-} as unknown as Held<typeof Workspace>;
+} as unknown as Ref<typeof Workspace>;
 
 const params = new URLSearchParams(location.search);
 const initialTab = params.get("tab") === "comments" ? "comments" : "files";

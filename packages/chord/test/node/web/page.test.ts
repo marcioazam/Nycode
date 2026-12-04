@@ -1,7 +1,7 @@
 // Tests of a page (slice 11 §2, §4b) in a real browser (Chromium; skipped without one): `startPage` loads the plugins
 // of the combined file, keeps its link, applies a plugin edit in place keeping a component's state, writes the active
-// theme as CSS variables following the colour scheme (none with `themes: false`), and reloads when the server's base
-// bundle changed.
+// theme as CSS variables following the colour scheme (none with `themes: false`), the user's theme pick made before the
+// page starts at once, and reloads when the server's base bundle changed.
 
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { hostKind } from "../../../src/contracts/index.ts";
 import { createHost, defineFacet } from "../../../src/host/index.ts";
+import { ThemeChoice } from "../../../src/index.ts";
 import { type WebSocketLike, webSocketLink } from "../../../src/link/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { PageTelemetry, TelemetryRecorder } from "../../../src/telemetry-ingest/index.ts";
@@ -26,7 +27,7 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 
 	beforeAll(async () => {
 		browser = await Browser.start();
-	}, 120_000);
+	});
 
 	afterAll(async () => {
 		await browser?.close();
@@ -71,7 +72,32 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 		} finally {
 			await app.close(context);
 		}
-	}, 120_000);
+	});
+
+	it("applies the user's theme pick made before the page starts at once", async () => {
+		// Plugins compose by name: without a pick, the first dark theme is a-notes' `test`.
+		const { app } = await webApp(await versionedEntry("1"), await freePort(), {
+			plugins: { "a-notes": panelPlugin("Notes", "#123456"), "b-dusk": panelPlugin("Dusk", "#abcdef", "dusk") },
+		});
+		try {
+			await app.host.root(
+				async (ctx) => (await ctx.get(ThemeChoice, {})).choose({ dark: "dusk", light: null }, ctx),
+				context,
+				{ principal: { kind: "owner" } },
+			);
+			await browser.call("Emulation.setEmulatedMedia", {
+				features: [{ name: "prefers-color-scheme", value: "dark" }],
+			});
+			await signIn(browser, app.ownerLink());
+			// No later change of the pick: the current one is the page's theme once it is followed.
+			await browser.wait(
+				'getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#abcdef"',
+				10_000,
+			);
+		} finally {
+			await app.close(context);
+		}
+	});
 
 	it("writes no theme on :root with themes: false, so the app's own variables stand", async () => {
 		const { app } = await webApp(await versionedEntry("1", undefined, "{ themes: false }"), await freePort(), {
@@ -87,7 +113,7 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 		} finally {
 			await app.close(context);
 		}
-	}, 120_000);
+	});
 
 	it("reloads when the server comes back with another base bundle", async () => {
 		const port = await freePort();
@@ -107,7 +133,7 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 		} finally {
 			await second.app.close(context);
 		}
-	}, 120_000);
+	});
 
 	it("records a click as the root of one trace through the server into the worker, stored by the server", async () => {
 		const telemetry = await createSqliteTelemetry(await openNodeSqliteDatabase(join(await tempDir(), "t.sqlite")));
@@ -150,7 +176,7 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 			await app.close(context);
 			await telemetry.close();
 		}
-	}, 120_000);
+	});
 });
 
 /** Two connected in-memory WebSocketLike ends for running `startPage` without a browser. */
@@ -283,12 +309,9 @@ describe("startPage telemetry cleanup", () => {
 					},
 				);
 				return {
-					variant: "main",
-					members: {
-						ingest: async ({ spans }) => {
-							ingested.push(...spans);
-							return { written: spans.length, dropped: 0 };
-						},
+					ingest: async ({ spans }) => {
+						ingested.push(...spans);
+						return { written: spans.length, dropped: 0 };
 					},
 				};
 			});

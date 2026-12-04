@@ -521,3 +521,24 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
   isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`. Verificação: conformance nos modos legados e
   2026-07-28, E2E contra servidor moderno, legado e dual-era, `bench-pr`. Rollback: reverter o PR.
+
+## ADR-0033: cliente MCP dual-era pela sincronização completa com o upstream (2026-12-03, aceita)
+
+- Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
+  O `@nycode/mcp` estava híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` mandava
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
+  recusa. O Nycode estava 2220 commits atrás de `v1.8.0` (último upstream absorvido: `9c4652688`, sync #313), mais 61
+  commits ainda não lançados em `main` (`867444aa64..b31a89194`). Substitui a proposta de port parcial do ADR-0032.
+- Opções: (a) implementação própria, com probe `server/discover` primeiro; (b) trocar o cliente pelo SDK oficial
+  `@modelcontextprotocol/client` 2.x; (c) port fiel só dos commits MCP do upstream; (d) sincronização completa até a
+  ponta de `main` do upstream.
+- Decisão: (d), pedida pelo dono ("deixar 100% sincronizado"). O cliente MCP vem com o resto do upstream, sem port
+  parcial, e a regra de atraso e o GHSA do cross-spawn ficam resolvidos no mesmo PR. Os extras do Nycode no MCP
+  (tasks, limites `MAX_MCP_*`, `createSameOriginFetch`, `NYCODE_MCP_PROTOCOL_VERSION`) ficam. (a) duplica trabalho e
+  diverge do upstream; (b) troca a base e adiciona dependências; (c) seria refeito na próxima sincronização. Detalhes
+  e critérios A1-A11 em `specs/0010-mcp-cliente-dual-era.md`; registro em `fork/syncs/2026-12-03-b31a891949ca.md`.
+- Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
+  isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`; `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28` fala só a
+  revisão sem estado. K15 continua: sem CIMD hospedado pelo upstream, sem catálogo nem gateway Radius por padrão. Verificação:
+  conformance MCP, `./test.sh`, `bench-pr`. Rollback: reverter o merge do PR (`git revert -m 1`).

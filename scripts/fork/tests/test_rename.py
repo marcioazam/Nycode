@@ -136,6 +136,16 @@ def test_attribution_and_escaped_slash_names_stay(tmp_path: Path) -> None:
     )
 
 
+def test_published_pi_images_wasm_path_stays(tmp_path: Path) -> None:
+    # The package ships pi-images.wasm; a renamed path does not resolve (sync 2026-12-03).
+    text = 'import w from "@earendil-works/pi-images/pi-images.wasm";\n'
+    (tmp_path / "a.ts").write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run([*GIT, "-C", str(tmp_path), "add", "-A"], check=True)
+    run(tmp_path)
+    assert (tmp_path / "a.ts").read_text() == text
+
+
 def test_default_mode_renames_the_upstream_config_dir_and_env(tmp_path: Path) -> None:
     (tmp_path / "a.ts").write_text("dir .pi/settings.json and PI_CODING_AGENT_DIR\n")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)

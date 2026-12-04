@@ -16,7 +16,9 @@ IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
-  'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/bug-report\.test\.ts$' \
+  'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' \
+  'apps/p3-windows/[^/]+/NycodeOriginTests\.cs$' \
+  'packages/coding-agent/test/bug-report\.test\.ts$' \
   'packages/ai/test/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
   'packages/ai/test/http-sse-fault-injection\.test\.ts$' \
   'packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$' >"$TH_EXCL"

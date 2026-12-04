@@ -53,14 +53,12 @@ export const SETTINGS_DEFAULTS = {
 		},
 	},
 	hideThinkingBlock: false,
-	showCacheMissNotices: false,
 	// nycode: K4 Nycode defaults: quietStartup "header", defaultProjectTrust "ask" (owner 2026-11-26: prompt on entering an untrusted repo instead of /trust + restart), retry, permissions and harness blocks
 	quietStartup: "header",
 	defaultProjectTrust: "ask",
 	shellCommandPrefix:
 		"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1",
 	collapseChangelog: false,
-	enableInstallTelemetry: true,
 	enableAnalytics: false,
 	enableSkillCommands: true,
 	terminal: {
@@ -87,6 +85,12 @@ export const SETTINGS_DEFAULTS = {
 	},
 	warnings: {
 		anthropicExtraUsage: true,
+	},
+	notices: {
+		cacheMisses: false,
+		cacheWarming: false,
+		compactionCosts: false,
+		reasoningDrops: false,
 	},
 	codemode: {
 		mode: "on",

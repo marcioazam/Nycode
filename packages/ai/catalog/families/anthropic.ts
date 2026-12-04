@@ -21,7 +21,7 @@ export function supportsClaudeMidConvoEffort(modelId: string): boolean {
 }
 
 /** Models that accept system messages and tool changes after the conversation starts. */
-export function supportsClaudeMidConvoSystemMessages(modelId: string): boolean {
+export function supportsClaudeMidConvoChanges(modelId: string): boolean {
 	return (
 		/^claude-opus-(?:4[.-]8|5(?:[.-]5)?)(?:-\d{8})?$/.test(modelId) ||
 		/^claude-(?:sonnet|haiku)-5[.-]5(?:-\d{8})?$/.test(modelId) ||
@@ -113,9 +113,10 @@ export function applyClaudeFamilyRules(model: ChatModel, ctx: ProviderContext): 
 /**
  * Whether Anthropic's own models.dev entry for this Claude model lists no thinking toggle. Such
  * models reject `thinking: {type: "disabled"}` on every host (Opus 5.5, Sonnet 5.5, Fable 5.x),
- * but most other hosts' entries list no toggle on any Claude model. Hosts built from models.dev
- * name Anthropic's entry in `canonical_id`. Vercel's gateway, which has no thinking metadata of
- * its own, spells Anthropic's id dotted, `anthropic/`-prefixed, and with `-batch` or `-fast` variants.
+ * but most other hosts' entries list no toggle on any Claude model (#12429). Hosts built from
+ * models.dev name Anthropic's entry in `canonical_id`. Vercel's gateway, which has no thinking
+ * metadata of its own, spells Anthropic's id dotted, `anthropic/`-prefixed, and with `-batch` or
+ * `-fast` variants.
  */
 function cannotTurnThinkingOff(model: ChatModel, ctx: ProviderContext): boolean {
 	const canonicalId = ctx.modelsDevSource(model)?.canonicalId ?? `anthropic/${anthropicModelId(model.id)}`;

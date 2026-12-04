@@ -29,5 +29,5 @@ describe("delta tracker retention across GC jobs", () => {
 		);
 		expect(child.error, child.stderr).toBeUndefined();
 		expect(child.status, `${child.stdout}\n${child.stderr}`).toBe(0);
-	}, 65_000);
+	});
 });

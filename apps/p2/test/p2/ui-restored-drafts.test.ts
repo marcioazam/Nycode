@@ -36,7 +36,6 @@ test(
 			await browser.evaluate("window.draftClaimTest.rejectClaim(0, 'socket closed')");
 			await poll(
 				() => browser.evaluate<boolean>("window.draftClaimTest.errors.length === 1"),
-				2000,
 				"failed claim reported via onError",
 			);
 			// Drop connection and reconnect with the same pending draft still present.
@@ -44,14 +43,12 @@ test(
 			await browser.evaluate("window.draftClaimTest.setConnected(true)");
 			await poll(
 				() => browser.evaluate<boolean>("window.draftClaimTest.claims.length >= 2"),
-				2000,
 				"retried claim after reconnect",
 			);
 			await browser.evaluate("window.draftClaimTest.resolveClaim(1, ['queued draft'])");
 			await browser.evaluate("window.draftClaimTest.setDrafts([])");
 			await poll(
 				() => browser.evaluate<boolean>("window.draftClaimTest.restored.length === 1"),
-				2000,
 				"draft restored after retry",
 			);
 			const restored = await browser.evaluate<string[][]>("window.draftClaimTest.restored");
@@ -72,7 +69,6 @@ test(
 			await browser.evaluate("window.draftClaimTest.rejectClaim(0, 'response dropped')");
 			await poll(
 				() => browser.evaluate<boolean>("window.draftClaimTest.restored.length === 1"),
-				2000,
 				"locally retained draft restored after dropped response",
 			);
 			const restored = await browser.evaluate<string[][]>("window.draftClaimTest.restored");

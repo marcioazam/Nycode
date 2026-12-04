@@ -6,9 +6,10 @@
  */
 
 import * as fs from "node:fs";
+import * as path from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, ImageContent, Model, Usage } from "@nycode/ai/compat";
-import type { AutocompleteItem, EditorComponent } from "@nycode/tui";
+import type { AutocompleteItem, EditorComponent, ProgramResumeCommand } from "@nycode/tui";
 import {
 	type Component,
 	Container,
@@ -17,12 +18,13 @@ import {
 	stripTerminalSequences,
 	type Terminal,
 } from "@nycode/tui";
-import { APP_NAME } from "../../../config.ts";
+import { APP_NAME, getAgentDir, usesDefaultAgentDir } from "../../../config.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../../core/agent-session-services.ts";
 import { defaultModelPerProvider } from "../../../core/model-resolver.ts";
 import { compareProviders } from "../../../core/preferred-providers.ts";
 import type { SessionEntry, SessionManager } from "../../../core/session-manager.ts";
 import type { TuiMode } from "../../../core/settings-manager.ts";
+import { pathsEqual, resolvePath } from "../../../utils/paths.ts";
 import { type AuthSelectorProvider, formatAuthSelectorProviderType } from "../components/oauth-selector.ts";
 import type { StatusIndicator } from "../components/status-indicator.ts";
 import { ThemedText } from "../components/themed-text.ts";
@@ -133,8 +135,11 @@ export function isUsageSessionEntry(item: RenderSessionItem): item is Extract<Se
 	return "type" in item && item.type === "usage";
 }
 
+// Error codes on stdin, stdout or stderr that mean the terminal is gone:
 // EIO: tty reads/ioctls from an orphaned background process group, or writes after hangup.
 // ENOTTY: the tty was revoked (macOS) and stdin is no longer a terminal.
+// EPIPE: writes after the reader closed. On Windows this is how a dead console host (conhost,
+// OpenConsole) shows up: no signal is sent, every later write fails and input stops.
 export const DEAD_TERMINAL_ERROR_CODES = new Set(["EIO", "EPIPE", "ENOTCONN", "ENOTTY"]);
 
 export function isDeadTerminalError(error: unknown): boolean {
@@ -144,6 +149,10 @@ export function isDeadTerminalError(error: unknown): boolean {
 	const code = (error as NodeJS.ErrnoException).code;
 	return code !== undefined && DEAD_TERMINAL_ERROR_CODES.has(code);
 }
+
+// How long session cleanup may run after the terminal is lost. Nobody is left to press Ctrl+C or
+// close the window, so a hung session_shutdown handler must not keep a headless nycode alive (#4144).
+export const TERMINAL_LOST_EXIT_TIMEOUT_MS = 5000;
 
 export function formatCrashExtensionHint(extensionMatches: readonly string[] | undefined): string | undefined {
 	const matches = Array.isArray(extensionMatches)
@@ -184,29 +193,66 @@ function formatResumeArg(value: string): string {
 	return quoteIfNeeded(replaceControlCharacters(stripTerminalSequences(value)));
 }
 
-export function formatResumeCommand(sessionManager: SessionManager): string | undefined {
-	if (!process.stdout.isTTY) return undefined;
+/** Arguments that open the session in a new process, or undefined while the session has no file to open. */
+function getResumeArgs(sessionManager: SessionManager): string[] | undefined {
 	if (!sessionManager.isPersisted()) return undefined;
 
 	const sessionFile = sessionManager.getSessionFile();
 	if (!sessionFile || !fs.existsSync(sessionFile)) return undefined;
 
 	const args = [APP_NAME];
-	if (!sessionManager.usesDefaultSessionDir()) {
-		args.push("--session-dir", formatResumeArg(sessionManager.getSessionDir()));
+	if (!usesDefaultAgentDir()) {
+		args.push("--agent-dir", resolvePath(getAgentDir()));
 	}
-	args.push("--session", formatResumeArg(sessionManager.getSessionId()));
-	return args.join(" ");
+	const customSessionDir = sessionManager.getCustomSessionDir();
+	if (customSessionDir) {
+		args.push("--session-dir", customSessionDir);
+	}
+	// An ID only finds files in the session directory; a file opened from elsewhere is resumed by its path.
+	const inSessionDir = pathsEqual(path.dirname(sessionFile), sessionManager.getSessionDir());
+	args.push("--session", inSessionDir ? sessionManager.getSessionId() : sessionFile);
+	return args;
+}
+
+/** The resume command as shell text for the user to copy. */
+export function formatResumeCommand(sessionManager: SessionManager): string | undefined {
+	if (!process.stdout.isTTY) return undefined;
+	return getResumeArgs(sessionManager)?.map(formatResumeArg).join(" ");
+}
+
+/**
+ * The command a terminal runs to bring this session back (OSC 7577): the command printed on exit plus the
+ * restriction and resource flags nycode was started with, run in the session's directory. Undefined, so the terminal
+ * clears it, when there is no session file, or when flags were typed in another directory than the session's:
+ * a relative path in them would point elsewhere, and a session without its restrictions must not come back.
+ */
+export function getProgramResumeCommand(
+	sessionManager: SessionManager,
+	resumeFlags: readonly string[],
+): ProgramResumeCommand | undefined {
+	const argv = getResumeArgs(sessionManager);
+	if (!argv) return undefined;
+	const cwd = sessionManager.getCwd();
+	// nycode never changes its working directory, so it is still the one the flags were typed in.
+	if (resumeFlags.length > 0 && !pathsEqual(cwd, process.cwd())) return undefined;
+	return { argv: [...argv, ...resumeFlags], cwd };
 }
 
 export function hasDefaultModelProvider(providerId: string): providerId is keyof typeof defaultModelPerProvider {
 	return providerId in defaultModelPerProvider;
 }
 
-export function llamaCppPostLoginGuidance(actionLabel: string, loadedModelCount: number): string {
-	return loadedModelCount === 0
-		? `${actionLabel}. No llama.cpp models are loaded. Use /llama to load a model, then /model to select it.`
-		: `${actionLabel}. Use /model to select a loaded llama.cpp model, or /llama to manage models.`;
+export function llamaCppPostLoginGuidance(
+	actionLabel: string,
+	availableModelCount: number,
+): { status?: string; error?: string } {
+	return availableModelCount === 0
+		? {
+				error: `${actionLabel}. No llama.cpp models are available. Use /llama to download or load a model, then /model to select it.`,
+			}
+		: {
+				status: `${actionLabel}. Use /model to select a llama.cpp model.`,
+			};
 }
 
 export type LoginProviderCompletionOption = {
@@ -294,6 +340,13 @@ export interface InteractiveModeOptions {
 	initialThemeSetting?: string;
 	/** Terminal implementation. Defaults to the current process terminal. */
 	terminal?: Terminal;
+	/**
+	 * Token the terminal set in `OSC7577_TOKEN`, taken out of the environment before any child process starts.
+	 * When set, nycode tells the terminal how to resume the session after the terminal restarts.
+	 */
+	programResumeToken?: string;
+	/** Restriction and resource flags as typed (`Args.resumeFlags`), repeated in the OSC 7577 resume command. */
+	programResumeFlags?: readonly string[];
 }
 
 export interface ExtensionChangelogUpdate {

@@ -108,7 +108,6 @@ test(
 					browser.evaluate<boolean>(
 						`[...document.querySelectorAll('.workspace-row')].some(e => e.textContent.includes('b.ts'))`,
 					),
-				2000,
 				"refetched b.ts after Refresh",
 			);
 			const after = await browser.evaluate<number>(

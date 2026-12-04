@@ -29,7 +29,7 @@ export type Native = Pick<
 	| "setEditorPaddingX"
 	| "setQuietStartup"
 	| "setDefaultThinkingLevel"
-	| "setShowCacheMissNotices"
+	| "setNotice"
 	| "setCompactionEnabled"
 	| "getPackages"
 	| "setPackages"
@@ -128,7 +128,7 @@ export const KEYS: Readonly<Record<string, KeyDef>> = {
 		apply: (h, v) => h.sm.setQuietStartup(v),
 	},
 	defaultThinkingLevel: { parse: oneOf(...THINKING_LEVELS), apply: (h, v) => h.sm.setDefaultThinkingLevel(v) },
-	showCacheMissNotices: { parse: bool, apply: (h, v) => h.sm.setShowCacheMissNotices(v) },
+	"notices.cacheMisses": { parse: bool, apply: (h, v) => h.sm.setNotice("cacheMisses", v) },
 	"compaction.enabled": { parse: bool, apply: (h, v) => h.sm.setCompactionEnabled(v) },
 	// Sem setter nativo: mesmo `storage.withLock` do gerenciador (interface.md §3); enum fechado, valor inválido nunca grava.
 	viewMode: {

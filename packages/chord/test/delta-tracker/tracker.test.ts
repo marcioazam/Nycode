@@ -1014,7 +1014,7 @@ describe("delta tracker by-value placements", () => {
 		expect(sparsePrepared.ops[0]?.[0]).toBe("r");
 		expect(replay(sparseBase, sparsePrepared.ops)).toEqual(sparsePrepared.value);
 		sparseTracker.adopt(sparsePrepared);
-	}, 30_000);
+	});
 
 	it("shares immutable operation placements with the materialized candidate", () => {
 		const tracker = track({ rows: [] as { value: number }[] });
@@ -1393,7 +1393,7 @@ describe("delta tracker piece arrays", () => {
 		expect(prepared.value).toEqual(expected);
 		expect(replay(base, prepared.ops)).toEqual(prepared.value);
 		tracker.adopt(prepared);
-	}, 30_000);
+	});
 
 	it("normalizes restored overrides and cancelled structural edits to no operations", () => {
 		const tracker = track({ values: [1, 2, 3] });
@@ -1443,7 +1443,7 @@ describe("delta tracker piece arrays", () => {
 		expect(prepared.value.values[method === "unshift" ? 99_999 : 100_000]).toBe(99_999);
 		expect(replay(base, prepared.ops)).toEqual(prepared.value);
 		tracker.adopt(prepared);
-	}, 30_000);
+	});
 });
 
 describe("delta tracker randomized transactions", () => {
@@ -1534,7 +1534,7 @@ describe("delta tracker randomized transactions", () => {
 				expectAliasFree(tracker.value);
 			}
 		}
-	}, 30_000);
+	});
 });
 
 describe("delta tracker object emission scaling", () => {

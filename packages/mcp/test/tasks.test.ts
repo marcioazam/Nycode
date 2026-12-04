@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION, McpClient, McpError } from "../src/index.ts";
 import { createInMemoryTransportPair } from "../src/testing/index.ts";
 
-describe("MCP Tasks protocol (2026-07-28)", () => {
+describe("MCP Tasks protocol (2025-11-25)", () => {
 	it("supports createToolTask, getTask, updateTask, getTaskResult, and cancelTask", async () => {
 		const pair = createInMemoryTransportPair();
 		const handlers = new Map<string, (req: JsonRpcRequest) => unknown>();
@@ -60,7 +60,7 @@ describe("MCP Tasks protocol (2026-07-28)", () => {
 
 		const client = new McpClient({ name: "nycode", version: "1.0.0" });
 		const init = await client.connect(pair.client);
-		expect(init.protocolVersion).toBe("2026-07-28");
+		expect(init.protocolVersion).toBe("2025-11-25");
 
 		const created = await client.createToolTask("long_export", { id: 7 }, { pollIntervalMs: 250 });
 		expect(created.task.taskId).toBe("task-1");

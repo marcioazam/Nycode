@@ -120,7 +120,8 @@ export interface LoadMcpConfigOptions {
 	bare?: boolean;
 }
 
-const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
+/** The fields a project entry without `command`, `url`, or `type` may override. */
+export const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
 const jsonEscape = (value: string): string => JSON.stringify(value).slice(1, -1);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -99,7 +99,7 @@ async function counted(path = ":memory:") {
 			});
 		},
 	};
-	const store = (await openStore(sqliteBackend(backend), context, { outbox: true })) as ChordStore;
+	const store = await openStore(sqliteBackend(backend), context, { outbox: true });
 	const storage = await StoreStorage.open(store, "harness", context);
 	await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
 	return { store, storage, counts, faults };
@@ -107,7 +107,7 @@ async function counted(path = ":memory:") {
 
 /** The same storage opened again on the file at `path`, as another process would. */
 async function reopen(path: string) {
-	const store = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+	const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 	return { store, storage: await StoreStorage.open(store, "harness", context) };
 }
 
@@ -552,7 +552,7 @@ describe("failures: a rollback rejects, an unknown outcome stops the store", () 
 			expect(await outboxSeqs(again.store)).toEqual([...outbox, ...expected.seqs.map((seq) => last + seq)]);
 			await again.store.close(context);
 		}
-	}, 30_000); // when a shared runner starves the CPU (P-15). 30 s still fails a hang. // About 30 on-disk open, commit, close and reopen cycles: ~100 ms locally, ~400 ms on CI, past vitest's 5 s default
+	});
 
 	it("a call on a closed storage, or on a stopped store, rejects and stores nothing", async () => {
 		const { store, storage, faults } = await counted();

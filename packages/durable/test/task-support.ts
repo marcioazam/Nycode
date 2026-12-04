@@ -11,6 +11,7 @@ import {
 	type ReportInfo,
 	type Storage,
 } from "@nycode/durable";
+import { pendingWait } from "./pending.ts";
 import { context, flush } from "./session-support.ts";
 
 export type Deferred<T = void> = {
@@ -37,16 +38,17 @@ export function aborted(signal: AbortSignal): Promise<never> {
 	});
 }
 
-/** Flush macrotask turns until `check` holds; gives up after 200 turns and 4 s, so a loaded machine gets time. */
+/**
+ * Flushes macrotask turns until `check` holds; no bound of its own (a count of turns raced the machine's speed under
+ * load: the case's timeout is the hang guard, and names this wait).
+ */
 export async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
-	// Own deadline below vitest's 5 s default so a miss reports "Condition was not reached", not a timeout.
-	const deadline = Date.now() + 4_000;
-	for (let attempt = 0; ; attempt++) {
-		if (await check()) return;
-		if (attempt >= 200 && Date.now() > deadline) break;
-		await flush();
+	const done = pendingWait(() => "eventually");
+	try {
+		while (!(await check())) await flush();
+	} finally {
+		done();
 	}
-	throw new Error("Condition was not reached");
 }
 
 /** Whether `promise` has settled after pending work flushes. */

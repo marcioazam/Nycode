@@ -40,6 +40,7 @@ packages/coding-agent/* | (claude-home/)?docs/pi-[\w.-]+\.md | migracao | pointe
 packages/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes and repositories of Elanor, Gondolin and the p2 contracts
 apps/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes and repositories of Elanor, Gondolin and the p2 contracts
 scripts/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|env|evals|mcp|schema|telemetry|tui)\b)[\w./*-]+ | terceiros | npm scopes used as test fixtures of the dependency checks
+apps/p4/test/release/release.test.ts | includes\("pi-images"\) | terceiros | directory of the published @earendil-works/pi-images package in an install
 tsconfig.json | @earendil-works/pi-agent-old[\w/*]* | terceiros | path alias of the old agent kept for the p2 build
 package-lock.json | @earendil-works/[\w./*-]+ | terceiros | lock entries of the Elanor packages
 package-lock.json | @oh-my-pi/[\w./-]+ | terceiros | lock entries of the package compared in the schema benchmark
@@ -55,13 +56,13 @@ apps/* | /home/badlogic/pi-observers | terceiros | owner's worktree path cited b
 packages/* | /home/badlogic/pi-observers | terceiros | owner's worktree path cited by a dated record
 packages/coding-agent/* | (Earendil( Works)?|earendil-announcement) | terceiros | credit to the Radius service and its maker, and the announcement easter egg (removing it is a product decision outside R1)
 apps/* | Earendil's design system | terceiros | credit to the Elanor design system
-apps/p3/docs/process.md | team Earendil | terceiros | name of the Linear team
+apps/p4/docs/process.md | team Earendil | terceiros | name of the Linear team
 SECURITY.md | pi\.dev | terceiros | infrastructure of the upstream project, out of scope of this policy
 packages/env/* | PI-ENV(-PROBE|-END)? | protocolo | handshake markers shared with the env daemon already installed on remote hosts
 apps/* | third-party/pi\.LICENSE|earendil-works/pi(\b|-history|-private) | legal | attribution of MIT code adapted from the upstream agent
 packages/coding-agent/src/core/export-html/vendor/* | * | terceiros | vendored minified library
 packages/coding-agent/examples/* | pi-doom|PI MASCOT | terceiros | names of example extensions
-apps/p2/* | \bPI\b | falso-positivo | Math.PI and fixtures named PI
+apps/* | \bPI\b | falso-positivo | Math.PI, fixtures, diagram nodes and constants named PI
 packages/* | Math\.PI | falso-positivo | the constant
 packages/* | (npm:|/)?pi-(tools|formatter|markdown-preview|interactive-subagents|observational-memory|demo-extension|mcp-adapter|tools-filter) | terceiros | names of third-party extension packages used as fixtures and examples
 scripts/sync-versions.test.mjs | @mariozechner/pi-ai | compat | fixture of a manifest that still holds the legacy name
@@ -82,6 +83,20 @@ docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboar
 docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against Nycode
 docs/audits/engenharia-harness-pesquisa/fontes* | \bPi\b|oh-my-pi | terceiros | the deep-search reports kept verbatim (fontes/) and the citation table (fontes-web.md) name the external agents the cited studies measure
 docs/audits/engenharia-harness-pesquisa/medicao.md | pi-vanilla|agent/pi\.txt | produto-externo | literal names of the stored benchmark arm and of the Harbor trace file the measurement read
+packages/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
+apps/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
+apps/* | @earendil-works(?!/pi-) | terceiros | npm scope of the apps' own packages as a path segment, in comments and in regexes
+apps/*/docs/* | Earendil( organization|-provided) | terceiros | the upstream organization that owns the Radius artifacts and views the docs cite
+apps/p4/docs/things-decisions.md | pi\.dev | upstream | dated decisions of the upstream team about its catalog server
+apps/p3/plugins/providers/* | pi\.dev | upstream | comments and tests name the upstream catalog server whose wire format the plugin speaks; there is no default address (K15)
+apps/p3/docs/triagent.md | earendil-works/pi-triagent|triagent\.pi\.dev | terceiros | the upstream's TriAgent repository and server, described by the design
+apps/p3-mac/* | com\.earendil\.(pi\.dev|nycode)[\w.-]* | protocolo | bundle identifiers and log subsystems of the macOS app (development and released builds)
+apps/p3-mac/Config/App.xcconfig | Earendil | legal | copyright holder of the app
+apps/p3-mac/NycodeKit/Tests/* | https://pi\.dev/ | terceiros | a foreign origin as navigation test data, never requested
+apps/p3-windows/* | Earendil\.Nycode(\.Dev)? | protocolo | app data folder and assembly identity of the Windows app
+apps/p3-windows/* | earendil\.com | terceiros | a foreign site as navigation test data, never requested
+apps/p2/third-party/pi.LICENSE | Earendil Inc\. | legal | copyright line of the adapted MIT code
+apps/p2/test/p2/radius-client.test.ts | (https?|ws)://radius\.pi\.dev | terceiros | gateway strings in a validation test, never requested
 docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
 docs/ADR.md | zacbemis/pi-antigravity-acp-provider | terceiros | upstream MIT repository the antigravity-acp provider was ported from
 packages/coding-agent/src/extensions/antigravity-acp/* | * | terceiros | MIT port of zacbemis/pi-antigravity-acp-provider keeping persisted markers and upstream provenance

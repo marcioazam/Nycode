@@ -160,6 +160,9 @@ function generateHtml(sessionData: SessionData, themeName?: string): string {
 	// Base64 encode session data to avoid escaping issues
 	const sessionDataBase64 = Buffer.from(JSON.stringify(sessionData)).toString("base64");
 
+	// Every value is passed through a function: a replacement string expands "$$" and "$&", which the
+	// viewer script ("$${totalCost...}") and highlight.js contain, so they would be inserted changed.
+
 	// Build the CSS with theme variables injected
 	const css = templateCss
 		.replace("{{THEME_VARS}}", () => themeVars)

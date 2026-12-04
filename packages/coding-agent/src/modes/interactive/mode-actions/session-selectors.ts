@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import type { Model } from "@nycode/ai/compat";
 import { Spacer } from "@nycode/tui";
+import { resolveTreeNavigationTarget } from "../../../core/agent-session.ts";
 import { hasSessionCwd, sessionCwdTransition, type TransitionHost } from "../../../core/cwd-switch/transition.ts";
 import type { ExtensionCommandContext } from "../../../core/extensions/index.ts";
 import { resolveModelScopeFromModels } from "../../../core/model-resolver.ts";
@@ -224,8 +225,14 @@ export const sessionSelectorMethods = {
 				realLeafId,
 				this.ui.terminal.rows,
 				async (entryId) => {
-					// Selecting the current leaf is a no-op (already there)
-					if (entryId === this.sessionManager.getLeafId()) {
+					// Selecting the current leaf is a no-op (already there), unless it is a user or custom message,
+					// which moves the leaf to its parent.
+					const entry = this.sessionManager.getEntry(entryId);
+					if (
+						entryId === this.sessionManager.getLeafId() &&
+						entry &&
+						resolveTreeNavigationTarget(entry).newLeafId === entryId
+					) {
 						done();
 						this.showStatus("Already at this point");
 						return;
@@ -363,14 +370,12 @@ export const sessionSelectorMethods = {
 				(onProgress, signal) =>
 					SessionManager.list(
 						this.sessionManager.getCwd(),
-						this.sessionManager.getSessionDir(),
+						this.sessionManager.getCustomSessionDir(),
 						onProgress,
 						signal,
 					),
 				(onProgress, signal) =>
-					this.sessionManager.usesDefaultSessionDir()
-						? SessionManager.listAll(onProgress, signal)
-						: SessionManager.listAll(this.sessionManager.getSessionDir(), onProgress, signal),
+					SessionManager.listAll(this.sessionManager.getCustomSessionDir(), onProgress, signal),
 				async (sessionPath) => {
 					done();
 					await this.handleResumeSession(sessionPath);
@@ -465,7 +470,7 @@ export const sessionSelectorMethods = {
 		cwd: string,
 		options?: Parameters<ExtensionCommandContext["switchSession"]>[1],
 	): Promise<{ cancelled: boolean }> {
-		const fork = SessionManager.forkFrom(sourcePath, cwd, this.sessionManager.getSessionDir());
+		const fork = SessionManager.forkFrom(sourcePath, cwd, this.sessionManager.getCustomSessionDir());
 		const forkPath = fork.getSessionFile()!;
 		const result = await this.runtimeHost
 			.switchSession(forkPath, {

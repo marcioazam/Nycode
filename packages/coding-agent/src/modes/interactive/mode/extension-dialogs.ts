@@ -22,7 +22,7 @@ import { ExtensionInputComponent } from "../components/extension-input.ts";
 import { ExtensionSelectorComponent } from "../components/extension-selector.ts";
 import { ThemedText } from "../components/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import type { BlockedStatus } from "../program-status-reporter.ts";
+import { type BlockedStatus, dialogBlockedStatus } from "../program-status-reporter.ts";
 import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme, theme } from "../theme/theme.ts";
 import type { ExtensionDialogComponent } from "./helpers.ts";
 
@@ -129,8 +129,8 @@ export const extensionDialogMethods = {
 		title: string,
 		options: string[],
 		opts?: ExtensionUIDialogOptions,
-		blocked: BlockedStatus = { kind: "question", message: title },
 	): Promise<string | undefined> {
+		const blocked = dialogBlockedStatus(opts?.blockedKind ?? "question", title);
 		return new Promise((resolve) => {
 			if (opts?.signal?.aborted) {
 				resolve(undefined);
@@ -172,9 +172,9 @@ export const extensionDialogMethods = {
 		message: string,
 		opts?: ExtensionUIDialogOptions,
 	): Promise<boolean> {
-		const result = await this.showExtensionSelector(`${title}\n${message}`, ["Yes", "No"], opts, {
-			kind: "permission",
-			message: title,
+		const result = await this.showExtensionSelector(`${title}\n${message}`, ["Yes", "No"], {
+			...opts,
+			blockedKind: opts?.blockedKind ?? "permission",
 		});
 		return result === "Yes";
 	},
@@ -222,7 +222,7 @@ export const extensionDialogMethods = {
 				() => finish(undefined),
 				{ tui: this.ui, timeout: opts?.timeout },
 			);
-			this.pushExtensionDialog(input, { kind: "question", message: title });
+			this.pushExtensionDialog(input, dialogBlockedStatus(opts?.blockedKind ?? "question", title));
 		});
 	},
 
@@ -245,7 +245,7 @@ export const extensionDialogMethods = {
 				undefined,
 				this.settingsManager.getExternalEditorCommand(),
 			);
-			this.pushExtensionDialog(editor, { kind: "question", message: title });
+			this.pushExtensionDialog(editor, dialogBlockedStatus("question", title));
 		});
 	},
 

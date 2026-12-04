@@ -8,7 +8,6 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { sanitizeErrorText } from "@nycode/ai";
 import {
 	type AuthProvider,
 	type CallToolResult,
@@ -22,6 +21,7 @@ import {
 	McpConnectionClosedError,
 	McpError,
 	McpHttpError,
+	type McpProtocolMode,
 	type McpRequestOptions,
 	type Tool as McpTool,
 	type McpTransport,
@@ -29,6 +29,7 @@ import {
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
+	STATELESS_PROTOCOL_VERSION,
 	StdioTransport,
 	StreamableHttpTransport,
 } from "@nycode/mcp";
@@ -42,15 +43,20 @@ import { VERSION } from "../../../config.ts";
 import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../core/cli-bridge/env.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
 import { TOOL_TIMEOUTS_MS } from "../../../core/tools/timeouts.ts";
-import { sliceTail } from "../../../core/tools/truncate.ts";
-import { stripAnsi } from "../../../utils/ansi.ts";
 import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
 import type { McpResourceServer } from "../resources.ts";
 import type { McpCallToolOptions, McpToolCaller } from "../tools.ts";
 import { collectMcpSecrets, redactMcpText } from "./redact.ts";
-import { errorMessage, isExpiredMcpSession, isRecoverableMcpSessionError, isTransientError } from "./session-errors.ts";
+import {
+	errorMessage,
+	formatSanitizedStderrTail,
+	isExpiredMcpSession,
+	isRecoverableMcpSessionError,
+	isTransientError,
+} from "./session-errors.ts";
+import { RESTART_CONNECT_TIMEOUT_MS, shouldRestartStateless, watchToolChanges } from "./stateless.ts";
 import { canonicalizeMcpTools, mcpToolsFingerprint } from "./tool-canonical.ts";
 import { McpToolPins, reportChangedTools } from "./tool-pins.ts";
 
@@ -58,11 +64,10 @@ export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
 export { collectMcpSecrets, redactMcpText } from "./redact.ts";
-export { isRecoverableMcpSessionError } from "./session-errors.ts";
+export { formatSanitizedStderrTail, isRecoverableMcpSessionError } from "./session-errors.ts";
 export { canonicalizeMcpTools, mcpToolsFingerprint } from "./tool-canonical.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
-const STDERR_TAIL_CHARS = 2_000;
 
 function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number): number {
 	if (overrideMs !== undefined && overrideMs > 0) return overrideMs;
@@ -72,18 +77,6 @@ function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number):
 		if (Number.isFinite(parsed) && parsed > 0) return parsed;
 	}
 	return Math.min(requestTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS);
-}
-
-/** Truncate, strip ANSI/VT escapes, drop a cut leading line, and mask credentials from stdio stderr. */
-export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_TAIL_CHARS): string | undefined {
-	const cleaned = stripAnsi(rawStderr).trim();
-	if (!cleaned) return undefined;
-	let tail = sliceTail(cleaned, maxChars);
-	if (tail.length < cleaned.length) {
-		const firstNewline = tail.indexOf("\n");
-		if (firstNewline !== -1 && firstNewline + 1 < tail.length) tail = tail.slice(firstNewline + 1);
-	}
-	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
 }
 
 /** How long a reconnected server has to answer the ping that precedes the retry of a dropped tool call. */
@@ -541,30 +534,43 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.state = "connecting";
 		this.changed();
 		const retries = "url" in this.entry.config ? CONNECT_RETRY_DELAYS_MS : [];
-		for (let attempt = 0; ; attempt++) {
+		let protocol: McpProtocolMode = this.entry.config.protocol ?? "auto";
+		/** Set once a stdio server was started again with the stateless revision; reported if that fails too. */
+		let rejected: Error | undefined;
+		for (let attempt = 0; ; ) {
 			this.stderrTail = undefined;
 			try {
-				return await this.connectOnce();
+				return await this.connectOnce(protocol, rejected ? RESTART_CONNECT_TIMEOUT_MS : undefined);
 			} catch (error) {
-				const delay = retries[attempt];
+				if (shouldRestartStateless(this.entry, error, rejected !== undefined) && !this.closed) {
+					rejected = error;
+					protocol = STATELESS_PROTOCOL_VERSION;
+					continue;
+				}
+				const reported = rejected ?? error;
+				const delay = retries[attempt++];
 				if (this.closed || delay === undefined || !isTransientError(error)) {
-					throw this.connectFailed(error);
+					throw this.connectFailed(reported);
 				}
 				await sleep(delay, undefined, { signal: this.shutdown.signal }).catch(() => undefined);
-				if (this.closed) throw this.connectFailed(error);
+				if (this.closed) throw this.connectFailed(reported);
 			}
 		}
 	}
 
-	private async connectOnce(): Promise<McpClient> {
+	private async connectOnce(protocol: McpProtocolMode, connectTimeoutMs?: number): Promise<McpClient> {
+		const log = this.log;
 		const client = new McpClient({
 			name: "nycode",
 			version: VERSION,
+			protocol,
 			requestTimeoutMs: this.timeoutMs,
+			...(connectTimeoutMs === undefined ? {} : { connectTimeoutMs: Math.min(connectTimeoutMs, this.timeoutMs) }),
 			roots: [{ uri: pathToFileURL(this.cwd).href, name: basename(this.cwd) }],
 			...(this.onElicitation ? { onElicitation: this.onElicitation } : {}),
+			// Servers on the stateless revision send log messages only for requests that ask for them.
+			...(log ? { logLevel: "info" as const } : {}),
 		});
-		const log = this.log;
 		if (log)
 			client.onNotification("notifications/message", (params) =>
 				log.write(this.entry.name, params, (text) => this.redactErrorText(text)),
@@ -651,6 +657,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			finishInitialList();
 			if (refreshState.completedRevision < refreshState.requestedRevision) {
 				this.startToolsRefresh(client, refreshState);
+			}
+			if (client.protocolVersion === STATELESS_PROTOCOL_VERSION && client.serverCapabilities?.tools?.listChanged) {
+				const current = () => this.client === client && !this.closed && client.connectionState === "connected";
+				const refresh = () => this.scheduleToolsRefresh(client, refreshState);
+				void watchToolChanges(client, current, refresh, this.shutdown.signal);
 			}
 			if (!this.used) this.closeWhenUnused(client);
 			return client;

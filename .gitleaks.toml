@@ -20,6 +20,7 @@ condition = "AND"
 regexTarget = "line"
 paths = [
   '''apps/p2/test/p2/(logs|tui|tui-actions)\.test\.ts$''',
+  '''apps/p3-windows/[^/]+/NycodeOriginTests\.cs$''',
   '''packages/coding-agent/test/bug-report\.test\.ts$''',
 ]
 regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']

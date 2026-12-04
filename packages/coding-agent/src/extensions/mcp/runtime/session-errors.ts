@@ -1,9 +1,26 @@
-/** Classifies MCP call failures: which ones a reconnect can fix, and which ones the server may already have acted on. */
+/** Classifies MCP call failures and formats stdio stderr diagnostics. */
 
+import { sanitizeErrorText } from "@nycode/ai";
 import { McpError, McpHttpError, McpSessionExpiredError } from "@nycode/mcp";
+import { sliceTail } from "../../../core/tools/truncate.ts";
+import { stripAnsi } from "../../../utils/ansi.ts";
+
+const STDERR_TAIL_CHARS = 2_000;
 
 export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
+}
+
+/** Truncate, strip ANSI/VT escapes, drop a cut leading line, and mask credentials from stdio stderr. */
+export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_TAIL_CHARS): string | undefined {
+	const cleaned = stripAnsi(rawStderr).trim();
+	if (!cleaned) return undefined;
+	let tail = sliceTail(cleaned, maxChars);
+	if (tail.length < cleaned.length) {
+		const firstNewline = tail.indexOf("\n");
+		if (firstNewline !== -1 && firstNewline + 1 < tail.length) tail = tail.slice(firstNewline + 1);
+	}
+	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
 }
 
 /**

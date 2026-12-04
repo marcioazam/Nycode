@@ -10,7 +10,8 @@ import { isSyntheticPath } from "./source-info.ts";
 export interface CrashRecord {
 	timestamp: string;
 	version: string;
-	kind: "uncaught_exception" | "fatal_error";
+	/** `terminal_lost`: nycode exited because its terminal went away. Not a nycode bug; recorded so the next start can say why nycode disappeared. */
+	kind: "uncaught_exception" | "fatal_error" | "terminal_lost";
 	message: string;
 	stack: string | null;
 	sessionFile: string | null;

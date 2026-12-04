@@ -14,11 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { atomicWriteFile } from "../src/utils/atomic-write.ts";
 import { createFindTool } from "../src/core/tools/find.ts";
 import { OutputAccumulator } from "../src/core/tools/output-accumulator.ts";
 import { DEFAULT_MAX_BYTES } from "../src/core/tools/truncate.ts";
 import { createWriteTool } from "../src/core/tools/write.ts";
+import { atomicWriteFile } from "../src/utils/atomic-write.ts";
 import {
 	ensureOutputDirSync,
 	getOutputDir,
@@ -127,8 +127,8 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		capped.finish();
 		const snap = capped.snapshot({ persistIfTruncated: true });
 		await capped.closeTempFile();
-		expect(snap.fullOutputPath).toBeDefined();
-		const spilledText = readFileSync(snap.fullOutputPath!, "utf-8");
+		expect(snap.fullOutputFile?.kind).toBe("saved");
+		const spilledText = readFileSync(snap.fullOutputFile?.kind === "saved" ? snap.fullOutputFile.path : "", "utf-8");
 		expect(spilledText).toContain("[nycode: disk spill truncated at 2048 bytes]");
 		expect(Buffer.byteLength(spilledText, "utf-8")).toBeLessThan(2200);
 
@@ -147,7 +147,8 @@ describe("atomicWriteFile, private 0o700 spill directory, TTL sweep, and spill e
 		const degradedSnap = resilient.snapshot({ persistIfTruncated: true });
 		await resilient.closeTempFile();
 		expect(degradedSnap.truncation.truncated).toBe(true);
-		expect(degradedSnap.fullOutputPath).toBeUndefined();
+		// The open failure arrives asynchronously; once the file is closed the result reports it.
+		expect(resilient.snapshot().fullOutputFile?.kind).toBe("failed");
 	});
 
 	it("spills full untruncated find output to disk when byte cap is exceeded", async () => {

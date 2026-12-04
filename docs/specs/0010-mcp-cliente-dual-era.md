@@ -1,13 +1,20 @@
 # 0010: cliente MCP dual-era, portando o suporte a 2026-07-28 do upstream
 
-Estado: proposta (2026-12-03). Branch `feat/mcp-dual-era`, worktree `~/source/nycode-mcp-dual-era`, base `origin/main`
-`ca986040f`. Pedido do dono: "o cliente do Nycode passaria a falar as duas versões: com servidor novo, conversa no modo
+Estado: implementada pela sincronização completa (2026-12-03), branch `sync/upstream-2026-12-03`, base `origin/main`
+`ca986040f`; registro em `fork/syncs/2026-12-03-b31a891949ca.md`. Pedido do dono: "o cliente do Nycode passaria a falar as duas versões: com servidor novo, conversa no modo
 novo; com servidor antigo, continua no modo atual". Origem: item N1 de `harness/research/mcp-catalogo-2026-12-03.md`.
 
 Revisão: a primeira versão desta spec desenhava a implementação do zero. A pergunta do dono ("isso não tem em uma nova
 versão do Pi ou de uma extensão do Pi pronto?") levou à checagem do upstream. O upstream já tem o suporte, lançado no
 `v1.8.0` em 2026-12-03 (seção 2). A spec passou a ser um port. O desenho próprio saiu, e os achados da revisão dele
 viraram a lista de conferência da seção 6.
+
+Revisão 2 (2026-12-03): o dono pediu a sincronização completa ("deixar 100% sincronizado com a versão atual no pi").
+O port parcial das seções 5 e 9 deu lugar ao merge do upstream até a ponta de `main` (`b31a89194`: `v1.8.0` mais 61
+commits não lançados), e o cliente dual-era chegou com ele (ADR-0033, opção d). Os números de atraso abaixo estavam
+errados: o último upstream absorvido era `9c4652688` (sync #313), e faltavam 2220 commits até `v1.8.0`. A7 foi feito
+no merge: `initialize` oferece `2025-11-25` e nunca aceita `2026-07-28`, e `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28`
+fala só a revisão sem estado. O plano da seção 5 fica como histórico.
 
 ## 1. Problema
 
@@ -48,8 +55,7 @@ Método: `npm pack` de cada pacote e grep por `server/discover`, `2026-07-28`, `
 
 ### Commits do upstream envolvidos
 
-Nenhum está no Nycode: nenhuma sincronização foi feita desde a base do fork, `073b0bae8` de 2026-11-20
-(`docs/fork/syncs/README.md`).
+Nenhum estava no Nycode antes desta sincronização: o último upstream absorvido era `9c4652688` (2026-11-22, sync #313).
 
 | Commit | Data | Assunto | Tamanho |
 |---|---|---|---|
@@ -103,9 +109,7 @@ dele, e corrigir o híbrido que o Nycode criou.
 
 ## 4. Fora do escopo
 
-- **Sincronização completa com o upstream.** O Nycode está 1889 commits atrás (`git rev-list --count
-  073b0bae8..upstream/main`, 2026-12-03) e há 13 dias sem sincronizar. O atraso máximo é 14 dias (`08`, seção 3).
-  Vai para outro PR; ver a seção 5.
+- ~~Sincronização completa com o upstream~~: entrou no escopo na revisão 2 (2220 commits até `v1.8.0`, mais 61).
 - **`StdioMcpServer` dual-era** (`nycode mcp serve`): continua só legado. Aqui só sai a versão `2026-07-28` da
   negociação (A7).
 - **Tasks na revisão nova**: seguem como o upstream deixar, sem trabalho extra.
@@ -207,11 +211,10 @@ comportamento de hoje com servidor legado.
 
 - D1: port fiel do upstream `v1.8.0`, em vez de implementação própria, do SDK oficial v2 ou de extensão de terceiros
   (seção 2).
-- D2: port agora e sincronização completa depois. Motivo: 23 arquivos contra 1889 commits.
+- D2 (revisada): sincronização completa no mesmo PR, pedida pelo dono; o port parcial foi descartado.
 - D3: `LATEST_PROTOCOL_VERSION` volta a `"2025-11-25"`, como no upstream. A revisão nova fica em
   `STATELESS_PROTOCOL_VERSION`.
-- Pendência para o dono, fora deste PR: a sincronização completa com o upstream está vencendo (13 dias; máximo de 14)
-  e traz um GHSA do cross-spawn, que pela regra pede até 2 dias úteis.
+- ~~Pendência para o dono~~: resolvida pela sincronização completa, que traz o cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m).
 
 ## 10. Fontes (lidas em 2026-12-03)
 

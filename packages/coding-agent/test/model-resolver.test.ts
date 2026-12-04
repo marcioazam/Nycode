@@ -690,7 +690,7 @@ describe("default model selection", () => {
 		expect(defaultModelPerProvider.minimax).toBe("MiniMax-M3");
 		expect(defaultModelPerProvider["minimax-cn"]).toBe("MiniMax-M3");
 		expect(defaultModelPerProvider.cerebras).toBe("gpt-oss-120b");
-		expect(defaultModelPerProvider["ant-ling"]).toBe("Ring-2.6-1T");
+		expect(defaultModelPerProvider["ant-ling"]).toBe("Ling-3.1-flash");
 	});
 
 	test("built-in chat providers have defaults in their generated catalogs", () => {
@@ -794,7 +794,7 @@ describe("default model selection", () => {
 
 	describe("persisted default model scoping", () => {
 		const tempDirs: string[] = [];
-		const haiku = getModel("anthropic", "claude-haiku-4-5")!;
+		const sonnet = getModel("anthropic", "claude-sonnet-4-6")!;
 		const opus = getModel("anthropic", "claude-opus-4-8")!;
 
 		afterEach(() => {
@@ -817,7 +817,7 @@ describe("default model selection", () => {
 			const modelRuntime = getModelRuntime(await createModelRegistry(authStorage, join(tempDir, "models.json")));
 			const agent = new Agent({
 				initialState: {
-					model: haiku,
+					model: sonnet,
 					systemPrompt: "test",
 					tools: [],
 				},
@@ -830,7 +830,7 @@ describe("default model selection", () => {
 				cwd: tempDir,
 				modelRuntime,
 				resourceLoader: createTestResourceLoader(),
-				scopedModels: options.scoped ? [{ model: haiku }] : [],
+				scopedModels: options.scoped ? [{ model: sonnet }] : [],
 			});
 
 			return { session, settingsManager };
@@ -839,7 +839,7 @@ describe("default model selection", () => {
 		test("adds a persisted default to an existing scoped model list", async () => {
 			const { session, settingsManager } = await createSession({
 				scoped: true,
-				persistedScope: [`${haiku.provider}/${haiku.id}`],
+				persistedScope: [`${sonnet.provider}/${sonnet.id}`],
 			});
 
 			await session.setModel(opus, { persist: true });
@@ -847,11 +847,11 @@ describe("default model selection", () => {
 			expect(settingsManager.getDefaultProvider()).toBe(opus.provider);
 			expect(settingsManager.getDefaultModel()).toBe(opus.id);
 			expect(session.scopedModels.map((scoped) => `${scoped.model.provider}/${scoped.model.id}`)).toEqual([
-				`${haiku.provider}/${haiku.id}`,
+				`${sonnet.provider}/${sonnet.id}`,
 				`${opus.provider}/${opus.id}`,
 			]);
 			expect(settingsManager.getEnabledModels()).toEqual([
-				`${haiku.provider}/${haiku.id}`,
+				`${sonnet.provider}/${sonnet.id}`,
 				`${opus.provider}/${opus.id}`,
 			]);
 		});
@@ -868,15 +868,15 @@ describe("default model selection", () => {
 		test("keeps session-only model changes out of scope", async () => {
 			const { session, settingsManager } = await createSession({
 				scoped: true,
-				persistedScope: [`${haiku.provider}/${haiku.id}`],
+				persistedScope: [`${sonnet.provider}/${sonnet.id}`],
 			});
 
 			await session.setModel(opus, { persist: false });
 
 			expect(session.scopedModels.map((scoped) => `${scoped.model.provider}/${scoped.model.id}`)).toEqual([
-				`${haiku.provider}/${haiku.id}`,
+				`${sonnet.provider}/${sonnet.id}`,
 			]);
-			expect(settingsManager.getEnabledModels()).toEqual([`${haiku.provider}/${haiku.id}`]);
+			expect(settingsManager.getEnabledModels()).toEqual([`${sonnet.provider}/${sonnet.id}`]);
 		});
 	});
 });
