@@ -311,7 +311,7 @@ export function streamGitLabDuo(
 ): AssistantMessageEventStream {
 	const stream = createAssistantMessageEventStream();
 
-	(async () => {
+	void (async () => {
 		try {
 			const gitlabAccessToken = options?.apiKey;
 			if (!gitlabAccessToken) throw new Error("No GitLab access token. Run /login gitlab-duo or set GITLAB_TOKEN");

@@ -72,9 +72,9 @@ async function main() {
 	rl.on("SIGINT", () => {
 		if (isWaiting) {
 			console.log("\n[Aborting...]");
-			client.abort();
+			void client.abort();
 		} else {
-			client.stop();
+			void client.stop();
 			process.exit(0);
 		}
 	});

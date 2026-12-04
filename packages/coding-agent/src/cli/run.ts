@@ -5,5 +5,5 @@ import { setupCli } from "./setup.ts";
 /** Sets the process up and starts the CLI with the arguments after the script. */
 export function runCli(args: string[]): void {
 	setupCli();
-	main(args);
+	void main(args);
 }

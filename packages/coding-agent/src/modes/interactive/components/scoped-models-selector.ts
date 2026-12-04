@@ -231,7 +231,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 	}
 
 	private notifyChange(): void {
-		this.callbacks.onChange(this.enabledIds === null ? null : [...this.enabledIds]);
+		void this.callbacks.onChange(this.enabledIds === null ? null : [...this.enabledIds]);
 	}
 
 	private updateList(): void {
@@ -377,7 +377,7 @@ export class ScopedModelsSelectorComponent extends Container implements Focusabl
 
 		// Save/persist to settings
 		if (kb.matches(data, "app.models.save")) {
-			this.callbacks.onPersist(this.enabledIds === null ? null : [...this.enabledIds]);
+			void this.callbacks.onPersist(this.enabledIds === null ? null : [...this.enabledIds]);
 			this.isDirty = false;
 			this.footerText.setText(this.getFooterText());
 			return;

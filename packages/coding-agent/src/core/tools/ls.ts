@@ -77,7 +77,7 @@ export function createLsToolDefinition(
 				const onAbort = () => reject(new Error("Operation aborted"));
 				signal?.addEventListener("abort", onAbort, { once: true });
 
-				(async () => {
+				void (async () => {
 					try {
 						const dirPath = resolveToCwd(path || ".", ctx?.cwd || cwd);
 						// A limit of 0 would list nothing and report "(empty directory)", so it means 1.

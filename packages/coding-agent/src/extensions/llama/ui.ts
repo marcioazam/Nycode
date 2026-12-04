@@ -546,7 +546,7 @@ export async function runWithProgress<T>(
 			(error: unknown) => ({ ok: false as const, error }),
 		);
 	let completed = false;
-	settled.finally(() => {
+	void settled.finally(() => {
 		completed = true;
 	});
 

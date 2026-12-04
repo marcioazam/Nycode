@@ -413,7 +413,7 @@ export function createReadToolDefinition(
 				};
 				signal?.addEventListener("abort", onAbort, { once: true });
 
-				(async () => {
+				void (async () => {
 					try {
 						// db.sqlite:table, data.json?q=.path, pkg.zip:member (audit finding 23, opt-in).
 						const structured = structuredReadEnabled()
