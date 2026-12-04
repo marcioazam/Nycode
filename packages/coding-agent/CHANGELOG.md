@@ -140,6 +140,7 @@
 ### Fixed
 
 - Fixed polynomial ReDoS in Mermaid flowchart edge parsing (`renderMermaid`) by replacing `EDGE_RE` with a linear scanner, and exponential ReDoS in `checkGrepPattern` wildcard detection on repeated `.*` patterns
+- MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`) escape `<system-reminder>` tags in model-facing text outputs via `neutralizeSystemReminderTags`, matching MCP tool results while leaving clean text unchanged (ADR-0016)
 - Completion gate counts a check inside a subshell (`(cd sub && pytest)`) as a check
 - The permission guard denies reads of other agent CLIs' credential stores (`~/.local/share/opencode/auth.json` and `mcp-auth.json`, `~/.config/github-copilot/apps.json`) in every mode. Before, `cat ~/.local/share/opencode/auth.json | python3 ...` was allowed and sent a provider key to the model
 - `/resume` of a session another nycode process is writing shows an error and keeps the current session, instead of reporting a crash.

@@ -188,6 +188,15 @@ for platform in "${PLATFORMS[@]}"; do
     cp -r examples "$OUTPUT_DIR/$platform/"
     # nycode: K6 ship the built-in resources next to the binary
     cp -r resources "$OUTPUT_DIR/$platform/"
+    # The Antigravity ACP provider spawns its supervisor from <install>/antigravity-acp (getAntigravityAcpAssetsDir);
+    # without it every ACP prompt fails at once with "ACP connection closed".
+    mkdir -p "$OUTPUT_DIR/$platform/antigravity-acp"
+    cp src/extensions/antigravity-acp/assets/* "$OUTPUT_DIR/$platform/antigravity-acp/"
+    # Built-in output styles and subagent definitions, where getBuiltinStylesDir and getBuiltinAgentsDir look in a
+    # Bun binary (the same copies copy-binary-assets makes in package.json).
+    mkdir -p "$OUTPUT_DIR/$platform/builtin-styles" "$OUTPUT_DIR/$platform/builtin-agents"
+    cp src/extensions/_shared/builtin-styles/*.md "$OUTPUT_DIR/$platform/builtin-styles/"
+    cp src/extensions/subagent/agents/*.md "$OUTPUT_DIR/$platform/builtin-agents/"
 
     # Copy the selected architecture's native platform helpers next to the executable.
     native_platform="${platform/windows-/win32-}"
