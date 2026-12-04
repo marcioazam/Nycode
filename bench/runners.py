@@ -266,10 +266,12 @@ def harbor_agent(
     pi-vanilla uses the subclass that writes the header into models.json."""
     m = f"anthropic/{model}"
     if arm == "cc-vanilla":
+        # same pin as bench/arms/claude-vanilla and arms.toml; unpinned, Harbor installs "latest" per container
+        cc = ["-a", "claude-code", "--ak", "version=2.1.336"]
         if api:
             hdr = ["--ae", f"ANTHROPIC_CUSTOM_HEADERS=anthropic-workspace-id: {workspace}"] if workspace else []  # fmt: skip
-            return ["-a", "claude-code", *hdr, "-m", m], {}, "ANTHROPIC_API_KEY"
-        return ["-a", "claude-code", "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
+            return [*cc, *hdr, "-m", m], {}, "ANTHROPIC_API_KEY"
+        return [*cc, "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
     if arm == "pi-vanilla":
         if api:
             args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.5.2", "-m", m]  # fmt: skip

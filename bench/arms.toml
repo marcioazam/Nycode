@@ -5,7 +5,7 @@
 [cc-vanilla]
 bin = "arms/claude-vanilla"
 runner = "run.py"            # ~/.claude/evals/run.py --claude-bin
-version = "claude-code 2.1.323"
+version = "claude-code 2.1.336"
 effort = "medium"
 profile = "isolated CLAUDE_CONFIG_DIR, auto permission mode, autoupdater off"
 

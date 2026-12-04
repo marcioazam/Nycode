@@ -216,6 +216,7 @@ def test_harbor_cmd_and_agents(monkeypatch: MP) -> None:
         and cc[2] == "CLAUDE_CODE_OAUTH_TOKEN"
         and cc[1]["CLAUDE_FORCE_OAUTH"]
     )
+    assert "version=2.1.336" in cc[0]
     assert "version=1.5.2" in rn.harbor_agent("pi-vanilla", "m", Path("/hd"))[0]
     mp = rn.harbor_agent("nycode", "m", Path("/hd"))
     assert "nycode_agent:NycodeAgent" in mp[0] and mp[1] == {"PYTHONPATH": "/hd"}
