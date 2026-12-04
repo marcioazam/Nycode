@@ -36,6 +36,7 @@
 
 ### Fixed
 
+- Fixed polynomial regex backtracking (ReDoS) in `extractRetryAfterMs` when parsing `retry-after` hints followed by repeated whitespace
 - Bedrock reports a refused proxy URL (SOCKS, or a scheme the proxy policy rejects) as an error event; before, the stream rejected unhandled and never ended
 - Models models.dev stopped listing on 2026-12-01 (Claude Sonnet 4.5, Vertex Gemini 2.5 Flash, Groq Qwen3.6 27B, Z.ai China GLM-4.6V and GLM-5.3 Highspeed) stay in the built-in catalog with their last definition
 - `nycode-messages` refuses redirects and base URLs with embedded credentials

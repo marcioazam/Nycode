@@ -384,7 +384,9 @@ export function extractRetryAfterMs(
 	if (!errorMessage) return undefined;
 	const msMatch = /\bretry-after-ms\s*[:=]\s*(\d+(?:\.\d+)?)\b/i.exec(errorMessage);
 	if (msMatch) return Math.ceil(Number(msMatch[1]));
-	const secMatch = /\bretry[- ]after\s*(?:[:=]\s*|\s+)(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\b/i.exec(errorMessage);
+	const secMatch = /\bretry[- ]after(?:[:=]\s*|\s+(?:[:=]\s*)?)(\d+(?:\.\d+)?)(?:\s*(?:s|sec|seconds))?\b/i.exec(
+		errorMessage,
+	);
 	if (secMatch) return Math.ceil(Number(secMatch[1]) * 1000);
 	return undefined;
 }

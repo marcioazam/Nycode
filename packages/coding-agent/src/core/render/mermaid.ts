@@ -26,8 +26,47 @@ const IGNORED_RE = /^(?:%%|style\s|classDef\s|class\s|linkStyle\s|click\s)/;
 // A node reference with an optional shape: A, A[x], A(x), A((x)), A{x}, A[[x]], A>x].
 const NODE = String.raw`([A-Za-z0-9_]+)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\}|>([^\]]*)\])?`;
 const NODE_RE = new RegExp(`^${NODE}`);
-// An edge: -->, ---, -.->, ==>, optionally followed by |label|, or written -- label --> .
-const EDGE_RE = /^\s*(?:--\s+([^-|]+?)\s+-->|(-->|---|-\.->|==>))\s*(?:\|([^|]*)\|)?\s*/;
+const EDGE_ARROWS = ["-->", "---", "-.->", "==>"] as const;
+
+function skipSpaces(text: string, index: number): number {
+	let i = index;
+	while (i < text.length && /\s/.test(text[i]!)) i++;
+	return i;
+}
+
+/** Reads an edge (`-->`, `---`, `-.->`, `==>`, optional `|label|`, or `-- label -->`) in linear time. */
+function parseEdge(rest: string): { label: string; length: number } | undefined {
+	let i = skipSpaces(rest, 0);
+	let inlineLabel: string | undefined;
+
+	if (rest.startsWith("--", i) && i + 2 < rest.length && /\s/.test(rest[i + 2]!)) {
+		// `-- label -->`: label contains no `-` or `|`, so the first `-` or `|` must begin `-->`.
+		let j = i + 2;
+		while (j < rest.length && rest[j] !== "-" && rest[j] !== "|") j++;
+		if (!rest.startsWith("-->", j)) return undefined;
+		const between = rest.slice(i + 2, j);
+		// Must match `\s+([^-|]+?)\s+`: at least 3 chars, starting and ending with whitespace.
+		if (between.length < 3 || !/\s/.test(between[between.length - 1]!)) return undefined;
+		inlineLabel = between.trim();
+		i = j + 3;
+	} else {
+		const arrow = EDGE_ARROWS.find((token) => rest.startsWith(token, i));
+		if (!arrow) return undefined;
+		i += arrow.length;
+	}
+
+	i = skipSpaces(rest, i);
+	let pipeLabel: string | undefined;
+	if (rest[i] === "|") {
+		const close = rest.indexOf("|", i + 1);
+		if (close !== -1) {
+			pipeLabel = rest.slice(i + 1, close).trim();
+			i = skipSpaces(rest, close + 1);
+		}
+	}
+
+	return { label: inlineLabel ?? pipeLabel ?? "", length: i };
+}
 
 /** The drawing for `source` within `width` columns, or the reason to show the source instead. */
 export function renderMermaid(source: string, width: number, open: boolean): MermaidRenderOutcome {
@@ -76,11 +115,11 @@ function parseStatement(statement: string, graph: Graph): boolean {
 		if (previous !== undefined) graph.edges.push({ from: previous, to: id, label });
 		rest = rest.slice(node[0].length);
 		if (rest.trim() === "") return true;
-		const edge = EDGE_RE.exec(rest);
+		const edge = parseEdge(rest);
 		if (!edge) return false;
-		label = (edge[1] ?? edge[3] ?? "").trim();
+		label = edge.label;
 		previous = id;
-		rest = rest.slice(edge[0].length);
+		rest = rest.slice(edge.length);
 	}
 }
 
