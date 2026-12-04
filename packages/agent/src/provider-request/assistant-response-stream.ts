@@ -11,7 +11,7 @@ import type { AgentContext, AgentEventSink, AgentLoopConfig, StreamFn } from "..
 import { filterProviderReplayMessages } from "./replay-policy.ts";
 
 /**
- * Request identity of agent loops: nycode-ai's defaults with provider attribution to nycode. `AgentLoopConfig.identity`
+ * Request identity of agent loops: nycode-ai's defaults with provider attribution to Nycode. `AgentLoopConfig.identity`
  * overrides it field by field.
  */
 export const DEFAULT_AGENT_IDENTITY: ClientIdentity = { attribution: NYCODE_ATTRIBUTION };

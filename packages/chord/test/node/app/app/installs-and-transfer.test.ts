@@ -1,4 +1,4 @@
-// Installs, and export and import per address.
+// Installs and export/import/delete per address.
 
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -59,7 +59,7 @@ describe("export and import per address", () => {
 		copy.release();
 		notes.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("refuses the worker's data object to any principal but the server's", async () => {
 		const base = await tempDir();
@@ -75,7 +75,7 @@ describe("export and import per address", () => {
 		expect(refused).toMatchObject({ code: "forbidden" });
 		notes.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("exports without a worker under its lock: a hold arriving meanwhile starts the worker after it (review M1)", async () => {
 		const base = await tempDir();
@@ -114,7 +114,7 @@ describe("export and import per address", () => {
 		expect(ref.text.value).toBe("one");
 		ref.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("leaves a failed address failed after an export (recheck N5)", async () => {
 		const base = await tempDir();
@@ -151,7 +151,7 @@ describe("export and import per address", () => {
 		expect(status()).toBe("failed");
 		hold.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("round-trips a worker's documents, tables and files; refuses an existing address", async () => {
 		const base = await tempDir();
@@ -187,7 +187,7 @@ describe("export and import per address", () => {
 			'an archive of "chord-test", not "other-app"',
 		);
 		await other.app.close(context);
-	}, 60_000);
+	});
 
 	it("carries the server's records and rows of the address: copied, refused, replaced and deleted with it", async () => {
 		const base = await tempDir();
@@ -228,7 +228,7 @@ describe("export and import per address", () => {
 		expect(await meta.get("p1", context)).toEqual({ title: "first", labels: ["red"] });
 		meta.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("orders an import and a delete around the server's one commit: undone before it, kept after an unknown outcome", async () => {
 		const base = await tempDir();
@@ -289,5 +289,5 @@ describe("export and import per address", () => {
 		await app.deleteData(Project({ id: "p1" }), context);
 		expect(await readdir(projects)).not.toContain("project%7Cp1");
 		await app.close(context);
-	}, 60_000);
+	});
 });

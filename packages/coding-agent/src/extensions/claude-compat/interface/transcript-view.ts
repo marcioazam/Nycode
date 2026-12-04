@@ -4,11 +4,11 @@ import { type Block, plainText } from "./transcript-model.ts";
 
 export const COLLAPSED_LINES = 12;
 export const MISSING_SCROLLBACK =
-	"Capacidade ausente: o TUI do nycode não expõe a extensões o despejo no scrollback nativo; nada foi simulado.";
+	"Capacidade ausente: o TUI do Nycode não expõe a extensões o despejo no scrollback nativo; nada foi simulado.";
 export const SNAPSHOT =
 	"instantâneo da conversa ao abrir (não acompanha respostas em andamento; feche e reabra para atualizar)";
-const B = ["\x1b[1m", "\x1b[22m"];
-const D = ["\x1b[2m", "\x1b[22m"];
+const B = ["\x1b[1m", "\x1b[22m"] as const;
+const D = ["\x1b[2m", "\x1b[22m"] as const;
 const COLLAPSIBLE = new Set(["thinking", "tool-call", "tool-result", "bash"]);
 const HELP = [
 	"↑/↓ PgUp/PgDn Home/End  rolar",
@@ -29,7 +29,7 @@ export interface ViewOptions {
 }
 
 export class TranscriptView {
-	private cache?: { width: number; all: boolean; lines: string[]; users: number[] };
+	private cache: { width: number; all: boolean; lines: string[]; users: number[] } | undefined;
 	private top = 0;
 	private all = false;
 	private help = false;

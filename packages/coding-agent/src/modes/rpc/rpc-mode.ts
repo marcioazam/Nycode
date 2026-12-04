@@ -26,6 +26,7 @@ import { toJsonEvent } from "../json-event.ts";
 import { MAX_INPUT_LINE_CHARS, serializeLimited } from "./frame-limit.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import { RpcControlPlane } from "./rpc-control.ts";
+import { PromptIdStore } from "./rpc-idempotency.ts";
 import type {
 	RpcCommand,
 	RpcControlCancelRequest,
@@ -33,6 +34,7 @@ import type {
 	RpcExtensionUIResponse,
 	RpcResponse,
 } from "./rpc-types.ts";
+import { RpcWaiters } from "./rpc-wait.ts";
 import { createRpcCommandHandler, rpcError, rpcSuccess } from "./server/command-handler.ts";
 import { createExtensionUiBridge } from "./server/extension-ui-bridge.ts";
 
@@ -75,10 +77,18 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		writeRawStdout(frameLimit === undefined ? serializeJsonLine(event) : serializeLimited(event, frameLimit));
 	};
 
+	const promptIds = new PromptIdStore();
+	const waiters = new RpcWaiters();
+	// A prompt command is running from its arrival until `session.prompt` settles, before the agent shows as busy.
+	let promptsInFlight = 0;
+	const isBusy = (): boolean => !session.isIdle || promptsInFlight > 0;
+
 	const controlPlane = new RpcControlPlane((req) => {
 		output(req);
+		// A permission prompt waits for the host: `wait` answers so the client can respond.
+		if (req.request.kind === "can_use_tool") waiters.release();
 	});
-	const uiBridge = createExtensionUiBridge(output, controlPlane);
+	const uiBridge = createExtensionUiBridge(output, controlPlane, () => waiters.release());
 
 	// Extension shutdown requests (ctx.shutdown()) wait until input is attached, no command is
 	// being handled, and the session is idle. See checkShutdownRequested().
@@ -100,6 +110,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		async () => {
 			// Stop reading first, so no command starts against a runtime that is being disposed.
 			detachInput();
+			// A pending `wait` answers now instead of when its timer fires after the process is gone.
+			waiters.release();
 			uiBridge.cancelAll();
 			controlPlane.dispose();
 			unsubscribe?.();
@@ -153,6 +165,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
 			outputEvent(toJsonEvent(event));
+			if (event.type === "agent_end") waiters.release();
 			if (event.type === "agent_settled") {
 				checkShutdownRequested();
 			}
@@ -200,14 +213,21 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		runtimeHost,
 		getSession: () => session,
 		controlPlane,
+		promptIds,
+		waiters,
+		isBusy,
+		hasPendingUiRequests: () => uiBridge.hasPendingRequests,
 		output,
 		setFrameLimit: (maxBytes) => {
 			frameLimit = maxBytes;
 		},
 		holdShutdown: () => {
 			activeCommands++;
+			promptsInFlight++;
 			return () => {
 				activeCommands--;
+				promptsInFlight--;
+				if (!isBusy()) waiters.release();
 				checkShutdownRequested();
 			};
 		},
@@ -267,7 +287,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		}
 
 		const command = parsed as RpcCommand;
-		activeCommands++;
+		// A pending `wait` holds no work: counting it would delay an extension `ctx.shutdown()` until it answers.
+		const counted = command.type !== "wait";
+		if (counted) activeCommands++;
 		try {
 			let response: RpcResponse | undefined;
 			try {
@@ -282,7 +304,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					response = await handleCommand(command);
 				}
 			} finally {
-				activeCommands--;
+				if (counted) activeCommands--;
 			}
 			if (response) {
 				output(response);

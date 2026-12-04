@@ -49,26 +49,28 @@ const CLOUDFLARE_COMPAT_URL = "https://gateway.ai.cloudflare.com/v1/test-account
 describe("ModelRegistry Cloudflare compat streaming", () => {
 	it("materializes the Cloudflare endpoint through ModelRuntime streaming", async () => {
 		const { modelRuntime } = await createCloudflareRuntime();
-		const model = modelRuntime.getModel("cloudflare-ai-gateway", "workers-ai/@cf/openai/gpt-oss-120b");
+		const model = modelRuntime.getModel("cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3");
 		expect(model).toBeDefined();
+		if (!model) throw new Error("expected cloudflare model");
 
 		resetApiProviders();
 		const { fetch, requests } = createCapturingFetch();
-		const result = await modelRuntime.completeSimple(model!, { messages: [] }, { fetch });
+		const result = await modelRuntime.completeSimple(model, { messages: [] }, { fetch });
 
 		expect(result.stopReason).toBe("stop");
 		expect(requests).toHaveLength(1);
-		expect(requests[0].url).toBe(CLOUDFLARE_COMPAT_URL);
-		expect(requests[0].headers.get("cf-aig-authorization")).toBe("Bearer test-token");
+		expect(requests[0]?.url).toBe(CLOUDFLARE_COMPAT_URL);
+		expect(requests[0]?.headers.get("cf-aig-authorization")).toBe("Bearer test-token");
 	});
 
 	it("materializes the Cloudflare endpoint after extension-style auth resolution", async () => {
 		const { modelRegistry } = await createCloudflareRuntime();
-		const model = modelRegistry.find("cloudflare-ai-gateway", "workers-ai/@cf/openai/gpt-oss-120b");
+		const model = modelRegistry.find("cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3");
 		expect(model).toBeDefined();
+		if (!model) throw new Error("expected cloudflare model");
 
 		resetApiProviders();
-		const auth = await modelRegistry.getApiKeyAndHeaders(model!);
+		const auth = await modelRegistry.getApiKeyAndHeaders(model);
 		expect(auth.ok).toBe(true);
 		if (!auth.ok) throw new Error(auth.error);
 		expect(auth.headers).toMatchObject({
@@ -78,13 +80,13 @@ describe("ModelRegistry Cloudflare compat streaming", () => {
 		});
 
 		const { fetch, requests } = createCapturingFetch();
-		const result = await complete(model!, { messages: [] }, { ...auth, fetch });
+		const result = await complete(model, { messages: [] }, { ...auth, fetch });
 
 		expect(result.stopReason).toBe("stop");
 		expect(requests).toHaveLength(1);
-		expect(requests[0].url).toBe(CLOUDFLARE_COMPAT_URL);
-		expect(requests[0].headers.get("cf-aig-authorization")).toBe("Bearer test-token");
-		expect(requests[0].headers.has("authorization")).toBe(false);
-		expect(requests[0].headers.has("x-api-key")).toBe(false);
+		expect(requests[0]?.url).toBe(CLOUDFLARE_COMPAT_URL);
+		expect(requests[0]?.headers.get("cf-aig-authorization")).toBe("Bearer test-token");
+		expect(requests[0]?.headers.has("authorization")).toBe(false);
+		expect(requests[0]?.headers.has("x-api-key")).toBe(false);
 	});
 });

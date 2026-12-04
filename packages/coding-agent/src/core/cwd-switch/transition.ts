@@ -73,8 +73,8 @@ function trustPre(host: TransitionHost, cwd: string): Pre {
 			...pre,
 			refuse:
 				saved === false
-					? "`--approve` do lançamento não vale para um diretório com decisão de confiança salva NEGADA; abra o nycode nesse diretório"
-					: "`--approve` do lançamento não vale para um diretório novo com .nycode/ ou .agents/skills sem decisão de confiança salva; abra o nycode nesse diretório",
+					? "`--approve` do lançamento não vale para um diretório com decisão de confiança salva NEGADA; abra o Nycode nesse diretório"
+					: "`--approve` do lançamento não vale para um diretório novo com .nycode/ ou .agents/skills sem decisão de confiança salva; abra o Nycode nesse diretório",
 		};
 	}
 	if (

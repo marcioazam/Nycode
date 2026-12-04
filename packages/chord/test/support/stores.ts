@@ -17,11 +17,42 @@ import { TableChanges } from "../../src/store/tables/table-changes.ts";
 import { evolveTable } from "../../src/store/tables/table-evolve.ts";
 import { TableHandle, type TableOwner } from "../../src/store/tables/table-handle.ts";
 import { prepareTables } from "../../src/store/tables/table-migration.ts";
+import { compileCounting, listCounting, visitCounting } from "../sqlite/fake-durable-object-storage.ts";
 
 /** A store on a fresh SQLite `:memory:` database, as Chord's layers see it. */
 export async function memoryStore(options?: { readonly outbox?: boolean }): Promise<ChordStore> {
 	const db = await openNodeSqliteDatabase(":memory:");
-	return (await openStore(sqliteBackend(db), BACKGROUND_CONTEXT, options)) as ChordStore;
+	return await openStore(sqliteBackend(db), BACKGROUND_CONTEXT, options);
+}
+
+/**
+ * A store on a `:memory:` facade counting the `SELECT`s SQLite compiles (`sqlite/fake-durable-object-storage.ts`'
+ * `compileCounting`; needs `COUNTS_COMPILES`): a read run again that compiles was prepared again.
+ */
+export async function compileCountingStore(options?: {
+	readonly outbox?: boolean;
+}): Promise<{ readonly store: ChordStore; compiles(): number }> {
+	const { db, compiles } = compileCounting();
+	return { store: await openStore(sqliteBackend(db), BACKGROUND_CONTEXT, options), compiles };
+}
+
+/**
+ * A store on a `:memory:` facade counting the list values its reads bind (`sqlite/fake-durable-object-storage.ts`'
+ * `listCounting`): a read naming n values binds n at every page.
+ */
+export async function listCountingStore(): Promise<{ readonly store: ChordStore; listed(): number }> {
+	const { db, listed } = listCounting();
+	return { store: await openStore(sqliteBackend(db), BACKGROUND_CONTEXT), listed };
+}
+
+/**
+ * A store on a `:memory:` facade counting the rows its reads' own-table loops reach
+ * (`sqlite/fake-durable-object-storage.ts`' `visitCounting`): a page that seeks to its cursor reaches its rows, one
+ * that tests the cursor row by row every row before it again.
+ */
+export async function visitCountingStore(): Promise<{ readonly store: ChordStore; visits(): number }> {
+	const { db, visits } = visitCounting();
+	return { store: await openStore(sqliteBackend(db), BACKGROUND_CONTEXT), visits };
 }
 
 /** A statement of the Node facade's transactions a test can make fail. */
@@ -52,7 +83,7 @@ export async function faultyStore(options?: {
 	readonly outbox?: boolean;
 }): Promise<{ readonly store: ChordStore; fail(statement: TransactionStatement): void }> {
 	const { db, fail } = faultyDatabase();
-	return { store: (await openStore(sqliteBackend(db), BACKGROUND_CONTEXT, options)) as ChordStore, fail };
+	return { store: await openStore(sqliteBackend(db), BACKGROUND_CONTEXT, options), fail };
 }
 
 /**
@@ -130,11 +161,12 @@ export const ArchiveTables = (() => {
  * A store holding a bit of everything an archive carries: `app.store:edits` at version 2 with 150 rows (two
  * export pages; some written at version 1, `NULL` and `json(...)` cells, an index), `app.store:notes` left
  * `migrating` at version 2 after one committed chunk, and documents: a singleton, keyed ones with deltas after their
- * base, and a retired one.
+ * base, and a retired one. On a fresh `:memory:` store opened with `options`, or on `on` as it was opened (`options`
+ * then do nothing).
  */
-export async function archiveStore(options?: { readonly outbox?: boolean }): Promise<ChordStore> {
+export async function archiveStore(options?: { readonly outbox?: boolean }, on?: ChordStore): Promise<ChordStore> {
 	const { EditsV1, EditsV2, NotesV1, NotesV2 } = ArchiveTables;
-	const store = await memoryStore(options);
+	const store = on ?? (await memoryStore(options));
 	const fence = { admit: () => true, adopt: () => {} };
 	const edits = await tableAt(store, "app.store:edits", EditsV1);
 	const notes = await tableAt(store, "app.store:notes", NotesV1);

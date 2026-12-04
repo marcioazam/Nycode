@@ -72,12 +72,20 @@ export function changedFiles(cwd: string): Set<string> {
 			timeout: 5000,
 			stdio: ["ignore", "pipe", "ignore"],
 		});
-		return new Set(
-			out
-				.split("\0")
-				.filter((r) => r.length > 3)
-				.map((r) => r.slice(3)),
-		);
+		const records = out.split("\0");
+		const files = new Set<string>();
+		for (let i = 0; i < records.length; i++) {
+			const record = records[i];
+			if (!record || record.length <= 3) continue;
+			const x = record[0];
+			const y = record[1];
+			files.add(record.slice(3));
+			// Rename/copy porcelain-z entries are followed by a second NUL record containing the original path.
+			if (x === "R" || y === "R" || x === "C" || y === "C") {
+				i += 1;
+			}
+		}
+		return files;
 	} catch {
 		return new Set();
 	}
@@ -95,5 +103,7 @@ export function verifiedChangesLine(
 	return `[harness verified] files changed during this run (git status; parallel lanes in the same tree may overlap): ${changed.join(", ")}${outside.length ? `\n[harness verified] outside the allowed edit surfaces: ${outside.join(", ")}` : ""}`;
 }
 
-const matchesSurface = (rel: string, globs: readonly string[]): boolean =>
-	globs.some((g) => new Minimatch(g, { dot: true, matchBase: !g.includes("/") }).match(rel));
+const matchesSurface = (rel: string, globs: readonly string[]): boolean => {
+	if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return false;
+	return globs.some((g) => new Minimatch(g, { dot: true, matchBase: !g.includes("/") }).match(rel));
+};

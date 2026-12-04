@@ -157,4 +157,26 @@ describe("FileModelsStore", () => {
 		expect(stored.one).toBeDefined();
 		expect(stored.two).toBeUndefined();
 	});
+
+	it("recovers from corrupt JSON on disk and lets the next write self-repair", async () => {
+		const corruptPath = join(sharedTempDir, "corrupt.json");
+		writeFileSync(corruptPath, "{not-valid-json");
+		const store = new FileModelsStore(corruptPath);
+
+		expect(await store.read("one")).toBeUndefined();
+
+		await store.write("one", { models: [model("one", "repaired")], checkedAt: 300 });
+		const reloaded = new FileModelsStore(corruptPath);
+		expect((await reloaded.read("one"))?.models.map((entry) => entry.id)).toEqual(["repaired"]);
+	});
+
+	it("rejects top-level JSON arrays and ignores Object.prototype keys on read", async () => {
+		const arrayPath = join(sharedTempDir, "top-array.json");
+		writeFileSync(arrayPath, JSON.stringify([{ models: [model("0", "m0")] }]));
+		const arrayStore = new FileModelsStore(arrayPath);
+
+		expect(await arrayStore.read("0")).toBeUndefined();
+		expect(await arrayStore.read("toString")).toBeUndefined();
+		expect(await arrayStore.read("constructor")).toBeUndefined();
+	});
 });

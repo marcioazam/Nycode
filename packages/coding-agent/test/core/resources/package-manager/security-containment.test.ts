@@ -111,12 +111,7 @@ describe("DefaultPackageManager security containment and offline guarantees", ()
 				join(extSubDir, "package.json"),
 				JSON.stringify({
 					nycode: {
-						extensions: [
-							"../../../outside-subdir-ext.ts",
-							outsideExt,
-							"./symlink-escape.ts",
-							"./inside.ts",
-						],
+						extensions: ["../../../outside-subdir-ext.ts", outsideExt, "./symlink-escape.ts", "./inside.ts"],
 					},
 				}),
 			);
@@ -128,23 +123,25 @@ describe("DefaultPackageManager security containment and offline guarantees", ()
 	});
 
 	describe("npm install path containment (U01-RES-002)", () => {
-		it.each(["npm:../../victim", "npm:@scope/../../victim", "npm:/etc/passwd", "npm:."])(
-			"rejects %s outside the managed node_modules root",
-			(maliciousSource) => {
-				const parsed = parseSource(maliciousSource);
-				if (parsed.type !== "npm") {
-					throw new Error(`Expected npm source for ${maliciousSource}`);
-				}
-				const state = createPackageManagerState({
-					cwd: tempDir,
-					agentDir,
-					settingsManager,
-				});
-				for (const scope of ["user", "project", "temporary"] as const) {
-					expect(() => getManagedNpmInstallPath(state, parsed, scope)).toThrow("outside package install root");
-				}
-			},
-		);
+		it.each([
+			"npm:../../victim",
+			"npm:@scope/../../victim",
+			"npm:/etc/passwd",
+			"npm:.",
+		])("rejects %s outside the managed node_modules root", (maliciousSource) => {
+			const parsed = parseSource(maliciousSource);
+			if (parsed.type !== "npm") {
+				throw new Error(`Expected npm source for ${maliciousSource}`);
+			}
+			const state = createPackageManagerState({
+				cwd: tempDir,
+				agentDir,
+				settingsManager,
+			});
+			for (const scope of ["user", "project", "temporary"] as const) {
+				expect(() => getManagedNpmInstallPath(state, parsed, scope)).toThrow("outside package install root");
+			}
+		});
 	});
 
 	describe("npm uninstall disables lifecycle scripts (U01-RES-003)", () => {
@@ -225,9 +222,7 @@ describe("DefaultPackageManager security containment and offline guarantees", ()
 			mkdirSync(join(agentDir, "npm"), { recursive: true });
 			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
-			await expect(packageManager.install("npm:--registry=https://evil.example")).rejects.toThrow(
-				/option/i,
-			);
+			await expect(packageManager.install("npm:--registry=https://evil.example")).rejects.toThrow(/option/i);
 			await expect(packageManager.remove("npm:--prefix=/tmp")).rejects.toThrow(/option/i);
 
 			expect(runCommandSpy).not.toHaveBeenCalled();

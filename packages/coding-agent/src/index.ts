@@ -245,6 +245,7 @@ export type {
 	UIPromptEndEvent,
 	UIPromptKind,
 	UIPromptStartEvent,
+	UsageRecord,
 	UserBashEvent,
 	UserBashEventResult,
 	WidgetPlacement,
@@ -466,6 +467,12 @@ export {
 	type ProjectTrustStoreEntry,
 	type ProjectTrustUpdate,
 } from "./core/trust/trust-manager.ts";
+export {
+	type Accounts,
+	accountsConfigPath,
+	type Meta as AccountsMeta,
+	readAccounts,
+} from "./extensions/accounts/config.ts";
 // apply_patch tool (OpenCode audit finding 17), for the edit-format eval
 export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
@@ -582,5 +589,5 @@ export {
 } from "./modes/interactive/theme/theme.ts";
 export type { ThemeBg, ThemeColor, ThemeToken } from "./modes/interactive/theme/theme-tokens.ts";
 // Shell utilities
-export { getPowerShellConfig, getShellConfig } from "./process/shell.ts";
+export { getPowerShellConfig, getShellConfig, SHELL_COMMAND_ENV_VAR, type ShellConfig } from "./process/shell.ts";
 export { parseFrontmatter, stripFrontmatter } from "./text/frontmatter.ts";

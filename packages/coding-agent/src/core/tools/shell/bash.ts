@@ -17,6 +17,7 @@ import {
 	getShellConfig,
 	getShellEnv,
 	killProcessTreeGraceful,
+	SHELL_COMMAND_ENV_VAR,
 	type ShellConfig,
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
@@ -35,7 +36,7 @@ import { classifyBashExit } from "./bash-exit.ts";
 import { exitOneMeaning } from "./bash-exit-semantics.ts";
 import { minimizeBashOutput } from "./bash-minimizer.ts";
 import { applyBashTimeout, DEFAULT_TIMEOUT_S } from "./bash-timeout.ts";
-import { OutputAccumulator } from "./output-accumulator.ts";
+import { OutputAccumulator, type OutputSnapshot } from "./output-accumulator.ts";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** Output limit of `structuredContent.output`, which programmatic callers such as codemode scripts receive. */
@@ -103,6 +104,9 @@ const bashOutputSchema = Type.Object({
 	output: Type.String({ description: "Combined stdout and stderr, possibly truncated" }),
 	truncated: Type.Boolean(),
 	full_output_path: Type.Optional(Type.String({ description: "Full output, when truncated" })),
+	full_output_error: Type.Optional(
+		Type.String({ description: "Why the full output could not be saved, when truncated and saving failed" }),
+	),
 	exit_code: Type.Number(),
 	wall_time_seconds: Type.Number(),
 });
@@ -112,11 +116,8 @@ export type BashToolOutput = Static<typeof bashOutputSchema>;
 export interface BashToolDetails {
 	truncation?: TruncationResult;
 	fullOutputPath?: string;
-}
-
-/** Details without `undefined` values: the object is stored in the session and the optional keys stay absent. */
-function toBashDetails(truncation: TruncationResult | undefined, fullOutputPath: string | undefined): BashToolDetails {
-	return { ...(truncation ? { truncation } : {}), ...(fullOutputPath === undefined ? {} : { fullOutputPath }) };
+	/** Why the full output could not be saved to a temp file, when it could not. */
+	fullOutputError?: string;
 }
 
 /**
@@ -179,9 +180,11 @@ export function createLocalShellOperations(
 			}
 			const shellConfig = wrapShellConfigWithOsSandbox(baseShellConfig, cwd, resolveSandbox?.());
 
-			const commandFromStdin = shellConfig.commandTransport === "stdin";
-			const spawnEnv = env ?? getShellEnv();
-			const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, command];
+			const transport = shellConfig.commandTransport ?? "argv";
+			const commandFromStdin = transport === "stdin";
+			const shellEnv = env ?? getShellEnv();
+			const spawnEnv = transport === "env" ? { ...shellEnv, [SHELL_COMMAND_ENV_VAR]: command } : shellEnv;
+			const rawArgs = transport === "argv" ? [...shellConfig.args, command] : shellConfig.args;
 			const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, spawnEnv, { commandText: command });
 			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
 			const child = spawn(wrapped.command, wrapped.args, {
@@ -299,9 +302,9 @@ export function createLocalShellOperations(
 }
 
 /**
- * Create bash operations using nycode's built-in local shell execution backend.
+ * Create bash operations using Nycode's built-in local shell execution backend.
  *
- * This is useful for extensions that intercept user_bash and still want nycode's
+ * This is useful for extensions that intercept user_bash and still want Nycode's
  * standard local shell behavior while wrapping or rewriting commands.
  */
 export function createLocalBashOperations(options?: {
@@ -490,10 +493,10 @@ export function createShellToolDefinition(
 				const snapshot = output.snapshot({ persistIfTruncated: true });
 				onUpdate({
 					content: [{ type: "text", text: snapshot.content || "" }],
-					details: toBashDetails(
-						snapshot.truncation.truncated ? snapshot.truncation : undefined,
-						snapshot.fullOutputPath,
-					),
+					details: {
+						...(snapshot.truncation.truncated ? { truncation: snapshot.truncation } : {}),
+						...outputFileDetails(snapshot),
+					},
 				});
 			};
 
@@ -534,26 +537,31 @@ export function createShellToolDefinition(
 				output.finish();
 				clearUpdateTimer();
 				emitOutputUpdate();
-				const snapshot = output.snapshot({ persistIfTruncated: true });
+				// The file path is only final after closing: a write can still fail while the file flushes.
 				await output.closeTempFile();
-				return snapshot;
+				return output.snapshot({ persistIfTruncated: true });
 			};
 
-			const formatOutput = (snapshot: Awaited<ReturnType<typeof finishOutput>>, emptyText = "(no output)") => {
+			const formatOutput = (snapshot: OutputSnapshot, emptyText = "(no output)") => {
 				const truncation = snapshot.truncation;
 				let text = snapshot.content || emptyText;
 				let details: BashToolDetails | undefined;
 				if (truncation.truncated) {
-					details = toBashDetails(truncation, snapshot.fullOutputPath);
+					details = { truncation, ...outputFileDetails(snapshot) };
+					const file = snapshot.fullOutputFile;
+					const fullOutput =
+						file?.kind === "failed"
+							? `Could not save the full output: ${file.error}`
+							: `Full output: ${file?.path}`;
 					const startLine = truncation.totalLines - truncation.outputLines + 1;
 					const endLine = truncation.totalLines;
 					if (truncation.lastLinePartial) {
 						const lastLineSize = formatSize(output.getLastLineBytes());
-						text += `\n\n[Showing last ${formatSize(truncation.outputBytes)} of line ${startLine} (line is ${lastLineSize}). Full output: ${snapshot.fullOutputPath}]`;
+						text += `\n\n[Showing last ${formatSize(truncation.outputBytes)} of line ${startLine} (line is ${lastLineSize}). ${fullOutput}]`;
 					} else if (truncation.truncatedBy === "lines") {
-						text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines}. Full output: ${snapshot.fullOutputPath}]`;
+						text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines}. ${fullOutput}]`;
 					} else {
-						text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(DEFAULT_MAX_BYTES)} limit). Full output: ${snapshot.fullOutputPath}]`;
+						text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(DEFAULT_MAX_BYTES)} limit). ${fullOutput}]`;
 					}
 				}
 				return { text, details };
@@ -629,17 +637,22 @@ export function createShellToolDefinition(
 				}
 				const wallTimeSeconds = Math.round((performance.now() - startedAt) / 100) / 10;
 				const fullOutput = await output.readFullOutput(STRUCTURED_OUTPUT_MAX_BYTES);
+				const savedPath = snapshot.fullOutputFile?.kind === "saved" ? snapshot.fullOutputFile.path : undefined;
 				// structuredContent keeps the raw output; only the model-facing text is condensed.
 				const outputText =
-					process.env.NYCODE_BASH_MINIMIZE === "1" && !fullOutput.truncated
-						? ((await condenseShellOutput(command, fullOutput.content, snapshot.fullOutputPath)) ??
-							formatted.text)
+					process.env.NYCODE_BASH_MINIMIZE === "1" &&
+					!fullOutput.truncated &&
+					snapshot.fullOutputFile?.kind !== "failed"
+						? ((await condenseShellOutput(command, fullOutput.content, savedPath)) ?? formatted.text)
 						: formatted.text;
 				const structuredContent: BashToolOutput = {
 					output: fullOutput.content,
 					truncated: fullOutput.truncated,
-					...(fullOutput.truncated && snapshot.fullOutputPath
-						? { full_output_path: snapshot.fullOutputPath }
+					...(fullOutput.truncated && snapshot.fullOutputFile?.kind === "saved"
+						? { full_output_path: snapshot.fullOutputFile.path }
+						: {}),
+					...(fullOutput.truncated && snapshot.fullOutputFile?.kind === "failed"
+						? { full_output_error: snapshot.fullOutputFile.error }
 						: {}),
 					exit_code: exitCode,
 					wall_time_seconds: wallTimeSeconds,
@@ -693,6 +706,13 @@ export function createShellToolDefinition(
 		},
 		...createShellRenderers(config.prompt),
 	};
+}
+
+/** Where a snapshot's full output went: its file, or why it could not be saved. */
+function outputFileDetails(snapshot: OutputSnapshot): Pick<BashToolDetails, "fullOutputPath" | "fullOutputError"> {
+	const file = snapshot.fullOutputFile;
+	if (file === undefined) return {};
+	return file.kind === "saved" ? { fullOutputPath: file.path } : { fullOutputError: file.error };
 }
 
 const bashToolConfig: ShellToolConfig = {

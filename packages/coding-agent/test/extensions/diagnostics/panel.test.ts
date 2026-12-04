@@ -344,7 +344,7 @@ const ACHADOS = [
 	{ id: "config", estado: "erro", titulo: "config: a.json", correcao: CORRECAO },
 	{ id: "config", estado: "erro", titulo: "config: b.json", correcao: CORRECAO },
 	{ id: "crashes", estado: "aviso", titulo: "1 crash nas últimas 24 h", correcao: "veja os erros no /diagnostico" },
-	{ id: "v", estado: "ok", titulo: "nycode 1.5.2 · node v24.0.0", detalhe: "detalhe curto" },
+	{ id: "v", estado: "ok", titulo: "Nycode 1.5.2 · node v24.0.0", detalhe: "detalhe curto" },
 ];
 
 test("aba saúde: resumo primeiro, bloco agrupado, recuos 3/4 na quebra em 100/80/40", () => {

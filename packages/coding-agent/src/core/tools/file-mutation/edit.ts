@@ -299,8 +299,24 @@ export function createEditToolDefinition(
 					await ops.access(absolutePath);
 				} catch (error: unknown) {
 					throwIfAborted();
-					const errorMessage =
-						error instanceof Error && "code" in error ? `Error code: ${error.code}` : String(error);
+					const code =
+						error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+					if (code === "ENOENT") {
+						throw new Error(
+							`Could not edit file: ${path}. Error code: ENOENT. File not found — verify the path with find/ls, or use write to create a new file.`,
+						);
+					}
+					if (code === "EISDIR") {
+						throw new Error(
+							`Could not edit file: ${path}. Error code: EISDIR. ${path} is a directory, not a file.`,
+						);
+					}
+					if (code === "EACCES") {
+						throw new Error(
+							`Could not edit file: ${path}. Error code: EACCES. Permission denied editing ${path}.`,
+						);
+					}
+					const errorMessage = code ? `Error code: ${code}` : String(error);
 					throw new Error(`Could not edit file: ${path}. ${errorMessage}.`);
 				}
 				throwIfAborted();

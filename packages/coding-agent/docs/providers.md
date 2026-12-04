@@ -7,6 +7,8 @@ Most hosted providers support one or both of these authentication methods:
 
 Use `/login [provider]` to see the methods supported by a provider. Amazon Bedrock and Google Vertex AI can also use ambient cloud credentials.
 
+To use a plan you already pay for, see [Subscriptions](subscriptions.md).
+
 ## Authenticate interactively
 
 Run `/login` and select a provider. Nycode guides you through its OAuth or API-key flow and saves the resulting credential in [`auth.json`](configuration.md#agent-directory).
@@ -47,7 +49,7 @@ This table covers providers with a single primary API-key variable. Providers th
 | ZAI Coding Plan (China) | `ZAI_CODING_CN_API_KEY` |
 | OpenCode Zen and Go | `OPENCODE_API_KEY` |
 | Radius | `RADIUS_API_KEY` |
-| TypeSafe ([classifier models](models.md#use-classifier-models)) | `TYPESAFE_API_KEY` |
+| TypeSafe ([decision models](models.md#use-decision-models)) | `TYPESAFE_API_KEY` |
 | Hugging Face | `HF_TOKEN` |
 | Fireworks | `FIREWORKS_API_KEY` |
 | Together AI | `TOGETHER_API_KEY` |
@@ -83,7 +85,70 @@ To use a secret manager without writing the resolved key to disk, set a provider
 }
 ```
 
-Nycode runs the command when the key is first needed and caches its standard output for the process lifetime. Empty output, a timeout, or a nonzero exit leaves the key unresolved until Nycode restarts.
+Nycode runs the command when the key is first needed and caches its standard output for the process lifetime. Empty output, a timeout, or a nonzero exit leaves the key unresolved: `/login` shows the provider as `stored key did not resolve`. To retry, for example after signing in to the secret manager, enter the same `!command` again in `/login`, or restart Nycode.
+
+## Multiple accounts and pools
+
+Any Core provider that supports `/login` can hold extra accounts with separate credentials in [`auth.json`](configuration.md#agent-directory):
+
+1. Run `/accounts add <provider> [label]` (for example `/accounts add anthropic personal`). This creates the lowest free `<provider><n>` ID (`anthropic2`, `anthropic3`, …) and registers it.
+2. Run `/login anthropic2`. Sign in with the **other** account using a private/incognito browser window, a separate browser profile, or the paste-code method so the browser does not reuse your primary session.
+3. Select models under the new provider ID, such as `anthropic2/<model>` (`/model anthropic2/<model>`). Each extra account uses only its own `auth.json` credential and never falls back to environment variables.
+
+Manage accounts with `/accounts` (an `<account>` argument accepts either the account ID or a unique label):
+
+```text
+/accounts [list]
+/accounts add <provider> [label]
+/accounts rename <account> <label|->
+/accounts enable <account> | /accounts disable <account>
+/accounts remove <account>
+/accounts pool on <provider> --aceito-tos | /accounts pool off <provider>
+```
+
+- `list` (default): show accounts, labels, login status, disabled state, active cooldowns, and enabled pools.
+- `add`: create `<provider><n>` with an optional label (`a-z`, `0-9`, `.`, `_`, `-`, up to 32 characters).
+- `rename`: set a label on a primary or extra account, or pass `-` to clear it.
+- `disable` / `enable`: exclude an account from pools and subagents, or re-enable it. A disabled account remains usable directly via `<account>/<model>`.
+- `remove`: remove an extra account. Run `/logout <account>` first if a credential is still saved; the primary `<provider>` account cannot be removed (use `disable` instead).
+
+`devin` and `antigravity-acp` extra accounts are registered by their own extensions; `/accounts` only edits `multi-accounts.json` for them and does not register pools for them.
+
+### Configuration file
+
+Account definitions live in `<agentDir>/multi-accounts.json`. Top-level keys keep the v1 map (`"<provider>": ["<provider>2", ...]`) so external extensions can read them directly, plus an optional `"$meta"` object with `labels`, `disabled`, and `pools`:
+
+```json
+{
+  "anthropic": ["anthropic2", "anthropic3"],
+  "$meta": {
+    "labels": {
+      "anthropic": "work",
+      "anthropic2": "personal"
+    },
+    "disabled": ["anthropic3"],
+    "pools": ["anthropic"]
+  }
+}
+```
+
+### Account pools
+
+> **Warning:** Pooling subscription accounts to get around usage limits may violate the provider's terms of service (Anthropic, Google) and get accounts banned. Pools are opt-in and require `--aceito-tos` for this reason.
+
+Enable or disable a pool for a Core login provider:
+
+```text
+/accounts pool on <provider> --aceito-tos
+/accounts pool off <provider>
+```
+
+Enabling a pool registers `<provider>-pool`, exposing models as `<provider>-pool/<model>` (for example `anthropic-pool/<model>`):
+
+- **Order and eligibility:** tries `[<provider>, <provider>2, …]` in `multi-accounts.json` order. Only accounts with a saved login in `auth.json` (or an explicit runtime `--api-key`) are used; environment-only API keys are never used, and accounts in `$meta.disabled` are excluded.
+- **Session pinning:** once an account answers a turn, the session stays pinned to that account and tries it first on subsequent turns; replayed thinking signatures are sent as native only to the account that produced them.
+- **Failover:** switches to the next eligible account only before the first content event on `429`, `401`, `403`, rate-limit, quota, or credential errors (holding back intermediate error responses from the session's `onResponse` unless every attempt fails). Errors after content starts, `529` overload, and context overflow are returned without switching.
+- **Cooldowns and state:** rate-limited or rejected accounts enter a cooldown taken from rate-limit headers (`anthropic-ratelimit-unified-*`, `retry-after`) or error text, defaulting to 15 minutes and capped at 6 hours (if all accounts are cooling down, the one freeing soonest is tried once). Cooldowns and session pins are stored in `<agentDir>/multi-accounts-state.json`.
 
 ## Provider Specific Config
 
@@ -119,7 +184,7 @@ Radius authentication uses its gateway catalog and caches refreshed model metada
 
 Authenticate with `/login openrouter` or `OPENROUTER_API_KEY`.
 
-With a key, Nycode lists only the OpenRouter chat models that key may use, with the key's context size, max output, and prices. These come from OpenRouter's `/models/user` endpoint and reflect guardrails and provider restrictions set in OpenRouter. Image and classifier models are not filtered.
+With a key, Nycode lists only the OpenRouter chat models that key may use, with the key's context size, max output, and prices. These come from OpenRouter's `/models/user` endpoint and reflect guardrails and provider restrictions set in OpenRouter. Image and decision models are not filtered.
 
 Nycode refreshes the list in the background at startup in interactive mode, when `/model` opens, after `/login`, and on `nycode update --models`. The last list is saved and used offline and in `nycode -p` and RPC mode. After switching keys outside `/login`, the previous key's list stays until the next refresh.
 

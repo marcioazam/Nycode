@@ -1,10 +1,4 @@
-import type {
-	ChildProcess,
-	SpawnOptions,
-	SpawnOptionsWithStdioTuple,
-	StdioNull,
-	StdioPipe,
-} from "node:child_process";
+import type { ChildProcess, SpawnOptions, SpawnOptionsWithStdioTuple, StdioNull, StdioPipe } from "node:child_process";
 import { readFileSync, renameSync } from "node:fs";
 import type { Readable } from "node:stream";
 import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../git/hardened-git.ts";
@@ -24,7 +18,7 @@ const GIT_PROMPT_FAILURE =
 	/terminal prompts disabled|could not read (Username|Password)|Permission denied \(publickey|Host key verification failed|passphrase/i;
 
 const GIT_CREDENTIALS_HINT =
-	"git cannot ask for a password or passphrase while nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
+	"git cannot ask for a password or passphrase while Nycode runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `nycode install <source>`.";
 
 const SYNC_SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
 const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);

@@ -1,4 +1,4 @@
-// The shape of a store instance (ADR-0024): the split of `ChordStore` into collaborators (`commit-step/`) adds no public,
+// The shape of a store instance (ADR-0038): the split of `ChordStore` into collaborators (`commit-step/`) adds no public,
 // protected or enumerable member; the collaborators live in `#` fields, which no code outside the class can read.
 
 import { describe, expect, it } from "vitest";
@@ -7,10 +7,10 @@ import { ChordStore } from "../../../src/store/store.ts";
 import { memoryStore } from "./store-test-support.ts";
 
 describe("a ChordStore instance", () => {
-	it("has only its two public collaborators as own properties", async () => {
+	it("has only its public collaborators as own properties", async () => {
 		const store = await memoryStore();
-		expect(Object.keys(store).sort()).toEqual(["claims", "reads"]);
-		expect(Object.getOwnPropertyNames(store).sort()).toEqual(["claims", "reads"]);
+		expect(Object.keys(store).sort()).toEqual(["caches", "claims", "reads"]);
+		expect(Object.getOwnPropertyNames(store).sort()).toEqual(["caches", "claims", "reads"]);
 		await store.close(context);
 	});
 
@@ -28,6 +28,7 @@ describe("a ChordStore instance", () => {
 				"detach",
 				"export",
 				"ids",
+				"inLine",
 				"lastSeq",
 				"maintain",
 				"mintId",
@@ -38,6 +39,7 @@ describe("a ChordStore instance", () => {
 				"readTransaction",
 				"recordsOutbox",
 				"replay",
+				"setOutbox",
 				"settled",
 				"table",
 				"tableVersion",

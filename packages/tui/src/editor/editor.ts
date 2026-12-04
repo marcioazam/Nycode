@@ -377,16 +377,10 @@ export class Editor extends EditorTextEdits implements Component, Focusable {
 			}
 
 			if (kb.matches(data, "tui.select.confirm")) {
-				// Enter runs a slash command only from the command-name menu. Path and argument menus can also have a
-				// "/" prefix ("look at /tmp/fi", "/open /tm"), so the prefix alone does not identify the menu. Read the
-				// context before applying the completion: the completed "/model " already contains a space.
-				const submitsCommand =
-					this.autocompletePrefix.startsWith("/") && this.isInSlashCommandNameContext(this.textBeforeCursor());
-				// A command name falls through to submit; any other completion stays in the editor.
-				if (this.acceptAutocompleteSelection() && !submitsCommand) {
-					this.onChange?.(this.getText());
+				if (this.confirmAutocomplete() === "applied") {
 					return;
 				}
+				// "submit" or "none": fall through to submit
 			}
 		}
 
@@ -413,11 +407,11 @@ export class Editor extends EditorTextEdits implements Component, Focusable {
 			this.deleteWordForward();
 			return;
 		}
-		if (kb.matches(data, "tui.editor.deleteCharBackward") || matchesKey(data, "shift+backspace")) {
+		if (kb.matches(data, "tui.editor.deleteCharBackward")) {
 			this.handleBackspace();
 			return;
 		}
-		if (kb.matches(data, "tui.editor.deleteCharForward") || matchesKey(data, "shift+delete")) {
+		if (kb.matches(data, "tui.editor.deleteCharForward")) {
 			this.handleForwardDelete();
 			return;
 		}

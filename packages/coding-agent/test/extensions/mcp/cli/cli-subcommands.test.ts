@@ -16,9 +16,9 @@ function makeTempDir(prefix: string): string {
 }
 
 afterEach(() => {
-	while (tempDirs.length > 0) {
+	for (const dir of tempDirs.splice(0)) {
 		try {
-			rmSync(tempDirs.pop()!, { recursive: true, force: true });
+			rmSync(dir, { recursive: true, force: true });
 		} catch {}
 	}
 });
@@ -136,7 +136,8 @@ describe("Finding 30: nycode mcp CLI subcommands (serve, add-json, get, reset-pr
 
 		const readRes = await client.callTool("read", { path: sampleFile });
 		expect(readRes.isError).not.toBe(true);
-		expect((readRes.content[0] as { text: string }).text).toContain("hello from mcp serve");
+		const readFirst = readRes.content[0];
+		expect(readFirst && readFirst.type === "text" ? readFirst.text : "").toContain("hello from mcp serve");
 
 		// Destructive bash call must be blocked by gateToolCall!
 		const bashRes = await client.callTool("bash", { command: "rm -rf /" });

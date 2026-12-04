@@ -184,10 +184,10 @@ export class ModelConfig {
 		try {
 			parsed = JSON.parse(stripJsonComments(stripBom(content)));
 		} catch (error) {
-			return new ModelConfig(
-				new Map(),
-				`Failed to parse models.json: ${error instanceof Error ? error.message : error}\n\nFile: ${path}`,
-			);
+			// V8's SyntaxError message quotes surrounding source text, which may contain literal apiKey/header values.
+			const detail =
+				error instanceof SyntaxError ? "not valid JSON" : error instanceof Error ? error.message : String(error);
+			return new ModelConfig(new Map(), `Failed to parse models.json: ${detail}\n\nFile: ${path}`);
 		}
 
 		if (!validateModelsConfig.Check(parsed)) {

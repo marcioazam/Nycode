@@ -2,7 +2,7 @@
 
 Raiz `packages/app-ui` (app), 56 arquivos, 4982 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-ui/src/components/ui/ActionCard.vue` | 86 | componente Vue ActionCard | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-ui/src/components/ui/AuthStateIcon.vue` | 20 | componente Vue AuthStateIcon | `apps/p2` | fora de escopo: superfície de app |

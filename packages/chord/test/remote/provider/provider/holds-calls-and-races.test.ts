@@ -1,9 +1,9 @@
-// Holds and calls arriving on a link, ids, one message per commit, races, local types over a link.
+// Holds and calls arriving on a link, ids, one message per commit (W1), races and local types at the provider.
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { type Contract, int, local, method, obj, remote } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
@@ -29,12 +29,12 @@ import { add, call, fail, hold, Kept, notesServer, READER, wait } from "./provid
 
 forEachCodec(() => {
 	describe("holds arriving on a link", () => {
-		it("bind as the link's principal: bound with the variant and the snapshot", async () => {
+		it("bind as the link's principal: bound with the grant and the snapshot", async () => {
 			const { peer, server } = await notesServer({ kind: "guest", session: "S1" });
 			await addNote(server, "S1", "a");
 			hold(peer, 0, Notes, { session: "S1" });
 			const [bound] = (await peer.next("bound")).holds;
-			expect(bound).toMatchObject({ hold: 0, variant: READER.variant, failed: [] });
+			expect(bound).toMatchObject({ hold: 0, granted: READER.granted, failed: [] });
 			expect(READER.named(bound!.members)).toEqual({ notes: [{ text: "a" }], count: 1 });
 		});
 
@@ -93,7 +93,7 @@ forEachCodec(() => {
 				[{ name: "@test/app", facet: defineFacet<TestPrincipal>((h) => void serveNotes(h)) }],
 				context,
 			);
-			expect((await peer.next("bound")).holds[0]).toMatchObject({ hold: 0, variant: EDITOR.variant });
+			expect((await peer.next("bound")).holds[0]).toMatchObject({ hold: 0, granted: EDITOR.granted });
 		});
 	});
 
@@ -116,11 +116,11 @@ forEachCodec(() => {
 			expect(probe.waits[0]).toMatchObject({ principal: { kind: "owner" }, incarnation: RAW_PEER });
 		});
 
-		it("outside the binding's variant cannot be named: an index past its methods, forged at the wire, closes the link", async () => {
+		it("outside the binding's grant cannot be named: an index past its methods, forged at the wire, closes the link", async () => {
 			const { peer, errors } = await notesServer({ kind: "guest", session: "S1" });
 			hold(peer, 0, Notes, { session: "S1" });
 			await peer.next("bound");
-			// The reader variant has one method, `wait`; the editor's `add` has no index in it.
+			// The reader grant has one method, `wait`; the editor's `add` has no index in it.
 			call(peer, 0, 0, Object.keys(READER.methods).length, { text: "x" });
 			await transported();
 			expect(peer.closed).toBe(true);
@@ -143,7 +143,7 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const { peer } = await rawLinked((h) =>
 				h.serve(Slow, (_, _principal, self) => {
@@ -151,7 +151,7 @@ forEachCodec(() => {
 						() => new Promise(() => {}),
 						() => {},
 					);
-					return { variant: "v", members: { n: constant(1) } };
+					return { n: constant(1) };
 				}),
 			);
 			hold(peer, 0, Slow, {});
@@ -176,26 +176,24 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() }, methods: { run: method(undefined, int()) } } },
+				state: { n: int() },
+				methods: { run: method(undefined, int()) },
 			});
 			const gates: PromiseWithResolvers<void>[] = [];
 			const signals: (AbortSignal | undefined)[] = [];
 			const { peer } = await rawLinked((h) =>
 				h.serve(Gated, () => ({
-					variant: "v",
-					members: {
-						n: constant(0),
-						run: async (ctx) => {
-							signals.push(ctx.abortSignal);
-							const gate = Promise.withResolvers<void>();
-							gates.push(gate);
-							await gate.promise;
-							return 7;
-						},
+					n: constant(0),
+					run: async (ctx) => {
+						signals.push(ctx.abortSignal);
+						const gate = Promise.withResolvers<void>();
+						gates.push(gate);
+						await gate.promise;
+						return 7;
 					},
 				})),
 			);
-			const run = wireNames(Gated, "v").methods.run!;
+			const run = wireNames(Gated).methods.run!;
 			hold(peer, 0, Gated, {});
 			await peer.next("bound");
 			// Call 0, its abort, and call 0 again (a hostile or buggy peer: honest ones never reuse an id).
@@ -262,10 +260,10 @@ forEachCodec(() => {
 		it("three holds on one link: one state message, one part per hold, one encode each", async () => {
 			const { peer, server } = await notesServer();
 			for (const id of [0, 1, 2]) hold(peer, id, Notes, { session: "S1" });
-			for (const _ of [0, 1, 2]) await peer.next("bound");
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([0, 1, 2]);
 			const { context: counting, counts } = await metered();
 			const store = await server.get(Notes, { session: "S1" }, context);
-			if (store.variant === "editor") await store.add({ text: "a" }, counting);
+			await store.add!({ text: "a" }, counting);
 			await transported();
 			const states = peer.received.filter((message) => message.kind === "state");
 			expect(states).toHaveLength(1);
@@ -281,7 +279,7 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { main: { state: { reading: obj({ n: int() }) } } },
+				state: { reading: obj({ n: int() }) },
 			});
 			let level: { set(value: number): void } | undefined;
 			let reading: { readonly value: unknown } | undefined;
@@ -291,7 +289,7 @@ forEachCodec(() => {
 					const derived = self.derive([source], ([n]) => ({ n }));
 					level = source;
 					reading = derived;
-					return { variant: "main", members: { reading: derived } };
+					return { reading: derived };
 				}),
 			);
 			const held = await client.get(Gauge, {}, context);
@@ -348,7 +346,7 @@ forEachCodec(() => {
 					async () => null,
 					(_value, reason) => void events.push(`close ${reason.kind}`),
 				);
-				return { variant: "v", members: { n: constant(id) } };
+				return { n: constant(id) };
 			});
 		}
 
@@ -404,7 +402,7 @@ forEachCodec(() => {
 				version: 1,
 				params: { id: int() },
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const aborted: string[] = [];
 			const { peer } = await rawLinked((h) =>
@@ -416,7 +414,7 @@ forEachCodec(() => {
 							),
 						() => {},
 					);
-					return { variant: "v", members: { n: constant(id) } };
+					return { n: constant(id) };
 				}),
 			);
 			hold(peer, 0, Slow, { id: 1 });
@@ -432,7 +430,7 @@ forEachCodec(() => {
 				version: 1,
 				params: { id: int() },
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const events: string[] = [];
 			let finish: () => void = () => {};
@@ -449,7 +447,7 @@ forEachCodec(() => {
 								};
 							}),
 					);
-					return { variant: "v", members: { n: constant(id) } };
+					return { n: constant(id) };
 				}),
 			);
 			hold(peer, 0, Closing, { id: 1 });
@@ -481,31 +479,29 @@ forEachCodec(() => {
 				version: 1,
 				params: { id: int() },
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int(), seen: int() }, methods: { bump: method() } } },
+				state: { n: int(), seen: int() },
+				methods: { bump: method() },
 			});
-			const N = defineState("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+			const N = defineDocument("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 			// Called inside the batch, from a derive the hold follows.
 			let during: () => void = () => {};
 			const ends: string[] = [];
 			const { server, errors } = await rawLinked((h) =>
 				h.serve(Counter, ({ id }, _principal, self) => {
-					const n = self.state(N);
+					const n = self.document(N);
 					self.open(
 						async () => null,
 						() => void ends.push(`counter ${id} ended`),
 					);
 					return {
-						variant: "v",
-						members: {
-							n: self.derive([n], ([{ n }]) => n),
-							seen: self.derive([n], ([{ n }]) => {
-								if (n > 0) during();
-								return n;
-							}),
-							bump: async (ctx) => {
-								await n.change((draft) => void draft.n++, ctx);
-								return null;
-							},
+						n: self.derive([n], ([{ n }]) => n),
+						seen: self.derive([n], ([{ n }]) => {
+							if (n > 0) during();
+							return n;
+						}),
+						bump: async (ctx) => {
+							await n.change((draft) => void draft.n++, ctx);
+							return null;
 						},
 					};
 				}),
@@ -535,5 +531,3 @@ forEachCodec(() => {
 		});
 	});
 });
-
-/** A store whose `fill` sets `cells[0..n)` to a value in one commit: `n` leaf ops on distinct paths. */

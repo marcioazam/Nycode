@@ -133,7 +133,8 @@ required_paths=(
     "packages/tui/native/win32/prebuilds/win32-x64/win32-platform.node"
     "packages/coding-agent/package.json"
     "packages/coding-agent/src/image/resize/image-resize-worker.ts"
-    "packages/coding-agent/src/core/export-html/template.css"
+    "packages/coding-agent/src/core/export-html/styles/layout-and-sidebar.css"
+    "packages/coding-agent/src/core/export-html/styles/messages-and-content.css"
 )
 
 for path in "${required_paths[@]}"; do

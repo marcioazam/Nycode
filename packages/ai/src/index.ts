@@ -56,6 +56,8 @@ export type {
 	NycodeMessagesOptions,
 	NycodeMessagesRewriteImpact,
 } from "./api/nycode/nycode-messages.ts";
+export type { NycodeDecisionOptions, NycodeDecisionRequest, NycodeDecisionResponse } from "./api/nycode-decision.ts";
+export type { NycodeImageOptions, NycodeImageRequest, NycodeImageResponse } from "./api/nycode-image.ts";
 export type { OpenAICompletionsOptions } from "./api/openai/completions/options.ts";
 export type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 export type {

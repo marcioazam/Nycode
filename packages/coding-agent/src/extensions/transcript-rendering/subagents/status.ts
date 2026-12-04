@@ -1,5 +1,5 @@
 /**
- * `subagent status` legível (antes o texto cru em inglês do nycode sob `│`). Lê as linhas reais do nycode
+ * `subagent status` legível (antes o texto cru em inglês do Nycode sob `│`). Lê as linhas reais do Nycode
  * (background.ts formatStatus e fleet/source.ts fleetStatusLines): o cabeçalho ganha a contagem por estado e cada run vira
  * `├ agente · estado · fatos · id · tarefa`. Linha não reconhecida segue como texto (o chamador a põe sob `│`); nada inventado.
  */
@@ -26,7 +26,7 @@ const estado = (s: string, exit?: string): SubE =>
 	s === "running" ? "run" : s === "cancelled" ? "stop" : s === "failed" || (exit && exit !== "0") ? "err" : "ok";
 const turnos = (n: number) => `${n} ${n === 1 ? "turno" : "turnos"}`;
 
-/** Status reconhecido, ou undefined quando nenhuma linha é do formato do nycode (o chamador mostra o texto como veio). */
+/** Status reconhecido, ou undefined quando nenhuma linha é do formato do Nycode (o chamador mostra o texto como veio). */
 export function statusDe(texto: string): Status | undefined {
 	const runs: RunStatus[] = [],
 		resto: string[] = [];

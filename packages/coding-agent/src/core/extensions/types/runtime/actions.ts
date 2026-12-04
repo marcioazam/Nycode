@@ -1,12 +1,12 @@
 // Host action implementations behind nycode.* and ctx.*.
 
 import type { AgentTool, AgentToolCallOutcome, ThinkingLevel } from "@nycode/agent-core";
-import type { AssistantMessage, ImageContent, Model, TextContent, Usage } from "@nycode/ai";
+import type { AssistantMessage, ImageContent, Model, TextContent } from "@nycode/ai";
 import type { ScopedModel } from "../../../models/model-resolver.ts";
 import type { BuildSystemPromptOptions } from "../../../prompts/system-prompt.ts";
 import type { SlashCommandInfo } from "../../../resources/slash-commands.ts";
 import type { CustomMessage } from "../../../session/messages.ts";
-import type { SessionManager } from "../../../session/session-manager.ts";
+import type { SessionManager, UsageEntry } from "../../../session/session-manager.ts";
 import type { Settings } from "../../../settings/settings-manager.ts";
 import type { CompactOptions, ContextUsage, ExecuteToolOptions, ReplacedSessionContext } from "../context.ts";
 import type { ToolInfo } from "../tool-definition.ts";
@@ -23,7 +23,10 @@ export type SendUserMessageHandler = (
 
 export type AppendEntryHandler = <T = unknown>(customType: string, data?: T) => void;
 
-export type AppendUsageHandler = (kind: string, provider: string, model: string, usage: Usage, note?: string) => void;
+/** Usage recorded with `nycode.appendUsage()`: `kind` names its source (e.g. "subagent"), `note` qualifies it. */
+export type UsageRecord = Pick<UsageEntry, "kind" | "provider" | "model" | "usage" | "note">;
+
+export type AppendUsageHandler = (record: UsageRecord) => void;
 
 export type SetSessionNameHandler = (name: string, options?: { source?: "auto" | "user" }) => void;
 
@@ -51,14 +54,14 @@ export type SetThinkingLevelHandler = (level: ThinkingLevel) => void;
 export type SetLabelHandler = (entryId: string, label: string | undefined) => void;
 
 /**
- * Action implementations for nycode.* API methods.
+ * Action implementations for Nycode.* API methods.
  * Provided to runner.initialize(), copied into the shared runtime.
  */
 export interface ExtensionActions {
 	sendMessage: SendMessageHandler;
 	sendUserMessage: SendUserMessageHandler;
 	appendEntry: AppendEntryHandler;
-	appendUsage?: AppendUsageHandler;
+	appendUsage: AppendUsageHandler;
 	setSessionName: SetSessionNameHandler;
 	getSessionName: GetSessionNameHandler;
 	setLabel: SetLabelHandler;

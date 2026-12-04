@@ -11,6 +11,7 @@ import type { JsonValue } from "../json.ts";
 import type { Codec, Compression, Link, PartLimits } from "../link/index.ts";
 import type { Registry, RegistryValue } from "../registries/index.ts";
 import type { RegistryError } from "../registries/internal.ts";
+import type { LinkRole } from "../remote/internal.ts";
 import type { BatchError } from "../state/internal.ts";
 import type { ArchivePart } from "../store/archive/archive.ts";
 import type { HostDataCounts, HostImportOptions } from "../store/archive/host-data.ts";
@@ -20,7 +21,7 @@ import type { RevokedBy } from "./admission/revocation.ts";
 import type { Ctx } from "./call-context/ctx.ts";
 import type { RootOptions } from "./call-context/root.ts";
 import type { ChordObject } from "./object/object.ts";
-import type { Held, Reference } from "./reference/reference/shapes.ts";
+import type { Reference } from "./reference/reference/shapes.ts";
 import type { PluginFacet } from "./reload/staging.ts";
 import type { RouteHandle, RouteOptions } from "./routing/route.ts";
 import type { UnboundLong } from "./routing/unbound-clock.ts";
@@ -130,6 +131,11 @@ export type HostError =
 			readonly error: unknown;
 	  }
 	| { readonly kind: "protocol_error"; readonly error: unknown }
+	/**
+	 * The heartbeat closed a link whose peer stayed silent past `close` (slice 15 §4): a stalled or gone peer. Its
+	 * holders here are `loading` until another link holds them again; once per closed link.
+	 */
+	| { readonly kind: "link_closed"; readonly reason: "heartbeat"; readonly role: LinkRole }
 	| { readonly kind: "resolve_failed"; readonly address: string; readonly error: unknown }
 	/**
 	 * A derive's compute threw (its owner's, once per failure episode: the first failure after a value or after its
@@ -139,9 +145,20 @@ export type HostError =
 	/**
 	 * A live read's run failed after its object went live (a row its code cannot read, a set nobody serves), once per
 	 * failure episode (a good run ends it): the member is failed until then. `query` is the table's name for
-	 * `self.query`, the named query's label for `self.liveQuery`, `self.count` and `self.list`.
+	 * `self.query`, the named query's label for `self.liveQuery`, `self.count` and `self.list`. A list over an ordered
+	 * member reports here only a failure of its path (its provider failed or ended), `query` the member's label
+	 * (`app.source(g): ordered "rows"`); its source's own failures are `follow_failed`, once per source.
 	 */
 	| { readonly kind: "query_failed"; readonly object: string; readonly query: string; readonly error: unknown }
+	/**
+	 * A source followed over a changing source (`self.follow(over, attach)`) failed while live: the attach to the
+	 * value given rejected, or its runtime failed its observer. Once per failure episode (its next attachment ends
+	 * it): the member is failed until then, the object stays live. Also an ordered source (`self.ordered`, ERNDL-1317)
+	 * that failed: its runtime's failure, or an attachment that rejected, was absent or was ended `failed`; once per
+	 * episode for the source (its next value ends it), its lists failing quietly. Also a runtime's detach of an
+	 * observation that threw (each time).
+	 */
+	| { readonly kind: "follow_failed"; readonly object: string; readonly error: unknown }
 	/** A routine's call threw, or its source failed for good; `routine` is its kind and position. */
 	| { readonly kind: "routine_failed"; readonly object: string; readonly routine: Position; readonly error: unknown }
 	/** A job's `run` threw (not after an abort): its outcome is `failed { threw }`. */
@@ -257,10 +274,10 @@ export interface Host<P extends Principal = Principal, R extends JsonValue = Jso
 	 * A reference at once, following its object until released: loading, live, failed (retried as its object is) and
 	 * loading again while its link is down; it never rejects. Throws at once only for invalid params and before `load`
 	 * (`not_ready`). A type not served where it goes is `failed { waiting }` (bound when a publication serves it;
-	 * reported `unbound_long` after 5 s); a `hostAddress` or route that refuses fails it broken. Its `variant` is
-	 * `undefined` until its first binding.
+	 * reported `unbound_long` after 5 s); a `hostAddress` or route that refuses fails it broken. Its grantable members
+	 * are `undefined` and `granted` empty until its first binding.
 	 */
-	hold<C extends Contract>(Type: C, params: ParamsOf<C>, context: Context, options?: GetOptions): Held<C>;
+	hold<C extends Contract>(Type: C, params: ParamsOf<C>, context: Context, options?: GetOptions): Reference<C>;
 	/**
 	 * A link from a child: this host serves its remote types over it, every hold and call arriving on it acting as
 	 * `principal`. `context` is the parent of the work arriving on it (its cancellation is dropped).

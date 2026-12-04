@@ -6,7 +6,7 @@ use crate::errors::Failure;
 use crate::frame::{EVENT, Frame};
 use crate::output::{Gate, Output};
 use crate::programs::exec::{
-    Control, Ending, Groups, Launch, Message, kill_group, running, spawn, spawn_reader,
+    Control, Ending, Groups, Launch, Message, kill_group, register, running, spawn, spawn_reader,
     start_waiter,
 };
 use crate::sys;
@@ -106,7 +106,7 @@ pub fn run(
     let mut child = spawn(&program, &request.argv[1..], &launch, Stdio::piped())
         .map_err(|error| Failure::new("spawn_error", error.to_string()))?;
     let pid = child.id();
-    groups.lock().unwrap().insert(pid);
+    let registered = register(groups, pid);
     let stop = Arc::new(AtomicBool::new(false));
     // nycode: K25 set once the program exited and the link is not holding a reader up: the readers drain their pipes.
     let drain = Arc::new(AtomicBool::new(false));
@@ -117,8 +117,9 @@ pub fn run(
         kill_group(pid);
         // On Windows the group kill spawns taskkill, which can fail under the same limit; kill the child directly.
         let _ = child.kill();
+        // Forgotten before it is reaped: then its pid may name another program, which a shutdown must not reach.
+        registered.forget(groups);
         let _ = child.wait();
-        groups.lock().unwrap().remove(&pid);
         Failure::new("spawn_error", error.to_string())
     };
     // What the program starts in its group dies when it exits: a wrapper such as `npx` that exits does not leave the
@@ -180,6 +181,7 @@ pub fn run(
         Some(Ending {
             group,
             groups: groups.clone(),
+            registered,
         }),
         sender.clone(),
     ) {
@@ -206,11 +208,8 @@ pub fn run(
     let kill = |killed: &mut bool| {
         if !*killed {
             *killed = true;
-            // Only while the program is in `groups`: the waiter removes it under this lock before reaping it.
-            let groups = groups.lock().unwrap();
-            if groups.contains(&pid) {
-                kill_group(pid);
-            }
+            // Only while its registration stands: the waiter forgets it under the lock before reaping it.
+            registered.kill(groups);
         }
     };
     if control.killed.load(Ordering::SeqCst) {
@@ -278,7 +277,7 @@ pub fn run(
     // drops its input channel, which ends a writer waiting for input.
     stop.store(true, Ordering::SeqCst);
     processes.lock().unwrap().remove(&id);
-    groups.lock().unwrap().remove(&pid);
+    registered.forget(groups);
     if aborted {
         return Err(Failure::new("aborted", "aborted"));
     }
@@ -297,7 +296,6 @@ pub fn run(
 mod tests {
     use super::*;
     use crate::programs::exec::READER_AWAY_MS;
-    use std::collections::HashSet;
 
     fn run_sh(script: &str) -> (usize, Result<Value, Failure>) {
         let output = Arc::new(Output::default());
@@ -305,7 +303,7 @@ mod tests {
             ProcessRequest::from_json(&json!({ "argv": ["sh", "-c", script], "cwd": "/tmp" }))
                 .unwrap();
         let control = Control::default();
-        let groups: Groups = Arc::new(Mutex::new(HashSet::new()));
+        let groups: Groups = Arc::new(Mutex::new(HashMap::new()));
         let processes: Processes = Arc::new(Mutex::new(HashMap::new()));
         let result = run(1, request, &output, &control, &groups, &processes);
         (output.queued_bulk_bytes(), result)

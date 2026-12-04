@@ -528,7 +528,7 @@ describe("subagent example extension", () => {
 		});
 	});
 
-	describe("nycode invocation", () => {
+	describe("Nycode invocation", () => {
 		it("does not pass a Windows Bun virtual entry path to the child", async () => {
 			// Inside a Windows Bun-compiled binary, argv[1] is "B:/~BUN/root/nycode.exe" and
 			// fs.existsSync() reports it as present. Recreate that relative path under the

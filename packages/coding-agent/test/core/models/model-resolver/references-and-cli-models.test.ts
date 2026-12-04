@@ -15,7 +15,7 @@ describe("resolveModelReference", () => {
 		const usable = new Set(testCase.usable);
 		const request: ModelReferenceRequest = {
 			text: testCase.text,
-			provider: testCase.provider,
+			...(testCase.provider !== undefined ? { provider: testCase.provider } : {}),
 			thinkingSuffix: testCase.thinkingSuffix ?? "strict",
 			fuzzy: testCase.fuzzy ?? true,
 		};
@@ -53,8 +53,8 @@ describe("resolveModelScopeWithDiagnostics", () => {
 			const result = await resolveModelScopeWithDiagnostics(["sonnet:high", "gpt-4o:invalid", "missing"], registry);
 
 			expect(result.scopedModels.map((scoped) => scoped.model.id)).toEqual(["claude-sonnet-4-5", "gpt-4o"]);
-			expect(result.scopedModels[0].thinkingLevel).toBe("high");
-			expect(result.scopedModels[1].thinkingLevel).toBeUndefined();
+			expect(result.scopedModels[0]?.thinkingLevel).toBe("high");
+			expect(result.scopedModels[1]?.thinkingLevel).toBeUndefined();
 			expect(result.diagnostics).toEqual([
 				{
 					type: "warning",
@@ -153,7 +153,7 @@ describe("resolveModelScopeWithDiagnostics", () => {
 		const result = await resolveModelScopeWithDiagnostics(["custom/bracketed-model[1m]:high"], registry);
 
 		expect(result.scopedModels.map((scoped) => scoped.model.id)).toEqual(["bracketed-model[1m]"]);
-		expect(result.scopedModels[0].thinkingLevel).toBe("high");
+		expect(result.scopedModels[0]?.thinkingLevel).toBe("high");
 		expect(result.diagnostics).toEqual([]);
 	});
 });

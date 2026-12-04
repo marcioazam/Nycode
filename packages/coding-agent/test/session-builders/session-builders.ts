@@ -111,7 +111,7 @@ export function hasAuthForProvider(provider: string): boolean {
 	return provider in storage;
 }
 
-/** Path to the real nycode agent config directory */
+/** Path to the real Nycode agent config directory */
 export const NYCODE_AGENT_DIR = join(homedir(), ".nycode", "agent");
 
 /**
@@ -254,7 +254,7 @@ export async function createTestSession(options: TestSessionOptions = {}): Promi
 	const tempDir = join(tmpdir(), `nycode-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 	mkdirSync(tempDir, { recursive: true });
 
-	const model = getModel("anthropic", "claude-haiku-4-5")!;
+	const model = getModel("anthropic", "claude-sonnet-4-6")!;
 	const agent = new Agent({
 		getApiKey: () => API_KEY,
 		initialState: {

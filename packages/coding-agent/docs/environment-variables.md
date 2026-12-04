@@ -78,13 +78,12 @@ These variables are read by Nycode itself:
 
 | Variable | Description |
 |----------|-------------|
-| `NYCODE_CODING_AGENT_DIR` | Override the config directory; default is `~/.nycode/agent` |
+| `NYCODE_CODING_AGENT_DIR` | Override the config directory; default is `~/.nycode/agent`; overridden by `--agent-dir` |
 | `NYCODE_CODING_AGENT_SESSION_DIR` | Override session storage; overridden by `--session-dir` |
 | `NYCODE_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
-| `NYCODE_OFFLINE` | Disable automatic network activity, including model catalog refreshes |
-| `NYCODE_SKIP_VERSION_CHECK` | Disable the GitHub Releases latest-version request |
+| `NYCODE_OFFLINE` | Disable automatic startup network requests, including both latest-version checks and model catalog refreshes |
+| `NYCODE_SKIP_VERSION_CHECK` | Disable the GitHub Releases latest-version check on interactive start (does not stop model catalog refreshes) |
 | `NYCODE_SELF_UPDATE_COMMAND` | Command `nycode update` runs to update Nycode itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
-| `NYCODE_TELEMETRY` | Override provider attribution headers (there is no install report): `1`/`true`/`yes` or `0`/`false`/`no` |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
 | `NYCODE_AGENT_PERMISSIONS` | Per-agent permission layer, written by the subagent extension from an agent's `permissions:` frontmatter into its child's environment: a JSON object or an array of objects `{allow, ask, deny, mode}` with `mode` `default`, `dontAsk` or `plan`. It only narrows the session; an unreadable value fails closed. See [Settings](settings.md#per-agent-permissions-nycode_agent_permissions) |
 | `NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY` | Set by the parent on a subagent child whose agent has `maxTurns` and asks for the final summary (`summarizeOnMaxTurns: true` or `experimental.subagentMaxTurnsSummary`): the cap `N` and `1`. Turn N+1 then has tools disabled and writes a done / pending / next steps summary. Not meant to be set by hand |
@@ -107,7 +106,7 @@ These variables are read by Nycode itself:
 | `NYCODE_DAP` | Set to `1` to register the `debug` tool (Debug Adapter Protocol: launch, breakpoints, step, stack, variables, evaluate). It is `deferred`, so it costs no tokens until `tool_search` loads it. Adapters: `python` (`python3 -m debugpy.adapter`), `lldb` (`lldb-dap`) and those in `<agent dir>/dap.json` (`{"adapters": {name: {command, args, launch}}}`); project files cannot add adapters. Off by default |
 | `NYCODE_STREAM_EDIT_GUARD` | Set to `1` to stop an `edit` while it streams once a complete `oldText` is absent from the file, then restart the turn with the reason (twice per user turn). Off by default |
 | `NYCODE_GENERATED_GUARD` | Set to `1` to refuse the first `edit`/`write` of a file whose first lines carry a generated-file banner (`@generated`, `DO NOT EDIT`); repeating the call proceeds. Off by default |
-| `NYCODE_MODEL_CATALOG_URL` | Base URL of a model catalog server (`/api/models/providers/<provider>`). Unset by default: nycode uses only the bundled model data and requests no remote catalog |
+| `NYCODE_MODEL_CATALOG_URL` | Base URL of a model catalog server (`/api/models/providers/<provider>`). Unset by default: Nycode uses only the bundled model data and requests no remote catalog |
 | `NYCODE_SHARE_VIEWER_URL` | Viewer base URL for `/share`; unset by default, so `/share` returns only the gist link |
 | `NYCODE_RADIUS_GATEWAY` | Origin of the Radius gateway. There is no default gateway: without it the built-in `radius` provider does not exist and `/bug` offers only the zip export. Custom gateways can also be configured in `models.json` |
 | `NYCODE_CLEAR_ON_SHRINK` | Set to `1` to clear empty rows when rendered content shrinks; the `terminal.clearOnShrink` setting takes precedence. See [Settings](settings.md) |
@@ -115,6 +114,7 @@ These variables are read by Nycode itself:
 | `NYCODE_CLIPBOARD_OSC52` | Set to `1` to also send copied text to the terminal with OSC 52 after the local clipboard write, as Nycode does over SSH. Use it when a remote client reaches Nycode without SSH variables, such as a multiplexer attached from another machine or a remote IDE daemon |
 | `NYCODE_HYPERLINKS` | Override OSC 8 hyperlink detection with `1`, `0`, or `auto` |
 | `NYCODE_PROGRAM_STATUS` | Override OSC 7501 program status detection: `1` always reports, `0` never reports; otherwise Nycode reports only after the terminal confirms support. See [Terminal setup](terminal-setup.md#program-status) |
+| `OSC7577_TOKEN` | Set by terminals that support OSC 7577 program resume, not by you. Nycode reports how to resume the session and removes the variable from the environment of every process it starts. See [Terminal setup](terminal-setup.md#program-resume) |
 | `NYCODE_IMAGE_PROTOCOL` | Override inline image detection with `kitty`, `iterm2`, `none`, or `auto` |
 | `NYCODE_TRUE_COLOR` | Override truecolor detection with `1`, `0`, or `auto` |
 | `NYCODE_TUI_ESC_TIMEOUT` | How long to wait after a lone ESC before treating it as Escape, in milliseconds; defaults to `100` over SSH and `10` otherwise. Increase if Alt-key input is misread as Escape |
@@ -162,6 +162,7 @@ Experimental flags (all off by default; the variable wins over the file; describ
 | `NYCODE_EXP_OUTPUT_CONTINUE` | `experimental.outputTokenContinue` |
 | `NYCODE_EXP_MAXTURNS_SUMMARY` | `experimental.subagentMaxTurnsSummary` |
 | `NYCODE_EXP_EDIT_MISS_HINT` | `experimental.editMissHint` |
+| `NYCODE_EXP_RUN_WAIT_HANDOFF` | `experimental.runWaitHandoff` |
 | `NYCODE_EXP_HIDE_DENIED_TOOLS` | `experimental.hideDeniedTools` |
 | `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `experimental.openaiLowVerbosity` |
 | `NYCODE_EXP_GPT_PROMPT` | `experimental.gptPrompt` |

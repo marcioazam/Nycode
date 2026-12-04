@@ -53,7 +53,13 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 
 		const cli = resolveCliSettings({ mcpConfig: [extraFile, inline] }, cwd);
 		expect(cli.errors).toEqual([]);
-		const loaded = loadMcpConfig({ agentDir, cwd, projectTrusted: true, cliMcp: cli.mcp, cliErrors: cli.errors });
+		const loaded = loadMcpConfig({
+			agentDir,
+			cwd,
+			projectTrusted: true,
+			...(cli.mcp !== undefined ? { cliMcp: cli.mcp } : {}),
+			cliErrors: cli.errors,
+		});
 		expect(
 			loaded.servers.map((s) => [s.name, s.scope, "command" in s.config ? s.config.command : s.config.url]),
 		).toEqual([
@@ -74,7 +80,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 			agentDir,
 			cwd,
 			projectTrusted: true,
-			cliMcp: strictOnly.mcp,
+			...(strictOnly.mcp !== undefined ? { cliMcp: strictOnly.mcp } : {}),
 			cliErrors: strictOnly.errors,
 		});
 		expect(emptyLoaded.servers).toEqual([]);
@@ -91,7 +97,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 			agentDir,
 			cwd,
 			projectTrusted: true,
-			cliMcp: strictWithInline.mcp,
+			...(strictWithInline.mcp !== undefined ? { cliMcp: strictWithInline.mcp } : {}),
 			cliErrors: strictWithInline.errors,
 		});
 		expect(onlyCliLoaded.servers.map((s) => [s.name, s.scope])).toEqual([["onlyCli", "cli"]]);
@@ -102,7 +108,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 			agentDir,
 			cwd,
 			projectTrusted: true,
-			cliMcp: brokenCli.mcp,
+			...(brokenCli.mcp !== undefined ? { cliMcp: brokenCli.mcp } : {}),
 			cliErrors: brokenCli.errors,
 		});
 		expect(failedClosed.servers).toEqual([]);
@@ -235,6 +241,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 			registerTool: () => {},
 			registerToolRenderer: () => {},
 			registerCommand: () => {},
+			unregisterCommand: () => true,
 			getAllTools: () => [],
 			getActiveTools: () => [],
 			setActiveTools: () => {},
@@ -251,7 +258,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 				throw new Error("should not connect");
 			},
 		});
-		ext(api);
+		void ext(api);
 		handlers.get("session_start")?.({}, {
 			cwd,
 			isProjectTrusted: () => true,

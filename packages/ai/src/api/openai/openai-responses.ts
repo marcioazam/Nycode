@@ -19,21 +19,16 @@ import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
-import { getDeclaredTools, resolveTranscript, resolveTranscriptTools } from "../../utils/transcript.ts";
+import { getDeclaredTools, resolveTranscript } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "../github-copilot-headers.ts";
 import { buildBaseOptions, resolveSamplingParams } from "../simple-options.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
 import { resolveTextVerbosity } from "./openai-verbosity.ts";
 import { buildRetryOptions, getClientApiKey, resolveCacheRetention } from "./request/openai-request-options.ts";
-import { convertResponsesMessages } from "./responses/convert-messages.ts";
+import { prepareResponsesPrompt } from "./responses/convert-messages.ts";
 import { processResponsesStream } from "./responses/process-stream.ts";
-import {
-	buildResponsesOutputSchemaFormat,
-	convertResponsesTools,
-	getResponsesToolSupport,
-	orderResponsesRequestPayload,
-} from "./responses/request-payload.ts";
+import { buildResponsesOutputSchemaFormat, orderResponsesRequestPayload } from "./responses/request-payload.ts";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
 // OpenAI Responses rejects max_output_tokens below 16: https://github.com/earendil-works/pi/issues/6265
@@ -136,7 +131,7 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 	const normalizedContext = resolveTranscript(context, getCompat(model).supportsMidConvoSystemMessages);
 
 	// Start async processing
-	(async () => {
+	void (async () => {
 		const compat = getCompat(model);
 		const configurationUpdateEffort = getConfigurationUpdateEffort(model, options, compat);
 		const output: AssistantMessage = {
@@ -226,6 +221,7 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 								return true;
 							}
 						: undefined,
+					(errorResponse) => options?.onResponse?.(errorResponse, activeModel),
 				),
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
@@ -353,8 +349,7 @@ function buildParams(
 	grammarToolInputProperties: ReadonlyMap<string, string>,
 	configurationUpdateEffort: string | undefined,
 ) {
-	const transcriptTools = resolveTranscriptTools(context.messages, getResponsesToolSupport(compat));
-	const messages = convertResponsesMessages(model, context, OPENAI_TOOL_CALL_PROVIDERS, {
+	const { input, requestTools } = prepareResponsesPrompt(model, context, OPENAI_TOOL_CALL_PROVIDERS, {
 		grammarToolInputProperties,
 		supportsMidConvoSystemMessages: compat.supportsMidConvoSystemMessages,
 		supportsAdditionalTools: compat.supportsAdditionalTools,
@@ -375,7 +370,7 @@ function buildParams(
 	const promptCacheOptions = omitUnsupportedFields ? undefined : getPromptCacheOptions(compat, cacheRetention);
 	const params: ResponseCreateParamsStreaming = {
 		model: model.id,
-		input: messages,
+		input,
 		stream: true,
 		...(promptCacheKey === undefined ? {} : { prompt_cache_key: promptCacheKey }),
 		...(promptCacheRetention === undefined ? {} : { prompt_cache_retention: promptCacheRetention }),
@@ -395,12 +390,7 @@ function buildParams(
 		params.service_tier = options.serviceTier;
 	}
 
-	if (transcriptTools.requestTools.length > 0) {
-		params.tools = convertResponsesTools(transcriptTools.requestTools, {
-			supportsStrictMode: compat.supportsStrictMode,
-			supportsOpenAIGrammarTools: compat.supportsOpenAIGrammarTools,
-		});
-	}
+	if (requestTools.length > 0) params.tools = requestTools;
 
 	if (options?.toolChoice !== undefined) {
 		params.tool_choice = options.toolChoice;

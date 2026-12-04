@@ -20,7 +20,7 @@ type Waiter = { readonly check: () => void; readonly end: (error: ChordError) =>
 
 /** The waits of one reference, each settled once: by its decision, the reference's end or its context's abort. */
 export class StateWaits {
-	readonly #waiters = new Set<Waiter>();
+	#waiters: Set<Waiter> | undefined;
 
 	/**
 	 * Settles once `decide` does for `state()`, checked now and at every `check`; rejects at `end` (with its error) or
@@ -30,7 +30,7 @@ export class StateWaits {
 		const { promise, resolve, reject } = Promise.withResolvers<void>();
 		const signal = context.abortSignal;
 		const settle = (done: () => void): void => {
-			this.#waiters.delete(waiter);
+			this.#forget(waiter);
 			signal?.removeEventListener("abort", abort);
 			done();
 		};
@@ -43,6 +43,7 @@ export class StateWaits {
 			end: (error) => settle(() => reject(error)),
 		};
 		const abort = (): void => settle(() => reject(signal?.reason));
+		this.#waiters ??= new Set();
 		this.#waiters.add(waiter);
 		signal?.addEventListener("abort", abort, { once: true });
 		if (signal?.aborted) abort();
@@ -50,14 +51,34 @@ export class StateWaits {
 		return promise;
 	}
 
+	/**
+	 * Calls `moved` at every change of the reference's state from now on, until the returned release or `end`.
+	 * Not called now: its caller does that once it kept the release, which that first telling may need.
+	 */
+	follow(moved: () => void): () => void {
+		const end = (): void => this.#forget(waiter);
+		const waiter: Waiter = { check: moved, end };
+		this.#waiters ??= new Set();
+		this.#waiters.add(waiter);
+		return end;
+	}
+
 	/** The state may have changed: every wait decides again. */
 	check(): void {
-		for (const waiter of [...this.#waiters]) waiter.check();
+		if (this.#waiters !== undefined) for (const waiter of [...this.#waiters]) waiter.check();
 	}
 
 	/** The reference ended: every wait rejects with `error`. */
 	end(error: ChordError): void {
 		// Each removes itself; promise reactions run later.
-		for (const waiter of this.#waiters) waiter.end(error);
+		if (this.#waiters !== undefined) for (const waiter of this.#waiters) waiter.end(error);
+	}
+
+	/** `waiter` waits no more; the set goes with its last one (a getter's wait is over once its reference is live). */
+	#forget(waiter: Waiter): void {
+		const waiters = this.#waiters;
+		if (waiters === undefined) return;
+		waiters.delete(waiter);
+		if (waiters.size === 0) this.#waiters = undefined;
 	}
 }

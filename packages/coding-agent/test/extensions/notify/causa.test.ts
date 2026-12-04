@@ -64,21 +64,21 @@ const TABELA: Array<[string, string, string, string, string]> = [
 		'Error: 400: {"error":{"type":"invalid_request_error","message":"bad"}}',
 		"pedido recusado pelo provedor",
 		"O provedor recusou o pedido",
-		"↑ traz o pedido de volta · /bug relata ao nycode",
+		"↑ traz o pedido de volta · /bug relata ao Nycode",
 	],
 	[
 		"pedido",
 		"422 unprocessable",
 		"pedido recusado pelo provedor",
 		"O provedor recusou o pedido",
-		"↑ traz o pedido de volta · /bug relata ao nycode",
+		"↑ traz o pedido de volta · /bug relata ao Nycode",
 	],
 	[
 		"pedido",
 		"invalid_request na mensagem",
 		"pedido recusado pelo provedor",
 		"O provedor recusou o pedido",
-		"↑ traz o pedido de volta · /bug relata ao nycode",
+		"↑ traz o pedido de volta · /bug relata ao Nycode",
 	],
 	[
 		"fora",
@@ -102,8 +102,8 @@ const TABELA: Array<[string, string, string, string, string]> = [
 		"Sem conexão com o provedor",
 		"↑ traz o pedido de volta",
 	],
-	["outro", "Error: quebrou algo", "falha no nycode", "Algo falhou no nycode", "/bug relata ao nycode"],
-	["outro", "", "falha no nycode", "Algo falhou no nycode", "/bug relata ao nycode"],
+	["outro", "Error: quebrou algo", "falha no Nycode", "Algo falhou no Nycode", "/bug relata ao Nycode"],
+	["outro", "", "falha no Nycode", "Algo falhou no Nycode", "/bug relata ao Nycode"],
 ];
 
 for (const [id, entrada, rotulo, titulo, acao] of TABELA) {
@@ -113,7 +113,7 @@ for (const [id, entrada, rotulo, titulo, acao] of TABELA) {
 	});
 }
 
-// Provider failures seen in diag.jsonl (2026-11-23..12-02) that fell to "falha no nycode · /bug relata ao nycode".
+// Provider failures seen in diag.jsonl (2026-11-23..12-02) that fell to "falha no Nycode · /bug relata ao nycode".
 const DO_PROVEDOR: Array<[string, string]> = [
 	["limite", "Codex error: The usage limit has been reached"],
 	[

@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { visibleWidth } from "../../src/ansi-text/ansi-text.ts";
+import { getKeybindings, KeybindingsManager, setKeybindings, TUI_KEYBINDINGS } from "../../src/keyboard/keybindings.ts";
 import { SettingsList, type SettingsListTheme } from "../../src/selection-lists/settings-list.ts";
 
 const testTheme: SettingsListTheme = {
@@ -156,5 +157,25 @@ describe("SettingsList", () => {
 
 		assert.strictEqual(opened, 1);
 		assert.match(list.render(80).join("\n"), /> Second/);
+	});
+
+	it("names the configured select keys in the hint", () => {
+		const previousKeybindings = getKeybindings();
+		setKeybindings(
+			new KeybindingsManager(TUI_KEYBINDINGS, { "tui.select.confirm": "ctrl+y", "tui.select.cancel": "ctrl+q" }),
+		);
+		try {
+			const list = new SettingsList(
+				items,
+				10,
+				testTheme,
+				() => {},
+				() => {},
+			);
+
+			assert.match(list.render(80).join("\n"), /ctrl\+y\/space to change · ctrl\+q to cancel/);
+		} finally {
+			setKeybindings(previousKeybindings);
+		}
 	});
 });

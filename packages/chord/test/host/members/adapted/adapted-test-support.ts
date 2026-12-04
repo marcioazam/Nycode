@@ -6,7 +6,7 @@
 
 import type { Context } from "../../../../src/context/index.ts";
 import { arr, evolve, int, keyed, local, method, obj, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import type { FacetHost } from "../../../../src/host/index.ts";
 
 /** v1: a list of texts, `add` taking a text and returning the count, `clear`, keyed notes of a title. */
@@ -30,13 +30,13 @@ export const NotesV2 = evolve(NotesV1, (e) =>
 		.keyed("notes", obj({ title: str(), body: str() })),
 );
 
-const Items = defineState("items", {
+const Items = defineDocument("items", {
 	schema: obj({ items: arr(obj({ text: str(), tag: str() })) }),
 	version: 1,
 	initial: () => ({ items: [] }),
 });
 
-const Notes = defineState("notes", {
+const Notes = defineDocument("notes", {
 	schema: obj({ title: str(), body: str() }),
 	version: 1,
 	initial: () => ({ title: "", body: "" }),
@@ -49,8 +49,8 @@ export function serveV2(h: FacetHost, refuse = false): void {
 	h.serve(
 		NotesV2,
 		(_, self) => {
-			const items = self.state(Items);
-			const notes = self.state(Notes);
+			const items = self.document(Items);
+			const notes = self.document(Notes);
 			return {
 				items: self.derive([items], ([value]) => value.items),
 				notes,

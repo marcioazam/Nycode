@@ -10,6 +10,7 @@ import type {
 } from "@nycode/ai";
 import type { PrRef } from "../../worktree/pr-ref.ts";
 import type { CustomMessage } from "../messages.ts";
+import type { TranscriptMirrorBatcher } from "../store/mirror-batcher.ts";
 
 export const CURRENT_SESSION_VERSION = 3;
 
@@ -23,7 +24,7 @@ export interface SessionHeader {
 	prRef?: PrRef;
 }
 
-/** Input bag, never serialized: `undefined` and absent mean the same (ADR-0023). */
+/** Input bag, never serialized: `undefined` and absent mean the same (ADR-0037). */
 export interface NewSessionOptions {
 	id?: string | undefined;
 	parentSession?: string | undefined;
@@ -248,7 +249,7 @@ export interface LoadedSessionFile {
 /** What the `SessionManager` constructor needs; the static factories fill it in. */
 export interface SessionManagerInit {
 	cwd: string;
-	sessionDir: string;
+	customSessionDir?: string | undefined;
 	sessionFile?: string | undefined;
 	persist: boolean;
 	newSessionOptions?: NewSessionOptions | undefined;
@@ -257,4 +258,11 @@ export interface SessionManagerInit {
 	/** A session file already read by the caller. */
 	preloaded?: LoadedSessionFile | undefined;
 	openOptions?: SessionOpenOptions | undefined;
+}
+
+/** Options for `SessionManager.openFromStore`. */
+export interface SessionOpenFromStoreOptions {
+	cwd?: string | undefined;
+	sessionDir?: string | undefined;
+	mirrorBatcher?: TranscriptMirrorBatcher | undefined;
 }

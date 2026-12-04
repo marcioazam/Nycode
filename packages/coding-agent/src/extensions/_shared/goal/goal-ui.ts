@@ -6,6 +6,8 @@ export interface GoalMessageDetails {
 	kind: "set" | "not_met" | "achieved" | "failed" | "cleared" | "checkin" | "retry" | "error";
 	condition?: string;
 	reason?: string;
+	/** Why a goal failed: the evaluator judged it impossible, or its token or time budget ran out (print-mode exit code). */
+	cause?: "impossible" | "budget";
 	summary?: GoalSummary;
 	turn?: number;
 }

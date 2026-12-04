@@ -4,6 +4,7 @@
  */
 
 import type { PrepareNextTurnContext } from "@nycode/agent-core";
+import { effectiveContextWindow } from "../../compaction/observed-ceiling.ts";
 import { isMicrocompactEnabled } from "../../compaction/pruning/microcompact.ts";
 import {
 	getVirtualModelState,
@@ -79,7 +80,12 @@ export class AgentHooks {
 			// The route stands: the router already decided this request. The state entry does not change
 			// the projection.
 			if (this.#s.economy.exceedsCompactionThreshold(route.model, projection)) {
-				await this.#s.seams.runAutoCompaction("threshold", false);
+				const settings = this.#s.settingsManager.getCompactionSettings(this.#s.session.model);
+				const effectiveWindow = this.#s.economy.compactionWindow(
+					effectiveContextWindow(this.#s.sessionManager.getBranch(), route.model),
+					settings.reserveTokens,
+				);
+				await this.#s.auto.runThresholdCompactionGate(effectiveWindow, settings);
 				({ previous, context } = await prepare());
 			}
 			this.#s.sessionManager.flush();

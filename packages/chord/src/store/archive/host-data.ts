@@ -12,6 +12,7 @@ import { invalid } from "../../data/internal.ts";
 import { apply, type Op } from "../../delta/index.ts";
 import { copyJson, type JsonValue } from "../../json.ts";
 import type { SqliteValue } from "../../sqlite/index.ts";
+import { changedKeysOf } from "../cache-step.ts";
 import { checkScalar, toSqlite } from "../columns/rows.ts";
 import { storedText } from "../columns/text.ts";
 import { applyWrite } from "../commits/applier.ts";
@@ -461,6 +462,9 @@ async function importTable(
 	const column = hostColumn(record, kindOfKey(source));
 	if (column === undefined) throw invalid("args", `${what}: no host column of ${kindOfKey(source)} here`);
 	const exists = `SELECT 1 AS found FROM ${quote(write.table)} WHERE ${record.key.map((name) => `${quote(name)} = ?`).join(" AND ")}`;
+	// A cache of the table reads back the keys the import puts (ERNDL-1354).
+	const cache = step.cached(write.table);
+	const changed = cache === undefined ? undefined : step.changedKeys(cache);
 	for (const put of placed) {
 		if (put.row[column] !== plan.target) {
 			throw invalid("args", `${what}: a row that does not belong to ${plan.target}`);
@@ -471,6 +475,7 @@ async function importTable(
 		if ((await step.get(exists, ...key)) !== undefined) {
 			throw invalid("args", `${what}: a row with key ${JSON.stringify(key)} exists (of another address)`);
 		}
+		changed?.set(JSON.stringify(key), key);
 		await applyWrite(step, put, what);
 		step.rows++;
 		writes.push(put);
@@ -494,6 +499,8 @@ async function removeHostData(
 	let rows = 0;
 	for (const [table, column] of hostTables(step, kindOfKey(key))) {
 		if (owners !== undefined && !owners.has(tableOwner(table))) continue;
+		// A cache of the table reads back the keys the delete changes, selected before it (ERNDL-1354).
+		await changedKeysOf(step, table, step.table(table)!.key, column, key);
 		const count = await step.runCounted(`DELETE FROM ${quote(table)} WHERE ${quote(column)} = ?`, key);
 		step.rows += count;
 		rows += count;

@@ -1,6 +1,6 @@
-// `/tree` in the TUI (docs/tree.md): nycode's tree selector over the session's branches with their labels (the session
-// title for a null one) and nycode's label key renaming the selected message's branch, `SessionTree.navigate` with the
-// chosen user message in the editor of the conversation it switched to, double Escape (nycode's default "tree"), a TUI
+// `/tree` in the TUI (docs/tree.md): Nycode's tree selector over the session's branches with their labels (the session
+// title for a null one) and Nycode's label key renaming the selected message's branch, `SessionTree.navigate` with the
+// chosen user message in the editor of the conversation it switched to, double Escape (Nycode's default "tree"), a TUI
 // following a switch made elsewhere (the session row's `main`), and Alt+Enter sending in a new branch when idle.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -89,7 +89,6 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 				(_input, _principal, self) => {
 					rows = self.state([SESSION]);
 					return {
-						variant: "owner",
 						sessions: rows,
 						defaultCwd: self.state("/work"),
 						defaultEnv: self.state(null),
@@ -105,13 +104,13 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 						fork: () => SESSION,
 					};
 				},
+				["owner"],
 			],
 		],
 		worker: [
 			[
 				Chat,
 				(raw, _principal, self) => ({
-					variant: "participant",
 					view: self.state(view((raw as { conversation: number }).conversation)),
 					model: self.state(META),
 					liveShell: self.state(null),
@@ -128,11 +127,11 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 					shell: () => ({ shellId: "x" }),
 					abortShell: () => ({ aborted: false }),
 				}),
+				["participant"],
 			],
 			[
 				SessionTree,
 				() => ({
-					variant: "owner",
 					tree: () => ({ nodes: NODES, branches: BRANCHES, main: 1, current: 4 }),
 					select: () => {},
 					rename: (change: { conversation: number; label: string | null }) => {
@@ -157,7 +156,7 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 		return surface;
 	};
 	await poll(() => chat().editable);
-	// nycode's layout: the current branch first, a connector where "Echo: first" branches, the current one selected.
+	// Nycode's layout: the current branch first, a connector where "Echo: first" branches, the current one selected.
 	typed(send, "/tree");
 	send(ENTER);
 	await poll(async () => (await screen()).includes("Session Tree"));
@@ -168,7 +167,7 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 	assert.match(shown, /› .*• assistant: Echo: second/);
 	assert.match(shown, /└─ \[Echo: first\] user: other/);
 	assert.match(shown, /\(4\/6\)/);
-	// nycode's label key renames the branch holding the selected message.
+	// Nycode's label key renames the branch holding the selected message.
 	send("L");
 	await poll(async () => (await screen()).includes("Branch label (empty: the session title):"));
 	typed(send, BACKSPACE.repeat("Fixture".length));
@@ -204,7 +203,7 @@ test("/tree switches branches with the chosen message in the editor; double Esca
 	// Another device switches back: this TUI, viewing the previous main conversation, follows.
 	setMain(1);
 	await poll(() => runtime.identity === "s#1");
-	// Double Escape on an empty editor opens the tree (nycode's default action).
+	// Double Escape on an empty editor opens the tree (Nycode's default action).
 	await poll(() => chat().editable);
 	chat().editor.setText("");
 	send(ESC);
@@ -226,7 +225,6 @@ test("Alt+Enter: idle, the message goes to a new branch and is sent there; busy 
 				(_input, _principal, self) => {
 					rows = self.state([SESSION]);
 					return {
-						variant: "owner",
 						sessions: rows,
 						defaultCwd: self.state("/work"),
 						defaultEnv: self.state(null),
@@ -242,6 +240,7 @@ test("Alt+Enter: idle, the message goes to a new branch and is sent there; busy 
 						fork: () => SESSION,
 					};
 				},
+				["owner"],
 			],
 		],
 		worker: [
@@ -252,7 +251,6 @@ test("Alt+Enter: idle, the message goes to a new branch and is sent there; busy 
 					const view = self.state(answered(conversation));
 					views.set(conversation, view);
 					return {
-						variant: "participant",
 						view,
 						model: self.state(META),
 						liveShell: self.state(null),
@@ -277,11 +275,11 @@ test("Alt+Enter: idle, the message goes to a new branch and is sent there; busy 
 						abortShell: () => ({ aborted: false }),
 					};
 				},
+				["participant"],
 			],
 			[
 				SessionTree,
 				() => ({
-					variant: "owner",
 					tree: () => ({ nodes: [], branches: BRANCHES, main: 1, current: null }),
 					select: () => {},
 					rename: () => {},

@@ -1,10 +1,11 @@
-// Remote bodies, bounded memory, host pieces, and the FlushScheduler.
+// Remote bodies, upload cost, bounded memory, host pieces, directory remote and FlushScheduler.
 
-import { mkdtemp } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import type { ChordStore } from "../../../src/store/store.ts";
+import { describe, expect, it, vi } from "vitest";
+import type { ChordStore, Store } from "../../../src/store/store.ts";
 import {
 	decodeBatch,
 	encodeBatch,
@@ -28,10 +29,12 @@ import {
 	MemoryState,
 	type Rows,
 	reads,
+	recordingFiles,
 	remote,
 	SESSION,
 	seedBatches,
 	sessionStore,
+	slot,
 	tracked,
 } from "./sync-test-support.ts";
 
@@ -76,6 +79,59 @@ describe("remote bodies", () => {
 });
 
 // Each test moves megabytes through gzip and SQLite: about 2 s on a CI runner, over 5 s when the suite loads it.
+describe("upload cost", () => {
+	/** Counts the reads of `store`'s outbox from now on. */
+	function countReads(store: Store): { count: number } {
+		const reads = { count: 0 };
+		const outbox = store.outbox!;
+		const read = outbox.read.bind(outbox);
+		outbox.read = (after, limit, ctx) => {
+			reads.count++;
+			return read(after, limit, ctx);
+		};
+		return reads;
+	}
+
+	it("reads a small batch once and encodes each commit once, also over several pages", async () => {
+		// Reviewers (Opus, Fable, 2026-11-27): each commit was stringified up to five times and the outbox read twice.
+		const small = device("laptop", await remote());
+		await small.commit(seedBatches().slice(0, 5));
+		const reads = countReads(await small.store());
+		await small.upload();
+		// The batch's read (its lines in hand, no second read for the body), the fingerprint's, the one finding nothing left.
+		expect(reads.count).toBe(3);
+
+		const many = device("laptop", await remote());
+		const commits = 250;
+		await many.commit(Array.from({ length: commits }, (_, i) => entry(i)));
+		const stringify = vi.spyOn(JSON, "stringify");
+		try {
+			await many.upload();
+			// Each commit encoded once (the range's read is the body's), plus the slot and head files and the
+			// fingerprint's line. Reading the range again for the body held each batch twice (apps/p3/bench/backup.ts).
+			expect(stringify.mock.calls.length).toBeLessThanOrEqual(commits + 10);
+		} finally {
+			stringify.mockRestore();
+		}
+	});
+
+	it("reads at most ten large commits before it knows their size", async () => {
+		// A first read of 100 commits of 256 KiB held about 200 MiB for a moment (apps/p3/bench/backup.ts).
+		const big = device("laptop", await remote());
+		await big.commit(Array.from({ length: 40 }, (_, n) => [{ id: `big${n}`, n, pad: "x".repeat(256 * 1024) }]));
+		const store = await big.store();
+		const outbox = store.outbox!;
+		const read = outbox.read.bind(outbox);
+		const limits: number[] = [];
+		outbox.read = (after, limit, ctx) => {
+			limits.push(limit);
+			return read(after, limit, ctx);
+		};
+		expect(await big.upload()).toEqual({ type: "uploaded", head: store.lastSeq });
+		expect(Math.max(...limits)).toBeLessThanOrEqual(10);
+	});
+});
+
 describe("bounded memory", { timeout: 30_000 }, () => {
 	/** Rows of `size` characters each, one per commit: about `count * size` bytes of history. */
 	function bigBatches(count: number, size: number): Rows[] {
@@ -160,74 +216,194 @@ describe("host pieces", () => {
 		directories.push(directory);
 		const state = new FileSyncStateStore(nodeFiles, join(directory, "sync"));
 		expect(await state.get(SESSION, context)).toBeUndefined();
-		await state.set(SESSION, { syncedHead: 3, pulling: 7 }, context);
-		expect(await state.get(SESSION, context)).toEqual({ syncedHead: 3, pulling: 7 });
-		await state.set(SESSION, { syncedHead: undefined }, context);
-		expect(await state.get(SESSION, context)).toEqual({ syncedHead: undefined });
+		await state.set(SESSION, { syncedHead: 3, syncedHash: "ab", pulling: 7 }, context);
+		expect(await state.get(SESSION, context)).toEqual({ syncedHead: 3, syncedHash: "ab", pulling: 7 });
+		await state.set(SESSION, {}, context);
+		expect(await state.get(SESSION, context)).toEqual({});
 		await state.delete(SESSION, context);
 		expect(await state.get(SESSION, context)).toBeUndefined();
 	});
 
-	it("isolates concurrent writes with distinct temporary paths (S04R2-3)", async () => {
-		let entered = 0;
-		let release: (() => void) | undefined;
-		const bothStarted = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		const tempPaths: string[] = [];
-		const yieldingFiles: SyncFileSystem = {
+	it("reads a state file it cannot read as lost; flushes a new one before renaming it into place, its directory after", async () => {
+		const directory = await mkdtemp(join(tmpdir(), "chord-sync-state-"));
+		directories.push(directory);
+		const operations: string[] = [];
+		const files: SyncFileSystem = {
 			...nodeFiles,
-			writeFile: async (path, content, ctx) => {
-				tempPaths.push(path);
-				const result = await nodeFiles.writeFile(path, content, ctx);
-				if (++entered === 2) release?.();
-				await bothStarted;
-				return result;
+			flushFile: (path, ctx) => {
+				operations.push("flush");
+				return nodeFiles.flushFile(path, ctx);
 			},
-			appendFile: async (path, content, ctx) => {
-				await new Promise((resolve) => setTimeout(resolve, 0));
-				return nodeFiles.appendFile(path, content, ctx);
+			renameFile: (source, destination, ctx) => {
+				operations.push("rename");
+				return nodeFiles.renameFile(source, destination, ctx);
+			},
+			flushDir: (path, ctx) => {
+				operations.push("flushDir");
+				return nodeFiles.flushDir(path, ctx);
 			},
 		};
-		const store = await remote(yieldingFiles);
-		const first = { title: "alpha", count: 1 };
-		const second = { title: "beta", count: 2 };
-		await Promise.all([store.putMeta(SESSION, first, context), store.putMeta(SESSION, second, context)]);
-		expect(new Set(tempPaths).size).toBe(2);
-		const saved = await store.getMeta(SESSION, context);
-		expect([first, second]).toContainEqual(saved);
+		const state = new FileSyncStateStore(files, directory);
+		// Reviewers' reproduction (Opus, 2026-11-27): an empty file, as a power loss after the rename leaves one, made
+		// every get throw, so every upload of the session failed for good.
+		for (const torn of ["", '{"syncedHead":', "[]", '{"syncedHead":"3"}', '{"pulling":-1}', '{"syncedHash":3}']) {
+			await writeFile(join(directory, `${SESSION}.json`), torn);
+			expect(await state.get(SESSION, context)).toBeUndefined();
+		}
+		await state.set(SESSION, { syncedHead: 3 }, context);
+		expect(operations).toEqual(["flush", "rename", "flushDir"]);
+		expect(await state.get(SESSION, context)).toEqual({ syncedHead: 3 });
+	});
+});
 
-		// Two concurrent multi-chunk putBatch writes for the same `after` do not interleave bytes or lose a temp file.
-		entered = 0;
-		const batchGate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		const batchFiles: SyncFileSystem = {
-			...nodeFiles,
-			writeFile: async (path, content, ctx) => {
-				const result = await nodeFiles.writeFile(path, content, ctx);
-				if (path.includes("batches") && ++entered === 2) release?.();
-				if (path.includes("batches")) await batchGate;
-				return result;
-			},
-			appendFile: async (path, content, ctx) => {
-				await new Promise((resolve) => setTimeout(resolve, 0));
-				return nodeFiles.appendFile(path, content, ctx);
-			},
-		};
-		const batchStore = await remote(batchFiles);
-		const chunks = async function* (parts: readonly string[]) {
-			for (const part of parts) yield new TextEncoder().encode(part);
-		};
-		await Promise.all([
-			batchStore.putBatch(SESSION, LOG_START, 1, "dev-a", chunks(["AAA-", "111"]), context),
-			batchStore.putBatch(SESSION, LOG_START, 1, "dev-b", chunks(["BBB-", "222"]), context),
+describe("the directory remote", () => {
+	/** A body of a few bytes: these tests look at slots, not at what they hold. */
+	async function* bytes(): AsyncGenerator<Uint8Array> {
+		yield new Uint8Array([1, 2, 3]);
+	}
+
+	it("creates a slot once when two uploads of a session race for it", async () => {
+		const store = await remote();
+		const [laptop, desktop] = await Promise.all([
+			store.putBatch(SESSION, 0, 5, "laptop", bytes(), context),
+			store.putBatch(SESSION, 0, 7, "desktop", bytes(), context),
 		]);
-		const body = await batchStore.getBatch(SESSION, LOG_START, context);
-		expect(body).toBeDefined();
-		const received: Uint8Array[] = [];
-		for await (const chunk of body!) received.push(chunk);
-		expect(["AAA-111", "BBB-222"]).toContain(Buffer.concat(received).toString("utf8"));
+		expect(laptop).toEqual({ type: "created" });
+		expect(desktop).toEqual({ type: "exists", to: 5, device: "laptop" });
+		expect((await store.list(SESSION, context)).batches).toEqual([slot(0, 5, "laptop")]);
+	});
+
+	it("finds the head from its file, also when the file is behind or missing", async () => {
+		const store = await remote();
+		await store.putBatch(SESSION, 0, 5, "laptop", bytes(), context);
+		await store.putBatch(SESSION, 5, 9, "laptop", bytes(), context);
+		expect(await store.putBatch(SESSION, 3, 12, "laptop", bytes(), context)).toEqual({ type: "not_head", head: 9 });
+		const root = directories.at(-1)!;
+		const head = join(root, SESSION, "head.json");
+		// Written after each slot: where the history ends.
+		expect(JSON.parse(await readFile(head, "utf8"))).toEqual({ head: 9 });
+		// A crash between a slot and the head file: the file names the slot before.
+		await writeFile(head, JSON.stringify({ head: 5 }));
+		expect(await store.putBatch(SESSION, 3, 12, "laptop", bytes(), context)).toEqual({ type: "not_head", head: 9 });
+		// A directory written before head files.
+		await rm(head);
+		expect((await store.sessions(undefined, context)).sessions.map((session) => session.head)).toEqual([9]);
+		expect(await store.putBatch(SESSION, 9, 12, "laptop", bytes(), context)).toEqual({ type: "created" });
+	});
+
+	it("keeps the last of two descriptions written at once, whole", async () => {
+		const store = await remote();
+		// Reviewers' reproduction (Astra, Fable, 2026-11-27): both appended into one temporary file, one call failed and
+		// meta.json held both objects glued together, which getMeta could not parse.
+		await Promise.all([
+			store.putMeta(SESSION, { title: "a".repeat(10) }, context),
+			store.putMeta(SESSION, { title: "b".repeat(10) }, context),
+		]);
+		// Written one at a time, in call order: the last call's description wins.
+		expect(await store.getMeta(SESSION, context)).toEqual({ title: "b".repeat(10) });
+		expect((await store.sessions(undefined, context)).sessions.map((session) => session.id)).toEqual([SESSION]);
+	});
+
+	it("flushes every file before its rename and its directory after; makes a session's directories once", async () => {
+		const operations: string[] = [];
+		const store = await remote(recordingFiles(operations));
+		const slot = (after: number) => String(after).padStart(16, "0");
+		/** A file's flush, its rename, its directory's flush. */
+		const written = (directory: string, name: string) => [
+			`flushFile ${join(directory, `${name}.tmp`)}`,
+			`rename ${join(directory, name)}`,
+			`flushDir ${directory}`,
+		];
+		await store.putBatch(SESSION, 0, 5, "laptop", bytes(), context);
+		expect(operations).toEqual([
+			`createDir ${join(SESSION, "slots")}`,
+			`createDir ${join(SESSION, "batches")}`,
+			// The directories' names, then the session's: before anything is answered created.
+			`flushDir ${SESSION}`,
+			"flushDir .",
+			...written(join(SESSION, "batches"), `${slot(0)}.batch`),
+			...written(join(SESSION, "slots"), `${slot(0)}.json`),
+			...written(SESSION, "head.json"),
+		]);
+		operations.length = 0;
+		await store.putBatch(SESSION, 5, 9, "laptop", bytes(), context);
+		expect(operations).toEqual([
+			...written(join(SESSION, "batches"), `${slot(5)}.batch`),
+			...written(join(SESSION, "slots"), `${slot(5)}.json`),
+			...written(SESSION, "head.json"),
+		]);
+	});
+
+	it("makes a session's directories again after a crash before their names were flushed", async () => {
+		const operations: string[] = [];
+		const recording = recordingFiles(operations);
+		let crashed = false;
+		const store = await remote({
+			...recording,
+			flushDir: (path, ctx) => {
+				if (crashed) return recording.flushDir(path, ctx);
+				crashed = true;
+				return Promise.resolve({ ok: false, error: new Error("crashed") });
+			},
+		});
+		await expect(store.putBatch(SESSION, 0, 5, "laptop", bytes(), context)).rejects.toThrow("crashed");
+		// The directories exist, the head file does not: their names may not be on disk.
+		operations.length = 0;
+		expect(await store.putBatch(SESSION, 0, 5, "laptop", bytes(), context)).toEqual({ type: "created" });
+		expect(operations.slice(0, 4)).toEqual([
+			`createDir ${join(SESSION, "slots")}`,
+			`createDir ${join(SESSION, "batches")}`,
+			`flushDir ${SESSION}`,
+			"flushDir .",
+		]);
+	});
+
+	it("makes a session's snapshots directory at a snapshot, also in a session written without one", async () => {
+		const operations: string[] = [];
+		const store = await remote(recordingFiles(operations));
+		await store.putBatch(SESSION, 0, 5, "laptop", bytes(), context);
+		// A session whose directories were made before this one was made with them (2026-11-27 to this change).
+		await rm(join(directories.at(-1)!, SESSION, "snapshots"), { recursive: true, force: true });
+		operations.length = 0;
+		await store.putSnapshot(SESSION, 5, bytes(), context);
+		expect(operations).toEqual([
+			`createDir ${join(SESSION, "snapshots")}`,
+			`flushDir ${SESSION}`,
+			`flushFile ${join(SESSION, "snapshots", `${"5".padStart(16, "0")}.batch.tmp`)}`,
+			`rename ${join(SESSION, "snapshots", `${"5".padStart(16, "0")}.batch`)}`,
+			`flushDir ${join(SESSION, "snapshots")}`,
+		]);
+		expect((await store.list(SESSION, context)).snapshots).toEqual([5]);
+	});
+
+	it("never makes its root or a session's directory: a write into a missing one fails", async () => {
+		const store = await remote();
+		const root = directories.at(-1)!;
+		await store.putBatch(SESSION, 0, 5, "laptop", bytes(), context);
+		// The root gone, as a drive unplugged: nothing is written below where it was mounted.
+		await rm(root, { recursive: true, force: true });
+		await expect(store.putBatch("session-2", 0, 5, "laptop", bytes(), context)).rejects.toMatchObject({
+			code: "not_found",
+		});
+		await expect(store.putMeta("session-3", { title: "t" }, context)).rejects.toMatchObject({ code: "not_found" });
+		await expect(store.putSnapshot(SESSION, 5, bytes(), context)).rejects.toMatchObject({ code: "not_found" });
+		expect(existsSync(root)).toBe(false);
+	});
+
+	it("writes a description before the session's first slot", async () => {
+		const operations: string[] = [];
+		const store = await remote(recordingFiles(operations));
+		await store.putMeta(SESSION, { title: "first" }, context);
+		expect(await store.getMeta(SESSION, context)).toEqual({ title: "first" });
+		expect(operations).toEqual([
+			`createDir ${join(SESSION, "slots")}`,
+			`createDir ${join(SESSION, "batches")}`,
+			`flushDir ${SESSION}`,
+			"flushDir .",
+			`flushFile ${join(SESSION, "meta.json.tmp")}`,
+			`rename ${join(SESSION, "meta.json")}`,
+			`flushDir ${SESSION}`,
+		]);
 	});
 });
 
@@ -327,5 +503,33 @@ describe("FlushScheduler", () => {
 		expect(errors).toHaveLength(2);
 		await time.advance(60_000);
 		expect(attempts).toHaveLength(3);
+	});
+
+	it("keeps backing off while commits keep coming, until a flush succeeds", async () => {
+		const time = clock();
+		const attempts: number[] = [];
+		let online = false;
+		const scheduler = new FlushScheduler({
+			...time,
+			flush: async () => {
+				attempts.push(time.now());
+				if (!online) throw new Error("offline");
+			},
+			onError: () => {},
+		});
+		// Reviewer's reproduction (Fable, 2026-11-27): an urgent commit every 100 ms made 300 attempts in a minute.
+		for (let at = 0; at < 60_000; at += 100) {
+			scheduler.notify(true);
+			await time.advance(100);
+		}
+		// The first after 200 ms, then 1, 2, 4, 8 and 16 seconds after each failure (32 more would pass the minute).
+		expect(attempts).toEqual([200, 1200, 3200, 7200, 15_200, 31_200]);
+		online = true;
+		await time.advance(60_000);
+		// The retry succeeded; commits flush at their own delays again.
+		const flushed = attempts.length;
+		scheduler.notify(true);
+		await time.advance(200);
+		expect(attempts).toHaveLength(flushed + 1);
 	});
 });

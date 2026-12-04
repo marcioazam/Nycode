@@ -1,24 +1,27 @@
-// Holds across one or more reloads, after a live failure, and across a failing mapping.
+// Holds across reloads, live failures, publish races and failed mappings.
 
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import { evolve, hostKind, int, local, method, obj, remote, str } from "../../../../src/contracts/index.ts";
+import { evolve, hostKind, int, local, method, num, obj, remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import {
+	allow,
 	type Ctx,
 	createHost,
 	defineFacet,
 	type FacetHost,
-	type RefIn,
+	type Reference,
 	type Self,
 } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
+import { defineRegistry } from "../../../../src/registries/index.ts";
 import { constant, type Writable } from "../../../../src/state/index.ts";
-import { failLive, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { failLive, SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
+	forEachCodec,
 	linked,
 	PlacedNotes,
 	partValue,
@@ -145,7 +148,7 @@ describe("holds across a reload (slice 7b §6)", () => {
 		const [a, b] = memoryLinkPair();
 		server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
 		const peer = new RawPeer(b);
-		const SHOWN = wireNames(Shown, "v");
+		const SHOWN = wireNames(Shown);
 		await peer.next("hello");
 		hold(peer, 0, Shown);
 		hold(peer, 1, Shown);
@@ -162,50 +165,53 @@ describe("holds across a reload (slice 7b §6)", () => {
 	});
 
 	it("reloads during a full window: calls are answered by the old names until the fresh bound goes (audit A9)", async () => {
-		const Two = remote("app.two-variants", {
+		const Two = remote("app.two-grants", {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: {
-				a: { state: { label: str() }, methods: { bump: method(undefined, int()), ping: method(undefined, int()) } },
-				b: { state: { label: str() }, methods: { ping: method(undefined, int()) } },
-			},
+			state: { label: str() },
+			methods: { bump: method(undefined, int()), ping: method(undefined, int()) },
+			ticks: { bumper: { gives: ["bump"] } },
 		});
-		const serveTwo = (variant: "a" | "b", label: string) =>
+		/** `Two` whose admission grants `bumper`, which gives `bump` (`a`), or nothing (`b`). */
+		const serveTwo = (grant: "a" | "b", label: string) =>
 			defineFacet<TestPrincipal>((h) =>
-				h.serve(Two, (_, _principal, self) => {
-					const doc = self.state(N);
-					const ping = async () => 7;
-					const bump = async (ctx: Context) => {
-						await doc.change((draft) => {
-							draft.n += 1;
-						}, ctx);
-						return doc.value.n;
-					};
-					return variant === "a"
-						? { variant, members: { label: constant(label), bump, ping } }
-						: { variant, members: { label: constant(label), ping } };
-				}),
+				h.serve(
+					Two,
+					(_, _principal, _admitted, self) => {
+						const doc = self.document(N);
+						const ping = async () => 7;
+						const bump = async (ctx: Context) => {
+							await doc.change((draft) => {
+								draft.n += 1;
+							}, ctx);
+							return doc.value.n;
+						};
+						return { label: constant(label), bump, ping };
+					},
+					{ admit: () => constant(grant === "a" ? allow({ granted: ["bumper"] }) : allow({})) },
+				),
 			);
 		const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
 		await server.load([{ name: "@test/app", facet: serveTwo("a", "v1") }], context);
 		const [a, b] = memoryLinkPair();
 		server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
 		const peer = new RawPeer(b, { ack: false });
-		const A = wireNames(Two, "a");
+		const A = wireNames(Two, ["bumper"]);
 		await peer.next("hello");
 		hold(peer, 0, Two);
 		await peer.next("bound");
 		// A second message in flight: the window (two) is full.
 		const changed = defineFacet<TestPrincipal>((h) =>
-			h.serve(Two, (_, _principal, self) => ({
-				variant: "a",
-				members: {
-					label: self.derive([self.state(N)], ([d]) => `n ${d.n}`),
+			h.serve(
+				Two,
+				(_, _principal, _admitted, self) => ({
+					label: self.derive([self.document(N)], ([d]) => `n ${d.n}`),
 					bump: async () => 0,
 					ping: async () => 7,
-				},
-			})),
+				}),
+				{ admit: () => constant(allow({ granted: ["bumper"] })) },
+			),
 		);
 		await server.reload([{ name: "@test/app", facet: changed }], context);
 		await peer.next("bound");
@@ -214,18 +220,18 @@ describe("holds across a reload (slice 7b §6)", () => {
 		await transported();
 		peer.send({ kind: "call", call: 0, hold: 0, method: A.methods.bump! });
 		expect(partValue((await peer.next("result")).value!)).toBe(1);
-		// The new variant lacks a method of the old names: the attempt refuses it.
+		// The new code grants nothing: a method of the old names not granted is refused.
 		await server.reload([{ name: "@test/app", facet: serveTwo("b", "v3") }], context);
 		await transported();
 		peer.send({ kind: "call", call: 1, hold: 0, method: A.methods.bump! });
-		expect(await peer.next("error")).toMatchObject({ error: { error: { code: "invalid", reason: "member" } } });
+		expect(await peer.next("error")).toMatchObject({ error: { error: { code: "forbidden" } } });
 		peer.send({ kind: "call", call: 2, hold: 0, method: A.methods.ping! });
 		expect(partValue((await peer.next("result")).value!)).toBe(7);
 		expect(peer.kinds().filter((kind) => kind === "bound")).toEqual([]);
 		peer.ack();
 		const fresh = await peer.next("bound");
-		expect(fresh.holds[0]).toMatchObject({ hold: 0, variant: wireNames(Two, "b").variant });
-		expect(wireNames(Two, "b").named(fresh.holds[0]!.members)).toEqual({ label: "v3" });
+		expect(fresh.holds[0]).toMatchObject({ hold: 0, granted: [] });
+		expect(wireNames(Two).named(fresh.holds[0]!.members)).toEqual({ label: "v3" });
 		await server.close(context);
 	});
 
@@ -234,14 +240,14 @@ describe("holds across a reload (slice 7b §6)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { main: { state: { n: int() } } },
+			state: { n: int() },
 		});
 		let declared: Self<TestPrincipal> | undefined;
 		const facet = (n: number) =>
 			defineFacet<TestPrincipal>((h) =>
 				h.serve(Type, (_, _principal, self) => {
 					declared = self;
-					return { variant: "main", members: { n: constant(n) } };
+					return { n: constant(n) };
 				}),
 			);
 		const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
@@ -273,12 +279,8 @@ describe("holds across a reload (slice 7b §6)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: {
-				main: {
-					state: { n: int() },
-					methods: { bump: method(undefined, int()), slow: method(undefined, str()), start: method() },
-				},
-			},
+			state: { n: int() },
+			methods: { bump: method(undefined, int()), slow: method(undefined, str()), start: method() },
 		});
 		const Wait = defineJob("app.window-wait", { version: 1, args: obj({}), result: str() });
 		const gate = Promise.withResolvers<void>();
@@ -291,7 +293,7 @@ describe("holds across a reload (slice 7b §6)", () => {
 						async () => code,
 						() => {},
 					);
-					const doc = self.state(N);
+					const doc = self.document(N);
 					const job = self.job(Wait, {
 						run: (_args, ctx) =>
 							new Promise<string>((resolve) =>
@@ -302,23 +304,20 @@ describe("holds across a reload (slice 7b §6)", () => {
 							),
 					});
 					return {
-						variant: "main",
-						members: {
-							n: self.derive([doc], ([d]) => d.n),
-							bump: async (ctx: Context) => {
-								await doc.change((draft) => {
-									draft.n += 1;
-								}, ctx);
-								return doc.value.n;
-							},
-							start: async (ctx: Context) => {
-								await job.start({}, ctx);
-								return null;
-							},
-							slow: async () => {
-								await gate.promise;
-								return `${code} slow`;
-							},
+						n: self.derive([doc], ([d]) => d.n),
+						bump: async (ctx: Context) => {
+							await doc.change((draft) => {
+								draft.n += 1;
+							}, ctx);
+							return doc.value.n;
+						},
+						start: async (ctx: Context) => {
+							await job.start({}, ctx);
+							return null;
+						},
+						slow: async () => {
+							await gate.promise;
+							return `${code} slow`;
 						},
 					};
 				}),
@@ -333,7 +332,7 @@ describe("holds across a reload (slice 7b §6)", () => {
 		const [a, b] = memoryLinkPair();
 		server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
 		const peer = new RawPeer(b, { ack: false });
-		const names = wireNames(Window, "main");
+		const names = wireNames(Window);
 		await peer.next("hello");
 		hold(peer, 0, Window);
 		await peer.next("bound");
@@ -396,18 +395,15 @@ describe("holds across a reload (slice 7b §6)", () => {
 		const gate = Promise.withResolvers<void>();
 		const { server, client } = await linked((h) =>
 			h.serve(Shown, () => ({
-				variant: "v",
-				members: {
-					label: constant("v1"),
-					n: constant(0),
-					bump: async () => {
-						await gate.promise;
-						return 1;
-					},
+				label: constant("v1"),
+				n: constant(0),
+				bump: async () => {
+					await gate.promise;
+					return 1;
 				},
 			})),
 		);
-		const a = (await client.get(Shown, {}, context)) as RefIn<typeof Shown, "v">;
+		const a = (await client.get(Shown, {}, context)) as Reference<typeof Shown>;
 		// A running call keeps the old attempt open: it drains after the reload commits.
 		const running = a.bump(context);
 		await transported();
@@ -471,23 +467,21 @@ describe("holds across more than one reload (fix round 1)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { main: { state: { x: int() }, methods: { set: method(int()) } } },
+			state: { x: int() },
+			methods: { set: method(int()) },
 		});
-		const Doc = defineState("wire", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+		const Doc = defineDocument("wire", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 		const facet = (choice: { kind: "constant"; n: number } | { kind: "dynamic" }) =>
 			defineFacet<P>((h) =>
 				h.serve(Type, (_, _principal, self) => {
-					const doc = self.state(Doc);
+					const doc = self.document(Doc);
 					return {
-						variant: "main",
-						members: {
-							x: choice.kind === "constant" ? constant(choice.n) : self.derive([doc], ([value]) => value.n),
-							set: async (n: number, ctx: Context) => {
-								await doc.change((draft) => {
-									draft.n = n;
-								}, ctx);
-								return null;
-							},
+						x: choice.kind === "constant" ? constant(choice.n) : self.derive([doc], ([value]) => value.n),
+						set: async (n: number, ctx: Context) => {
+							await doc.change((draft) => {
+								draft.n = n;
+							}, ctx);
+							return null;
 						},
 					};
 				}),
@@ -527,7 +521,7 @@ describe("a hold after its object's live failure (final review)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { main: { state: { x: Point } } },
+			state: { x: Point },
 		});
 		let foreign: Writable<{ n: number }> | undefined;
 		let self: Self<TestPrincipal> | undefined;
@@ -538,7 +532,7 @@ describe("a hold after its object's live failure (final review)", () => {
 			});
 			h.serve(B, (_, _principal, s) => {
 				self = s;
-				return { variant: "main", members: { x: s.get(A, {}).x } };
+				return { x: s.get(A, {}).x };
 			});
 		});
 		const ref = await client.get(B, {}, context);
@@ -554,15 +548,94 @@ describe("a hold after its object's live failure (final review)", () => {
 	});
 });
 
+forEachCodec(() => {
+	describe("a hold placed while a reload publishes (review of 0e1c59248)", () => {
+		it("keeps its own fingerprint: refused against the outgoing object's contract, then bound by the new one", async () => {
+			const Old = remote("app.republished", {
+				version: 1,
+				params: {},
+				hostAddress: () => Server(),
+				state: { n: int() },
+			});
+			const Next = remote("app.republished", {
+				version: 1,
+				params: {},
+				hostAddress: () => Server(),
+				state: { n: num() },
+			});
+			expect(Next.fingerprint).not.toBe(Old.fingerprint);
+			const notify = defineRegistry<string, string>("app.reload-complete", { version: 1 });
+			const [second, far] = memoryLinkPair();
+			const late = new RawPeer(far);
+			const principal = { kind: "owner" } as const;
+			let accepted = 0;
+			const server = createHost<TestPrincipal>({
+				address: Server(),
+				principal: { kind: "server" },
+				onError(error) {
+					// A host callback after the new type table was installed, while the old object still has its contract.
+					if (error.kind !== "registry_undeclared") return;
+					accepted++;
+					server.accept(second, { principal, codec: testCodec() }, context);
+				},
+			});
+			const hold = (peer: RawPeer, Type: typeof Old | typeof Next) =>
+				peer.send({
+					kind: "hold",
+					hold: 0,
+					type: Type.name,
+					version: 1,
+					fingerprint: Type.fingerprint,
+					params: "{}",
+					address: SERVER_ADDRESS,
+				});
+			try {
+				await server.load(
+					[
+						{
+							name: "@test/app",
+							facet: defineFacet<TestPrincipal>((h) => h.serve(Old, () => ({ n: constant(1) }))),
+						},
+					],
+					context,
+				);
+				const [near, wire] = memoryLinkPair();
+				const early = new RawPeer(wire);
+				server.accept(near, { principal, codec: testCodec() }, context);
+				hold(early, Old);
+				await early.next("bound");
+				// Its hello and hold wait on the second link until it is accepted.
+				hold(late, Next);
+				await transported();
+				const facet = defineFacet<TestPrincipal>((h, self) => {
+					h.serve(Next, () => ({ n: constant(2) }));
+					self.contribute(notify, "new");
+				});
+				const report = await server.reload([{ name: "@test/app", facet }], context);
+				await transported();
+				expect([report.failed, accepted]).toEqual([[], 1]);
+				const shown = late.received.flatMap((message) => {
+					if (message.kind === "failed") return [message.cause.error.kind === "chord" ? message.kind : "?"];
+					if (message.kind === "bound") return [`bound ${partValue(message.holds[0]!.members[0]!.value)}`];
+					return [];
+				});
+				expect(shown).toEqual(["failed", "bound 2"]);
+			} finally {
+				await server.close(context);
+			}
+		});
+	});
+});
+
 describe("a hold across a reload whose mapping fails (final review)", () => {
 	it("gets the member's failure in its fresh bound and heals with the new source (Sol, audit A9)", async () => {
 		const W1 = remote("app.swap-failed", {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { main: { state: { x: int() } } },
+			state: { x: int() },
 		});
-		const W2 = evolve(W1, (e) => e.state("main", "x", obj({ n: int() })));
+		const W2 = evolve(W1, (e) => e.state("x", obj({ n: int() })));
 		let throws = true;
 		let point: Writable<{ n: number }> | undefined;
 		const serve = (h: FacetHost<TestPrincipal>, map: (value: { n: number }) => number) =>
@@ -570,9 +643,9 @@ describe("a hold across a reload whose mapping fails (final review)", () => {
 				W2,
 				(_, _principal, s) => {
 					point = s.writable({ n: 1 });
-					return { variant: "main", members: { x: s.derive([point], ([value]) => value) } };
+					return { x: s.derive([point], ([value]) => value) };
 				},
-				{ accepts: { 1: { state: { main: { x: map } } } } },
+				{ accepts: { 1: { state: { x: map } } } },
 			);
 		const { server, client } = await linked((h) => serve(h, (value) => value.n));
 		const ref = await client.get(W1, {}, context);

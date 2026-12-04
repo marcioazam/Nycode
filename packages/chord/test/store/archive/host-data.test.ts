@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { arr, local, method, obj, opt, str } from "../../../src/contracts/index.ts";
-import { defineState } from "../../../src/documents/index.ts";
+import { defineDocument } from "../../../src/documents/index.ts";
 import type { Reference } from "../../../src/host/index.ts";
 import type { ArchivePart } from "../../../src/store/archive/archive.ts";
 import {
@@ -29,7 +29,7 @@ import { loaded, Session } from "../../support/hosts.ts";
 import { rejection } from "../../support/observation.ts";
 import { memoryStore } from "../../support/stores.ts";
 
-const Meta = defineState("meta", {
+const Meta = defineDocument("meta", {
 	schema: obj({ title: str() }),
 	version: 1,
 	initial: () => ({ title: "" }),
@@ -39,7 +39,7 @@ const Meta = defineState("meta", {
 });
 
 /** A string-keyed document whose key looks like an address: it never belongs to a host. */
-const Plain = defineState("plain", {
+const Plain = defineDocument("plain", {
 	schema: obj({ text: str() }),
 	version: 1,
 	initial: () => ({ text: "" }),
@@ -73,8 +73,8 @@ async function sessions(store: ChordStore) {
 	const { host: h } = await loaded(
 		(facet) =>
 			facet.serve(Sessions, (_, self) => {
-				const meta = self.state(Meta);
-				const plain = self.state(Plain);
+				const meta = self.document(Meta);
+				const plain = self.document(Plain);
 				const rows = self.table(Labels);
 				const pins = self.table(Pins);
 				return {

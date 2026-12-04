@@ -41,7 +41,7 @@ vcov() {
   echo "$ok|$(rg '^ +Tests ' "$W/v.log" | tr -s ' ') arquivos=$n abaixo80=$low $(tail -3 "$W/v.log" | tr '\n' ' ' | cut -c1-200)"
 }
 
-# structure: size and file-count limits on the files nycode owns (same checker CI runs on changed files).
+# structure: size and file-count limits on the files Nycode owns (same checker CI runs on changed files).
 structure() {
   local res=resources
   (cd "$ROOT" && git ls-files packages/coding-agent/src/extensions packages/coding-agent/test/extensions \

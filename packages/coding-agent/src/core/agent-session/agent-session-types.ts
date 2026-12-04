@@ -16,6 +16,7 @@ import type {
 	ToolDefinition,
 } from "../extensions/index.ts";
 import type { ModelRuntime } from "../models/model-runtime.ts";
+import type { RequestFingerprintTracker } from "../prompt-cache/cache-stats.ts";
 import type { CacheWarmer } from "../prompt-cache/cache-warmer.ts";
 import type { ResourceLoader } from "../resources/resource-loader.ts";
 import type { SessionEntry, SessionManager } from "../session/session-manager.ts";
@@ -104,6 +105,8 @@ export interface AgentSessionConfig {
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
+	/** Fingerprints of the session's last requests, used to name the component behind a cache miss. */
+	requestFingerprints?: RequestFingerprintTracker;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**

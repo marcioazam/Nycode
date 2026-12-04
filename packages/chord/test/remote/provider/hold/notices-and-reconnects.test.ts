@@ -1,36 +1,16 @@
-// Notices of a failed object, holds that bind to nothing yet, a reconnecting consumer.
+// Notices of a failed object, holds binding to nothing yet, and reconnecting consumers.
 
 import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, method, obj, remote } from "../../../../src/contracts/index.ts";
-import { broken } from "../../../../src/data/index.ts";
 import type { Host, Self } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
-import { forEachCodec, linked, RawPeer, rawLinked, testCodec, transported } from "../../../support/links.ts";
+import { forEachCodec, linked, rawLinked, testCodec, transported } from "../../../support/links.ts";
 import { fakeTimers } from "../../../support/observation.ts";
-import { Flaky, Halves, hold, N, offline } from "./hold-test-support.ts";
+import { Flaky, Halves, hold, N, offline, secondPeer, serveFlaky } from "./hold-test-support.ts";
 
-function serveFlaky(h: Parameters<Parameters<typeof rawLinked>[0]>[0], failing: { left: number; broken: boolean }) {
-	h.serve(Flaky, (_, _principal, self) => {
-		self.open(
-			async () => {
-				if (failing.left-- <= 0) return;
-				throw failing.broken ? broken(new Error("offline")) : new Error("offline");
-			},
-			() => {},
-		);
-		return { variant: "v", members: { n: constant(1) } };
-	});
-}
-
-/** A second raw peer on `server`, stamped with the same principal as `rawLinked`'s: it holds the same objects. */
-function secondPeer(server: Host<TestPrincipal>): RawPeer {
-	const [a, b] = memoryLinkPair();
-	server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
-	return new RawPeer(b);
-}
 forEachCodec(() => {
 	describe("notices of a failed object", () => {
 		fakeTimers();
@@ -52,8 +32,8 @@ forEachCodec(() => {
 			expect(peer.kinds()).toEqual(["hello", "loading", "loading", "failed", "failed"]);
 			expect((await peer.next("failed")).retryIn).toBe(2_000);
 			await vi.advanceTimersByTimeAsync(2_000);
-			await peer.next("bound");
-			await peer.next("bound");
+			// The attempt that goes live binds both holds in one turn: their first `bound`, one message.
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([0, 1]);
 			expect(peer.kinds()).toEqual(["hello", "loading", "loading", "failed", "loading", "loading"]);
 		});
 
@@ -130,15 +110,12 @@ forEachCodec(() => {
 				});
 				h.serve(Halves, (_, _principal, self) => {
 					const core = self.get(Core, {});
-					const n = self.state(N);
+					const n = self.document(N);
 					return {
-						variant: "v",
-						members: {
-							n,
-							half: self.derive([core.n], ([c]) => c),
-							set: async () => null,
-							wait: async () => null,
-						},
+						n,
+						half: self.derive([core.n], ([c]) => c),
+						set: async () => null,
+						wait: async () => null,
 					};
 				});
 			});
@@ -165,29 +142,28 @@ forEachCodec(() => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: { n: obj({ n: int() }) }, methods: { bump: method() } } },
+			state: { n: obj({ n: int() }) },
+			methods: { bump: method() },
 		});
 		const Fresh = remote("app.fresh", {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: { n: obj({ n: int() }) }, methods: { bump: method() } } },
+			state: { n: obj({ n: int() }) },
+			methods: { bump: method() },
 		});
 
 		/** A server serving `Tally` (lingering a minute) and `Fresh` (not lingering, its native's close waits for `closing`). */
 		async function served(closing: Promise<void>) {
 			const serve = (self: Self) => {
-				const doc = self.state(N);
+				const doc = self.document(N);
 				return {
-					variant: "v" as const,
-					members: {
-						n: doc,
-						bump: async (ctx: Context) => {
-							await doc.change((draft) => {
-								draft.n++;
-							}, ctx);
-							return null;
-						},
+					n: doc,
+					bump: async (ctx: Context) => {
+						await doc.change((draft) => {
+							draft.n++;
+						}, ctx);
+						return null;
 					},
 				};
 			};
@@ -238,8 +214,3 @@ forEachCodec(() => {
 		});
 	});
 });
-
-/**
- * A remote type whose document can be retired; `big` derives a flag that a retirement of a small value leaves as is,
- * `t` is `n` and throws while it is negative.
- */

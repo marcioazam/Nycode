@@ -1,5 +1,7 @@
+import type { ProviderResponse } from "../../types/request-options.ts";
 import { operationSignal } from "../abort/abort.ts";
 import { sleep } from "../abort/sleep.ts";
+import { headersToRecord } from "../http/headers.ts";
 import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "./error-text.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,
@@ -47,6 +49,11 @@ export interface ProviderRetryOptions {
 	onFallbackHttp?: ((reason: string) => void | Promise<void>) | undefined;
 	/** Optional observer invoked before each scheduled retry sleep. */
 	onRetry?: ((info: ProviderRetryTelemetryInfo) => void) | undefined;
+	/**
+	 * Called for each attempt that failed with an HTTP status, before the retry decision. SDKs reject non-2xx
+	 * responses, so this is the only place their status and headers reach the caller's `onResponse`.
+	 */
+	onErrorResponse?: (response: ProviderResponse) => void | Promise<void>;
 }
 
 export interface ProviderError extends Error {
@@ -77,12 +84,13 @@ function isWebSocketMessageTooLargeError(error: unknown): string | undefined {
 function validateServerRetryDelayMs(
 	delayMs: number,
 	maxRetryDelayMs: number | undefined,
-	providerErrorMessage: string,
+	providerError: ProviderError,
 ): number {
 	const maxDelayMs = maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
 	if (maxDelayMs > 0 && delayMs > maxDelayMs) {
 		throw new Error(
-			`Server requested ${Math.ceil(delayMs / 1000)}s retry delay (max: ${Math.ceil(maxDelayMs / 1000)}s). ${providerErrorMessage}`,
+			`Server requested ${Math.ceil(delayMs / 1000)}s retry delay (max: ${Math.ceil(maxDelayMs / 1000)}s). ${providerError.message}`,
+			{ cause: providerError },
 		);
 	}
 	return Math.max(0, delayMs);
@@ -100,26 +108,22 @@ function computeBackoffDelayMs(retryIndex: number, capSeconds: number = 8): numb
 	return exponentialDelay * (1 - Math.random() * 0.25);
 }
 
-function readServerRetryDelayMs(
-	headers: Headers | undefined,
-	maxRetryDelayMs: number | undefined,
-	providerErrorMessage: string,
-): number | undefined {
-	const retryAfterMs = headers?.get("retry-after-ms");
+function readServerRetryDelayMs(error: ProviderError, maxRetryDelayMs: number | undefined): number | undefined {
+	const retryAfterMs = error.headers?.get("retry-after-ms");
 	if (retryAfterMs) {
 		const value = Number.parseFloat(retryAfterMs);
 		if (Number.isFinite(value) && value >= 0) {
-			return validateServerRetryDelayMs(value, maxRetryDelayMs, providerErrorMessage);
+			return validateServerRetryDelayMs(value, maxRetryDelayMs, error);
 		}
 	}
 
-	const retryAfter = headers?.get("retry-after");
+	const retryAfter = error.headers?.get("retry-after");
 	if (retryAfter) {
 		const seconds = Number.parseFloat(retryAfter);
 		const delayMs = Number.isNaN(seconds) ? Date.parse(retryAfter) - Date.now() : seconds * 1000;
 		// A negative number is malformed; a past HTTP date means "now" and is clamped to 0 by the validator.
 		if (Number.isFinite(delayMs) && (delayMs >= 0 || Number.isNaN(seconds))) {
-			return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, providerErrorMessage);
+			return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, error);
 		}
 	}
 
@@ -179,7 +183,7 @@ export function classifyProviderError(error: unknown, options?: ClassifyProvider
 		return { kind: "never", reason: error.status !== undefined ? `http-${error.status}` : "non-retryable" };
 	}
 
-	const serverDelayMs = readServerRetryDelayMs(error.headers, options?.maxRetryDelayMs, error.message);
+	const serverDelayMs = readServerRetryDelayMs(error, options?.maxRetryDelayMs);
 	if (serverDelayMs !== undefined) {
 		return { kind: "server-directed", delayMs: serverDelayMs };
 	}
@@ -237,6 +241,10 @@ export async function retryProviderRequest<T>(
 			return await request();
 		} catch (error) {
 			if (options.signal?.aborted) throw createAbortError();
+			if (isProviderError(error) && error.status !== undefined) {
+				const headers = error.headers ? headersToRecord(error.headers) : {};
+				await options.onErrorResponse?.({ status: error.status, headers });
+			}
 
 			if (
 				!attemptedUnauthorizedRecovery &&

@@ -49,8 +49,16 @@ function isBlankRenderedLine(line: string): boolean {
 function trimRenderedResultLines(lines: readonly string[]): string[] {
 	let start = 0;
 	let end = lines.length;
-	while (start < end && isBlankRenderedLine(lines[start])) start++;
-	while (end > start && isBlankRenderedLine(lines[end - 1])) end--;
+	while (start < end) {
+		const line = lines[start];
+		if (line === undefined || !isBlankRenderedLine(line)) break;
+		start++;
+	}
+	while (end > start) {
+		const line = lines[end - 1];
+		if (line === undefined || !isBlankRenderedLine(line)) break;
+		end--;
+	}
 	return lines.slice(start, end);
 }
 
@@ -59,10 +67,10 @@ export function createToolHtmlRenderer(deps: ToolHtmlRendererDeps): ToolHtmlRend
 
 	const renderedCallComponents = new Map<string, Component>();
 	const renderedResultComponents = new Map<string, Component>();
-	const renderedStates = new Map<string, any>();
+	const renderedStates = new Map<string, Record<string, unknown>>();
 	const renderedArgs = new Map<string, unknown>();
 
-	const getState = (toolCallId: string): any => {
+	const getState = (toolCallId: string): Record<string, unknown> => {
 		let state = renderedStates.get(toolCallId);
 		if (!state) {
 			state = {};

@@ -212,8 +212,9 @@ describe("getLastAssistantUsage", () => {
 		];
 
 		const usage = getLastAssistantUsage(entries);
-		expect(usage).not.toBeNull();
-		expect(usage!.input).toBe(200);
+		expect(usage).toBeDefined();
+		if (!usage) throw new Error("expected usage");
+		expect(usage.input).toBe(200);
 	});
 
 	it("should skip aborted messages", () => {
@@ -230,8 +231,9 @@ describe("getLastAssistantUsage", () => {
 		];
 
 		const usage = getLastAssistantUsage(entries);
-		expect(usage).not.toBeNull();
-		expect(usage!.input).toBe(100);
+		expect(usage).toBeDefined();
+		if (!usage) throw new Error("expected usage");
+		expect(usage.input).toBe(100);
 	});
 
 	it("should skip all-zero assistant usage", () => {
@@ -243,8 +245,9 @@ describe("getLastAssistantUsage", () => {
 		];
 
 		const usage = getLastAssistantUsage(entries);
-		expect(usage).not.toBeNull();
-		expect(usage!.input).toBe(100);
+		expect(usage).toBeDefined();
+		if (!usage) throw new Error("expected usage");
+		expect(usage.input).toBe(100);
 	});
 
 	it("should return undefined if no assistant messages", () => {
@@ -268,6 +271,23 @@ describe("estimateContextTokens", () => {
 		expect(estimate.lastUsageIndex).toBe(1);
 		expect(estimate.trailingTokens).toBeGreaterThan(0);
 		expect(estimate.tokens).toBe(150 + estimate.trailingTokens);
+	});
+
+	it("does not count !! bash output that is excluded from the LLM context", () => {
+		const bash = (excludeFromContext: boolean): AgentMessage => ({
+			role: "bashExecution",
+			command: "git diff",
+			output: "x".repeat(800),
+			exitCode: 0,
+			cancelled: false,
+			truncated: false,
+			timestamp: Date.now(),
+			excludeFromContext,
+		});
+		const anchor = [createUserMessage("Hello"), createAssistantMessage("Hi", createMockUsage(100, 50))];
+
+		expect(estimateContextTokens([...anchor, bash(true)]).trailingTokens).toBe(0);
+		expect(estimateContextTokens([...anchor, bash(false)]).trailingTokens).toBe(202);
 	});
 });
 
@@ -310,8 +330,10 @@ describe("findCutPoint", () => {
 		const result = findCutPoint(entries, 0, entries.length, 2500);
 
 		// Should cut at a valid cut point (user or assistant message)
-		expect(entries[result.firstKeptEntryIndex].type).toBe("message");
-		const role = (entries[result.firstKeptEntryIndex] as SessionMessageEntry).message.role;
+		const cutEntry = entries[result.firstKeptEntryIndex];
+		expect(cutEntry?.type).toBe("message");
+		if (cutEntry?.type !== "message") throw new Error("expected message entry at cut point");
+		const role = cutEntry.message.role;
 		expect(role === "user" || role === "assistant").toBe(true);
 	});
 
@@ -348,8 +370,8 @@ describe("findCutPoint", () => {
 		const result = findCutPoint(entries, 0, entries.length, 3000);
 
 		// If cut at assistant message (not user), should indicate split turn
-		const cutEntry = entries[result.firstKeptEntryIndex] as SessionMessageEntry;
-		if (cutEntry.message.role === "assistant") {
+		const cutEntry = entries[result.firstKeptEntryIndex];
+		if (cutEntry?.type === "message" && cutEntry.message.role === "assistant") {
 			expect(result.isSplitTurn).toBe(true);
 			expect(result.turnStartIndex).toBe(2); // Turn 2 starts at index 2
 		}
@@ -441,8 +463,10 @@ describe("buildSessionContext", () => {
 		const loaded = buildSessionContext(entries);
 		// summary + kept (u2, a2) + after (u3, a3) = 5
 		expect(loaded.messages.length).toBe(5);
-		expect(loaded.messages[0].role).toBe("compactionSummary");
-		expect((loaded.messages[0] as any).summary).toContain("Summary of 1,a,2,b");
+		const firstMsg = loaded.messages[0];
+		expect(firstMsg?.role).toBe("compactionSummary");
+		if (firstMsg?.role !== "compactionSummary") throw new Error("expected compactionSummary message");
+		expect(firstMsg.summary).toContain("Summary of 1,a,2,b");
 	});
 
 	it("should handle multiple compactions (only latest matters)", () => {
@@ -465,7 +489,9 @@ describe("buildSessionContext", () => {
 		const loaded = buildSessionContext(entries);
 		// summary + kept from u3 (u3, c) + after (u4, d) = 5
 		expect(loaded.messages.length).toBe(5);
-		expect((loaded.messages[0] as any).summary).toContain("Second summary");
+		const firstMsg = loaded.messages[0];
+		if (firstMsg?.role !== "compactionSummary") throw new Error("expected compactionSummary message");
+		expect(firstMsg.summary).toContain("Second summary");
 	});
 
 	it("should keep all messages when firstKeptEntryId is first entry", () => {
@@ -556,11 +582,12 @@ describe("prepareCompaction with previous compaction", () => {
 		const preparation = prepareCompaction([u1, a1, u2, a2, u3, a3, compaction1, u4, a4], settings);
 
 		expect(preparation).toBeDefined();
-		const summarizedText = extractText(preparation!.messagesToSummarize);
+		if (!preparation) throw new Error("expected compaction preparation");
+		const summarizedText = extractText(preparation.messagesToSummarize);
 		expect(summarizedText).toContain("user msg 2 - kept by compaction1");
 		expect(summarizedText).toContain("user msg 3 - kept by compaction1");
 		expect(summarizedText).not.toContain("First summary");
-		expect(preparation!.previousSummary).toBe("First summary");
+		expect(preparation.previousSummary).toBe("First summary");
 	});
 });
 
@@ -582,8 +609,10 @@ describe("Large session fixture", () => {
 		const result = findCutPoint(entries, 0, entries.length, DEFAULT_COMPACTION_SETTINGS.keepRecentTokens);
 
 		// Cut point should be at a message entry (user or assistant)
-		expect(entries[result.firstKeptEntryIndex].type).toBe("message");
-		const role = (entries[result.firstKeptEntryIndex] as SessionMessageEntry).message.role;
+		const cutEntry = entries[result.firstKeptEntryIndex];
+		expect(cutEntry?.type).toBe("message");
+		if (cutEntry?.type !== "message") throw new Error("expected message entry at cut point");
+		const role = cutEntry.message.role;
 		expect(role === "user" || role === "assistant").toBe(true);
 	});
 
@@ -603,12 +632,15 @@ describe("Large session fixture", () => {
 describe.skipIf(!process.env.ANTHROPIC_OAUTH_TOKEN)("LLM summarization", () => {
 	it("should generate a compaction result for the large session", async () => {
 		const entries = loadLargeSessionEntries();
-		const model = getModel("anthropic", "claude-haiku-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6");
+		const token = process.env.ANTHROPIC_OAUTH_TOKEN;
+		if (!model || !token) throw new Error("expected model and OAuth token");
 
 		const preparation = prepareCompaction(entries, DEFAULT_COMPACTION_SETTINGS);
 		expect(preparation).toBeDefined();
+		if (!preparation) throw new Error("expected compaction preparation");
 
-		const compactionResult = await compact(preparation!, model, process.env.ANTHROPIC_OAUTH_TOKEN!);
+		const compactionResult = await compact(preparation, model, token);
 
 		expect(compactionResult.summary.length).toBeGreaterThan(100);
 		expect(compactionResult.firstKeptEntryId).toBeTruthy();
@@ -624,15 +656,19 @@ describe.skipIf(!process.env.ANTHROPIC_OAUTH_TOKEN)("LLM summarization", () => {
 	it("should produce valid session after compaction", async () => {
 		const entries = loadLargeSessionEntries();
 		const loaded = buildSessionContext(entries);
-		const model = getModel("anthropic", "claude-haiku-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6");
+		const token = process.env.ANTHROPIC_OAUTH_TOKEN;
+		if (!model || !token) throw new Error("expected model and OAuth token");
 
 		const preparation = prepareCompaction(entries, DEFAULT_COMPACTION_SETTINGS);
 		expect(preparation).toBeDefined();
+		if (!preparation) throw new Error("expected compaction preparation");
 
-		const compactionResult = await compact(preparation!, model, process.env.ANTHROPIC_OAUTH_TOKEN!);
+		const compactionResult = await compact(preparation, model, token);
 
 		// Simulate appending compaction to entries by creating a proper entry
-		const lastEntry = entries[entries.length - 1];
+		const lastEntry = entries.at(-1);
+		if (!lastEntry) throw new Error("expected non-empty session entries");
 		const parentId = lastEntry.id;
 		const compactionEntry: CompactionEntry = {
 			type: "compaction",
@@ -646,8 +682,10 @@ describe.skipIf(!process.env.ANTHROPIC_OAUTH_TOKEN)("LLM summarization", () => {
 
 		// Should have summary + kept messages
 		expect(reloaded.messages.length).toBeLessThan(loaded.messages.length);
-		expect(reloaded.messages[0].role).toBe("compactionSummary");
-		expect((reloaded.messages[0] as any).summary).toContain(compactionResult.summary);
+		const firstReloaded = reloaded.messages[0];
+		expect(firstReloaded?.role).toBe("compactionSummary");
+		if (firstReloaded?.role !== "compactionSummary") throw new Error("expected compactionSummary message");
+		expect(firstReloaded.summary).toContain(compactionResult.summary);
 
 		console.log("Original messages:", loaded.messages.length);
 		console.log("After compaction:", reloaded.messages.length);

@@ -37,6 +37,7 @@ import type {
 } from "../extensions/index.ts";
 import type { ModelRuntime } from "../models/model-runtime.ts";
 import { findLatestResponse, isVirtualModel } from "../models/virtual-models.ts";
+import type { RequestFingerprintPair } from "../prompt-cache/cache-stats.ts";
 import type { CacheWarmingStatus } from "../prompt-cache/cache-warmer.ts";
 import type { PromptTemplate } from "../prompts/prompt-templates.ts";
 import { buildSystemPrompt } from "../prompts/system-prompt.ts";
@@ -58,6 +59,8 @@ import type {
 } from "./agent-session-types.ts";
 import { SessionState } from "./state/session-state.ts";
 
+export { resolveTreeNavigationTarget, type TreeNavigationTarget } from "./user-actions/tree-navigation.ts";
+
 export class AgentSession {
 	readonly agent: Agent;
 	readonly sessionManager: SessionManager;
@@ -69,7 +72,8 @@ export class AgentSession {
 		this.sessionManager = config.sessionManager;
 		this.settingsManager = config.settingsManager;
 		this.#s = new SessionState(this, config, {
-			runAutoCompaction: (reason, willRetry) => this._runAutoCompaction(reason, willRetry),
+			runAutoCompaction: (reason, willRetry, contextWindowOverride) =>
+				this._runAutoCompaction(reason, willRetry, contextWindowOverride),
 			checkCompaction: (assistantMessage, skipAbortedCheck) =>
 				this._checkCompaction(assistantMessage, skipAbortedCheck),
 			emitExtensionEvent: (event) => this._emitExtensionEvent(event),
@@ -116,6 +120,11 @@ export class AgentSession {
 	/** Full agent state */
 	get state(): AgentState {
 		return this.agent.state;
+	}
+
+	/** Fingerprints of the last two session requests (empty before the first request). */
+	get requestFingerprintPair(): RequestFingerprintPair {
+		return this.#s.requestFingerprints?.snapshot() ?? {};
 	}
 
 	/** Current cache-warming state and the policy inputs that produced it. */
@@ -606,8 +615,12 @@ export class AgentSession {
 		return this.#s.auto.checkCompaction(assistantMessage, skipAbortedCheck);
 	}
 
-	private _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
-		return this.#s.auto.runAutoCompaction(reason, willRetry);
+	private _runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean> {
+		return this.#s.auto.runAutoCompaction(reason, willRetry, contextWindowOverride);
 	}
 
 	// biome-ignore lint/correctness/noUnusedPrivateClassMembers: reached through a cast by tests and send-now/queues.ts

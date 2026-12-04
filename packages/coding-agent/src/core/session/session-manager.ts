@@ -1,9 +1,8 @@
 import type { ImageContent, Message, TextContent, Usage } from "@nycode/ai";
 import { getCurrentSystemMessage } from "@nycode/ai";
 import { existsSync, statSync } from "fs";
-import { resolve } from "path";
 import { APP_NAME } from "../../config.ts";
-import { normalizePath, pathsEqual, resolvePath } from "../../fs/paths.ts";
+import { resolvePath } from "../../fs/paths.ts";
 import { type FinderTarget, installCwdFinders } from "../cwd-switch/finders.ts";
 import type { PrRef } from "../worktree/pr-ref.ts";
 import { DEFAULT_EVICT_COLD_MIN_BYTES } from "./entries/cold-payloads.ts";
@@ -33,23 +32,23 @@ import type {
 	SessionInfo,
 	SessionManagerInit,
 	SessionNameSource,
+	SessionOpenFromStoreOptions,
 	SessionOpenOptions,
 	SessionProjection,
 	SessionTreeNode,
 	UsageEntry,
 } from "./entries/entry-types.ts";
 import { sanitizeSessionTitle } from "./entries/session-title.ts";
-import { findMostRecentSession, loadEntriesFromFileWithLocations } from "./file/entry-file.ts";
+import { loadEntriesFromFileWithLocations } from "./file/entry-file.ts";
 import { PayloadCache } from "./file/payload-cache.ts";
-import {
-	ensureSessionDir,
-	getDefaultSessionDir,
-	getDefaultSessionDirPath,
-	getLegacySessionDirPath,
-	sessionFilePath,
-} from "./file/session-dirs.ts";
+import { getDefaultSessionDirPath, resolveCustomSessionDir, sessionFilePath } from "./file/session-dirs.ts";
 import { SessionFileSync } from "./file/session-file-sync.ts";
-import { loadStoreSession, resolveSessionOpen, writeForkedSession } from "./file/session-open.ts";
+import {
+	findRecentSessionFile,
+	loadStoreSession,
+	resolveSessionOpen,
+	writeForkedSession,
+} from "./file/session-open.ts";
 import {
 	findSessionFileById,
 	findSessionInfosByPr,
@@ -65,7 +64,7 @@ import type { SessionKey, SessionStore, SessionSummaryRecord, SessionWritesLostE
 import { buildContextEntries, buildSessionContext, buildSessionProjection } from "./tree/context-projection.ts";
 import { buildSessionTree, indexEntries, rebuildPathWithLabels, walkToRoot } from "./tree/entry-tree.ts";
 
-// The session API defined in entries/, file/, listing/ and tree/ keeps this module as its import path (ADR-0025).
+// The session API defined in entries/, file/, listing/ and tree/ keeps this module as its import path (ADR-0039).
 export * from "./session-api.ts";
 
 /**
@@ -86,6 +85,7 @@ export class SessionManager {
 	private sessionId: string = "";
 	private sessionFile: string | undefined;
 	private sessionDir: string;
+	private customSessionDir: string | undefined;
 	// `cwd` and `fileEntries` stay `private` (not `#`): core/cwd-switch reads and rewrites them structurally.
 	private cwd: string;
 	private persist: boolean;
@@ -107,10 +107,10 @@ export class SessionManager {
 
 	private constructor(init: SessionManagerInit) {
 		this.cwd = resolvePath(init.cwd);
-		this.sessionDir = normalizePath(init.sessionDir);
+		this.customSessionDir = resolveCustomSessionDir(this.cwd, init.customSessionDir);
 		this.persist = init.openOptions?.readOnly ? false : init.persist;
+		this.sessionDir = this.persist ? (this.customSessionDir ?? getDefaultSessionDirPath(this.cwd)) : "";
 		this.#file = new SessionFileSync(this.persist, init.openOptions?.exclusive === true);
-		if (this.persist && this.sessionDir) ensureSessionDir(this.sessionDir);
 
 		if (init.sessionFile) {
 			this._setSessionFile(init.sessionFile, init.preloaded);
@@ -257,15 +257,19 @@ export class SessionManager {
 		return this.cwd;
 	}
 
+	/** Directory where /new, /fork and /clone create session files: the custom directory or the cwd's default. */
 	getSessionDir(): string {
 		return this.sessionDir;
 	}
 
+	/** The custom session directory (--session-dir, env or setting), or undefined when using the cwd's default. */
+	getCustomSessionDir(): string | undefined {
+		return this.customSessionDir;
+	}
+
+	/** True when sessions use the cwd's default directory rather than a custom session directory. */
 	usesDefaultSessionDir(): boolean {
-		return (
-			pathsEqual(this.sessionDir, getDefaultSessionDirPath(this.cwd)) ||
-			pathsEqual(this.sessionDir, getLegacySessionDirPath(this.cwd))
-		);
+		return this.customSessionDir === undefined;
 	}
 
 	getSessionId(): string {
@@ -676,18 +680,15 @@ export class SessionManager {
 
 	/** Create a new session. */
 	static create(cwd: string, sessionDir?: string, options?: NewSessionOptions): SessionManager {
-		const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(cwd);
-		return new SessionManager({ cwd, sessionDir: dir, persist: true, newSessionOptions: options });
+		return new SessionManager({ cwd, customSessionDir: sessionDir, persist: true, newSessionOptions: options });
 	}
 
 	/** Open a specific session file. */
 	static open(path: string, sessionDir?: string, cwdOverride?: string, options?: SessionOpenOptions): SessionManager {
 		const target = resolveSessionOpen(path, cwdOverride);
-		// If no sessionDir provided, derive from file's parent directory
-		const dir = sessionDir ? normalizePath(sessionDir) : resolve(target.path, "..");
 		return new SessionManager({
 			cwd: target.cwd,
-			sessionDir: dir,
+			customSessionDir: sessionDir,
 			sessionFile: target.path,
 			persist: true,
 			preloaded: target.preloaded,
@@ -697,15 +698,17 @@ export class SessionManager {
 
 	/** Continue the most recent session, or create new if none. */
 	static continueRecent(cwd: string, sessionDir?: string): SessionManager {
-		const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(cwd);
-		const filterCwd = sessionDir !== undefined && !pathsEqual(dir, getDefaultSessionDirPath(cwd));
-		const mostRecent = findMostRecentSession(dir, filterCwd ? cwd : undefined);
-		return new SessionManager({ cwd, sessionDir: dir, sessionFile: mostRecent ?? undefined, persist: true });
+		return new SessionManager({
+			cwd,
+			customSessionDir: sessionDir,
+			sessionFile: findRecentSessionFile(cwd, sessionDir),
+			persist: true,
+		});
 	}
 
 	/** Create an in-memory session (no file persistence), optionally from entries held outside the filesystem. */
 	static inMemory(cwd: string = process.cwd(), options?: NewSessionOptions, entries?: FileEntry[]): SessionManager {
-		return new SessionManager({ cwd, sessionDir: "", persist: false, newSessionOptions: options, entries });
+		return new SessionManager({ cwd, persist: false, newSessionOptions: options, entries });
 	}
 
 	/**
@@ -715,16 +718,12 @@ export class SessionManager {
 	static async openFromStore(
 		store: SessionStore,
 		key: SessionKey,
-		options?: {
-			cwd?: string | undefined;
-			sessionDir?: string | undefined;
-			mirrorBatcher?: TranscriptMirrorBatcher | undefined;
-		},
+		options?: SessionOpenFromStoreOptions,
 	): Promise<SessionManager> {
 		const { entries, cwd, sessionDir } = await loadStoreSession(store, key, options);
 		const manager = new SessionManager({
 			cwd,
-			sessionDir,
+			customSessionDir: sessionDir,
 			persist: false,
 			newSessionOptions: { id: key.sessionId },
 			entries,
@@ -758,7 +757,12 @@ export class SessionManager {
 		options?: NewSessionOptions,
 	): SessionManager {
 		const forked = writeForkedSession(sourcePath, targetCwd, sessionDir, options);
-		return new SessionManager({ cwd: forked.cwd, sessionDir: forked.dir, sessionFile: forked.file, persist: true });
+		return new SessionManager({
+			cwd: forked.cwd,
+			customSessionDir: sessionDir,
+			sessionFile: forked.file,
+			persist: true,
+		});
 	}
 
 	/** Find an exact session ID without loading transcript bodies. */

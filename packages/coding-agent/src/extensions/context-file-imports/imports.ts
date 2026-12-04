@@ -88,7 +88,10 @@ function importTargets(content: string): string[] {
 		if (step.fenced) continue;
 		// Backreference so a multi-backtick span (``literal `@x` backticks``) strips whole.
 		const withoutSpans = line.replace(/(`+)[^`]*?\1/g, "");
-		for (const match of withoutSpans.matchAll(/(^|\s)@(\S+)/g)) targets.push(match[2]);
+		// Allow backslash-escaped spaces in @path targets (e.g. `@Design\ Docs/api\ spec.md`).
+		for (const match of withoutSpans.matchAll(/(^|\s)@((?:\\ |\S)+)/g)) {
+			targets.push(match[2].replace(/\\ /g, " "));
+		}
 	}
 	return targets;
 }
@@ -252,7 +255,7 @@ export function collectImports(
  * repo's `CLAUDE.md` cannot read the user config directory `~/.nycode/agent` (`.credentials.json`, global settings, every
  * project's transcripts) into the system prompt.
  *
- * "Under the user's config" is judged by the path nycode reported as well as its realpath: a
+ * "Under the user's config" is judged by the path Nycode reported as well as its realpath: a
  * dotfiles manager such as GNU stow links `~/.nycode/agent/CLAUDE.md` to a repository, so the
  * real path is outside `~/.nycode/agent` although the user put the link there.
  */
@@ -269,7 +272,7 @@ export function rootsForImporter(importer: string, home: string, cwd: string, ex
 	// A non-config file is bounded at the repository root: that covers an ancestor
 	// context file (a repo-root CLAUDE.md or CLAUDE.local.md in a subdirectory
 	// session, where cwd alone silently dropped its relative imports) without
-	// granting the importer's own directory. nycode also loads home-level context
+	// granting the importer's own directory. Nycode also loads home-level context
 	// files (~/AGENTS.md) that sit outside the config roots; their directory is
 	// $HOME, and allowing it would let @.ssh/... read into every session's prompt.
 	// The checkout the session runs in, and the main checkout too: in a worktree they are

@@ -1,4 +1,4 @@
-// Ported from zzzzzz-subagent-send/send.test.ts (nycode patch tests); same cases and expectations.
+// Ported from zzzzzz-subagent-send/send.test.ts (Nycode patch tests); same cases and expectations.
 // Testes do `send` do coordenador (D1-D8 de docs/pi-subagent-send-2026-11-13.md)
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -189,7 +189,7 @@ test("AC3: sendUserMessage que lança grava too-late e a mensagem não fica pend
 	inbox.stopInboxWatcher();
 });
 
-test("o vigia ganha os ganchos uma vez por nycode; sem nycode.on funciona; reiniciar zera o pendente; sem vigia os ganchos não fazem nada", () => {
+test("o vigia ganha os ganchos uma vez por Nycode; sem nycode.on funciona; reiniciar zera o pendente; sem vigia os ganchos não fazem nada", () => {
 	const c = childNycode();
 	const rid = id(0x106);
 	const dir = startChild(rid, c.nycode);
@@ -204,7 +204,7 @@ test("o vigia ganha os ganchos uma vez por nycode; sem nycode.on funciona; reini
 	assert.equal(outcomes(dir, rid).filter((o) => o.endsWith(":consumed")).length, 1);
 	store.appendInbox(dir, rid, { id: "m2", t: 2, text: "y" });
 	vi.advanceTimersByTime(1000);
-	inbox.startInboxWatcher({ sendUserMessage: () => {} }); // nycode sem `on` (stub mínimo): sem erro, e o pendente de m2 foi descartado
+	inbox.startInboxWatcher({ sendUserMessage: () => {} }); // Nycode sem `on` (stub mínimo): sem erro, e o pendente de m2 foi descartado
 	c.fire("agent_settled");
 	assert.equal(
 		outcomes(dir, rid).some((o) => o === "m2:too-late"),
@@ -476,7 +476,7 @@ async function waitFor<T>(what: string, probe: () => T | undefined | false): Pro
 	}
 }
 
-// Um nycode e um contexto falsos, sem UI: o `send` tem de criar a frota mesmo sem painel (evals em modo print/json).
+// Um Nycode e um contexto falsos, sem UI: o `send` tem de criar a frota mesmo sem painel (evals em modo print/json).
 function boot() {
 	const handlers = new Map<string, Array<(...a: unknown[]) => unknown>>();
 	const tools: Tool[] = [];

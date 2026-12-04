@@ -11,11 +11,11 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, it, test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { SESSIONS_OWNER, Sessions } from "../../plugins/sessions/contract.ts";
 import { VoiceMode } from "../../plugins/voice/contract.ts";
 import { voicePrompt } from "../../plugins/voice/worker.ts";
 import { Browser, browserTests } from "./browser.ts";
-import { type Fixture, holdIn, poll, startFixture, until } from "./helpers.ts";
+import { type Fixture, holdWith, poll, startFixture, until } from "./helpers.ts";
 import { fakeSpeechService } from "./voice-service.ts";
 
 describe("voice mode synchronization fixes (S07R0-004, S07R0-005)", { skip: !browserTests }, () => {
@@ -43,12 +43,12 @@ describe("voice mode synchronization fixes (S07R0-004, S07R0-005)", { skip: !bro
 
 	it("S07R0-004: denied microphone permission keeps VoiceMode.enabled false and error state with durable mode on can switch it off", async () => {
 		const owner = fixture.browser();
-		const session = await (await holdIn(owner, Sessions, {}, "owner")).create(
+		const session = await (await holdWith(owner, Sessions, {}, ...SESSIONS_OWNER)).create(
 			{ cwd: fixture.workspace },
 			BACKGROUND_CONTEXT,
 		);
 		const input = { session: session.id, conversation: 1 };
-		const mode = await holdIn(owner, VoiceMode, input, "owner");
+		const mode = await holdWith(owner, VoiceMode, input, "choose");
 
 		await browser.open(`http://127.0.0.1:${fixture.server.port}/s/${session.id}`);
 		await browser.wait('document.querySelector(".voice-chip")');
@@ -119,12 +119,12 @@ describe("voice mode synchronization fixes (S07R0-004, S07R0-005)", { skip: !bro
 
 		// Open a brand new conversation whose VoiceMode.voice is null, and start voice mode.
 		const owner = fixture.browser();
-		const session = await (await holdIn(owner, Sessions, {}, "owner")).create(
+		const session = await (await holdWith(owner, Sessions, {}, ...SESSIONS_OWNER)).create(
 			{ cwd: fixture.workspace },
 			BACKGROUND_CONTEXT,
 		);
 		const input = { session: session.id, conversation: 1 };
-		const mode = await holdIn(owner, VoiceMode, input, "owner");
+		const mode = await holdWith(owner, VoiceMode, input, "choose");
 		assert.equal(mode.voice.value, null);
 
 		await browser.open(`http://127.0.0.1:${fixture.server.port}/s/${session.id}`);
@@ -144,7 +144,6 @@ describe("voice mode synchronization fixes (S07R0-004, S07R0-005)", { skip: !bro
 					({ command }) =>
 						command.type === "config" && command.voice === "supertonic-F2" && command.language === "de",
 				),
-			5000,
 			"room config with German voice",
 		);
 

@@ -57,7 +57,7 @@ const ignoreUndiciDispatcherError = (_error: unknown): void => {};
 
 // Undici can emit an internal Client "error" while terminating a mid-stream
 // fetch body. The body stream still rejects through reader.read(); this listener
-// only prevents EventEmitter's unhandled "error" special case from crashing nycode.
+// only prevents EventEmitter's unhandled "error" special case from crashing Nycode.
 function withUndiciErrorListener<T extends undici.Dispatcher>(dispatcher: T): T {
 	if (dispatcher instanceof EventEmitter) {
 		EventEmitter.prototype.on.call(dispatcher, "error", ignoreUndiciDispatcherError);
@@ -93,8 +93,8 @@ export function resolveMergedCaCertificates(
 	if (!trimmed || !existsSync(trimmed)) return undefined;
 	try {
 		const raw = readFileSync(trimmed, "utf-8");
-		const pemBlocks = raw.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
-		if (!pemBlocks || pemBlocks.length === 0) return undefined;
+		const pemBlocks = parseCaBundle(raw);
+		if (pemBlocks.length === 0) return undefined;
 		return [...tls.getCACertificates("default"), ...pemBlocks];
 	} catch {
 		return undefined;
@@ -121,8 +121,10 @@ export function parseCaBundle(pem: string): string[] {
 		if (end < 0) break;
 		const body = pem.slice(labelEnd + 5, end).replace(/\s+/g, "");
 		index = end + PEM_END.length + label.length + 5;
-		if (label === "CERTIFICATE") certificates.push(toPem(Buffer.from(body, "base64")));
-		else if (label === "TRUSTED CERTIFICATE") {
+		if (label === "CERTIFICATE") {
+			const der = Buffer.from(body, "base64");
+			if (der.length > 0) certificates.push(toPem(der));
+		} else if (label === "TRUSTED CERTIFICATE") {
 			const der = firstDerElement(Buffer.from(body, "base64"));
 			if (der) certificates.push(toPem(der));
 		}
@@ -292,7 +294,7 @@ export function createPolicyHttpDispatcher(
 		}
 	}
 	return withUndiciErrorListener(
-		new PolicyHttpProxyDispatcher(policy, normalizedTimeoutMs, resolveMergedCaCertificates()),
+		new PolicyHttpProxyDispatcher(policy, normalizedTimeoutMs, resolveMergedCaCertificates(env.NODE_EXTRA_CA_CERTS)),
 	);
 }
 

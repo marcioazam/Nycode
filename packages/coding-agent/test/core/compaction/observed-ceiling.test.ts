@@ -31,7 +31,7 @@ describe("observed context ceiling (K12 item 1)", () => {
 
 	afterEach(() => {
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
-		while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
+		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 	});
 
 	async function open(sessionManager: SessionManager, contextWindow = 200_000): Promise<Harness> {
@@ -54,6 +54,8 @@ describe("observed context ceiling (K12 item 1)", () => {
 				},
 			],
 		});
+		// Compaction after an overflow rewrites the history on purpose, so the next request leaves the cached prefix.
+		harness.allowPrefixBreak("compaction after an observed-ceiling overflow rewrites the prefix on purpose", 2);
 		harnesses.push(harness);
 		return harness;
 	}
@@ -97,7 +99,9 @@ describe("observed context ceiling (K12 item 1)", () => {
 			.getEntries()
 			.filter((entry) => entry.type === "custom" && entry.customType === OBSERVED_CEILING_ENTRY);
 		expect(ceilings).toHaveLength(1);
-		const data = (ceilings[0] as { data: { provider: string; modelId: string; tokens: number } }).data;
+		const firstCeiling = ceilings[0];
+		if (firstCeiling?.type !== "custom") throw new Error("expected custom ceiling entry");
+		const data = firstCeiling.data as { provider: string; modelId: string; tokens: number };
 		expect(data.modelId).toBe("faux-1");
 		expect(data.tokens).toBeGreaterThan(100_000);
 		expect(data.tokens).toBeLessThan(130_000);
@@ -110,7 +114,8 @@ describe("observed context ceiling (K12 item 1)", () => {
 		// Reopening the session restores the ceiling.
 		const file = harness.sessionManager.getSessionFile();
 		expect(file).toBeTruthy();
-		const reopened = await open(SessionManager.open(file as string));
+		if (!file) throw new Error("expected session file");
+		const reopened = await open(SessionManager.open(file));
 		const third = await runWithBigToolResult(reopened, "third ok");
 		expect(third.slice(0, 3)).toEqual(["request", "compaction:threshold", "request"]);
 	});

@@ -87,6 +87,8 @@ describe("ModelRegistry", () => {
 		test("unconfigured compatibility auth includes static model headers", async () => {
 			const registry = await createModelRegistry(authStorage, modelsJsonPath);
 			const base = registry.getAll()[0];
+			expect(base).toBeDefined();
+			if (!base) throw new Error("expected at least one built-in model");
 			const model = {
 				...base,
 				provider: "missing-provider",
@@ -108,7 +110,7 @@ describe("ModelRegistry", () => {
 
 			// Google models should still have their original baseUrl
 			expect(googleModels.length).toBeGreaterThan(0);
-			expect(googleModels[0].baseUrl).not.toBe("https://my-proxy.example.com/v1");
+			expect(googleModels[0]?.baseUrl).not.toBe("https://my-proxy.example.com/v1");
 		});
 
 		test("can mix baseUrl override and models merge", async () => {
@@ -128,7 +130,7 @@ describe("ModelRegistry", () => {
 			// Anthropic: multiple built-in models with new baseUrl
 			const anthropicModels = getModelsForProvider(registry, "anthropic");
 			expect(anthropicModels.length).toBeGreaterThan(1);
-			expect(anthropicModels[0].baseUrl).toBe("https://anthropic-proxy.example.com/v1");
+			expect(anthropicModels[0]?.baseUrl).toBe("https://anthropic-proxy.example.com/v1");
 
 			// Google: built-ins plus custom model
 			const googleModels = getModelsForProvider(registry, "google");
@@ -142,7 +144,7 @@ describe("ModelRegistry", () => {
 			});
 			const registry = await createModelRegistry(authStorage, modelsJsonPath);
 
-			expect(getModelsForProvider(registry, "anthropic")[0].baseUrl).toBe("https://first-proxy.example.com/v1");
+			expect(getModelsForProvider(registry, "anthropic")[0]?.baseUrl).toBe("https://first-proxy.example.com/v1");
 
 			// Update and refresh
 			writeRawModelsJson({
@@ -150,7 +152,7 @@ describe("ModelRegistry", () => {
 			});
 			await registry.refresh();
 
-			expect(getModelsForProvider(registry, "anthropic")[0].baseUrl).toBe("https://second-proxy.example.com/v1");
+			expect(getModelsForProvider(registry, "anthropic")[0]?.baseUrl).toBe("https://second-proxy.example.com/v1");
 		});
 	});
 });
@@ -241,7 +243,7 @@ describe("ModelRegistry", () => {
 			const sonnetModels = models.filter((m) => m.id === "anthropic/claude-sonnet-4.5");
 
 			expect(sonnetModels).toHaveLength(1);
-			expect(sonnetModels[0].baseUrl).toBe("https://my-proxy.example.com/v1");
+			expect(sonnetModels[0]?.baseUrl).toBe("https://my-proxy.example.com/v1");
 		});
 
 		test("custom provider with same name as built-in does not affect other built-in providers", async () => {

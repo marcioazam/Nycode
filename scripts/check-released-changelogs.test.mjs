@@ -65,3 +65,19 @@ test("fails when an entry was removed from a released section", (t) => {
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /- - Fixed the first bug/);
 });
+
+// nycode: an upstream sync adds upstream's released sections, older than the fork's tag.
+test("passes when an upstream section older than the tag was added", (t) => {
+	const root = releasedRepository(t);
+	writeChangelog(root, `# Changelog\n\n## [Unreleased]\n\n${RELEASED}## [0.9.1] - 2026-01-02\n\n### Fixed\n\n- Upstream fix\n`);
+	const result = check(root);
+	assert.equal(result.status, 0, result.stderr);
+});
+
+test("fails when a section newer than the tag was added", (t) => {
+	const root = releasedRepository(t);
+	writeChangelog(root, `# Changelog\n\n## [1.0.1] - 2026-01-02\n\n### Fixed\n\n- Unreleased fix\n\n${RELEASED}`);
+	const result = check(root);
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /\+ \[1\.0\.1\] - Unreleased fix/);
+});

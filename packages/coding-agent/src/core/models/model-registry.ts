@@ -94,14 +94,17 @@ export class ModelRegistry {
 				if (compatibility.authHeader) {
 					return { ok: false, error: `No API key found for "${model.provider}"` };
 				}
-				return { ok: true, headers: compatibility.headers };
+				return {
+					ok: true,
+					...(compatibility.headers !== undefined ? { headers: compatibility.headers } : {}),
+				};
 			}
 			return {
 				ok: true,
-				apiKey: resolution.auth.apiKey,
-				headers: resolution.auth.headers,
+				...(resolution.auth.apiKey !== undefined ? { apiKey: resolution.auth.apiKey } : {}),
+				...(resolution.auth.headers !== undefined ? { headers: resolution.auth.headers } : {}),
 				...(resolution.auth.baseUrl ? { baseUrl: resolution.auth.baseUrl } : {}),
-				env: resolution.env,
+				...(resolution.env !== undefined ? { env: resolution.env } : {}),
 			};
 		} catch (error) {
 			const cause = error instanceof Error ? error.cause : undefined;

@@ -13,10 +13,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commandOps } from "../../../../src/core/resources/package-manager/command-runner.ts";
 import { parseSource } from "../../../../src/core/resources/package-manager/source-parsing.ts";
-import {
-	createPackageManagerState,
-	getGitInstallPath,
-} from "../../../../src/core/resources/package-manager/types.ts";
+import { createPackageManagerState, getGitInstallPath } from "../../../../src/core/resources/package-manager/types.ts";
 import { DefaultPackageManager } from "../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";

@@ -80,7 +80,7 @@ test("phaseText: 0, 1 e 2 ferramentas", () => {
 	assert.equal(phaseText({ phase: "pensando", tools: two, elapsedMs: 2000 }), "2 ferramentas · 2s · esc interrompe");
 });
 
-// Spinner nas cores do nycode (`accent`, como o Loader nativo), não mais arco-íris; sem movimento 1 quadro.
+// Spinner nas cores do Nycode (`accent`, como o Loader nativo), não mais arco-íris; sem movimento 1 quadro.
 test("frames: 10 quadros em accent; sem movimento 1 quadro accent", () => {
 	const theme = { fg: (k: string, s: string) => `<${k}>${s}` };
 	assert.deepEqual(

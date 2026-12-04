@@ -11,13 +11,12 @@ import {
 	method,
 	num,
 	obj,
-	oneOf,
 	remote,
 	str,
 } from "../../src/contracts/index.ts";
-import { defineState } from "../../src/documents/index.ts";
+import { defineDocument } from "../../src/documents/index.ts";
 import { allow, deny, type FacetHost, type Host, type Self } from "../../src/host/index.ts";
-import type { Writable } from "../../src/state/index.ts";
+import { constant, type Writable } from "../../src/state/index.ts";
 import { loaded, Server, type TestPrincipal } from "./hosts.ts";
 import { linked, NoteStore } from "./links.ts";
 import { until } from "./observation.ts";
@@ -28,22 +27,28 @@ export const Sample = obj({ y: num() });
 export type Sample = { y: number };
 
 /**
- * A server type with events (decision "Events: fire-and-forget members"): a player has the score, two event members
- * (`ball`, `paddle`) and a method; a watcher (a guest) the score only. The score is a derive over a writable, so a
+ * A server type with events (decision "Events: fire-and-forget members"): a player is granted two event members
+ * (`ball`, `paddle`) and a method; a watcher (a guest) has the score only. The score is a derive over a writable, so a
  * test commits synchronously.
  */
 export const Match = remote("app.match", {
 	version: 1,
 	params: { id: int() },
 	hostAddress: () => Server(),
-	variants: {
-		player: { state: { score: int() }, events: { paddle: Sample, ball: Sample }, methods: { bump: method() } },
-		watcher: { state: { score: int() } },
-	},
+	state: { score: int() },
+	events: { paddle: Sample, ball: Sample },
+	methods: { bump: method() },
+	ticks: { player: { gives: ["ball", "bump", "paddle"] } },
 });
 
+/** What `serveMatch` grants a player: the tick `player`. */
+export const MATCH_PLAYER: "player"[] = ["player"];
+
+/** The members `MATCH_PLAYER` gives. */
+export const MATCH_PLAYS: ("ball" | "bump" | "paddle")[] = ["ball", "bump", "paddle"];
+
 /** `Match` with the paddle's values carrying a sample time: an older consumer gets them mapped. */
-export const MatchV2 = evolve(Match, (e) => e.event("player", "paddle", obj({ y: num(), t: num() })));
+export const MatchV2 = evolve(Match, (e) => e.event("paddle", obj({ y: num(), t: num() })));
 
 /** What a test reaches of each match attempt: its paddle source, its score's writable and its `self`. */
 export type MatchProbe = {
@@ -52,23 +57,26 @@ export type MatchProbe = {
 	readonly selves: Self[];
 };
 
-/** Serves `Match`; guests get the watcher variant. */
+/** Serves `Match`; guests are granted nothing (the watchers), everyone else `MATCH_PLAYER`. */
 export function serveMatch(h: FacetHost<TestPrincipal>, probe: MatchProbe): void {
-	h.serve(Match, (_, principal, self) => {
-		const paddle = self.events<Sample>();
-		const ball = self.events<Sample>();
-		const writable = self.writable(0);
-		probe.paddles.push(paddle);
-		probe.scores.push(writable);
-		probe.selves.push(self);
-		const score = self.derive([writable], ([s]) => s);
-		if (principal.kind === "guest") return { variant: "watcher", members: { score } };
-		return { variant: "player", members: { score, paddle, ball, bump: async () => null } };
-	});
+	h.serve(
+		Match,
+		(_, _principal, _admitted, self) => {
+			const paddle = self.events<Sample>();
+			const ball = self.events<Sample>();
+			const writable = self.writable(0);
+			probe.paddles.push(paddle);
+			probe.scores.push(writable);
+			probe.selves.push(self);
+			const score = self.derive([writable], ([s]) => s);
+			return { score, paddle: () => paddle, ball: () => ball, bump: async () => null };
+		},
+		{ admit: (_params, principal) => constant(allow({ granted: principal.kind === "guest" ? [] : MATCH_PLAYER })) },
+	);
 }
 
 /** Event tickers on one host (decision "Events: fire-and-forget members"). */
-const TickerCounter = defineState("ticker-counter", {
+const TickerCounter = defineDocument("ticker-counter", {
 	schema: obj({ n: int() }),
 	version: 1,
 	initial: () => ({ n: 0 }),
@@ -107,7 +115,7 @@ export type TickerProbe = {
 export function serveTickers(h: FacetHost, probe: TickerProbe): void {
 	h.serve(Ticker, (_, self) => {
 		const ticks = self.events<Sample>();
-		const counter = self.state(TickerCounter);
+		const counter = self.document(TickerCounter);
 		probe.sources.push(ticks);
 		probe.selves.push(self);
 		return {
@@ -156,16 +164,14 @@ export async function addNote(server: Host<TestPrincipal>, session: string, text
 	await store.add({ text }, BACKGROUND_CONTEXT);
 }
 
-/** A desk its caller reads or edits by its admitted mode: a variant each (the UI bindings' variant tests). */
+/** A desk its caller reads, or edits when granted `write` by its admitted mode (the UI bindings' tests). */
 export const Desk = remote("test.desk", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	admission: oneOf("reader", "editor"),
-	variants: {
-		reader: { state: { text: str() } },
-		editor: { state: { text: str() }, methods: { write: method(str()) } },
-	},
+	state: { text: str() },
+	methods: { write: method(str()) },
+	ticks: { writer: { gives: ["write"] } },
 });
 
 /** The mode `Desk`'s admission reads. */
@@ -193,20 +199,23 @@ export async function desk(): Promise<{
 		});
 		h.serve(
 			Desk,
-			(_params, _principal, mode, self) => {
+			(_params, _principal, _admitted, self) => {
 				const text = self.writable("a desk");
 				const shown = self.derive([text], ([value]) => value);
-				if (mode === "reader") return { variant: "reader", members: { text: shown } };
 				const write = async (next: string) => {
 					text.set(next);
 					return null;
 				};
-				return { variant: "editor", members: { text: shown, write } };
+				return { text: shown, write };
 			},
 			{
 				admit: (_params, _principal, self) =>
 					self.derive([self.get(DeskMode, {}).mode], ([mode]) =>
-						mode === "reader" || mode === "editor" ? allow(mode) : deny("no access"),
+						mode === "reader"
+							? allow({})
+							: mode === "editor"
+								? allow({ granted: ["writer"] })
+								: deny("no access"),
 					),
 			},
 		);

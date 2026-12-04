@@ -66,6 +66,24 @@
 			"import": "./dist/images/cloudflare.js",
 			"default": "./dist/images/cloudflare.js"
 		},
+		"./images/nycode-images": {
+			"source": "./src/images/nycode-images/index.ts",
+			"types": "./dist/images/nycode-images/index.d.ts",
+			"import": "./dist/images/nycode-images/index.js",
+			"default": "./dist/images/nycode-images/index.js"
+		},
+		"./images/nycode-images/node": {
+			"source": "./src/images/nycode-images/node.ts",
+			"types": "./dist/images/nycode-images/node.d.ts",
+			"import": "./dist/images/nycode-images/node.js",
+			"default": "./dist/images/nycode-images/node.js"
+		},
+		"./images/nycode-images/cloudflare": {
+			"source": "./src/images/nycode-images/cloudflare.ts",
+			"types": "./dist/images/nycode-images/cloudflare.d.ts",
+			"import": "./dist/images/nycode-images/cloudflare.js",
+			"default": "./dist/images/nycode-images/cloudflare.js"
+		},
 		"./storage/memory": {
 			"source": "./src/storage/memory.ts",
 			"types": "./dist/storage/memory.d.ts",
@@ -144,6 +162,7 @@
 		"bench:document-cache": "node --conditions=source --experimental-strip-types test/benchmarks/storage/session-document-cache-bench.ts",
 		"bench:document-append": "node --conditions=source --experimental-strip-types test/benchmarks/storage/document-append-bench.ts",
 		"bench:codemode": "node --conditions=source --experimental-strip-types test/benchmarks/harness/codemode-bench.ts",
+		"bench:observer-heap": "node --conditions=source --experimental-strip-types test/benchmarks/harness/observer-heap-bench.ts",
 		"bench:conversation-view": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/conversation-view-bench.ts",
 		"prepublishOnly": "npm run clean && npm run build"
 	},
@@ -157,15 +176,16 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/marcioazam/nycode.git",
+		"url": "git+https://github.com/marcioazam/Nycode.git",
 		"directory": "packages/durable"
 	},
 	"engines": {
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@nycode/chord": "2.0.3",
+		"@earendil-works/pi-images": "0.1.1",
 		"@nycode/ai": "2.0.3",
+		"@nycode/chord": "2.0.3",
 		"@nycode/codemode": "2.0.3",
 		"@nycode/schema": "2.0.3",
 		"@nycode/telemetry": "2.0.3",
@@ -173,7 +193,7 @@
 		"diff": "8.0.4"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-plugin": "1.9.1",
+		"@cloudflare/vitest-plugin": "1.9.2",
 		"fake-indexeddb": "6.2.8",
 		"vitest": "4.1.12"
 	}

@@ -1,7 +1,7 @@
 # Provider `devin` (modelos da assinatura Devin)
 
 Extensão embutida `packages/coding-agent/src/extensions/devin/`, classe `core` (pedido do dono: "Instalar no Core do Nycode").
-Usa só o modelo do Devin. As ferramentas, o loop e a sessão continuam do nycode; não há ACP nem o harness do Devin.
+Usa só o modelo do Devin. As ferramentas, o loop e a sessão continuam do Nycode; não há ACP nem o harness do Devin.
 
 ## Origem
 
@@ -14,12 +14,12 @@ Porte do pacote npm `pi-devin-plus` 0.1.3 (MIT, Copyright (c) 2026 Kashyab Ambar
 1. Instale o Devin CLI (`~/.local/bin/devin`, `~/.devin/bin/devin`, `/opt/homebrew/bin`, `/usr/local/bin` ou o app Devin). Outro
    caminho: `DEVIN_CLI=/caminho/absoluto/devin`. Não há busca no PATH.
 2. `/login devin`. Se o CLI já estiver logado, a chave é lida de `~/.local/share/devin/credentials.toml` (só leitura). Se houver
-   um login do Devin Desktop e o CLI não estiver logado, o nycode pergunta antes de reusar a sessão do Desktop. Sem nenhum dos
+   um login do Devin Desktop e o CLI não estiver logado, o Nycode pergunta antes de reusar a sessão do Desktop. Sem nenhum dos
    dois, roda `devin auth login`.
 3. Escolha um modelo `devin/...` no seletor. `/devin-refresh` atualiza o catálogo (`devin models list`); `/devin-status` mostra
    binário, versão, login e idade do catálogo.
 
-A chave fica só no `auth.json` do nycode. O nycode nunca escreve nos arquivos do Devin. O cache do catálogo fica em
+A chave fica só no `auth.json` do Nycode. O Nycode nunca escreve nos arquivos do Devin. O cache do catálogo fica em
 `<agentDir>/cache/devin/models.json` (modo 0600).
 
 ## Mudanças em relação ao upstream (intake)
@@ -30,7 +30,7 @@ A chave fica só no `auth.json` do nycode. O nycode nunca escreve nos arquivos d
 | 2 | Frame de no máximo 16 MiB, gunzip de no máximo 64 MiB (`maxOutputLength`), timeout de inatividade de 120 s no stream |
 | 3 | Importação do Desktop só dentro de `/login`, com confirmação; sem varredura bruta do SQLite (sem `node:sqlite` não há importação) |
 | 4 | Nenhum `devin` roda na inicialização: o catálogo vem do cache ou da lista fixa; o CLI roda só em `/login`, `/devin-refresh`, `/devin-status` e, uma vez por processo, `devin --version` na primeira requisição (identidade do cliente). Binário só de caminhos absolutos |
-| 5 | Credencial só no auth store do nycode; `getApiKey` devolve o `access` guardado |
+| 5 | Credencial só no auth store do Nycode; `getApiKey` devolve o `access` guardado |
 | 7 | `model_uid`, `slug` e `family_uid` do catálogo validados (`[A-Za-z0-9._-]{1,100}`), rótulos até 200 caracteres |
 
 Outras diferenças: o cache saiu de `~/.cache/pi-devin-plus` para o diretório do agente; `NYCODE_OFFLINE` bloqueia o refresh do
@@ -115,10 +115,10 @@ Limite conhecido: `encodeTag` desloca em int32, então números de campo acima d
 | Chat swe-2, ide `windsurf` 2.0.0 (sem CLI) | OK; `--model swe-2` resolve sem aviso (lista estática) |
 | Chat swe-2, ide `devin-desktop` 3.7.0 | "Your Windsurf version is out of date": rejeição real; caminho removido |
 | Modelos pagos com `devin-cli` | "version is out of date" = cota (windsurf mostra "weekly usage quota exhausted") |
-| Imagem swe-2 via nycode (CLI, cache; sem CLI e sem cache) | "Red" nas duas; requisição byte a byte igual à do devin-core |
+| Imagem swe-2 via Nycode (CLI, cache; sem CLI e sem cache) | "Red" nas duas; requisição byte a byte igual à do devin-core |
 | Imagem em swe-2-flash | `invalid_argument` (o modelo não aceita imagem) |
 | Imagem swe-2 (PNG 32x32 vermelho), requisição mínima (sem system prompt, imagem antes ou depois do texto, 4 execuções x medium/high) | 24/24 "red" |
-| Idem com o system prompt do nycode (32 KB) e o texto `<file name=...>` do `@file`, ordem texto+imagem (160 execuções, medium+high) | 154/160 "red"; 1 "NOIMAGE", 1 markup nativo (`<\|open\|>tools<\|sep\|>...`), o resto "red" com ressalva; sem imagem nunca faltou na requisição (132 chars de base64 em todas) |
+| Idem com o system prompt do Nycode (32 KB) e o texto `<file name=...>` do `@file`, ordem texto+imagem (160 execuções, medium+high) | 154/160 "red"; 1 "NOIMAGE", 1 markup nativo (`<\|open\|>tools<\|sep\|>...`), o resto "red" com ressalva; sem imagem nunca faltou na requisição (132 chars de base64 em todas) |
 | Idem, ordem imagem+texto com system prompt (8 execuções) | 6/8 "red", 2 "NOIMAGE": o modelo, não a codificação, oscila; a ordem do `@file` (texto, imagem) não foi pior |
 | `nycode -p --no-tools @red.png` swe-2, depois do build (src 16, dist 12, medium e high) | 28/28 "red" (antes, no relato do teste: 3 "NOIMAGE" + 1 vazamento em 6) |
 | Mesmo comando, dist depois das correções, 6 medium + 6 high | 12/12 "red" |
@@ -126,5 +126,5 @@ Limite conhecido: `encodeTag` desloca em int32, então números de campo acima d
 | swe-2-flash + imagem com HOME limpo (lista estática) antes da correção | a imagem seguia ao modelo (a lista estática marcava imagem); depois: erro local "does not accept images" |
 
 Não verificado: modelos pagos (cota esgotada), gpt-5.6 com ide `windsurf`, o login PKCE, o login do Desktop, o caminho de renovação
-de JWT em produção. "NOIMAGE" é oscilação do modelo (cerca de 1% a 25% conforme a carga e o prompt; a imagem chega sempre). Causas e correções de 2026-11-26: (1) a lista estática de reserva marcava swe-2-flash com imagem, então sem cache a imagem ia a um modelo sem visão (agora só texto); (2) sem ferramentas declaradas o modelo às vezes emite o markup nativo de chamada de ferramenta como texto; os outros projetos (cniu6, dwgx, devin-core) não tratam isso, e `tool_choice: none` sem ferramentas não resolve, então o texto com `<|open|>`, `<|close|>`, `<|sep|>` ou `<|end_message|>` agora vira erro "server error" (o nycode tenta de novo) em vez de ser impresso. O limite de imagem para modelo só-texto continua um erro local (como `system-one-shared`); o núcleo só troca por texto nas APIs embutidas, não em `streamSimple` de extensão.
+de JWT em produção. "NOIMAGE" é oscilação do modelo (cerca de 1% a 25% conforme a carga e o prompt; a imagem chega sempre). Causas e correções de 2026-11-26: (1) a lista estática de reserva marcava swe-2-flash com imagem, então sem cache a imagem ia a um modelo sem visão (agora só texto); (2) sem ferramentas declaradas o modelo às vezes emite o markup nativo de chamada de ferramenta como texto; os outros projetos (cniu6, dwgx, devin-core) não tratam isso, e `tool_choice: none` sem ferramentas não resolve, então o texto com `<|open|>`, `<|close|>`, `<|sep|>` ou `<|end_message|>` agora vira erro "server error" (o Nycode tenta de novo) em vez de ser impresso. O limite de imagem para modelo só-texto continua um erro local (como `system-one-shared`); o núcleo só troca por texto nas APIs embutidas, não em `streamSimple` de extensão.
 - O `devin auth login` usa o terminal herdado: dentro da TUI o resultado depende do terminal.

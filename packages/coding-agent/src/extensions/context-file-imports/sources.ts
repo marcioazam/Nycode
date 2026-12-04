@@ -91,7 +91,7 @@ export function additionalDirsClaudeMdEnabled(env: Record<string, string | undef
 	return value !== undefined && value !== "" && value !== "0" && value !== "false" && value !== "no";
 }
 
-/** Additional directories from the `add-dir` flag value. nycode's getFlag is
+/** Additional directories from the `add-dir` flag value. Nycode's getFlag is
  * single-value, so a repeated `--add-dir a --add-dir b` cannot be expressed;
  * a comma-separated value (`--add-dir a,b`) carries multiple dirs instead.
  * `~` expands to home and relative paths resolve against cwd. */
@@ -104,14 +104,31 @@ export function parseAdditionalDirs(flagValue: unknown, home: string, cwd: strin
 		.map((entry) => path.resolve(cwd, expandHome(entry, home)));
 }
 
-/** The memory files Claude loads from one --add-dir directory when the env gate
- * is set: CLAUDE.md, .claude/CLAUDE.md, .claude/rules/*.md and CLAUDE.local.md.
+/** The memory files loaded from one --add-dir directory when the env gate
+ * is set: first non-empty AGENTS.override.md/AGENTS.md/AGENTS.MD, CLAUDE.md,
+ * .claude/CLAUDE.md, .claude/rules/*.md and CLAUDE.local.md.
  * The local file is approval-gated like the session's own CLAUDE.local.md, so
  * `includeLocal` reflects that decision. Missing or unreadable files are skipped. */
 export function additionalDirContextFiles(
 	dir: string,
 	includeLocal: boolean,
 ): Array<{ path: string; content: string }> {
+	const files: Array<{ path: string; content: string }> = [];
+	const seen = new Set<string>();
+	const record = (candidate: string, content: string): void => {
+		const key = realRoots([candidate])[0] ?? candidate;
+		if (seen.has(key)) return;
+		seen.add(key);
+		files.push({ path: candidate, content });
+	};
+	for (const name of ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD"]) {
+		const candidate = path.join(dir, name);
+		const content = readContextFile(candidate);
+		if (content !== undefined && stripBlockComments(content).trim().length > 0) {
+			record(candidate, content);
+			break;
+		}
+	}
 	const candidates = [path.join(dir, "CLAUDE.md"), path.join(dir, ".claude", "CLAUDE.md")];
 	const rulesDir = path.join(dir, ".claude", "rules");
 	try {
@@ -126,15 +143,14 @@ export function additionalDirContextFiles(
 		// no rules directory in this additional dir
 	}
 	if (includeLocal) candidates.push(path.join(dir, "CLAUDE.local.md"));
-	const files: Array<{ path: string; content: string }> = [];
 	for (const candidate of candidates) {
 		const content = readContextFile(candidate);
-		if (content !== undefined) files.push({ path: candidate, content });
+		if (content !== undefined) record(candidate, content);
 	}
 	return files;
 }
 
-/** Path label given to the managed claudeMd settings-key block; not a file nycode loaded. */
+/** Path label given to the managed claudeMd settings-key block; not a file Nycode loaded. */
 export const MANAGED_CLAUDE_MD_PATH = "managed-settings.json (claudeMd)";
 
 let managedClaudeMdPathOverride: string | undefined;
@@ -162,7 +178,7 @@ export function readManagedClaudeMdFile(): string {
 	}
 }
 
-/** Claude's --add-dir memory files, minus any nycode already loaded natively (added to
+/** Claude's --add-dir memory files, minus any Nycode already loaded natively (added to
  * `seenSet` here so an @import cannot pull one in twice) and any the excludes drop
  * or that strip to nothing. Each survivor is comment-stripped and tagged with its
  * additional dir, so its relative imports can resolve from there. */
@@ -177,7 +193,7 @@ export function additionalDirExtras(
 		for (const file of additionalDirContextFiles(dir, includeLocal)) {
 			const [real] = realRoots([file.path]);
 			const key = real ?? file.path;
-			if (seenSet.has(key)) continue; // nycode already loaded it natively
+			if (seenSet.has(key)) continue; // Nycode already loaded it natively
 			seenSet.add(key);
 			if (excluded(file.path)) continue;
 			const stripped = stripBlockComments(file.content);
@@ -188,11 +204,11 @@ export function additionalDirExtras(
 	return extras;
 }
 
-/** The sibling CLAUDE.md files alongside AGENTS.md / AGENTS.override.md files nycode loaded natively.
+/** The sibling CLAUDE.md files alongside AGENTS.md / AGENTS.override.md files Nycode loaded natively.
  *
- * When a repository carries both AGENTS.md (loaded natively by nycode) and a sibling CLAUDE.md
+ * When a repository carries both AGENTS.md (loaded natively by Nycode) and a sibling CLAUDE.md
  * with Claude-specific instructions (often opening with `@AGENTS.md`), loading the sibling keeps
- * those additional instructions visible. The `@AGENTS.md` import costs nothing because nycode's own
+ * those additional instructions visible. The `@AGENTS.md` import costs nothing because Nycode's own
  * file paths and SHA-256 content hashes already seed the deduplication sets. */
 export function siblingClaudeMdFiles(
 	native: Array<{ path: string; content: string }>,
@@ -201,7 +217,7 @@ export function siblingClaudeMdFiles(
 	const found: Array<{ path: string; content: string }> = [];
 	for (const file of native) {
 		if (!AGENTS_FILE_NAMES.has(path.basename(file.path))) continue;
-		// CLAUDE.md only: nycode also answers to CLAUDE.MD, but Claude Code reads the one
+		// CLAUDE.md only: Nycode also answers to CLAUDE.MD, but Claude Code reads the one
 		// spelling, and on a case-insensitive filesystem looking for both finds the same
 		// file twice under two names.
 		const candidate = path.join(path.dirname(file.path), "CLAUDE.md");
@@ -251,7 +267,7 @@ export function keptMemoryFile(
 		: undefined;
 }
 
-/** ./.claude/CLAUDE.md, deduped against nycode's native context so that if nycode ever loads it
+/** ./.claude/CLAUDE.md, deduped against Nycode's native context so that if Nycode ever loads it
  * too there is no double block, then exclude-checked and comment-stripped like the rest. */
 export function keptDotClaudeMd(
 	projectDotClaude: { path: string; content: string } | undefined,

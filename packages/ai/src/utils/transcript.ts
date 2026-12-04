@@ -120,12 +120,28 @@ export function resolveTranscript(
 	return supportsMidConvoSystemMessages ? context : collapseSystemMessages(context);
 }
 
+/** Recursively canonicalize object keys in JSON values so schema key permutations compare equal. */
+function canonicalizeJsonValue(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalizeJsonValue);
+	if (value !== null && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		const sorted: Record<string, unknown> = {};
+		const keys = Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+		for (const key of keys) {
+			const entry = record[key];
+			if (entry !== undefined) sorted[key] = canonicalizeJsonValue(entry);
+		}
+		return sorted;
+	}
+	return value;
+}
+
 /** Strip executable and display-only fields from a tool before transcript comparison or persistence. */
 export function toToolDeclaration(tool: Tool): Tool {
 	return {
 		name: tool.name,
 		description: tool.description,
-		parameters: JSON.parse(JSON.stringify(tool.parameters)) as Tool["parameters"],
+		parameters: canonicalizeJsonValue(JSON.parse(JSON.stringify(tool.parameters))) as Tool["parameters"],
 		...(tool.constrainedSampling === undefined ? {} : { constrainedSampling: tool.constrainedSampling }),
 	};
 }

@@ -4,6 +4,7 @@ import type { Context } from "../../../context/index.ts";
 import type { ChordError, FailureCause } from "../../../data/index.ts";
 import type { Caller } from "../../call-context/ctx.ts";
 import type { AnyHost } from "../../host.ts";
+import type { MembersChange } from "../../queries/named-query.ts";
 import type { CheckedParams } from "../../reference/reference/target.ts";
 import type { ChordObject } from "../object.ts";
 
@@ -24,8 +25,18 @@ export interface Holder {
 	retarget(): void;
 	/** Whether `retarget` moves anything (a reference whose members or keys were used): it then runs in a batch. */
 	readonly following: boolean;
+	/**
+	 * The followed members it follows now, each once (ERNDL-1242: a watched `listOf` member, a hold whose consumer
+	 * follows it): its object counts them from its `hold` to its release, told of each change by `memberFollowed`.
+	 */
+	followedMembers(): readonly string[];
 	/** The object's state (`state`) changed: an attempt started after a failure, it went live, or it failed. */
 	moved(): void;
+	/**
+	 * Some of the object's re-exposed `queries` members moved or stopped serving (`ChordObject.queriesChanged`): a
+	 * reference's readers of them read again, or keep their last values.
+	 */
+	queriesChanged(change: MembersChange): void;
 	/** The object ended with `error`. */
 	end(error: ChordError): void;
 	/**

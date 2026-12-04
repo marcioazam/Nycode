@@ -360,7 +360,7 @@ describe("delta tracker piece arrays", () => {
 		expect(prepared.value).toEqual(expected);
 		expect(replay(base, prepared.ops)).toEqual(prepared.value);
 		tracker.adopt(prepared);
-	}, 30_000);
+	});
 
 	it("normalizes restored overrides and cancelled structural edits to no operations", () => {
 		const tracker = track({ values: [1, 2, 3] });
@@ -410,5 +410,5 @@ describe("delta tracker piece arrays", () => {
 		expect(prepared.value.values[method === "unshift" ? 99_999 : 100_000]).toBe(99_999);
 		expect(replay(base, prepared.ops)).toEqual(prepared.value);
 		tracker.adopt(prepared);
-	}, 30_000);
+	});
 });

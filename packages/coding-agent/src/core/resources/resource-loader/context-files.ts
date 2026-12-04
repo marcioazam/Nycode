@@ -9,6 +9,10 @@ import { dedupeContainedContextFiles } from "../../prompts/system-prompt.ts";
 
 // Codex's project_doc_max_bytes default: one context file never takes more of the prompt than this.
 const CONTEXT_FILE_MAX_BYTES = 32 * 1024;
+/** Maximum size of a single startup context file (matches Claude Code / context-imports 4 MiB guard). */
+const MAX_CONTEXT_FILE_BYTES = 4 * 1024 * 1024;
+/** Soft combined size ceiling for always-loaded context files before emitting a non-destructive warning. */
+const CONTEXT_FILES_WARN_BYTES = 32 * 1024;
 
 /** A context file's text, cut to 32 KiB (on a character boundary) under NYCODE_CONTEXT_BUDGET=1; off by default. */
 export function capContextFile(content: string, filePath: string): string {
@@ -25,12 +29,25 @@ function loadContextFileFromDir(dir: string): { path: string; content: string } 
 		const filePath = join(dir, filename);
 		if (existsSync(filePath)) {
 			try {
-				if (!statSync(filePath).isFile()) {
+				const stat = statSync(filePath);
+				if (!stat.isFile()) {
+					continue;
+				}
+				if (stat.size > MAX_CONTEXT_FILE_BYTES) {
+					console.error(
+						chalk.yellow(
+							`Warning: Skipping oversized context file ${filePath} (${stat.size} bytes > ${MAX_CONTEXT_FILE_BYTES} bytes limit)`,
+						),
+					);
+					continue;
+				}
+				const content = stripBom(readFileSync(filePath, "utf-8"));
+				if (content.trim().length === 0) {
 					continue;
 				}
 				return {
 					path: filePath,
-					content: capContextFile(stripBom(readFileSync(filePath, "utf-8")), filePath),
+					content: capContextFile(content, filePath),
 				};
 			} catch (error) {
 				console.error(chalk.yellow(`Warning: Could not read ${filePath}: ${error}`));
@@ -139,5 +156,15 @@ export function loadProjectContextFiles(options: {
 
 	contextFiles.push(...ancestorContextFiles);
 
-	return dedupeContainedContextFiles(contextFiles);
+	const deduped = dedupeContainedContextFiles(contextFiles);
+	const totalBytes = deduped.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf-8"), 0);
+	if (totalBytes > CONTEXT_FILES_WARN_BYTES) {
+		console.error(
+			chalk.yellow(
+				`Warning: Loaded ${deduped.length} context files totaling ${totalBytes} bytes (> ${CONTEXT_FILES_WARN_BYTES} bytes); move situational instructions to skills or path-scoped rules to avoid per-turn token bloat.`,
+			),
+		);
+	}
+
+	return deduped;
 }

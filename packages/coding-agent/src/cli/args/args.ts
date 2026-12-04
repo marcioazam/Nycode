@@ -101,6 +101,12 @@ export interface Args {
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
 	unknownFlags: Map<string, boolean | string>;
+	/**
+	 * The restriction and resource flags (tools, extensions, skills, prompt templates, themes, system prompts,
+	 * context files, project trust, scoped models) with their values, as typed and in order. nycode repeats them in the
+	 * command a terminal resumes it with (OSC 7577).
+	 */
+	resumeFlags: string[];
 	diagnostics: Array<{ type: "warning" | "error"; message: string }>;
 }
 
@@ -157,11 +163,48 @@ function parseBooleanFlagLiteral(raw: string): boolean | undefined {
 	return undefined;
 }
 
+// Without these a resumed session would have other tools, resources or instructions than the one that ran, possibly
+// more access. The other flags either live in the session (model, thinking level, name), pick the session, are
+// cosmetic, or are secrets (--api-key) a terminal must not store.
+const RESUME_FLAGS = new Set([
+	"--tools",
+	"-t",
+	"--exclude-tools",
+	"-xt",
+	"--no-tools",
+	"-nt",
+	"--no-builtin-tools",
+	"-nbt",
+	"--extension",
+	"-e",
+	"--no-extensions",
+	"-ne",
+	"--no-mcp",
+	"--skill",
+	"--no-skills",
+	"-ns",
+	"--prompt-template",
+	"--no-prompt-templates",
+	"-np",
+	"--theme",
+	"--no-themes",
+	"--no-context-files",
+	"-nc",
+	"--system-prompt",
+	"--append-system-prompt",
+	"--approve",
+	"-a",
+	"--no-approve",
+	"-na",
+	"--models",
+]);
+
 export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFlagMap): Args {
 	const result: Args = {
 		messages: [],
 		fileArgs: [],
 		unknownFlags: new Map(),
+		resumeFlags: [],
 		diagnostics: [],
 	};
 
@@ -185,6 +228,7 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 
 	for (let i = 0; i < args.length; i++) {
 		const arg = at(i);
+		const flagStart = i;
 
 		if (arg === "--") {
 			for (const positionalArg of args.slice(i + 1)) {
@@ -301,13 +345,14 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 				result.messages.push(next);
 				i++;
 			}
-		} else if (arg === "--output-schema") {
-			const path = args[i + 1];
-			if (path === undefined || path.startsWith("-")) {
+		} else if (arg === "--output-schema" || arg.startsWith("--output-schema=")) {
+			const hasEquals = arg.startsWith("--output-schema=");
+			const path = hasEquals ? arg.slice("--output-schema=".length) : args[i + 1];
+			if (!path || (!hasEquals && path.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--output-schema requires a JSON Schema file path" });
 			} else {
 				result.outputSchema = path;
-				i++;
+				if (!hasEquals) i++;
 			}
 		} else if (arg === "--output-last-message" || arg === "-o") {
 			const path = args[i + 1];
@@ -495,13 +540,15 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.forkFromSnapshot = at(++i);
 		} else if (arg === "--managed-only") {
 			result.managedOnly = true;
-		} else if (arg === "--json-schema") {
-			const raw = args[i + 1];
-			if (raw === undefined || raw.startsWith("-")) {
+		} else if (arg === "--json-schema" || arg.startsWith("--json-schema=")) {
+			const hasEquals = arg.startsWith("--json-schema=");
+			const raw = hasEquals ? arg.slice("--json-schema=".length) : args[i + 1];
+			if (!raw || (!hasEquals && raw.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--json-schema requires a JSON schema or @file path" });
 				continue;
 			}
-			result.jsonSchemaRaw = at(++i);
+			result.jsonSchemaRaw = raw;
+			if (!hasEquals) i++;
 		} else if (arg === "--output-format") {
 			const fmt = args[i + 1];
 			if (fmt === undefined || fmt.startsWith("-")) {
@@ -596,6 +643,12 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
 		} else if (!arg.startsWith("-")) {
 			result.messages.push(arg);
+		}
+
+		// As typed, with the value the branch above consumed: a terminal compares the resume command with nycode's
+		// command line, so `-t read` must stay `-t read` and `./ext.ts` must stay relative (Rex does).
+		if (RESUME_FLAGS.has(arg)) {
+			result.resumeFlags.push(...args.slice(flagStart, i + 1));
 		}
 	}
 

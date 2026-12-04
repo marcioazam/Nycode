@@ -40,7 +40,7 @@ export interface CachedWebSocketConnection {
 	accountId: string;
 	url: string;
 	authRevision: string;
-	// `| undefined`: both are cleared by assignment and read as absent (`if (entry.idleTimer)`), ADR-0023.
+	// `| undefined`: both are cleared by assignment and read as absent (`if (entry.idleTimer)`), ADR-0037.
 	idleTimer?: ReturnType<typeof setTimeout> | undefined;
 	continuation?: CachedWebSocketContinuationState | undefined;
 }

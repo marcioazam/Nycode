@@ -14,7 +14,7 @@ const Loop = remote("app.loop", {
 	version: 1,
 	params: { here: str(), there: str() },
 	hostAddress: ({ here }) => Session({ id: here }),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
 
 /** A tab, a server and its workers over trusted route links, serving the cycle types (`Far` holds `back`). */
@@ -22,25 +22,15 @@ async function cyclic(back: "near" | "middle" = "near", trusted = true) {
 	return relayed({
 		trusted,
 		server: (h) => {
-			h.serve(Near, ({ session }, _principal, self) => ({
-				variant: "v",
-				members: { n: self.get(Far, { session }).n },
-			}));
-			h.serve(Middle, ({ session }, _principal, self) => ({
-				variant: "v",
-				members: { n: self.get(Hub, { session }).n },
-			}));
+			h.serve(Near, ({ session }, _principal, self) => ({ n: self.get(Far, { session }).n }));
+			h.serve(Middle, ({ session }, _principal, self) => ({ n: self.get(Hub, { session }).n }));
 			h.serve(Hub, ({ session }, self) => ({ n: self.get(Far, { session }).n }));
 		},
 		worker: (h) => {
 			h.serve(Far, ({ session }, _principal, self) => ({
-				variant: "v",
-				members: { n: back === "near" ? self.get(Near, { session }).n : self.get(Middle, { session }).n },
+				n: back === "near" ? self.get(Near, { session }).n : self.get(Middle, { session }).n,
 			}));
-			h.serve(Loop, ({ here, there }, _principal, self) => ({
-				variant: "v",
-				members: { n: self.get(Loop, { here: there, there: here }).n },
-			}));
+			h.serve(Loop, ({ here, there }, _principal, self) => ({ n: self.get(Loop, { here: there, there: here }).n }));
 		},
 	});
 }

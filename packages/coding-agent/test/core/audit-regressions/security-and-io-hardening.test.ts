@@ -27,7 +27,7 @@ import {
 	redactSessionJsonl,
 } from "../../../src/core/bug-report/bug-report.ts";
 import { readCrashLog, recordCrash } from "../../../src/core/bug-report/crash-log.ts";
-import { estimateTokens } from "../../../src/core/compaction/compaction.ts";
+import { estimateTokens } from "../../../src/core/compaction/estimation/message-tokens.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { FooterDataProvider } from "../../../src/core/footer-data-provider.ts";
 import { resolveMergedCaCertificates } from "../../../src/core/http/http-dispatcher.ts";
@@ -563,7 +563,7 @@ describe("Track 2 — Achado 19 & 20: linear JSONL, RPC abort/stop, image data U
 		// achado 01 (A-05): the breakdown is per category (system, project docs, skills, tools by origin, messages by kind)
 		const breakdown = estimateContextBreakdown(
 			{
-				getSystemPrompt: () => "You are nycode.\n\n<available_skills>\n  <skill>a</skill>\n</available_skills>",
+				getSystemPrompt: () => "You are Nycode.\n\n<available_skills>\n  <skill>a</skill>\n</available_skills>",
 				sessionManager: sm,
 			},
 			{

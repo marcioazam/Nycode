@@ -237,7 +237,7 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 			expect(result.summary).toContain("src/billing/tax.ts");
 		}
 
-		// With default settings (algorithmicFallback unset), recoverable errors propagate (#6647 contract).
+		// With algorithmicFallback unset in the preparation, recoverable errors propagate (#6647 contract); the settings default is true since 2026-12-03.
 		await expect(
 			compact(
 				makeSamplePreparation(),

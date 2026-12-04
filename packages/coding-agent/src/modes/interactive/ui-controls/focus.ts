@@ -9,7 +9,7 @@ const SUBAGENT_TOOLS = new Set(["subagent", "Agent", "Task"]);
 
 /** A chat child seen structurally: the components come from several classes and extensions. */
 export interface ChatChild {
-	render(width: number): string[];
+	render(width: number): readonly string[];
 }
 
 export type ChildKind = "assistant" | "tool" | "bash" | "bg-notice" | "custom" | "user" | "other";

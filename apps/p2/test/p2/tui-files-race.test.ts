@@ -20,7 +20,6 @@ test("/files ignores stale parent list responses that arrive after navigating in
 		[
 			Workspace,
 			(_input, _principal, self) => ({
-				variant: "reader",
 				changes: self.state(0),
 				query: async (request: WorkspaceQuery): Promise<WorkspaceResult> => {
 					if (request.kind !== "list") return { kind: "status", repo: false };
@@ -48,29 +47,25 @@ test("/files ignores stale parent list responses that arrive after navigating in
 
 	const ui = await topology(t, { server: [], worker, facets: [workspaceTui] });
 	WORKSPACE_COMMANDS["p2.files"]!.run(ui.runtime.ctx);
-	await poll(
-		async () => stripTerminalSequences(await ui.screen()).includes("alpha/"),
-		3_000,
-		"initial root listing renders",
-	);
+	await poll(async () => stripTerminalSequences(await ui.screen()).includes("alpha/"), "initial root listing renders");
 
 	ui.send(ENTER); // opens "alpha" -> issues call 2 for path "alpha"
-	await poll(() => pending.has("2:alpha"), 2_000, "first subdir list is in flight");
+	await poll(() => pending.has("2:alpha"), "first subdir list is in flight");
 	pending.get("2:alpha")!.resolve({
 		kind: "list",
 		path: "alpha",
 		entries: [{ name: "child", kind: "directory", size: 0, mtimeMs: 0 }],
 		truncated: false,
 	});
-	await poll(async () => stripTerminalSequences(await ui.screen()).includes("child/"), 2_000, "alpha listing renders");
+	await poll(async () => stripTerminalSequences(await ui.screen()).includes("child/"), "alpha listing renders");
 
 	ui.send(DOWN); // move from "../" to "child/"
 	ui.send(ENTER); // dir = "alpha/child", issues call 3 (slow)
-	await poll(() => pending.has("3:alpha/child"), 2_000, "call 3 for alpha/child is in flight");
+	await poll(() => pending.has("3:alpha/child"), "call 3 for alpha/child is in flight");
 	// Navigate back up ("../") while call 3 is still pending:
 	ui.send(UP);
 	ui.send(ENTER); // row 0 is "../" -> dir = "alpha", issues call 4 (fast)
-	await poll(() => pending.has("4:alpha"), 2_000, "call 4 for alpha is in flight");
+	await poll(() => pending.has("4:alpha"), "call 4 for alpha is in flight");
 
 	// Newer call 4 ("alpha") resolves FIRST:
 	pending.get("4:alpha")!.resolve({
@@ -81,7 +76,6 @@ test("/files ignores stale parent list responses that arrive after navigating in
 	});
 	await poll(
 		async () => stripTerminalSequences(await ui.screen()).includes("fresh-alpha.txt"),
-		2_000,
 		"newer alpha listing renders",
 	);
 

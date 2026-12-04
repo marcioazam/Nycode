@@ -8,6 +8,7 @@ import {
 	createToolNameMatcher,
 	getMcpToolExposure,
 	isMcpToolName,
+	type McpExposure,
 	McpServerRegistry,
 	orderMcpSlots,
 	validateMcpServerConfig,
@@ -74,9 +75,10 @@ describe("core/mcp", () => {
 			]);
 
 			const registry = new McpServerRegistry();
-			const inputConfig = { command: "node", toolExposure: { search: "direct" as const } };
+			const toolExposure: Record<string, McpExposure> = { search: "direct" };
+			const inputConfig = { command: "node", toolExposure };
 			registry.register({ name: "srv", config: inputConfig, extensionPath: "/ext/a.ts" });
-			inputConfig.toolExposure.search = "hidden";
+			toolExposure.search = "hidden";
 			const fetched = registry.get("srv");
 			expect(fetched?.config).toEqual({ command: "node", toolExposure: { search: "direct" } });
 			if (fetched?.config.toolExposure) {

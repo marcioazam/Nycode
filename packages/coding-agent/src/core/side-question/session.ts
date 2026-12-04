@@ -45,9 +45,13 @@ const textOf = (content: unknown): string => {
 	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return "";
 	return content
-		.map((c: { type?: string; text?: string; name?: string }) =>
-			c?.type === "text" ? (c.text ?? "") : c?.type === "toolCall" ? `[ferramenta ${c.name}]` : "",
-		)
+		.map((c: unknown) => {
+			if (typeof c !== "object" || c === null) return "";
+			const block = c as { type?: unknown; text?: unknown; name?: unknown };
+			if (block.type === "text") return typeof block.text === "string" ? block.text : "";
+			if (block.type === "toolCall") return `[ferramenta ${typeof block.name === "string" ? block.name : ""}]`;
+			return "";
+		})
 		.filter(Boolean)
 		.join("\n");
 };
@@ -69,7 +73,12 @@ export function transcript(messages: Msg[]): string[] {
 export function trimContext(parts: string[], budget = MAX_CONTEXT_CHARS): string[] {
 	let used = 0;
 	let start = parts.length;
-	while (start > 0 && used + (parts[start - 1] as string).length <= budget) used += (parts[--start] as string).length;
+	while (start > 0) {
+		const part = parts[start - 1];
+		if (part === undefined || used + part.length > budget) break;
+		used += part.length;
+		start -= 1;
+	}
 	return parts.slice(start);
 }
 

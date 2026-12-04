@@ -15,8 +15,9 @@ import type { StagedWrite } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
+import { COUNTS_COMPILES } from "../../sqlite/fake-durable-object-storage.ts";
 import { expectCollected, flushed, rejection, settledHeap } from "../../support/observation.ts";
-import { archiveStore, exported, memoryStore, tableIn } from "../../support/stores.ts";
+import { archiveStore, compileCountingStore, exported, memoryStore, tableIn } from "../../support/stores.ts";
 
 const OPEN = { admit: () => true, adopt: () => {} };
 
@@ -64,6 +65,18 @@ describe("parts", () => {
 		]);
 		expect(parts.at(-1)).toEqual({ kind: "end", writes: parts.length - 2 });
 	});
+
+	// D83: a bound `LIMIT ?` made SQLite compile each page's statement (rows, records, revisions) at every page.
+	it.skipIf(!COUNTS_COMPILES)(
+		"a second export compiles nothing: every page's statement is prepared once (skipped where node:sqlite has no setAuthorizer)",
+		async () => {
+			const counting = await compileCountingStore();
+			store = await archiveStore(undefined, counting.store);
+			const first = await exported(store);
+			const before = counting.compiles();
+			expect([(await exported(store)).length, counting.compiles() - before]).toEqual([first.length, 0]);
+		},
+	);
 
 	it("are lossless: stored values and versions, NULL cells absent, a migrating table's state, revisions as stored", async () => {
 		store = await archiveStore();

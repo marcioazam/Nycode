@@ -29,7 +29,8 @@ export interface GrepRow {
 }
 
 // Patterns made only of "any character" pieces: `.*`, `.+`, `*`, `^.*$`, `\s*`, `.`.
-const WILDCARD_RE = /^\^?(?:\.\*|\.\+|\*|\\s\*|\\S\*|\.|\[\^?\]\*)+\$?$/;
+// Each alternative starts with a distinct character (`.`, `*`, `\`, `[`), avoiding exponential backtracking on `.*.*...`.
+const WILDCARD_RE = /^\^?(?:\.\+?|\*|\\[sS]\*|\[\^?\]\*)+\$?$/;
 
 /** Rejects a pattern that matches every line: listing files is find's job, and the rows would be noise. */
 export function checkGrepPattern(pattern: string): GrepPatternCheck {

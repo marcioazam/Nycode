@@ -1,13 +1,14 @@
-// Port of the plan-modal patch tests (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-modal patch tests (Nycode 1.7.0) to vitest against the embedded source.
 // Botão `o abrir plano` no rodapé do Plan abre o plano numa modal com título e descrição por passo;
 // a descrição vem dos bullets do próprio plano (custo zero) e o lint exige ao menos um por tarefa. Registro: docs/pi-plan-modal-2026-11-14.md.
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { afterAll, test } from "vitest";
+import { lintPlan } from "../../../../src/extensions/plan-mode/actions/plan-lint.ts";
 import { drawerLines, validKeys } from "../../../../src/extensions/plan-mode/manage.ts";
 import { PlanModal, planModalLines, planTitle } from "../../../../src/extensions/plan-mode/modal.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
-import { lintPlan, planToTodos, restoredPlanState } from "../../../../src/extensions/plan-mode/utils.ts";
+import { planToTodos, restoredPlanState } from "../../../../src/extensions/plan-mode/utils.ts";
 import { fakeCtx, fakeNycode, fakeUi, type Loose, stripAnsi } from "../fake-nycode-api.ts";
 
 const strip = stripAnsi;

@@ -19,7 +19,7 @@ export {
 	retryWalk,
 	type Target,
 } from "./reference/reference/target.ts";
-export type { Binding } from "./reference/reference.ts";
+export { type Binding, WAS_LIVE } from "./reference/reference.ts";
 export { asRemoteOldWork } from "./reload/old-work.ts";
 export { nextDelay } from "./routines/backoff.ts";
 export type { UnboundRequest } from "./routing/unbound.ts";

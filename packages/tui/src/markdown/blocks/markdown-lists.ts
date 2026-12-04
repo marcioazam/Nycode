@@ -40,7 +40,7 @@ export function renderList(
 				: "- ";
 		const taskMarker = item.task ? `[${item.checked ? "x" : " "}] ` : "";
 		const marker = bullet + taskMarker;
-		const firstPrefix = indent + env.theme.listBullet(marker);
+		const firstPrefix = indent + env.theme.listBullet(marker) + (styleContext?.stylePrefix ?? "");
 		const continuationPrefix = indent + " ".repeat(visibleWidth(marker));
 		const itemWidth = Math.max(1, width - visibleWidth(firstPrefix));
 		let renderedAnyLine = false;

@@ -46,6 +46,7 @@ export async function* decodeJsonl(bytes: AsyncIterable<Uint8Array>): AsyncItera
 		}
 	};
 	for await (const chunk of bytes) {
+		// Only the new text is scanned, so a long line arriving in many chunks is not rescanned per chunk.
 		const text = decode(chunk);
 		let start = 0;
 		for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n", start)) {

@@ -23,6 +23,7 @@ import {
 	restoreThread,
 	summaryRequest,
 } from "../../../core/side-question/session.ts";
+import { sanitizeInline } from "../../../core/tools/renderers/format.ts";
 
 export {
 	buildPrompt,
@@ -62,6 +63,7 @@ export default function (nycode: ExtensionAPI): void {
 		const model = ctx.model;
 		const view = open;
 		if (!model || !view) return;
+		if (view.overlay.state.kind === "streaming") view.overlay.state.controller.abort();
 		const controller = new AbortController();
 		view.overlay.begin(question, controller);
 		// ctx.sessionManager is typed ReadonlySessionManager, without buildSessionContext(); at runtime it is the SessionManager.
@@ -93,23 +95,31 @@ export default function (nycode: ExtensionAPI): void {
 						signal: controller.signal,
 					},
 				);
-				if (!controller.signal.aborted) view.overlay.append(textOf(result.content));
+				if (!controller.signal.aborted && open === view) view.overlay.append(textOf(result.content));
 			} else {
 				const stream = ctx.modelRegistry.stream(model, context, options);
-				for await (const event of stream) if (event.type === "text_delta") view.overlay.append(event.delta);
+				for await (const event of stream) {
+					if (controller.signal.aborted || open !== view) break;
+					if (event.type === "text_delta") view.overlay.append(event.delta);
+				}
 				result = await stream.result();
 				if (result.usage) nycode.appendUsage?.("btw", model.provider, model.id, result.usage);
 			}
+			const isStale = open !== view || (controller.signal.aborted && view.overlay.state.kind === "streaming");
+			if (isStale) return;
 			const answer = view.overlay.state.kind === "aborted" ? view.overlay.state.partialText : textOf(result.content);
 			if (result.stopReason === "error" && !controller.signal.aborted) {
-				view.overlay.end(result.errorMessage ?? "erro do modelo");
+				view.overlay.end(sanitizeInline(result.errorMessage ?? "erro do modelo"));
 				return;
 			}
 			view.overlay.end();
 			if (answer.trim()) record({ mode, question, answer: answer.trim(), timestamp: Date.now() });
 		} catch (error) {
+			if (open !== view || (controller.signal.aborted && view.overlay.state.kind === "streaming")) return;
 			view.overlay.end(
-				controller.signal.aborted ? undefined : error instanceof Error ? error.message : String(error),
+				controller.signal.aborted
+					? undefined
+					: sanitizeInline(error instanceof Error ? error.message : String(error)),
 			);
 		}
 	}
@@ -140,52 +150,54 @@ export default function (nycode: ExtensionAPI): void {
 
 	/** Shows the overlay; resolves once it exists (the host may build it after `custom` returns). */
 	function show(ctx: ExtensionCommandContext, mode: BtwMode, modelId: string): Promise<void> {
-		const title = `/btw${mode === "tangent-readonly" ? ":tangent" : ""} · ${modelId}`;
+		const title = `/btw${mode === "tangent-readonly" ? ":tangent" : ""} · ${sanitizeInline(modelId)}`;
 		let fullWidth = false;
-		let ready!: () => void;
+		let ready: () => void = () => {};
 		const shown = new Promise<void>((resolve) => {
 			ready = resolve;
 		});
-		void ctx.ui.custom<void>(
-			(tui, theme, kb, done) => {
-				const view: Open = {
-					handle: undefined,
-					mode,
-					close: () => {
-						if (open !== view) return;
-						if (view.overlay.state.kind === "streaming") view.overlay.state.controller.abort();
-						open = undefined;
-						done();
-					},
-					overlay: new BtwOverlay(
-						theme,
-						kb,
-						title,
-						{
-							ask: (question) => void ask(ctx, mode, question),
-							close: () => view.close(),
-							releaseFocus: () => view.handle?.unfocus(),
-							widthChanged: (width) => {
-								fullWidth = width === "full-borderless";
-							},
+		void Promise.resolve(
+			ctx.ui.custom<void>(
+				(tui, theme, kb, done) => {
+					const view: Open = {
+						handle: undefined,
+						mode,
+						close: () => {
+							if (open !== view) return;
+							if (view.overlay.state.kind === "streaming") view.overlay.state.controller.abort();
+							open = undefined;
+							done();
 						},
-						() => tui.requestRender(),
-					),
-				};
-				view.overlay.setHistory(thread.filter((e) => e.mode === mode));
-				open = view;
-				ready();
-				return view.overlay;
-			},
-			{
-				overlay: true,
-				overlayOptions: () => ({ anchor: "top-center", width: fullWidth ? "100%" : "80%", nonCapturing: true }),
-				onHandle: (handle) => {
-					if (open) open.handle = handle;
-					handle.focus();
+						overlay: new BtwOverlay(
+							theme,
+							kb,
+							title,
+							{
+								ask: (question) => void ask(ctx, mode, question),
+								close: () => view.close(),
+								releaseFocus: () => view.handle?.unfocus(),
+								widthChanged: (width) => {
+									fullWidth = width === "full-borderless";
+								},
+							},
+							() => tui.requestRender(),
+						),
+					};
+					view.overlay.setHistory(thread.filter((e) => e.mode === mode));
+					open = view;
+					ready();
+					return view.overlay;
 				},
-			},
-		);
+				{
+					overlay: true,
+					overlayOptions: () => ({ anchor: "top-center", width: fullWidth ? "100%" : "80%", nonCapturing: true }),
+					onHandle: (handle) => {
+						if (open) open.handle = handle;
+						handle.focus();
+					},
+				},
+			),
+		).finally(() => ready());
 		return shown;
 	}
 
@@ -228,7 +240,10 @@ export default function (nycode: ExtensionAPI): void {
 				if (!summary) return ctx.ui.notify("/btw:summarize: resumo vazio", "warning");
 				deliver(ctx, { kind: "summarize", summary: `Resumo da conversa lateral (/btw):\n\n${summary}` });
 			} catch (error) {
-				ctx.ui.notify(`/btw:summarize falhou: ${error instanceof Error ? error.message : String(error)}`, "error");
+				ctx.ui.notify(
+					`/btw:summarize falhou: ${sanitizeInline(error instanceof Error ? error.message : String(error))}`,
+					"error",
+				);
 			}
 		},
 	});

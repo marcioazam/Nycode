@@ -29,6 +29,20 @@ function migrateSettings(settings: Record<string, unknown>): Settings {
 		delete settings.websockets;
 	}
 
+	// Migrate showCacheMissNotices -> notices.*; keys already set in notices win
+	if (typeof settings.showCacheMissNotices === "boolean") {
+		const shown = settings.showCacheMissNotices;
+		const notices = isMergeableObject(settings.notices) ? settings.notices : {};
+		settings.notices = {
+			cacheMisses: shown,
+			cacheWarming: shown,
+			compactionCosts: shown,
+			reasoningDrops: shown,
+			...notices,
+		};
+	}
+	delete settings.showCacheMissNotices;
+
 	// Migrate old skills object format to new array format
 	if (isMergeableObject(settings.skills)) {
 		const skillsSettings = settings.skills;

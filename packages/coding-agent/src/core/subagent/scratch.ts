@@ -32,14 +32,33 @@ export function enterScratch(env: Env = process.env): ScratchLease | undefined {
 	const lease = createScratch(base, process.pid);
 	env[BASE_ENV] = base;
 	env.TMPDIR = lease.dir;
-	process.once("exit", () => fs.rmSync(lease.dir, { recursive: true, force: true }));
+	process.once("exit", () => {
+		try {
+			fs.rmSync(lease.dir, { recursive: true, force: true });
+		} catch {
+			// Best-effort cleanup on process exit
+		}
+	});
 	return lease;
 }
 
 /** Makes `<base>/nycode-scratch/<pid>-<id>` (0700) with the owner's manifest. */
 export function createScratch(base: string, pid: number): ScratchLease {
 	const root = path.join(base, SCRATCH);
-	fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+	const existingRoot = fs.lstatSync(root, { throwIfNoEntry: false });
+	if (existingRoot) {
+		if (existingRoot.isSymbolicLink() || !existingRoot.isDirectory()) {
+			throw new Error(`Refusing scratch root "${root}": must be a real directory`);
+		}
+		if (process.platform !== "win32") {
+			const uid = process.getuid?.();
+			if (uid !== undefined && existingRoot.uid !== uid) {
+				throw new Error(`Refusing scratch root "${root}": not owned by uid ${uid}`);
+			}
+		}
+	} else {
+		fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+	}
 	const dir = path.join(root, `${pid}-${randomUUID().slice(0, 8)}`);
 	fs.mkdirSync(dir, { mode: 0o700 });
 	const lease: ScratchLease = { dir, pid, processStartToken: processStartToken(pid) ?? "" };
@@ -55,15 +74,18 @@ export type Liveness = (pid: number, token: string) => boolean;
 /** Removes the scratch directories under `base` whose owner is proven gone; returns the ones removed. */
 export function sweepScratch(base: string, alive: Liveness = ownerAlive): string[] {
 	const root = path.join(base, SCRATCH);
-	let names: string[];
+	const rootStat = fs.lstatSync(root, { throwIfNoEntry: false });
+	if (!rootStat || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
+	let entries: fs.Dirent[];
 	try {
-		names = fs.readdirSync(root);
+		entries = fs.readdirSync(root, { withFileTypes: true });
 	} catch {
 		return []; // no scratch root yet
 	}
 	const removed: string[] = [];
-	for (const name of names) {
-		const dir = path.join(root, name);
+	for (const entry of entries) {
+		if (!entry.isDirectory()) continue;
+		const dir = path.join(root, entry.name);
 		const owner = readManifest(dir);
 		if (owner === undefined || owner.pid === process.pid || alive(owner.pid, owner.token)) continue;
 		fs.rmSync(dir, { recursive: true, force: true });
@@ -75,7 +97,10 @@ export function sweepScratch(base: string, alive: Liveness = ownerAlive): string
 /** The owner recorded in `dir`, or undefined when the manifest is missing or unreadable (the directory is kept). */
 function readManifest(dir: string): { pid: number; token: string } | undefined {
 	try {
-		const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), "utf8"));
+		const manifestPath = path.join(dir, MANIFEST);
+		const st = fs.lstatSync(manifestPath, { throwIfNoEntry: false });
+		if (!st || st.isSymbolicLink() || !st.isFile()) return undefined;
+		const raw: unknown = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 		if (typeof raw !== "object" || raw === null) return undefined;
 		const { pid, processStartToken: token } = raw as { pid?: unknown; processStartToken?: unknown };
 		return Number.isInteger(pid) && typeof token === "string" ? { pid: pid as number, token } : undefined;
@@ -104,9 +129,15 @@ export function processStartToken(pid: number): string | undefined {
 	try {
 		const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
 		// the command name (field 2) may hold spaces and parentheses: count fields after its closing parenthesis
-		const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-		const boot = fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
-		return `${boot}:${fields[19]}`;
+		const closeParen = stat.lastIndexOf(")");
+		if (closeParen !== -1) {
+			const fields = stat.slice(closeParen + 2).split(" ");
+			const startTicks = fields[19];
+			if (startTicks !== undefined && startTicks.length > 0) {
+				const boot = fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+				return `${boot}:${startTicks}`;
+			}
+		}
 	} catch {
 		// not Linux, or the pid is gone
 	}

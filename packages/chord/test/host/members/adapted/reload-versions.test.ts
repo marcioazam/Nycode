@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, keyed, local, method, obj } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { AdaptedMembers } from "../../../../src/host/members/adapted.ts";
 import { constant } from "../../../../src/state/index.ts";
@@ -19,7 +19,12 @@ describe("reload: keyed members unchanged at a consumer's version follow a later
 	const RowsV2 = evolve(RowsV1, (e) => e.addState("extra", int()));
 	/** v3 changes `rows` (same shape): v1 and v2 consumers read it mapped. */
 	const RowsV3 = evolve(RowsV2, (e) => e.keyed("rows", obj({ n: int() })));
-	const Rows = defineState("rows", { version: 1, schema: obj({ n: int() }), initial: () => ({ n: 0 }), keyed: true });
+	const Rows = defineDocument("rows", {
+		version: 1,
+		schema: obj({ n: int() }),
+		initial: () => ({ n: 0 }),
+		keyed: true,
+	});
 	const View = local("app.rows.view", { version: 1, params: {}, members: { n: int() } });
 	const ten = (value: { readonly n: number }) => ({ n: value.n * 10 });
 
@@ -29,7 +34,7 @@ describe("reload: keyed members unchanged at a consumer's version follow a later
 			h.serve(
 				contract as typeof RowsV3,
 				(_, self) => {
-					const docs = self.state(Rows);
+					const docs = self.document(Rows);
 					const set = async (n: number, ctx: Context) => {
 						await docs.change(
 							"k",
@@ -112,7 +117,12 @@ describe("reload: keyed sources of an older version through a removal (fix round
 		members: { rows: keyed(int()), set: method(int()) },
 	});
 	const V2 = evolve(V1, (e) => e.keyed("rows", obj({ n: int() })));
-	const Rows = defineState("rows", { version: 1, schema: obj({ n: int() }), initial: () => ({ n: 0 }), keyed: true });
+	const Rows = defineDocument("rows", {
+		version: 1,
+		schema: obj({ n: int() }),
+		initial: () => ({ n: 0 }),
+		keyed: true,
+	});
 	const View = local("app.keyed.removal.view", { version: 1, params: {}, members: { n: int() } });
 	const keyMappings = instancesOf(AdaptedMembers, "key");
 
@@ -122,7 +132,7 @@ describe("reload: keyed sources of an older version through a removal (fix round
 			h.serve(
 				V2,
 				(_, self) => {
-					const docs = self.state(Rows);
+					const docs = self.document(Rows);
 					const set = async (n: number, ctx: Context) => {
 						await docs.change(
 							"a",

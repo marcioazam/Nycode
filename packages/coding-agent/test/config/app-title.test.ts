@@ -19,13 +19,13 @@ afterEach(() => {
 	vi.resetModules();
 });
 
-test("APP_TITLE falls back to nycode when package.json is missing", async () => {
+test("APP_TITLE falls back to Nycode when package.json is missing", async () => {
 	const { APP_TITLE } = await import("../../src/config.ts");
 	expect(APP_TITLE).not.toBe("π");
 	expect(APP_TITLE).toContain("nycode");
 });
 
-test("APP_TITLE falls back to nycode when package.json has no nycodeConfig", async () => {
+test("APP_TITLE falls back to Nycode when package.json has no nycodeConfig", async () => {
 	writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", version: "1.0.0" }));
 	const { APP_TITLE } = await import("../../src/config.ts");
 	expect(APP_TITLE).toBe("nycode");

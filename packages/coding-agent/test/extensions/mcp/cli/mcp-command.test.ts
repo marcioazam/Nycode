@@ -30,7 +30,7 @@ describe("nycode mcp", () => {
 		const exitCode = await runMcpCommand(args, {
 			cwd: agentDir,
 			agentDir,
-			providerToken,
+			...(providerToken !== undefined ? { providerToken } : {}),
 			log: (line) => output.push(line),
 			error: (line) => output.push(line),
 		});

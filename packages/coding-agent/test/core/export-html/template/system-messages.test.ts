@@ -5,6 +5,7 @@ import { createContext, runInContext, runInNewContext } from "node:vm";
 import { getSystemMessageText, renderSystemMessageUpdate, type SystemMessage } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import { exportFromFile } from "../../../../src/core/export-html/index.ts";
+import { loadExportTemplateJs } from "../../../../src/core/export-html/template-assets.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../../../../src/core/session/session-manager.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
@@ -22,7 +23,7 @@ interface ExportedViewer {
 	entries: unknown[];
 }
 
-const templateJs = readFileSync(new URL("../../../../src/core/export-html/template.js", import.meta.url), "utf-8");
+const templateJs = loadExportTemplateJs();
 
 function loadSystemHelpers(entries: unknown[]): SystemHelpers {
 	const start = templateJs.indexOf("function systemContentText(content)");
@@ -36,7 +37,8 @@ function loadSystemHelpers(entries: unknown[]): SystemHelpers {
 		helpers = { getSystemMessageText, renderSystemMessageUpdate, isLeadingSystemEntry, describeSystemUpdate };`,
 		context,
 	);
-	return context.helpers!;
+	if (!context.helpers) throw new Error("Failed to load system helpers from export template");
+	return context.helpers;
 }
 
 function loadExportedViewer(html: string): ExportedViewer {

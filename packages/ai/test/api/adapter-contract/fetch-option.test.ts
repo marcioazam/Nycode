@@ -3,12 +3,13 @@ import { streamSimple as streamAnthropic } from "../../../src/api/anthropic/anth
 import { streamSimple as streamAzureOpenAIResponses } from "../../../src/api/azure/azure-openai-responses.ts";
 import { streamSimple as streamGoogleGenerativeAI } from "../../../src/api/google/google-generative-ai.ts";
 import { streamSimple as streamGoogleVertex } from "../../../src/api/google/google-vertex.ts";
-import { generateImages } from "../../../src/api/images/openrouter-images.ts";
+import { generateImages as generateOpenRouterImages } from "../../../src/api/images/openrouter-images.ts";
 import { streamSimple as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { streamSimple as streamNycodeMessages } from "../../../src/api/nycode/nycode-messages.ts";
 import { streamSimple as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { streamSimple as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
 import { streamSimple as streamOpenAICodexResponses } from "../../../src/api/openai-codex/openai-codex-responses.ts";
+import { generateImages as generateOpenRouterChatImages } from "../../../src/api/openrouter-chat-images.ts";
 import type { Api, ImageModel, Model } from "../../../src/types/model-types.ts";
 import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
@@ -167,14 +168,20 @@ describe("fetch stream option", () => {
 
 	it("uses fetch for image generation", async () => {
 		const { custom, fallback } = mockFetches();
-		const model: ImageModel<"openrouter-images"> = {
+		const chatImageModel: ImageModel<"openrouter-chat-images"> = {
+			...createModel("openrouter-chat-images"),
+			type: "image",
+			provider: "openrouter",
+			output: ["image"],
+		};
+		const imagesModel: ImageModel<"openrouter-images"> = {
 			...createModel("openrouter-images"),
 			type: "image",
 			provider: "openrouter",
 			output: ["image"],
 		};
-		await generateImages(
-			model,
+		await generateOpenRouterChatImages(
+			chatImageModel,
 			{ input: [{ type: "text", text: "draw" }] },
 			{
 				apiKey: "test-key",
@@ -182,6 +189,17 @@ describe("fetch stream option", () => {
 				maxRetries: 0,
 			},
 		);
-		expectOnlyCustomFetch(custom, fallback);
+		await generateOpenRouterImages(
+			imagesModel,
+			{ input: [{ type: "text", text: "draw" }] },
+			{
+				apiKey: "test-key",
+				fetch: custom,
+				maxRetries: 0,
+			},
+		);
+		expect(custom).toHaveBeenCalledTimes(2);
+		expect(fallback).not.toHaveBeenCalled();
+		expect(globalThis.fetch).toBe(fallback);
 	});
 });

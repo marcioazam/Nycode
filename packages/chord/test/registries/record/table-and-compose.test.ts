@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, method, obj } from "../../../src/contracts/index.ts";
-import { defineState } from "../../../src/documents/index.ts";
+import { defineDocument } from "../../../src/documents/index.ts";
 import { defineRegistry, keyedEntries, type TableItem } from "../../../src/registries/index.ts";
 import type { NativeWatchCall } from "../../../src/watch.ts";
 import { loadedPlugins } from "../../support/hosts.ts";
@@ -116,14 +116,14 @@ describe("compose", () => {
 	it("is lazy: a change marks the table, a read composes it once; no compose for an unchanged table", async () => {
 		const { telemetry, counts } = await metered();
 		const Flags = defineRegistry<boolean, number>("app.flags", { version: 1 });
-		const Doc = defineState("app.flag", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 1 }) });
+		const Doc = defineDocument("app.flag", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 1 }) });
 		const Flagger = local("app.flagger", { version: 1, params: {}, members: { set: method(int()) } });
 		const { host } = await loadedPlugins(
 			{
 				"@app/flags": (host) => {
 					host.serve(Flags, { compose: (table) => table.filter(({ value }) => value).length });
 					host.serve(Flagger, (_, self) => {
-						const doc = self.state(Doc);
+						const doc = self.document(Doc);
 						self.contribute(
 							Flags,
 							self.derive([doc], ([d]) => d.n > 0),
@@ -163,7 +163,7 @@ describe("compose", () => {
 
 	it("composes a watched registry in the batch of the commit that changed a contribution, once per batch", async () => {
 		const { telemetry, counts } = await metered();
-		const Doc = defineState("app.names", {
+		const Doc = defineDocument("app.names", {
 			schema: obj({ a: int(), b: int() }),
 			version: 1,
 			initial: () => ({ a: 0, b: 0 }),
@@ -175,7 +175,7 @@ describe("compose", () => {
 				"@app/sum": (host) => {
 					host.serve(Sum, { compose: (table) => table.reduce((n, { value }) => n + value.a + value.b, 0) });
 					host.serve(Two, (_, self) => {
-						const doc = self.state(Doc);
+						const doc = self.document(Doc);
 						self.contribute(Sum, doc);
 						return {
 							sum: self.derive([self.registry(Sum)], ([n]) => n),

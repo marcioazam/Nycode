@@ -189,7 +189,7 @@ keys and receipts instead).
 **Cut:** compulsory resources, ACLs, projects, Home, inbox, board or ticket types in base; a public Durable `Extension`
 in plugin APIs beyond what the harness object defines; a central event log; a second workflow engine (Chord jobs and
 Durable tasks suffice); a stringly action or permission bus; fixed UI slot catalogs per product; mandatory full payload
-logging; compatibility with old nycode's JSONL paths, jiti loading or mutable event payloads; live session sync.
+logging; compatibility with old Nycode's JSONL paths, jiti loading or mutable event payloads; live session sync.
 
 ## 4. Conflicts and open questions
 

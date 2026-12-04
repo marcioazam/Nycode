@@ -64,7 +64,7 @@ Also tried, no effect: `BUN_JSC_smallHeapGrowthFactor`, `BUN_JSC_smallHeapRAMFra
 
 ## Session footprint with real MCP config, round 4
 
-With the owner's `~/.nycode/agent/mcp.json` (16 servers, all `deferred`, two of them stdio) nycode started both stdio
+With the owner's `~/.nycode/agent/mcp.json` (16 servers, all `deferred`, two of them stdio) Nycode started both stdio
 servers at launch to learn their tools and instructions and kept them running: 4 extra processes, ~200 MB, in a
 session that never calls them. Now a stdio server no call has used stops 30 s after it connected
 (`UNUSED_CLOSE_MS`, `mcp/runtime/runtime.ts`); its tools and instructions stay known, the state stays
@@ -95,7 +95,7 @@ code).
 ## Where the remaining RAM is, round 5
 
 - Runtime floor: a compiled Bun 1.4.4 binary (`--bytecode`) that only idles holds 14 MB RSS (2 MB anonymous), so
-  nycode's ~105 MB anonymous memory is its own modules and state.
+  Nycode's ~105 MB anonymous memory is its own modules and state.
 - No growth with the conversation: JS heap after a full GC is 31 MB after the first reply, 38 MB after 40 turns,
   39 MB after 120 turns (RSS 148 / 161 / 175 MB; the rest is heap capacity and allocator pages). Caches are bounded.
 - Measured per-module costs in the bytecode binary are small: the LSP extension ~1 MB, full highlight.js 3-4 MB; the
@@ -106,7 +106,7 @@ code).
 ## Private memory, round 6
 
 RSS mixes the process's own memory with pages of the executable. Those pages are file-backed (`RssFile`; under
-tmpfs `/tmp` they show as `RssShmem`), shared by every nycode process including subagents, and reclaimable. The
+tmpfs `/tmp` they show as `RssShmem`), shared by every Nycode process including subagents, and reclaimable. The
 per-process cost is `RssAnon`:
 
 | | startup (5 s) | after 40 turns (3 rounds) |
@@ -124,7 +124,7 @@ land (existing `CodeHighlighter` grammar-count key and interactive-mode invalida
 the same 6 colors as before. Test `test/syntax-highlight-on-demand.test.ts` (red on HEAD).
 
 Other agent CLIs, same method (idle 45 s, process tree, their own configs, 2 rounds), anonymous memory:
-nycode 100 MB (E) vs HEAD 192 MB; Claude Code 92-93 MB; Cursor Agent 155-158 MB; Gemini CLI 361-362 MB; opencode
+Nycode 100 MB (E) vs HEAD 192 MB; Claude Code 92-93 MB; Cursor Agent 155-158 MB; Gemini CLI 361-362 MB; opencode
 804-808 MB; Codex (Rust) 17 MB.
 
 ## Round 7: what the real config costs

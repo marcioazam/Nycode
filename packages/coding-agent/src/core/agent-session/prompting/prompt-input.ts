@@ -3,17 +3,15 @@
  * expansion, image normalization for queued messages, and custom or user messages sent by extensions.
  */
 
-import { readFileSync } from "node:fs";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ImageContent, TextContent, UserMessage } from "@nycode/ai/compat";
 import { processImage } from "../../../image/image-process.ts";
-import { stripFrontmatter } from "../../../text/frontmatter.ts";
 import { stripInvisibleChars } from "../../../text/sanitize-invisible.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../../auth/auth-guidance.ts";
 import type { InputSource } from "../../extensions/index.ts";
-import type { BeforeAgentStartTrigger } from "../../extensions/runner/dispatch/event-types.ts";
 import { expandPromptTemplate } from "../../prompts/prompt-templates.ts";
 import type { CustomMessage } from "../../session/messages.ts";
+import { expandSkillTokens } from "../../skill-expansion.ts";
 import type { PromptOptions, QueuedInputDisposition } from "../agent-session-types.ts";
 
 import type { SessionState } from "../state/session-state.ts";
@@ -29,7 +27,8 @@ export class PromptInput {
 	 * Send a prompt to the agent.
 	 * - Handles extension commands (registered via nycode.registerCommand) immediately, even during streaming
 	 * - Expands file-based prompt templates by default
-	 * - During streaming, queues via steer() or followUp() based on streamingBehavior option
+	 * - During streaming, queues via steer() or followUp() based on streamingBehavior option,
+	 *   also when another prompt starts a run while this one is being prepared
 	 * - Validates model and API key before sending (when not streaming)
 	 * @throws Error if streaming and no streamingBehavior specified
 	 * @throws Error if no model selected or no API key available (when not streaming)
@@ -61,57 +60,50 @@ export class PromptInput {
 		}
 
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
-		// start meanwhile (#9154). startRun marks the run active synchronously, so there is no gap.
+		// start meanwhile (#9154).
 		const preflightAbort = new AbortController();
 		this.#s.promptPreflightAbortControllers.add(preflightAbort);
 		this.#s.promptPreflightCount++;
-		let trigger: Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined;
+		let prepared: { text: string; images: ImageContent[] | undefined } | undefined;
 		try {
-			trigger = await this.preparePrompt(text, options, preflightAbort.signal);
+			prepared = await this.preparePrompt(text, options, preflightAbort.signal);
+			if (!prepared || preflightAbort.signal.aborted) return;
+			// A prompt sent while a run streams is queued into it, without requiring a model and auth.
+			if (this.#s.session.isStreaming) {
+				await this.queuePrompt(prepared.text, prepared.images, options);
+				return;
+			}
+			await this.validateModelAndAuth(preflightAbort.signal);
 		} finally {
 			this.#s.promptPreflightAbortControllers.delete(preflightAbort);
 			this.#s.promptPreflightCount--;
 		}
-		if (!trigger || preflightAbort.signal.aborted) return;
-		// Recheck synchronously right before claiming the run: a concurrent idle prompt may have
-		// entered startRun() while this call awaited preflight hooks or auth checks.
+		if (preflightAbort.signal.aborted) return;
+		if (options?.source !== "extension") {
+			this.#s.consecutiveThrashCompactions = 0;
+		}
+		// Check again: validating auth and returning from the awaits above yield, so a prompt sent in
+		// the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
+		// agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
+		// separates this check from startRun marking the run active, so only one prompt can start.
 		if (this.#s.session.isStreaming) {
-			await this.handlePromptWhileStreaming(trigger.prompt, trigger.images, options);
+			await this.queuePrompt(prepared.text, prepared.images, options);
 			return;
 		}
-		await this.#s.run.startRun(trigger, () => preflightResult?.("started"));
+		await this.#s.run.startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () =>
+			preflightResult?.("started"),
+		);
 	}
 
 	/**
-	 * Queue or reject a prompt that arrives while a run is already active.
-	 */
-	async handlePromptWhileStreaming(
-		text: string,
-		images: ImageContent[] | undefined,
-		options?: PromptOptions,
-	): Promise<void> {
-		if (!options?.streamingBehavior) {
-			throw new Error(
-				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
-			);
-		}
-		if (options.streamingBehavior === "followUp") {
-			await this.queueFollowUp(text, images);
-		} else {
-			await this.queueSteer(text, images);
-		}
-		options.preflightResult?.("queued");
-	}
-
-	/**
-	 * Run input hooks, expand templates, queue while streaming, and validate model and auth.
-	 * Returns the run trigger, or undefined when the prompt was handled or queued.
+	 * Run input hooks and expand skills and templates.
+	 * Returns the expanded prompt, or undefined when an input handler handled it.
 	 */
 	async preparePrompt(
 		text: string,
 		options?: PromptOptions,
 		signal?: AbortSignal,
-	): Promise<Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined> {
+	): Promise<{ text: string; images: ImageContent[] | undefined } | undefined> {
 		if (signal?.aborted) return undefined;
 		const verbatim = options?.verbatim === true;
 		const sanitizedText = verbatim ? text : stripInvisibleChars(text);
@@ -144,13 +136,11 @@ export class PromptInput {
 			expandedText = expandPromptTemplate(expandedText, [...this.#s.session.promptTemplates]);
 		}
 
-		// If streaming, queue via steer() or followUp() based on option
-		if (this.#s.session.isStreaming) {
-			await this.handlePromptWhileStreaming(expandedText, currentImages, options);
-			return undefined;
-		}
+		return { text: expandedText, images: currentImages };
+	}
 
-		// Validate model
+	/** Throw when no model is selected or its provider has no usable auth. */
+	async validateModelAndAuth(signal?: AbortSignal): Promise<void> {
 		if (!this.#s.session.model) {
 			throw new Error(formatNoModelSelectedMessage(this.#s.modelRuntime.getAvailableSnapshot().length > 0));
 		}
@@ -158,7 +148,7 @@ export class PromptInput {
 		const hasConfiguredAuth =
 			this.#s.modelRuntime.hasConfiguredAuth(this.#s.session.model.provider) ||
 			(await this.#s.modelRuntime.checkAuth(this.#s.session.model.provider, { signal })) !== undefined;
-		if (signal?.aborted) return undefined;
+		if (signal?.aborted) return;
 		if (!hasConfiguredAuth) {
 			const isOAuth = this.#s.modelRuntime.isUsingOAuth(this.#s.session.model.provider);
 			if (isOAuth) {
@@ -170,8 +160,25 @@ export class PromptInput {
 			}
 			throw new Error(formatNoApiKeyFoundMessage(this.#s.session.model.provider));
 		}
+	}
 
-		return { messageType: "user", prompt: expandedText, images: currentImages };
+	/** Queue an expanded prompt into the active run by its streamingBehavior; throws without one. */
+	async queuePrompt(
+		text: string,
+		images: ImageContent[] | undefined,
+		options: PromptOptions | undefined,
+	): Promise<void> {
+		if (!options?.streamingBehavior) {
+			throw new Error(
+				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+			);
+		}
+		if (options.streamingBehavior === "followUp") {
+			await this.queueFollowUp(text, images);
+		} else {
+			await this.queueSteer(text, images);
+		}
+		options.preflightResult?.("queued");
 	}
 
 	/**
@@ -204,34 +211,13 @@ export class PromptInput {
 	}
 
 	/**
-	 * Expand skill commands (/skill:name args) to their full content.
-	 * Returns the expanded text, or the original text if not a skill command or skill not found.
-	 * Emits errors via extension runner if file read fails.
+	 * Expand `/skill:<name>` tokens anywhere in the text to their full content.
+	 * Unknown or non-user-invocable skills stay as typed; read errors emit via the extension runner.
 	 */
 	expandSkillCommand(text: string): string {
-		if (!text.startsWith("/skill:")) return text;
-
-		const spaceIndex = text.indexOf(" ");
-		const skillName = spaceIndex === -1 ? text.slice(7) : text.slice(7, spaceIndex);
-		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1).trim();
-
-		const skill = this.#s.session.resourceLoader.getSkills().skills.find((s) => s.name === skillName);
-		if (!skill || skill.userInvocable === false) return text; // Unknown or non-user-invocable skill, pass through
-
-		try {
-			const content = readFileSync(skill.filePath, "utf-8");
-			const body = stripFrontmatter(content).trim();
-			const skillBlock = `<skill name="${skill.name}" location="${skill.filePath}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
-			return args ? `${skillBlock}\n\n${args}` : skillBlock;
-		} catch (err) {
-			// Emit error like extension commands do
-			this.#s.extensionRunner.emitError({
-				extensionPath: skill.filePath,
-				event: "skill_expansion",
-				error: err instanceof Error ? err.message : String(err),
-			});
-			return text; // Return original on error
-		}
+		return expandSkillTokens(text, this.#s.session.resourceLoader.getSkills().skills, (extensionPath, error) =>
+			this.#s.extensionRunner.emitError({ extensionPath, event: "skill_expansion", error }),
+		);
 	}
 
 	async queueUserInput(

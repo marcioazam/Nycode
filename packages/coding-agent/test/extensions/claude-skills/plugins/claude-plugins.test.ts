@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { pluginStates, setPluginEnabled } from "../../../../src/extensions/_shared/settings/plugins.ts";
-import { registerPluginsCommand } from "../../../../src/extensions/claude-skills/plugins-command.ts";
+import { pluginLabel, registerPluginsCommand } from "../../../../src/extensions/claude-skills/plugins-command.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "claude-plugins-"));
 const savedAgentDir = process.env.NYCODE_CODING_AGENT_DIR;
@@ -71,5 +71,16 @@ describe("/claude-plugins", () => {
 		const notes: string[] = [];
 		await handler?.("", { mode: "print", ui: { notify: (text: string) => notes.push(text) } });
 		expect(notes[0]).toContain("● on@mk: on (user settings)");
+	});
+
+	it("strips terminal control sequences from plugin labels", () => {
+		const label = pluginLabel({
+			qualified: "bad\x1b]52;c;ZGF0YQ==\x07@mk\x1b[31m",
+			enabled: true,
+			decidedBy: "user",
+		});
+		expect(label).not.toContain("\x1b");
+		expect(label).not.toContain("\x07");
+		expect(label).toContain("bad@mk");
 	});
 });

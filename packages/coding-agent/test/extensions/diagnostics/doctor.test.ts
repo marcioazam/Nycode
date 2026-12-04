@@ -53,7 +53,7 @@ const get = (r: any[], id: string) => r.filter((x) => x.id === id);
 test("versoes: versão do pacote do core + node; NYCODE_VERSION como reserva; faltando = aviso", async () => {
 	const v = get(await verificar(montar({ versao: "0.9.1", env: { NYCODE_DOCTOR_NODE: "v22.1.0" } })), "versoes")[0];
 	assert.equal(v.estado, "ok");
-	assert.equal(v.titulo, "nycode 0.9.1 · node v22.1.0");
+	assert.equal(v.titulo, "Nycode 0.9.1 · node v22.1.0");
 	assert.match(get(await verificar(montar({ env: { NYCODE_VERSION: "7.7.7" } })), "versoes")[0].titulo, /7\.7\.7/);
 	assert.equal(get(await verificar(montar()), "versoes")[0].estado, "aviso");
 });

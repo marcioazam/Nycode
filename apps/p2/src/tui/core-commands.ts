@@ -318,8 +318,8 @@ export const tuiCoreFacet = defineFacet((host, self) => {
 	serveKeyed(host, TuiEntryRenderers);
 	serveKeyed(host, TuiMarkdownTransformers);
 	self.contribute(TuiCommands, CORE_COMMANDS);
-	// nycode's built-in transformer, ahead of plugin transformers ("10:…").
+	// Nycode's built-in transformer, ahead of plugin transformers ("10:…").
 	self.contribute(TuiMarkdownTransformers, { "00:mermaid": mermaidMarkdownTransformer });
-	// The host's user shell entries (`!cmd`, src/runtime/shell.ts) as nycode's bash execution component.
+	// The host's user shell entries (`!cmd`, src/runtime/shell.ts) as Nycode's bash execution component.
 	self.contribute(TuiEntryRenderers, { [SHELL_ENTRY]: shellEntryRenderer });
 });

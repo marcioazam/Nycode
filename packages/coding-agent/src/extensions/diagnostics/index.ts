@@ -448,7 +448,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		}
 		restaurar = [];
 		ctxRef = undefined;
-		// Entrega final com teto de 2 s: nunca atrasa o encerramento do nycode.
+		// Entrega final com teto de 2 s: nunca atrasa o encerramento do Nycode.
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			if (exp)
@@ -672,7 +672,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	});
 
 	nycode.registerCommand("diagnostico", {
-		description: "Erros e avisos internos do nycode, do modelo, dos hooks e do harness nesta sessão",
+		description: "Erros e avisos internos do Nycode, do modelo, dos hooks e do harness nesta sessão",
 		getArgumentCompletions: (prefixo: string) => {
 			if (prefixo.includes(" ")) return null;
 			const itens = SUBS.filter(([v]) => v.startsWith(prefixo)).map(([value, description]) => ({

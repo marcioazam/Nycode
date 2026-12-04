@@ -1,7 +1,7 @@
 // Diff do `edit` inline, estilo Xcode (docs/designs/onda7-tokens/exemplos/diff-exemplos.html#ex1): número, barra colorida no
 // gutter, fundo suave na linha inteira, realce de sintaxe e fundo forte só nas palavras que mudaram.
-// Puro: entra o diff no formato do nycode (`+12 texto`, `-12 texto`, ` 12 texto`, `     ...`) e saem linhas ANSI.
-// Tema, realce, corte e medida entram por parâmetro, então nada aqui importa o nycode.
+// Puro: entra o diff no formato do Nycode (`+12 texto`, `-12 texto`, ` 12 texto`, `     ...`) e saem linhas ANSI.
+// Tema, realce, corte e medida entram por parâmetro, então nada aqui importa o Nycode.
 
 import { sanitizeDiffDisplayText } from "../../text/ansi.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";

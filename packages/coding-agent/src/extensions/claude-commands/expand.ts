@@ -1,6 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
+import { decide as decidePermission } from "../../core/permissions/guard/decide.ts";
 import { builtinResourceDir, resolveResourcesMarker } from "../../core/resources/builtin-resources.ts";
 import {
 	type DiscoveredCommand,
@@ -10,7 +12,7 @@ import {
 	substituteVars,
 } from "../_shared/commands/command-file.ts";
 import { claudeEffortLevel } from "../_shared/model/effort.ts";
-import { ancestorDirs } from "../_shared/project/project-root.ts";
+import { ancestorDirs, checkoutRoot } from "../_shared/project/project-root.ts";
 import { managedSettingsFile, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { type InstalledPlugin, pluginComponentPath } from "../_shared/settings/plugins.ts";
 import { claudeSettingsChain } from "../_shared/settings/settings-chain.ts";
@@ -27,7 +29,7 @@ import type { ModelLike } from "./scope.ts";
  * default, which is what Claude runs these commands under. */
 const BASH_TIMEOUT_MS = 120_000;
 
-/** Context fields nycode provides that Claude's ${CLAUDE_*} variables read from. */
+/** Context fields Nycode provides that Claude's ${CLAUDE_*} variables read from. */
 export interface VarContext {
 	sessionManager?: { getSessionId?: () => string };
 	thinkingLevel?: string;
@@ -73,8 +75,11 @@ export function pluginCommands(plugins: InstalledPlugin[]): DiscoveredCommand[] 
 	const found: DiscoveredCommand[] = [];
 	for (const plugin of plugins) {
 		const declared = plugin.manifest.commands;
-		const dirs = (Array.isArray(declared) ? declared : [typeof declared === "string" ? declared : "commands"])
-			.map((entry) => pluginComponentPath(plugin, String(entry)))
+		const rawEntries = Array.isArray(declared)
+			? declared.filter((entry): entry is string => typeof entry === "string")
+			: [typeof declared === "string" ? declared : "commands"];
+		const dirs = rawEntries
+			.map((entry) => pluginComponentPath(plugin, entry))
 			.filter((dir): dir is string => dir !== undefined);
 		for (const dir of dirs) {
 			for (const command of discoverCommandFiles(dir)) {
@@ -118,7 +123,13 @@ export function shellExecutionDisabled(cwd: string, home: string, trusted: boole
 			return false; // no such file: genuinely not a policy statement
 		}
 		try {
-			return (JSON.parse(raw) as Record<string, unknown>).disableSkillShellExecution === true;
+			const parsed: unknown = JSON.parse(raw);
+			return (
+				typeof parsed === "object" &&
+				parsed !== null &&
+				!Array.isArray(parsed) &&
+				(parsed as Record<string, unknown>).disableSkillShellExecution === true
+			);
 		} catch {
 			// Present but unreadable: the user may believe this file disables skill shells, so
 			// say so rather than silently leaving them enabled.
@@ -150,7 +161,7 @@ export function commandVars(
 	};
 }
 
-/** The exec seam expandCommand runs spans through; nycode itself satisfies it. */
+/** The exec seam expandCommand runs spans through; Nycode itself satisfies it. */
 interface SpanRunner {
 	exec(
 		command: string,
@@ -191,13 +202,30 @@ export async function expandCommand(
 		// ordinary command so a body that happens to contain the syntax is not stripped.
 		const substituted = resolveResourcesMarker(substituteVars(withArgs, vars));
 		return plugin
-			? substituted.replace(/\$\{user_config\.(\w+)\}/g, (_, key: string) => plugin.userConfig?.[key] ?? "")
+			? substituted.replace(/\$\{user_config\.(\w+)\}/g, (_, key: string) =>
+					plugin.userConfig && Object.hasOwn(plugin.userConfig, key) ? (plugin.userConfig[key] ?? "") : "",
+				)
 			: substituted;
 	};
 
 	const exec: CommandExec =
 		(options?.allowShell ?? true)
 			? async (script) => {
+					const guardTool = parsed.shell === "powershell" ? "PowerShell" : "Bash";
+					const permissionMode = process.env.NYCODE_PERMISSION_MODE;
+					const verdict = decidePermission({
+						tool: guardTool,
+						input: { command: script },
+						...(permissionMode !== undefined ? { mode: permissionMode } : {}),
+						cwd: ctx.cwd,
+						project: checkoutRoot(ctx.cwd),
+						bypass: isBypassOn(),
+					});
+					if (verdict.kind !== "allow") {
+						throw new Error(
+							`Skill shell command blocked by permission guard (${verdict.kind}): ${verdict.reason}`,
+						);
+					}
 					// Hooks get CLAUDE_PROJECT_DIR, and a command's shell span is the same kind of
 					// project-scoped script. nycode.exec takes no env, so it is set in the script.
 					// stderr merges into stdout, as the Bash tool runs these for Claude. The
@@ -207,7 +235,12 @@ export async function expandCommand(
 					// pwsh cannot merge a native command's stderr in-script (spanExec sets
 					// mergeStreams), so it is appended here; the sh script merges via 2>&1.
 					const stdout = run.mergeStreams ? result.stdout + result.stderr : result.stdout;
-					return { stdout, stderr: result.stderr, code: result.code, killed: result.killed };
+					return {
+						stdout,
+						stderr: result.stderr,
+						code: result.code,
+						...(result.killed !== undefined ? { killed: result.killed } : {}),
+					};
 				}
 			: () => Promise.resolve({ stdout: SHELL_DISABLED_PLACEHOLDER, stderr: "", code: 0 });
 	// Dynamic `!` and `@file` spans are parsed from `parsed.body` BEFORE argument substitution,

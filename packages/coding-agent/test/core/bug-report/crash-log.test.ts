@@ -1,5 +1,13 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { findExtensionStackMatches } from "../../../src/core/bug-report/crash-log.ts";
+import {
+	findExtensionStackMatches,
+	readCrashLog,
+	recordCrash,
+	takeUnnotifiedCrash,
+} from "../../../src/core/bug-report/crash-log.ts";
 
 type StackExtension = Parameters<typeof findExtensionStackMatches>[1][number];
 
@@ -85,5 +93,67 @@ describe("extension crash attribution", () => {
 			"Error: progress 100%\n    at run (file:///Users/reporter/.nycode/agent/extensions/local%20memory/worker.ts:4:2)";
 
 		expect(findExtensionStackMatches(stack, [extension])).toEqual([extension.path]);
+	});
+});
+
+describe("crash log records", () => {
+	test("keeps the kind so the next start can tell a lost terminal from a crash (#12317)", () => {
+		const dir = mkdtempSync(join(tmpdir(), "nycode-crash-log-"));
+		try {
+			const path = join(dir, "crashes.json");
+			const error = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
+
+			recordCrash({ kind: "terminal_lost", error, cwd: dir }, path);
+
+			expect(takeUnnotifiedCrash(path)).toMatchObject({ kind: "terminal_lost", message: "write EPIPE" });
+			expect(takeUnnotifiedCrash(path)).toBeUndefined();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	// U01-RB-015
+	test("drops corrupted crash log entries with invalid stack, kind, or metadata types", () => {
+		const dir = mkdtempSync(join(tmpdir(), "nycode-crash-log-"));
+		try {
+			const path = join(dir, "crashes.json");
+			writeFileSync(
+				path,
+				JSON.stringify([
+					{
+						timestamp: "2026-01-01T00:00:00.000Z",
+						message: "bad stack",
+						stack: 123,
+						kind: "fatal_error",
+						version: "1",
+						sessionFile: null,
+						cwd: dir,
+					},
+					{
+						timestamp: "2026-01-01T00:00:00.000Z",
+						message: "bad kind",
+						stack: null,
+						kind: "other",
+						version: "1",
+						sessionFile: null,
+						cwd: dir,
+					},
+					{
+						timestamp: "2026-01-01T00:00:00.000Z",
+						message: "valid",
+						stack: null,
+						kind: "fatal_error",
+						version: "1",
+						sessionFile: null,
+						cwd: dir,
+					},
+				]),
+			);
+			const records = readCrashLog(path);
+			expect(records).toHaveLength(1);
+			expect(records[0]?.message).toBe("valid");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

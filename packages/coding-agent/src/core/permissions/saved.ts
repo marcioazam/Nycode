@@ -18,7 +18,12 @@ import { cliSettings } from "../../extensions/_shared/settings/cli-settings.ts";
 import { isRecord } from "../../extensions/_shared/util/values.ts";
 import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
 import { isSensitivePath } from "./guard/rules/edit.ts";
-import { type CompiledPermissionRules, compilePermissionRules, evaluateDeclarativeRules } from "./rules/evaluate.ts";
+import {
+	type CompiledPermissionRules,
+	compilePermissionRules,
+	evaluateDeclarativeRules,
+	type RuleCall,
+} from "./rules/evaluate.ts";
 import { asNycodeReadsIt } from "./rules/tool-target.ts";
 
 export interface SavedRuleRequest {
@@ -115,6 +120,32 @@ export function savedRuleFor(request: SavedRuleRequest): string | undefined {
 		anchors: { cwd: request.cwd, projectRoot: request.projectRoot, home: os.homedir() },
 	};
 	return rules.allow.length === 1 && evaluateDeclarativeRules(rules, call).kind === "allow" ? rule : undefined;
+}
+
+/**
+ * "Allow for this session": the same narrow rules, kept only in memory by the session that owns this set (never
+ * written to disk, cleared when the session ends). The gate consults it where it would otherwise ask, so it sits
+ * below every deny and ask; matching reuses the declarative evaluator.
+ */
+export class SessionApprovals {
+	private readonly rules = new Set<string>();
+	private compiled: CompiledPermissionRules | undefined;
+
+	add(rule: string): void {
+		this.rules.add(rule);
+		this.compiled = undefined;
+	}
+
+	clear(): void {
+		this.rules.clear();
+		this.compiled = undefined;
+	}
+
+	allows(call: RuleCall): boolean {
+		if (this.rules.size === 0) return false;
+		this.compiled ??= compilePermissionRules({ allow: [...this.rules] });
+		return evaluateDeclarativeRules(this.compiled, call).kind === "allow";
+	}
 }
 
 const localFile = (cwd: string): string => path.join(cwd, CONFIG_DIR_NAME, "settings.local.json");

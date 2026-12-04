@@ -135,7 +135,7 @@ describe("ModelRuntime virtual models", () => {
 		expect(low.model.id).toBe("small");
 		// The router asked for "high", but the small model does not reason.
 		expect(low.thinkingLevel).toBe("off");
-		expect(requests[0].previous).toEqual({ model: large, thinkingLevel: "medium" });
+		expect(requests[0]?.previous).toEqual({ model: large, thinkingLevel: "medium" });
 
 		const high = await runtime.resolveModel(virtual, messages, { reason: "user", thinkingLevel: "high" });
 		expect(high).toEqual({ model: large, thinkingLevel: "high" });
@@ -163,9 +163,9 @@ describe("ModelRuntime virtual models", () => {
 		const failedRoute = { ...assistantFrom(virtual, ""), stopReason: "error" as const };
 		await runtime.resolveModel(virtual, messages, { reason: "retry", thinkingLevel: "low", failed: failedRoute });
 
-		expect(requests[0].previous?.model).toBe(small);
-		expect(requests[0].failed).toEqual({ model: large, thinkingLevel: "high", message: failed });
-		expect(requests[1].failed).toBeUndefined();
+		expect(requests[0]?.previous?.model).toBe(small);
+		expect(requests[0]?.failed).toEqual({ model: large, thinkingLevel: "high", message: failed });
+		expect(requests[1]?.failed).toBeUndefined();
 	});
 
 	it("lists several virtual models under a provider with physical models", async () => {
@@ -236,7 +236,8 @@ describe("ModelRuntime virtual models", () => {
 
 	it("does not forward caller credentials to a routed model of another provider", async () => {
 		const { runtime, faux, definition, virtual } = await createRuntime();
-		const seen: { apiKey?: string; headers?: Record<string, string | null> }[] = [];
+		// Test capture bag: undefined means absent.
+		const seen: { apiKey?: string | undefined; headers?: Record<string, string | null> | undefined }[] = [];
 		const respond = (_context: unknown, options?: { apiKey?: string; headers?: Record<string, string | null> }) => {
 			seen.push({ apiKey: options?.apiKey, headers: options?.headers });
 			return fauxAssistantMessage("hello");
@@ -250,8 +251,8 @@ describe("ModelRuntime virtual models", () => {
 		await runtime.completeSimple(runtime.getModel("faux", "auto")!, context, options);
 
 		// The router provider's credentials stay with it; the faux provider's own virtual model keeps them.
-		expect(seen[0].apiKey).not.toBe("caller-key");
-		expect(seen[0].headers?.["x-caller"]).toBeUndefined();
+		expect(seen[0]?.apiKey).not.toBe("caller-key");
+		expect(seen[0]?.headers?.["x-caller"]).toBeUndefined();
 		expect(seen[1]).toMatchObject({ apiKey: "caller-key", headers: { "x-caller": "1" } });
 	});
 
@@ -369,7 +370,7 @@ describe("createAgentSession with virtual models", () => {
 				modelRuntime: runtime,
 				sessionManager,
 				resourceLoader,
-				model,
+				...(model !== undefined ? { model } : {}),
 			};
 			return (await createAgentSession(options)).session;
 		};
@@ -377,7 +378,7 @@ describe("createAgentSession with virtual models", () => {
 		for (const [before, after] of [
 			[virtual, large],
 			[large, virtual],
-		]) {
+		] as const) {
 			const sessionManager = SessionManager.inMemory(tempDir);
 			const session = await open(sessionManager, before);
 			await session.prompt("one");
@@ -406,7 +407,7 @@ describe("createAgentSession with virtual models", () => {
 			modelRuntime: runtime,
 			sessionManager,
 			resourceLoader: createTestResourceLoader(),
-			model: runtime.getModel("faux", "large"),
+			...(runtime.getModel("faux", "large") ? { model: runtime.getModel("faux", "large") } : {}),
 		});
 		onTestFinished(() => session.dispose());
 		const prepareRequest = session.agent.prepareRequest!;

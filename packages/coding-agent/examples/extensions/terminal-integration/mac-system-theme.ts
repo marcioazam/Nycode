@@ -1,5 +1,5 @@
 /**
- * Syncs nycode theme with macOS system appearance (dark/light mode).
+ * Syncs Nycode theme with macOS system appearance (dark/light mode).
  *
  * Usage:
  *   nycode -e examples/extensions/terminal-integration/mac-system-theme.ts

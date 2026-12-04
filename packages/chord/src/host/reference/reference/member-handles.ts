@@ -3,8 +3,8 @@
 // member's value to (`resolveKeyed`, `resolveWatchable`).
 
 import type { Context } from "../../../context/index.ts";
-import type { KindShape } from "../../../contracts/index.ts";
-import { keyOfAddress } from "../../../contracts/internal.ts";
+import type { Contract, KindShape } from "../../../contracts/index.ts";
+import { currentVersion, keyOfAddress, takesNoArgs } from "../../../contracts/internal.ts";
 import { ChordError } from "../../../data/index.ts";
 import { invalid } from "../../../data/internal.ts";
 import { Keyed, type KeyedSlot, type SealToken, Singleton } from "../../../documents/internal.ts";
@@ -12,8 +12,14 @@ import type { JsonValue } from "../../../json.ts";
 import { Constant, type DeriveSource, Source } from "../../../state/internal.ts";
 import { storedText } from "../../../store/columns/text.ts";
 import type { Watch, Watchable } from "../../../watch.ts";
+import { ReferenceCached } from "../../cached-member.ts";
 import type { KeyedBinding } from "../../members/members.ts";
+import { ReferenceOrdered } from "../../ordered-member.ts";
+import { referenceQueries } from "../../queries/named-query.ts";
+import type { ReferenceState } from "../ref-state.ts";
 import type { Binding } from "../reference.ts";
+import { ReferenceEvents } from "../reference-events.ts";
+import type { Reference } from "./shapes.ts";
 
 /** A state member of a reference: the provider's member, followed through this reference. */
 export class ReferenceMember {
@@ -206,4 +212,52 @@ export function resolveWatchable(value: unknown): DeriveSource | undefined {
 	if (value instanceof KeyedMemberAt) return value.source;
 	if (value instanceof Source || value instanceof Constant) return value;
 	return undefined;
+}
+
+/** Callbacks `buildReference` binds onto the plain reference object exposed to consumers. */
+export type ReferenceHooks = {
+	readonly release: () => void;
+	readonly retry: () => void;
+	readonly watchableState: () => ReferenceState;
+	readonly exposes: (member: string) => boolean;
+	readonly granted: () => ReadonlySet<string>;
+	readonly wasLive: () => boolean;
+	readonly wasLiveKey: symbol;
+	readonly call: (member: string, args: unknown, context: Context) => Promise<unknown>;
+};
+
+/** Builds the plain reference object of `binding` from `contract`'s member lists. */
+export function buildReference(binding: Binding, contract: Contract, hooks: ReferenceHooks): Reference<Contract> {
+	const reference: Record<string, unknown> = { release: hooks.release, retry: hooks.retry };
+	Object.defineProperty(reference, "state", { get: hooks.watchableState, enumerable: true });
+	const { members, grantable } = currentVersion(contract);
+	// A grantable member is there while granted (slice 15 §1.4), the same object each time; the others always.
+	const expose = (member: string, value: unknown): void => {
+		if (!grantable.has(member)) reference[member] = value;
+		else {
+			const get = () => (hooks.exposes(member) ? value : undefined);
+			Object.defineProperty(reference, member, { get, enumerable: true });
+		}
+	};
+	for (const member of members.events.keys()) expose(member, new ReferenceEvents(binding, member));
+	for (const member of members.state.keys()) expose(member, new ReferenceMember(binding, member));
+	for (const [member, { key }] of members.keyed) reference[member] = new ReferenceKeyed(binding, member, key);
+	for (const [member, queries] of members.queries) reference[member] = referenceQueries(binding, member, queries);
+	for (const [member, data] of members.ordered) reference[member] = new ReferenceOrdered(binding, member, data);
+	for (const [member, facts] of members.cached) reference[member] = new ReferenceCached(binding, member, facts.keys());
+	for (const [member, method] of members.methods) {
+		// A method without arguments omits them; `null` is their internal and wire form.
+		expose(
+			member,
+			takesNoArgs(method)
+				? async (context: Context) => hooks.call(member, null, context)
+				: async (args: unknown, context: Context) => hooks.call(member, args, context),
+		);
+	}
+	if (contract.kind === "remote") {
+		Object.defineProperty(reference, "granted", { get: hooks.granted, enumerable: true });
+		Object.defineProperty(reference, hooks.wasLiveKey, { get: hooks.wasLive });
+	}
+	// Built from the contract's own member lists.
+	return reference as Reference<Contract>;
 }

@@ -30,7 +30,7 @@ export type KnownApi =
 
 export type Api = KnownApi | (string & {});
 
-export type KnownImageApi = "openrouter-images";
+export type KnownImageApi = "openrouter-chat-images" | "openrouter-images" | "nycode-image";
 
 export type ImageApi = KnownImageApi | (string & {});
 
@@ -38,7 +38,8 @@ export type KnownClassifierApi =
 	| "typesafe-system-one"
 	| "cloudflare-workers-ai-system-one"
 	| "llama-cpp-classify"
-	| "openai-decisions";
+	| "openai-decisions"
+	| "nycode-decision";
 
 export type ClassifierApi = KnownClassifierApi | (string & {});
 
@@ -112,7 +113,7 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 	type?: "chat";
 	reasoning: boolean;
 	/**
-	 * Maps nycode thinking levels to provider/model-specific values.
+	 * Maps Nycode thinking levels to provider/model-specific values.
 	 * Missing keys use provider defaults. null marks a level as unsupported.
 	 */
 	thinkingLevelMap?: ThinkingLevelMap;
@@ -122,7 +123,7 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 	maxTokens: number;
 	/** Default sampling parameters for this model. See {@link StreamOptions.samplingParams}; per-request keys override these. */
 	samplingParams?: SamplingParams;
-	/** Sampling parameter overrides selected by the effective nycode thinking level. */
+	/** Sampling parameter overrides selected by the effective Nycode thinking level. */
 	samplingParamsByThinkingLevel?: SamplingParamsByThinkingLevel;
 	/** Compatibility overrides for OpenAI-compatible APIs. If not set, auto-detected from baseUrl. */
 	compat?: TApi extends "openai-completions"

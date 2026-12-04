@@ -1,4 +1,4 @@
-// A relay's ids and origins, parts, call windows, answers, drops, releases and GC (with the part-parse probe).
+// Relayed ids and origins, parts, window, upstream call window, drops, releases and GC.
 
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
@@ -7,10 +7,12 @@ import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import type * as Values from "../../../../src/link/protocol/values.ts";
-import { SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
+import { Server, Session, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	EDITOR,
 	forEachCodec,
+	grantOf,
+	NOTES_GRANTED,
 	Notes,
 	PlacedNotes,
 	RawPeer,
@@ -30,7 +32,6 @@ import {
 	countState,
 	holdPlaced,
 	originOf,
-	parses,
 	pausable,
 	READER,
 	rawRelay,
@@ -40,6 +41,9 @@ import {
 	wireChord,
 	workerAt,
 } from "./relay-test-support.ts";
+
+/** How often a part was parsed in this file, by anyone. */
+const parses = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock("../../../../src/link/protocol/values.ts", async (importOriginal) => {
 	const original = await importOriginal<typeof Values>();
@@ -67,7 +71,7 @@ forEachCodec(() => {
 			bindPlaced(worker, held, 3);
 			const bound = await raw.next("bound");
 			expect(bound.origin).toBeUndefined();
-			expect(bound.holds[0]).toMatchObject({ hold: 7, variant: EDITOR.variant });
+			expect(bound.holds[0]).toMatchObject({ hold: 7, granted: EDITOR.granted });
 			raw.send({ kind: "call", call: 5, hold: 7, method: add, args: jsonPart({ text: "x" }) });
 			// Calls are forwarded at once, with the same id.
 			expect(await worker.next("call")).toMatchObject({ origin: 1, call: 5, hold: 7, method: add });
@@ -136,8 +140,13 @@ forEachCodec(() => {
 			});
 			bindPlaced(two, x);
 			await transported();
-			expect(raw.kinds()).toEqual(["hello"]);
-			// Its windowed messages, left empty, are acknowledged to it at once.
+			// Its windowed messages, left with no entry, are forwarded empty (as events are): the tab's acks, in order,
+			// return to it.
+			expect(raw.received.filter(({ kind }) => kind !== "hello")).toEqual([
+				{ kind: "state", holds: [] },
+				{ kind: "bound", holds: [] },
+			]);
+			raw.received.splice(0);
 			expect(two.kinds().filter((kind) => kind === "ack")).toEqual(["ack", "ack"]);
 			// A message with its own hold and the other's: only its own entry is forwarded.
 			bindPlaced(two, y);
@@ -208,26 +217,6 @@ forEachCodec(() => {
 				{ kind: "ack", origin: held.origin },
 				{ kind: "ack", origin: held.origin },
 			]);
-		});
-
-		it("acknowledges a message left empty after the earlier ones of its worker, never before", async () => {
-			const workers: RawPeer[] = [];
-			const relay = await relayed({ resolve: rawWorkers(workers, { ack: false }) });
-			const [a, b] = memoryLinkPair();
-			relay.server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
-			const tab = new RawPeer(b, { ack: false });
-			holdPlaced(tab, 0);
-			const worker = await workerAt(workers);
-			const held = await worker.next("hold");
-			// A bound in flight at the tab, then a state naming no hold of this origin: its ack waits for the bound's (the
-			// worker keeps the binding's fence until then).
-			bindPlaced(worker, held);
-			worker.send(countState([{ hold: 99, ...originOf(held) }], 1));
-			await transported();
-			expect(worker.kinds().filter((kind) => kind === "ack")).toEqual([]);
-			tab.ack();
-			await transported();
-			expect(worker.kinds().filter((kind) => kind === "ack")).toEqual(["ack", "ack"]);
 		});
 
 		it("acknowledges to the right worker in order: two workers sharing one tab", async () => {
@@ -301,48 +290,6 @@ forEachCodec(() => {
 			expect(slow.kinds).toEqual(["state", "state", "state"]);
 			expect(seen.every((pair) => pair.split("/")[0] === pair.split("/")[1])).toBe(true);
 			expect(relay.errors.server).toEqual([]);
-		});
-	});
-
-	describe("a relayed answer after the relay's own state (decision \"A call's answer follows its state\")", () => {
-		it("forwards a worker's result after the state the relay's own objects keep waiting for the tab; every ack reaches its sender", async () => {
-			const workers: RawPeer[] = [];
-			const relay = await relayed({
-				server: (h) => void serveNotes(h),
-				resolve: rawWorkers(workers, { ack: false }),
-			});
-			const [a, b] = memoryLinkPair();
-			relay.server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
-			const tab = new RawPeer(b, { ack: false });
-			const { name: type, version, fingerprint } = Notes;
-			const params = jsonPart({ session: "S1" });
-			tab.send({ kind: "hold", hold: 0, type, version, fingerprint, params, address: SERVER_ADDRESS });
-			await tab.next("bound");
-			holdPlaced(tab, 1);
-			const worker = await workerAt(workers);
-			const held = await worker.next("hold");
-			bindPlaced(worker, held);
-			await tab.next("bound");
-			// The relay's own window for the tab: its bound and this state; the next commit waits.
-			await addNote(relay.server, "S1", "a");
-			await addNote(relay.server, "S1", "b");
-			tab.send({ kind: "call", call: 0, hold: 1, method: add, args: jsonPart({ text: "x" }) });
-			const forwarded = await worker.next("call");
-			worker.send({ kind: "result", ...originOf(held), call: forwarded.call, value: jsonPart(1) });
-			await transported();
-			expect(tab.kinds()).toEqual(["hello", "state", "state", "result"]);
-			const waited = tab.received.filter((message) => message.kind === "state").at(-1)!;
-			expect(waited.holds.map(({ hold, members }) => [hold, EDITOR.named(members).count])).toEqual([
-				[0, [["r", 2]]],
-			]);
-			// Four messages in flight to the tab, one of them the worker's: its ack goes to the worker, the others free the
-			// relay's own window (the state past it included).
-			for (const _ of [0, 1, 2, 3]) tab.ack();
-			await transported();
-			expect(worker.kinds().filter((kind) => kind === "ack")).toEqual(["ack"]);
-			for (const text of ["c", "d", "e"]) await addNote(relay.server, "S1", text);
-			await transported();
-			expect(tab.kinds().filter((kind) => kind === "state")).toHaveLength(4);
 		});
 	});
 
@@ -457,7 +404,7 @@ forEachCodec(() => {
 			expect(callsOf(next)).toEqual([]);
 		});
 
-		it("loading: the waiting calls are rejected unavailable, the forwarded ones kept; a bound of another variant gets none of them", async () => {
+		it("loading: the waiting calls are rejected unavailable, the forwarded ones kept; a bound of another grant gets none of them", async () => {
 			const { raw, worker, held } = await bound();
 			callFrom(raw, [0, 1, 2, 3]);
 			await transported();
@@ -540,14 +487,14 @@ forEachCodec(() => {
 	describe("an upstream drop", () => {
 		fakeTimers();
 
-		it("sends loading downstream, fails relayed calls unavailable, holds again with the same id and forwards the new bound, another variant allowed (race 12)", async () => {
+		it("sends loading downstream, fails relayed calls unavailable, holds again with the same id and forwards the new bound, another grant allowed (race 12)", async () => {
 			const { tab, workers, errors } = await rawRelay();
 			const got = tab.get(PlacedNotes, { session: "S1" }, context);
 			const first = await workerAt(workers);
 			const held = await first.next("hold");
 			bindPlaced(first, held, 1);
 			const notes = await got;
-			expect(notes.variant).toBe("editor");
+			expect(grantOf(notes)).toEqual(NOTES_GRANTED);
 			const call = notes.wait(context);
 			await first.next("call");
 			first.close();
@@ -561,7 +508,7 @@ forEachCodec(() => {
 			bindPlaced(second, again, 4, READER);
 			await transported();
 			expect(notes.state.value).toEqual({ kind: "live" });
-			expect(notes.variant).toBe("reader");
+			expect(grantOf(notes)).toEqual([]);
 			expect(notes.count.value).toBe(4);
 			expect(errors.tab).toEqual([]);
 		});

@@ -1,27 +1,47 @@
-// The activation of an attempt (§6, §13, slice 2's step table, slice 14 §2.2): its admission when its type has one, the
-// factory, documents hydrated, tables prepared, live queries run, references bound, the dependency check, then its own
-// steps (members checked, derives attached, readers, natives, followed sources, derives computed), each failing with its
-// own kind, bounded by the host's `readyTimeout`. Functions over the attempt's state (`AttemptState`).
+// The activation of an attempt (§6, §13, slice 2's step table, slice 14 §2.2, ERNDL-1242): its admission when its type
+// has one, the factory, documents hydrated, tables prepared, caches and live queries loaded, references bound, the
+// dependency check, then its own steps (members checked, derives attached, readers, natives, followed sources, derives
+// computed), each failing with its own kind, bounded by the host's `readyTimeout`. Functions over `AttemptState`.
 
 import { awaitWithContext } from "../../../context/index.ts";
+import { currentVersion } from "../../../contracts/internal.ts";
 import { ChordError, type FailureCause } from "../../../data/index.ts";
 import { asChordError, openFailure } from "../../../data/internal.ts";
+import { NO_ITEMS } from "../../../lists.ts";
 import type { RegistryContribution } from "../../../registries/internal.ts";
 import type { ChordStore } from "../../../store/store.ts";
 import type { TableHandle } from "../../../store/tables/table-handle.ts";
 import { prepareTables } from "../../../store/tables/table-migration.ts";
-import { Decision, type Verdict } from "../../admission/admission.ts";
-import { attachDerives, checkImplementation, contributionOf, type Members } from "../../members/members.ts";
+import { type AdmittedValue, Decision, type Verdict } from "../../admission/admission.ts";
+import {
+	attachDerives,
+	checkImplementation,
+	contributionOf,
+	grantedImplementation,
+	type Members,
+} from "../../members/members.ts";
+import { QueryFacade } from "../../query-facade.ts";
 import { ReexposedEvents } from "../../reference/reference-events.ts";
 import { Deadline } from "../deadline.ts";
 import { checkDependencies, type Dependency, type ParkedLong, type Parking } from "../dependencies.ts";
 import type { ServedAdmission } from "../object/served.ts";
-import { awaitReaders, checkParkedDependencies, park, pinsKeys, READY, startActivation } from "./parking.ts";
-import { type Activation, type AttemptState, NONE, type NotLive, type RegistryDeclarations } from "./state.ts";
+import {
+	awaitReaders,
+	checkMembers,
+	checkParkedDependencies,
+	followedSteps,
+	followsMembers,
+	park,
+	pinsKeys,
+	READY,
+	startActivation,
+} from "./parking.ts";
+import { type Activation, type AttemptState, NO_DOCUMENTS, type NotLive, type RegistryDeclarations } from "./state.ts";
 
 /** The error of an object, or a getter, that waited `ms` without the object going live. */
-export function notLive(label: string, ms: number): ChordError {
-	return new ChordError({ code: "unavailable", message: `${label}: did not become live within ${ms} ms` });
+export function notLive(label: string, ms: number, waitingFor?: string): ChordError {
+	const waiting = waitingFor === undefined ? "" : ` (waiting for ${waitingFor})`;
+	return new ChordError({ code: "unavailable", message: `${label}: did not become live within ${ms} ms${waiting}` });
 }
 
 /**
@@ -33,7 +53,8 @@ export async function activate(s: AttemptState, ending: Promise<void> | undefine
 	startActivation(s, s.trace.trigger);
 	const { ready } = s.object.host.timeouts;
 	const deadline = new Deadline(ready, () => {
-		s.abandon({ kind: "failed", cause: { kind: "transient", error: notLive(s.object.label, ready) } });
+		const error = notLive(s.object.label, ready, s.extras?.followWaitingFor);
+		s.abandon({ kind: "failed", cause: { kind: "transient", error } });
 	});
 	try {
 		const { served } = s;
@@ -77,6 +98,7 @@ async function runAdmission(
 		label: object.label,
 		caller: s.caller(),
 		dependent: object,
+		version: currentVersion(s.served.contract),
 		moved: () => admissionMoved(s),
 	});
 	try {
@@ -123,35 +145,48 @@ function admissionMoved(s: AttemptState): void {
 	const verdict = s.decision!.now(s.opening);
 	if (verdict === s.followed) return;
 	s.followed = verdict;
+	objectReadmit(s, verdict);
+}
+
+function objectReadmit(s: AttemptState, verdict: Verdict): void {
 	s.object.readmit(s.attempt, verdict);
 }
 
 /** The activation steps; each catches its own failures with their kind (the table in slice 2's spec). */
 async function activateSteps(s: AttemptState, deadline: Deadline): Promise<Activation> {
 	let implementation: unknown;
-	let dependencies: readonly Dependency[] = NONE;
+	let dependencies: readonly Dependency[] = NO_ITEMS;
 	try {
 		implementation = runFactory(s);
 		// Right after the factory, before anything can fail: a failed attempt keeps its wake signals.
-		s.object.retryOn(s.registryDeclarations?.retrySources ?? NONE);
+		s.object.retryOn(s.extras?.registryDeclarations?.retrySources ?? NO_ITEMS);
 		const { documents, host } = s.object;
 		// The load phase: no host data operation of the host runs meanwhile (its gate), so what loads is current.
 		const entering = host.hostData.enter();
 		if (entering !== undefined) await entering;
 		try {
 			// The object holds the pins from now on.
-			documents.hydrate(s.declared, s.pins.splice(0), s.opening);
+			const pins = s.pins;
+			s.pins = NO_ITEMS;
+			documents.hydrate(s.declared ?? NO_DOCUMENTS, pins, s.opening);
 			const loading = documents.load(s.opening);
 			if (loading !== undefined) await loading;
 			// Awaited only with tables: an object without any takes no extra turn here.
-			if (s.tables.size > 0) await prepareDeclaredTables(s, deadline);
-			else if (host.store !== undefined) bindSets(s, NONE, host.store);
-			for (const { live, target } of s.queries) await live.load(target, s.opening);
+			const tables = s.extras?.tables;
+			if (tables !== undefined && tables.size > 0) await prepareDeclaredTables(s, tables, deadline);
+			else if (host.store !== undefined) bindSets(s, NO_ITEMS, host.store);
+			// Every cache loaded before the object goes live, in the gate: what loads is current (ERNDL-1354).
+			const caches = s.extras?.caches;
+			if (caches !== undefined) await caches.load(host.batch.reportListener, s.opening);
+			// With followed members its own queries load at its reader step, when something follows them (ERNDL-1242).
+			if (currentVersion(s.object.served.contract).followed.size === 0) {
+				for (const query of s.queries) await query.load(s.opening);
+			}
 		} finally {
 			host.hostData.leave();
 		}
 		// A persisted job's runs, loaded once per object: rebuilt before anything runs.
-		for (const job of s.jobs.values()) await job.load(s.opening);
+		for (const job of s.extras?.jobs?.values() ?? NO_ITEMS) await job.load(s.opening);
 		for (const { binding, contract, params } of s.references) {
 			host.bind(binding, contract, params, s.opening);
 		}
@@ -161,7 +196,7 @@ async function activateSteps(s: AttemptState, deadline: Deadline): Promise<Activ
 			if (target !== undefined) s.object.assertNoCycle(target, s.opening);
 		}
 		// Needed only up to the dependency check: a live attempt keeps none.
-		dependencies = s.dependencies ?? NONE;
+		dependencies = s.dependencies ?? NO_ITEMS;
 		s.dependencies = undefined;
 		for (const dependency of dependencies) {
 			// Read from here until its references are released: an older version's mapping is kept meanwhile.
@@ -179,40 +214,57 @@ async function activateSteps(s: AttemptState, deadline: Deadline): Promise<Activ
 		// Its own steps start in a later turn: an object ended in the turn it was made opens nothing.
 		await undefined;
 	}
+	// Abandoned while it waited (its object ended, a hold released at once): it checks no member and follows nothing.
+	if (s.abandoned !== undefined) return s.abandoned;
 	return ownSteps(s, implementation, deadline);
 }
 
 /**
  * The steps after the dependency check (its own: the member check, derives attached, the readers of named queries,
- * natives, followed sources, derives computed, the keys references pin on its keyed members), under the deadline. A
- * dependency that leaves `live` meanwhile changes nothing (R18 after live).
+ * natives, followed sources, derives computed, the keys references pin on its keyed members), under the deadline.
+ * A dependency that leaves `live` meanwhile changes nothing (R18 after live).
  */
 async function ownSteps(s: AttemptState, implementation: unknown, deadline: Deadline): Promise<Activation> {
 	let members: Members;
 	try {
-		const checked = checkImplementation(s.object.served.contract, implementation, s.sourceOwner);
-		members = checked.members;
+		members = checkImplementation(
+			s.object.served.contract,
+			implementation,
+			s.extras?.sourceOwner,
+			s.extras?.ordered ?? NO_ITEMS,
+			s.extras?.caches,
+			s.granted,
+		);
 		s.members = members;
-		s.variant = checked.variant;
+		if (s.served.provider.replaces) s.more().current = implementation;
 		// Fed by their references from now on (the object's bindings tap them once it is live).
 		for (const node of members.events.values()) if (node instanceof ReexposedEvents) node.attach();
-		if (s.registryDeclarations !== undefined)
-			s.registryDeclarations.contributions = resolveContributions(s, s.registryDeclarations);
+		// Told to its holders as they come: an attempt not yet live leaves its readers' path not bound (they wait, D125),
+		// and one that ended follows nothing (`endFacade`).
+		const facade = QueryFacade.of(members.queries, (change) => s.object.queriesChanged(change));
+		if (facade !== undefined) s.more().facade = facade;
+		const declarations = s.extras?.registryDeclarations;
+		if (declarations !== undefined) declarations.contributions = resolveContributions(s, declarations);
 		const { host, label } = s.object;
 		attachDerives(s.derives, members.state, (member) => (error) => {
 			// During activation a throwing derive fails the attempt, which `activation_failed` reports alone.
 			if (!s.isLive) return;
 			host.report({ kind: "derive_failed", object: label, ...(member === undefined ? {} : { member }), error });
 		});
+		checkMembers(s, members.state, currentVersion(s.object.served.contract).followed);
 	} catch (error) {
 		return s.broken(error);
 	}
 	// Before the natives: an attempt that waits on a reader holds none (design §6), as one parked on a dependency.
-	// Awaited only with readers: an attempt without any takes no extra turn before its natives open.
-	if (s.readers.length > 0) {
-		const reading = await awaitReaders(s, deadline);
-		if (reading !== undefined) return reading;
-	}
+	// Awaited only with readers something follows now: an attempt without any takes no extra turn before its natives.
+	// With followed members (ERNDL-1242) its own steps of their own (`followedSteps`); without, every reader reads
+	// for the attempt's life, as before (this frame keeps no more than it did: no cost, D134).
+	const reading = followsMembers(s)
+		? await followedSteps(s, deadline)
+		: s.readers.length > 0
+			? await awaitReaders(s, s.readers, "every", deadline)
+			: undefined;
+	if (reading !== undefined) return reading;
 	for (const native of s.natives) {
 		// An attempt abandoned before this open (ended while it waited) closed its natives already: none opens late.
 		if (s.abandoned !== undefined) return s.abandoned;
@@ -231,12 +283,21 @@ async function ownSteps(s: AttemptState, implementation: unknown, deadline: Dead
 			return s.abandoned ?? { kind: "failed", cause };
 		}
 	}
-	try {
-		for (const derive of s.derives) void derive.value;
-	} catch (error) {
-		return s.broken(error);
-	}
+	const failed = computeDerives(s);
+	if (failed !== undefined) return failed;
 	return s.abandoned ?? { kind: "live" };
+}
+
+/**
+ * Computes its derives, the last of its own steps: one whose compute throws breaks the attempt; one over a followed
+ * member nothing follows yet (its start `none`, ERNDL-1242) computes once that has a value.
+ */
+function computeDerives(s: AttemptState): NotLive | undefined {
+	for (const derive of s.derives) {
+		const start = derive.start();
+		if (start.kind === "failed") return s.broken(start.error);
+	}
+	return undefined;
 }
 
 /** Its declared contributions, as Chord follows them (its references are live now), by its plugin and type. */
@@ -252,8 +313,12 @@ function resolveContributions(s: AttemptState, { declared }: RegistryDeclaration
  * Brings the declared tables to their definitions before the references are bound (slice 6a §9): created fresh or
  * migrated eagerly, with the `readyTimeout` deadline paused meanwhile (resumed with the budget it had left).
  */
-async function prepareDeclaredTables(s: AttemptState, deadline: Deadline): Promise<void> {
-	const handles = [...s.tables.values()];
+async function prepareDeclaredTables(
+	s: AttemptState,
+	declared: ReadonlyMap<string, TableHandle>,
+	deadline: Deadline,
+): Promise<void> {
+	const handles = [...declared.values()];
 	const tables = handles.map(({ definition, sql }) => ({ definition, table: sql.table }));
 	const fence = { admit: () => !s.token.sealed && s.abandoned === undefined, adopt: () => {} };
 	// Called only when `tables` is not empty.
@@ -302,10 +367,13 @@ function runFactory(s: AttemptState): unknown {
 	try {
 		const { served, params, principal } = s.object;
 		if (served.kind === "local") return served.factory(params, s.attempt);
-		// A remote object's identity has its principal; an admitted one's factory gets what its admission allowed.
+		// A remote object's identity has its principal; an admitted one's factory gets what its admission allowed,
+		// and its grantable members are built while declarations are open (slice 15 §1.3).
 		const { admitted } = s;
 		if (admitted === undefined) return served.factory(params, principal!, s.attempt);
-		return served.factory(params, principal!, admitted.value, s.attempt);
+		// An object's decision reads its value against its contract's grants: an `AdmittedValue`.
+		const implementation = served.factory(params, principal!, admitted.value as AdmittedValue, s.attempt);
+		return grantedImplementation(served.contract, implementation, admitted.granted);
 	} catch (error) {
 		for (const release of s.pins) release();
 		throw error;

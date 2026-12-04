@@ -144,11 +144,12 @@ describe("Microcompaction (client ContextEditEntry + Anthropic config)", () => {
 		const beforeTokens = estimateProjectedContextTokens(sm.buildSessionProjection(), branchBefore).tokens;
 		const plan = planMicrocompaction(branchBefore, config, { api: "openai-responses" });
 		expect(plan).not.toBeNull();
-		expect(plan?.reason).toBe("threshold_pressure");
-		expect(plan?.edits).toHaveLength(3);
-		expect(plan!.savedTokensEstimate).toBeGreaterThanOrEqual(20_000);
+		if (!plan) throw new Error("expected microcompaction plan");
+		expect(plan.reason).toBe("threshold_pressure");
+		expect(plan.edits).toHaveLength(3);
+		expect(plan.savedTokensEstimate).toBeGreaterThanOrEqual(20_000);
 
-		const applied = applyMicrocompaction(sm, plan!);
+		const applied = applyMicrocompaction(sm, plan);
 		expect(applied.appliedCount).toBe(3);
 
 		// Raw JSONL entries stay intact; projected context uses marker and shrinks.
@@ -158,8 +159,10 @@ describe("Microcompaction (client ContextEditEntry + Anthropic config)", () => {
 		const projectedToolResults = projected.messages.filter((m) => m.role === "toolResult");
 		expect(projectedToolResults).toHaveLength(8);
 		expect(projectedToolResults[0]?.content).toEqual([{ type: "text", text: CLEARED_TOOL_RESULT_MARKER }]);
-		expect(projectedToolResults[3]?.content[0]).toMatchObject({ type: "text" });
-		expect((projectedToolResults[3]?.content[0] as { text: string }).text).toContain("R3:");
+		const keptBlock = projectedToolResults[3]?.content[0];
+		expect(keptBlock).toMatchObject({ type: "text" });
+		if (keptBlock?.type !== "text") throw new Error("expected text block");
+		expect(keptBlock.text).toContain("R3:");
 
 		const afterTokens = estimateProjectedContextTokens(projected, sm.getBranch()).tokens;
 		expect(afterTokens).toBeLessThan(beforeTokens - 20_000);
@@ -318,8 +321,12 @@ describe("3-strike compaction recovery, 413 overflow trimming, and prepareCompac
 			context: { messages: Array<{ content: unknown }> },
 			opts?: { maxTokens?: number },
 		) => {
-			calls.push({ maxTokens: opts?.maxTokens, prompt: JSON.stringify(context.messages) });
-			const next = responses.shift()!;
+			calls.push({
+				...(opts?.maxTokens !== undefined ? { maxTokens: opts.maxTokens } : {}),
+				prompt: JSON.stringify(context.messages),
+			});
+			const next = responses.shift();
+			if (!next) throw new Error("expected mocked response");
 			return { result: async () => next } as unknown as AssistantMessageEventStream;
 		};
 
@@ -403,6 +410,56 @@ describe("3-strike compaction recovery, 413 overflow trimming, and prepareCompac
 		expect(prompts[0]).toContain("OLDEST_MARKER_0");
 		expect(prompts[1]).not.toContain("OLDEST_MARKER_0");
 		expect(prompts[1]).toContain("chars omitted");
+	});
+
+	it("reports exact omitted chars when retry truncation steps back at a UTF-16 surrogate pair (U01-CMP-021)", async () => {
+		const prompts: string[] = [];
+		let attempt = 0;
+		const streamFn = (_model: Model<Api>, context: { messages: Array<{ content: unknown }> }) => {
+			prompts.push(JSON.stringify(context.messages));
+			attempt++;
+			const response =
+				attempt === 1
+					? makeAssistant({ stopReason: "error", errorMessage: "prompt is too long: 413 payload too large" })
+					: makeAssistant({ stopReason: "stop", content: [{ type: "text", text: "## Goal\nRecovered" }] });
+			return { result: async () => response } as unknown as AssistantMessageEventStream;
+		};
+
+		// 999 ASCII chars + 2-unit surrogate pair (at index 999..1000) + 100 trailing chars = 1101 code units.
+		// Halving DEFAULT_TOOL_RESULT_CHARS (2000 -> 1000) forces sliceHead to step back to 999, omitting 102 units.
+		const toolText = `${"a".repeat(999)}😀${"b".repeat(100)}`;
+		const messages: AgentMessage[] = [
+			{ role: "user", content: "old turn", timestamp: 1 },
+			{
+				role: "toolResult",
+				toolCallId: "tc-surrogate",
+				toolName: "read",
+				content: [{ type: "text", text: toolText }],
+				isError: false,
+				timestamp: 2,
+			},
+		];
+
+		await generateSummaryWithUsage(
+			messages,
+			makeModel(),
+			undefined,
+			"test-key",
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			streamFn as never,
+			undefined,
+			{ enabled: true, maxRetries: 3, baseDelayMs: 0 },
+		);
+
+		expect(prompts).toHaveLength(2);
+		const retryPrompt = prompts[1];
+		if (!retryPrompt) throw new Error("expected retry prompt");
+		expect(retryPrompt.isWellFormed()).toBe(true);
+		expect(retryPrompt).toContain("[... 102 chars omitted]");
 	});
 
 	it("trips auto-compact circuit breaker at 3 consecutive failures and prepares partial compaction up to target", () => {

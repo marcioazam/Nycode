@@ -65,8 +65,8 @@ test('NO_COLOR não vazio tira todas as cores SGR', () => {
   assert.match(r.stdout, /Test/);
 });
 
-// Provedor e cota ponta a ponta: sessão do nycode com model_change, NYCODE_CODING_AGENT_DIR isolado e
-// provedores sem consulta de rede (anthropic com rate_limits do nycode, github-copilot sem fonte de cota). Sem auth.json,
+// Provedor e cota ponta a ponta: sessão do Nycode com model_change, NYCODE_CODING_AGENT_DIR isolado e
+// provedores sem consulta de rede (anthropic com rate_limits do Nycode, github-copilot sem fonte de cota). Sem auth.json,
 // a API de uso não é lida.
 const hud = (provider, rate_limits, modelId = 'm1') => {
   const session = path.join(tmp, `${provider}.jsonl`);
@@ -83,7 +83,7 @@ test('só semanal: mostra Weekly e nenhuma janela 5h inventada', () => {
   assert.doesNotMatch(out, /5h/);
 });
 
-test('modelo de outro provedor descarta a cota Anthropic velha do nycode', () => {
+test('modelo de outro provedor descarta a cota Anthropic velha do Nycode', () => {
   const out = hud('github-copilot', { five_hour: { used_percentage: 98 }, seven_day: { used_percentage: 53 } });
   assert.doesNotMatch(out, /Usage|98%|53%/);
 });

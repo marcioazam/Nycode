@@ -69,7 +69,7 @@ export function streamProxy(
 ): AssistantMessageEventStream {
 	const stream = createAssistantMessageEventStream();
 
-	(async () => {
+	void (async () => {
 		// Initialize the partial message that we'll build up from events
 		const partial: AssistantMessage = {
 			role: "assistant",
@@ -161,8 +161,9 @@ export function streamProxy(
 					throw new Error("Request aborted by user");
 				}
 
-				buffer += decoder.decode(value, { stream: true });
-				const lines = buffer.split("\n");
+				// Split only the new text, so a long line arriving in many chunks is not rescanned per chunk.
+				const lines = decoder.decode(value, { stream: true }).split("\n");
+				lines[0] = buffer + lines[0];
 				buffer = lines.pop() || "";
 
 				for (const line of lines) {

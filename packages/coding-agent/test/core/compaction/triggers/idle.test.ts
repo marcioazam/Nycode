@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-	IdleCompactionController,
 	type IdleCompactionClock,
+	IdleCompactionController,
 	type IdleCompactionHost,
 } from "../../../../src/core/compaction/triggers/idle.ts";
 

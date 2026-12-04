@@ -16,6 +16,7 @@ import type {
 	ToolExecutionUpdateEvent,
 	TurnStartEvent,
 } from "../../extensions/index.ts";
+import { timeRequest } from "../../lifecycle/timings.ts";
 import { combineUsage } from "../../session/usage-totals.ts";
 import type { AgentSessionEvent, AgentSessionEventListener } from "../agent-session-types.ts";
 import type { SessionState } from "../state/session-state.ts";
@@ -200,8 +201,28 @@ export class EventDispatch {
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this.#s.lastAssistantMessage = assistantMsg;
+				timeRequest(assistantMsg.usage);
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this.#s.overflowRecoveryAttempted = false;
+				}
+				// Graceful maxTurns wrap-up: when running as a turn-capped subagent (maxTurns >= 2)
+				// and experimental MaxTurnsSummary is not active, arm wrap-up on the penultimate non-error
+				// toolUse turn to strip tools and steer a final plain-text synthesis turn at turn_end.
+				const maxTurnsRaw = this.#s.maxTurnsSummary ? Number.NaN : Number(process.env.NYCODE_SUBAGENT_MAX_TURNS);
+				if (
+					Number.isSafeInteger(maxTurnsRaw) &&
+					maxTurnsRaw >= 2 &&
+					assistantMsg.stopReason !== "error" &&
+					assistantMsg.stopReason !== "aborted"
+				) {
+					this.#s.subagentAssistantTurns += 1;
+					if (
+						!this.#s.subagentWrapUpArmed &&
+						this.#s.subagentAssistantTurns === maxTurnsRaw - 1 &&
+						assistantMsg.stopReason === "toolUse"
+					) {
+						this.#s.subagentWrapUpPending = true;
+					}
 				}
 
 				// Reset retry counter immediately on successful assistant response
@@ -228,6 +249,23 @@ export class EventDispatch {
 		// handlers queued.
 		if (event.type === "turn_end") {
 			this.#s.input.flushPendingCustomMessages();
+			if (this.#s.subagentWrapUpPending && !this.#s.subagentWrapUpArmed) {
+				this.#s.subagentWrapUpPending = false;
+				this.#s.subagentWrapUpArmed = true;
+				this.#s.session.setActiveToolsByName([]);
+				// Queue directly on the agent loop (no UserPromptSubmit / input hook dispatch)
+				// after turn N-1's tool calls have completed so turn N runs tool-free.
+				this.#s.agent.steer({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Final turn (maxTurns limit reached): do not call any tools. Summarize your completed work, key findings/paths, and any remaining gaps concisely in plain text.",
+						},
+					],
+					timestamp: Date.now(),
+				});
+			}
 		}
 	};
 

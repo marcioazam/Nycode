@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { JsonValue } from "@nycode/chord/json";
 import { describe, expect, it } from "vitest";
+import { COUNTS_COMPILES, compileCounting } from "../../../../../chord/test/sqlite/fake-durable-object-storage.ts";
 import { idFromNumber } from "../../../../src/ids.ts";
 import { MemoryStorage } from "../../../../src/storage/memory.ts";
+import { SqliteStorage as SqliteStorageClass } from "../../../../src/storage/sqlite/index.ts";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { commitWrites } from "../../../../src/testing/storage/commit-writes.ts";
 import type {
@@ -316,18 +318,18 @@ describe("Pico SqliteStorage", () => {
 					.all("kind", "conversation", 1, 0, "", 10, 10),
 				db
 					.prepare(`EXPLAIN QUERY PLAN SELECT record FROM documents
-						WHERE scope_kind = ? AND owner_id = ? AND kind = ? AND id > ? ORDER BY id LIMIT ?`)
+						WHERE scope_kind = ? AND owner_id = ? AND kind = ? AND id > ? ORDER BY id LIMIT +?`)
 					.all("task", 1, "kind", 0, 10),
 				db
 					.prepare(`EXPLAIN QUERY PLAN SELECT record FROM entries
-						WHERE conversation_id = ? AND id <= ? ORDER BY id DESC LIMIT ?`)
+						WHERE conversation_id = ? AND id <= ? ORDER BY id DESC LIMIT +?`)
 					.all(1, 10, 10),
 				db
 					.prepare(`EXPLAIN QUERY PLAN SELECT record FROM entries
 						WHERE conversation_id = ? AND head IS NOT NULL AND id <= ? ORDER BY id DESC LIMIT 1`)
 					.all(1, 10),
 				db
-					.prepare("EXPLAIN QUERY PLAN SELECT record FROM tasks WHERE status = ? AND id > ? ORDER BY id LIMIT ?")
+					.prepare("EXPLAIN QUERY PLAN SELECT record FROM tasks WHERE status = ? AND id > ? ORDER BY id LIMIT +?")
 					.all("pending", 0, 10),
 				db
 					.prepare(`EXPLAIN QUERY PLAN SELECT seq, kind, version, content FROM document_revisions
@@ -353,6 +355,35 @@ describe("Pico SqliteStorage", () => {
 			db.close();
 		}
 	});
+
+	// D83: with a bound `LIMIT ?`, SQLite compiled a scan's statement again at every call.
+	it.skipIf(!COUNTS_COMPILES)(
+		"scans of another limit compile nothing once their statements are prepared (skipped where node:sqlite has no setAuthorizer)",
+		async () => {
+			const { db, compiles } = compileCounting();
+			const storage = await SqliteStorageClass.open(db);
+			openStorages.add(storage);
+			await createRoot(storage);
+			const scans = (limit: number) =>
+				Promise.all([
+					storage.scanConversations({}, limit, undefined, context),
+					storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID }, limit, undefined, context),
+					storage.scanEntries(
+						{ conversationId: ROOT_CONVERSATION_ID, order: "ascending" },
+						limit,
+						undefined,
+						context,
+					),
+					storage.scanTasks({ status: "pending" }, limit, undefined, context),
+					storage.scanSubmissions({}, limit, undefined, context),
+					storage.scanDocuments({ scope: { kind: "session" }, at: "current" }, limit, undefined, context),
+				]);
+			await scans(1);
+			const before = compiles();
+			const pages = await scans(5);
+			expect([pages[0].items.length, compiles() - before]).toEqual([1, 0]);
+		},
+	);
 
 	it("reclaims current-only revisions only after a base or retirement", async () => {
 		const { storage, path } = await createSqliteStorage();

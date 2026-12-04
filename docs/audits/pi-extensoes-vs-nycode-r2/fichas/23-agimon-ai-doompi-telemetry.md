@@ -58,7 +58,7 @@ for (let e of ['/etc/machine-id', '/var/lib/dbus/machine-id'])
 - **Licença**: MIT (`package/LICENSE`, `package.json:22`).
 - **Viabilidade**: compatível juridicamente, mas sem utilidade técnica para o `nycode`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `@agimon-ai/doompi-telemetry` 0.0.1-alpha.106 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

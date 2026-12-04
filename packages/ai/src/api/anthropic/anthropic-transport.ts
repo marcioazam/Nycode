@@ -14,6 +14,7 @@ import type { ProviderEnv, ProviderHeaders } from "../../types/request-options.t
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
 import { parseJsonWithRepair } from "../../utils/json/json-parse.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
+import { type ServerSentEvent, SseDecoder } from "../../utils/sse.ts";
 import { getAnthropicCompat } from "./anthropic-request-params.ts";
 
 // Stealth mode: Mimic Claude Code's tool naming exactly
@@ -105,20 +106,6 @@ export function getAnthropicFederation(
  */
 let federationClient: { key: string; fetch: typeof globalThis.fetch | undefined; client: Anthropic } | undefined;
 
-interface ServerSentEvent {
-	event: string | null;
-	data: string;
-	raw: string[];
-}
-
-interface SseDecoderState {
-	event: string | null;
-	data: string[];
-	raw: string[];
-	/** Characters held by the pending event (`raw` lines), bounded by `MAX_SSE_EVENT_CHARS`. */
-	size: number;
-}
-
 /**
  * Upper bound, in characters, on one pending SSE event and on an unterminated line. Anthropic events are
  * small (a delta or a message start), so a stream that exceeds this is broken or hostile; failing keeps
@@ -138,76 +125,6 @@ const ANTHROPIC_MESSAGE_EVENTS: ReadonlySet<string> = new Set([
 	"content_block_stop",
 ]);
 
-function flushSseEvent(state: SseDecoderState): ServerSentEvent | null {
-	if (!state.event && state.data.length === 0) {
-		// Only comment lines (keep-alives) so far: they belong to no event, so they must not pile up.
-		state.raw = [];
-		state.size = 0;
-		return null;
-	}
-
-	const event: ServerSentEvent = {
-		event: state.event,
-		data: state.data.join("\n"),
-		raw: [...state.raw],
-	};
-	state.event = null;
-	state.data = [];
-	state.raw = [];
-	state.size = 0;
-	return event;
-}
-
-function decodeSseLine(line: string, state: SseDecoderState): ServerSentEvent | null {
-	if (line === "") {
-		return flushSseEvent(state);
-	}
-
-	state.size += line.length;
-	if (state.size > MAX_SSE_EVENT_CHARS) {
-		throw new Error(`Anthropic SSE event exceeds ${MAX_SSE_EVENT_CHARS} characters`);
-	}
-	state.raw.push(line);
-	if (line.startsWith(":")) {
-		return null;
-	}
-
-	const delimiterIndex = line.indexOf(":");
-	const fieldName = delimiterIndex === -1 ? line : line.slice(0, delimiterIndex);
-	let value = delimiterIndex === -1 ? "" : line.slice(delimiterIndex + 1);
-	if (value.startsWith(" ")) {
-		value = value.slice(1);
-	}
-
-	if (fieldName === "event") {
-		state.event = value;
-	} else if (fieldName === "data") {
-		state.data.push(value);
-	}
-
-	return null;
-}
-
-/**
- * Splits the complete lines off `buffer` (terminated by LF, CR or CRLF) and returns the unterminated rest.
- * A CR that ends the buffer is kept in the rest while the stream is open: the LF of a CRLF may arrive in the
- * next chunk, and reading the CR alone would turn that LF into a phantom empty line that ends the event.
- */
-function takeLines(buffer: string, streamEnded: boolean): { lines: string[]; rest: string } {
-	const lines: string[] = [];
-	const lineBreak = /[\r\n]/g;
-	let start = 0;
-	for (let match = lineBreak.exec(buffer); match; match = lineBreak.exec(buffer)) {
-		const end = match.index;
-		const isCarriageReturn = buffer[end] === "\r";
-		if (isCarriageReturn && end === buffer.length - 1 && !streamEnded) break;
-		lines.push(buffer.slice(start, end));
-		start = isCarriageReturn && buffer[end + 1] === "\n" ? end + 2 : end + 1;
-		lineBreak.lastIndex = start;
-	}
-	return { lines, rest: buffer.slice(start) };
-}
-
 /**
  * Decodes an SSE body into events. The reader is cancelled, not just released, on every exit that is not a
  * complete read (error, early return, abort), so the connection is closed; `signal` also cancels a read that
@@ -218,9 +135,10 @@ async function* iterateSseMessages(
 	signal?: AbortSignal,
 ): AsyncGenerator<ServerSentEvent> {
 	const reader = body.getReader();
-	const decoder = new TextDecoder();
-	const state: SseDecoderState = { event: null, data: [], raw: [], size: 0 };
-	let buffer = "";
+	const sse = new SseDecoder({
+		maxEventChars: MAX_SSE_EVENT_CHARS,
+		createOversizedError: () => new Error(`Anthropic SSE event exceeds ${MAX_SSE_EVENT_CHARS} characters`),
+	});
 	let complete = false;
 	const cancelReader = () => {
 		reader.cancel().catch(() => {});
@@ -238,18 +156,7 @@ async function* iterateSseMessages(
 				break;
 			}
 
-			buffer += decoder.decode(value, { stream: true });
-			const taken = takeLines(buffer, false);
-			buffer = taken.rest;
-			if (buffer.length > MAX_SSE_EVENT_CHARS) {
-				throw new Error(`Anthropic SSE line exceeds ${MAX_SSE_EVENT_CHARS} characters`);
-			}
-			for (const line of taken.lines) {
-				const event = decodeSseLine(line, state);
-				if (event) {
-					yield event;
-				}
-			}
+			yield* sse.push(value);
 		}
 
 		// A cancelled read ends like a finished body.
@@ -257,26 +164,7 @@ async function* iterateSseMessages(
 			throw new Error("Request was aborted");
 		}
 
-		buffer += decoder.decode();
-		const taken = takeLines(buffer, true);
-		for (const line of taken.lines) {
-			const event = decodeSseLine(line, state);
-			if (event) {
-				yield event;
-			}
-		}
-
-		if (taken.rest.length > 0) {
-			const event = decodeSseLine(taken.rest, state);
-			if (event) {
-				yield event;
-			}
-		}
-
-		const trailingEvent = flushSseEvent(state);
-		if (trailingEvent) {
-			yield trailingEvent;
-		}
+		yield* sse.end();
 		complete = true;
 	} finally {
 		signal?.removeEventListener("abort", cancelReader);

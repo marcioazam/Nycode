@@ -22,11 +22,11 @@ export function time(label: string, namespace: TimingLabel = "main"): void {
 	if (!ENABLED) return;
 	const now = Date.now();
 
-	if (!timingNamespaces.has(namespace)) {
-		resetTimings(namespace);
+	let timingNamespace = timingNamespaces.get(namespace);
+	if (!timingNamespace) {
+		timingNamespace = { timings: [], lastTime: now };
+		timingNamespaces.set(namespace, timingNamespace);
 	}
-
-	const timingNamespace = timingNamespaces.get(namespace)!;
 	timingNamespace.timings.push({ label, ms: now - timingNamespace.lastTime });
 	timingNamespace.lastTime = now;
 }
@@ -47,4 +47,11 @@ export function printTimings(): void {
 	for (const [namespace, timingNamespace] of timingNamespaces) {
 		printTimingGroup(`Startup Timings: ${namespace}`, timingNamespace.timings);
 	}
+}
+
+/** Print one model call's time to first token and stream duration (NYCODE_TIMING=1). */
+export function timeRequest(usage: { firstTokenMs?: number; streamMs?: number }): void {
+	if (!ENABLED || usage.streamMs === undefined) return;
+	const first = usage.firstTokenMs === undefined ? "n/a" : `${usage.firstTokenMs}ms`;
+	console.error(`  request: first token ${first}, stream ${usage.streamMs}ms`);
 }

@@ -56,6 +56,8 @@ export function estimateMessageChars(message: AgentMessage): number {
 		case "toolResult":
 			return estimateTextAndImageContentChars(message.content);
 		case "bashExecution":
+			// !! output is excluded from the LLM context (see convertToLlm)
+			if (message.excludeFromContext) return 0;
 			return message.command.length + message.output.length;
 		case "branchSummary":
 		case "compactionSummary":

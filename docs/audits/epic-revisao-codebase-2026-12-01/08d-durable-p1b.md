@@ -53,7 +53,7 @@ Sem mudança necessária (todos os arquivos e diretórios dentro dos limites).
 
 Nada medido (regra do dono). Lido contra as quatro flags: a fonte (`define.ts`, `registry.ts`, `registry-reader.ts`) não
 tem índice sem checagem, opcional atribuído com `undefined`, `override` faltando nem `switch` com queda; `section()` já
-usa espalhamento condicional para `tag` (ADR-0023). Nos testes, os casts removidos estão nos achados; ficam, com motivo,
+usa espalhamento condicional para `tag` (ADR-0037). Nos testes, os casts removidos estão nos achados; ficam, com motivo,
 os casts para `SessionImpl` (regressivos #11892 e o tamanho do cache de documentos), os de duplos de dublês de stream e
 de valor não JSON proposital (`tool-rounds.test.ts:255,396`), o `setTask` (ripple 2) e U08-P1B-011 (aberto).
 

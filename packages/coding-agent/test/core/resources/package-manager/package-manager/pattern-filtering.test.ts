@@ -123,7 +123,7 @@ describe("DefaultPackageManager", () => {
 });
 
 describe("DefaultPackageManager", () => {
-	describe("pattern filtering in nycode manifest", () => {
+	describe("pattern filtering in Nycode manifest", () => {
 		it("should support glob patterns in manifest extensions", async () => {
 			const pkgDir = join(tempDir, "manifest-pkg");
 			mkdirSync(join(pkgDir, "extensions"), { recursive: true });
@@ -395,9 +395,7 @@ describe("DefaultPackageManager", () => {
 			settingsManager.setProjectPackages([
 				{ source: "npm:pi-tools", autoload: false, extensions: ["-extensions/foo.ts"] },
 			]);
-			const runCommandSpy = vi
-				.spyOn(commandOps, "runCommand")
-				.mockRejectedValue(new Error("unexpected install"));
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockRejectedValue(new Error("unexpected install"));
 
 			const result = await packageManager.resolve();
 			const states = Object.fromEntries(

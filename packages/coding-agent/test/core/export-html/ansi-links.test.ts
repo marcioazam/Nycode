@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ansiToHtml } from "../../../src/core/export-html/ansi-to-html.ts";
 
@@ -23,5 +24,25 @@ describe("export HTML ANSI hyperlinks", () => {
 		expect(ansiToHtml(link("javascript:alert(1)", "x"))).toBe("x");
 		expect(ansiToHtml(link("java\x01script:alert(1)", "x"))).toBe("x");
 		expect(ansiToHtml("\x1b]0;title\x07a\x1b[2Kb\x1b]133;A\x1b\\c\x1b_nycode:c\x07d\x1be")).toBe("abcde");
+	});
+
+	// U01-RB-019
+	it("ignores out-of-range 256-color and RGB SGR parameters instead of emitting malformed CSS", () => {
+		expect(ansiToHtml("\x1b[38;5;999mtext\x1b[0m")).toBe("text");
+		expect(ansiToHtml("\x1b[48;5;300mtext\x1b[0m")).toBe("text");
+		expect(ansiToHtml("\x1b[38;2;300;0;0mtext\x1b[0m")).toBe("text");
+		expect(ansiToHtml("\x1b[38;5;255mok\x1b[0m")).toBe('<span style="color:#eeeeee">ok</span>');
+	});
+
+	it("property: ansiToHtml escapes raw HTML tags and balances span/anchor tags for arbitrary inputs", () => {
+		fc.assert(
+			fc.property(fc.string(), (raw) => {
+				const html = ansiToHtml(raw);
+				expect(html).not.toContain("<script");
+				expect((html.match(/<span /g) ?? []).length).toBe((html.match(/<\/span>/g) ?? []).length);
+				expect((html.match(/<a /g) ?? []).length).toBe((html.match(/<\/a>/g) ?? []).length);
+			}),
+			{ numRuns: 100 },
+		);
 	});
 });

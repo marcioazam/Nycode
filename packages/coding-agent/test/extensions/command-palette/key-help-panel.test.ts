@@ -95,7 +95,7 @@ test("abrirPainel: devolve o caractere ao editor; sem UI não abre", async () =>
 const mapa = (g: any[]) => Object.fromEntries(g.flatMap((x) => x.itens.map((i: any) => [i.rotulo, i.tecla])));
 const teclas = (g: any[]) => g.flatMap((x) => x.itens.map((i: any) => i.tecla));
 
-test("atalho condicionado do harness só aparece quando o nycode não tem a tecla; nenhuma tecla repetida", async () => {
+test("atalho condicionado do harness só aparece quando o Nycode não tem a tecla; nenhuma tecla repetida", async () => {
 	const com = m.painelGrupos(await gerente({ ...compat.CLAUDE_KEYBINDINGS }));
 	assert.deepEqual(
 		[mapa(com)["Trocar modelo"], mapa(com).Raciocínio, mapa(com).Redesenhar, mapa(com).Tarefas],

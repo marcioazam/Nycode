@@ -2,7 +2,7 @@
 
 Crates `codex-mcp`, `rmcp-client`, `plugin*`, `connectors`. Total nesta partição: **339** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/codex-mcp/BUILD.bazel` | `codex-rs/codex-mcp` | codigo | 8 | `packages/coding-agent/src/extensions/mcp/` |
 | `codex-rs/codex-mcp/src/agent_plugin_config.rs` | `codex-rs/codex-mcp` | codigo | 532 | `packages/coding-agent/src/extensions/mcp/` |

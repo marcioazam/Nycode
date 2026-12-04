@@ -181,7 +181,7 @@ function collectUsage(d) {
     mcp: {},
     models: {},
     notes: [
-      "commands: s\xF3 mensagens de usu\xE1rio gravadas que come\xE7am com /nome; comandos nativos consumidos pelo nycode n\xE3o s\xE3o registrados como turno, ent\xE3o isto N\xC3O \xE9 o hist\xF3rico completo de comandos"
+      "commands: s\xF3 mensagens de usu\xE1rio gravadas que come\xE7am com /nome; comandos nativos consumidos pelo Nycode n\xE3o s\xE3o registrados como turno, ent\xE3o isto N\xC3O \xE9 o hist\xF3rico completo de comandos"
     ]
   };
   const cut = (why) => {

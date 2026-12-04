@@ -29,6 +29,7 @@ import {
 	extractFileOpsFromMessage,
 	type FileOperations,
 	formatFileOperations,
+	redactSecrets,
 	SUMMARIZATION_SYSTEM_PROMPT,
 	serializeConversation,
 } from "./summary/summarization-input.ts";
@@ -104,19 +105,19 @@ export interface GenerateBranchSummaryOptions {
 /**
  * Collect entries that should be summarized when navigating from one position to another.
  *
- * Walks from oldLeafId back to the common ancestor with targetId, collecting entries
+ * Walks from oldLeafId back to the common ancestor with newLeafId, collecting entries
  * along the way. Does NOT stop at compaction boundaries - those are included and their
  * summaries become context.
  *
  * @param session - Session manager (read-only access)
  * @param oldLeafId - Current position (where we're navigating from)
- * @param targetId - Target position (where we're navigating to)
+ * @param newLeafId - New leaf position (where we're navigating to), or null for the root
  * @returns Entries to summarize and the common ancestor
  */
 export function collectEntriesForBranchSummary(
 	session: ReadonlySessionManager,
 	oldLeafId: string | null,
-	targetId: string,
+	newLeafId: string | null,
 ): CollectEntriesResult {
 	// If no old position, nothing to summarize
 	if (!oldLeafId) {
@@ -125,11 +126,12 @@ export function collectEntriesForBranchSummary(
 
 	// Find common ancestor (deepest node that's on both paths)
 	const oldPath = new Set(session.getBranch(oldLeafId).map((e) => e.id));
-	const targetPath = session.getBranch(targetId);
+	// getBranch(undefined) would return the current branch, so the root has an empty path.
+	const newLeafPath = newLeafId === null ? [] : session.getBranch(newLeafId);
 
-	// targetPath is root-first, so iterate backwards to find deepest common ancestor
+	// newLeafPath is root-first, so iterate backwards to find deepest common ancestor
 	let commonAncestorId: string | null = null;
-	for (const entry of targetPath.toReversed()) {
+	for (const entry of newLeafPath.toReversed()) {
 		if (oldPath.has(entry.id)) {
 			commonAncestorId = entry.id;
 			break;
@@ -306,7 +308,7 @@ Use this EXACT format:
 ## Next Steps
 1. [What should happen next to continue this work]
 
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
+Keep each section concise. Preserve exact file paths, function names, and error messages. Reference plans, specs, ADRs, commits, and diffs by path or SHA instead of duplicating their contents. Never include API keys, tokens, passwords, or secrets.`;
 
 /**
  * Generate a summary of abandoned branch entries.
@@ -388,7 +390,7 @@ export async function generateBranchSummary(
 		return { error: "Branch summarization attempted to call a tool" };
 	}
 
-	const rawSummary = contentText(response.content).trim();
+	const rawSummary = redactSecrets(contentText(response.content)).trim();
 	if (rawSummary.length === 0) {
 		return { error: "Branch summarization failed: empty summary response" };
 	}

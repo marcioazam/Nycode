@@ -320,7 +320,7 @@ teste que não se renomeiam) ficam fora das propostas.
 | `util` (diretório) | `extensions/_shared/util/` (7) | arquivo a arquivo para o dono (3.4) | A |
 | `_shared` | `extensions/_shared/` (69), `extensions/lsp/_shared/` | 3.4 | A |
 | `utils.ts`, `*-utils.ts`, `helpers.ts` (arquivos fora de testes) | `core/compaction/utils.ts`, `core/tools/path-utils.ts`, `core/tools/render-utils.ts`, `extensions/plan-mode/utils.ts`, `examples/extensions/plan-mode/utils.ts`, `modes/interactive/mode/helpers.ts`, `packages/ai/src/auth/helpers.ts`, `packages/durable/src/tools/path-utils.ts` | nome pelo que o arquivo faz (lane de cada pacote lê e decide) | A, das lanes dos pacotes |
-| `v2` | `.claude/rules/chord-v2.md`, `lsp-v2` e outros docs; `experimental.lspV2`, `experimental.webV2`, `experimental.codemodeV2` | versão de contrato, não codinome: manter | — (as chaves `experimental.*V2` são config: B) |
+| `v2` | `.nycode/rules/chord-v2.md`, `lsp-v2` e outros docs; `experimental.lspV2`, `experimental.webV2`, `experimental.codemodeV2` | versão de contrato, não codinome: manter | — (as chaves `experimental.*V2` são config: B) |
 | português em nomes de código | diretórios `comandos`, `contexto`, `diagnostico`, `diagnostico/observabilidade`, `folha`, `processos`, `travar-modelos`, `modes/interactive/{avisos,retomada}`, `ui-visual/{memoria,moldura,pergunta,plano}`, `scripts/ci/lint/{residuo,criterio2}`; arquivos listados no fim de 3.4 | inglês (3.3, 3.4, 4) | A (dir/arquivo); ids, comandos e env: B |
 
 Codinomes mantidos de propósito (nomes de produto ou de projeto externo, não rótulos internos): `chord` (ver 2, decisão

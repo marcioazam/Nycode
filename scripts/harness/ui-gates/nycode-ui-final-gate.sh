@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Final gate of the ui task (proof that nycode looks like pre-migration Nycode). Read-only outside mktemp. Exits 0 only if all pass.
+# Final gate of the ui task (proof that Nycode looks like pre-migration Nycode). Read-only outside mktemp. Exits 0 only if all pass.
 # Converted from the pre-migration Nycode gate (claude-home/bin/tests/nycode-ui-final-gate.sh, 14 checks). Map in README.md. Gone:
 #  4 hud: claude-hud is the owner's external dependency; its tests move with F8 (R13/R14).
 #  6 hooks, 6 dispatch: python hook tests move with F8 (R10) and run in run-static's pytest.
@@ -28,7 +28,7 @@ chk "1 ui tests + cobertura>=80" "${r%%|*}" "${r#*|}"
 r=$(vcov transcript-rendering $H/transcript-rendering)
 chk "1b transcript-rendering tests + cobertura>=80" "${r%%|*}" "${r#*|}"
 
-# 2: the three nycode patches of the task (rewind-tree, todo-collapse, notify-focus) are core extensions now.
+# 2: the three Nycode patches of the task (rewind-tree, todo-collapse, notify-focus) are core extensions now.
 r=$(vcov git-checkpoint $H/git-checkpoint/git-checkpoint.test.ts)
 chk "2 git-checkpoint (rewind-tree) + cobertura>=80" "${r%%|*}" "${r#*|}"
 r=$(vcov todo $H/todo/todo-collapse.test.ts $H/todo/stale-reminder.test.ts)
@@ -59,7 +59,7 @@ else
   [ ! -s "$W/rpc.err" ] || ec=1
   info="resposta=$(rg -c '"type":"response"' "$W/rpc.out") stderr=[$(head -c 200 "$W/rpc.err")]"
 fi
-chk "13 nycode sem aviso (rpc get_commands)" $ec "$info"
+chk "13 Nycode sem aviso (rpc get_commands)" $ec "$info"
 
 D=$(tree_digest "$ROOT")
 [ "$B" = "$D" ]

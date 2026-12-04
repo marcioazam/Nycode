@@ -2,7 +2,7 @@
  * Working Indicator Extension
  *
  * Demonstrates `ctx.ui.setWorkingIndicator()` for customizing the inline
- * working indicator shown while nycode is streaming a response.
+ * working indicator shown while Nycode is streaming a response.
  *
  * Usage:
  *   nycode --extension examples/extensions/status-and-indicators/working-indicator.ts
@@ -13,7 +13,7 @@
  *   /working-indicator pulse     Use a custom animated indicator
  *   /working-indicator none      Hide the indicator entirely
  *   /working-indicator spinner   Restore an animated spinner
- *   /working-indicator reset     Restore nycode's default spinner
+ *   /working-indicator reset     Restore Nycode's default spinner
  */
 
 import type { ExtensionAPI, ExtensionContext, WorkingIndicatorOptions } from "@nycode/coding-agent";
@@ -79,7 +79,7 @@ function describeMode(mode: WorkingIndicatorMode): string {
 		case "spinner":
 			return "custom spinner";
 		case "default":
-			return "nycode default spinner";
+			return "Nycode default spinner";
 	}
 }
 

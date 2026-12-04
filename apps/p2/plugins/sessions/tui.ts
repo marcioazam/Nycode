@@ -1,12 +1,12 @@
-// The sessions screen: nycode's `/resume` session selector (coding-agent interactive/components/session-selectors/session-selector.ts) on
+// The sessions screen: Nycode's `/resume` session selector (coding-agent interactive/components/session-selectors/session-selector.ts) on
 // p2's data, with the adaptations of p2-tui-port.md section 1.17:
 // - one line per session (activity marker, title, env:cwd in the "all" scope, age); Tab switches the current env:cwd /
 //   all sessions; the marker is the web drawer's dot: working, a failed worker, else an unread answer (owner); the
 //   chat showing a session's main conversation reads it through its latest answer, as the web does;
 // - local fuzzy filtering over title, env:cwd and ID; message hits come from `Search` (owner), in a separate
-//   "Messages" group of literal matches; nycode's phrases and `re:` are unsupported (the hint says so);
+//   "Messages" group of literal matches; Nycode's phrases and `re:` are unsupported (the hint says so);
 // - sorts: threaded (sessions with their subagent conversations nested, `Subagents`), recent, relevance;
-// - nycode's named filter is a pinned filter; delete means archive (confirmed), restored from the archived scope (Ctrl+A);
+// - Nycode's named filter is a pinned filter; delete means archive (confirmed), restored from the archived scope (Ctrl+A);
 // - rename and pin (owner). Selecting a subagent opens its conversation: the (session, conversation) identity.
 // `+ New session` asks for a working directory, Tab choosing the environment; `/new [env:]path` creates one directly;
 // `/cd [env:]path` relocates the viewed session (the web's Relocate); `/name`, `/session` live here and in the status
@@ -17,8 +17,7 @@
 // viewed session within its project (tui-move.ts).
 
 import { type Component, type Focusable, fuzzyFilter, Input, truncateToWidth, visibleWidth } from "@nycode/tui";
-import type { Held, HeldIn } from "@p2/app/v1";
-import { BACKGROUND_CONTEXT, contribute, defineFacet, followRegistry, liveIn } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, contribute, defineFacet, followRegistry, live, liveWith, type Ref } from "@p2/app/v1";
 import type { TuiContext } from "@p2/app/v1/tui";
 import {
 	confirm,
@@ -41,7 +40,7 @@ import {
 import { type Project, type ProjectPlace, Projects, placeLabel } from "../projects/contract.ts";
 import { SessionReads } from "../search/contract.ts";
 import { SessionStatus, type Status } from "../status/contract.ts";
-import { MAX_TITLE, type Operation, type Session, Sessions } from "./contract.ts";
+import { MAX_TITLE, type Operation, SESSIONS_OWNER, type Session, Sessions, type SessionsOwner } from "./contract.ts";
 import {
 	completeLocation,
 	envNames,
@@ -65,7 +64,7 @@ type Row =
 	| { kind: "heading"; text: string; error?: boolean }
 	| { kind: "message"; hit: SessionHit };
 
-/** nycode's `formatSessionDate`. */
+/** Nycode's `formatSessionDate`. */
 function age(timestamp: number): string {
 	const minutes = Math.floor((Date.now() - timestamp) / 60000);
 	if (minutes < 1) return "now";
@@ -117,7 +116,7 @@ export class SessionsSurface implements TuiSurface {
 	/** Each session's latest root answer and how far the owner read it (`SessionReads`, owner only). */
 	private answers: Readonly<Record<string, number>> = {};
 	private reads: Readonly<Record<string, number>> = {};
-	private marks: Held<typeof SessionReads> | undefined;
+	private marks: Ref<typeof SessionReads> | undefined;
 	/** The last `markRead` sent (`session:through`): runtime changes come often, the call goes once per answer. */
 	private marked = "";
 	private hits: SessionHit[] = [];
@@ -140,13 +139,13 @@ export class SessionsSurface implements TuiSurface {
 	private sort: SortMode = "threaded";
 	private selectedIndex = 0;
 	private visible: Row[] = [];
-	private service: Held<typeof Sessions>;
+	private service: Ref<typeof Sessions>;
 	/** The owner's live projects and this device's name in their rows. */
 	private projectList: readonly Project[] = [];
 	private label = "this device";
 	/** The sessions' projects by session ID (`Projects.sessions`): a name may be an archived project's. */
 	private memberships: Readonly<Record<string, string>> = {};
-	private projectsRef: Held<typeof Projects> | undefined;
+	private projectsRef: Ref<typeof Projects> | undefined;
 	private readonly probes: PlaceProbes;
 	/**
 	 * The place picked with left/right per project name until the selector is shown again; without one, Enter takes the
@@ -164,15 +163,16 @@ export class SessionsSurface implements TuiSurface {
 		this.probes = new PlaceProbes(runtime.ctx, () => this.rebuild());
 		[this.shownRows, this.editing] = this.scope.optimistic(() => this.received, applyRow);
 		this.service = this.scope.watch(Sessions, {}, (ref, follow) => {
-			this.owner = ref.variant === "owner";
-			const viewer = liveIn(ref, "owner", "guest");
+			const owner = liveWith(ref, ...SESSIONS_OWNER);
+			this.owner = owner !== undefined;
+			const viewer = liveWith(ref, "sessions");
 			if (!viewer) return;
 			follow(viewer.sessions, (rows) => {
 				this.received = rows;
 				this.followMains(rows);
 				this.rebuild();
 			});
-			if (ref.variant === "owner") {
+			if (owner) {
 				// Unread answers are the owner's (any device); guests see none.
 				this.marks = this.scope.watch(SessionReads, {}, (reads, followReads) => {
 					followReads(reads.answers, (answers) => {
@@ -185,12 +185,12 @@ export class SessionsSurface implements TuiSurface {
 					});
 				});
 				this.followProjects();
-				follow(ref.operations, (operations) => this.followOperations(operations));
-				follow(ref.defaultCwd, (value) => {
+				follow(owner.operations, (operations) => this.followOperations(operations));
+				follow(owner.defaultCwd, (value) => {
 					this.defaultCwd = value ?? "~";
 					this.rebuild();
 				});
-				follow(ref.defaultEnv, (value) => {
+				follow(owner.defaultEnv, (value) => {
 					this.defaultEnv = value ?? null;
 					this.rebuild();
 				});
@@ -198,8 +198,9 @@ export class SessionsSurface implements TuiSurface {
 		});
 		// Owners and guests are readers (a guest's view holds its granted sessions, without error texts).
 		this.scope.watch(SessionStatus, {}, (ref, follow) => {
-			if (ref.variant === "reader")
-				follow(ref.statuses, (statuses) => {
+			const reader = liveWith(ref, "statuses");
+			if (reader)
+				follow(reader.statuses, (statuses) => {
 					this.statuses = statuses;
 				});
 		});
@@ -245,7 +246,7 @@ export class SessionsSurface implements TuiSurface {
 	/** The chat showing a session's main conversation reads it through its latest answer (the web's rule, owner). */
 	private markShownRead(): void {
 		const { screen, session, conversation } = this.runtime;
-		const marks = liveIn(this.marks, "owner");
+		const marks = live(this.marks);
 		if (!marks || screen !== "chat" || !session || conversation !== this.runtime.mainOf(session)) return;
 		const latest = this.answers[session] ?? 0;
 		const key = `${session}:${latest}`;
@@ -260,7 +261,6 @@ export class SessionsSurface implements TuiSurface {
 	private followProjects(): void {
 		if (this.projectsRef) return;
 		this.projectsRef = this.scope.watch(Projects, {}, (ref, follow) => {
-			if (ref.variant !== "owner") return;
 			follow(ref.projects, (projects) => {
 				this.projectList = projects;
 				if (this.shown) this.probes.probe(projects.flatMap((project) => project.places));
@@ -340,15 +340,15 @@ export class SessionsSurface implements TuiSurface {
 	}
 
 	/** The owner's live catalog, which every change goes through. */
-	get catalog(): HeldIn<typeof Sessions, "owner"> | undefined {
-		return liveIn(this.service, "owner");
+	get catalog(): SessionsOwner | undefined {
+		return liveWith(this.service, ...SESSIONS_OWNER);
 	}
 
 	/**
 	 * Changes a row: shown at once, `done` once the server took it (the selector's status, else a status line); a
 	 * refused change rolls back and its error shows as a status line.
 	 */
-	edit(guess: RowGuess, call: (catalog: HeldIn<typeof Sessions, "owner">) => Promise<unknown>, done: string): void {
+	edit(guess: RowGuess, call: (catalog: SessionsOwner) => Promise<unknown>, done: string): void {
 		const catalog = this.catalog;
 		if (!catalog) return;
 		const settled = this.editing(guess, call(catalog)).then(() => {
@@ -382,7 +382,7 @@ export class SessionsSurface implements TuiSurface {
 		return this.owner && !this.archived && this.projects.length > 0 && !this.search.getValue().trim();
 	}
 
-	/** Recomputes the rows shown (nycode's `filterSessions`). */
+	/** Recomputes the rows shown (Nycode's `filterSessions`). */
 	private rebuild(): void {
 		const query = this.search.getValue().trim();
 		const candidates = this.rows.filter((session) => this.inScope(session));
@@ -542,7 +542,7 @@ export class SessionsSurface implements TuiSurface {
 	private create(location: Location, project?: string): void {
 		const catalog = this.catalog;
 		if (!catalog) return;
-		const projects = this.projectsRef && liveIn(this.projectsRef, "owner");
+		const projects = this.projectsRef && live(this.projectsRef);
 		const id = crypto.randomUUID();
 		if (this.mode === "create") this.closePrompt();
 		this.runtime.navigate("chat", id);
@@ -558,7 +558,7 @@ export class SessionsSurface implements TuiSurface {
 
 	/**
 	 * `/new [env:]path`: a session there (no prefix: this device, as the footer writes it; a relative path is below the
-	 * home directory), or without an argument in the viewed session's env:cwd; opened at once (nycode's `/new`).
+	 * home directory), or without an argument in the viewed session's env:cwd; opened at once (Nycode's `/new`).
 	 */
 	async createIn(argument: string | undefined): Promise<void> {
 		const current = this.current;
@@ -596,7 +596,7 @@ export class SessionsSurface implements TuiSurface {
 		this.runtime.changed();
 	}
 
-	// ── nycode's selector actions (registered as commands below, so the dispatcher routes their keys here) ──
+	// ── Nycode's selector actions (registered as commands below, so the dispatcher routes their keys here) ──
 
 	toggleSort(): void {
 		this.sort = SORTS[(SORTS.indexOf(this.sort) + 1) % SORTS.length]!;
@@ -638,7 +638,7 @@ export class SessionsSurface implements TuiSurface {
 			pinned ? "Pinned" : "Unpinned",
 		);
 	}
-	/** Delete = archive (nycode asks to confirm); in the archived scope it restores. */
+	/** Delete = archive (Nycode asks to confirm); in the archived scope it restores. */
 	archive(): void {
 		const row = this.selected();
 		if (!this.owner || row?.kind !== "session") return;
@@ -1006,7 +1006,6 @@ async function relocate(ctx: TuiContext, session: Session, location: Location, c
 	)
 		return;
 	const envs = await ownerEnvs(ctx);
-	if (envs.variant !== "owner") throw new Error("Only the owner changes directories");
 	const { path } = await envs.listDirectory(
 		{ path: location.path, ...(location.env ? { env: location.env } : {}) },
 		BACKGROUND_CONTEXT,
@@ -1030,7 +1029,6 @@ async function moveTo(ctx: TuiContext, env: string | null): Promise<void> {
 		return;
 	}
 	const envs = await ownerEnvs(ctx);
-	if (envs.variant !== "owner") return;
 	const list = (path: string) => envs.listDirectory({ path, ...(env ? { env } : {}) }, BACKGROUND_CONTEXT);
 	let path = "~";
 	let error: string | undefined;
@@ -1099,7 +1097,7 @@ async function changeDirectory(ctx: TuiContext, argument: string): Promise<void>
 	);
 }
 
-/** The selector's own keys: more specific than app.exit/app.clear so Ctrl+D archives here, as nycode's Ctrl+D deletes. */
+/** The selector's own keys: more specific than app.exit/app.clear so Ctrl+D archives here, as Nycode's Ctrl+D deletes. */
 const SELECTOR = "sessions && selector && !overlay && !creating";
 const selectorCommand = (title: string, run: (surface: SessionsSurface) => void, keys?: string): TuiCommand => ({
 	title,
@@ -1114,7 +1112,7 @@ const selectorCommand = (title: string, run: (surface: SessionsSurface) => void,
 });
 
 const SESSION_COMMANDS: Record<string, TuiCommand> = {
-	// nycode's app.session.* are unbound by default; p2.sessions keeps Ctrl+R in the chat context (section 1.11).
+	// Nycode's app.session.* are unbound by default; p2.sessions keeps Ctrl+R in the chat context (section 1.11).
 	"p2.sessions": {
 		title: "Sessions",
 		category: "Session",
@@ -1144,7 +1142,7 @@ const SESSION_COMMANDS: Record<string, TuiCommand> = {
 			ctx.navigate("sessions");
 			const surface = surfaceOf(ctx);
 			if (!surface) return;
-			// nycode's `/new` starts over in the same directory; without a session to follow, ask for one.
+			// Nycode's `/new` starts over in the same directory; without a session to follow, ask for one.
 			if (args?.trim() || ctx.identity.session) await surface.createIn(args?.trim());
 			else surface.command("new");
 		},

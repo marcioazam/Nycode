@@ -7,7 +7,7 @@ import { type PromptTemplate, parseFrontmatter, parseTemplate, type SkillFile } 
 
 /**
  * A session's loaded prompt resources: the instructions and skills sections, every skill (including those hidden from
- * the model with `disable-model-invocation`, which `/skill:` still invokes, as in nycode) and the prompt templates.
+ * the model with `disable-model-invocation`, which `/skill:` still invokes, as in Nycode) and the prompt templates.
  */
 export type LoadedPrompt = {
 	agents: string;
@@ -65,9 +65,9 @@ function escapeXml(text: string): string {
 }
 
 /**
- * nycode's discovery (coding-agent core/prompts/skills.ts `loadSkillsFromDir`): a directory holding `SKILL.md` is one skill and is
+ * Nycode's discovery (coding-agent core/prompts/skills.ts `loadSkillsFromDir`): a directory holding `SKILL.md` is one skill and is
  * not searched further; otherwise `.md` files directly in the skills root are skills, and subdirectories are searched
- * for `SKILL.md`. Hidden entries and `node_modules` are skipped. Unlike nycode, symbolic links are not followed (the watch
+ * for `SKILL.md`. Hidden entries and `node_modules` are skipped. Unlike Nycode, symbolic links are not followed (the watch
  * does not follow them either, and there is no cycle to guard against) and `.gitignore`-style files are not read.
  */
 async function skillFiles(files: PromptFiles, path: string, root = true): Promise<string[]> {
@@ -138,9 +138,9 @@ export async function loadPromptResources(
 		const content = await files.readText(path);
 		if (content === undefined) continue;
 		fingerprint.push(`${path}\n${content}`);
-		// nycode's rules (`loadSkillFromFile`): a file whose frontmatter does not parse or has no description is skipped (a
+		// Nycode's rules (`loadSkillFromFile`): a file whose frontmatter does not parse or has no description is skipped (a
 		// README next to the skills, say); other spec violations, such as the name's characters or lengths, only warn in
-		// nycode and load here too. The name defaults to the parent directory's; the first skill of a name wins.
+		// Nycode and load here too. The name defaults to the parent directory's; the first skill of a name wins.
 		let frontmatter: Record<string, unknown>;
 		try {
 			({ frontmatter } = parseFrontmatter(content));
@@ -162,8 +162,8 @@ export async function loadPromptResources(
 				global: globalSkills.has(path),
 			});
 	}
-	// Prompt templates (nycode's format): `.md` files directly in the global and the project's prompts directory. An
-	// unreadable or invalid template is skipped (nycode warns and goes on); symbolic links are not followed.
+	// Prompt templates (Nycode's format): `.md` files directly in the global and the project's prompts directory. An
+	// unreadable or invalid template is skipped (Nycode warns and goes on); symbolic links are not followed.
 	const templates: PromptTemplate[] = [];
 	for (const [root, source] of [
 		[promptsRoot, "global"],

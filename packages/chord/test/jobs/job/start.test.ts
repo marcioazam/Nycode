@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
 import { obj, str } from "../../../src/contracts/index.ts";
-import { defineState } from "../../../src/documents/index.ts";
+import { defineDocument } from "../../../src/documents/index.ts";
 import type { Self } from "../../../src/host/index.ts";
 import { defineJob, type Run } from "../../../src/jobs/index.ts";
 import { Batch } from "../../../src/state/internal.ts";
@@ -266,7 +266,7 @@ describe("start", () => {
 	});
 
 	it("rolls back the transaction's other writes when the state's initial() fails, naming the definition", async () => {
-		const Bad = defineState("app.bad-state", {
+		const Bad = defineDocument("app.bad-state", {
 			schema: obj({ output: str() }),
 			version: 1,
 			// Plugin code: a wrong initial value.
@@ -288,7 +288,7 @@ describe("start", () => {
 		let early: Promise<unknown> | undefined;
 		const { host } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const log = self.state(Log);
+				const log = self.document(Log);
 				const job = self.job(Echo, { run: async ({ text }) => text });
 				self.open(
 					async () => {
@@ -314,7 +314,7 @@ describe("self.job", () => {
 				later = self;
 				self.job(Echo, { run: async ({ text }) => text });
 				self.job(Echo, { run: async ({ text }) => text });
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			}),
 		);
 		expect(await rejection(host.get(Item, { id: 1 }, context))).toMatchObject({

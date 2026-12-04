@@ -77,6 +77,7 @@ import type { ToolCallEvent, ToolResultEvent } from "./events/tool-call-and-resu
 import type { ExtensionMiddlewareControl } from "./origin-and-policy.ts";
 import type { ExtensionVirtualModel, ProviderConfig } from "./provider-config.ts";
 import type { EntryRenderer, MarkdownTransformer, MarkdownTransformerOptions, MessageRenderer } from "./rendering.ts";
+import type { UsageRecord } from "./runtime/actions.ts";
 import type { RegisteredCommand } from "./runtime/registrations.ts";
 import type { ToolDefinition, ToolInfo, ToolRendererResolver } from "./tool-definition.ts";
 
@@ -271,8 +272,13 @@ export interface ExtensionAPI {
 	/** Append a custom entry to the session for state persistence (not sent to LLM). */
 	appendEntry<T = unknown>(customType: string, data?: T): void;
 
-	/** Append model-attributed auxiliary usage (e.g. /btw, /goal, session-title, hooks) to session totals. */
-	appendUsage?(kind: string, provider: string, model: string, usage: Usage, note?: string): void;
+	/**
+	 * Record model usage that the session's own messages do not carry, such as a subagent's run in its
+	 * own session or auxiliary calls (e.g. /btw, /goal, session-title, hooks). Session totals and the
+	 * footer count it; it is not sent to the LLM.
+	 */
+	appendUsage(record: UsageRecord): void;
+	appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): void;
 
 	// =========================================================================
 	// Session Metadata

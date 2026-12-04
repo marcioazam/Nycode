@@ -54,7 +54,7 @@ class FakeEditor implements EditorLike {
 	}
 	getCursor() {
 		const before = this.text.slice(0, this.cur).split("\n");
-		return { line: before.length - 1, col: before.at(-1)!.length };
+		return { line: before.length - 1, col: (before.at(-1) ?? "").length };
 	}
 	setText(t: string) {
 		this.snap();
@@ -119,14 +119,21 @@ const BIG = Array.from({ length: 12 }, (_, i) => `colado ${i}`).join("\n");
 
 function rig(spec: string, opts: { api?: boolean } = {}) {
 	const ed = new FakeEditor(spec);
-	if (opts.api === false) {
-		(ed as { runEditorAction?: unknown }).runEditorAction = undefined;
-		(ed as { withUndoGroup?: unknown }).withUndoGroup = undefined;
-	}
+	const target: EditorLike =
+		opts.api === false
+			? {
+					getText: () => ed.getText(),
+					getExpandedText: () => ed.getExpandedText(),
+					setText: (t) => ed.setText(t),
+					insertTextAtCursor: (t) => ed.insertTextAtCursor(t),
+					getCursor: () => ed.getCursor(),
+					key: (s) => ed.key(s),
+				}
+			: ed;
 	const warnings: string[] = [];
 	const engine = new VimEngine(
 		new EditorHost(
-			ed,
+			target,
 			() => {},
 			(m) => warnings.push(m),
 		),
@@ -193,7 +200,7 @@ test("limite de passos: movimento ou edição acima de MAX_OPS falha visível, s
 	ed.cur = long.length;
 	feed("0");
 	assert.equal(warnings.length, 1);
-	assert.match(warnings[0]!, /limite/);
+	assert.match(warnings[0] ?? "", /limite/);
 	assert.deepEqual(ed.actions, []);
 	assert.equal(ed.cur, long.length);
 });
@@ -203,7 +210,7 @@ test("limite na edição: andar de volta ao cursor passa de MAX_OPS → nada é 
 	const { ed, feed, warnings } = rig(`|${long}`);
 	feed("x"); // setText + andar do fim até o início = MAX_OPS+49 passos
 	assert.equal(warnings.length, 1);
-	assert.match(warnings[0]!, /limite/);
+	assert.match(warnings[0] ?? "", /limite/);
 	assert.equal(ed.text, long);
 	assert.equal(ed.groups, 0);
 	assert.deepEqual(ed.actions, []);
@@ -212,7 +219,7 @@ test("limite na edição: andar de volta ao cursor passa de MAX_OPS → nada é 
 test("API ausente: falha explícita antes de mutar", () => {
 	const { ed, feed, warnings } = rig("a|bc", { api: false });
 	feed("x");
-	assert.match(warnings[0]!, /editor-actions/);
+	assert.match(warnings[0] ?? "", /editor-actions/);
 	assert.equal(ed.show(), "a|bc");
 	assert.deepEqual(ed.keys, []);
 });
@@ -221,7 +228,7 @@ test("movimento que o editor não cumpre (cursor ≠ alvo) falha em vez de edita
 	const { ed, feed, warnings } = rig("|abc");
 	ed.skipRight = true;
 	feed("l");
-	assert.match(warnings[0]!, /cursor/);
+	assert.match(warnings[0] ?? "", /cursor/);
 	assert.equal(ed.text, "abc");
 });
 
@@ -229,7 +236,7 @@ test("edição que o editor normaliza diferente é desfeita por inteiro", () => 
 	const { ed, feed, warnings } = rig("a|bc");
 	ed.mangle = (t) => t.toUpperCase();
 	feed("x");
-	assert.match(warnings[0]!, /desfeita/);
+	assert.match(warnings[0] ?? "", /desfeita/);
 	assert.equal(ed.text, "abc");
 });
 

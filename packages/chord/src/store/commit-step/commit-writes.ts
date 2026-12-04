@@ -4,6 +4,7 @@
 // allocator's value, the catalog) is the store's: these functions only describe it in what they return.
 
 import type { SqliteExecutor } from "../../sqlite/index.ts";
+import type { Caches } from "../caches.ts";
 import { type TableRecord, writeCatalog } from "../catalog.ts";
 import type { IdAllocator } from "../commits/allocator.ts";
 import { OUTBOX_FORMAT } from "../commits/outbox.ts";
@@ -55,7 +56,7 @@ type Progress = {
 	statements: number;
 };
 
-const ORDER: readonly WriteOrder[] = ["retire", "create", "write"];
+const ORDER: readonly WriteOrder[] = ["check", "retire", "create", "write"];
 
 /**
  * Writes commits on a backend transaction for the store that owns it: its id allocator and catalog (read as they stand
@@ -65,12 +66,14 @@ const ORDER: readonly WriteOrder[] = ["retire", "create", "write"];
 export class CommitWriter {
 	readonly #ids: IdAllocator;
 	readonly #catalog: ReadonlyMap<string, TableRecord>;
-	readonly #outbox: boolean;
+	readonly #caches: Caches;
+	readonly #hasOutbox: () => boolean;
 
-	constructor(ids: IdAllocator, catalog: ReadonlyMap<string, TableRecord>, outbox: boolean) {
+	constructor(ids: IdAllocator, catalog: ReadonlyMap<string, TableRecord>, caches: Caches, hasOutbox: () => boolean) {
 		this.#ids = ids;
 		this.#catalog = catalog;
-		this.#outbox = outbox;
+		this.#caches = caches;
+		this.#hasOutbox = hasOutbox;
 	}
 
 	/** One commit on a step at `seq`, with the metadata; resolves with the step and the allocator's value after it. */
@@ -79,7 +82,7 @@ export class CommitWriter {
 		seq: number,
 		writes: readonly StagedWrite[],
 	): Promise<{ readonly step: Step; readonly nextId: number }> {
-		const step = new Step(executor, seq, this.#ids, this.#catalog);
+		const step = new Step(executor, seq, this.#ids, this.#catalog, this.#caches);
 		const nextId = await this.#staged(step, writes);
 		await writeMeta(step, nextId);
 		return { step, nextId };
@@ -139,7 +142,7 @@ export class CommitWriter {
 		calls: { failed: boolean },
 		progress: Progress,
 	): Promise<{ readonly error: unknown } | undefined> {
-		const step = new Step(watched, nextSeq(progress), this.#ids, progress.changed ?? this.#catalog);
+		const step = new Step(watched, nextSeq(progress), this.#ids, progress.changed ?? this.#catalog, this.#caches);
 		calls.failed = false;
 		try {
 			await commit.check(step);
@@ -167,7 +170,7 @@ export class CommitWriter {
 			progress.stored.push({ seq: seq - 1, created: [] });
 			return undefined;
 		}
-		const step = new Step(executor, seq, this.#ids, progress.changed ?? this.#catalog);
+		const step = new Step(executor, seq, this.#ids, progress.changed ?? this.#catalog, this.#caches);
 		progress.nextId = await this.#staged(step, writes);
 		progress.statements += step.statements;
 		if (step.tables.size > 0) {
@@ -198,7 +201,7 @@ export class CommitWriter {
 	 * (`writeMeta`) is the caller's.
 	 */
 	async #staged(step: Step, writes: readonly StagedWrite[]): Promise<number> {
-		const recorded: StoreWrite[] | undefined = this.#outbox ? [] : undefined;
+		const recorded: StoreWrite[] | undefined = this.#hasOutbox() ? [] : undefined;
 		for (const order of ORDER) {
 			for (const write of writes) {
 				if (write.order !== order) continue;

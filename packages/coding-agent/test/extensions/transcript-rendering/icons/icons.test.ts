@@ -202,7 +202,7 @@ test("estado: glifo + cor + fundo por estado; ✕ (não ✗) no Unicode; ▲ no 
 		"[customMessageBg]x",
 	);
 	assert.equal(estadoBg("warn", { fg })("x"), "x");
-	// o Theme do nycode é uma classe: bg/fg dependem do `this` (chamar solto derrubava o render)
+	// o Theme do Nycode é uma classe: bg/fg dependem do `this` (chamar solto derrubava o render)
 	class Real {
 		p = "#";
 		fg(c: string, x: string) {

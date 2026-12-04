@@ -1,16 +1,27 @@
-// An app's base code, and bases built after the listen.
+// Base code, bases built after listen, restart needed, and kit close with surfaces.
 
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, openSync, writeSync } from "node:fs";
+import {
+	closeSync,
+	constants,
+	openSync,
+	readdirSync,
+	readlinkSync,
+	realpathSync,
+	writeFileSync,
+	writeSync,
+} from "node:fs";
 import { mkdir, readFile, realpath, rename, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../src/context/index.ts";
 import { contentHash } from "../../../../src/node/plugins/scripts/base-inputs.ts";
 import { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
-import { changesOf, flushed } from "../../../support/observation.ts";
+import { changesOf, flushed, rejection } from "../../../support/observation.ts";
+import { waitFor } from "../../../wait-for.ts";
 import { send } from "../../http/support.ts";
 import { jsLiteral } from "../../js-literal.ts";
+import { holdPipe, readerHolds, untilHeld } from "../../pipes.ts";
 import { NOTES_PLUGIN, Notes, Project, tempDir, testApp, WORKER_ENTRY } from "../support.ts";
 import { runStart } from "./app-test-support.ts";
 
@@ -25,16 +36,16 @@ describe("base code", () => {
 			['import { label } from "./helper.ts";'],
 			[
 				"await started.baseWatched;",
-				"console.log(label, started.plugins.state.value.base);",
+				"console.log(label, named());",
 				`await writeFile(${helper}, 'export const label = "v2";\\n');`,
-				"await until(true);",
+				'await until("helper.ts");',
 				`await writeFile(${helper}, 'export const label = "v1";\\n');`,
-				"await until(false);",
+				'await until("none");',
 				'console.log("marked and cleared");',
 			],
 		);
-		expect(stdout).toEqual(["v1 false", "marked and cleared"]);
-	}, 60_000);
+		expect(stdout).toEqual(["v1 none", "marked and cleared"]);
+	});
 
 	it("starts with an entry whose inactive optional import is missing: the import is left out, the rest compared", async () => {
 		const dir = await tempDir();
@@ -50,12 +61,12 @@ describe("base code", () => {
 				"await started.baseWatched;",
 				'console.log("started", label, errors.length);',
 				`await writeFile(${JSON.stringify(join(dir, "helper.ts"))}, 'export const label = "v2";\\n');`,
-				"await until(true);",
+				'await until("helper.ts");',
 				'console.log("marked");',
 			],
 		);
 		expect(stdout).toEqual(["started v1 0", "marked"]);
-	}, 60_000);
+	});
 
 	it("starts when the scan of its entry fails (a lazy import of a file it cannot parse): reported, not compared", async () => {
 		const dir = await tempDir();
@@ -70,7 +81,7 @@ describe("base code", () => {
 			],
 		);
 		expect(stdout).toEqual(["started 0", "scanned server_scan"]);
-	}, 60_000);
+	});
 
 	it.skipIf(process.platform !== "linux")(
 		"answers before the scan of its own code finished: the scan runs after the start",
@@ -93,11 +104,10 @@ describe("base code", () => {
 			);
 			expect(stdout).toEqual(["answered 200", "scanned"]);
 		},
-		60_000,
 	);
 
 	it.skipIf(process.platform !== "linux")(
-		"closes without waiting for a scan of its own code stalled on a read",
+		"closes without waiting for a scan of its own code stalled on a read: the scan's child is killed (ERNDL-1243 round 2, must 3)",
 		async () => {
 			const dir = await tempDir();
 			execFileSync("mkfifo", [join(dir, "held.mjs")]);
@@ -113,16 +123,18 @@ describe("base code", () => {
 					'console.log("closed", performance.now() - at < 2000);',
 					// Closed: HTTP answers no more while the scan is still stalled.
 					'console.log("http", await fetch(origin + "/_chord/owner").then(() => "answered", () => "refused"));',
-					// The scan's read ends only when the pipe is written (the process can exit then); its result is dropped.
-					'writeSync(fd, "export {};");',
+					// The scan's child is killed: no other process holds the pipe open (its read would wait while this
+					// process holds the writing end), looked up in /proc without touching the pipe.
+					`const holders = () => readdirSync("/proc").filter((pid) => /^\\d+$/.test(pid) && Number(pid) !== process.pid).some((pid) => { try { return readdirSync("/proc/" + pid + "/fd").some((each) => { try { return readlinkSync("/proc/" + pid + "/fd/" + each) === ${JSON.stringify(join(dir, "held.mjs"))}; } catch { return false; } }); } catch { return false; } });`,
+					"for (let tries = 0; tries < 500 && holders(); tries++) await new Promise((resolve) => setTimeout(resolve, 10));",
+					'console.log("reader", holders() ? "left" : "gone");',
 					"closeSync(fd);",
 					"await started.baseWatched;",
-					'console.log("errors", errors.length, "base", started.plugins.state.value.base);',
+					'console.log("errors", errors.length, "base", named());',
 				],
 			);
-			expect(stdout).toEqual(["closed true", "http refused", "errors 0 base false"]);
+			expect(stdout).toEqual(["closed true", "http refused", "reader gone", "errors 0 base none"]);
 		},
-		60_000,
 	);
 
 	it("marks a file of its own code edited right after the start, before the scan read it (Node loaded the old)", async () => {
@@ -134,11 +146,11 @@ describe("base code", () => {
 			[
 				`await writeFile(${JSON.stringify(join(dir, "helper.ts"))}, 'export const label = "v2";\\n');`,
 				"await started.baseWatched;",
-				"console.log(label, started.plugins.state.value.base);",
+				"console.log(label, named());",
 			],
 		);
-		expect(stdout).toEqual(["v1 true"]);
-	}, 60_000);
+		expect(stdout).toEqual(["v1 helper.ts"]);
+	});
 
 	it("does not mark a file of its own code stamped in the future: compared by its bytes (Astra)", async () => {
 		const dir = await tempDir();
@@ -148,10 +160,10 @@ describe("base code", () => {
 		const stdout = await runStart(
 			dir,
 			['import { label } from "./helper.ts";'],
-			["await started.baseWatched;", "console.log(label, started.plugins.state.value.base);"],
+			["await started.baseWatched;", "console.log(label, named());"],
 		);
-		expect(stdout).toEqual(["v1 false"]);
-	}, 60_000);
+		expect(stdout).toEqual(["v1 none"]);
+	});
 
 	it("settles baseWatched only once the base bundles' records were compared (an edit right after the start)", async () => {
 		const dir = await tempDir();
@@ -175,7 +187,7 @@ describe("base code", () => {
 			try {
 				await app.baseWatched;
 				expect(edits).toBe(1);
-				expect(app.plugins.state.value.base).toBe(true);
+				expect(app.plugins.state.value.base).toEqual([realpathSync(worker.entry)]);
 			} finally {
 				await app.close(context);
 			}
@@ -211,22 +223,22 @@ describe("base code", () => {
 				const { app } = await testApp({ base: [join(dir, "api"), join(dir, "start.ts")], workers: [worker] });
 				try {
 					await app.baseWatched;
-					expect(app.plugins.state.value.base).toBe(false);
+					expect(app.plugins.state.value.base).toEqual([]);
 					const marks = changesOf(await app.plugins.state.watch(context));
 					const bytes = await readFile(changed);
 					watcher = undefined;
 					// Atomic (rename): `writeFile` truncates first, and a comparison reading in between sees an empty file
-					// (base true until the next one), a transient state of the test's own writer, not of the watcher.
+					// (base marked until the next one), a transient state of the test's own writer, not of the watcher.
 					await writeFile(`${changed}.tmp`, bytes);
 					await rename(`${changed}.tmp`, changed);
-					await vi.waitFor(() => expect(watcher).toBeDefined(), { timeout: 5_000 });
+					await waitFor(() => expect(watcher).toBeDefined());
 					// `recordBase` queues `#compare(realChanged)` behind `mark`'s comparison, so settling flushes it.
 					await watcher!.recordBase(new Map([[realChanged, contentHash(bytes)]]));
 					await flushed();
-					expect(app.plugins.state.value.base).toBe(false);
-					expect(marks.some((entry) => entry.kind === "value" && entry.value.base)).toBe(false);
+					expect(app.plugins.state.value.base).toEqual([]);
+					expect(marks.some((entry) => entry.kind === "value" && entry.value.base.length > 0)).toBe(false);
 					await writeFile(changed, "export const changed = 1;");
-					await vi.waitFor(() => expect(app.plugins.state.value.base).toBe(true), { timeout: 5_000 });
+					await waitFor(() => expect(app.plugins.state.value.base).toEqual([realChanged]));
 				} finally {
 					await app.close(context);
 				}
@@ -296,7 +308,6 @@ describe("bases built after the listen", () => {
 				await app.close(context);
 			}
 		},
-		30_000,
 	);
 
 	it.skipIf(process.platform !== "linux")(
@@ -335,7 +346,6 @@ describe("bases built after the listen", () => {
 				await app.close(context);
 			}
 		},
-		30_000,
 	);
 
 	it.skipIf(process.platform !== "linux")(
@@ -390,19 +400,16 @@ describe("bases built after the listen", () => {
 				fd = -1;
 				await old.app.basesBuilt;
 				await writeFile(join(dir, "go"), "");
-				await vi.waitFor(async () => expect(await readFile(join(dir, "result"), "utf8")).toBe("lazy"), {
-					timeout: 5_000,
-				});
+				await waitFor(async () => expect(await readFile(join(dir, "result"), "utf8")).toBe("lazy"));
 			} finally {
 				if (fd >= 0) closeSync(fd);
 				await next.app.close(context);
 			}
 		},
-		30_000,
 	);
 
 	it.skipIf(process.platform !== "linux")(
-		"an aborted Apply waiting at the web step for the initial build stops there; the build goes on (Sol)",
+		"an aborted Apply waiting for the start's recording of the bases (the initial build) stops there; the build goes on (Sol; round 2, must 2)",
 		async () => {
 			const dir = await tempDir();
 			execFileSync("mkfifo", [join(dir, "held.ts")]);
@@ -417,8 +424,7 @@ describe("bases built after the listen", () => {
 				const applied = app.applyChanges(withAbortSignal(controller.signal, context));
 				expect(await pending(applied)).toBe(true);
 				controller.abort(new Error("cancel Apply"));
-				const result = await applied;
-				expect([result.stopped?.step, (result.stopped?.error as Error).message]).toEqual(["web", "cancel Apply"]);
+				expect(await rejection(applied)).toMatchObject({ message: "cancel Apply" });
 				const fed = feed(join(dir, "held.ts"), "export {};");
 				try {
 					expect((await send(port, "GET", "/")).status).toBe(200);
@@ -430,7 +436,6 @@ describe("bases built after the listen", () => {
 				await app.close(context);
 			}
 		},
-		30_000,
 	);
 
 	it("reports a base that fails after the listen and runs on: the page answers 503, the kind's workers fail their start", async () => {
@@ -456,11 +461,179 @@ describe("bases built after the listen", () => {
 			expect((await send(port, "GET", "/_chord/web/base")).status).toBe(503);
 			expect((await send(port, "GET", "/_chord/owner")).status).toBe(200);
 			const notes = app.host.hold(Notes, { id: "p1" }, context);
-			await vi.waitFor(() => expect(notes.state.value.kind).toBe("failed"));
+			await waitFor(() => expect(notes.state.value.kind).toBe("failed"));
 			expect(notes.state.value).toMatchObject({ cause: { error: { message: "worker failed to start" } } });
 			notes.release();
 		} finally {
 			await app.close(context);
 		}
 	});
+});
+
+describe('restart needed (decision "A base change answers restart needed")', () => {
+	it("answers the base files changed since the start from applyChanges: an edit of a file the page's base read, nothing rebuilt", async () => {
+		const dir = realpathSync(await tempDir());
+		await writeFile(join(dir, "main.ts"), 'import { v } from "./dep.ts";\nglobalThis.v = v;\n');
+		await writeFile(join(dir, "dep.ts"), "export const v = 1;\n");
+		const { app } = await testApp({
+			kinds: { server: { platform: "node" }, web: { platform: "browser" } },
+			web: { entry: join(dir, "main.ts"), page: () => "<p/>", public: true },
+		});
+		try {
+			await app.baseWatched;
+			const base = app.web!.base;
+			expect((await app.applyChanges(context)).restartNeeded).toEqual([]);
+			await writeFile(join(dir, "dep.ts"), "export const v = 2;\n");
+			await waitFor(() => expect(app.plugins.state.value.base).toEqual([join(dir, "dep.ts")]));
+			const result = await app.applyChanges(context);
+			expect(result.restartNeeded).toEqual([join(dir, "dep.ts")]);
+			expect(result.steps.map(({ name, hosts }) => `${name} ${hosts.map(({ kind }) => kind).join(",")}`)).toEqual([
+				"server reloaded",
+				"web reloaded",
+			]);
+			// The page keeps the base it started with: a restart builds the new one.
+			expect(app.web!.base).toBe(base);
+		} finally {
+			await app.close(context);
+		}
+	});
+
+	it("answers a base file saved with no event-loop turn before the apply (Astra, round 2, must 1)", async () => {
+		const dir = realpathSync(await tempDir());
+		const file = join(dir, "server.ts");
+		await writeFile(file, "v1");
+		const { app } = await testApp({ base: [file] });
+		// Its event marks nothing (as when it is not delivered yet): the apply's own sweep answers.
+		const mark = vi.spyOn(PluginWatcher.prototype, "mark").mockImplementation(() => {});
+		try {
+			await app.baseWatched;
+			writeFileSync(file, "v2");
+			expect((await app.applyChanges(context)).restartNeeded).toEqual([file]);
+		} finally {
+			mark.mockRestore();
+			await app.close(context);
+		}
+	});
+
+	it.skipIf(process.platform !== "linux")(
+		"answers no apply before the start recorded its own code: an apply during the scan waits for it (Astra, round 2, must 2)",
+		async () => {
+			const dir = realpathSync(await tempDir());
+			const helper = join(dir, "helper.mjs");
+			const pipe = join(dir, "held.mjs");
+			await writeFile(helper, "export const v = 1;");
+			execFileSync("mkfifo", [pipe]);
+			const stdout = await runStart(
+				dir,
+				[
+					'import { v } from "./helper.mjs";',
+					// Only the scan reads it (Node never runs the import): the scan waits on the pipe.
+					'if (process.env.CHORD_TEST_NEVER === "yes") await import("./held.mjs");',
+					`const fd = openSync(${JSON.stringify(pipe)}, "r+");`,
+				],
+				[
+					`const holders = () => readdirSync("/proc").filter((pid) => /^\\d+$/.test(pid) && Number(pid) !== process.pid).some((pid) => { try { return readdirSync("/proc/" + pid + "/fd").some((each) => { try { return readlinkSync("/proc/" + pid + "/fd/" + each) === ${JSON.stringify(pipe)}; } catch { return false; } }); } catch { return false; } });`,
+					"while (!holders()) await new Promise((resolve) => setTimeout(resolve, 10));",
+					`await writeFile(${JSON.stringify(helper)}, "export const v = 2;");`,
+					`const applies = Promise.all([started.applyChanges(context), started.applyChanges(context)]).then((all) => all.map(({ restartNeeded }) => restartNeeded.includes(${JSON.stringify(helper)})));`,
+					'const early = await Promise.race([applies, new Promise((resolve) => setTimeout(() => resolve("waiting"), 300))]);',
+					// The scan gets the file (the pipe replaced by a regular file for the watcher's later reads).
+					`unlinkSync(${JSON.stringify(pipe)}); await writeFile(${JSON.stringify(pipe)}, "export {};"); writeSync(fd, "export {};"); closeSync(fd);`,
+					'console.log("loaded", v, "early", early, "answers", (await applies).join(" "));',
+				],
+			);
+			expect(stdout).toEqual(["loaded 1 early waiting answers true true"]);
+		},
+	);
+
+	it.skipIf(process.platform !== "linux")(
+		"settles an apply at the close with no read left open, though a base file became a pipe (Astra, round 2, must 3)",
+		async () => {
+			const dir = realpathSync(await tempDir());
+			const file = join(dir, "server.ts");
+			await writeFile(file, "initial");
+			const { app } = await testApp({ base: [file] });
+			await app.baseWatched;
+			const held = holdPipe(join(dir, "held.pipe"));
+			await rename(join(dir, "held.pipe"), file);
+			const opened = () =>
+				readdirSync("/proc/self/fd").filter((fd) => {
+					try {
+						return readlinkSync(`/proc/self/fd/${fd}`) === file;
+					} catch {
+						return false;
+					}
+				}).length;
+			try {
+				const applied = app.applyChanges(context).then(
+					() => "settled",
+					() => "settled",
+				);
+				await app.close(context);
+				expect(
+					await Promise.race([applied, new Promise((resolve) => setTimeout(() => resolve("pending"), 400))]),
+				).toBe("settled");
+				// Only the test's own end of the pipe stays: the watcher never keeps it open for a read that waits.
+				await waitFor(() => expect(opened()).toBe(1));
+			} finally {
+				held.close();
+				await app.close(context);
+			}
+		},
+	);
+
+	it("keeps a base that did not build restart needed, also once its file is fixed (round 1, must 14)", async () => {
+		const dir = realpathSync(await tempDir());
+		await writeFile(join(dir, "main.ts"), "export const broken = ;\n");
+		const { app } = await testApp({
+			kinds: { server: { platform: "node" }, web: { platform: "browser" } },
+			web: { entry: join(dir, "main.ts"), page: () => "<p/>", public: true },
+		});
+		try {
+			await app.baseWatched;
+			expect(app.plugins.state.value.base).toEqual([join(dir, "main.ts")]);
+			await writeFile(join(dir, "main.ts"), "export const fixed = 1;\n");
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const result = await app.applyChanges(context);
+			expect(result.restartNeeded).toEqual([join(dir, "main.ts")]);
+			expect(app.plugins.state.value.base).toEqual([join(dir, "main.ts")]);
+		} finally {
+			await app.close(context);
+		}
+	});
+});
+
+describe("the kit's close and its surfaces (round 1, must 5)", () => {
+	it.skipIf(process.platform !== "linux")(
+		"kills a page build a request waits on before draining that request",
+		async () => {
+			const dir = await tempDir();
+			await writeFile(join(dir, "main.ts"), 'import "./held.ts";\n');
+			const held = holdPipe(join(dir, "held.ts"));
+			const { app, port } = await testApp({
+				unbuilt: true,
+				kinds: { server: { platform: "node" }, web: { platform: "browser" } },
+				web: { entry: join(dir, "main.ts"), page: () => "<p/>", public: true },
+			});
+			const request = new AbortController();
+			const asking = fetch(`http://127.0.0.1:${port}/_chord/web/base`, { signal: request.signal }).catch(
+				() => undefined,
+			);
+			try {
+				await untilHeld(join(dir, "held.ts"));
+				const closing = app.close(context);
+				const prompt = await Promise.race([
+					closing.then(() => true),
+					new Promise((resolve) => setTimeout(() => resolve(false), 1500)),
+				]);
+				expect(prompt).toBe(true);
+				expect(readerHolds(join(dir, "held.ts"))).toBe(false);
+			} finally {
+				request.abort();
+				held.close();
+				await app.close(context);
+				await asking;
+			}
+		},
+	);
 });

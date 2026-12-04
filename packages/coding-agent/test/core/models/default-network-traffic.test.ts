@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { allowNetwork } from "../../vitest-environment/allow-network.ts";
 
-// With default configuration nycode talks only to the providers' own hosts: no catalog, gateway,
+// With default configuration Nycode talks only to the providers' own hosts: no catalog, gateway,
 // installer or viewer server is named by default (decision D-30).
 const PROVIDER_HOSTS = ["openrouter.ai"];
 

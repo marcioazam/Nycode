@@ -1,4 +1,4 @@
-import type { Contract, Held, ParamsOf } from "@nycode/chord";
+import type { Contract, ParamsOf, Reference as Ref } from "@nycode/chord";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { TuiScope as ChordTuiScope, type OptimisticAdd } from "@nycode/chord/tui";
 import type { NativeWatchable, Watchable } from "@nycode/chord/watch";
@@ -81,7 +81,7 @@ export class TuiScope {
 		this.runtime = runtime;
 		this.#optimistic = new ChordTuiScope(runtime.host, () => runtime.changed());
 	}
-	watch<C extends Contract>(type: C, params: ParamsOf<C>, bind: (ref: Held<C>, follow: TuiFollow) => void): Held<C> {
+	watch<C extends Contract>(type: C, params: ParamsOf<C>, bind: (ref: Ref<C>, follow: TuiFollow) => void): Ref<C> {
 		// Synchronous: the scope renders loading from the reference's state.
 		const ref = this.runtime.host.hold(type, params, BACKGROUND_CONTEXT);
 		let bound = false;
@@ -264,7 +264,7 @@ export class TuiRuntime implements Component, Focusable {
 	get header(): Component {
 		return this.surfaces.get("header") ?? this.builtInHeader;
 	}
-	/** Adds a status line; an identical last line collapses into a count (nycode's showStatus). */
+	/** Adds a status line; an identical last line collapses into a count (Nycode's showStatus). */
 	notify(message: string, kind: Notice["kind"] = "info"): void {
 		const text = lineText(message);
 		const last = this.notices.at(-1);

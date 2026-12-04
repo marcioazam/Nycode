@@ -196,7 +196,7 @@ export class ExtensionRunner {
 		runtime.sendMessage = actions.sendMessage;
 		runtime.sendUserMessage = actions.sendUserMessage;
 		runtime.appendEntry = actions.appendEntry;
-		runtime.appendUsage = actions.appendUsage ?? (() => {});
+		runtime.appendUsage = actions.appendUsage;
 		runtime.setSessionName = actions.setSessionName;
 		runtime.getSessionName = actions.getSessionName;
 		runtime.setLabel = actions.setLabel;
@@ -324,7 +324,7 @@ export class ExtensionRunner {
 	}
 
 	invalidate(
-		message = "This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+		message = "This extension ctx is stale after session replacement or reload. Do not use a captured Nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 	): void {
 		if (!this.#s.staleMessage) {
 			this.#s.staleMessage = message;

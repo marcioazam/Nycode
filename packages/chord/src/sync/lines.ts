@@ -1,3 +1,5 @@
+// Log lines: one outbox commit as one JSON line of a sync body, in an envelope with its version, encoded and decoded.
+
 import type { OutboxCommit } from "../store/commits/outbox.ts";
 
 /**
@@ -13,6 +15,10 @@ type LogLine = {
 	readonly writes: OutboxCommit["writes"];
 };
 
+/**
+ * A body that is no valid log: a line that does not parse, a sequence that does not rise, a body that does not match
+ * its slot.
+ */
 export class LogFormatError extends Error {
 	constructor(message: string, options?: ErrorOptions) {
 		super(message, options);
@@ -28,7 +34,7 @@ export function encodeLogLine(commit: OutboxCommit): string {
 
 /**
  * One line (without its newline) as an outbox commit; `number` names the line in errors. A line of an unknown version
- * is an error: an older nycode must not apply writes it does not understand. The writes themselves are checked by
+ * is an error: an older Nycode must not apply writes it does not understand. The writes themselves are checked by
  * `applyBatch()`, a trust boundary.
  */
 export function decodeLogLine(text: string, number: number): OutboxCommit {

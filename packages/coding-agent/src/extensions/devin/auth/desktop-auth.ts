@@ -52,7 +52,7 @@ function apiKeyFromStatusValue(value: unknown): string | null {
 }
 
 // Deliberate exception to the no-inline-imports rule: a top-level `import "node:sqlite"` would print Node 22's
-// ExperimentalWarning on every nycode startup, so it is loaded only here, after the user consented to the import.
+// ExperimentalWarning on every Nycode startup, so it is loaded only here, after the user consented to the import.
 function openReadOnly(path: string): DatabaseSync {
 	const sqlite = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: typeof DatabaseSync };
 	return new sqlite.DatabaseSync(path, { readOnly: true });

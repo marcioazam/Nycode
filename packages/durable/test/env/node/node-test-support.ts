@@ -145,4 +145,4 @@ afterEach(async () => {
 		} catch {}
 	}
 	for (const dir of tempDirs.splice(0)) await removeTempDir(dir);
-}, 15_000);
+});

@@ -14,7 +14,7 @@ class UnsupportedStrictJsonSchemaError extends Error {}
 export type UnsupportedStrictSchemaKeywordCheck = (key: string, value: unknown) => boolean;
 
 export interface StrictJsonSchemaOptions {
-	// Every reader treats undefined as absent (ADR-0023).
+	// Every reader treats undefined as absent (ADR-0037).
 	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck | undefined;
 	/**
 	 * When enabled (or when `NYCODE_STRICT_SCHEMA_FOLD=1`), fold non-structural constraint keywords

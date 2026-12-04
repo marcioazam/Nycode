@@ -25,6 +25,7 @@ This file is the repository contract for humans and agents. The repository map l
 - No `any` unless absolutely necessary.
 - Never tell the members of a typed union apart with `in` (`"report" in entry`): make it a tagged union (a `kind` field) and switch on the tag. `in` is only for values of unknown type at a trust boundary (wire input, files, Node errors), for feature detection, and for stored or frozen wire formats that a version bump would have to change (say so in a comment).
 - No runtime checks of values whose types TypeScript already guarantees (no `typeof`/`instanceof`/`Array.isArray`/shape guards on typed parameters, typed callback results or typed declarations). Validate only at decided trust boundaries (wire input, schema-checked arguments and params).
+- Never compare values by serializing them (`JSON.stringify`, canonical JSON, a joined text key): it allocates on every comparison, also when nothing changed. Compare by identity where the value is shared, else field by field (a set of names: same size and each name in the other). Where a text key is unavoidable (a `Map` key), build it once and keep it.
 - Inline single-line helpers that have only one call site.
 - Check node_modules for external API types; don't guess.
 - **No inline imports** (`await import()`, `import("pkg").Type`, dynamic type imports). Top-level imports only.
@@ -36,12 +37,12 @@ This file is the repository contract for humans and agents. The repository map l
 - Do not preserve backward compatibility unless the user asks for it.
 - Never hardcode key checks (e.g. `matchesKey(keyData, "ctrl+x")`). Add defaults to `TUI_KEYBINDINGS` (`packages/tui/src/keyboard/keybindings.ts`) or `KEYBINDINGS` (`packages/coding-agent/src/core/keybindings/keybindings.ts`) so they stay configurable.
 - TypeScript formatting is the repository's Biome config (`biome.json`: tabs, indent width 3, line width 120). Python and shell under `scripts/ci/` follow the tools configured there (`ruff`, `mypy --strict`, `shellcheck`, `shfmt -i 2`).
-- Every first-party code file, upstream-derived ones included, stays under 800 lines, with at most 7 code files per directory (`scripts/ci/lint/structure_changed.py` checks the files a change touches). Only proven generated files (`packages/ai/src/models.generated.ts`) and benchmark task data (`bench/suites/`) are excluded; there is no upstream exemption list.
+- Every first-party code file, upstream-derived ones included, stays under 800 lines, with at most 7 code files per directory (`scripts/ci/lint/structure_changed.py` checks the files a change touches)
 - Never modify `packages/ai/src/models.generated.ts` directly; update the catalog definitions in `packages/ai/catalog/` instead (see its README), then regenerate. Including the resulting `models.generated.ts` diff is always OK, even if regeneration includes unrelated upstream model metadata changes. The generated model data in `packages/ai/src/providers/data/` is gitignored: never stage it, and don't look for it in git history.
 
 ## Chord v2 Code Style
 
-Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.claude/rules/chord-v2.md](.claude/rules/chord-v2.md) in full first (nycode attaches it when you touch a Chord file).
+Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.nycode/rules/chord-v2.md](.nycode/rules/chord-v2.md) in full first.
 
 ## Repo Harness and Docs
 
@@ -49,7 +50,7 @@ Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read 
 - Before changing behavior a decision governs, read [docs/ADR.md](docs/ADR.md); a new or reverted decision adds an entry there in the same change.
 - Before diagnosing a failure or choosing a design, search [docs/MEMORY.md](docs/MEMORY.md) (`rg -i <terms> docs/MEMORY.md`). When you confirm a non-obvious repo fact the next session would get wrong, add an entry in its format.
 - Terminal UI work (`packages/tui`, interactive mode, themes, CLI output): load [.nycode/skills/terminal-design.md](.nycode/skills/terminal-design.md); for review, the `tui-design-reviewer` agent.
-- Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions), `.claude/settings.json` (hooks, scripts in `scripts/harness/repo/`) and `.claude/rules/`. A hook denies the git commands the Git section forbids.
+- Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions, rules). The repository has no `.claude/` (ADR-0021). `scripts/harness/repo/git_guard.py` denies the git commands the Git section forbids when the developer's user settings run it as a PreToolUse hook.
 
 ## Reviews
 
@@ -138,17 +139,21 @@ When closing issues via commit:
 
 Before writing or reviewing plugin code in `apps/p2` (server and worker facets, contracts, stores), read [apps/p2/docs/plugin-practices.md](apps/p2/docs/plugin-practices.md) in full and follow it.
 
+## Working on p4
+
+Work on p4 (`apps/p4`: its base, its plugins, its docs) starts by reading [apps/p4/docs/README.md](apps/p4/docs/README.md), then the guides it lists, in its order, in full, and the target API it names. Follow them.
+
 ## Working on p3 (Nycode Roam) packages
 
-Work on a p3 (Nycode Roam) package in `apps/p3` starts by reading [apps/p3/docs/README.md](apps/p3/docs/README.md), then the guides it lists, in its order, in full. Follow them.
+Work on a p3 (Nycode Roam) package in `apps/p3` starts by reading [apps/p3/docs/README.md](apps/p3/docs/README.md), then the guides it lists, in its order, in full. Follow them. p3's guides moved to `apps/p4/docs/` with the target API; its README points there.
 
 ## Building p2's web UI
 
 For building or changing p2's web UI (`apps/p2`), load and follow [.nycode/skills/p2-ui.md](.nycode/skills/p2-ui.md).
 
-## Testing nycode Interactive Mode with tmux
+## Testing Nycode Interactive Mode with tmux
 
-For testing nycode's interactive mode, load and follow [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
+For testing Nycode's interactive mode, load and follow [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
 
 ## Changelog
 

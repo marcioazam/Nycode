@@ -8,11 +8,7 @@
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import type { Api, RetryCallbacks, RetryPolicy } from "@nycode/ai";
 import type { Model, Usage } from "@nycode/ai/compat";
-import {
-	buildSessionProjection,
-	type ProjectedSessionEntry,
-	type SessionEntry,
-} from "../session/session-manager.ts";
+import { buildSessionProjection, type ProjectedSessionEntry, type SessionEntry } from "../session/session-manager.ts";
 import { combineUsage } from "../session/usage-totals.ts";
 import { itemAt } from "./cut-point/cut-point.ts";
 import {
@@ -36,14 +32,8 @@ import {
 	extractFileOpsFromMessage,
 	type FileOperations,
 	formatFileOperations,
+	redactSecrets,
 } from "./summary/summarization-input.ts";
-
-// epic-integration: importers move to ./estimation/message-tokens.ts, then this re-export goes
-export { estimateTokens } from "./estimation/message-tokens.ts";
-// epic-integration: importers move to ./estimation/context-tokens.ts, then this re-export goes
-export { estimateAnchoredContextTokens, estimateProjectedContextTokens } from "./estimation/context-tokens.ts";
-// epic-integration: importers move to ./summary/llm-summary.ts, then this re-export goes
-export { completeSummarization, getSummarizationFailure } from "./summary/llm-summary.ts";
 
 // ============================================================================
 // Types & Settings
@@ -382,7 +372,7 @@ export async function compact(
 
 	if (settings.mode === "algorithmic") {
 		const algorithmicText =
-			buildAlgorithmicSummary(allSummarizedMessages, algorithmicOptions) +
+			redactSecrets(buildAlgorithmicSummary(allSummarizedMessages, algorithmicOptions)) +
 			formatFileOperations(readFiles, modifiedFiles);
 		const details: CompactionDetails = {
 			readFiles,
@@ -476,6 +466,8 @@ export async function compact(
 		}
 	}
 
+	// Redact any echoed secrets before appending file lists
+	summary = redactSecrets(summary);
 	summary += formatFileOperations(readFiles, modifiedFiles);
 
 	const details: CompactionDetails = {

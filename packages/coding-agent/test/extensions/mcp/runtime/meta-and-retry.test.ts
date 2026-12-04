@@ -11,6 +11,12 @@ import {
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { FileAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+	ExtensionToolContext,
+	ToolInfo,
+} from "../../../../src/core/extensions/types.ts";
 import { getMcpToolExposure, validateMcpServerConfig } from "../../../../src/core/mcp/mcp-servers.ts";
 import { setBypassState } from "../../../../src/core/permissions/bypass-state.ts";
 import { gateToolCall, setToolRequiresUserInteraction } from "../../../../src/core/permissions/gate.ts";
@@ -40,9 +46,9 @@ afterEach(() => {
 	setToolRequiresUserInteraction("mcp__srv__sensitive", false);
 	if (prevAutoBg === undefined) delete process.env.CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS;
 	else process.env.CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS = prevAutoBg;
-	while (tempDirs.length > 0) {
+	for (const dir of tempDirs.splice(0)) {
 		try {
-			rmSync(tempDirs.pop()!, { recursive: true, force: true });
+			rmSync(dir, { recursive: true, force: true });
 		} catch {}
 	}
 });
@@ -87,7 +93,8 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 			{ content: [{ type: "text", text: text40k }] },
 			{ maxResultSizeChars: 100_000 },
 		);
-		expect((res.content[0] as { text: string }).text).toBe(text40k);
+		const first = res.content[0];
+		expect(first && first.type === "text" ? first.text : "").toBe(text40k);
 	});
 
 	it("enforces _meta['anthropic/requiresUserInteraction'] BEFORE isBypassOn() and blocks when !ctx.hasUI", async () => {
@@ -103,7 +110,7 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 						mode: "print",
 						isProjectTrusted: () => true,
 						ui: { confirm: async () => true },
-					}) as never,
+					}) as unknown as ExtensionContext,
 			},
 		};
 		const blockedHeadless = await gateToolCall("mcp__srv__sensitive", {}, headlessHost);
@@ -125,7 +132,7 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 								return false;
 							},
 						},
-					}) as never,
+					}) as unknown as ExtensionContext,
 			},
 		};
 		const deniedInUi = await gateToolCall("mcp__srv__sensitive", {}, uiHost);
@@ -164,6 +171,9 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 									serverInfo: { name: "srv", version: "1.0.0" },
 								},
 							});
+						} else if (req.method === "ping") {
+							// The retry after a drop pings the reconnected server first.
+							await pair.server.send({ jsonrpc: "2.0", id: req.id, result: {} });
 						} else if (req.method === "tools/list") {
 							await pair.server.send({
 								jsonrpc: "2.0",
@@ -246,14 +256,18 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 		const headless = await def.execute("id-1", {}, undefined, undefined, {
 			hasUI: false,
 			cwd: process.cwd(),
-		} as never);
-		expect((headless.content[0] as { text: string }).text).toBe("finished-slow");
+		} as unknown as ExtensionToolContext);
+		const headlessFirst = headless.content[0];
+		expect(headlessFirst && headlessFirst.type === "text" ? headlessFirst.text : "").toBe("finished-slow");
 
 		const interactive = await def.execute("id-2", {}, undefined, undefined, {
 			hasUI: true,
 			cwd: process.cwd(),
-		} as never);
-		expect((interactive.content[0] as { text: string }).text).toContain("moved to background");
+		} as unknown as ExtensionToolContext);
+		const interactiveFirst = interactive.content[0];
+		expect(interactiveFirst && interactiveFirst.type === "text" ? interactiveFirst.text : "").toContain(
+			"moved to background",
+		);
 	});
 
 	it("clamps tool_search limit to MAX_TOOL_SEARCH_LIMIT = 30", async () => {
@@ -267,16 +281,23 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 		let active: string[] = [];
 		const tool = createToolSearchToolDefinition({
 			tools: {
-				getAllTools: () => allTools as never,
+				getAllTools: () => allTools as unknown as ToolInfo[],
 				getActiveTools: () => active,
 				setActiveTools: (next) => {
 					active = next;
 				},
 			},
 		});
-		const res = await tool.execute("tc-1", { query: "item database", limit: 100 }, undefined, undefined, {} as never);
+		const res = await tool.execute(
+			"tc-1",
+			{ query: "item database", limit: 100 },
+			undefined,
+			undefined,
+			{} as unknown as ExtensionToolContext,
+		);
 		expect(res.details.loaded).toHaveLength(30);
-		expect((res.content[0] as { text: string }).text).toContain("clamped to 30");
+		const searchFirst = res.content[0];
+		expect(searchFirst && searchFirst.type === "text" ? searchFirst.text : "").toContain("clamped to 30");
 	});
 
 	it("handles MCP Tasks polling, input_required elicitation, 0o600 persistence, and resume", async () => {
@@ -360,6 +381,7 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 				registered.push(name);
 				handlers.set(name, opts.handler);
 			},
+			unregisterCommand: () => true,
 			sendUserMessage: (text: string) => sent.push(text),
 		};
 		const promptReg = new McpPromptRegistry();
@@ -369,10 +391,12 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 			async (_name, args) => ({
 				messages: [{ role: "user", content: { type: "text", text: `Summary of ${args.topic}` } }],
 			}),
-			fakeNycode as never,
+			fakeNycode as unknown as ExtensionAPI,
 		);
 		expect(registered).toEqual(["docs:summarize", "mcp__docs__summarize"]);
-		await handlers.get("docs:summarize")!("topic=mcp", { ui: { notify: () => {} } });
+		const summarizeHandler = handlers.get("docs:summarize");
+		expect(summarizeHandler).toBeDefined();
+		await summarizeHandler?.("topic=mcp", { ui: { notify: () => {} } });
 		expect(sent).toEqual(["Summary of mcp"]);
 	});
 });

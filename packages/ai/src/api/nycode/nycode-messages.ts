@@ -1,7 +1,7 @@
 /**
  * nycode-messages API implementation.
  *
- * Streams nycode's own message protocol directly to a backend: the request is a
+ * Streams Nycode's own message protocol directly to a backend: the request is a
  * single POST of `{ model, context, options }` to `<baseUrl>/messages`, the
  * response is an SSE stream of serialized assistant-message events plus a
  * terminal `done`/`error` event. This is the wire protocol spoken by the
@@ -21,6 +21,7 @@ import { headersToRecord, providerHeadersToRecord } from "../../utils/http/heade
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
+import { SseDecoder } from "../../utils/sse.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { ownedSlice } from "../../utils/text/text.ts";
@@ -301,36 +302,16 @@ function createEventConverter(model: Model<"nycode-messages">) {
 /** An SSE line or event larger than this is a broken or hostile stream: a normal event is a few kilobytes. */
 const MAX_SSE_CHARS = 16 * 1024 * 1024;
 
-const SSE_LINE_BREAK = /[\r\n]/gu;
-
 function oversizedSseError(): Error {
 	return new Error(`nycode-messages SSE event exceeded ${MAX_SSE_CHARS} characters`);
 }
 
-/** Next line of `buffer`, looking for its break from `from` on (earlier characters are known to hold none). */
-function consumeSseLine(buffer: string, from: number, final: boolean): { line: string; rest: string } | null {
-	SSE_LINE_BREAK.lastIndex = from;
-	const match = SSE_LINE_BREAK.exec(buffer);
-	if (match === null) {
-		return null;
-	}
-	const breakIndex = match.index;
-	if (buffer[breakIndex] === "\r") {
-		if (breakIndex + 1 === buffer.length) {
-			if (!final) {
-				return null;
-			}
-			return { line: buffer.slice(0, breakIndex), rest: "" };
-		}
-		const nextIndex = buffer[breakIndex + 1] === "\n" ? breakIndex + 2 : breakIndex + 1;
-		return { line: buffer.slice(0, breakIndex), rest: buffer.slice(nextIndex) };
-	}
-	return { line: buffer.slice(0, breakIndex), rest: buffer.slice(breakIndex + 1) };
-}
-
-function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent {
+function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent | undefined {
 	const parsed: unknown = JSON.parse(data);
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed) || !("type" in parsed)) {
+	if (parsed === null) {
+		return undefined;
+	}
+	if (typeof parsed !== "object" || Array.isArray(parsed) || !("type" in parsed)) {
 		throw new Error("Invalid nycode-messages event: expected an object with a type");
 	}
 	if (typeof parsed.type !== "string") {
@@ -347,47 +328,12 @@ function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent {
 	return parsed as NycodeMessagesEvent;
 }
 
-function flushNycodeMessagesEvent(dataLines: string[]): NycodeMessagesEvent | undefined {
-	if (dataLines.length === 0) {
-		return undefined;
-	}
-	const data = dataLines.join("\n");
-	dataLines.length = 0;
-	const trimmed = data.trim();
-	return trimmed && trimmed !== "[DONE]" ? parseNycodeMessagesEvent(data) : undefined;
-}
-
-function parseSseLine(line: string, dataLines: string[]): NycodeMessagesEvent | undefined {
-	if (line === "") {
-		return flushNycodeMessagesEvent(dataLines);
-	}
-	if (line.startsWith(":")) {
-		return undefined;
-	}
-	const colonIndex = line.indexOf(":");
-	const field = colonIndex === -1 ? line : line.slice(0, colonIndex);
-	if (field !== "data") {
-		return undefined;
-	}
-	let value = colonIndex === -1 ? "" : line.slice(colonIndex + 1);
-	if (value.startsWith(" ")) {
-		value = value.slice(1);
-	}
-	dataLines.push(value);
-	return undefined;
-}
-
 async function* readNycodeMessagesEvents(
 	stream: ReadableStream<Uint8Array>,
 	signal: AbortSignal,
 ): AsyncGenerator<NycodeMessagesEvent> {
-	const decoder = new TextDecoder();
 	const reader = stream.getReader();
-	const dataLines: string[] = [];
-	let buffer = "";
-	let scanFrom = 0;
-	// Characters of the data lines of the event being collected; a blank line flushes the event.
-	let eventChars = 0;
+	const sse = new SseDecoder({ maxEventChars: MAX_SSE_CHARS, createOversizedError: oversizedSseError });
 	const onAbort = () => {
 		void reader.cancel().catch(() => {});
 	};
@@ -396,37 +342,19 @@ async function* readNycodeMessagesEvents(
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
-			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+			const events = done ? sse.end() : sse.push(value);
 
-			let consumed = consumeSseLine(buffer, scanFrom, done);
-			while (consumed) {
-				buffer = consumed.rest;
-				eventChars = consumed.line === "" ? 0 : eventChars + consumed.line.length;
-				if (eventChars > MAX_SSE_CHARS) throw oversizedSseError();
-				const event = parseSseLine(consumed.line, dataLines);
+			for (const { data } of events) {
+				const text = data.trim();
+				const event = text && text !== "[DONE]" ? parseNycodeMessagesEvent(text) : undefined;
 				if (event) {
 					yield event;
 				}
-				consumed = consumeSseLine(buffer, 0, done);
 			}
-			if (buffer.length > MAX_SSE_CHARS) throw oversizedSseError();
-			// A trailing "\r" may be the first half of "\r\n", so the next scan starts at it.
-			scanFrom = Math.max(0, buffer.length - 1);
 
 			if (done) {
 				break;
 			}
-		}
-
-		if (buffer.length > 0) {
-			const event = parseSseLine(buffer, dataLines);
-			if (event) {
-				yield event;
-			}
-		}
-		const trailing = flushNycodeMessagesEvent(dataLines);
-		if (trailing) {
-			yield trailing;
 		}
 	} finally {
 		signal.removeEventListener("abort", onAbort);

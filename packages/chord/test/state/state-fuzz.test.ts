@@ -120,4 +120,5 @@ it("converges across randomized prepared revisions", () => {
 			expectAliasFree(tracker.value);
 		}
 	}
-});
+	// A ceiling, not a latency bound: 100 seeds take ~2 s alone and passed 5 s under the full ./test.sh load.
+}, 60_000);

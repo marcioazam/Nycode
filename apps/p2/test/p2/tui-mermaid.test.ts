@@ -1,4 +1,4 @@
-// nycode's Mermaid Markdown transformer in p2 (p2-tui-port.md P12): modes from the visitor's `markdown.mermaid` setting,
+// Nycode's Mermaid Markdown transformer in p2 (p2-tui-port.md P12): modes from the visitor's `markdown.mermaid` setting,
 // the instance theme, and the fallbacks (too wide, invalid, thinking).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -19,7 +19,7 @@ const context = (patch: Partial<MarkdownTransformContext> = {}): MarkdownTransfo
 });
 const plain = (text: string) => stripVTControlCharacters(text);
 
-test("renders top-level Mermaid blocks as diagrams by default (nycode's streaming mode)", () => {
+test("renders top-level Mermaid blocks as diagrams by default (Nycode's streaming mode)", () => {
 	const out = mermaidMarkdownTransformer(DIAGRAM, context());
 	assert.doesNotMatch(out, /```mermaid/);
 	assert.match(plain(out), /│ A │[\s\S]*▼[\s\S]*│ B │/);
@@ -42,12 +42,19 @@ test("modes: off never, final only once the message is complete; thinking blocks
 	assert.equal(mermaidMarkdownTransformer(DIAGRAM, context({ messageType: "assistant-thinking" })), DIAGRAM);
 });
 
-test("too wide or invalid diagrams keep their source; invalid ones say why once complete", () => {
-	assert.equal(mermaidMarkdownTransformer(DIAGRAM, context({ availableWidth: 4 })), DIAGRAM);
+test("too wide or invalid diagrams keep their source and say why once complete", () => {
+	assert.equal(mermaidMarkdownTransformer(DIAGRAM, context({ availableWidth: 4, isStreaming: true })), DIAGRAM);
+	const tooWide = plain(mermaidMarkdownTransformer(DIAGRAM, context({ availableWidth: 4 })));
+	assert.match(tooWide, /```mermaid\ngraph TD\nA-->B\n```/);
+	assert.match(tooWide, /Mermaid diagram not rendered: needs \d+ columns, 4 available/);
 	const invalid = "```mermaid\ngraph TD\nA-->\n```\n";
 	const out = mermaidMarkdownTransformer(invalid, context());
 	assert.match(out, /```mermaid\ngraph TD\nA-->\n```/);
 	assert.match(plain(out), /Mermaid diagram not rendered: dropped, link has no target/);
 	// While streaming, an unfinished diagram is not reported.
 	assert.doesNotMatch(mermaidMarkdownTransformer(invalid, context({ isStreaming: true })), /not rendered/);
+	// Too wide and invalid: the warning wins, since widening the terminal would not render it.
+	const wideInvalid = plain(mermaidMarkdownTransformer(invalid, context({ availableWidth: 4 })));
+	assert.match(wideInvalid, /Mermaid diagram not rendered: dropped, link has no target/);
+	assert.doesNotMatch(wideInvalid, /columns/);
 });

@@ -195,9 +195,13 @@ export type RpcCommand =
 			images?: ImageContent[];
 			streamingBehavior?: "steer" | "followUp";
 			verbatim?: boolean;
+			/** Idempotency key (ADR-0030): a repeat of an accepted `promptId` replays the response and runs nothing. */
+			promptId?: string;
 	  }
-	| { id?: string; type: "steer"; message: string; images?: ImageContent[] }
-	| { id?: string; type: "follow_up"; message: string; images?: ImageContent[] }
+	| { id?: string; type: "steer"; message: string; images?: ImageContent[]; promptId?: string }
+	| { id?: string; type: "follow_up"; message: string; images?: ImageContent[]; promptId?: string }
+	/** Respond when the current run ends or an interaction is pending, at most `min(timeoutMs ?? 60000, 60000)` ms. */
+	| { id?: string; type: "wait"; timeoutMs?: number }
 	| { id?: string; type: "abort" }
 	| { id?: string; type: "clear_queue" }
 	| { id?: string; type: "new_session"; parentSession?: string }
@@ -345,15 +349,31 @@ export type RpcResponse =
 	  }
 
 	// Prompting
-	| { id?: string; type: "response"; command: "prompt"; success: true; data: { disposition: PromptDisposition } }
-	| { id?: string; type: "response"; command: "steer"; success: true; data: { disposition: QueuedInputDisposition } }
+	| {
+			id?: string;
+			type: "response";
+			command: "prompt";
+			success: true;
+			data: { disposition: PromptDisposition };
+			replayed?: true;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "steer";
+			success: true;
+			data: { disposition: QueuedInputDisposition };
+			replayed?: true;
+	  }
 	| {
 			id?: string;
 			type: "response";
 			command: "follow_up";
 			success: true;
 			data: { disposition: QueuedInputDisposition };
+			replayed?: true;
 	  }
+	| { id?: string; type: "response"; command: "wait"; success: true; data: { timedOut: boolean } }
 	| { id?: string; type: "response"; command: "abort"; success: true }
 	| {
 			id?: string;

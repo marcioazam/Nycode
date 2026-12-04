@@ -7,6 +7,7 @@ import type { StreamOptions } from "../../types/request-options.ts";
 import type { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import {
+	formatGooglePromptBlockError,
 	isThinkingPart,
 	mapStopReason,
 	retainThoughtSignature,
@@ -32,10 +33,16 @@ export async function processGoogleStream(
 ): Promise<void> {
 	stream.push({ type: "start", partial: output });
 	let currentBlock: TextContent | ThinkingContent | null = null;
+	let receivedChunkCount = 0;
+	let promptBlockError: string | undefined;
 	const blocks = output.content;
 	const blockIndex = () => blocks.length - 1;
 	for await (const chunk of withEnvStreamIdleTimeout(googleStream, options?.env, options?.signal)) {
 		await options?.onProviderStreamEvent?.(chunk, model);
+		receivedChunkCount++;
+		if (chunk.promptFeedback?.blockReason) {
+			promptBlockError ??= formatGooglePromptBlockError(label, chunk.promptFeedback);
+		}
 		// @google/genai documents GenerateContentResponse.responseId as an output-only field
 		// used to identify each response. Keep the first non-empty one from the stream.
 		if (!output.responseId && chunk.responseId) output.responseId = chunk.responseId;
@@ -200,7 +207,11 @@ export async function processGoogleStream(
 	}
 
 	if (output.stopReason === "pending") {
-		throw new Error(`${label} stream ended without a finish reason`);
+		if (promptBlockError) throw new Error(promptBlockError);
+		const chunkLabel = receivedChunkCount === 1 ? "chunk" : "chunks";
+		throw new Error(
+			`${label} stream ended without a finish reason after receiving ${receivedChunkCount} ${chunkLabel}`,
+		);
 	}
 	if (output.stopReason === "aborted" || output.stopReason === "error") {
 		const errorMessage = output.rawStopReason

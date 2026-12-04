@@ -83,7 +83,7 @@ _(nenhuma até o momento)_
 
 ## Tipagem estrita
 
-_(sob OWNER RULE: sem execução de `tsc`; análise estática manual por arquivo e registro por tipo segundo ADR-0023)_
+_(sob OWNER RULE: sem execução de `tsc`; análise estática manual por arquivo e registro por tipo segundo ADR-0037)_
 
 ## Testes
 

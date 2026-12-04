@@ -1,6 +1,6 @@
 # @nycode/telemetry
 
-Vendor-neutral telemetry contracts and typed schema utilities for nycode packages.
+Vendor-neutral telemetry contracts and typed schema utilities for Nycode packages.
 
 This package provides:
 
@@ -136,7 +136,7 @@ The callback and recording contract is:
 - make recording methods synchronous;
 - ignore calls made after settlement.
 
-Adapters may activate backend-native ambient context internally for automatic instrumentation, but nycode code always propagates the parent through `TelemetryContext` arguments. Exporter buffering, flushing, sampling, backend IDs, and backend-specific context objects belong to the adapter. Use the [adapter conformance suite](#adapter-conformance) to check these observable semantics.
+Adapters may activate backend-native ambient context internally for automatic instrumentation, but Nycode code always propagates the parent through `TelemetryContext` arguments. Exporter buffering, flushing, sampling, backend IDs, and backend-specific context objects belong to the adapter. Use the [adapter conformance suite](#adapter-conformance) to check these observable semantics.
 
 ## Propagation and Span Links
 
@@ -514,7 +514,7 @@ import { AI_TELEMETRY_SCHEMA } from '@nycode/ai/models';
 import { DURABLE_TELEMETRY_SCHEMA } from '@nycode/durable';
 ```
 
-The AI and Durable schemas use nycode-owned `nycode.ai.*` and `nycode.durable.*` names. Adapters may translate them to backend conventions without changing the emitted nycode vocabulary.
+The AI and Durable schemas use nycode-owned `nycode.ai.*` and `nycode.durable.*` names. Adapters may translate them to backend conventions without changing the emitted Nycode vocabulary.
 
 ## Security and Portability
 

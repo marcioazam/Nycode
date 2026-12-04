@@ -13,7 +13,7 @@
  * 5. Sem UI, o prompt de sistema ganha o bloco `<headless>`: ninguém responde e a sessão acaba neste turno, então um
  *    pedido de plano é plano mais execução, sem "posso implementar?". Contradição real continua virando pergunta.
  * 6. Piso de prefixo, só na sessão headless de topo (sem UI e NYCODE_SUBAGENT_DEPTH ausente ou 0; subagentes
- *    precisam do contrato completo e das skills): o contrato de instruções (`# Working contract (nycode)`, ou `(pi)`) vira o texto de
+ *    precisam do contrato completo e das skills): o contrato de instruções (`# Working contract (Nycode)`, ou `(pi)`) vira o texto de
  *    `CLAUDE.headless.md` do diretório do agente ou, sem ele, de `instructions/headless.md` embarcado e a seção `<skills>` sai do prompt. Arquivo ausente ou formato inesperado
  *    deixa o payload como está. harness.headless.floor (NYCODE_HEADLESS_FLOOR=0) desliga só este item.
  *
@@ -22,7 +22,7 @@
  *    o esquema de `subagent` sozinho pesa ~800 tokens do prefixo. Custo x benefício acima de tudo
  *    substitui a decisão de 2026-11-18 de manter `subagent`. harness.headless.tools=all (NYCODE_HEADLESS_TOOLS) mantém as três; subagentes (depth 1 ou mais) também rodam sem UI e ficam fora do corte.
  *
- * 8. Na sessão headless de topo, `todo` fica inativa e a seção `<docs>` (caminhos da documentação do nycode, "leia só se o
+ * 8. Na sessão headless de topo, `todo` fica inativa e a seção `<docs>` (caminhos da documentação do Nycode, "leia só se o
  *    usuário perguntar sobre o próprio harness") sai do prompt: 0 chamadas de `todo` em 168 sessões `nycode -p` de topo
  *    (Terminal-Bench 2.0) e ninguém pergunta ao harness sem UI. harness.headless.trim=false (NYCODE_HEADLESS_TRIM=0) desliga só este item;
  *    harness.headless.tools=all também mantém `todo`.
@@ -44,7 +44,7 @@ type Debug = (message: string) => void;
 const CWD = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?:(?=\n\n)|\n*$)/;
 // o core monta cada contrato como <project_instructions path="..."> ...conteúdo... </project_instructions> e a lista de
 // skills como seção <skills> (introdução + <available_skills>); ver system-prompt.ts e skills.ts do core.
-// o título é `(pi)` no Nycode pré-migração e `(nycode)` no contrato embarcado; os dois valem
+// o título é `(pi)` no Nycode pré-migração e `(Nycode)` no contrato embarcado; os dois valem
 const CONTRACT =
 	/(<project_instructions path="[^"]*">\n)# Working contract \((?:pi|nycode)\)\n[\s\S]*?(\n<\/project_instructions>)/;
 const SKILLS =

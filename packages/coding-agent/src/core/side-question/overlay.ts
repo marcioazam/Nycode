@@ -87,6 +87,9 @@ export class BtwOverlay {
 
 	/** A question starts streaming; `controller` aborts it. */
 	begin(question: string, controller: AbortController): void {
+		if (this.turn.kind === "streaming") {
+			this.turn.controller.abort();
+		}
 		this.error = undefined;
 		this.shown.push({ question, answer: "" });
 		this.turn = { kind: "streaming", controller, partialText: "" };
@@ -139,16 +142,18 @@ export class BtwOverlay {
 		const framed = this.width === "framed";
 		const inner = Math.max(10, framed ? width - 4 : width);
 		const body: string[] = [];
-		for (const { question, answer } of this.shown) {
+		for (const [idx, { question, answer }] of this.shown.entries()) {
 			body.push(this.theme.fg("accent", this.theme.bold(truncateToWidth(`› ${question}`, inner))));
-			const text = answer || (this.turn.kind === "streaming" ? "…" : "(sem resposta)");
+			const isActiveStreaming = this.turn.kind === "streaming" && idx === this.shown.length - 1;
+			const text = answer || (isActiveStreaming ? "…" : "(sem resposta)");
 			body.push(...new Markdown(text, 0, 0, getMarkdownTheme()).render(inner), "");
 		}
-		if (this.turn.kind === "aborted") body.push(this.theme.fg("warning", "Interrompido; Esc fecha."));
-		if (this.error) body.push(this.theme.fg("error", `/btw falhou: ${this.error}`));
+		if (this.turn.kind === "aborted")
+			body.push(this.theme.fg("warning", truncateToWidth("Interrompido; Esc fecha.", inner)));
+		if (this.error) body.push(this.theme.fg("error", truncateToWidth(`/btw falhou: ${this.error}`, inner)));
 		body.push(...this.input.render(inner));
 		body.push(this.theme.fg("dim", truncateToWidth(this.hints(), inner)));
-		const title = this.theme.fg("accent", this.theme.bold(this.title));
+		const title = this.theme.fg("accent", this.theme.bold(truncateToWidth(this.title, inner)));
 		if (!framed) return [title, ...body];
 		const side = this.theme.fg("accent", "│");
 		const pad = (line: string) => `${side} ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} ${side}`;

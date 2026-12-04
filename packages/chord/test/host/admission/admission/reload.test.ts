@@ -12,10 +12,12 @@ import {
 	accessFacet,
 	admitBy,
 	Doc,
+	DocGives,
 	DocV2,
 	docFacet,
 	Missing,
 	reports,
+	role,
 	served,
 	told,
 	Work,
@@ -31,7 +33,7 @@ describe("a reload of an admission's source (test 20)", () => {
 		const { h, errors, reload } = await served(code, { mode: "write" });
 		const doc = await h.get(Doc, { id: "a" }, context);
 		const states = statesOf(await doc.state.watch(context));
-		const writing = doc.variant === "writer" ? doc.write("x", context) : undefined;
+		const writing = doc.write ? doc.write("x", context) : undefined;
 		// The source's successor stays loading until its native opens: the last decision is kept meanwhile.
 		const report = await reload({ access: accessFacet({ opened: opened.promise }) });
 		expect(report.objects).toEqual([{ object: "test.access", kind: "restarted" }]);
@@ -171,6 +173,18 @@ describe("a reload of the admitted type (2.5, test 20)", () => {
 		await h.close(context);
 	});
 
+	// Found by the review of round 1 (keeper 4, Opus S1): the admission fingerprint's gives were untested.
+	it("does not rehearse when a reload keeps its ticks' names but changes what one gives", async () => {
+		const { h, reload } = await served({ built: [] }, { mode: "read" });
+		const doc = await h.get(Doc, { id: "a" }, context);
+		expect(doc.state.value.kind).toBe("live");
+		const rehearsed: string[] = [];
+		const report = await reload({ doc: docFacet({ built: rehearsed }, DocGives) });
+		expect([report.failed, rehearsed]).toEqual([[], []]);
+		doc.release();
+		await h.close(context);
+	});
+
 	it("a dependency only the newly admitted branch declares parks the object after the commit", async () => {
 		const { h, set, reload } = await served({ built: [] }, { mode: "read" });
 		const doc = await h.get(Doc, { id: "a" }, context);
@@ -206,7 +220,7 @@ describe("a reload of the admitted type (2.5, test 20)", () => {
 		const gate = Promise.withResolvers<void>();
 		const { h, errors, set, reload } = await served({ built: [], gate: gate.promise }, { mode: "write" });
 		const doc = await h.get(Doc, { id: "a" }, context);
-		const writing = rejection(doc.variant === "writer" ? doc.write("x", context) : Promise.resolve());
+		const writing = rejection(doc.write ? doc.write("x", context) : Promise.resolve());
 		await reload({ doc: docFacet({ built }) });
 		// The old attempt drains its call; its successor waits for it.
 		expect(doc.state.value.kind).toBe("live");
@@ -231,7 +245,7 @@ describe("a reload of the admitted type (2.5, test 20)", () => {
 		const gate = Promise.withResolvers<void>();
 		const { h, set, reload } = await served({ built: [], gate: gate.promise }, { mode: "write" });
 		const doc = await h.get(Doc, { id: "a" }, context);
-		const writing = rejection(doc.variant === "writer" ? doc.write("x", context) : Promise.resolve());
+		const writing = rejection(doc.write ? doc.write("x", context) : Promise.resolve());
 		// The new admission also needs a type nobody serves: the successor parks on it and decides nothing.
 		const waits: Admit<typeof Doc, TestPrincipal> = (params, principal, self) => {
 			self.get(Missing, {});
@@ -254,14 +268,14 @@ describe("a reload of the admitted type (2.5, test 20)", () => {
 		const gate = Promise.withResolvers<void>();
 		const { h, errors, set, reload } = await served({ built: [], gate: gate.promise }, { mode: "write" });
 		const doc = await h.get(Doc, { id: "a" }, context);
-		const writing = rejection(doc.variant === "writer" ? doc.write("x", context) : Promise.resolve());
+		const writing = rejection(doc.write ? doc.write("x", context) : Promise.resolve());
 		await reload({ doc: docFacet({ built }) });
 		await set("read");
 		expect([doc.state.value.kind, doc.text.value]).toEqual(["loading", "t"]);
 		expect(told(await writing)).toMatchObject({ code: "unavailable" });
 		gate.resolve();
 		await delivered();
-		expect([doc.state.value.kind, doc.variant]).toEqual(["live", "reader"]);
+		expect([doc.state.value.kind, role(doc)]).toEqual(["live", "reader"]);
 		expect(errors).toEqual([]);
 		await h.close(context);
 	});

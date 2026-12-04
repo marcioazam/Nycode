@@ -219,9 +219,9 @@ describe("ModelRegistry", () => {
 
 			expect(() =>
 				registry.registerProvider("broken-provider", {
-					streamSimple: (() => {
+					streamSimple: () => {
 						throw new Error("should not run");
-					}) as any,
+					},
 				}),
 			).toThrow('Provider broken-provider: "api" is required when registering streamSimple.');
 
@@ -414,7 +414,10 @@ describe("ModelRegistry", () => {
 				const models = getModelsForProvider(registry, "custom-provider");
 				expect(models.map((m) => m.id)).toEqual(["custom-a", "custom-b"]);
 				expect(models.every((m) => m.baseUrl === "https://custom.test/v1")).toBe(true);
-				expect(await registry.getApiKeyAndHeaders(models[0])).toMatchObject({
+				const firstModel = models[0];
+				expect(firstModel).toBeDefined();
+				if (!firstModel) throw new Error("expected custom-provider model");
+				expect(await registry.getApiKeyAndHeaders(firstModel)).toMatchObject({
 					ok: true,
 					headers: { "x-proxy": "enabled" },
 				});

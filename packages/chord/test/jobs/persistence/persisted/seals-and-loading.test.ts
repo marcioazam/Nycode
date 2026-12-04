@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, obj } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { failLive } from "../../../support/hosts.ts";
 import { delivered } from "../../../support/observation.ts";
@@ -297,7 +297,7 @@ describe("loading (review regressions)", () => {
 		const open = await storeFile();
 		const hang = (): Promise<never> => new Promise(() => {});
 		const failing = { fail: true };
-		const ProgressV2 = defineState("import.progress", {
+		const ProgressV2 = defineDocument("import.progress", {
 			schema: obj({ done: int() }),
 			version: 2,
 			migrate: (old) => {

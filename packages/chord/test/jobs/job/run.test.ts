@@ -25,7 +25,7 @@ describe("run", () => {
 						return text;
 					},
 				});
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			}),
 		);
 		await host.load([{ name: "@test/app", facet }], context);
@@ -66,7 +66,7 @@ describe("run", () => {
 		let job: JobHandle<{ n: number }, number, { output: string }> | undefined;
 		await loaded((h) =>
 			h.serve(Store, (_, self) => {
-				mine = self.state(Progress);
+				mine = self.document(Progress);
 				job = self.job(Many, {
 					run: async ({ n }, ctx) => {
 						await ctx.state.change((d) => {
@@ -76,7 +76,7 @@ describe("run", () => {
 						return n;
 					},
 				});
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			}),
 		);
 		const runs = await Promise.all([job!.start({ n: 1 }, context), job!.start({ n: 2 }, context)]);
@@ -211,7 +211,7 @@ describe("run", () => {
 		});
 		let job: JobHandle<{ text: string }, string, undefined> | undefined;
 		const { host } = await loaded((h) => {
-			h.serve(Other, (_, self) => ({ log: self.state(Log) }));
+			h.serve(Other, (_, self) => ({ log: self.document(Log) }));
 			h.serve(Store, (_, self) => {
 				job = self.job(Echo, {
 					run: async ({ text }, ctx) => {
@@ -220,7 +220,7 @@ describe("run", () => {
 						return text;
 					},
 				});
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			});
 		});
 		await (await job!.start({ text: "a" }, context)).outcome(context);

@@ -1,7 +1,7 @@
 // Copied from coding-agent interactive/components/markdown/mermaid.ts (p2-tui-port.md section 7, P12): top-level Mermaid code
 // blocks become Unicode diagrams (grok-mermaid: pure, no I/O, so it runs in the permission-dropped worker). The mode
-// is the visitor's `markdown.mermaid` setting (nycode's default "streaming") and the theme the instance theme, both from
-// the transform context instead of nycode's settings manager and global theme.
+// is the visitor's `markdown.mermaid` setting (Nycode's default "streaming") and the theme the instance theme, both from
+// the transform context instead of Nycode's settings manager and global theme.
 import { Marked, type Token } from "@nycode/tui";
 import { type MermaidArt, render, type Span } from "grok-mermaid";
 import type { MarkdownTransformer } from "../../runtime/tui-renderers.ts";
@@ -56,7 +56,7 @@ function themedLines(art: MermaidArt, theme: Theme): string[] {
 	return art.styled.map((row) => row.map((span) => styleSpan(span, theme)).join(""));
 }
 
-/** nycode's default when the setting is absent. */
+/** Nycode's default when the setting is absent. */
 const mode = (value: MermaidRenderingMode | undefined): MermaidRenderingMode =>
 	value === "off" || value === "final" ? value : "streaming";
 
@@ -76,11 +76,20 @@ export const mermaidMarkdownTransformer: MarkdownTransformer = (markdown, contex
 		.map((token) => {
 			if (!isMermaid(token)) return token.raw;
 			const art = render(token.text);
-			if (!art || art.width > context.availableWidth) return token.raw;
+			if (!art) return token.raw;
+			const withWarning = (warning: string) => `${token.raw}\n${codeSpan(context.theme.fg("warning", warning))}  \n`;
+			// Warnings come first: a diagram with warnings stays unrendered at any width.
+			// While streaming, warnings come from unfinished source, so the partial diagram renders.
 			if (!context.isStreaming && art.warnings.length > 0) {
 				const suffix = art.warnings.length > 1 ? ` (+${art.warnings.length - 1} more)` : "";
-				const warning = `Mermaid diagram not rendered: ${art.warnings[0]}${suffix}`;
-				return `${token.raw}\n${codeSpan(context.theme.fg("warning", warning))}  \n`;
+				return withWarning(`Mermaid diagram not rendered: ${art.warnings[0]}${suffix}`);
+			}
+			if (art.width > context.availableWidth) {
+				return context.isStreaming
+					? token.raw
+					: withWarning(
+							`Mermaid diagram not rendered: needs ${art.width} columns, ${context.availableWidth} available`,
+						);
 			}
 			const lines = themedLines(art, context.theme);
 			// Markdown hard breaks keep every diagram row on its own line.

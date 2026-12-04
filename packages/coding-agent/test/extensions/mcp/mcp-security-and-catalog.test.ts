@@ -541,7 +541,9 @@ describe("Serialized tools/list_changed refresh and UI-only tool filtering in se
 
 		// Flip hybrid_tool to UI-only and notify list_changed: it becomes hidden from the model.
 		dynamicVisibility = ["ui"];
-		await serverTransports[0].send({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+		const firstTransport = serverTransports[0];
+		expect(firstTransport).toBeDefined();
+		await firstTransport?.send({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
 		await vi.waitFor(
 			() => {
 				expect(harness.session.getActiveToolNames()).toEqual(["mcp__uiapp__model_tool"]);

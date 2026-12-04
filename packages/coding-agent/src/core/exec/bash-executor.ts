@@ -6,9 +6,7 @@
  * - Direct calls from modes that need bash execution
  */
 
-import type { WriteStream } from "node:fs";
-import { unlink } from "node:fs/promises";
-import { createOutputFileStream } from "../../fs/output-files.ts";
+import { createOutputFileStream, type OutputFileStream } from "../../fs/output-files.ts";
 import { splitIncompleteAnsiSuffix, stripAnsi } from "../../text/ansi.ts";
 import { sanitizeBinaryOutput } from "../../text/sanitize-invisible.ts";
 import type { BashOperations } from "../tools/shell/bash.ts";
@@ -35,8 +33,10 @@ export interface BashResult {
 	cancelled: boolean;
 	/** Whether the output was truncated */
 	truncated: boolean;
-	/** Path to temp file containing full output (if output exceeded truncation threshold) */
+	/** Path to temp file containing full output (if output exceeded truncation threshold and the file could be saved) */
 	fullOutputPath?: string;
+	/** Why the full output could not be saved to a temp file (if output exceeded truncation threshold) */
+	fullOutputError?: string;
 }
 
 // ============================================================================
@@ -58,33 +58,15 @@ export async function executeBashWithOperations(
 	let discardedOutput = false;
 	const maxOutputBytes = DEFAULT_MAX_BYTES * 2;
 
-	let tempFilePath: string | undefined;
-	let tempFileStream: WriteStream | undefined;
+	let tempFile: OutputFileStream | undefined;
 	let spilledBytes = 0;
 	let spillCapped = false;
-	let spillDisabled = false;
 	let totalBytes = 0;
-
-	const disableSpill = () => {
-		spillDisabled = true;
-		const s = tempFileStream;
-		const p = tempFilePath;
-		tempFileStream = undefined;
-		tempFilePath = undefined;
-		if (s) {
-			try {
-				s.destroy();
-			} catch {
-				// Ignore secondary destroy errors.
-			}
-		}
-		if (p) {
-			void unlink(p).catch(() => {});
-		}
-	};
+	// Output after the command ended (from processes it left running) is not part of its result.
+	let acceptingOutput = true;
 
 	const writeSpillText = (text: string) => {
-		if (!tempFileStream || spillDisabled || spillCapped || !text) return;
+		if (!tempFile || tempFile.result.kind !== "saved" || spillCapped || !text) return;
 		const bytes = Buffer.byteLength(text, "utf-8");
 		const remaining = DEFAULT_MAX_SPILL_BYTES - spilledBytes;
 		if (remaining <= 0) {
@@ -93,30 +75,23 @@ export async function executeBashWithOperations(
 		}
 		if (bytes <= remaining) {
 			spilledBytes += bytes;
-			tempFileStream.write(text);
+			tempFile.write(text);
 			return;
 		}
 		const buf = Buffer.from(text, "utf-8").subarray(0, remaining);
 		spilledBytes += buf.length;
 		spillCapped = true;
-		tempFileStream.write(buf);
-		tempFileStream.write(`\n[nycode: disk spill truncated at ${DEFAULT_MAX_SPILL_BYTES} bytes]\n`);
+		tempFile.write(buf);
+		tempFile.write(`\n[nycode: disk spill truncated at ${DEFAULT_MAX_SPILL_BYTES} bytes]\n`);
 	};
 
 	const ensureTempFile = () => {
-		if (tempFilePath || spillDisabled) {
+		if (tempFile) {
 			return;
 		}
-		try {
-			const opened = createOutputFileStream("nycode-bash", ".log");
-			opened.stream.on("error", disableSpill);
-			tempFilePath = opened.path;
-			tempFileStream = opened.stream;
-			for (const chunk of outputChunks) {
-				writeSpillText(chunk);
-			}
-		} catch {
-			disableSpill();
+		tempFile = createOutputFileStream("nycode-bash", ".log");
+		for (const chunk of outputChunks) {
+			writeSpillText(chunk);
 		}
 	};
 
@@ -136,7 +111,7 @@ export async function executeBashWithOperations(
 			ensureTempFile();
 		}
 
-		if (tempFileStream) {
+		if (tempFile) {
 			writeSpillText(text);
 		}
 
@@ -144,7 +119,8 @@ export async function executeBashWithOperations(
 		outputChunks.push(text);
 		outputBytes += text.length;
 		while (outputBytes > maxOutputBytes && outputChunks.length > 1) {
-			const removed = outputChunks.shift()!;
+			const removed = outputChunks.shift();
+			if (removed === undefined) break;
 			outputBytes -= removed.length;
 			discardedOutput = true;
 		}
@@ -156,6 +132,9 @@ export async function executeBashWithOperations(
 	};
 
 	const onData = (data: Buffer) => {
+		if (!acceptingOutput) {
+			return;
+		}
 		totalBytes += data.length;
 		const { complete, pending } = splitIncompleteAnsiSuffix(pendingAnsi + decoder.decode(data, { stream: true }));
 		pendingAnsi = pending;
@@ -170,14 +149,22 @@ export async function executeBashWithOperations(
 
 	let exitCode: number | null = null;
 	try {
-		({ exitCode } = await operations.exec(command, cwd, { onData, signal: options?.signal }));
+		({ exitCode } = await operations.exec(command, cwd, {
+			onData,
+			...(options?.signal !== undefined ? { signal: options.signal } : {}),
+		}));
 	} catch (err) {
 		// An aborted command still returns the output it produced so far
 		if (!options?.signal?.aborted) {
-			tempFileStream?.end();
+			acceptingOutput = false;
+			await tempFile?.close();
 			throw err;
 		}
 	}
+	// The result is decided when the command ends: closing the file below takes time, and an abort or
+	// output during it must not change the result.
+	acceptingOutput = false;
+	const cancelled = options?.signal?.aborted ?? false;
 
 	flushOutput();
 	const fullOutput = outputChunks.join("");
@@ -185,31 +172,18 @@ export async function executeBashWithOperations(
 	if (truncationResult.truncated) {
 		ensureTempFile();
 	}
-	// wait for the flush: callers read fullOutputPath as soon as this resolves
-	const stream = tempFileStream;
-	if (stream) {
-		await new Promise<void>((resolve) => {
-			stream.once("error", () => {
-				disableSpill();
-				resolve();
-			});
-			stream.once("finish", resolve);
-			stream.once("close", resolve);
-			try {
-				stream.end();
-			} catch {
-				disableSpill();
-				resolve();
-			}
-		});
-	}
-	const cancelled = options?.signal?.aborted ?? false;
+	// A failed file is dropped: the result keeps the in-memory tail without a path.
+	const saved = await tempFile?.close();
+	const truncated = discardedOutput || truncationResult.truncated;
 
 	return {
 		output: truncationResult.truncated ? truncationResult.content : fullOutput,
 		exitCode: cancelled ? undefined : (exitCode ?? undefined),
 		cancelled,
-		truncated: discardedOutput || truncationResult.truncated,
-		fullOutputPath: spillDisabled ? undefined : tempFilePath,
+		truncated,
+		...(saved?.kind === "saved" ? { fullOutputPath: saved.path } : {}),
+		// The file opens on raw bytes, before ANSI codes and carriage returns are stripped, so it can fail
+		// for output that turns out not to be truncated; nothing is missing then.
+		...(truncated && saved?.kind === "failed" ? { fullOutputError: saved.error } : {}),
 	};
 }

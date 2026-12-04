@@ -126,18 +126,12 @@ test("summarize conta ferramentas, diff de edit, subagentes e notificações dos
 	const edit = tool("edit", { result: { details: { diff: "--- a\n+++ b\n+1 x\n+2 y\n-3 z\n 4 ctx" } } });
 	const subs = tool("subagent", { args: { tasks: [{}, {}, {}] } });
 	const one = tool("Agent");
+	const bgBlocks = {
+		...bg("completed"),
+		message: { customType: "subagent-background", content: [{ type: "text", text: bgText("completed") }] },
+	};
 	assert.equal(
-		summarize([
-			edit,
-			subs,
-			one,
-			bash(),
-			bg("completed"),
-			{
-				...bg("completed"),
-				message: { customType: "subagent-background", content: [{ type: "text", text: bgText("completed") }] },
-			},
-		]),
+		summarize([edit, subs, one, bash(), bg("completed"), bgBlocks]),
 		"⏺ 4 ferramentas · edições +2 −1 · 4 subagentes · 2 notificações em segundo plano concluídas",
 	);
 	assert.equal(summarize([tool("read")]), "⏺ 1 ferramenta");
@@ -381,7 +375,9 @@ test("foco mantém componente opaco novo do último turno em ordem cronológica,
 		opaque("depois"),
 	];
 	const before = [...kids];
-	const out = strip(focusLines(kids, 80));
+	const focused = focusLines(kids, 80);
+	assert.ok(focused !== null);
+	const out = strip(focused);
 	assert.deepEqual(out, [
 		"p2",
 		"",

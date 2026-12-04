@@ -40,7 +40,9 @@ import { createTestResourceLoader } from "../../../session-builders/session-buil
 
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
 const USAGE = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: ZERO_COST };
-const model = getModel("anthropic", "claude-haiku-4-5")!;
+const haikuModel = getModel("anthropic", "claude-haiku-4-5");
+if (!haikuModel) throw new Error("expected claude-haiku-4-5 model");
+const model = haikuModel;
 
 function user(text: string): UserMessage {
 	return { role: "user", content: [{ type: "text", text }], timestamp: 1 };
@@ -280,6 +282,23 @@ describe("compactWithCacheReuse", () => {
 		await expect(runStopReason).rejects.not.toBeInstanceOf(CacheReuseSummaryError);
 	});
 
+	it("redacts echoed secrets from the persisted summary (U01-CMP-018)", async () => {
+		const { streamFn } = scriptedStream(() =>
+			reply("## Goal\nRotate AKIAIOSFODNN7EXAMPLE and Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig"),
+		);
+		const result = await compactWithCacheReuse(
+			preparation([user("a")]),
+			session,
+			request,
+			undefined,
+			new AbortController().signal,
+			streamFn,
+		);
+		expect(result.summary).not.toContain("AKIAIOSFODNN7EXAMPLE");
+		expect(result.summary).not.toContain("eyJhbGciOiJIUzI1NiJ9.secret.sig");
+		expect(result.summary).toContain("## Goal");
+	});
+
 	it("is gated by its flags", () => {
 		// On by default since the context-economy A/B (s10, k=3): 26/27 against 21/27 without it.
 		expect(isCompactCacheReuseEnabled({})).toBe(true);
@@ -302,7 +321,7 @@ describe("AgentSession compaction with finding 22 flags", () => {
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
-		settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1 } });
+		settingsManager.applyOverrides({ compaction: { keepRecentTokens: 1, algorithmicFallback: false } });
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
 		session = new AgentSession({

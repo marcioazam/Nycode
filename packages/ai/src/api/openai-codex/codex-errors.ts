@@ -10,7 +10,7 @@ const WEBSOCKET_CONNECTION_LIMIT_REACHED_CODE = "websocket_connection_limit_reac
 const PREVIOUS_RESPONSE_NOT_FOUND_CODE = "previous_response_not_found";
 
 export class CodexApiError extends Error {
-	// Optional fields stay `| undefined`: every reader treats undefined as absent (`=== code`, `typeof status`), ADR-0023.
+	// Optional fields stay `| undefined`: every reader treats undefined as absent (`=== code`, `typeof status`), ADR-0037.
 	readonly code?: string | undefined;
 	readonly status?: number | undefined;
 	readonly headers?: Headers | undefined;

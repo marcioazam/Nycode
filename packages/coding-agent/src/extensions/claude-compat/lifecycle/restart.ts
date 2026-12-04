@@ -1,12 +1,25 @@
 /** /restart (alias /update): pede ao supervisor nativo do core (core/lifecycle/supervisor.ts) que relance o CLI na mesma sessão. */
-import { existsSync, lstatSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../core/extensions/types.ts";
 import { ELIGIBLE_ENV, MODE_ENV, OPTIN_ENV, parseMode, truthy } from "../permissions/modes.ts";
 
 const BYPASS_ENV = "NYCODE_BYPASS_PERMISSIONS";
 
-type Ctx = Pick<ExtensionCommandContext, "ui" | "isIdle" | "hasPendingMessages" | "sessionManager" | "shutdown">;
+export type RestartContext = {
+	ui: Pick<ExtensionCommandContext["ui"], "notify">;
+	isIdle: ExtensionCommandContext["isIdle"];
+	hasPendingMessages: ExtensionCommandContext["hasPendingMessages"];
+	sessionManager: Pick<ExtensionCommandContext["sessionManager"], "getSessionFile">;
+	shutdown: ExtensionCommandContext["shutdown"];
+};
+export interface RestartRegisterAPI {
+	registerCommand(
+		name: string,
+		options: { description?: string; handler: (args: string, ctx: RestartContext) => Promise<void> },
+	): void;
+	getFlag: ExtensionAPI["getFlag"];
+}
 export interface RestartDeps {
 	env?: Record<string, string | undefined>;
 	ppid?: number;
@@ -41,11 +54,11 @@ export function restartRequest(r: RestartRequest): string {
 /** Estado atual. Bypass é independente do modo; bypassPermissions legado = default + bypass. plan não é restaurável: recusa, nunca vira default. */
 export function permissionState(env: Record<string, string | undefined>): PermissionState | string {
 	const parsed = parseMode(env[MODE_ENV]);
-	if (!parsed.ok) return "modo de permissão ilegível";
-	const legacy = "bypass" in parsed; // bypassPermissions legado = default + bypass
+	if (parsed.kind === "error") return "modo de permissão ilegível";
+	const legacy = parsed.kind === "bypass"; // bypassPermissions legado = default + bypass
 	const mode = legacy ? "default" : parsed.mode;
 	if (mode === "plan")
-		return "plan mode ativo: o reinício o perderia (o nycode nunca inicia em plan). Saia do plan mode antes de /restart; nada foi reiniciado.";
+		return "plan mode ativo: o reinício o perderia (o Nycode nunca inicia em plan). Saia do plan mode antes de /restart; nada foi reiniciado.";
 	if (env[ELIGIBLE_ENV] === undefined) return "elegibilidade de bypass desconhecida";
 	const eligible = truthy(env[ELIGIBLE_ENV]);
 	const optin = truthy(env[OPTIN_ENV]);
@@ -55,7 +68,7 @@ export function permissionState(env: Record<string, string | undefined>): Permis
 }
 
 /**
- * Índices (em argv) dos valores de flags de extensão com valor string, separados por espaço: o parser nativo do nycode consome
+ * Índices (em argv) dos valores de flags de extensão com valor string, separados por espaço: o parser nativo do Nycode consome
  * o próximo argumento que não começa com - nem @ (cli/args/args.js), e getFlag diz o tipo real. Inconsistência → mensagem (aborta).
  */
 export function flagValueIndices(
@@ -64,7 +77,8 @@ export function flagValueIndices(
 ): number[] | string {
 	const out: number[] = [];
 	for (let i = 0; i < argv.length; i++) {
-		const a = argv[i]!;
+		const a = argv[i];
+		if (a === undefined) continue;
 		if (a === "--") break;
 		if (!a.startsWith("--") || a.includes("=")) continue;
 		const v = getFlag(a.slice(2));
@@ -80,7 +94,7 @@ export function flagValueIndices(
 
 const SAFE_PATH = /^\/[^"\\\u0000-\u001f]+$/;
 
-export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}): Promise<RestartResult> {
+export async function restartCommand(ctx: RestartContext, args: string, d: RestartDeps = {}): Promise<RestartResult> {
 	const refuse = (m: string): RestartResult => {
 		ctx.ui.notify(m, "warning");
 		return "refused";
@@ -91,12 +105,12 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 	const req = env.NYCODE_RESTART_REQUEST_FILE;
 	if (!Number.isInteger(wrapper) || wrapper <= 0 || !req) {
 		return refuse(
-			"/restart só funciona numa sessão interativa em terminal supervisionada pelo próprio nycode: este processo foi iniciado sem supervisor (sem terminal, modo -p/--mode, subagente ou sem diretório privado para o pedido). Abra o nycode num terminal; depois /restart funciona. Nada foi reiniciado.",
+			"/restart só funciona numa sessão interativa em terminal supervisionada pelo próprio nycode: este processo foi iniciado sem supervisor (sem terminal, modo -p/--mode, subagente ou sem diretório privado para o pedido). Abra o Nycode num terminal; depois /restart funciona. Nada foi reiniciado.",
 		);
 	}
 	if ((d.ppid ?? process.ppid) !== wrapper)
 		return refuse(
-			"/restart só vale no nycode iniciado diretamente pelo supervisor (este processo não é filho dele, ex.: subagente); nada foi reiniciado.",
+			"/restart só vale no Nycode iniciado diretamente pelo supervisor (este processo não é filho dele, ex.: subagente); nada foi reiniciado.",
 		);
 	if (!ctx.isIdle() || ctx.hasPendingMessages())
 		return refuse(
@@ -116,12 +130,13 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 			`/restart recusado: ${values}; reiniciar poderia perder flags ou reenviar o prompt inicial. Nada foi reiniciado.`,
 		);
 	const dir = dirname(req);
-	const uid = "uid" in d ? d.uid : process.getuid?.();
+	const uid = Object.hasOwn(d, "uid") ? d.uid : process.getuid?.();
+	let tmp: string | undefined;
 	try {
 		const st = lstatSync(dir);
 		if (!st.isDirectory() || st.isSymbolicLink() || (uid !== undefined && st.uid !== uid) || (st.mode & 0o077) !== 0)
 			throw new Error("diretório do pedido não é privado");
-		const tmp = join(dir, `restart.${process.pid}.tmp`);
+		tmp = join(dir, `restart.${process.pid}.tmp`);
 		writeFileSync(
 			tmp,
 			restartRequest({ sessionFile: session, permission: perm, argc: argv.length, flagValues: values }),
@@ -129,17 +144,18 @@ export async function restartCommand(ctx: Ctx, args: string, d: RestartDeps = {}
 		);
 		(d.rename ?? renameSync)(tmp, req);
 	} catch (e) {
+		if (tmp) rmSync(tmp, { force: true });
 		return refuse(`/restart falhou ao gravar o pedido: ${e instanceof Error ? e.message : e}; nada foi reiniciado.`);
 	}
-	ctx.ui.notify("Reiniciando o nycode e retomando esta sessão…", "info");
+	ctx.ui.notify("Reiniciando o Nycode e retomando esta sessão…", "info");
 	ctx.shutdown();
 	return "requested";
 }
 
-export function registerRestart(nycode: ExtensionAPI, d?: RestartDeps): void {
+export function registerRestart(nycode: RestartRegisterAPI, d?: RestartDeps): void {
 	for (const name of ["restart", "update"]) {
 		nycode.registerCommand(name, {
-			description: "Reinicia o nycode e retoma esta mesma sessão (aplica atualização já instalada; não baixa nada)",
+			description: "Reinicia o Nycode e retoma esta mesma sessão (aplica atualização já instalada; não baixa nada)",
 			handler: async (args, ctx) =>
 				void (await restartCommand(ctx, args, { getFlag: (n) => nycode.getFlag(n), ...d })),
 		});

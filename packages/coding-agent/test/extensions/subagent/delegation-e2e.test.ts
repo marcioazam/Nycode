@@ -1,4 +1,4 @@
-// End-to-end check of the eval-gated subagent delegation (Achados 10 and 31) with a real child nycode process.
+// End-to-end check of the eval-gated subagent delegation (Achados 10 and 31) with a real child Nycode process.
 // The faux provider exists only inside this test process, so the child talks to a loopback server that speaks
 // the OpenAI chat completions stream; no real provider, key or network is involved.
 
@@ -108,7 +108,7 @@ function useMockChild(url: string): string {
 		}),
 	);
 	process.env[ENV_AGENT_DIR] = agentDir;
-	// getNycodeInvocation re-runs process.argv[1]; under vitest that is the test runner, not nycode.
+	// getNycodeInvocation re-runs process.argv[1]; under vitest that is the test runner, not Nycode.
 	process.argv[1] = join(import.meta.dirname, "../../../src/cli.ts");
 	return agentDir;
 }

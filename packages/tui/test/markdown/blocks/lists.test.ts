@@ -1,8 +1,13 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { resetCapabilitiesCache, setCapabilities } from "../../../src/image/terminal-image.ts";
 import { Markdown } from "../../../src/markdown/markdown.ts";
+import type { MarkdownTheme } from "../../../src/markdown/markdown-types.ts";
+import type { TUI } from "../../../src/tui/tui.ts";
+import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { defaultMarkdownTheme } from "../../test-themes.ts";
-import { stripAnsi } from "../support/markdown-test-support.ts";
+import { VirtualTerminal } from "../../virtual-terminal.ts";
+import { getCell, stripAnsi } from "../support/markdown-test-support.ts";
 
 describe("Markdown component", () => {
 	describe("Lists", () => {
@@ -251,6 +256,36 @@ describe("Markdown component", () => {
 			const lines = markdown.render(24).map((line) => stripAnsi(line).trimEnd());
 
 			assert.deepStrictEqual(lines, ["- │ alpha beta gamma", "  │ delta epsilon zeta"]);
+		});
+
+		it("should keep the quote color after list bullets inside blockquotes", async () => {
+			const quoteColor = 0x123456;
+			const theme: MarkdownTheme = {
+				...defaultMarkdownTheme,
+				// Use basic wrappers that do not automatically reopen the outer color after nested resets.
+				quote: (text) => `\x1b[38;2;18;52;86m${text}\x1b[39m`,
+				listBullet: (text) => `\x1b[38;2;129;162;190m${text}\x1b[39m`,
+			};
+
+			setCapabilities({ images: null, trueColor: true, hyperlinks: false });
+			const terminal = new VirtualTerminal(30, 10);
+			const tui: TUI = new TuiMainScreen(terminal);
+			tui.addChild(new Markdown("> - alpha beta gamma delta epsilon\n> 1. one two", 0, 0, theme));
+			tui.start();
+
+			try {
+				await terminal.waitForRender();
+				const viewport = terminal.getViewport();
+				for (const word of ["alpha", "delta", "one"]) {
+					const row = viewport.findIndex((line) => line.includes(word));
+					assert.notStrictEqual(row, -1, `Missing ${word}: ${JSON.stringify(viewport)}`);
+					const col = viewport[row].indexOf(word);
+					assert.strictEqual(getCell(terminal, row, col).getFgColor(), quoteColor, `Wrong color for ${word}`);
+				}
+			} finally {
+				tui.stop();
+				resetCapabilitiesCache();
+			}
 		});
 
 		it("should render and wrap code blocks inside list items", () => {

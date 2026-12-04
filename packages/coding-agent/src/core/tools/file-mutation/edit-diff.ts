@@ -7,6 +7,7 @@ import { access, readFile } from "fs/promises";
 import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";
 import { splitBom } from "../../../text/bom.ts";
 import { resolveToCwd } from "../path-resolution.ts";
+import { countLineFeeds } from "./diff/display-diff.ts";
 import { generateEditDiff, type TextReplacement } from "./diff/edit-diff-windows.ts";
 import { missHint } from "./edit-miss-hint.ts";
 import { decodeEditableBuffer } from "./encoding/editable-text.ts";
@@ -281,6 +282,8 @@ export function fuzzyFindText(content: string, oldText: string): FuzzyMatchResul
 	};
 }
 
+const MAX_DUPLICATE_LINES_SHOWN = 10;
+
 function findAllOccurrences(content: string, needle: string): number[] {
 	const indices: number[] = [];
 	let cursor = 0;
@@ -293,26 +296,48 @@ function findAllOccurrences(content: string, needle: string): number[] {
 	return indices;
 }
 
+function getOccurrenceLineNumbers(content: string, offsets: readonly number[]): number[] {
+	const lines: number[] = [];
+	let lineNum = 1;
+	let lastOffset = 0;
+	const limit = Math.min(offsets.length, MAX_DUPLICATE_LINES_SHOWN);
+	for (let i = 0; i < limit; i++) {
+		const idx = offsets[i];
+		lineNum += countLineFeeds(content, lastOffset, idx);
+		lastOffset = idx;
+		lines.push(lineNum);
+	}
+	return lines;
+}
+
 function getNotFoundError(path: string, editIndex: number, totalEdits: number, hint?: string): Error {
 	const suffix = hint ? `\n${hint}` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.${suffix}`,
+			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.${suffix}`,
 		);
 	}
 	return new Error(
-		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.${suffix}`,
+		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.${suffix}`,
 	);
 }
 
-function getDuplicateError(path: string, editIndex: number, totalEdits: number, occurrences: number): Error {
+function getDuplicateError(
+	path: string,
+	editIndex: number,
+	totalEdits: number,
+	occurrences: number,
+	lines: readonly number[],
+): Error {
+	const lineHint =
+		lines.length > 0 ? ` (at lines ${lines.join(", ")}${occurrences > lines.length ? ", ..." : ""})` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Found ${occurrences} occurrences of the text in ${path}. The text must be unique. Please provide more context to make it unique.`,
+			`Found ${occurrences} occurrences of the text in ${path}${lineHint}. The text must be unique. Include surrounding lines in oldText to match uniquely.`,
 		);
 	}
 	return new Error(
-		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}. Each oldText must be unique. Please provide more context to make it unique.`,
+		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}${lineHint}. Each oldText must be unique. Include surrounding lines in oldText to match uniquely.`,
 	);
 }
 
@@ -392,7 +417,13 @@ export function applyEditsToNormalizedContent(
 		const exactHits = findAllOccurrences(normalizedContent, edit.oldText);
 		if (exactHits.length > 0) {
 			if (!edit.replaceAll && exactHits.length > 1) {
-				throw getDuplicateError(path, i, normalizedEdits.length, exactHits.length);
+				throw getDuplicateError(
+					path,
+					i,
+					normalizedEdits.length,
+					exactHits.length,
+					getOccurrenceLineNumbers(normalizedContent, exactHits),
+				);
 			}
 			for (const matchIndex of exactHits) {
 				exactMatched.push({ editIndex: i, matchIndex, matchLength: edit.oldText.length, newText: edit.newText });
@@ -410,7 +441,13 @@ export function applyEditsToNormalizedContent(
 			throw notFound(i, edit);
 		}
 		if (!edit.replaceAll && fuzzyHits.length > 1) {
-			throw getDuplicateError(path, i, normalizedEdits.length, fuzzyHits.length);
+			throw getDuplicateError(
+				path,
+				i,
+				normalizedEdits.length,
+				fuzzyHits.length,
+				getOccurrenceLineNumbers(fuzzyContent, fuzzyHits),
+			);
 		}
 		for (const matchIndex of fuzzyHits) {
 			fuzzyMatched.push({ editIndex: i, matchIndex, matchLength: fuzzyOldText.length, newText: edit.newText });

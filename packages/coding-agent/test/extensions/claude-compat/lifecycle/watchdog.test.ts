@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { registerWatchdog, startWatchdog } from "../../../../src/extensions/claude-compat/lifecycle/watchdog.ts";
+import type { SessionShutdownEvent, SessionStartEvent } from "../../../../src/core/extensions/types.ts";
+import {
+	registerWatchdog,
+	startWatchdog,
+	type WatchdogContext,
+	type WatchdogRegisterAPI,
+} from "../../../../src/extensions/claude-compat/lifecycle/watchdog.ts";
 
 const base = { NYCODE_RESTART_WRAPPER_PID: "500", NYCODE_LIFECYCLE_ROOT_PID: "700" };
 function mk(env: Record<string, string>, o: { pid?: number; ppid?: number } = {}) {
@@ -20,30 +26,31 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test("morte do supervisor aborta o turno antes do shutdown, mesmo se abort lançar", async () => {
 	for (const throws of [false, true]) {
-		const handlers: Record<string, (...a: any[]) => unknown> = {};
+		let onSessionStart: ((event: SessionStartEvent, ctx: WatchdogContext) => void) | undefined;
+		let onSessionShutdown: ((event: SessionShutdownEvent) => void) | undefined;
 		const calls: string[] = [];
 		let parent = 500;
-		let finish!: () => void;
+		let finish: (() => void) | undefined;
 		const finished = new Promise<void>((resolve) => {
 			finish = resolve;
 		});
-		registerWatchdog(
-			{
-				on: (event: string, handler: (...a: any[]) => unknown) => {
-					handlers[event] = handler;
-				},
-			} as any,
-			{
-				env: base,
-				pid: 700,
-				ppid: () => parent,
-				alive: () => true,
-				exit: () => {},
-				intervalMs: 1,
-			},
-		);
-		handlers.session_start!(
-			{},
+		const api: WatchdogRegisterAPI = {
+			on: ((event: string, handler: unknown) => {
+				if (event === "session_start") onSessionStart = handler as typeof onSessionStart;
+				if (event === "session_shutdown") onSessionShutdown = handler as typeof onSessionShutdown;
+			}) as WatchdogRegisterAPI["on"],
+		};
+		registerWatchdog(api, {
+			env: base,
+			pid: 700,
+			ppid: () => parent,
+			alive: () => true,
+			exit: () => {},
+			intervalMs: 1,
+		});
+		assert.ok(onSessionStart && onSessionShutdown);
+		onSessionStart(
+			{ type: "session_start", reason: "startup" },
 			{
 				abort() {
 					calls.push("abort");
@@ -51,7 +58,7 @@ test("morte do supervisor aborta o turno antes do shutdown, mesmo se abort lanç
 				},
 				shutdown() {
 					calls.push("shutdown");
-					finish();
+					finish?.();
 				},
 			},
 		);
@@ -67,7 +74,7 @@ test("morte do supervisor aborta o turno antes do shutdown, mesmo se abort lanç
 			assert.deepEqual(calls, ["abort", "shutdown"]);
 		} finally {
 			clearTimeout(deadline);
-			handlers.session_shutdown!({});
+			onSessionShutdown({ type: "session_shutdown", reason: "quit" });
 		}
 	}
 });
@@ -91,7 +98,8 @@ test("wrapper vivo: nada acontece; reparentado: shutdown uma vez e backstop exit
 	await sleep(60);
 	assert.equal(st.shutdowns, 1);
 	assert.deepEqual(st.exits, [1]);
-	stop!();
+	assert.ok(stop);
+	stop();
 });
 
 test("wrapper morto sem reparentar (alive=false) também encerra; stop cancela", async () => {
@@ -100,7 +108,8 @@ test("wrapper morto sem reparentar (alive=false) também encerra; stop cancela",
 	await sleep(15);
 	assert.equal(a.st.shutdowns, 1);
 	const b = mk(base);
-	b.stop!();
+	assert.ok(b.stop);
+	b.stop();
 	b.st.ppid = 1;
 	await sleep(20);
 	assert.equal(b.st.shutdowns, 0);

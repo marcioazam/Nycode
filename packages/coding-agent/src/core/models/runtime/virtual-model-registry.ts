@@ -26,7 +26,10 @@ export class VirtualModelRegistry {
 	/** Register or replace the virtual model of `definition`. */
 	set(definition: VirtualModelDefinition): void {
 		const models = this.#byProvider.get(definition.provider) ?? new Map<string, RegisteredVirtualModel>();
-		models.set(definition.id, { model: createVirtualModel(definition), route: (request) => definition.route(request) });
+		models.set(definition.id, {
+			model: createVirtualModel(definition),
+			route: (request) => definition.route(request),
+		});
 		this.#byProvider.set(definition.provider, models);
 	}
 

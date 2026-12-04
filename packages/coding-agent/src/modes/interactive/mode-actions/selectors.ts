@@ -10,7 +10,9 @@ import type { PromptDisposition } from "../../../core/agent-session/agent-sessio
 import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../../core/http/http-dispatcher.ts";
 import { findExactModelReferenceMatch } from "../../../core/models/model-resolver.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../../core/models/thinking-levels.ts";
+import { modelSwitchCacheLoss } from "../../../core/prompt-cache/cache-stats.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../../core/trust/trust-manager.ts";
+import { formatTokens } from "../components/input-area/footer.ts";
 import { ModelSelectorComponent } from "../components/model-selectors/model-selector.ts";
 import { ThinkingSelectorComponent } from "../components/model-selectors/thinking-selector.ts";
 import { SettingsSelectorComponent } from "../components/settings/settings-selector.ts";
@@ -25,6 +27,17 @@ import type { CompactionQueuedMessage } from "../mode-ui/transcript-items/compac
 import { refreshModelCatalogs } from "../model-catalog-refresh.ts";
 import { SYSTEM_THEME_NAME } from "../theme/system-theme.ts";
 import { getAvailableThemes } from "../theme/theme.ts";
+
+/** Suffix for the model-switch status line: what the switch costs in uncached prompt tokens, or nothing. */
+export function cacheLossNotice(mode: InteractiveMode, model: Model<any>): string {
+	const loss = modelSwitchCacheLoss(
+		mode.sessionManager.getBranch(),
+		`${model.provider}/${model.id}`,
+		Date.now(),
+		mode.session.modelRuntime,
+	);
+	return loss === undefined ? "" : ` · ~${formatTokens(loss)} tokens uncached on the next request`;
+}
 
 /** Compaction queue, settings, thinking, model command and project trust selectors. */
 export const selectorMethods = {
@@ -224,11 +237,9 @@ export const selectorMethods = {
 					hideThinkingBlock: this.hideThinkingBlock,
 					mermaidRenderingMode: this.settingsManager.getMermaidRenderingMode(),
 					collapseChangelog: this.settingsManager.getCollapseChangelog(),
-					enableInstallTelemetry: this.settingsManager.getEnableInstallTelemetry(),
 					doubleEscapeAction: this.settingsManager.getDoubleEscapeAction(),
 					treeFilterMode: this.settingsManager.getTreeFilterMode(),
 					showHardwareCursor: this.settingsManager.getShowHardwareCursor(),
-					showCacheMissNotices: this.settingsManager.getShowCacheMissNotices(),
 					defaultProjectTrust: this.settingsManager.getDefaultProjectTrust(),
 					editorPaddingX: this.settingsManager.getEditorPaddingX(),
 					outputPad: this.settingsManager.getOutputPad(),
@@ -242,6 +253,7 @@ export const selectorMethods = {
 					fullscreenCopyOnSelect: this.settingsManager.getFullscreenCopyOnSelect(),
 					fullscreenWheelScrollLines: this.settingsManager.getFullscreenWheelScrollLines(),
 					warnings: this.settingsManager.getWarnings(),
+					notices: this.settingsManager.getNotices(),
 				},
 				{
 					onAutoCompactChange: (enabled) => {
@@ -332,15 +344,8 @@ export const selectorMethods = {
 						this.chatContainer.invalidate();
 						this.ui.requestRender();
 					},
-					onShowCacheMissNoticesChange: (shown) => {
-						this.settingsManager.setShowCacheMissNotices(shown);
-						this.rebuildChatFromMessages();
-					},
 					onCollapseChangelogChange: (collapsed) => {
 						this.settingsManager.setCollapseChangelog(collapsed);
-					},
-					onEnableInstallTelemetryChange: (enabled) => {
-						this.settingsManager.setEnableInstallTelemetry(enabled);
 					},
 					onQuietStartupChange: (quiet) => {
 						this.settingsManager.setQuietStartup(quiet);
@@ -422,6 +427,11 @@ export const selectorMethods = {
 					onWarningsChange: (warnings) => {
 						this.settingsManager.setWarnings(warnings);
 					},
+					onNoticeChange: (key, shown) => {
+						this.settingsManager.setNotice(key, shown);
+						// Cache miss, cache warming and compaction notices are derived when the transcript renders.
+						this.rebuildChatFromMessages();
+					},
 					onCancel: () => {
 						done();
 						this.ui.requestRender();
@@ -493,7 +503,7 @@ export const selectorMethods = {
 				await this.session.setModel(model, { persist: false });
 				this.footer.invalidate();
 				this.updateEditorBorderColor();
-				this.showStatus(`Model: ${model.id}`);
+				this.showStatus(`Model: ${model.id}${cacheLossNotice(this, model)}`);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 			} catch (error) {
 				this.showError(error instanceof Error ? error.message : String(error));
@@ -654,7 +664,9 @@ export const selectorMethods = {
 					this.footer.invalidate();
 					this.updateEditorBorderColor();
 					done();
-					this.showStatus(persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`);
+					this.showStatus(
+						`${persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`}${cacheLossNotice(this, model)}`,
+					);
 					void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 				} catch (error) {
 					done();

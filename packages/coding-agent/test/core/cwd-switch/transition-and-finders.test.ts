@@ -518,7 +518,7 @@ test("D11: sessão movida (cabeçalho novo, pasta antiga): padrão do cwd novo a
 		const b = join(agent, "proj-b");
 		mkdirSync(a);
 		mkdirSync(b);
-		const old = SessionManager.create(a); // pasta padrão do cwd antigo, como o nycode faz
+		const old = SessionManager.create(a); // pasta padrão do cwd antigo, como o Nycode faz
 		old.appendMessage({ role: "user", content: "oi", timestamp: 1 });
 		old.appendMessage(assistant("olá"));
 		const stay = SessionManager.create(b); // sessão genuína de b, mais antiga

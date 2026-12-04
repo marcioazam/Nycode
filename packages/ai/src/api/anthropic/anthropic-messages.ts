@@ -78,7 +78,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 	const normalizedContext = resolveTranscript(context, compat.supportsMidConvoSystemMessages);
 	const currentTools = getCurrentTools(normalizedContext.messages);
 
-	(async () => {
+	void (async () => {
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],
@@ -153,6 +153,9 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 					...(options?.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
 					...(options?.maxRetryDelayMs === undefined ? {} : { maxRetryDelayMs: options.maxRetryDelayMs }),
 					...(options?.signal === undefined ? {} : { signal: options.signal }),
+					...(options?.onResponse === undefined
+						? {}
+						: { onErrorResponse: (errorResponse) => options.onResponse?.(errorResponse, model) }),
 				});
 			let disablePreferredStrictTools = hasExceededStrictToolLimits(options?.sessionId);
 			let disableContextManagement = isContextManagementDisabledForSession(options?.sessionId);

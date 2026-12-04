@@ -160,7 +160,7 @@ export class EasterEgg3dAnimation implements Component {
 		this.background = colors.background;
 		this.onDone = onDone;
 		this.timer = setInterval(() => {
-			// Also stop when no longer rendered, e.g. when nycode hides all overlays on exit.
+			// Also stop when no longer rendered, e.g. when Nycode hides all overlays on exit.
 			if ((this.exit && this.exitProgress() >= 1) || performance.now() - this.lastRender > 1000) this.finish();
 			else this.tui.requestRender();
 		}, FRAME_MS);

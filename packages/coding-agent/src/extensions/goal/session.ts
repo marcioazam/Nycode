@@ -183,7 +183,7 @@ export function lastGoalEntry(ctx: SessionReader): GoalEntry | undefined {
 }
 
 /** Claude's availability rule: /goal rides the hooks system, so a hooks restriction refuses it
- * with the reason. Claude also refuses an untrusted workspace; nycode does not (C-F6-13). */
+ * with the reason. Claude also refuses an untrusted workspace; Nycode does not (C-F6-13). */
 export function goalUnavailable(ctx: Pick<ExtensionContext, "cwd" | "isProjectTrusted" | "ui">): string | undefined {
 	const managed = readManagedSettings();
 	const trusted = isProjectApprovedSilently(ctx);

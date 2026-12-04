@@ -79,7 +79,7 @@ def arm_script(name: str) -> Path:
 
 def clean_env(environ: Mapping[str, str], stage: Path, arm: str = "") -> dict[str, str]:
     """Environment of the arm: the caller's minus harness session variables, so a run started inside a
-    pi or nycode session (or a subagent) sees the same harness as one started from a plain shell. The arm's
+    pi or Nycode session (or a subagent) sees the same harness as one started from a plain shell. The arm's
     own offline switch is set; its agent directory is the arm script's business (it exports it from the stage).
     """
     env = {k: v for k, v in environ.items() if not k.startswith(SESSION_PREFIXES)}
@@ -381,7 +381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Verificador de contrato do harness (sem modelo)."
     )
     parser.add_argument(
-        "--arm", required=True, help="nome do braço em bench/arms (ex.: nycode)"
+        "--arm", required=True, help="nome do braço em bench/arms (ex.: Nycode)"
     )
     parser.add_argument(
         "--json", type=Path, help="grava inventário e casos neste arquivo"

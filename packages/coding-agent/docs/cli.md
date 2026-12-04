@@ -53,6 +53,20 @@ Nycode resolves `@path` from the current working directory. The working director
 
 RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protocol records. See [JSON Event Stream](json.md) and [RPC Protocol](rpc.md).
 
+### Goal in print mode
+
+`nycode -p "/goal <condition>"` holds the process open until the goal resolves, then exits with a code that says how it ended:
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The goal was met (or no goal was set, or it is still set but paused: the run's own result applies) |
+| `1` | The run failed (provider error, aborted, truncated reply) |
+| `2` | Structured output (`--json-schema`) failed validation |
+| `3` | The evaluator judged the goal impossible or blocked |
+| `6` | The goal's token or time budget (`--budget-tokens`, `--max-minutes`) was exhausted |
+
+A code `1` or `2` is never replaced by `3` or `6`. With `--mode json`, the last line is `{"type":"goal_result","state":"met|impossible|budget|paused","iterations":N}`, where `iterations` is the number of turns the evaluator judged.
+
 <a id="model-options"></a>
 
 ## Models
@@ -98,6 +112,8 @@ See [Sessions and Context](sessions.md) for resuming, forking, naming, and stori
   Forks a session, chosen by file path or full/partial ID, into a new session in the current directory.
 - `--session-dir <dir>`<br>
   Overrides storage and lookup. It takes precedence over `NYCODE_CODING_AGENT_SESSION_DIR` and the `sessionDir` setting.
+- `--agent-dir <dir>`<br>
+  Uses `<dir>` as the config directory (settings, auth, models, resources, and the default session storage) instead of `~/.nycode/agent`. It takes precedence over `NYCODE_CODING_AGENT_DIR` and is passed on to processes Nycode starts. Works with subcommands too, such as `nycode --agent-dir <dir> install <source>`.
 - `--no-session`<br>
   Uses an in-memory session that is not persisted.
 - `-n`, `--name <name>`<br>
@@ -174,7 +190,7 @@ This keeps `read`, `bash`, `edit`, and `write` and adds `codemode`. For one invo
 nycode --tools +codemode
 ```
 
-Codemode is useful without MCP: scripts can run several tool calls in parallel, filter large output before it reaches the model, call classifier models such as TypeSafe's Jev through `models.classify()` (see [Classifier models](models.md#use-classifier-models)), and generate images through `models.generateImages()` (see [Image models](models.md#use-image-models)).
+Codemode is useful without MCP: scripts can run several tool calls in parallel, filter large output before it reaches the model, call decision models such as TypeSafe's Jev through `models.classify()` (see [Use decision models](models.md#use-decision-models)), and generate images through `models.generateImages()` (see [Use image models](models.md#use-image-models)).
 
 ### How codemode works
 

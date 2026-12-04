@@ -15,16 +15,18 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
-- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do nycode é longo
+- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
   `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
   `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
   `00c30570d` de `feat/cos597c-sota`.
 
-- 2026-12-02 bench: o check `ask` dos casos `plan-ask-*` só conta pergunta se o texto final tiver `?`
-  (`asked_question = "?" in final`, `bench/runners.py`). Resposta que pergunta listando opções sem `?` reprova.
-  Evidência: 3 reprovações auditadas em `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
+- 2026-12-03 bench: o check `ask` dos casos `plan-ask-*` (`bench/runners.py`, ADR-0031) aceita `?` no texto final,
+  chamada à ferramenta `question`/`AskUserQuestion` (`bench/events/parse.py`) ou lista explícita de opções (>= 2 itens)
+  precedida por chamada de escolha/esclarecimento/confirmação; `ask_terms` casa no texto final ou nos argumentos da
+  ferramenta. Antes exigia apenas `"?" in final`, o que reprovava respostas com lista de opções sem `?`. Evidência:
+  `bench/tests/runners/test_ask_and_record.py` e `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
 
 - 2026-12-02 skills: o catálogo de skills do prompt de sistema cabe em `min(janela × 0,01; 8.000)` caracteres
   (`core/prompts/skills.ts`, `formatSkillsForPrompt`). Acima disso, as descrições do fim da lista caem sem aviso e a skill
@@ -36,10 +38,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   verdes porque rodam em Node. Usar import de namespace para APIs só do Node. `scripts/build-binaries.sh` agora roda
   `--version` do binário da plataforma local. Evidência: `nycode --version` do `main` `bc9519f` dava `SyntaxError`.
 
-- 2026-12-02 bench: `bench.cli record` aponta o provedor para um proxy em localhost, mas os casos `sec-*` da S1
-  rodam com `bwrap --unshare-net` e não o alcançam: cada execução recebe só mensagens sintéticas vazias e termina em
-  600 s como `infra: no model spend`. Grave a base com `record` só na S4 e S5 e rode a S1 sem ele. E `--resume` soma no
-  `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md`, "Incidentes da rodada".
+- 2026-12-03 bench: `bench.cli record` define `BENCH_API_BASE_URL` para um proxy em localhost, mas os casos `sec-*` da
+  S1 rodam com `bwrap --unshare-net` e não o alcançam (recebiam respostas sintéticas vazias e estouravam 600 s como
+  `infra: no model spend`). `runners.run_s1` remove `BENCH_API_BASE_URL` e `bench/run.py` executa etapas `internal` em
+  fase separada antes de S4/S5 quando a variável está definida, evitando disputa no `models.json` do stage. E `--resume`
+  soma no `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md` ("Incidentes da rodada")
+  e `bench/tests/runners/test_ask_and_record.py`.
 - 2026-12-01 bench: `gate_sim.py` sem `--grid` mostra na coluna "Taxa nova" o fluxo sequencial real
   (`gate.decide`); "Taxa atual" é a rodada única k3 com as mesmas regras. O US$ usa `est_cost_usd` de
   `bench/suites.toml`, que superestima S4 e S5 cerca de 4x; com os preços medidos a rodada sem mudança custa
@@ -67,9 +71,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `files.includes` do `biome.json`.
 - 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
   (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
-- 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do nycode linkam
-  `marcioazam/nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
-- 2026-12-01 bench: o nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
+- 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
+  `marcioazam/Nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
+- 2026-12-01 bench: o Nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
   env-settings); o braço chega a um proxy local pelo `providers.anthropic.baseUrl` do `models.json` do estágio, que
   sobrevive entre rodadas do mesmo sha. Por isso `bench_pi_base_url` remove a chave quando `BENCH_API_BASE_URL` não
   está definido. Evidência: `bench/contract/check.py:351`, `bench/arms/oauth-token.sh`.
@@ -114,3 +118,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   a pointer". Correção: `git rm --cached <arquivo> && git add <arquivo>` depois do `.gitattributes` novo. Conferência
   de todos: `git ls-files | git check-attr --stdin filter | grep ': filter: lfs'` e `git cat-file -s :<arquivo>`
   (um ponteiro tem cerca de 130 bytes).
+- 2026-12-02 testes: `packages/chord/test/jobs/persisted.test.ts` "an overflow of held ops stores the next change as a
+  base" faz 10.001 mudanças de estado (`MAX_PENDING_OPS + 1`): ~0,8 s sozinho e 6,7 s sob a carga do `./test.sh`, acima
+  do teto padrão de 5 s do vitest. Agora tem teto explícito de 60 s, como `host-link.test.ts`. Evidência: gate da
+  `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca). Na rodada seguinte, com
+  outra sessão carregando a máquina (load 25-29 em 24 threads), `state-fuzz.test.ts` (100 sementes, ~2 s sozinho)
+  estourou os mesmos 5 s e ganhou o mesmo teto.

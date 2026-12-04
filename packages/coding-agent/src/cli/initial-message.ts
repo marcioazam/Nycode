@@ -3,7 +3,7 @@ import type { Args } from "./args/args.ts";
 
 export interface InitialMessageInput {
 	parsed: Args;
-	// Widened for exactOptionalPropertyTypes (ADR-0023): the function destructures these and reads undefined as absent.
+	// Widened for exactOptionalPropertyTypes (ADR-0037): the function destructures these and reads undefined as absent.
 	fileText?: string | undefined;
 	fileImages?: ImageContent[] | undefined;
 	stdinContent?: string | undefined;

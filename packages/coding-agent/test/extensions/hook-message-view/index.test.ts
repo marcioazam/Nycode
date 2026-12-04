@@ -119,7 +119,7 @@ test("completion-gate: uma linha ⚑ gate · atenção com resumo em português;
 	assert.equal(um.alvo, "1 arquivo editado, nenhum check depois");
 });
 
-test("render: tema que falha ao pintar não derruba o nycode; cai no texto cru", () => {
+test("render: tema que falha ao pintar não derruba o Nycode; cai no texto cru", () => {
 	const quebrado = {
 		...ansi,
 		bg: () => {

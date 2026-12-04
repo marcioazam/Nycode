@@ -8,7 +8,7 @@ import { collectChanges, loadDiff } from "../../src/extensions/ui/diff.ts";
 import { readOnlyGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../src/git/hardened-git.ts";
 
 // Audit 25: a hostile checkout (hooks, fsmonitor, diff drivers) or an inherited GIT_* variable must not run code or
-// redirect nycode's own git commands.
+// redirect Nycode's own git commands.
 const isWindows = process.platform === "win32";
 
 let dir: string;

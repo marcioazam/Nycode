@@ -2,7 +2,7 @@ import { Connection, type ConnectionOptions } from "../connection/connection.ts"
 import { deployDaemon, packagedDaemon } from "./daemon-deployment.ts";
 import { detectPlatform, type RemotePlatform } from "./remote-platform.ts";
 import { quotePosix, quotePowerShell } from "./remote-shell-quoting.ts";
-import { type SshTarget, sshArguments } from "./ssh-command.ts";
+import { runSsh, SshError, type SshTarget, sshArguments } from "./ssh-command.ts";
 
 /** Options for `sshConnection` and `connectSsh`: the target, plus the binary to deploy (default: the one this package ships). */
 export interface SshConnectOptions extends SshTarget {
@@ -29,6 +29,31 @@ function launchCommand(remote: RemotePlatform, file: string, loginShell: boolean
 	// `$0` is the daemon, `"$@"` its arguments; `$SHELL` is the login shell's own name for itself.
 	if (loginShell) return `exec "$SHELL" -lc 'exec "$0" "$@"' ${quotePosix(file)}`;
 	return quotePosix(file);
+}
+
+/** Arguments a Windows shell takes unquoted: cmd.exe and PowerShell quote differently, so others are refused. */
+const WINDOWS_ARGUMENT = /^[A-Za-z0-9._:/=@+-]+$/;
+
+/**
+ * Run the daemon at `file` (as `deployDaemon` answered) once with `args` over `ssh`, `stdin` on its standard input, as
+ * the daemon starts for a connection (through the login shell with `loginShell`). Resolves with its stdout; rejects
+ * like the deployment, with its stderr in an `SshError`. For one-shot commands such as `nycode-env install`; on Windows the
+ * arguments must be plain words (letters, digits and `._:/=@+-`).
+ */
+export function runDaemon(
+	target: SshConnectOptions,
+	remote: RemotePlatform,
+	file: string,
+	args: readonly string[],
+	options: { stdin?: string; timeoutMs?: number } = {},
+): Promise<string> {
+	if (remote.platform === "windows" && !args.every((arg) => WINDOWS_ARGUMENT.test(arg)))
+		return Promise.reject(new SshError("Arguments must be plain words on Windows", null, ""));
+	const quoted = remote.platform === "windows" ? args : args.map(quotePosix);
+	return runSsh(target, [launchCommand(remote, file, target.loginShell === true), ...quoted].join(" "), {
+		...(options.stdin === undefined ? {} : { stdin: Buffer.from(options.stdin) }),
+		...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+	});
 }
 
 /** What an SSH connection learned about its remote system, and the daemon it verified last. */

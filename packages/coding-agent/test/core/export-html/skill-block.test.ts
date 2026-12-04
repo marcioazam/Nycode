@@ -176,8 +176,8 @@ describe("export HTML skill block rendering", () => {
 	it("renders skill content as markdown, not raw text", () => {
 		const html = viewer.renderEntry(viewer.entries[0]);
 		const contentMatch = html.match(/<div class="skill-invocation-content markdown-content">([\s\S]*?)<\/div>/);
-		expect(contentMatch).not.toBeNull();
-		const skillContentHtml = contentMatch![1];
+		expect(contentMatch?.[1]).toBeDefined();
+		const skillContentHtml = contentMatch?.[1] ?? "";
 		expect(skillContentHtml).toContain("<h1>Deploy Guide</h1>");
 		expect(skillContentHtml).toContain("Run <strong>checks</strong> before deploy.");
 		expect(skillContentHtml).not.toContain("# Deploy Guide");

@@ -132,6 +132,28 @@ export class EditorAutocomplete extends EditorDocument {
 		this.setCursorCol(stripControlCharacters(cursorLineText.slice(0, result.cursorCol)).length);
 	}
 
+	/**
+	 * Apply the currently selected autocomplete suggestion.
+	 * Returns "none" if no completion was applied, "applied" if inserted without submitting,
+	 * or "submit" if a slash command name was completed and should be submitted.
+	 */
+	protected confirmAutocomplete(): "none" | "applied" | "submit" {
+		// Enter runs a slash command only from the command-name menu. Path and argument menus can also have a
+		// "/" prefix ("look at /tmp/fi", "/open /tm"), so the prefix alone does not identify the menu. Read the
+		// context before applying the completion: the completed "/model " already contains a space.
+		const submitsCommand =
+			this.autocompletePrefix.startsWith("/") && this.isInSlashCommandNameContext(this.textBeforeCursor());
+		if (!this.autocompleteState || !this.acceptAutocompleteSelection()) {
+			return "none";
+		}
+
+		if (submitsCommand) {
+			return "submit";
+		}
+		this.onChange?.(this.getText());
+		return "applied";
+	}
+
 	/** Apply the highlighted menu item (Tab, or Enter outside a command name); false when nothing was applied. */
 	protected acceptAutocompleteSelection(): boolean {
 		const selected = this.autocompleteList?.getSelectedItem();

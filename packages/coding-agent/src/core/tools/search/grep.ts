@@ -232,7 +232,7 @@ export function createGrepToolDefinition(
 					}
 				}
 
-				(async () => {
+				void (async () => {
 					try {
 						const rgPath = await ensureTool("rg");
 						if (!rgPath) {
@@ -613,8 +613,8 @@ export function createGrepToolDefinition(
 									);
 									notices.push(
 										fullOutputPath
-											? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
-											: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+											? `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path, add a glob filter, or tighten pattern. Full output: ${fullOutputPath}`
+											: `${formatSize(DEFAULT_MAX_BYTES)} limit reached; narrow path, add a glob filter, or tighten pattern`,
 									);
 									details.truncation = truncation;
 									if (fullOutputPath) details.fullOutputPath = fullOutputPath;

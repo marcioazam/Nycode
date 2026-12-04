@@ -93,7 +93,7 @@ describe("delta tracker randomized transactions", () => {
 				expectAliasFree(tracker.value);
 			}
 		}
-	}, 30_000);
+	});
 });
 
 describe("delta tracker object emission scaling", () => {

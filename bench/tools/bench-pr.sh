@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local poster of the required `bench-pr` commit status (L1: no self-hosted runner).
 # usage: bench-pr.sh --poll | --pr N
-# Runs the nycode PR tier in a throwaway worktree of the PR head, gates it against the main baseline and posts
+# Runs the Nycode PR tier in a throwaway worktree of the PR head, gates it against the main baseline and posts
 # pending -> success|failure|error through `bench/run.py post-status`. Fail closed: anything unverifiable is `error`.
 set -euo pipefail
 
@@ -13,6 +13,8 @@ MODEL=${BENCH_MODEL:-claude-sonnet-5-5}
 BUDGET=${BENCH_PR_BUDGET:-12}
 EXT_BUDGET=${BENCH_PR_EXT_BUDGET:-6}
 PUBLISH=${BENCH_PR_PUBLISH:-1}
+HEAD_WAIT_S=${BENCH_PR_HEAD_WAIT_S:-60}
+HEAD_POLL_S=${BENCH_PR_HEAD_POLL_S:-1}
 DATA_SUBJECT="docs(bench): bench-pr data"
 NEXT_SHA=
 PUBLISHED=()
@@ -91,6 +93,23 @@ publish_data() {
     -m "$DATA_SUBJECT for #$n (${sha:0:12})" || return 1
   GIT_TERMINAL_PROMPT=0 git -C "$wt" push --quiet origin "HEAD:refs/heads/$branch" || return 1
   NEXT_SHA=$(git -C "$wt" rev-parse HEAD)
+}
+
+# After pushing the data commit, wait until GitHub updates the PR headRefOid before calling post-status.
+wait_pr_head() {
+  local n=$1 want=$2 got="" delay=$HEAD_POLL_S deadline=$((SECONDS + HEAD_WAIT_S))
+  while true; do
+    got=$(gh pr view "$n" --repo "$REPO" --json headRefOid -q .headRefOid 2>/dev/null) || got=""
+    [[ $got == "$want" ]] && return 0
+    ((SECONDS >= deadline)) && break
+    sleep "$delay"
+    if [[ $delay =~ ^[0-9]+$ ]] && ((delay < 5)); then
+      delay=$((delay * 2))
+      ((delay > 5)) && delay=5
+    fi
+  done
+  echo "bench-pr: PR #$n: timed out waiting for head ${want:0:12} (got ${got:0:12})" >&2
+  return 1
 }
 
 # $1 pr number, $2 head sha
@@ -201,7 +220,11 @@ run_pr() {
       # The data commit changes no input of the run keys: same verdict for the new head, no new round, only if the
       # commit touched nothing but the published paths.
       echo "bench-pr: PR #$n data commit @ ${NEXT_SHA:0:12}"
-      if [[ -z $(comm -23 <(git -C "$STATE/repo" diff --name-only "$sha" "$NEXT_SHA" | sort) <(printf '%s\n' "${PUBLISHED[@]}" | sort)) ]]; then
+      if ! wait_pr_head "$n" "$NEXT_SHA"; then
+        cleanup
+        return 1
+      fi
+      if [[ -z $(LC_ALL=C comm -23 <(git -C "$STATE/repo" diff --name-only "$sha" "$NEXT_SHA" | LC_ALL=C sort) <(printf '%s\n' "${PUBLISHED[@]}" | LC_ALL=C sort)) ]]; then
         post "$state" "$desc" "$NEXT_SHA" || true
       else
         post error "commit de dados toca outros caminhos" "$NEXT_SHA" || true
@@ -220,6 +243,7 @@ else
   prs=$(gh pr list --repo "$REPO" --state open --json number,headRefOid,author,isCrossRepository)
 fi
 
+failed=0
 while read -r n sha; do
   [[ -n $n ]] || continue
   if [[ $mode == --poll ]]; then
@@ -233,5 +257,9 @@ while read -r n sha; do
   echo "bench-pr: PR #$n @ ${sha:0:12}"
   NEXT_SHA=
   PUBLISHED=()
-  run_pr "$n" "$sha" || echo "bench-pr: PR #$n failed to run" >&2
+  run_pr "$n" "$sha" || {
+    echo "bench-pr: PR #$n failed to run" >&2
+    failed=1
+  }
 done < <(jq -r --arg o "$owner" '.[] | select(.isCrossRepository == false and .author.login == $o) | "\(.number) \(.headRefOid)"' <<<"$prs")
+exit "$failed"

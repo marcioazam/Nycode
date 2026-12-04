@@ -5,18 +5,18 @@
 // Documents, jobs, contracts and helpers shared by the job tests of this directory.
 
 import { arr, int, local, obj, str } from "../../../src/contracts/index.ts";
-import { defineState, type SingletonHandle } from "../../../src/documents/index.ts";
+import { defineDocument, type SingletonHandle } from "../../../src/documents/index.ts";
 import type { HostError, Self } from "../../../src/host/index.ts";
 import { defineJob, type JobDefinition, type JobHandle, type JobImplementation } from "../../../src/jobs/index.ts";
 import { loaded } from "../../support/hosts.ts";
 
-export const Log = defineState("app.log", {
+export const Log = defineDocument("app.log", {
 	schema: obj({ list: arr(str()) }),
 	version: 1,
 	initial: () => ({ list: [] }),
 });
 
-export const Progress = defineState("app.progress", {
+export const Progress = defineDocument("app.progress", {
 	schema: obj({ output: str() }),
 	version: 1,
 	initial: () => ({ output: "" }),
@@ -61,7 +61,7 @@ export async function declared<A, R, S>(
 	const { host, errors } = await loaded(
 		(h) =>
 			h.serve(Store, (_, self) => {
-				const log = self.state(Log);
+				const log = self.document(Log);
 				found = { self, log, job: self.job(definition, implement(self, log)) };
 				return { log };
 			}),

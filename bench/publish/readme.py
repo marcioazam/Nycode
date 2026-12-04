@@ -37,7 +37,7 @@ def base_block(repo: Path) -> str:
     cost = sum(r.get("cost_usd") or 0.0 for r in runs)
     upd = len(meta.get("tasks_updated", {}))
     return (
-        f"- **Current `main` baseline ({meta['started'][:10]}, nycode {meta.get('arm_version')}, "
+        f"- **Current `main` baseline ({meta['started'][:10]}, Nycode {meta.get('arm_version')}, "
         f"`{meta['git_sha'][:7]}`):** {ok} of {len(runs)} runs pass; mean per-task pass rate "
         f"{mean * 100:.1f}% (90% interval {lo * 100:.1f}% to {hi * 100:.1f}%, task bootstrap) on {n} tasks, "
         f"US$ {cost:.2f} in total. It estimates accuracy on this fixed task set, not general accuracy. "

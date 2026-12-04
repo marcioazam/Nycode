@@ -1,38 +1,13 @@
 import { calculateCost } from "../../models.ts";
 import type { Usage } from "../../types/messages.ts";
 import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
-import type { ClassifierOptions, ProviderHeaders } from "../../types/request-options.ts";
-import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
-import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
-import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
+import type { ClassifierOptions } from "../../types/request-options.ts";
+import { httpError, isRecord, type JsonHttpError, postJsonRequest, timeoutError } from "../json-request.ts";
+
+export { httpError, isRecord, timeoutError };
 
 /** An HTTP failure in the shape `retryProviderRequest` and `normalizeProviderError` understand. */
-export interface ClassifierHttpError extends Error {
-	status: number | undefined;
-	headers: Headers | undefined;
-	body: string;
-}
-
-export function httpError(label: string, response: Response, body: string): ClassifierHttpError {
-	return Object.assign(new Error(`${label} returned ${response.status}`), {
-		status: response.status,
-		headers: response.headers,
-		body,
-	});
-}
-
-export function timeoutError(timeoutMs: number): ClassifierHttpError {
-	return Object.assign(new Error(`Request timed out after ${timeoutMs}ms`), {
-		name: "TimeoutError",
-		status: undefined,
-		headers: undefined,
-		body: "",
-	});
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export type ClassifierHttpError = JsonHttpError;
 
 export function requiredNumber(label: string, value: unknown, field: string): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -41,28 +16,12 @@ export function requiredNumber(label: string, value: unknown, field: string): nu
 	return value;
 }
 
-function requestHeaders(
-	model: ClassifierModel<ClassifierApi>,
-	apiKey: string,
-	optionsHeaders?: ProviderHeaders,
-	identity?: ClientIdentity,
-): Record<string, string> {
-	return (
-		providerHeadersToRecord(
-			getIdentityHeaders(model, identity),
-			{ authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-			model.headers,
-			optionsHeaders,
-		) ?? {}
-	);
-}
-
 /**
  * Posts one JSON classifier request with bearer auth, `onPayload`/`onResponse` hooks, a fresh
  * timeout per attempt, and provider retries. Returns the parsed response body; throws on failure.
  * `noRetryStatuses` lists HTTP statuses that fail at once although they are normally retried.
  */
-export async function postClassifierRequest(
+export function postClassifierRequest(
 	label: string,
 	url: URL,
 	model: ClassifierModel<ClassifierApi>,
@@ -70,44 +29,7 @@ export async function postClassifierRequest(
 	options: ClassifierOptions | undefined,
 	noRetryStatuses?: readonly number[],
 ): Promise<unknown> {
-	if (!options?.apiKey) throw new Error(`No API key for provider: ${model.provider}`);
-	const apiKey = options.apiKey;
-	let payload = body;
-	const transformed = await options.onPayload?.(payload, model);
-	if (transformed !== undefined) payload = transformed;
-	const requestFetch = options.fetch ?? globalThis.fetch;
-	const { response, json } = await retryProviderRequest(
-		async () => {
-			const timeoutSignal = options.timeoutMs !== undefined ? AbortSignal.timeout(options.timeoutMs) : undefined;
-			const signal =
-				options.signal && timeoutSignal
-					? AbortSignal.any([options.signal, timeoutSignal])
-					: (options.signal ?? timeoutSignal);
-			try {
-				const next = await requestFetch(url, {
-					method: "POST",
-					headers: requestHeaders(model, apiKey, options.headers, options.identity),
-					body: JSON.stringify(payload),
-					signal: signal ?? null,
-				});
-				if (!next.ok) throw httpError(label, next, await next.text());
-				return { response: next, json: (await next.json()) as unknown };
-			} catch (error) {
-				if (options.timeoutMs !== undefined && timeoutSignal?.aborted && !options.signal?.aborted) {
-					throw timeoutError(options.timeoutMs);
-				}
-				throw error;
-			}
-		},
-		{
-			maxRetries: options.maxRetries ?? 2,
-			maxRetryDelayMs: options.maxRetryDelayMs,
-			signal: options.signal,
-			noRetryStatuses,
-		},
-	);
-	await options.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
-	return json;
+	return postJsonRequest(label, url, model, body, options, noRetryStatuses);
 }
 
 function tokenCount(value: unknown): number {

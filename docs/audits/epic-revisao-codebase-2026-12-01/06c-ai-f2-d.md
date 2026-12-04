@@ -125,7 +125,7 @@ Importadores dentro do meu escopo foram repontados para os módulos novos (`open
 
 ## Tipagem estrita
 
-Escolha por tipo (ADR-0023): nenhuma opção ou tipo de `src/types.ts`, `utils/retry` ou `simple-options.ts` foi alargado
+Escolha por tipo (ADR-0037): nenhuma opção ou tipo de `src/types.ts`, `utils/retry` ou `simple-options.ts` foi alargado
 (fora do escopo); onde um leitor distingue ausente de `undefined`, o valor entra por spread condicional.
 
 | tipo / ponto | escolha | motivo |
@@ -256,4 +256,4 @@ Total: 9 arquivos fora do escopo.
   reenviados como JSON (`parseOpenAIReasoningDetails` lê de volta a assinatura), e com `??=`/`||=` um campo vazio com
   origem sem valor virava `undefined` e saía do JSON; a versão da lane mandaria `"id": null`, `"format": ""` e
   `"signature": ""`. Agora o campo é apagado nesse caso (`delete`), o que dá o mesmo JSON de antes sem alargar tipo
-  (ADR-0023: objeto serializado fica exato). Vale também para `signature` em `appendOpenAIReasoningDetail`.
+  (ADR-0037: objeto serializado fica exato). Vale também para `signature` em `appendOpenAIReasoningDetail`.

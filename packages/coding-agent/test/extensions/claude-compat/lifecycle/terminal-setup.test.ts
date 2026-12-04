@@ -1,35 +1,54 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { matchesKey } from "@nycode/tui";
-import { test } from "vitest";
+import { afterAll, test } from "vitest";
 import { parseJsonc } from "../../../../src/extensions/claude-compat/lifecycle/jsonc.ts";
 import { analyze, detect, entryFor, SEQ } from "../../../../src/extensions/claude-compat/lifecycle/targets.ts";
+import type { TerminalSetupRegisterAPI } from "../../../../src/extensions/claude-compat/lifecycle/terminal-setup.ts";
 import {
 	registerTerminalSetup,
+	type TerminalSetupContext,
 	terminalSetup,
 } from "../../../../src/extensions/claude-compat/lifecycle/terminal-setup.ts";
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const d of temps) rmSync(d, { recursive: true, force: true });
+});
 
 function fx(
 	env: Record<string, string>,
 	o: { confirm?: boolean; hasUI?: boolean; pick?: string; platform?: string } = {},
 ) {
 	const home = mkdtempSync(join(tmpdir(), "lc-ts-"));
+	temps.push(home);
 	const cfg = join(home, ".config");
 	mkdirSync(join(cfg, "Code", "User"), { recursive: true });
 	const notes: string[] = [];
 	const asked: string[] = [];
-	const ctx: any = {
+	const ctx: TerminalSetupContext = {
 		hasUI: o.hasUI ?? true,
 		ui: {
-			notify: (m: string) => notes.push(m),
+			notify: (m: string) => void notes.push(m),
 			confirm: async (_t: string, m: string) => {
 				asked.push(m);
 				return o.confirm ?? true;
 			},
-			select: async (_t: string, opts: string[]) =>
-				o.pick === undefined ? undefined : opts.find((x) => x.startsWith(o.pick!)),
+			select: async (_t: string, opts: string[]) => {
+				const pick = o.pick;
+				return pick === undefined ? undefined : opts.find((x) => x.startsWith(pick));
+			},
 		},
 	};
 	const deps = { env, platform: o.platform ?? "linux", home };
@@ -41,7 +60,7 @@ const listing = (dir: string) => readdirSync(dir).sort();
 test("VS Code: arquivo ausente → criado com a entrada real (0600), sem backup", async () => {
 	const f = fx(VS);
 	assert.equal(await terminalSetup(f.ctx, "", f.deps), "installed");
-	const doc = parseJsonc(readFileSync(f.kb, "utf8")) as any[];
+	const doc = parseJsonc(readFileSync(f.kb, "utf8"));
 	assert.deepEqual(doc, [
 		{
 			key: "shift+enter",
@@ -74,14 +93,14 @@ test("colisão: pergunta mostrando a ação existente; recusar não altera; acei
 	const no = fx(VS, { confirm: false });
 	writeFileSync(no.kb, old);
 	assert.equal(await terminalSetup(no.ctx, "", no.deps), "declined");
-	assert.match(no.asked[0]!, /outro\.comando/);
+	assert.match(no.asked[0] ?? "", /outro\.comando/);
 	assert.equal(readFileSync(no.kb, "utf8"), old);
 	const yes = fx(VS);
 	writeFileSync(yes.kb, old);
 	assert.equal(await terminalSetup(yes.ctx, "", yes.deps), "installed");
-	const doc = parseJsonc(readFileSync(yes.kb, "utf8")) as any[];
-	assert.equal(doc[0].command, "outro.comando");
-	assert.equal(doc[1].args.text, SEQ);
+	const doc = parseJsonc(readFileSync(yes.kb, "utf8")) as Array<{ command?: string; args?: { text?: string } }>;
+	assert.equal(doc[0]?.command, "outro.comando");
+	assert.equal(doc[1]?.args?.text, SEQ);
 });
 
 test("shift+enter só fora do terminal ou desvinculado (-comando) não é colisão", () => {
@@ -110,7 +129,7 @@ test("rollback: falha no rename restaura o original e não deixa temporário/bac
 	assert.equal(r, "failed");
 	assert.equal(readFileSync(f.kb, "utf8"), old);
 	assert.deepEqual(listing(join(f.cfg, "Code", "User")), ["keybindings.json"]);
-	assert.match(f.notes.at(-1)!, /disco cheio[\s\S]*sendSequence/);
+	assert.match(f.notes.at(-1) ?? "", /disco cheio[\s\S]*sendSequence/);
 });
 
 test("rollback: arquivo ausente e rename falha → nada fica", async () => {
@@ -132,7 +151,7 @@ test("JSON inválido ou array ausente: arquivo intocado e bloco manual", async (
 	writeFileSync(f.kb, '[ {"a": ');
 	assert.equal(await terminalSetup(f.ctx, "", f.deps), "failed");
 	assert.equal(readFileSync(f.kb, "utf8"), '[ {"a": ');
-	assert.match(f.notes.at(-1)!, /intocado/);
+	assert.match(f.notes.at(-1) ?? "", /intocado/);
 	assert.deepEqual(listing(join(f.cfg, "Code", "User")), ["keybindings.json"]);
 });
 
@@ -142,7 +161,7 @@ test("symlink do dotfiles: escreve no destino e mantém o link", async () => {
 	writeFileSync(real, "[]");
 	symlinkSync(real, f.kb);
 	assert.equal(await terminalSetup(f.ctx, "", f.deps), "installed");
-	assert.equal((parseJsonc(readFileSync(real, "utf8")) as any[]).length, 1);
+	assert.equal((parseJsonc(readFileSync(real, "utf8")) as unknown[]).length, 1);
 	assert.equal(readFileSync(f.kb, "utf8"), readFileSync(real, "utf8"));
 });
 
@@ -154,7 +173,7 @@ test("sem UI ou sem confirmação nada é gravado; argumentos recusados; arquivo
 	const g = fx(VS);
 	writeFileSync(g.kb, " ".repeat((1 << 20) + 1));
 	assert.equal(await terminalSetup(g.ctx, "", g.deps), "failed");
-	assert.match(g.notes.at(-1)!, /1 MiB/);
+	assert.match(g.notes.at(-1) ?? "", /1 MiB/);
 });
 
 test("ambíguo (VS Code e Cursor instalados): select; cancelar não grava; escolha grava no escolhido", async () => {
@@ -210,7 +229,7 @@ test("Zed: insere contexto Terminal preservando comentários; colisão e presen�
 	const file = join(dir, "keymap.json");
 	writeFileSync(file, '// Zed keymap\n[\n  { "context": "Editor", "bindings": { "ctrl-k": "x" } } // meu\n]\n');
 	assert.equal(await terminalSetup(f.ctx, "", f.deps), "installed");
-	const doc = parseJsonc(readFileSync(file, "utf8")) as any[];
+	const doc = parseJsonc(readFileSync(file, "utf8")) as unknown[];
 	assert.deepEqual(doc[1], JSON.parse(entryFor("zed").json));
 	assert.ok(readFileSync(file, "utf8").includes("// meu"));
 	assert.equal(await terminalSetup(f.ctx, "", f.deps), "present");
@@ -238,7 +257,7 @@ test("Alacritty: acrescenta o bloco TOML mantendo o prefixo; idempotente; inline
 	assert.equal(analyze("alacritty", "[keyboard]\nbindings = []").state, "unsupported");
 	const col = analyze("alacritty", '[[keyboard.bindings]]\nkey = "Return"\nmods = "Shift"\nchars = "\\n"\n');
 	assert.equal(col.state, "unsupported"); // precedência não documentada: nunca acrescentar sobre outra vinculação
-	assert.match((col as any).reason, /não é documentada/);
+	assert.match(col.reason, /não é documentada/);
 	assert.equal(
 		analyze("alacritty", '[[keyboard.bindings]]\nkey = "Enter"\nmods = "Control | Shift"\naction = "None"\n').state,
 		"unsupported",
@@ -292,13 +311,14 @@ test("nativo e indisponível não gravam nem perguntam", async () => {
 });
 
 test("registro do comando", async () => {
-	const reg: Record<string, any> = {};
+	type CommandSpec = Parameters<TerminalSetupRegisterAPI["registerCommand"]>[1];
+	const reg: Record<string, CommandSpec> = {};
 	registerTerminalSetup(
 		{
-			registerCommand: (n: string, o: unknown) => {
+			registerCommand: (n, o) => {
 				reg[n] = o;
 			},
-		} as any,
+		},
 		{
 			env: { KITTY_WINDOW_ID: "1" },
 			platform: "linux",
@@ -306,11 +326,11 @@ test("registro do comando", async () => {
 		},
 	);
 	const f = fx({});
-	await reg["terminal-setup"].handler("", f.ctx);
-	assert.match(f.notes[0]!, /Kitty/);
+	await reg["terminal-setup"]?.handler("", f.ctx);
+	assert.match(f.notes[0] ?? "", /Kitty/);
 });
 
-test("o parser nativo do nycode aceita a sequência instalada como shift+enter", () => {
+test("o parser nativo do Nycode aceita a sequência instalada como shift+enter", () => {
 	assert.equal(matchesKey(SEQ, "shift+enter"), true);
 	assert.equal(matchesKey(SEQ, "enter"), false);
 });

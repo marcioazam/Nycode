@@ -4,7 +4,7 @@
  *   ` <MEM> <Memory> · <salvou|leu|apagou|listou|falhou> · <nome>` (erro: `· <motivo>`), hora dim à direita, sem fundo.
  * Estado na cor da ação (save success, read accent, delete warning, list syntaxType, erro error); `·` neutros (dim).
  * read e list ganham o trecho abaixo (recuo 3). Executando: o ícone respira (sem spinner). O resultado do tool é texto
- * cru em inglês (nycode memory.ts), então a ação vem dos args e o desfecho/contagem do texto.
+ * cru em inglês (Nycode memory.ts), então a ação vem dos args e o desfecho/contagem do texto.
  */
 import { visibleWidth } from "@nycode/tui";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";

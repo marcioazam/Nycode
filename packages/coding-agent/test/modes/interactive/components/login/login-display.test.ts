@@ -26,7 +26,7 @@ describe("login display of provider text", () => {
 					id: "custom",
 					name: `Custom${OSC52}`,
 					authType: "api_key",
-					status: { type: "api_key", source: `vault${OSC52}` },
+					status: { kind: "configured", type: "api_key", source: `vault${OSC52}` },
 				},
 			],
 			() => {},

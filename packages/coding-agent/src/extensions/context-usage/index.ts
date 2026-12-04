@@ -133,7 +133,7 @@ export default function contextUsageExtension(nycode: ExtensionAPI) {
 		handler: async (
 			args,
 			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
+		) => /* NOSONAR typescript:S7503 - Nycode types a command handler as returning Promise<void> */ {
 			const arg = args.trim().toLowerCase();
 			if (arg === "injections") {
 				store.arm();

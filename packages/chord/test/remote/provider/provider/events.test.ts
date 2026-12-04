@@ -1,10 +1,10 @@
-// Events at the provider.
+// Events at the provider (decision "Events: fire-and-forget members").
 
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { type EventSource, event, local, remote } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import type { Self } from "../../../../src/host/index.ts";
+import { allow, type Self } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import type { Message } from "../../../../src/link/internal.ts";
 import { ProviderSide } from "../../../../src/remote/provider/provider.ts";
@@ -12,9 +12,10 @@ import { constant } from "../../../../src/state/index.ts";
 import { failLive, Server } from "../../../support/hosts.ts";
 import { forEachCodec, partValue, type RawPeer, rawLinked, transported } from "../../../support/links.ts";
 import { expectCollected, instancesOf, metered } from "../../../support/observation.ts";
-import { Match, type MatchProbe, MatchV2, Sample, serveMatch } from "../../../support/test-contracts.ts";
+import { MATCH_PLAYER, Match, type MatchProbe, MatchV2, Sample, serveMatch } from "../../../support/test-contracts.ts";
 import { hold } from "./provider-test-support.ts";
 
+/** Every object of this file, weakly: a live failure is handed to its attempt's object. */
 const objects = instancesOf(ChordObject, "attempt");
 
 /** A host-lifetime event source, and a remote view re-exposing it. */
@@ -24,13 +25,13 @@ const TickView = remote("app.tick-view", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: { v: { events: { ticks: Sample } } },
+	events: { ticks: Sample },
 });
 
 /** Every provider side sending events in this file, weakly. */
 const sides = instancesOf(ProviderSide, "sendEvents");
 
-/** The event members' wire indexes of `Match`'s player variant (sorted). */
+/** The event members' wire indexes of `Match`'s player grant (sorted). */
 const EVENTS = { ball: 0, paddle: 1 } as const;
 
 /** A server serving `Match` and a raw consumer, with the server's options. */
@@ -68,8 +69,7 @@ forEachCodec(() => {
 			const { peer, probe } = await matchServer();
 			hold(peer, 0, Match, { id: 1 });
 			hold(peer, 1, Match, { id: 1 });
-			await peer.next("bound");
-			await peer.next("bound");
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([0, 1]);
 			peer.received.splice(0);
 			const [paddle] = probe.paddles;
 			const before = Date.now();
@@ -102,20 +102,19 @@ forEachCodec(() => {
 			]);
 		});
 
-		it("send nothing to a variant without the member, and none before a bound the state window holds back", async () => {
+		it("send nothing to a binding before its bound: a first bound past the full window gets the events after it", async () => {
 			const { peer, probe } = await matchServer({ ack: false, child: { kind: "owner" } });
 			hold(peer, 0, Match, { id: 1 });
 			await peer.next("bound");
-			// The window's two slots: the bound and a state, unacknowledged; a new hold's bound waits.
+			// The window's two slots: the bound and a state, unacknowledged; a new hold's bound is an answer, past it.
 			probe.scores[0]!.set(1);
 			await peer.next("state");
 			hold(peer, 1, Match, { id: 1 });
-			await transported();
 			probe.paddles[0]!.emit({ y: 1 });
 			await transported();
+			// The emit came before hold 1's bound (sent at the end of the turn it bound in): hold 0 only.
 			expect(takeEvents(peer).map(({ events }) => events.map(({ hold }) => hold))).toEqual([[0]]);
-			peer.ack();
-			await peer.next("bound");
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([1]);
 			probe.paddles[0]!.emit({ y: 2 });
 			await transported();
 			expect(takeEvents(peer).map(({ events }) => events.map(({ hold }) => hold))).toEqual([[0, 1]]);
@@ -140,10 +139,7 @@ forEachCodec(() => {
 					sources.push({ source: ticks, self });
 					return { ticks };
 				});
-				h.serve(TickView, (_, _principal, self) => ({
-					variant: "v",
-					members: { ticks: self.get(TickSource, {}).ticks },
-				}));
+				h.serve(TickView, (_, _principal, self) => ({ ticks: self.get(TickSource, {}).ticks }));
 			});
 			hold(peer, 0, TickView, {});
 			await peer.next("bound");
@@ -228,16 +224,16 @@ forEachCodec(() => {
 				(h) =>
 					h.serve(
 						MatchV2,
-						(_, _principal, self) => {
+						(_, _principal, _admitted, self) => {
 							const paddle = self.events<{ y: number; t: number }>();
 							paddles.push(paddle);
 							const score = constant(0);
-							return {
-								variant: "player",
-								members: { score, paddle, ball: self.events(), bump: async () => null },
-							};
+							return { score, paddle: () => paddle, ball: () => self.events(), bump: async () => null };
 						},
-						{ accepts: { 1: { events: { player: { paddle: ({ y }) => ({ y }) } } } } },
+						{
+							accepts: { 1: { events: { paddle: ({ y }) => ({ y }) } } },
+							admit: () => constant(allow({ granted: MATCH_PLAYER })),
+						},
 					),
 				{ telemetry },
 			);
@@ -273,8 +269,7 @@ forEachCodec(() => {
 			const made = sides.length;
 			hold(peer, 0, Match, { id: 1 });
 			hold(peer, 1, Match, { id: 1 });
-			await peer.next("bound");
-			await peer.next("bound");
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([0, 1]);
 			probe.paddles[0]!.emit({ y: 1 });
 			await transported();
 			expect(takeEvents(peer)).toHaveLength(1);

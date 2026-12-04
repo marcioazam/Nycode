@@ -13,12 +13,13 @@ import {
 } from "@nycode/ai/providers/model-schema";
 import type { TSchema } from "typebox";
 import { KeybindingsSchema, KeybindingValueSchema } from "../src/core/keybindings/keybindings-schema.ts";
+import { McpConfigSchema, McpExposureSchema, McpOAuthSchema } from "../src/core/mcp-config-schema.ts";
 import { ModelsConfigSchema } from "../src/core/models/model-config.ts";
 import { SettingsSchema } from "../src/core/settings/settings-schema.ts";
 import { ColorValueSchema, ThemeJsonSchema } from "../src/modes/interactive/theme/theme-schema.ts";
 
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url));
-const schemaBaseUrl = "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas";
+const schemaBaseUrl = "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas";
 const schemaDraft = "https://json-schema.org/draft/2020-12/schema";
 const generatedComment =
 	"This file is generated from TypeScript source. Do not edit it manually; run npm run generate:schemas.";
@@ -55,6 +56,11 @@ const schemaArtifacts: readonly SchemaArtifact[] = [
 		filename: "theme.schema.json",
 		schema: ThemeJsonSchema,
 		definitions: { ColorValue: ColorValueSchema },
+	},
+	{
+		filename: "mcp.schema.json",
+		schema: McpConfigSchema,
+		definitions: { McpExposure: McpExposureSchema, McpOAuth: McpOAuthSchema },
 	},
 ];
 

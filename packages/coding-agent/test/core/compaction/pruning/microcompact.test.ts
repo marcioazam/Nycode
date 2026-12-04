@@ -148,6 +148,28 @@ describe("microcompactTrigger", () => {
 		expect(microcompactTrigger({ ...small, contextTokens: 900 }).kind).toBe("pressure");
 	});
 
+	it("skips usage entries with invalid timestamps instead of returning NaN (U01-CMP-020)", () => {
+		const manager = SessionManager.inMemory();
+		manager.appendMessage(assistantWithCall("a", "read", 0));
+		const branch = [
+			...manager.getBranch(),
+			{
+				type: "usage" as const,
+				id: "u-bad",
+				parentId: null,
+				timestamp: "not-a-timestamp",
+				kind: "cache_warm",
+				provider: "anthropic",
+				model: "claude-haiku-4-5",
+				usage: { input: 0, output: 0, cacheRead: 10, cacheWrite: 0, totalTokens: 10, cost: ZERO_COST },
+			},
+		];
+		expect(microcompactTrigger({ ...base, branch, now: 300_001, cacheTtlMs: 300_000 })).toEqual({
+			kind: "idle",
+			idleMs: 300_001,
+		});
+	});
+
 	it("is enabled only by NYCODE_MICROCOMPACT=1", () => {
 		expect(isMicrocompactEnabled({})).toBe(false);
 		expect(isMicrocompactEnabled({ NYCODE_MICROCOMPACT: "1" })).toBe(true);
@@ -169,7 +191,8 @@ describe("AgentSession microcompact before a request", () => {
 	async function createSession(manager: SessionManager): Promise<AgentSession> {
 		tempDir = join(tmpdir(), `nycode-microcompact-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
-		const model = getModel("anthropic", "claude-haiku-4-5")!;
+		const model = getModel("anthropic", "claude-haiku-4-5");
+		if (!model) throw new Error("expected claude-haiku-4-5 model");
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));

@@ -304,9 +304,9 @@ describe("Generate E2E Tests", () => {
 
 describe("Generate E2E Tests", () => {
 	describe.skipIf(!hasCloudflareWorkersAICredentials())(
-		"Cloudflare Workers AI Provider (gpt-oss-120b via OpenAI Completions)",
+		"Cloudflare Workers AI Provider (GLM-5.3 via OpenAI Completions)",
 		() => {
-			const llm = getModel("cloudflare-workers-ai", "@cf/openai/gpt-oss-120b");
+			const llm = getModel("cloudflare-workers-ai", "@cf/zai-org/glm-5.3");
 
 			it("should complete basic text generation", { retry: 3 }, async () => {
 				await basicTextGeneration(llm);
@@ -333,9 +333,9 @@ describe("Generate E2E Tests", () => {
 
 describe("Generate E2E Tests", () => {
 	describe.skipIf(!hasCloudflareAiGatewayCredentials())(
-		"Cloudflare AI Gateway → Workers AI (gpt-oss-120b via /compat)",
+		"Cloudflare AI Gateway → Workers AI (GLM-5.3 via /compat)",
 		() => {
-			const llm = getModel("cloudflare-ai-gateway", "workers-ai/@cf/openai/gpt-oss-120b");
+			const llm = getModel("cloudflare-ai-gateway", "workers-ai/@cf/zai-org/glm-5.3");
 
 			it("should complete basic text generation", { retry: 3 }, async () => {
 				await basicTextGeneration(llm);

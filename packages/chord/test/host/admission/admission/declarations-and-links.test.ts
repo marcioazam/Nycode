@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, remote } from "../../../../src/contracts/index.ts";
+import { Decision } from "../../../../src/host/admission/admission.ts";
 import {
 	type Admit,
 	allow,
@@ -17,13 +18,18 @@ import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { linked, statesOf } from "../../../support/links.ts";
 import { changesOf, delivered, expectCollected, rejection, valuesOf } from "../../../support/observation.ts";
+import { waitFor } from "../../../wait-for.ts";
 import {
 	Access,
 	accessFacet,
+	attempts,
 	Doc,
 	type DocCode,
 	decisions,
 	docFacet,
+	messageAdmit,
+	messageOf,
+	role,
 	Share,
 	served,
 	told,
@@ -44,16 +50,16 @@ describe("declaration errors", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { only: { state: { n: int() } } },
+			state: { n: int() },
 		});
 		const serve = (facet: FacetHost<TestPrincipal>) => facet.serve as (...args: unknown[]) => void;
-		const factory = () => ({ variant: "only", members: { n: constant(1) } });
+		const factory = () => ({ n: constant(1) });
 		const admit = () => constant(allow({ mode: "read" }));
 		expect(await refused((facet) => serve(facet)(Doc, factory))).toEqual([
-			'plugin "@test/app": test.doc: its contract declares an admission: serve it with admit',
+			'plugin "@test/app": test.doc: its contract takes an admission (its admission or ticks): serve it with admit',
 		]);
 		expect(await refused((facet) => serve(facet)(Plain, factory, { admit }))).toEqual([
-			'plugin "@test/app": test.plain: admit needs the contract to declare its admission',
+			'plugin "@test/app": test.plain: admit needs an admission or ticks in the contract',
 		]);
 		expect(await refused((facet) => serve(facet)(Share, () => ({ open: constant("yes") }), { admit }))).toEqual([
 			'plugin "@test/app": test.share: only a remote type takes an admission (admit)',
@@ -124,11 +130,11 @@ describe("over a link", () => {
 		});
 		await set("write");
 		await delivered();
-		expect([doc.state.value.kind, doc.variant, doc.text.value]).toEqual(["live", "writer", "t"]);
+		expect([doc.state.value.kind, role(doc), doc.text.value]).toEqual(["live", "writer", "t"]);
 		const frames = changesOf(await doc.text.watch(context));
 		await set("none");
 		await delivered();
-		expect(doc.variant).toBe(undefined);
+		expect(role(doc)).toBe(undefined);
 		expect(told(await rejection((async () => doc.text.value)()))).toEqual({
 			code: "forbidden",
 			message: "no access",
@@ -136,9 +142,21 @@ describe("over a link", () => {
 		expect(valuesOf(frames)).toEqual([{ failed: "no access" }]);
 		await set("read");
 		await delivered();
-		expect([doc.state.value.kind, doc.variant, doc.text.value]).toEqual(["live", "reader", "t"]);
+		expect([doc.state.value.kind, role(doc), doc.text.value]).toEqual(["live", "reader", "t"]);
 		expect(valuesOf(frames)).toEqual([{ failed: "no access" }, "t"]);
 		expect(states).toEqual(["failed: no access", "loading", "live", "failed: no access", "loading", "live"]);
+		doc.release();
+		await client.close(context);
+		await server.close(context);
+	});
+
+	it("a denial's message reaches the holder over the link (slice 15 §2)", async () => {
+		const { server, client, set } = await overLink({ built: [], admit: messageAdmit });
+		await set("deny:noShare");
+		const doc = client.hold(Doc, { id: "a" }, context);
+		await waitFor(() => expect(messageOf(doc)).toEqual({ namespace: "docs", key: "noShare", params: ["owner"] }));
+		await set("deny:later");
+		await waitFor(() => expect(messageOf(doc)).toMatchObject({ key: "later" }));
 		doc.release();
 		await client.close(context);
 		await server.close(context);
@@ -148,13 +166,13 @@ describe("over a link", () => {
 		const { server, client, set } = await overLink({ built: [], gate: new Promise<void>(() => {}) });
 		await set("write");
 		const doc = await client.get(Doc, { id: "a" }, context);
-		const first = rejection(doc.variant === "writer" ? doc.write("x", context) : Promise.resolve());
+		const first = rejection(doc.write ? doc.write("x", context) : Promise.resolve());
 		await delivered();
 		await set("none");
 		expect(told(await first)).toMatchObject({ code: "forbidden", reason: "revoked" });
 		await set("write");
 		await delivered();
-		const second = rejection(doc.variant === "writer" ? doc.write("x", context) : Promise.resolve());
+		const second = rejection(doc.write ? doc.write("x", context) : Promise.resolve());
 		await delivered();
 		await set("read");
 		expect(told(await second)).toMatchObject({ code: "unavailable" });
@@ -184,7 +202,7 @@ describe("over a link", () => {
 		const access = await server.get(Access, {}, context);
 		await access.set({ who: "owner", mode: "write" }, context);
 		const doc = await client.get(Doc, { id: "a" }, context);
-		const writer = doc as unknown as { write(text: string, ctx: typeof context): Promise<string> };
+		const writer = { write: doc.write! };
 		// The server announced a window of one call: the others wait at the consumer. The running call's answer frees
 		// its slot, so the second is sent and crosses the `failed` on the wire; the third still waits when it arrives.
 		const running = rejection(writer.write("running", context));
@@ -249,6 +267,50 @@ describe("over a link", () => {
 		expect(server.activity.value.references).toBe(0);
 		await expectCollected(...decisions.slice(before));
 		expect(errors).toEqual([]);
+		await client.close(context);
+		await server.close(context);
+	});
+
+	// ERNDL-1289: a guard on the regrant path (another allowed value seals the attempt and admits afresh): what each
+	// sealed attempt had goes once its successor's admission bound, so re-admissions never accumulate.
+	it("a regrant releases the sealed attempt, its decision and its admission's reference: 20 keep one of each", async () => {
+		const { server, client, set } = await overLink();
+		const admitted: WeakRef<object>[] = [];
+		const get = Decision.prototype.get;
+		Decision.prototype.get = function (this: Decision, ...args: Parameters<typeof get>) {
+			const reference = get.apply(this, args);
+			admitted.push(new WeakRef(reference));
+			return reference;
+		} as typeof get;
+		try {
+			await set("read");
+			const first = { attempts: attempts.length, decisions: decisions.length };
+			const doc = client.hold(Doc, { id: "a" }, context);
+			await waitFor(() => expect(role(doc)).toBe("reader"));
+			for (let regrant = 1; regrant <= 20; regrant++) {
+				const mode = regrant % 2 === 1 ? "write" : "read";
+				await set(mode);
+				await waitFor(() => expect(role(doc)).toBe(mode === "write" ? "writer" : "reader"));
+			}
+			await delivered();
+			const made = {
+				attempts: attempts.slice(first.attempts),
+				decisions: decisions.slice(first.decisions),
+				references: admitted.splice(0),
+			};
+			expect([made.attempts.length, made.decisions.length, made.references.length]).toEqual([21, 21, 21]);
+			await expectCollected(
+				...made.attempts.slice(0, -1),
+				...made.decisions.slice(0, -1),
+				...made.references.slice(0, -1),
+			);
+			expect([made.attempts, made.decisions, made.references].map((made) => made.at(-1)!.deref())).not.toContain(
+				undefined,
+			);
+			doc.release();
+		} finally {
+			Decision.prototype.get = get;
+		}
 		await client.close(context);
 		await server.close(context);
 	});

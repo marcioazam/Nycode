@@ -158,7 +158,7 @@ test("trechos: junta blocos de raciocínio seguidos, ignora os vazios e marca o 
 	]);
 });
 
-// Componente falso com o contrato que o wrapper usa do AssistantMessageComponent do nycode 1.5.2.
+// Componente falso com o contrato que o wrapper usa do AssistantMessageComponent do Nycode 1.5.2.
 class Text {
 	text = "";
 	constructor(t = "") {
@@ -348,7 +348,7 @@ test("componente: resposta e raciocínio em streaming sem cursor ▏, nem parado
 	const nativo = proto.render;
 	proto.render = function (w: number) {
 		return nativo.call(this, w).map((l: string) => l.padEnd(w));
-	}; // como o Markdown do nycode
+	}; // como o Markdown do Nycode
 	const redesenhos = instalar(A, rel, {
 		cores: () => ({ texto: [200, 200, 200], fundo: [0, 0, 0], destaque: [100, 200, 0] }),
 	});

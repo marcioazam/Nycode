@@ -8,7 +8,7 @@ import type { Draft } from "@nycode/chord/delta";
 import { UserEntry } from "../../../definitions/entries.ts";
 import type { EntryId, Tx } from "../../../types.ts";
 import { applyBoundary, type Boundary, hasQueuedReset, prepareBoundary } from "../../documents/inbox.ts";
-import { endRun, LiveDoc, type LiveState } from "../../documents/live.ts";
+import { cutOffCount, endRun, LiveDoc, type LiveState } from "../../documents/live.ts";
 import { endedByCrashes } from "../../scheduling/model/task-records.ts";
 import type { UserInput } from "../../types.ts";
 import { appendAssistant } from "../assistant-entries.ts";

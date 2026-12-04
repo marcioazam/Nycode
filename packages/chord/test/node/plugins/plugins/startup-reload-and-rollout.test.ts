@@ -1,14 +1,16 @@
-// Plugins per plugin at startup and reload, rollout, current sets.
+// Per plugin at startup and reload, rollout and apply.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
+import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../src/context/index.ts";
 import { local, str } from "../../../../src/contracts/index.ts";
 import { createHost, defineFacet, type ReloadReport } from "../../../../src/host/index.ts";
 import type { RolloutHost, RolloutStep } from "../../../../src/node/plugins/index.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { rejection } from "../../../support/observation.ts";
+import { waitFor } from "../../../wait-for.ts";
 import { HOST_PACKAGES, settleFileEvents, tempRoot, writeFiles, writePlugin } from "../support.ts";
 import { component, failedNames, Item, itemPlugin, itemSource } from "./plugins-test-support.ts";
 
@@ -100,7 +102,7 @@ describe("per plugin at reload", () => {
 		await itemPlugin(root, "d", "d1");
 		await writePlugin(root, "e", "@test/e", { "worker.ts": "export default {" });
 		await rm(join(root, "c"), { recursive: true });
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ set: true }), { timeout: 5_000 });
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ set: true }));
 		const built = await plugins.build([], context);
 		expect(built.removed).toEqual(["@test/c"]);
 		const report = await plugins.reload(host, built, context);
@@ -199,9 +201,7 @@ describe("rollout", () => {
 		await plugins.build([], context);
 		await writeFile(join(root, "a", "worker.ts"), "// a\n");
 		await writeFile(join(root, "b", "worker.ts"), "// b\n");
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a", "@test/b"] }), {
-			timeout: 5_000,
-		});
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a", "@test/b"] }));
 		const built = await plugins.build(["@test/a", "@test/b"], context);
 		const order: string[] = [];
 		const result = await plugins.rollout(
@@ -225,7 +225,7 @@ describe("rollout", () => {
 		const { plugins } = await component(root);
 		await plugins.build([], context);
 		await writeFile(join(root, "a", "worker.ts"), "// a\n");
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }), { timeout: 5_000 });
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }));
 		const stopped: RolloutHost[] = [{ kind: "stopped", host: "session|S1" }];
 		await plugins.rollout(
 			[step("workers", [], { hosts: stopped })],
@@ -234,7 +234,7 @@ describe("rollout", () => {
 		);
 		expect(plugins.state.value).toMatchObject({ dirty: [] });
 		await writeFile(join(root, "a", "worker.ts"), "// a again\n");
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }), { timeout: 5_000 });
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }));
 		const crashed: RolloutHost[] = [
 			{ kind: "reloaded", host: "session|S1", report: report([]) },
 			{ kind: "failed", host: "session|S2", error: new Error("crashed") },
@@ -255,7 +255,7 @@ describe("rollout", () => {
 		const { plugins } = await component(root);
 		await plugins.build([], context);
 		await writeFile(join(root, "a", "worker.ts"), "export default { setup: () => {} }; // edited\n");
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }), { timeout: 5_000 });
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }));
 		const built = await plugins.build(["@test/a"], context);
 		await plugins.rollout([step("worker", [], { report: report([]) })], built, context);
 		expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] });
@@ -274,7 +274,7 @@ describe("rollout", () => {
 		const { plugins } = await component(root);
 		await plugins.build([], context);
 		await writeFile(join(root, "a", "worker.ts"), "// 1\n");
-		await vi.waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }), { timeout: 5_000 });
+		await waitFor(() => expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] }));
 		const built = await plugins.build(["@test/a"], context);
 		const order: string[] = [];
 		const stopped = await plugins.rollout(
@@ -291,7 +291,7 @@ describe("rollout", () => {
 		// Saved again after the build: applied, the mark stays (the build did not include the new content).
 		const later = await plugins.build(["@test/a"], context);
 		await writeFile(join(root, "a", "worker.ts"), "// 2\n");
-		await vi.waitFor(async () => {
+		await waitFor(async () => {
 			await plugins.rollout([step("server", [], { report: report([]) })], later, context);
 			expect(plugins.state.value).toMatchObject({ dirty: ["@test/a"] });
 		});
@@ -299,34 +299,57 @@ describe("rollout", () => {
 	});
 });
 
-describe("current sets (slice 10 D11)", () => {
-	it("scripts(kind): built on first use; a build changes no set; a rollout applies it right before a step of its kind", async () => {
+describe("apply (round 2 of the perf pass, ERNDL-1060)", () => {
+	/** A step that waits for `held` once it began (`began` resolves), then reloads no host. */
+	const heldStep = (began: () => void, held: Promise<void>): RolloutStep => ({
+		name: "held",
+		kinds: ["worker"],
+		reload: async () => {
+			began();
+			await held;
+			return { hosts: [] };
+		},
+	});
+
+	it("builds and rolls out one apply at a time: a call starts its build once the previous apply ended", async () => {
 		const root = await tempRoot();
 		await itemPlugin(root, "a", "a1");
-		await writePlugin(root, "b", "@test/b", { "server.ts": "export default { setup: () => {} };" });
 		const { plugins } = await component(root);
-		const digests = async () =>
-			(await plugins.scripts("worker", context)).map(({ plugin, built }) => [
-				plugin.name,
-				built.kind === "script" ? built.digest.slice(0, 8) : built.kind,
-			]);
-		const first = await digests();
-		expect(first.map(([name]) => name)).toEqual(["@test/a"]);
-		await itemPlugin(root, "a", "a2");
-		const built = await plugins.build(["@test/a"], context);
-		expect(await digests()).toEqual(first);
-		const rejecting: RolloutStep = {
-			name: "server",
-			kinds: ["server"],
-			reload: async () => {
-				throw new Error("closed");
-			},
-		};
-		const shipped: RolloutStep = { name: "workers", kinds: ["worker"], reload: async () => ({ hosts: [] }) };
-		await plugins.rollout([rejecting, shipped], built, context);
-		expect(await digests()).toEqual(first);
-		await plugins.rollout([shipped], built, context);
-		expect(await digests()).not.toEqual(first);
+		const began = Promise.withResolvers<void>();
+		const held = Promise.withResolvers<void>();
+		const first = plugins.apply([heldStep(began.resolve, held.promise)], context);
+		await began.promise;
+		const build = vi.spyOn(plugins, "build");
+		const second = plugins.apply([], context);
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(build).not.toHaveBeenCalled();
+		held.resolve();
+		expect((await first).stopped).toBeUndefined();
+		expect((await second).stopped).toBeUndefined();
+		expect(build).toHaveBeenCalledTimes(1);
+		plugins.close();
+	});
+
+	it("lets a queued caller stop waiting (Astra): its apply builds nothing, the next one waits for the first", async () => {
+		const root = await tempRoot();
+		await itemPlugin(root, "a", "a1");
+		const { plugins } = await component(root);
+		const began = Promise.withResolvers<void>();
+		const held = Promise.withResolvers<void>();
+		const first = plugins.apply([heldStep(began.resolve, held.promise)], context);
+		await began.promise;
+		const build = vi.spyOn(plugins, "build");
+		const controller = new AbortController();
+		const second = plugins.apply([], withAbortSignal(controller.signal, context));
+		controller.abort(new Error("the caller left"));
+		expect(await rejection(second)).toMatchObject({ message: "the caller left" });
+		const third = plugins.apply([], context);
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(build).not.toHaveBeenCalled();
+		held.resolve();
+		await first;
+		expect((await third).stopped).toBeUndefined();
+		expect(build).toHaveBeenCalledTimes(1);
 		plugins.close();
 	});
 });

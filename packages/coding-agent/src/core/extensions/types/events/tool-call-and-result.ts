@@ -26,7 +26,7 @@ import type {
 interface ToolCallEventBase {
 	type: "tool_call";
 	/**
-	 * The call's id. For calls another tool made (with `parentToolCallId` set), nycode assigns
+	 * The call's id. For calls another tool made (with `parentToolCallId` set), Nycode assigns
 	 * `<parent id>/<n>`; such ids never appear as tool calls or tool results in the transcript, only
 	 * in the parent result's `nestedCalls` record.
 	 */

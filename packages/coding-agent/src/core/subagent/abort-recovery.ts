@@ -49,7 +49,8 @@ export function abortRecoveryInput(
 	attempts: number,
 ): AbortRecoveryInput {
 	const calls = blocks(last).filter((b) => b.type === "toolCall").length;
-	const results = messages.slice(messages.lastIndexOf(last) + 1).filter((m) => m.role === "toolResult").length;
+	const lastIdx = messages.lastIndexOf(last);
+	const results = lastIdx < 0 ? 0 : messages.slice(lastIdx + 1).filter((m) => m.role === "toolResult").length;
 	return {
 		hasOpenToolCalls: calls > results,
 		hasAssistantText: blocks(last).some((b) => b.type === "text" && (b.text ?? "").trim() !== ""),

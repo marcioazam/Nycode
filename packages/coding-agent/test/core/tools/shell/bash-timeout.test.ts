@@ -184,7 +184,7 @@ describe("background mode", () => {
 		expect(seen.timeout).toBe(90);
 	});
 
-	it("reads the flag from the nycode settings resolver (env NYCODE_BASH_TIMEOUT_BG > settings > off)", () => {
+	it("reads the flag from the Nycode settings resolver (env NYCODE_BASH_TIMEOUT_BG > settings > off)", () => {
 		const flag = (settings: Parameters<typeof resolveNycodeSettings>[0], env: Record<string, string>) =>
 			resolveNycodeSettings(settings, env).tools.bash.backgroundOnTimeout;
 		expect(flag({}, {})).toBe(false);

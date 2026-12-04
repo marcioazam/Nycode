@@ -109,7 +109,7 @@ describe("client identity", () => {
 	it("attributes OpenRouter requests", () => {
 		const openRouter = target("openrouter", "https://openrouter.ai/api/v1");
 		expect(getAttributionHeaders(openRouter, { attribution: NYCODE_ATTRIBUTION })).toEqual({
-			"HTTP-Referer": "https://github.com/marcioazam/nycode",
+			"HTTP-Referer": "https://github.com/marcioazam/Nycode",
 			"X-OpenRouter-Title": "nycode",
 			"X-OpenRouter-Categories": "cli-agent",
 		});

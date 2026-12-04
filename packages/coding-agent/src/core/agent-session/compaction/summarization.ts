@@ -22,6 +22,7 @@ import {
 	type CompactionResult,
 	compact,
 	estimateTokens,
+	extractCompactInstructions,
 	POST_COMPACT_CUSTOM_TYPE,
 	type PostCompactSkillInput,
 	type PostCompactTodoItem,
@@ -244,6 +245,22 @@ export class Summarization {
 			usage: result.usage ? combineUsage(fallback.usage, result.usage) : result.usage,
 			details: { ...(result.details as CompactionDetails), cacheReuseFallback: fallback.reason },
 		};
+	}
+
+	/** Merge caller custom instructions, PreCompact hook output, and `## Compact Instructions` sections. */
+	mergeCompactionInstructions(
+		callerInstructions: string | undefined,
+		extensionInstructions: string | undefined,
+	): string | undefined {
+		const parts: string[] = [];
+		const add = (value: string | undefined): void => {
+			const trimmed = value?.trim();
+			if (trimmed && !parts.includes(trimmed)) parts.push(trimmed);
+		};
+		add(extractCompactInstructions(this.#s.resourceLoader.getAgentsFiles().agentsFiles));
+		add(extensionInstructions);
+		add(callerInstructions);
+		return parts.length > 0 ? parts.join("\n\n") : undefined;
 	}
 
 	/** Append a hidden post-compaction context attachment with recent files, active skills, and active todos. */

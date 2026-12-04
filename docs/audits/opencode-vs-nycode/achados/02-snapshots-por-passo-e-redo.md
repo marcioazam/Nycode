@@ -16,7 +16,7 @@ Classe: **A**. Prioridade: **P1**.
 - `services/site/src/docs/content/snapshots.mdx:11-33`: `/undo` prepara o rollback (arquivos + conversa); `/redo`
   cancela antes de reenviar.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/coding-agent/src/extensions/git-checkpoint/index.ts:1-17`:
 
@@ -28,7 +28,7 @@ Classe: **A**. Prioridade: **P1**.
 
 ## Diferença
 
-| | OpenCode | nycode |
+| | OpenCode | Nycode |
 |---|---|---|
 | Granularidade | cada passo do modelo | cada prompt do usuário |
 | Escopo | árvore inteira do projeto | só arquivos tocados pelas tools de edição |
@@ -36,8 +36,8 @@ Classe: **A**. Prioridade: **P1**.
 | Refazer | `/redo` | sem equivalente |
 | Arquivos criados depois | removidos no restore | mantidos |
 
-O ponto que importa: no nycode, um `bash` que reescreve arquivos (formatter, `sed -i`, gerador) não é revertido pelo
-`/rewind`. A escolha de escopo do nycode é deliberada (comentário cita `$HOME` como cwd sem limite), então a proposta
+O ponto que importa: no Nycode, um `bash` que reescreve arquivos (formatter, `sed -i`, gerador) não é revertido pelo
+`/rewind`. A escolha de escopo do Nycode é deliberada (comentário cita `$HOME` como cwd sem limite), então a proposta
 mantém o limite.
 
 ## Benefício

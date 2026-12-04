@@ -3,9 +3,8 @@
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import type { EventMember } from "../../../../src/contracts/index.ts";
 import type { ChordError } from "../../../../src/data/index.ts";
-import { createHost, type HostError, type RefIn } from "../../../../src/host/index.ts";
+import { createHost, type HostError, type Reference } from "../../../../src/host/index.ts";
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../../src/link/index.ts";
 import { DeflatedPart, jsonPart } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
@@ -13,6 +12,7 @@ import type { TestPrincipal } from "../../../support/hosts.ts";
 import {
 	bindNext,
 	forEachCodec,
+	grantOf,
 	Notes,
 	partValue,
 	RawPeer,
@@ -21,18 +21,18 @@ import {
 	wireNames,
 } from "../../../support/links.ts";
 import { rejection } from "../../../support/observation.ts";
-import { Match, type Sample, waitLive } from "../../../support/test-contracts.ts";
+import { MATCH_PLAYER, Match, type Sample, waitLive } from "../../../support/test-contracts.ts";
 
-const PLAYER = wireNames(Match, "player");
+const PLAYER = wireNames(Match, MATCH_PLAYER);
 
-const WATCHER = wireNames(Match, "watcher");
+const WATCHER = wireNames(Match);
 
 /**
- * A client connected to a raw provider with `limits` and `compression`, holding `Match` bound (the player variant
- * unless `variant` says otherwise); its background errors and its telemetry's counters.
+ * A client connected to a raw provider with `limits` and `compression`, holding `Match` bound (granted a player's
+ * members unless `role` says otherwise); its background errors and its telemetry's counters.
  */
 async function eventClient(
-	options: { readonly limits?: PartLimits; readonly compression?: Compression; readonly variant?: "watcher" } = {},
+	options: { readonly limits?: PartLimits; readonly compression?: Compression; readonly role?: "watcher" } = {},
 ) {
 	const errors: HostError[] = [];
 	const telemetry = new InMemoryTelemetryContext();
@@ -45,12 +45,12 @@ async function eventClient(
 	const [a, b] = memoryLinkPair();
 	client.connect(a, { principal: { kind: "server" }, codec: testCodec(), limits: options.limits }, context);
 	const peer = new RawPeer(b);
-	const got = client.get(Match, { id: 1 }, context);
+	const match = client.hold(Match, { id: 1 }, context);
+	// Taken before it binds, when a reference has every member: its subscriptions are dormant while a binding lacks it.
+	const paddle = match.paddle!;
 	const { hold } = await peer.next("hold");
-	bindMatch(peer, hold, options.variant);
-	const match = await got;
-	// Every variant's members are on a reference; the paddle's subscriptions are dormant while a variant lacks it.
-	const paddle = (match as unknown as { readonly paddle: EventMember<Sample> }).paddle;
+	bindMatch(peer, hold, options.role);
+	await waitLive(match);
 	const counts = (): Record<string, number> => {
 		const result: Record<string, number> = {};
 		for (const { name, value, attributes } of telemetry.getMetrics()) {
@@ -62,11 +62,11 @@ async function eventClient(
 	return { client, peer, match, paddle, hold, errors, counts };
 }
 
-/** Sends `bound` for `hold` with the player (or watcher) variant and a score of 0. */
-function bindMatch(peer: RawPeer, hold: number, variant: "player" | "watcher" = "player"): void {
-	const names = variant === "player" ? PLAYER : WATCHER;
+/** Sends `bound` for `hold` granted as a player (or a watcher) with a score of 0. */
+function bindMatch(peer: RawPeer, hold: number, role: "player" | "watcher" = "player"): void {
+	const names = role === "player" ? PLAYER : WATCHER;
 	const members = [{ member: names.state.score!, value: "0" }];
-	peer.send({ kind: "bound", holds: [{ hold, variant: names.variant, members, failed: [] }] });
+	peer.send({ kind: "bound", holds: [{ hold, granted: names.granted, members, failed: [] }] });
 }
 
 /** An event entry of the paddle (or `member`) of `hold` with `y`, stamped `at`. */
@@ -152,22 +152,22 @@ forEachCodec(() => {
 			expect(errors).toMatchObject([{ kind: "protocol_error" }]);
 		});
 
-		it("deliver nothing of an earlier binding: an event, a loading and a bound (the same variant, another) in one turn", async () => {
+		it("deliver nothing of an earlier binding: an event, a loading and a bound (the same grant, another) in one turn", async () => {
 			const { peer, match, paddle, hold } = await eventClient();
 			const seen: unknown[] = [];
 			await paddle.on(({ value }) => void seen.push(value.y), context);
-			for (const variant of ["player", "watcher"] as const) {
+			for (const role of ["player", "watcher"] as const) {
 				peer.send({ kind: "event", events: [paddleEvent(hold, 1)] });
 				peer.send({ kind: "loading", hold });
-				bindMatch(peer, hold, variant);
+				bindMatch(peer, hold, role);
 				await transported();
 			}
 			expect(seen).toEqual([]);
-			expect(match.variant).toBe("watcher");
+			expect([grantOf(match), match.paddle]).toEqual([[], undefined]);
 		});
 
-		it("deliver none while bound to a variant without the member, and again once a binding has it", async () => {
-			const { peer, paddle, hold } = await eventClient({ variant: "watcher" });
+		it("deliver none while bound without the member granted, and again once a binding has it", async () => {
+			const { peer, paddle, hold } = await eventClient({ role: "watcher" });
 			const seen: unknown[] = [];
 			await paddle.on(({ value }) => void seen.push(value.y), context);
 			peer.send({ kind: "loading", hold });
@@ -233,8 +233,8 @@ describe('cancelling one reference\'s calls on a shared hold (decision "Referenc
 		client.connect(near, { principal: { kind: "server" }, codec: testCodec() }, context);
 		const peer = new RawPeer(far, { calls });
 		await peer.next("hello");
-		const a = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
-		const b = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
+		const a = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
+		const b = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
 		const hold = await bindNext(peer);
 		await waitLive(b);
 		return { peer, a, b, hold };
@@ -254,8 +254,8 @@ describe('cancelling one reference\'s calls on a shared hold (decision "Referenc
 
 	it("a finite window: the released one's queued call leaves unsent, its sent one is aborted, the other's queued call goes out", async () => {
 		const { peer, a, b } = await shared(1);
-		const results = [rejection(a.add({ text: "A1" }, context)), rejection(a.add({ text: "A2" }, context))];
-		const sibling = b.add({ text: "B1" }, context);
+		const results = [rejection(a.add!({ text: "A1" }, context)), rejection(a.add!({ text: "A2" }, context))];
+		const sibling = b.add!({ text: "B1" }, context);
 		await transported();
 		const texts = new Map<number, string>();
 		expect(wire(peer, texts)).toEqual(["call:A1"]);
@@ -277,10 +277,10 @@ describe('cancelling one reference\'s calls on a shared hold (decision "Referenc
 				(error: ChordError) => void settled.push(`${tag}:${error.code}`),
 			);
 		const tracked = [
-			track("A1", a.add({ text: "A1" }, context)),
-			track("B1", b.add({ text: "B1" }, context)),
-			track("A2", a.add({ text: "A2" }, context)),
-			track("B2", b.add({ text: "B2" }, context)),
+			track("A1", a.add!({ text: "A1" }, context)),
+			track("B1", b.add!({ text: "B1" }, context)),
+			track("A2", a.add!({ text: "A2" }, context)),
+			track("B2", b.add!({ text: "B2" }, context)),
 		];
 		await transported();
 		const texts = new Map<number, string>();

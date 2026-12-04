@@ -11,7 +11,7 @@ import type { Attempt } from "../attempt.ts";
 import { type RetrySource, RetryWakes } from "../retry-on.ts";
 import { idle } from "./ending.ts";
 import { END, NO_CONTRIBUTIONS, type ObjectInternals, sameState } from "./internals.ts";
-import { unbindUnfit } from "./serving.ts";
+import { disallowObject, refusedBy, unbindUnfit, unfitReason } from "./serving.ts";
 
 /**
  * Starts an attempt when waiting or failed and returns it; a trigger while an attempt runs (or once live) is ignored.
@@ -52,9 +52,9 @@ export function retryObject(o: ObjectInternals, walk: RetryWalk): void {
  * if that attempt fails; one while live does nothing.
  */
 export function followWakes(o: ObjectInternals, sources: readonly RetrySource[]): void {
-	if (o.wakes === undefined && sources.length === 0) return;
-	o.wakes ??= new RetryWakes();
-	o.wakes.replace(sources, () => wake(o));
+	if (o.extras?.wakes === undefined && sources.length === 0) return;
+	o.more().wakes ??= new RetryWakes();
+	o.extras!.wakes!.replace(sources, () => wake(o));
 }
 
 /**
@@ -64,7 +64,7 @@ export function followWakes(o: ObjectInternals, sources: readonly RetrySource[])
 function wake(o: ObjectInternals): void {
 	const { state } = o;
 	// Called by its wakes only.
-	const wakes = o.wakes!;
+	const wakes = o.extras!.wakes!;
 	if (state.kind === "activating") {
 		// While parked its dependencies decide (dependency model §3.8).
 		if (!state.attempt.isParked) wakes.during = state.attempt;
@@ -102,22 +102,25 @@ export async function runAttempt(
 }
 
 function wentLive(o: ObjectInternals, attempt: Attempt): void {
-	if (o.wakes !== undefined) o.wakes.during = undefined;
+	if (o.extras?.wakes !== undefined) o.extras.wakes.during = undefined;
 	// Before the new instance is shown: holders of a version its provider does not bind leave with their last values,
 	// which their references take from the instance shown so far.
-	const unbound = unbindUnfit(o, attempt);
+	const unbound = unbindUnfit(o, (holder) => unfitReason(o, holder));
 	o.state = { kind: "live", attempt };
+	o.granted = attempt.granted;
 	o.exposed = attempt;
 	o.following = true;
 	if (!o.allowed) {
 		// An admitted object's first allow, or its first since a denial: presence lists its holders from now on (§19).
 		o.allowed = true;
-		for (const holder of o.holders) o.host.referenced(o.object, holder, o.context);
+		o.holders.forEach((holder) => {
+			o.host.referenced(o.object, holder, o.context);
+		});
 	}
 	const { contributions } = attempt;
 	// A restart's kept contributions leave in the batch the new ones enter (F-c), so no reader sees a gap.
-	const leaving = o.kept?.contributions ?? NO_CONTRIBUTIONS;
-	o.kept = undefined;
+	const leaving = o.extras?.kept?.contributions ?? NO_CONTRIBUTIONS;
+	if (o.extras !== undefined) o.extras.kept = undefined;
 	// In the registries' tables before anyone sees it live (a getter released now reads them recomposed).
 	if (contributions.length > 0 || leaving.length > 0) {
 		o.host.batch.within(() => {
@@ -143,9 +146,10 @@ function wentLive(o: ObjectInternals, attempt: Attempt): void {
  * runs of the jobs it declares are retried.
  */
 function takeJobs(o: ObjectInternals, attempt: Attempt): void {
-	if (o.jobs.size === 0) return;
+	const jobs = o.extras?.jobs;
+	if (jobs === undefined || jobs.size === 0) return;
 	const reloaded = attempt.reloadStarted;
-	for (const [name, records] of o.jobs) {
+	for (const [name, records] of jobs) {
 		if (!attempt.declaresJob(name)) records.undeclare();
 		else if (reloaded) void records.retryBlocked(o.context);
 	}
@@ -158,8 +162,8 @@ function takeJobs(o: ObjectInternals, attempt: Attempt): void {
  */
 function failedAttempt(o: ObjectInternals, attempt: Attempt, cause: FailureCause): void {
 	o.dropKept();
-	const wokenBy = o.wakes?.during === attempt;
-	if (o.wakes !== undefined) o.wakes.during = undefined;
+	const wokenBy = o.extras?.wakes?.during === attempt;
+	if (o.extras?.wakes !== undefined) o.extras.wakes.during = undefined;
 	if (cause.kind === "transient") o.host.backoff.failed(o.identity);
 	else o.host.backoff.delete(o.identity);
 	const failure: Failed = { kind: "failed", cause, retryAt: o.host.backoff.until(o.identity) };
@@ -174,6 +178,9 @@ function failedAttempt(o: ObjectInternals, attempt: Attempt, cause: FailureCause
 	});
 	o.host.ending(o.identity, o.reported(closing));
 	o.host.report({ kind: "activation_failed", object: o.label, failure: cause });
+	// A holder of a version its provider refuses a member waits for a publication, as a fresh hold does (`hold`); one
+	// of a version it no longer binds sees the failure, as on main.
+	unbindUnfit(o, (holder) => refusedBy(o, holder));
 	o.notify();
 	o.settleFirstOutcome();
 	// Job runs kept it while it activated; failed, they keep it no longer.
@@ -231,7 +238,7 @@ export function parkedAttempt(o: ObjectInternals, attempt: Attempt, shown: RefSt
 			o.lastFailure = shown.cause.error;
 			// A restart's successor parked on a failure: the old attempt's kept contributions leave (F-c).
 			o.dropKept();
-			if (shown.cause.kind === "denied") o.disallow();
+			if (shown.cause.kind === "denied") disallowObject(o);
 		}
 		o.notify();
 	}

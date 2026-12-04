@@ -71,7 +71,9 @@ describe("compaction archive", () => {
 		expect(searchArchive(records, "BOOM a.ts")[0]).toMatchObject({ foldId: first, index: 1, role: "toolResult" });
 		expect(searchArchive(records, "absent")).toEqual([]);
 		expect(searchArchive(records, "  ")).toEqual([]);
-		const out = materializeBlock(records[0] as (typeof records)[0], join(temp(), "blocks"));
+		const firstRecord = records[0];
+		if (!firstRecord) throw new Error("expected archive record");
+		const out = materializeBlock(firstRecord, join(temp(), "blocks"));
 		expect(readFileSync(out, "utf8")).toContain("## 1 toolResult (bash)\n\nError: boom");
 		expect(statSync(out).mode & 0o777).toBe(0o600);
 	});

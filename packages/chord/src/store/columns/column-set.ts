@@ -5,8 +5,15 @@
 import { checkName } from "../../contracts/internal.ts";
 import { ColumnRef } from "../expression/expression.ts";
 import type { ColumnRefs } from "../queries/query.ts";
-import { orderColumns } from "../tables/table.ts";
-import { type Column, type Columns, columnRecord, describeColumns, type OrderColumn } from "./columns.ts";
+import { indexColumns, orderColumns } from "../tables/table.ts";
+import {
+	type Column,
+	type Columns,
+	columnRecord,
+	describeColumns,
+	type IndexColumn,
+	type OrderColumn,
+} from "./columns.ts";
 
 /** What `defineColumns` takes. */
 export type ColumnSetOptions<C extends Columns, K extends readonly OrderColumn<C>[]> = {
@@ -15,7 +22,7 @@ export type ColumnSetOptions<C extends Columns, K extends readonly OrderColumn<C
 	/** The key of the table that exposes the set. */
 	readonly key: K;
 	/** The indexes others may match by, each a leading prefix of one of the table's. */
-	readonly indexes?: { readonly [name: string]: readonly OrderColumn<C>[] };
+	readonly indexes?: { readonly [name: string]: readonly IndexColumn<C>[] };
 };
 
 /** Declares the columns of a table that other plugins' conditions and joins may read. */
@@ -58,7 +65,7 @@ export class ColumnSet<C extends Columns = Columns, K extends readonly string[] 
 		this.indexes = new Map(
 			Object.entries(indexes).map(([index, names]) => [
 				index,
-				orderColumns(this.byName, names, `${name}: index "${index}"`),
+				indexColumns(this.byName, names, `${name}: index "${index}"`),
 			]),
 		);
 		// One reference per column, tagged with the set: a condition names the side it means by it.

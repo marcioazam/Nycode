@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fault-robustness eval (layer 2): each arm against the fault-injecting fake API, one scenario per run, no cost.
 
-``python3 bench/faults/run.py --arms nycode,pi-vanilla,claude-vanilla [--scenarios a,b] [--json out.json]``.
+``python3 bench/faults/run.py --arms Nycode,pi-vanilla,claude-vanilla [--scenarios a,b] [--json out.json]``.
 Exit 0 = every run measured (failures are results, not errors); 2 = environment or arguments unusable.
 """
 

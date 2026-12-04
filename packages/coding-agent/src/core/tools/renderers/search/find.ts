@@ -14,12 +14,17 @@ import type { FindToolDetails } from "../../search/find.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../../truncate.ts";
 import { getTextOutput, invalidArgText, sanitizeInline, shortenPath, str } from "../format.ts";
 
-function formatFindCall(args: { pattern: string; path?: string; limit?: number } | undefined, theme: Theme): string {
-	const rawPattern = str(args?.pattern);
+function isArgsRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function formatFindCall(args: unknown, theme: Theme): string {
+	const record = isArgsRecord(args) ? args : undefined;
+	const rawPattern = str(record?.pattern);
 	const pattern = rawPattern !== null ? sanitizeInline(rawPattern) : null;
-	const rawPath = str(args?.path);
+	const rawPath = str(record?.path);
 	const path = rawPath !== null ? sanitizeInline(shortenPath(rawPath || ".")) : null;
-	const limit = args?.limit;
+	const limit = record?.limit;
 	const invalidArg = invalidArgText(theme);
 	let text =
 		theme.fg("toolTitle", theme.bold("find")) +

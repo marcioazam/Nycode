@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../../src/context/index.ts";
 import { int, local, method, obj, str } from "../../../../../src/contracts/index.ts";
-import { defineState } from "../../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../../src/documents/index.ts";
 import {
 	createHost,
 	defineFacet,
@@ -26,6 +26,7 @@ import {
 	rejection,
 	valuesOf,
 } from "../../../../support/observation.ts";
+import { waitFor } from "../../../../wait-for.ts";
 import { COUNTER, Pure, reloadApp, servePure } from "../object-test-support.ts";
 
 describe('reload: fates (decision "Reload restarts every affected object")', () => {
@@ -48,7 +49,7 @@ describe('reload: fates (decision "Reload restarts every affected object")', () 
 		const closes: string[] = [];
 		const serve = (h: FacetHost, label: string, gates: Promise<void>[] = []) =>
 			h.serve(Pure, (_, self) => {
-				const doc = self.state(defineState("pure", COUNTER));
+				const doc = self.document(defineDocument("pure", COUNTER));
 				self.open(
 					async () => label,
 					(value, reason) => void closes.push(`${value} ${reason.kind}`),
@@ -235,7 +236,7 @@ describe("reload: a restart's readiness while the old attempt drains", () => {
 		);
 		const pure = await host.get(Pure, {}, context);
 		const down = host.hold(Flaky, { id: 1 }, context);
-		await vi.waitFor(() => expect(down.state.value.kind).toBe("failed"));
+		await waitFor(() => expect(down.state.value.kind).toBe("failed"));
 		const running = pure.bump(context);
 		await flushed();
 		const needsFlaky = (h: FacetHost) =>
@@ -254,7 +255,7 @@ describe("reload: a restart's readiness while the old attempt drains", () => {
 		expect(pure.state.value).toMatchObject({ kind: "failed", cause: { kind: "waiting" } });
 		failing = false;
 		down.retry();
-		await vi.waitFor(() => expect(down.state.value.kind).toBe("live"));
+		await waitFor(() => expect(down.state.value.kind).toBe("live"));
 		// Recovered during the drain: the old attempt is shown again, and a new call waits for the new code.
 		expect(pure.state.value).toEqual({ kind: "live" });
 		const next = pure.bump(context);
@@ -283,8 +284,8 @@ describe("reload: a restart's old attempt (rules 1-4)", () => {
 	});
 
 	it("old work writes a document whose version the reload raises; the new code migrates what it wrote", async () => {
-		const V1 = defineState("doc", COUNTER);
-		const V2 = defineState("doc", {
+		const V1 = defineDocument("doc", COUNTER);
+		const V2 = defineDocument("doc", {
 			schema: obj({ n: int(), unit: str() }),
 			version: 2,
 			initial: () => ({ n: 0, unit: "" }),
@@ -293,7 +294,7 @@ describe("reload: a restart's old attempt (rules 1-4)", () => {
 		const gate = Promise.withResolvers<void>();
 		const serve = (h: FacetHost, definition: typeof V1 | typeof V2, gates: Promise<void>[]) =>
 			h.serve(Pure, (_, self) => {
-				const doc = self.state(definition as typeof V1);
+				const doc = self.document(definition as typeof V1);
 				return {
 					n: self.derive([doc], ([d]) => d.n),
 					label: self.derive([doc], ([d]) => JSON.stringify(d)),
@@ -331,7 +332,7 @@ describe("reload: a restart's old attempt (rules 1-4)", () => {
 		});
 		const dep = defineFacet((h) =>
 			h.serve(Dep, (_, self) => {
-				const doc = self.state(defineState("dep", COUNTER));
+				const doc = self.document(defineDocument("dep", COUNTER));
 				return {
 					n: self.derive([doc], ([d]) => d.n),
 					set: async ({ n }: { n: number }, ctx: Context) => {
@@ -475,7 +476,7 @@ describe("reload: a stuck routine call past the drain", () => {
 		const errors: HostError[] = [];
 		const serve = (h: FacetHost, label: string) =>
 			h.serve(Pure, (_, self) => {
-				const doc = self.state(defineState("pure", COUNTER));
+				const doc = self.document(defineDocument("pure", COUNTER));
 				self.onLive(async (ctx) => {
 					if (label !== "v1") return;
 					await stuck.promise;

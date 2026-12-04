@@ -24,7 +24,7 @@ Lane P3 da fase 2. Prefixo: U08-P3. OWNER RULE: nada roda; código e testes apen
 
 ## Diário
 
-- 2026-12-03: relatório criado; contrato, brief, 08a e 08c lidos. Próximo: ler ADR-0023/0024 e os arquivos src.
+- 2026-12-03: relatório criado; contrato, brief, 08a e 08c lidos. Próximo: ler ADR-0037/0024 e os arquivos src.
 - 2026-12-03: lidos todos os arquivos de src (generation, compaction, partial-changes, assistant-entries, assign-json, prompt, tool-search). Achado provado por leitura: `streamResponse` espera `events.result()` depois que o `for await` acabou; `lazyStream.forwardStream` (ai) chama `target.end(undefined)` quando a origem acaba sem `done`/`error`, e `result()` nunca resolve (hang). Próximo: ler os testes, escrever teste vermelho e corrigir; depois dividir generation.ts (1352 linhas).
 
 - 2026-12-03 (2): corrigido em `generation.ts` (ainda não dividido): `streamResponse` não espera mais um `result()` que nunca resolve (U08-P3-001); teste novo `test/harness/model-requests/stream-termination.test.ts`; `!` de `tasks[index]`/`outcomes[index]` trocados por iteração; erros estritos de teste: `context-test-support.ts` (`hold.scan | undefined`), `reads-and-retention.test.ts` (`{ at }` condicional). Falta: `CompactionSettings` (ripple), dividir generation.ts, ler testes, outros achados.
@@ -66,7 +66,7 @@ src estava limpo no log antigo (`tsc-strict-3.txt`); sem tsserver nem tsc rodado
 ## Ripples
 
 1. packages/ai/src/api/lazy.ts | em `forwardStream`, `target.end(result)` sem checar | adicionar antes `if (result === undefined) throw new Error("The provider stream ended without a final message");` | causa-raiz do hang; `completeSimple` (resumo) e `fetchDeferred` (poll) ainda travam com um `Models` que nunca resolve `result()`.
-2. packages/durable/src/harness/types.ts | `CompactionSettings` | `{ [K in keyof CompactionPolicy]?: CompactionPolicy[K] | undefined } & { modelOverrides?: … }` (ADR-0023) | `compactionFields`/`compactionPolicy` tratam undefined como ausente; `settings-and-migrations.test.ts` (~l.190) usa `enabled: undefined`.
+2. packages/durable/src/harness/types.ts | `CompactionSettings` | `{ [K in keyof CompactionPolicy]?: CompactionPolicy[K] | undefined } & { modelOverrides?: … }` (ADR-0037) | `compactionFields`/`compactionPolicy` tratam undefined como ausente; `settings-and-migrations.test.ts` (~l.190) usa `enabled: undefined`.
 3. packages/durable/src/index.ts | import dos tipos `GenerationCheckpoint/Input/Result` de `./harness/model-requests/generation.ts` | importar de `./harness/model-requests/generation/types.ts` e remover o reexport | divisão.
 4. packages/durable/src/harness/scheduling/**/submissions.ts (importador de `startRun`) e registry.ts | import de `generation.ts` | `startRun` de `generation/run.ts`; `GenerationTask` segue em `generation.ts` | idem, depois remover reexports marcados `epic-integration`.
 

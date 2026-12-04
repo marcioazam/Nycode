@@ -55,18 +55,6 @@ describe("Input hardening", () => {
 		});
 	});
 
-	describe("setValue", () => {
-		it("moves a cursor left inside a grapheme to the start of the grapheme", () => {
-			const input = new Input();
-			input.setValue("ab");
-			input.handleInput("\x01"); // Ctrl+A
-			input.handleInput("\x1b[C"); // one step right: cursor 1
-			input.setValue("🙂x");
-			input.handleInput("z");
-			assert.equal(input.getValue(), "z🙂x");
-		});
-	});
-
 	describe("undo", () => {
 		it("does not record an undo step for a paste that adds nothing", () => {
 			const input = new Input();

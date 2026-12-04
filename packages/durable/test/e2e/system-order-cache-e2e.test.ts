@@ -16,7 +16,9 @@ import { streamSimple as streamSimpleAnthropic } from "../../../ai/src/api/anthr
 import { resolveApiKey } from "../../../ai/test/live-credentials/auth-json.ts";
 import { context } from "../support/session-support.ts";
 
-const anthropicToken = await resolveApiKey("anthropic");
+// A live, paid call: only when asked (NYCODE_LIVE_E2E=1), never because credentials happen to be in ~/.nycode/agent/auth.json
+// (ERNDL-1412).
+const anthropicToken = process.env.NYCODE_LIVE_E2E === "1" ? await resolveApiKey("anthropic") : undefined;
 
 /** Sets both mid-conversation compat flags, so tool changes use Anthropic's native additions when allowed. */
 const MODEL = { provider: "anthropic", modelId: "claude-sonnet-5-5" } as const;
@@ -28,7 +30,7 @@ function instructions(nonce: string): string {
 	];
 	for (let index = 0; index < 250; index++) {
 		lines.push(
-			`${nonce} cache record ${String(index).padStart(3, "0")}: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron nycode rho sigma tau upsilon phi chi psi omega.`,
+			`${nonce} cache record ${String(index).padStart(3, "0")}: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron Nycode rho sigma tau upsilon phi chi psi omega.`,
 		);
 	}
 	return lines.join("\n");
@@ -122,7 +124,7 @@ async function cacheReadAfterToolChange(token: string, legacyOrder: boolean): Pr
 }
 
 describe("Durable system message order e2e", () => {
-	// Live regression coverage for #10542; skipped without Anthropic credentials in ~/.nycode/agent/auth.json.
+	// Live regression coverage for #10542; runs with NYCODE_LIVE_E2E=1 and Anthropic credentials in ~/.nycode/agent/auth.json.
 	it.skipIf(!anthropicToken)(
 		"keeps the prompt cache across a tool change only when the system message leads",
 		{ retry: 1, timeout: 180_000 },

@@ -1,45 +1,34 @@
 import { Container, getKeybindings, Spacer, Text } from "@nycode/tui";
 import { APP_NAME } from "../../../../config.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
-import { SYSTEM_THEME_NAME } from "../../theme/system-theme.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, rawKeyHint } from "../widgets/keybinding-hints.ts";
 
 export interface FirstTimeSetupResult {
-	theme: string;
 	shareAnalytics: boolean;
 }
 
 export interface FirstTimeSetupOptions {
-	onThemePreview: (themeName: string) => void;
 	onSubmit: (result: FirstTimeSetupResult) => void;
 	onCancel: () => void;
 }
 
-const THEME_OPTIONS: Array<{ value: string; label: string }> = [
-	{ value: SYSTEM_THEME_NAME, label: "System (matches your terminal colors)" },
-	{ value: "dark", label: "Dark" },
-	{ value: "light", label: "Light" },
-];
+/** The question the dialog asks. */
+export const FIRST_TIME_SETUP_QUESTION = "Opt-in to anonymous usage data sharing?";
 
 const ANALYTICS_OPTIONS: Array<{ value: boolean; label: string }> = [
 	{ value: true, label: "Share anonymous usage data" },
 	{ value: false, label: "Don't share" },
 ];
 
-const SETUP_LOGO_LINES = ["██████", "██  ██", "████  ██", "██    ██"];
-
-/** First-time setup dialog: theme choice and analytics opt-in. */
+/** First-time setup dialog: analytics opt-in. */
 export class FirstTimeSetupComponent extends Container {
-	private step: "theme" | "analytics" = "theme";
-	private themeIndex: number;
 	private analyticsIndex = 0;
 	private readonly options: FirstTimeSetupOptions;
 
 	constructor(options: FirstTimeSetupOptions) {
 		super();
 		this.options = options;
-		this.themeIndex = 0;
 		this.update();
 	}
 
@@ -49,50 +38,38 @@ export class FirstTimeSetupComponent extends Container {
 		super.invalidate();
 	}
 
-	// Rebuild the whole dialog on every change so theme previews recolor all text.
 	private update(): void {
 		this.clear();
 		this.addChild(new DynamicBorder());
-		this.addChild(new Spacer(1));
-		this.addChild(new Text(theme.fg("accent", SETUP_LOGO_LINES.join("\n")), 1, 0));
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(theme.fg("accent", theme.bold(`Welcome to ${APP_NAME}, the minimal coding agent.`)), 1, 0),
 		);
 		this.addChild(new Spacer(1));
 
-		if (this.step === "theme") {
-			this.addChild(new Text(theme.fg("text", "Pick a theme."), 1, 0));
-			this.addChild(new Spacer(1));
-			this.addOptionList(
-				THEME_OPTIONS.map((option) => option.label),
-				this.themeIndex,
-			);
-		} else {
-			this.addChild(new Text(theme.fg("text", "Opt-in to anonymous usage data sharing?"), 1, 0));
-			this.addChild(
-				new Text(
-					theme.fg(
-						"muted",
-						"Opting in stores a tracking identifier in settings.json and enables anonymous\nusage analytics. This helps us to better debug, reproduce, and resolve issues\nand bugs within Nycode. You can observe what is shared using /privacy and make\nchanges anytime in settings.json.",
-					),
-					1,
-					0,
+		this.addChild(new Text(theme.fg("text", FIRST_TIME_SETUP_QUESTION), 1, 0));
+		this.addChild(
+			new Text(
+				theme.fg(
+					"muted",
+					"Opting in stores a tracking identifier in settings.json and enables anonymous\nusage analytics. This helps us to better debug, reproduce, and resolve issues\nand bugs within Nycode. You can observe what is shared using /privacy and make\nchanges anytime in settings.json.",
 				),
-			);
-			this.addChild(new Spacer(1));
-			this.addOptionList(
-				ANALYTICS_OPTIONS.map((option) => option.label),
-				this.analyticsIndex,
-			);
-		}
+				1,
+				0,
+			),
+		);
+		this.addChild(new Spacer(1));
+		this.addOptionList(
+			ANALYTICS_OPTIONS.map((option) => option.label),
+			this.analyticsIndex,
+		);
 
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
 				rawKeyHint("↑↓", "navigate") +
 					"  " +
-					keyHint("tui.select.confirm", this.step === "theme" ? "continue" : "finish") +
+					keyHint("tui.select.confirm", "finish") +
 					"  " +
 					keyHint("tui.select.cancel", "skip setup"),
 				1,
@@ -112,21 +89,8 @@ export class FirstTimeSetupComponent extends Container {
 		});
 	}
 
-	/** The theme under the cursor; the index stays within the options (the first is the fallback). */
-	private selectedTheme(): string {
-		return THEME_OPTIONS[this.themeIndex]?.value ?? SYSTEM_THEME_NAME;
-	}
-
 	private moveSelection(delta: number): void {
-		if (this.step === "theme") {
-			const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, this.themeIndex + delta));
-			if (next !== this.themeIndex) {
-				this.themeIndex = next;
-				this.options.onThemePreview(this.selectedTheme());
-			}
-		} else {
-			this.analyticsIndex = Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, this.analyticsIndex + delta));
-		}
+		this.analyticsIndex = Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, this.analyticsIndex + delta));
 		this.update();
 	}
 
@@ -137,16 +101,10 @@ export class FirstTimeSetupComponent extends Container {
 		} else if (kb.matches(keyData, "tui.select.down") || keyData === "j") {
 			this.moveSelection(1);
 		} else if (kb.matches(keyData, "tui.select.confirm") || keyData === "\n") {
-			if (this.step === "theme") {
-				this.step = "analytics";
-				this.update();
-			} else {
-				this.options.onSubmit({
-					theme: this.selectedTheme(),
-					// The index stays within the options; an impossible miss must not opt the user in.
-					shareAnalytics: ANALYTICS_OPTIONS[this.analyticsIndex]?.value ?? false,
-				});
-			}
+			this.options.onSubmit({
+				// The index stays within the options; an impossible miss must not opt the user in.
+				shareAnalytics: ANALYTICS_OPTIONS[this.analyticsIndex]?.value ?? false,
+			});
 		} else if (kb.matches(keyData, "tui.select.cancel")) {
 			this.options.onCancel();
 		}

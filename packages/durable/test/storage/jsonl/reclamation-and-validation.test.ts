@@ -67,7 +67,8 @@ describe("JsonlStorage reclamation and validation", () => {
 			recoveryEnv.fail({ operation: "flush", call: 1, mode });
 			const deferred = await openStorage(directory, recoveryEnv, { fsync: true });
 			expect((await deferred.document(id, "current", context))?.value).toEqual({ count: 2 });
-			expect(recoveryEnv.operations).toEqual(["flush:main.jsonl"]);
+			// The open makes sure of main.jsonl, then flushes the directory once, so the names it listed are on disk (#12683).
+			expect(recoveryEnv.operations).toEqual(["append:main.jsonl", "flushDir", "flush:main.jsonl"]);
 			expect(await readLines(join(directory, `doc-${id}.jsonl`))).toHaveLength(2);
 			await deferred.close(context);
 

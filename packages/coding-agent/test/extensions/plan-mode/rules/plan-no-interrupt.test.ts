@@ -1,4 +1,4 @@
-// Port of the plan-no-interrupt patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-no-interrupt patch test (Nycode 1.7.0) to vitest against the embedded source.
 // Contrato: só o fim do plano ou um pedido explícito ao LLM (PLAN CANCELLED) encerra o plan mode.
 import assert from "node:assert/strict";
 import { test } from "vitest";

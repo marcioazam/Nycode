@@ -87,7 +87,7 @@ describe("system prompt updates", () => {
 			const created = await createAgentSession({
 				cwd: tempDir,
 				agentDir: join(tempDir, "agent"),
-				model: getModel("anthropic", "claude-haiku-4-5")!,
+				model: getModel("anthropic", "claude-sonnet-4-6")!,
 				settingsManager: SettingsManager.inMemory(),
 				sessionManager,
 				noTools: "all",
@@ -144,6 +144,7 @@ describe("system prompt updates", () => {
 			});
 		};
 		const harness = await createHarness({ extensionFactories: [extension] });
+		harness.allowPrefixBreak("a forced system prompt replaces the leading prompt for one run on purpose", 2);
 		try {
 			const requests: TranscriptContext[] = [];
 			harness.setResponses(

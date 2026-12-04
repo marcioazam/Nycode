@@ -512,15 +512,15 @@ describe("openai-codex streaming", () => {
 		}
 
 		expect(sentBodies.map((body) => body.reasoning)).toEqual([
-			{ effort: "medium", summary: "auto" },
-			{ effort: "medium", summary: "auto" },
-			{ effort: "medium", summary: "auto" },
+			{ effort: "low", summary: "auto" },
+			{ effort: "low", summary: "auto" },
+			{ effort: "low", summary: "auto" },
 		]);
 		expect(sentBodies.map((body) => body.previous_response_id)).toEqual([undefined, "resp_1", "resp_2"]);
 		expect(sentBodies.map((body) => summarizeInput(body as Record<string, unknown>))).toEqual([
-			["user", "configuration_update:low"],
+			["user"],
 			["user", "configuration_update:high"],
-			["user", "configuration_update:high"],
+			["user"],
 		]);
 		expect(getOpenAICodexWebSocketDebugStats(sessionId)).toMatchObject({ fullContextRequests: 1, deltaRequests: 2 });
 	});

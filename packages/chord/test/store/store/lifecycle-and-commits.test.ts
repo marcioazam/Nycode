@@ -9,7 +9,7 @@ import { importStore } from "../../../src/store/archive/import.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
 import { changeDocument, createDocument, findDocument, retireDocument } from "../../../src/store/engine.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";
-import { type ChordStore, openStore, type Store } from "../../../src/store/store.ts";
+import { openStore, type Store } from "../../../src/store/store.ts";
 import { metered, rejection } from "../../support/observation.ts";
 import { exported, faultyStore, holdNextCommit } from "../../support/stores.ts";
 import { ADDRESS, BASE, BROKEN, created, memoryStore, recording, storePath } from "./store-test-support.ts";
@@ -17,11 +17,11 @@ import { ADDRESS, BASE, BROKEN, created, memoryStore, recording, storePath } fro
 describe("opening", () => {
 	it("creates a new store at seq 0 without an outbox, and reopens a file at its last seq and ids", async () => {
 		const path = await storePath();
-		const store = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		expect([store.lastSeq, store.outbox]).toEqual([0, undefined]);
 		expect(await created(store)).toBe(2);
 		await store.close(context);
-		const reopened = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const reopened = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		expect(reopened.lastSeq).toBe(1);
 		const { adopted, fence } = recording();
 		await reopened.commit([createDocument({ ...ADDRESS, key: "b" }, BASE, "{}")], fence, context);
@@ -31,7 +31,7 @@ describe("opening", () => {
 
 	it("migrates a store of schema 2 to 3: its records kept, a host column and its index added", async () => {
 		const path = await storePath();
-		const store = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		await created(store);
 		await store.close(context);
 		// The store as schema 2 left it.
@@ -40,7 +40,7 @@ describe("opening", () => {
 		await db.exec("ALTER TABLE chord_documents DROP COLUMN host");
 		await db.exec("UPDATE chord_store_schema SET version = 2");
 		await db.close();
-		const migrated = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const migrated = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		const record = await migrated.read((executor) => findDocument(executor, ADDRESS), context);
 		expect(record).toMatchObject({ id: 2, owner: "app.store" });
 		expect(record?.host).toBeUndefined();
@@ -100,11 +100,7 @@ describe("the commit step", () => {
 	it("numbers up to Number.MAX_SAFE_INTEGER after an import near it, then fails storage_failed: no seq repeats", async () => {
 		const [manifest, ...rest] = await exported(await memoryStore());
 		const parts = [{ ...manifest!, lastSeq: Number.MAX_SAFE_INTEGER - 1 }, ...rest];
-		const store = (await importStore(
-			sqliteBackend(await openNodeSqliteDatabase(":memory:")),
-			parts,
-			context,
-		)) as ChordStore;
+		const store = await importStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), parts, context);
 		expect(await created(store)).toBe(2);
 		expect(store.lastSeq).toBe(Number.MAX_SAFE_INTEGER);
 		const refused = store.commit([createDocument({ ...ADDRESS, key: "b" }, BASE, "{}")], recording().fence, context);
@@ -261,11 +257,11 @@ describe("the id allocator (D3)", () => {
 
 	it("saturates at Number.MAX_SAFE_INTEGER across reopen: mints and Chord creations are refused, the store goes on", async () => {
 		const path = await storePath();
-		const store = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		await store.commit([raising(Number.MAX_SAFE_INTEGER)], recording().fence, context);
 		expect(store.nextId).toBe(Number.MAX_SAFE_INTEGER);
 		await store.close(context);
-		const reopened = (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+		const reopened = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 		expect(reopened.nextId).toBe(Number.MAX_SAFE_INTEGER);
 		expect(() => reopened.mintId()).toThrow("ID space is exhausted");
 		const refused = reopened.commit([createDocument(ADDRESS, BASE, "{}")], recording().fence, context);

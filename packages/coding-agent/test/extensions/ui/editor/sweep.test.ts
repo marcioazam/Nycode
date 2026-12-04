@@ -15,7 +15,8 @@ function sweepRef(row: string, width: number, progress: number, base: Rgb3, peak
 	let inEsc = false;
 	let out = "";
 	for (let i = 0; i < row.length; i++) {
-		const ch = row[i]!;
+		const ch = row[i];
+		if (ch === undefined) continue;
 		if (ch === "\x1b") {
 			inEsc = true;
 			out += ch;
@@ -72,7 +73,7 @@ test("sweepRow: a row with no lit rule comes back as the same string", () => {
 test("parseRgb: cached per sequence, but each caller gets its own array", () => {
 	const a = parseRgb("\x1b[38;2;10;20;30m");
 	assert.deepEqual(a, [10, 20, 30]);
-	a![0] = 99;
+	if (a) a[0] = 99;
 	assert.deepEqual(parseRgb("\x1b[38;2;10;20;30m"), [10, 20, 30]);
 	assert.deepEqual(parseRgb("\x1b[48;2;1;2;3m"), [1, 2, 3]);
 	assert.equal(parseRgb("\x1b[31m"), undefined);

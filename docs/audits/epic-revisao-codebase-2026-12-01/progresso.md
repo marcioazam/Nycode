@@ -367,7 +367,7 @@ a integração:
   cria conflito de atalho: decisão do dono, junto com `shift+space` (id novo). As três teclas fixas em `editor.ts`
   continuam e são achado aberto contra a regra do `AGENTS.md`. Commit `018d373b6`.
 - `fast-check` declarado como devDependency fixa (4.11.0) em `agent`, `codemode`, `evals`, `mcp`, `schema`, `telemetry` e
-  `tui` (ADR-0020; lockfile com só as sete entradas de workspace; install-lock sem mudança). Commit `598b5a56a`. As
+  `tui` (ADR-0034; lockfile com só as sete entradas de workspace; install-lock sem mudança). Commit `598b5a56a`. As
   lanes desses pacotes passam a poder escrever testes de propriedade.
 
 Código do orquestrador depois da regra do dono "só código agora, testes e gates no fim" (nada rodado; cada correção
@@ -524,6 +524,38 @@ Ripples fora do escopo, para as lanes do `coding-agent`: `test/extensions/transc
 tem comentários e nomes de teste em português (linhas 644-646 e outras; a regra do repositório pede inglês no código);
 `src/core/session/session-manager.ts:582` diz "Exported for compaction.test.ts", e há oito arquivos com esse nome.
 
+## Merge de `origin/main` `ab160f5f3` (2026-12-04)
+
+Pedido do dono: "rebase da main atualizada" para continuar o épico. Feito como merge (o que este registro prescreve
+num ponto de drenagem): o ramo tinha 116 commits locais, nunca publicados, e o PR final sai por squash; um rebase
+reaplicaria os conflitos commit a commit.
+
+- Antes do merge: commit de checkpoint `a33b036f3` com o trabalho das lanes CORE-RES e CORE-SET (completas) e
+  CORE-CMP, CORE-MOD e CH21 (parciais, mortas em 2026-12-03 ~15:36Z); ref de backup
+  `refs/epic-snapshots/pre-main-merge-2026-12-04`.
+- A main andou 30 commits desde `ca986040f`, entre eles o #531 (sincronização com o upstream, 3396 arquivos,
+  +426 mil linhas, parte grande no `chord`), mesclado em 2026-12-04T09:07Z apesar de o corpo dizer que precisava
+  de decisão do dono. Achado de main (fora do escopo, reportado ao dono): o `ci-static` de `ab160f5f3` falha em
+  `shellcheck (changed)`, `shfmt -d (changed)` e `markdownlint (changed)`, todos em arquivos vindos do upstream.
+- Conflitos: 549 caminhos (451 UU, 75 DU, 11 UA, 9 UD, 1 DD, 1 AU, 1 AA). Resolvidos pelo orquestrador: os
+  `package.json` (união de versões; `miniflare` fica em `5.20261123.0-beta`, ADR-0036), o `package-lock.json`
+  (o da main, regerado com `npm install --package-lock-only --ignore-scripts`), os CHANGELOGs (união), arquivos da
+  raiz e `docs/`. Um merge por tokens (`/tmp/epic-token-merge.py`: aplica as duas edições quando não tocam os
+  mesmos tokens, registro em `/tmp/epic-token-merge.log.jsonl`) resolveu 345 dos 614 blocos.
+- Numeração de ADR: a main publicou ADR-0020 a ADR-0033 enquanto o épico usava ADR-0020 a ADR-0025, inéditas. As da
+  main ficam; as do épico viraram ADR-0034 a ADR-0039 no `docs/ADR.md`, nos registros deste diretório, nos
+  comentários e testes que as citam e nos briefs. A main moveu `.claude/rules` para `.nycode/rules`; as citações da
+  regra do Chord foram junto.
+- `.leak-allow`: o slug `marcioazam/nycode` passou a `marcioazam/[Nn]ycode` nas entradas do épico, porque a main
+  escreve o repositório como `Nycode` (ADR-0022).
+- Especificadores de import: as linhas vindas da main nomeiam caminhos da main. A ferramenta nova
+  `~/.local/state/nycode-epic/bin/fix-merge-specifiers.py` resolve cada especificador quebrado a partir do caminho
+  do arquivo na main, segue o alvo pelo `applied-moves.tsv` e pela detecção de renomeação do git (movimentos
+  anteriores ao registro) e reescreve; 1866 reescritos, 59 deixados para as lanes.
+- O restante (269 blocos e os conflitos estruturais) foi para lanes de merge com contrato próprio
+  (`~/.local/state/nycode-epic/briefs/merge-2026-12-04-common.md`, relatórios em `merge-2026-12-04/`): onda 1
+  M1 `chord/src`, M2 `coding-agent/src`, M3 `ai`, M4 o resto; onda 2 M5 `chord/test`, M6 `coding-agent/test`.
+
 ## Lista de tarefas (atualizada em 2026-12-03 15:35Z)
 
 Em curso:
@@ -536,7 +568,7 @@ Em curso:
   sujo) saiu com a mensagem de `5bd41bc6f`: uma mensagem velha em `/tmp/epic-commit-msg.txt` foi reusada porque a
   escrita da nova falhou sem que eu conferisse. Regra desde então: `head -1` da mensagem antes de todo commit.
 - [x] Onda 4 e seguintes integradas: `7510293cd` (CH08, F2-1, dono único de `NYCODE_OFFLINE`), `d6912cac4` (P1a,
-  F2-3; CH10 por herança rejeitada), `4dfcc39c2` (F2-2, CH11), `1589f26dc` (CH10 por composição e ADR-0024, P1a-2,
+  F2-3; CH10 por herança rejeitada), `4dfcc39c2` (F2-2, CH11), `1589f26dc` (CH10 por composição e ADR-0038, P1a-2,
   F2-1b; barrel `ai/src/types.ts` removido; dois predicados de `retry.ts` que vazavam na raiz do `ai` movidos para
   `error-text.ts`). Checagens novas: `check-named-imports.py` (0 faltas em 1124 arquivos) e `export-surface.py --rev`
   (137 entradas públicas e os curingas do `ai` sem perda contra `5b5f692b1`).
@@ -572,7 +604,7 @@ Em curso:
   tardia de chamada abortada, ordem dos acks do relay). Na integração: `generation.ts` da P3 tinha os 13 imports do topo
   com um `../` a mais (escritos como se estivesse em `generation/`), corrigidos; a causa raiz do travamento estava em
   `ai/src/api/lazy.ts` (`forwardStream` terminava sem mensagem final) e foi corrigida com teste; o ripple que alargava
-  `CompactionSettings` foi recusado (ADR-0023: `documents/agent.ts:75` espalha sobre padrões) e o teste passou a usar
+  `CompactionSettings` foi recusado (ADR-0037: `documents/agent.ts:75` espalha sobre padrões) e o teste passou a usar
   `withUndefinedKey`, movido para `test/support/`; `seams.txt` K8, K9 e K11 apontam os arquivos novos.
 - [ ] Pendências desta onda: CORE-TOOLS ripple 3 (`fs/atomic-write.ts` sem o fallback de diretório só leitura que a
   cópia morta `core/tools/file-mutation/atomic-write.ts` tem: levar o fallback ao dono e apagar a cópia) e ripple 4 (os
@@ -589,7 +621,7 @@ Em curso:
   `runner.ts` e `loader.ts` divididos), CORE-SESS (`session-manager.ts` 3079 -> 795; ler sessão escrevia no arquivo,
   arquivos de sessão com o umask do processo, payload de outra entrada devolvido de cache), P5a (`session.ts` 2109 ->
   799, `transaction.ts` 1364 -> 359; `initial()` com checkpoint que não é objeto recusado) e CH20 (`store.ts` 1024 ->
-  791; JSONL quadrático). Na integração: ADR-0025 (as fachadas `extensions/types.ts` e `session-manager.ts` ficam,
+  791; JSONL quadrático). Na integração: ADR-0039 (as fachadas `extensions/types.ts` e `session-manager.ts` ficam,
   pelo custo de sincronizar com o upstream); a regra "checkpoint é objeto JSON" tinha duas cópias e virou
   `nonObjectCheckpoint` em `definitions/tasks.ts`, agora também aplicada ao `migrate()` (teste vermelho escrito antes);
   um import quebrado de `context-projection.ts` corrigido; `ObservedCommit` repontado; mapa de cobertura do bench e docs
@@ -649,6 +681,11 @@ Claude nem fork; medido em 2026-12-03 15:20Z, linhas de código e teste):
   testes de generation e compaction lidos em parte), P2 (testes de `tool-calls` e `images` lidos por busca).
 - [ ] Unidades das frentes W2 (comandos de SO), W3 (observabilidade), W4 (gaps contra Claude Code e pi vanilla).
 - [ ] Apps (`apps/p2`, `apps/p2-mac`, `apps/p3`, 196k linhas): esperam a decisão do dono (remover ou revisar).
+- [ ] Histórico de erros (pedido do dono, 2026-12-04; regra 10 do `GOAL.md`): ler issues do GitHub, execuções de CI
+  com falha ou aviso, avisos de `npm run check`/`./test.sh`/build, todos os logs, traces e saídas de debug locais (`crashes.json`,
+  `diag/*.jsonl`, `traces.jsonl`, `mcp.log`, sessões, `nycode-runs`, logs do épico e do bench), falhas do
+  `docs/MEMORY.md` e todo item "Não resolvido"/"suspect"/pendência dos relatórios; corrigir cada um com teste ou
+  registrar como falseado; inventário em `erros-historico.md`.
 
 Do orquestrador, entre ondas:
 
@@ -665,7 +702,7 @@ Do orquestrador, entre ondas:
 Fechamento:
 
 - [ ] Estrutura 0 (110 em 2026-12-03 15:20Z: 69 arquivos acima de 800 linhas e 41 diretórios acima de 7 arquivos, 76
-  deles nos apps; 153 em 2026-12-03 00:15Z; base 327); `structure-upstream.txt` já apagado (ADR-0021).
+  deles nos apps; 153 em 2026-12-03 00:15Z; base 327); `structure-upstream.txt` já apagado (ADR-0035).
 - [ ] knip 0 ou exports públicos documentados (hoje 103 arquivos, 830 exports, 334 tipos); dependency-cruiser 0 ciclos
   (hoje 32).
 - [ ] 4 flags estritas em `tsconfig.base.json` (hoje 5499 erros: `coding-agent` ~3400, `ai` 945, `chord` 191, `durable`
@@ -685,7 +722,7 @@ Fechamento:
 - [ ] Gate final: `npm ci --ignore-scripts`, `npm run check`, `./test.sh`, `apps/p2` check e testes, `apps/p3` testes,
   `scripts/ci/run-static.sh`; Stryker 10.1.1 nos módulos críticos; `doces-ou-travessuras` no diff.
 - [ ] Vermelho e verde de cada correção feita sob a regra "só código" (teste escrito antes, nada rodado): bench
-  U14B-001 a 012 e U14A-004 a 006, `structure_changed` (ADR-0021), durable U08-ORQ-001 (`test/truncate.test.ts`), e as
+  U14B-001 a 012 e U14A-004 a 006, `structure_changed` (ADR-0035), durable U08-ORQ-001 (`test/truncate.test.ts`), e as
   dos handbacks seguintes; o `vitest.store.config.ts` do durable com os globs novos (25 padrões) roda também.
 - [ ] Tetos de `scripts/check-entry-graphs.mjs` (medido em 2026-12-03 ~06:00Z, base `5b5f692b1` limpa; subir só pela
   contagem medida na verificação final, com o motivo no comentário, `forbid` intacto): `ai ./models` 20 -> 26

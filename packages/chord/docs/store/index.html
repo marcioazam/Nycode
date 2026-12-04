@@ -676,7 +676,7 @@ stale results inside the destination&#39;s transaction:</p>
 <p class="dropcap">The direction and all seventeen review items are decided (decision log, 2026-10-21). The store is new code; the parts
 outside it are small changes in nycode:</p>
 <ul>
-<li><strong>nycode, one change:</strong> <code>Storage.commit(writes, adopt, context)</code> with every storage calling <code>adopt</code> (S1), the
+<li><strong>Nycode, one change:</strong> <code>Storage.commit(writes, adopt, context)</code> with every storage calling <code>adopt</code> (S1), the
 Session&#39;s handling of rejections after adoption, the narrowed <code>mintId</code> comment (S10), <code>traceIn(options, fn, context)</code> (context last), Durable&#39;s <code>WatchHandle</code>/<code>WatchEnd</code> moved into Chord with generic end reasons and explicit
 retirement (W2), and Durable&#39;s state getters and the <code>replicatedState</code> family removed (W14).</li>
 <li><strong>The store</strong> in <code>packages/chord/src</code>: commit step and outbox, tables and the query language, the SQLite and

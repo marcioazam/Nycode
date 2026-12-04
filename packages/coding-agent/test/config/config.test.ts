@@ -299,7 +299,7 @@ describe("detectInstallMethod", () => {
 	});
 
 	test("quotes npm self-update display paths", () => {
-		const { prefix } = createNpmPrefixInstall("nycode prefix ");
+		const { prefix } = createNpmPrefixInstall("Nycode prefix ");
 
 		const command = getSelfUpdateCommand("@nycode/coding-agent");
 

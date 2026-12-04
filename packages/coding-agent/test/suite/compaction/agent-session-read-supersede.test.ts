@@ -70,6 +70,7 @@ describe("session wiring (NYCODE_READ_SUPERSEDE=1)", () => {
 	it("replaces the older read before the next prompt and keeps the latest one", async () => {
 		vi.stubEnv("NYCODE_READ_SUPERSEDE", "1");
 		const harness = await createHarness();
+		harness.allowPrefixBreak("read supersede replaces the older read result on purpose");
 		try {
 			writeFileSync(join(harness.tempDir, "f.txt"), "line one\nline two\n");
 			const old = Date.now() - 2 * READ_SUPERSEDE_IDLE_MS;

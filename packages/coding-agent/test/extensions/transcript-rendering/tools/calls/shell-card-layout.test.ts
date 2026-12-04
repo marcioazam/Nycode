@@ -43,7 +43,7 @@ const T = new Date(2026, 10, 14, 9, 41, 30).getTime();
 let n = 0;
 const id = () => `sh-${n++}`;
 const txt = (rows: string[]) => rows.map((l) => plain(l).trimEnd());
-// Chamada + resultado com o mesmo contexto (como o nycode faz): o cartão lê a saída de context.state no desenho.
+// Chamada + resultado com o mesmo contexto (como o Nycode faz): o cartão lê a saída de context.state no desenho.
 const draw = (args: Args, texto?: string, c: Record<string, unknown> = {}, th: any = ansiPlain, w = 80) => {
 	const w0 = wrapped("bash");
 	const shared = ctx({ args, ...c });
@@ -218,7 +218,7 @@ test("prévia: 5 últimas linhas + `K acima` + `<tecla> abre`; expandido mostra 
 		`${P}3 linhas`,
 		"expandido curto: sem atalho",
 	);
-	// a tecla vem do nycode (keyText)
+	// a tecla vem do Nycode (keyText)
 	assert.equal(
 		lines({ command: "x" }, nums(8), { keyText: () => "alt+o" }).at(-1),
 		`${P}8 linhas · 3 acima · alt+o abre`,
@@ -314,7 +314,7 @@ test("execução: recebendo o comando, executando, args.description, barra e tem
 		"▎",
 		`${P}executando · 2 linhas`,
 	]);
-	// Chamada que o nycode iniciou (tool_execution_start): barra `━/─` e tempo vivo a partir de 2 s. Sem `invalidate` nenhum timer é armado.
+	// Chamada que o Nycode iniciou (tool_execution_start): barra `━/─` e tempo vivo a partir de 2 s. Sem `invalidate` nenhum timer é armado.
 	const vivoId = id();
 	// Relógio falso: antes usava o performance.now() real, e em 1 de cada 13 leituras a barra cai na posição 0,
 	// sem trecho aceso, o que deixava o teste instável. Em 109 550 ms a posição é 5, seja no passo de 70 ms ou no de 1 s.

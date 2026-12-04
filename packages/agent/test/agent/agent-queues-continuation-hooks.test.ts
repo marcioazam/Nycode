@@ -613,7 +613,7 @@ describe("Agent queues, continuation and hooks", () => {
 		expect(receivedSessionId).toBe("session-def");
 	});
 
-	it("attributes requests to nycode by default and merges a configured identity over it", async () => {
+	it("attributes requests to Nycode by default and merges a configured identity over it", async () => {
 		const received: (ClientIdentity | undefined)[] = [];
 		const agent = new Agent({
 			streamFn: (_model, _context, options) => {

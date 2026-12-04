@@ -1,32 +1,32 @@
-// The types of what `get` and `hold` return (§7): a reference's members by contract kind, and what every reference has
-// besides them.
+// Reference types (§7): a local contract's members, or a remote contract's plain members, the members its ticks give
+// while its binding granted them and `granted`; and its state, `retry()` and `release()`.
 
-import type { Contract, Implementation } from "../../../contracts/index.ts";
-import type { CurrentVariants, ShapeOf, VariantImplementation } from "../../../contracts/internal.ts";
+import type { Contract, GrantedName, Implementation } from "../../../contracts/index.ts";
+import type {
+	CurrentMembers,
+	CurrentTicks,
+	GivenIn,
+	MembersImplementation,
+	MembersShape,
+	ShapeOf,
+	TicksShape,
+} from "../../../contracts/internal.ts";
 import type { NativeWatchable } from "../../../watch.ts";
 import type { RefState } from "../ref-state.ts";
 
 /**
- * A reference: a local contract's members, or for a remote contract the members of the variant its object chose,
- * narrowed by `variant`; and its state, `retry()` and `release()`. Every use after release throws.
+ * A reference: a local contract's members, or a remote contract's plain members, the members its ticks give while its
+ * binding granted them (`undefined` otherwise, slice 15 §1.4) and `granted`, the names granted (the ticks and the
+ * members they give, D149); and its state, `retry()` and `release()`. Every use after release throws.
  */
 export type Reference<C extends Contract> = ShapeOf<C>["kind"] extends "local"
 	? Implementation<C> & Lifecycle
-	: InVariants<C, never>;
+	: RemoteMembers<CurrentMembers<C>, CurrentTicks<C>> & { readonly granted: ReadonlySet<GrantedName<C>> } & Lifecycle;
 
-/** What `host.hold` returns: a reference whose `variant` is `undefined` until its first binding. */
-export type Held<C extends Contract> = ShapeOf<C>["kind"] extends "local"
-	? Implementation<C> & Lifecycle
-	: InVariants<C, undefined>;
-
-/** A remote reference narrowed to some of its variants. */
-export type RefIn<C extends Contract, V extends string> = Extract<Reference<C>, { readonly variant: V }>;
-
-/** One member of a remote reference's union per variant; `Unbound` is what `variant` may also be. */
-type InVariants<C extends Contract, Unbound> = {
-	[V in keyof CurrentVariants<C>]: { readonly variant: V | Unbound } & VariantImplementation<CurrentVariants<C>[V]> &
-		Lifecycle;
-}[keyof CurrentVariants<C>];
+/** A remote reference's members: the plain ones always, the ones its ticks give optional. */
+type RemoteMembers<V extends MembersShape, T extends TicksShape> = {
+	readonly [M in Exclude<keyof MembersImplementation<V>, GivenIn<T>>]: MembersImplementation<V>[M];
+} & { readonly [M in GivenIn<T> & keyof MembersImplementation<V>]?: MembersImplementation<V>[M] };
 
 /** What every reference has besides its members. */
 type Lifecycle = {

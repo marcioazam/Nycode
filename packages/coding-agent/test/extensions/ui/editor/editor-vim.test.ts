@@ -1,16 +1,15 @@
 // Vim no UiEditor real (@nycode/tui): tabela de comportamento, dados colados, undo, seleção visível, controles do app.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getKeybindings, KeybindingsManager, setKeybindings, TUI_KEYBINDINGS } from "@nycode/tui";
-import { test } from "vitest";
-import * as __m1 from "../../../../src/extensions/ui/editor.ts";
+import { afterAll, test } from "vitest";
+import * as m from "../../../../src/extensions/ui/editor.ts";
 import { CASES, ESC } from "../../claude-compat/vim/vim-behavior-cases.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "ui-editor-vim-test-"));
-// history.ts importa a folha (teclas) e os ícones: sem eles a cópia não carrega e nenhum teste deste arquivo roda.
-const m = __m1;
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const theme = { borderColor: (s: string) => s, selectList: {} };
 const kb = { matches: () => false };
@@ -23,7 +22,7 @@ function make(
 	spec: string,
 	opts: { busy?: boolean; remaps?: string[]; kb?: unknown; notify?: (m: string) => void } = {},
 ) {
-	const vim = { enabled: true, remaps: opts.remaps };
+	const vim: m.VimState = { enabled: true, ...(opts.remaps !== undefined ? { remaps: opts.remaps } : {}) };
 	const e = new m.UiEditor(tui as never, theme as never, (opts.kb ?? kb) as never, vim, () => undefined, {
 		busy: () => !!opts.busy,
 	});
@@ -41,7 +40,7 @@ function make(
 	};
 	return { e, keys, vim, submitted };
 }
-const show = (e: any) => {
+const show = (e: m.UiEditor) => {
 	const lines = e.getLines();
 	const { line, col } = e.getCursor();
 	return lines.map((l: string, i: number) => (i === line ? `${l.slice(0, col)}|${l.slice(col)}` : l)).join("\n");
@@ -56,7 +55,7 @@ for (const [name, from, keys, want] of CASES) {
 }
 
 const BIG = Array.from({ length: 12 }, (_, i) => `linha colada ${i}`).join("\n");
-const paste = (e: any) => e.handleInput(`\x1b[200~${BIG}\x1b[201~`);
+const paste = (e: m.UiEditor) => e.handleInput(`\x1b[200~${BIG}\x1b[201~`);
 
 test("conteúdo colado sobrevive a edições Vim ao redor do marcador e o u o devolve", () => {
 	const { e, keys } = make("|");
@@ -113,10 +112,10 @@ test("visual: seleção visível no render (vídeo reverso) e rótulo do modo; s
 		rows.join("|"),
 	);
 	assert.ok(!rows.some((r) => r.includes("\x1b[7ma")), "fora da seleção não realça");
-	assert.ok(rows.at(-1)!.includes("VISUAL"));
+	assert.ok((rows.at(-1) ?? "").includes("VISUAL"));
 	keys("V");
 	rows = e.render(40);
-	assert.ok(rows.at(-1)!.includes("VISUAL LINE"));
+	assert.ok((rows.at(-1) ?? "").includes("VISUAL LINE"));
 	assert.ok(rows.some((r) => r.includes("\x1b[7ma\x1b[27m")));
 	keys("j");
 	rows = e.render(40);
@@ -124,7 +123,7 @@ test("visual: seleção visível no render (vídeo reverso) e rótulo do modo; s
 	keys(ESC);
 	rows = e.render(40);
 	assert.ok(!rows.some((r) => r.includes("\x1b[27m")));
-	assert.ok(!rows.at(-1)!.includes("VISUAL"));
+	assert.ok(!(rows.at(-1) ?? "").includes("VISUAL"));
 });
 
 test("visual com linha quebrada pelo tamanho: o realce acompanha o texto", () => {
@@ -247,7 +246,7 @@ test("Ctrl+[ equivale a Esc; Unicode e multilinha: J, w e dd preservam grapheme"
 	assert.equal(e.getText(), "");
 });
 
-test("loadRemaps: settings.json do nycode vence (mesmo inválido/vazio); ui-state só sem a chave; só <Esc> vale", () => {
+test("loadRemaps: settings.json do Nycode vence (mesmo inválido/vazio); ui-state só sem a chave; só <Esc> vale", () => {
 	const dir = mkdtempSync(join(tmp, "remaps-"));
 	const settings = join(dir, "settings.json");
 	const ui = join(dir, "ui-state.json");
@@ -281,7 +280,7 @@ test("sem a API editor-actions o Vim não edita: aviso único, texto intacto, te
 	e.handleInput("x");
 	assert.equal(e.getText(), "axxbc", "o nativo digitou; o Vim não apagou");
 	assert.equal(notes.length, 1);
-	assert.match(notes[0]!, /editor-actions/);
+	assert.match(notes[0] ?? "", /editor-actions/);
 });
 
 test("teclas nativas remapeadas ou desativadas não quebram as ações semânticas do Vim", async () => {
@@ -341,7 +340,7 @@ test("seleção que não consegue ser pintada avisa na borda e não altera o buf
 	keys("vl");
 	e.getLines = () => ["texto que não casa"];
 	const rows: string[] = e.render(40);
-	assert.ok(rows.at(-1)!.includes("seleção não exibida"), rows.at(-1));
+	assert.ok((rows.at(-1) ?? "").includes("seleção não exibida"), rows.at(-1));
 	assert.ok(!rows.some((r) => r.includes("\x1b[27m")));
 	assert.equal(e.getText(), "abcd");
 });

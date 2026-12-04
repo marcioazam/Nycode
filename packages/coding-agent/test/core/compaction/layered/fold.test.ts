@@ -81,7 +81,9 @@ describe("planFold", () => {
 		});
 		const folded = history(12, 5_000);
 		const block = entry("user", foldBlockText("b1", "summary"));
-		const withBlock = [folded[0]!, folded[1]!, block, ...folded.slice(20)];
+		const [firstFolded, secondFolded] = folded;
+		if (!firstFolded || !secondFolded) throw new Error("expected folded entries");
+		const withBlock = [firstFolded, secondFolded, block, ...folded.slice(20)];
 		const plan = planFold({ entries: withBlock, contextTokens: 70, thresholdTokens: 100, estimate });
 		expect(plan.kind === "fold" ? plan.entryIds.includes(block.sourceEntry.id) : false).toBe(false);
 		expect(foldBlockText(undefined, "s")).toContain("were not archived");
@@ -97,6 +99,7 @@ describe("tier-1 fold in a session", () => {
 		const sessionManager = SessionManager.create(dir, dir);
 		const harness = await createHarness({ sessionManager });
 		harnesses.push(harness);
+		harness.allowPrefixBreak("the tier-1 fold replaces old turns with one block");
 		const model = harness.getModel();
 		// Threshold 60k tokens (window minus reserve), and about 45k tokens (180k chars) of history: past 60% of it.
 		harness.settingsManager.applyOverrides({ compaction: { reserveTokens: model.contextWindow - 60_000 } });

@@ -22,7 +22,7 @@ const SOM = "som"; // marker the injected player pushes into `emitidos`
 const msgs = (extra: object = {}) => [{ role: "user" }, { role: "assistant", stopReason: "stop", ...extra }];
 const MIN = 60_000;
 
-/** nycode falso + relógio injetado; `cfg` vira o avisos.json da sessão. */
+/** Nycode falso + relógio injetado; `cfg` vira o avisos.json da sessão. */
 // Onda 10, P23: env vazio virou "terminal desconhecido" (777 e BEL); o padrão aqui é um terminal de 777 (GNOME VTE).
 function cria(cfg: object | undefined, env: Record<string, string> = { VTE_VERSION: "7600" }, settings: object = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "avisos-idx-"));

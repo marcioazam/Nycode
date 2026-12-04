@@ -98,11 +98,7 @@ export function collectFilesFromPaths(paths: string[], resourceType: ResourceTyp
 }
 
 /** Collect files declared by a package manifest while enforcing package-root containment (U01-RES-001). */
-export function collectFilesFromManifestEntries(
-	entries: string[],
-	root: string,
-	resourceType: ResourceType,
-): string[] {
+export function collectFilesFromManifestEntries(entries: string[], root: string, resourceType: ResourceType): string[] {
 	const sourceEntries = entries.filter((entry) => !isOverridePattern(entry));
 	const resolved = sourceEntries.flatMap((entry) => {
 		if (isAbsolute(entry)) {
@@ -342,7 +338,7 @@ export function addAutoDiscoveredResources(
 		prompts: join(projectBaseDir, "prompts"),
 		themes: join(projectBaseDir, "themes"),
 	};
-	// D-62: the home directory's .agents/skills belongs to other tools; nycode's user skills live in the agent dir.
+	// D-62: the home directory's .agents/skills belongs to other tools; Nycode's user skills live in the agent dir.
 	const userAgentsSkillsDir = join(getHomeDir(), ".agents", "skills");
 	const projectTrusted = state.settingsManager.isProjectTrusted();
 	const projectAgentsSkillDirs = projectTrusted
@@ -433,13 +429,7 @@ export function addAutoDiscoveredResources(
 		userOverrides.prompts,
 		globalBaseDir,
 	);
-	addResources(
-		"themes",
-		collectAutoThemeEntries(userDirs.themes),
-		userMetadata,
-		userOverrides.themes,
-		globalBaseDir,
-	);
+	addResources("themes", collectAutoThemeEntries(userDirs.themes), userMetadata, userOverrides.themes, globalBaseDir);
 }
 
 export function findAutoloadDeltaBase(
@@ -452,8 +442,7 @@ export function findAutoloadDeltaBase(
 	const identity = getPackageIdentity(state, pkg.source, scope);
 	const userEntry = sources.find(
 		(entry) =>
-			entry.scope === "user" &&
-			getPackageIdentity(state, getPackageSourceString(entry.pkg), "user") === identity,
+			entry.scope === "user" && getPackageIdentity(state, getPackageSourceString(entry.pkg), "user") === identity,
 	);
 	return userEntry ? { source: getPackageSourceString(userEntry.pkg), scope: "user" } : undefined;
 }
@@ -599,9 +588,7 @@ export async function resolvePackageSources(
 }
 
 export function toResolvedPaths(accumulator: ResourceAccumulator): ResolvedPaths {
-	const mapToResolved = (
-		entries: Map<string, { metadata: PathMetadata; enabled: boolean }>,
-	): ResolvedResource[] => {
+	const mapToResolved = (entries: Map<string, { metadata: PathMetadata; enabled: boolean }>): ResolvedResource[] => {
 		const resolved = Array.from(entries.entries()).map(([path, { metadata, enabled }]) => ({
 			path,
 			enabled,

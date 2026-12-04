@@ -3,7 +3,7 @@ import { createRequire } from "module";
 import { homedir } from "os";
 import { basename, dirname, join, resolve, sep, win32 } from "path";
 import { fileURLToPath } from "url";
-import { normalizePath } from "./fs/paths.ts";
+import { normalizePath, pathsEqual } from "./fs/paths.ts";
 import { spawnProcessSync } from "./process/child-process.ts";
 import { stripBom } from "./text/bom.ts";
 
@@ -369,7 +369,7 @@ export function getSelfUpdateUnavailableInstruction(
 	const method = detectInstallMethod();
 	const target = normalizeSelfUpdatePackageTarget(updatePackageTarget);
 	if (method === "bun-binary") {
-		return `Download from: https://github.com/marcioazam/nycode/releases/latest`;
+		return `Download from: https://github.com/marcioazam/Nycode/releases/latest`;
 	}
 	const command = getSelfUpdateCommandForMethod(method, packageName, target, npmCommand);
 	// Path-based detection also matches installs that only live under a package manager's directory,
@@ -474,6 +474,21 @@ export function getBuiltinAgentsDir(): string {
 	const packageDir = getPackageDir();
 	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
 	return join(packageDir, srcOrDist, "extensions", "subagent", "agents");
+}
+
+/**
+ * Get path to the Antigravity ACP provider's runtime assets (supervisor.mjs, runtime-manifest.json)
+ * - For Bun binary: antigravity-acp/ next to executable
+ * - For Node.js (dist/): dist/extensions/antigravity-acp/assets/
+ * - For source (src/): src/extensions/antigravity-acp/assets/
+ */
+export function getAntigravityAcpAssetsDir(): string {
+	if (isBunBinary) {
+		return join(getPackageDir(), "antigravity-acp");
+	}
+	const packageDir = getPackageDir();
+	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
+	return join(packageDir, srcOrDist, "extensions", "antigravity-acp", "assets");
 }
 
 /**
@@ -654,14 +669,30 @@ export function getShareViewerUrl(gistId: string): string | undefined {
 
 // =============================================================================
 // User Config Paths (~/.nycode/agent/*)
+// Read these when needed, never into a module-level constant. main() applies --agent-dir by setting
+// NYCODE_CODING_AGENT_DIR after every module has loaded, so a value cached at load silently keeps ~/.nycode/agent with the
+// flag, and nycode mixes two profiles (for example credentials from the wrong auth.json). With the variable set before
+// nycode starts it works, so tests that only set the variable do not catch it.
 // =============================================================================
 
-/** Get the agent config directory (e.g., ~/.nycode/agent/) */
+/**
+ * Get the agent config directory (e.g., ~/.nycode/agent/). `--agent-dir` sets NYCODE_CODING_AGENT_DIR at startup, so this
+ * reads both. Do not cache the result at module load (see above).
+ */
 export function getAgentDir(): string {
 	const envDir = process.env[ENV_AGENT_DIR];
 	if (envDir) {
 		return expandTildePath(envDir);
 	}
+	return getHomeAgentDir();
+}
+
+/** True unless `--agent-dir` or NYCODE_CODING_AGENT_DIR moved the agent config directory away from ~/.nycode/agent/ */
+export function usesDefaultAgentDir(): boolean {
+	return pathsEqual(getAgentDir(), getHomeAgentDir());
+}
+
+function getHomeAgentDir(): string {
 	return join(homedir(), CONFIG_DIR_NAME, "agent");
 }
 

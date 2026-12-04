@@ -381,4 +381,94 @@ describe("/btw commands", () => {
 		expect(s.notes.pop()).toEqual(["/btw:summarize: resumo vazio", "warning"]);
 		expect(s.sent).toEqual([]);
 	});
+
+	it("sanitizes terminal escape sequences from /btw and /btw:summarize errors", async () => {
+		const s = setup();
+		const evilError = "boom\x1b]52;c;QQ==\x07\x1b[2Jend";
+		const streamCtx = {
+			...s.ctx,
+			modelRegistry: {
+				...s.ctx.modelRegistry,
+				stream: () => {
+					throw new Error(evilError);
+				},
+				complete: async () => {
+					throw new Error(evilError);
+				},
+			},
+		};
+		await s.commands.get("btw")?.("q", streamCtx);
+		const rendered = s.view()?.render(80).join("\n") ?? "";
+		expect(rendered).not.toContain("\x1b]52");
+		expect(rendered).not.toContain("\x07");
+		expect(rendered).toContain("boomend");
+
+		s.hooks.get("session_start")?.({}, streamCtx);
+		await s.commands.get("btw:summarize")?.("", streamCtx);
+		const note = s.notes.at(-1)?.[0] ?? "";
+		expect(note).not.toContain("\x1b");
+		expect(note).not.toContain("\x07");
+		expect(note).toContain("boomend");
+	});
+
+	it("aborts a previous streaming /btw when a new question arrives and does not hang if custom resolves without mounting", async () => {
+		const s = setup();
+		let releaseFirst: (() => void) | undefined;
+		let firstAborted = false;
+		let call = 0;
+		const raceCtx = {
+			...s.ctx,
+			modelRegistry: {
+				...s.ctx.modelRegistry,
+				stream: (_m: unknown, _context: unknown, opts: { signal?: AbortSignal }) => {
+					call += 1;
+					const myCall = call;
+					if (myCall === 1) {
+						opts.signal?.addEventListener("abort", () => {
+							firstAborted = true;
+							releaseFirst?.();
+						});
+					}
+					return {
+						async *[Symbol.asyncIterator]() {
+							if (myCall === 1) {
+								yield { type: "text_delta", delta: "old-" };
+								await new Promise<void>((resolve) => {
+									releaseFirst = resolve;
+								});
+								yield { type: "text_delta", delta: "LEAKED" };
+							} else {
+								yield { type: "text_delta", delta: "fresh-answer" };
+							}
+						},
+						result: async () => ({
+							stopReason: "stop",
+							content: [{ type: "text", text: myCall === 1 ? "old-LEAKED" : "fresh-answer" }],
+						}),
+					};
+				},
+			},
+		};
+
+		const firstRun = s.commands.get("btw")?.("first?", raceCtx);
+		await Promise.resolve();
+		const secondRun = s.commands.get("btw")?.("second?", raceCtx);
+		await Promise.all([firstRun, secondRun]);
+
+		expect(firstAborted).toBe(true);
+		const rendered = s.view()?.render(80).join("\n") ?? "";
+		expect(rendered).toContain("fresh-answer");
+		expect(rendered).not.toContain("LEAKED");
+
+		// Non-UI host where ctx.ui.custom returns immediately without invoking factory must not hang.
+		const s2 = setup();
+		const headlessCtx = {
+			...s2.ctx,
+			ui: {
+				...s2.ctx.ui,
+				custom: async () => undefined,
+			},
+		};
+		await s2.commands.get("btw")?.("headless?", headlessCtx);
+	});
 });

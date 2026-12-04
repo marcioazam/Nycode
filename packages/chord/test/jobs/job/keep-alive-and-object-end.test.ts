@@ -25,7 +25,7 @@ describe("keep-alive", () => {
 						await untilAborted(ctx);
 						ended = true;
 					});
-					return { log: self.state(Log) };
+					return { log: self.document(Log) };
 				},
 				{ linger: 20 },
 			),
@@ -71,7 +71,7 @@ describe("keep-alive", () => {
 						chained = tx.start(b, { text: "chained" });
 					},
 				});
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			}),
 		);
 		const item = await host.get(Item, { id: 1 }, context);
@@ -88,7 +88,7 @@ describe("keep-alive", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: { running: arr(unknown()) } } },
+			state: { running: arr(unknown()) },
 		});
 		let job: JobHandle<{ text: string }, string, undefined> | undefined;
 		let ran = false;
@@ -102,7 +102,7 @@ describe("keep-alive", () => {
 					},
 				});
 				// The running list as a state member, so the start's commit sends a state message.
-				return { variant: "v", members: { running: job.running as never } };
+				return { running: job.running as never };
 			}),
 		);
 		await server.load([{ name: "@test/app", facet }], context);
@@ -147,7 +147,7 @@ describe("keep-alive", () => {
 							throw new Error("stuck");
 						},
 					});
-					return { log: self.state(Log) };
+					return { log: self.document(Log) };
 				}),
 			);
 			await host.load([{ name: "@test/app", facet }], context);
@@ -171,7 +171,7 @@ describe("keep-alive", () => {
 				Item,
 				(_, self) => {
 					job = self.job(Echo, { run: gated(gate.promise) });
-					return { log: self.state(Log) };
+					return { log: self.document(Log) };
 				},
 				{ linger: 20 },
 			),
@@ -192,7 +192,7 @@ describe("object end", () => {
 		version: 1,
 		params: {},
 		hostAddress: () => Server(),
-		variants: { v: { state: {} } },
+		state: {},
 	});
 
 	it("revocation (R11): runs' signals fire with the end's error, the drain waits for them, no finish", async () => {
@@ -217,7 +217,7 @@ describe("object end", () => {
 					},
 					finish: async () => void finished.push("finish"),
 				});
-				return { variant: "v", members: {} };
+				return {};
 			}),
 		);
 		await server.load([{ name: "@test/app", facet }], context);
@@ -265,7 +265,7 @@ describe("object end", () => {
 						return text;
 					},
 				});
-				return { variant: "v", members: {} };
+				return {};
 			}),
 		);
 		await server.load([{ name: "@test/app", facet }], context);

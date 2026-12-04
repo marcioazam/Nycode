@@ -1,7 +1,7 @@
 # U01-EXT: revisão de `packages/coding-agent/src/core/extensions` e `test/core/extensions`
 
 Lane CORE-EXT (fase 2 do core, grupo extensions). Contratos: `contrato-de-lane.md` (OWNER RULE: só escrever código e
-testes, nada é executado), ADR-0023, ADR-0024. Prefixo dos achados: U01-EXT. `P` = `packages/coding-agent`.
+testes, nada é executado), ADR-0037, ADR-0038. Prefixo dos achados: U01-EXT. `P` = `packages/coding-agent`.
 
 Status: completo no código e nos testes escritos; **nada foi executado** (OWNER RULE): sem tsc, vitest, build,
 cobertura nem scan de estrutura. Só biome (`check --write`) nos arquivos próprios e contagens com `wc`/`ls`.
@@ -33,7 +33,7 @@ código diretos (conferido com `wc -l` e `ls`, não com `structure.py`).
 - Antes: `src/core/extensions` com 7 arquivos diretos; `types.ts` 2473, `runner.ts` 1701, `loader.ts` 1078 linhas.
 - Depois: os mesmos 7 arquivos diretos (nenhum novo na raiz), subpastas `types/` (7 arquivos), `types/events/` (5),
   `types/runtime/` (4), `runner/` (6), `runner/dispatch/` (6), `loading/` (2). `types.ts` virou barril (compatibilidade;
-  915 importadores, ver Ripples). ADR-0024: a classe `ExtensionRunner` continua única e exportada; o estado novo está em
+  915 importadores, ver Ripples). ADR-0038: a classe `ExtensionRunner` continua única e exportada; o estado novo está em
   `#` campos (`#s`, `#host`, `#prompts`, `#cacheBust`, `#errorListeners`...) e `RunnerState`; colaboradores são
   funções que recebem o estado ou um `DispatchHost`; sem membros públicos, `protected` ou enumeráveis novos.
   `private extensions` ficou como propriedade comum porque `extension-changelog.test.ts:209` chama
@@ -82,7 +82,7 @@ Os testes foram escritos junto do código, não antes, e não vi o vermelho: a c
 Testes extras: "makes every context getter throw once the runner is invalidated" (guarda a invariante de contexto velho
 da nova `context-factory.ts`) e "stays silent for a missing extensions directory".
 
-## Tipagem estrita (ADR-0023)
+## Tipagem estrita (ADR-0037)
 
 Contagem de erros: não medida (OWNER RULE: sem tsc). Escolhas por tipo, aplicadas por leitura:
 

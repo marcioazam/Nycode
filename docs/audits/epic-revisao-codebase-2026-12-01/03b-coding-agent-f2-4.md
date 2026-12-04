@@ -114,7 +114,7 @@ Sem uso da ferramenta de mover: `helpers.ts` foi dividido por escrita (edicao pr
 
 ## Tipagem estrita
 
-Nao medido (OWNER RULE: nenhum tsc rodado); numeros antes/depois ficam para o orquestrador. Corrigido por leitura, sem cast, `!`, `any` ou ts-ignore (ADR-0023), por tipo:
+Nao medido (OWNER RULE: nenhum tsc rodado); numeros antes/depois ficam para o orquestrador. Corrigido por leitura, sem cast, `!`, `any` ou ts-ignore (ADR-0037), por tipo:
 
 - `x?: T | undefined` (todo leitor trata undefined como ausente): `InteractiveMode.activeSelectorToken/activeSelectorDispose/onInputCallback/unsubscribe/autoCompactionEscapeHandler/retryEscapeHandler`, opcoes de `addMessageToChat` (`messageId`, `timestamp`), `scopeLabel` de formatScopeGroups, retorno de `readPackageJson`.
 - `x?: T` mantido e espalhado condicionalmente na chamada (objeto espalhado/serializado/contrato publico): `status` de `AuthSelectorProvider`, `description` de `ExtensionSelectorComponent`, `timeout` das opcoes de dialogos, `operations` de `executeBash`, `customInstructions` de `navigateTree`, `withSession` de `switchSession` (`withSessionOption`), `images` de `session.prompt`, campos de `SlashCommand`, as quatro chaves de `navigateTree` vindas de extensao.

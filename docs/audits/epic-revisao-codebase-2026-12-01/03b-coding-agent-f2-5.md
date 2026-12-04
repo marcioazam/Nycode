@@ -116,7 +116,7 @@ Internos de notices: `Anfitriao`->`NoticeHost`, `Celula`->`Cell`, `lerGlobal/gra
 
 ## Tipagem estrita
 
-Por leitura, sem `tsc`. Decisão por tipo (ADR-0023):
+Por leitura, sem `tsc`. Decisão por tipo (ADR-0037):
 
 | Tipo | Decisão | Motivo |
 |---|---|---|
@@ -195,7 +195,7 @@ Símbolos movidos de `theme/theme.ts` (os re-exports mantêm o caminho antigo fu
 ## Docs a corrigir
 
 - Nenhum doc em `docs/` citando os nomes antigos foi encontrado por `rg` (só `plano-remediacao-2026-11-27.md`, histórico imutável, cita `avisos/`).
-- ADR: nenhuma entrada nova; a divisão de `theme.ts` segue ADR-0023/0024.
+- ADR: nenhuma entrada nova; a divisão de `theme.ts` segue ADR-0037/0024.
 
 ## Candidatos a teste de propriedade
 

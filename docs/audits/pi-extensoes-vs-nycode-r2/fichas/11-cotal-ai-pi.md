@@ -32,7 +32,7 @@ Conector do Pi para a plataforma/mesh distribuída **Cotal** (broker NATS/WebSoc
 - **Resultado `grego.py`:** `0H / 0M / 0L` — **ponto cego do scanner**, pois `package/package.json` omite a chave `"pi"` (`"pi": {}`) e o scanner só inspeciona extensões declaradas no manifesto Pi.
 - **Achados da auditoria manual:**
   - **ALTO — Bundles minificados opacos + blobs binários:** `dist/index.js` (1,21 MB) e `dist/standalone.js` (2,47 MB) dificultam revisão de segurança e escondem toda a cadeia de dependências empacotadas; inclui `ajv` (`new Function`) em `dist/index.js:65`.
-  - **ALTO — Superfície de rede e broker externo:** conecta-se a broker NATS/WebSocket e envia dados para `cotal.ai` e `broker.cotal.ai` (`dist/index.js:68`), incompatível com o perfil offline-first/local do nycode.
+  - **ALTO — Superfície de rede e broker externo:** conecta-se a broker NATS/WebSocket e envia dados para `cotal.ai` e `broker.cotal.ai` (`dist/index.js:68`), incompatível com o perfil offline-first/local do Nycode.
   - **MÉDIO — Interceptação de loader e spawn de processos:** `node:module.registerHooks` em `dist/spawn-discovery.js:76-90` e chamadas `child_process` em `dist/index.js:102,129`.
 - **Classificação de segurança:** `BLOQUEAR` para adoção direta ou replicação de arquitetura.
 
@@ -47,9 +47,9 @@ Conector do Pi para a plataforma/mesh distribuída **Cotal** (broker NATS/WebSoc
 - **Licença:** `Apache-2.0` (OSI-aprovada, compatível em tese para referência conceitual).
 - **Viabilidade prática:** inviável adotar por acoplamento SaaS, opacidade dos bundles e violação dos requisitos de arquitetura local-first.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-| Dimensão | `@cotal-ai/pi` | nycode (`origin/main` + PR #464) |
+| Dimensão | `@cotal-ai/pi` | Nycode (`origin/main` + PR #464) |
 | --- | --- | --- |
 | Orquestração multiagente | Broker NATS/WS externo + 25 tools `cotal_*` (`3.814` tok/turno) | `packages/coding-agent/src/extensions/subagent/index.ts:1-675`, `team/`, `fleet/`, `core/worktree.ts:1-87` (local, sem SaaS) |
 | Entrega durável e outbox | Mensageria via broker Cotal | `PR #464 (packages/coding-agent/src/extensions/subagent/fleet/outbox/outbox.ts:1-263)` e `PR #464 (packages/coding-agent/src/extensions/subagent/core/hardening/structured-output.ts:1-398)` |
@@ -58,6 +58,6 @@ Conector do Pi para a plataforma/mesh distribuída **Cotal** (broker NATS/WebSoc
 
 ## 8. Veredito, Ação e Classe
 
-- **Veredito:** `REJEITAR` — conector proprietário de plataforma SaaS/mesh com bundles minificados opacos, 3.814 tokens/turno de overhead e ponto cego no `grego.py`; o nycode já resolve orquestração multiagente localmente de forma superior e auditável.
+- **Veredito:** `REJEITAR` — conector proprietário de plataforma SaaS/mesh com bundles minificados opacos, 3.814 tokens/turno de overhead e ponto cego no `grego.py`; o Nycode já resolve orquestração multiagente localmente de forma superior e auditável.
 - **Ação:** `REJEITAR`
 - **Classe:** `Classe C` (`quem_faz_melhor`: `nycode`)

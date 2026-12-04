@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
+import fc from "fast-check";
 import { test } from "vitest";
+import type { ExtensionUIContext } from "../../../../src/core/extensions/types.ts";
 import { openExternal, openTranscript } from "../../../../src/extensions/claude-compat/interface/transcript.ts";
 import {
 	buildBlocks,
@@ -117,7 +119,7 @@ test("vista: renderiza com limite de linhas e largura, rola e fecha pelas quatro
 	v.handleInput(key.down);
 	assert.notDeepEqual(plain(v.render(30)), first);
 	v.handleInput(key.end);
-	assert.match(plain(v.render(30)).at(-1)!, /^\d+\/\d+$/);
+	assert.match(plain(v.render(30)).at(-1) ?? "", /^\d+\/\d+$/);
 	v.handleInput(key.home);
 	assert.deepEqual(plain(v.render(30)), first);
 	for (const k of ["q", key.esc, key.ctrlc, key.ctrlo]) v.handleInput(k);
@@ -155,14 +157,14 @@ test("vista: ? ajuda, { } navegam entre prompts, Ctrl+E mostra tudo, [ é capaci
 	assert.equal(out[1], "Você");
 	assert.equal(out[2], "  A");
 	v.handleInput("{");
-	assert.match(plain(v.render(40)).at(-1)!, /sem prompt anterior/);
+	assert.match(plain(v.render(40)).at(-1) ?? "", /sem prompt anterior/);
 	v.handleInput(key.ctrle);
 	v.render(40); // o TUI redesenha após cada tecla; End usa o tamanho do modo "tudo"
 	v.handleInput(key.end);
 	out = plain(v.render(40));
 	assert.ok(out.join("\n").includes("linha 39") && !out.join("\n").includes("linhas (Ctrl+E"));
 	v.handleInput("[");
-	assert.ok(plain(v.render(40)).at(-1)!.startsWith(MISSING_SCROLLBACK.slice(0, 20)));
+	assert.ok((plain(v.render(40)).at(-1) ?? "").startsWith(MISSING_SCROLLBACK.slice(0, 20)));
 	v.handleInput("?");
 	// em 40 colunas a ajuda é truncada com reticências; em 100 a linha sai inteira
 	assert.ok(plain(v.render(100)).includes("{ / }                   prompt anterior / próximo"));
@@ -176,7 +178,7 @@ test("vista: v entrega o texto completo ao abridor; sem mudar nada no modelo", (
 	v.handleInput("v");
 	assert.equal(log.full.length, 1);
 	assert.match(log.full[0], /## Você\nprimeiro prompt/);
-	assert.match(plain(v.render(40)).at(-1)!, /aberto/);
+	assert.match(plain(v.render(40)).at(-1) ?? "", /aberto/);
 });
 
 test("editor externo: arquivo 0600 em diretório 0700, removido, TUI parado/religado, sem reler", () => {
@@ -190,7 +192,7 @@ test("editor externo: arquivo 0600 em diretório 0700, removido, TUI parado/reli
 	const msgOk = openExternal("conteúdo", tui, {
 		env: { VISUAL: "meu-editor --wait" },
 		run: (cmd, args) => {
-			file = args.at(-1)!;
+			file = args.at(-1) ?? "";
 			assert.equal(cmd, "meu-editor");
 			assert.equal(args[0], "--wait");
 			assert.equal(statSync(file).mode & 0o777, 0o600);
@@ -216,12 +218,26 @@ test("openTranscript: overlay real sem tocar no rascunho do editor; sem UI ou co
 	let draft = "rascunho";
 	let touched = 0;
 	let overlay: unknown;
-	let comp: any;
-	const ctx: any = {
+	let comp: { render(width: number): string[] } | undefined;
+	const custom: ExtensionUIContext["custom"] = (async (
+		factory: (
+			tui: { terminal: { rows: number }; requestRender(): void; stop(): void; start(): void },
+			theme: Record<string, never>,
+			kb: Record<string, never>,
+			done: () => void,
+		) => { render(width: number): string[] },
+		opts?: unknown,
+	) => {
+		overlay = opts;
+		const tui = { terminal: { rows: 20 }, requestRender() {}, stop() {}, start() {} };
+		comp = await factory(tui, {}, {}, () => {});
+		return undefined;
+	}) as unknown as ExtensionUIContext["custom"];
+	const ctx = {
 		hasUI: true,
 		sessionManager: { getBranch: () => entries },
 		ui: {
-			notify: (m: string) => notes.push(m),
+			notify: (m: string) => void notes.push(m),
 			getEditorText: () => {
 				touched++;
 				return draft;
@@ -230,21 +246,27 @@ test("openTranscript: overlay real sem tocar no rascunho do editor; sem UI ou co
 				touched++;
 				draft = t;
 			},
-			custom: async (factory: (...a: any[]) => any, opts: unknown) => {
-				overlay = opts;
-				const tui = { terminal: { rows: 20 }, requestRender() {}, stop() {}, start() {} };
-				comp = await factory(tui, {}, {}, () => {});
-			},
+			custom,
 		},
 	};
 	await openTranscript(ctx);
 	assert.deepEqual(overlay, { overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } });
+	assert.ok(comp);
 	assert.ok(plain(comp.render(60)).join("\n").includes("primeiro prompt"));
 	assert.match(plain(comp.render(200)).join("\n"), /instantâneo da conversa ao abrir/); // rotulado: não acompanha streaming
 	assert.equal(draft, "rascunho");
 	assert.equal(touched, 0);
 	await openTranscript({ ...ctx, hasUI: false });
 	await openTranscript({ ...ctx, sessionManager: { getBranch: () => [] } });
-	assert.match(notes[0], /interface interativa/);
-	assert.match(notes[1], /vazia/);
+	assert.match(notes[0] ?? "", /interface interativa/);
+	assert.match(notes[1] ?? "", /vazia/);
+});
+
+test("sanitize propriedade: nunca deixa \\r nem controles C0/C1 além de \\n e \\t", () => {
+	const FORBIDDEN = /[\r\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	fc.assert(
+		fc.property(fc.string(), (raw) => {
+			assert.equal(FORBIDDEN.test(sanitize(raw)), false);
+		}),
+	);
 });

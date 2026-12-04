@@ -4,8 +4,8 @@
  */
 
 import { type ProjectedSessionEntry, sessionEntryToContextMessages } from "../../session/session-manager.ts";
-import { DEFAULT_CHARS_PER_TOKEN } from "../summary/algorithmic-summary.ts";
 import { estimateTokens } from "../estimation/message-tokens.ts";
+import { DEFAULT_CHARS_PER_TOKEN } from "../summary/algorithmic-summary.ts";
 import { type CutPointResult, cutPointAtOrAfter, isCutPointMessage, isTurnStartMessage, itemAt } from "./cut-point.ts";
 
 export function isProjectedTurnStart(entry: ProjectedSessionEntry): boolean {

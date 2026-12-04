@@ -47,6 +47,8 @@ export interface GitOptions {
 	allowTruncated?: boolean;
 	/** The command only reads (status): it must not take `.git/index.lock` (GIT_OPTIONAL_LOCKS=0). */
 	readOnly?: boolean;
+	/** Extra variables set after the selector env is stripped (e.g. `GIT_INDEX_FILE` for one call). */
+	env?: Record<string, string>;
 }
 
 /** Run one hardened git command; throws on a nonzero exit or a timeout. */
@@ -60,7 +62,10 @@ export async function runGit(
 		buildSafeGitArgs([...SAFE_CONFIG, ...(options.extraConfig ?? []), ...args]),
 		cwd,
 		{
-			env: options.readOnly ? readOnlyGitEnv(gitEnv(cleanGitEnv())) : gitEnv(cleanGitEnv()),
+			env: {
+				...(options.readOnly ? readOnlyGitEnv(gitEnv(cleanGitEnv())) : gitEnv(cleanGitEnv())),
+				...options.env,
+			},
 			timeout: GIT_TIMEOUT_MS,
 			maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
 		},

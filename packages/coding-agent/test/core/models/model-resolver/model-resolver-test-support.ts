@@ -4,7 +4,7 @@ import type { Api, Model } from "@nycode/ai";
 import type { ModelReferenceRequest } from "../../../../src/core/models/model-resolver.ts";
 
 // Mock models for testing
-export const mockModels: Model<"anthropic-messages">[] = [
+export const mockModels: [Model<"anthropic-messages">, Model<"anthropic-messages">] = [
 	{
 		id: "claude-sonnet-4-5",
 		name: "Claude Sonnet 4.5",

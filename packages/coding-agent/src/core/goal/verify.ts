@@ -66,12 +66,13 @@ export function trustVerifyCommand(cwd: string, command: string, agentDir: strin
 export async function runVerifyCommand(
 	command: string | undefined,
 	cwd: string,
-	options: { signal?: AbortSignal; timeoutMs?: number; agentDir?: string } = {},
+	options: { signal?: AbortSignal | undefined; timeoutMs?: number | undefined; agentDir?: string | undefined } = {},
 ): Promise<VerifyOutcome> {
 	if (!command?.trim()) return { kind: "skipped" };
 	if (!isVerifyTrusted(cwd, command, options.agentDir)) return { kind: "untrusted", command };
 	const verdict = decide({ tool: "Bash", input: { command }, cwd, project: cwd, bypass: false });
 	if (verdict.kind === "deny") return { kind: "refused", command, reason: verdict.reason };
+	if (options.signal?.aborted) return { kind: "failed", exitCode: null, timedOut: false, outputExcerpt: "" };
 	const started = Date.now();
 	return new Promise((resolve) => {
 		const child = spawn("sh", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });

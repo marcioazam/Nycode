@@ -11,10 +11,24 @@
 // `ChordObject.prototype.attempt` to record `started`; vitest gives each test file its own module instance.
 
 import { awaitWithContext, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import { evolve, int, local, map, method, obj, oneOf, remote, str } from "../../../../src/contracts/index.ts";
+import {
+	type Contract,
+	evolve,
+	int,
+	local,
+	map,
+	method,
+	nul,
+	obj,
+	oneOf,
+	remote,
+	str,
+} from "../../../../src/contracts/index.ts";
+import { currentVersion, type VersionData } from "../../../../src/contracts/internal.ts";
 import { broken, type ChordError } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { Decision } from "../../../../src/host/admission/admission.ts";
+import { ChordHost } from "../../../../src/host/host.ts";
 import {
 	type Admit,
 	allow,
@@ -25,9 +39,11 @@ import {
 	type HostError,
 	type Self,
 } from "../../../../src/host/index.ts";
+import { Attempt } from "../../../../src/host/object/attempt.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { Source } from "../../../../src/state/internal.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { instancesOf } from "../../../support/observation.ts";
@@ -38,6 +54,9 @@ export const decisions = instancesOf(Decision, "declare");
 /** Every object that started an attempt while the importing test file runs, weakly (`failLive`). */
 export const objects = instancesOf(ChordObject, "attempt");
 
+/** Every attempt that activated while the importing test file runs, weakly. */
+export const attempts = instancesOf(Attempt, "activate");
+
 /** The label of every object whose first (or retried) attempt started while the importing test file runs. */
 export const started: string[] = [];
 const attempt = ChordObject.prototype.attempt;
@@ -46,7 +65,7 @@ ChordObject.prototype.attempt = function (this: ChordObject) {
 	return attempt.call(this);
 };
 
-const Modes = defineState("modes", {
+const Modes = defineDocument("modes", {
 	schema: obj({ modes: map(str()) }),
 	version: 1,
 	initial: () => ({ modes: {} as Record<string, string> }),
@@ -70,25 +89,41 @@ export const Missing = local("test.missing", { version: 1, params: {}, members: 
 
 const Mode = obj({ mode: oneOf("read", "write") });
 
-/** The admitted type: a reader or a writer variant by the admitted mode. */
+/** The admitted type: everyone admitted reads its text; the admitted mode `write` grants `write`. */
 export const Doc = remote("test.doc", {
 	version: 1,
 	params: { id: str() },
 	hostAddress: () => Server(),
 	admission: Mode,
-	variants: {
-		reader: { state: { text: str() } },
-		writer: { state: { text: str() }, methods: { write: method(str(), str()) } },
-	},
+	state: { text: str() },
+	methods: { write: method(str(), str()) },
+	ticks: { writer: { gives: ["write"] } },
 });
 
+/** How a document's reference was admitted: `writer` granted (it gives `write`), `reader` live without, else `undefined`. */
+export function role(doc: {
+	readonly granted: ReadonlySet<string>;
+	readonly state: { readonly value: { readonly kind: string } };
+}) {
+	if (doc.granted.has("write")) return "writer";
+	return doc.state.value.kind === "live" ? "reader" : undefined;
+}
+
 /** `Doc` with another admission schema (the same wire fingerprint): a reload does not rehearse across it. */
-export const DocV2 = evolve(Doc, (e) => e.admission(obj({ mode: oneOf("read", "write"), since: int() })));
+export const DocV2: Contract = evolve(Doc, (e) => e.admission(obj({ mode: oneOf("read", "write"), since: int() })));
+
+/**
+ * `Doc` whose tick `writer` gives one more method (the same tick names, the same admission schema): a value admitted
+ * before expands to other members, so a reload does not rehearse across it (builder decision 5).
+ */
+export const DocGives = evolve(Doc, (e) =>
+	e.addMethod("erase", nul(), nul()).changeTick("writer", { gives: ["write", "erase"] }),
+);
 
 /** A consumer of a document on the same host: a derive over its text. */
 export const Panel = local("test.panel", { version: 1, params: { id: str() }, members: { shout: str() } });
 
-const Text = defineState("text", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "t" }) });
+const Text = defineDocument("text", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "t" }) });
 
 export const Work = defineJob("test.work", { version: 1, args: obj({}), result: int() });
 
@@ -128,7 +163,7 @@ export function accessFacet(
 				self: Self<TestPrincipal> & { state: (definition: typeof Modes) => ReturnType<typeof stateOf> },
 			) => {
 				code.selves?.push(self);
-				const state = self.state(Modes);
+				const state = self.document(Modes);
 				if (code.opened !== undefined || code.broken !== undefined) {
 					self.open(
 						async () => {
@@ -155,7 +190,7 @@ export function accessFacet(
 	});
 }
 
-/** The type of `self.state(Modes)`, for the untyped serve above. */
+/** The type of `self.document(Modes)`, for the untyped serve above. */
 declare function stateOf(): {
 	change(fn: (draft: { modes: Record<string, string> }) => void, ctx: unknown): Promise<void>;
 };
@@ -163,7 +198,8 @@ declare function stateOf(): {
 /** What a mode means to the admission. */
 function decide(mode: string | undefined) {
 	if (mode === "throw") throw new Error("the rule threw");
-	return mode === "read" || mode === "write" ? allow({ mode }) : deny("no access");
+	if (mode === "read") return allow({ mode });
+	return mode === "write" ? allow({ mode, granted: ["writer"] }) : deny("no access");
 }
 
 /** The admission of `Doc`: the caller's mode in `Access`; with `share`, its per-document source too. */
@@ -198,7 +234,7 @@ export type DocCode = {
 /** A facet serving `Doc` (as `contract`) and `Share`, `Panel` and `Journal`. */
 export function docFacet(
 	code: DocCode,
-	contract: typeof Doc | typeof DocV2 = Doc,
+	contract: typeof Doc | typeof DocV2 | typeof DocGives = Doc,
 	shares: string[] = [],
 ): Facet<TestPrincipal> {
 	return defineFacet<TestPrincipal>((facet) => {
@@ -213,7 +249,7 @@ export function docFacet(
 			) => {
 				code.built.push(`${id}:${admitted.mode}`);
 				code.declare?.(self, admitted.mode);
-				const text = self.state(Text);
+				const text = self.document(Text);
 				if (code.opened !== undefined) {
 					self.open(
 						async () => {
@@ -227,7 +263,6 @@ export function docFacet(
 					);
 				}
 				const shown = self.derive([text], ([t]) => t.text);
-				if (admitted.mode === "read") return { variant: "reader", members: { text: shown } };
 				const write = async (next: string, ctx: Parameters<typeof text.change>[1]) => {
 					// As a handler waits: its caller's cancellation and its attempt's seal end the wait.
 					await awaitWithContext(code.gate ?? Promise.resolve(), ctx);
@@ -237,7 +272,7 @@ export function docFacet(
 					}, ctx);
 					return `${admitted.mode}:${next}`;
 				};
-				return { variant: "writer", members: { text: shown, write } };
+				return { text: shown, write };
 			},
 			{ admit: code.admit ?? admitBy(), linger: code.linger },
 		);
@@ -306,4 +341,64 @@ export function reports(errors: readonly HostError[]): string[] {
 	return errors.map((error) =>
 		error.kind === "activation_failed" ? `${error.kind}: ${error.failure.error.message}` : error.kind,
 	);
+}
+
+/** Denies with the message of key `<key>` for a mode `deny:<key>`, an invalid one for `bad`, else as `decide`. */
+export const messageAdmit: Admit<typeof Doc, TestPrincipal> = (_params, principal, self) =>
+	self.derive([self.get(Access, {}).modes], ([all]) => {
+		const mode = all[principal.kind];
+		if (mode === "bad") return deny("no access", { namespace: "docs", key: 7 } as never);
+		if (mode?.startsWith("deny:")) {
+			return deny("no access", { namespace: "docs", key: mode.slice(5), params: [principal.kind] });
+		}
+		return decide(mode);
+	});
+
+/** The message a reference's failure carries for the person, if any (`details.message`, slice 15 §2). */
+export function messageOf(doc: { readonly state: { readonly value: unknown } }): unknown {
+	const state = doc.state.value as { cause?: { error: ChordError } };
+	return (state.cause?.error.details as { message?: unknown } | undefined)?.message;
+}
+
+let declared = 0;
+
+/** A version of a contract with the ticks `ticks` (giving nothing), for a decision read on its own. */
+export function versionOf(ticks: readonly string[]): VersionData {
+	return versionWith(Object.fromEntries(ticks.map((tick) => [tick, {}])));
+}
+
+/** A version of a contract with the methods `add` and `clear` and the ticks `ticks` as declared. */
+export function versionWith(ticks: object): VersionData {
+	const declare = remote as (name: string, declaration: object) => Contract;
+	const methods = { add: method(), clear: method() };
+	return currentVersion(
+		declare(`test.ticks${++declared}`, { version: 1, params: {}, hostAddress: () => Server(), methods, ticks }),
+	);
+}
+
+/** A decision over a source whose value the test sets one read at a time. */
+export function reading(): { readonly decision: Decision; readonly source: { next: unknown } } {
+	const host = new ChordHost<TestPrincipal>({
+		address: Server(),
+		principal: { kind: "server" },
+		onError: () => {},
+	});
+	const source = new (class extends Source {
+		next: unknown;
+		get value(): never {
+			return this.next as never;
+		}
+		deliver() {}
+	})(host.batch);
+	const caller = { principal: host.principal, incarnation: host.incarnation };
+	const decision = new Decision({
+		host,
+		label: "doc",
+		dependent: undefined,
+		caller,
+		version: versionOf(["a", "b"]),
+		moved() {},
+	});
+	decision.declare(() => source, context);
+	return { decision, source };
 }

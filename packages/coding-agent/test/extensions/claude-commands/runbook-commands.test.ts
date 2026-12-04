@@ -19,14 +19,14 @@ afterAll(() => rmSync(FIX, { recursive: true, force: true }));
 function load(name: string): { fm: Record<string, string>; body: string } {
 	const raw = readFileSync(commandPath(name), "utf8");
 	const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
-	assert.ok(m, `${name}: frontmatter ausente`);
+	assert.ok(m && m[1] !== undefined && m[2] !== undefined, `${name}: frontmatter ausente`);
 	const fm: Record<string, string> = {};
-	for (const line of m[1]!.split("\n")) {
+	for (const line of m[1].split("\n")) {
 		const kv = /^([\w-]+):\s*(.*)$/.exec(line);
-		assert.ok(kv, `${name}: linha de frontmatter inválida: ${line}`);
-		fm[kv[1]!] = kv[2]!.replace(/^"(.*)"$/, "$1");
+		assert.ok(kv && kv[1] !== undefined && kv[2] !== undefined, `${name}: linha de frontmatter inválida: ${line}`);
+		fm[kv[1]] = kv[2].replace(/^"(.*)"$/, "$1");
 	}
-	return { fm, body: m[2]! };
+	return { fm, body: m[2] };
 }
 
 const CANARY_FILE = join(FIX, "canary.txt");
@@ -115,7 +115,8 @@ test("referências: skills e comandos citados existem em resources", () => {
 	let seen = 0;
 	for (const n of NAMES) {
 		for (const m of load(n).body.matchAll(re)) {
-			assert.ok(existsSync(join(RESOURCES, m[1]!)), `${n}: ${m[0]} não existe`);
+			const target = m[1];
+			assert.ok(target !== undefined && existsSync(join(RESOURCES, target)), `${n}: ${m[0]} não existe`);
 			seen++;
 		}
 	}

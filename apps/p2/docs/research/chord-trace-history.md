@@ -85,7 +85,7 @@ export interface Context {
 
 A key was an object containing a unique symbol. `withContextValue()` created a parent-linked layer; lookup compared symbol identity and delegated to the parent. `withAbortSignal()` layered a signal, combining it with the parent's signal using `AbortSignal.any()`. `withCancel()` created a child controller. `awaitWithContext()` canceled only the waiter, not the underlying promise.
 
-The nycode adapter deliberately lived outside Chord. From `28b49a6b3:packages/agent/src/harness/context.ts` (also present after the service move):
+The Nycode adapter deliberately lived outside Chord. From `28b49a6b3:packages/agent/src/harness/context.ts` (also present after the service move):
 
 ```ts
 const TELEMETRY_CONTEXT_KEY = createContextKey<TelemetryContext>("nycode.telemetryContext");

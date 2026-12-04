@@ -1,4 +1,4 @@
-// Retired members, failures while the window is full, and the hop budget of retries across links.
+// Retired members, failures while the window is full, and retries across links.
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
@@ -10,19 +10,19 @@ import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hos
 import { forEachCodec, RawPeer, testCodec, transported, wireNames } from "../../../support/links.ts";
 import { N } from "./hold-test-support.ts";
 
+/**
+ * A remote type whose document can be retired; `big` derives a flag that a retirement of a small value leaves as is,
+ * `t` is `n` and throws while it is negative.
+ */
 const Retiring = remote("app.retiring", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: {
-		v: {
-			state: { doc: obj({ n: int() }), big: bool(), t: int() },
-			methods: { set: method(int()), retire: method() },
-		},
-	},
+	state: { doc: obj({ n: int() }), big: bool(), t: int() },
+	methods: { set: method(int()), retire: method() },
 });
 
-const RETIRING = wireNames(Retiring, "v");
+const RETIRING = wireNames(Retiring);
 
 /** Every member of `Retiring` retired with its document, sorted. */
 const retiredAll = [RETIRING.state.doc!, RETIRING.state.big!, RETIRING.state.t!].sort();
@@ -39,26 +39,23 @@ async function retiring() {
 				name: "@test/app",
 				facet: defineFacet<TestPrincipal>((h) =>
 					h.serve(Retiring, (_, _principal, self) => {
-						const doc = self.state(N);
+						const doc = self.document(N);
 						return {
-							variant: "v",
-							members: {
-								doc,
-								big: self.derive([doc], ([{ n }]) => n > 10),
-								t: self.derive([doc], ([{ n }]) => {
-									if (n < 0) throw new Error(`failed ${n}`);
-									return n;
-								}),
-								set: async (n, ctx) => {
-									await doc.change((draft) => {
-										draft.n = n;
-									}, ctx);
-									return null;
-								},
-								retire: async (ctx) => {
-									await doc.retire(ctx);
-									return null;
-								},
+							doc,
+							big: self.derive([doc], ([{ n }]) => n > 10),
+							t: self.derive([doc], ([{ n }]) => {
+								if (n < 0) throw new Error(`failed ${n}`);
+								return n;
+							}),
+							set: async (n, ctx) => {
+								await doc.change((draft) => {
+									draft.n = n;
+								}, ctx);
+								return null;
+							},
+							retire: async (ctx) => {
+								await doc.retire(ctx);
+								return null;
 							},
 						};
 					}),
@@ -212,13 +209,13 @@ describe("retries across links: the hop budget (audit A5)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { reader: { state: { n: int() } } },
+			state: { n: int() },
 		});
 		const RemoteB = remote("app.remote-b", {
 			version: 1,
 			params: {},
 			hostAddress: () => Worker(),
-			variants: { reader: { state: { n: int() } } },
+			state: { n: int() },
 		});
 		const hops: number[] = [];
 		let factories = 0;
@@ -256,7 +253,7 @@ describe("retries across links: the hop budget (audit A5)", () => {
 							});
 							h.serve(RemoteA, (_, _principal, self) => {
 								factories++;
-								return { variant: "reader", members: { n: self.get(LocalA, {}).n } };
+								return { n: self.get(LocalA, {}).n };
 							});
 						}),
 					},
@@ -275,7 +272,7 @@ describe("retries across links: the hop budget (audit A5)", () => {
 							});
 							h.serve(RemoteB, (_, _principal, self) => {
 								factories++;
-								return { variant: "reader", members: { n: self.get(LocalB, {}).n } };
+								return { n: self.get(LocalB, {}).n };
 							});
 						}),
 					},

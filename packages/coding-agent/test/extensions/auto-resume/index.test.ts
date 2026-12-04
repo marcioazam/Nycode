@@ -5,10 +5,12 @@ import { strict as assert } from "node:assert";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { getAgentDir } from "../../../src/config.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import autoResumeExtension, {
+	type Decision,
 	decideResume,
 	delayText,
 	jitter,
@@ -16,6 +18,18 @@ import autoResumeExtension, {
 	markLimit,
 	sleep,
 } from "../../../src/extensions/auto-resume/index.ts";
+
+function expectResume(decision: Decision): Extract<Decision, { action: "resume" }> {
+	assert.equal(decision.action, "resume");
+	if (decision.action !== "resume") throw new Error("Expected resume decision");
+	return decision;
+}
+
+function expectMarked(error: string): string {
+	const marked = markLimit(error);
+	assert.ok(marked !== undefined, "expected limit error to be marked");
+	return marked;
+}
 
 const register = autoResumeExtension;
 const waiter =
@@ -25,7 +39,14 @@ const waiter =
 		return result;
 	};
 
-type Handlers = Record<string, any>;
+// Test harness invokes registered handlers directly with partial event/context shapes.
+type HandlerFn = (...args: unknown[]) => unknown;
+type Handlers = {
+	message_end: HandlerFn;
+	after_provider_response: HandlerFn;
+	agent_before_settle: HandlerFn;
+	session_shutdown: HandlerFn;
+};
 
 /** Loads the extension against a fake API and returns the handlers it registered, by event name. */
 function load(
@@ -34,19 +55,29 @@ function load(
 	settings: unknown = {},
 	rand: () => number = () => 0.5, // jitter factor 1.0: waits stay exact
 ): Handlers {
-	const handlers: Handlers = {};
+	const map = new Map<string, HandlerFn>();
 	register(
 		{
 			getSettings: () => settings,
-			on: (event: string, fn: unknown) => {
-				handlers[event] = fn;
+			on: (event: string, fn: HandlerFn) => {
+				map.set(event, fn);
 			},
 		} as unknown as ExtensionAPI,
 		wait,
 		now,
 		rand,
 	);
-	return handlers;
+	const get = (name: string): HandlerFn => {
+		const fn = map.get(name);
+		if (!fn) throw new Error(`Missing handler ${name}`);
+		return fn;
+	};
+	return {
+		message_end: get("message_end"),
+		after_provider_response: get("after_provider_response"),
+		agent_before_settle: get("agent_before_settle"),
+		session_shutdown: get("session_shutdown"),
+	};
 }
 
 const ENV_KEYS = ["NYCODE_SUBAGENT", "NYCODE_AUTO_RESUME", "HOME", "USERPROFILE"] as const;
@@ -81,8 +112,7 @@ describe("auto-resume", () => {
 
 	it("503 retryável: tentativa 1 com 30s", () => {
 		for (const m of ["503 credential validation failed", "503 status code (no body)"]) {
-			const d: any = decideResume([err(m)]);
-			assert.equal(d.action, "resume");
+			const d = expectResume(decideResume([err(m)]));
 			assert.equal(d.attempt, 1);
 			assert.equal(d.delayMs, 30_000);
 			assert.match(d.message, /^Auto-resume 1\/5: .*"503/);
@@ -106,11 +136,11 @@ describe("auto-resume", () => {
 	it("contagem consecutiva, reset após resposta ok, give_up em 5", () => {
 		const e = err("503 status code (no body)");
 		const chain = (n: number) => [...Array.from({ length: n }, () => [e, resumed]).flat(), e];
-		assert.equal((decideResume(chain(1)) as any).delayMs, 90_000);
-		assert.equal((decideResume(chain(2)) as any).delayMs, 180_000);
-		assert.equal((decideResume(chain(4)) as any).delayMs, 600_000);
+		assert.equal(expectResume(decideResume(chain(1))).delayMs, 90_000);
+		assert.equal(expectResume(decideResume(chain(2))).delayMs, 180_000);
+		assert.equal(expectResume(decideResume(chain(4))).delayMs, 600_000);
 		assert.equal(decideResume(chain(5)).action, "give_up");
-		assert.equal((decideResume([...chain(4).slice(0, -1), ok, e]) as any).attempt, 1);
+		assert.equal(expectResume(decideResume([...chain(4).slice(0, -1), ok, e])).attempt, 1);
 	});
 
 	it("sleep abortável", async () => {
@@ -122,17 +152,20 @@ describe("auto-resume", () => {
 	});
 
 	it("handler: continua com a mensagem; aborto e exceção liberam", async () => {
-		const status: any[] = [];
-		const ctx = (branch: any[]) => ({
+		const status: unknown[][] = [];
+		const ctx = (branch: unknown[]) => ({
 			sessionManager: { getBranch: () => branch },
-			ui: { setStatus: (...a: any[]) => status.push(a) },
+			ui: { setStatus: (...a: unknown[]) => status.push(a) },
 		});
 		const handler = load(async () => true).agent_before_settle;
-		const r = await handler({ entries: [1] }, ctx([err("503")]));
+		const r = (await handler({ entries: [1] }, ctx([err("503")]))) as {
+			continue: boolean;
+			entries: Array<{ customType?: string }>;
+		};
 		assert.equal(r.continue, true);
-		assert.equal(r.entries.at(-1).customType, "auto-resume");
+		assert.equal(r.entries.at(-1)?.customType, "auto-resume");
 		assert.equal(status.length, 2);
-		assert.equal(status[1][1], undefined);
+		assert.equal(status[1]?.[1], undefined);
 		const aborted = load(async () => false).agent_before_settle;
 		assert.equal(await aborted({ entries: [] }, ctx([err("503")])), undefined);
 		assert.equal(await aborted({ entries: [] }, {}), undefined);
@@ -143,12 +176,12 @@ describe("auto-resume", () => {
 		'429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}';
 	const NOW = Date.UTC(2026, 10, 13, 15, 0, 0);
 
-	it("markLimit: só o limite da conta vira não-retryável para o nycode (quota exceeded), o resto fica igual", () => {
-		const m = markLimit(LIMIT)!;
+	it("markLimit: só o limite da conta vira não-retryável para o Nycode (quota exceeded), o resto fica igual", () => {
+		const m = expectMarked(LIMIT);
 		assert.match(m, /quota exceeded/);
 		assert.ok(m.endsWith(LIMIT));
 		assert.equal(markLimit(m), undefined, "idempotente");
-		assert.equal(markLimit("429 Too Many Requests"), undefined, "throttle curto continua com o retry do nycode");
+		assert.equal(markLimit("429 Too Many Requests"), undefined, "throttle curto continua com o retry do Nycode");
 		assert.equal(markLimit("503 overloaded"), undefined);
 	});
 
@@ -211,29 +244,28 @@ describe("auto-resume", () => {
 	});
 
 	it("decideResume: limite da conta espera até o reset + 1 min; desconhecido 15 min; 3 esperas e desiste; filhos não esperam", () => {
-		const e = err(markLimit(LIMIT)!);
-		const d: any = decideResume([e], {}, { now: NOW, resetAt: NOW + 2_460_000 });
-		assert.equal(d.action, "resume");
+		const e = err(expectMarked(LIMIT));
+		const d = expectResume(decideResume([e], {}, { now: NOW, resetAt: NOW + 2_460_000 }));
 		assert.equal(d.delayMs, 2_460_000 + 60_000);
 		assert.equal(d.kind, "limit");
 		assert.match(d.message, /usage limit/);
-		assert.equal((decideResume([e], {}, { now: NOW }) as any).delayMs, 15 * 60_000);
+		assert.equal(expectResume(decideResume([e], {}, { now: NOW })).delayMs, 15 * 60_000);
 		const lim = { type: "custom_message", customType: "auto-resume-limit", content: "x" };
-		assert.equal((decideResume([e, lim, e, lim, e], {}, { now: NOW }) as any).attempt, 3);
+		assert.equal(expectResume(decideResume([e, lim, e, lim, e], {}, { now: NOW })).attempt, 3);
 		assert.equal(decideResume([e, lim, e, lim, e, lim, e], {}, { now: NOW }).action, "give_up");
 		assert.equal(
 			decideResume([e], { NYCODE_SUBAGENT: "1" }, { now: NOW }).action,
 			"none",
 			"filho falha rápido; o principal espera",
 		);
-		assert.equal((decideResume([err("503"), resumed, e], {}, { now: NOW }) as any).kind, "limit");
+		assert.equal(expectResume(decideResume([err("503"), resumed, e], {}, { now: NOW })).kind, "limit");
 	});
 
 	it("handler: message_end marca o erro, after_provider_response guarda os headers do 429, settle espera e retoma", async () => {
 		const waits: number[] = [];
 		const h = load(waiter(waits, true), () => NOW);
 		const msg = { role: "assistant", stopReason: "error", errorMessage: LIMIT };
-		const r = await h.message_end({ message: msg });
+		const r = (await h.message_end({ message: msg })) as { message: { errorMessage: string } };
 		assert.match(r.message.errorMessage, /quota exceeded/);
 		assert.equal(await h.message_end({ message: { role: "assistant", stopReason: "stop" } }), undefined);
 		await h.after_provider_response({
@@ -241,28 +273,34 @@ describe("auto-resume", () => {
 			headers: { "Anthropic-Ratelimit-Unified-Reset": String((NOW + 600_000) / 1000) },
 		});
 		await h.after_provider_response({ status: 200, headers: {} });
-		const status: any[] = [];
-		const notes: any[] = [];
+		const status: unknown[][] = [];
+		const notes: unknown[][] = [];
 		const ctx = {
 			hasUI: true,
 			sessionManager: { getBranch: () => [{ type: "message", message: r.message }] },
-			ui: { setStatus: (...a: any[]) => status.push(a), notify: (...a: any[]) => notes.push(a) },
+			ui: { setStatus: (...a: unknown[]) => status.push(a), notify: (...a: unknown[]) => notes.push(a) },
 		};
-		const out = await h.agent_before_settle({ entries: [] }, ctx);
+		const out = (await h.agent_before_settle({ entries: [] }, ctx)) as {
+			continue: boolean;
+			entries: Array<{ customType?: string }>;
+		};
 		assert.deepEqual(waits, [660_000], "header do 429 sobrevive a um 200 sem headers de limite");
 		assert.equal(out.continue, true);
-		assert.equal(out.entries.at(-1).customType, "auto-resume-limit");
-		assert.match(status[0][1], /^⏸ limite de uso da conta · retoma sozinho às \d{2}:\d{2} · esc cancela$/);
+		assert.equal(out.entries.at(-1)?.customType, "auto-resume-limit");
 		assert.match(
-			notes[0][0],
+			String(status[0]?.[1] ?? ""),
+			/^⏸ limite de uso da conta · retoma sozinho às \d{2}:\d{2} · esc cancela$/,
+		);
+		assert.match(
+			String(notes[0]?.[0] ?? ""),
 			/^\u2063\u2063Limite de uso da conta atingido\na conversa retoma sozinha às .* · esc cancela$/,
 		);
 		assert.equal(
-			notes[0][1],
+			notes[0]?.[1],
 			"info",
 			"caixa com fundo de aviso: o módulo de avisos só desenha a caixa em notify info",
 		);
-		assert.equal(status.at(-1)[1], undefined);
+		assert.equal(status.at(-1)?.[1], undefined);
 		assert.equal(notes.length, 1);
 	});
 
@@ -275,7 +313,9 @@ describe("auto-resume", () => {
 		});
 		await h.message_end({ message: { role: "assistant", stopReason: "stop" } });
 		assert.equal(await h.message_end({ message: { role: "user" } }), undefined);
-		const r = await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } });
+		const r = (await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } })) as {
+			message: unknown;
+		};
 		const ctx = {
 			hasUI: true,
 			sessionManager: { getBranch: () => [{ type: "message", message: r.message }] },
@@ -294,11 +334,13 @@ describe("auto-resume", () => {
 			async () => true,
 			() => NOW,
 		);
-		const r = await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } });
+		const r = (await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } })) as {
+			message: unknown;
+		};
 		const e = { type: "message", message: r.message };
 		const lim = { type: "custom_message", customType: "auto-resume-limit", content: "x" };
 		const branch = [e, lim, e, lim, e, lim, e];
-		const notes: any[] = [];
+		const notes: unknown[][] = [];
 		const errs: string[] = [];
 		const write = process.stderr.write;
 		try {
@@ -308,7 +350,7 @@ describe("auto-resume", () => {
 					{
 						hasUI: true,
 						sessionManager: { getBranch: () => branch },
-						ui: { notify: (...a: any[]) => notes.push(a) },
+						ui: { notify: (...a: unknown[]) => notes.push(a) },
 					},
 				),
 				undefined,
@@ -321,8 +363,8 @@ describe("auto-resume", () => {
 		} finally {
 			process.stderr.write = write;
 		}
-		assert.equal(notes[0][1], "warning");
-		assert.match(notes[0][0], /desistiu após 3 esperas/);
+		assert.equal(notes[0]?.[1], "warning");
+		assert.match(String(notes[0]?.[0] ?? ""), /desistiu após 3 esperas/);
 		assert.match(errs.join(""), /desistiu após 3 esperas/);
 	});
 
@@ -333,7 +375,9 @@ describe("auto-resume", () => {
 			status: 429,
 			headers: { "anthropic-ratelimit-unified-reset": String((NOW + 3 * 3_600_000) / 1000) },
 		});
-		const r = await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } });
+		const r = (await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } })) as {
+			message: unknown;
+		};
 		const ctx = {
 			hasUI: true,
 			sessionManager: { getBranch: () => [{ type: "message", message: r.message }] },
@@ -357,7 +401,9 @@ describe("auto-resume", () => {
 			}),
 			undefined,
 		);
-		const r = await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } });
+		const r = (await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } })) as {
+			message: unknown;
+		};
 		const ctx = {
 			hasUI: true,
 			sessionManager: { getBranch: () => [{ type: "message", message: r.message }] },
@@ -374,7 +420,9 @@ describe("auto-resume", () => {
 	it("handler: limite da conta sem UI (-p) desiste na hora e avisa no stderr; com UI espera", async () => {
 		const waits: number[] = [];
 		const h = load(waiter(waits, true), () => NOW);
-		const r = await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } });
+		const r = (await h.message_end({ message: { role: "assistant", stopReason: "error", errorMessage: LIMIT } })) as {
+			message: unknown;
+		};
 		const sessionManager = { getBranch: () => [{ type: "message", message: r.message }] };
 		const errs: string[] = [];
 		const write = process.stderr.write;
@@ -389,16 +437,16 @@ describe("auto-resume", () => {
 		}
 		assert.deepEqual(waits, [], "sem UI: nenhuma espera");
 		assert.match(errs.join(""), /without a UI/);
-		const out = await h.agent_before_settle(
+		const out = (await h.agent_before_settle(
 			{ entries: [] },
 			{ hasUI: true, sessionManager, ui: { setStatus() {}, notify() {} } },
-		);
+		)) as { continue: boolean };
 		assert.equal(out.continue, true);
 		assert.equal(waits.length, 1, "com UI: espera como antes");
 	});
 
 	it("decideResume: limite da conta sem UI é give_up; 503 sem UI segue com retentativa", () => {
-		const d = decideResume([err(markLimit(LIMIT)!)], {}, { now: NOW, hasUI: false });
+		const d = decideResume([err(expectMarked(LIMIT))], {}, { now: NOW, hasUI: false });
 		assert.equal(d.action, "give_up");
 		assert.equal(decideResume([err("503")], {}, { now: NOW, hasUI: false }).action, "resume");
 	});
@@ -417,18 +465,18 @@ describe("auto-resume", () => {
 		assert.equal(await settle({}), undefined);
 		assert.deepEqual(waits, []);
 		process.env.NYCODE_AUTO_RESUME = "1";
-		assert.equal((await settle({ harness: { autoResume: false } })).continue, true);
+		assert.equal(((await settle({ harness: { autoResume: false } })) as { continue: boolean }).continue, true);
 		assert.deepEqual(waits, [30_000]);
 	});
 
 	it("503: a linha de status mostra a tentativa e o atraso", async () => {
-		const status: any[] = [];
+		const status: unknown[][] = [];
 		const handler = load(async () => true).agent_before_settle;
 		await handler(
 			{ entries: [] },
-			{ sessionManager: { getBranch: () => [err("503")] }, ui: { setStatus: (...a: any[]) => status.push(a) } },
+			{ sessionManager: { getBranch: () => [err("503")] }, ui: { setStatus: (...a: unknown[]) => status.push(a) } },
 		);
-		assert.equal(status[0][1], "↻ nova tentativa em 30s · 1 de 5 · esc cancela");
+		assert.equal(status[0]?.[1], "↻ nova tentativa em 30s · 1 de 5 · esc cancela");
 	});
 
 	it("cartão de limite: atualiza o mesmo cartão, só redesenha se o valor mudou e não exibe a instrução interna", async () => {
@@ -436,8 +484,12 @@ describe("auto-resume", () => {
 		try {
 			let tempo = NOW;
 			let renders = 0;
-			let terminar!: (ok: boolean) => void;
-			let cartao: any;
+			let terminar: ((ok: boolean) => void) | undefined;
+			interface LimitCardTest {
+				redesenhar?: () => void;
+				linhas(t: { fg: (c: string, x: string) => string; bold: (x: string) => string }): string[];
+			}
+			let cartao: LimitCardTest | undefined;
 			const tema = { fg: (_c: string, x: string) => x, bg: (_c: string, x: string) => x, bold: (x: string) => x };
 			const h = load(
 				() =>
@@ -447,7 +499,7 @@ describe("auto-resume", () => {
 				() => tempo,
 			);
 			await h.after_provider_response({ status: 429, headers: { "retry-after": "840" } }); // ignores the local HUD cache
-			const marcado = markLimit(LIMIT)!;
+			const marcado = expectMarked(LIMIT);
 			const responder = h.agent_before_settle(
 				{ entries: [] },
 				{
@@ -456,7 +508,9 @@ describe("auto-resume", () => {
 					// The avisos module delivers the card by the global signal read during the synchronous notify.
 					ui: {
 						notify: () => {
-							cartao = (globalThis as Record<symbol, any>)[Symbol.for("nycode:cartao-limite")];
+							cartao = (globalThis as Record<symbol, unknown>)[
+								Symbol.for("nycode:cartao-limite")
+							] as LimitCardTest;
 							cartao.redesenhar = () => renders++;
 						},
 					},
@@ -473,9 +527,10 @@ describe("auto-resume", () => {
 			vi.advanceTimersByTime(250);
 			assert.equal(renders, primeiro + 1);
 			assert.notEqual(cartao.linhas(tema).join("\n"), inicial);
+			assert.ok(terminar);
 			terminar(true);
-			const out = await responder;
-			assert.equal(out.entries[0].display, false);
+			const out = (await responder) as { entries: Array<{ display: boolean }> };
+			assert.equal(out.entries[0]?.display, false);
 			assert.match(cartao.linhas(tema).join("\n"), /retomou às \d{2}:\d{2}/);
 			const ultimo = renders;
 			vi.advanceTimersByTime(60_000);
@@ -507,13 +562,13 @@ describe("auto-resume", () => {
 				},
 				() => NOW,
 			);
-			const status: any[] = [];
+			const status: unknown[][] = [];
 			const ctx = {
 				sessionManager: { getBranch: () => [err("503")] },
 				signal: undefined,
 				hasPendingMessages: () => fila,
 				ui: {
-					setStatus: (...a: any[]) => status.push(a),
+					setStatus: (...a: unknown[]) => status.push(a),
 					onTerminalInput: (f: (d: string) => unknown) => {
 						ouvinte = f;
 						return () => {
@@ -545,14 +600,13 @@ describe("auto-resume", () => {
 		const e = err("503 status code (no body)");
 		const esgotado = Array.from({ length: 5 }, () => [e, resumed]).flat();
 		assert.equal(decideResume([...esgotado, e]).action, "give_up", "sem prompt novo continua desistindo");
-		const d: any = decideResume([...esgotado, e, user, e]);
-		assert.equal(d.action, "resume");
+		const d = expectResume(decideResume([...esgotado, e, user, e]));
 		assert.equal(d.attempt, 1);
-		const le = err(markLimit(LIMIT)!);
+		const le = err(expectMarked(LIMIT));
 		const lim = { type: "custom_message", customType: "auto-resume-limit", content: "x" };
 		const gastos = Array.from({ length: 3 }, () => [le, lim]).flat();
 		assert.equal(decideResume([...gastos, le], {}, { now: NOW }).action, "give_up");
-		assert.equal((decideResume([...gastos, le, user, le], {}, { now: NOW }) as any).attempt, 1);
+		assert.equal(expectResume(decideResume([...gastos, le, user, le], {}, { now: NOW })).attempt, 1);
 	});
 
 	it("F15: jitter ±20% com aleatoriedade injetável; limites exatos", () => {
@@ -609,7 +663,7 @@ describe("auto-resume", () => {
 		const waitFor = async (provider: string) => {
 			const waits: number[] = [];
 			const h = load(waiter(waits, true), () => NOW);
-			const message = { role: "assistant", provider, stopReason: "error", errorMessage: markLimit(LIMIT)! };
+			const message = { role: "assistant", provider, stopReason: "error", errorMessage: expectMarked(LIMIT) };
 			await h.agent_before_settle(
 				{ entries: [] },
 				{ hasUI: true, sessionManager: { getBranch: () => [{ type: "message", message }] } },
@@ -618,5 +672,72 @@ describe("auto-resume", () => {
 		};
 		assert.deepEqual(await waitFor("anthropic"), [660_000], "anthropic: reset do cache + 1 min");
 		assert.deepEqual(await waitFor("anthropic3"), [900_000], "outra conta: o cache não a descreve");
+	});
+
+	it("sanitizes terminal escape sequences from provider errors in resume and give_up messages (U02-EXT38-003)", () => {
+		const payload = "503 \x1b]52;c;QQ==\x07\x1b[2J overloaded";
+		const resumedDecision = expectResume(decideResume([err(payload)]));
+		assert.ok(!resumedDecision.message.includes("\x1b"));
+		assert.ok(!resumedDecision.message.includes("\x07"));
+
+		const limitPayload = expectMarked(`hit your usage limit \x1b]0;title\x07`);
+		const giveUp = decideResume([err(limitPayload)], {}, { now: NOW, hasUI: false });
+		assert.equal(giveUp.action, "give_up");
+		if (giveUp.action === "give_up") {
+			assert.ok(!giveUp.message.includes("\x1b"));
+			assert.ok(!giveUp.message.includes("\x07"));
+		}
+	});
+
+	it("clamps non-positive limit delays and ignores malformed HUD caches (U02-EXT38-004)", () => {
+		const le = err(expectMarked(LIMIT));
+		const d = expectResume(decideResume([le], {}, { now: NOW, resetAt: NOW - 120_000 }));
+		assert.ok(d.delayMs >= 1_000);
+		assert.equal(limitReset({}, { rate_limits: "corrupt" }, NOW), undefined);
+		assert.equal(limitReset({}, { rate_limits: [1, 2, 3] }, NOW), undefined);
+	});
+
+	it("property tests: limitReset always returns a bounded future timestamp, markLimit is idempotent, jitter stays within ±20%", () => {
+		fc.assert(
+			fc.property(
+				fc.dictionary(
+					fc.constantFrom(
+						"retry-after",
+						"anthropic-ratelimit-unified-reset",
+						"anthropic-ratelimit-unified-5h-status",
+						"anthropic-ratelimit-unified-5h-reset",
+					),
+					fc.string({ maxLength: 32 }),
+				),
+				fc.anything(),
+				(headers, cache) => {
+					const res = limitReset(headers, cache, NOW);
+					if (res !== undefined) {
+						assert.ok(Number.isFinite(res));
+						assert.ok(res > NOW);
+						assert.ok(res <= NOW + 8 * 86_400_000);
+					}
+				},
+			),
+			{ numRuns: 100 },
+		);
+		fc.assert(
+			fc.property(fc.string({ maxLength: 80 }), (msg) => {
+				const once = markLimit(msg);
+				if (once !== undefined) assert.equal(markLimit(once), undefined);
+			}),
+			{ numRuns: 100 },
+		);
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 0, max: 1_000_000 }),
+				fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
+				(ms, r) => {
+					const j = jitter(ms, () => r);
+					assert.ok(j >= Math.floor(ms * 0.8) && j <= Math.ceil(ms * 1.2));
+				},
+			),
+			{ numRuns: 100 },
+		);
 	});
 });

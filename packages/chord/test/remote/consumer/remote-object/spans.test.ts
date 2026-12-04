@@ -1,10 +1,10 @@
-// Consumer spans.
+// Consumer spans (slice 9) on holds and calls.
 
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel, withTelemetry } from "../../../../src/context/index.ts";
 import { PluginError } from "../../../../src/data/index.ts";
-import type { RefIn } from "../../../../src/host/index.ts";
+import type { Reference } from "../../../../src/host/index.ts";
 import { wireError } from "../../../../src/link/internal.ts";
 import { bindHold, Notes, rawProvider } from "../../../support/links.ts";
 import { delivered, rejection } from "../../../support/observation.ts";
@@ -19,7 +19,7 @@ describe("consumer spans (slice 9)", () => {
 			const held = await peer.next("hold");
 			bindHold(peer, held.hold);
 			const notes = await getting;
-			const calling = (notes as RefIn<typeof Notes, "editor">).add({ text: "a" }, traced);
+			const calling = notes.add!({ text: "a" }, traced);
 			const call = await peer.next("call");
 			peer.send({ kind: "error", call: call.call, error: wireError(new PluginError("quota", "full")) });
 			await rejection(calling);
@@ -45,10 +45,10 @@ describe("consumer spans (slice 9)", () => {
 		const { client, peer } = await rawProvider({ telemetry });
 		const getting = client.get(Notes, { session: "S1" }, context);
 		bindHold(peer, (await peer.next("hold")).hold);
-		const notes = (await getting) as RefIn<typeof Notes, "editor">;
+		const notes = (await getting) as Reference<typeof Notes>;
 		const { context: cancellable, cancel } = withCancel(context);
 		await telemetry.startSpan({ name: "view" }, async (span) => {
-			const calling = notes.add({ text: "a" }, withTelemetry(span, cancellable));
+			const calling = notes.add!({ text: "a" }, withTelemetry(span, cancellable));
 			await peer.next("call");
 			cancel();
 			await rejection(calling);

@@ -11,7 +11,9 @@ import { constant } from "../../../src/state/index.ts";
 import { loaded, SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
 	forEachCodec,
+	grantOf,
 	linked,
+	NOTES_GRANTED,
 	Notes,
 	PlacedNotes,
 	partValue,
@@ -29,13 +31,13 @@ forEachCodec(() => {
 			version: 1,
 			params: { id: int() },
 			hostAddress: () => Server(),
-			variants: { v: { state: { who: str() } } },
+			state: { who: str() },
 		});
 		const Outer = remote("app.outer", {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: { who: str() } } },
+			state: { who: str() },
 		});
 		const Inner = local("app.inner", { version: 1, params: { id: int() }, members: { who: str() } });
 		const Desk = local("app.desk", { version: 1, params: {}, members: { who: method(undefined, str()) } });
@@ -43,7 +45,7 @@ forEachCodec(() => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { methods: { who: method(undefined, str()) } } },
+			methods: { who: method(undefined, str()) },
 		});
 		type P = TestPrincipal;
 
@@ -51,16 +53,16 @@ forEachCodec(() => {
 		function serveAll(h: FacetHost<P>, factories: string[]) {
 			h.serve(Who, ({ id }, principal) => {
 				factories.push(`${id} ${principal.kind}`);
-				return { variant: "v", members: { who: constant(principal.kind) } };
+				return { who: constant(principal.kind) };
 			});
-			h.serve(Outer, (_, _principal, self) => ({ variant: "v", members: { who: self.get(Who, { id: 3 }).who } }));
+			h.serve(Outer, (_, _principal, self) => ({ who: self.get(Who, { id: 3 }).who }));
 			h.serve(Inner, ({ id }, self) => ({ who: self.get(Who, { id }).who }));
 			const who = async (ctx: Ctx<P>) => {
 				const ref = await ctx.get(Who, { id: 2 });
 				return ref.who.value;
 			};
 			h.serve(Desk, () => ({ who }));
-			h.serve(Gate, () => ({ variant: "v", members: { who } }));
+			h.serve(Gate, () => ({ who }));
 		}
 
 		it("host.get acts as the host's principal; a host without one (a client) serves no remote type", async () => {
@@ -158,12 +160,12 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const { server } = await linked((h) =>
 				h.serve(Empty, (_, principal) => {
 					factories.push(principal.kind);
-					return { variant: "v", members: { n: constant(1) } };
+					return { n: constant(1) };
 				}),
 			);
 			expect(factories).toEqual([]);
@@ -215,13 +217,13 @@ forEachCodec(() => {
 describe("the selected provider's own checks for a request made here (fix round 1)", () => {
 	const Here = hostKind("app-here");
 	const Elsewhere = hostKind("app-elsewhere");
-	const shape = { version: 1, params: {}, variants: { view: { state: { n: int() } } } } as const;
+	const shape = { version: 1, params: {}, state: { n: int() } } as const;
 
 	it("waits a same-host remote request the provider's code places elsewhere: invalid/host_address (Astra 4)", async () => {
 		const Consumer = remote("app.placed", { ...shape, hostAddress: () => Here() });
 		const Provider = remote("app.placed", { ...shape, hostAddress: () => Elsewhere() });
 		const host = createHost({ address: Here(), principal: { kind: "owner" }, onError: () => {} });
-		const facet = defineFacet((h) => h.serve(Provider, () => ({ variant: "view", members: { n: constant(1) } })));
+		const facet = defineFacet((h) => h.serve(Provider, () => ({ n: constant(1) })));
 		await host.load([{ name: "@app/provider", facet }], context);
 		const ref = host.hold(Consumer, {}, context);
 		await flushed();
@@ -243,7 +245,7 @@ describe("the selected provider's own checks for a request made here (fix round 
 		});
 		const server = createHost({ address: Server(), principal: { kind: "server" }, onError: () => {} });
 		const client = createHost({ onError: () => {} });
-		const facet = defineFacet((h) => h.serve(Provider, () => ({ variant: "view", members: { n: constant(1) } })));
+		const facet = defineFacet((h) => h.serve(Provider, () => ({ n: constant(1) })));
 		await server.load([{ name: "@app/provider", facet }], context);
 		await client.load([], context);
 		const [down, up] = memoryLinkPair();
@@ -452,7 +454,7 @@ forEachCodec(() => {
 			const hold = await parent!.next("hold");
 			expect(hold).toMatchObject({ type: PlacedNotes.name, address: { kind: "session", params: { id: "S2" } } });
 			expect(elsewhere.state.value).toEqual({ kind: "loading" });
-			expect((await host.get(PlacedNotes, { session: "S1" }, context)).variant).toBe("editor");
+			expect(grantOf(await host.get(PlacedNotes, { session: "S1" }, context))).toEqual(NOTES_GRANTED);
 		});
 
 		it("sends a hold it cannot serve or route over the parent link, unparsed", async () => {
@@ -491,7 +493,7 @@ forEachCodec(() => {
 				hostAddress: () => {
 					throw new Error("hostAddress threw");
 				},
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const client = createHost<TestPrincipal>(noErrors);
 			await client.load([], context);

@@ -1,4 +1,4 @@
-// Workers: starting on demand, the base, failures until retry or rollout, stale locks, keep-alive, stop, close.
+// Worker starts on demand, worker base, close/baseDir guard, failure retries, stale locks and keep-alive.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { allow, deny } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
+import { waitFor } from "../../../wait-for.ts";
 import { Control } from "../../fixtures/workers/control.ts";
 import { context, ENTRY, fleet, Notes, Session, until } from "../support.ts";
 import { LOCK_MODULE, stateOf } from "./workers-test-support.ts";
@@ -148,6 +149,25 @@ describe('the worker base (decision "Workers start from the base code the server
 	});
 });
 
+describe("the close and baseDir (ERNDL-1294 round 1, must 7: a guard)", () => {
+	it("a route closing after its workers closed never touches a later fleet's baseDir (Astra 2)", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "chord-workers-fleets-"));
+		const baseDir = join(dir, "bases");
+		const a = await fleet({ baseDir });
+		(await a.server.get(Notes, { id: "S1" }, context)).release();
+		await a.workers.close(context);
+		const b = await fleet({ baseDir });
+		const held = await b.server.get(Notes, { id: "S1" }, context);
+		const file = join(baseDir, "worker.mjs");
+		expect(existsSync(file)).toBe(true);
+		await a.server.close(context);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(existsSync(file)).toBe(true);
+		held.release();
+		await rm(dir, { recursive: true, force: true });
+	});
+});
+
 describe("failures stay until retry or a rollout (R2)", () => {
 	it("a start that throws fails the address: holders fail waiting with it, a new hold forks nothing; retry starts it", async () => {
 		let fail = true;
@@ -216,10 +236,10 @@ describe("failures stay until retry or a rollout (R2)", () => {
 		const notes = await server.get(Notes, { id: "S1" }, context);
 		const control = await server.get(Control, { id: "S1" }, context);
 		await control.block(20_000, context);
-		await until(() => stateOf(workers.state.value, "S1")?.status === "stopping", 5_000);
+		await until(() => stateOf(workers.state.value, "S1")?.status === "stopping");
 		// SIGKILL skipped the child's exit hooks: on macOS and the BSDs its lock's socket file was left, and the next start
 		// cleared it (else the new child would fail closed on it).
-		await until(() => starts.length === 2 && notes.state.value.kind === "live", 15_000);
+		await until(() => starts.length === 2 && notes.state.value.kind === "live");
 		await until(() => stateOf(workers.state.value, "S1")?.status === "running");
 		expect(errors).toMatchObject([
 			{ kind: "worker_link_lost", address: "session|S1", error: { message: "worker: link lost" } },
@@ -227,7 +247,7 @@ describe("failures stay until retry or a rollout (R2)", () => {
 		// The new worker loses its link too: no restart loop, the address fails until `retry`.
 		await until(() => control.state.value.kind === "live");
 		await control.block(20_000, context);
-		await until(() => stateOf(workers.state.value, "S1")?.status === "failed", 15_000);
+		await until(() => stateOf(workers.state.value, "S1")?.status === "failed");
 		expect(stateOf(workers.state.value, "S1")?.error?.message).toBe("worker lost its link");
 		expect(errors.find(({ kind }) => kind === "worker_failed")).toMatchObject({
 			error: { message: "worker: link lost" },
@@ -236,7 +256,7 @@ describe("failures stay until retry or a rollout (R2)", () => {
 		expect(starts).toEqual(["session|S1", "session|S1"]);
 		notes.release();
 		control.release();
-	}, 45_000);
+	});
 
 	it("an exit before started fails the start; a worker that never connects is killed at the start timer", async () => {
 		const { server, workers, behaviours, errors } = await fleet();
@@ -252,11 +272,9 @@ describe("failures stay until retry or a rollout (R2)", () => {
 		try {
 			behaviours.set("S2", { connect: false });
 			const silent = server.hold(Notes, { id: "S2" }, context);
-			await vi.waitFor(() => expect(stateOf(workers.state.value, "S2")?.status).toBe("starting"), {
-				timeout: 5_000,
-			});
+			await waitFor(() => expect(stateOf(workers.state.value, "S2")?.status).toBe("starting"));
 			await vi.advanceTimersByTimeAsync(60_000);
-			await vi.waitFor(() => expect(stateOf(workers.state.value, "S2")?.status).toBe("failed"), { timeout: 5_000 });
+			await waitFor(() => expect(stateOf(workers.state.value, "S2")?.status).toBe("failed"));
 			expect(stateOf(workers.state.value, "S2")?.error?.message).toBe("worker failed to start");
 			expect(errors.findLast(({ kind }) => kind === "worker_failed")).toMatchObject({
 				error: { message: expect.stringContaining("did not start within 60 s") },
@@ -275,9 +293,7 @@ describe("failures stay until retry or a rollout (R2)", () => {
 			const notes = server.hold(Notes, { id: "S1" }, context);
 			// The incarnation comes with the link's handshake, after `started` cleared the start timer: a forked worker
 			// connects in its own time, so advancing the clock before it would fire the timer (CI flake).
-			await vi.waitFor(() => expect(stateOf(workers.state.value, "S1")?.incarnation).toBeDefined(), {
-				timeout: 5_000,
-			});
+			await waitFor(() => expect(stateOf(workers.state.value, "S1")?.incarnation).toBeDefined());
 			expect(stateOf(workers.state.value, "S1")?.status).toBe("starting");
 			await vi.advanceTimersByTimeAsync(120_000);
 			expect(stateOf(workers.state.value, "S1")?.status).toBe("starting");
@@ -319,13 +335,13 @@ describe("keep-alive (D9, R3, Q5)", () => {
 		await control.busy(1_500, context);
 		control.release();
 		released.release();
-		await until(() => stateOf(workers.state.value, "free") === undefined, 5_000);
+		await until(() => stateOf(workers.state.value, "free") === undefined);
 		await new Promise((resolve) => setTimeout(resolve, 600));
 		expect(stateOf(workers.state.value, "held")?.status).toBe("running");
 		expect(stateOf(workers.state.value, "busy")?.status).toBe("running");
-		await until(() => stateOf(workers.state.value, "busy") === undefined, 5_000);
+		await until(() => stateOf(workers.state.value, "busy") === undefined);
 		held.release();
-	}, 20_000);
+	});
 
 	it("1,000 sequential local calls in a worker nobody holds send no message (Sol)", async () => {
 		const { server, behaviours, output } = await fleet();
@@ -334,81 +350,5 @@ describe("keep-alive (D9, R3, Q5)", () => {
 		(await server.get(Notes, { id: "S1" }, context)).release();
 		await until(() => output.some((line) => line.startsWith("session|S1 local calls sent")));
 		expect(output).toContain("session|S1 local calls sent 0");
-	});
-});
-
-describe("stop", () => {
-	it("suspends while held: holders fail waiting suspended, nothing starts; forgotten with the last holder (Q3)", async () => {
-		const { server, workers, starts } = await fleet();
-		const notes = await server.get(Notes, { id: "S1" }, context);
-		await workers.stop(Session({ id: "S1" }), context);
-		expect(stateOf(workers.state.value, "S1")).toBeUndefined();
-		await until(() => notes.state.value.kind === "failed");
-		expect(notes.state.value).toMatchObject({
-			cause: { kind: "waiting", error: { message: "session|S1: suspended" } },
-		});
-		expect(starts).toEqual(["session|S1"]);
-		notes.release();
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		const again = await server.get(Notes, { id: "S1" }, context);
-		expect(starts).toEqual(["session|S1", "session|S1"]);
-		again.release();
-	});
-
-	it("a stop during a start waits for it, then stops; a start during a stop waits for its exit", async () => {
-		const { server, workers, behaviours, starts } = await fleet();
-		behaviours.set("S1", { loadMs: 300 });
-		const notes = server.hold(Notes, { id: "S1" }, context);
-		await until(() => stateOf(workers.state.value, "S1") !== undefined);
-		await workers.stop(Session({ id: "S1" }), context);
-		expect(stateOf(workers.state.value, "S1")).toBeUndefined();
-		notes.release();
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		behaviours.set("S1", { log: undefined });
-		const again = await server.get(Notes, { id: "S1" }, context);
-		const stopping = workers.stop(Session({ id: "S1" }), context);
-		again.release();
-		await stopping;
-		const third = await server.get(Notes, { id: "S1" }, context);
-		expect(starts).toHaveLength(3);
-		third.release();
-	});
-
-	it("runs the worker's closers in reverse order at its stop", async () => {
-		const dir = await mkdtemp(join(tmpdir(), "chord-workers-log-"));
-		const { server, workers, behaviours } = await fleet();
-		behaviours.set("S1", { log: join(dir, "log"), closeMs: 50 });
-		const notes = await server.get(Notes, { id: "S1" }, context);
-		notes.release();
-		await workers.stop(Session({ id: "S1" }), context);
-		expect(await readFile(join(dir, "log"), "utf8")).toBe("store\nhost\n");
-		await rm(dir, { recursive: true, force: true });
-	});
-});
-
-describe("close", () => {
-	it("cancels a start waiting in start(address): nothing forks; new starts reject; no worker_failed at shutdown", async () => {
-		let waiting = false;
-		const { server, workers, errors } = await fleet({
-			start: async (address, startContext) => {
-				if (address.key === "session|wait") {
-					waiting = true;
-					await new Promise((_, reject) =>
-						startContext.abortSignal?.addEventListener("abort", () => reject(startContext.abortSignal?.reason)),
-					);
-				}
-				return {};
-			},
-		});
-		const running = await server.get(Notes, { id: "S1" }, context);
-		const waits = server.hold(Notes, { id: "wait" }, context);
-		await until(() => waiting);
-		await workers.close(context);
-		expect(workers.state.value).toEqual({});
-		expect(errors).toEqual([]);
-		const late = server.hold(Notes, { id: "late" }, context);
-		await until(() => late.state.value.kind === "failed");
-		expect(late.state.value).toMatchObject({ cause: { error: { code: "released", reason: "closed" } } });
-		for (const ref of [running, waits, late]) ref.release();
 	});
 });

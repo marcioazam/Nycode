@@ -136,6 +136,7 @@ describe("AgentSession virtual models", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harness.setResponses([
 			() => fauxAssistantMessage("x".repeat(64), { stopReason: "length", timestamp: Date.now() + 10_000 }),
 			fauxAssistantMessage("done"),
@@ -240,6 +241,7 @@ describe("AgentSession virtual models", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		let compactedBeforeSmall = false;
 		harness.setResponses([
 			fauxAssistantMessage("y".repeat(8000)),
@@ -275,6 +277,7 @@ describe("AgentSession virtual models", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		let compactedBeforeSmall = false;
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("echo", { text: "hi" }), { stopReason: "toolUse" }),
@@ -319,6 +322,7 @@ describe("AgentSession virtual models", () => {
 			},
 			{ settings: { compaction: { keepRecentTokens: 1 } } },
 		);
+		harness.allowPrefixBreak("compaction rewrites the history", 2);
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("echo", { text: "hi" }), { stopReason: "toolUse" }),
 			fauxAssistantMessage("first"),
@@ -377,6 +381,7 @@ describe("AgentSession virtual models", () => {
 		const { harness, reasons } = await createRoutedHarness(defaultRoute, {
 			settings: { compaction: { keepRecentTokens: 1 } },
 		});
+		harness.allowPrefixBreak("compaction rewrites the history", 2);
 		const summary: FauxResponseStep = (_context, options, _state, model) => {
 			summaries.push(`${model.id}:${options?.reasoning ?? "off"}`);
 			return fauxAssistantMessage("summary");

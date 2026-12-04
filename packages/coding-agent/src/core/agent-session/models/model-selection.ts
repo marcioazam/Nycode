@@ -15,7 +15,7 @@ import {
 } from "@nycode/ai/compat";
 import { formatNoModelSelectedMessage } from "../../auth/auth-guidance.ts";
 import { estimateProjectedContextTokens } from "../../compaction/index.ts";
-import { DEFAULT_THINKING_LEVEL } from "../../models/thinking-levels.ts";
+import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../models/thinking-levels.ts";
 import { getBranchSelection, isVirtualModel } from "../../models/virtual-models.ts";
 import { getClientIdentity } from "../../providers/client-identity.ts";
 import type { SessionEntry } from "../../session/session-manager.ts";
@@ -72,6 +72,7 @@ export class ModelSelection {
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
+		this.#s.consecutiveThrashCompactions = 0;
 		await this.#s.extensionRunner.emit({
 			type: "model_select",
 			model: nextModel,
@@ -407,7 +408,7 @@ export class ModelSelection {
 			sessionId: this.#s.requestSessionId,
 			disableContinuation: true,
 			transport: this.#s.settingsManager.getTransport(),
-			identity: getClientIdentity(this.#s.settingsManager),
+			identity: getClientIdentity(),
 		};
 
 		const reply = await this.#s.modelRuntime.streamSimple(model, context, requestOptions).result();

@@ -3,12 +3,25 @@
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { commandOps, runCommandCapture } from "../../../../../src/core/resources/package-manager/command-runner.ts";
+import { gitOps } from "../../../../../src/core/resources/package-manager/git-operations.ts";
+import {
+	getLatestNpmVersion,
+	getNpmInstallPath,
+	npmOps,
+} from "../../../../../src/core/resources/package-manager/npm-operations.ts";
+import { resolutionOps } from "../../../../../src/core/resources/package-manager/resource-resolution.ts";
+import { parseSource } from "../../../../../src/core/resources/package-manager/source-parsing.ts";
+import {
+	createPackageManagerState,
+	getGitInstallPath,
+} from "../../../../../src/core/resources/package-manager/types.ts";
 import { DefaultPackageManager, type ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 import {
 	agentDir,
+	fakeNpmInstall,
 	MockSpawnedProcess,
-	type PackageManagerInternals,
 	packageManager,
 	pathEndsWith,
 	setPackageManager,
@@ -16,6 +29,8 @@ import {
 	settingsManager,
 	tempDir,
 } from "./package-manager-test-support.ts";
+
+const pmState = () => createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });
 
 describe("DefaultPackageManager", () => {
 	describe("offline mode and network timeouts", () => {
@@ -25,10 +40,10 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example@^1.0.0"]);
 
-			const runCommandCaptureSpy = vi
-				.spyOn(packageManager as any, "runCommandCapture")
-				.mockResolvedValue('["1.0.0","1.2.0"]');
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(async () => {
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('["1.0.0","1.2.0"]');
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async () => {
+				// npm replaces the package: the previous directory was moved to the install backup.
+				mkdirSync(installedPath, { recursive: true });
 				writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.2.0" }));
 			});
 
@@ -71,9 +86,9 @@ describe("DefaultPackageManager", () => {
 			settingsManager.setProjectPackages(["npm:example@^1.0.0"]);
 
 			const runCommandCaptureSpy = vi
-				.spyOn(packageManager as any, "runCommandCapture")
+				.spyOn(commandOps, "runCommandCapture")
 				.mockResolvedValue('["1.0.0","1.3.1","1.0.2"]');
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			const updated: string[] = [];
 			packageManager.setProgressCallback((event) => {
@@ -97,8 +112,8 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "2.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
 
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.9.0"');
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.9.0"');
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.update("npm:example");
 
@@ -118,29 +133,23 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(legacyPath, "package.json"), JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }));
 			settingsManager.setPackages(["npm:legacy-pkg"]);
 
-			vi.spyOn(packageManager as any, "getGlobalNpmRoot").mockReturnValue(legacyRoot);
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.0.0"');
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					expect(command).toBe("npm");
-					expect(args).toEqual([
-						"install",
-						"legacy-pkg@latest",
-						"--prefix",
-						realpathSync(join(agentDir, "npm")),
-						"--legacy-peer-deps",
-						"--no-audit",
-						"--no-fund",
-						"--ignore-scripts",
-					]);
-					mkdirSync(managedPath, { recursive: true });
-					writeFileSync(
-						join(managedPath, "package.json"),
-						JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }),
-					);
-				});
+			vi.spyOn(npmOps, "getGlobalNpmRoot").mockReturnValue(legacyRoot);
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.0.0"');
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				expect(command).toBe("npm");
+				expect(args).toEqual([
+					"install",
+					"legacy-pkg@latest",
+					"--prefix",
+					realpathSync(join(agentDir, "npm")),
+					"--legacy-peer-deps",
+					"--no-audit",
+					"--no-fund",
+					"--ignore-scripts",
+				]);
+				mkdirSync(managedPath, { recursive: true });
+				writeFileSync(join(managedPath, "package.json"), JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }));
+			});
 
 			expect(packageManager.getInstalledPath("npm:legacy-pkg", "user")).toBe(legacyPath);
 
@@ -193,9 +202,8 @@ describe("DefaultPackageManager", () => {
 			]);
 
 			const runCommandCaptureSpy = vi
-				.spyOn(packageManager as any, "runCommandCapture")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [_command, args] = callArgs as [string, string[]];
+				.spyOn(commandOps, "runCommandCapture")
+				.mockImplementation(async (_command, args) => {
 					if (args[0] !== "view") {
 						throw new Error(`Unexpected runCommandCapture args: ${args.join(" ")}`);
 					}
@@ -215,22 +223,20 @@ describe("DefaultPackageManager", () => {
 
 			let activeNpmUpdates = 0;
 			let maxConcurrentNpmUpdates = 0;
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					if (command !== "npm") {
-						throw new Error(`Unexpected runCommand call: ${command} ${args.join(" ")}`);
-					}
-					activeNpmUpdates += 1;
-					maxConcurrentNpmUpdates = Math.max(maxConcurrentNpmUpdates, activeNpmUpdates);
-					await new Promise((resolve) => setTimeout(resolve, 20));
-					activeNpmUpdates -= 1;
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				if (command !== "npm") {
+					throw new Error(`Unexpected runCommand call: ${command} ${args.join(" ")}`);
+				}
+				activeNpmUpdates += 1;
+				maxConcurrentNpmUpdates = Math.max(maxConcurrentNpmUpdates, activeNpmUpdates);
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				activeNpmUpdates -= 1;
+				await fakeNpmInstall("2.0.0")(command, args);
+			});
 
 			let activeGitUpdates = 0;
 			let maxConcurrentGitUpdates = 0;
-			const updateGitSpy = vi.spyOn(packageManager as any, "updateGit").mockImplementation(async () => {
+			const updateGitSpy = vi.spyOn(gitOps, "updateGit").mockImplementation(async () => {
 				activeGitUpdates += 1;
 				maxConcurrentGitUpdates = Math.max(maxConcurrentGitUpdates, activeGitUpdates);
 				await new Promise((resolve) => setTimeout(resolve, 20));
@@ -287,9 +293,12 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(freshPath, "package.json"), JSON.stringify({ name: "fresh-pkg", version: "1.0.0" }));
 			settingsManager.setPackages(["npm:stale-pkg", "npm:fresh-pkg"]);
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.0.1"');
-			vi.spyOn(packageManager as any, "runCommand").mockImplementation(async () => {
-				// Simulate npm resolving stale metadata for stale-pkg only.
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.0.1"');
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async () => {
+				// Simulate npm resolving stale metadata for stale-pkg only (it reinstalls 1.0.0).
+				mkdirSync(stalePath, { recursive: true });
+				mkdirSync(freshPath, { recursive: true });
+				writeFileSync(join(stalePath, "package.json"), JSON.stringify({ name: "stale-pkg", version: "1.0.0" }));
 				writeFileSync(join(freshPath, "package.json"), JSON.stringify({ name: "fresh-pkg", version: "1.0.1" }));
 			});
 
@@ -325,7 +334,7 @@ describe("DefaultPackageManager", () => {
 			process.env.NYCODE_OFFLINE = "1";
 			settingsManager.setProjectPackages(["npm:missing-package", "git:github.com/example/missing-repo"]);
 
-			const installParsedSourceSpy = vi.spyOn(packageManager as any, "installParsedSource");
+			const installParsedSourceSpy = vi.spyOn(resolutionOps, "installParsedSource");
 
 			const result = await packageManager.resolve();
 			const allResources = [...result.extensions, ...result.skills, ...result.prompts, ...result.themes];
@@ -336,13 +345,14 @@ describe("DefaultPackageManager", () => {
 		it("should skip refreshing temporary git sources when offline", async () => {
 			process.env.NYCODE_OFFLINE = "1";
 			const gitSource = "git:github.com/example/repo";
-			const parsedGitSource = (packageManager as any).parseSource(gitSource);
-			const installedPath = (packageManager as any).getGitInstallPath(parsedGitSource, "temporary") as string;
+			const parsedGitSource = parseSource(gitSource);
+			if (parsedGitSource.type !== "git") throw new Error("Expected git source");
+			const installedPath = getGitInstallPath(pmState(), parsedGitSource, "temporary");
 
 			mkdirSync(join(installedPath, "extensions"), { recursive: true });
 			writeFileSync(join(installedPath, "extensions", "index.ts"), "export default function() {};");
 
-			const refreshTemporaryGitSourceSpy = vi.spyOn(packageManager as any, "refreshTemporaryGitSource");
+			const refreshTemporaryGitSourceSpy = vi.spyOn(gitOps, "refreshTemporaryGitSource");
 
 			const result = await packageManager.resolveExtensionSources([gitSource], { temporary: true });
 			expect(result.extensions.some((r) => pathEndsWith(r.path, "extensions/index.ts") && r.enabled)).toBe(true);
@@ -351,26 +361,23 @@ describe("DefaultPackageManager", () => {
 
 		// https://github.com/earendil-works/pi/issues/9982
 		it("should load a new checkout when a pinned temporary git source changes ref", async () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
 			const oldSource = "git:github.com/example/repo@aaaaaaa";
 			const newSource = "git:github.com/example/repo@bbbbbbb";
-			const oldParsed = managerWithInternals.parseSource(oldSource);
-			const newParsed = managerWithInternals.parseSource(newSource);
+			const oldParsed = parseSource(oldSource);
+			const newParsed = parseSource(newSource);
 			if (oldParsed.type !== "git" || newParsed.type !== "git") {
 				throw new Error("Expected git sources");
 			}
 
-			const oldPath = managerWithInternals.getGitInstallPath(oldParsed, "temporary");
+			const oldPath = getGitInstallPath(pmState(), oldParsed, "temporary");
 			mkdirSync(join(oldPath, "extensions"), { recursive: true });
 			writeFileSync(join(oldPath, "extensions", "old.ts"), "export default function() {};");
 
-			const installParsedSourceSpy = vi
-				.spyOn(packageManager as any, "installParsedSource")
-				.mockImplementation(async () => {
-					const newPath = managerWithInternals.getGitInstallPath(newParsed, "temporary");
-					mkdirSync(join(newPath, "extensions"), { recursive: true });
-					writeFileSync(join(newPath, "extensions", "new.ts"), "export default function() {};");
-				});
+			const installParsedSourceSpy = vi.spyOn(resolutionOps, "installParsedSource").mockImplementation(async () => {
+				const newPath = getGitInstallPath(pmState(), newParsed, "temporary");
+				mkdirSync(join(newPath, "extensions"), { recursive: true });
+				writeFileSync(join(newPath, "extensions", "new.ts"), "export default function() {};");
+			});
 
 			const result = await packageManager.resolveExtensionSources([newSource], { temporary: true });
 			expect(installParsedSourceSpy).toHaveBeenCalledTimes(1);
@@ -380,72 +387,64 @@ describe("DefaultPackageManager", () => {
 
 		// https://github.com/earendil-works/pi/issues/11375
 		it("should refresh temporary git sources with a branch ref", async () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
 			const source = "git:github.com/example/repo@main";
-			const parsed = managerWithInternals.parseSource(source);
+			const parsed = parseSource(source);
 			if (parsed.type !== "git") throw new Error("Expected git source");
-			const installedPath = managerWithInternals.getGitInstallPath(parsed, "temporary");
+			const installedPath = getGitInstallPath(pmState(), parsed, "temporary");
 			mkdirSync(join(installedPath, "extensions"), { recursive: true });
 			writeFileSync(join(installedPath, "extensions", "index.ts"), "export default function() {};");
 
-			const updateGitSpy = vi.spyOn(packageManager as any, "updateGit").mockResolvedValue(undefined);
+			const updateGitSpy = vi.spyOn(gitOps, "updateGit").mockResolvedValue(undefined);
 
 			const result = await packageManager.resolveExtensionSources([source], { temporary: true });
 			expect(updateGitSpy).toHaveBeenCalledTimes(1);
-			expect(updateGitSpy.mock.calls[0][0]).toMatchObject({ ref: "main" });
+			expect(updateGitSpy.mock.calls[0]?.[1]).toMatchObject({ ref: "main" });
 			expect(result.extensions.some((r) => pathEndsWith(r.path, "extensions/index.ts") && r.enabled)).toBe(true);
 		});
 
 		it("should not refresh temporary git sources pinned to the checked-out commit", async () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
 			const source = "git:github.com/example/repo@abc1234";
-			const parsed = managerWithInternals.parseSource(source);
+			const parsed = parseSource(source);
 			if (parsed.type !== "git") throw new Error("Expected git source");
-			mkdirSync(managerWithInternals.getGitInstallPath(parsed, "temporary"), { recursive: true });
+			mkdirSync(getGitInstallPath(pmState(), parsed, "temporary"), { recursive: true });
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue(
-				"ABC1234def5678901234567890123456789012345\n",
-			);
-			const updateGitSpy = vi.spyOn(packageManager as any, "updateGit").mockResolvedValue(undefined);
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue("ABC1234def5678901234567890123456789012345\n");
+			const updateGitSpy = vi.spyOn(gitOps, "updateGit").mockResolvedValue(undefined);
 
 			await packageManager.resolveExtensionSources([source], { temporary: true });
 			expect(updateGitSpy).not.toHaveBeenCalled();
 		});
 
 		it("should refresh unpinned temporary npm sources when a newer version exists", async () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
 			const source = "npm:example";
-			const parsed = managerWithInternals.parseSource(source);
+			const parsed = parseSource(source);
 			if (parsed.type !== "npm") throw new Error("Expected npm source");
-			const installedPath = managerWithInternals.getNpmInstallPath(parsed, "temporary");
+			const installedPath = getNpmInstallPath(pmState(), parsed, "temporary");
 			mkdirSync(join(installedPath, "extensions"), { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			writeFileSync(join(installedPath, "extensions", "index.ts"), "export default function() {};");
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.1.0"');
-			const runNpmCommandSpy = vi
-				.spyOn(packageManager as any, "runNpmCommand")
-				.mockRejectedValue(new Error("network down"));
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.1.0"');
+			const runNpmCommandSpy = vi.spyOn(npmOps, "runNpmCommand").mockRejectedValue(new Error("network down"));
 
 			const result = await packageManager.resolveExtensionSources([source], { temporary: true });
 			expect(runNpmCommandSpy).toHaveBeenCalledTimes(1);
-			expect(runNpmCommandSpy.mock.calls[0][0]).toContain("example@latest");
+			expect(runNpmCommandSpy.mock.calls[0]?.[1]).toContain("example@latest");
 			// A failed refresh keeps loading the cached install.
 			expect(result.extensions.some((r) => pathEndsWith(r.path, "extensions/index.ts") && r.enabled)).toBe(true);
 		});
 
 		it("should not refresh temporary npm sources when already up to date or pinned", async () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
 			for (const source of ["npm:example", "npm:example@1.0.0"]) {
-				const parsed = managerWithInternals.parseSource(source);
+				const parsed = parseSource(source);
 				if (parsed.type !== "npm") throw new Error("Expected npm source");
-				const installedPath = managerWithInternals.getNpmInstallPath(parsed, "temporary");
+				const installedPath = getNpmInstallPath(pmState(), parsed, "temporary");
 				mkdirSync(installedPath, { recursive: true });
 				writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			}
 
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.0.0"');
-			const runNpmCommandSpy = vi.spyOn(packageManager as any, "runNpmCommand").mockResolvedValue(undefined);
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.0.0"');
+			const runNpmCommandSpy = vi.spyOn(npmOps, "runNpmCommand").mockResolvedValue(undefined);
 
 			await packageManager.resolveExtensionSources(["npm:example"], { temporary: true });
 			await packageManager.resolveExtensionSources(["npm:example@1.0.0"], { temporary: true });
@@ -461,7 +460,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "extensions", "index.ts"), "export default function() {};");
 			settingsManager.setProjectPackages(["npm:example@^1.0.0"]);
 
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture");
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture");
 
 			const result = await packageManager.resolve();
 			expect(result.extensions.some((r) => pathEndsWith(r.path, "extensions/index.ts") && r.enabled)).toBe(true);
@@ -474,9 +473,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example@2.0.0"]);
 
-			const installParsedSourceSpy = vi
-				.spyOn(packageManager as any, "installParsedSource")
-				.mockResolvedValue(undefined);
+			const installParsedSourceSpy = vi.spyOn(resolutionOps, "installParsedSource").mockResolvedValue(undefined);
 
 			await packageManager.resolve();
 			expect(installParsedSourceSpy).toHaveBeenCalledTimes(1);
@@ -484,7 +481,7 @@ describe("DefaultPackageManager", () => {
 
 		it("should not check package updates when offline", async () => {
 			process.env.NYCODE_OFFLINE = "1";
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture");
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture");
 
 			const updates = await packageManager.checkForAvailableUpdates();
 			expect(updates).toEqual([]);
@@ -497,7 +494,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.2.3"');
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.2.3"');
 
 			const updates = await packageManager.checkForAvailableUpdates();
 			expect(updates).toEqual([
@@ -516,7 +513,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "2.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.9.0"');
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.9.0"');
 
 			const updates = await packageManager.checkForAvailableUpdates();
 			expect(updates).toEqual([]);
@@ -526,14 +523,15 @@ describe("DefaultPackageManager", () => {
 			const installedNpmPath = join(tempDir, ".nycode", "npm", "node_modules", "example");
 			mkdirSync(installedNpmPath, { recursive: true });
 			writeFileSync(join(installedNpmPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
-			const parsedGitSource = (packageManager as any).parseSource("git:github.com/example/repo@v1");
-			const installedGitPath = (packageManager as any).getGitInstallPath(parsedGitSource, "project") as string;
+			const parsedGitSource = parseSource("git:github.com/example/repo@v1");
+			if (parsedGitSource.type !== "git") throw new Error("Expected git source");
+			const installedGitPath = getGitInstallPath(pmState(), parsedGitSource, "project");
 			mkdirSync(installedGitPath, { recursive: true });
 
 			settingsManager.setProjectPackages(["npm:example@1.0.0", "git:github.com/example/repo@v1"]);
 
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture");
-			const gitUpdateSpy = vi.spyOn(packageManager as any, "gitHasAvailableUpdate");
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture");
+			const gitUpdateSpy = vi.spyOn(gitOps, "gitHasAvailableUpdate");
 
 			const updates = await packageManager.checkForAvailableUpdates();
 			expect(updates).toEqual([]);
@@ -542,9 +540,9 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should use npm view to fetch latest version", async () => {
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.2.3"');
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.2.3"');
 
-			const latest = await (packageManager as any).getLatestNpmVersion("example");
+			const latest = await getLatestNpmVersion(pmState(), "example");
 			expect(latest).toBe("1.2.3");
 			expect(runCommandCaptureSpy).toHaveBeenCalledTimes(1);
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
@@ -568,9 +566,9 @@ describe("DefaultPackageManager", () => {
 				}),
 			);
 
-			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.2.3"');
+			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.2.3"');
 
-			const latest = await (packageManager as any).getLatestNpmVersion("@scope/pkg");
+			const latest = await getLatestNpmVersion(pmState(), "@scope/pkg");
 			expect(latest).toBe("1.2.3");
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
 				"mise",
@@ -580,23 +578,11 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should wait for close before resolving captured stdout", async () => {
-			const managerWithInternals = packageManager as unknown as {
-				spawnCaptureCommand(
-					command: string,
-					args: string[],
-					options?: { cwd?: string; env?: Record<string, string> },
-				): MockSpawnedProcess;
-				runCommandCapture(
-					command: string,
-					args: string[],
-					options?: { cwd?: string; timeoutMs?: number; env?: Record<string, string> },
-				): Promise<string>;
-			};
 			const child = new MockSpawnedProcess();
-			vi.spyOn(managerWithInternals, "spawnCaptureCommand").mockReturnValue(child);
+			vi.spyOn(commandOps, "spawnCaptureCommand").mockReturnValue(child);
 
 			let settled = false;
-			const capturePromise = managerWithInternals.runCommandCapture("git", ["rev-parse", "HEAD"]).then((value) => {
+			const capturePromise = runCommandCapture("git", ["rev-parse", "HEAD"]).then((value) => {
 				settled = true;
 				return value;
 			});
@@ -613,7 +599,7 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should omit --ignore-scripts only when allowScripts is true and NYCODE_DENY_NPM_SCRIPTS is not 1", async () => {
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(fakeNpmInstall());
 			const origDeny = process.env.NYCODE_DENY_NPM_SCRIPTS;
 			try {
 				delete process.env.NYCODE_DENY_NPM_SCRIPTS;

@@ -12,14 +12,15 @@ import { NativeWatch, type NativeWatchable } from "../../../../src/watch.ts";
 import { loaded, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { EDITOR, Notes, rawParent, serveNotes, transported } from "../../../support/links.ts";
 import { fakeTimers, flushed } from "../../../support/observation.ts";
+import { waitFor } from "../../../wait-for.ts";
 import {
 	bump,
 	Doc,
 	Item,
 	jsonSource,
+	recorded,
 	reports,
 	Store,
-	settled,
 	store,
 	type WatchValueCall,
 	writable,
@@ -44,7 +45,7 @@ describe("on", () => {
 
 	it("never overlaps calls: changes during a call fold into the next, which is not aborted by them", async () => {
 		const gate = Promise.withResolvers<void>();
-		const calls: [unknown, readonly Op[]][] = [];
+		const calls = recorded<[unknown, readonly Op[]]>();
 		let running = 0;
 		let overlapped = false;
 		let aborted = false;
@@ -64,7 +65,7 @@ describe("on", () => {
 		await ref.bump(context);
 		await ref.bump(context);
 		gate.resolve();
-		await vi.waitFor(() => expect(calls).toHaveLength(3), { timeout: 2_000 });
+		await calls.reached(3);
 		expect(calls.map(([value]) => value)).toEqual([{ n: 0 }, { n: 1 }, { n: 3 }]);
 		expect(calls[2]![1]).toEqual([["s", ["n"], 3]]);
 		expect({ overlapped, aborted }).toEqual({ overlapped: false, aborted: false });
@@ -129,7 +130,7 @@ describe("on", () => {
 			const calls: [unknown, number][] = [];
 			const { host, errors } = await loaded((h) =>
 				h.serve(Item, (_, self) => {
-					const doc = self.state(Doc);
+					const doc = self.document(Doc);
 					self.on(doc, async ({ value }) => {
 						calls.push([value, Date.now()]);
 						// The retry at 1 s changes the source, then throws too.
@@ -247,7 +248,7 @@ describe("on", () => {
 		it("clears its retry timer when its object ends during the backoff", async () => {
 			const { host } = await loaded((h) =>
 				h.serve(Item, (_, self) => {
-					const doc = self.state(Doc);
+					const doc = self.document(Doc);
 					self.on(doc, async () => {
 						throw new Error("always");
 					});
@@ -309,7 +310,7 @@ describe("on", () => {
 
 	it("folds every change made during the first call into one next call: [0, 3], not [0, 1, 3]", async () => {
 		const gate = Promise.withResolvers<void>();
-		const calls: [unknown, readonly Op[]][] = [];
+		const calls = recorded<[unknown, readonly Op[]]>();
 		const { ref } = await store((doc, self) => {
 			self.on(doc, async ({ value, ops }) => {
 				calls.push([value, ops]);
@@ -320,7 +321,7 @@ describe("on", () => {
 		for (let i = 0; i < 3; i++) await ref.bump(context);
 		await flushed();
 		gate.resolve();
-		await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 2_000 });
+		await calls.reached(2);
 		expect(calls).toEqual([
 			[{ n: 0 }, [["r", { n: 0 }]]],
 			[{ n: 3 }, [["s", ["n"], 3]]],
@@ -345,7 +346,7 @@ describe("on", () => {
 	it("reports a retirement as retired, folded with the changes around it into one call, and goes on", async () => {
 		const gate = Promise.withResolvers<void>();
 		const { source, advance } = jsonSource({ n: 0 });
-		const calls: WatchValueCall<{ n: number }>[] = [];
+		const calls = recorded<WatchValueCall<{ n: number }>>();
 		await store((_, self) => {
 			self.on(source, async (call) => {
 				calls.push(call);
@@ -357,9 +358,9 @@ describe("on", () => {
 		advance({ kind: "value", value: { n: 0 }, ops: [], retired: true });
 		advance({ kind: "value", value: { n: 5 }, ops: [["r", { n: 5 }]], retired: false });
 		gate.resolve();
-		await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 2_000 });
+		await calls.reached(2);
 		advance({ kind: "value", value: { n: 6 }, ops: [["s", ["n"], 6]], retired: false });
-		await flushed();
+		await calls.reached(3);
 		expect(calls).toEqual([
 			{ kind: "value", value: { n: 0 }, ops: [["r", { n: 0 }]], retired: false },
 			{ kind: "value", value: { n: 5 }, ops: [["r", { n: 5 }]], retired: true },
@@ -370,7 +371,7 @@ describe("on", () => {
 	it("folds a native source to its newest value after a busy call", async () => {
 		const gate = Promise.withResolvers<void>();
 		const { source } = writable("a");
-		const calls: unknown[] = [];
+		const calls = recorded<unknown>();
 		await store((_, self) => {
 			self.on(source, async ({ value }: { value: string }) => {
 				calls.push(value);
@@ -382,24 +383,24 @@ describe("on", () => {
 		source.set("c");
 		await flushed();
 		gate.resolve();
-		await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 2_000 });
+		await calls.reached(2);
 		expect(calls).toEqual(["a", "c"]);
 	});
 
 	it("takes every value a busy call left buffered before calling again: [0, 20], also when it set them itself", async () => {
 		const { source } = writable(0);
-		const calls: unknown[] = [];
+		const calls = recorded<unknown>();
 		await store((_, self) => {
 			self.on(source, async ({ value }: { value: number }) => {
 				calls.push(value);
 				if (value === 0) for (let n = 1; n <= 20; n++) source.set(n);
 			});
 		});
-		await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 2_000 });
+		await calls.reached(2);
 		expect(calls).toEqual([0, 20]);
 		const gate = Promise.withResolvers<void>();
 		const later = writable(0);
-		const seen: unknown[] = [];
+		const seen = recorded<unknown>();
 		await store((_, self) => {
 			self.on(later.source, async ({ value }: { value: number }) => {
 				seen.push(value);
@@ -410,7 +411,7 @@ describe("on", () => {
 		for (let n = 1; n <= 20; n++) later.source.set(n);
 		// No flush in between: the watch still holds the values when the call ends.
 		gate.resolve();
-		await vi.waitFor(() => expect(seen).toHaveLength(2), { timeout: 2_000 });
+		await seen.reached(2);
 		expect(seen).toEqual([0, 20]);
 	});
 
@@ -449,11 +450,11 @@ describe("on", () => {
 		const calls: unknown[] = [];
 		const { host, errors } = await loaded((h) => {
 			h.serve(Other, (_, self) => {
-				otherDoc = self.state(Doc);
+				otherDoc = self.document(Doc);
 				return { n: self.derive([otherDoc], ([d]) => d.n) };
 			});
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				// Another object's document: it ends with that object.
 				self.on(otherDoc!, async ({ value }) => void calls.push(value));
 				return { n: self.derive([doc], ([d]) => d.n), bump: async (ctx) => bump(doc, ctx) };
@@ -493,7 +494,7 @@ describe("on", () => {
 	});
 
 	it("drops a value queued behind a busy call when a failure follows it; the next call is the healed value", async () => {
-		const calls: unknown[] = [];
+		const calls = recorded<unknown>();
 		const gate = Promise.withResolvers<void>();
 		const entered = Promise.withResolvers<void>();
 		let set: ((n: number) => Promise<unknown>) | undefined;
@@ -521,11 +522,10 @@ describe("on", () => {
 		await set!(2);
 		await set!(-1);
 		gate.resolve();
-		await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 2_000 });
-		await settled();
 		expect(calls).toEqual([0, 1]);
+		// The dropped 2 would come before 3.
 		await set!(3);
-		await vi.waitFor(() => expect(calls).toHaveLength(3), { timeout: 2_000 });
+		await calls.reached(3);
 		expect(calls).toEqual([0, 1, 3]);
 		expect(reports(errors)).toEqual([]);
 	});
@@ -533,10 +533,10 @@ describe("on", () => {
 	it("starts on a source failed now: no call and no report until its first good value (a reference member)", async () => {
 		const Failing = local("app.failing", { version: 1, params: {}, members: { t: int(), set: method(int()) } });
 		const Viewer = local("app.on-viewer", { version: 1, params: { id: int() }, members: { m: method() } });
-		const calls: unknown[] = [];
+		const calls = recorded<unknown>();
 		const { host, errors } = await loaded((h) => {
 			h.serve(Failing, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				return {
 					t: self.derive([doc], ([d]) => {
 						if (d.n === 1) throw new Error("t threw");
@@ -558,10 +558,10 @@ describe("on", () => {
 		const failing = await host.get(Failing, {}, context);
 		await failing.set(1, context);
 		const viewer = await host.get(Viewer, { id: 1 }, context);
-		await settled();
 		expect(calls).toEqual([]);
+		// A call for the failed value would come before the good one.
 		await failing.set(2, context);
-		await vi.waitFor(() => expect(calls).toHaveLength(1), { timeout: 2_000 });
+		await calls.reached(1);
 		expect(calls).toEqual([[2, [["r", 2]]]]);
 		expect(errors.map(({ kind }) => kind)).toEqual(["derive_failed"]);
 		viewer.release();
@@ -573,12 +573,12 @@ describe("on", () => {
 		let bumper: (() => Promise<null>) | undefined;
 		const { host } = await loaded((h) => {
 			h.serve(Store, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				bumper = () => bump(doc, context);
 				return { n: self.derive([doc], ([d]) => d.n), bump: async (ctx) => bump(doc, ctx) };
 			});
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				const store = self.get(Store, {});
 				self.on(store.n, async ({ value, ops }) => void calls.push([value, ops]));
 				return { n: self.derive([doc], ([d]) => d.n), bump: async (ctx) => bump(doc, ctx) };
@@ -605,21 +605,21 @@ describe("on", () => {
 			});
 		});
 		// 0 → 1 → 2 → 3, then the write of 3 changes nothing and nothing calls again (waited for, not timed: Opus F3).
-		await vi.waitFor(() => expect(calls).toBe(4), { timeout: 2_000 });
+		await waitFor(() => expect(calls).toBe(4));
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(calls).toBe(4);
 	});
 
 	it("follows a native source: one call per new value, without ops; ends with it", async () => {
 		const { source, watches } = writable("a");
-		const calls: unknown[] = [];
+		const calls = recorded<unknown>();
 		const { errors } = await store((_, self) => {
 			self.on(source, async (call) => void calls.push(call));
 		});
 		await flushed();
 		source.set("b");
 		source.set("c");
-		await vi.waitFor(() => expect(calls).toHaveLength(3), { timeout: 2_000 });
+		await calls.reached(3);
 		expect(calls).toEqual([
 			{ kind: "value", value: "a" },
 			{ kind: "value", value: "b" },
@@ -647,17 +647,17 @@ describe("on", () => {
 		const member = EDITOR.state.count!;
 		const failed = [{ member, error: { kind: "plugin", code: "internal", message: "count threw" } } as const];
 		const notes = { member: EDITOR.state.notes!, value: jsonPart([]) };
-		peer.send({ kind: "bound", holds: [{ hold, variant: EDITOR.variant, members: [notes], failed }] });
+		peer.send({ kind: "bound", holds: [{ hold, granted: EDITOR.granted, members: [notes], failed }] });
 		await getting;
 		await transported();
 		// Two state messages in one receive turn: the first value, then a failure again.
 		const value = (n: number) => [{ member, ops: jsonPart([["r", n]]) }];
-		peer.send({ kind: "state", holds: [{ hold, members: value(5), failed: [], retired: [] }] });
-		peer.send({ kind: "state", holds: [{ hold, members: [], failed, retired: [] }] });
+		peer.send({ kind: "state", holds: [{ hold, members: value(5), failed: [], retired: [], fresh: [] }] });
+		peer.send({ kind: "state", holds: [{ hold, members: [], failed, retired: [], fresh: [] }] });
 		await transported();
 		await flushed();
 		expect(calls).toEqual([]);
-		peer.send({ kind: "state", holds: [{ hold, members: value(6), failed: [], retired: [] }] });
+		peer.send({ kind: "state", holds: [{ hold, members: value(6), failed: [], retired: [], fresh: [] }] });
 		await transported();
 		await flushed();
 		expect(calls).toEqual([6]);
@@ -669,32 +669,29 @@ describe("on", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: { half: int() }, methods: { set: method(int()) } } },
+			state: { half: int() },
+			methods: { set: method(int()) },
 		});
 		const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
 		const serve = defineFacet<TestPrincipal>((h) =>
 			h.serve(Halves, (_, _principal, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				return {
-					variant: "v",
-					members: {
-						half: self.derive([doc], ([{ n }]) => {
-							if (n === 2) throw new Error("half threw");
-							return n / 2;
-						}),
-						set: async (n, ctx) => {
-							await doc.change((d) => {
-								d.n = n;
-							}, ctx);
-							return null;
-						},
+					half: self.derive([doc], ([{ n }]) => {
+						if (n === 2) throw new Error("half threw");
+						return n / 2;
+					}),
+					set: async (n, ctx) => {
+						await doc.change((d) => {
+							d.n = n;
+						}, ctx);
+						return null;
 					},
 				};
 			}),
 		);
 		await server.load([{ name: "@test/app", facet: serve }], context);
 		const halves = await server.get(Halves, {}, context);
-		if (halves.variant !== "v") throw new Error("expected variant v");
 		await halves.set(2, context);
 		const Viewer = local("app.viewer", { version: 1, params: { id: int() }, members: {} });
 		const calls: unknown[] = [];
@@ -760,7 +757,7 @@ describe("on", () => {
 		const { source, watches } = writable(0);
 		const { host, errors } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.on(source, async (_change, ctx) => {
 					await untilAborted(ctx);
 					throw new Error("stopping");

@@ -1398,7 +1398,7 @@ are refused (403), the third signs in once, and the log holds no <code>Open </co
 <h3 id="status-and-list-on-that-nycode"><code>status</code> and <code>list</code> on that Nycode</h3>
 <pre class="plain"><code>$ p3 status
 running
-  nycode              af475c34a374804c
+  Nycode              af475c34a374804c
   data directory  /tmp/s26w/home/.nycode/p3
   port            8789
   pid             2012392
@@ -2672,7 +2672,7 @@ goes out. The answer-first order stays.</li>
 by at most one question.</li>
 </ul>
 <p>What the check found besides: a failed case kept the test runner alive for ever (now <code>--test-force-exit</code>, bounded
-waits, <code>t.after</code> kills what a case launched); a test that wrongly passed outside a checkout named <code>nycode</code>; the
+waits, <code>t.after</code> kills what a case launched); a test that wrongly passed outside a checkout named <code>Nycode</code>; the
 supervisor&#39;s fast-exit guard, which no test could tell from none once the command ends a losing supervisor (removed);
 <code>stop</code> between a crash and the restart was the same with no signal at all (the case now freezes the supervisor and
 looks for the pending signal). Untested: the supervisor&#39;s backoff beyond its first wait.</p>

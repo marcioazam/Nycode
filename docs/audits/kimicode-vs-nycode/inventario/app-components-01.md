@@ -2,7 +2,7 @@
 
 Raiz `packages/app-components` (app), 164 arquivos, 38071 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-components/src/AppToasts.vue` | 260 | componente Vue AppToasts | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-components/src/ErrorBoundary.vue` | 77 | componente Vue ErrorBoundary | `apps/p2` | fora de escopo: superfície de app |

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, keyed, local, method, obj } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet, type Host } from "../../../../src/host/index.ts";
 import { AdaptedMembers } from "../../../../src/host/members/adapted.ts";
 import { constant } from "../../../../src/state/index.ts";
@@ -16,7 +16,12 @@ describe("reload: references keep their last values through a removal, a refusal
 		members: { rows: keyed(int()), set: method(int()) },
 	});
 	const V2 = evolve(V1, (e) => e.keyed("rows", obj({ n: int() })));
-	const Rows = defineState("rows", { version: 1, schema: obj({ n: int() }), initial: () => ({ n: 0 }), keyed: true });
+	const Rows = defineDocument("rows", {
+		version: 1,
+		schema: obj({ n: int() }),
+		initial: () => ({ n: 0 }),
+		keyed: true,
+	});
 	const keyMappings = instancesOf(AdaptedMembers, "key");
 
 	/** Serves `V2`, `set` writing row "a"; mapping v1's rows times `factor`, or refusing v1 without one. */
@@ -25,7 +30,7 @@ describe("reload: references keep their last values through a removal, a refusal
 			h.serve(
 				V2,
 				(_, self) => {
-					const docs = self.state(Rows);
+					const docs = self.document(Rows);
 					const set = async (n: number, ctx: Context) => {
 						await docs.change(
 							"a",
@@ -224,7 +229,7 @@ describe("reload: stopping a keyed watch drops its pin and last value while its 
 			members: { rows: keyed(obj({ n: int() })), extra: int(), set: method(int()) },
 		});
 		const K2 = evolve(K1, (e) => e.state("extra", int()));
-		const Doc = defineState("rows", {
+		const Doc = defineDocument("rows", {
 			version: 1,
 			schema: obj({ n: int() }),
 			initial: () => ({ n: 1 }),
@@ -234,7 +239,7 @@ describe("reload: stopping a keyed watch drops its pin and last value while its 
 			h.serve(
 				K2,
 				(_, self) => {
-					const rows = self.state(Doc);
+					const rows = self.document(Doc);
 					const set = async (n: number, ctx: Context) => {
 						await rows.change(
 							"k",

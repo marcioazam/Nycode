@@ -208,7 +208,7 @@ antes de citar em outro lugar. Os links abaixo responderam HTTP 200 em 2026-11-2
 |---|---|---|
 | `git-checkpoint` | **Núcleo**, ligado | Já é builtin, sem código novo. Salvaguardas: só arquivos editados, repositório bare fora do projeto, `.gitignore` respeitado, retenção de 30 dias. CC, Cline e OpenCode têm por padrão; Gemini tem desligado; Codex, experimental e desligado. CC `/rewind` não desfaz `bash`; Cline usa shadow git; Aider faz auto-commit |
 | `diagnostico` (`/diagnostico`, `/doctor`) | **Harness**, ligado | O conceito é geral (CC `doctor`, Codex `doctor`, Gemini `/bug`), mas a extensão tem 2947 linhas com trilha, OTLP e modal |
-| `docs-pointer` | continua **Núcleo** (B4) | A proposta do recheck de rebaixar a Harness não foi adotada: só troca a seção de docs do próprio nycode (cerca de 1,3 KB); o CC usa um subagente guia sob demanda |
+| `docs-pointer` | continua **Núcleo** (B4) | A proposta do recheck de rebaixar a Harness não foi adotada: só troca a seção de docs do próprio Nycode (cerca de 1,3 KB); o CC usa um subagente guia sob demanda |
 | `web_fetch` | sem mudança (Núcleo) | Tem guarda SSRF; `web_search` segue opt-in. O CC pergunta no WebFetch fora de domínios de docs, o Codex usa cache, o Gemini confirma; propor "ask" no modo seguro fica fora deste corte |
 | `codemode` | **pendente do A/B** | Híbrido proposto: `autoEnableToolSearch` (padrão desligado) ativa `tool_search` junto com `codemode`; vira padrão só se o A/B empatar ou ganhar em acerto e custo (`bench/metrics/README.md`) |
 

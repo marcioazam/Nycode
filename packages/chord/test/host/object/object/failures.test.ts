@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, obj } from "../../../../src/contracts/index.ts";
 import { broken, ChordError } from "../../../../src/data/index.ts";
-import { defineState, type SingletonHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { constant, type Watchable } from "../../../../src/state/index.ts";
 import { failLive, loaded, restartable, StoreRestartable, storeRestartable } from "../../../support/hosts.ts";
@@ -54,7 +54,7 @@ describe("a live object failing (slice 6a §1.4)", () => {
 		const { reference, fail, errors } = await restartable(
 			attempted,
 			(_, self) => {
-				list = self.state(List);
+				list = self.document(List);
 				const core = self.get(Core, {});
 				self.open(
 					async () => null,
@@ -115,7 +115,7 @@ describe("a live object failing (slice 6a §1.4)", () => {
 	});
 
 	it("lets a commit admitted before the failure adopt and publish once, derives and dependents included", async () => {
-		const Counter = defineState("counter", { ...COUNTER, persist: true, checkpointWhen: () => false });
+		const Counter = defineDocument("counter", { ...COUNTER, persist: true, checkpointWhen: () => false });
 		const Doubled = local("app.doubled", { version: 1, params: {}, members: { double: int() } });
 		const Viewer = local("app.double-viewer", { version: 1, params: {}, members: { tens: int() } });
 		const store = await memoryStore();
@@ -125,7 +125,7 @@ describe("a live object failing (slice 6a §1.4)", () => {
 			(h) => {
 				h.serve(Doubled, (_, s) => {
 					self = s;
-					counter = s.state(Counter);
+					counter = s.document(Counter);
 					return { double: s.derive([counter], ([c]) => c.n * 2) };
 				});
 				h.serve(Viewer, (_, s) => ({ tens: s.derive([s.get(Doubled, {}).double], ([n]) => n * 10) }));
@@ -156,8 +156,8 @@ describe("a live object failing (slice 6a §1.4)", () => {
 	});
 
 	it("starts a retry's factory only once a commit admitted before the failure adopted", async () => {
-		const V1 = defineState("counter", { ...COUNTER, persist: true, checkpointWhen: () => false });
-		const V2 = defineState("counter", {
+		const V1 = defineDocument("counter", { ...COUNTER, persist: true, checkpointWhen: () => false });
+		const V2 = defineDocument("counter", {
 			schema: obj({ m: int() }),
 			version: 2,
 			initial: () => ({ m: 0 }),
@@ -169,7 +169,7 @@ describe("a live object failing (slice 6a §1.4)", () => {
 		const counters: SingletonHandle<{ n: number } | { m: number }>[] = [];
 		const { host, reference, attempts } = await storeRestartable(
 			attempted,
-			(attempt, self) => void counters.push(self.state(attempt === 1 ? V1 : V2)),
+			(attempt, self) => void counters.push(self.document(attempt === 1 ? V1 : V2)),
 			{ store, closeTimeout: 5 },
 		);
 		const v1 = counters[0] as SingletonHandle<{ n: number }>;
@@ -198,7 +198,7 @@ describe("a live object failing (slice 6a §1.4)", () => {
 	it("is recovered by ref.retry(): a new attempt, the documents as they were", async () => {
 		const lists: SingletonHandle<{ items: string[] }>[] = [];
 		const { restart } = await restartable(attempted, (_, self) => {
-			lists.push(self.state(List));
+			lists.push(self.document(List));
 		});
 		await lists[0]!.change((draft) => void draft.items.push("a"), context);
 		await restart();

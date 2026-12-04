@@ -10,6 +10,7 @@ import { parseSkillBlock } from "../../../core/agent-session/prompting/skill-blo
 import {
 	CACHE_TTL_MS,
 	type CacheMiss,
+	cacheMissComponentLabel,
 	collectCacheMisses,
 	detectCacheMiss,
 } from "../../../core/prompt-cache/cache-stats.ts";
@@ -67,7 +68,9 @@ export const chatMethods = {
 					message.cancelled,
 					message.truncated ? truncatedBashOutput(message.output) : undefined,
 					message.fullOutputPath,
+					message.fullOutputError,
 				);
+				component.setExpanded(this.toolOutputExpanded);
 				this.chatContainer.addChild(component);
 				break;
 			}
@@ -201,7 +204,7 @@ export const chatMethods = {
 		const renderedPendingTools = new Map<string, ToolExecutionComponent>();
 		// Cache misses are not persisted, unlike successful cache-warming usage.
 		// Re-derive them and inject them after the assistant messages that paid for them.
-		const cacheMisses = this.settingsManager.getShowCacheMissNotices()
+		const cacheMisses = this.settingsManager.getNotices().cacheMisses
 			? collectCacheMisses(this.sessionManager.getEntries(), this.session.modelRuntime)
 			: new Map<AssistantMessage, CacheMiss>();
 
@@ -327,7 +330,7 @@ export const chatMethods = {
 	},
 
 	addCacheWarmingUsage(this: InteractiveMode, entry: UsageEntry): void {
-		if (!this.settingsManager.getShowCacheMissNotices()) return;
+		if (!this.settingsManager.getNotices().cacheWarming) return;
 		// Back-to-back warms collapse into one line with the cumulative cost.
 		const previous = this.cacheWarmingNotice;
 		if (previous && this.chatContainer.children.at(-1) === previous.component && previous.note === entry.note) {
@@ -349,7 +352,7 @@ export const chatMethods = {
 	 * from persisted summary usage and is not stored as a separate session entry.
 	 */
 	addCompactionCostNotice(this: InteractiveMode, notice: CompactionCostNotice): void {
-		if (!this.settingsManager.getShowCacheMissNotices()) return;
+		if (!this.settingsManager.getNotices().compactionCosts) return;
 
 		const { usage } = notice;
 		const tokens = usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
@@ -362,7 +365,7 @@ export const chatMethods = {
 	},
 
 	maybeShowThinkingDropNotice(this: InteractiveMode, message: AssistantMessage): void {
-		if (!this.settingsManager.getShowCacheMissNotices()) return;
+		if (!this.settingsManager.getNotices().reasoningDrops) return;
 
 		const dropped = getDroppedReasoning(message);
 		if (!dropped) return;
@@ -374,7 +377,9 @@ export const chatMethods = {
 			.getBranch()
 			.findLast((entry) => entry.type === "message" && entry.message.role === "assistant");
 		const previous =
-			previousAssistant?.type === "message" ? getDroppedReasoning(previousAssistant.message) : undefined;
+			previousAssistant?.type === "message" && previousAssistant.message.role === "assistant"
+				? getDroppedReasoning(previousAssistant.message)
+				: undefined;
 		if (previous?.diagnostic === dropped.diagnostic && dropped.count <= previous.count) return;
 
 		const { provider, noun: nouns } = dropped.diagnostic;
@@ -397,10 +402,15 @@ export const chatMethods = {
 	 * a model switch, or an idle gap past the cache TTL.
 	 */
 	maybeShowCacheMissNotice(this: InteractiveMode, message: AssistantMessage): void {
-		if (!this.settingsManager.getShowCacheMissNotices()) return;
+		if (!this.settingsManager.getNotices().cacheMisses) return;
 
 		// Entries don't contain `message` yet: message_end fires before persistence.
-		const miss = detectCacheMiss(this.sessionManager.getEntries(), message, this.session.modelRuntime);
+		const miss = detectCacheMiss(
+			this.sessionManager.getEntries(),
+			message,
+			this.session.modelRuntime,
+			this.session.requestFingerprintPair,
+		);
 		if (miss) this.addCacheMissNotice(miss);
 	},
 
@@ -416,6 +426,7 @@ export const chatMethods = {
 			label = `Cache miss after ${Math.round(miss.idleMs / 60_000)}m idle`;
 		}
 		this.chatContainer.addChild(new Spacer(1));
+		label += cacheMissComponentLabel(miss);
 		this.chatContainer.addChild(new ThemedText(() => theme.fg("warning", `${label}: ${reBilled}`), 1, 0));
 	},
 
@@ -450,7 +461,7 @@ export const chatMethods = {
 					() =>
 						theme.fg(
 							"warning",
-							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart nycode.`,
+							`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart Nycode.`,
 						),
 					1,
 					0,

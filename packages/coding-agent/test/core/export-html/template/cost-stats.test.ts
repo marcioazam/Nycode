@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { loadExportTemplateJs } from "../../../../src/core/export-html/template-assets.ts";
 
 type ExportStats = {
 	cost: {
@@ -15,10 +15,7 @@ type ExportStats = {
 describe("export HTML cost", () => {
 	it("uses recorded totals while falling back to component sums for old sessions", () => {
 		// Regression test for #9980: provider-reported totals may differ from catalog-estimated components.
-		const templateJs = readFileSync(
-			new URL("../../../../src/core/export-html/template.js", import.meta.url),
-			"utf-8",
-		);
+		const templateJs = loadExportTemplateJs();
 		const functionStart = templateJs.indexOf("function computeStats(entryList)");
 		const functionEnd = templateJs.indexOf("const globalStats = computeStats(entries);");
 		expect(functionStart).toBeGreaterThanOrEqual(0);

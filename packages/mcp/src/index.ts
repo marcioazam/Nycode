@@ -3,7 +3,10 @@ export {
 	type ElicitationHandler,
 	McpClient,
 	type McpClientOptions,
+	type McpExtensionResultHandler,
+	McpInitializeRejectedError,
 	type McpRequestOptions,
+	type McpSubscription,
 } from "./client.ts";
 export { createMcpToolName, mcpNamespace, mcpServerSummary } from "./naming.ts";
 export {
@@ -55,6 +58,8 @@ export {
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
 	type ListToolsResult,
+	type LoggingLevel,
+	type McpProtocolMode,
 	type McpTask,
 	type McpTaskStatus,
 	type ProgressNotification,
@@ -66,7 +71,9 @@ export {
 	type ResourceTemplate,
 	type Root,
 	type ServerCapabilities,
+	STATELESS_PROTOCOL_VERSION,
 	SUPPORTED_PROTOCOL_VERSIONS,
+	type SubscriptionFilter,
 	type SupportedProtocolVersion,
 	type Tool,
 	type ToolAnnotations,

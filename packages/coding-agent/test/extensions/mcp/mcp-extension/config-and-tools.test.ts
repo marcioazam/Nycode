@@ -88,7 +88,7 @@ describe("MCP config", () => {
 
 		writeFileSync(project, JSON.stringify({ mcpServers: { tools: { enabled: false } } }));
 		const [tools] = loadMcpConfig({ ...paths, projectTrusted: true }).servers;
-		expect([tools.override, tools.config]).toEqual([
+		expect([tools?.override, tools?.config]).toEqual([
 			project,
 			{ command: "x", env: { TOKEN: "secret" }, enabled: false },
 		]);
@@ -153,8 +153,8 @@ describe("MCP config", () => {
 			["off", "hidden"],
 			["described", undefined],
 		]);
-		expect(untrusted.servers[1].config.toolExposure).toEqual({ a: "codemode" });
-		expect(untrusted.servers[3].config.description).toBe("Docs search");
+		expect(untrusted.servers[1]?.config.toolExposure).toEqual({ a: "codemode" });
+		expect(untrusted.servers[3]?.config.description).toBe("Docs search");
 		expect(untrusted.errors).toEqual([
 			expect.stringContaining('server "wrong": exposure must be one of'),
 			expect.stringContaining('server "badDescription": description must be a string'),
@@ -211,7 +211,7 @@ describe("MCP config", () => {
 						url: "https://a.example/mcp",
 						oauth: { authServerMetadataUrl: "http://idp.example/m" },
 					},
-					// nycode publishes no Client ID Metadata Documents, so cimd is refused.
+					// Nycode publishes no Client ID Metadata Documents, so cimd is refused.
 					cimd: {
 						url: "https://a.example/mcp",
 						oauth: { clientRegistration: "cimd", callbackUrl: "http://localhost/callback" },
@@ -258,7 +258,10 @@ describe("MCP config", () => {
 		);
 		const { servers, errors } = loadMcpConfig({ ...paths, projectTrusted: false });
 		expect(errors).toEqual([expect.stringContaining('server "bad": toolExposure "a" must be one of')]);
-		const config = servers[0].config;
+		const firstServer = servers[0];
+		expect(firstServer).toBeDefined();
+		if (!firstServer) return;
+		const config = firstServer.config;
 		expect(getMcpToolExposure(config, "get_me")).toBe("direct");
 		expect(getMcpToolExposure(config, "get_issue")).toBe("codemode");
 		expect(getMcpToolExposure(config, "get_delete_hint")).toBe("codemode");
@@ -316,9 +319,11 @@ describe("MCP tools", () => {
 		const content =
 			'content: Array<{ data?: string; mimeType?: string; text?: string; type: "text" | "image" | "audio" | "resource_link" | "resource"; [key: string]: unknown; }>; isError?: boolean;';
 		// #10416: without an output schema, structured content may be any JSON value.
-		expect(renderToolOutputType(createMcpResultSchema(undefined) as never)).toBe(
-			`{ ${content} structuredContent?: unknown; [key: string]: unknown; }`,
-		);
+		expect(
+			renderToolOutputType(
+				createMcpResultSchema(undefined) as unknown as Parameters<typeof renderToolOutputType>[0],
+			),
+		).toBe(`{ ${content} structuredContent?: unknown; [key: string]: unknown; }`);
 
 		const hit = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
 		const schema = createMcpResultSchema({
@@ -336,8 +341,8 @@ describe("MCP tools", () => {
 			definitions: { Hit: hit },
 		}) as unknown as { properties: { structuredContent: { $defs: Record<string, { default: unknown }> } } };
 		// Data that looks like a reference is kept as is.
-		expect(schema.properties.structuredContent.$defs["Hit/v1"].default).toEqual({ $ref: "#/stays" });
-		expect(renderToolOutputType(schema as never)).toBe(
+		expect(schema.properties.structuredContent.$defs["Hit/v1"]?.default).toEqual({ $ref: "#/stays" });
+		expect(renderToolOutputType(schema as unknown as Parameters<typeof renderToolOutputType>[0])).toBe(
 			`{ ${content} structuredContent?: { again?: Array<{ id: string; }>; children?: Array<{ again?: Array<{ id: string; }>; children?: Array<unknown>; default?: { id: string; }; hits: Array<{ id: string; }>; remote?: unknown; }>; default?: { id: string; }; hits: Array<{ id: string; }>; remote?: unknown; }; [key: string]: unknown; }`,
 		);
 	});
@@ -438,7 +443,8 @@ describe("MCP tools", () => {
 		const result = { content: [{ type: "text" as const, text: full }, image] };
 		const converted = await convertMcpResult("docs", "snapshot", result, { saveOutput });
 		expect(converted.content).toHaveLength(2);
-		const text = (converted.content[0] as { text: string }).text;
+		const firstBlock = converted.content[0];
+		const text = firstBlock && firstBlock.type === "text" ? firstBlock.text : "";
 		// Codex's format: a header, the start and end of the text, then the file with the full text.
 		expect(text).toMatch(
 			new RegExp(

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, test, vi } from "vitest";
-import * as __typed1 from "../../../../src/extensions/ui/editor.ts";
+import { visibleWidth } from "@nycode/tui";
+import * as fc from "fast-check";
+import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
+import { activeSubscriberCount, tique } from "../../../../src/extensions/transcript-rendering/motion/motion.ts";
+import * as m from "../../../../src/extensions/ui/editor.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -13,14 +16,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-// The source tests exercise the modules with partial fakes, without types.
-const __m1: any = __typed1;
-
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-editor-test-"));
-// editor.ts importa ../claude-compat/aliases.ts: replica a vizinhança (ui/ e claude-compat/).
-// history.ts importa a folha (teclas) e os ícones: sem eles a cópia não carrega e nenhum teste deste arquivo roda.
-const m = __m1;
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const theme = { borderColor: (s: string) => s, selectList: {} };
 const kb = { matches: () => false };
@@ -32,25 +29,31 @@ const tui = {
 	terminal: { rows: 24, columns: 80 },
 };
 function editor(vim: { enabled: boolean }, name?: string) {
-	const e = new m.UiEditor(tui, theme, kb, vim, () => name);
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, vim, () => name);
 	const submitted: string[] = [];
 	e.onSubmit = (t: string) => submitted.push(t);
 	return { e, submitted };
 }
 
-function setup(opts: { hasUI?: boolean; other?: boolean; settings?: object } = {}) {
-	const handlers: Record<string, any> = {};
-	const cmds: Record<string, any> = {};
+type EventHandler = (...args: unknown[]) => unknown;
+type CommandDef = { handler: (args: string, ctx: unknown) => Promise<void> | void };
+type EditorFactory = (t: unknown, th: unknown, k: unknown) => m.UiEditor;
+type HistoryComp = { render(w: number): string[]; handleInput(d: string): void };
+type HistoryOpts = { overlay?: boolean };
+
+function setup(opts: { hasUI?: boolean; other?: boolean; settings?: Record<string, unknown> } = {}) {
+	const handlers: Record<string, EventHandler> = {};
+	const cmds: Record<string, CommandDef> = {};
 	const notes: string[] = [];
-	let factory: any;
+	let factory: EditorFactory | undefined;
 	const renders = 0;
 	let named: string | undefined;
 	m.default({
-		on: (n: string, h: unknown) => {
+		on: (n: string, h: EventHandler) => {
 			handlers[n] = h;
 		},
 		getSettings: () => opts.settings ?? {},
-		registerCommand: (n: string, c: unknown) => {
+		registerCommand: (n: string, c: CommandDef) => {
 			cmds[n] = c;
 		},
 		setSessionName: (n: string) => {
@@ -62,27 +65,41 @@ function setup(opts: { hasUI?: boolean; other?: boolean; settings?: object } = {
 		hasUI: opts.hasUI ?? true,
 		ui: {
 			getEditorComponent: () => (opts.other ? () => ({}) : undefined),
-			setEditorComponent: (f: unknown) => {
+			setEditorComponent: (f: EditorFactory | undefined) => {
 				factory = f;
 			},
 			notify: (msg: string, l: string) => notes.push(`${l}:${msg}`),
 		},
 	};
-	return { handlers, cmds, notes, ctx, factory: () => factory, renders: () => renders, named: () => named };
+	return {
+		handlers,
+		cmds,
+		notes,
+		ctx,
+		factory: () => factory,
+		renders: () => renders,
+		named: () => named,
+		setRawName: (n: string | undefined) => {
+			named = n;
+		},
+	};
 }
 
 const flush = () => new Promise((r) => setImmediate(r));
 const hist = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
 
 function historyCtx(s: ReturnType<typeof setup>, branchText: string, sessionDir = tmp) {
-	let comp: any;
-	let opts: any;
+	let comp: HistoryComp | undefined;
+	let opts: HistoryOpts | undefined;
 	let finish: ((v: unknown) => void) | undefined;
 	(s.ctx as Record<string, unknown>).sessionManager = {
 		getBranch: () => [{ type: "message", message: { role: "user", content: branchText } }],
 		getSessionDir: () => sessionDir,
 	};
-	(s.ctx.ui as Record<string, unknown>).custom = (f: any, o: any) =>
+	(s.ctx.ui as Record<string, unknown>).custom = (
+		f: (t: unknown, h: unknown, k: unknown, r: (v: unknown) => void) => HistoryComp,
+		o: HistoryOpts,
+	) =>
 		new Promise((res) => {
 			finish = res;
 			opts = o;
@@ -97,11 +114,13 @@ const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b_[^\x
 
 // --- compatibilidade Claude Code ---
 function compatEditor(busy = false) {
-	const renders: any[] = [];
+	const renders: Array<boolean | undefined> = [];
 	const t = { requestRender: (f?: boolean) => renders.push(f), terminal: { rows: 24, columns: 80 } };
 	const notes: string[] = [];
 	const aborted: number[] = [];
-	const e = new m.UiEditor(t, theme, kbWith([]), { enabled: false }, () => undefined, { busy: () => busy });
+	const e = new m.UiEditor(t as never, theme as never, kbWith([]) as never, { enabled: false }, () => undefined, {
+		busy: () => busy,
+	});
 	const submitted: string[] = [];
 	e.compat = {
 		abort: () => aborted.push(1),
@@ -128,6 +147,7 @@ test("nameLabel", () => {
 	assert.equal(m.nameLabel(undefined, 80), undefined);
 	assert.equal(m.nameLabel("nome", 10), undefined);
 	const fitLine = m.nameLabel("nome", 80);
+	assert.ok(fitLine);
 	assert.equal(fitLine.label, " nome ");
 	assert.equal(fitLine.rest, 80 - 6 - 3);
 });
@@ -159,7 +179,8 @@ test("? com editor vazio: se o painel de atalhos abre, não vai ao /hotkeys; o c
 	e.handleInput("?");
 	assert.deepEqual(submitted, []);
 	const antes = renders;
-	devolver!("a");
+	assert.ok(devolver);
+	devolver("a");
 	assert.equal(e.getText(), "a");
 	assert.ok(renders > antes, "a letra devolvida pede redesenho (sem isso ela só aparece na tecla seguinte)");
 	e.compat = { openShortcuts: () => false }; // indisponível: cai no /hotkeys
@@ -173,7 +194,7 @@ test("vim: Esc → normal, x apaga, i volta, indicador na borda; desligado sem i
 	for (const c of "abc") e.handleInput(c);
 	e.handleInput("\x1b");
 	assert.equal(e.mode, "normal");
-	assert.ok(e.render(40).at(-1).includes("NORMAL"));
+	assert.ok((e.render(40).at(-1) ?? "").includes("NORMAL"));
 	e.handleInput("0");
 	e.handleInput("x");
 	assert.equal(e.getText(), "bc");
@@ -181,35 +202,38 @@ test("vim: Esc → normal, x apaga, i volta, indicador na borda; desligado sem i
 	assert.equal(e.getText(), "bc");
 	e.handleInput("?"); // em normal, ? não abre hotkeys
 	e.handleInput("i");
-	assert.ok(!e.render(40).at(-1).includes("NORMAL") && !e.render(40).at(-1).includes("INSERT")); // insert é o padrão: silêncio
+	const bottomAfterInsert = e.render(40).at(-1) ?? "";
+	assert.ok(!bottomAfterInsert.includes("NORMAL") && !bottomAfterInsert.includes("INSERT")); // insert é o padrão: silêncio
 	vim.enabled = false;
 	e.handleInput("\x1b");
 	assert.equal(e.mode, "insert");
-	assert.ok(!e.render(40).at(-1).includes("INSERT"));
+	assert.ok(!(e.render(40).at(-1) ?? "").includes("INSERT"));
 });
 test("borda superior mostra o nome da sessão quando cabe", () => {
-	assert.ok(editor({ enabled: false }, "minha-sessao").e.render(60)[0].includes("minha-sessao"));
-	assert.ok(!editor({ enabled: false }).e.render(60)[0].includes("minha-sessao"));
+	assert.ok((editor({ enabled: false }, "minha-sessao").e.render(60)[0] ?? "").includes("minha-sessao"));
+	assert.ok(!(editor({ enabled: false }).e.render(60)[0] ?? "").includes("minha-sessao"));
 });
 test("/rename define e mostra o nome", async () => {
 	const s = setup();
-	await s.cmds.rename.handler(" novo ", s.ctx);
+	await s.cmds.rename?.handler(" novo ", s.ctx);
 	assert.equal(s.named(), "novo");
-	await s.cmds.rename.handler("", s.ctx);
+	await s.cmds.rename?.handler("", s.ctx);
 	assert.deepEqual(s.notes, ["info:Sessão renomeada para “novo”", "info:Sessão: novo"]);
 	const t = setup();
-	await t.cmds.rename.handler("", t.ctx);
-	assert.match(t.notes[0], /sem nome/);
+	await t.cmds.rename?.handler("", t.ctx);
+	assert.match(t.notes[0] ?? "", /sem nome/);
 });
 test("editorMode: sem /vim; só editorMode=vim liga o modo modal (Esc → normal), normal e ausente não", () => {
 	const off = setup({ hasUI: false });
-	off.handlers.session_start({}, off.ctx);
+	off.handlers.session_start?.({}, off.ctx);
 	assert.equal(off.factory(), undefined);
-	const modo = (settings: object) => {
+	const modo = (settings: Record<string, unknown>) => {
 		const s = setup({ settings });
 		assert.equal(s.cmds.vim, undefined);
-		s.handlers.session_start({}, s.ctx);
-		const ed = s.factory()(tui, theme, kb);
+		s.handlers.session_start?.({}, s.ctx);
+		const f = s.factory();
+		assert.ok(f);
+		const ed = f(tui, theme, kb);
 		assert.ok(ed instanceof m.UiEditor);
 		ed.handleInput("\x1b");
 		return ed.mode;
@@ -236,11 +260,11 @@ test("Ctrl+S: guarda, devolve e troca; borda mostra o rascunho; vale no modo nor
 	e.handleInput("\x13");
 	assert.equal(e.getText(), "");
 	assert.equal(e.stash, "abc");
-	assert.ok(e.render(60)[0].includes("rascunho"));
+	assert.ok((e.render(60)[0] ?? "").includes("rascunho"));
 	e.handleInput("\x13");
 	assert.equal(e.getText(), "abc");
 	assert.equal(e.stash, undefined);
-	assert.ok(!e.render(60)[0].includes("rascunho"));
+	assert.ok(!(e.render(60)[0] ?? "").includes("rascunho"));
 	e.handleInput("\x13"); // guarda
 	for (const c of "xy") e.handleInput(c);
 	e.handleInput("\x1b"); // modo normal
@@ -252,9 +276,9 @@ test("borda: rascunho junto do nome da sessão e sem espaço em borda estreita",
 	const { e } = editor({ enabled: false }, "minha-sessao");
 	e.handleInput("a");
 	e.handleInput("\x13");
-	const top = e.render(70)[0];
+	const top = e.render(70)[0] ?? "";
 	assert.ok(top.includes("minha-sessao") && top.includes("rascunho"));
-	assert.ok(!e.render(14)[0].includes("rascunho"));
+	assert.ok(!(e.render(14)[0] ?? "").includes("rascunho"));
 });
 test("Ctrl+C com texto vai ao histórico (↑ devolve); vazio não adiciona", () => {
 	const { e } = editor({ enabled: false });
@@ -289,35 +313,43 @@ test("Ctrl+R chama openHistory fora do vim e em insert; em vim normal faz redo (
 });
 test("Ctrl+R abre o overlay com o ctx mais novo; Enter põe o prompt sem enviar; Esc não muda", async () => {
 	const s = setup();
-	s.handlers.session_start({}, s.ctx);
-	const ed = s.factory()(tui, theme, kb);
+	s.handlers.session_start?.({}, s.ctx);
+	const f = s.factory();
+	assert.ok(f);
+	const ed = f(tui, theme, kb);
 	const submitted: string[] = [];
 	ed.onSubmit = (t: string) => submitted.push(t);
 	const stale = historyCtx(s, "antigo");
-	s.handlers.session_start({}, s.ctx); // /new: editor já existe, ctx novo
+	s.handlers.session_start?.({}, s.ctx); // /new: editor já existe, ctx novo
 	const h = historyCtx(s, "do ramo atual");
 	ed.handleInput("\x12");
 	ed.handleInput("\x12"); // reentrada ignorada
 	await flush();
-	assert.equal(h.opts().overlay, true);
+	assert.equal(h.opts()?.overlay, true);
 	assert.equal(stale.comp(), undefined);
-	assert.ok(h.comp().render(60).join("\n").includes("do ramo atual"));
-	h.comp().handleInput("\r");
+	const comp1 = h.comp();
+	assert.ok(comp1);
+	assert.ok(comp1.render(60).join("\n").includes("do ramo atual"));
+	comp1.handleInput("\r");
 	await flush();
 	assert.equal(ed.getText(), "do ramo atual");
 	assert.deepEqual(submitted, []);
 	ed.setText("mantido");
 	ed.handleInput("\x12");
 	await flush();
-	h.comp().handleInput("\x1b");
+	const comp2 = h.comp();
+	assert.ok(comp2);
+	comp2.handleInput("\x1b");
 	await flush();
 	assert.equal(ed.getText(), "mantido");
 });
 test("Ctrl+R: falha do overlay vira aviso e libera nova abertura; sem ctx não faz nada", async () => {
 	const s = setup();
-	const ed0 = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined);
-	s.handlers.session_start({}, s.ctx);
-	const ed = s.factory()(tui, theme, kb);
+	const ed0 = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => undefined);
+	s.handlers.session_start?.({}, s.ctx);
+	const f = s.factory();
+	assert.ok(f);
+	const ed = f(tui, theme, kb);
 	ed.handleInput("\x12"); // sem sessionManager/custom: custom lança
 	await flush();
 	assert.match(s.notes.at(-1) ?? "", /^warning:Histórico indisponível/);
@@ -327,16 +359,16 @@ test("Ctrl+R: falha do overlay vira aviso e libera nova abertura; sem ctx não f
 	assert.ok(h.comp());
 	h.finish()?.(undefined);
 	const bare = setup();
-	bare.handlers.session_start({}, { hasUI: false });
+	bare.handlers.session_start?.({}, { hasUI: false });
 	assert.equal(ed0.openHistory, undefined);
 });
 test("régua de cima: rascunho diz a tecla que devolve; estreita encurta", () => {
 	const { e } = editor({ enabled: false });
 	e.handleInput("a");
 	e.handleInput("\x13");
-	assert.ok(e.render(70)[0].endsWith(" rascunho guardado · ctrl+s devolve ──╮"));
-	assert.ok(e.render(30)[0].endsWith(" rascunho ──╮"));
-	for (const w of [70, 30, 14]) assert.equal(strip(e.render(w)[0]).length, w);
+	assert.ok((e.render(70)[0] ?? "").endsWith(" rascunho guardado · ctrl+s devolve ──╮"));
+	assert.ok((e.render(30)[0] ?? "").endsWith(" rascunho ──╮"));
+	for (const w of [70, 30, 14]) assert.equal(strip(e.render(w)[0] ?? "").length, w);
 });
 test("régua de baixo: shell, fora do contexto, NORMAL, apagado e dica de fila; padrão é régua lisa", () => {
 	assert.equal(m.shellLabel("texto"), undefined);
@@ -344,8 +376,11 @@ test("régua de baixo: shell, fora do contexto, NORMAL, apagado e dica de fila; 
 	assert.equal(m.shellLabel("!!ls"), "shell · fora do contexto");
 	let busy = false;
 	const vim = { enabled: false };
-	const e = new m.UiEditor(tui, theme, kb, vim, () => undefined, { dim: (s: string) => `<${s}>`, busy: () => busy });
-	const bottom = (w = 70) => e.render(w).at(-1);
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, vim, () => undefined, {
+		dim: (s: string) => `<${s}>`,
+		busy: () => busy,
+	});
+	const bottom = (w = 70) => e.render(w).at(-1) ?? "";
 	const lisa = (w: number) => `╰${"─".repeat(w - 2)}╯`;
 	assert.equal(bottom(), lisa(70));
 	for (const c of "oi") e.handleInput(c);
@@ -371,10 +406,12 @@ test("fábrica liga dim ao tema e busy ao isIdle do contexto atual", () => {
 	const s = setup();
 	(s.ctx.ui as Record<string, unknown>).theme = { fg: (c: string, t: string) => `<${c}:${t}>` };
 	(s.ctx as Record<string, unknown>).isIdle = () => false;
-	s.handlers.session_start({}, s.ctx);
-	const ed = s.factory()(tui, theme, kb);
+	s.handlers.session_start?.({}, s.ctx);
+	const f = s.factory();
+	assert.ok(f);
+	const ed = f(tui, theme, kb);
 	ed.handleInput("x");
-	assert.ok(ed.render(100).at(-1).includes("<dim:envia agora>"));
+	assert.ok((ed.render(100).at(-1) ?? "").includes("<dim:envia agora>"));
 });
 test("Ctrl+X Ctrl+E e Ctrl+X Enter usam as ações nativas sem copiar o prefixo", () => {
 	const { e } = compatEditor();
@@ -410,15 +447,15 @@ test("Ctrl+X Ctrl+K exige duas confirmações em 3 s e usa somente o fleet da se
 		assert.deepEqual(stopped, []);
 		e.handleClaudeChord("\x0b", 3300);
 		assert.deepEqual(stopped, ["a"]);
-		assert.match(notes.at(-1)!, /1 cancelamento/);
+		assert.match(notes.at(-1) ?? "", /1 cancelamento/);
 		assert.equal(e.handleClaudeChord("\x02", 3400), true);
-		assert.match(notes.at(-1)!, /1 chamada/);
+		assert.match(notes.at(-1) ?? "", /1 chamada/);
 		Reflect.set(globalThis, key, { source: {} });
 		e.handleClaudeChord("\x0b", 3500);
 		e.handleClaudeChord("\x0b", 3600);
-		assert.match(notes.at(-1)!, /falhou/);
+		assert.match(notes.at(-1) ?? "", /falhou/);
 		e.handleClaudeChord("\x02", 3700);
-		assert.match(notes.at(-1)!, /falhou/);
+		assert.match(notes.at(-1) ?? "", /falhou/);
 	} finally {
 		if (old === undefined) Reflect.deleteProperty(globalThis, key);
 		else Reflect.set(globalThis, key, old);
@@ -448,7 +485,7 @@ function _withController(cycle: () => unknown, run: () => void) {
 // `❯` no começo da caixa de entrada (antes só o cursor em bloco), alinhado ao `❯` das mensagens enviadas.
 // Cápsula: antes ` ❯ texto` e continuação em 3 colunas; agora `│ ❯ texto`, continuação em 4, `│` no fim.
 
-// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do nycode (magenta).
+// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do Nycode (magenta).
 
 // O ciano marca onde está o foco; a régua só fica ciano com o composer focado e nenhuma tab focada.
 
@@ -458,3 +495,76 @@ function _withController(cycle: () => unknown, run: () => void) {
 // parada quando o turno está sem resposta; fora do turno, a cor de sempre.
 
 // U7: o getter borderColor roda várias vezes por quadro; o texto (join de todas as linhas) e o respiro valem uma vez por render().
+
+test("U02-EXT38-008: nameLabel and /rename strip terminal escape and control sequences", async () => {
+	const lbl = m.nameLabel("\x1b]2;pwn\x07sess\x1b[31m\n\tname", 80);
+	assert.ok(lbl);
+	assert.ok(!/[\x00-\x1f\x7f]/.test(lbl.label));
+	assert.ok(lbl.label.includes("sess") && lbl.label.includes("name"));
+
+	const s = setup();
+	await s.cmds.rename?.handler("\x1b]2;evil\x07prod\x1b[31m\r\n", s.ctx);
+	assert.equal(s.named(), "prod");
+	assert.equal(s.notes.at(-1), "info:Sessão renomeada para “prod”");
+
+	s.setRawName("\x1b[31mraw\x07name");
+	await s.cmds.rename?.handler("", s.ctx);
+	assert.equal(s.notes.at(-1), "info:Sessão: rawname");
+});
+
+test("U02-EXT38-010: session_shutdown disposes active UiEditor animation subscriptions", () => {
+	const FOCO = Symbol.for("nycode:foco");
+	const g = globalThis as Record<symbol, unknown>;
+	const savedFocus = g[FOCO];
+	const beforeSubs = activeSubscriberCount();
+	let ed: m.UiEditor | undefined;
+	try {
+		g[FOCO] = true;
+		const s = setup();
+		(s.ctx as Record<string, unknown>).isIdle = () => false;
+		(s.ctx.ui as Record<string, unknown>).theme = {
+			fg: (_c: string, t: string) => t,
+			getFgAnsi: () => "\x1b[38;2;0;200;200m",
+		};
+		s.handlers.session_start?.({}, s.ctx);
+		const f = s.factory();
+		assert.ok(f);
+		ed = f(tui, theme, kb);
+		ed.render(60);
+		assert.ok(activeSubscriberCount() > beforeSubs);
+		const rendersBefore = renders;
+		tique(performance.now() + 1_000);
+		assert.ok(renders > rendersBefore);
+
+		s.handlers.session_shutdown?.({}, s.ctx);
+		assert.equal(activeSubscriberCount(), beforeSubs);
+		const rendersAfterShutdown = renders;
+		tique(performance.now() + 2_000);
+		assert.equal(renders, rendersAfterShutdown);
+	} finally {
+		ed?.dispose();
+		g[FOCO] = savedFocus;
+	}
+});
+
+test("property: parseRemaps and nameLabel preserve structural and terminal-safety invariants", () => {
+	fc.assert(
+		fc.property(fc.anything(), (value) => {
+			const pairs = m.parseRemaps(value);
+			for (const pair of pairs) {
+				assert.equal([...pair].length, 2);
+				assert.ok(!/[\x00-\x1f\x7f\s]/.test(pair));
+			}
+		}),
+	);
+	fc.assert(
+		fc.property(fc.string({ maxLength: 120 }), fc.integer({ min: 0, max: 200 }), (name, width) => {
+			const res = m.nameLabel(name, width);
+			if (res !== undefined) {
+				assert.ok(!/[\x00-\x1f\x7f]/.test(res.label));
+				assert.ok(res.rest >= 12);
+				assert.equal(visibleWidth(res.label) + res.rest + 3, width);
+			}
+		}),
+	);
+});

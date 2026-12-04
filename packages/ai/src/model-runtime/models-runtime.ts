@@ -58,6 +58,7 @@ import {
 	isModelType,
 } from "../utils/model-operations.ts";
 import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import { normalizeContext } from "../utils/transcript.ts";
 import { withKnownModelTypes } from "./model-identity.ts";
 import type {
 	CreateModelsOptions,

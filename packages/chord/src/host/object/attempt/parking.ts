@@ -1,19 +1,23 @@
-// How an attempt waits and what its activation span records (dependency model §3, slice 14 §3.2): parking on its
-// dependencies, its admission or its readers with no timer (the deadline paused), the check at every change of what it
-// waits on, its first dependency check for a reload, and its activation span (parked, resumed, outcome). Functions over
-// the attempt's state (`AttemptState`).
+// Parking and activation spans for an attempt (dependency model §3, slice 14 §3.2, ERNDL-1242): waits on dependencies,
+// pinned keys, admissions, named query readers, followed members and holder demand; records `chord.activate` and
+// `chord.park.duration`. Functions over the attempt's state (`AttemptState`).
 
 import type { TelemetryContext } from "@nycode/telemetry";
 import { awaitWithContext, withTelemetry } from "../../../context/index.ts";
+import { currentVersion } from "../../../contracts/internal.ts";
 import type { FailureCause } from "../../../data/index.ts";
+import { NO_ITEMS } from "../../../lists.ts";
+import { type Dependent, type DeriveSource, Source } from "../../../state/internal.ts";
 import { capped, MAX_MESSAGE, OpenSpan, spanFailed, untraced } from "../../../telemetry.ts";
+import { attemptNodes, checkListRule, followedReads, getsFollowed } from "../../member-reads.ts";
+import type { Reader } from "../../queries/query-reader.ts";
 import { openReaders } from "../../queries/read-declarations.ts";
 import type { RefState } from "../../reference/ref-state.ts";
 import type { RetryWalk } from "../../reference/reference/target.ts";
 import type { Binding } from "../../reference/reference.ts";
 import type { Deadline } from "../deadline.ts";
 import { checkDependencies, type Dependency, ParkedLong, type Parking, parkedCause, pinKeys } from "../dependencies.ts";
-import { type Activated, type AttemptState, NONE, type NotLive } from "./state.ts";
+import { type Activated, type AttemptState, type DemandWait, DROPPED, type NotLive, RECHECK } from "./state.ts";
 
 /** A parked attempt whose check found nothing to wait for: the shared answer. */
 export const READY: Parking = { kind: "ready" };
@@ -132,7 +136,7 @@ export async function park(
 		long.stop();
 		for (const release of waits) release();
 		s.parked = undefined;
-		object.waitsFor(NONE);
+		object.waitsFor(NO_ITEMS);
 		deadline.resume();
 	}
 }
@@ -185,21 +189,223 @@ export function pinsKeys(s: AttemptState): boolean {
 	return false;
 }
 
+/** Whether its version has followed members (ERNDL-1242). */
+export function followsMembers(s: AttemptState): boolean {
+	return currentVersion(s.object.served.contract).followed.size > 0;
+}
+
 /**
- * Opens its readers of named queries and waits until each has a value (slice 14 §3.2), after its derives are
- * attached (the ones computing arguments are computed here) and before the others are computed (they may read a
- * live query). A reader that cannot read yet, or whose first run failed, parks the attempt on it (`loading`, or
- * `failed { waiting }`): its next adoption (`readerWake`) or a move of what it reads checks again. Arguments its
- * provider refuses and a builder that throws fail the attempt `broken`. Resolves `undefined` once all have
- * values, else with how the attempt ends.
+ * Its own steps before the natives in a version with followed members (ERNDL-1242): its own queries something follows
+ * now load (a load its holders let go of meanwhile is not waited for; one still wanted that fails breaks the
+ * attempt), the readers something follows now are waited for while something still does, then both are armed: from
+ * then on each reads only while something follows it.
  */
-export async function awaitReaders(s: AttemptState, deadline: Deadline): Promise<NotLive | undefined> {
+export async function followedSteps(s: AttemptState, deadline: Deadline): Promise<NotLive | undefined> {
+	for (const query of s.queries) {
+		if (query.live.followers === 0) continue;
+		const loading = query.load(s.opening);
+		try {
+			for (;;) {
+				const loaded = await whileDemanded(s, loading, demandWait(s));
+				if (loaded !== DROPPED) break;
+				if (query.live.followers > 0) continue;
+				// Let go of: a failure it still meets is reported (nobody awaits it to report it).
+				query.abandon(loading);
+				break;
+			}
+		} catch (error) {
+			return s.broken(error);
+		}
+	}
+	for (const query of s.queries) query.arm(s.opening);
+	if (s.readers.length === 0) return undefined;
+	const wanted = wantedReaders(s);
+	if (wanted.length > 0) {
+		const reading = await awaitReaders(s, wanted, "followed", deadline);
+		if (reading !== undefined) return reading;
+	}
+	for (const reader of s.readers) reader.arm(s.opening);
+	return undefined;
+}
+
+/**
+ * The member check's walks (ERNDL-1242), each only where it can find something: the list rule when the attempt
+ * declared a list or got a reference to a contract with followed members (decision 138: a plain member reaches
+ * neither); with followed members of its own, what it follows for its life (`followMembers`). The graph's nodes are
+ * built once for both.
+ */
+export function checkMembers(
+	s: AttemptState,
+	state: ReadonlyMap<string, DeriveSource>,
+	followed: ReadonlySet<string>,
+): void {
+	const listRule = s.extras?.listed !== undefined || getsFollowed(s.references);
+	if (!listRule && followed.size === 0) return;
+	const nodes = attemptNodes(s.readers);
+	if (listRule) checkListRule(state, followed, nodes);
+	if (followed.size > 0) followMembers(s, followed, followedReads(state, followed, nodes));
+}
+
+/**
+ * A version with followed members (ERNDL-1242): the object follows its plain state members for the attempt's life,
+ * and every reader but the ones only followed members read (`followedReads`): what they read runs as long as the
+ * object lives, as before followed members (a reader only a method reads too). A followed member is followed by its
+ * holders, and by this attempt for as long as its object's holders demand it (`demandMember`).
+ */
+function followMembers(s: AttemptState, followed: ReadonlySet<string>, followedReach: ReadonlySet<unknown>): void {
+	const follows: Source[] = [];
+	for (const { source } of s.readers) if (!followedReach.has(source)) follows.push(source);
+	for (const { live } of s.queries) if (!followedReach.has(live)) follows.push(live);
+	for (const [member, source] of s.members!.state) {
+		if (source instanceof Source && !followed.has(member)) follows.push(source);
+	}
+	for (const source of follows) source.follow();
+	s.more().lifeFollows = follows;
+	const demand = s.object.memberDemand;
+	if (demand !== undefined) for (const member of demand.members) demandMember(s, member, true);
+}
+
+/**
+ * Its object's holders demand followed member `member` now (`followed`), or no longer: it follows the member's
+ * source meanwhile (a restart's successor opens what its holders read before they move to it). One that lets go
+ * while it activates checks its readers again: one nothing follows any more is not waited for.
+ */
+export function demandMember(s: AttemptState, member: string, followed: boolean): void {
+	const source = s.members?.state.get(member);
+	// Before its member check (it asks its object's demand there), or a member its version has plain or lacks.
+	if (!(source instanceof Source) || !currentVersion(s.object.served.contract).followed.has(member)) return;
+	const extras = s.more();
+	if (followed) {
+		if (extras.demanded?.has(member) === true) return;
+		extras.demanded ??= new Map();
+		extras.demanded.set(member, source);
+		source.follow();
+	} else if (extras.demanded?.delete(member) === true) {
+		source.unfollow();
+		if (s.isLive) return;
+		s.dependencyMoved();
+		const wait = extras.demandWait;
+		if (wait === undefined) return;
+		// Decided here, not when the drop reaches the wait's await a few microtasks later: a read resolving in between
+		// would let a reader check open the next reader.
+		wait.current = false;
+		wait.dropped.resolve(DROPPED);
+	}
+}
+
+/** At its end it lets go of what it followed (a document outlives the attempt). */
+export function unfollowMembers(s: AttemptState): void {
+	const extras = s.extras;
+	// Only an attempt of a version with followed members follows anything.
+	if (extras === undefined) return;
+	const { lifeFollows, demanded } = extras;
+	extras.lifeFollows = undefined;
+	extras.demanded = undefined;
+	if (lifeFollows !== undefined) for (const source of lifeFollows) source.unfollow();
+	if (demanded !== undefined) for (const source of demanded.values()) source.unfollow();
+}
+
+/**
+ * Its readers something follows now (its plain members, through their derives), in declaration order; each follows
+ * its arguments' source at once, so a reader declared before it that its arguments read is wanted too (asked last to
+ * first). The others open when something follows them, after activation.
+ */
+function wantedReaders(s: AttemptState): readonly Reader[] {
+	const wanted: Reader[] = [];
+	for (let at = s.readers.length - 1; at >= 0; at--) {
+		const reader = s.readers[at]!;
+		if (reader.wanted(s.opening)) wanted.push(reader);
+	}
+	return wanted.reverse();
+}
+
+/**
+ * Opens `readers` (named queries something follows now; in `step` "followed", a version with followed members, at
+ * each check those something still follows) and waits until each has a value (slice 14 §3.2), after its
+ * derives are attached (the ones computing arguments are computed here) and before the others are computed (they
+ * may read a live query). A reader that cannot read yet, or whose first run failed, parks the attempt on it
+ * (`loading`, or `failed { waiting }`): its next adoption or a move of what it reads checks again. Arguments its
+ * provider refuses and a builder that throws fail the attempt `broken`. Resolves `undefined` once all have values,
+ * else with how the attempt ends.
+ */
+export async function awaitReaders(
+	s: AttemptState,
+	readers: readonly Reader[],
+	step: "every" | "followed",
+	deadline: Deadline,
+): Promise<NotLive | undefined> {
 	const label = `${s.object.label}: a live query`;
-	const open = (long: ParkedLong) => openReaders(s.readers, s.readerWake, long, label, s.opening);
+	// Follows a reader this attempt is parked on: its next adoption (a good run heals it) checks again.
+	const wake: Dependent = { invalidate: () => s.dependencyMoved(), sourceRetired: () => {} };
+	const open =
+		step === "every"
+			? (long: ParkedLong) => openReaders(readers, wake, long, label, s.opening)
+			: (long: ParkedLong) => openFollowedReaders(s, readers, wake, long, label);
 	try {
-		return await park(s, NONE, open, deadline);
+		return await park(s, NO_ITEMS, open, deadline);
 	} finally {
-		for (const reader of s.readers) reader.source.dependents.delete(s.readerWake);
+		for (const reader of readers) reader.source.dependents.delete(wake);
+	}
+}
+
+/**
+ * One check of the readers something followed when its reader step began (a version with followed members): those
+ * something still follows are opened; a read its holders let go of meanwhile is not waited for (the check ends, and
+ * the next leaves that reader out).
+ */
+async function openFollowedReaders(
+	s: AttemptState,
+	readers: readonly Reader[],
+	wake: Dependent,
+	long: ParkedLong,
+	label: string,
+): Promise<Parking> {
+	// Last to first: a reader its holders let go of lets go of its arguments too, so an earlier reader that only
+	// those arguments read is let go of in the same pass (a chain is released whole, never waited on).
+	for (let at = readers.length - 1; at >= 0; at--) {
+		const reader = readers[at]!;
+		if (reader.source.followers === 0) reader.pause();
+	}
+	// Given up on at a drop, at once (`demandMember`): it then opens no further reader and installs no wake (the next
+	// check decides who is still wanted).
+	const wait = demandWait(s);
+	const opening = openReaders(
+		readers.filter((reader) => reader.source.followers > 0),
+		wake,
+		long,
+		label,
+		s.opening,
+		() => wait.current,
+	);
+	const opened = await whileDemanded(s, opening, wait);
+	return opened === DROPPED ? RECHECK : opened;
+}
+
+/** A wait its object's holders can end, from now until `whileDemanded` over it settles. */
+function demandWait(s: AttemptState): DemandWait {
+	const wait: DemandWait = { dropped: Promise.withResolvers(), current: true };
+	s.more().demandWait = wait;
+	return wait;
+}
+
+/**
+ * `work` (a reader step's check, an own query's first load), until it settles or its object's holders let go of a
+ * member this attempt follows for them (`demandMember` ends `wait`), whichever comes first: `DROPPED` then, `work`
+ * left to settle into nothing (its own rejection observed here, never unhandled). A rejection of `work` before that
+ * throws.
+ */
+async function whileDemanded<T>(s: AttemptState, work: Promise<T>, wait: DemandWait): Promise<T | typeof DROPPED> {
+	const settled = work.then(
+		(value) => ({ kind: "value", value }) as const,
+		(error: unknown) => ({ kind: "error", error }) as const,
+	);
+	try {
+		const outcome = await Promise.race([settled, wait.dropped.promise]);
+		if (outcome === DROPPED) return DROPPED;
+		if (outcome.kind === "error") throw outcome.error;
+		return outcome.value;
+	} finally {
+		s.extras!.demandWait = undefined;
 	}
 }
 
@@ -209,7 +415,7 @@ export async function awaitReaders(s: AttemptState, deadline: Deadline): Promise
  * `walk`; then it checks again (a key that failed to load is loaded again).
  */
 export function retryParkedDependencies(s: AttemptState, walk: RetryWalk): void {
-	for (const dependency of s.parked ?? NONE) {
+	for (const dependency of s.parked ?? NO_ITEMS) {
 		if (dependency.kind === "reference" && dependency.binding.refState.kind === "failed") {
 			dependency.binding.retry(walk);
 		}

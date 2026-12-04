@@ -12,6 +12,7 @@ import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:f
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import type { AgentSessionRuntime } from "../core/agent-session/agent-session-runtime.ts";
 import type { PromptOptions } from "../core/agent-session/agent-session-types.ts";
+import { goalExitCode, goalResultFromMessages } from "../core/goal/result.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/lifecycle/output-guard.ts";
 import { createProcessShutdown } from "../core/lifecycle/process-shutdown.ts";
 import { killTrackedDetachedChildren } from "../process/shell.ts";
@@ -242,6 +243,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		}
 
 		await rebindSession();
+		const messagesAtStart = new Set<unknown>(session.state.messages);
 
 		const schemaInstruction =
 			jsonSchema && !verbatimPrompts ? buildStructuredOutputInstruction(jsonSchema) : undefined;
@@ -372,6 +374,13 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 				});
 				writeRawStdout(`${JSON.stringify(jsonResult)}\n`);
 			}
+		}
+
+		// `nycode -p "/goal ..."`: met 0, impossible 3, budget 6; only the goal messages this run produced count.
+		const goalResult = goalResultFromMessages(session.state.messages.filter((m) => !messagesAtStart.has(m)));
+		if (goalResult) {
+			if (exitCode === 0) exitCode = goalExitCode(goalResult);
+			if (isStreamJson) writeRawStdout(`${JSON.stringify({ type: "goal_result", ...goalResult })}\n`);
 		}
 
 		return exitCode;

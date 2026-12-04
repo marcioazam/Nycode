@@ -2,6 +2,8 @@
 // that register themselves, a client host kept connected and current, a host's loaded plugins, themes, and messages and
 // languages.
 
+// Messages as data live in the kernel since slice 15 (a denial carries one); re-exported here, where they were.
+export { type MessageData, type MessageParam, MessageSchema } from "../contracts/message.ts";
 export {
 	type Client,
 	type ClientError,
@@ -26,12 +28,11 @@ export {
 	type DataKeys,
 	defineMessages,
 	type MessageArgs,
-	type MessageData,
-	type MessageParam,
-	MessageSchema,
 	type Messages,
 	type MessagesOf,
+	type MessagesSource,
 	type MessageValue,
+	renderMessage,
 	type Translator,
 } from "./languages/messages.ts";
 export {
@@ -49,7 +50,14 @@ export {
 	type RegisteredScript,
 	registeredSource,
 } from "./plugin-scripts/registered.ts";
-export { type ScriptEntry, ScriptSet, type ScriptsContract, TuiScripts, WebScripts } from "./plugin-scripts/scripts.ts";
+export {
+	type ScriptEntry,
+	ScriptSet,
+	type ScriptsContract,
+	ScriptsState,
+	TuiScripts,
+	WebScripts,
+} from "./plugin-scripts/scripts.ts";
 export { LocaleChoice, localeChoiceFacet } from "./preferences/locale-choice.ts";
 export { ThemeChoice, themeChoiceFacet } from "./preferences/theme-choice.ts";
 export { followActiveTheme, type ThemeFollower } from "./themes/active-theme.ts";

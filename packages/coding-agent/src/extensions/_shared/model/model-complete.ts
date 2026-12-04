@@ -1,13 +1,13 @@
 /**
  * One-off, in-process model completions for extensions.
  *
- * nycode exposes ModelRuntime.completeSimple(model, context, options), so an extension
+ * Nycode exposes ModelRuntime.completeSimple(model, context, options), so an extension
  * can run a single tool-less prompt through a model without spawning a subprocess
  * (the way the subagent does) or standing up its own HTTP client. A caller with a
  * session passes its ctx.modelRegistry, which completes on the session's own runtime;
  * without one, a standalone runtime reading the same credential store is created once
  * and cached. This is the shared foundation for model-backed features that
- * Claude has and nycode otherwise cannot express: WebFetch's prompt-over-page answer,
+ * Claude has and Nycode otherwise cannot express: WebFetch's prompt-over-page answer,
  * a hook's `type: prompt` evaluation, and similar.
  *
  * Every consumer must treat a completion as best-effort: it costs a model call and
@@ -182,7 +182,7 @@ export async function completeToolCall(
 /**
  * Run `prompt` through `model` as a single user turn and return the reply text plus
  * the call's usage. A tool that makes a nested LLM call must return that usage on
- * its tool result, or the call's tokens and cost vanish from nycode's session totals.
+ * its tool result, or the call's tokens and cost vanish from Nycode's session totals.
  * Throws on any failure so the caller can fall back; never returns a partial or a
  * tool call, only assistant text.
  */

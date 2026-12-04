@@ -1,4 +1,4 @@
-// Native frame of the Status / Agentes / Plan tabs in the built nycode CLI (tmux, fullscreen): one bar, only the open tab has
+// Native frame of the Status / Agentes / Plan tabs in the built Nycode CLI (tmux, fullscreen): one bar, only the open tab has
 // a body, conditional tabs, 0 model calls. NYCODE_DISPLAY_FRAME_OUT=<file> saves the 120x40 frame (plain) and <file>.ansi.
 // Rows are found by fixture text only (tab names, TASK-nn, gate-runner); nothing here reads an animated glyph.
 import assert from "node:assert/strict";

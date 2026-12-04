@@ -1,9 +1,13 @@
 // Admitted objects over time: a failed one, an admission's requests, presence, linger, parked_long and retry.
 
 import { describe, expect, it, vi } from "vitest";
-import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
+import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
+import { local, obj, remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import { type Admit, createHost, type HostError, type Self } from "../../../../src/host/index.ts";
+import { Decision } from "../../../../src/host/admission/admission.ts";
+import { ChordHost } from "../../../../src/host/host.ts";
+import { type Admit, allow, createHost, defineFacet, type HostError, type Self } from "../../../../src/host/index.ts";
+import { constant } from "../../../../src/state/index.ts";
 import { failLive, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { delivered, expectCollected, metered } from "../../../support/observation.ts";
 import {
@@ -16,6 +20,7 @@ import {
 	objects,
 	Panel,
 	reports,
+	role,
 	served,
 	started,
 } from "./admission-test-support.ts";
@@ -40,7 +45,7 @@ describe("a failed admitted object", () => {
 			retryAt: undefined,
 		});
 		expect(() => doc.text.value).toThrow("no access");
-		expect([doc.variant, present.value]).toEqual([undefined, []]);
+		expect([role(doc), present.value]).toEqual([undefined, []]);
 		await delivered();
 		expect([built, decisions.length - made]).toEqual([["a:read"], 0]);
 		// Allowed again: another decision than the denial, so the object is retried.
@@ -67,8 +72,143 @@ describe("a failed admitted object", () => {
 		expect([doc.state.value, built]).toMatchObject([{ kind: "failed", cause: { kind: "broken" } }, ["a:write"]]);
 		await set("read");
 		await delivered();
-		expect([doc.state.value.kind, doc.variant, built]).toEqual(["live", "reader", ["a:write", "a:read"]]);
+		expect([doc.state.value.kind, role(doc), built]).toEqual(["live", "reader", ["a:write", "a:read"]]);
 		doc.release();
+		await h.close(context);
+	});
+
+	// Found by the review of the hold-memory pass (2026-11-25): a decision follows its references' states until its
+	// attempt's context is aborted, not for its own life.
+	it("whose factory broke is not retried by a reference of its admission that went down and came back", async () => {
+		const built: string[] = [];
+		const admit: Admit<typeof Doc, TestPrincipal> = (_params, _principal, self) => {
+			self.get(Access, {});
+			return constant(allow({ mode: "read" }));
+		};
+		const declare = () => {
+			if (built.length === 1) throw new Error("the factory is broken");
+		};
+		const { h, reload } = await served({ built, admit, declare });
+		const doc = h.hold(Doc, { id: "a" }, context);
+		await delivered();
+		expect(doc.state.value).toMatchObject({ kind: "failed", cause: { kind: "broken" } });
+		// Its admission's reference parks on a type nobody serves, then is live again: the decision is the same allow.
+		await reload({ access: accessFacet({ needsMissing: true }) });
+		await delivered();
+		await reload({ access: accessFacet() });
+		await delivered();
+		expect([doc.state.value, built]).toMatchObject([{ kind: "failed", cause: { kind: "broken" } }, ["a:read"]]);
+		doc.release();
+		await h.close(context);
+	});
+
+	// Found by the same review: the follows end ahead of the listeners of signals made from the attempt's context
+	// later (an opener's). Ended after them, the admission below ran twice and the object showed `failed { waiting }`.
+	it("whose opener timed out is not admitted again by a reference that fails in the opener's abort listener", async () => {
+		const Health = local("test.health", { version: 1, params: {}, members: { status: str() } });
+		const Item = remote("test.item", {
+			version: 1,
+			params: {},
+			hostAddress: () => Server(),
+			state: { name: str() },
+			admission: obj({}),
+		});
+		let fail = (): void => {
+			throw new Error("the monitor is not followed yet");
+		};
+		const stopped = Promise.withResolvers<void>();
+		let admitted = 0;
+		const facet = defineFacet<TestPrincipal>((host) => {
+			host.serve(Health, (_, self) => ({
+				status: self.follow(async (observer) => {
+					fail = () => observer.end({ kind: "failed", error: new Error("the monitor stopped") });
+					return { value: "ok", detach() {} };
+				}),
+			}));
+			host.serve(
+				Item,
+				(_params, _principal, _admitted, self) => {
+					// An opener that never opens; cancelled (the ready timeout), it stops the monitor in its abort listener.
+					self.open(
+						(opening) => {
+							const { context: waiting } = withCancel(opening);
+							return new Promise<never>((_resolve, reject) => {
+								waiting.abortSignal!.addEventListener("abort", () => {
+									fail();
+									stopped.resolve();
+									reject(waiting.abortSignal!.reason);
+								});
+							});
+						},
+						() => {},
+					);
+					return { name: constant("item") };
+				},
+				{
+					admit: (_params, _principal, self) => {
+						admitted++;
+						self.get(Health, {});
+						return constant(allow({}));
+					},
+				},
+			);
+		});
+		const options = {
+			address: Server(),
+			principal: { kind: "server" },
+			readyTimeout: 50,
+			onError: () => {},
+		} as const;
+		const h = createHost<TestPrincipal>(options);
+		await h.load([{ name: "@test/health", facet }], context);
+		const item = h.hold(Item, {}, context);
+		await stopped.promise;
+		await delivered();
+		expect([admitted, item.state.value]).toMatchObject([1, { kind: "failed", cause: { kind: "transient" } }]);
+		item.release();
+		await h.close(context);
+	});
+
+	// Found by the same review, on a decision of its own (no owner of today cancels in its first telling): a context
+	// aborted by a reference's first telling ends that reference's follow too, and follows no later one.
+	it("a decision whose first telling aborts its context is told of no reference after it", async () => {
+		const Health = local("test.health", { version: 1, params: {}, members: { status: str() } });
+		let fail = (): void => {
+			throw new Error("the monitor is not followed yet");
+		};
+		const facet = defineFacet<TestPrincipal>((host) =>
+			host.serve(Health, (_, self) => ({
+				status: self.follow(async (observer) => {
+					fail = () => observer.end({ kind: "failed", error: new Error("the monitor stopped") });
+					return { value: "ok", detach() {} };
+				}),
+			})),
+		);
+		const h = new ChordHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
+		await h.load([{ name: "@test/health", facet }], context);
+		const held = await h.get(Health, {}, context);
+		const stopping = withCancel(context);
+		let told = 0;
+		const decision = new Decision({
+			host: h,
+			label: "a decision",
+			caller: { principal: h.principal, incarnation: h.incarnation },
+			dependent: undefined,
+			version: undefined,
+			moved: () => {
+				if (++told === 1) stopping.cancel();
+			},
+		});
+		decision.declare((self) => {
+			self.get(Health, {});
+			self.get(Health, {});
+			return constant(allow(null));
+		}, stopping.context);
+		expect(told).toBe(1);
+		fail();
+		expect(told).toBe(1);
+		decision.release();
+		held.release();
 		await h.close(context);
 	});
 });

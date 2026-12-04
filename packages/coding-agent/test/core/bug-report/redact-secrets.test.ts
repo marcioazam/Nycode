@@ -2,9 +2,16 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { collectBugReportMetadata, redactJsonValue } from "../../../src/core/bug-report/bug-report.ts";
+import {
+	bugReportFiles,
+	collectBugReportDiagnostics,
+	collectBugReportMetadata,
+	redactJsonValue,
+	redactSessionJsonl,
+} from "../../../src/core/bug-report/bug-report.ts";
 import { recordCrash } from "../../../src/core/bug-report/crash-log.ts";
 import type { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { redactSecretsText } from "../../../src/text/redact-secrets.ts";
 
 // Fake secrets are assembled at runtime so the repository's leak scanners never see a literal credential.
@@ -101,5 +108,42 @@ describe("bug report free-text redaction", () => {
 		});
 		expect(metadata.hint).toBe("it broke after I set api_key=<redacted>");
 		expect(metadata.extensionErrors[0]?.error).toBe("401 for key <redacted>");
+	});
+
+	// U01-RB-011
+	it("redacts secrets from malformed or truncated JSONL lines in session.jsonl", () => {
+		const truncatedLine = `{"type":"message","text":"failed with ${OPENAI_SAMPLE} and ${GITHUB_SAMPLE} and ${fake("api_key=", "secret987654321")}`;
+		const redacted = redactSessionJsonl(truncatedLine);
+		expect(redacted).not.toContain(OPENAI_SAMPLE);
+		expect(redacted).not.toContain(GITHUB_SAMPLE);
+		expect(redacted).not.toContain("secret987654321");
+		expect(redacted).toContain("<redacted>");
+	});
+
+	// U01-RB-012
+	it("redacts secrets echoed into the LLM-generated summary.md file", () => {
+		const metadata = collectBugReportMetadata({
+			sessionId: "s",
+			cwd: "/tmp",
+			includeSession: false,
+			includeSummary: true,
+			messageCount: 1,
+			modelRuntime: {} as ModelRuntime,
+			thinkingLevel: "off",
+			extensions: [],
+			extensionErrors: [],
+			globalSettings: {},
+			projectSettings: {},
+		});
+		const files = bugReportFiles({
+			metadata,
+			diagnostics: collectBugReportDiagnostics(SessionManager.inMemory()),
+			summary: `Quoted error: 401 for ${ANTHROPIC_SAMPLE} and ${AWS_SAMPLE}`,
+		});
+		const summaryFile = files.find((f) => f.name === "summary.md");
+		expect(summaryFile).toBeDefined();
+		expect(summaryFile?.data).not.toContain(ANTHROPIC_SAMPLE);
+		expect(summaryFile?.data).not.toContain(AWS_SAMPLE);
+		expect(summaryFile?.data).toContain("<redacted>");
 	});
 });

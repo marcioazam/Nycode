@@ -17,6 +17,8 @@ describe("pruneText", () => {
 		const pruned = pruneText(text);
 		expect(pruned.isWellFormed()).toBe(true);
 		const expectedCut = text.length - (PRUNE_HEAD_CHARS - 1) - (PRUNE_TAIL_CHARS - 1);
-		expect(pruned).toContain(`[... ${expectedCut} characters of this old tool result were pruned to save context ...]`);
+		expect(pruned).toContain(
+			`[... ${expectedCut} characters of this old tool result were pruned to save context ...]`,
+		);
 	});
 });

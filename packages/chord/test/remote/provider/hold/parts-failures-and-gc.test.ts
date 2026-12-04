@@ -1,4 +1,4 @@
-// A hold at the provider: its parts, failed members, transient failures, GC (with the Delta encoder probe).
+// The parts of a hold, failed members, transient failures and GC at the provider.
 
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
@@ -7,6 +7,7 @@ import type * as Delta from "../../../../src/delta/index.ts";
 import { decoder } from "../../../../src/delta/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
+import { jsonPart } from "../../../../src/link/internal.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { forEachCodec, linked, RawPeer, rawLinked, testCodec, transported } from "../../../support/links.ts";
@@ -51,8 +52,8 @@ forEachCodec(() => {
 			const { peer, set } = await halves();
 			hold(peer, 0, Halves);
 			hold(peer, 1, Halves);
-			await peer.next("bound");
-			await peer.next("bound");
+			// Both bind when the object goes live, in one turn: one `bound` answers both.
+			expect((await peer.next("bound")).holds.map(({ hold }) => hold)).toEqual([0, 1]);
 			await set(2);
 			const state = await peer.next("state");
 			const failed = [
@@ -77,28 +78,24 @@ forEachCodec(() => {
 		it("reach a client's watch over the link as one failure call, then the healed value: the watch stays open", async () => {
 			const { server, client } = await linked((h) =>
 				h.serve(Halves, (_, _principal, self) => {
-					const n = self.state(N);
+					const n = self.document(N);
 					return {
-						variant: "v",
-						members: {
-							n,
-							half: self.derive([n], ([{ n }]) => {
-								if (n === 2) throw new Error("half threw");
-								return n / 2;
-							}),
-							set: async (value, ctx) => {
-								await n.change((draft) => {
-									draft.n = value;
-								}, ctx);
-								return null;
-							},
-							wait: async () => null,
+						n,
+						half: self.derive([n], ([{ n }]) => {
+							if (n === 2) throw new Error("half threw");
+							return n / 2;
+						}),
+						set: async (value, ctx) => {
+							await n.change((draft) => {
+								draft.n = value;
+							}, ctx);
+							return null;
 						},
+						wait: async () => null,
 					};
 				}),
 			);
 			const halves = await client.get(Halves, {}, context);
-			if (halves.variant !== "v") throw new Error("expected variant v");
 			const calls = changesOf(await halves.half.watch(context));
 			await halves.set(2, context);
 			await transported();
@@ -139,7 +136,7 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: { state: { n: int() } } },
+				state: { n: int() },
 			});
 			const { peer } = await rawLinked((h) =>
 				h.serve(Flaky, (_, _principal, self) => {
@@ -149,7 +146,7 @@ forEachCodec(() => {
 						},
 						() => {},
 					);
-					return { variant: "v", members: { n: constant(1) } };
+					return { n: constant(1) };
 				}),
 			);
 			hold(peer, 0, Flaky);
@@ -165,7 +162,7 @@ forEachCodec(() => {
 	});
 
 	// A hold whose object ends sends `gone` and nothing for its pending calls (race 4): through revocation, the path
-	// that ends a held object (`host/admission/revocation.test.ts`, "aborts running calls").
+	// that ends a held object (`host/revocation.test.ts`, "aborts running calls").
 
 	describe("GC", () => {
 		it("a closed link retained by the test keeps no hold, encoder or object", async () => {
@@ -177,6 +174,10 @@ forEachCodec(() => {
 				const [held, made] = [holds.length, encoders.length];
 				hold(peer, 0, Halves);
 				await peer.next("bound");
+				// A member's encoder is made by its first change: none at the binding.
+				expect(encoders.length - made).toBe(0);
+				peer.send({ kind: "call", call: 0, hold: 0, method: HALVES.methods.set!, args: jsonPart(4) });
+				await peer.next("state");
 				const refs: WeakRef<object>[] = [new WeakRef(providerObject(server)), ...holds.slice(held)];
 				refs.push(...encoders.slice(made));
 				expect(refs).toHaveLength(4);
@@ -261,5 +262,3 @@ forEachCodec(() => {
 		});
 	});
 });
-
-/** A remote type whose open throws `offline` (broken when `failing.broken`) while `failing.left` is above 0. */

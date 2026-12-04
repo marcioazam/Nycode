@@ -326,11 +326,7 @@ export function getGitInstallRoot(state: PackageManagerState, scope: SourceScope
 	return join(state.agentDir, "git");
 }
 
-export function getManagedNpmInstallPath(
-	state: PackageManagerState,
-	source: NpmSource,
-	scope: SourceScope,
-): string {
+export function getManagedNpmInstallPath(state: PackageManagerState, source: NpmSource, scope: SourceScope): string {
 	const installRoot = getNpmInstallRoot(state, scope, scope === "temporary");
 	return resolveManagedNpmPackagePath(join(installRoot, "node_modules"), source.name);
 }

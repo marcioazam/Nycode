@@ -438,7 +438,7 @@ export class TasksComponent implements Component {
 
 // ---- entry points ------------------------------------------------------------------
 
-/** Only what the overlays need from a nycode context (command and event contexts both fit). */
+/** Only what the overlays need from a Nycode context (command and event contexts both fit). */
 export type UiCtx = Pick<ExtensionContext, "ui" | "hasUI">;
 
 // Anchored at the bottom, over the editor and the panel the user came from (centered, a short list floated mid-chat).

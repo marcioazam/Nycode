@@ -1,4 +1,4 @@
-// nycode's footer (coding-agent interactive/components/input-area/footer.ts) on p2 data, registered as the runtime's `footer` slot.
+// Nycode's footer (coding-agent interactive/components/input-area/footer.ts) on p2 data, registered as the runtime's `footer` slot.
 // Provenance (p2-tui-port.md section 1.16): token and cost stats are the viewed conversation's (`nycode.usage`), the cache
 // hit rate is its latest committed response's, context tokens are its active-context estimate, and the context window
 // comes from the owner's model catalog, else from the conversation's guest-safe model metadata (`Chat.model`, P3);
@@ -8,7 +8,7 @@
 import type { Usage } from "@nycode/ai";
 import type { AgentState, ConversationView, UsageState } from "@nycode/durable";
 import { truncateToWidth } from "@nycode/tui";
-import { BACKGROUND_CONTEXT, followRegistry, liveIn } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, followRegistry, liveWith } from "@p2/app/v1";
 import {
 	cacheHitRate,
 	formatTokens,
@@ -81,7 +81,7 @@ export class FooterSurface implements TuiSurface {
 					);
 		});
 		this.scope.watch(Sessions, {}, (ref, follow) => {
-			const viewer = liveIn(ref, "owner", "guest");
+			const viewer = liveWith(ref, "sessions");
 			if (viewer)
 				follow(viewer.sessions, (sessions) => {
 					this.sessions = sessions;
@@ -98,8 +98,9 @@ export class FooterSurface implements TuiSurface {
 				);
 				// A failed session worker (the web's "Session unavailable" with Retry), owner only.
 				this.models.watch(SessionStatus, {}, (ref, follow) => {
-					if (ref.variant === "reader")
-						follow(ref.statuses, (statuses) => {
+					const reader = liveWith(ref, "statuses");
+					if (reader)
+						follow(reader.statuses, (statuses) => {
 							const error = this.session ? statuses[this.session]?.error : undefined;
 							if (error && error !== this.workerError)
 								runtime.notify(`Session worker failed: ${lineText(error)} · /retry-worker`, "error");
@@ -155,7 +156,7 @@ export class FooterSurface implements TuiSurface {
 		const stats = this.stats;
 		// Line 1: where (env:cwd), the session title, and a subagent's conversation.
 		let where = session ? `${session.env ? `${session.env}:` : ""}${session.cwd}` : "";
-		// nycode's `cwd (branch)`: the git branch from a plugin's `footer:` slot (the workspace's), when one is mounted.
+		// Nycode's `cwd (branch)`: the git branch from a plugin's `footer:` slot (the workspace's), when one is mounted.
 		const branch = session ? this.runtime.slots("footer:").flatMap((surface) => surface.render(width))[0] : undefined;
 		if (branch) where += ` (${branch})`;
 		if (session?.title) where += `${where ? " • " : ""}${session.title}`;
@@ -275,7 +276,6 @@ export default tuiFacet("footer", (runtime) => new FooterSurface(runtime), {
 			ctx.notify("Retrying the session worker…");
 			return ctx.host.root(async (root) => {
 				const control = await root.get(WorkerControl, { session });
-				if (control.variant !== "owner") return;
 				await control.restart(root);
 				ctx.notify("Session worker started");
 			}, BACKGROUND_CONTEXT);

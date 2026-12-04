@@ -1,7 +1,7 @@
-// A masked one-line input for secret login prompts (p2-tui-port.md section 1.8, a p2 improvement over nycode's plain
+// A masked one-line input for secret login prompts (p2-tui-port.md section 1.8, a p2 improvement over Nycode's plain
 // Input): characters show as dots, the value is never rendered, echoed after submit, kept in history or snapshotted,
 // and it is wiped from the component as soon as it is handed over.
-import { type Component, CURSOR_MARKER, decodeKittyPrintable, type Focusable, truncateToWidth } from "@nycode/tui";
+import { type Component, CURSOR_MARKER, decodePrintableKey, type Focusable, truncateToWidth } from "@nycode/tui";
 import type { SelectorContext } from "./selectors.ts";
 
 const PASTE_START = "\x1b[200~";
@@ -54,7 +54,7 @@ export class SecretInput implements Component, Focusable {
 		else {
 			const printable =
 				// biome-ignore lint/suspicious/noControlCharactersInRegex: plain printable input only.
-				decodeKittyPrintable(data) ?? (data.length && !/[\x00-\x1f\x7f]/.test(data) ? data : undefined);
+				decodePrintableKey(data) ?? (data.length && !/[\x00-\x1f\x7f]/.test(data) ? data : undefined);
 			if (printable) this.add(printable);
 		}
 	}

@@ -1,13 +1,13 @@
 import { defineProvider, modelsDevModels } from "../../define.ts";
 import { googleThinkingLevels } from "../../families/google.ts";
-import { modelsDevChatModels } from "../../sources/models-dev.ts";
+import { modelsDevModelsOfType } from "../../sources/models-dev.ts";
 import { GOOGLE_ALIAS_TARGETS } from "../labs/google.ts";
 
 export default defineProvider({
 	id: "google-vertex",
 	models: (ctx) => {
 		const sources = new Map(
-			modelsDevChatModels(ctx.sources.modelsDev, "google-vertex").map((model) => [model.id, model]),
+			modelsDevModelsOfType(ctx.sources.modelsDev, "google-vertex", "chat").map((model) => [model.id, model]),
 		);
 		return modelsDevModels(ctx, "google-vertex", {
 			api: "google-vertex",
@@ -29,7 +29,7 @@ export default defineProvider({
 						input: source.cost.input || 0,
 						output: source.cost.output || 0,
 						// models.dev reports Vertex cache_read/cache_write values for Gemini 2.5 Flash that
-						// do not match the official Gemini API standard pricing table. nycode only accounts
+						// do not match the official Gemini API standard pricing table. Nycode only accounts
 						// cachedContentTokenCount as cacheRead.
 						cacheRead: model.id === "gemini-2.5-flash" ? 0.03 : source.cost.cacheRead || 0,
 						cacheWrite: 0,

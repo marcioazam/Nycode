@@ -10,7 +10,10 @@ import {
 	planImageOffload,
 	ToolLoopGuard,
 } from "../../src/core/agent-session/turn/turn-guards.ts";
-import { estimateAnchoredContextTokens, estimateProjectedContextTokens } from "../../src/core/compaction/compaction.ts";
+import {
+	estimateAnchoredContextTokens,
+	estimateProjectedContextTokens,
+} from "../../src/core/compaction/estimation/context-tokens.ts";
 import {
 	PRUNE_THRESHOLD_CHARS,
 	planToolResultPrune,
@@ -214,6 +217,7 @@ describe("prefix cache stability (Achado 08)", () => {
 		const dir = memoryDir(process.cwd());
 		mkdirSync(dir, { recursive: true });
 		const index = join(dir, INDEX_FILE);
+		writeFileSync(join(dir, "one.md"), "first\n");
 		writeFileSync(index, "- [one](one.md): first\n");
 		const prompt = async () =>
 			(
@@ -222,6 +226,7 @@ describe("prefix cache stability (Achado 08)", () => {
 					| undefined
 			)?.systemPrompt ?? "";
 		expect(await prompt()).toContain("first");
+		writeFileSync(join(dir, "two.md"), "second\n");
 		writeFileSync(index, "- [two](two.md): second\n");
 		utimesSync(index, new Date(), new Date(Date.now() + 5000));
 		expect(await prompt()).not.toContain("second");

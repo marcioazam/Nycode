@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { durableObjectStorage } from "../../../../chord/test/sqlite/fake-durable-object-storage.ts";
 import { idFromNumber } from "../../../src/ids.ts";
 import { DurableObjectSqliteDatabase, openDurableObjectSqliteStorage } from "../../../src/storage/sqlite/cloudflare.ts";
+import { CURRENT_SQLITE_SCHEMA_VERSION } from "../../../src/storage/sqlite/index.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
 import { type EntryId, ROOT_CONVERSATION_ID } from "../../../src/types.ts";
 
@@ -16,13 +17,15 @@ describe("Durable Object SQLite adapter", () => {
 	it("keeps schema names unprefixed by default", async () => {
 		const sqlite = new DatabaseSync(":memory:");
 		await openDurableObjectSqliteStorage(durableObjectStorage(sqlite));
-		expect(sqlite.prepare("SELECT version FROM durable_schema").get()).toEqual({ version: 2 });
+		expect(sqlite.prepare("SELECT version FROM durable_schema").get()).toEqual({
+			version: CURRENT_SQLITE_SCHEMA_VERSION,
+		});
 		expect(
 			sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'nycode_durable_schema'").get(),
 		).toBeUndefined();
 	});
 
-	it("prefixes nycode's tables and indexes without changing host tables", async () => {
+	it("prefixes Nycode's tables and indexes without changing host tables", async () => {
 		const sqlite = new DatabaseSync(":memory:");
 		const storage = durableObjectStorage(sqlite);
 		const database = new DurableObjectSqliteDatabase(storage);

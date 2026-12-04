@@ -36,7 +36,7 @@ O pacote substitui integralmente o fluxo `read`/`edit`/`grep` do Pi por um parad
 //    para não quebrar os demais links duros.
 ```
 
-**2) Contraste direto no nycode (`origin/main` e `PR #464`)**:
+**2) Contraste direto no Nycode (`origin/main` e `PR #464`)**:
 
 ```ts
 // packages/coding-agent/src/core/tools/edit.ts:87-91, 180-202 (origin/main)
@@ -58,7 +58,7 @@ O pacote substitui integralmente o fluxo `read`/`edit`/`grep` do Pi por um parad
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
-- **Pacote completo**: `3.259` tokens/turno (`o200k_base`) só em definições das `9` ferramentas, mais inflação contínua de tokens por âncora em cada linha de `read`/`grep`, `18.851` LOC, `4` deps e `~18 MB` em JSON/WASM — **inaceitável** para o nycode.
+- **Pacote completo**: `3.259` tokens/turno (`o200k_base`) só em definições das `9` ferramentas, mais inflação contínua de tokens por âncora em cada linha de `read`/`grep`, `18.851` LOC, `4` deps e `~18 MB` em JSON/WASM — **inaceitável** para o Nycode.
 - **Ideia isolada de `Classe A` (clean-room)**:
   - **Tokens**: `0` tok/turno (invisível ao prompt, schema, loop e formato de `tool_result`).
   - **Dependências**: `0` dependências novas (apenas `node:fs/promises`, `node:fs` `constants` e `node:crypto`).
@@ -68,17 +68,17 @@ O pacote substitui integralmente o fluxo `read`/`edit`/`grep` do Pi por um parad
 ## 6. Licença e Viabilidade Jurídica
 
 - **Licença**: MIT (`package/LICENSE:1-21`; todas as 12 gramáticas WASM em `package/src/outline/vendor/wasm/LICENSES.md` também são MIT).
-- **Viabilidade**: total. Adotaremos **apenas a ideia em implementação clean-room** (~120 LOC em TypeScript puro do nycode), sem copiar código, tabelas ou dependências do pacote.
+- **Viabilidade**: total. Adotaremos **apenas a ideia em implementação clean-room** (~120 LOC em TypeScript puro do Nycode), sem copiar código, tabelas ou dependências do pacote.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-- **O que o nycode JÁ cobre melhor (rejeitar do pacote)**:
+- **O que o Nycode JÁ cobre melhor (rejeitar do pacote)**:
   - Edição principal: `packages/coding-agent/src/core/tools/edit.ts:1-221` (`origin/main`) e `PR #464 (packages/coding-agent/src/core/tools/edit.ts:1-318)` preservam o paradigma nativo `oldText`/`newText` sem inflar `read`/`grep` com hashes nem carregar `3.259` tok/turno.
   - Navegação de símbolos: `packages/coding-agent/src/extensions/lsp/index.ts:1-789` oferece símbolos semânticos reais via LSP (superior a outline puramente sintático com 12 WASMs).
   - Undo/checkpoints: `packages/coding-agent/src/extensions/git-checkpoint/index.ts:1-631` + `PR #464` Achados 09/13/19 cobrem reversão, superfície de edição e histórico sem duplicar snapshots em SQLite por ferramenta.
 - **Lacuna genuína confirmada em AMBOS `origin/main` E `PR #464`**:
   - Em `packages/coding-agent/src/core/tools/edit.ts:87-91,180-202` (`origin/main`), `PR #464 (packages/coding-agent/src/core/tools/edit.ts:137-151,184-188)` e `packages/coding-agent/src/core/tools/write.ts:33-36,80-82`, a gravação local chama diretamente `fsWriteFile(path, content, "utf-8")`.
-  - Consequência concreta: (1) em caso de `SIGKILL`/falha de processo durante gravação, o arquivo fica truncado em 0 bytes ou parcialmente escrito; (2) quando duas sessões nycode ou um usuário/formatter externo editam o mesmo arquivo simultaneamente (`AGENTS.md` destaca sessões paralelas no mesmo `cwd`), `withFileMutationQueue` só serializa o processo atual, permitindo que `edit` sobrescreva silenciosamente mudanças externas ocorridas entre `readFile` e `writeFile`; (3) não há proteção `O_NOFOLLOW` nem preservação de hardlinks (`nlink > 1`).
+  - Consequência concreta: (1) em caso de `SIGKILL`/falha de processo durante gravação, o arquivo fica truncado em 0 bytes ou parcialmente escrito; (2) quando duas sessões Nycode ou um usuário/formatter externo editam o mesmo arquivo simultaneamente (`AGENTS.md` destaca sessões paralelas no mesmo `cwd`), `withFileMutationQueue` só serializa o processo atual, permitindo que `edit` sobrescreva silenciosamente mudanças externas ocorridas entre `readFile` e `writeFile`; (3) não há proteção `O_NOFOLLOW` nem preservação de hardlinks (`nlink > 1`).
   - Solução clean-room (`Classe A`): introduzir `packages/coding-agent/src/core/tools/atomic-write.ts` com escrita atômica temp (`open(tmp, "wx", 0o600)` + preservação de `mode` + `rename` no mesmo diretório, com preservação de hardlink `nlink > 1` e fallback Windows `EPERM`) e captura/verificação de identidade de arquivo (`dev`, `ino`, `mtimeMs`, `size`) entre leitura e gravação no `defaultEditOperations`, mantendo `0` impacto em tokens, prompt, schemas ou interfaces remotas.
 
 ## 8. Veredito, Ação e Classe

@@ -128,13 +128,16 @@ export function createServeTools(options: { cwd: string; tools?: readonly string
 }
 
 export function createNycodeMcpStdioServer(options: ServeMcpOptions): StdioMcpServer {
-	const tools = createServeTools({ cwd: options.cwd, tools: options.tools });
+	const tools = createServeTools({
+		cwd: options.cwd,
+		...(options.tools !== undefined ? { tools: options.tools } : {}),
+	});
 	return createStdioMcpServer({
 		serverInfo: { name: APP_NAME, version: VERSION },
 		tools,
-		input: options.input,
-		output: options.output,
-		onError: options.onError,
+		...(options.input !== undefined ? { input: options.input } : {}),
+		...(options.output !== undefined ? { output: options.output } : {}),
+		...(options.onError !== undefined ? { onError: options.onError } : {}),
 	});
 }
 
@@ -149,7 +152,12 @@ export async function serveMcpStdio(options: ServeMcpOptions): Promise<number> {
 	const server = createNycodeMcpStdioServer({ ...options, cwd, input });
 	server.start();
 	await new Promise<void>((resolveDone) => {
+		let finished = false;
 		const finish = () => {
+			if (finished) return;
+			finished = true;
+			input.off("end", finish);
+			input.off("close", finish);
 			void server.stop().finally(resolveDone);
 		};
 		input.once("end", finish);

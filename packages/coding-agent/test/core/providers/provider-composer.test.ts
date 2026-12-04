@@ -131,4 +131,18 @@ describe("provider-composer", () => {
 			}),
 		).rejects.toThrow("authHeader requires a resolved API key");
 	});
+
+	it("ignores Object.prototype keys when looking up modelOverrides", async () => {
+		const config = await loadConfig({
+			"proto-test": {
+				baseUrl: "https://proto.example.test/v1",
+				api: "openai-completions",
+				apiKey: "literal-key",
+				models: [{ id: "toString" }, { id: "constructor" }],
+				modelOverrides: {},
+			},
+		});
+		const provider = composeModelProvider("proto-test", undefined, config, undefined);
+		expect(provider.getModels().map((m) => m.id)).toEqual(["toString", "constructor"]);
+	});
 });

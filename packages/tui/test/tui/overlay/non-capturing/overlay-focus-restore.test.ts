@@ -232,7 +232,7 @@ describe("TUI overlay non-capturing", () => {
 					};
 					timerHandle = tui.showOverlay(timer, { nonCapturing: true });
 					// .then() runs as microtask — same as showExtensionCustom
-					Promise.resolve(controller).then((c) => {
+					void Promise.resolve(controller).then((c) => {
 						tui.showOverlay(c);
 					});
 				});

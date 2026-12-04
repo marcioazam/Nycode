@@ -164,7 +164,7 @@ def cli_judge(
     thinking: str = "medium",
     timeout: float = 600.0,
 ) -> JudgeFn:
-    """A JudgeFn that calls the nycode CLI once per prompt, in a scratch directory (no repo context is loaded)."""
+    """A JudgeFn that calls the Nycode CLI once per prompt, in a scratch directory (no repo context is loaded)."""
 
     def call(prompt: str) -> Reply:
         with tempfile.TemporaryDirectory(prefix="bench-audit-") as d:

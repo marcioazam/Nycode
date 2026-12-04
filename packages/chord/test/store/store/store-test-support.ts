@@ -25,7 +25,7 @@ export const TABLE = "app.store:edits";
 
 /** A store on a fresh `:memory:` database, as Chord's layers see it. */
 export async function memoryStore(options?: { readonly outbox?: boolean }): Promise<ChordStore> {
-	return (await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), context, options)) as ChordStore;
+	return await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), context, options);
 }
 
 /** A fence that admits and records what it adopted. */

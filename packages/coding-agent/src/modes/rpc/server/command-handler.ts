@@ -4,7 +4,9 @@ import type { AgentSessionRuntime } from "../../../core/agent-session/agent-sess
 import type { PromptOptions } from "../../../core/agent-session/agent-session-types.ts";
 import { MIN_FRAME_LIMIT_BYTES } from "../frame-limit.ts";
 import { collectSlashCommands, type RpcControlPlane } from "../rpc-control.ts";
+import { MAX_PROMPT_ID_LENGTH, type PromptIdStore } from "../rpc-idempotency.ts";
 import type { RpcCommand, RpcPromptErrorEvent, RpcResponse, RpcSessionState } from "../rpc-types.ts";
+import { MAX_LIVE_WAITERS, type RpcWaiters } from "../rpc-wait.ts";
 
 /** A successful response; `id` is left out when the command had none. */
 export function rpcSuccess<T extends RpcCommand["type"]>(
@@ -29,6 +31,10 @@ export interface RpcCommandHandlerDeps {
 	/** The live session; a session switch replaces it. */
 	getSession: () => AgentSession;
 	controlPlane: RpcControlPlane;
+	promptIds: PromptIdStore;
+	waiters: RpcWaiters;
+	isBusy: () => boolean;
+	hasPendingUiRequests: () => boolean;
 	output: (message: object) => void;
 	/** Applies `set_frame_limit` once validated: a byte cap, or undefined to remove it. */
 	setFrameLimit: (maxBytes: number | undefined) => void;
@@ -40,11 +46,21 @@ export interface RpcCommandHandlerDeps {
 export function createRpcCommandHandler(
 	deps: RpcCommandHandlerDeps,
 ): (command: RpcCommand) => Promise<RpcResponse | undefined> {
-	const { runtimeHost, controlPlane, output } = deps;
+	const { runtimeHost, controlPlane, promptIds, waiters, isBusy, hasPendingUiRequests, output } = deps;
 
 	return async (command) => {
 		const id = command.id;
 		const session = deps.getSession();
+		// Wire input: a key that is not a non-empty string cannot name a command, and ignoring it would run twice.
+		if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") {
+			const { promptId } = command;
+			if (promptId !== undefined && !(typeof promptId === "string" && promptId)) {
+				return rpcError(id, command.type, "promptId must be a non-empty string");
+			}
+			if (promptId !== undefined && promptId.length > MAX_PROMPT_ID_LENGTH) {
+				return rpcError(id, command.type, `promptId must be at most ${MAX_PROMPT_ID_LENGTH} characters`);
+			}
+		}
 
 		switch (command.type) {
 			// =================================================================
@@ -90,6 +106,9 @@ export function createRpcCommandHandler(
 			// =================================================================
 
 			case "prompt": {
+				const { promptId } = command;
+				const duplicate = promptId === undefined ? undefined : promptIds.claim("prompt", promptId, id);
+				if (duplicate) return duplicate;
 				// Start prompt handling immediately, but emit the authoritative response only after
 				// prompt preflight succeeds. Queued and immediately handled prompts also count as success.
 				let preflightSucceeded = false;
@@ -102,7 +121,9 @@ export function createRpcCommandHandler(
 					...(command.verbatim !== undefined ? { verbatim: command.verbatim } : {}),
 					preflightResult: (disposition) => {
 						preflightSucceeded = true;
-						output(rpcSuccess(id, "prompt", { disposition }));
+						const accepted = rpcSuccess(id, "prompt", { disposition });
+						if (promptId !== undefined) promptIds.accept("prompt", promptId, accepted);
+						output(accepted);
 					},
 				};
 				void session
@@ -110,7 +131,9 @@ export function createRpcCommandHandler(
 					.catch((e: unknown) => {
 						const message = e instanceof Error ? e.message : String(e);
 						if (!preflightSucceeded) {
-							output(rpcError(id, "prompt", message));
+							const failed = rpcError(id, "prompt", message);
+							if (promptId !== undefined) promptIds.reject("prompt", promptId, failed);
+							output(failed);
 						} else {
 							const promptError: RpcPromptErrorEvent = {
 								type: "prompt_error",
@@ -120,18 +143,47 @@ export function createRpcCommandHandler(
 							output(promptError);
 						}
 					})
-					.finally(releaseShutdown);
+					.finally(() => {
+						// Settled without any answer: free the key so a resend runs and a waiting duplicate answers.
+						if (promptId !== undefined && !preflightSucceeded) {
+							promptIds.reject(
+								"prompt",
+								promptId,
+								rpcError(id, "prompt", "Prompt ended without being accepted"),
+							);
+						}
+						releaseShutdown();
+					});
 				return undefined;
 			}
 
 			case "steer": {
-				const disposition = await session.steer(command.message, command.images, { source: "rpc" });
-				return rpcSuccess(id, "steer", { disposition });
+				return promptIds.run("steer", command.promptId, id, async () =>
+					rpcSuccess(id, "steer", {
+						disposition: await session.steer(command.message, command.images, { source: "rpc" }),
+					}),
+				);
 			}
 
 			case "follow_up": {
-				const disposition = await session.followUp(command.message, command.images, { source: "rpc" });
-				return rpcSuccess(id, "follow_up", { disposition });
+				return promptIds.run("follow_up", command.promptId, id, async () =>
+					rpcSuccess(id, "follow_up", {
+						disposition: await session.followUp(command.message, command.images, { source: "rpc" }),
+					}),
+				);
+			}
+
+			case "wait": {
+				// Wire input: a non-number would make the timer fire at once or never.
+				if (command.timeoutMs !== undefined && !(Number.isFinite(command.timeoutMs) && command.timeoutMs >= 0)) {
+					return rpcError(id, "wait", "timeoutMs must be a non-negative number");
+				}
+				const interactionPending = hasPendingUiRequests() || controlPlane.hasPendingRequests;
+				if (!isBusy() || interactionPending) return rpcSuccess(id, "wait", { timedOut: false });
+				if (waiters.size >= MAX_LIVE_WAITERS) {
+					return rpcError(id, "wait", `too many pending wait commands (max ${MAX_LIVE_WAITERS})`);
+				}
+				return rpcSuccess(id, "wait", await waiters.wait(command.timeoutMs));
 			}
 
 			case "abort": {

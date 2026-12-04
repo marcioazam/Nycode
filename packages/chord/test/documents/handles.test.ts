@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { type Address, hostKind, obj, str } from "../../src/contracts/index.ts";
-import { defineState, type KeyedHandle, type SingletonHandle } from "../../src/documents/index.ts";
+import { defineDocument, type KeyedHandle, type SingletonHandle } from "../../src/documents/index.ts";
 import { ChordObject } from "../../src/host/object/object.ts";
 import type { Watchable } from "../../src/watch.ts";
 import { restartable } from "../support/hosts.ts";
@@ -12,8 +12,8 @@ import { instancesOf, rejection } from "../support/observation.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 
-const Body = defineState("body", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "" }) });
-const Notes = defineState("notes", {
+const Body = defineDocument("body", { schema: obj({ text: str() }), version: 1, initial: () => ({ text: "" }) });
+const Notes = defineDocument("notes", {
 	schema: obj({ text: str() }),
 	version: 1,
 	initial: () => ({ text: "" }),
@@ -31,7 +31,7 @@ describe("keyed handles", () => {
 	it("list keys in code point order, not UTF-16 order", async () => {
 		let notes: KeyedHandle<{ text: string }> | undefined;
 		await restartable(objects, (_, self) => {
-			notes = self.state(Notes);
+			notes = self.document(Notes);
 		});
 		// U+FF5E sorts before U+1F600 by code point; as UTF-16 its unit 0xFF5E sorts after the surrogate 0xD83D.
 		for (const key of ["\u{1F600}", "\uFF5E", "b", "a"])
@@ -52,8 +52,8 @@ describe("sealed handles", () => {
 		let body: SingletonHandle<{ text: string }> | undefined;
 		let notes: KeyedHandle<{ text: string }> | undefined;
 		const { fail } = await restartable(objects, (_, self) => {
-			body = self.state(Body);
-			notes = self.state(Notes);
+			body = self.document(Body);
+			notes = self.document(Notes);
 		});
 		await body!.change((d) => {
 			d.text = "x";
@@ -79,7 +79,7 @@ describe("sealed handles", () => {
 
 describe("host-keyed handles", () => {
 	const Session = hostKind("session", { id: str() });
-	const Meta = defineState("meta", {
+	const Meta = defineDocument("meta", {
 		schema: obj({ text: str() }),
 		version: 1,
 		initial: () => ({ text: "" }),
@@ -90,7 +90,7 @@ describe("host-keyed handles", () => {
 		let meta: KeyedHandle<{ text: string }, Address<typeof Session>> | undefined;
 		let pinned: Watchable<{ text: string }> | undefined;
 		await restartable(objects, (_, self) => {
-			meta = self.state(Meta);
+			meta = self.document(Meta);
 			pinned = meta.at(Session({ id: "S1" }));
 		});
 		for (const [id, text] of [
@@ -119,7 +119,7 @@ describe("host-keyed handles", () => {
 		let meta: KeyedHandle<{ text: string }, Address<typeof Session>> | undefined;
 		let tx: ((key: unknown) => Promise<unknown>) | undefined;
 		await restartable(objects, (_, self) => {
-			meta = self.state(Meta);
+			meta = self.document(Meta);
 			tx = (key) => self.tx(async (t) => t.draft(meta!, key as never), context);
 		});
 		const refused = { code: "invalid", reason: "args", message: "meta: key: expected an address of session" };

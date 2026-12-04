@@ -145,7 +145,7 @@ Não medida: nenhum `tsc` foi rodado (regra do dono). Os erros-alvo vêm dos log
 antigos) e foram corrigidos por inspeção; o orquestrador deve rodar o `tsc` estrito e devolver o que sobrar.
 Origem: ~55 erros em `anthropic-messages.ts` e ~80 nos testes; contagem depois: a medir.
 
-Decisão por tipo (ADR-0023):
+Decisão por tipo (ADR-0037):
 
 | Tipo | Decisão | Motivo |
 | --- | --- | --- |
@@ -209,5 +209,5 @@ chunk só. Hoje o teste de CRLF cobre as partições após cada CR de forma exau
 - Oito testes ficaram só em leitura parcial (marcados "parcial" no inventário): nomes dos casos e busca de `skip`, rede, `!`, `any`, `@ts-`; não apareceram no log estrito antigo.
 - Nenhum teste, `tsc`, build ou `structure.py` foi rodado (regra do dono): tudo acima de "corrigido" é por leitura.
 - U06-F2A-012 e 013 não foram corrigidos: dependem de arquivo fora do escopo ou de um 7º arquivo no diretório.
-- Não alarguei tipos públicos (`AnthropicOptions`, `ProviderRetryOptions`): ADR-0023.
+- Não alarguei tipos públicos (`AnthropicOptions`, `ProviderRetryOptions`): ADR-0037.
 - Não toquei `package.json`, CHANGELOG nem docs fora desta lane.

@@ -1,16 +1,14 @@
 import { type ClientIdentity, NYCODE_ATTRIBUTION } from "@nycode/ai";
 import { VERSION } from "../../config.ts";
-import { isInstallTelemetryEnabled } from "../settings/install-telemetry.ts";
-import type { SettingsManager } from "../settings/settings-manager.ts";
 
 /**
- * How nycode's requests identify it to providers: a detailed `User-Agent` with nycode's version, and attribution to nycode as a
- * CLI agent while install telemetry is enabled.
+ * How Nycode's requests identify it to providers: a detailed `User-Agent` with Nycode's version, and attribution to Nycode as a
+ * CLI agent.
  */
-export function getClientIdentity(settingsManager: SettingsManager): ClientIdentity {
+export function getClientIdentity(): ClientIdentity {
 	return {
 		userAgent: "detailed",
 		version: VERSION,
-		attribution: isInstallTelemetryEnabled(settingsManager) ? NYCODE_ATTRIBUTION : null,
+		attribution: NYCODE_ATTRIBUTION,
 	};
 }

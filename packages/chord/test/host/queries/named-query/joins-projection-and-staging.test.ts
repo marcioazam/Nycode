@@ -3,12 +3,16 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, method, obj, queries, str } from "../../../../src/contracts/index.ts";
+import { currentVersion } from "../../../../src/contracts/internal.ts";
 import { createHost, defineFacet, type HostError, type StoreSelf } from "../../../../src/host/index.ts";
+import type { ReferenceQuery } from "../../../../src/host/queries/named-query.ts";
 import { host as hostColumn } from "../../../../src/store/columns/host-column.ts";
+import { eq } from "../../../../src/store/expression/expression.ts";
 import { query } from "../../../../src/store/queries/query.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
-import { flushed } from "../../../support/observation.ts";
-import { memoryStore } from "../../../support/stores.ts";
+import { COUNTS_COMPILES } from "../../../sqlite/fake-durable-object-storage.ts";
+import { expectCollected, flushed } from "../../../support/observation.ts";
+import { compileCountingStore, memoryStore } from "../../../support/stores.ts";
 import {
 	Club,
 	hosted,
@@ -19,6 +23,8 @@ import {
 	SessionColumns,
 	Sessions,
 	serveClub,
+	serveSessions,
+	TeamItem,
 	TeamPage,
 	TeamRows,
 } from "./named-query-test-support.ts";
@@ -275,3 +281,103 @@ describe("staging (code review round 1)", () => {
 		await store.close(context);
 	});
 });
+
+describe("statements compiled per page and per run (D83)", () => {
+	// A bound `LIMIT ?` made SQLite compile a page's statement at every call.
+	it.skipIf(!COUNTS_COMPILES)(
+		"a page of another size compiles nothing once its statement is prepared (skipped where node:sqlite has no setAuthorizer)",
+		async () => {
+			const { store, compiles } = await compileCountingStore();
+			const { host } = await hosted(store);
+			const club = await host.get(Club, {}, context);
+			const first = await club.teams.ofTeam.page({ team: "u12" }, 1, context);
+			await club.teams.ofTeam.page({ team: "u12" }, 1, context, { after: first.next! });
+			const before = compiles();
+			const all = await club.teams.ofTeam.page({ team: "u12" }, 5, context);
+			const rest = await club.teams.ofTeam.page({ team: "u12" }, 3, context, { after: first.next! });
+			expect([all.items.length, rest.items.length, compiles() - before]).toEqual([2, 1, 0]);
+			await host.close(context);
+			await store.close(context);
+		},
+	);
+
+	// A named live query runs in its provider's commit step: its statement too is prepared once (review round 1).
+	it.skipIf(!COUNTS_COMPILES)(
+		"a named live query compiles nothing on a second write by its joined owner (skipped where node:sqlite has no setAuthorizer)",
+		async () => {
+			const { store, compiles } = await compileCountingStore();
+			const { host } = await hosted(store);
+			const page = await host.get(TeamPage, { team: "u12" }, context);
+			const sessions = await host.get(Sessions, {}, context);
+			await sessions.touch({ id: "s0", at: 9 }, context);
+			const before = compiles();
+			await sessions.touch({ id: "s0", at: 10 }, context);
+			expect([page.sessions.value.rows[0]?.touched, compiles() - before]).toEqual([10, 0]);
+			await host.close(context);
+			await store.close(context);
+		},
+	);
+});
+
+describe("a reference's named queries, made on first use (slice 15 §5)", () => {
+	/** A store contract of `count` named queries over the team rows, `q0` to `q<count - 1>`. */
+	function manyQueries(count: number) {
+		const args = Object.fromEntries(Array.from({ length: count }, (_, index) => [`q${index}`, obj({ team: str() })]));
+		return local("app.many", { version: 1, params: {}, members: { rows: queries(TeamItem, args) } });
+	}
+
+	it("a reference to 23 named queries, none read, keeps none; one read is made once and works as before", async () => {
+		const Many = manyQueries(23);
+		const store = await memoryStore();
+		const host = createHost({ store, onError: () => {} });
+		const plugin = defineFacet((h) => {
+			serveSessions(h);
+			h.serve(Many, (_, self) => {
+				const builders = Object.fromEntries(
+					Array.from({ length: 23 }, (_, index) => [
+						`q${index}`,
+						({ team }: { team: string }) => query(TeamRows).where((t) => eq(t.team, team)),
+					]),
+				);
+				return {
+					rows: self.queries(
+						self.table(TeamRows),
+						{ map: (row) => ({ session: row.session.params.id, title: row.team, touched: 0 }) },
+						builders,
+					),
+				};
+			});
+		});
+		await host.load([{ name: "@test/many", facet: plugin }], context);
+		const many = await host.get(Many, {}, context);
+		// No `ReferenceQuery` exists: the member's object has no own property, its names are its class's getters.
+		expect(Object.getOwnPropertyNames(many.rows)).toEqual([]);
+		expect("q7" in many.rows).toBe(true);
+		const q7 = many.rows.q7;
+		expect(Object.getOwnPropertyNames(many.rows)).toEqual(["q7"]);
+		expect(many.rows.q7).toBe(q7);
+		// Read as before; its label (errors and reports) is built when asked.
+		expect(await q7.page({ team: "u12" }, 5, context)).toEqual({ items: [] });
+		expect((q7 as unknown as ReferenceQuery).label).toMatch(/^app\.many.*: query "rows\.q7"$/);
+		await host.close(context);
+		await store.close(context);
+	});
+
+	it("keeps no contract: the classes of the members' objects are held weakly by the contract's version", async () => {
+		const host = createHost({ onError: () => {} });
+		await host.load([], context);
+		// A reference made and released: the class cached for the member's `QueriesData` goes with its contract (the
+		// cache's key, not the contract's handle, is what a strong cache would keep; review round 1, Astra 8).
+		const key = await (async () => {
+			const Many = manyQueries(3);
+			host.hold(Many, {}, context).release();
+			return new WeakRef(currentVersion(Many).members.queries.get("rows")!);
+		})();
+		await host.close(context);
+		await expectCollected(key);
+	});
+});
+
+// A facade (decision "A facade re-exposes a reference's named queries"): `People` implements its `queries` member with
+// the person store's, listing a subset; `Directory` re-exposes `People`'s (a chain). Readers read through the store, the
+// facade or the chain (`via`), each plugin reloaded on its own.

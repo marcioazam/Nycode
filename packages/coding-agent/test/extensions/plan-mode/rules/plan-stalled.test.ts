@@ -1,4 +1,4 @@
-// Port of the plan-stalled patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-stalled patch test (Nycode 1.7.0) to vitest against the embedded source.
 // Superado em parte em 2026-11-15 (plan-no-interrupt): sem encerramento por runs paradas.
 // Interromper um turno encerrava a execução do plano e a mensagem saía como [plan-complete].
 import assert from "node:assert/strict";

@@ -3,9 +3,9 @@
  * and runs this script with the server URL as the last argument, the scenario name in
  * `MCP_CONFORMANCE_SCENARIO`, and scenario data in `MCP_CONFORMANCE_CONTEXT`.
  *
- * It drives the code nycode runs for an `mcp.json` HTTP server: `McpServerConnection` connects and calls
+ * It drives the code Nycode runs for an `mcp.json` HTTP server: `McpServerConnection` connects and calls
  * tools, and `signInMcpServer` runs the OAuth sign-in that `/mcp` starts. The browser is simulated: the
- * authorization URL is fetched without following its redirect, and the redirect is delivered to nycode's
+ * authorization URL is fetched without following its redirect, and the redirect is delivered to Nycode's
  * loopback callback server. Credentials stay in memory.
  *
  * Run through run.ts, which writes the outcome to `NYCODE_MCP_CONFORMANCE_REPORT`.
@@ -14,6 +14,7 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { InMemoryAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
+import { errorMessage, isRecord } from "../../../../src/extensions/_shared/util/values.ts";
 import type { McpHttpServerConfig, McpServerEntry } from "../../../../src/extensions/mcp/config.ts";
 import type { McpSignInPrompt } from "../../../../src/extensions/mcp/oauth/oauth.ts";
 import {
@@ -24,7 +25,7 @@ import {
 } from "../../../../src/extensions/mcp/runtime/runtime.ts";
 
 /**
- * Sign-ins nycode asks the user for are not limited, so a user who keeps approving them would loop
+ * Sign-ins Nycode asks the user for are not limited, so a user who keeps approving them would loop
  * forever against a server that never accepts the granted scope. This simulated user gives up after
  * three, the limit `auth/scope-retry-limit` checks.
  */
@@ -36,12 +37,31 @@ interface ToolCall {
 	arguments: Record<string, unknown>;
 }
 
-/** Tool calls of a scenario after connecting. `undefined` for scenarios this client does not know. */
-function toolCalls(scenario: string, connection: McpServerConnection): ToolCall[] | undefined {
+/**
+ * Tool calls of a scenario after connecting. `undefined` for scenarios this client does not know. A
+ * scenario's context may list its calls itself.
+ */
+function toolCalls(
+	scenario: string,
+	connection: McpServerConnection,
+	context: Record<string, unknown>,
+): ToolCall[] | undefined {
+	if (Array.isArray(context.toolCalls)) return context.toolCalls as ToolCall[];
 	if (scenario.startsWith("auth/")) return [{ name: "test-tool", arguments: {} }];
 	switch (scenario) {
 		case "initialize":
+		case "request-metadata":
+		case "json-schema-ref-no-deref":
 			return [];
+		// nycode must have left out the tools with invalid `x-mcp-header` annotations.
+		case "http-invalid-tool-headers":
+		case "http-standard-headers":
+			return connection.tools.map((tool) => ({ name: tool.name, arguments: {} }));
+		// Calls that need no input first: the others ask for elicitation, which nycode does not provide.
+		case "sep-2322-client-request-state":
+			return ["test_mrtr_unrelated", "test_mrtr_no_result_type", "test_mrtr_no_state", "test_mrtr_echo_state"].map(
+				(name) => ({ name, arguments: {} }),
+			);
 		case "tools_call":
 			return [{ name: "add_numbers", arguments: { a: 2, b: 3 } }];
 		case "sse-retry":
@@ -63,18 +83,14 @@ function log(message: string): void {
 	process.stderr.write(`[nycode-conformance] ${message}\n`);
 }
 
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
 function readContext(): Record<string, unknown> {
 	const raw = process.env.MCP_CONFORMANCE_CONTEXT;
 	if (!raw) return {};
 	const parsed: unknown = JSON.parse(raw);
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+	if (!isRecord(parsed)) {
 		throw new Error("MCP_CONFORMANCE_CONTEXT is not an object");
 	}
-	return parsed as Record<string, unknown>;
+	return parsed;
 }
 
 function isLoopback(url: URL): boolean {
@@ -124,7 +140,7 @@ async function run(serverUrl: string, scenario: string): Promise<void> {
 		// Pre-registered clients are configured in `mcp.json`.
 		config.oauth = {
 			clientId: context.client_id,
-			clientSecret: typeof context.client_secret === "string" ? context.client_secret : undefined,
+			...(typeof context.client_secret === "string" ? { clientSecret: context.client_secret } : {}),
 		};
 	}
 	const entry: McpServerEntry = { name: "conformance", config, source: "conformance" };
@@ -153,7 +169,7 @@ async function run(serverUrl: string, scenario: string): Promise<void> {
 					serverUrl: url,
 					store: credentials.forServer(entry.name, url),
 					settings: connection.oauthSettings(),
-					challenge: connection.challenge,
+					...(connection.challenge !== undefined ? { challenge: connection.challenge } : {}),
 					prompt: simulatedBrowser(),
 				});
 				connection.challenge = undefined;
@@ -162,15 +178,28 @@ async function run(serverUrl: string, scenario: string): Promise<void> {
 	};
 
 	try {
-		await withSignIn(() => connection.getClient());
-		log(`connected, tools: ${connection.tools.map((tool) => tool.name).join(", ") || "(none)"}`);
-		const calls = toolCalls(scenario, connection);
+		const client = await withSignIn(() => connection.getClient());
+		log(
+			`connected (${client.protocolVersion}), tools: ${connection.tools.map((tool) => tool.name).join(", ") || "(none)"}`,
+		);
+		const calls = toolCalls(scenario, connection, context);
 		if (!calls) throw new Error(`Unknown scenario ${scenario}`);
+		const failures: string[] = [];
 		for (const call of calls) {
-			const result = await withSignIn(() => connection.callTool(call.name, call.arguments, {}));
-			log(`${call.name}: ${JSON.stringify(result.content)}`);
-			if (result.isError) throw new Error(`Tool ${call.name} failed: ${JSON.stringify(result.content)}`);
+			try {
+				const result = await withSignIn(() => connection.callTool(call.name, call.arguments, {}));
+				log(`${call.name}: ${JSON.stringify(result.content)}`);
+				if (result.isError) failures.push(`Tool ${call.name} failed: ${JSON.stringify(result.content)}`);
+			} catch (error) {
+				// Later calls may exercise other checks.
+				failures.push(`Tool ${call.name} failed: ${errorMessage(error)}`);
+			}
 		}
+		if (scenario === "http-standard-headers" && connection.hasResources) {
+			const [resource] = await connection.allResources({});
+			if (resource) await connection.readResource(resource.uri, {});
+		}
+		if (failures.length > 0) throw new Error(failures.join("; "));
 	} finally {
 		await connection.close();
 	}

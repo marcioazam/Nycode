@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
+import { atomicWriteFileSync } from "../../fs/atomic-write.ts";
 import type { BgSessionStatus } from "./protocol.ts";
 
 export interface BgSessionWorktree {
@@ -114,7 +115,15 @@ export function initBgSessionDir(agentDir: string, id: string): { paths: BgSessi
 		if (tokenStat.isSymbolicLink() || !tokenStat.isFile()) {
 			throw new Error(`Security violation: "${paths.tokenPath}" must be a regular file`);
 		}
+		if (process.platform !== "win32" && (tokenStat.mode & 0o077) !== 0) {
+			throw new Error(
+				`Security violation: "${paths.tokenPath}" has overly broad permissions (${(tokenStat.mode & 0o777).toString(8)})`,
+			);
+		}
 		token = fs.readFileSync(paths.tokenPath, "utf8").trim();
+		if (token.length === 0) {
+			throw new Error(`Security violation: "${paths.tokenPath}" is empty`);
+		}
 	} else {
 		token = randomBytes(32).toString("hex");
 		fs.writeFileSync(paths.tokenPath, `${token}\n`, { encoding: "utf8", mode: 0o600 });
@@ -144,10 +153,10 @@ export function writeBgMeta(agentDir: string, meta: BgSessionMeta): void {
 	ensurePrivateBgDir(bgSessionsRoot(agentDir));
 	const paths = bgSessionPaths(agentDir, meta.id);
 	ensurePrivateBgDir(paths.dir);
-	const tmp = `${paths.metaPath}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, `${JSON.stringify(meta, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-	if (process.platform !== "win32") fs.chmodSync(tmp, 0o600);
-	fs.renameSync(tmp, paths.metaPath);
+	if (fs.lstatSync(paths.metaPath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+		throw new Error(`Security violation: "${paths.metaPath}" cannot be a symlink`);
+	}
+	atomicWriteFileSync(paths.metaPath, `${JSON.stringify(meta, null, 2)}\n`, { mode: 0o600 });
 }
 
 export function readBgMeta(agentDir: string, id: string): BgSessionMeta | undefined {
@@ -155,11 +164,24 @@ export function readBgMeta(agentDir: string, id: string): BgSessionMeta | undefi
 		const { metaPath } = bgSessionPaths(agentDir, id);
 		const st = fs.lstatSync(metaPath, { throwIfNoEntry: false });
 		if (!st || st.isSymbolicLink() || !st.isFile()) return undefined;
-		const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as Partial<BgSessionMeta>;
-		if (typeof parsed.id !== "string" || typeof parsed.sessionId !== "string" || typeof parsed.pid !== "number") {
+		const parsed: unknown = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+		const rec = parsed as Record<string, unknown>;
+		if (
+			typeof rec.id !== "string" ||
+			typeof rec.sessionId !== "string" ||
+			typeof rec.sessionFile !== "string" ||
+			typeof rec.pid !== "number" ||
+			typeof rec.version !== "string" ||
+			typeof rec.cwd !== "string" ||
+			typeof rec.socketPath !== "string" ||
+			typeof rec.logPath !== "string" ||
+			typeof rec.startedAt !== "number" ||
+			(rec.status !== "running" && rec.status !== "stopped" && rec.status !== "exited")
+		) {
 			return undefined;
 		}
-		return parsed as BgSessionMeta;
+		return rec as unknown as BgSessionMeta;
 	} catch {
 		return undefined;
 	}

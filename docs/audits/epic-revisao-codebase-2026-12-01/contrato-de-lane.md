@@ -9,7 +9,7 @@ Every line, block, function, file and directory you own is read, questioned, the
 No "probably fine", no skipped file. Root: ~/source/nycode-epic-codebase-review (a git worktree shared with
 parallel lanes on other paths).
 
-FIRST: read AGENTS.md at the root in full (binding), and .claude/rules/chord-v2.md if you own packages/chord files.
+FIRST: read AGENTS.md at the root in full (binding), and .nycode/rules/chord-v2.md if you own packages/chord files.
 
 OWNERSHIP
 - You edit only the owned paths of your brief, your report file, and the CHANGELOG.md of an owned package.
@@ -134,7 +134,7 @@ split-ripples.sh; split-module.py + repoint-barrel-imports.py for a non-test mod
 assignment); method, refusals and proofs in 07g-chord-divisoes-de-teste.md and 05g-coding-agent-divisoes-de-teste.md.
 Read segment starts from describe-sizes.py, use `set -o pipefail`, and run split-ripples.sh before handing back.
 
-STRICT FLAG RULE (ADR-0023, 2026-12-03): fix an exactOptionalPropertyTypes error by widening the property to
+STRICT FLAG RULE (ADR-0037, 2026-12-03): fix an exactOptionalPropertyTypes error by widening the property to
 `x?: T | undefined` only when every reader treats undefined as absent (`??`, `=== undefined`); keep `x?: T` and
 spread conditionally at the call (`...(v === undefined ? {} : { x: v })`) when the object is spread over defaults,
 serialized, inspected with `in`/`Object.keys`, or is a public contract type. Never `as` or `!`. For

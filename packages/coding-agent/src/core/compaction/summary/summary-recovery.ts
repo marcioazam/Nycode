@@ -38,7 +38,7 @@ import {
 	SUMMARIZATION_PROMPT,
 	SummarizationOverflowError,
 } from "./llm-summary.ts";
-import { computeFileLists, formatFileOperations } from "./summarization-input.ts";
+import { computeFileLists, formatFileOperations, redactSecrets } from "./summarization-input.ts";
 import { extractSummaryCheckpoint, HISTORY_CHECKPOINT_HEADINGS } from "./summary-checkpoint.ts";
 
 export const MAX_TRIM_ATTEMPTS = 3;
@@ -139,7 +139,7 @@ export async function compactWithCacheReuse(
 	const { readFiles, modifiedFiles } = computeFileLists(preparation.fileOps);
 	const details: CompactionDetails = { readFiles, modifiedFiles };
 	return {
-		summary: text + formatFileOperations(readFiles, modifiedFiles),
+		summary: redactSecrets(text) + formatFileOperations(readFiles, modifiedFiles),
 		firstKeptEntryId: preparation.firstKeptEntryId,
 		tokensBefore: preparation.tokensBefore,
 		usage: response.usage,

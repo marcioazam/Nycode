@@ -67,7 +67,7 @@ export class RunSection {
 		if (!value) this.prev = undefined;
 	}
 
-	/** Keeps nycode's fullscreen viewport from taking PageUp/PageDown/Home/End while Run is focused. */
+	/** Keeps Nycode's fullscreen viewport from taking PageUp/PageDown/Home/End while Run is focused. */
 	get capturesViewportInput(): boolean {
 		return this.nativeFocus;
 	}

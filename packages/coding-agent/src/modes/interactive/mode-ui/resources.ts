@@ -6,7 +6,7 @@ import { type AssistantMessage, isRetryableAssistantError } from "@nycode/ai/com
 import { type DefaultTextStyle, Markdown, Spacer, setCapabilityOverrides, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME, detectInstallChange, VERSION } from "../../../config.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../../core/agent-session/agent-session-services.ts";
-import { findExtensionStackMatches, recordCrash } from "../../../core/bug-report/crash-log.ts";
+import { type CrashRecord, findExtensionStackMatches, recordCrash } from "../../../core/bug-report/crash-log.ts";
 import type { MarkdownTransformer } from "../../../core/extensions/index.ts";
 import type { ToolRenderers } from "../../../core/extensions/types.ts";
 import { configureHttpDispatcher } from "../../../core/http/http-dispatcher.ts";
@@ -373,6 +373,7 @@ export const resourcesMethods = {
 		this.unsubscribe?.();
 		this.unsubscribe = undefined;
 		this.programStatus.reset();
+		this.programResume?.report();
 		this.applyRuntimeSettings();
 
 		if (options.renderBeforeBind) {
@@ -426,8 +427,8 @@ export const resourcesMethods = {
 		}
 	},
 
-	/** Persist a crash so the next start can point the user at `/bug`. Returns false when nothing was written. */
-	recordCrash(this: InteractiveMode, kind: "uncaught_exception" | "fatal_error", error: unknown): boolean {
+	/** Persist a crash (or lost terminal) so the next start can tell the user. Returns false when nothing was written. */
+	recordCrash(this: InteractiveMode, kind: CrashRecord["kind"], error: unknown): boolean {
 		try {
 			return (
 				recordCrash({
@@ -445,7 +446,7 @@ export const resourcesMethods = {
 	crashReportInstructions(this: InteractiveMode): string {
 		const resume = this.session.sessionFile
 			? `run \`${APP_NAME} -r\` to resume the session, then`
-			: "start nycode and";
+			: "start Nycode and";
 		return `To report this crash: ${resume} run /bug. The crash details are attached automatically.`;
 	},
 
@@ -455,7 +456,8 @@ export const resourcesMethods = {
 		this.bugReportHintShown = true;
 		this.chatContainer.addChild(
 			new ThemedText(
-				() => theme.fg("muted", `If this looks like a ${APP_NAME} bug, /bug sends a report to the developers.`),
+				() =>
+					theme.fg("muted", `If this looks like a ${APP_NAME} bug, use /bug to send a report to the developers.`),
 				this.outputPad,
 				0,
 			),

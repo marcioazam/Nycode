@@ -19,11 +19,11 @@ Contagem de diretórios de código: `store/` 7, `store/tables` 7, `store/archive
 
 ## Diário
 
-- Relatório criado. Lido o contrato, o brief, ADR-0023/0024 e src/store/store.ts inteiro.
+- Relatório criado. Lido o contrato, o brief, ADR-0037/0024 e src/store/store.ts inteiro.
 - Lidos: store/{engine,step,schema,catalog,backend,index}.ts, store.ts. Nada de defeito até aqui (store.ts: filas, grupos, série, replay conferidos por traço).
-- Plano da divisão de store.ts (ADR-0024): `store/` já tem 7 arquivos de código (limite), então a divisão vai a um diretório novo `store/writing/`; ChordStore fica em store.ts com os campos `#` e delega as escritas de transação (grupo, série, passo único, `watchCalls`, `writeMeta`) a funções do módulo que recebem o estado como parâmetro. Importadores fora da lane de ChordStore/openStore/CommitFence/Store*: seguem em store.ts (nada se move deles).
+- Plano da divisão de store.ts (ADR-0038): `store/` já tem 7 arquivos de código (limite), então a divisão vai a um diretório novo `store/writing/`; ChordStore fica em store.ts com os campos `#` e delega as escritas de transação (grupo, série, passo único, `watchCalls`, `writeMeta`) a funções do módulo que recebem o estado como parâmetro. Importadores fora da lane de ChordStore/openStore/CommitFence/Store*: seguem em store.ts (nada se move deles).
 - Lidos todos os fontes da lane (engine, step, schema, catalog, backend, index, store; archive/*; tables/*; owners/*). Achados de leitura: ver tabela de Achados (em construção). Próximo: testes da lane, depois a divisão de store.ts.
-- Divisão de store.ts (U07-CH20-001) feita: 1024 -> 791 linhas. Novo diretório `src/store/commit-step/` (`store/` já tinha 7 arquivos de código): `commit-writes.ts` (classe `CommitWriter`: escritas de passo único, grupo e série dentro da transação, `watchCalls`, `writeMeta`; tipos `SeriesCommit`, `Written`, `GroupWritten`) e `commit-announcer.ts` (classe `CommitAnnouncer`: ouvintes de `onCommitted`). `ChordStore` guarda `#writer` e `#announcer` (campos `#`, composição, ADR-0024); `SeriesCommit` continua exportado por store.ts (src/index.ts o reexporta). Teste novo `test/store/store/encapsulation.test.ts`. biome aplicado.
+- Divisão de store.ts (U07-CH20-001) feita: 1024 -> 791 linhas. Novo diretório `src/store/commit-step/` (`store/` já tinha 7 arquivos de código): `commit-writes.ts` (classe `CommitWriter`: escritas de passo único, grupo e série dentro da transação, `watchCalls`, `writeMeta`; tipos `SeriesCommit`, `Written`, `GroupWritten`) e `commit-announcer.ts` (classe `CommitAnnouncer`: ouvintes de `onCommitted`). `ChordStore` guarda `#writer` e `#announcer` (campos `#`, composição, ADR-0038); `SeriesCommit` continua exportado por store.ts (src/index.ts o reexporta). Teste novo `test/store/store/encapsulation.test.ts`. biome aplicado.
 - U07-CH20-002 (jsonl `decodeJsonl` quadrático) e U07-CH20-003 (doc duplicada em table-history.ts) corrigidos; teste novo em jsonl.test.ts. Próximo: testes de owners/adapter.ts, de verificações do editor de `evolveTable`, README, relatório final.
 - Testes novos: `test/store/owners/adapter.test.ts` (OwnerTable e StoreOwnerTables não tinham teste no chord, só no durable). `table-evolve.test.ts` já cobre as falhas do Editor (chave, índice duplicado, add sem default, json para trás, ordem): nenhum caso acrescentado. README de `store/` atualizado. biome sem pendências nos 89 arquivos de `src/store` e `test/store`.
 
@@ -46,7 +46,7 @@ Contagem de diretórios de código: `store/` 7, `store/tables` 7, `store/archive
 
 ## Estrutura
 
-store.ts 1024 -> 791 por composição (ADR-0024). `store/` já tinha 7 arquivos, então o novo diretório `store/commit-step/`: `CommitWriter` (escritas de passo único, grupo e série) e `CommitAnnouncer` (onCommitted). `ChordStore` guarda `#writer` e `#announcer`; `SeriesCommit` continua exportado por store.ts. Nenhum importador externo muda.
+store.ts 1024 -> 791 por composição (ADR-0038). `store/` já tinha 7 arquivos, então o novo diretório `store/commit-step/`: `CommitWriter` (escritas de passo único, grupo e série) e `CommitAnnouncer` (onCommitted). `ChordStore` guarda `#writer` e `#announcer`; `SeriesCommit` continua exportado por store.ts. Nenhum importador externo muda.
 
 ## Mapa de renomeações
 

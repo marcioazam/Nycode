@@ -5,14 +5,14 @@
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
-import { currentVariants, variantNames } from "../../../src/contracts/internal.ts";
+import { currentVersion, grantedMembers, memberOrder, NO_GRANTS } from "../../../src/contracts/internal.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import type { Self } from "../../../src/host/index.ts";
 import { HostEvents, OwnEventSource, Subscription } from "../../../src/host/members/events.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { chordMetrics } from "../../../src/telemetry.ts";
 import { failLive } from "../../support/hosts.ts";
-import { linked, NoteStore, Notes, serveNotes } from "../../support/links.ts";
+import { linked, NOTES_EDITOR, NoteStore, Notes, serveNotes } from "../../support/links.ts";
 import { expectCollected, flushed, instancesOf, rejection } from "../../support/observation.ts";
 import {
 	NamedTicker,
@@ -301,11 +301,11 @@ describe("cost", () => {
 			expect(again.state.value).toEqual({ kind: "live" });
 			(await server.get(NoteStore, { session: "S1" }, context)).release();
 			expect(read).not.toHaveBeenCalled();
-			// Their names share one empty list of event members.
-			const [editor, reader] = ["editor", "reader"].map((variant) =>
-				variantNames(currentVariants(Notes).get(variant)!),
-			);
-			expect(editor!.events).toBe(reader!.events);
+			// Their names share one empty list of event members, whatever they were granted.
+			const version = currentVersion(Notes);
+			const editor = memberOrder(grantedMembers(version, new Set(NOTES_EDITOR)));
+			const reader = memberOrder(grantedMembers(version, NO_GRANTS));
+			expect(editor.events).toBe(reader.events);
 		} finally {
 			read.mockRestore();
 		}

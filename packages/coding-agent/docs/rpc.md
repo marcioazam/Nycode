@@ -47,6 +47,8 @@ Session events generally have no command ID because they describe session activi
 
 An `extension_ui_response` uses the ID supplied by its `extension_ui_request`. It does not produce a normal command response.
 
+`id` only correlates a response; it never deduplicates. To resend a `prompt`, `steer` or `follow_up` safely (after a dropped pipe, say), set the same `promptId` on each attempt; see [Idempotent resend](rpc-commands.md#idempotent-resend-promptid).
+
 ## Framing
 
 RPC uses strict JSONL framing. Write one complete JSON object per record and terminate it with LF (`\n`). Read stdout as a byte or UTF-8 stream and split records only on LF. Strip an optional preceding carriage return to accept CRLF input.
@@ -134,6 +136,10 @@ process.wait()
 ```
 
 For maintained TypeScript clients, use the checked [RPC client example](../examples/rpc-client.ts). It requires a built Nycode CLI because the repository example points to `dist/cli.js`.
+
+## Wire contract golden
+
+The command, response and control types of [`rpc-types.ts`](../src/modes/rpc/rpc-types.ts) (type names and field names) are serialized into the committed snapshot `test/rpc-golden/rpc-types.snap.txt`, and `test/rpc-golden.test.ts` fails when they change. Changing the snapshot (`vitest --run -u test/rpc-golden.test.ts`) needs a `CHANGELOG.md` entry in the same change. Changes stay additive ([ADR-0005](../../../docs/ADR.md)).
 
 ## Reference
 

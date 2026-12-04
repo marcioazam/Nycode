@@ -23,6 +23,7 @@ import type {
 } from "@nycode/tui";
 import type { AgentSessionRuntimeDiagnostic } from "../../../core/agent-session/agent-session-services.ts";
 import type { AgentSessionEvent } from "../../../core/agent-session/agent-session-types.ts";
+import type { CrashRecord } from "../../../core/bug-report/crash-log.ts";
 import type {
 	EditorFactory,
 	ExtensionCommandContext,
@@ -130,7 +131,7 @@ declare module "../interactive-mode.ts" {
 		rebindCurrentSession(options?: { renderBeforeBind?: boolean }): Promise<void>;
 		handleFatalRuntimeError(prefix: string, error: unknown): Promise<never>;
 		getCrashExtensionHint(error: unknown): string | undefined;
-		recordCrash(kind: "uncaught_exception" | "fatal_error", error: unknown): boolean;
+		recordCrash(kind: CrashRecord["kind"], error: unknown): boolean;
 		crashReportInstructions(): string;
 		suggestBugReport(): void;
 		maybeSuggestBugReport(message: AssistantMessage): void;
@@ -188,7 +189,6 @@ declare module "../interactive-mode.ts" {
 			title: string,
 			options: string[],
 			opts?: ExtensionUIDialogOptions,
-			blocked?: BlockedStatus,
 		): Promise<string | undefined>;
 		showExtensionConfirm(title: string, message: string, opts?: ExtensionUIDialogOptions): Promise<boolean>;
 		promptForMissingSessionCwd(error: MissingSessionCwdError): Promise<MissingSessionCwdChoice | undefined>;
@@ -253,7 +253,7 @@ declare module "../interactive-mode.ts" {
 		handleCtrlD(): void;
 		shutdown(options?: { fromSignal?: boolean }): Promise<void>;
 		forceExitStuckShutdown(code: number): never;
-		emergencyTerminalExit(): never;
+		handleTerminalLost(error: Error): void;
 		uncaughtCrash(error: Error): never;
 		checkShutdownRequested(): Promise<void>;
 		registerSignalHandlers(): void;

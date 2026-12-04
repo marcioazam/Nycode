@@ -120,7 +120,7 @@ módulos nasceram como irmãos da entrada e a ferramenta os moveu para `request/
 
 Contagem antes e depois: não medida (sem `tsc`, regra do dono); o orquestrador roda o comando estrito. Revisão manual
 feita: nenhum `any`, `as any`, `!`, `@ts-*`, `catch {}` sem comentário nem `TODO` sem dono nos caminhos próprios.
-Escolha por tipo (ADR-0023):
+Escolha por tipo (ADR-0037):
 
 | Tipo | Escolha | Motivo |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-/** Trilha de spans: puro (sem nycode), ids W3C, anel de spans fechados e eventos, resumo de tokens; detector de avisos derivados. */
+/** Trilha de spans: puro (sem Nycode), ids W3C, anel de spans fechados e eventos, resumo de tokens; detector de avisos derivados. */
 
 import { createHash, randomBytes } from "node:crypto";
 import { attributeCacheMisses, type CacheCall, missCounts } from "../../../core/prompt-cache/cache-miss.ts";

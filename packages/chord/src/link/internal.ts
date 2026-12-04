@@ -1,7 +1,7 @@
 // Links for Chord's layers: a host's end of a link (handshake, codec, checks, heartbeat and in-order handling), the
 // message type, parts with their limits and compression, and errors in messages.
 
-export { Channel, type ChannelHandler } from "./channel.ts";
+export { Channel, type ChannelHandler, type LinkCloseReason } from "./channel.ts";
 export { binaryCodec } from "./codecs/binary.ts";
 export { describeMessage, textCodec } from "./codecs/text.ts";
 export type { Link } from "./link.ts";
@@ -13,7 +13,11 @@ export {
 	type ConsumerMessage,
 	checkMessage,
 	type FailedMember,
+	type FollowSet,
+	type FreshMember,
 	type Message,
+	NO_FOLLOW_SET,
+	NO_FRESH,
 	NO_RETIRED,
 	type OriginMessage,
 	originOf,
@@ -35,4 +39,4 @@ export {
 	type Part,
 	type PartLimits,
 } from "./protocol/part.ts";
-export { jsonPart, parsePart, parsePayload, payloadPart } from "./protocol/values.ts";
+export { jsonPart, parsePart, parsePayload, payloadPart, readUtf8 } from "./protocol/values.ts";

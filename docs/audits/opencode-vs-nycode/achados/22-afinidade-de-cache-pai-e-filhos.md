@@ -16,19 +16,19 @@ Classe: **B**. Prioridade: **P3**. Achado da leitura de 2026-11-30 (`leitura.md`
 - `packages/core/src/session/model-request.ts:333`: TODO para persistir a linhagem e fazer forks aninhados reusarem a
   chave da raiz.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `prompt_cache_key` = `sessionId` da sessão que faz a requisição; o filho de `subagent` tem a sua.
 
 ## Diferença
 
-No OC as requisições do filho caem no mesmo roteamento de cache do pai; no nycode, não. Só importa em provedores cujo
+No OC as requisições do filho caem no mesmo roteamento de cache do pai; no Nycode, não. Só importa em provedores cujo
 cache depende de chave de roteamento (OpenAI, ChatGPT); a Anthropic cacheia por prefixo sem chave.
 
 ## Benefício
 
 Hipotético: hit de cache no prefixo comum entre pai e filho (definições de tools e a parte estável do sistema). Sem
-medição; no nycode o prompt do filho difere do pai (corpo do agente), o que reduz o prefixo comum.
+medição; no Nycode o prompt do filho difere do pai (corpo do agente), o que reduz o prefixo comum.
 
 ## Custo
 

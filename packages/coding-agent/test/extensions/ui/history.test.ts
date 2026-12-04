@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "vitest";
+import fc from "fast-check";
+import { afterAll, test } from "vitest";
 import * as __m1 from "../../../src/extensions/ui/history.ts";
 
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
+// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o Nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-history-test-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 // history.ts importa sheet-dialogs/sheet.ts e transcript-rendering/icons.ts: a cópia mantém o layout de extensions/.
 delete process.env.NYCODE_ASCII_ICONS; // glifos (⌕ ❯ ⏎) só fora do modo ASCII
 process.env.TERM = "xterm-256color";
@@ -80,7 +82,7 @@ test("limites: arquivo >128 MB pulado, ≤300 arquivos, ≤5000 prompts", async 
 	for (let i = 0; i < 305; i++) file(many, `s${i}.jsonl`, [line(`p${i}`)], 10000 + i);
 	const l = await m.listSessionFiles([many]);
 	assert.equal(l.files.length, m.MAX_FILES);
-	assert.ok(l.files[0].path.endsWith("s304.jsonl"));
+	assert.ok(l.files[0]?.path.endsWith("s304.jsonl"));
 
 	const lots = join(tmp, "lots");
 	file(
@@ -128,7 +130,7 @@ test("loadScope: sessão, projeto e todas", async () => {
 
 const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => `[${s}]`, bold: (s: string) => s };
 function overlay(load: (s: string) => Promise<{ prompts: string[]; skipped: number }>) {
-	const result: { done: boolean; value?: string } = { done: false };
+	const result: { done: boolean; value?: string | undefined } = { done: false };
 	let renders = 0;
 	const o = new m.PromptHistory(
 		theme,
@@ -150,14 +152,16 @@ test("overlay: Carregando…, lista com ⏎, filtro, setas e Enter", async () =>
 	assert.ok(o.render(60).join("\n").includes("Carregando…"));
 	await tick();
 	const out = o.render(60);
+	const header = out[0] ?? "";
+	const searchRow = out[1] ?? "";
 	assert.ok(
-		out[0].includes("── Histórico ") &&
-			out[0].includes("[ sessão ]") &&
-			!out[0].includes("[ projeto ]") &&
-			!out[0].includes("●"),
+		header.includes("── Histórico ") &&
+			header.includes("[ sessão ]") &&
+			!header.includes("[ projeto ]") &&
+			!header.includes("●"),
 	);
-	assert.ok(out.at(-2)!.includes("[ ⏎ ] usar   [ tab ] escopo   [ esc ] fechar"));
-	assert.ok(out[1].includes("Buscar nos prompts") && out[1].trimEnd().endsWith("1 de 3"));
+	assert.ok((out.at(-2) ?? "").includes("[ ⏎ ] usar   [ tab ] escopo   [ esc ] fechar"));
+	assert.ok(searchRow.includes("Buscar nos prompts") && searchRow.trimEnd().endsWith("1 de 3"));
 	assert.ok(out.some((l) => l.includes("um ⏎ dois")));
 	assert.ok(out.some((l) => l.includes("1 arquivo ignorado")));
 	assert.ok(out.some((l) => l.startsWith("[ ❯ um")));
@@ -172,7 +176,8 @@ test("overlay: Carregando…, lista com ⏎, filtro, setas e Enter", async () =>
 	assert.equal(o.index, 0);
 	for (const c of "TR") o.handleInput(c);
 	assert.deepEqual(o.visible(), ["tres", "quatro"]); // sem caixa: "TR" também casa "quaTRo"
-	assert.ok(o.render(60)[1].startsWith(" ⌕ TR") && o.render(60)[1].trimEnd().endsWith("1 de 2"));
+	const filteredRow = o.render(60)[1] ?? "";
+	assert.ok(filteredRow.startsWith(" ⌕ TR") && filteredRow.trimEnd().endsWith("1 de 2"));
 	o.handleInput("\x7f");
 	assert.equal(o.query, "T");
 	o.handleInput("\x1b[C"); // sequência de escape não vira texto
@@ -265,7 +270,7 @@ test("overlay: destaque do trecho casado, linhas na largura exata e régua estre
 	);
 	await tick();
 	for (const w of [50, 24]) for (const l of plain.render(w)) assert.equal(l.replace(/\x1b\[[0-9;]*m/g, "").length, w);
-	assert.ok(!plain.render(24)[0].includes("Histórico"));
+	assert.ok(!(plain.render(24)[0] ?? "").includes("Histórico"));
 });
 
 test("ageLabel: agora, minutos, horas, ontem, dia e mês (com ano se for de outro)", () => {
@@ -337,9 +342,10 @@ test("overlay: idade dim à direita de cada prompt; sem data, sem idade; estreit
 	);
 	await tick();
 	const out = o.render(50);
-	const com = out.find((l: string) => l.includes("com data"))!;
-	assert.ok(com.trimEnd().endsWith("<há 5 min>"));
-	assert.ok(!out.find((l: string) => l.includes("sem data"))!.includes("há"));
+	const com = out.find((l: string) => l.includes("com data"));
+	assert.ok(com?.trimEnd().endsWith("<há 5 min>"));
+	const sem = out.find((l: string) => l.includes("sem data"));
+	assert.ok(sem !== undefined && !sem.includes("há"));
 	assert.ok(!o.render(14).some((l: string) => l.includes("há 5")));
 });
 
@@ -356,4 +362,38 @@ test("overlay: ASCII troca ⌕ ❯ ⏎ por / > Enter", async () => {
 	} finally {
 		delete process.env.NYCODE_ASCII_ICONS;
 	}
+});
+
+test("overlay sanitiza sequências de controle nos prompts e na consulta mas preserva o valor ao confirmar", async () => {
+	const evil = "fix \x1b]52;c;ZGF0YQ==\x07\x1b[2Jbug";
+	const { o, result } = overlay(async () => ({ prompts: [evil], skipped: 0 }));
+	await tick();
+	const rendered = o.render(60).join("\n");
+	assert.ok(!rendered.includes("\x1b]52"), rendered);
+	assert.ok(!rendered.includes("\x1b[2J"), rendered);
+	assert.ok(!rendered.includes("\x07"), rendered);
+	assert.ok(rendered.includes("fix bug"), rendered);
+	o.handleInput("\r");
+	assert.deepEqual(result, { done: true, value: evil });
+});
+
+test("dedupeNewestFirst, filterPrompts e stashStep satisfazem invariantes (property)", () => {
+	fc.assert(
+		fc.property(fc.array(fc.string({ maxLength: 30 }), { maxLength: 40 }), (arr) => {
+			const deduped = m.dedupeNewestFirst(arr);
+			assert.equal(deduped.length, new Set(arr).size);
+			assert.equal(deduped.length, new Set(deduped).size);
+			if (arr.length > 0) assert.equal(deduped[0], arr.at(-1));
+		}),
+		{ numRuns: 50 },
+	);
+	fc.assert(
+		fc.property(fc.string({ minLength: 1, maxLength: 30 }), (text) => {
+			const stashed = m.stashStep(text, undefined);
+			assert.deepEqual(stashed, { text: "", stash: text });
+			const restored = m.stashStep(stashed.text, stashed.stash);
+			assert.deepEqual(restored, { text, stash: undefined });
+		}),
+		{ numRuns: 50 },
+	);
 });

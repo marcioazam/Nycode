@@ -6,7 +6,7 @@ import type { Context } from "@nycode/chord/context";
 import type { Draft } from "@nycode/chord/delta";
 import type { Tx } from "../../../types.ts";
 import { applyBoundary, type Boundary, prepareBoundary, withdrawQueuedInputs } from "../../documents/inbox.ts";
-import { endRun, LiveDoc, type LiveState, type RunEnd, salvageable } from "../../documents/live.ts";
+import { cutOffCount, endRun, LiveDoc, type LiveState, type RunEnd, salvageable } from "../../documents/live.ts";
 import type { AfterFailedRun, ModelRef } from "../../types.ts";
 import { convertPartial } from "../assistant-entries.ts";
 import { startRun } from "./run.ts";

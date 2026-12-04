@@ -59,7 +59,7 @@ Isolamento de placeholders e leitura estritamente global de configuração (`src
 - **Licença**: MIT (`package/LICENSE`, `package.json:6`).
 - **Viabilidade**: juridicamente livre, inclusive para uso direto por usuários finais como extensão externa.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `pi-provider-litellm` 4.9.0 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

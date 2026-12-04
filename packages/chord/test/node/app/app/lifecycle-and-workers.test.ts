@@ -1,13 +1,14 @@
-// Starting and closing an app, its workers, and changes applied one after another.
+// Starting and closing, workers, installed built-in roots and applying changes sequentially.
 
 import { chmod, mkdir, readdir, stat, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { hostKind, remote, str, unknown } from "../../../../src/contracts/index.ts";
 import { AppInfo, type AppOptions } from "../../../../src/node/app/index.ts";
 import { changesOf, flushed, rejection } from "../../../support/observation.ts";
+import { waitFor } from "../../../wait-for.ts";
 import { send } from "../../http/support.ts";
 import { writePlugin } from "../../plugins/support.ts";
 import {
@@ -156,15 +157,15 @@ describe("workers", () => {
 			version: 1,
 			params: { id: str() },
 			hostAddress: ({ id }) => Team({ id }),
-			variants: { main: { state: { start: unknown() } } },
+			state: { start: unknown() },
 		});
 		const team = [
 			'import { defineFacet, hostKind, remote, str, unknown, WorkerInfo } from "@test/app/v1";',
 			'const Team = hostKind("team", { id: str() });',
-			'const Members = remote("test.members", { version: 1, params: { id: str() }, hostAddress: ({ id }) => Team({ id }), variants: { main: { state: { start: unknown() } } } });',
+			'const Members = remote("test.members", { version: 1, params: { id: str() }, hostAddress: ({ id }) => Team({ id }), state: { start: unknown() } });',
 			"export default defineFacet((host) => host.serve(Members, (_params, _principal, self) => {",
 			"\tconst info = self.get(WorkerInfo, {});",
-			'\treturn { variant: "main", members: { start: self.derive([info.start], ([value]) => value) } };',
+			"\treturn { start: self.derive([info.start], ([value]) => value) };",
 			"}));",
 		].join("\n");
 		const base = await tempDir();
@@ -201,7 +202,7 @@ describe("workers", () => {
 		notes.release();
 		members.release();
 		await app.close(context);
-	}, 60_000);
+	});
 
 	it("applies changes: builds the dirty plugins and rolls them out to the server, then the workers", async () => {
 		const { app, root } = await testApp({ plugins: { echo: { "server.ts": ECHO_SERVER } } });
@@ -220,13 +221,27 @@ describe("workers", () => {
 	});
 });
 
+describe("an installed built-in root (D26, D210)", () => {
+	it("never builds an edit of a built-in root the app marks installed: it is listed once, never watched or read", async () => {
+		const { app, root } = await testApp({ plugins: { echo: { "server.ts": ECHO_SERVER } }, rootInstalled: true });
+		const echo = await app.host.get(Echo, {}, context);
+		await writeFile(join(root, "echo", "server.ts"), ECHO_SERVER.replace('"echo"', '"changed"'));
+		const result = await app.applyChanges(context);
+		expect(result.stopped).toBeUndefined();
+		await flushed();
+		expect(echo.text.value).toBe("echo");
+		expect(app.plugins.state.value).toMatchObject({ dirty: [], set: false });
+		await app.close(context);
+	});
+});
+
 describe("applying changes one after another", () => {
 	it("starts a later applyChanges after the earlier one rolled out, so the newest build stays deployed", async () => {
 		const { app, root } = await testApp({ plugins: { echo: { "server.ts": ECHO_SERVER } } });
 		const echo = await app.host.get(Echo, {}, context);
 		const component = app.plugins.component;
 		const build = component.build.bind(component);
-		const rollout = component.rollout.bind(component);
+		const reload = component.reload.bind(component);
 		const events: string[] = [];
 		const built = Promise.withResolvers<void>();
 		const gate = Promise.withResolvers<void>();
@@ -241,15 +256,16 @@ describe("applying changes one after another", () => {
 			}
 			return result;
 		};
-		component.rollout = async (steps, result, ctx) => {
+		// The server's rollout step reloads its host through the component: a rollout reaching the server.
+		component.reload = async (host, result, ctx) => {
 			events.push("rollout");
-			return rollout(steps, result, ctx);
+			return reload(host, result, ctx);
 		};
 		const marks = changesOf(await app.plugins.state.watch(context));
 		const edit = async (text: string): Promise<void> => {
 			const seen = marks.length;
 			await writeFile(join(root, "echo", "server.ts"), ECHO_SERVER.replace('"echo"', JSON.stringify(text)));
-			await vi.waitFor(() => expect(marks.length).toBeGreaterThan(seen), { timeout: 5_000 });
+			await waitFor(() => expect(marks.length).toBeGreaterThan(seen));
 		};
 		try {
 			await edit("v2");

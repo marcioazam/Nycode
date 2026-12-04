@@ -1,8 +1,11 @@
 import { APP_NAME } from "../../../../config.ts";
 import { sanitizeDisplayLine } from "../display-text/sanitize-display-text.ts";
 
+// Error codes on stdin, stdout or stderr that mean the terminal is gone:
 // EIO: tty reads/ioctls from an orphaned background process group, or writes after hangup.
 // ENOTTY: the tty was revoked (macOS) and stdin is no longer a terminal.
+// EPIPE: writes after the reader closed. On Windows this is how a dead console host (conhost,
+// OpenConsole) shows up: no signal is sent, every later write fails and input stops.
 const DEAD_TERMINAL_ERROR_CODES = new Set(["EIO", "EPIPE", "ENOTCONN", "ENOTTY"]);
 
 /** True for the errno codes a terminal that went away raises; the interactive mode then exits instead of drawing. */
@@ -12,6 +15,10 @@ export function isDeadTerminalError(error: unknown): boolean {
 	}
 	return typeof error.code === "string" && DEAD_TERMINAL_ERROR_CODES.has(error.code);
 }
+
+// How long session cleanup may run after the terminal is lost. Nobody is left to press Ctrl+C or
+// close the window, so a hung session_shutdown handler must not keep a headless nycode alive (#4144).
+export const TERMINAL_LOST_EXIT_TIMEOUT_MS = 5000;
 
 export function formatCrashExtensionHint(extensionMatches: readonly string[] | undefined): string | undefined {
 	// The matches are extension paths from a stack trace, so they are sanitized before they reach the terminal.

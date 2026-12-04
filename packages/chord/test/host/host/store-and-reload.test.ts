@@ -20,7 +20,7 @@ import { Core, Counter, Info, noErrors, Page } from "./host-test-support.ts";
 describe("the host's store", () => {
 	/** A store on `:memory:`, as Chord's layers see it. */
 	async function memoryStore(): Promise<ChordStore> {
-		return (await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), context)) as ChordStore;
+		return await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), context);
 	}
 
 	it("belongs to one open host at a time (rule 7)", async () => {
@@ -268,11 +268,11 @@ const Title = remote("app.title", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: ({ session }) => Session({ id: session }),
-	variants: { v: { state: { title: str() } } },
+	state: { title: str() },
 });
 
 /** `Title` v2: an object; v1 consumers map back through `accepts`. */
-const TitleV2 = evolve(Title, (e) => e.state("v", "title", obj({ text: str() })));
+const TitleV2 = evolve(Title, (e) => e.state("title", obj({ text: str() })));
 
 describe("reload: registries' older readers (slice 7b §3)", () => {
 	it("a reader of an older version follows the new provider's accepts[old].value; one it no longer serves waits", async () => {
@@ -300,13 +300,12 @@ describe("reload: registries' older readers (slice 7b §3)", () => {
 
 describe("reload across hosts, in the app's order (slice 7b §11)", () => {
 	it("server, then worker, then tab: an old tab is mapped, then waits for its version, then reloads its own code", async () => {
-		const serveV1 = (h: FacetHost<TestPrincipal>) =>
-			h.serve(Title, () => ({ variant: "v", members: { title: constant("one") } }));
+		const serveV1 = (h: FacetHost<TestPrincipal>) => h.serve(Title, () => ({ title: constant("one") }));
 		const serveV2 = (text: string, accept: boolean) => (h: FacetHost<TestPrincipal>) =>
 			h.serve(
 				TitleV2,
-				() => ({ variant: "v", members: { title: constant({ text }) } }),
-				accept ? { accepts: { 1: { state: { v: { title: (current) => current.text } } } } } : {},
+				() => ({ title: constant({ text }) }),
+				accept ? { accepts: { 1: { state: { title: (current) => current.text } } } } : {},
 			);
 		const workerSet = (setup: (h: FacetHost<TestPrincipal>) => void) => [
 			{

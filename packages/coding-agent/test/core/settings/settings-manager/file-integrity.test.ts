@@ -165,7 +165,8 @@ describe("settings file integrity", () => {
 
 		manager.setShellPath(undefined);
 		manager.setEnabledModels(undefined);
-		manager.setModelThinkingLevel("__proto__", "high");
+		manager.setExtensionChangelogVersion("__proto__", "1.0.0");
+		manager.setModelThinkingLevel("__proto__", "model", "high");
 		await manager.flush();
 
 		expect(manager.getShellPath()).toBeUndefined();
@@ -178,6 +179,7 @@ describe("settings file integrity", () => {
 		const persisted = JSON.parse(raw) as Record<string, unknown>;
 		expect(Object.hasOwn(persisted, "shellPath")).toBe(false);
 		expect(Object.hasOwn(persisted, "enabledModels")).toBe(false);
+		expect(Object.getPrototypeOf(persisted.extensionChangelogVersions)).toBe(Object.prototype);
 		expect(Object.getPrototypeOf(persisted.modelThinkingLevels)).toBe(Object.prototype);
 	});
 });

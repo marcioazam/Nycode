@@ -15,11 +15,19 @@ import {
 	remote,
 	str,
 } from "../../src/contracts/index.ts";
-import { currentVariants, variantNames, variantOrder } from "../../src/contracts/internal.ts";
-import { ChordError, PluginError, type Principal } from "../../src/data/index.ts";
-import { PROTOCOL_VERSION } from "../../src/data/internal.ts";
-import { defineState } from "../../src/documents/index.ts";
 import {
+	contractData,
+	currentVersion,
+	grantedMembers,
+	grantIndexes,
+	memberOrder,
+	type TickData,
+} from "../../src/contracts/internal.ts";
+import { ChordError, type MessageData, PluginError, type Principal } from "../../src/data/index.ts";
+import { PROTOCOL_VERSION } from "../../src/data/internal.ts";
+import { defineDocument } from "../../src/documents/index.ts";
+import {
+	allow,
 	type Ctx,
 	createHost,
 	defineFacet,
@@ -44,6 +52,7 @@ import {
 	textCodec,
 } from "../../src/link/internal.ts";
 import { nodeCompression } from "../../src/node/compression.ts";
+import { constant } from "../../src/state/index.ts";
 import type { NativeWatchHandle } from "../../src/watch.ts";
 import { Server, Session, type TestPrincipal } from "./hosts.ts";
 import { flushed } from "./observation.ts";
@@ -167,6 +176,16 @@ export class RawPeer {
 	}
 }
 
+/**
+ * Takes `bound` messages from `peer` until `count` holds are bound (the holds of an origin that bind in one turn share
+ * one): their ids, in the order they arrived.
+ */
+export async function boundHolds(peer: RawPeer, count: number): Promise<number[]> {
+	const ids: number[] = [];
+	while (ids.length < count) for (const { hold } of (await peer.next("bound")).holds) ids.push(hold);
+	return ids;
+}
+
 /** A part's value as its owner reads it: opened (inflated when deflated) without limits, and parsed. */
 export function partValue(part: Part): unknown {
 	const unlimited = { part: Number.POSITIVE_INFINITY, decoded: Number.POSITIVE_INFINITY };
@@ -195,12 +214,53 @@ export function forEachCodec(suite: () => void): void {
 	}
 }
 
-/** The wire's indexes of a remote contract's variant (2b): the variant's, and its state members' and methods' by name. */
-export function wireNames(Type: Contract, variant: string) {
-	const names = variantNames(currentVariants(Type).get(variant)!);
+/**
+ * The granted set of `ticks` on `Type`'s current version (D149): the ticks with the ticks they give and the members
+ * those give, as an admission makes it.
+ */
+export function grantedOf(Type: Contract, ticks: readonly string[]): ReadonlySet<string> {
+	const granted = new Set<string>();
+	for (const tick of ticks) {
+		const { closure, members } = tickOf(Type, tick);
+		for (const name of [...closure, ...members]) granted.add(name);
+	}
+	return granted;
+}
+
+/**
+ * Counts the reads of each version's `version` field in `Type`'s history from now on (a cost guard: a lookup by version
+ * reads the base's, never walks the history).
+ */
+export function countVersionReads(Type: Contract): { reads: number } {
+	const counted = { reads: 0 };
+	for (const data of contractData(Type).versions) {
+		const { version } = data;
+		Object.defineProperty(data, "version", {
+			get: () => {
+				counted.reads++;
+				return version;
+			},
+		});
+	}
+	return counted;
+}
+
+/** Tick `name` of `Type`'s current version, as Chord holds it. */
+export function tickOf(Type: Contract, name: string): TickData {
+	return currentVersion(Type).ticks.find((tick) => tick.name === name)!;
+}
+
+/**
+ * The wire's indexes of a remote contract's binding granted the ticks `ticks` (2b, slice 15 §1.4, D149): the granted
+ * names', and its state members', methods' and event members' by name.
+ */
+export function wireNames(Type: Contract, ticks: readonly string[] = []) {
+	const version = currentVersion(Type);
+	const granted = grantedOf(Type, ticks);
+	const names = memberOrder(grantedMembers(version, granted));
 	const indexes = (list: readonly string[]) => Object.fromEntries(list.map((name, index) => [name, index]));
 	return {
-		variant: variantOrder(Type).indexOf(variant),
+		granted: grantIndexes(Type, version.version, granted),
 		state: indexes(names.state),
 		methods: indexes(names.methods),
 		events: indexes(names.events),
@@ -252,31 +312,60 @@ export async function rawLinked(
 	return { server, peer: new RawPeer(b, { hello: options.hello, ack: options.ack }), errors };
 }
 
+/** A tick's label as a test declares it: the message `key` of the namespace `test`. */
+export function tickLabel<const K extends string>(key: K): MessageData<"test", K> {
+	return { namespace: "test", key, params: [] };
+}
+
 /** Waits until messages and closes in flight on memory links (one task per hop) have arrived. */
 export async function transported(): Promise<void> {
 	for (let hop = 0; hop < 6; hop++) await flushed();
 }
 
-/** The variants of the notes types: an editor variant for owners, a reader one for guests. */
-const NOTES_VARIANTS = {
-	editor: {
-		state: { notes: arr(obj({ text: str() })), count: int() },
-		methods: {
-			add: method(obj({ text: str() }), int()),
-			fail: method(obj({ how: str() })),
-			wait: method(),
-			echo: method(obj({ data: bytes() }), bytes()),
-		},
+/**
+ * `Notes`' members and ticks: owners are granted the tick `editor`, which gives `add`, `fail` and `echo` (`serveNotes`);
+ * guests read and wait.
+ */
+const NOTES_MEMBERS = {
+	state: { notes: arr(obj({ text: str() })), count: int() },
+	methods: {
+		add: method(obj({ text: str() }), int()),
+		fail: method(obj({ how: str() })),
+		wait: method(),
+		echo: method(obj({ data: bytes() }), bytes()),
 	},
-	reader: { state: { notes: arr(obj({ text: str() })), count: int() }, methods: { wait: method() } },
-};
+	ticks: { editor: { gives: ["add", "fail", "echo"] } },
+} as const;
 
-/** The remote type of the link tests: notes per session, an editor variant for owners, a reader one for guests. */
+/** What `serveNotes` grants an owner: the tick `editor`. */
+export const NOTES_EDITOR: "editor"[] = ["editor"];
+
+/** The members `NOTES_EDITOR` gives. */
+export const NOTES_EDITS: ("add" | "echo" | "fail")[] = ["add", "echo", "fail"];
+
+/** An owner's `granted` on `Notes`, sorted: the tick and the members it gives. */
+export const NOTES_GRANTED = ["add", "echo", "editor", "fail"];
+
+/** The names a reference was granted, sorted (slice 15 §1.4). */
+export function grantOf(ref: { readonly granted: ReadonlySet<string> }): string[] {
+	return [...ref.granted].sort();
+}
+
+/** Asserts that `ref` was granted `names`: its members of those names are then there (slice 15 §1.4). */
+export function assertGranted<R extends { readonly granted: ReadonlySet<string> }, const K extends keyof R & string>(
+	ref: R,
+	names: readonly K[],
+): asserts ref is R & { readonly [N in K]-?: NonNullable<R[N]> } {
+	const missing = names.filter((name) => !ref.granted.has(name));
+	if (missing.length > 0) throw new Error(`not granted: ${missing.join(", ")} (granted: ${grantOf(ref).join(", ")})`);
+}
+
+/** The remote type of the link tests: notes per session; owners may edit them, guests only read. */
 export const Notes = remote("app.notes", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: () => Server(),
-	variants: NOTES_VARIANTS,
+	...NOTES_MEMBERS,
 });
 
 /** `Notes` placed on the session's worker: the relay tests' type. */
@@ -284,10 +373,10 @@ export const PlacedNotes = remote("app.placed-notes", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: ({ session }) => Session({ id: session }),
-	variants: NOTES_VARIANTS,
+	...NOTES_MEMBERS,
 });
 
-const NotesDoc = defineState("notes", {
+const NotesDoc = defineDocument("notes", {
 	schema: obj({ list: arr(obj({ text: str() })) }),
 	version: 1,
 	initial: () => ({ list: [] }),
@@ -304,9 +393,9 @@ export const NoteStore = local("app.note-store", {
 export type NotesProbe = { readonly waits: Ctx<TestPrincipal>[]; readonly factories: string[] };
 
 /**
- * Serves `NoteStore` and `Notes` over it: `notes` and `count` are derives over the store's list; guests get the reader
- * variant. `wait` resolves when its context is aborted; `fail` throws a ChordError (`chord`), a PluginError (`plugin`)
- * or a plain Error.
+ * Serves `NoteStore` and `Notes` over it: `notes` and `count` are derives over the store's list; guests are granted
+ * nothing (they read and wait), everyone else `NOTES_EDITOR`. `wait` resolves when its context is aborted; `fail` throws
+ * a ChordError (`chord`), a PluginError (`plugin`) or a plain Error.
  */
 export function serveNotes(
 	host: FacetHost<TestPrincipal>,
@@ -314,7 +403,7 @@ export function serveNotes(
 ): NotesProbe {
 	const probe: NotesProbe = { waits: [], factories: [] };
 	host.serve(NoteStore, (_, self) => {
-		const doc = self.state(NotesDoc);
+		const doc = self.document(NotesDoc);
 		return {
 			list: self.derive([doc], ([d]) => d.list),
 			add: async ({ text }, ctx) => {
@@ -324,20 +413,19 @@ export function serveNotes(
 		};
 	});
 	// The two types differ in their name and host address only.
-	host.serve(Type as typeof Notes, ({ session }, principal, self) => {
-		probe.factories.push(`${session} ${principal.kind}`);
-		const store = self.get(NoteStore, { session });
-		const notes = self.derive([store.list], ([list]) => list);
-		const count = self.derive([store.list], ([list]) => list.length);
-		const wait = async (ctx: Ctx<TestPrincipal>) => {
-			probe.waits.push(ctx);
-			await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
-			return null;
-		};
-		if (principal.kind === "guest") return { variant: "reader", members: { notes, count, wait } };
-		return {
-			variant: "editor",
-			members: {
+	host.serve(
+		Type as typeof Notes,
+		({ session }, principal, _admitted, self) => {
+			probe.factories.push(`${session} ${principal.kind}`);
+			const store = self.get(NoteStore, { session });
+			const notes = self.derive([store.list], ([list]) => list);
+			const count = self.derive([store.list], ([list]) => list.length);
+			const wait = async (ctx: Ctx<TestPrincipal>) => {
+				probe.waits.push(ctx);
+				await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
+				return null;
+			};
+			return {
 				notes,
 				count,
 				wait,
@@ -348,9 +436,10 @@ export function serveNotes(
 					throw new Error("plain");
 				},
 				echo: async ({ data }) => data,
-			},
-		};
-	});
+			};
+		},
+		{ admit: (_params, principal) => constant(allow({ granted: principal.kind === "guest" ? [] : NOTES_EDITOR })) },
+	);
 	return probe;
 }
 
@@ -398,23 +487,23 @@ export function statesOf(watch: NativeWatchHandle<RefState>): string[] {
 	return states;
 }
 
-/** The wire's indexes of `Notes`'s editor variant. */
-export const EDITOR = wireNames(Notes, "editor");
+/** The wire's indexes of `Notes` granted to an owner. */
+export const EDITOR = wireNames(Notes, NOTES_EDITOR);
 
-/** Answers the next hold with `bound`: the editor variant with `notes` and `count`. */
+/** Answers the next hold with `bound`: granted `NOTES_EDITOR`, with `notes` and `count`. */
 export async function bindNext(peer: RawPeer, notes: { text: string }[] = []) {
 	const { hold } = await peer.next("hold");
 	bindHold(peer, hold, notes);
 	return hold;
 }
 
-/** Sends `bound` for `hold`: the editor variant with `notes` and `count`. */
+/** Sends `bound` for `hold`: granted `NOTES_EDITOR`, with `notes` and `count`. */
 export function bindHold(peer: RawPeer, hold: number, notes: { text: string }[] = []): void {
 	const members = [
 		{ member: EDITOR.state.notes!, value: jsonPart(notes) },
 		{ member: EDITOR.state.count!, value: jsonPart(notes.length) },
 	];
-	peer.send({ kind: "bound", holds: [{ hold, variant: EDITOR.variant, members, failed: [] }] });
+	peer.send({ kind: "bound", holds: [{ hold, granted: EDITOR.granted, members, failed: [] }] });
 }
 
 /** What a route's `resolve` returns in the relay tests. */
@@ -424,6 +513,7 @@ export type Resolved = {
 	readonly trusted?: boolean;
 	readonly codec?: Codec;
 	readonly limits?: PartLimits;
+	readonly refused?: () => void;
 };
 
 /** What `relayed` builds: the hosts, the links the server holds, the resolves it ran and the errors per host. */

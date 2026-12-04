@@ -1,4 +1,4 @@
-// The status line nycode runs by default (settings-defaults.ts `statusLine`) and how a user replaces or turns it off.
+// The status line Nycode runs by default (settings-defaults.ts `statusLine`) and how a user replaces or turns it off.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +25,7 @@ describe("default status line", () => {
 		expect(SETTINGS_DEFAULTS.statusLine.command).toContain("/statusline/statusline.mjs");
 	});
 
-	it("a Claude settings file replaces the default; nycode's own settings.json entry replaces both", () => {
+	it("a Claude settings file replaces the default; Nycode's own settings.json entry replaces both", () => {
 		expect(activeStatusLine([file(entry("from-file"))], {})?.command).toBe("from-file");
 		expect(activeStatusLine([file(entry("from-file"))], {}, entry("own"))?.command).toBe("own");
 	});

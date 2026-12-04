@@ -1,4 +1,4 @@
-// nycode's keybinding ids and defaults, copied from coding-agent core/keybindings/keybindings.ts (APP_KEYBINDINGS, the KEYBINDINGS
+// Nycode's keybinding ids and defaults, copied from coding-agent core/keybindings/keybindings.ts (APP_KEYBINDINGS, the KEYBINDINGS
 // platform overrides and the legacy-name migration) and core/keybindings/key-id-schema.ts. Pure data: the platform is the
 // guest's (from the launcher's `capabilities`), never this process's. Shared by the launcher and the worker.
 import { Key, type KeybindingDefinitions, type KeybindingsConfig, type KeyId, TUI_KEYBINDINGS } from "@nycode/tui";
@@ -6,7 +6,7 @@ import { Key, type KeybindingDefinitions, type KeybindingsConfig, type KeyId, TU
 export type KeyPlatform = { platform: string; windowsKeys: boolean };
 export const DEFAULT_KEY_PLATFORM: KeyPlatform = { platform: "linux", windowsKeys: false };
 
-/** nycode's `app.*` table for one guest platform (coding-agent `APP_KEYBINDINGS`). */
+/** Nycode's `app.*` table for one guest platform (coding-agent `APP_KEYBINDINGS`). */
 export function appKeybindings({ platform, windowsKeys }: KeyPlatform) {
 	return {
 		"app.interrupt": { defaultKeys: "escape", description: "Cancel or abort" },
@@ -80,7 +80,7 @@ declare module "@nycode/tui" {
 	interface Keybindings extends AppBindings {}
 }
 
-/** nycode's full built-in table (`KEYBINDINGS`): nycode-tui ids with coding-agent's platform overrides, then `app.*`. */
+/** Nycode's full built-in table (`KEYBINDINGS`): nycode-tui ids with coding-agent's platform overrides, then `app.*`. */
 export function builtinKeybindings(keyPlatform: KeyPlatform = DEFAULT_KEY_PLATFORM): KeybindingDefinitions {
 	const { platform, windowsKeys } = keyPlatform;
 	return {
@@ -191,8 +191,8 @@ export function isKeyId(value: unknown): value is KeyId {
 }
 
 /**
- * Validate one keybindings document (nycode `keybindings.json` or the `keybindings` object of p2 prefs): migrate legacy
- * names, keep only well-formed ids with valid key ids (nycode's KeyIdSchema), and report what was dropped.
+ * Validate one keybindings document (Nycode `keybindings.json` or the `keybindings` object of p2 prefs): migrate legacy
+ * names, keep only well-formed ids with valid key ids (Nycode's KeyIdSchema), and report what was dropped.
  */
 export function sanitizeKeybindings(raw: unknown): { config: KeybindingsConfig; invalid: string[] } {
 	const config: KeybindingsConfig = {};
@@ -226,7 +226,7 @@ export type PrivilegedResolution = {
 
 /**
  * Section 6.2 "privileged vs anything": a privileged key colliding with any non-privileged binding keeps the key only
- * when nycode has the same default collision (nycode resolves it by mode, e.g. Ctrl+G = external editor / search next, where
+ * when Nycode has the same default collision (Nycode resolves it by mode, e.g. Ctrl+G = external editor / search next, where
  * the worker suspends interception while searching). Otherwise the privileged action loses the key.
  */
 export function resolvePrivilegedKeys(

@@ -241,5 +241,33 @@ class StructureChangedTest(unittest.TestCase):
         )
 
 
+class TestSkillRelativeLinks(unittest.TestCase):
+    def test_valid_broken_traversal_and_fenced_links(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            skill_dir = Path(td) / "demo-skill"
+            (skill_dir / "references").mkdir(parents=True)
+            (skill_dir / "references" / "ok.md").write_text("# OK\n", encoding="utf-8")
+            body = (
+                "---\n"
+                "name: demo-skill\n"
+                "description: Demo skill checking relative markdown link validation.\n"
+                "---\n\n"
+                "See [ok](references/ok.md#sec), [ext](https://example.com), [hash](#top).\n"
+                "Inline `[code](references/inline-ignored.md)` is ignored.\n"
+                "```md\n[fenced](references/not-checked.md)\n```\n"
+            )
+            skill = skill_dir / "SKILL.md"
+            skill.write_text(body, encoding="utf-8")
+            self.assertEqual(skill_lint.lint_skill(skill), [])
+
+            skill.write_text(
+                body + "\n[missing](references/nope.md)\n[escape](../outside.md)\n",
+                encoding="utf-8",
+            )
+            issues = "\n".join(skill_lint.lint_skill(skill))
+            self.assertIn("broken relative link: 'references/nope.md'", issues)
+            self.assertIn("escapes skill directory: '../outside.md'", issues)
+
+
 if __name__ == "__main__":
     unittest.main()

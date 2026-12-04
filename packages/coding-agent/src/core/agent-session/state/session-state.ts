@@ -20,6 +20,8 @@ import type {
 } from "../../extensions/index.ts";
 import { createToolNameMatcher } from "../../mcp/mcp-servers.ts";
 import type { ModelRuntime } from "../../models/model-runtime.ts";
+import { SessionApprovals } from "../../permissions/saved.ts";
+import type { RequestFingerprintTracker } from "../../prompt-cache/cache-stats.ts";
 import type { CacheWarmer } from "../../prompt-cache/cache-warmer.ts";
 import type { NormalizedBuildSystemPromptOptions } from "../../prompts/system-prompt.ts";
 import type { ResourceLoader } from "../../resources/resource-loader.ts";
@@ -66,7 +68,11 @@ export interface ToolDefinitionEntry {
  * still reach through the session, so the replacement is honored.
  */
 export interface SessionSeams {
-	runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean>;
+	runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean>;
 	checkCompaction(assistantMessage: AssistantMessage, skipAbortedCheck?: boolean): Promise<boolean>;
 	emitExtensionEvent(event: AgentEvent): Promise<void>;
 }
@@ -82,6 +88,8 @@ export class SessionState {
 	readonly settingsManager: SettingsManager;
 	readonly seams: SessionSeams;
 	readonly idleCompaction: IdleCompactionController;
+	/** "Allow for this session" rules of the permission prompt: in memory, this session only, cleared on dispose. */
+	readonly sessionApprovals = new SessionApprovals();
 	readonly precomputeHost: ReturnType<typeof createPrecomputeHost>;
 
 	scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
@@ -131,6 +139,11 @@ export class SessionState {
 	imageOffloadAttempted = false;
 	readonly toolLoopGuard = new ToolLoopGuard();
 	readonly autoCompactBreaker = new AutoCompactBreaker();
+	consecutiveThrashCompactions = 0;
+	/** Assistant turns completed in this child session for graceful `NYCODE_SUBAGENT_MAX_TURNS` wrap-up. */
+	subagentAssistantTurns = 0;
+	subagentWrapUpPending = false;
+	subagentWrapUpArmed = false;
 	// Branch summarization state
 	branchSummaryAbortController: AbortController | undefined = undefined;
 	// Retry state
@@ -193,6 +206,7 @@ export class SessionState {
 	// Set by bindExtensions(): reload() restarts extensions only if the host started them.
 	extensionsBound = false;
 	modelRuntime: ModelRuntime;
+	requestFingerprints?: RequestFingerprintTracker | undefined;
 	cacheWarmer?:
 		| (Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 				Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>)
@@ -255,6 +269,7 @@ export class SessionState {
 		this.cwd = config.cwd;
 		this.modelRuntime = config.modelRuntime;
 		this.cacheWarmer = config.cacheWarmer;
+		this.requestFingerprints = config.requestFingerprints;
 		this.precomputeHost = createPrecomputeHost({
 			isEnabled: () => this.experimental("compactPrecompute"),
 			isCompacting: () => this.session.isCompacting,

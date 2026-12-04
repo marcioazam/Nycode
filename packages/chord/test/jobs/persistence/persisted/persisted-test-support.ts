@@ -12,7 +12,7 @@ import type { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { afterEach } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, num, obj, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet, type HostError, type StoreSelf } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { defineJob, type JobHandle, type JobImplementation, type Outcome } from "../../../../src/jobs/index.ts";
@@ -23,7 +23,7 @@ import { instancesOf } from "../../../support/observation.ts";
 
 export const attempted = instancesOf(ChordObject, "attempt");
 
-const Progress = defineState("import.progress", {
+const Progress = defineDocument("import.progress", {
 	schema: obj({ done: int() }),
 	version: 1,
 	initial: () => ({ done: 0 }),
@@ -74,7 +74,7 @@ afterEach(async () => {
 export async function storeFile() {
 	directory = await mkdtemp(join(tmpdir(), "chord-jobs-"));
 	const path = join(directory, "store.sqlite");
-	return async () => (await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context)) as ChordStore;
+	return async () => await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 }
 
 /** What one host over the store sees of the store object's jobs. */

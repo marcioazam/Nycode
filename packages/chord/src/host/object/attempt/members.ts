@@ -1,34 +1,37 @@
 // What a live attempt answers (§4, §13, Q10): a method call under its seal fence and the drain, and the members of its
-// implementation (state, keyed, queries, events) as a consumer of any version of its type reads them, through the
-// mappings it makes per version. Functions over the attempt's state (`AttemptState`); the attempt's object checked the
-// members (`Attempt.activate`) before it serves any of them.
+// implementation (state, keyed, queries, cached, ordered, events) as a consumer of any version of its type reads them,
+// through the mappings it makes per version. Functions over the attempt's state (`AttemptState`); the attempt's object
+// checked the members (`Attempt.activate`) before it serves any of them.
 
 import type { TelemetryContext } from "@nycode/telemetry";
 import { awaitWithContext, type Context, withTelemetry } from "../../../context/index.ts";
+import { grantedAt, versionAt } from "../../../contracts/internal.ts";
 import type { ChordError } from "../../../data/index.ts";
 import { checkArgs, invalid, type Value } from "../../../data/internal.ts";
 import type { KeyedSlot } from "../../../documents/internal.ts";
 import type { JsonValue } from "../../../json.ts";
 import type { DeriveSource } from "../../../state/internal.ts";
 import { capped, OpenSpan, untraced } from "../../../telemetry.ts";
+import type { ResolvedCached } from "../../cached-member.ts";
 import { CallContext, type Caller, withLinkedAbortSignal } from "../../call-context/ctx.ts";
 import { AdaptedMembers } from "../../members/adapted.ts";
 import type { EventNode } from "../../members/events.ts";
-import type { Method } from "../../members/members.ts";
-import type { OwnQuery } from "../../queries/named-query.ts";
+import { lacking, type Method } from "../../members/members.ts";
+import type { ResolvedOrdered } from "../../ordered-member.ts";
+import type { ResolvedQuery } from "../../queries/named-query.ts";
 import type { PinnedKey } from "./self.ts";
 import type { AttemptState } from "./state.ts";
 
 /**
- * Calls a method for `caller`, bound at `version`: a method outside the variant fails `invalid/member` first (for an
- * older version after its table's checks), then the arguments are checked against that version (L1) and, for an
- * older one (Q10), mapped forwards, the handler's result mapped back, or the provider's replacement of a removed
- * method run instead; a refused method fails `contract_mismatch`. The handler runs under a ctx aborted by the caller
- * and by this attempt's end, admitted to the drain before it runs. Either rejects the caller at once; the handler
- * runs on, its transactions refused, and the drain waits for it. Its `ctx.get` references are released when it
- * settles. Measured choices (fix round 2): one body for every version (with the shared part in a helper function, a
- * call over a link was about 10% slower in the links benchmark), and no `async` (a check's throw is returned as a
- * rejection; as an async function a local call allocated about 250 B more).
+ * Calls a method for `caller`, bound at `version`: a method it lacks fails first, `forbidden` for a grantable one
+ * not granted, `invalid/member` for any other (for an older version after its table's checks), then the arguments
+ * are checked against that version (L1) and, for an older one (Q10), mapped forwards, the handler's result mapped
+ * back, or the provider's replacement of a removed method run instead; a refused method fails `contract_mismatch`.
+ * The handler runs under a ctx aborted by the caller and by this attempt's end, admitted to the drain before it runs.
+ * Either rejects the caller at once; the handler runs on, its transactions refused, and the drain waits for it. Its
+ * `ctx.get` references are released when it settles. Measured choices (fix round 2): one body for every version (with
+ * the shared part in a helper function, a call over a link was about 10% slower in the links benchmark), and no
+ * `async` (a check's throw is returned as a rejection; as an async function a local call allocated about 250 B more).
  */
 export function callMethod(
 	s: AttemptState,
@@ -46,11 +49,19 @@ export function callMethod(
 		// Its own served type: an old attempt answers old work by the contract it was made with.
 		const served = s.served;
 		const own = s.members!.methods.get(method);
-		if (own === undefined && version === served.contract.version) throw noMethod(s, method);
+		// A method its caller's version marks grantable and it was not granted is refused before any mapping or
+		// replacement runs, also one removed since.
+		const at = own === undefined ? versionAt(served.contract, version) : undefined;
+		const refused = at?.grantable.has(method)
+			? !grantedAt(served.contract, version, s.granted).has(method)
+			: version === served.contract.version;
+		if (at !== undefined && refused) throw lacking(s.object.label, served.contract, method, "method", at);
 		checked = checkArgs(served.provider, method, args, version, context);
 		const call = checked.kind === "call" ? checked.call : undefined;
-		handler = call !== undefined ? (callArgs, ctx) => call(callArgs as Value, ctx) : own;
-		if (handler === undefined) throw noMethod(s, method);
+		// The provider's own code over this attempt's members (kept since its provider replaces a method): calls
+		// through them run directly, with no admission, argument check or count.
+		handler = call !== undefined ? (callArgs, ctx) => call(callArgs as Value, ctx, s.extras!.current) : own;
+		if (handler === undefined) throw lacking(s.object.label, served.contract, method, "method");
 	} catch (error) {
 		return Promise.reject(error);
 	}
@@ -72,6 +83,7 @@ export function callMethod(
 	const running = Promise.withResolvers<unknown>();
 	host.count("calls", 1);
 	host.metrics.upDownCounter("chord.calls.in_flight").add(1);
+	s.running ??= new Map();
 	s.admit(s.running, running.promise, () => {
 		host.count("calls", -1);
 		host.metrics.upDownCounter("chord.calls.in_flight").add(-1);
@@ -110,11 +122,6 @@ function methodSpan(
 	});
 }
 
-/** The `invalid/member` error of a method outside the variant. */
-function noMethod(s: AttemptState, method: string): ChordError {
-	return invalid("member", `${s.object.label}${s.inVariant()} has no method "${method}"`);
-}
-
 /**
  * The keyed member `member`'s ultimate slot (slice 6a §12, rule 22: through re-exposures); an unknown one fails
  * `invalid/member`.
@@ -125,25 +132,48 @@ export function keyedSlotOf(s: AttemptState, member: string): KeyedSlot {
 	return keyed.kind === "own" ? keyed.slot : keyed.binding.keyedSlot(keyed.member);
 }
 
-/** The named query `name` of its `queries` member `member`; an unknown one fails `invalid/member`. */
-export function queryOf(s: AttemptState, member: string, name: string): OwnQuery {
-	const query = s.members!.queries.get(member)?.get(name);
-	if (query === undefined) throw invalid("member", `${s.object.label} has no query "${member}.${name}"`);
-	return query;
+/**
+ * Where the named query `name` of its `queries` member `member` stands: its own declaration, or through a re-exposed
+ * member what its reference resolves (through every facade, as `keyedSlotOf`); an unknown one fails `invalid/member`.
+ */
+export function resolveQueryOf(s: AttemptState, member: string, name: string): ResolvedQuery {
+	const queries = s.members!.queries.get(member);
+	if (queries?.kind === "reexposed") return queries.binding.resolveQuery(queries.member, name);
+	const query = queries?.queries.get(name);
+	if (query === undefined) {
+		return { kind: "failed", error: invalid("member", `${s.object.label} has no query "${member}.${name}"`) };
+	}
+	return query.resolve();
 }
 
-/** The state member `member`, as Chord follows it; one outside the variant fails `invalid/member`. */
+/** Where its `cached` member `member` stands (ERNDL-1354): its own caches; an unknown one fails `invalid/member`. */
+export function resolveCachedOf(s: AttemptState, member: string): ResolvedCached {
+	const caches = s.members!.cached.get(member);
+	if (caches === undefined) {
+		return { kind: "failed", error: invalid("member", `${s.object.label} has no cached member "${member}"`) };
+	}
+	return { kind: "caches", caches };
+}
+
+/** Where its ordered member `member` stands (ERNDL-1317): its own source; an unknown one fails `invalid/member`. */
+export function resolveOrderedOf(s: AttemptState, member: string): ResolvedOrdered {
+	const source = s.members!.ordered.get(member);
+	if (source === undefined) {
+		return { kind: "failed", error: invalid("member", `${s.object.label} has no ordered member "${member}"`) };
+	}
+	return { kind: "source", source };
+}
+
+/** The state member `member`, as Chord follows it; one it lacks fails (`forbidden` when not granted). */
 export function stateMemberOf(s: AttemptState, member: string): DeriveSource {
 	const source = s.members!.state.get(member);
-	if (source === undefined) {
-		throw invalid("member", `${s.object.label}${s.inVariant()} has no state member "${member}"`);
-	}
+	if (source === undefined) throw lacking(s.object.label, s.served.contract, member, "state member");
 	return source;
 }
 
 /**
  * State member `member` as a consumer of `version` follows it: its own member at its version, else its shared mapping
- * for that version (`AdaptedMembers`); `invalid/member` outside the variant, `contract_mismatch` for a version or
+ * for that version (`AdaptedMembers`); `invalid/member` for one it lacks, `contract_mismatch` for a version or
  * member its provider refuses.
  */
 export function memberAtVersion(s: AttemptState, member: string, version: number): DeriveSource {
@@ -208,23 +238,27 @@ async function pinned(slot: KeyedSlot, key: string, context: Context): Promise<P
 
 /** No consumer of `version` is left: its shared mapping goes. */
 export function dropAdaptedVersion(s: AttemptState, version: number): void {
-	const mappings = s.adapted;
-	const adapted = mappings?.get(version);
-	if (mappings === undefined || adapted === undefined) return;
-	mappings.delete(version);
+	const adapted = s.extras?.adapted?.get(version);
+	if (adapted === undefined) return;
+	s.extras!.adapted!.delete(version);
 	adapted.detach(s.object.ended());
+}
+
+/** Why its provider refuses consumers of `version` (`refusal`), found once per version; `undefined` when it serves them. */
+export function refusalAtVersion(s: AttemptState, version: number): ChordError | undefined {
+	return version === s.served.contract.version ? undefined : adaptedAt(s, version).refused;
 }
 
 /** Its mapping for `version`, made by the first use, reading this instance's own members and provider. */
 function adaptedAt(s: AttemptState, version: number): AdaptedMembers {
-	s.adapted ??= new Map();
-	let adapted = s.adapted.get(version);
+	s.more().adapted ??= new Map();
+	let adapted = s.extras!.adapted!.get(version);
 	if (adapted === undefined) {
 		const { host, label } = s.object;
 		adapted = new AdaptedMembers(
 			{
 				served: s.served,
-				variant: s.variant,
+				granted: s.granted,
 				label,
 				batch: host.batch,
 				member: (name) => stateMemberOf(s, name),
@@ -236,15 +270,15 @@ function adaptedAt(s: AttemptState, version: number): AdaptedMembers {
 			},
 			version,
 		);
-		s.adapted.set(version, adapted);
+		s.extras!.adapted!.set(version, adapted);
 	}
 	return adapted;
 }
 
 /**
- * Event member `member`'s node as a binding of `version` taps it: its own at its version, else its shared mapping for
- * that version; `undefined` outside the variant (or removed since that version), before the members check, and for a
- * version its provider does not serve.
+ * Event member `member`'s node as a binding of `version` taps it: its own at its version, else its shared mapping
+ * for that version; `undefined` for one it lacks (not granted, or removed since that version), before the members
+ * check, and for a version its provider does not serve.
  */
 export function eventNodeAt(s: AttemptState, member: string, version: number): EventNode | undefined {
 	if (version === s.served.contract.version) return s.members?.events.get(member);

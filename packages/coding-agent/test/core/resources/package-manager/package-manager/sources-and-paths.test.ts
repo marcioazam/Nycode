@@ -4,15 +4,17 @@ import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
+import { commandOps, runCommandSync } from "../../../../../src/core/resources/package-manager/command-runner.ts";
+import { getNpmInstallPath } from "../../../../../src/core/resources/package-manager/npm-operations.ts";
+import { getPackageIdentity, parseSource } from "../../../../../src/core/resources/package-manager/source-parsing.ts";
 import {
-	agentDir,
-	type PackageManagerInternals,
-	packageManager,
-	pathEndsWith,
-	settingsManager,
-	tempDir,
-} from "./package-manager-test-support.ts";
+	createPackageManagerState,
+	getGitInstallPath,
+} from "../../../../../src/core/resources/package-manager/types.ts";
+import type { ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
+import { agentDir, packageManager, pathEndsWith, settingsManager, tempDir } from "./package-manager-test-support.ts";
+
+const pmState = () => createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });
 
 describe("DefaultPackageManager", () => {
 	describe("resolveExtensionSources", () => {
@@ -24,7 +26,7 @@ describe("DefaultPackageManager", () => {
 			expect(result.extensions.some((r) => r.path === extPath && r.enabled)).toBe(true);
 		});
 
-		it("should handle directories with nycode manifest", async () => {
+		it("should handle directories with Nycode manifest", async () => {
 			const pkgDir = join(tempDir, "my-package");
 			mkdirSync(pkgDir, { recursive: true });
 			writeFileSync(
@@ -53,7 +55,7 @@ describe("DefaultPackageManager", () => {
 			);
 		});
 
-		it("should keep nycode manifest entries with leading tilde package-relative", async () => {
+		it("should keep Nycode manifest entries with leading tilde package-relative", async () => {
 			const pkgDir = join(tempDir, "tilde-manifest-package");
 			const directExtensionPath = join(pkgDir, "~extensions", "main.ts");
 			const slashExtensionPath = join(pkgDir, "~", "extensions", "alt.ts");
@@ -126,7 +128,7 @@ describe("DefaultPackageManager", () => {
 			expect(extension?.metadata.changelogPath).toBe(changelogPath);
 		});
 
-		it("should still auto-discover resources when nycode manifest only declares changelogPath", async () => {
+		it("should still auto-discover resources when Nycode manifest only declares changelogPath", async () => {
 			const pkgDir = join(tempDir, "changelog-only-manifest-package");
 			const extensionPath = join(pkgDir, "extensions", "index.ts");
 			const changelogPath = join(pkgDir, "CHANGELOG.md");
@@ -221,15 +223,8 @@ describe("DefaultPackageManager", () => {
 describe("DefaultPackageManager", () => {
 	describe("command spawning", () => {
 		it("should preserve argv entries containing spaces", () => {
-			const managerWithInternals = packageManager as unknown as {
-				runCommandSync(command: string, args: string[]): string;
-			};
 			const valueWithSpace = "C:\\Users\\A B\\.nycode\\npm";
-			const output = managerWithInternals.runCommandSync(process.execPath, [
-				"-e",
-				"console.log(process.argv[1])",
-				valueWithSpace,
-			]);
+			const output = runCommandSync(process.execPath, ["-e", "console.log(process.argv[1])", valueWithSpace]);
 
 			expect(output).toBe(valueWithSpace);
 		});
@@ -241,9 +236,7 @@ describe("DefaultPackageManager", () => {
 		it("should emit progress events on install attempt", async () => {
 			const events: ProgressEvent[] = [];
 			packageManager.setProgressCallback((event) => events.push(event));
-			vi.spyOn(packageManager as unknown as PackageManagerInternals, "runCommand").mockRejectedValue(
-				new Error("simulated npm install failure"),
-			);
+			vi.spyOn(commandOps, "runCommand").mockRejectedValue(new Error("simulated npm install failure"));
 
 			await expect(packageManager.install("npm:nonexistent-package@1.0.0")).rejects.toThrow(
 				"simulated npm install failure",
@@ -257,7 +250,7 @@ describe("DefaultPackageManager", () => {
 			const events: ProgressEvent[] = [];
 			packageManager.setProgressCallback((event) => events.push(event));
 			const runCommand = vi
-				.spyOn(packageManager as unknown as PackageManagerInternals, "runCommand")
+				.spyOn(commandOps, "runCommand")
 				.mockRejectedValue(new Error("simulated git clone failure"));
 			const source = "https://github.com/nonexistent/repo";
 
@@ -276,7 +269,7 @@ describe("DefaultPackageManager", () => {
 
 		it("should parse package source types from docs examples", () => {
 			const parseNpm = (source: string) => {
-				const parsed = (packageManager as any).parseSource(source);
+				const parsed = parseSource(source);
 				if (parsed.type !== "npm") {
 					throw new Error(`Expected npm source: ${source}`);
 				}
@@ -287,23 +280,23 @@ describe("DefaultPackageManager", () => {
 			expect(parseNpm("npm:@scope/pkg@^1.2.3").pinned).toBe(false);
 			expect(parseNpm("npm:pkg").pinned).toBe(false);
 
-			expect((packageManager as any).parseSource("git:github.com/user/repo@v1").type).toBe("git");
-			expect((packageManager as any).parseSource("https://github.com/user/repo@v1").type).toBe("git");
-			expect((packageManager as any).parseSource("git:git@github.com:user/repo@v1").type).toBe("git");
-			expect((packageManager as any).parseSource("ssh://git@github.com/user/repo@v1").type).toBe("git");
+			expect(parseSource("git:github.com/user/repo@v1").type).toBe("git");
+			expect(parseSource("https://github.com/user/repo@v1").type).toBe("git");
+			expect(parseSource("git:git@github.com:user/repo@v1").type).toBe("git");
+			expect(parseSource("ssh://git@github.com/user/repo@v1").type).toBe("git");
 
-			expect((packageManager as any).parseSource("/absolute/path/to/package").type).toBe("local");
-			expect((packageManager as any).parseSource("./relative/path/to/package").type).toBe("local");
-			expect((packageManager as any).parseSource("../relative/path/to/package").type).toBe("local");
+			expect(parseSource("/absolute/path/to/package").type).toBe("local");
+			expect(parseSource("./relative/path/to/package").type).toBe("local");
+			expect(parseSource("../relative/path/to/package").type).toBe("local");
 		});
 
 		it("should never parse dot-relative paths as git", () => {
-			const dotSlash = (packageManager as any).parseSource("./packages/agent-timers");
-			expect(dotSlash.type).toBe("local");
+			const dotSlash = parseSource("./packages/agent-timers");
+			if (dotSlash.type !== "local") throw new Error("Expected local source");
 			expect(dotSlash.path).toBe("./packages/agent-timers");
 
-			const dotDotSlash = (packageManager as any).parseSource("../packages/agent-timers");
-			expect(dotDotSlash.type).toBe("local");
+			const dotDotSlash = parseSource("../packages/agent-timers");
+			if (dotDotSlash.type !== "local") throw new Error("Expected local source");
 			expect(dotDotSlash.path).toBe("../packages/agent-timers");
 		});
 	});
@@ -312,7 +305,7 @@ describe("DefaultPackageManager", () => {
 describe("DefaultPackageManager", () => {
 	describe("git install paths", () => {
 		it("should reject paths outside git install roots", () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
+			const state = pmState();
 			const traversalSource = {
 				type: "git" as const,
 				repo: "git@evil.example:../../victim/repo",
@@ -322,9 +315,7 @@ describe("DefaultPackageManager", () => {
 			};
 
 			for (const scope of ["user", "project", "temporary"] as const) {
-				expect(() => managerWithInternals.getGitInstallPath(traversalSource, scope)).toThrow(
-					"outside package install root",
-				);
+				expect(() => getGitInstallPath(state, traversalSource, scope)).toThrow("outside package install root");
 			}
 		});
 	});
@@ -333,13 +324,12 @@ describe("DefaultPackageManager", () => {
 describe("DefaultPackageManager", () => {
 	describe("temporary install paths", () => {
 		it("should place temporary npm packages under the agent temp extension folder", () => {
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			const source = managerWithInternals.parseSource("npm:left-pad");
+			const source = parseSource("npm:left-pad");
 			if (source.type !== "npm") {
 				throw new Error("Expected npm source");
 			}
 
-			const installPath = managerWithInternals.getNpmInstallPath(source, "temporary");
+			const installPath = getNpmInstallPath(pmState(), source, "temporary");
 			const tempRoot = join(agentDir, "tmp", "extensions");
 
 			expect(pathEndsWith(installPath, "node_modules/left-pad")).toBe(true);
@@ -438,8 +428,14 @@ describe("DefaultPackageManager", () => {
 
 describe("DefaultPackageManager", () => {
 	describe("HTTPS git URL parsing (old behavior)", () => {
+		const parseGit = (source: string) => {
+			const parsed = parseSource(source);
+			if (parsed.type !== "git") throw new Error(`Expected git source: ${source}`);
+			return parsed;
+		};
+
 		it("should parse HTTPS GitHub URLs correctly", async () => {
-			const parsed = (packageManager as any).parseSource("https://github.com/user/repo");
+			const parsed = parseGit("https://github.com/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("github.com");
 			expect(parsed.path).toBe("user/repo");
@@ -447,14 +443,14 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should parse HTTPS URLs with git: prefix", async () => {
-			const parsed = (packageManager as any).parseSource("git:https://github.com/user/repo");
+			const parsed = parseGit("git:https://github.com/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("github.com");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should parse HTTPS URLs with ref", async () => {
-			const parsed = (packageManager as any).parseSource("https://github.com/user/repo@v1.2.3");
+			const parsed = parseGit("https://github.com/user/repo@v1.2.3");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("github.com");
 			expect(parsed.path).toBe("user/repo");
@@ -463,50 +459,51 @@ describe("DefaultPackageManager", () => {
 		});
 
 		it("should parse host/path shorthand only with git: prefix", async () => {
-			const parsed = (packageManager as any).parseSource("git:github.com/user/repo");
+			const parsed = parseGit("git:github.com/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("github.com");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should treat host/path shorthand as local without git: prefix", async () => {
-			const parsed = (packageManager as any).parseSource("github.com/user/repo");
+			const parsed = parseSource("github.com/user/repo");
 			expect(parsed.type).toBe("local");
 		});
 
 		it("should parse HTTPS URLs with .git suffix", async () => {
-			const parsed = (packageManager as any).parseSource("https://github.com/user/repo.git");
+			const parsed = parseGit("https://github.com/user/repo.git");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("github.com");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should parse GitLab HTTPS URLs", async () => {
-			const parsed = (packageManager as any).parseSource("https://gitlab.com/user/repo");
+			const parsed = parseGit("https://gitlab.com/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("gitlab.com");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should parse Bitbucket HTTPS URLs", async () => {
-			const parsed = (packageManager as any).parseSource("https://bitbucket.org/user/repo");
+			const parsed = parseGit("https://bitbucket.org/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("bitbucket.org");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should parse Codeberg HTTPS URLs", async () => {
-			const parsed = (packageManager as any).parseSource("https://codeberg.org/user/repo");
+			const parsed = parseGit("https://codeberg.org/user/repo");
 			expect(parsed.type).toBe("git");
 			expect(parsed.host).toBe("codeberg.org");
 			expect(parsed.path).toBe("user/repo");
 		});
 
 		it("should generate correct package identity for protocol and git:-prefixed URLs", async () => {
-			const identity1 = (packageManager as any).getPackageIdentity("https://github.com/user/repo");
-			const identity2 = (packageManager as any).getPackageIdentity("https://github.com/user/repo@v1.0.0");
-			const identity3 = (packageManager as any).getPackageIdentity("git:github.com/user/repo");
-			const identity4 = (packageManager as any).getPackageIdentity("https://github.com/user/repo.git");
+			const state = pmState();
+			const identity1 = getPackageIdentity(state, "https://github.com/user/repo");
+			const identity2 = getPackageIdentity(state, "https://github.com/user/repo@v1.0.0");
+			const identity3 = getPackageIdentity(state, "git:github.com/user/repo");
+			const identity4 = getPackageIdentity(state, "https://github.com/user/repo.git");
 
 			// All should have the same identity (normalized)
 			expect(identity1).toBe("git:github.com/user/repo");
@@ -530,9 +527,10 @@ describe("DefaultPackageManager", () => {
 
 			// Since these URLs don't actually exist and we can't clone them,
 			// we verify they produce the same identity
-			const id1 = (packageManager as any).getPackageIdentity("https://github.com/user/repo");
-			const id2 = (packageManager as any).getPackageIdentity("git:github.com/user/repo");
-			const id3 = (packageManager as any).getPackageIdentity("https://github.com/user/repo.git");
+			const state = pmState();
+			const id1 = getPackageIdentity(state, "https://github.com/user/repo");
+			const id2 = getPackageIdentity(state, "git:github.com/user/repo");
+			const id3 = getPackageIdentity(state, "https://github.com/user/repo.git");
 
 			expect(id1).toBe(id2);
 			expect(id2).toBe(id3);
@@ -540,11 +538,11 @@ describe("DefaultPackageManager", () => {
 
 		it("should handle HTTPS URLs with refs in resolve", async () => {
 			// This tests that the ref is properly extracted and stored
-			const parsed = (packageManager as any).parseSource("https://github.com/user/repo@main");
+			const parsed = parseGit("https://github.com/user/repo@main");
 			expect(parsed.ref).toBe("main");
 			expect(parsed.pinned).toBe(true);
 
-			const parsed2 = (packageManager as any).parseSource("https://github.com/user/repo@feature/branch");
+			const parsed2 = parseGit("https://github.com/user/repo@feature/branch");
 			expect(parsed2.ref).toBe("feature/branch");
 		});
 	});

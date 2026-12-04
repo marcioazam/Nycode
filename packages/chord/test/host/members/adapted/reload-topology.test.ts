@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, keyed, local, method, obj } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { changesOf, delivered, flushed, valuesOf } from "../../../support/observation.ts";
@@ -215,7 +215,7 @@ describe("reload: keyed members of an older version follow the provider (fix rou
 	it("updates an open old-version watch when only its mapping changes", async () => {
 		const V1 = local("astra.keyed", { version: 1, params: {}, members: { rows: keyed(int()), set: method(int()) } });
 		const V2 = evolve(V1, (e) => e.keyed("rows", obj({ n: int() })));
-		const Rows = defineState("rows", {
+		const Rows = defineDocument("rows", {
 			version: 1,
 			schema: obj({ n: int() }),
 			initial: () => ({ n: 0 }),
@@ -226,7 +226,7 @@ describe("reload: keyed members of an older version follow the provider (fix rou
 				h.serve(
 					V2,
 					(_, self) => {
-						const rows = self.state(Rows);
+						const rows = self.document(Rows);
 						return {
 							rows,
 							set: async (n, ctx) => {
@@ -271,7 +271,7 @@ describe("reload: keyed members of an older version follow the provider (fix rou
 		});
 		const V2 = evolve(V1, (e) => e.keyed("entries", obj({ n: int() })));
 		const V3 = evolve(V2, (e) => e.keyed("entries", obj({ n: int() })));
-		const Doc = defineState("entries", {
+		const Doc = defineDocument("entries", {
 			version: 1,
 			schema: obj({ n: int() }),
 			keyed: true,
@@ -294,7 +294,7 @@ describe("reload: keyed members of an older version follow the provider (fix rou
 							h.serve(
 								V2,
 								(_, self) => {
-									const entries = self.state(Doc);
+									const entries = self.document(Doc);
 									return {
 										entries,
 										set: async (n: number, ctx: Context) => {
@@ -330,7 +330,7 @@ describe("reload: keyed members of an older version follow the provider (fix rou
 							h.serve(
 								V3,
 								(_, self) => {
-									const entries = self.state(Doc);
+									const entries = self.document(Doc);
 									return {
 										entries,
 										set: async (n: number, ctx: Context) => {

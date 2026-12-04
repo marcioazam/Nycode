@@ -27,7 +27,7 @@ export class ByteLruCache<K, V> {
 	private totalBytes = 0;
 
 	constructor(maxBytes: number = DEFAULT_BYTE_LRU_MAX_BYTES, sizeOf: (value: V) => number = defaultSizeOf) {
-		this.limitBytes = Math.max(0, Math.floor(maxBytes));
+		this.limitBytes = Number.isFinite(maxBytes) ? Math.max(0, Math.floor(maxBytes)) : 0;
 		this.sizeOf = sizeOf;
 	}
 
@@ -65,8 +65,9 @@ export class ByteLruCache<K, V> {
 		this.delete(key);
 		if (entryBytes > this.limitBytes) return false;
 		while (this.totalBytes + entryBytes > this.limitBytes && this.map.size > 0) {
-			const oldestKey = this.map.keys().next().value as K;
-			this.delete(oldestKey);
+			const first = this.map.keys().next();
+			if (first.done) break;
+			this.delete(first.value);
 		}
 		this.map.set(key, { value, bytes: entryBytes });
 		this.totalBytes += entryBytes;

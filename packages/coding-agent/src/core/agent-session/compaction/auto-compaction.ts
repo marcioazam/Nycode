@@ -6,9 +6,11 @@
 import { type AssistantMessage, isContextOverflow, isRecoverableLength, type Usage } from "@nycode/ai/compat";
 import {
 	type CompactionResult,
+	type CompactionSettings,
 	calculateContextTokens,
 	estimateContextTokens,
 	estimateProjectedContextTokens,
+	planToolResultClearing,
 	prepareCompaction,
 	shouldCompact,
 	shouldTripAutoCompactCircuitBreaker,
@@ -213,20 +215,73 @@ export class AutoCompaction {
 		else if (this.#s.limitReachPending) this.#s.limitOutOfReach = true;
 		this.#s.limitReachPending = false;
 		const observedWindow = messageModel ? effectiveContextWindow(branch, messageModel) : contextWindow;
-		if (
-			shouldCompact(
-				contextTokens,
-				this.#s.economy.compactionWindow(observedWindow, settings.reserveTokens),
-				settings,
-			)
-		) {
+		const effectiveWindow = this.#s.economy.compactionWindow(observedWindow, settings.reserveTokens);
+		if (shouldCompact(contextTokens, effectiveWindow, settings)) {
 			if (this.isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
-			return await this.#s.seams.runAutoCompaction("threshold", false);
+			return await this.runThresholdCompactionGate(effectiveWindow, settings);
 		}
 		this.#s.precompute.maybeStart(this.#s.precomputeHost);
+		this.#s.consecutiveThrashCompactions = 0;
 		return false;
+	}
+
+	/**
+	 * Shared threshold-compaction gate used across post-run, mid-run, and virtual-model paths:
+	 * enforces the 3-attempt thrashing breaker and runs deterministic Stage-1 tool-result clearing
+	 * before falling back to LLM summarization.
+	 */
+	async runThresholdCompactionGate(contextWindow: number, settings: CompactionSettings): Promise<boolean> {
+		if (this.isAutoCompactCircuitBreakerTripped("threshold")) {
+			return false;
+		}
+		const thresholdTokens = Math.max(1, contextWindow - settings.reserveTokens);
+		if (this.#s.consecutiveThrashCompactions >= 3) {
+			const errorMessage =
+				"Auto-compaction paused after 3 consecutive ineffective compactions. Run /compact <focus>, trim large tool output, or switch to a larger-context model.";
+			this.#s.dispatch.emit({
+				type: "compaction_end",
+				reason: "threshold",
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage,
+			});
+			await this.#s.dispatch.emitSessionCompactFailed({
+				reason: "threshold",
+				errorMessage,
+				aborted: false,
+				willRetry: false,
+				fromExtension: false,
+			});
+			return false;
+		}
+		// Stage-1 deterministic pre-compaction tool-result clearing (fires only after threshold is crossed,
+		// preserving 100% prompt-cache prefix on normal turns and avoiding LLM summarization when sufficient).
+		// Defer to main's explicit opt-in shake/pruneToolResults strategies when enabled.
+		if (
+			process.env.NYCODE_COMPACT_CLEAR_TOOLS !== "0" &&
+			!shakeEnabled() &&
+			!this.#s.experimental("pruneToolResults")
+		) {
+			const branch = this.#s.sessionManager.getBranch();
+			const clearPlan = planToolResultClearing(branch, settings, thresholdTokens);
+			if (clearPlan.shouldApply) {
+				this.#s.precompute.invalidate();
+				for (const edit of clearPlan.edits) {
+					const editId = this.#s.sessionManager.appendContextEdit(edit.targetId, edit.replacement);
+					const entry = this.#s.sessionManager.getEntry(editId);
+					if (entry) this.#s.dispatch.emit({ type: "entry_appended", entry });
+				}
+				this.#s.transcript.refreshFinalizedContext();
+				this.#s.consecutiveThrashCompactions = 0;
+				return this.#s.agent.hasQueuedMessages();
+			}
+		}
+		return contextWindow !== this.#s.session.model?.contextWindow
+			? await this.#s.seams.runAutoCompaction("threshold", false, contextWindow)
+			: await this.#s.seams.runAutoCompaction("threshold", false);
 	}
 
 	/**
@@ -237,9 +292,14 @@ export class AutoCompaction {
 	 *
 	 * @param reason Automatic trigger selected by `checkCompaction()`
 	 * @param willRetry Whether to continue the interrupted turn after overflow compaction
+	 * @param contextWindowOverride Optional routed/effective context window for threshold accounting
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
-	async runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+	async runAutoCompaction(
+		reason: "overflow" | "threshold",
+		willRetry: boolean,
+		contextWindowOverride?: number,
+	): Promise<boolean> {
 		if (this.isAutoCompactCircuitBreakerTripped(reason)) {
 			return false;
 		}
@@ -293,6 +353,7 @@ export class AutoCompaction {
 			abortController.signal.throwIfAborted();
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this.#s.extensionRunner.hasHandlers("session_before_compact")) {
 				const extensionResult = (await this.#s.extensionRunner.emit({
@@ -314,6 +375,9 @@ export class AutoCompaction {
 					extensionCompaction = extensionResult.compaction;
 					fromExtension = true;
 				}
+				if (extensionResult?.customInstructions) {
+					extensionInstructions = extensionResult.customInstructions;
+				}
 			}
 			abortController.signal.throwIfAborted();
 
@@ -332,13 +396,16 @@ export class AutoCompaction {
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by manual compaction. A still-valid background summary
-				// replaces the request; the extension hook above has already had its say.
+				// replaces the request when no custom/extension/AGENTS compact instructions apply.
+				const mergedInstructions = this.#s.summarizer.mergeCompactionInstructions(undefined, extensionInstructions);
 				const compactResult =
-					(reason === "threshold" ? this.#s.precompute.take(this.#s.precomputeHost) : undefined) ??
+					(reason === "threshold" && !mergedInstructions
+						? this.#s.precompute.take(this.#s.precomputeHost)
+						: undefined) ??
 					(await this.#s.summarizer.runDefaultCompaction(
 						preparation,
 						model,
-						undefined,
+						mergedInstructions,
 						abortController.signal,
 						reason,
 					));
@@ -363,6 +430,17 @@ export class AutoCompaction {
 			this.#s.summarizer.appendPostCompactionAttachment(pathEntries);
 			this.#s.transcript.refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.#s.sessionManager.buildSessionProjection().messages);
+			if (reason === "threshold") {
+				const effectiveWindow =
+					contextWindowOverride ?? this.#s.economy.compactionWindow(model.contextWindow, settings.reserveTokens);
+				const thresholdTokens = Math.max(1, effectiveWindow - settings.reserveTokens);
+				const reducedFraction = tokensBefore > 0 ? (tokensBefore - estimatedTokensAfter) / tokensBefore : 1;
+				if (estimatedTokensAfter >= thresholdTokens || reducedFraction < 0.05) {
+					this.#s.consecutiveThrashCompactions += 1;
+				} else {
+					this.#s.consecutiveThrashCompactions = 0;
+				}
+			}
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.#s.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;

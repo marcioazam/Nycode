@@ -114,7 +114,7 @@ describe("package commands", () => {
 		vi.stubEnv("NYCODE_INSTALLER_API_BASE", "");
 		const fetchMock = vi.fn(async (input: string | URL | Request) => {
 			const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-			if (url === "https://api.github.com/repos/marcioazam/nycode/releases/latest") {
+			if (url === "https://api.github.com/repos/marcioazam/Nycode/releases/latest") {
 				return Response.json({ tag_name: `v${targetVersion}` });
 			}
 			throw new Error(`Unexpected fetch: ${url}`);
@@ -126,7 +126,7 @@ describe("package commands", () => {
 		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
 
 		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			"https://github.com/marcioazam/nycode/releases",
+			"https://github.com/marcioazam/Nycode/releases",
 		);
 		expect(existsSync(join(managedRoot, "releases", targetVersion))).toBe(false);
 		expect(process.exitCode).toBe(1);
@@ -608,5 +608,33 @@ if(args.includes("install")) process.exit(23);
 			errorSpy.mockRestore();
 			logSpy.mockRestore();
 		}
+	});
+
+	it.skipIf(process.platform === "win32")("rejects updating the Windows managed install from WSL", async () => {
+		// https://github.com/earendil-works/pi/issues/12172
+		const targetVersion = getNewerPatchVersion();
+		const { managedRoot, npmRecordPath } = prepareManagedInstall(targetVersion);
+		writeFileSync(
+			join(managedRoot, "managed-install.json"),
+			`${JSON.stringify({
+				kind: "nycode-managed-install",
+				schemaVersion: 1,
+				layout: "releases-v1",
+				entrypoint: { type: "script", path: "C:\\Users\\user\\.nycode\\agent\\bin\\nycode.cmd" },
+			})}\r\n`,
+		);
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
+
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(existsSync(npmRecordPath)).toBe(false);
+		expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${VERSION}\n`);
+		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
+			"Running the Windows installation from WSL is unsupported",
+		);
+		expect(process.exitCode).toBe(1);
 	});
 });

@@ -1,10 +1,11 @@
 // Audit finding 23: SQLite, JSON dot-path and zip/tar readers behind `read` (NYCODE_STRUCTURED_READ=1).
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync, gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { readArchive } from "../../../src/core/structured-read/archive.ts";
+import * as fc from "fast-check";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_MEMBER_BYTES, readArchive } from "../../../src/core/structured-read/archive.ts";
 import { parseStructuredPath } from "../../../src/core/structured-read/index.ts";
 import { parsePath, queryJson } from "../../../src/core/structured-read/json-query.ts";
 import { readSqlite } from "../../../src/core/structured-read/sqlite.ts";
@@ -13,6 +14,7 @@ import { createReadTool } from "../../../src/core/tools/read/read.ts";
 afterEach(() => vi.unstubAllEnvs());
 
 const dir = mkdtempSync(join(tmpdir(), "structured-read-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 type Sqlite = { DatabaseSync: new (path: string) => { exec(sql: string): void; close(): void } };
 const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as Sqlite;
 const dbPath = join(dir, "app.db");
@@ -139,5 +141,98 @@ describe("read tool wiring", () => {
 		// Plain reads are numbered (Claude Code audit finding 16); structured queries are not.
 		expect(await text("small.json")).toBe('1\t{"a":1}');
 		expect(await text("small.json?q=.a")).toBe("1");
+	});
+});
+
+describe("structured-read hardening", () => {
+	// U01-RB-005
+	it("rejects tar headers with negative or non-octal sizes instead of looping forever", () => {
+		const negHeader = Buffer.alloc(1024);
+		negHeader.write("loop.txt", 0);
+		negHeader.write("-0000001000\0", 124);
+		negHeader.write("0", 156);
+		expect(() => readArchive("bad.tar", negHeader, undefined)).toThrow("corrupt tar archive");
+
+		const garbageHeader = Buffer.alloc(1024);
+		garbageHeader.write("bad.txt", 0);
+		garbageHeader.write("00000000089\0", 124);
+		garbageHeader.write("0", 156);
+		expect(() => readArchive("bad.tar", garbageHeader, undefined)).toThrow("corrupt tar archive");
+	});
+
+	// U01-RB-005
+	it("rejects zip members whose inflated or stored content exceeds MAX_MEMBER_BYTES despite a forged header size", () => {
+		const oversized = Buffer.alloc(MAX_MEMBER_BYTES + 1, 0x61);
+		const compressed = deflateRawSync(oversized);
+		const name = Buffer.from("bomb.txt");
+		const local = Buffer.alloc(30 + name.length);
+		local.writeUInt32LE(0x04034b50, 0);
+		local.writeUInt16LE(8, 8);
+		local.writeUInt32LE(compressed.length, 18);
+		local.writeUInt32LE(0, 22);
+		local.writeUInt16LE(name.length, 26);
+		name.copy(local, 30);
+
+		const central = Buffer.alloc(46 + name.length);
+		central.writeUInt32LE(0x02014b50, 0);
+		central.writeUInt16LE(8, 10);
+		central.writeUInt32LE(compressed.length, 20);
+		central.writeUInt32LE(0, 24); // forged uncompressed size = 0
+		central.writeUInt16LE(name.length, 28);
+		central.writeUInt32LE(0, 42);
+		name.copy(central, 46);
+
+		const eocd = Buffer.alloc(22);
+		eocd.writeUInt32LE(0x06054b50, 0);
+		eocd.writeUInt16LE(1, 10);
+		eocd.writeUInt32LE(central.length, 12);
+		eocd.writeUInt32LE(local.length + compressed.length, 16);
+
+		const archive = Buffer.concat([local, compressed, central, eocd]);
+		expect(() => readArchive("bomb.zip", archive, "bomb.txt")).toThrow(/over the .* limit/);
+	});
+
+	// U01-RB-005
+	it("rejects zip entries with invalid local header signature or out-of-bounds compressed payload", () => {
+		const data = zip("m.txt", "hello");
+		// Corrupt local header signature
+		const badSig = Buffer.from(data);
+		badSig.writeUInt32LE(0xdeadbeef, 0);
+		expect(() => readArchive("bad.zip", badSig, "m.txt")).toThrow("corrupt zip entry m.txt");
+	});
+
+	// U01-RB-006
+	it("reports empty tables and clamps non-positive offsets cleanly in sqlite pagination", () => {
+		const emptyPath = join(dir, "empty.db");
+		const emptyDb = new DatabaseSync(emptyPath);
+		emptyDb.exec("CREATE TABLE empty_items (id INTEGER PRIMARY KEY)");
+		emptyDb.close();
+
+		expect(readSqlite(emptyPath, "empty_items", 1, 10)).toBe("empty_items: 0 rows (of 0)");
+		expect(readSqlite(dbPath, "users", 200, 10)).toBe("users: 0 rows (of 60)");
+		const clamped = readSqlite(dbPath, "users", 0, 2);
+		expect(clamped).toContain("users: rows 1-2 of 60");
+		expect(clamped).toContain("[Use offset=3 to continue.]");
+	});
+
+	it("property: parseStructuredPath and parsePath handle arbitrary input safely", () => {
+		fc.assert(
+			fc.property(fc.string(), (input) => {
+				const parsed = parseStructuredPath(input);
+				if (parsed) expect(parsed.file.length).toBeGreaterThan(0);
+			}),
+			{ numRuns: 100 },
+		);
+		fc.assert(
+			fc.property(fc.string(), (query) => {
+				try {
+					const steps = parsePath(query);
+					expect(Array.isArray(steps)).toBe(true);
+				} catch (err) {
+					expect(err).toBeInstanceOf(Error);
+				}
+			}),
+			{ numRuns: 100 },
+		);
 	});
 });

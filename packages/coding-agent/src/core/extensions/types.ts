@@ -177,6 +177,7 @@ export type {
 	SetModelHandler,
 	SetSessionNameHandler,
 	SetThinkingLevelHandler,
+	UsageRecord,
 } from "./types/runtime/actions.ts";
 export type { ExtensionFactory, InlineExtension } from "./types/runtime/factory.ts";
 export type {

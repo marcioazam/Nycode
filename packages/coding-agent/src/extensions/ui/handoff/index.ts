@@ -153,8 +153,8 @@ export function scanHandoffDraft(draft: string): HandoffScanOutcome {
 /** Append read-only provenance metadata (Git snapshot and source session path) to the generated brief. */
 export function buildHandoffBrief(params: {
 	readonly draft: string;
-	readonly git?: GitHandoffSnapshot;
-	readonly sourceSessionFile?: string;
+	readonly git?: GitHandoffSnapshot | undefined;
+	readonly sourceSessionFile?: string | undefined;
 }): string {
 	const provenance: string[] = [];
 	if (params.git) {
@@ -179,7 +179,7 @@ async function defaultCompleteHandoff(
 	let text = "";
 	const stream = ctx.modelRegistry.streamSimple(model, context, {
 		cacheRetention: "none",
-		signal,
+		...(signal ? { signal } : {}),
 	});
 	for await (const event of stream) {
 		if (signal?.aborted) {
@@ -295,10 +295,11 @@ export async function runHandoffCommand(
 		return { kind: "blocked", reason: initialScan.reason, ruleId: initialScan.ruleId };
 	}
 
+	const sourceSessionFile = ctx.sessionManager.getSessionFile();
 	const preparedBrief = buildHandoffBrief({
 		draft: generatedDraft,
-		git,
-		sourceSessionFile: ctx.sessionManager.getSessionFile(),
+		...(git ? { git } : {}),
+		...(sourceSessionFile ? { sourceSessionFile } : {}),
 	});
 
 	const reviewed = await ctx.ui.editor(
@@ -319,7 +320,7 @@ export async function runHandoffCommand(
 	const approvedBrief = reviewed.trim();
 	const parentSession = ctx.sessionManager.getSessionFile();
 	const sessionOutcome = await ctx.newSession({
-		parentSession,
+		...(parentSession ? { parentSession } : {}),
 		withSession: async (nextCtx) => {
 			await nextCtx.sendUserMessage(approvedBrief);
 		},

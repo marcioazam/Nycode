@@ -23,6 +23,7 @@ export class ManualCompaction {
 		targetFirstKeptEntryId?: string,
 		usePrecomputed = false,
 	): Promise<CompactionResult> {
+		this.#s.consecutiveThrashCompactions = 0;
 		await this.#s.session.abort();
 		const controller = new AbortController();
 		this.#s.compactionAbortController = controller;
@@ -56,6 +57,7 @@ export class ManualCompaction {
 			}
 
 			let extensionCompaction: CompactionResult | undefined;
+			let extensionInstructions: string | undefined;
 
 			if (this.#s.extensionRunner.hasHandlers("session_before_compact")) {
 				const result = (await this.#s.extensionRunner.emit({
@@ -77,6 +79,9 @@ export class ManualCompaction {
 					extensionCompaction = result.compaction;
 					fromExtension = true;
 				}
+				if (result?.customInstructions) {
+					extensionInstructions = result.customInstructions;
+				}
 			}
 
 			let summary: string;
@@ -95,12 +100,16 @@ export class ManualCompaction {
 			} else {
 				// Shared default summary generator, also used by automatic compaction. Only the idle path (no custom
 				// instructions, no partial target) may apply the background summary.
+				const mergedInstructions = this.#s.summarizer.mergeCompactionInstructions(
+					customInstructions,
+					extensionInstructions,
+				);
 				const result =
-					(usePrecomputed ? this.#s.precompute.take(this.#s.precomputeHost) : undefined) ??
+					(usePrecomputed && !mergedInstructions ? this.#s.precompute.take(this.#s.precomputeHost) : undefined) ??
 					(await this.#s.summarizer.runDefaultCompaction(
 						preparation,
 						model,
-						customInstructions,
+						mergedInstructions,
 						controller.signal,
 						"manual",
 					));
@@ -128,6 +137,7 @@ export class ManualCompaction {
 			this.#s.summarizer.appendPostCompactionAttachment(pathEntries);
 			this.#s.transcript.refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.#s.sessionManager.buildSessionProjection().messages);
+			this.#s.consecutiveThrashCompactions = 0;
 
 			// Get the saved compaction entry for the extension event
 			const savedCompactionEntry = this.#s.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;

@@ -2,7 +2,7 @@
 // (`on` only, never `emit`), what an object re-exposing one implements its member with, and a binding's taps on the
 // instance it is bound to. Per member a binding keeps its subscriptions and the re-exposing nodes it feeds, tapped on
 // the instance's node from the counter value of its binding to that instance; it moves them to every new instance it
-// binds (an older version's mapping; a variant without the member: none), and keeps them untapped while it points at
+// binds (an older version's mapping; an instance without the member: none), and keeps them untapped while it points at
 // nothing. Nothing missed is replayed.
 
 import type { Context } from "../../context/index.ts";
@@ -13,7 +13,9 @@ import {
 	type EventFlush,
 	type EventListener,
 	EventNode,
+	type HostEvents,
 	type Subscription,
+	subscribe,
 	type Tap,
 } from "../members/events.ts";
 import type { Attachable } from "./reference/target.ts";
@@ -136,7 +138,7 @@ export class ReferenceEventTaps {
 		return taps;
 	}
 
-	/** Taps `member` on the node of the instance pointed at (none: a variant without it, or nothing pointed at). */
+	/** Taps `member` on the node of the instance pointed at (none: an instance without it, or nothing pointed at). */
 	#place(member: string, taps: MemberTaps): void {
 		if (taps.attached !== undefined) taps.attached.node.untap(taps.attached.tap);
 		taps.attached = undefined;
@@ -160,4 +162,57 @@ export class ReferenceEventTaps {
 function deliver(taps: MemberTaps, entry: EventEntry, flush: EventFlush): void {
 	for (const subscription of taps.subscriptions) flush.call(subscription, entry);
 	for (const node of taps.forwards) node.deliver(entry, flush);
+}
+
+/**
+ * A binding's events, for a contract with event members only (decision "Events: fire-and-forget members"): the host's
+ * events; the instance its members tap and the counter value of its binding to it (`at`, taken whenever it attaches to
+ * another instance shown live, used or not, so a subscription made later still gets what was emitted since; none while
+ * it points at nothing); its members' subscriptions and re-exposing nodes (`taps`, made by the first use).
+ */
+export type BindingEvents = {
+	readonly host: HostEvents;
+	at: EventsAt | undefined;
+	taps: ReferenceEventTaps | undefined;
+};
+
+/**
+ * Points `events` at `attachable` from the host's counter value now when `live` and it is another instance than they
+ * follow (a failed instance's admitted commits still reach its members, never its events).
+ */
+export function retargetBindingEvents(events: BindingEvents, live: boolean, attachable: Attachable | undefined): void {
+	const instance = live ? attachable : undefined;
+	if (instance === events.at?.instance) return;
+	events.at = instance === undefined ? undefined : { instance, boundAt: events.host.counter };
+	events.taps?.retarget(events.at);
+}
+
+/** Detaches `events` when unbound (no events until bound again, even to the same instance). */
+export function detachBindingEvents(events: BindingEvents): void {
+	events.at = undefined;
+	events.taps?.retarget(undefined);
+}
+
+/** The event taps of `events`, made by the first use at `version`, tapped on the instance it points at. */
+export function bindingEventTaps(events: BindingEvents, version: number): ReferenceEventTaps {
+	events.taps ??= new ReferenceEventTaps(version, events.at);
+	return events.taps;
+}
+
+/** Subscribes `listener` to event member `member` through `events`. */
+export function subscribeBindingEvents(
+	events: BindingEvents,
+	version: number,
+	member: string,
+	listener: EventListener,
+	context: Context,
+): Promise<EventSubscription> {
+	const taps = bindingEventTaps(events, version);
+	return subscribe(
+		events.host,
+		listener,
+		context,
+		(subscription) => taps.subscribe(member, subscription),
+		(subscription) => events.taps?.unsubscribe(member, subscription),
+	);
 }

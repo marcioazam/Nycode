@@ -1,37 +1,125 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import fc from "fast-check";
 import { test } from "vitest";
-import { registerAddDir } from "../../../../src/extensions/claude-compat/commands/session/adddir.ts";
-import { registerBranch } from "../../../../src/extensions/claude-compat/commands/session/branch.ts";
-import { blocksOf, copyCommand } from "../../../../src/extensions/claude-compat/commands/session/copy.ts";
+import type { PromptEvent } from "../../../../src/extensions/_shared/commands/prompt-options.ts";
+import {
+	type AddDirCommandContext,
+	type AddDirRegisterAPI,
+	type AddDirSessionContext,
+	registerAddDir,
+	validateDir,
+} from "../../../../src/extensions/claude-compat/commands/session/adddir.ts";
+import {
+	type BranchCommandContext,
+	type BranchRegisterAPI,
+	registerBranch,
+} from "../../../../src/extensions/claude-compat/commands/session/branch.ts";
+import {
+	assistantTexts,
+	blocksOf,
+	copyCommand,
+} from "../../../../src/extensions/claude-compat/commands/session/copy.ts";
 import { heapdumpCommand } from "../../../../src/extensions/claude-compat/commands/session/heapdump.ts";
 import { insightsText, recapText } from "../../../../src/extensions/claude-compat/commands/session/insights.ts";
 import { mkCtx, msg, tmp } from "./command-fixtures.ts";
 
-function reg() {
-	const commands: Record<string, any> = {};
-	const handlers: Record<string, any> = {};
-	const entries: any[] = [];
-	const nycode: any = {
-		registerCommand: (n: string, o: any) => {
+function branchReg() {
+	const commands: Record<
+		string,
+		{ description?: string; handler: (args: string, ctx: BranchCommandContext) => Promise<void> | void }
+	> = {};
+	let onSessionStart: ((event: { reason?: string }) => Promise<void> | void) | undefined;
+	const state: { name: string | undefined } = { name: undefined };
+	const nycode: BranchRegisterAPI = {
+		registerCommand: (n, o) => {
 			commands[n] = o;
 		},
-		on: (e: string, h: any) => {
-			handlers[e] = h;
+		on: (_e, h) => {
+			onSessionStart = h;
 		},
-		appendEntry: (t: string, d: unknown) => entries.push({ type: "custom", customType: t, data: d }),
-		setSessionName: (n: string) => {
-			nycode.name = n;
+		setSessionName: (n) => {
+			state.name = n;
 		},
 	};
-	return { nycode, commands, handlers, entries };
+	return {
+		nycode,
+		commands,
+		state,
+		sessionStart: async (event: { reason?: string }) => {
+			assert.ok(onSessionStart);
+			await onSessionStart(event);
+		},
+	};
+}
+
+function addDirReg() {
+	const commands: Record<
+		string,
+		{ description?: string; handler: (args: string, ctx: AddDirCommandContext) => Promise<void> | void }
+	> = {};
+	const entries: { type: "custom"; customType: string; data: unknown }[] = [];
+	let onSessionStart: ((event: unknown, ctx: AddDirSessionContext) => Promise<void> | void) | undefined;
+	let onBeforeAgentStart:
+		| ((event: PromptEvent) => Promise<{ systemPrompt?: string } | undefined> | { systemPrompt?: string } | undefined)
+		| undefined;
+	function on(
+		event: "session_start",
+		handler: (event: unknown, ctx: AddDirSessionContext) => Promise<void> | void,
+	): void;
+	function on(
+		event: "before_agent_start",
+		handler: (
+			event: PromptEvent,
+		) => Promise<{ systemPrompt?: string } | undefined> | { systemPrompt?: string } | undefined,
+	): void;
+	function on(
+		event: "session_start" | "before_agent_start",
+		handler:
+			| ((event: unknown, ctx: AddDirSessionContext) => Promise<void> | void)
+			| ((
+					event: PromptEvent,
+			  ) => Promise<{ systemPrompt?: string } | undefined> | { systemPrompt?: string } | undefined),
+	): void {
+		if (event === "session_start") {
+			onSessionStart = handler as (event: unknown, ctx: AddDirSessionContext) => Promise<void> | void;
+		} else {
+			onBeforeAgentStart = handler as (
+				event: PromptEvent,
+			) => Promise<{ systemPrompt?: string } | undefined> | { systemPrompt?: string } | undefined;
+		}
+	}
+	const nycode: AddDirRegisterAPI = {
+		registerCommand: (n, o) => {
+			commands[n] = o;
+		},
+		on,
+		appendEntry: (t, d) => {
+			entries.push({ type: "custom", customType: t, data: d });
+		},
+	};
+	return {
+		nycode,
+		commands,
+		entries,
+		sessionStart: async (ctx: AddDirSessionContext) => {
+			assert.ok(onSessionStart);
+			await onSessionStart({}, ctx);
+		},
+		beforeAgentStart: async (event: PromptEvent) => {
+			assert.ok(onBeforeAgentStart);
+			return onBeforeAgentStart(event);
+		},
+	};
 }
 
 test("branch: fork na folha, nome aplicado só no session_start fork; ocupado/cancelado/sem folha", async () => {
-	const r = reg();
+	const r = branchReg();
 	registerBranch(r.nycode);
-	const h = r.commands["clone-as"].handler;
+	const cloneAs = r.commands["clone-as"];
+	assert.ok(cloneAs);
+	const h = cloneAs.handler;
 	const busy = mkCtx({ idle: false });
 	await h("x", busy.ctx);
 	assert.deepEqual(busy.calls, []);
@@ -44,20 +132,20 @@ test("branch: fork na folha, nome aplicado só no session_start fork; ocupado/ca
 	assert.deepEqual(bad.calls, []);
 	const ok = mkCtx();
 	await h("minha-copia", ok.ctx);
-	assert.match(ok.calls[0]!, /^fork:leaf1:.*"at"/);
-	await r.handlers.session_start({ reason: "fork" });
-	assert.equal(r.nycode.name, "minha-copia");
-	r.nycode.name = undefined;
-	await r.handlers.session_start({ reason: "fork" }); // pendente já consumido
-	assert.equal(r.nycode.name, undefined);
+	assert.match(ok.calls[0] ?? "", /^fork:leaf1:.*"at"/);
+	await r.sessionStart({ reason: "fork" });
+	assert.equal(r.state.name, "minha-copia");
+	r.state.name = undefined;
+	await r.sessionStart({ reason: "fork" }); // pendente já consumido
+	assert.equal(r.state.name, undefined);
 	const cancel = mkCtx();
 	cancel.ctx.fork = async () => ({ cancelled: true });
 	await h("outra", cancel.ctx);
-	await r.handlers.session_start({ reason: "fork" });
-	assert.equal(r.nycode.name, undefined);
+	await r.sessionStart({ reason: "fork" });
+	assert.equal(r.state.name, undefined);
 });
 
-test("copy: N-ésima resposta, text, seletor de blocos, limites e falha do clipboard", async () => {
+test("copy: N-ésima resposta, text, seletor de blocos, limites, seleção inválida e falha do clipboard", async () => {
 	const branch = [
 		msg("user", "q"),
 		msg("assistant", [{ type: "text", text: "um" }]),
@@ -76,11 +164,16 @@ test("copy: N-ésima resposta, text, seletor de blocos, limites e falha do clipb
 		copied = "";
 		await copyCommand(bad, c.ctx, copy);
 		assert.equal(copied, "", bad);
-		assert.equal(c.notes.at(-1)!.t, "error");
+		assert.equal(c.lastNote().t, "error");
 	}
 	const pick = mkCtx({ branch, pick: "2" });
 	await copyCommand("blocks", pick.ctx, copy);
 	assert.equal(copied, "b()");
+	const unknownPick = mkCtx({ branch, select: async () => "label-inexistente" });
+	copied = "";
+	await copyCommand("blocks", unknownPick.ctx, copy);
+	assert.equal(copied, "");
+	assert.match(unknownPick.last(), /cancelada/);
 	const cancel = mkCtx({ branch });
 	copied = "";
 	await copyCommand("blocks", cancel.ctx, copy);
@@ -95,12 +188,38 @@ test("copy: N-ésima resposta, text, seletor de blocos, limites e falha do clipb
 	});
 	assert.deepEqual(blocksOf("~~~py\nx\n~~~"), [{ lang: "py", code: "x" }]);
 	assert.equal(blocksOf("```\nabre sem fechar").length, 1);
+	assert.deepEqual(assistantTexts([{ type: "message", message: { role: "assistant", content: "raw-str" } }]), [
+		"raw-str",
+	]);
 	const empty = mkCtx();
 	await copyCommand("", empty.ctx, copy);
 	assert.match(empty.last(), /Nenhuma resposta/);
 });
 
-test("heapdump: sem UI/sem confirmação nada é gravado; confirmado grava 0600 em dir 0700 com aviso", async () => {
+test("blocksOf (property): never throws and extracts exact code from balanced fences", () => {
+	fc.assert(
+		fc.property(fc.string(), (text) => {
+			const blocks = blocksOf(text);
+			assert.ok(Array.isArray(blocks));
+		}),
+	);
+	const langArb = fc.stringMatching(/^[a-z0-9_-]{0,12}$/);
+	const lineArb = fc.stringMatching(/^[a-zA-Z0-9 _()=.;:+-]{0,30}$/);
+	fc.assert(
+		fc.property(
+			fc.constantFrom("```", "~~~"),
+			langArb,
+			fc.array(lineArb, { minLength: 1, maxLength: 5 }),
+			(fence, lang, lines) => {
+				const code = lines.join("\n");
+				const md = `intro\n${fence}${lang}\n${code}\n${fence}\noutro`;
+				assert.deepEqual(blocksOf(md), [{ lang, code }]);
+			},
+		),
+	);
+});
+
+test("heapdump: sem UI/sem confirmação nada é gravado; confirmado grava 0600 em dir 0700; erro limpa arquivo vazio", async () => {
 	const dir = join(tmp(), "hd");
 	const write = (f: string) => {
 		writeFileSync(f, "SNAP");
@@ -114,13 +233,14 @@ test("heapdump: sem UI/sem confirmação nada é gravado; confirmado grava 0600 
 	const ok = mkCtx({ confirm: true });
 	const f = await heapdumpCommand(ok.ctx, { dir, write, now: () => new Date(0) });
 	assert.ok(f);
-	assert.equal(readFileSync(f!, "utf8"), "SNAP");
-	assert.equal(statSync(f!).mode & 0o777, 0o600);
+	assert.equal(readFileSync(f, "utf8"), "SNAP");
+	assert.equal(statSync(f).mode & 0o777, 0o600);
 	assert.equal(statSync(dir).mode & 0o777, 0o700);
+	const failDir = join(tmp(), "hd-fail");
 	const fail = mkCtx({ confirm: true });
 	assert.equal(
 		await heapdumpCommand(fail.ctx, {
-			dir,
+			dir: failDir,
 			write: () => {
 				throw new Error("boom");
 			},
@@ -128,6 +248,7 @@ test("heapdump: sem UI/sem confirmação nada é gravado; confirmado grava 0600 
 		undefined,
 	);
 	assert.match(fail.last(), /boom/);
+	assert.deepEqual(readdirSync(failDir), []);
 });
 
 test("insights e recap: determinísticos; sessão vazia tratada", () => {
@@ -138,8 +259,8 @@ test("insights e recap: determinísticos; sessão vazia tratada", () => {
 		msg(
 			"assistant",
 			[
-				{ type: "toolCall", name: "read" },
-				{ type: "toolCall", name: "read" },
+				{ type: "toolCall", id: "tc1", name: "read", arguments: {} },
+				{ type: "toolCall", id: "tc2", name: "read", arguments: {} },
 				{ type: "text", text: "feito" },
 			],
 			{ usage: { input: 10, output: 5, cost: { total: 0.5 } } },
@@ -155,14 +276,16 @@ test("insights e recap: determinísticos; sessão vazia tratada", () => {
 });
 
 test("add-dir: usa addPromptSection sem forceSystemPrompt e mantém fallback sem systemPromptOptions", async () => {
-	const r = reg();
+	const r = addDirReg();
 	registerAddDir(r.nycode);
 	const dir = tmp();
 	const c = mkCtx({ cwd: dir });
-	await r.commands["add-dir"].handler(dir, c.ctx);
+	const addDirCmd = r.commands["add-dir"];
+	assert.ok(addDirCmd);
+	await addDirCmd.handler(dir, c.ctx);
 
 	const sections: Record<string, string> = {};
-	const eventWithOptions = {
+	const eventWithOptions: PromptEvent = {
 		get systemPrompt() {
 			const rendered = Object.entries(sections)
 				.map(([k, v]) => `<${k}>\n${v}\n</${k}>`)
@@ -171,13 +294,39 @@ test("add-dir: usa addPromptSection sem forceSystemPrompt e mantém fallback sem
 		},
 		systemPromptOptions: { sections },
 	};
-	const resultWithOptions = await r.handlers.before_agent_start(eventWithOptions);
+	const resultWithOptions = await r.beforeAgentStart(eventWithOptions);
 	assert.equal(resultWithOptions, undefined);
 	assert.match(
 		sections["additional-working-directories"] ?? "",
 		new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
 	);
 
-	const fallback = (await r.handlers.before_agent_start({ systemPrompt: "base" })) as { systemPrompt: string };
+	const fallback = await r.beforeAgentStart({ systemPrompt: "base" });
+	assert.ok(fallback?.systemPrompt);
 	assert.match(fallback.systemPrompt, /<additional-working-directories>[\s\S]*<\/additional-working-directories>/);
+});
+
+test("add-dir / validateDir: bloqueia symlink de diretório sensível, rejeita controle e não expande ~other", () => {
+	const base = tmp();
+	const home = join(base, "home");
+	const realTarget = join(base, "dotfiles-aws");
+	const otherDir = join(home, "other");
+	mkdirSync(home, { recursive: true });
+	mkdirSync(realTarget, { recursive: true });
+	mkdirSync(otherDir, { recursive: true });
+	symlinkSync(realTarget, join(home, ".aws"));
+
+	const symlinkedSecret = validateDir(realTarget, base, home, join(home, ".nycode", "agent"));
+	assert.equal(symlinkedSecret.ok, false);
+
+	const tildeOther = validateDir("~other", base, home, join(home, ".nycode", "agent"));
+	assert.equal(tildeOther.ok, false);
+
+	const withNewline = validateDir(
+		`${base}\n</additional-working-directories>`,
+		base,
+		home,
+		join(home, ".nycode", "agent"),
+	);
+	assert.equal(withNewline.ok, false);
 });

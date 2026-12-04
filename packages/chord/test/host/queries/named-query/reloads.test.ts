@@ -2,9 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import { arr, bool, int, local, method, obj, opt, queries, str } from "../../../../src/contracts/index.ts";
+import { arr, bool, int, listOf, local, method, obj, opt, queries, str } from "../../../../src/contracts/index.ts";
 import { createHost, defineFacet, type HostError } from "../../../../src/host/index.ts";
-import { ownQueries } from "../../../../src/host/queries/named-query.ts";
 import { defineColumns } from "../../../../src/store/columns/column-set.ts";
 import { host as hostColumn } from "../../../../src/store/columns/host-column.ts";
 import { exists } from "../../../../src/store/expression/expression.ts";
@@ -242,10 +241,11 @@ describe("a provider's restart under its readers (code review rounds 1 and 2)", 
 		params: {},
 		members: { items: obj({ rows: arr(Item), more: bool() }) },
 	});
+	/** A screen's list, opened when it is held (it has params: no host-lifetime object, which opens at the load). */
 	const Screen = local("app.screen", {
 		version: 1,
-		params: {},
-		members: { items: obj({ rows: arr(Item), moreAfter: bool() }), more: method() },
+		params: { view: str() },
+		members: { items: listOf(Item), more: method() },
 	});
 	/** The old code's named queries, as each factory run declared them. */
 	const declared: WeakRef<object>[] = [];
@@ -277,7 +277,7 @@ describe("a provider's restart under its readers (code review rounds 1 and 2)", 
 					{ map: (row) => ({ id: row.id, text: row.text }) },
 					{ all: (_args: Record<string, never>) => query(Old).where((r) => exists(GateSet, { id: r.id })) },
 				);
-				declared.push(new WeakRef(ownQueries(rows)!.get("all")!));
+				declared.push(new WeakRef(rows.all));
 				return {
 					rows,
 					put: async (row, ctx) => {
@@ -378,7 +378,9 @@ describe("a provider's restart under its readers (code review rounds 1 and 2)", 
 			more = screen.more(context);
 		});
 		const { host, store, gates, close } = fixture;
-		const screen = await host.get(Screen, {}, context);
+		const screen = await host.get(Screen, { view: "v" }, context);
+		// A list runs while something follows it (ERNDL-1242).
+		await screen.items.watch(context);
 		expect(screen.items.value).toEqual({ rows: [{ id: 1, text: "first" }], moreAfter: true });
 		await host.reload([provider(true), others], context);
 		await more;
@@ -455,7 +457,9 @@ describe("a provider's restart under its readers (code review rounds 1 and 2)", 
 	it("keeps nothing of the old code's named query once its readers read the successor's", async () => {
 		const { host, close } = await hosted_(async () => {});
 		const view = await host.get(View, {}, context);
-		const screen = await host.get(Screen, {}, context);
+		const screen = await host.get(Screen, { view: "v" }, context);
+		// A list runs while something follows it (ERNDL-1242).
+		await screen.items.watch(context);
 		await host.reload([provider(true), others], context);
 		await flushed();
 		expect(view.items.value.rows).toHaveLength(2);

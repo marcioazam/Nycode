@@ -5,6 +5,7 @@ import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FileAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { McpPromptRegistry } from "../../../../src/extensions/mcp/features/prompts.ts";
 import { McpOAuthCredentialStore, McpServerConnection } from "../../../../src/extensions/mcp/runtime/runtime.ts";
 
@@ -13,7 +14,7 @@ import { McpOAuthCredentialStore, McpServerConnection } from "../../../../src/ex
 
 const dirs: string[] = [];
 afterEach(() => {
-	while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
+	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 /** A connection to an in-memory server wired to a prompt registry the way the MCP extension wires it. */
@@ -38,7 +39,8 @@ async function connect(capabilities: Record<string, unknown>, serverPrompts: Arr
 		cwd: process.cwd(),
 		credentials: new McpOAuthCredentialStore(new FileAuthStorageBackend(join(dir, "auth.json"))),
 		onTools: () => {},
-		onPrompts: (c) => registry.sync(c.name, c.prompts, (name, args) => c.getPrompt(name, args), nycode as never),
+		onPrompts: (c) =>
+			registry.sync(c.name, c.prompts, (name, args) => c.getPrompt(name, args), nycode as unknown as ExtensionAPI),
 		createTransport: () => {
 			const pair = createInMemoryTransportPair();
 			server.send = (method) => pair.server.send({ jsonrpc: "2.0", method });
@@ -98,7 +100,8 @@ describe("MCP prompts as commands", () => {
 			{ name: "review" },
 		]);
 		server.prompts = [{ name: "summarize" }];
-		await server.send!("notifications/prompts/list_changed");
+		expect(server.send).toBeDefined();
+		await server.send?.("notifications/prompts/list_changed");
 
 		await vi.waitFor(() => expect(unregistered.sort()).toEqual(["docs:review", "mcp__docs__review"]));
 		expect(connection.prompts.map((p) => p.name)).toEqual(["summarize"]);

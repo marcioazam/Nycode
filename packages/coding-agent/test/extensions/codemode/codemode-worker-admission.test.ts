@@ -31,7 +31,9 @@ const run = (code: string, signal?: AbortSignal) =>
 
 /** Let the first held worker actually exit. */
 async function releaseOne(): Promise<void> {
-	const [worker, resolve] = [...terminations][0];
+	const first = terminations.entries().next();
+	if (first.done) throw new Error("No held worker to release");
+	const [worker, resolve] = first.value;
 	terminations.delete(worker);
 	resolve(await terminate.call(worker));
 }

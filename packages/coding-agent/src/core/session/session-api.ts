@@ -3,7 +3,7 @@ import type { SessionManager } from "./session-manager.ts";
 export type { PrRef } from "../worktree/manager.ts";
 export { assertValidSessionId } from "./entries/entry-ids.ts";
 export { migrateSessionEntries, parseSessionEntries } from "./entries/entry-parsing.ts";
-// What session-manager.ts re-exports from the modules that define it (ADR-0025).
+// What session-manager.ts re-exports from the modules that define it (ADR-0039).
 export type {
 	BranchSummaryEntry,
 	CompactionEntry,

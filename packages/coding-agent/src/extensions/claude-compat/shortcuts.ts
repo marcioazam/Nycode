@@ -1,4 +1,4 @@
-/** Atalhos do Claude Code: o que vai em keybindings.json, os padrões do nycode para detectar conflitos e a matriz. */
+/** Atalhos do Claude Code: o que vai em keybindings.json, os padrões do Nycode para detectar conflitos e a matriz. */
 
 /** Aplicado ao ~/.nycode/agent/keybindings.json (merge; as demais chaves do usuário ficam). */
 export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
@@ -8,15 +8,15 @@ export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
 	"tui.input.newLine": ["shift+enter", "ctrl+j", "alt+enter"],
 	"app.message.followUp": "ctrl+q", // libera Alt+Enter também em uma instalação sem preferências anteriores
 	"app.message.dequeue": "shift+left", // edita as mensagens enfileiradas sem Alt (↑ fica exclusivo para o histórico)
-	"app.thinking.toggle": "alt+t", // Ctrl+T fica para a lista de tarefas (UiEditor → ctrl+shift+t do nycode)
-	"app.thinking.cycle": "alt+shift+t", // Shift+Tab alterna manual/plan pelo mecanismo protegido do nycode
+	"app.thinking.toggle": "alt+t", // Ctrl+T fica para a lista de tarefas (UiEditor → ctrl+shift+t do Nycode)
+	"app.thinking.cycle": "alt+shift+t", // Shift+Tab alterna manual/plan pelo mecanismo protegido do Nycode
 	"app.tools.expand": "alt+o", // Ctrl+O abre o transcript (interface/transcript.ts); a expansão de ferramentas muda de tecla
-	"app.tree.filter.cycleForward": "alt+shift+o", // Ctrl+O é o transcript; sem isto o nycode avisa conflito de atalho a cada início (o filtro da árvore usa ctrl+o por padrão)
+	"app.tree.filter.cycleForward": "alt+shift+o", // Ctrl+O é o transcript; sem isto o Nycode avisa conflito de atalho a cada início (o filtro da árvore usa ctrl+o por padrão)
 	"app.thinking.save": [], // Ctrl+S já é o rascunho do UiEditor (captura antes); sem isto /atalhos mostra conflito
-	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostics/base.ts); sem isto o nycode avisa conflito a cada início
+	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostics/base.ts); sem isto o Nycode avisa conflito a cada início
 };
 
-/** Padrões do nycode 1.5.2 (docs/keybindings.md) das ações de escopo global/editor, para checar colisões. */
+/** Padrões do Nycode 1.5.2 (docs/keybindings.md) das ações de escopo global/editor, para checar colisões. */
 export const PI_DEFAULTS: Readonly<Record<string, string[]>> = {
 	"app.interrupt": ["escape"],
 	"app.clear": ["ctrl+c"],
@@ -61,14 +61,15 @@ export const PI_DEFAULTS: Readonly<Record<string, string[]>> = {
 
 const norm = (k: string) => k.toLowerCase().split("+").sort().join("+");
 
-/** Teclas de `added` que outra ação do mesmo escopo também usa (defaults do nycode sobrepostos por `user` e `added`). */
+/** Teclas de `added` que outra ação do mesmo escopo também usa (defaults do Nycode sobrepostos por `user` e `added`). */
 export function keyConflicts(
 	added: Readonly<Record<string, string | string[]>>,
 	user: Readonly<Record<string, string | string[]>> = {},
 ): string[] {
 	const scope = new Set(Object.keys(PI_DEFAULTS));
 	const eff: Record<string, string[]> = { ...PI_DEFAULTS };
-	for (const [id, v] of Object.entries({ ...user, ...added })) if (scope.has(id) || id in added) eff[id] = [v].flat();
+	for (const [id, v] of Object.entries({ ...user, ...added }))
+		if (scope.has(id) || Object.hasOwn(added, id)) eff[id] = [v].flat();
 	const out: string[] = [];
 	for (const [id, v] of Object.entries(added)) {
 		for (const key of [v].flat()) {
@@ -79,7 +80,7 @@ export function keyConflicts(
 	return out;
 }
 
-/** Chaves cujo valor personalizado do usuário vence o nosso (só o padrão do nycode é trocado). */
+/** Chaves cujo valor personalizado do usuário vence o nosso (só o padrão do Nycode é trocado). */
 const KEEP_USER_CUSTOM: Readonly<Record<string, readonly string[]>> = {
 	"app.tools.expand": ["ctrl+o"],
 	"tui.editor.cursorLineEnd": ["end", "ctrl+e"],
@@ -97,7 +98,7 @@ export function mergeKeybindings(existing: Record<string, unknown>): Record<stri
 	const out = { ...existing, ...CLAUDE_KEYBINDINGS };
 	for (const [id, defaults] of Object.entries(KEEP_USER_CUSTOM)) {
 		const u = [existing[id]].flat().filter((k): k is string => typeof k === "string");
-		if (id in existing && !matchesDefaultKeys(u, defaults)) out[id] = existing[id];
+		if (Object.hasOwn(existing, id) && !matchesDefaultKeys(u, defaults)) out[id] = existing[id];
 	}
 	return out;
 }
@@ -111,7 +112,7 @@ export function addMissingClaudeKeybindings(user: Readonly<Record<string, unknow
 	const merged = mergeKeybindings(user);
 	const out: Record<string, unknown> = { ...user };
 	for (const id of Object.keys(CLAUDE_KEYBINDINGS)) {
-		if (!(id in user) || id in KEEP_USER_CUSTOM) out[id] = merged[id];
+		if (!Object.hasOwn(user, id) || Object.hasOwn(KEEP_USER_CUSTOM, id)) out[id] = merged[id];
 	}
 	return out;
 }
@@ -161,7 +162,7 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		claude: "transcrição detalhada",
 		status: "partial",
 		nycode:
-			"abre o viewer de transcript do nycode (interface/transcript.ts); sem verificação TUI integral e com semântica própria de rolagem/filtro; a expansão de ferramentas (app.tools.expand) foi para Alt+O",
+			"abre o viewer de transcript do Nycode (interface/transcript.ts); sem verificação TUI integral e com semântica própria de rolagem/filtro; a expansão de ferramentas (app.tools.expand) foi para Alt+O",
 	},
 	{ key: "Ctrl+R", claude: "busca no histórico", status: "exact", nycode: "UiEditor: histórico de prompts" },
 	{
@@ -175,13 +176,13 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		claude: "manda tarefas para background",
 		status: "partial",
 		nycode:
-			"nycode fleet-ui/panel.ts: desanexa subagente em primeiro plano; chamada Bash em primeiro plano não vai para background",
+			"Nycode fleet-ui/panel.ts: desanexa subagente em primeiro plano; chamada Bash em primeiro plano não vai para background",
 	},
 	{
 		key: "Ctrl+T",
 		claude: "alterna a lista de tarefas",
 		status: "alias",
-		nycode: "UiEditor reencaminha para ctrl+shift+t (nycode todo); app.thinking.toggle foi para Alt+T",
+		nycode: "UiEditor reencaminha para ctrl+shift+t (Nycode todo); app.thinking.toggle foi para Alt+T",
 	},
 	{
 		key: "Ctrl+X Ctrl+K",
@@ -256,7 +257,7 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		claude: "modo rápido",
 		status: "unsupported",
 		nycode:
-			"sem modo rápido; no nycode a tecla expande/recolhe saída de ferramentas (app.tools.expand, realocada de Ctrl+O)",
+			"sem modo rápido; no Nycode a tecla expande/recolhe saída de ferramentas (app.tools.expand, realocada de Ctrl+O)",
 	},
 	{
 		key: "Shift+Tab / Meta+M",
@@ -270,13 +271,13 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		key: "Esc Esc",
 		claude: "rewind/resumo",
 		status: "partial",
-		nycode: "ação do duplo Esc do nycode (settings); checkpoints de código: /rewind",
+		nycode: "ação do duplo Esc do Nycode (settings); checkpoints de código: /rewind",
 	},
 	{
 		key: "Alt+Enter / Option+Enter / Shift+Enter / Ctrl+J",
 		claude: "nova linha",
 		status: "exact",
-		nycode: "tui.input.newLine inclui alt+enter (o nycode enfileirava follow-up; segue em ctrl+q)",
+		nycode: "tui.input.newLine inclui alt+enter (o Nycode enfileirava follow-up; segue em ctrl+q)",
 	},
 	{
 		key: "\\ + Enter",
@@ -296,7 +297,7 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		key: "/ ! @",
 		claude: "comando, shell, arquivo",
 		status: "exact",
-		nycode: "nativos do nycode (!cmd, !!cmd, @arquivo)",
+		nycode: "nativos do Nycode (!cmd, !!cmd, @arquivo)",
 	},
 	{ key: ": (emoji)", claude: "atalho de emoji", status: "unsupported", nycode: "não existe" },
 	{
@@ -317,7 +318,7 @@ export const SHORTCUTS: readonly KeyRow[] = [
 		key: "Teclas contextuais (Autocomplete, Confirm, Tabs, Transcript, Diff, ModelPicker, Footer…)",
 		claude: "contextos do keybindings do Claude",
 		status: "partial",
-		nycode: "cada seletor do nycode tem suas teclas (tui.select.*, app.tree.*); personalizar: /keybindings",
+		nycode: "cada seletor do Nycode tem suas teclas (tui.select.*, app.tree.*); personalizar: /keybindings",
 	},
 	{
 		key: "keybindings.json do Claude (command:<nome>, chords)",

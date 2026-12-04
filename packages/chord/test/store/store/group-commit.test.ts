@@ -9,7 +9,7 @@ import { importStore } from "../../../src/store/archive/import.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
 import { changeDocument, createDocument } from "../../../src/store/engine.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";
-import { type ChordStore, openStore } from "../../../src/store/store.ts";
+import { openStore } from "../../../src/store/store.ts";
 import { stageTable } from "../../../src/store/tables/table-writes.ts";
 import { metered, rejection } from "../../support/observation.ts";
 import { exported, faultyStore, holdNextCommit } from "../../support/stores.ts";
@@ -25,7 +25,7 @@ describe("group commit", () => {
 			transactions++;
 			return transaction(callback);
 		};
-		const store = (await openStore(sqliteBackend(db), context, options)) as ChordStore;
+		const store = await openStore(sqliteBackend(db), context, options);
 		// Opening's own transactions (the schema) do not count.
 		const opened = transactions;
 		return { store, transactions: () => transactions - opened };
@@ -348,11 +348,7 @@ describe("group commit", () => {
 	it("runs a group that would pass the end of the seq range alone: the commits that fit are stored", async () => {
 		const [manifest, ...rest] = await exported(await memoryStore());
 		const parts = [{ ...manifest!, lastSeq: Number.MAX_SAFE_INTEGER - 2 }, ...rest];
-		const store = (await importStore(
-			sqliteBackend(await openNodeSqliteDatabase(":memory:")),
-			parts,
-			context,
-		)) as ChordStore;
+		const store = await importStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), parts, context);
 		const held = holdNextCommit(store);
 		const running = store.commit([create("a")], recording().fence, context);
 		await held.entered;
@@ -522,5 +518,74 @@ describe("group commit", () => {
 		expect(await rejection(store.commit([create("a")], fence, throwing))).toMatchObject({ reason: "storage_failed" });
 		expect([adopted, store.lastSeq]).toEqual([[], 1]);
 		expect(await rejection(store.read(async () => 1, context))).toMatchObject({ reason: "storage_failed" });
+	});
+});
+
+describe("a turn in line", () => {
+	// Round 4 (Astra 2): a commit queued after a turn joined the group queued before it and ran first.
+	it("runs after every commit queued before it and before every commit queued after it", async () => {
+		const store = await memoryStore();
+		const events: string[] = [];
+		const commit = (name: string) =>
+			store.commit(
+				[
+					{
+						order: "write",
+						apply: async () => {
+							events.push(`step ${name}`);
+							return [];
+						},
+					},
+				],
+				{ admit: () => true, adopt: () => void events.push(`adopt ${name}`) },
+				context,
+			);
+		const held = holdNextCommit(store);
+		const blocker = store.commit([], { admit: () => true, adopt: () => {} }, context);
+		await held.entered;
+		const queued = [commit("A"), store.inLine(async () => void events.push("turn")).done, commit("B")];
+		held.release();
+		await Promise.all([blocker, ...queued]);
+		expect(events).toEqual(["step A", "adopt A", "turn", "step B", "adopt B"]);
+		await store.close(context);
+	});
+	// D77 (ERNDL-1177 round 8): a list's load takes the requests asked while it was the last thing queued; anything
+	// queued after it closes it to later requests.
+	it("is the last thing queued until a commit, a series, an export, a replay, an outbox switch or a turn follows it", async () => {
+		const store = await memoryStore();
+		const after: [string, () => Promise<unknown>][] = [
+			["a commit", () => store.commit([], { admit: () => true, adopt: () => {} }, context)],
+			["a series", () => store.commitSeries([], () => {}, context)],
+			[
+				"an export",
+				async () => {
+					const parts = store.export(context);
+					await parts.next();
+					await parts.return?.(undefined);
+				},
+			],
+			[
+				"a replay (refused)",
+				() =>
+					store
+						.replay(
+							async () => Promise.reject(new Error("refused")),
+							() => false,
+						)
+						.catch(() => {}),
+			],
+			["an outbox switch", () => store.setOutbox(true, context)],
+			["another turn", () => store.inLine(async () => {}).done],
+		];
+		const closed: string[] = [];
+		for (const [what, queue] of after) {
+			const work = store.inLine(async () => {});
+			expect(work.last).toBe(true);
+			await queue();
+			if (!work.last) closed.push(what);
+			await work.done;
+		}
+		expect(closed).toEqual(after.map(([what]) => what));
+		await store.close(context);
 	});
 });

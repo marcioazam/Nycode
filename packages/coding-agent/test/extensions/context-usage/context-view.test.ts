@@ -254,7 +254,7 @@ describe("/context command", () => {
 		const ctx = {
 			hasUI: false,
 			model: { api: "anthropic-messages", id: "claude", contextWindow: 200_000 },
-			getSystemPrompt: () => "You are nycode.",
+			getSystemPrompt: () => "You are Nycode.",
 			getContextUsage: () => undefined,
 			sessionManager: { buildSessionProjection: () => ({ messages }) },
 			ui: { notify: (m: string, l: string) => notes.push([m, l]) },

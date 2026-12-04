@@ -48,7 +48,7 @@ export interface Controller extends PermissionModes {
 	dispose(): void;
 }
 
-/** Linha de status (antes só `⏵⏵ auto on` e/ou o bypass, Ask vazio e Plan só no HUD do nycode): o modo
+/** Linha de status (antes só `⏵⏵ auto on` e/ou o bypass, Ask vazio e Plan só no HUD do Nycode): o modo
  * sempre aparece, junto ao bypass: `⏵ ask` · `⏵⏵ auto` · `⏸ plan`, depois `▲ bypass ligado` quando ligado. */
 const ICONE: Record<PermissionMode, [string, string]> = {
 	default: ["⏵", ">"],
@@ -81,13 +81,12 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	const bypassAvailable = () => !isBypassDisabledByPolicy() && (eligible || optIn);
 
 	// Modo ausente/vazio = default; não vazio inválido falha fechado em default (o bypass não muda por isso).
-	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do nycode).
+	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do Nycode).
 	const rawMode = env[MODE_ENV]?.trim();
 	const parsed = rawMode ? parseMode(rawMode) : undefined;
-	const initialMode: PermissionMode =
-		parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
+	const initialMode: PermissionMode = parsed?.kind === "mode" && parsed.mode !== "plan" ? parsed.mode : "default";
 	let mode: PermissionMode = initialMode === "auto" && isAutoModeDisabledByPolicy() ? "default" : initialMode;
-	const legacyBypass = !!parsed && parsed.ok && "bypass" in parsed;
+	const legacyBypass = parsed?.kind === "bypass";
 	let bypass = !isBypassDisabledByPolicy() && (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
 
 	function commit(next: PermissionMode, nextBypass = bypass): void {
@@ -118,7 +117,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 		} catch {
 			return; // estado do plan mode ilegível: não adivinhar
 		}
-		if (typeof active !== "boolean") return;
+		if (active === undefined) return;
 		if (active && mode !== "plan") {
 			beforePlan = mode;
 			commit("plan");
@@ -134,7 +133,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	function setPlan(enabled: boolean): string | undefined {
 		const p = plan();
 		if (!p)
-			return "Controle do plan mode indisponível (patch permission-control do nycode não aplicado); nada foi alterado.";
+			return "Controle do plan mode indisponível (patch permission-control do Nycode não aplicado); nada foi alterado.";
 		transitioning = true;
 		try {
 			if (!p.set(enabled) || p.active() !== enabled)
@@ -168,8 +167,8 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 		commit(mode, on);
 		sink?.notify(
 			on
-				? "Bypass ligado: o nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
-				: "Bypass desligado: o nycode volta a perguntar",
+				? "Bypass ligado: o Nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
+				: "Bypass desligado: o Nycode volta a perguntar",
 			on ? "warning" : "info",
 		);
 		return { ok: true, mode, bypass };
@@ -177,8 +176,8 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 
 	function select(raw: string, opts?: { explicit?: boolean }): ModeResult {
 		const p = parseMode(raw);
-		if (!p.ok) return fail(p.error);
-		if ("bypass" in p) return setBypass(true, opts);
+		if (p.kind === "error") return fail(p.error);
+		if (p.kind === "bypass") return setBypass(true, opts);
 		reconcile();
 		const target = p.mode;
 		if (target === "auto" && isAutoModeDisabledByPolicy()) {

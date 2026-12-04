@@ -24,6 +24,10 @@ type ModelsFileReadState = {
 // Optimize the common path without retaining an unbounded set of custom paths.
 let sharedModelsFileReadState: { path: string; readState: ModelsFileReadState } | undefined;
 
+function emptyStoredModels(): StoredModels {
+	return Object.create(null) as StoredModels;
+}
+
 export class InMemoryCodingAgentModelsStore implements ModelsStore {
 	private readonly entries = new Map<string, ModelsStoreEntry>();
 
@@ -54,17 +58,19 @@ export class FileModelsStore implements ModelsStore {
 		this.path = normalizePath(path);
 		this.storage = new FileAuthStorageBackend(this.path);
 		this.readState =
-			sharedModelsFileReadState?.path === this.path ? sharedModelsFileReadState.readState : { data: {} };
+			sharedModelsFileReadState?.path === this.path
+				? sharedModelsFileReadState.readState
+				: { data: emptyStoredModels() };
 		if (!sharedModelsFileReadState) {
 			sharedModelsFileReadState = { path: this.path, readState: this.readState };
 		}
 	}
 
 	private parse(content: string | undefined): StoredModels {
-		if (!content) return {};
+		const data = emptyStoredModels();
+		if (!content) return data;
 		// Trust boundary: manual edits and older writes can leave entries that are not objects
 		// or lack a `models` array; drop them so consumers never see a malformed entry.
-		const data: StoredModels = {};
 		let raw: unknown;
 		try {
 			raw = JSON.parse(stripBom(content));
@@ -73,9 +79,15 @@ export class FileModelsStore implements ModelsStore {
 			// read and every write, so it could never be repaired; the next write replaces it.
 			return data;
 		}
-		if (typeof raw !== "object" || raw === null) return data;
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return data;
 		for (const [providerId, entry] of Object.entries(raw)) {
-			if (typeof entry === "object" && entry !== null && "models" in entry && Array.isArray(entry.models)) {
+			if (
+				typeof entry === "object" &&
+				entry !== null &&
+				!Array.isArray(entry) &&
+				"models" in entry &&
+				Array.isArray(entry.models)
+			) {
 				data[providerId] = entry as ModelsStoreEntry;
 			}
 		}
@@ -137,7 +149,8 @@ export class FileModelsStore implements ModelsStore {
 	}
 
 	async read(providerId: string, options?: ModelsStoreOperationOptions): Promise<ModelsStoreEntry | undefined> {
-		const entry = (await this.readLatest(this.readState, options))[providerId];
+		const stored = await this.readLatest(this.readState, options);
+		const entry = Object.hasOwn(stored, providerId) ? stored[providerId] : undefined;
 		options?.signal?.throwIfAborted();
 		return entry ? structuredClone(entry) : undefined;
 	}

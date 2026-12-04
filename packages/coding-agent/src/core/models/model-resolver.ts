@@ -63,7 +63,7 @@ export function resolvePathScopedModels(
 /** Default chat model IDs for providers with built-in chat models. */
 export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	"amazon-bedrock": "us.anthropic.claude-opus-5-5",
-	"ant-ling": "Ring-2.6-1T",
+	"ant-ling": "Ling-3.1-flash",
 	anthropic: "claude-opus-5-5",
 	openai: "gpt-6.2-sol",
 	azure: "gpt-6.2-sol",
@@ -81,7 +81,7 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	cerebras: "gpt-oss-120b",
 	zai: "glm-5.3",
 	"zai-coding-cn": "glm-5.3",
-	mistral: "codestral-latest",
+	mistral: "mistral-medium-latest",
 	minimax: "MiniMax-M3",
 	"minimax-cn": "MiniMax-M3",
 	moonshotai: "kimi-k2.7-code",
@@ -94,8 +94,8 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	"opencode-go": "kimi-k3.1-pro",
 	"kimi-coding": "kimi-for-coding",
 	meta: "muse-spark-1.3",
-	"cloudflare-workers-ai": "@cf/openai/gpt-oss-120b",
-	"cloudflare-ai-gateway": "workers-ai/@cf/openai/gpt-oss-120b",
+	"cloudflare-workers-ai": "@cf/zai-org/glm-5.3",
+	"cloudflare-ai-gateway": "workers-ai/@cf/zai-org/glm-5.3",
 	"qwen-token-plan": "qwen3.8-max",
 	"qwen-token-plan-cn": "qwen3.8-max",
 	"qwen-token-plan-individual": "qwen3.8-max",
@@ -268,7 +268,7 @@ export function resolveModelReference(
 			providerModels: [anchor, ...pool.filter((model) => model.provider === anchor.provider && model !== anchor)],
 			modelText,
 			modelId: suffix?.base ?? modelText,
-			thinkingLevel: suffix?.thinkingLevel,
+			...(suffix !== undefined ? { thinkingLevel: suffix.thinkingLevel } : {}),
 		},
 	};
 }
@@ -307,7 +307,11 @@ function resolveText(
 		const inner = resolveText(thinking.base, request, pool, usable, strictScope);
 		if (inner.status === "not-found") return inner;
 		// Only use this thinking level if no warning from inner recursion
-		return { ...inner, thinkingLevel: inner.warning ? undefined : thinking.thinkingLevel };
+		if (inner.warning) {
+			const { thinkingLevel: _dropped, ...withoutThinking } = inner;
+			return withoutThinking;
+		}
+		return { ...inner, thinkingLevel: thinking.thinkingLevel };
 	}
 	// Keep an invalid suffix as part of the id and fail, rather than resolve a different model
 	if (request.thinkingSuffix === "strict") return { status: "not-found" };
@@ -317,9 +321,9 @@ function resolveText(
 	const suffix = text.substring(colonIndex + 1);
 	const inner = resolveText(text.substring(0, colonIndex), request, pool, usable, strictScope);
 	if (inner.status === "not-found") return inner;
+	const { thinkingLevel: _dropped, ...withoutThinking } = inner;
 	return {
-		...inner,
-		thinkingLevel: undefined,
+		...withoutThinking,
 		warning: `Invalid thinking level "${suffix}" in pattern "${text}". Using default instead.`,
 	};
 }
@@ -354,13 +358,15 @@ function selectReference(
 
 	const others = raw.filter((model) => model !== named);
 	const candidates = named ? [named, ...others] : others;
-	if (candidates.length === 0) return undefined;
+	const firstCandidate = candidates[0];
+	if (!firstCandidate) return undefined;
 	if (new Set(candidates.map((model) => model.provider)).size === 1)
-		return { status: "resolved", model: candidates[0] };
+		return { status: "resolved", model: firstCandidate };
 	if (named && usable(named.provider)) return { status: "resolved", model: named };
 	const usableOthers = others.filter((model) => usable(model.provider));
 	if (strictScope && split && !usable(split.provider) && usableOthers.length > 0) return undefined;
-	if (usableOthers.length === 1) return { status: "resolved", model: usableOthers[0] };
+	const soleUsable = usableOthers[0];
+	if (usableOthers.length === 1 && soleUsable) return { status: "resolved", model: soleUsable };
 	if (usableOthers.length === 0 && named) return { status: "resolved", model: named };
 	return { status: "ambiguous", candidates, usableCount: usableOthers.length };
 }
@@ -438,7 +444,7 @@ export function resolveModelScopeFromModels(
 	const diagnostics: ModelScopeDiagnostic[] = [];
 	const add = (model: Model<Api>, thinkingLevel: ThinkingLevel | undefined) => {
 		if (!scopedModels.some((scoped) => modelsAreEqual(scoped.model, model))) {
-			scopedModels.push({ model, thinkingLevel });
+			scopedModels.push({ model, ...(thinkingLevel !== undefined ? { thinkingLevel } : {}) });
 		}
 	};
 	const noMatch = (pattern: string) =>
@@ -573,13 +579,18 @@ export function resolveCliModel(options: {
 	}
 
 	const result = resolveModelReference(
-		{ text: cliModel, provider, thinkingSuffix: "strict", fuzzy: true },
+		{ text: cliModel, ...(provider !== undefined ? { provider } : {}), thinkingSuffix: "strict", fuzzy: true },
 		models,
 		// An inline key goes to whichever provider is selected, so stored credentials must not choose it
 		inlineApiKey ? () => false : (providerId) => modelRuntime.hasConfiguredAuth(providerId),
 	);
 	if (result.status === "resolved") {
-		return { model: result.model, thinkingLevel: result.thinkingLevel, warning: result.warning, error: undefined };
+		return {
+			model: result.model,
+			...(result.thinkingLevel !== undefined ? { thinkingLevel: result.thinkingLevel } : {}),
+			warning: result.warning,
+			error: undefined,
+		};
 	}
 	if (result.status === "ambiguous") {
 		const matches = result.candidates
@@ -616,7 +627,7 @@ export function resolveCliModel(options: {
 	const requestedThinking = cliThinking ?? fallbackThinking;
 	return {
 		model: requestedThinking && requestedThinking !== "off" ? { ...fallbackModel, reasoning: true } : fallbackModel,
-		thinkingLevel: fallbackThinking,
+		...(fallbackThinking !== undefined ? { thinkingLevel: fallbackThinking } : {}),
 		warning: `Model "${modelId}" not found for provider "${target.provider}". Using custom model id.`,
 		error: undefined,
 	};
@@ -657,8 +668,8 @@ export async function findInitialModel(options: {
 	let thinkingLevel: ThinkingLevel = DEFAULT_THINKING_LEVEL;
 
 	// 1. Use first model from scoped models (skip if continuing/resuming)
-	if (scopedModels.length > 0 && !isContinuing) {
-		const scopedModel = scopedModels[0];
+	const scopedModel = scopedModels[0];
+	if (scopedModel && !isContinuing) {
 		const perModel = modelThinkingLevels?.[`${scopedModel.model.provider}/${scopedModel.model.id}`];
 		return {
 			model: scopedModel.model,
@@ -685,7 +696,8 @@ export async function findInitialModel(options: {
 	// 3. Try first available model with valid API key
 	const availableModels = [...modelRuntime.getAvailableSnapshot()];
 
-	if (availableModels.length > 0) {
+	const firstAvailable = availableModels[0];
+	if (firstAvailable) {
 		// Try to find a default model from known providers
 		for (const provider of Object.keys(defaultModelPerProvider) as KnownProvider[]) {
 			const defaultId = defaultModelPerProvider[provider];
@@ -696,7 +708,7 @@ export async function findInitialModel(options: {
 		}
 
 		// If no default found, use first available
-		return { model: availableModels[0], thinkingLevel: DEFAULT_THINKING_LEVEL, fallbackMessage: undefined };
+		return { model: firstAvailable, thinkingLevel: DEFAULT_THINKING_LEVEL, fallbackMessage: undefined };
 	}
 
 	// 4. No model found

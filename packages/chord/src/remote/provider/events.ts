@@ -3,6 +3,7 @@
 
 import type { EventEntry, EventFlush, EventSender } from "../../host/internal.ts";
 import { jsonPart, type OriginMessage, type WireEvent } from "../../link/internal.ts";
+import { appended, NO_ITEMS } from "../../lists.ts";
 import type { HostLink } from "../host-link.ts";
 
 /** Who sent an `event` message in flight (its ticket): this host, or the upstream link a relay forwarded it from. */
@@ -18,7 +19,7 @@ export type EventOwner = EventSender & { readonly link: HostLink; send(message: 
 export class EventWindow {
 	readonly #owner: EventOwner;
 	/** The flush's entries for this origin's holds served here, until `send`. */
-	#events: WireEvent[] = [];
+	#events: readonly WireEvent[] = NO_ITEMS;
 	readonly #tickets: EventTicket[] = [];
 	/** This host's own `event` messages in flight. */
 	#inFlight = 0;
@@ -28,7 +29,7 @@ export class EventWindow {
 	}
 
 	/**
-	 * An event flush's entry for served hold `hold`'s event member `member` (an index into its bound variant's). While
+	 * An event flush's entry for served hold `hold`'s event member `member` (an index into its binding's). While
 	 * this host's event window is full for this origin it is dropped as visited (counted), before anything is encoded:
 	 * nothing waits for a slow consumer, and no value is encoded only to be dropped (the window cannot change during a
 	 * flush: acks arrive in other turns, and this side sends one message per flush). Otherwise it is queued for this
@@ -46,19 +47,21 @@ export class EventWindow {
 			entry.part = link.part(jsonPart(entry.value), link.context);
 			metrics.counter("chord.events.encodes").add(1);
 		}
-		this.#events.push({ hold, member, at: entry.at, value: entry.part });
+		this.#events = appended(this.#events, { hold, member, at: entry.at, value: entry.part });
 	}
 
 	/** The event flush visited every entry: the admitted entries go as one `event` message of the origin, taking a slot. */
 	send(): void {
 		const events = this.#events;
-		this.#events = [];
+		this.#events = NO_ITEMS;
 		// The side closed during the flush.
 		if (events.length === 0) return;
 		this.#inFlight++;
 		this.#tickets.push(LOCAL);
 		this.#owner.link.host.metrics.counter("chord.events.sent").add(events.length);
-		this.#owner.send({ kind: "event", events });
+		// A list of its own (`Message` types it mutable): `appended` made it from the shared empty one, never written
+		// again once handed off here.
+		this.#owner.send({ kind: "event", events: events as WireEvent[] });
 	}
 
 	/** A relay forwarded an `event` message of upstream link `from`. */
@@ -92,6 +95,6 @@ export class EventWindow {
 
 	/** The side closed: what the flush admitted and did not send yet is forgotten. */
 	clear(): void {
-		this.#events = [];
+		this.#events = NO_ITEMS;
 	}
 }

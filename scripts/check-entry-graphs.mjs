@@ -51,7 +51,8 @@ const BUDGETS = {
 		"./models": {
 			// Request telemetry reaches nycode-ai's telemetry.ts and nycode-telemetry's root (index, noop, metrics, memory).
 			// Request identity reaches utils/identity.ts and its version constant.
-			maxFiles: 20,
+			// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (180 KB on main, 163 KB here; utils/transcript.ts is reached on main too).
+			maxFiles: 27,
 			forbid: ["providers/", "models.generated.ts", "index.ts", "utils/validation.ts", "utils/string-enum.ts"],
 			allow: ["packages/telemetry/src/index.ts"],
 		},
@@ -61,9 +62,20 @@ const BUDGETS = {
 			overrides: {
 				// Tool argument validation runs on nycode-schema: its validator, coercion and format checks (the checks TypeBox's
 				// validator ran by default). TypeBox, an external package, was not counted before.
+				// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main: retry.ts split out error-text.ts and reads env and abort helpers (25-39 KB on main, 30-44 KB here).
+				"./utils/provider-retry": { maxFiles: 7, forbid: ["providers/", "api/", "index.ts"] },
+				"./utils/retry": { maxFiles: 5, forbid: ["providers/", "api/", "index.ts"] },
+				"./utils/stream-replay-retry": { maxFiles: 7, forbid: ["providers/", "api/", "index.ts"] },
 				"./utils/validation": { maxFiles: 42, forbid: ["providers/", "api/", "packages/ai/src/index.ts"] },
 			},
 		},
+	},
+	"packages/mcp": {
+		// The config schema's builders load only through ./config-schema: the root imports its types, never its values.
+		// The root's 18 files: the client, its transports and protocol, the config validator, and the tool helpers.
+		// nycode: plus the fork's transports/redirect.ts (same-origin redirects) and server-stdio.ts, 20 in all.
+		// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (175 KB on main, 183 KB here).
+		".": { maxFiles: 25, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
 	},
 	"packages/codemode": {
 		// Node and Bun users never load the Cloudflare entry, which imports the `cloudflare:workers` built-in.
@@ -95,22 +107,38 @@ const BUDGETS = {
 			// (session/conversation-tails.ts). Group commit sends batches through `commit()`, or one `commit()` each
 			// (storage/commit-batch.ts), from a writer off the Session line (session/writer.ts) that gates reads by the keys
 			// of unpublished writes (session/keys.ts).
-			maxFiles: 123,
+			// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main: Chord's delta 9 -> 35 files (1.37 MB on main, 1.47 MB here).
+			maxFiles: 208,
 			forbid: [
 				"packages/ai/src/index.ts",
 				"packages/ai/src/utils/string-enum.ts",
-				// Photon (WebAssembly) loads only through `./images`.
+				// The image processors (WebAssembly) load only through `./images` and `./images/nycode-images`.
 				"packages/durable/src/images/",
 			],
 		},
 		// The file tools reach their environment helpers and the Harness definitions they need, not the Harness itself,
 		// and nycode-schema's root for their schema builders (10 files; its format checks stay out).
 		"./tools": { maxFiles: 27, forbid: ["packages/durable/src/images/", "packages/schema/src/formats/"] },
-		// The fit-images extension hooks the Harness's tool task, so it reaches most of the root's graph (what a Harness
-		// user loads anyway); Photon stays behind `./images`.
-		"./images/fit": {
-			maxFiles: 100,
+		// nycode-images' processor (6 files, 7 for the Workers entry): the shared policy and the header readers, never
+		// Photon's processor, whose 1.9 MB wasm a Workers bundle of `/images/nycode-images/cloudflare` would otherwise carry.
+		"./images/nycode-images": {
+			maxFiles: 6,
 			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node.ts"],
+		},
+		"./images/nycode-images/cloudflare": {
+			maxFiles: 7,
+			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node.ts"],
+		},
+		// The fit-images extension hooks the Harness's tool task, so it reaches most of the root's graph (what a Harness
+		// user loads anyway); the processors stay behind `./images` and `./images/nycode-images`.
+		"./images/fit": {
+			// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (1.27 MB on main, 0.76 MB here).
+			maxFiles: 128,
+			forbid: [
+				"packages/durable/src/images/index.ts",
+				"packages/durable/src/images/node.ts",
+				"packages/durable/src/images/nycode-images/",
+			],
 		},
 	},
 };

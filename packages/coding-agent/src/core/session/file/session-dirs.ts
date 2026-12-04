@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "fs";
 import { join } from "path";
 import { getAgentDir as getDefaultAgentDir } from "../../../config.ts";
-import { resolvePath } from "../../../fs/paths.ts";
+import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { encodeLegacySessionDirName, encodeSessionDirName } from "../../cwd-switch/finders.ts";
 
 /** Session directories hold transcripts: owner-only, like the files in them. */
@@ -31,6 +31,15 @@ export function getDefaultSessionDir(cwd: string, agentDir: string = getDefaultA
 /** The pre-encoding-change directory of `cwd`, still read for sessions created by older versions. */
 export function getLegacySessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	return join(resolvePath(agentDir), "sessions", encodeLegacySessionDirName(resolvePath(cwd)));
+}
+
+/** Normalize `customSessionDir`, or return `undefined` when it is absent or matches the cwd's default/legacy dir. */
+export function resolveCustomSessionDir(cwd: string, customSessionDir: string | undefined): string | undefined {
+	if (!customSessionDir) return undefined;
+	const defaultDir = getDefaultSessionDirPath(cwd);
+	const legacyDir = getLegacySessionDirPath(cwd);
+	if (pathsEqual(customSessionDir, defaultDir) || pathsEqual(customSessionDir, legacyDir)) return undefined;
+	return normalizePath(customSessionDir);
 }
 
 /** `<dir>/<timestamp with :. as ->_<id>.jsonl`: the name of a session file created at `timestamp`. */

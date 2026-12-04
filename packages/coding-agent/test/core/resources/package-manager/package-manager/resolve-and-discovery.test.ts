@@ -264,7 +264,7 @@ describe("DefaultPackageManager", () => {
 			expect(skill?.metadata.baseDir).toBe(projectBaseDir);
 		});
 
-		// D-62: nycode reads no other tool's home directory; the user skills live in the agent directory.
+		// D-62: Nycode reads no other tool's home directory; the user skills live in the agent directory.
 		it("does not load skills from the home directory's .agents", async () => {
 			const previousHome = process.env.HOME;
 			process.env.HOME = tempDir;

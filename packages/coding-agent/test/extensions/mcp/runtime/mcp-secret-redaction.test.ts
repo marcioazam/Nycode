@@ -18,9 +18,10 @@ let httpServer: Server | undefined;
 let tempDir: string | undefined;
 
 afterEach(async () => {
-	if (httpServer) {
-		await new Promise<void>((resolve) => httpServer!.close(() => resolve()));
+	const serverToClose = httpServer;
+	if (serverToClose) {
 		httpServer = undefined;
+		await new Promise<void>((resolve) => serverToClose.close(() => resolve()));
 	}
 	if (tempDir) {
 		rmSync(tempDir, { recursive: true, force: true });
@@ -43,12 +44,13 @@ describe("MCP secret redaction across HTTP transport, stdio stderr, and isError 
 		const secretHeader = "Bearer mcp-api-secret-xyz987";
 		const oauthSecret = "oauth-client-secret#456";
 
-		httpServer = createServer((req, res) => {
+		const server = createServer((req, res) => {
 			res.writeHead(403, { "content-type": "text/plain" });
 			res.end(`Forbidden header=${req.headers.authorization} encoded=${encodeURIComponent(oauthSecret)}`);
 		});
-		await new Promise<void>((resolve) => httpServer!.listen(0, "127.0.0.1", () => resolve()));
-		const port = (httpServer.address() as AddressInfo).port;
+		httpServer = server;
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+		const port = (server.address() as AddressInfo).port;
 
 		const conn = new McpServerConnection({
 			entry: {

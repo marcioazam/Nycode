@@ -2,7 +2,7 @@
  * Plan gate do nycode: um plano aprovado roda até o fim e fecha com o `plan-reviewer`.
  *
  * Porta do hook plan/plan_gate.py do harness. No Claude, o hook guarda estado em arquivos e lê um ledger de edições;
- * no nycode tudo já está no ramo da sessão, então o estado é derivado dele:
+ * no Nycode tudo já está no ramo da sessão, então o estado é derivado dele:
  * - aprovação: a última mensagem `plan-mode-execute` (plan-mode, "Execute the plan");
  * - veredito: a linha `PLAN_REVIEW: complete|incomplete` no resultado de um `subagent` que chamou `plan-reviewer`
  *   (single ou `tasks`); a posição da chamada é o início da revisão, então uma edição durante, depois ou na mesma mensagem a invalida;
@@ -32,6 +32,10 @@ export interface GateRecord {
 	blocks: number;
 	noProgress: number;
 	sig: string;
+	/** Normalized signature of the last `review_incomplete` gaps for stagnation detection. */
+	lastGapsSig?: string;
+	/** Consecutive `review_incomplete` stops carrying identical normalized gaps (even with intermediate edits). */
+	sameGapsStreak?: number;
 }
 export interface GateDecision {
 	action: "none" | "allow" | "block" | "give_up";
@@ -200,20 +204,29 @@ export function decidePlanGate(entries: Entry[], enabled = true, options?: PlanG
 		return { action: "allow", why: "review_complete", record: keep("completed", "review_complete") };
 	}
 
+	const why = !review ? "no_review" : review.verdict !== "complete" ? "review_incomplete" : "edit_after_review";
 	const sig = `${progress}:${review?.at ?? "-"}`;
 	const noProgress = sig === prev.sig ? prev.noProgress + 1 : 0;
-	if (noProgress >= MAX_NO_PROGRESS || prev.blocks >= MAX_BLOCKS) {
+	const gapsSig =
+		why === "review_incomplete" && review?.gaps ? review.gaps.toLowerCase().replace(/\s+/g, " ").trim() : undefined;
+	const sameGapsStreak =
+		gapsSig !== undefined ? (gapsSig === lastRecord?.lastGapsSig ? (lastRecord?.sameGapsStreak ?? 0) + 1 : 1) : 0;
+	const gapsFields: Partial<GateRecord> = gapsSig !== undefined ? { lastGapsSig: gapsSig, sameGapsStreak } : {};
+	if (noProgress >= MAX_NO_PROGRESS || sameGapsStreak >= MAX_NO_PROGRESS || prev.blocks >= MAX_BLOCKS) {
+		const reasonDetail =
+			sameGapsStreak >= MAX_NO_PROGRESS && noProgress < MAX_NO_PROGRESS
+				? `${sameGapsStreak} consecutive reviews with identical gaps, ${prev.blocks} blocks`
+				: `${noProgress} stops without progress, ${prev.blocks} blocks`;
 		const message =
-			`Plan gate stopped enforcing (${noProgress} stops without progress, ${prev.blocks} blocks). ` +
+			`Plan gate stopped enforcing (${reasonDetail}). ` +
 			"The plan still lacks PLAN_REVIEW: complete; run the plan-reviewer before treating the plan as done.";
 		return {
 			action: "give_up",
 			why: "gave_up",
 			message,
-			record: { state: "gave_up", why: "gave_up", blocks: prev.blocks, noProgress, sig },
+			record: { state: "gave_up", why: "gave_up", blocks: prev.blocks, noProgress, sig, ...gapsFields },
 		};
 	}
-	const why = !review ? "no_review" : review.verdict !== "complete" ? "review_incomplete" : "edit_after_review";
 	let head = `Plan gate: ${STATES[why]}.`;
 	if (why === "review_incomplete" && review?.gaps) head += ` Gaps: ${review.gaps}`;
 	// D5: o rastreador só lê a tag [DONE:n]; lembrar os passos abertos no bloqueio que já ia acontecer (zero turno extra).
@@ -228,13 +241,19 @@ export function decidePlanGate(entries: Entry[], enabled = true, options?: PlanG
 		action: "block",
 		why,
 		message: `${head} ${INSTRUCTION}`,
-		record: { state: "blocked", why, blocks: prev.blocks + 1, noProgress, sig },
+		record: { state: "blocked", why, blocks: prev.blocks + 1, noProgress, sig, ...gapsFields },
 	};
 }
 
 /** Aviso final (só tela): o texto em inglês de `decision.message` continua no GateDecision. */
-export const giveUpNotice = (noProgress: number, blocks = 0): string =>
-	`▲ Plano  parou de cobrar após ${noProgress >= MAX_NO_PROGRESS ? `${noProgress} avisos sem avanço` : `${blocks} avisos`} · rode o plan-reviewer antes de concluir`;
+export const giveUpNotice = (noProgress: number, blocks = 0, sameGapsStreak = 0): string =>
+	`▲ Plano  parou de cobrar após ${
+		noProgress >= MAX_NO_PROGRESS
+			? `${noProgress} avisos sem avanço`
+			: sameGapsStreak >= MAX_NO_PROGRESS
+				? `${sameGapsStreak} revisões com os mesmos gaps`
+				: `${blocks} avisos`
+	} · rode o plan-reviewer antes de concluir`;
 
 const wrap = (text: string, width: number): string[] => {
 	const out: string[] = [];
@@ -334,7 +353,10 @@ export default function planGateExtension(nycode: ExtensionAPI) {
 				{ type: "custom", customType: "plan-gate", data: decision.record },
 			];
 			if (decision.action === "give_up") {
-				ctx.ui.notify(giveUpNotice(decision.record.noProgress, decision.record.blocks), "warning");
+				ctx.ui.notify(
+					giveUpNotice(decision.record.noProgress, decision.record.blocks, decision.record.sameGapsStreak ?? 0),
+					"warning",
+				);
 				return { entries };
 			}
 			if (decision.action !== "block") return { entries };

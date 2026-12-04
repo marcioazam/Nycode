@@ -564,8 +564,9 @@ async function runSingleAgent(
 			stderrEnded = proc.stderr === null;
 
 			onStdoutData = (data: Buffer) => {
-				buffer += data.toString();
-				const lines = buffer.split("\n");
+				// Split only the new text, so a long line arriving in many chunks is not rescanned per chunk.
+				const lines = data.toString().split("\n");
+				lines[0] = buffer + lines[0];
 				buffer = lines.pop() || "";
 				for (const line of lines) processLine(line);
 				if (exited && !settled) armIdleTimer();

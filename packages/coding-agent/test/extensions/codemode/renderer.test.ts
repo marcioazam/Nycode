@@ -131,4 +131,77 @@ describe("codemode renderer", () => {
 		expect(text()).toContain("Took 5.1s");
 		expect(text()).not.toContain("Elapsed");
 	});
+
+	it("strips terminal escape sequences from call code, nested call metadata, errors, and full output paths", () => {
+		const osc52 = "\x1b]52;c;QQ==\x07";
+		const oscTitle = "\x1b]0;pwned\x07";
+		const dcs = "\x1bP1$r\x1b\\";
+		const context = {
+			args: { code: `// ${osc52}\nreturn 1;` },
+			toolCallId: "call",
+			invalidate: () => {},
+			lastComponent: undefined,
+			state: {},
+			cwd: "/",
+			executionStarted: true,
+			argsComplete: true,
+			isPartial: false,
+			expanded: true,
+			showImages: false,
+			isError: false,
+			durationMs: undefined,
+			outputPad: 1,
+			keyText,
+			keyHint,
+		} satisfies ToolRenderContext;
+		const callComp = codemodeRenderers.renderCall?.({ code: `// ${osc52}\nreturn 1;` }, theme, context) as Component;
+		const callRaw = callComp.render(120).join("\n");
+		expect(callRaw).not.toContain("\x1b]52;");
+		expect(callRaw).not.toContain("\x07");
+
+		const resultComp = codemodeRenderers.renderResult?.(
+			{
+				content: [
+					{ type: "text", text: "Script completed\nWall time 0.1 seconds\nOutput:\n" },
+					{ type: "text", text: `ok ${dcs} tail` },
+				],
+				details: {
+					calls: [
+						{
+							id: "call/1",
+							name: `read${oscTitle}`,
+							args: `{"path":"a${osc52}"}`,
+							status: "error",
+							error: `boom ${osc52} ${dcs}`,
+						},
+					],
+					fullOutputPath: `/tmp/out${oscTitle}.txt`,
+				},
+			},
+			{ expanded: true, isPartial: false },
+			theme,
+			context,
+		) as Component;
+		const expandedRaw = resultComp.render(200).join("\n");
+		expect(expandedRaw).not.toContain("\x1b]52;");
+		expect(expandedRaw).not.toContain("\x1b]0;");
+		expect(expandedRaw).not.toContain("\x1bP");
+		expect(expandedRaw).not.toContain("\x07");
+
+		const collapsedComp = codemodeRenderers.renderResult?.(
+			{
+				content: [
+					{ type: "text", text: "Script completed\nWall time 0.1 seconds\nOutput:\n" },
+					{ type: "text", text: "x".repeat(500) },
+				],
+				details: { calls: [], fullOutputPath: `/tmp/out${oscTitle}.txt` },
+			},
+			{ expanded: false, isPartial: false },
+			theme,
+			{ ...context, expanded: false },
+		) as Component;
+		const collapsedRaw = collapsedComp.render(50).join("\n");
+		expect(collapsedRaw).not.toContain("\x1b]0;");
+		expect(collapsedRaw).not.toContain("\x07");
+	});
 });

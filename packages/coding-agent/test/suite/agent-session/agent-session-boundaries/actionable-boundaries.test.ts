@@ -40,6 +40,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("discarded response"),
@@ -90,6 +91,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end compaction handoff rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first"),
@@ -156,6 +158,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("threshold compaction rewrites the history");
 		harnesses.push(harness);
 		harness.sessionManager.appendMessage({ role: "user", content: "older input", timestamp: Date.now() - 2 });
 		harness.sessionManager.appendMessage(fauxAssistantMessage("older answer", { timestamp: Date.now() - 1 }));
@@ -210,6 +213,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("threshold compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first"),
@@ -461,6 +465,7 @@ describe("AgentSession actionable boundaries", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("turn_end context_edit entries rewrite the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage(fauxToolCall("noop", {}), { stopReason: "toolUse" }),

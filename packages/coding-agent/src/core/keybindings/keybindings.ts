@@ -9,6 +9,7 @@ import {
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { Compile } from "typebox/compile";
+import { isWSL } from "../../clipboard/wsl.ts";
 import { getAgentDir } from "../../config.ts";
 import { stripBom } from "../../text/bom.ts";
 import { KeybindingValueSchema } from "./key-id-schema.ts";
@@ -17,7 +18,7 @@ export function useWindowsKeybindings(
 	platform: NodeJS.Platform = process.platform,
 	env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-	return platform === "win32" || (platform === "linux" && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP));
+	return platform === "win32" || isWSL(platform, env);
 }
 
 function createAppKeybindings(platform: NodeJS.Platform, windowsKeybindings: boolean) {

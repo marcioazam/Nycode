@@ -8,7 +8,8 @@ import { BACKGROUND_CONTEXT, type Context, withTelemetry } from "../../src/conte
 import { isChordError } from "../../src/data/index.ts";
 import type { Op } from "../../src/delta/index.ts";
 import type { HostError } from "../../src/host/index.ts";
-import type { WatchCall, WatchHandle } from "../../src/watch.ts";
+import type { JsonValue } from "../../src/json.ts";
+import type { Watchable, WatchCall, WatchHandle } from "../../src/watch.ts";
 
 /** Counts of the `chord.data.*` counters. */
 export type Counts = { walks: number; validations: number; compilations: number };
@@ -28,13 +29,31 @@ export async function counted(work: (context: Context) => void): Promise<Counts>
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 
-/** Expects every referent to be collected once nothing else holds it. */
+/**
+ * Expects every referent to be collected once nothing else holds it: within 10 rounds of an immediate and a full
+ * collection. A miss fails; before it fails, collecting goes on (200 rounds more, a few seconds) only to say which
+ * failure it is: collected later (pending work the case did not wait for) or still retained (a real retainer).
+ */
 export async function expectCollected(...refs: WeakRef<object>[]): Promise<void> {
-	for (let round = 0; round < 10 && refs.some((ref) => ref.deref() !== undefined); round++) {
+	const collected = await collectedWithin(refs, 10);
+	if (collected.every(Boolean)) return;
+	const later = await collectedWithin(refs, 200);
+	const which = later.every(Boolean)
+		? "collected later: pending async work the case did not wait for"
+		: "still retained: a real retainer";
+	// A failure with the reason; the verdict never turns a miss into a pass.
+	expect(collected, `not collected within 10 rounds, ${which} (collected later: ${JSON.stringify(later)})`).toEqual(
+		refs.map(() => true),
+	);
+}
+
+/** Which of `refs` are collected after up to `rounds` rounds of an immediate and a full collection. */
+async function collectedWithin(refs: readonly WeakRef<object>[], rounds: number): Promise<boolean[]> {
+	for (let round = 0; round < rounds && refs.some((ref) => ref.deref() !== undefined); round++) {
 		await new Promise((resolve) => setImmediate(resolve));
 		gc();
 	}
-	expect(refs.map((ref) => ref.deref() === undefined)).toEqual(refs.map(() => true));
+	return refs.map((ref) => ref.deref() === undefined);
 }
 
 /** The heap in use once pending work ran and garbage was collected, repeatedly. */
@@ -172,4 +191,17 @@ export function countInflated(): { readonly bytes: number; restore(): void } {
 	}
 	vi.stubGlobal("DecompressionStream", Counted);
 	return counter;
+}
+
+/**
+ * `ref` with its followed state member `member` followed until its host closes (ERNDL-1242: a `listOf` member has a
+ * value, and its list runs, only while something follows it).
+ */
+export async function following<M extends string, R extends { readonly [K in M]: Watchable<JsonValue> }>(
+	ref: R,
+	member: M,
+): Promise<R> {
+	// A listener that takes every frame, as a screen's: a watch not started would keep its frames pending.
+	(await ref[member].watch(BACKGROUND_CONTEXT)).start(async () => {});
+	return ref;
 }

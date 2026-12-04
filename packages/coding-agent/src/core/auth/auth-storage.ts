@@ -15,7 +15,7 @@ import { getFileRevision, normalizePath } from "../../fs/paths.ts";
 import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { stripBom } from "../../text/bom.ts";
 import { credentialPinHash } from "./credential-pin.ts";
-import { isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
+import { clearConfigValueCacheEntry, isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
 
 export interface CredentialPoolAccountMeta {
 	label?: string;
@@ -35,6 +35,10 @@ type AuthStorageData = Record<string, StoredAuthEntry>;
  * Parse auth.json text into its top-level object. The error never quotes the text: V8's SyntaxError message
  * includes a slice of the input, which can hold characters of a credential.
  */
+function emptyAuthStorageData(): AuthStorageData {
+	return Object.create(null) as AuthStorageData;
+}
+
 function parseAuthObject(content: string): Record<string, unknown> {
 	let parsed: unknown;
 	try {
@@ -113,7 +117,7 @@ function resolveStoredCredential(credential: Credential, options: { allowCommand
 }
 
 // On Windows, a just-removed lock directory can stay "delete pending" while another process
-// (antivirus, indexer, another nycode checking the lock) still has it open. mkdir then fails with
+// (antivirus, indexer, another Nycode checking the lock) still has it open. mkdir then fails with
 // EPERM until that handle closes. Retry this briefly so real permission errors still fail fast.
 const MAX_EPERM_RETRIES = 5;
 
@@ -320,14 +324,14 @@ export class ReadOnlyAuthStorage implements CredentialStore {
 			content = readFileSync(this.authPath, "utf-8");
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-				this.data = {};
+				this.data = emptyAuthStorageData();
 				return this.data;
 			}
 			throw new Error(`Failed to read auth.json: ${error instanceof Error ? error.message : String(error)}`);
 		}
 
 		const parsed = parseAuthObject(content);
-		const validated: AuthStorageData = {};
+		const validated = emptyAuthStorageData();
 		for (const [providerId, rawEntry] of Object.entries(parsed)) {
 			const entry = asStoredAuthEntry(rawEntry);
 			if (!entry) {
@@ -422,7 +426,9 @@ export class AuthStorage implements CredentialStore {
 		this.storage = storage;
 		this.authPath = authPath;
 		this.readState =
-			authPath && sharedAuthFileReadState?.authPath === authPath ? sharedAuthFileReadState.readState : { data: {} };
+			authPath && sharedAuthFileReadState?.authPath === authPath
+				? sharedAuthFileReadState.readState
+				: { data: emptyAuthStorageData() };
 		if (authPath && !sharedAuthFileReadState) {
 			sharedAuthFileReadState = { authPath, readState: this.readState };
 		}
@@ -449,7 +455,7 @@ export class AuthStorage implements CredentialStore {
 	}
 
 	private extractValidEntries(raw: Record<string, unknown>): AuthStorageData {
-		const data: AuthStorageData = {};
+		const data = emptyAuthStorageData();
 		for (const [providerId, entry] of Object.entries(raw)) {
 			const valid = asStoredAuthEntry(entry);
 			if (valid) data[providerId] = valid;
@@ -459,7 +465,7 @@ export class AuthStorage implements CredentialStore {
 
 	private parseStorageData(content: string | undefined): AuthStorageData {
 		if (!content) {
-			return {};
+			return emptyAuthStorageData();
 		}
 		return this.extractValidEntries(parseAuthObject(content));
 	}
@@ -662,7 +668,9 @@ export class AuthStorage implements CredentialStore {
 		const entry = (await this.readLatestData(options))[provider];
 		options?.signal?.throwIfAborted();
 		if (!entry) return undefined;
-		const credential = isCredentialPoolEntry(entry) ? this.selectPoolAccount(provider, entry.accounts)?.account : entry;
+		const credential = isCredentialPoolEntry(entry)
+			? this.selectPoolAccount(provider, entry.accounts)?.account
+			: entry;
 		if (!credential) return undefined;
 		return resolveStoredCredential(credential, { allowCommands: true });
 	}
@@ -674,6 +682,7 @@ export class AuthStorage implements CredentialStore {
 	): Promise<Credential | undefined> {
 		let latestData = this.readState.data;
 		let revision: string | undefined;
+		let written: Credential | undefined;
 		const result = await this.storage.withLockAsync(async (content) => {
 			const currentRaw = content ? parseAuthObject(content) : {};
 			const currentData = this.extractValidEntries(currentRaw);
@@ -695,6 +704,7 @@ export class AuthStorage implements CredentialStore {
 					[provider]: { type: "pool", accounts: nextAccounts },
 				};
 				latestData = this.extractValidEntries(mergedRaw);
+				written = next;
 				this.setActivePinHash(provider, credentialPinHash(provider, next));
 				return { result: structuredClone(next), next: JSON.stringify(mergedRaw, null, 2) };
 			}
@@ -708,9 +718,13 @@ export class AuthStorage implements CredentialStore {
 
 			const mergedRaw: Record<string, unknown> = { ...currentRaw, [provider]: next };
 			latestData = this.extractValidEntries(mergedRaw);
+			written = next;
 			return { result: structuredClone(next), next: JSON.stringify(mergedRaw, null, 2) };
 		}, options);
 		this.updateReadState(latestData, revision);
+		// Command results are cached for the process. Saving a `!command` key, even the same one, runs it
+		// again, so signing in to a secrets manager and saving the key again recovers from a failure.
+		if (written?.type === "api_key" && written.key) clearConfigValueCacheEntry(written.key);
 		return result;
 	}
 

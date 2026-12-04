@@ -1,15 +1,11 @@
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { EventBus } from "../../event-bus.ts";
-import type {
-	ExtensionFactory,
-	InlineExtension,
-	LoadExtensionsResult,
-} from "../../extensions/types.ts";
+import type { ExtensionFactory, InlineExtension, LoadExtensionsResult } from "../../extensions/types.ts";
 import type { PromptTemplate } from "../../prompts/prompt-templates.ts";
 import type { Skill } from "../../prompts/skills.ts";
 import type { SettingsManager } from "../../settings/settings-manager.ts";
-import type { DefaultPackageManager } from "../package-manager.ts";
 import type { PackageCommandOutput, PathMetadata, ProgressCallback } from "../package-manager/types.ts";
+import type { DefaultPackageManager } from "../package-manager.ts";
 import type { ResourceDiagnostic } from "../resource-diagnostics.ts";
 import type { SourceInfo } from "../source-info.ts";
 

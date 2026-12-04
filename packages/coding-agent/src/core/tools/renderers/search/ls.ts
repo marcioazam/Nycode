@@ -14,9 +14,14 @@ import type { LsToolDetails } from "../../search/ls.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../../truncate.ts";
 import { getTextOutput, renderToolPath, sanitizeInline, str } from "../format.ts";
 
-function formatLsCall(args: { path?: string; limit?: number } | undefined, theme: Theme, cwd: string): string {
-	const limit = args?.limit;
-	const pathDisplay = renderToolPath(str(args?.path), theme, cwd, { emptyFallback: "." });
+function isArgsRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function formatLsCall(args: unknown, theme: Theme, cwd: string): string {
+	const record = isArgsRecord(args) ? args : undefined;
+	const limit = record?.limit;
+	const pathDisplay = renderToolPath(str(record?.path), theme, cwd, { emptyFallback: "." });
 	let text = `${theme.fg("toolTitle", theme.bold("ls"))} ${pathDisplay}`;
 	if (limit !== undefined) {
 		text += theme.fg("toolOutput", ` (limit ${sanitizeInline(String(limit))})`);

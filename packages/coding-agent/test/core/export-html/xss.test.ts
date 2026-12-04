@@ -5,6 +5,7 @@ import { createContext, runInContext } from "node:vm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getExportTemplateDir } from "../../../src/config.ts";
 import { exportFromFile } from "../../../src/core/export-html/index.ts";
+import { loadExportTemplateJs } from "../../../src/core/export-html/template-assets.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../../../src/core/session/session-manager.ts";
 import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
 
@@ -335,7 +336,7 @@ describe("export HTML XSS sanitization", () => {
 
 	it("embeds template and vendor JavaScript assets verbatim without $-replacement corruption", () => {
 		const templateDir = getExportTemplateDir();
-		const templateJs = readFileSync(join(templateDir, "template.js"), "utf8");
+		const templateJs = loadExportTemplateJs(templateDir);
 		const markedJs = readFileSync(join(templateDir, "vendor", "marked.min.js"), "utf8");
 		const markedCjkFriendlyJs = readFileSync(join(templateDir, "vendor", "marked-cjk-friendly.min.js"), "utf8");
 		const hljsJs = readFileSync(join(templateDir, "vendor", "highlight.min.js"), "utf8");

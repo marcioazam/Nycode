@@ -12,7 +12,7 @@ afterEach(() => {
 	else process.env.NO_COLOR = saved;
 });
 
-describe("nycode themes", () => {
+describe("Nycode themes", () => {
 	it("starts on tokyo-night without a saved theme and writes nothing", () => {
 		const manager = SettingsManager.inMemory();
 		expect(initialThemeSetting(undefined, manager.getThemeSetting())).toBe("tokyo-night");

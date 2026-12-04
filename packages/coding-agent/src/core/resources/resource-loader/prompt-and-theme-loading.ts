@@ -30,7 +30,9 @@ export function resolvePromptInput(input: string | undefined, description: strin
 	return input;
 }
 
-export function discoverSystemPromptFile(state: Pick<ResourceLoaderState, "cwd" | "agentDir" | "settingsManager">): string | undefined {
+export function discoverSystemPromptFile(
+	state: Pick<ResourceLoaderState, "cwd" | "agentDir" | "settingsManager">,
+): string | undefined {
 	const projectPath = join(state.cwd, CONFIG_DIR_NAME, "SYSTEM.md");
 	if (state.settingsManager.isProjectTrusted() && existsSync(projectPath)) {
 		return projectPath;

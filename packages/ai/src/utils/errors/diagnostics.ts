@@ -23,7 +23,7 @@ export function formatThrownValue(value: unknown): string {
 export function extractDiagnosticError(error: unknown): DiagnosticErrorInfo {
 	if (!(error instanceof Error)) return { name: "ThrownValue", message: formatThrownValue(error) };
 	const code = (error as Error & { code?: unknown }).code;
-	// Diagnostics are stored on messages and serialized: absent fields stay absent (ADR-0023).
+	// Diagnostics are stored on messages and serialized: absent fields stay absent (ADR-0037).
 	return {
 		...(error.name ? { name: error.name } : {}),
 		message: error.message || error.name,

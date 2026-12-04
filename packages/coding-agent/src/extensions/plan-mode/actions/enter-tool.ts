@@ -2,7 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import { lintPlan, planToTodos, type TodoItem } from "../utils.ts";
+import { isBypassOn } from "../../../core/permissions/bypass-state.ts";
+import { planToTodos, type TodoItem } from "../utils.ts";
+import { lintPlan } from "./plan-lint.ts";
 
 export interface EnterPlanModeHandlers {
 	isActive(): boolean;
@@ -38,6 +40,13 @@ export function registerEnterPlanModeTool(nycode: ExtensionAPI, handlers: EnterP
 				return {
 					content: [{ type: "text", text: "Already in plan mode." }],
 					details: { entered: false, alreadyActive: true },
+				};
+			}
+			// Bypass means nobody is asked and nothing waits for review: plan mode is skipped, the task runs directly.
+			if (isBypassOn()) {
+				return {
+					content: [{ type: "text", text: "Bypass is on: plan mode is skipped. Proceed with the task directly." }],
+					details: { entered: false, bypass: true },
 				};
 			}
 			if (!ctx.hasUI) {
@@ -83,7 +92,7 @@ export function registerPlanModeCompleteTool(nycode: ExtensionAPI, handlers: Pla
 			_signal,
 			_onUpdate,
 			ctx,
-		) /* NOSONAR typescript:S7503 - nycode types a tool execute as returning a Promise */ {
+		) /* NOSONAR typescript:S7503 - Nycode types a tool execute as returning a Promise */ {
 			if (!handlers.isActive()) {
 				return { content: [{ type: "text", text: "Not in plan mode; tool ignored." }], details: {} };
 			}
@@ -131,7 +140,7 @@ export function registerPlanModeCompleteTool(nycode: ExtensionAPI, handlers: Pla
 				content: [
 					{
 						type: "text",
-						text: `Plan submitted and saved to ${planFile}. The user will now review it.${unresolved}`,
+						text: `Plan submitted and saved to ${planFile}. ${isBypassOn() ? "Bypass is on: execution starts now." : "The user will now review it."}${unresolved}`,
 					},
 				],
 				details: {},

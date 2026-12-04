@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, test, vi } from "vitest";
-import * as __typed1 from "../../../../src/extensions/ui/editor.ts";
+import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
+import * as m from "../../../../src/extensions/ui/editor.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -13,14 +13,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-// The source tests exercise the modules with partial fakes, without types.
-const __m1: any = __typed1;
-
-// O Node não tira tipos de .ts dentro de node_modules: testa uma cópia do módulo, com o nycode ao lado.
 const tmp = mkdtempSync(join(tmpdir(), "ui-editor-test-"));
-// editor.ts importa ../claude-compat/aliases.ts: replica a vizinhança (ui/ e claude-compat/).
-// history.ts importa a folha (teclas) e os ícones: sem eles a cópia não carrega e nenhum teste deste arquivo roda.
-const m = __m1;
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const theme = { borderColor: (s: string) => s, selectList: {} };
 const kb = { matches: () => false };
@@ -32,21 +26,24 @@ const tui = {
 	terminal: { rows: 24, columns: 80 },
 };
 function editor(vim: { enabled: boolean }, name?: string) {
-	const e = new m.UiEditor(tui, theme, kb, vim, () => name);
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, vim, () => name);
 	const submitted: string[] = [];
 	e.onSubmit = (t: string) => submitted.push(t);
 	return { e, submitted };
 }
 
+type EventHandler = (...args: unknown[]) => unknown;
+type EditorFactory = (t: unknown, th: unknown, k: unknown) => m.UiEditor;
+
 function setup(opts: { hasUI?: boolean; other?: boolean } = {}) {
-	const handlers: Record<string, any> = {};
-	const cmds: Record<string, any> = {};
+	const handlers: Record<string, EventHandler> = {};
+	const cmds: Record<string, unknown> = {};
 	const notes: string[] = [];
-	let factory: any;
+	let factory: EditorFactory | undefined;
 	const renders = 0;
 	let named: string | undefined;
 	m.default({
-		on: (n: string, h: unknown) => {
+		on: (n: string, h: EventHandler) => {
 			handlers[n] = h;
 		},
 		getSettings: () => ({}),
@@ -62,7 +59,7 @@ function setup(opts: { hasUI?: boolean; other?: boolean } = {}) {
 		hasUI: opts.hasUI ?? true,
 		ui: {
 			getEditorComponent: () => (opts.other ? () => ({}) : undefined),
-			setEditorComponent: (f: unknown) => {
+			setEditorComponent: (f: EditorFactory | undefined) => {
 				factory = f;
 			},
 			notify: (msg: string, l: string) => notes.push(`${l}:${msg}`),
@@ -75,14 +72,17 @@ const _flush = () => new Promise((r) => setImmediate(r));
 const hist = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
 
 function _historyCtx(s: ReturnType<typeof setup>, branchText: string, sessionDir = tmp) {
-	let comp: any;
-	let opts: any;
+	let comp: unknown;
+	let opts: unknown;
 	let finish: ((v: unknown) => void) | undefined;
 	(s.ctx as Record<string, unknown>).sessionManager = {
 		getBranch: () => [{ type: "message", message: { role: "user", content: branchText } }],
 		getSessionDir: () => sessionDir,
 	};
-	(s.ctx.ui as Record<string, unknown>).custom = (f: any, o: any) =>
+	(s.ctx.ui as Record<string, unknown>).custom = (
+		f: (t: unknown, h: unknown, k: unknown, r: (v: unknown) => void) => unknown,
+		o: unknown,
+	) =>
 		new Promise((res) => {
 			finish = res;
 			opts = o;
@@ -97,11 +97,13 @@ const _strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b_[^\
 
 // --- compatibilidade Claude Code ---
 function compatEditor(busy = false) {
-	const renders: any[] = [];
+	const renders: Array<boolean | string | undefined> = [];
 	const t = { requestRender: (f?: boolean) => renders.push(f), terminal: { rows: 24, columns: 80 } };
 	const notes: string[] = [];
 	const aborted: number[] = [];
-	const e = new m.UiEditor(t, theme, kbWith([]), { enabled: false }, () => undefined, { busy: () => busy });
+	const e = new m.UiEditor(t as never, theme as never, kbWith([]) as never, { enabled: false }, () => undefined, {
+		busy: () => busy,
+	});
 	const submitted: string[] = [];
 	e.compat = {
 		abort: () => aborted.push(1),
@@ -122,7 +124,7 @@ test("Shift+Tab aciona somente o plan mode protegido; sem extensão avisa e não
 	};
 	e.handleInput("\x1b[Z");
 	assert.deepEqual(seen, []);
-	assert.match(notes.at(-1)!, /não está carregado/);
+	assert.match(notes.at(-1) ?? "", /não está carregado/);
 	e.compat.hasCommand = (name: string) => name === "plan";
 	e.handleInput("\x1b[Z");
 	assert.deepEqual(seen, ["\x1b[112;6u"]);
@@ -205,33 +207,33 @@ test("barra invertida + Enter insere nova linha sem submissão nem barra residua
 
 test("onSubmit: alias reescrito no submit, args preservados, texto comum intacto", () => {
 	const { e, submitted, notes } = compatEditor();
-	e.onSubmit("/continue");
-	e.onSubmit("/effort high");
-	e.onSubmit("/cost");
-	e.onSubmit("/hotkeys");
-	e.onSubmit("olá /config");
-	e.onSubmit("/registrado");
+	e.onSubmit?.("/continue");
+	e.onSubmit?.("/effort high");
+	e.onSubmit?.("/cost");
+	e.onSubmit?.("/hotkeys");
+	e.onSubmit?.("olá /config");
+	e.onSubmit?.("/registrado");
 	assert.deepEqual(submitted, ["/resume", "/effort high", "/session", "/hotkeys", "olá /config", "/registrado"]);
 	assert.equal(notes.length, 1); // /cost avisa; /effort usa o handler completo de níveis/status
 });
 
 test("onSubmit: config com argumentos usa o handler real; argumento sem equivalente continua recusado", () => {
 	const { e, submitted, notes } = compatEditor();
-	e.onSubmit("/config theme=dark");
+	e.onSubmit?.("/config theme=dark");
 	assert.deepEqual(submitted, ["/config-set theme=dark"]);
-	e.onSubmit("/continue inexistente");
+	e.onSubmit?.("/continue inexistente");
 	assert.deepEqual(submitted, ["/config-set theme=dark"]);
 	assert.equal(e.getText(), "/continue inexistente");
-	assert.match(notes[0]!, /\/resume/);
+	assert.match(notes[0] ?? "", /\/resume/);
 });
 
 test("onSubmit: sem handler atribuído o acessor devolve undefined; reatribuir troca o destino", () => {
 	const t = { requestRender() {}, terminal: { rows: 24, columns: 80 } };
-	const e = new m.UiEditor(t, theme, kb, { enabled: false }, () => undefined);
+	const e = new m.UiEditor(t as never, theme as never, kb as never, { enabled: false }, () => undefined);
 	assert.equal(e.onSubmit, undefined);
 	const seen: string[] = [];
 	e.onSubmit = (x: string) => seen.push(x);
-	e.onSubmit("/exit");
+	e.onSubmit?.("/exit");
 	assert.deepEqual(seen, ["/quit"]);
 });
 
@@ -245,19 +247,25 @@ test("Enter real com /continue digitado entrega /resume ao app", () => {
 test("Ctrl+L redesenha quando não é o seletor de modelo; com a tecla nativa, passa adiante", () => {
 	const { e, renders } = compatEditor();
 	e.handleInput("\x0c");
-	assert.deepEqual(renders, [true]);
+	assert.deepEqual<Array<boolean | string | undefined>>(renders, [true]);
 	const t = {
 		requestRender: (f?: boolean) => {
-			(renders as unknown[]).push(`b${f}`);
+			renders.push(`b${f}`);
 		},
 		terminal: { rows: 24, columns: 80 },
 	};
-	const native = new m.UiEditor(t, theme, kbWith(["app.model.select"]), { enabled: false }, () => undefined);
+	const native = new m.UiEditor(
+		t as never,
+		theme as never,
+		kbWith(["app.model.select"]) as never,
+		{ enabled: false },
+		() => undefined,
+	);
 	native.handleInput("\x0c");
 	assert.deepEqual(renders, [true]); // não redesenhou
 });
 
-test("Ctrl+T vira ctrl+shift+t (atalho do nycode) quando o raciocínio não usa Ctrl+T", () => {
+test("Ctrl+T vira ctrl+shift+t (atalho do Nycode) quando o raciocínio não usa Ctrl+T", () => {
 	const { e } = compatEditor();
 	const got: string[] = [];
 	e.onExtensionShortcut = (d: string) => {
@@ -267,7 +275,13 @@ test("Ctrl+T vira ctrl+shift+t (atalho do nycode) quando o raciocínio não usa 
 	e.handleInput("\x14");
 	assert.deepEqual(got, [m.CTRL_SHIFT_T]);
 	const t = { requestRender() {}, terminal: { rows: 24, columns: 80 } };
-	const native = new m.UiEditor(t, theme, kbWith(["app.thinking.toggle"]), { enabled: false }, () => undefined);
+	const native = new m.UiEditor(
+		t as never,
+		theme as never,
+		kbWith(["app.thinking.toggle"]) as never,
+		{ enabled: false },
+		() => undefined,
+	);
 	const got2: string[] = [];
 	native.onExtensionShortcut = (d: string) => {
 		got2.push(d);
@@ -289,12 +303,12 @@ test("Ctrl+C com agente ocupado interrompe e não toca no rascunho; ocioso segue
 	assert.deepEqual(idle.aborted, []);
 });
 
-test("fábrica liga abort, notify e hasCommand ao contexto atual e ao nycode", () => {
+test("fábrica liga abort, notify e hasCommand ao contexto atual e ao Nycode", () => {
 	const calls: string[] = [];
-	const handlers: Record<string, any> = {};
-	let factory: any;
+	const handlers: Record<string, EventHandler> = {};
+	let factory: EditorFactory | undefined;
 	m.default({
-		on: (n: string, h: unknown) => {
+		on: (n: string, h: EventHandler) => {
 			handlers[n] = h;
 		},
 		getSettings: () => ({}),
@@ -309,19 +323,20 @@ test("fábrica liga abort, notify e hasCommand ao contexto atual e ao nycode", (
 		abort: () => calls.push("abort"),
 		ui: {
 			getEditorComponent: () => undefined,
-			setEditorComponent: (f: unknown) => {
+			setEditorComponent: (f: EditorFactory | undefined) => {
 				factory = f;
 			},
 			notify: (x: string) => calls.push(x),
 		},
 	};
-	handlers.session_start({}, ctx);
+	handlers.session_start?.({}, ctx);
+	assert.ok(factory);
 	const ed = factory(tui, theme, kb);
 	ed.handleInput("\x03");
-	ed.compat.notify("oi", "info");
+	ed.compat.notify?.("oi", "info");
 	assert.deepEqual(calls, ["abort", "oi"]);
-	assert.equal(ed.compat.hasCommand("foo"), true);
-	assert.equal(ed.compat.hasCommand("bar"), false);
+	assert.equal(ed.compat.hasCommand?.("foo"), true);
+	assert.equal(ed.compat.hasCommand?.("bar"), false);
 });
 
 test("Ctrl+P/N viram ↑/↓ nativos (histórico no limite); com o ciclo de modelo em Ctrl+P, não traduz", () => {
@@ -332,7 +347,13 @@ test("Ctrl+P/N viram ↑/↓ nativos (histórico no limite); com o ciclo de mode
 	e.handleInput("\x0e");
 	assert.equal(e.getText(), "");
 	const t = { requestRender() {}, terminal: { rows: 24, columns: 80 } };
-	const native = new m.UiEditor(t, theme, kbWith(["app.model.cycleForward"]), { enabled: false }, () => undefined);
+	const native = new m.UiEditor(
+		t as never,
+		theme as never,
+		kbWith(["app.model.cycleForward"]) as never,
+		{ enabled: false },
+		() => undefined,
+	);
 	native.addToHistory("antes");
 	native.handleInput("\x10");
 	assert.equal(native.getText(), ""); // o app trata Ctrl+P como ciclo de modelo
@@ -340,17 +361,17 @@ test("Ctrl+P/N viram ↑/↓ nativos (histórico no limite); com o ciclo de mode
 
 test("alias reescrito entra no histórico com a grafia ORIGINAL (↑/Ctrl+P); recusa e texto comum não", async () => {
 	const { e } = compatEditor();
-	e.onSubmit("/config");
+	e.onSubmit?.("/config");
 	e.setText("");
 	e.handleInput("\x10"); // Ctrl+P → ↑ nativo
 	assert.equal(e.getText(), "/config"); // o comando nativo /settings volta ao app sem passar pelo histórico do editor
 	e.setText("");
-	e.onSubmit("/theme escuro");
+	e.onSubmit?.("/theme escuro");
 	e.setText("");
 	e.handleInput("\x10");
 	assert.equal(e.getText(), "/theme escuro"); // argumentos preservados, grafia original
 	e.setText("");
-	e.onSubmit("/continue inexistente"); // recusado: nada roda, nada é lembrado
+	e.onSubmit?.("/continue inexistente"); // recusado: nada roda, nada é lembrado
 	e.setText("");
 	e.handleInput("\x10");
 	assert.equal(e.getText(), "/theme escuro");
@@ -358,24 +379,25 @@ test("alias reescrito entra no histórico com a grafia ORIGINAL (↑/Ctrl+P); re
 
 test("histórico do alias só depois que o handler assíncrono termina; falha do handler não o grava", async () => {
 	const t = { requestRender() {}, terminal: { rows: 24, columns: 80 } };
-	const e = new m.UiEditor(t, theme, kbWith([]), { enabled: false }, () => undefined);
-	let release!: () => void;
+	const e = new m.UiEditor(t as never, theme as never, kbWith([]) as never, { enabled: false }, () => undefined);
+	let release: (() => void) | undefined;
 	e.onSubmit = () =>
 		new Promise<void>((r) => {
 			release = r;
 		});
-	e.onSubmit("/exit");
+	e.onSubmit?.("/exit");
 	e.setText("");
 	e.handleInput("\x10");
 	assert.equal(e.getText(), ""); // handler ainda rodando
+	assert.ok(release);
 	release();
 	await new Promise((r) => setTimeout(r, 0));
 	e.setText("");
 	e.handleInput("\x10");
 	assert.equal(e.getText(), "/exit");
-	const f = new m.UiEditor(t, theme, kbWith([]), { enabled: false }, () => undefined);
+	const f = new m.UiEditor(t as never, theme as never, kbWith([]) as never, { enabled: false }, () => undefined);
 	f.onSubmit = () => Promise.reject(new Error("boom"));
-	await f.onSubmit("/exit").catch(() => {}); // a rejeição chega ao chamador
+	await Promise.resolve(f.onSubmit?.("/exit")).catch(() => {}); // a rejeição chega ao chamador
 	f.handleInput("\x10");
 	assert.equal(f.getText(), "");
 });
@@ -384,28 +406,29 @@ test("histórico do alias só depois que o handler assíncrono termina; falha do
 // Cápsula: antes ` ❯ texto` e continuação em 3 colunas; agora `│ ❯ texto`, continuação em 4, `│` no fim.
 test("prompt: ❯ antes do texto na 1ª linha; as demais linhas ficam alinhadas ao texto", () => {
 	const { e } = editor({ enabled: false });
-	assert.ok(
-		e
-			.render(40)[1]
-			.replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, "")
-			.startsWith("│ ❯ "),
-	);
+	assert.ok((e.render(40)[1] ?? "").replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, "").startsWith("│ ❯ "));
 	for (const c of "abc") e.handleInput(c);
 	const linhas = e.render(40).map((l: string) => l.replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, ""));
-	assert.ok(linhas[1].startsWith("│ ❯ abc") && linhas[1].endsWith("│"), linhas[1]);
+	assert.ok((linhas[1] ?? "").startsWith("│ ❯ abc") && (linhas[1] ?? "").endsWith("│"), linhas[1]);
 	e.setText("um\ndois");
 	const duas = e.render(40).map((l: string) => l.replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, ""));
-	assert.ok(duas[1].startsWith("│ ❯ um") && duas[2].startsWith("│   dois") && duas[2].endsWith("│"), duas.join("|"));
 	assert.ok(
-		duas[0].startsWith("╭") && duas[0].endsWith("╮") && duas[3].startsWith("╰") && duas[3].endsWith("╯"),
+		(duas[1] ?? "").startsWith("│ ❯ um") && (duas[2] ?? "").startsWith("│   dois") && (duas[2] ?? "").endsWith("│"),
+		duas.join("|"),
+	);
+	assert.ok(
+		(duas[0] ?? "").startsWith("╭") &&
+			(duas[0] ?? "").endsWith("╮") &&
+			(duas[3] ?? "").startsWith("╰") &&
+			(duas[3] ?? "").endsWith("╯"),
 		duas.join("|"),
 	);
 	assert.ok(duas.every((l: string) => [...l].length <= 40));
 });
 
-// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do nycode (magenta).
-test("borda: ciano do ui.cyan; com ! usa a cor que o nycode atribuiu", () => {
-	const e = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined, {
+// A régua do composer (barra de envio) fica no ciano do sistema; o modo shell mantém a cor do Nycode (magenta).
+test("borda: ciano do ui.cyan; com ! usa a cor que o Nycode atribuiu", () => {
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => undefined, {
 		cyan: (s: string) => `<c>${s}</c>`,
 	});
 	e.borderColor = (s: string) => `<nycode>${s}</nycode>`;
@@ -413,14 +436,14 @@ test("borda: ciano do ui.cyan; com ! usa a cor que o nycode atribuiu", () => {
 	assert.equal(e.borderColor("─"), "<c>─</c>");
 	e.setText("!ls");
 	assert.equal(e.borderColor("─"), "<nycode>─</nycode>");
-	const sem = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined);
+	const sem = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => undefined);
 	sem.borderColor = (s: string) => `<nycode>${s}</nycode>`;
-	assert.equal(sem.borderColor("─"), "<nycode>─</nycode>"); // sem ui.cyan: comportamento do nycode
+	assert.equal(sem.borderColor("─"), "<nycode>─</nycode>"); // sem ui.cyan: comportamento do Nycode
 });
 
 // O ciano marca onde está o foco; a régua só fica ciano com o composer focado e nenhuma tab focada.
 test("borda: ciano só com o editor focado e sem tab focada na barra de grupos", () => {
-	const e = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined, {
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => undefined, {
 		cyan: (s: string) => `<c>${s}</c>`,
 	});
 	e.borderColor = (s: string) => `<nycode>${s}</nycode>`;
@@ -444,11 +467,11 @@ test("borda: ciano só com o editor focado e sem tab focada na barra de grupos",
 test("placeholder: só com o editor vazio, em dim, na mesma largura", () => {
 	const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, "");
 	const { e } = editor({ enabled: false });
-	const vazio = e.render(70)[1];
+	const vazio = e.render(70)[1] ?? "";
 	assert.match(plain(vazio), /^│ ❯ . Pergunte, ou \/ comandos · @ arquivos · ! shell +│$/); // cápsula: antes sem `│`
-	assert.equal(plain(vazio).length, plain(e.render(70)[0]).length);
+	assert.equal(plain(vazio).length, plain(e.render(70)[0] ?? "").length);
 	e.handleInput("a");
-	assert.ok(!plain(e.render(70)[1]).includes("Pergunte"));
+	assert.ok(!plain(e.render(70)[1] ?? "").includes("Pergunte"));
 	assert.equal(
 		m.comPlaceholder("abc", (s: string) => s),
 		"abc",
@@ -467,7 +490,7 @@ test("cápsula: respira no trabalho, âmbar sem resposta, cor de sempre ocioso",
 	const g = globalThis as Record<symbol, unknown>;
 	const salvo = [g[FOCO], g[TRAV]];
 	let busy = false;
-	const e = new m.UiEditor(tui, theme, kb, { enabled: false }, () => undefined, {
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => undefined, {
 		busy: () => busy,
 		borderRgb: (c: boolean) => (c ? [0, 200, 200] : [100, 100, 100]),
 		warnRgb: () => [230, 160, 40],
@@ -492,12 +515,16 @@ test("cápsula: respira no trabalho, âmbar sem resposta, cor de sempre ocioso",
 		assert.equal(cor(), "230,160,40", "sem resposta: âmbar");
 		const rows = e.render(40).map((l: string) => l.replace(/\x1b\[[0-9;]*m|\x1b_[^\x07]*\x07/g, ""));
 		assert.ok(
-			rows[0].startsWith("╭") && rows.at(-1)!.endsWith("╯") && rows[1].startsWith("│") && rows[1].endsWith("│"),
+			(rows[0] ?? "").startsWith("╭") &&
+				(rows.at(-1) ?? "").endsWith("╯") &&
+				(rows[1] ?? "").startsWith("│") &&
+				(rows[1] ?? "").endsWith("│"),
 			rows.join("|"),
 		);
 		assert.equal(m.lados("abc", "|"), "abc", "linha sem respiro nas pontas fica intacta");
 		assert.equal(m.cantos("x──", "╭", "╮"), "x─╮", "só troca ponta que é régua");
 	} finally {
+		e.dispose();
 		g[FOCO] = salvo[0];
 		g[TRAV] = salvo[1];
 	}
@@ -509,7 +536,7 @@ test("U7: render lê o texto e calcula o respiro uma vez por quadro; saída igua
 	const g = globalThis as Record<symbol, unknown>;
 	const salvo = g[FOCO];
 	let rgb = 0;
-	const e = new m.UiEditor(tui, theme, kb, { enabled: false }, () => "nome", {
+	const e = new m.UiEditor(tui as never, theme as never, kb as never, { enabled: false }, () => "nome", {
 		busy: () => true,
 		borderRgb: (c: boolean) => {
 			rgb++;
@@ -539,6 +566,7 @@ test("U7: render lê o texto e calcula o respiro uma vez por quadro; saída igua
 		assert.ok(rgb <= 2, `borderRgb por quadro: ${rgb}`);
 		assert.deepEqual(saida, e.render(60), "mesma saída no quadro seguinte (tempo fixo)");
 	} finally {
+		e.dispose();
 		performance.now = real;
 		g[FOCO] = salvo;
 	}

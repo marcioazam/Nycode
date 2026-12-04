@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, keyed, local, method, obj, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { AdaptedMembers } from "../../../../src/host/members/adapted.ts";
 import { constant } from "../../../../src/state/index.ts";
@@ -142,12 +142,12 @@ describe("an instance's mapping detaches only what it made (final review)", () =
 	it("keeps an unchanged member, the instance's own derive, when the last older reference leaves (Astra)", async () => {
 		const D1 = local("app.shared-derive", { version: 1, params: {}, members: { n: int(), set: method(int()) } });
 		const D2 = evolve(D1, (e) => e.addState("extra", int()));
-		const Counter = defineState("counter", { version: 1, schema: obj({ n: int() }), initial: () => ({ n: 1 }) });
+		const Counter = defineDocument("counter", { version: 1, schema: obj({ n: int() }), initial: () => ({ n: 1 }) });
 		const facet = defineFacet((h) =>
 			h.serve(
 				D2,
 				(_, self) => {
-					const counter = self.state(Counter);
+					const counter = self.document(Counter);
 					const set = async (n: number, ctx: Context) => {
 						await counter.change((draft) => {
 							draft.n = n;
@@ -183,7 +183,7 @@ describe("keyed mappings per member (final review)", () => {
 			members: { first: keyed(int()), second: keyed(int()), set: method(int()) },
 		});
 		const K2 = evolve(K1, (e) => e.keyed("first", obj({ n: int() })).keyed("second", obj({ n: int() })));
-		const Rows = defineState("rows", {
+		const Rows = defineDocument("rows", {
 			version: 1,
 			schema: obj({ n: int() }),
 			initial: () => ({ n: 0 }),
@@ -193,7 +193,7 @@ describe("keyed mappings per member (final review)", () => {
 			h.serve(
 				K2,
 				(_, self) => {
-					const rows = self.state(Rows);
+					const rows = self.document(Rows);
 					const set = async (n: number, ctx: Context) => {
 						await rows.change(
 							"a",

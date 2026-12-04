@@ -19,6 +19,7 @@
 import type { TelemetryContext } from "@nycode/telemetry";
 import type { Context } from "../../context/index.ts";
 import type { Contract, ParamsOf } from "../../contracts/index.ts";
+import { grantedAt } from "../../contracts/internal.ts";
 import type { ChordError, FailureCause, Principal } from "../../data/index.ts";
 import { binds, invalid } from "../../data/internal.ts";
 import { Documents, type KeyedSlot } from "../../documents/internal.ts";
@@ -26,14 +27,19 @@ import type { JobDefinition } from "../../jobs/index.ts";
 import type { JobRecords } from "../../jobs/internal.ts";
 import type { JsonValue } from "../../json.ts";
 import { CHAIN } from "../../link/internal.ts";
+import { NO_ITEMS } from "../../lists.ts";
 import type { DeriveSource } from "../../state/internal.ts";
 import type { TableDefinition } from "../../store/tables/table.ts";
 import { chordMetrics } from "../../telemetry.ts";
-import type { Verdict } from "../admission/admission.ts";
+import type { Allowed, Verdict } from "../admission/admission.ts";
+import type { ResolvedCached } from "../cached-member.ts";
 import type { Caller } from "../call-context/ctx.ts";
 import type { AnyHost } from "../host.ts";
-import type { ListMemory } from "../queries/list.ts";
-import type { OwnQuery } from "../queries/named-query.ts";
+import type { ListMemory } from "../list-lifecycle.ts";
+import type { MemberDemand } from "../member-demand.ts";
+import { refusal } from "../members/adapted.ts";
+import type { ResolvedOrdered } from "../ordered-member.ts";
+import type { MembersChange, ResolvedQuery } from "../queries/named-query.ts";
 import { LIVE, LOADING, type RefState } from "../reference/ref-state.ts";
 import {
 	type CheckedParams,
@@ -51,7 +57,7 @@ import type { Dependency } from "./dependencies.ts";
 import type { CloseFailed } from "./native.ts";
 import { endObject, removeObject, stopObject, unbindObjectSets } from "./object/ending.ts";
 import type { Holder } from "./object/holder.ts";
-import { ObjectInternals } from "./object/internals.ts";
+import { ObjectDocuments, ObjectInternals } from "./object/internals.ts";
 import {
 	failLiveAttempt,
 	followWakes,
@@ -68,6 +74,7 @@ import {
 	holdBy,
 	jobRecordsOf,
 	listMemoryOf,
+	memberFollowedBy,
 	unholdBy,
 	waitAtGate,
 } from "./object/serving.ts";
@@ -77,7 +84,7 @@ import type { RetrySource } from "./retry-on.ts";
 export type ReloadFate = "restart" | "retry";
 
 /** No holders listed: what presence gets of an admitted object that is not allowed. */
-const NO_HOLDERS: ReadonlySet<Holder> = new Set();
+const NO_HOLDERS: readonly Holder[] = NO_ITEMS;
 
 /**
  * One object. Each attempt is a fresh `Attempt`; the documents, the line, the job runs and the holders outlive it. An
@@ -126,23 +133,18 @@ export class ChordObject implements Target {
 		this.principal = principal;
 		this.key = key;
 		this.identity = identity;
-		this.label = key === "" ? served.contract.name : `${served.contract.name}(${key})`;
+		// Joined: one flat string (a template's result is kept as the tree of its parts, three times its size).
+		this.label = key === "" ? served.contract.name : [served.contract.name, "(", key, ")"].join("");
 		this.chain = chain;
 		const allowed = served.kind !== "remote" || served.admission === undefined;
 		this.#internals = new ObjectInternals(this, context, trigger, allowed);
-		const { store } = host;
-		this.documents = new Documents({
-			label: this.label,
-			batch: host.batch,
-			context,
-			store: store === undefined ? undefined : { store, owner: served.contract.name },
-			fail: (error) => {
-				const { state } = this.#internals;
-				if (state.kind === "live") this.failLive(state.attempt, { kind: "broken", error });
-			},
-			report: (error) => host.report(error),
-			telemetry: host.telemetry,
-		});
+		this.documents = new Documents(new ObjectDocuments(this, context));
+	}
+
+	/** A document of the live object the code cannot read fails it `broken` (slice 6a §1.4); ignored when not live. */
+	documentFailed(error: ChordError): void {
+		const { state } = this.#internals;
+		if (state.kind === "live") this.failLive(state.attempt, { kind: "broken", error });
 	}
 
 	/** The object's state as its references show it. */
@@ -155,11 +157,15 @@ export class ChordObject implements Target {
 	}
 
 	/**
-	 * Whether its state members have values: once live (a local object stays live until it ends), and while a
-	 * restart's old attempt is open (its consumers check their version through `stateFor`).
+	 * Whether its state members have values for a holder of `version`: once live (a local object stays live until it
+	 * ends), and while a restart's old attempt is open (its consumers check their version through `stateFor`); for a
+	 * version that has a member plain which the instance's has followed, once that member has its first outcome too
+	 * (ERNDL-1242: its holders are told then).
 	 */
-	get hydrated(): boolean {
-		return this.#internals.state.kind === "live" || this.openOldAttempt !== undefined;
+	hydratedFor(version: number): boolean {
+		const instance = this.instance;
+		if (instance === undefined) return false;
+		return this.#internals.extras?.demand?.hydratedFor(version, instance) ?? true;
 	}
 
 	/**
@@ -177,7 +183,10 @@ export class ChordObject implements Target {
 	/** Whether a restart's open old attempt binds `version` and `fingerprint`: its consumers of that version may use it. */
 	oldServes(version: number, fingerprint: string): boolean {
 		const old = this.openOldAttempt;
-		return old !== undefined && binds(old.served.provider, version, fingerprint);
+		// One that refuses the version a member serves it nothing (its mapping would throw, N1).
+		return (
+			old !== undefined && binds(old.served.provider, version, fingerprint) && old.refusalAt(version) === undefined
+		);
 	}
 
 	/**
@@ -192,8 +201,8 @@ export class ChordObject implements Target {
 	get firstOutcome(): Promise<void> {
 		const internals = this.#internals;
 		if (internals.hasFirstOutcome) return Promise.resolve();
-		internals.firstOutcome ??= Promise.withResolvers<void>();
-		return internals.firstOutcome.promise;
+		internals.more().firstOutcome ??= Promise.withResolvers<void>();
+		return internals.extras!.firstOutcome!.promise;
 	}
 
 	/**
@@ -242,7 +251,7 @@ export class ChordObject implements Target {
 	}
 
 	/** Its holders, for a presence list made after they took it: none while an admitted object is not allowed. */
-	get holders(): ReadonlySet<Holder> {
+	get holders(): Iterable<Holder> {
 		const { allowed, holders } = this.#internals;
 		return allowed ? holders : NO_HOLDERS;
 	}
@@ -251,21 +260,32 @@ export class ChordObject implements Target {
 	 * What its live attempt's admission allowed, with the fingerprint of the admission schema it was decided under: a
 	 * reload's staging rehearses its new factory with it (slice 14 §2.5); `undefined` without one.
 	 */
-	get admitted(): { readonly value: JsonValue; readonly fingerprint: string } | undefined {
+	get admitted(): { readonly allowed: Allowed; readonly fingerprint: string } | undefined {
 		const { state } = this.#internals;
 		if (state.kind !== "live") return undefined;
 		const { admitted, served } = state.attempt;
 		if (admitted === undefined || served.kind !== "remote" || served.admission === undefined) return undefined;
-		return { value: admitted.value, fingerprint: served.admission.fingerprint };
+		return { allowed: admitted, fingerprint: served.admission.fingerprint };
 	}
 
 	/**
-	 * The variant a live remote object's factory chose (a restart's open old attempt's meanwhile); `undefined` for a
-	 * local object and before it is live.
+	 * The names its last live attempt's admission granted (slice 15 §1.2: a restart's open old attempt's while its
+	 * successor loads), kept while it loads or failed; none for a local object, before it is live and while denied.
 	 */
-	get variant(): string | undefined {
-		const { state } = this.#internals;
-		return state.kind === "live" ? state.attempt.variant : this.openOldAttempt?.variant;
+	get granted(): ReadonlySet<string> {
+		return this.#internals.granted;
+	}
+
+	/**
+	 * `granted` as a binding of `version` has it: older versions' names through the history of the instance shown (the
+	 * attempt that granted it, live or a restart's open old one), which binds `version` whenever a binding is live; no
+	 * contract of its own is kept, so a retired one goes with its attempt.
+	 */
+	grantedFor(version: number): ReadonlySet<string> {
+		const attempt = this.instance;
+		return attempt === undefined
+			? this.#internals.granted
+			: grantedAt(attempt.served.contract, version, this.#internals.granted);
 	}
 
 	/** The live object's state members, as Chord follows them. */
@@ -333,6 +353,9 @@ export class ChordObject implements Target {
 			}
 			// Old work here found no open old attempt (else it was routed above): any version cycles through the gate.
 			await this.host.waitAsOldWork(this.#openerGate(context), this, this.served.contract, context);
+			// The attempt it waited for may refuse its version a member: nothing of it runs (its holder waits unbound).
+			const refused = refusal(this.served, version);
+			if (refused !== undefined) throw refused;
 		}
 		return internals.liveAttempt().call(method, args, context, caller, version, parent ?? context.telemetry);
 	}
@@ -393,8 +416,8 @@ export class ChordObject implements Target {
 		const opener = context.value(OPENING);
 		if (opener === undefined) return waitAtGate(this.#internals, context);
 		const openerInternals = opener.#internals;
-		openerInternals.gateWaits ??= new Set();
-		const waits = openerInternals.gateWaits;
+		openerInternals.more().gateWaits ??= new Set();
+		const waits = openerInternals.extras!.gateWaits!;
 		waits.add(this);
 		this.host.reloadCycles.recheck();
 		try {
@@ -409,8 +432,8 @@ export class ChordObject implements Target {
 	 * to, and those whose gate its opener waits at.
 	 */
 	waitEdges(): ChordObject[] {
-		const { gateWaits, waitingFor } = this.#internals;
-		const edges = [...(gateWaits ?? [])];
+		const { extras, waitingFor } = this.#internals;
+		const edges = [...(extras?.gateWaits ?? [])];
 		for (const dependency of waitingFor) {
 			const target = dependency.kind === "reference" ? dependency.binding.target : undefined;
 			if (target instanceof ChordObject) edges.push(target);
@@ -424,16 +447,55 @@ export class ChordObject implements Target {
 	}
 
 	/**
-	 * What its list `name` keeps across its attempts: its bookmarks, so a reload's successor opens the pages the
-	 * list had. It goes with the object.
+	 * What its list `name` keeps across its attempts: its end, so a reload's successor opens the window the list had.
+	 * It goes with the object.
 	 */
-	listMemory(name: string): ListMemory {
+	listMemory(name: string): { memory: ListMemory } {
 		return listMemoryOf(this.#internals, name);
 	}
 
-	/** The named query `name` of `queries` member `member` of the live object (slice 14 §3.1). */
-	queryMember(member: string, name: string): OwnQuery {
-		return this.#internals.liveAttempt().queryMember(member, name);
+	/**
+	 * Where the named query `name` of `queries` member `member` stands for a consumer of `contract`: the serving
+	 * instance's (`serving`), loading or failed by this object's state.
+	 */
+	resolveQuery(member: string, name: string, contract: Contract): ResolvedQuery {
+		// A restart's old attempt serves no query to a version it does not serve (`stateFor`): it waits for the successor.
+		if (this.#internals.state.kind === "activating" && !this.oldServes(contract.version, contract.fingerprint)) {
+			return { kind: "loading", error: this.#internals.notLiveYet() };
+		}
+		const serving = this.#internals.serving();
+		return serving.kind === "loading" || serving.kind === "failed"
+			? serving
+			: serving.attempt.resolveQuery(member, name);
+	}
+
+	/**
+	 * Where ordered member `member` stands for a consumer of `contract` (ERNDL-1317): the serving instance's source,
+	 * loading or failed by this object's state (as `resolveQuery`).
+	 */
+	resolveOrdered(member: string, contract: Contract): ResolvedOrdered {
+		if (this.#internals.state.kind === "activating" && !this.oldServes(contract.version, contract.fingerprint)) {
+			return { kind: "loading", error: this.#internals.notLiveYet() };
+		}
+		const serving = this.#internals.serving();
+		return serving.kind === "loading" || serving.kind === "failed" ? serving : serving.attempt.resolveOrdered(member);
+	}
+
+	/**
+	 * Where `cached` member `member` stands for a consumer of `contract` (ERNDL-1354): the serving instance's caches,
+	 * loading or failed by this object's state (as `resolveQuery`).
+	 */
+	resolveCached(member: string, contract: Contract): ResolvedCached {
+		if (this.#internals.state.kind === "activating" && !this.oldServes(contract.version, contract.fingerprint)) {
+			return { kind: "loading", error: this.#internals.notLiveYet() };
+		}
+		const serving = this.#internals.serving();
+		return serving.kind === "loading" || serving.kind === "failed" ? serving : serving.attempt.resolveCached(member);
+	}
+
+	/** Tells each holder that some of its re-exposed `queries` members moved or stopped serving (a facade, D115). */
+	queriesChanged(change: MembersChange): void {
+		for (const holder of this.#internals.holders.snapshot()) holder.queriesChanged(change);
 	}
 
 	/** Pins `key` of keyed member `member` on the live instance, as a consumer of `version` reads it (`Attempt.pinKey`). */
@@ -447,6 +509,20 @@ export class ChordObject implements Target {
 	 */
 	hold(holder: Holder): void {
 		holdBy(this.#internals, holder);
+	}
+
+	/**
+	 * A holder of it follows followed member `member` now, or no longer (ERNDL-1242): counted, so whichever attempt it
+	 * runs follows the member while a holder does (a restart's successor opens what its holders read, and lets go when
+	 * the last left).
+	 */
+	memberFollowed(member: string, followed: boolean): void {
+		memberFollowedBy(this.#internals, member, followed);
+	}
+
+	/** Its holders' demand of its followed members (ERNDL-1242); `undefined` until a holder had some. */
+	get memberDemand(): MemberDemand | undefined {
+		return this.#internals.extras?.demand;
 	}
 
 	/** `holder` was released: the object may end (`idle`). */
@@ -465,7 +541,7 @@ export class ChordObject implements Target {
 
 	/** Refuses a declaration of a job its records cannot take (`JobRecords.check`); a reload's staging checks it too. */
 	checkJob(definition: JobDefinition<unknown, unknown, unknown>): void {
-		this.#internals.jobs.get(definition.name)?.check(definition);
+		this.#internals.extras?.jobs?.get(definition.name)?.check(definition);
 	}
 
 	/**
@@ -646,7 +722,7 @@ export class ChordObject implements Target {
 
 	/** What a restart's readiness finds now: a failed request the successor waits for, if any (the report's). */
 	get readinessCause(): FailureCause | undefined {
-		return this.#internals.readiness?.cause;
+		return this.#internals.extras?.readiness?.cause;
 	}
 
 	/** The `released` error of this object. */

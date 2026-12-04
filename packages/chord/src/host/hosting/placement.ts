@@ -13,6 +13,7 @@ import { type Caller, withLinkedAbortSignal } from "../call-context/ctx.ts";
 import type { AnyHost } from "../host.ts";
 import type { GetOptions, Serving } from "../host-types.ts";
 import { notLive } from "../object/attempt/activation.ts";
+import type { Removal } from "../object/object/holder.ts";
 import type { Served } from "../object/object/served.ts";
 import { ChordObject } from "../object/object.ts";
 import type { CheckedParams, Target } from "../reference/reference/target.ts";
@@ -123,10 +124,10 @@ export class Placement<P extends Principal> {
 	}
 
 	/**
-	 * `binding`, whose object left it (its type removed, its version no longer bound: slice 7b §6), waits unbound with
-	 * `cause` under its type's name; a publication places it again (`params` checked as it was, under `context`).
+	 * `binding`, whose object left it (its type removed, its version no longer bound or refused a member: slice 7b §6),
+	 * waits unbound with `removal`'s cause under its type's name; a publication places it again.
 	 */
-	rewait(binding: Binding, Type: Contract, params: CheckedParams, cause: FailureCause, context: Context): void {
+	rewait(binding: Binding, Type: Contract, { params, cause, context }: Removal): void {
 		this.#wait(binding, Type.name, cause, () => this.#place(binding, Type, params, context));
 	}
 

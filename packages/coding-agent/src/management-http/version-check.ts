@@ -5,8 +5,8 @@ import { fetchWithRetry } from "./fetch-with-retry.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
 import { isOfflineModeEnabled } from "./offline-mode.ts";
 
-export const RELEASES_URL = "https://github.com/marcioazam/nycode/releases";
-const LATEST_RELEASE_API_URL = "https://api.github.com/repos/marcioazam/nycode/releases/latest";
+export const RELEASES_URL = "https://github.com/marcioazam/Nycode/releases";
+const LATEST_RELEASE_API_URL = "https://api.github.com/repos/marcioazam/Nycode/releases/latest";
 const DEFAULT_VERSION_CHECK_TIMEOUT_MS = 10000;
 
 export interface LatestNycodeRelease {

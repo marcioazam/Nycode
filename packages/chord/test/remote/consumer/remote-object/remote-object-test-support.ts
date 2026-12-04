@@ -3,25 +3,24 @@
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, method, obj, remote, str } from "../../../../src/contracts/index.ts";
 import { PluginError } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
-import { createHost, defineFacet, type HostError, type Reference, type RefIn } from "../../../../src/host/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
+import { createHost, defineFacet, type HostError, type Reference } from "../../../../src/host/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import type { Watchable } from "../../../../src/watch.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { type RawPeer, rawParent, wireNames } from "../../../support/links.ts";
 
 /** A counter document of the remote types defined in tests. */
-export const Counter = defineState("counter", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+export const Counter = defineDocument("counter", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 
-/** A remote type whose variants share `y`: `a` has `x` and a method, `b` has `z`. */
+/** A remote type with `y` for everyone; `x` and a method one tick gives (`A`), `z` another (`B`). */
 export const Shifting = remote("app.shifting", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: {
-		a: { state: { x: int(), y: int() }, methods: { m: method() } },
-		b: { state: { y: int(), z: int() } },
-	},
+	state: { x: int(), y: int(), z: int() },
+	methods: { m: method() },
+	ticks: { a: { gives: ["x", "m"] }, b: { gives: ["z"] } },
 });
 
 /** A client whose `View` derives `x`+`y` of a `Shifting` reference, connected to a raw provider; `View` is bound. */
@@ -35,22 +34,23 @@ export async function shifting() {
 		h.serve(View, (_, self) => {
 			const ref = self.get(Shifting, {});
 			held = ref;
-			const { x, y } = ref as RefIn<typeof Shifting, "a">;
+			// Before it binds, every member of the reference is there (slice 15 §1.4).
+			const { x, y } = ref;
 			return {
-				sum: self.derive([x, y], ([x, y]) => x + y),
-				// Reads the reference's variant when `y` changes.
-				label: self.derive([y], ([y]) => `${ref.variant}:${y}`),
+				sum: self.derive([x!, y], ([x, y]) => x + y),
+				// Reads what the reference was granted when `y` changes.
+				label: self.derive([y], ([y]) => `${[...ref.granted].join(",")}:${y}`),
 			};
 		}),
 	);
 	const loading = client.load([{ name: "@test/view", facet }], context);
-	const A = wireNames(Shifting, "a");
+	const A = wireNames(Shifting, ["a"]);
 	const { hold } = await peer.next("hold");
 	const members = [
 		{ member: A.state.x!, value: "1" },
 		{ member: A.state.y!, value: "2" },
 	];
-	peer.send({ kind: "bound", holds: [{ hold, variant: A.variant, members, failed: [] }] });
+	peer.send({ kind: "bound", holds: [{ hold, granted: A.granted, members, failed: [] }] });
 	await loading;
 	const view = await client.get(View, {}, context);
 	return { client, peer, view, ref: held!, errors };
@@ -63,30 +63,29 @@ export function taken(peer: RawPeer, kind: "hold" | "release" | "call" | "abort"
 	return count;
 }
 
-/** A remote panel whose variants differ in their state members: `wide` has `x`, `y` and `poke`, `narrow` only `x`. */
+/** A remote panel: `x` for everyone; `y` and `poke` given by the tick `wide`, granted to a wide panel only. */
 export const Panel = remote("app.panel", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: {
-		wide: { state: { x: int(), y: int() }, methods: { poke: method(str(), int()) } },
-		narrow: { state: { x: int() }, methods: {} },
-	},
+	state: { x: int(), y: int() },
+	methods: { poke: method(str(), int()) },
+	ticks: { wide: { gives: ["y", "poke"] } },
 });
 
-export const WIDE = wireNames(Panel, "wide");
+export const WIDE = wireNames(Panel, ["wide"]);
 
-const NARROW = wireNames(Panel, "narrow");
+export const NARROW = wireNames(Panel);
 
-/** Binds `hold` of `Panel` in `variant` with `values` (absent members failed with `failure`). */
+/** Binds `hold` of `Panel` granted `grant` with `values` (absent members failed with `failure`). */
 export function bindPanel(
 	peer: RawPeer,
 	hold: number,
-	variant: "wide" | "narrow",
+	grant: "wide" | "narrow",
 	values: { readonly x?: number; readonly y?: number },
 	failure = "member threw",
 ): void {
-	const names = variant === "wide" ? WIDE : NARROW;
+	const names = grant === "wide" ? WIDE : NARROW;
 	const members: { member: number; value: ReturnType<typeof jsonPart> }[] = [];
 	const failed: { member: number; error: ReturnType<typeof wireError> }[] = [];
 	for (const [member, index] of Object.entries(names.state)) {
@@ -94,20 +93,20 @@ export function bindPanel(
 		if (value === undefined) failed.push({ member: index, error: wireError(new PluginError("derive", failure)) });
 		else members.push({ member: index, value: jsonPart(value) });
 	}
-	peer.send({ kind: "bound", holds: [{ hold, variant: names.variant, members, failed }] });
+	peer.send({ kind: "bound", holds: [{ hold, granted: names.granted, members, failed }] });
 }
 
 /** Sends a `state` message setting `x` of `Panel`'s hold (bound `wide` or `narrow`), or failing it. */
-export function setX(peer: RawPeer, hold: number, x: number | undefined, variant: "wide" | "narrow" = "wide"): void {
-	const member = (variant === "wide" ? WIDE : NARROW).state.x!;
+export function setX(peer: RawPeer, hold: number, x: number | undefined, grant: "wide" | "narrow" = "wide"): void {
+	const member = (grant === "wide" ? WIDE : NARROW).state.x!;
 	if (x === undefined) {
 		const failed = [{ member, error: wireError(new PluginError("derive", "x threw")) }];
-		peer.send({ kind: "state", holds: [{ hold, members: [], failed, retired: [] }] });
+		peer.send({ kind: "state", holds: [{ hold, members: [], failed, retired: [], fresh: [] }] });
 		return;
 	}
 	peer.send({
 		kind: "state",
-		holds: [{ hold, members: [{ member, ops: jsonPart([["r", x]]) }], failed: [], retired: [] }],
+		holds: [{ hold, members: [{ member, ops: jsonPart([["r", x]]) }], failed: [], retired: [], fresh: [] }],
 	});
 }
 

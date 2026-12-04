@@ -4,8 +4,7 @@ import type { Contract, ParamsOf } from "../../../contracts/index.ts";
 import type { ContractShape } from "../../../contracts/internal.ts";
 import type { Principal } from "../../../data/index.ts";
 import type { Provider } from "../../../data/internal.ts";
-import type { JsonValue } from "../../../json.ts";
-import type { AdmitSelf } from "../../admission/admission.ts";
+import type { AdmitSelf, AdmittedValue } from "../../admission/admission.ts";
 import type { Self } from "../attempt/self.ts";
 
 /** A `local` contract, as a served type has it. */
@@ -31,7 +30,7 @@ export type Served =
 			readonly factory: (
 				params: ParamsOf<Contract>,
 				principal: Principal,
-				...rest: [self: Self] | [admitted: JsonValue, self: Self]
+				...rest: [self: Self] | [admitted: AdmittedValue, self: Self]
 			) => unknown;
 			/** Its admission, when its contract declares one. */
 			readonly admission: ServedAdmission | undefined;

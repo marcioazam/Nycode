@@ -2,12 +2,14 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Api, Model, Transport } from "@nycode/ai";
 import { Container, getCapabilities, type ScrollViewScrollbar, SettingsList, type WheelScrollLines } from "@nycode/tui";
 import { formatHttpIdleTimeoutMs, HTTP_IDLE_TIMEOUT_CHOICES } from "../../../../core/http/http-dispatcher.ts";
+import { SETTINGS_DEFAULTS } from "../../../../core/settings/settings-defaults.ts";
 import {
 	CACHE_WARMING_MODES,
 	type CacheWarmingMode,
 	type DefaultProjectTrust,
 	type FullscreenExitOutput,
 	type MermaidRenderingMode,
+	type NoticeSettings,
 	type QuietStartup,
 	type SessionShareDestination,
 	type TuiMode,
@@ -24,7 +26,11 @@ import {
 } from "./settings-selector/model-thinking-submenu.ts";
 import { choice, labeledChoice, numberChoice, type SettingEntry, toggle } from "./settings-selector/setting-entries.ts";
 import { ThemeSubmenu } from "./settings-selector/theme-submenu.ts";
-import { WarningSettingsSubmenu } from "./settings-selector/warning-settings-submenu.ts";
+import {
+	NOTICE_TOGGLES,
+	ToggleSettingsSubmenu,
+	WARNING_TOGGLES,
+} from "./settings-selector/warning-settings-submenu.ts";
 
 const DEFAULT_PROJECT_TRUST_LABELS: Record<DefaultProjectTrust, string> = {
 	ask: "Ask",
@@ -61,9 +67,7 @@ export interface SettingsConfig {
 	availableThemes: string[];
 	hideThinkingBlock: boolean;
 	mermaidRenderingMode: MermaidRenderingMode;
-	showCacheMissNotices: boolean;
 	collapseChangelog: boolean;
-	enableInstallTelemetry: boolean;
 	doubleEscapeAction: "fork" | "tree" | "none";
 	treeFilterMode: "default" | "no-tools" | "user-only" | "labeled-only" | "all";
 	showHardwareCursor: boolean;
@@ -80,6 +84,7 @@ export interface SettingsConfig {
 	fullscreenCopyOnSelect: boolean;
 	fullscreenWheelScrollLines: WheelScrollLines;
 	warnings: WarningSettings;
+	notices: NoticeSettings;
 }
 
 export interface SettingsCallbacks {
@@ -101,9 +106,7 @@ export interface SettingsCallbacks {
 	onThemePreview?: (theme: string) => void;
 	onHideThinkingBlockChange: (hidden: boolean) => void;
 	onMermaidRenderingModeChange: (mode: MermaidRenderingMode) => void;
-	onShowCacheMissNoticesChange: (shown: boolean) => void;
 	onCollapseChangelogChange: (collapsed: boolean) => void;
-	onEnableInstallTelemetryChange: (enabled: boolean) => void;
 	onDoubleEscapeActionChange: (action: "fork" | "tree" | "none") => void;
 	onTreeFilterModeChange: (mode: "default" | "no-tools" | "user-only" | "labeled-only" | "all") => void;
 	onShowHardwareCursorChange: (enabled: boolean) => void;
@@ -120,6 +123,7 @@ export interface SettingsCallbacks {
 	onFullscreenCopyOnSelectChange: (enabled: boolean) => void;
 	onFullscreenWheelScrollLinesChange: (lines: WheelScrollLines) => void;
 	onWarningsChange: (warnings: WarningSettings) => void;
+	onNoticeChange: (key: keyof NoticeSettings, shown: boolean) => void;
 	onCancel: () => void;
 }
 
@@ -134,6 +138,7 @@ export class SettingsSelectorComponent extends Container {
 		const followUpKey = keyDisplayText("app.message.followUp");
 		const cycleThinkingKey = keyDisplayText("app.thinking.cycle");
 		let currentWarnings = { ...config.warnings };
+		let currentNotices = { ...config.notices };
 		const currentModelThinkingLevels = { ...config.modelThinkingLevels };
 		const defaultModelKeys = new Set(config.availableDefaultModels.map(modelSettingKey));
 		const currentDefaultModelKey = defaultModelKeys.has(config.defaultModel) ? config.defaultModel : undefined;
@@ -329,15 +334,6 @@ export class SettingsSelectorComponent extends Container {
 			),
 			toggle(
 				{
-					id: "cache-miss-notices",
-					label: "Cache miss notices",
-					description: "Show transcript notices for cache costs and provider recovery diagnostics",
-				},
-				config.showCacheMissNotices,
-				callbacks.onShowCacheMissNoticesChange,
-			),
-			toggle(
-				{
 					id: "collapse-changelog",
 					label: "Collapse changelog",
 					description: "Show condensed changelog after updates",
@@ -358,15 +354,6 @@ export class SettingsSelectorComponent extends Container {
 					{ label: "false", value: false },
 				],
 				callbacks.onQuietStartupChange,
-			),
-			toggle(
-				{
-					id: "install-telemetry",
-					label: "Install telemetry",
-					description: "Send the nycode attribution headers to providers that accept them",
-				},
-				config.enableInstallTelemetry,
-				callbacks.onEnableInstallTelemetryChange,
 			),
 			labeledChoice(
 				{
@@ -401,11 +388,32 @@ export class SettingsSelectorComponent extends Container {
 					description: "Enable or disable individual warnings",
 					currentValue: "configure",
 					submenu: (_currentValue, done) =>
-						new WarningSettingsSubmenu(
+						new ToggleSettingsSubmenu(
+							WARNING_TOGGLES,
 							currentWarnings,
-							(warnings) => {
-								currentWarnings = warnings;
-								callbacks.onWarningsChange(warnings);
+							SETTINGS_DEFAULTS.warnings,
+							(key, value) => {
+								currentWarnings = { ...currentWarnings, [key]: value };
+								callbacks.onWarningsChange(currentWarnings);
+							},
+							() => done(),
+						),
+				},
+			},
+			{
+				item: {
+					id: "notices",
+					label: "Notices",
+					description: "Notices about cache misses, cache warming, compaction costs and dropped reasoning",
+					currentValue: "configure",
+					submenu: (_currentValue, done) =>
+						new ToggleSettingsSubmenu(
+							NOTICE_TOGGLES,
+							currentNotices,
+							SETTINGS_DEFAULTS.notices,
+							(key, shown) => {
+								currentNotices = { ...currentNotices, [key]: shown };
+								callbacks.onNoticeChange(key, shown);
 							},
 							() => done(),
 						),
@@ -464,8 +472,7 @@ export class SettingsSelectorComponent extends Container {
 				{
 					id: "fullscreen-copy-on-select",
 					label: "Fullscreen copy on select",
-					description:
-						"Automatically copy selected text in fullscreen mode; disable to copy selections with Ctrl+X",
+					description: `Automatically copy selected text in fullscreen mode; disable to copy selections with ${keyDisplayText("app.message.copy")}`,
 				},
 				config.fullscreenCopyOnSelect,
 				callbacks.onFullscreenCopyOnSelectChange,

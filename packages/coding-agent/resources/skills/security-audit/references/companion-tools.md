@@ -1,4 +1,4 @@
-# Companion tools (nycode)
+# Companion tools (Nycode)
 
 Moved out of `SKILL.md` on 2026-11-07 to keep the skill small (`security-reviewer` preloads it through its `skills:`
 frontmatter).

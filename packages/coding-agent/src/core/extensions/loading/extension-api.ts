@@ -1,4 +1,4 @@
-import type { Provider } from "@nycode/ai";
+import type { Provider, Usage } from "@nycode/ai";
 import { mcpNamespace } from "@nycode/mcp";
 import type { KeyId } from "@nycode/tui";
 import type { EventBus } from "../../event-bus.ts";
@@ -25,6 +25,7 @@ import type {
 	RegisteredCommand,
 	ToolDefinition,
 	ToolRendererResolver,
+	UsageRecord,
 } from "../types.ts";
 
 /**
@@ -255,9 +256,26 @@ export function createExtensionAPI(
 			runtime.appendEntry(customType, data);
 		},
 
-		appendUsage(kind, provider, model, usage, note): void {
+		appendUsage(
+			recordOrKind: UsageRecord | string,
+			provider?: string,
+			model?: string,
+			usage?: Usage,
+			note?: string,
+		): void {
 			assertActive();
-			runtime.appendUsage?.(kind, provider, model, usage, note);
+			if (typeof recordOrKind === "string") {
+				if (provider === undefined || model === undefined || usage === undefined) return;
+				runtime.appendUsage({
+					kind: recordOrKind,
+					provider,
+					model,
+					usage,
+					...(note !== undefined ? { note } : {}),
+				});
+				return;
+			}
+			runtime.appendUsage(recordOrKind);
 		},
 
 		setSessionName(name: string, options?: { source?: "auto" | "user" }): void {

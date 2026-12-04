@@ -19,7 +19,8 @@
   "ignores": [
     "packages/*/CHANGELOG.md",
     "packages/coding-agent/src/extensions/_shared/builtin-styles/*.md",
-    "packages/coding-agent/resources/skills/ponytail*/SKILL.md"
+    "packages/coding-agent/resources/skills/ponytail*/SKILL.md",
+    "packages/coding-agent/test/antigravity-acp/fixtures/*.md"
   ],
   "gitignore": false,
   "noProgress": true

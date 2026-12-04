@@ -1,5 +1,6 @@
 /**
  * Título do terminal (indicador animado enquanto trabalha, ✓ ao terminar fora de foco) e rastreio de foco (DEC 1004).
+ * O título gira também sem foco: a aba de fundo é onde ele é visto, e cada quadro é só uma escrita OSC, sem redesenho.
  * No fullscreen o viewport do @nycode/tui (tui-alt-screen.ts) consome \x1b[I / \x1b[O antes dos listeners das extensões,
  * então o foco é lido por observeTerminalInput, do @nycode/tui (K10; não consome nada); onTerminalInput só
  * engole as sequências no modo regular, onde a extensão liga o 1004 e o editor as receberia.
@@ -9,7 +10,7 @@ import { basename } from "node:path";
 import { observeTerminalInput } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { movimento } from "../_shared/ui/a11y.ts";
-import { assinarQuadro, definirFoco } from "../transcript-rendering/motion/motion.ts";
+import { definirFoco } from "../transcript-rendering/motion/motion.ts";
 
 const TITULO_MS = 160;
 const rodando = () =>
@@ -43,19 +44,15 @@ export default function (nycode: ExtensionAPI) {
 	let regular = false;
 	let ctxRef: ExtensionContext | undefined;
 
-	let parar: (() => void) | undefined;
+	let timer: ReturnType<typeof setInterval> | undefined;
+	let quadro = 0;
 	let anterior = "";
-	let desde = 0;
-	const apply = (now = performance.now()) => {
+	const apply = () => {
 		if (!ctxRef) return;
 		const state: TitleState = working ? "working" : done ? "done" : "idle";
 		const frames = rodando();
 		const glyph =
-			working && focused !== false && movimento() === "normal"
-				? frames[Math.floor(Math.max(0, now - desde) / TITULO_MS) % frames.length]
-				: frames[0] === "|"
-					? "*"
-					: "●";
+			working && movimento() === "normal" ? (frames[quadro % frames.length] ?? "*") : frames[0] === "|" ? "*" : "●";
 		const title = titleFor(baseTitle(nycode.getSessionName(), ctxRef.cwd), state, glyph);
 		if (title !== anterior) {
 			anterior = title;
@@ -63,14 +60,14 @@ export default function (nycode: ExtensionAPI) {
 		}
 	};
 	const retomar = () => {
-		parar?.();
-		parar =
-			working && focused !== false && movimento() === "normal"
-				? assinarQuadro("titulo-terminal", (now) => {
-						apply(now);
-						return working && focused !== false && movimento() === "normal";
-					})
-				: undefined;
+		clearInterval(timer);
+		timer = undefined;
+		if (!working || movimento() !== "normal") return;
+		timer = setInterval(() => {
+			quadro++;
+			apply();
+		}, TITULO_MS);
+		timer.unref();
 	};
 	const active = () => ctxRef !== undefined;
 
@@ -88,7 +85,6 @@ export default function (nycode: ExtensionAPI) {
 			definirFoco(f); // sem foco as animações param (Onda 10, P02)
 			if (f) done = false;
 			nycode.events.emit("nycode-ui:terminal-focus", { focused: f });
-			retomar();
 			apply();
 		};
 		const stopObserving = observeTerminalInput(onData);
@@ -105,9 +101,9 @@ export default function (nycode: ExtensionAPI) {
 		if (!active()) return;
 		working = true;
 		done = false;
-		desde = performance.now();
+		quadro = 0;
 		retomar();
-		apply(desde);
+		apply();
 	});
 
 	nycode.on("agent_settled", () => {
@@ -121,9 +117,8 @@ export default function (nycode: ExtensionAPI) {
 	nycode.on("session_info_changed", () => apply());
 
 	nycode.on("session_shutdown", () => {
-		parar?.();
-		parar = undefined;
 		working = done = false;
+		retomar();
 		focused = undefined;
 		unsub?.();
 		unsub = undefined;

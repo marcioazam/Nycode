@@ -427,7 +427,7 @@ describe("401 reactive auth recovery and terminal invalid_grant caching (Achado 
 			getModels: () => [model],
 			stream: (_m, _ctx, opts) => {
 				const eventStream = new AssistantMessageEventStream();
-				(async () => {
+				void (async () => {
 					let key = opts?.apiKey ?? "";
 					seenKeys.push(key);
 					if (key === "expired_on_server" && opts?.onUnauthorized) {

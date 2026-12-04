@@ -405,7 +405,10 @@ export function microcompactTrigger(params: {
 function lastProviderRequestAt(branch: SessionEntry[]): number | undefined {
 	for (const entry of branch.toReversed()) {
 		if (entry.type === "message" && entry.message.role === "assistant") return entry.message.timestamp;
-		if (entry.type === "usage") return new Date(entry.timestamp).getTime();
+		if (entry.type === "usage") {
+			const ts = Date.parse(entry.timestamp);
+			if (Number.isFinite(ts)) return ts;
+		}
 	}
 	return undefined;
 }

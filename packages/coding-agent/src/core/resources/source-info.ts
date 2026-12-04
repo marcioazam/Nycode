@@ -53,7 +53,7 @@ export function createSourceInfo(path: string, metadata: PathMetadata): SourceIn
 		source: metadata.source,
 		scope: metadata.scope,
 		origin: metadata.origin,
-		// SourceInfo is a public contract type (ADR-0023): the key is absent, never `undefined`.
+		// SourceInfo is a public contract type (ADR-0037): the key is absent, never `undefined`.
 		...(metadata.baseDir === undefined ? {} : { baseDir: metadata.baseDir }),
 		...(metadata.changelogPath ? { changelogPath: metadata.changelogPath } : {}),
 	};

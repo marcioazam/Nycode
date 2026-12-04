@@ -5,11 +5,7 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import { getCurrentSystemMessage } from "@nycode/ai";
 import type { Usage } from "@nycode/ai/compat";
-import {
-	buildSessionProjection,
-	type SessionEntry,
-	type SessionProjection,
-} from "../../session/session-manager.ts";
+import { buildSessionProjection, type SessionEntry, type SessionProjection } from "../../session/session-manager.ts";
 import { estimateTokens } from "./message-tokens.ts";
 
 /**

@@ -27,7 +27,7 @@ export class ResponseBodyTooLargeError extends Error {
 	}
 }
 
-// Optional fields accept an explicit `undefined`: every reader treats it as absent (ADR-0023).
+// Optional fields accept an explicit `undefined`: every reader treats it as absent (ADR-0037).
 export interface ReadBoundedResponseOptions {
 	readonly maxBytes?: number | undefined;
 	readonly signal?: AbortSignal | undefined;

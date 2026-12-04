@@ -9,8 +9,10 @@ import { memoryLinkPair } from "../../../src/link/index.ts";
 import { constant } from "../../../src/state/index.ts";
 import { Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import {
+	assertGranted,
 	bindHold,
 	linked,
+	NOTES_EDITS,
 	Notes,
 	PlacedNotes,
 	type RawPeer,
@@ -81,7 +83,7 @@ describe("who a span was for (principalAttributes)", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => hostKind("server")(),
-			variants: { main: { methods: { greet: method(str(), str()) } } },
+			methods: { greet: method(str(), str()) },
 		});
 		const server = createHost<{ kind: string; id?: string }>({
 			address: hostKind("server")(),
@@ -92,9 +94,7 @@ describe("who a span was for (principalAttributes)", () => {
 			[
 				{
 					name: "@test/greeter",
-					facet: defineFacet((h) =>
-						h.serve(Greeter, () => ({ variant: "main", members: { greet: async (name) => `hi ${name}` } })),
-					),
+					facet: defineFacet((h) => h.serve(Greeter, () => ({ greet: async (name) => `hi ${name}` }))),
 				},
 			],
 			context,
@@ -169,7 +169,7 @@ describe("the host's spans (slice 9)", () => {
 		const telemetry = new InMemoryTelemetryContext();
 		const { server, client } = await linked((h) => void serveNotes(h), { telemetry });
 		const notes = await client.get(Notes, { session: "S1" }, context);
-		if (notes.variant !== "editor") throw new Error("expected the editor");
+		assertGranted(notes, NOTES_EDITS);
 		await notes.add({ text: "a" }, context);
 		await server.root(async (ctx) => (await ctx.get(Notes, { session: "S1" })).release(), context);
 		const counted = new Set(telemetry.getMetrics().map(({ name }) => name));
@@ -211,7 +211,8 @@ describe('bind: remote references sharing one wire hold (decision "References sh
 			version,
 			params: { a: str(), b: str() },
 			hostAddress: address,
-			variants: { v: { state: members, methods: {} } },
+			state: members,
+			methods: {},
 		});
 
 	it("one hold per type, version, fingerprint, params and placed address; escaped parts never collide", async () => {
@@ -281,19 +282,17 @@ describe('bind: remote references sharing one wire hold (decision "References sh
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: {}, methods: { open: method(undefined, int()) } } },
+			state: {},
+			methods: { open: method(undefined, int()) },
 		});
 		const gate = Promise.withResolvers<void>();
 		const { tab, server, workers } = await relayed({
 			server: (h) =>
 				h.serve(Opener, () => ({
-					variant: "v",
-					members: {
-						open: async (ctx) => {
-							await ctx.get(PlacedNotes, { session: "S1" });
-							await gate.promise;
-							return 1;
-						},
+					open: async (ctx) => {
+						await ctx.get(PlacedNotes, { session: "S1" });
+						await gate.promise;
+						return 1;
 					},
 				})),
 		});

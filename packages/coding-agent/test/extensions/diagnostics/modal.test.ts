@@ -347,8 +347,8 @@ test("tab e shift+tab ciclam problemas → eventos → saúde; a régua do topo 
 });
 
 test("linha do wrapper sem o `nycode: ` redundante; silenciada continua legível em 40", () => {
-	const o = cria([reg({ sev: 13, fonte: "wrapper", msg: "nycode: nycode 9.9.9 is not 1.7.0" })]).p.render(100);
-	assert.ok(sem(o[2]!).startsWith(" ❯ atenção nycode 9.9.9 is not 1.7.0"));
+	const o = cria([reg({ sev: 13, fonte: "wrapper", msg: "nycode: Nycode 9.9.9 is not 1.7.0" })]).p.render(100);
+	assert.ok(sem(o[2]!).startsWith(" ❯ atenção Nycode 9.9.9 is not 1.7.0"));
 	assert.ok(o.map(sem).some((l) => l.includes(" wrapper · error · 09:05:00")));
 	const e = cria([
 		reg({

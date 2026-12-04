@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createDefaultKeybindings,
 	KEYBINDINGS,
@@ -9,6 +9,10 @@ import {
 	migrateKeybindingsConfig,
 	useWindowsKeybindings,
 } from "../../../src/core/keybindings/keybindings.ts";
+
+// WSL detection itself is covered by wsl.test.ts; here it is stubbed so the results do not depend on the host.
+const mocks = vi.hoisted(() => ({ isWSL: vi.fn<(platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv) => boolean>() }));
+vi.mock("../../../src/clipboard/wsl.ts", () => ({ isWSL: mocks.isWSL }));
 
 const tempDirs: string[] = [];
 
@@ -68,13 +72,20 @@ describe("KeybindingsManager file loading and validation", () => {
 });
 
 describe("Windows keybinding defaults", () => {
+	beforeEach(() => {
+		mocks.isWSL.mockReset();
+		mocks.isWSL.mockReturnValue(false);
+	});
+
 	it("uses Windows keybindings on native Windows", () => {
 		expect(useWindowsKeybindings("win32", {})).toBe(true);
 	});
 
-	it("uses Windows keybindings in WSL without relying on Windows Terminal detection", () => {
-		expect(useWindowsKeybindings("linux", { WSL_DISTRO_NAME: "Ubuntu" })).toBe(true);
-		expect(useWindowsKeybindings("linux", { WSL_INTEROP: "/run/WSL/123_interop" })).toBe(true);
+	it("uses Windows keybindings in WSL, detected by the shared WSL check", () => {
+		mocks.isWSL.mockReturnValue(true);
+		const env = { WSL_DISTRO_NAME: "Ubuntu" };
+		expect(useWindowsKeybindings("linux", env)).toBe(true);
+		expect(mocks.isWSL).toHaveBeenCalledWith("linux", env);
 	});
 
 	it("does not use Windows keybindings from WT_SESSION alone", () => {
@@ -88,6 +99,7 @@ describe("Windows keybinding defaults", () => {
 
 	// U01-SET-012: computed directly without dynamic import().
 	it("keeps ctrl+v as a paste key on WSL", () => {
+		mocks.isWSL.mockReturnValue(true);
 		const wslKeybindings = createDefaultKeybindings("linux", { WSL_DISTRO_NAME: "Ubuntu" });
 		expect(wslKeybindings["app.clipboard.pasteImage"].defaultKeys).toEqual(["alt+v", "ctrl+v"]);
 	});

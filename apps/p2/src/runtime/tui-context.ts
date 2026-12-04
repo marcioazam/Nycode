@@ -31,7 +31,7 @@ export interface TuiHints {
 	keyText(id: string): string;
 	/** Capitalized key text ("Ctrl+O"). */
 	keyDisplayText(id: string): string;
-	/** Dim keys + muted description, like nycode's `keyHint`. */
+	/** Dim keys + muted description, like Nycode's `keyHint`. */
 	key(id: string, description: string): string;
 	raw(key: string, description: string): string;
 }

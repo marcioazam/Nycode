@@ -159,8 +159,10 @@ const CHARS_PER_TOKEN = 4;
  * What a script sees of a tool: its description followed by its prompt guidelines, which the system
  * prompt only has for declared tools. Tools without an output schema resolve to their text output.
  */
+export type CodemodeToolDescriptor = Pick<AgentTool, "name" | "description" | "parameters" | "outputSchema">;
+
 export function toCodemodeDeclaration(
-	tool: AgentTool<any>,
+	tool: CodemodeToolDescriptor,
 	guidelines: readonly string[] = [],
 ): Omit<CodemodeTool, "execute"> {
 	const bullets = guidelines.flatMap((guideline) => (guideline.trim() ? [`- ${guideline.trim()}`] : []));
@@ -173,7 +175,7 @@ export function toCodemodeDeclaration(
 }
 
 /** Tools a script may call: every given tool except the codemode tool itself. */
-export function getCodemodeCallableTools(tools: readonly AgentTool<any>[]): AgentTool<any>[] {
+export function getCodemodeCallableTools<T extends { name: string }>(tools: readonly T[]): T[] {
 	return tools.filter((tool) => tool.name !== CODEMODE_TOOL_NAME);
 }
 
@@ -226,7 +228,7 @@ function selectCatalog(groups: readonly CatalogGroup[], budget: number | undefin
 	while (active.length > 0) {
 		active = active.filter((queue) => {
 			const next = queue[0];
-			if (next.cost > remaining) return false;
+			if (!next || next.cost > remaining) return false;
 			remaining -= next.cost;
 			shown.add(next.name);
 			queue.shift();
@@ -243,7 +245,7 @@ function selectCatalog(groups: readonly CatalogGroup[], budget: number | undefin
  * late (for example by MCP servers that connect). Tool sections are limited to `inlineBudget`.
  */
 export function createCodemodeDescription(
-	tools: readonly AgentTool<any>[],
+	tools: readonly CodemodeToolDescriptor[],
 	options: CodemodeDescriptionOptions = {},
 ): string {
 	const declarations = getCodemodeCallableTools(tools)
@@ -299,7 +301,11 @@ function describeFields(schema: unknown, root: CodemodeJsonSchema, depth: number
 	if (type !== "object" || typeof properties !== "object" || properties === null) return undefined;
 	const requiredNames = new Set(Array.isArray(required) ? required : []);
 	const fields = Object.entries(properties).map(([name, field]) => {
-		const constValue = (followRef(field, root) as Record<string, unknown> | null)?.const;
+		const resolvedField = followRef(field, root);
+		const constValue =
+			typeof resolvedField === "object" && resolvedField !== null
+				? (resolvedField as Record<string, unknown>).const
+				: undefined;
 		const nested =
 			constValue !== undefined
 				? JSON.stringify(constValue)
@@ -363,7 +369,7 @@ function followRef(schema: unknown, root: CodemodeJsonSchema): unknown {
  * A declared tool's description followed by how scripts call it and what the call resolves to. The
  * arguments are the tool's declared parameters, so they are not repeated.
  */
-function describeScriptCall(tool: AgentTool<any>): string {
+function describeScriptCall(tool: CodemodeToolDescriptor): string {
 	return `${tool.description.trim()}\n\nCodemode: \`tools.${toCodemodeIdentifier(tool.name)}(args)\` resolves to ${describeOutput(tool.name, toCodemodeDeclaration(tool).outputSchema)}.`;
 }
 
@@ -460,7 +466,7 @@ export function createCodemodeToolDefinition(
  * call whatever tools the agent loop provides at execution time.
  */
 export function createCodemodeTool(
-	tools: readonly AgentTool<any>[] = [],
+	tools: readonly CodemodeToolDescriptor[] = [],
 	options: CodemodeToolOptions = {},
 ): TypeBoxAgentTool<typeof codemodeSchema> {
 	const definition = createCodemodeToolDefinition(options);

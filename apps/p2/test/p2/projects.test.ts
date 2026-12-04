@@ -10,13 +10,13 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it, test } from "node:test";
 import { obj, str } from "@nycode/schema";
-import { BACKGROUND_CONTEXT, defineFacet, defineState, local, method, record, whenLive } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, defineDocument, defineFacet, local, method, record, whenLive } from "@p2/app/v1";
 import { parseProjects } from "../../plugins/projects/config.ts";
 import { below, Projects, placeOn } from "../../plugins/projects/contract.ts";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { SESSIONS_OWNER, Sessions, type SessionsOwner } from "../../plugins/sessions/contract.ts";
 import { type P2Server, startServer } from "../../src/hosts/server.ts";
-import type { RefIn } from "../../src/runtime/chord.ts";
-import { clientHost, expectChord, type Fixture, holdIn, localOwner, startFixture, until } from "./helpers.ts";
+import type { Ref } from "../../src/runtime/chord.ts";
+import { clientHost, expectChord, type Fixture, holdWith, localOwner, startFixture, until } from "./helpers.ts";
 
 const PI = { nycode: [{ env: "mac", path: "~/projects/nycode/nycode" }, { path: "~/projects/nycode/nycode" }] };
 
@@ -89,7 +89,7 @@ const EarlierService = local("p2.project-service", {
 	members: { seed: method(obj({ sessions: record(str()) })) },
 });
 
-const EarlierMemberships = defineState("p2.project-sessions", {
+const EarlierMemberships = defineDocument("p2.project-sessions", {
 	schema: obj({ sessions: record(str()) }),
 	version: 1,
 	initial: () => ({ sessions: {} }),
@@ -101,7 +101,7 @@ const earlierFacet = {
 	name: "test.earlier-projects",
 	facet: defineFacet((host) => {
 		host.serve(EarlierService, (_params, self) => {
-			const memberships = self.state(EarlierMemberships);
+			const memberships = self.document(EarlierMemberships);
 			return {
 				seed: async ({ sessions }, ctx) => {
 					await memberships.change((draft) => {
@@ -151,7 +151,7 @@ describe("the one-time import", () => {
 
 		// p2 before the store: sessions, and memberships in the earlier document.
 		let client = await start(BEFORE);
-		const before = await holdIn(client, Sessions, {}, "owner");
+		const before = await holdWith(client, Sessions, {}, ...SESSIONS_OWNER);
 		const create = async (cwd: string) =>
 			(await before.create({ cwd: join(ws, cwd), title: cwd }, BACKGROUND_CONTEXT)).id;
 		const inNycode = await create("nycode/src");
@@ -170,7 +170,7 @@ describe("the one-time import", () => {
 		await stop(client);
 
 		client = await start();
-		let projects = await holdIn(client, Projects, {}, "owner");
+		let projects = await holdWith(client, Projects, {});
 		const imported = await until(projects.sessions, (map) => Object.keys(map ?? {}).length > 0);
 		assert.deepEqual(imported, { [inNycode]: "nycode", [joined]: "nycode", [goneInWeb]: "web" });
 		assert.deepEqual(await until(projects.projects, (list) => list !== undefined), [
@@ -180,7 +180,7 @@ describe("the one-time import", () => {
 		assert.deepEqual(await until(projects.archived, (list) => list !== undefined), []);
 		assert.equal(outside in imported, false);
 		// After the import a session joins a project only when the owner puts it there, wherever it works.
-		const sessions = await holdIn(client, Sessions, {}, "owner");
+		const sessions = await holdWith(client, Sessions, {}, ...SESSIONS_OWNER);
 		const later = (await sessions.create({ cwd: join(ws, "nycode"), title: "Later" }, BACKGROUND_CONTEXT)).id;
 		await projects.rename({ name: "web", to: "site" }, BACKGROUND_CONTEXT);
 		await until(projects.projects, (list) => list?.[1]?.name === "site");
@@ -190,7 +190,7 @@ describe("the one-time import", () => {
 		// The store is the projects' home now: projects.json is never read again, nor written.
 		writeFileSync(join(dataDir, "projects.json"), JSON.stringify({ other: [{ path: join(ws, "other") }] }));
 		client = await start();
-		projects = await holdIn(client, Projects, {}, "owner");
+		projects = await holdWith(client, Projects, {});
 		assert.deepEqual(
 			(await until(projects.projects, (list) => list !== undefined)).map((project) => project.name),
 			["nycode", "site"],
@@ -211,7 +211,7 @@ describe("the one-time import", () => {
 			await server.close();
 			rmSync(root, { recursive: true, force: true });
 		});
-		const projects = await holdIn(client, Projects, {}, "owner");
+		const projects = await holdWith(client, Projects, {});
 		assert.deepEqual(await until(projects.projects, (list) => list !== undefined), []);
 		// The owner starts over from the web: the store takes projects at once.
 		await projects.create({ name: "nycode", place: { env: null, path: "/nycode" } }, BACKGROUND_CONTEXT);
@@ -221,15 +221,15 @@ describe("the one-time import", () => {
 
 describe("Projects", () => {
 	let fixture: Fixture;
-	let projects: RefIn<typeof Projects, "owner">;
-	let sessions: RefIn<typeof Sessions, "owner">;
+	let projects: Ref<typeof Projects>;
+	let sessions: SessionsOwner;
 	const names = (list: readonly { name: string }[] | undefined) => list?.map((project) => project.name).join();
 
 	before(async () => {
 		fixture = await startFixture();
 		const owner = fixture.browser();
-		projects = await holdIn(owner, Projects, {}, "owner");
-		sessions = await holdIn(owner, Sessions, {}, "owner");
+		projects = await holdWith(owner, Projects, {});
+		sessions = await holdWith(owner, Sessions, {}, ...SESSIONS_OWNER);
 	});
 	after(() => fixture?.close());
 
@@ -244,7 +244,7 @@ describe("Projects", () => {
 	});
 
 	it("create: a project after the others, refused for a taken name, a bad name or a bad place", async () => {
-		await projects.create({ name: " nycode ", place: { env: null, path: "/w/nycode" } }, BACKGROUND_CONTEXT);
+		await projects.create({ name: " Nycode ", place: { env: null, path: "/w/nycode" } }, BACKGROUND_CONTEXT);
 		await projects.create({ name: "web", place: { env: null, path: " /w/web " } }, BACKGROUND_CONTEXT);
 		await projects.create({ name: "gpu-app", place: { env: "gpu", path: "~/app" } }, BACKGROUND_CONTEXT);
 		const list = await until(projects.projects, (value) => value?.length === 3);
@@ -255,7 +255,7 @@ describe("Projects", () => {
 		]);
 		for (const [name, place, error] of [
 			["nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
-			[" nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
+			[" Nycode", { env: null, path: "/a" }, /A project "nycode" exists already/],
 			["rel", { env: null, path: "relative" }, /absolute or start with ~/],
 			["bad-env", { env: "Mac", path: "/a" }, /invalid environment name Mac/],
 			["  ", { env: null, path: "/a" }, /Invalid project name/],
@@ -328,7 +328,7 @@ describe("Projects", () => {
 		// A membership may come before the session (the new-session screen assigns as it creates).
 		await projects.assign({ session: id, project: "nycode" }, BACKGROUND_CONTEXT);
 		await assert.rejects(projects.assign({ session: id, project: "nope" }, BACKGROUND_CONTEXT), /No project "nope"/);
-		const source = await sessions.create({ id, cwd: fixture.workspace, title: "In nycode" }, BACKGROUND_CONTEXT);
+		const source = await sessions.create({ id, cwd: fixture.workspace, title: "In Nycode" }, BACKGROUND_CONTEXT);
 		const other = await sessions.create({ cwd: fixture.workspace, title: "Free" }, BACKGROUND_CONTEXT);
 		// A clone (and a fork: the same path, `SessionCopied`) belongs to its source's project; others to none.
 		const copy = await sessions.clone({ id: source.id }, BACKGROUND_CONTEXT);

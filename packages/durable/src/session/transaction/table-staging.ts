@@ -4,6 +4,7 @@ import type { TelemetryCarrier } from "@nycode/telemetry";
 import { addressId } from "../../definitions/documents.ts";
 import { deliverSignal, type SignalResult, type SignalToken } from "../../definitions/signals.ts";
 import { nonObjectCheckpoint } from "../../definitions/tasks.ts";
+import { checkIdentity } from "../../ids.ts";
 import type {
 	ConversationId,
 	ConversationOwnership,
@@ -200,6 +201,7 @@ export function createTask<I, S extends { phase: string }, R, H extends object>(
 /** Create a raw submission record with a fresh ID; no admission rules apply. */
 export function createSubmission(s: TransactionState, create: SubmissionCreate): Promise<SubmissionRecord> {
 	return s.write(async () => {
+		if (create.requestId !== undefined) checkIdentity("Request ID", create.requestId);
 		await s.requireConversation(create.conversationId);
 		s.assertOpen();
 		const id = await s.host.storage.mintId<SubmissionId>();

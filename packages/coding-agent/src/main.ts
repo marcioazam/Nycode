@@ -12,8 +12,9 @@ import * as os from "node:os";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
-import { setCapabilityOverrides } from "@nycode/tui";
+import { setCapabilityOverrides, takeProgramResumeToken } from "@nycode/tui";
 import chalk from "chalk";
+import { applyAgentDirArg } from "./cli/agent-dir-arg.ts";
 import {
 	type Args,
 	isSafeWorktreeNameArg,
@@ -91,7 +92,7 @@ import {
 } from "./core/session/session-cwd.ts";
 import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings/settings-diagnostics.ts";
-import { SettingsManager } from "./core/settings/settings-manager.ts";
+import { isToolModifier, SettingsManager } from "./core/settings/settings-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
 import {
@@ -870,8 +871,20 @@ export interface MainOptions {
 	extensionFactories?: InlineExtension[];
 }
 
-export async function main(args: string[], options?: MainOptions) {
+export async function main(cliArgs: string[], options?: MainOptions) {
 	resetTimings();
+	// First, before anything reads the agent dir, and before subcommands are recognized so the flag works with them.
+	// Modules have already loaded at this point: a value they cached from getAgentDir() at load ignores the flag.
+	const agentDirArg = applyAgentDirArg(cliArgs);
+	if (agentDirArg.kind === "error") {
+		console.error(chalk.red(`Error: ${agentDirArg.message}`));
+		process.exit(1);
+	}
+	const args = agentDirArg.args;
+	// Taken in every mode, before anything starts a child process: nycode reports its own resume command, and
+	// shells, editors and extension processes it starts must not replace it or register commands that later
+	// run with the user's rights (OSC 7577).
+	const programResumeToken = takeProgramResumeToken();
 	// nycode: K12 local.env loader (D-52), before anything reads the environment
 	loadLocalEnv(localEnvPath(getAgentDir()));
 	// Commands and startup selectors can load user-authored themes before runtime creation.
@@ -1150,7 +1163,7 @@ export async function main(args: string[], options?: MainOptions) {
 	setBypassState(startupSettingsManager.getBypassPermissions(parsed.bypassPermissions));
 	const startupSettingsDiagnostics = collectSettingsDiagnostics(startupSettingsManager);
 
-	// Experimental first-time setup: theme choice and analytics opt-in.
+	// Experimental first-time setup: analytics opt-in.
 	// Runs before any runtime services are created so the chosen settings apply everywhere.
 	if (appMode === "interactive" && !parsed.help && parsed.listModels === undefined && shouldRunFirstTimeSetup()) {
 		await showFirstTimeSetup(startupSettingsManager);
@@ -1177,7 +1190,7 @@ export async function main(args: string[], options?: MainOptions) {
 			? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
 			: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
 	} catch (error: unknown) {
-		// Another nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
+		// Another Nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
 		if (!(error instanceof SessionLockError)) throw error;
 		console.error(chalk.red(`Error: ${error.message}`));
 		process.exit(1);
@@ -1391,6 +1404,24 @@ export async function main(args: string[], options?: MainOptions) {
 		);
 		diagnostics.push(...sessionOptionDiagnostics);
 
+		// Propagate root CLI --tools (explicit allowlist only, never +/- modifiers) and --exclude-tools
+		// restrictions monotonically to child subagents (#75).
+		if (
+			sessionOptions.tools &&
+			sessionOptions.tools.length > 0 &&
+			!sessionOptions.tools.some(isToolModifier) &&
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS = sessionOptions.tools.join(",");
+		}
+		if (
+			sessionOptions.excludeTools &&
+			sessionOptions.excludeTools.length > 0 &&
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS === undefined
+		) {
+			process.env.NYCODE_SUBAGENT_DISALLOWED_TOOLS = sessionOptions.excludeTools.join(",");
+		}
+
 		if (parsed.apiKey) {
 			if (!sessionOptions.model) {
 				diagnostics.push({
@@ -1603,6 +1634,8 @@ export async function main(args: string[], options?: MainOptions) {
 				verbose: parsed.verbose,
 				tuiMode: parsed.tuiMode,
 				initialThemeSetting: parsed.useTheme,
+				programResumeToken,
+				programResumeFlags: parsed.resumeFlags,
 			});
 			if (startupBenchmark) {
 				await interactiveMode.init();

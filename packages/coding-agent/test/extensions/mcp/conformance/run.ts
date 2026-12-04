@@ -1,5 +1,5 @@
 /**
- * Runs the official MCP client conformance suite against nycode (client.ts) and compares every check with
+ * Runs the official MCP client conformance suite against Nycode (client.ts) and compares every check with
  * the committed baseline (baseline.json). Fails when a check that passed in the baseline no longer
  * passes, or when a check fails that the baseline does not list. Known failures stay visible in the
  * output. See README.md.
@@ -23,8 +23,8 @@ import { parseArgs } from "node:util";
 
 /** The pinned upstream suite. Bumping it requires reviewing and regenerating the baseline. */
 const CONFORMANCE_PACKAGE = "@modelcontextprotocol/conformance@0.2.0-alpha.11";
-/** Protocol versions nycode negotiates. 2026-07-28 is a different (stateless) protocol nycode does not speak. */
-const MODES = ["2025-03-26", "2025-06-18", "2025-11-25"] as const;
+/** Protocol versions Nycode speaks: the ones `initialize` negotiates, and the stateless 2026-07-28. */
+const MODES = ["2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"] as const;
 const SCENARIO_TIMEOUT_MS = 30_000;
 /** Checks that are part of the suite's HTTP trace, not assertions. */
 const IGNORED_STATUSES = new Set(["INFO", "SKIPPED"]);
@@ -108,7 +108,7 @@ async function listScenarios(mode: string, workDir: string): Promise<string[]> {
 		env: conformanceEnv(),
 	});
 	if (result.code !== 0) throw new Error(`Listing ${mode} scenarios failed:\n${result.stderr || result.stdout}`);
-	return [...result.stdout.matchAll(/^\s+- (\S+)/gm)].map((match) => match[1]);
+	return [...result.stdout.matchAll(/^\s+- (\S+)/gm)].flatMap((match) => (match[1] !== undefined ? [match[1]] : []));
 }
 
 function findFile(dir: string, name: string): string | undefined {
@@ -178,7 +178,7 @@ async function runScenario(
 		const message = String(check.errorMessage ?? check.description ?? "");
 		record(result, id, status === "SUCCESS" ? "pass" : "fail", message);
 	}
-	// Whether nycode completed the scenario. Some scenarios expect the client to give up, so this is
+	// Whether Nycode completed the scenario. Some scenarios expect the client to give up, so this is
 	// baselined like any other check.
 	let client: { success?: unknown; error?: unknown } = { error: "client.ts wrote no report" };
 	if (existsSync(reportPath)) client = JSON.parse(readFileSync(reportPath, "utf8")) as typeof client;
@@ -195,8 +195,12 @@ function toBaseline(results: ScenarioResult[]): Baseline {
 	const baseline: Baseline = { conformance: CONFORMANCE_PACKAGE, modes: {} };
 	for (const result of results) {
 		const ids = [...result.checks.keys()].sort();
-		baseline.modes[result.mode] ??= {};
-		baseline.modes[result.mode][result.scenario] = {
+		let modeScenarios = baseline.modes[result.mode];
+		if (!modeScenarios) {
+			modeScenarios = {};
+			baseline.modes[result.mode] = modeScenarios;
+		}
+		modeScenarios[result.scenario] = {
 			passing: ids.filter((id) => result.checks.get(id) === "pass"),
 			failing: ids.filter((id) => result.checks.get(id) === "fail"),
 		};

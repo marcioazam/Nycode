@@ -14,7 +14,13 @@ function wireResponse(requestId: string, response: unknown): RpcControlResponse 
 async function ask(response: unknown) {
 	const sent: RpcControlRequest[] = [];
 	const plane = new RpcControlPlane((request) => sent.push(request));
-	const answer = plane.sendControlRequest({ kind: "can_use_tool", toolName: "bash", input: {}, toolCallId: "t1" });
+	const answer = plane.sendControlRequest({
+		kind: "can_use_tool",
+		toolName: "bash",
+		input: {},
+		toolCallId: "t1",
+		reason: "test",
+	});
 	const request = sent[0];
 	if (!request) throw new Error("no control_request was sent");
 	plane.handleControlResponse(wireResponse(request.request_id, response));

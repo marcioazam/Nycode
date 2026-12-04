@@ -164,7 +164,11 @@ export function readArchive(file: string): ArchiveRecord[] {
 		if (!line) return [];
 		try {
 			const record = JSON.parse(line) as Partial<ArchiveRecord>;
-			if (typeof record.foldId !== "string" || !SAFE_FOLD_ID.test(record.foldId) || !Array.isArray(record.messages)) {
+			if (
+				typeof record.foldId !== "string" ||
+				!SAFE_FOLD_ID.test(record.foldId) ||
+				!Array.isArray(record.messages)
+			) {
 				return [];
 			}
 			const sum = createHash("sha256").update(JSON.stringify(record.messages)).digest("hex");

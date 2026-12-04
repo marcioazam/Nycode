@@ -66,9 +66,9 @@ import { HostReload, loadedTwice } from "./hosting/reload.ts";
 import { type RevocationSite, revokeAll } from "./hosting/revoke.ts";
 import { HostEvents } from "./members/events.ts";
 import type { CloseFailed } from "./object/native.ts";
-import type { Holder } from "./object/object/holder.ts";
+import type { Holder, Removal } from "./object/object/holder.ts";
 import type { ChordObject } from "./object/object.ts";
-import type { Held, Reference } from "./reference/reference/shapes.ts";
+import type { Reference } from "./reference/reference/shapes.ts";
 import type { CheckedParams, Target } from "./reference/reference/target.ts";
 import type { Binding } from "./reference/reference.ts";
 import { OldWork } from "./reload/old-work.ts";
@@ -212,6 +212,7 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 			principal: this.principal,
 			address: this.address,
 			references: references as StagingHost["references"],
+			principalKey: (principal, context) => this.principalKeyOf(principal, context),
 		};
 		this.#reload = new HostReload(this, this.#served, this.#placement, this.#staging);
 	}
@@ -288,10 +289,10 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 		return binding.reference as Reference<C>;
 	}
 
-	hold<C extends Contract>(Type: C, params: ParamsOf<C>, context: Context, options: GetOptions = {}): Held<C> {
+	hold<C extends Contract>(Type: C, params: ParamsOf<C>, context: Context, options: GetOptions = {}): Reference<C> {
 		this.batch.assertOutside("hold");
-		// The binding was built from `Type`'s members; it may be unbound, so `variant` may be undefined.
-		return this.#placement.hold(Type, params, this.#own(), context, options).reference as Held<C>;
+		// The binding was built from `Type`'s members; unbound, its grantable members are `undefined`.
+		return this.#placement.hold(Type, params, this.#own(), context, options).reference as Reference<C>;
 	}
 
 	accept(link: Link, options: LinkOptions<P>, context: Context): void {
@@ -326,6 +327,7 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 		this.#routes.set(Kind.kind, route);
 		return {
 			retry: (address) => route.retry(address.key),
+			recover: (address) => route.recover(address.key),
 			suspend: (address) => route.suspend(address.key),
 		};
 	}
@@ -492,9 +494,12 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 		this.#unbound.add(name, request, cause);
 	}
 
-	/** `binding`, whose object left it, waits unbound with `cause` until a publication places it again. */
-	rewait(binding: Binding, Type: Contract, params: CheckedParams, cause: FailureCause, context: Context): void {
-		this.#placement.rewait(binding, Type, params, cause, context);
+	/**
+	 * `binding`, whose object left it (its type removed, its version no longer bound or refused a member: slice 7b §6),
+	 * waits unbound with `removal`'s cause under its type's name; a publication places it again.
+	 */
+	rewait(binding: Binding, Type: Contract, removal: Removal): void {
+		this.#placement.rewait(binding, Type, removal);
 	}
 
 	/** `request` left the unbound index's wait for `name` (it ended, or a retry checks it again). */
@@ -571,7 +576,10 @@ export class ChordHost<P extends Principal = Principal, R extends JsonValue = Js
 		return this.#placement.cycle(chain, id, closing);
 	}
 
-	/** The principal key of `principal` (`HostOptions.principalKey`): a route's admission keeps one decision per key. */
+	/**
+	 * The principal key of `principal` (`HostOptions.principalKey`): a route's admission keeps one decision per key, a
+	 * facet keeps data per principal by it (`FacetHost.principalKey`).
+	 */
 	principalKeyOf(principal: Principal, context: Context): string {
 		// Principals on this host are `P`s: its own, and the ones its links stamp.
 		return principalKey(principal as P, context, this.#principalKey);

@@ -1,21 +1,22 @@
-// What an object offers while it serves (§3, §15, D4, D8, slice 14 §4): the gate new work waits at while an attempt
-// activates, what its references follow, what its lists and its job runs keep across attempts, and its holders: who
-// holds it, who a new instance cannot serve (they wait unbound), and the job runs that keep it alive. Functions over the
-// object's state (`ObjectInternals`).
+// What an object offers while it serves (§3, §15, D4, D8, slice 14 §4, ERNDL-1242): the gate new work waits at while an
+// attempt activates, what its references follow, what its lists and its job runs keep across attempts, its holders'
+// demand of followed members, and its holders: who holds it, who a new instance cannot serve (they wait unbound), and
+// the job runs that keep it alive. Functions over the object's state (`ObjectInternals`).
 
 import { awaitWithContext, type Context } from "../../../context/index.ts";
+import { NO_GRANTS } from "../../../contracts/internal.ts";
 import { ChordError, type FailureCause } from "../../../data/index.ts";
 import { asChordError, binds } from "../../../data/internal.ts";
 import type { JobDefinition } from "../../../jobs/index.ts";
 import { JobRecords } from "../../../jobs/internal.ts";
 import type { DeriveSource } from "../../../state/internal.ts";
+import type { ListMemory } from "../../list-lifecycle.ts";
+import { impliedMembers, MemberDemand } from "../../member-demand.ts";
 import { refusal } from "../../members/adapted.ts";
-import type { ListMemory } from "../../queries/list.ts";
 import type { Followed } from "../../reference/reference/target.ts";
-import type { Attempt } from "../attempt.ts";
 import { idle } from "./ending.ts";
 import type { Holder } from "./holder.ts";
-import type { ObjectInternals } from "./internals.ts";
+import { NO_JOBS, NO_LIST_MEMORY, type ObjectInternals } from "./internals.ts";
 
 /**
  * Waits while an attempt activates until the object is live, failed or ended (`liveAttempt` then calls or throws);
@@ -36,11 +37,11 @@ export async function waitAtGate(o: ObjectInternals, context: Context): Promise<
 			const message = `${o.label}: a call waited ${ready} ms for its object to go live`;
 			throw new ChordError({ code: "unavailable", reason: "park_timeout", message });
 		}
-		o.changed ??= Promise.withResolvers();
+		o.more().changed ??= Promise.withResolvers();
 		const timer = Promise.withResolvers<void>();
 		const timeout = setTimeout(timer.resolve, left);
 		try {
-			await awaitWithContext(Promise.race([o.changed.promise, timer.promise]), context);
+			await awaitWithContext(Promise.race([o.extras!.changed!.promise, timer.promise]), context);
 		} finally {
 			clearTimeout(timeout);
 		}
@@ -86,17 +87,17 @@ export function followedOf(o: ObjectInternals, member: string, version: number):
 }
 
 /**
- * What its list `name` keeps across its attempts: its bookmarks, so a reload's successor opens the pages the
- * list had. It goes with the object.
+ * What its list `name` keeps across its attempts: its end, so a reload's successor opens the window the list had.
+ * It goes with the object.
  */
-export function listMemoryOf(o: ObjectInternals, name: string): ListMemory {
-	o.lists ??= new Map();
-	let memory = o.lists.get(name);
-	if (memory === undefined) {
-		memory = { signature: "", bookmarks: [], open: true };
-		o.lists.set(name, memory);
+export function listMemoryOf(o: ObjectInternals, name: string): { memory: ListMemory } {
+	o.more().lists ??= new Map();
+	let kept = o.extras!.lists!.get(name);
+	if (kept === undefined) {
+		kept = { memory: NO_LIST_MEMORY };
+		o.extras!.lists!.set(name, kept);
 	}
-	return memory;
+	return kept;
 }
 
 /**
@@ -105,7 +106,8 @@ export function listMemoryOf(o: ObjectInternals, name: string): ListMemory {
  * version with another fingerprint is refused (`checkJob`).
  */
 export function jobRecordsOf(o: ObjectInternals, definition: JobDefinition<unknown, unknown, unknown>): JobRecords {
-	const records = o.jobs.get(definition.name);
+	o.more().jobs ??= new Map();
+	const records = o.extras!.jobs!.get(definition.name);
 	if (records === undefined) {
 		const { store } = o.host;
 		const owner = {
@@ -118,7 +120,7 @@ export function jobRecordsOf(o: ObjectInternals, definition: JobDefinition<unkno
 			held: (deadline: number) => heldUntil(o, deadline),
 		};
 		const made = new JobRecords(definition, owner);
-		o.jobs.set(definition.name, made);
+		o.extras!.jobs!.set(definition.name, made);
 		return made;
 	}
 	o.object.checkJob(definition);
@@ -128,19 +130,20 @@ export function jobRecordsOf(o: ObjectInternals, definition: JobDefinition<unkno
 
 /** A held state change must be stored by `deadline`: the timer is set for the earliest one. */
 function heldUntil(o: ObjectInternals, deadline: number): void {
-	if (o.flush !== undefined && o.flush.deadline <= deadline) return;
-	if (o.flush !== undefined) clearTimeout(o.flush.timer);
+	const flush = o.extras?.flush;
+	if (flush !== undefined && flush.deadline <= deadline) return;
+	if (flush !== undefined) clearTimeout(flush.timer);
 	// A foreground timer: what is held is stored before the process may exit.
 	const timer = setTimeout(() => void flushHeld(o), Math.max(0, deadline - Date.now()));
-	o.flush = { deadline, timer };
+	o.more().flush = { deadline, timer };
 }
 
 /** The timer fired: every held change past its deadline is stored, and the timer set for the next one. */
 async function flushHeld(o: ObjectInternals): Promise<void> {
-	o.flush = undefined;
+	if (o.extras !== undefined) o.extras.flush = undefined;
 	if (o.state.kind === "ended") return;
 	const now = Date.now();
-	const jobs = [...o.jobs.values()];
+	const jobs = [...(o.extras?.jobs?.values() ?? NO_JOBS)];
 	await Promise.all(jobs.map((records) => records.flushHeld(now)));
 	const next = Math.min(...jobs.map((records) => records.nextDeadline()));
 	if (Number.isFinite(next)) heldUntil(o, next);
@@ -163,22 +166,82 @@ export function countJobRuns(o: ObjectInternals, delta: number): void {
  * lingering object stays.
  */
 export function holdBy(o: ObjectInternals, holder: Holder): void {
-	// A version it binds whose member the live provider refuses (an older consumer): it waits unbound instead.
-	const { state } = o;
-	const unfit = state.kind === "live" ? unfitReason(o, holder, state.attempt) : undefined;
+	// A version it binds whose member its provider refuses (an older consumer): it waits unbound for a publication,
+	// also on a failed or denied object. Not live, a version only a restart's old attempt binds waits for it.
+	const unfit = o.state.kind === "live" ? unfitReason(o, holder) : refusedBy(o, holder);
 	if (unfit !== undefined) {
 		unbound(o, holder, unfit);
+		// It may hold nothing else: it ends as at a release, once the caller's bind is over.
+		queueMicrotask(() => idle(o));
 		return;
 	}
 	o.holders.add(holder);
+	countDemand(o, holder);
 	o.stopLingering();
 	// Last: a derive over the presence list may close a link synchronously, which may release this holder again.
 	if (o.allowed) o.host.referenced(o.object, holder, o.context);
 }
 
+/**
+ * A holder of it follows followed member `member` now, or no longer (ERNDL-1242): counted, so whichever attempt it
+ * runs follows the member while a holder does (a restart's successor opens what its holders read, and lets go when
+ * the last left).
+ */
+export function memberFollowedBy(o: ObjectInternals, member: string, followed: boolean): void {
+	demandOf(o).followed(member, followed);
+}
+
+/** Its holders' demand of its followed members, made by the first that has one. */
+function demandOf(o: ObjectInternals): MemberDemand {
+	const extras = o.more();
+	if (extras.demand !== undefined) return extras.demand;
+	extras.demand = new MemberDemand({
+		get contract() {
+			return o.served.contract;
+		},
+		get demanding() {
+			const { state } = o;
+			return state.kind === "activating" || state.kind === "live" ? state.attempt : undefined;
+		},
+		holdersMoved: () => holdersMoved(o),
+	});
+	return extras.demand;
+}
+
+/** Counts what `holder` demands of its followed members (none, for most holders: no demand is made). */
+function countDemand(o: ObjectInternals, holder: Holder): void {
+	const demand = o.extras?.demand;
+	if (demand !== undefined) demand.held(holder);
+	else if (
+		holder.followedMembers().length > 0 ||
+		impliedMembers(o.served.contract, holder.contract.version).length > 0
+	) {
+		demandOf(o).held(holder);
+	}
+}
+
+/**
+ * Its contract changed: what its holders of older versions demand is counted anew against it (a version that has a
+ * member plain the new one has followed demands it from now on).
+ */
+export function reloadDemand(o: ObjectInternals): void {
+	const holders = o.holders.snapshot();
+	const demand = o.extras?.demand;
+	if (demand !== undefined) demand.reloaded(holders);
+	else if (holders.some((holder) => impliedMembers(o.served.contract, holder.contract.version).length > 0)) {
+		demandOf(o).reloaded(holders);
+	}
+}
+
+/** Tells every holder to check the state again (a member a holder waited for has its first outcome). */
+function holdersMoved(o: ObjectInternals): void {
+	for (const holder of o.holders.snapshot()) holder.moved();
+}
+
 /** `holder` was released: the object may end (`idle`). */
 export function unholdBy(o: ObjectInternals, holder: Holder): void {
 	if (!o.holders.delete(holder)) return;
+	o.extras?.demand?.released(holder);
 	dropUnheld(o, holder.contract.version);
 	idle(o);
 	// Last: a derive over the presence list may close a link synchronously, which releases other holders again.
@@ -186,21 +249,24 @@ export function unholdBy(o: ObjectInternals, holder: Holder): void {
 }
 
 /**
- * Its holders whose version `attempt`'s provider (going live) does not bind (a reload dropped it, slice 7b §6), or
- * of which it refuses a member (`contract_mismatch`), leave it: they wait unbound `version` (`failed { waiting }`),
- * references with their last values, until a publication serves their version again. The object and its other
- * holders stay.
+ * Its holders `check` finds unfit (`unfitReason`: a version its provider does not bind, a reload dropped it, slice 7b
+ * §6, or of which it refuses a member, `contract_mismatch`) leave it: they wait unbound `version`
+ * (`failed { waiting }`), references with their last values, until a publication serves their version again. The
+ * object and its other holders stay.
  */
-export function unbindUnfit(o: ObjectInternals, attempt: Attempt): boolean {
+export function unbindUnfit(o: ObjectInternals, check: (holder: Holder) => ChordError | undefined): boolean {
 	let unfit: [Holder, ChordError][] | undefined;
-	for (const holder of o.holders) {
-		const error = unfitReason(o, holder, attempt);
-		if (error === undefined) continue;
+	o.holders.forEach((holder) => {
+		const error = check(holder);
+		if (error === undefined) return;
 		unfit ??= [];
 		unfit.push([holder, error]);
-	}
+	});
 	if (unfit === undefined) return false;
-	for (const [holder] of unfit) o.holders.delete(holder);
+	for (const [holder] of unfit) {
+		o.holders.delete(holder);
+		o.extras?.demand?.released(holder);
+	}
 	o.host.unreferenced(
 		o.object,
 		unfit.map(([holder]) => holder),
@@ -211,15 +277,35 @@ export function unbindUnfit(o: ObjectInternals, attempt: Attempt): boolean {
 }
 
 /**
- * Why `holder` cannot bind to `attempt` (live): its version is not one the provider binds, or the provider refuses a
+ * Why `holder` cannot bind to its served provider: its version is not one the provider binds, or the provider refuses a
  * member of it (`contract_mismatch`); `undefined` when it binds.
  */
-function unfitReason(o: ObjectInternals, holder: Holder, attempt: Attempt): ChordError | undefined {
+export function unfitReason(o: ObjectInternals, holder: Holder): ChordError | undefined {
 	const { contract, provider } = o.served;
 	const { version, fingerprint } = holder.contract;
-	if (version === contract.version && fingerprint === contract.fingerprint) return undefined;
-	if (binds(provider, version, fingerprint)) return refusal(o.served, version, attempt.variant);
+	if (binds(provider, version, fingerprint)) return refusal(o.served, version);
 	return new ChordError({ code: "contract_mismatch", message: `${contract.name} v${version} is not served here` });
+}
+
+/**
+ * The member of `holder`'s older version that its served provider, binding it, refuses (`contract_mismatch`); none
+ * while a restart's open old attempt serves that version (old work's getters use it, as consumers of it do).
+ */
+export function refusedBy(o: ObjectInternals, holder: Holder): ChordError | undefined {
+	const { version, fingerprint } = holder.contract;
+	if (!binds(o.served.provider, version, fingerprint) || o.object.oldServes(version, fingerprint)) return undefined;
+	return refusal(o.served, version);
+}
+
+/** An admitted object is denied: presence lists its holders no more, until its next allow (§19). */
+export function disallowObject(o: ObjectInternals): void {
+	o.granted = NO_GRANTS;
+	// A holder of a version its provider no longer binds or refuses a member waits for one that serves it: the denial
+	// is no answer for it (F3, G1). Its last holders gone, it ends as at their release, once the caller told the rest.
+	if (unbindUnfit(o, (holder) => unfitReason(o, holder))) queueMicrotask(() => idle(o));
+	if (!o.allowed) return;
+	o.host.unreferenced(o.object, o.holders, o.context);
+	o.allowed = false;
 }
 
 /**
@@ -241,6 +327,5 @@ function dropUnheld(o: ObjectInternals, version: number): void {
 
 /** Whether a holder of `version` holds it. */
 function heldAt(o: ObjectInternals, version: number): boolean {
-	for (const holder of o.holders) if (holder.contract.version === version) return true;
-	return false;
+	return o.holders.some((holder) => holder.contract.version === version);
 }

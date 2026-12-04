@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context, withoutAbortSignal } from "../../../../../src/context/index.ts";
 import { arr, evolve, int, local, method, obj, str } from "../../../../../src/contracts/index.ts";
-import { defineState } from "../../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../../src/documents/index.ts";
 import { type Ctx, createHost, defineFacet, type Host, type Reference } from "../../../../../src/host/index.ts";
 import { Attempt } from "../../../../../src/host/object/attempt.ts";
 import { ChordObject } from "../../../../../src/host/object/object.ts";
@@ -285,14 +285,14 @@ describe('reload: old work finishes on old code (decision "Reload restarts every
 		const store = await memoryStore();
 		const opened: string[] = [];
 		const latch = Promise.withResolvers<void>();
-		const Notes1 = defineState("notes", {
+		const Notes1 = defineDocument("notes", {
 			schema: obj({ list: arr(str()) }),
 			version: 1,
 			initial: () => ({ list: [] }),
 			persist: true,
 			checkpointWhen: () => true,
 		});
-		const Notes2 = defineState("notes", {
+		const Notes2 = defineDocument("notes", {
 			schema: obj({ list: arr(str()), count: int() }),
 			version: 2,
 			initial: () => ({ list: [], count: 0 }),
@@ -323,7 +323,7 @@ describe('reload: old work finishes on old code (decision "Reload restarts every
 					async () => void opened.push("v1"),
 					() => {},
 				);
-				const notes = self.state(Notes1);
+				const notes = self.document(Notes1);
 				const job = self.job(Job1, { run: async ({ text }) => `v1 ran ${text}` });
 				const items = self.table(Items);
 				const rows = self.query(
@@ -351,7 +351,7 @@ describe('reload: old work finishes on old code (decision "Reload restarts every
 					async () => void opened.push("v2"),
 					() => {},
 				);
-				const notes = self.state(Notes2);
+				const notes = self.document(Notes2);
 				self.job(Job2, { run: async ({ text, priority }) => `v2 ran ${text} ${priority}` });
 				const items = self.table(Items);
 				return {

@@ -118,7 +118,7 @@ arquivos principais. Renomeação interna: o parâmetro `stream` de `consumeChat
 
 ## Tipagem estrita
 
-Nada foi compilado: o resultado é o melhor esforço por leitura. Regra da ADR-0023: alargar para `x?: T | undefined`
+Nada foi compilado: o resultado é o melhor esforço por leitura. Regra da ADR-0037: alargar para `x?: T | undefined`
 só quando todo leitor trata `undefined` como ausente; senão manter `x?: T` e espalhar de forma condicional.
 
 | Tipo | Escolha |
@@ -176,7 +176,7 @@ Para `packages/ai/CHANGELOG.md`, em `## [Unreleased]`:
 
 ## Docs a corrigir
 
-- `docs/ADR.md:354` (ADR-0022) diz que o import de `@smithy/types` está em `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`; agora ele está em `bedrock-client-config.ts` e `bedrock-request-messages.ts`. A decisão não muda; só o caminho citado.
+- `docs/ADR.md:354` (ADR-0036) diz que o import de `@smithy/types` está em `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`; agora ele está em `bedrock-client-config.ts` e `bedrock-request-messages.ts`. A decisão não muda; só o caminho citado.
 - `packages/ai/README.md:1935` usa `bedrock/bedrock-converse-stream.ts` como caminho de exemplo; continua válido.
 
 ## Candidatos a teste de propriedade
@@ -203,5 +203,5 @@ Para `packages/ai/CHANGELOG.md`, em `## [Unreleased]`:
 
 Exportações públicas de `bedrock-converse-stream.ts`, `mistral-conversations.ts` e `nycode-messages.ts` iguais às de
 HEAD (comparadas nome a nome). A entrada de `mistral-conversations.ts` saiu de `scripts/check-empty-catch.baseline.json`
-(nenhum `catch` vazio sem comentário restou). `docs/ADR.md:354` fica como está: a ADR-0022 é um registro datado e o caminho
+(nenhum `catch` vazio sem comentário restou). `docs/ADR.md:354` fica como está: a ADR-0036 é um registro datado e o caminho
 que ela cita era o daquele dia. Linhas de CHANGELOG aplicadas.

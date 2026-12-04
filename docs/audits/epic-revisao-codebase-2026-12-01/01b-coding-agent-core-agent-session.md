@@ -8,7 +8,7 @@ O único comando de verificação rodado foi `biome check --write` nos arquivos 
 ## Resumo
 
 - `agent-session.ts` tinha 6096 linhas e cerca de 130 campos `private _x` (enumeráveis em runtime). Agora tem 657 linhas
-  e 3 propriedades próprias. Divisão por composição (ADR-0024) em 24 arquivos novos; maior arquivo de código do lane: 657 linhas;
+  e 3 propriedades próprias. Divisão por composição (ADR-0038) em 24 arquivos novos; maior arquivo de código do lane: 657 linhas;
   no máximo 6 arquivos de código por diretório.
 - A superfície pública de `AgentSession` é a mesma (84 membros; lista abaixo, prova em teste novo).
 - 4 defeitos achados e corrigidos (U01-AS-01 a 04), cada um com teste escrito antes do conserto. 2 achados não corrigidos (06, 07).
@@ -40,7 +40,7 @@ O único comando de verificação rodado foi `biome check --write` nos arquivos 
 Arquivos de código por diretório (teto 7): `.` 6, `compaction` 4, `events` 3, `extensions` 1, `models` 1, `prompting` 4,
 `run` 2, `state` 2, `tools` 2, `turn` 5, `user-actions` 3. Testes: raiz 7, `runtime` 6, `compaction` 6, `lifecycle` 2 (novo).
 
-## Decomposição (ADR-0024, composição)
+## Decomposição (ADR-0038, composição)
 
 Problema: a classe tinha ~130 campos `private _x` e 170 métodos num só arquivo.
 Exemplo: `session._compactionAbortController` era um campo da instância que qualquer cast alcançava.
@@ -126,7 +126,7 @@ Testes escritos antes do conserto. A execução (e o vermelho observado sem o co
 | U01-AS-04 | `test/core/agent-session/lifecycle/teardown-rejections.test.ts` (dois casos: `dispose()` e `reload()`) | `unhandledRejection` com "proxy close failed" recebido (lista não vazia). |
 | encapsulamento | `test/core/agent-session/lifecycle/session-encapsulation.test.ts` | Caracterização da divisão: antes dela as chaves próprias eram ~130. |
 
-Flags estritas (ADR-0023):
+Flags estritas (ADR-0037):
 
 - `SessionState` (interno): campos opcionais `x?: T | undefined`, pois todo leitor trata `undefined` como ausente; funções entre
   parênteses: `(() => void) | undefined`.
@@ -181,7 +181,7 @@ Linhas de CHANGELOG de `packages/coding-agent` (`## [Unreleased]`, `### Fixed`; 
 
 ## Diário
 
-- 2026-12-03 contrato, brief e ADR-0023/0024 lidos; `agent-session.ts` lido inteiro (6096 linhas).
+- 2026-12-03 contrato, brief e ADR-0037/0024 lidos; `agent-session.ts` lido inteiro (6096 linhas).
 - 2026-12-03 seams privados usados de fora levantados por `rg` (13 nomes, lista acima).
 - 2026-12-03 plano de composição escrito; scripts em `/tmp/as` geraram 20 colaboradores, `SessionState`, tipos, `skill-block`,
   `signed-reasoning` e a fachada.

@@ -1,6 +1,6 @@
 // Upstream parity (1.10.0): plugin skills keep Claude Code's namespace. They are not handed to the skill loader
 // (which names them `/skill:<dir>`); they register as `/<plugin>:<skill>` and expand with the plugin's variables.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -87,10 +87,33 @@ describe("plugin skills", () => {
 		const viaCommand = (await tool?.execute("id", { command: "/demo:dir-name" }, undefined, undefined, ctx)) as {
 			content: Array<{ text: string }>;
 		};
-		expect(viaCommand.content[0].text).toContain("corpo");
+		expect(viaCommand.content[0]?.text).toContain("corpo");
 		const viaSkill = (await tool?.execute("id2", { skill: "demo:dir-name" }, undefined, undefined, ctx)) as {
 			content: Array<{ text: string }>;
 		};
-		expect(viaSkill.content[0].text).toContain("corpo");
+		expect(viaSkill.content[0]?.text).toContain("corpo");
+	});
+
+	it("ignores symlinked skill directories and SKILL.md files that escape the plugin root", () => {
+		const outside = join(tmp, "outside-secret");
+		mkdirSync(join(outside, "escaped-dir"), { recursive: true });
+		writeFileSync(join(outside, "escaped-dir", "SKILL.md"), "---\ndescription: leaked dir\n---\nSECRET_DIR\n");
+		writeFileSync(join(outside, "secret.md"), "---\ndescription: leaked file\n---\nSECRET_FILE\n");
+
+		const symlinkDir = join(root, "skills", "escape-dir");
+		const symlinkFileDir = join(root, "skills", "escape-file");
+		mkdirSync(symlinkFileDir, { recursive: true });
+		symlinkSync(join(outside, "escaped-dir"), symlinkDir);
+		symlinkSync(join(outside, "secret.md"), join(symlinkFileDir, "SKILL.md"));
+
+		try {
+			const names = pluginSkills(join(tmp, "home")).map((skill) => skill.name);
+			expect(names).not.toContain("demo:escape-dir");
+			expect(names).not.toContain("demo:escape-file");
+		} finally {
+			rmSync(symlinkDir, { recursive: true, force: true });
+			rmSync(symlinkFileDir, { recursive: true, force: true });
+			rmSync(outside, { recursive: true, force: true });
+		}
 	});
 });

@@ -1,4 +1,4 @@
-# 21. ACP e integração com IDE: Kimi Code x nycode
+# 21. ACP e integração com IDE: Kimi Code x Nycode
 
 Escopo: Agent Client Protocol (ACP) e uso do agente a partir de editores como Zed e JetBrains.
 
@@ -15,7 +15,7 @@ Escopo: Agent Client Protocol (ACP) e uso do agente a partir de editores como Ze
 5. Paridade KAP × ACP verificada por ledger de cenários (`test/kap-parity.test.ts`); desde a 2.3.2, swarm não roda em ACP.
 6. Extensão VS Code própria (`apps/vscode`, fora de escopo pela decisão 1 do STATUS).
 
-## nycode
+## Nycode
 
 1. Sem ACP. O controle externo é o modo RPC JSONL por stdio
    (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:60`, tipos em `rpc-types.ts:22-26` e seguintes) e o cliente
@@ -24,11 +24,11 @@ Escopo: Agent Client Protocol (ACP) e uso do agente a partir de editores como Ze
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Protocolo para IDE | ACP v1 padrão | RPC próprio | Kimi: Zed e JetBrains falam ACP sem adaptador |
 | Buffers não salvos | lidos pelo editor | só disco | Kimi dentro do editor |
-| Custo de manutenção | pacote inteiro (47 arquivos) e ledger de paridade | nenhum | nycode |
+| Custo de manutenção | pacote inteiro (47 arquivos) e ledger de paridade | nenhum | Nycode |
 
 ## Candidatos a achado
 

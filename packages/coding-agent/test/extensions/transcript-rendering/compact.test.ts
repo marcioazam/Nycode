@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { hookContainer } from "../../../src/extensions/chat-margin/inset.ts";
 import compact, { attach, compactRender, findChat } from "../../../src/extensions/transcript-rendering/compact.ts";
 
-// Mesma forma do ToolExecutionComponent do nycode 1.5.2 com renderShell 'self': '' + linhas; a linha 0 ignora cliques.
+// Mesma forma do ToolExecutionComponent do Nycode 1.5.2 com renderShell 'self': '' + linhas; a linha 0 ignora cliques.
 const tool = (rows: string[], shell = "self") => {
 	const clicks: number[] = [];
 	return {

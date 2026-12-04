@@ -12,7 +12,7 @@ Map each action identifier to one key or a list of keys:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/keybindings.schema.json",
+  "$schema": "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas/keybindings.schema.json",
   "app.session.new": "ctrl+shift+n",
   "app.session.tree": ["ctrl+shift+t", "alt+shift+t"]
 }
@@ -71,8 +71,8 @@ The dedicated history actions browse prompt history regardless of cursor positio
 
 | Keybinding id | Default | Description |
 |---|---|---|
-| `tui.editor.deleteCharBackward` | `backspace` | Delete character backward |
-| `tui.editor.deleteCharForward` | `delete`, `ctrl+d` | Delete character forward |
+| `tui.editor.deleteCharBackward` | `backspace`, `shift+backspace` | Delete character backward |
+| `tui.editor.deleteCharForward` | `delete`, `shift+delete`, `ctrl+d` | Delete character forward |
 | `tui.editor.deleteWordBackward` | `ctrl+w`, `alt+backspace` | Delete word backward |
 | `tui.editor.deleteWordForward` | `alt+d`, `alt+delete` | Delete word forward |
 | `tui.editor.deleteToLineStart` | `ctrl+u` | Delete to line start |

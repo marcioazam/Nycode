@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { permissionStateToken } from "../../../../src/core/permissions/bypass-state.ts";
 import { setManagedSettingsPath } from "../../../../src/extensions/_shared/settings/managed-settings.ts";
 import { createController, type Sink } from "../../../../src/extensions/claude-compat/permissions/controller.ts";
-import { nextMode, parseMode } from "../../../../src/extensions/claude-compat/permissions/modes.ts";
+import { nextMode, PERMISSION_MODES, parseMode } from "../../../../src/extensions/claude-compat/permissions/modes.ts";
 import type { PlanControl } from "../../../../src/extensions/claude-compat/permissions/plan-bridge.ts";
 import {
 	registerPermissionModes,
@@ -49,17 +49,19 @@ function sink() {
 const env = (e: Record<string, string> = {}): NodeJS.ProcessEnv => ({ ...e });
 
 test("parseMode: aliases ask/acceptEdits/auto distintos, bypassPermissions legado e erro explícito", () => {
-	assert.deepEqual(parseMode("Manual"), { ok: true, mode: "default" });
-	assert.deepEqual(parseMode("ask"), { ok: true, mode: "default" });
-	assert.deepEqual(parseMode("acceptEdits"), { ok: true, mode: "acceptEdits" });
-	assert.deepEqual(parseMode("AUTO"), { ok: true, mode: "auto" });
-	assert.deepEqual(parseMode("plan"), { ok: true, mode: "plan" });
-	assert.deepEqual(parseMode("dontAsk"), { ok: true, mode: "dontAsk" });
-	assert.deepEqual(parseMode("bypassPermissions"), { ok: true, bypass: true });
-	assert.equal(parseMode("unknownMode").ok, false);
-	assert.equal(parseMode(undefined).ok, false);
+	assert.deepEqual(parseMode("Manual"), { ok: true, kind: "mode", mode: "default" });
+	assert.deepEqual(parseMode("ask"), { ok: true, kind: "mode", mode: "default" });
+	assert.deepEqual(parseMode("acceptEdits"), { ok: true, kind: "mode", mode: "acceptEdits" });
+	assert.deepEqual(parseMode("AUTO"), { ok: true, kind: "mode", mode: "auto" });
+	assert.deepEqual(parseMode("plan"), { ok: true, kind: "mode", mode: "plan" });
+	assert.deepEqual(parseMode("dontAsk"), { ok: true, kind: "mode", mode: "dontAsk" });
+	assert.deepEqual(parseMode("bypassPermissions"), { ok: true, kind: "bypass" });
+	assert.equal(parseMode("unknownMode").kind, "error");
+	assert.equal(parseMode("toString").kind, "error");
+	assert.equal(parseMode("__proto__").kind, "error");
+	assert.equal(parseMode(undefined).kind, "error");
 	assert.deepEqual(
-		["default", "acceptEdits", "auto", "plan", "dontAsk"].map((m) => nextMode(m as never)),
+		PERMISSION_MODES.map((m) => nextMode(m)),
 		["acceptEdits", "plan", "default", "default", "default"],
 	);
 });
@@ -231,7 +233,7 @@ test("plan indisponível ou recusado: erro explícito e nada muda", () => {
 	assert.equal(r.ok, false);
 	assert.match((r as { error: string }).error, /indisponível/);
 	assert.equal(e.NYCODE_PERMISSION_MODE, "default");
-	assert.equal(s.notes.at(-1)![1], "error");
+	assert.equal(s.notes.at(-1)?.[1], "error");
 	for (const opts of [{ refuse: true }, { throws: true }]) {
 		const e2 = env();
 		const p = fakePlan(false, opts);
@@ -303,18 +305,6 @@ test("plan controller ilegível não altera o estado", () => {
 	assert.equal(c.current(), "acceptEdits");
 });
 
-test("plan controller ilegível não altera o estado", () => {
-	const e = env({ NYCODE_PERMISSION_MODE: "acceptEdits" });
-	const bad: PlanControl = {
-		active: () => {
-			throw new Error("x");
-		},
-		set: () => true,
-	};
-	const c = createController(e, () => bad);
-	assert.equal(c.current(), "acceptEdits");
-});
-
 test("select(auto) = auto (classificador opt-in), distinto de acceptEdits; modos inválidos: erro honesto", () => {
 	const e = env();
 	const s = sink();
@@ -369,7 +359,8 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 			theme: { fg: (c: string, t: string) => `<${c}>${t}</>` },
 		},
 	};
-	const s = sinkFor(ctx as never)!;
+	const s = sinkFor(ctx);
+	assert.ok(s);
 	const cor = process.env.NO_COLOR;
 	delete process.env.NO_COLOR;
 	try {

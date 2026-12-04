@@ -108,19 +108,19 @@ Recusa explicita de `/` e `$HOME` como raiz de repositorio evita que um agente l
   - **Visualizador depende de CDN publica (`package/README.md:203-204`):** `openwiki visualize` carrega bibliotecas de grafo/Markdown/Mermaid de CDNs externas (`cdn.jsdelivr.net`, `fonts.googleapis.com`).
   - **Sem `eval`/`new Function` nem lifecycle scripts.**
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `openwiki` v0.9.0 | `nycode` (SHA `34ac275fc`) | Avaliacao |
 |---|---|---|---|
 | Proposito principal | Gerar e consultar wiki de documentacao do repositorio (`openwiki/*.md`) com Claims verificaveis e links entre repositorios | Memoria persistente por projeto orientada a preferencias, decisoes, feedback e referencias (`~/.nycode/agent/memory/<slug>/MEMORY.md` em `packages/coding-agent/src/extensions/memory/index.ts:1-9`) + carregamento de `CLAUDE.md`/`AGENTS.md` com `@import` seguro (`extensions/context-imports/index.ts:1-48`) | **Dominios distintos e complementares**: `openwiki` e documentacao versionada do codigo, nao memoria pessoal/de sessao |
 | Rastreamento de obsolescencia (drift) | Claims ancoradas em `repo://<path>#L1-L2` verificadas contra diff Git com reconciliacao esparsa (`confirmedClaimIds`/`retractedClaimIds`) | `memory/index.ts:109-120` carimba apenas `modified: <iso>` no frontmatter; nao ha verificacao automatica de obsolescencia de fatos contra mudancas no codigo | **Ideia util do `openwiki`** para memoria tecnica de projeto e documentacao viva |
 | Busca e recuperacao graduada | `openwiki_search` retorna refs `pagina#ancora` com boost por `paths`; `openwiki_read` le secoes exatas + proveniencia (`dist/integrations/core/retrieval-tools.js:14-150`) | `memory` tem `list`/`read` de arquivo inteiro (limitado por `capForContext` em `memory/index.ts:271-275`), sem busca por query nem leitura por secao | **Padrao de recuperacao em 2 passos (`search -> read section`) superior para bases grandes** |
-| Pegada de dependencias e privacidade | 27 deps diretas (LangChain/cloud SDKs/PostHog), telemetria opt-out na CLI, subprocesso MCP com 10 tools sempre registradas | Zero telemetria externa por padrao (`packages/telemetry/src/` e abstracao local/opcional), extensao `memory` usa apenas `node:fs`/`node:crypto` + `typebox` e 1 tool (`memory`) | **nycode muito mais enxuto, privado e focado** |
+| Pegada de dependencias e privacidade | 27 deps diretas (LangChain/cloud SDKs/PostHog), telemetria opt-out na CLI, subprocesso MCP com 10 tools sempre registradas | Zero telemetria externa por padrao (`packages/telemetry/src/` e abstracao local/opcional), extensao `memory` usa apenas `node:fs`/`node:crypto` + `typebox` e 1 tool (`memory`) | **Nycode muito mais enxuto, privado e focado** |
 
 ## 8. Veredito
 
 - **Acao:** `ADOTAR ideia (clean-room)`
 - **Classe:** `B`
 - **Justificativa:** O pacote `openwiki` nao deve ser adotado nem ter codigo aproveitado no nycode: e uma CLI pesada de documentacao sobre LangChain/DeepAgents com 27 dependencias diretas, telemetria PostHog opt-out e 10 tools registradas permanentemente no Pi. Como ferramenta standalone opcional do usuario via MCP, atende um nicho proprio (geracao de wiki de codebase), nao o nucleo do harness. Ainda assim, duas ideias de design merecem adocao *clean-room* em prioridade B:
-  1. **Claims ancoradas em spans de codigo (`repo://<path>#Linicio-Lfim`) com reconciliacao esparsa:** util se o nycode evoluir memoria de projeto ou verificacao de `docs/`/`MEMORY.md` contra mudancas no Git (detectando fatos potencialmente obsoletos sem reescrever arquivos inteiros).
+  1. **Claims ancoradas em spans de codigo (`repo://<path>#Linicio-Lfim`) com reconciliacao esparsa:** util se o Nycode evoluir memoria de projeto ou verificacao de `docs/`/`MEMORY.md` contra mudancas no Git (detectando fatos potencialmente obsoletos sem reescrever arquivos inteiros).
   2. **Recuperacao em duas fases (`search` -> `read(page, sections)`) com boost por `paths`:** padrao limpo para consultar bases grandes de documentacao ou notas de projeto sem despejar arquivos inteiros na janela.

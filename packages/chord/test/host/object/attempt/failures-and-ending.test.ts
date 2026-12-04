@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { int, local, obj, str } from "../../../../src/contracts/index.ts";
 import { broken, isChordError } from "../../../../src/data/index.ts";
-import { defineState, type SingletonHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { Reference, Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { loaded } from "../../../support/hosts.ts";
@@ -13,7 +13,7 @@ import { List, Page } from "./attempt-test-support.ts";
 
 describe("failure kinds", () => {
 	const Broken = local("app.broken", { version: 1, params: { id: int() }, members: { label: str() } });
-	const Bad = defineState("bad", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: "x" }) as never });
+	const Bad = defineDocument("bad", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: "x" }) as never });
 
 	it.each<[string, (self: Self) => unknown, string]>([
 		[
@@ -41,7 +41,7 @@ describe("failure kinds", () => {
 		],
 		[
 			"an initial() that fails its schema",
-			(self) => ({ label: self.derive([self.state(Bad)], () => "") }),
+			(self) => ({ label: self.derive([self.document(Bad)], () => "") }),
 			"app.broken(1): bad: initial() does not match the schema",
 		],
 		[
@@ -164,7 +164,7 @@ describe("failure kinds", () => {
 	});
 
 	it("a keyed document's initial() failing its schema fails that transaction, not the object", async () => {
-		const Keys = defineState("keys", {
+		const Keys = defineDocument("keys", {
 			schema: obj({ n: int() }),
 			version: 1,
 			initial: () => ({ n: "x" }) as never,
@@ -172,7 +172,7 @@ describe("failure kinds", () => {
 		});
 		const { host, errors } = await loaded((h) =>
 			h.serve(Page, (_, self) => {
-				const keys = self.state(Keys);
+				const keys = self.document(Keys);
 				return {
 					label: constant("live"),
 					slow: async (ctx) => {
@@ -213,7 +213,7 @@ describe("ending", () => {
 		const finished = Promise.withResolvers<{ aborted: boolean | undefined; error: unknown }>();
 		const { host } = await loaded((h) =>
 			h.serve(Page, (_, self) => {
-				const list = self.state(List);
+				const list = self.document(List);
 				return {
 					label: constant(""),
 					slow: async (ctx) => {
@@ -317,7 +317,7 @@ describe("ending", () => {
 		const seen = Promise.withResolvers<unknown[]>();
 		const { host } = await loaded((h) =>
 			h.serve(Page, (_, self) => {
-				const handle = self.state(List);
+				const handle = self.document(List);
 				list = handle;
 				self.open(
 					async () => null,

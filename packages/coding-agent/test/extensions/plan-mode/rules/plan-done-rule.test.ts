@@ -1,4 +1,4 @@
-// Port of the plan-done-rule patch test (nycode 1.7.0) to vitest against the embedded source.
+// Port of the plan-done-rule patch test (Nycode 1.7.0) to vitest against the embedded source.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fakeCtx, fakeNycode, type Loose, PLAN } from "../fake-nycode-api.ts";

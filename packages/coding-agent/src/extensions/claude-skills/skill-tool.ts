@@ -285,6 +285,7 @@ export function registerUnifiedSkillTool(
 	const catalog = new Map<string, UnifiedSkillEntry>();
 	const activatedPaths = new Set<string>();
 	let toolRegistered = false;
+	let currentContextWindow: number | undefined;
 
 	const describe = (contextWindow: number | undefined): string => {
 		const listed = [...catalog.values()]
@@ -292,8 +293,8 @@ export function registerUnifiedSkillTool(
 			.map((entry) => ({
 				name: entry.name,
 				description: entry.description,
-				argumentHint: entry.argumentHint,
-				whenToUse: entry.whenToUse,
+				...(entry.argumentHint !== undefined ? { argumentHint: entry.argumentHint } : {}),
+				...(entry.whenToUse !== undefined ? { whenToUse: entry.whenToUse } : {}),
 			}));
 		return slashCommandToolDescription(listed, slashCommandBudget(contextWindow)).replace(
 			"Execute a custom slash command on the user's behalf. The command expands to instructions for you to follow in this conversation.",
@@ -304,12 +305,12 @@ export function registerUnifiedSkillTool(
 	const findEntry = (typed: string): UnifiedSkillEntry | undefined =>
 		catalog.get(typed) ?? [...catalog.values()].find((entry) => entry.alias === typed);
 
-	const registerTool = (contextWindow: number | undefined): void => {
+	const registerTool = (): void => {
 		nycode.registerTool({
 			name: "skill",
 			label: "Skill",
-			description: describe(contextWindow),
-			prepareLoadout: () => ({ descriptions: { skill: describe(contextWindow) } }),
+			description: describe(currentContextWindow),
+			prepareLoadout: () => ({ descriptions: { skill: describe(currentContextWindow) } }),
 			parameters: Type.Object({
 				skill: Type.Optional(
 					Type.String({ description: 'Name of the skill to invoke, e.g. "pr-review" or "plugin:skill"' }),
@@ -400,10 +401,11 @@ export function registerUnifiedSkillTool(
 			}
 			catalog.set(entry.name, entry);
 		}
+		currentContextWindow = ctx.model?.contextWindow;
 		const hasModelInvocable = [...catalog.values()].some((entry) => !entry.disableModelInvocation);
 		if (!toolRegistered && hasModelInvocable) {
 			toolRegistered = true;
-			registerTool((ctx as { model?: { contextWindow?: number } }).model?.contextWindow);
+			registerTool();
 		}
 	};
 }

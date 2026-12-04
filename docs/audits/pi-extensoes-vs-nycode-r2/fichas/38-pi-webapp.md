@@ -68,9 +68,9 @@ DSN fixo embutido: https://[REDACTED]@o4511092488110080.ingest.us.sentry.io/4511
 
 - **Licença**: MIT (`package/LICENSE:1-21`). Permissiva no papel, porém sem fonte auditável no pacote publicado.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
-- Assim como em `37-agegr-pi-web`, toda a capacidade de interface web, sessões remotas e terminal no navegador já é atendida com qualidade e segurança muito superiores pela aplicação first-party `apps/p2` do nycode (`origin/main`):
+- Assim como em `37-agegr-pi-web`, toda a capacidade de interface web, sessões remotas e terminal no navegador já é atendida com qualidade e segurança muito superiores pela aplicação first-party `apps/p2` do Nycode (`origin/main`):
   - `apps/p2/src/web/` (`34` módulos + `12` sub-módulos), `apps/p2/src/runtime/` (`65` módulos), `apps/p2/plugins/web-shell/web.tsx:1-57`, `apps/p2/plugins/terminals/main.ts:1-869` + `ghostty.ts:1-903`, `apps/p2/plugins/login/server.ts:1-100`.
   - Código-fonte 100% auditável no monorepo, sem bundle opaco, sem `postinstall`, sem `npm install -g` automático e sem DSN de telemetria embutido.
 

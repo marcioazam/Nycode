@@ -2,12 +2,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxProvider, InMemoryModelsStore, type SimpleStreamOptions } from "@nycode/ai";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadOutputSchema, parseArgs } from "../../../src/cli/args/args.ts";
+import type { AgentSessionRuntime } from "../../../src/core/agent-session/agent-session-runtime.ts";
 import { createAgentSession } from "../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
+import { runPrintMode } from "../../../src/modes/print-mode.ts";
+import { STRUCTURED_OUTPUT_EXIT_CODE } from "../../../src/modes/structured-output.ts";
 import { createTestResourceLoader } from "../../session-builders/session-builders.ts";
 
 let dir: string;
@@ -26,6 +29,19 @@ describe("--output-schema parsing", () => {
 		expect(parsed.outputSchema).toBe("schema.json");
 		expect(parsed.diagnostics).toEqual([]);
 		expect(parsed.unknownFlags.has("output-schema")).toBe(false);
+	});
+
+	it("supports equals form for --output-schema and --json-schema", () => {
+		const outEq = parseArgs(["-p", "--output-schema=schema.json", "hi"]);
+		expect(outEq.outputSchema).toBe("schema.json");
+		expect(outEq.diagnostics).toEqual([]);
+
+		const jsonEq = parseArgs(["-p", '--json-schema={"type":"object"}', "hi"]);
+		expect(jsonEq.jsonSchemaRaw).toBe('{"type":"object"}');
+		expect(jsonEq.diagnostics).toEqual([]);
+
+		expect(parseArgs(["--output-schema="]).diagnostics[0]?.type).toBe("error");
+		expect(parseArgs(["--json-schema="]).diagnostics[0]?.type).toBe("error");
 	});
 
 	it("reports a missing path", () => {
@@ -118,5 +134,42 @@ describe("--output-last-message parsing", () => {
 		expect(parseArgs(["-p", "hi", "--output-last-message", "out.txt"]).outputLastMessage).toBe("out.txt");
 		expect(parseArgs(["-p", "hi", "-o", "out.txt"]).outputLastMessage).toBe("out.txt");
 		expect(parseArgs(["-o"]).diagnostics).toEqual([{ type: "error", message: "-o requires a file path" }]);
+	});
+});
+
+describe("WP-11 (#100): print-mode missing assistant response with jsonSchema", () => {
+	it("exits non-zero when jsonSchema is set and no assistant response is produced", async () => {
+		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const fakeSession = {
+				state: { messages: [] },
+				sessionManager: { getHeader: () => undefined },
+				subscribe: () => () => {},
+				agent: { subscribe: () => () => {} },
+				bindExtensions: async () => {},
+				prompt: async () => {},
+				waitForIdle: async () => {},
+				navigateTree: async () => ({ cancelled: true }),
+				reload: async () => {},
+			};
+			const fakeRuntime = {
+				session: fakeSession,
+				setRebindSession: () => {},
+				takeUnreportedDiagnostics: () => [],
+				dispose: async () => {},
+				newSession: async () => ({ cancelled: true }),
+				fork: async () => ({ cancelled: true }),
+				switchSession: async () => ({ cancelled: true }),
+			} as unknown as AgentSessionRuntime;
+
+			const code = await runPrintMode(fakeRuntime, {
+				mode: "text",
+				jsonSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+			});
+			expect(code).toBe(STRUCTURED_OUTPUT_EXIT_CODE);
+			expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("Assistant response was empty."));
+		} finally {
+			errSpy.mockRestore();
+		}
 	});
 });

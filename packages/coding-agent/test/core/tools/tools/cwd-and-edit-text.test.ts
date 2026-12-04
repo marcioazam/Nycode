@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createEditToolDefinition } from "../../../../src/core/tools/file-mutation/edit.ts";
+import { createEditTool, createEditToolDefinition } from "../../../../src/core/tools/file-mutation/edit.ts";
 import {
 	applyEditsToNormalizedContent,
 	applyReplacementsToOriginal,
@@ -580,5 +580,41 @@ describe("edit tool CRLF handling", () => {
 
 			expect(normalizeToLF(applyReplacementsToOriginal(original, applied.replacements))).toBe(applied.newContent);
 		}
+	});
+
+	it("WP-16 (#96): edit errors report actionable ENOENT/EISDIR/EACCES guidance and 1-based duplicate lines (capped at 10)", async () => {
+		const dupContent = Array.from({ length: 12 }, (_, i) => `row ${i + 1}: DUP`).join("\n");
+		expect(() => applyEditsToNormalizedContent(dupContent, [{ oldText: "DUP", newText: "X" }], "dup.ts")).toThrow(
+			/Found 12 occurrences of the text in dup\.ts \(at lines 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, \.\.\.\)/,
+		);
+		expect(() =>
+			applyEditsToNormalizedContent("alpha\nbeta\n", [{ oldText: "gamma", newText: "x" }], "f.ts"),
+		).toThrow(/Re-read the relevant line range with the read tool/);
+
+		const enoentTool = createEditTool("/tmp", {
+			operations: {
+				access: async () => {
+					throw Object.assign(new Error("missing"), { code: "ENOENT" });
+				},
+				readFile: async () => Buffer.from(""),
+				writeFile: async () => {},
+			},
+		});
+		await expect(
+			enoentTool.execute("c1", { path: "missing.ts", edits: [{ oldText: "a", newText: "b" }] }),
+		).rejects.toThrow(/verify the path with find\/ls, or use write/);
+
+		const eisdirTool = createEditTool("/tmp", {
+			operations: {
+				access: async () => {
+					throw Object.assign(new Error("dir"), { code: "EISDIR" });
+				},
+				readFile: async () => Buffer.from(""),
+				writeFile: async () => {},
+			},
+		});
+		await expect(eisdirTool.execute("c2", { path: "src/", edits: [{ oldText: "a", newText: "b" }] })).rejects.toThrow(
+			/is a directory, not a file/,
+		);
 	});
 });

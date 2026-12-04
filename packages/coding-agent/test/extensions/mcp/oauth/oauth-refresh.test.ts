@@ -30,7 +30,7 @@ describe("MCP OAuth refresh", () => {
 		cleanups.push(server.close);
 		const lockDir = mkdtempSync(join(tmpdir(), "nycode-mcp-refresh-"));
 		cleanups.push(() => rmSync(lockDir, { recursive: true, force: true }));
-		// Stores sharing the credential file and lock directory stand in for separate nycode processes.
+		// Stores sharing the credential file and lock directory stand in for separate Nycode processes.
 		const backend = new InMemoryAuthStorageBackend();
 		const process = () => {
 			const store = new McpOAuthCredentialStore(backend, lockDir).forServer("test", server.url);
@@ -203,7 +203,7 @@ describe("MCP OAuth sign-in", () => {
 	});
 });
 
-// nycode publishes no Client ID Metadata Documents (no default document): it always registers.
+// Nycode publishes no Client ID Metadata Documents (no default document): it always registers.
 describe("MCP OAuth client registration", () => {
 	const cleanups: (() => Promise<void>)[] = [];
 	const cimd: McpOAuthSettings = { clientRegistration: "cimd" };
@@ -231,7 +231,7 @@ describe("MCP OAuth client registration", () => {
 		const { server, signIn } = await startServer({ cimd: true, issParameter: true });
 		await signIn(dcr);
 		expect(server.registrations).toHaveLength(1);
-		expect(server.authorizations[0].get("client_id")).toBe("client-1");
+		expect(server.authorizations[0]?.get("client_id")).toBe("client-1");
 	});
 
 	// #11426
@@ -239,14 +239,14 @@ describe("MCP OAuth client registration", () => {
 		const { server, store, signIn } = await startServer({ cimd: true, issParameter: true });
 		await signIn({});
 		const [authorization] = server.authorizations;
-		expect(authorization.get("client_id")).toBe("client-1");
+		expect(authorization?.get("client_id")).toBe("client-1");
 		expect(server.registrations).toHaveLength(1);
-		expect(server.tokenRequests[0].get("client_id")).toBe("client-1");
+		expect(server.tokenRequests[0]?.get("client_id")).toBe("client-1");
 		expect((await store.load())?.clientInformation?.client_id).toBe("client-1");
 		// The registered client is stored, so signing in again refreshes the tokens.
 		await signIn({});
 		expect(server.authorizations).toHaveLength(1);
-		expect(server.tokenRequests[1].get("grant_type")).toBe("refresh_token");
+		expect(server.tokenRequests[1]?.get("grant_type")).toBe("refresh_token");
 	});
 
 	// #11426
@@ -254,7 +254,7 @@ describe("MCP OAuth client registration", () => {
 		const { server, signIn } = await startServer({ issParameter: true });
 		await signIn({});
 		expect(server.registrations).toHaveLength(1);
-		expect(server.authorizations[0].get("client_id")).toBe("client-1");
+		expect(server.authorizations[0]?.get("client_id")).toBe("client-1");
 	});
 
 	// #11426
@@ -271,12 +271,12 @@ describe("MCP OAuth client registration", () => {
 		await signIn({});
 		// The registered client's tokens are refreshed instead of signing in with the document.
 		expect(server.authorizations).toHaveLength(1);
-		expect(server.tokenRequests[1].get("grant_type")).toBe("refresh_token");
-		expect(server.tokenRequests[1].get("client_id")).toBe("client-1");
+		expect(server.tokenRequests[1]?.get("grant_type")).toBe("refresh_token");
+		expect(server.tokenRequests[1]?.get("client_id")).toBe("client-1");
 		expect((await store.load())?.clientInformation?.client_id).toBe("client-1");
 	});
 
-	it("fails instead of registering with cimd, because nycode has no documents", async () => {
+	it("fails instead of registering with cimd, because Nycode has no documents", async () => {
 		const { server, signIn } = await startServer({ cimd: true, issParameter: true });
 		await expect(signIn(cimd)).rejects.toThrow("needs Client ID Metadata Documents");
 		expect(server.registrations).toEqual([]);

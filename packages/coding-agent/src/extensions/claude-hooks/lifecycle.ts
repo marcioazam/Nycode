@@ -6,7 +6,7 @@ import { escapeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { contentText, parseNumericEnv } from "../_shared/util/values.ts";
 import { nycodeToolOutput } from "./claude-tools.ts";
 import type { HookCommand } from "./config.ts";
-import { jsonBlockVerdict, sanitizeHookContext, sanitizeHookFeedback, tryParseJson } from "./decisions.ts";
+import { boundHookContext, jsonBlockVerdict, sanitizeHookFeedback, tryParseJson } from "./decisions.ts";
 import { passesIfFilter } from "./matcher.ts";
 import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
 
@@ -46,7 +46,7 @@ export async function runNotifyHooks(
 	return await Promise.all(runnable.map((command) => runner(command, payload, timeoutMs(command))));
 }
 
-/** nycode's lifecycle vocabularies differ from Claude's documented ones. The matcher is
+/** Nycode's lifecycle vocabularies differ from Claude's documented ones. The matcher is
  * offered both spellings so existing configs keep firing either way, and the payload
  * reports the Claude value, which is what a Claude-written hook script parses. */
 export const SESSION_START_SOURCE: Record<string, string> = {
@@ -64,7 +64,7 @@ export const SESSION_END_REASON: Record<string, string> = {
 	fork: "other",
 };
 
-/** The raw nycode value plus its Claude spelling, deduplicated, for matcher candidates. */
+/** The raw Nycode value plus its Claude spelling, deduplicated, for matcher candidates. */
 export function claudeSpelling(map: Record<string, string>, raw: string): { names: string[]; value: string } {
 	const value = map[raw] ?? raw;
 	return { names: value === raw ? [raw] : [raw, value], value };
@@ -74,7 +74,7 @@ export function claudeSpelling(map: Record<string, string>, raw: string): { name
  * and you haven't typed since". */
 export const IDLE_PROMPT_DELAY_MS = 60_000;
 
-/** nycode's model_select sources in Claude's PostModelSwitch vocabulary: an explicit
+/** Nycode's model_select sources in Claude's PostModelSwitch vocabulary: an explicit
  * set is a command-style request, cycling is the picker, and restore is the model
  * Claude Code restores on resume. */
 export const MODEL_SELECT_SOURCE: Record<string, string> = { set: "command", cycle: "picker", restore: "resume" };
@@ -100,24 +100,29 @@ export function stopVerdict(
 		if (parsed.stopReason) stopMessages.push(sanitizeHookFeedback(String(parsed.stopReason)));
 		return { block: false, reason: "", stop: true };
 	}
+	if (parsed?.ok === false && parsed.impossible === true) {
+		if (parsed.reason) stopMessages.push(sanitizeHookFeedback(String(parsed.reason)));
+		return { block: false, reason: "", stop: true };
+	}
 	if (result.code === 2)
 		return {
 			block: true,
-			reason: sanitizeHookFeedback(
+			reason: boundHookContext(
 				jsonBlockVerdict(parsed, "Stop blocked by hook")?.reason ??
 					(result.stderr.trim() || "Stop blocked by hook"),
 			),
 			stop: false,
 		};
 	const verdict = jsonBlockVerdict(parsed, "Stop blocked by hook");
-	if (verdict) return { block: true, reason: sanitizeHookFeedback(verdict.reason), stop: false };
+	if (verdict) return { block: true, reason: boundHookContext(verdict.reason), stop: false };
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (typeof context === "string" && context.length > 0)
-		return { block: true, reason: sanitizeHookContext(context), stop: false };
+	if (typeof context === "string" && context.length > 0) {
+		return { block: true, reason: boundHookContext(context), stop: false };
+	}
 	return { block: false, reason: "", stop: false };
 }
 
-/** Whether the turn ended in a user interrupt: nycode marks the aborted turn's final
+/** Whether the turn ended in a user interrupt: Nycode marks the aborted turn's final
  * assistant message stopReason "aborted". */
 export function endedByInterrupt(event: { messages?: Array<{ role: string; stopReason?: string }> }): boolean {
 	const turnMessages = event.messages ?? [];
@@ -133,7 +138,7 @@ export function continueFalseReason(results: HookRunResult[]): string | undefine
 	return postToolStop ? sanitizeHookFeedback(postToolStop.stopReason ?? "Stopped by hook") : undefined;
 }
 
-/** The first completed result's hookSpecificOutput.updatedToolOutput, as the nycode output text. As in
+/** The first completed result's hookSpecificOutput.updatedToolOutput, as the Nycode output text. As in
  * Claude Code the field is read there only; an MCP tool falls back to updatedMCPToolOutput. */
 export function updatedToolOutput(results: HookRunResult[], toolName: string, isMcp: boolean): string | undefined {
 	const found = results
@@ -160,11 +165,11 @@ export function postToolContent(
 }
 
 /**
- * A PreToolUse `updatedInput` on a direct `!` command. nycode runs the event's own command
+ * A PreToolUse `updatedInput` on a direct `!` command. Nycode runs the event's own command
  * unless the handler returns operations, so a rewrite that only changed the payload ran the
- * typed command. The rewrite is honoured by running nycode's local executor on the rewritten
- * command, with the shell nycode itself would use (its settings, the project's only when nycode
- * trusts the project) and the command prefix nycode prepends kept. nycode shows the typed command,
+ * typed command. The rewrite is honoured by running Nycode's local executor on the rewritten
+ * command, with the shell Nycode itself would use (its settings, the project's only when Nycode
+ * trusts the project) and the command prefix Nycode prepends kept. Nycode shows the typed command,
  * so the user is told what actually runs.
  */
 export function rewrittenUserBash(

@@ -307,12 +307,12 @@ provider; after a provider&#39;s <code>finish</code> it links the identity to th
 <ul>
 <li><strong>Built in:</strong> <code>radius</code> (while the Nycode is connected to Radius: Radius signs the person in, with Google or GitHub at
 Radius, and forwards the verified email, as p2&#39;s guests by email work today) and <code>device</code> (a cookie in this
-browser; a token file in this terminal, <code>~/.nycode/clients/&lt;nycode&gt;.json</code>, mode 0600, sent as a bearer header).</li>
+browser; a token file in this terminal, <code>~/.nycode/clients/&lt;Nycode&gt;.json</code>, mode 0600, sent as a bearer header).</li>
 <li><strong>OAuth directly at Google or GitHub</strong> would need every Nycode registered as an OAuth client at its own address (and
 Google refuses private LAN addresses): impractical; it happens at Radius once for everyone.</li>
 <li><strong>More devices:</strong> sign in through the same provider, or pair: on a signed-in device &quot;Add device&quot; shows a code or QR
 code; the new browser or terminal polls and gets a sign-in for the same subject (kit pairing, generalized,
-chapter VIII). A terminal can also <code>nycode join &lt;link&gt;</code>.</li>
+chapter VIII). A terminal can also <code>Nycode join &lt;link&gt;</code>.</li>
 <li><strong>Without Radius</strong> (a LAN-only Nycode) only <code>device</code> remains.</li>
 <li><strong>The owner invites from the terminal too:</strong> <code>/invite Tanja family:member</code> prints the link and a QR code.</li>
 </ul>
@@ -565,7 +565,7 @@ them through switched-off contributions, and persons are denied by default anywa
 <td>server, keyed by <code>Session</code></td>
 </tr>
 </tbody></table>
-<p><code>effective = narrow(company, narrow(nycode, narrow(app, session)))</code>, applied per lock; plugin switches the same way. The
+<p><code>effective = narrow(company, narrow(Nycode, narrow(app, session)))</code>, applied per lock; plugin switches the same way. The
 owner may change an app&#39;s defaults in either direction within the company and Nycode values; a session only narrows.
 Every sheet shows the upper layers&#39; values read-only next to its own.</p>
 </section>

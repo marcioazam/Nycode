@@ -10,6 +10,20 @@ const RES = "${NYCODE_RESOURCES}";
 const core = (name: string) => ({ type: "internal", name, timeout: 10 }) as const;
 const coreNotes = core("core-notes");
 
+/** Non-interactive shell environment defaults preventing pagers and progress-bar token bloat. */
+export const NON_INTERACTIVE_SHELL_ENV = {
+	GIT_EDITOR: "true",
+	GIT_SEQUENCE_EDITOR: "true",
+	GIT_MERGE_AUTOEDIT: "no",
+	GIT_PAGER: "cat",
+	PAGER: "cat",
+	MANPAGER: "cat",
+	AWS_PAGER: "",
+	LESS: "FRX",
+	PIP_PROGRESS_BAR: "off",
+	TQDM_DISABLE: "1",
+} as const;
+
 /** Runtime defaults shared by settings accessors and the published JSON Schema. */
 export const SETTINGS_DEFAULTS = {
 	transport: "auto",
@@ -22,7 +36,7 @@ export const SETTINGS_DEFAULTS = {
 		keepRecentTokens: 20000,
 		maxContextTokens: 250000,
 		mode: "llm",
-		algorithmicFallback: false,
+		algorithmicFallback: true,
 		calibrateCharsPerToken: false,
 	},
 	branchSummary: {
@@ -39,14 +53,12 @@ export const SETTINGS_DEFAULTS = {
 		},
 	},
 	hideThinkingBlock: false,
-	showCacheMissNotices: false,
-	// nycode: K4 nycode defaults: quietStartup "header", defaultProjectTrust "ask" (owner 2026-11-26: prompt on entering an untrusted repo instead of /trust + restart), retry, permissions and harness blocks
+	// nycode: K4 Nycode defaults: quietStartup "header", defaultProjectTrust "ask" (owner 2026-11-26: prompt on entering an untrusted repo instead of /trust + restart), retry, permissions and harness blocks
 	quietStartup: "header",
 	defaultProjectTrust: "ask",
 	shellCommandPrefix:
-		"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat AWS_PAGER= LESS=FRX",
+		"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1",
 	collapseChangelog: false,
-	enableInstallTelemetry: true,
 	enableAnalytics: false,
 	enableSkillCommands: true,
 	terminal: {
@@ -74,6 +86,12 @@ export const SETTINGS_DEFAULTS = {
 	warnings: {
 		anthropicExtraUsage: true,
 	},
+	notices: {
+		cacheMisses: false,
+		cacheWarming: false,
+		compactionCosts: false,
+		reasoningDrops: false,
+	},
 	codemode: {
 		mode: "on",
 		inlineBudget: 3000,
@@ -84,7 +102,7 @@ export const SETTINGS_DEFAULTS = {
 	fullscreenScrollbar: "auto",
 	fullscreenCopyOnSelect: true,
 	fullscreenWheelScrollLines: "auto",
-	// nycode keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5); read by the extensions that own them.
+	// Nycode keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5); read by the extensions that own them.
 	permissions: { bypass: false, engine: "native" },
 	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {
@@ -124,6 +142,7 @@ export const SETTINGS_DEFAULTS = {
 		outputTokenContinue: false,
 		subagentMaxTurnsSummary: false,
 		editMissHint: false,
+		runWaitHandoff: false,
 		hideDeniedTools: false,
 		openaiLowVerbosity: false,
 		gptPrompt: false,

@@ -158,7 +158,7 @@ type Corpo = {
 };
 type Rotavel = { handleMouse?: (this: Corpo, event: TuiMouseEvent) => TuiMouseEventResult | undefined };
 const rotas = new WeakSet<object>();
-/** No core o ToolExecutionComponent com renderShell 'self' (todos os blocos do nycode) só repassa o clique ao próprio
+/** No core o ToolExecutionComponent com renderShell 'self' (todos os blocos do Nycode) só repassa o clique ao próprio
  * conteúdo; as imagens vêm depois (linha vazia, conteúdo, e por imagem um espaço e a imagem). Aqui o clique abaixo do
  * conteúdo é levado à imagem, com y local, espelhando o render de tool-execution.js. */
 export function rotearImagens(proto: Rotavel): void {

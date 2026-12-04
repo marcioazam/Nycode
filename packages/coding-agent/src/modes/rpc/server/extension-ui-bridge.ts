@@ -21,6 +21,8 @@ export interface RpcExtensionUiBridge {
 	cancelRequest(requestId: string): boolean;
 	/** Ends every open dialog with its default answer (the process is closing). */
 	cancelAll(): void;
+	/** Whether at least one UI dialog is awaiting the client's response. */
+	readonly hasPendingRequests: boolean;
 }
 
 // The frozen v1 RpcExtensionUIResponse wire format distinguishes its variants by field presence, and every
@@ -38,6 +40,7 @@ function confirmAnswer(response: RpcExtensionUIResponse): boolean {
 export function createExtensionUiBridge(
 	output: (message: object) => void,
 	controlPlane: RpcControlPlane,
+	onDialogOpen?: () => void,
 ): RpcExtensionUiBridge {
 	// Dialogs waiting for the client's answer. An abort ends a dialog with its default answer.
 	const pendingExtensionRequests = new Map<
@@ -87,6 +90,7 @@ export function createExtensionUiBridge(
 				abortController,
 			});
 			output({ type: "extension_ui_request", id, ...request } as RpcExtensionUIRequest);
+			onDialogOpen?.();
 		});
 	}
 
@@ -286,6 +290,9 @@ export function createExtensionUiBridge(
 				pendingExtensionRequests.delete(id);
 				pending.abortController.abort();
 			}
+		},
+		get hasPendingRequests() {
+			return pendingExtensionRequests.size > 0;
 		},
 	};
 }

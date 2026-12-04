@@ -14,7 +14,7 @@
 3. Antes de confiar numa pasta, lista o que será ativado: servidores MCP do projeto com comando ou URL, diretórios extras,
    skills, `AGENTS.md` e perfis de agente (`packages/agent-core-v2/src/workspace/workspaceTrust/trustDisclosureService.ts:67`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `gateToolCall` (`packages/coding-agent/src/core/permissions/gate.ts:59`) com regras embutidas do motor `decide`; quando
 pergunta, é `Allow <tool>?` por chamada (`gate.ts:72`), sem memória na sessão. Não há regras configuráveis (a matriz de
@@ -35,7 +35,7 @@ acima das regras do usuário, e regras de projeto só valem com trust.
 
 ## Licença
 
-Formato `Tool(especificador)` é o do Claude Code, já usado no nycode em filtros de hook; nada copiado do Kimi.
+Formato `Tool(especificador)` é o do Claude Code, já usado no Nycode em filtros de hook; nada copiado do Kimi.
 
 ## Spec de execução
 

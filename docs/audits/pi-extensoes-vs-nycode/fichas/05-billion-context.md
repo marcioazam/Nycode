@@ -84,7 +84,7 @@ if (process.env.NODE_TEST_CONTEXT === void 0 && plan.mode !== "off") {
 }
 ```
 
-A ativacao ocorre no topo do modulo, fora do ciclo de vida controlado pela extensao Pi, e instala interceptadores com `Object.defineProperty` em `globalThis.fetch` e `globalThis.WebSocket` que capturam e envolvem ate substituicoes feitas por outras extensoes. Esse desenho e invasivo e fragil em um harness modular como o nycode.
+A ativacao ocorre no topo do modulo, fora do ciclo de vida controlado pela extensao Pi, e instala interceptadores com `Object.defineProperty` em `globalThis.fetch` e `globalThis.WebSocket` que capturam e envolvem ate substituicoes feitas por outras extensoes. Esse desenho e invasivo e fragil em um harness modular como o Nycode.
 
 ### Cancelamento da compactacao nativa (`package/dist/agent/pi-native.js:8998`)
 
@@ -121,21 +121,21 @@ Dois detalhes engenhosos e diretamente reaproveitaveis em qualquer prompt de com
   - **Refresh online silencioso de blog na Web UI:** `README.md:393-396` documenta que a interface web busca artigos do GitHub `master` com throttle de ~1h quando online.
   - **Divergencia de licenca:** `package.json:53` anuncia `MIT`, mas `LICENSE:25-56` impoe clausula adicional obrigatoria de atribuicao em superficie de produto visivel ao usuario final (incompativel com uso como dependencia silenciosa sob MIT puro).
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `billion-context` v0.1.218 | `nycode` (SHA `34ac275fc`) | Avaliacao |
 |---|---|---|---|
 | Mecanismo de compactacao | Compressao incremental hierarquica (tier-1/2/3) dirigida pelo modelo em blocos com `decompress` e `decompress-to-file` (`pi-native.js:135-255`, `paper/*.md:65-85`) | Compactacao integral em passo unico via `compact()` (`packages/coding-agent/src/core/compaction/compaction.ts:952-1057`) + regra K9 (`threshold.ts:50-64`) + `/contexto` com condensacao de resumo > 40k chars (`extensions/contexto/index.ts:35-48`) | **Ideia muito forte em `billion-context`**: incrementalidade + `decompress-to-file` evita decaimento $\rho^k$ e preserva KV cache |
-| Protecao de Prompt Cache | Preserva prefixo evitando reescrita integral; `/acp-cache` atribui misses a conteudo novo, compressao, TTL, troca de modelo e rotacao de chave (`README.md:351-381`) | `prefix-cache-1h` aplica TTL 1h em `tools` e `system` via `before_provider_request` (`packages/coding-agent/src/extensions/prefix-cache-1h/index.ts:26-46`); sem painel de atribuicao de misses de cache | **Complementares**: nycode tem controle limpo de TTL via hook oficial, mas nao tem diagnostico/atribuicao de misses de cache |
-| Qualidade do prompt de resumo | Doutrina versionada com regras `KEEP VERBATIM`, `DROP`, `TASK AS OF THIS BLOCK`, `Open objectives:` carry-forward e `MEDIA REFS` (`pi-native.js:144-247`) | `SUMMARIZATION_PROMPT`, `UPDATE_SUMMARIZATION_PROMPT` e `TURN_PREFIX_SUMMARIZATION_PROMPT` em `core/compaction/compaction.ts:714,929-942` | **Oportunidade direta de melhoria no prompt de compactacao do nycode** |
-| Integracao e higiene no Pi | Bundle minificado de 6,95 MB com monkey-patch de `globalThis.fetch`/`WebSocket` no import, cancela compactacao nativa e injeta 3 tools de subagente redundantes | Arquitetura limpa em TypeScript fonte com hooks oficiais (`before_provider_request`, `session_before_compact`), subagentes proprios e zero monkey-patching global | **nycode drasticamente superior em arquitetura, seguranca e manutenibilidade** |
+| Protecao de Prompt Cache | Preserva prefixo evitando reescrita integral; `/acp-cache` atribui misses a conteudo novo, compressao, TTL, troca de modelo e rotacao de chave (`README.md:351-381`) | `prefix-cache-1h` aplica TTL 1h em `tools` e `system` via `before_provider_request` (`packages/coding-agent/src/extensions/prefix-cache-1h/index.ts:26-46`); sem painel de atribuicao de misses de cache | **Complementares**: Nycode tem controle limpo de TTL via hook oficial, mas nao tem diagnostico/atribuicao de misses de cache |
+| Qualidade do prompt de resumo | Doutrina versionada com regras `KEEP VERBATIM`, `DROP`, `TASK AS OF THIS BLOCK`, `Open objectives:` carry-forward e `MEDIA REFS` (`pi-native.js:144-247`) | `SUMMARIZATION_PROMPT`, `UPDATE_SUMMARIZATION_PROMPT` e `TURN_PREFIX_SUMMARIZATION_PROMPT` em `core/compaction/compaction.ts:714,929-942` | **Oportunidade direta de melhoria no prompt de compactacao do Nycode** |
+| Integracao e higiene no Pi | Bundle minificado de 6,95 MB com monkey-patch de `globalThis.fetch`/`WebSocket` no import, cancela compactacao nativa e injeta 3 tools de subagente redundantes | Arquitetura limpa em TypeScript fonte com hooks oficiais (`before_provider_request`, `session_before_compact`), subagentes proprios e zero monkey-patching global | **Nycode drasticamente superior em arquitetura, seguranca e manutenibilidade** |
 | Licenca | MIT modificado com clausula adicional de atribuicao em UI/docs (`LICENSE:25-56`) | Open source limpa no repositorio | **Bloqueia reuso direto de codigo** |
 
 ## 8. Veredito
 
 - **Acao:** `ADOTAR ideia (clean-room)`
 - **Classe:** `A`
-- **Justificativa:** O pacote em si deve ser evitado por causa da clausula adicional na licenca (`LICENSE:25-56`), do `prepare` lifecycle script, do bundle minificado de 6,95 MB, do monkey-patching agressivo de `globalThis.fetch`/`WebSocket` e da duplicacao de subagentes (`acp_delegate`). Ainda assim, o nucleo conceitual do artigo/kernel traz tres ideias de altissimo impacto para implementacao *clean-room* nativa sobre o `SessionManager` e o `diagnostico` do nycode (sem proxy MITM e sem monkey-patching):
+- **Justificativa:** O pacote em si deve ser evitado por causa da clausula adicional na licenca (`LICENSE:25-56`), do `prepare` lifecycle script, do bundle minificado de 6,95 MB, do monkey-patching agressivo de `globalThis.fetch`/`WebSocket` e da duplicacao de subagentes (`acp_delegate`). Ainda assim, o nucleo conceitual do artigo/kernel traz tres ideias de altissimo impacto para implementacao *clean-room* nativa sobre o `SessionManager` e o `diagnostico` do Nycode (sem proxy MITM e sem monkey-patching):
   1. **Compactacao incremental em blocos com `decompress-to-file`:** evoluir `core/compaction/` para suportar dobramento incremental de faixas antigas em blocos referenciaveis (preservando o prefixo de cache que `prefix-cache-1h` ja otimiza) com restauracao sob demanda para arquivo em disco.
   2. **Refino imediato dos prompts de compactacao (`core/compaction/compaction.ts`):** incorporar as regras `TASK AS OF THIS BLOCK` (impedir re-execucao de tarefas historicas), carry-forward explicito de `Open objectives:` e preservacao verbatim de `arquivo:linha`, erros literais e decisoes com justificativa ("porque").
   3. **Atribuicao de misses de prompt cache no `/diagnostico`:** cruzar `cacheRead`/`cacheWrite`/`input` da trilha de spans (`extensions/diagnostico/observabilidade/trilha.ts`) com tempo ocioso entre chamadas e trocas de modelo para reportar de forma objetiva se um miss de cache veio de TTL expirado, troca de modelo ou compactacao.

@@ -469,7 +469,7 @@ test("/doctor: popula a aba saúde; sem UI imprime pelo log original", async () 
 	assert.match(s.logs.at(-1)!, /^\d+ erros? · \d+ avisos? · \d+ ok$/);
 });
 
-test("filho sem hooks: nome do agente vem do registro do fleet do nycode", () => {
+test("filho sem hooks: nome do agente vem do registro do fleet do Nycode", () => {
 	const fleet = mkdtempSync(join(tmpdir(), "diag-fleet-"));
 	writeFileSync(join(fleet, "fg-abc123.json"), JSON.stringify({ v: 1, id: "fg-abc123", agent: "general-purpose" }));
 	const inbox = join(mkdtempSync(join(tmpdir(), "diag-in-")), "i.tsv");

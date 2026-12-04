@@ -20,10 +20,10 @@ export interface ClientAttribution {
 	categories?: string[];
 }
 
-/** nycode's attribution, used by nycode-agent-core, nycode-durable, and the coding agent. */
+/** Nycode's attribution, used by nycode-agent-core, nycode-durable, and the coding agent. */
 export const NYCODE_ATTRIBUTION: ClientAttribution = {
 	name: "nycode",
-	url: "https://github.com/marcioazam/nycode",
+	url: "https://github.com/marcioazam/Nycode",
 	categories: ["cli-agent"],
 };
 

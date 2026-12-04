@@ -252,7 +252,7 @@ export class SettingsStore {
 			const currentFileSettings = current ? parseSettingsText(current) : {};
 			const merged: Record<string, unknown> = { ...currentFileSettings };
 			for (const field of modified.fields) {
-				const value = snapshot[field];
+				const value: unknown = snapshot[field];
 				const nestedKeys = modified.nested.get(field);
 				if (nestedKeys && isMergeableObject(value)) {
 					const baseNested = currentFileSettings[field];

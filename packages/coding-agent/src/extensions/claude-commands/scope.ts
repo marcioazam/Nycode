@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { type PathRuleTool, substituteVars } from "../_shared/commands/command-file.ts";
 import { findModel } from "../_shared/model/model-lookup.ts";
 
-/** Just enough of nycode's Model to match and restore; getAvailable returns these. */
+/** Just enough of Nycode's Model to match and restore; getAvailable returns these. */
 export interface ModelLike {
 	id: string;
 	name?: string;
@@ -10,7 +10,7 @@ export interface ModelLike {
 }
 
 /** Resolve a command's `model:` frontmatter to an available model. Claude accepts a
- * tier alias (sonnet/opus/haiku/fable), a concrete id, or `inherit`; nycode matches by
+ * tier alias (sonnet/opus/haiku/fable), a concrete id, or `inherit`; Nycode matches by
  * exact id first, then a substring of the id or name (the same fuzzy rule the
  * subagent uses). `inherit` and an unresolvable name leave the model unchanged. */
 export function resolveCommandModel(
@@ -58,7 +58,9 @@ export function scopedPathRules(
 ): Partial<Record<PathRuleTool, string[]>> {
 	const result: Partial<Record<PathRuleTool, string[]>> = {};
 	for (const [tool, rules] of Object.entries(pathRules)) {
-		if (granted.includes(tool)) result[tool as PathRuleTool] = rules.map((rule) => substitutePathRule(rule, vars));
+		if (rules && granted.includes(tool)) {
+			result[tool as PathRuleTool] = rules.map((rule) => substitutePathRule(rule, vars));
+		}
 	}
 	return result;
 }

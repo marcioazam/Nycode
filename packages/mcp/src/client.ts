@@ -1,4 +1,22 @@
+import { negotiateProtocol } from "./client/handshake.ts";
+import { runStatelessRequest } from "./client/stateless-helpers.ts";
+import {
+	type ClientState,
+	type CloseListener,
+	DEFAULT_MAX_LIST_ITEMS,
+	type ElicitationHandler,
+	type ErrorListener,
+	type McpClientOptions,
+	type McpExtensionResultHandler,
+	McpInitializeRejectedError,
+	type McpRequestOptions,
+	type McpSubscription,
+	type NotificationListener,
+	type PendingRequest,
+	type RequestHandler,
+} from "./client/types.ts";
 import type { CallToolResult } from "./protocol/content.ts";
+import { type ToolHeaderBinding, toolHeaderBindings, toolParamHeaders } from "./protocol/http-headers.ts";
 import {
 	isJsonRpcId,
 	isJsonRpcNotification,
@@ -14,18 +32,24 @@ import {
 	McpConnectionClosedError,
 	McpError,
 	McpTimeoutError,
+	normalizeOwnRequestId,
 	toError,
 } from "./protocol/jsonrpc.ts";
+import {
+	HEADER_MISMATCH_ERROR_CODE,
+	readSubscriptionFilter,
+	type StatelessRequestMeta,
+	subscriptionIdOf,
+	withStatelessMeta,
+} from "./protocol/stateless.ts";
 import {
 	type ClientCapabilities,
 	type CreateTaskOptions,
 	type CreateTaskResult,
 	type ElicitationCreateParams,
-	type ElicitationResult,
 	type GetPromptResult,
 	type Implementation,
 	type InitializeResult,
-	LATEST_PROTOCOL_VERSION,
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
 	type McpTask,
@@ -34,10 +58,9 @@ import {
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
-	type Root,
 	type ServerCapabilities,
-	SUPPORTED_PROTOCOL_VERSIONS,
-	type SupportedProtocolVersion,
+	STATELESS_PROTOCOL_VERSION,
+	type SubscriptionFilter,
 	type Tool,
 } from "./protocol/types.ts";
 import {
@@ -51,67 +74,24 @@ import {
 	toResourceTemplate,
 	validateCallToolResult,
 	validateGetPromptResult,
-	validateInitializeResult,
 	validateListPage,
 	validateReadResourceResult,
 	validateTask,
 } from "./server-result-validation.ts";
 import type { McpTransport } from "./transports/transport.ts";
 
+export {
+	DEFAULT_MAX_LIST_ITEMS,
+	type ElicitationHandler,
+	type McpClientOptions,
+	type McpExtensionResultHandler,
+	McpInitializeRejectedError,
+	type McpRequestOptions,
+	type McpSubscription,
+};
+
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_LIST_PAGES = 1_000;
-export const DEFAULT_MAX_LIST_ITEMS = 5_000;
-
-type ClientState = "idle" | "connecting" | "connected" | "closed";
-type NotificationListener = (params: unknown) => void;
-type ErrorListener = (error: Error) => void;
-type CloseListener = () => void;
-type RequestHandler = (params: unknown, context: { signal: AbortSignal }) => unknown | Promise<unknown>;
-
-export type ElicitationHandler = (
-	params: ElicitationCreateParams,
-	context: { signal: AbortSignal },
-) => ElicitationResult | Promise<ElicitationResult>;
-
-export interface McpClientOptions extends Implementation {
-	capabilities?: ClientCapabilities;
-	protocolVersion?: SupportedProtocolVersion;
-	requestTimeoutMs?: number;
-	/** Maximum total items returned across all pages of a list request. Default: 5000. */
-	maxListItems?: number;
-	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
-	onElicitation?: ElicitationHandler;
-}
-
-export interface McpRequestOptions {
-	signal?: AbortSignal;
-	timeoutMs?: number;
-	/** Maximum total items returned across all pages of a paginated list request. */
-	maxItems?: number;
-	onProgress?: (progress: ProgressNotification) => void;
-}
-
-interface PendingRequest {
-	resolve: (value: unknown) => void;
-	reject: (reason: unknown) => void;
-	timeoutMs: number;
-	timer: ReturnType<typeof setTimeout> | undefined;
-	signal: AbortSignal | undefined;
-	onAbort: () => void;
-	/** Aborted when the request settles, so the transport does not dispatch (or retry) it afterwards. */
-	sendController: AbortController;
-	cancellable: boolean;
-	onProgress: ((progress: ProgressNotification) => void) | undefined;
-	progressToken: JsonRpcId | undefined;
-}
-
-function resolveEnvProtocolVersion(): SupportedProtocolVersion | undefined {
-	const raw = process.env.NYCODE_MCP_PROTOCOL_VERSION?.trim();
-	if (!raw) return undefined;
-	return (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(raw)
-		? (raw as SupportedProtocolVersion)
-		: undefined;
-}
 
 export class McpClient {
 	readonly options: Readonly<McpClientOptions>;
@@ -122,6 +102,13 @@ export class McpClient {
 	private serverCapabilitiesValue: ServerCapabilities | undefined;
 	private instructionsValue: string | undefined;
 	private protocolVersionValue: string | undefined;
+	/** Whether the connection speaks the stateless revision: every request carries {@link meta}. */
+	private stateless = false;
+	private readonly meta: StatelessRequestMeta;
+	/** `Mcp-Param-*` bindings of the tools last listed, for servers on the stateless revision. */
+	private toolHeaders = new Map<string, ToolHeaderBinding[]>();
+	/** Open `subscriptions/listen` requests by id. */
+	private subscriptions = new Map<JsonRpcId, { acknowledge(filter: SubscriptionFilter): void; end(): void }>();
 	private pending = new Map<JsonRpcId, PendingRequest>();
 	private progressRequests = new Map<JsonRpcId, JsonRpcId>();
 	private incoming = new Map<JsonRpcId, AbortController>();
@@ -133,6 +120,21 @@ export class McpClient {
 
 	constructor(options: McpClientOptions) {
 		this.options = Object.freeze({ ...options });
+		const capabilities: ClientCapabilities = { ...options.capabilities };
+		if (options.roots && capabilities.roots === undefined) capabilities.roots = {};
+		if (options.onElicitation && capabilities.elicitation === undefined) {
+			capabilities.elicitation = { form: {}, url: {} };
+		}
+		this.meta = {
+			protocolVersion: STATELESS_PROTOCOL_VERSION,
+			clientInfo: {
+				name: options.name,
+				version: options.version,
+				...(options.title === undefined ? {} : { title: options.title }),
+			},
+			clientCapabilities: capabilities,
+			logLevel: options.logLevel,
+		};
 		this.requestHandlers.set("ping", () => ({}));
 		const roots = options.roots;
 		if (roots) {
@@ -171,6 +173,10 @@ export class McpClient {
 		return this.protocolVersionValue;
 	}
 
+	/**
+	 * Connect over `transport`. Resolves to what the server reported about itself; for servers on the
+	 * stateless revision, a result in the shape of `initialize` built from `server/discover`.
+	 */
 	async connect(transport: McpTransport): Promise<InitializeResult> {
 		if (this.state !== "idle") throw new Error(`Cannot connect MCP client in ${this.state} state`);
 		this.state = "connecting";
@@ -184,39 +190,23 @@ export class McpClient {
 
 		try {
 			await transport.start();
-			const capabilities: ClientCapabilities = { ...this.options.capabilities };
-			if (this.options.roots && capabilities.roots === undefined) capabilities.roots = {};
-			if (this.options.onElicitation && capabilities.elicitation === undefined) {
-				capabilities.elicitation = { form: {}, url: {} };
-			}
-			const result = validateInitializeResult(
-				await this.requestInternal(
-					"initialize",
-					{
-						protocolVersion:
-							this.options.protocolVersion ?? resolveEnvProtocolVersion() ?? LATEST_PROTOCOL_VERSION,
-						capabilities,
-						clientInfo: {
-							name: this.options.name,
-							version: this.options.version,
-							...(this.options.title === undefined ? {} : { title: this.options.title }),
-						},
-					},
-					{},
-					true,
-				),
-			);
-			if (!(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(result.protocolVersion)) {
-				throw new Error(`MCP server selected unsupported protocol version ${result.protocolVersion}`);
-			}
-			this.protocolVersionValue = result.protocolVersion;
-			this.serverInfoValue = result.serverInfo;
-			this.serverCapabilitiesValue = result.capabilities;
-			this.instructionsValue = result.instructions;
-			transport.setProtocolVersion?.(result.protocolVersion);
-			await this.notifyInternal("notifications/initialized", undefined, true);
+			const negotiated = await negotiateProtocol(transport, {
+				options: this.options,
+				meta: this.meta,
+				connectTimeoutMs: this.connectTimeoutMs(),
+				request: (method, params, options) => this.requestInternal(method, params, options, true),
+				notify: (method, params) => this.notifyInternal(method, params, true),
+				markStateless: () => {
+					this.stateless = true;
+				},
+			});
+			this.stateless = negotiated.stateless;
+			this.protocolVersionValue = negotiated.protocolVersion;
+			this.serverInfoValue = negotiated.serverInfo;
+			this.serverCapabilitiesValue = negotiated.serverCapabilities;
+			this.instructionsValue = negotiated.instructions;
 			this.state = "connected";
-			return result;
+			return negotiated.initializeResult;
 		} catch (error) {
 			await this.close().catch(() => {});
 			throw error;
@@ -228,13 +218,17 @@ export class McpClient {
 		params?: Record<string, unknown>,
 		options: McpRequestOptions = {},
 	): Promise<Result> {
-		return this.requestInternal(method, params, options, false) as Promise<Result>;
+		return this.requestConnected(method, params, options) as Promise<Result>;
 	}
 
 	notify(method: string, params?: Record<string, unknown>): Promise<void> {
 		return this.notifyInternal(method, params, false);
 	}
 
+	/**
+	 * Answer requests of `method` from the server: requests a legacy server sends, and the input requests
+	 * of the same method that results of the stateless revision ask for (`roots/list`, say).
+	 */
 	setRequestHandler(method: string, handler: RequestHandler): () => void {
 		this.requestHandlers.set(method, handler);
 		return () => {
@@ -263,12 +257,31 @@ export class McpClient {
 		return () => this.closeListeners.delete(listener);
 	}
 
+	/** Check that the server answers: `ping`, or `server/discover` on the stateless revision, which has no `ping`. */
 	async ping(options: McpRequestOptions = {}): Promise<void> {
-		await this.request("ping", undefined, options);
+		await this.request(this.stateless ? "server/discover" : "ping", undefined, options);
 	}
 
+	/**
+	 * Every tool, following `nextCursor` through all pages. On the stateless revision over HTTP, tools
+	 * whose `x-mcp-header` annotations are invalid are left out and reported through `onError`.
+	 */
 	async listTools(options: McpRequestOptions = {}): Promise<Tool[]> {
-		return (await this.listAll("tools/list", "tools", isTool, options)) as unknown as Tool[];
+		const tools = (await this.listAll("tools/list", "tools", isTool, options)) as unknown as Tool[];
+		if (!this.stateless || !this.transport?.sendsHeaders) return tools;
+		const kept: Tool[] = [];
+		const headers = new Map<string, ToolHeaderBinding[]>();
+		for (const tool of tools) {
+			const bindings = toolHeaderBindings(tool.inputSchema);
+			if (bindings.kind === "invalid") {
+				this.emitError(new Error(`Excluded MCP tool "${tool.name}": ${bindings.reason}`));
+				continue;
+			}
+			if (bindings.bindings.length > 0) headers.set(tool.name, bindings.bindings);
+			kept.push(tool);
+		}
+		this.toolHeaders = headers;
+		return kept;
 	}
 
 	/** Every resource, following `nextCursor` through all pages. */
@@ -371,14 +384,81 @@ export class McpClient {
 		throw new Error(`MCP ${method} exceeded ${MAX_LIST_PAGES} pages`);
 	}
 
+	/**
+	 * Call a tool. On the stateless revision, arguments the tool marks with `x-mcp-header` go into
+	 * `Mcp-Param-*` headers too; when the server reports that they do not match, the tools are listed
+	 * again for their current annotations and the call is sent once more.
+	 */
 	async callTool(
 		name: string,
 		args?: Record<string, unknown>,
 		options: McpRequestOptions = {},
 	): Promise<CallToolResult> {
-		return validateCallToolResult(
-			await this.request("tools/call", { name, ...(args === undefined ? {} : { arguments: args }) }, options),
+		const params = { name, ...(args === undefined ? {} : { arguments: args }) };
+		const call = async () => {
+			const bindings = this.toolHeaders.get(name);
+			const headers = bindings ? toolParamHeaders(bindings, args) : undefined;
+			return validateCallToolResult(await this.requestConnected("tools/call", params, options, headers));
+		};
+		try {
+			return await call();
+		} catch (error) {
+			if (!(this.stateless && error instanceof McpError && error.code === HEADER_MISMATCH_ERROR_CODE)) throw error;
+			await this.listTools(options.signal ? { signal: options.signal } : {});
+			return await call();
+		}
+	}
+
+	/**
+	 * Open a `subscriptions/listen` stream of a server on the stateless revision, which delivers the
+	 * notifications `filter` names to `onNotification` listeners. Resolves once the server acknowledged
+	 * it; servers of earlier revisions send their notifications without one.
+	 */
+	async listen(filter: SubscriptionFilter, options: { signal?: AbortSignal } = {}): Promise<McpSubscription> {
+		if (!this.stateless) throw new Error("subscriptions/listen needs a server on the stateless revision");
+		const controller = new AbortController();
+		const close = () => controller.abort();
+		options.signal?.addEventListener("abort", close, { once: true });
+		let id: JsonRpcId | undefined;
+		let endedByServer = false;
+		let acknowledge = (_notifications: SubscriptionFilter) => {};
+		const acknowledged = new Promise<SubscriptionFilter>((resolve) => {
+			acknowledge = resolve;
+		});
+		const request = this.requestInternal(
+			"subscriptions/listen",
+			{ notifications: filter },
+			{ signal: controller.signal, timeoutMs: Number.POSITIVE_INFINITY },
+			false,
+			{
+				onId: (requestId) => {
+					id = requestId;
+					const end = () => {
+						endedByServer = true;
+						this.cancelPending(requestId, new McpConnectionClosedError("MCP subscription ended"), false);
+					};
+					this.subscriptions.set(requestId, { acknowledge, end });
+				},
+			},
 		);
+		// The server ends a subscription with a result or `notifications/cancelled`; the client by aborting it.
+		const closed = request
+			.then(
+				() => undefined,
+				(error: unknown) => {
+					if (!endedByServer && !controller.signal.aborted) throw error;
+				},
+			)
+			.finally(() => {
+				if (id !== undefined) this.subscriptions.delete(id);
+				options.signal?.removeEventListener("abort", close);
+			});
+		const endedEarly = closed.then(() => {
+			throw new Error("MCP subscription ended before the server acknowledged it");
+		});
+		// Only the race waits for it; once acknowledged, the caller waits for `closed`.
+		endedEarly.catch(() => {});
+		return { notifications: await Promise.race([acknowledged, endedEarly]), closed, close };
 	}
 
 	async listPrompts(options: McpRequestOptions = {}): Promise<Prompt[]> {
@@ -434,20 +514,54 @@ export class McpClient {
 		await transport?.close();
 	}
 
+	/**
+	 * A request on the connection. On the stateless revision, a result that asks for input is answered
+	 * with the handlers of the input requests' methods, and one of an extension result type with
+	 * `onExtensionResult`; the request is sent again with the answers until it completes. Every attempt
+	 * is a new JSON-RPC request.
+	 */
+	private async requestConnected(
+		method: string,
+		params: Record<string, unknown> | undefined,
+		options: McpRequestOptions,
+		headers?: Record<string, string>,
+	): Promise<unknown> {
+		if (!this.stateless) return this.requestInternal(method, params, options, false, { headers });
+		return runStatelessRequest(
+			(roundParams) => this.requestInternal(method, roundParams, options, false, { headers }),
+			this.requestHandlers,
+			method,
+			params,
+			options,
+		);
+	}
+
+	private requestTimeoutMs(): number {
+		return this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+	}
+
+	private connectTimeoutMs(): number {
+		return this.options.connectTimeoutMs ?? this.requestTimeoutMs();
+	}
+
 	private async requestInternal(
 		method: string,
 		params: Record<string, unknown> | undefined,
 		options: McpRequestOptions,
 		allowConnecting: boolean,
+		send: { headers?: Record<string, string> | undefined; onId?: (id: JsonRpcId) => void } = {},
 	): Promise<unknown> {
 		const transport = this.requireTransport(allowConnecting);
 		if (options.signal?.aborted) throw new McpAbortError();
 		const id = this.nextRequestId++;
+		send.onId?.(id);
+		const { headers } = send;
 		const progressToken = options.onProgress ? id : undefined;
+		const metaParams = this.stateless ? withStatelessMeta(params, this.meta) : params;
 		const requestParams =
 			progressToken === undefined
-				? params
-				: { ...params, _meta: { ...(isObject(params?._meta) ? params._meta : {}), progressToken } };
+				? metaParams
+				: { ...metaParams, _meta: { ...(isObject(metaParams?._meta) ? metaParams._meta : {}), progressToken } };
 		const message: JsonRpcRequest = {
 			jsonrpc: "2.0",
 			id,
@@ -458,7 +572,7 @@ export class McpClient {
 			const entry: PendingRequest = {
 				resolve,
 				reject,
-				timeoutMs: options.timeoutMs ?? this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+				timeoutMs: options.timeoutMs ?? this.requestTimeoutMs(),
 				timer: undefined,
 				signal: options.signal,
 				// The spec forbids cancelling `initialize`.
@@ -479,7 +593,7 @@ export class McpClient {
 			options.signal?.addEventListener("abort", entry.onAbort, { once: true });
 			this.armTimeout(id, entry);
 			transport
-				.send(message, { signal: entry.sendController.signal })
+				.send(message, { signal: entry.sendController.signal, ...(headers === undefined ? {} : { headers }) })
 				.catch((error) => this.cancelPending(id, error, false));
 		});
 	}
@@ -520,12 +634,13 @@ export class McpClient {
 	}
 
 	private handleResponse(message: JsonRpcResponse): void {
-		const entry = this.pending.get(message.id);
+		const id = normalizeOwnRequestId(message.id);
+		const entry = this.pending.get(id);
 		if (!entry) {
 			this.emitError(new Error(`Received response for unknown MCP request ${String(message.id)}`));
 			return;
 		}
-		this.removePending(message.id, entry);
+		this.removePending(id, entry);
 		if ("error" in message) entry.reject(new McpError(message.error.code, message.error.message, message.error.data));
 		else entry.resolve(message.result);
 	}
@@ -565,6 +680,8 @@ export class McpClient {
 	private handleNotification(method: string, params: unknown): void {
 		if (method === "notifications/progress") this.handleProgress(params);
 		else if (method === "notifications/cancelled") this.handleCancelled(params);
+		else if (method === "notifications/subscriptions/acknowledged")
+			this.subscriptionOf(params)?.acknowledge(readSubscriptionFilter(params));
 		for (const listener of this.notificationListeners.get(method) ?? []) {
 			try {
 				listener(params);
@@ -576,7 +693,7 @@ export class McpClient {
 
 	private handleProgress(params: unknown): void {
 		if (!isObject(params) || !isJsonRpcId(params.progressToken) || typeof params.progress !== "number") return;
-		const requestId = this.progressRequests.get(params.progressToken);
+		const requestId = this.progressRequests.get(normalizeOwnRequestId(params.progressToken));
 		const entry = requestId === undefined ? undefined : this.pending.get(requestId);
 		if (requestId === undefined || !entry) return;
 		this.armTimeout(requestId, entry);
@@ -587,8 +704,16 @@ export class McpClient {
 		}
 	}
 
+	/** Servers cancel requests they sent, and on the stateless revision end subscriptions this way. */
 	private handleCancelled(params: unknown): void {
-		if (isObject(params) && isJsonRpcId(params.requestId)) this.incoming.get(params.requestId)?.abort(params.reason);
+		if (!isObject(params) || !isJsonRpcId(params.requestId)) return;
+		this.incoming.get(params.requestId)?.abort(params.reason);
+		this.subscriptions.get(normalizeOwnRequestId(params.requestId))?.end();
+	}
+
+	private subscriptionOf(params: unknown) {
+		const id = subscriptionIdOf(params);
+		return isJsonRpcId(id) ? this.subscriptions.get(normalizeOwnRequestId(id)) : undefined;
 	}
 
 	private armTimeout(id: JsonRpcId, entry: PendingRequest): void {

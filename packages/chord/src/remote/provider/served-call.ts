@@ -20,12 +20,12 @@ export type Reply = Extract<OriginMessage, { readonly kind: "result" | "error" }
 /** What a served call needs of its provider side: the link its result is encoded for, and where its reply goes. */
 export type ServedSide = {
 	readonly link: HostLink;
-	answer(id: number, call: ServedCall, reply: Reply): void;
+	answerCall(id: number, call: ServedCall, reply: Reply): void;
 };
 
 /**
  * Runs call `id` of `side` under `scope` (the link's context, marked when it is another host's old work) and hands its
- * result (absent when `null`) or error to `side.answer`. A result that cannot be encoded is sent as its error. Returns
+ * result (absent when `null`) or error to `side.answerCall`. A result that cannot be encoded is sent as its error. Returns
  * the handler's settling.
  */
 export function runServed(
@@ -55,9 +55,9 @@ export function runServed(
 			} catch (error) {
 				reply = { kind: "error", call: id, error: wireError(error) };
 			}
-			side.answer(id, call, reply);
+			side.answerCall(id, call, reply);
 		},
-		(error: unknown) => side.answer(id, call, { kind: "error", call: id, error: wireError(error) }),
+		(error: unknown) => side.answerCall(id, call, { kind: "error", call: id, error: wireError(error) }),
 	);
 	return running;
 }

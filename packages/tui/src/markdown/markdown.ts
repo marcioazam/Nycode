@@ -240,6 +240,11 @@ export class Markdown implements Component {
 	 * NOTE: Background color is NOT applied here - it's applied at the padding stage
 	 * to ensure it extends to the full line width.
 	 */
+	/** Style plain block text with the enclosing context (e.g. a blockquote's), else the default text style. */
+	private applyBlockTextStyle(text: string, styleContext?: InlineStyleContext): string {
+		return styleContext ? styleContext.applyText(text) : this.applyDefaultStyle(text);
+	}
+
 	private applyDefaultStyle(text: string): string {
 		if (!this.defaultTextStyle) {
 			return text;
@@ -379,7 +384,7 @@ export class Markdown implements Component {
 					rendered = latexToken.raw.trim();
 				}
 				for (const line of rendered.split("\n")) {
-					lines.push(this.applyDefaultStyle(line));
+					lines.push(this.applyBlockTextStyle(line, styleContext));
 				}
 				if (nextTokenType && nextTokenType !== "space") {
 					lines.push("");
@@ -503,7 +508,7 @@ export class Markdown implements Component {
 
 			case "html":
 				// Render HTML as plain text (escaped for terminal), without its comments
-				lines.push(this.applyDefaultStyle(stripHtmlComments(token.raw).trim()));
+				lines.push(this.applyBlockTextStyle(stripHtmlComments(token.raw).trim(), styleContext));
 				break;
 
 			case "space":

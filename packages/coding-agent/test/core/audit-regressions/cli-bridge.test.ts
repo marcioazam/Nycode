@@ -97,6 +97,7 @@ describe("cache-busting context handlers", () => {
 		};
 		const harness = await createHarness({ extensionFactories: [injector] });
 		harnesses.push(harness);
+		harness.allowPrefixBreak("the extension under test injects a clock message before the history on purpose");
 		const errors: string[] = [];
 		await harness.session.bindExtensions({ onError: (error) => errors.push(error.error) });
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);

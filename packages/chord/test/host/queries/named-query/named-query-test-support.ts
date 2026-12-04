@@ -47,7 +47,7 @@ export const TeamRows = defineTable("team-rows", {
 	columns: { team: str(), session: hostColumn(Session) },
 	key: ["team", "session"],
 });
-const TeamItem = obj({ session: str(), title: str(), touched: int() });
+export const TeamItem = obj({ session: str(), title: str(), touched: int() });
 export const Club = local("app.club", {
 	version: 1,
 	params: {},

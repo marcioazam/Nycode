@@ -254,7 +254,7 @@ test("/atalhos: sem UI não abre; mudança grava e recarrega; json chama o edito
 	assert.equal(feito.at(-1), "json");
 });
 
-test("catálogo: ext.redraw/ext.tasks/ext.up só existem quando o nycode não usa a tecla", async () => {
+test("catálogo: ext.redraw/ext.tasks/ext.up só existem quando o Nycode não usa a tecla", async () => {
 	const ids = (rs: any[]) => rs.map((r) => r.id);
 	const com = await rows({ ...compat.CLAUDE_KEYBINDINGS });
 	for (const id of ["ext.redraw", "ext.tasks", "ext.up"]) assert.ok(ids(com).includes(id), id);

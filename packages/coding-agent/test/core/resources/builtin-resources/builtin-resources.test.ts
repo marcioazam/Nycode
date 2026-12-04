@@ -121,7 +121,7 @@ describe("shipped skills in the model context", () => {
 	});
 });
 
-// Measured 2026-11-24: a nycode started inside another nycode (a `!` shell, bash, a probe) inherited the parent's
+// Measured 2026-11-24: a Nycode started inside another Nycode (a `!` shell, bash, a probe) inherited the parent's
 // NYCODE_RESOURCES and ran the parent version's status-line and hook scripts. Only a value the user set wins.
 describe("exportResourcesRoot", () => {
 	const keys = ["NYCODE_RESOURCES", "NYCODE_RESOURCES_AUTO"] as const;
@@ -136,7 +136,7 @@ describe("exportResourcesRoot", () => {
 		}
 	});
 
-	it("replaces a value another nycode exported, keeps a value the user set", () => {
+	it("replaces a value another Nycode exported, keeps a value the user set", () => {
 		fx.write("instructions/contract.md", "x");
 		const own = getBuiltinResourcesRoot();
 		delete process.env.NYCODE_RESOURCES;

@@ -1,5 +1,5 @@
 // The settings only the user's own settings.json may set: the permission engine, the PreToolUse hooks that replace the
-// embedded guard, and NYCODE_* env. A checked-out project must not turn its own guard off or redirect nycode.
+// embedded guard, and NYCODE_* env. A checked-out project must not turn its own guard off or redirect Nycode.
 // Read from the file (not from a SettingsManager) because the hooks and env-settings extensions only get the merged
 // settings, and the gate and those extensions must take the engine from the same place.
 import { readFileSync } from "node:fs";

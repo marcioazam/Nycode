@@ -27,14 +27,16 @@ describe('old work across hosts (decision "Reload restarts every affected object
 			version: 1,
 			params: {},
 			hostAddress: at[side],
-			variants: { v: { state: {}, methods: { work: method(undefined, str()), x: method(undefined, str()) } } },
+			state: {},
+			methods: { work: method(undefined, str()), x: method(undefined, str()) },
 		});
-		const ProviderV2 = evolve(Provider, (e) => e.addState("v", "more", str()));
+		const ProviderV2 = evolve(Provider, (e) => e.addState("more", str()));
 		const Dependent = remote(`app.dependent-${other}`, {
 			version: 1,
 			params: {},
 			hostAddress: at[other],
-			variants: { v: { state: {}, methods: { ping: method(undefined, str()) } } },
+			state: {},
+			methods: { ping: method(undefined, str()) },
 		});
 		const gates: Promise<void>[] = [];
 		const serve = (h: FacetHost<TestPrincipal>, onSide: Side, code: string) => {
@@ -42,23 +44,17 @@ describe('old work across hosts (decision "Reload restarts every affected object
 			const more = P === ProviderV2 ? { more: constant("m") } : {};
 			if (onSide === side)
 				h.serve(P as typeof Provider, () => ({
-					variant: "v",
-					members: {
-						...more,
-						work: async (ctx: Ctx) => {
-							await gates.shift();
-							return `${code} work -> ${await (await ctx.get(Dependent, {})).ping(ctx)}`;
-						},
-						x: async () => `${code} x`,
+					...more,
+					work: async (ctx: Ctx) => {
+						await gates.shift();
+						return `${code} work -> ${await (await ctx.get(Dependent, {})).ping(ctx)}`;
 					},
+					x: async () => `${code} x`,
 				}));
 			else
 				h.serve(Dependent, (_, _principal, self) => {
 					const provider = self.get(P as typeof Provider, {});
-					return {
-						variant: "v",
-						members: { ping: async (ctx: Ctx) => `${code} ping -> ${await provider.x(ctx)}` },
-					};
+					return { ping: async (ctx: Ctx) => `${code} ping -> ${await provider.x(ctx)}` };
 				});
 		};
 		const workerFacet = (code: string) =>

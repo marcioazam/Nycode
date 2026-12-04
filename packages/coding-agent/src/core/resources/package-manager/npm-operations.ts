@@ -1,10 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { gt, maxSatisfying, rcompare, satisfies } from "semver";
 import { markPathIgnoredByCloudSync } from "../../../fs/paths.ts";
 import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
 import { stripBom } from "../../../text/bom.ts";
-import { commandOps, NETWORK_TIMEOUT_MS } from "./command-runner.ts";
+import { backupNpmProject } from "../../package-install/npm-backup.ts";
+import { RESOURCE_TYPES } from "../discovery/file-discovery.ts";
+import { hasGlobPattern, isOverridePattern } from "../discovery/pattern-matching.ts";
+import { readNycodeManifest } from "../nycode-manifest.ts";
+import { commandOps, NETWORK_TIMEOUT_MS, renameWithRetrySync } from "./command-runner.ts";
 import { refuseNpmOptionOperand } from "./source-parsing.ts";
 import {
 	emitProgress,
@@ -68,9 +72,7 @@ export function getPackageManagerName(state: PackageManagerState): string {
 	if (supportedPackageManagers.has(directCommand)) return directCommand;
 
 	const wrappedPackageManagers = [
-		...new Set(
-			npmCommand.args.map(normalizeCommandName).filter((command) => supportedPackageManagers.has(command)),
-		),
+		...new Set(npmCommand.args.map(normalizeCommandName).filter((command) => supportedPackageManagers.has(command))),
 	];
 	if (wrappedPackageManagers.length > 1) {
 		throw new Error(`Ambiguous npmCommand package managers: ${wrappedPackageManagers.join(", ")}`);
@@ -116,10 +118,10 @@ export function getNpmInstallArgs(
 	const installRoot = existsSync(root) ? realpathSync(root) : root;
 	const packageManagerName = getPackageManagerName(state);
 	const scriptFlag = shouldAllowScripts(allowScripts) ? [] : ["--ignore-scripts"];
-	// Extension packages run inside nycode and resolve nycode APIs through loader aliases/virtual modules.
+	// Extension packages run inside Nycode and resolve Nycode APIs through loader aliases/virtual modules.
 	// Disable peer dependency resolution for managed installs (npm's --legacy-peer-deps, and
 	// equivalent bun/pnpm settings) so package managers do not install or solve host-provided
-	// @nycode/nycode-* peers. Stale auto-installed nycode peers can otherwise block updates.
+	// @nycode/nycode-* peers. Stale auto-installed Nycode peers can otherwise block updates.
 	if (packageManagerName === "bun") {
 		return ["install", ...specs, "--cwd", installRoot, "--omit=peer", ...scriptFlag];
 	}
@@ -135,7 +137,7 @@ export function getNpmInstallArgs(
 			...scriptFlag,
 		];
 	}
-	// npm audit fix would run without --legacy-peer-deps and install nycode peers, so skip audit advice.
+	// npm audit fix would run without --legacy-peer-deps and install Nycode peers, so skip audit advice.
 	return [
 		"install",
 		...specs,
@@ -257,10 +259,7 @@ export async function getLatestNpmVersion(
 	throw new Error("Unexpected response from npm view");
 }
 
-export async function installedNpmMatchesConfiguredVersion(
-	source: NpmSource,
-	installedPath: string,
-): Promise<boolean> {
+export async function installedNpmMatchesConfiguredVersion(source: NpmSource, installedPath: string): Promise<boolean> {
 	const installedVersion = getInstalledNpmVersion(installedPath);
 	if (!installedVersion) {
 		return false;
@@ -318,6 +317,69 @@ export async function shouldUpdateNpmSource(
 	}
 }
 
+/** The installed package exists, carries the expected name and has every plain resource path its manifest declares. */
+function assertInstalledNpmPackage(installRoot: string, name: string): void {
+	const packageRoot = join(installRoot, "node_modules", name);
+	const packageJsonPath = join(packageRoot, "package.json");
+	if (!existsSync(packageJsonPath)) {
+		throw new Error(`npm did not install ${name}: ${packageJsonPath} is missing`);
+	}
+	let installedName: unknown;
+	try {
+		const parsed: unknown = JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8")));
+		installedName = typeof parsed === "object" && parsed !== null && "name" in parsed ? parsed.name : undefined;
+	} catch {
+		throw new Error(`npm installed ${name} with an unreadable package.json`);
+	}
+	if (installedName !== name) {
+		throw new Error(`npm installed a package named "${String(installedName)}" where ${name} was expected`);
+	}
+	const manifest = readNycodeManifest(packageJsonPath);
+	for (const resourceType of RESOURCE_TYPES) {
+		// Patterns (globs, `!`/`+`/`-` overrides) can legitimately match nothing; only plain paths must exist.
+		for (const entry of manifest?.[resourceType] ?? []) {
+			if (isOverridePattern(entry) || hasGlobPattern(entry)) continue;
+			if (!existsSync(resolve(packageRoot, entry))) {
+				throw new Error(
+					`${name}: ${resourceType} entry "${entry}" declared in package.json is missing from the installed package`,
+				);
+			}
+		}
+	}
+}
+
+/**
+ * Run an npm install of `names` into the shared project and check the result. npm already verifies each tarball's
+ * integrity against the registry and the lockfile; this guards the outcome: any failure (npm's, or an installed
+ * package that is missing, misnamed or lacks a resource its manifest declares) restores the previous project files and
+ * packages and throws.
+ */
+async function runNpmInstallWithRollback(
+	state: PackageManagerState,
+	names: string[],
+	installRoot: string,
+	args: string[],
+): Promise<void> {
+	const backup = backupNpmProject(installRoot, names, renameWithRetrySync);
+	try {
+		await npmOps.runNpmCommand(state, args);
+		for (const name of names) assertInstalledNpmPackage(installRoot, name);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		// Limit: only `names` are restored; dependencies npm hoisted or changed elsewhere in node_modules are not.
+		try {
+			backup.restore();
+		} catch (restoreError) {
+			throw new AggregateError(
+				[error, restoreError],
+				`${reason}; the previous install could not be restored, backup kept at ${backup.dir}`,
+			);
+		}
+		throw new Error(`rolled back to the previous install: ${reason}`, { cause: error });
+	}
+	backup.discard();
+}
+
 export async function installNpm(
 	state: PackageManagerState,
 	source: NpmSource,
@@ -328,11 +390,15 @@ export async function installNpm(
 	refuseNpmOptionOperand(source.spec);
 	const installRoot = getNpmInstallRoot(state, scope, temporary);
 	ensureNpmProject(installRoot);
-	await npmOps.runNpmCommand(state, getNpmInstallArgs(state, [source.spec], installRoot, allowScripts));
+	const args = getNpmInstallArgs(state, [source.spec], installRoot, allowScripts);
+	// Temporary installs are disposable cache: no backup.
+	if (temporary) await npmOps.runNpmCommand(state, args);
+	else await runNpmInstallWithRollback(state, [source.name], installRoot, args);
 }
 
 export async function installNpmBatch(
 	state: PackageManagerState,
+	names: string[],
 	specs: string[],
 	scope: InstalledSourceScope,
 ): Promise<void> {
@@ -341,14 +407,10 @@ export async function installNpmBatch(
 	}
 	const installRoot = getNpmInstallRoot(state, scope, false);
 	ensureNpmProject(installRoot);
-	await npmOps.runNpmCommand(state, getNpmInstallArgs(state, specs, installRoot));
+	await runNpmInstallWithRollback(state, names, installRoot, getNpmInstallArgs(state, specs, installRoot));
 }
 
-export async function uninstallNpm(
-	state: PackageManagerState,
-	source: NpmSource,
-	scope: SourceScope,
-): Promise<void> {
+export async function uninstallNpm(state: PackageManagerState, source: NpmSource, scope: SourceScope): Promise<void> {
 	refuseNpmOptionOperand(source.name);
 	const root = getNpmInstallRoot(state, scope, false);
 	if (!existsSync(root)) {
@@ -411,7 +473,12 @@ export async function updateNpmBatch(
 	const specs = sources.map((entry) => (entry.parsed.version ? entry.parsed.spec : `${entry.parsed.name}@latest`));
 
 	await withProgress(state, "update", sourceLabel, message, async () => {
-		await npmOps.installNpmBatch(state, specs, scope);
+		await npmOps.installNpmBatch(
+			state,
+			sources.map((entry) => entry.parsed.name),
+			specs,
+			scope,
+		);
 	});
 
 	reportUnchangedNpmUpdates(state, sources, scope);

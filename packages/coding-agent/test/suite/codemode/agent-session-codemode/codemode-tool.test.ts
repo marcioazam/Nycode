@@ -50,6 +50,7 @@ describe("AgentSession codemode tool", () => {
 
 	it("presents callable tools per codemode.mode", async () => {
 		const harness = await setup();
+		harness.allowPrefixBreak("changing codemode.mode changes the tool declarations on purpose");
 		const description = (name: string) =>
 			harness.session.agent.state.tools.find((tool) => tool.name === name)?.description ?? "";
 		const requestTools: string[][] = [];

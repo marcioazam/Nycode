@@ -1,6 +1,6 @@
 // AgentSession MCP servers registered by extensions, and MCP tools after resume and reload.
 
-import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
+import { fauxAssistantMessage, fauxToolCall, type SystemMessage } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../../../src/core/extensions/types.ts";
@@ -294,5 +294,57 @@ describe("AgentSession MCP tools after resume and reload", () => {
 
 		await waitFor(() => expect(connected).toEqual(["docs", "docs"]));
 		await waitFor(() => expect(harness.session.getActiveToolNames()).toContain("mcp__docs__search"));
+	});
+
+	it("C4: canonicalizes multi-server direct MCP tool order regardless of connection race order", async () => {
+		async function runWithDelays(alphaDelayMs: number, zetaDelayMs: number): Promise<string[]> {
+			const calls: string[] = [];
+			const alphaEntry: McpServerEntry = {
+				name: "alpha",
+				config: { url: "http://alpha.invalid", exposure: "direct" },
+				source: "test",
+			};
+			const zetaEntry: McpServerEntry = {
+				name: "zeta",
+				config: { url: "http://zeta.invalid", exposure: "direct" },
+				source: "test",
+			};
+			const mcpExtension = createMcpExtension({
+				loadConfig: () => ({ servers: [zetaEntry, alphaEntry], errors: [] }),
+				createTransport: (entry) => {
+					const pair = createFakeServer(calls, {
+						initializeDelayMs: entry.name === "alpha" ? alphaDelayMs : zetaDelayMs,
+						listTools: () =>
+							entry.name === "alpha"
+								? [
+										{
+											name: "ping",
+											description: "Ping alpha.",
+											inputSchema: { type: "object", properties: {} },
+										},
+									]
+								: [{ name: "run", description: "Run zeta.", inputSchema: { type: "object", properties: {} } }],
+					});
+					void pair.server.start();
+					return pair.client;
+				},
+				startupWaitMs: 500,
+			});
+			const harness = await createHarness({
+				initialActiveToolNames: [],
+				extensionFactories: [mcpExtension],
+			});
+			harnesses.push(harness);
+			await harness.session.bindExtensions({ uiContext: createTestUiContext() });
+			harness.setResponses([fauxAssistantMessage("ok")]);
+			await harness.session.prompt("hello");
+			const system = harness.session.messages.find((message): message is SystemMessage => message.role === "system");
+			return (system?.toolsAdded ?? []).map((tool) => tool.name);
+		}
+
+		const alphaSlow = await runWithDelays(50, 0);
+		const zetaSlow = await runWithDelays(0, 50);
+		expect(alphaSlow).toEqual(["mcp__alpha__ping", "mcp__zeta__run"]);
+		expect(zetaSlow).toEqual(["mcp__alpha__ping", "mcp__zeta__run"]);
 	});
 });

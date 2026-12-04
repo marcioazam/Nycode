@@ -6,7 +6,7 @@ Lane CH03. Caminhos próprios: `packages/chord/src/delta/**`, `packages/chord/te
 
 ## Diário
 
-- 2026-12-03 início: lidos contrato, brief, chord-v2.md, ADR-0023 e `tracker.ts` inteiro (2320 linhas). Plano: manter
+- 2026-12-03 início: lidos contrato, brief, chord-v2.md, ADR-0037 e `tracker.ts` inteiro (2320 linhas). Plano: manter
   `tracker.ts` como entrada pública (classes `PreparedImpl`/`ChangeImpl`/`TrackerImpl`, `track`, `appendText`) e mover o
   resto (funções livres) para `src/delta/overlay/` em módulos sem ciclo de importação (`no-runtime-circular` é erro).
   O diretório `src/delta` já tem 7 arquivos de código, por isso os módulos novos vão para subdiretórios.
@@ -20,7 +20,7 @@ Lane CH03. Caminhos próprios: `packages/chord/src/delta/**`, `packages/chord/te
   ops e reexporta. `equalJson`, `MAX_DELTA_OPERATIONS`, `DEFAULT_OVERLAP_SCAN`, `defineData` ganham um dono só.
   `traversal.bench.ts` passa a hashear todos os `.ts` de `src/delta`. Teste novo `public-surface.test.ts`.
 - 2026-12-03 (3) rodada retomada após limite de uso: estado reconstruído do disco (`git status`, diff das classes contra
-  o HEAD). Verificada a divisão contra a ADR-0024; lidos todos os arquivos de `src/delta` e `test/delta`; revisão de
+  o HEAD). Verificada a divisão contra a ADR-0038; lidos todos os arquivos de `src/delta` e `test/delta`; revisão de
   tipagem estrita por leitura; dois ajustes de tipagem em benchmarks (U07-CH03-005, -006); relatório fechado.
 
 ## Inventário
@@ -101,7 +101,7 @@ tipagem; status de todos: corrigido (verificação por leitura, nada executado).
 | U07-CH03-001 | medium | `tracker.ts` (2320 linhas), `index.ts` (742 linhas) | Dois arquivos acima de 800 linhas; `src/delta` com 7 arquivos diretos | `tracker.ts` -> 261 linhas, mais 19 módulos em `overlay/`; `index.ts` -> 88 linhas, mais 7 módulos em `ops/`. Nomes exportados e caminhos importados fora da célula mantidos | corrigido |
 | U07-CH03-002 | medium | `diff.ts`, `apply-immutable-trusted.ts`, overlay | `equalJson` e `equalTrustedJson` idênticos; `MAX_DELTA_OPERATIONS`, `DEFAULT_OVERLAP_SCAN` e `defineData` repetidos em módulos distintos | Um dono por regra: `ops/json-equal.ts`, `ops/delta-limits.ts`, `defineData` exportado de `apply-immutable-trusted.ts` e usado por `overlay/clone.ts` | corrigido |
 | U07-CH03-003 | medium | `index.ts` <-> `diff.ts`/`tracker.ts` | Ciclo de importação em runtime (`overlap`, `ownedSlice`, `RESERVED_SEGMENTS`, `applyImmutable` viviam em `index.ts`); `no-runtime-circular` é erro | Código movido para `ops/`; `/tmp/cyc.py` sobre os 33 arquivos de `src` não acha ciclo de runtime (imports só de tipo ignorados). `traversal.bench.ts` hasheia todos os `.ts` de `src/delta` (antes só alguns arquivos, então uma mudança nos módulos novos passaria despercebida) | corrigido |
-| U07-CH03-004 | low | `tracker.ts` (HEAD): `TrackerImpl.releaseContext`, `replacementBase` públicos | Membros internos públicos contra a ADR-0024; `OverlayContext.tracker: WeakRef<TrackerImpl>` ligava o overlay à classe | Lógica de competidores em `overlay/competitors.ts` (`CompetitorRegistry`, estado em campos `#`); o overlay referencia o registro, não a classe. `ensureOperations` usa `context.baseValue` (equivalente, pois `prepareReplace` materializa de forma síncrona). Teste novo `public-surface.test.ts` (3 testes) lista chaves próprias e membros de protótipo de tracker, change e prepared | corrigido |
+| U07-CH03-004 | low | `tracker.ts` (HEAD): `TrackerImpl.releaseContext`, `replacementBase` públicos | Membros internos públicos contra a ADR-0038; `OverlayContext.tracker: WeakRef<TrackerImpl>` ligava o overlay à classe | Lógica de competidores em `overlay/competitors.ts` (`CompetitorRegistry`, estado em campos `#`); o overlay referencia o registro, não a classe. `ensureOperations` usa `context.baseValue` (equivalente, pois `prepareReplace` materializa de forma síncrona). Teste novo `public-surface.test.ts` (3 testes) lista chaves próprias e membros de protótipo de tracker, change e prepared | corrigido |
 | U07-CH03-005 | low | `test/delta/benchmark/traversal.bench.ts:77-79,157-159` | noUncheckedIndexedAccess: `strokes[s].points`, `points[p]`, `process.argv[i + 1]` e `.split` sobre `string \| undefined` | `!` nos dois índices de laço (limites do laço garantem, com comentário); `flagValue(flag)` lança `${flag} needs a value` se o valor faltar. Mesmo comportamento com argumentos válidos | corrigido |
 | U07-CH03-006 | low | `test/delta/benchmark/conversation-view/conversation-view-model.ts` (`CommitPlan.entryKind`) | exactOptionalPropertyTypes: `planCommit` atribui `undefined` a `entryKind?` | Ampliado para `entryKind?: ... \| undefined`. Único leitor (`plan.entryKind !== undefined` no worker) trata undefined como ausente; tipo local, nunca espalhado nem serializado | corrigido |
 | U07-CH03-007 | low | `isContainer` em `diff.ts`, `ops/json-equal.ts`, `revision-validator.ts`, `overlay/state/node-state.ts` | Helper de uma linha repetido em 4 módulos | Não alterado: cada cópia é privada, de uma linha, e unificá-las criaria um módulo só para ela (regra do repositório: sem helper de um ponto de uso / abstração especulativa) | falsificado como defeito (aceito como está) |
@@ -113,7 +113,7 @@ o rascunho de módulo `locatedDenseArray` (já existia; zerado por `resetLocated
 ## TDD
 
 Nenhum bug de comportamento: nenhum teste vermelho esperado. O `public-surface.test.ts` é teste de caracterização da
-ADR-0024 (passa antes e depois da divisão: tracker, change e prepared não expõem membros além dos documentados).
+ADR-0038 (passa antes e depois da divisão: tracker, change e prepared não expõem membros além dos documentados).
 
 ## Estrutura
 
@@ -139,7 +139,7 @@ como diz o comentário do tipo); `appends?: Map` e `dirty?: boolean` ficam estre
 leitura (2 em `traversal.bench.ts`, 1 em `conversation-view-model.ts`; o conjunto de partida real não foi medido),
 depois 0 esperado.
 
-| Tipo | Escolha (ADR-0023) | Motivo |
+| Tipo | Escolha (ADR-0037) | Motivo |
 |---|---|---|
 | `OverlayNode.*?` (array, raw, ...) | `x?: T \| undefined` | todo leitor trata undefined como ausente |
 | `OverlayNode.appends?`, `.dirty?` | `x?: T` | nada atribui `undefined` |
@@ -154,7 +154,7 @@ dividido ou editado); +3 em `public-surface.test.ts`. Testes que carregam `dist/
 benchmarks não são testes). Nada fica como "prova pendente de build". Cobertura: não medida; os módulos novos são código
 extraído e já exercitado pelos testes existentes.
 
-## Verificação da ADR-0024
+## Verificação da ADR-0038
 
 Feita por leitura: (1) diff das classes `PreparedImpl`/`ChangeImpl`/`TrackerImpl` contra o HEAD mostra só a extração do
 registro de competidores; (2) as classes não são exportadas e guardam estado em campos `#` (`PendingOps`,

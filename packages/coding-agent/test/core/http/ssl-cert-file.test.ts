@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import tls from "node:tls";
 import { afterAll, describe, expect, it } from "vitest";
-import { applySslCertFile, parseCaBundle } from "../../../src/core/http/http-dispatcher.ts";
+import {
+	applySslCertFile,
+	parseCaBundle,
+	resolveMergedCaCertificates,
+} from "../../../src/core/http/http-dispatcher.ts";
 
 const fixtures = join(import.meta.dirname, "../../fixtures", "tls");
 const plainPem = readFileSync(join(fixtures, "test-ca.pem"), "utf-8");
@@ -67,6 +71,21 @@ describe("applySslCertFile", () => {
 			const file = join(dir, "empty.pem");
 			writeFileSync(file, "not a bundle");
 			expect(applySslCertFile({ SSL_CERT_FILE: file })).toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	// U01-RB-018
+	it("ignores empty CERTIFICATE blocks and merges TRUSTED CERTIFICATE blocks in resolveMergedCaCertificates", () => {
+		expect(parseCaBundle("-----BEGIN CERTIFICATE-----\n\n-----END CERTIFICATE-----\n")).toEqual([]);
+		const dir = mkdtempSync(join(tmpdir(), "nycode-extra-ca-"));
+		try {
+			const file = join(dir, "trusted.pem");
+			writeFileSync(file, trustedPem);
+			const merged = resolveMergedCaCertificates(file);
+			expect(merged).toBeDefined();
+			expect(merged?.map(fingerprint)).toContain(fingerprint(plainPem));
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

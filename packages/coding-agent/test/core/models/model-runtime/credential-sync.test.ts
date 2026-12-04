@@ -35,11 +35,16 @@ function provider(
 				login: async () => options.login?.() ?? { type: "api_key", key: `${id}-key` },
 				check: async ({ credential }) => (credential ? { type: "api_key", source: "stored" } : undefined),
 				resolve: async ({ credential }) =>
-					credential ? { auth: { apiKey: credential.key }, source: "stored" } : undefined,
+					credential
+						? {
+								auth: { ...(credential.key !== undefined ? { apiKey: credential.key } : {}) },
+								source: "stored",
+							}
+						: undefined,
 			},
 		},
 		getModels: () => [providerModel],
-		refreshModels: options.refreshModels,
+		...(options.refreshModels !== undefined ? { refreshModels: options.refreshModels } : {}),
 		stream: () => {
 			throw new Error("unused");
 		},
@@ -371,5 +376,15 @@ describe("ModelRuntime credential synchronization", () => {
 		});
 		await expect(login).rejects.toBeInstanceOf(CredentialSynchronizationError);
 		expect(await credentials.read("broken-sync")).toEqual({ type: "api_key", key: "broken-sync-key" });
+	});
+
+	it("keeps internal collaborators encapsulated in private fields with no enumerable own properties", async () => {
+		const runtime = await ModelRuntime.create({
+			credentials: AuthStorage.inMemory(),
+			modelsPath: null,
+			allowModelNetwork: false,
+		});
+		expect(Object.keys(runtime)).toEqual([]);
+		expect(Object.getOwnPropertyNames(runtime)).toEqual([]);
 	});
 });

@@ -15,6 +15,7 @@ import {
 	type Api,
 	type AssistantMessage,
 	type AssistantMessageEventStream,
+	type Credential,
 	isModelType,
 	lazyStream,
 	type Message,
@@ -110,6 +111,7 @@ export function isVirtualModel(model: { api: string }): boolean {
 export function findLatestResponse(messages: readonly AgentMessage[]): AssistantMessage | undefined {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
+		if (!message) continue;
 		if (message.role === "assistant" && message.stopReason !== "error" && message.stopReason !== "aborted") {
 			return message;
 		}
@@ -131,6 +133,7 @@ export function getBranchSelection(
 ): { provider: string; modelId: string } | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const entry = branch[i];
+		if (!entry) continue;
 		if (entry.type === "model_change") {
 			return { provider: entry.provider, modelId: entry.modelId };
 		}
@@ -150,7 +153,7 @@ function findLastModelChange(
 ): { provider: string; modelId: string } | undefined {
 	for (let i = before - 1; i >= 0; i--) {
 		const entry = branch[i];
-		if (entry.type === "model_change") return { provider: entry.provider, modelId: entry.modelId };
+		if (entry?.type === "model_change") return { provider: entry.provider, modelId: entry.modelId };
 	}
 	return undefined;
 }
@@ -159,7 +162,7 @@ function findLastModelChange(
 export function getVirtualModelState(branch: readonly SessionEntry[], provider: string, modelId: string): unknown {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const entry = branch[i];
-		if (entry.type !== "custom" || entry.customType !== VIRTUAL_MODEL_STATE_ENTRY) continue;
+		if (!entry || entry.type !== "custom" || entry.customType !== VIRTUAL_MODEL_STATE_ENTRY) continue;
 		const data = entry.data as VirtualModelStateData | undefined;
 		if (data?.provider === provider && data.modelId === modelId) return data.state;
 	}
@@ -227,9 +230,14 @@ export function withVirtualModels(
 			const real = physical(models);
 			return [...(filterModels?.(real, credential) ?? real), ...virtual(models)];
 		},
-		filterAllModels:
-			filterAllModels &&
-			((models, credential) => [...filterAllModels(physical(models), credential), ...virtual(models)]),
+		...(filterAllModels
+			? {
+					filterAllModels: (models: readonly AnyModel[], credential: Credential | undefined) => [
+						...filterAllModels(physical(models), credential),
+						...virtual(models),
+					],
+				}
+			: {}),
 		stream: (model, context, options) =>
 			isVirtualModel(model) ? unroutedStream(model) : provider.stream(model, context, options),
 		streamSimple: (model, context, options) =>

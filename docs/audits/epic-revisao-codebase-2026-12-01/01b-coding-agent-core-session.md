@@ -20,7 +20,7 @@ Todos lidos inteiros, exceto `store/conformance.ts` (so amostra: contrato export
 
 ## Diario
 
-- Inicio: contrato, brief, ADR-0023/0024 lidos; relatorio criado.
+- Inicio: contrato, brief, ADR-0037/0024 lidos; relatorio criado.
 - Lidos inteiros: session-manager.ts, cwd-switch/*, trust/*, session-search, session-export, session-cwd, messages, usage-totals, store/{file,memory}-store, summary, types, mirror-batcher. conformance.ts so por amostra (contrato exportado, sem achado).
 - Feitos (codigo + teste, nada executado): trust (U01-SESS-007/008/009), session-search (006), file-store (010..013), finders (014). Falta: a divisao de session-manager.ts (entries/, file/, listing/) com os achados 001..005, 015.
 - Divisao concluida (codigo): session-manager.ts 3079 -> 795 linhas; modulos novos em entries/, tree/, file/, listing/, store/session-mirror.ts; achados 001-005 e 016 corrigidos nela; testes novos em test/core/session/session-manager/integrity-hardening.test.ts; testes de reparo-na-leitura reescritos; CHANGELOG atualizado. NADA foi compilado nem executado (regra do dono).
@@ -68,7 +68,7 @@ Todos lidos inteiros, exceto `store/conformance.ts` (so amostra: contrato export
 
 ## Estrutura
 
-Antes: `session/session-manager.ts` com 3079 linhas e todas as responsabilidades. Depois (ADR-0024, composicao, mesmos membros publicos de `SessionManager`):
+Antes: `session/session-manager.ts` com 3079 linhas e todas as responsabilidades. Depois (ADR-0038, composicao, mesmos membros publicos de `SessionManager`):
 
 | Diretorio / arquivo | Arquivos | Responsabilidade |
 |---|---|---|
@@ -92,7 +92,7 @@ Nenhum simbolo publico foi renomeado. Movimentos (todos continuam importaveis po
 
 | Tipo | Escolha | Motivo |
 |---|---|---|
-| `NewSessionOptions`, `SessionOpenOptions`, `ResolveProjectTrustedOptions` (e opcoes do trust) | `x?: T \| undefined` (ADR-0023) | todos os leitores tratam `undefined` como ausente |
+| `NewSessionOptions`, `SessionOpenOptions`, `ResolveProjectTrustedOptions` (e opcoes do trust) | `x?: T \| undefined` (ADR-0037) | todos os leitores tratam `undefined` como ausente |
 | `SessionHeader` (`parentSession`, `prRef`), entradas | `x?: T` + espalhamento condicional (`sessionHeader()`, builders) | tipos serializados em JSONL; a ordem das chaves persiste e nao muda |
 | indexacao (`noUncheckedIndexedAccess`) | iteracao por valores, `toReversed`/`slice`, guarda explicita (`mirror-batcher.takeNextBatch`, `if (!next) break`) | sem `as`/`!` |
 
@@ -124,7 +124,7 @@ Outros:
 - `docs/bench/coverage-map.json:67` | `"packages/coding-agent/src/core/session/session-manager.ts",` | acrescentar `"packages/coding-agent/src/core/session/{entries,file,tree,listing}/**"` na lista `sessions_resume` | os modulos novos saem do mapa de cobertura
 - `scripts/fork/seams.txt:30` (K23) | `packages/coding-agent/src/core/session/session-manager.ts` | sem mudanca: a chamada `installCwdFinders` continua nesse arquivo
 - `packages/coding-agent/docs/{compaction,session-format}.md` | links para `session-manager.ts` | apontar para `entries/entry-types.ts` onde falam de tipos de entrada | os tipos moveram
-- `docs/ADR.md` | (nova entrada) | registrar "SessionManager por composicao (ADR-0024) e leitura de sessao sem escrita" | contrato de U01-SESS-003
+- `docs/ADR.md` | (nova entrada) | registrar "SessionManager por composicao (ADR-0038) e leitura de sessao sem escrita" | contrato de U01-SESS-003
 
 ## Candidatos a teste de propriedade
 

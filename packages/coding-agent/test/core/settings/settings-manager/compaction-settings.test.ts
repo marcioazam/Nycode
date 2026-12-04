@@ -9,7 +9,7 @@ const defaults = {
 	reserveTokens: 16384,
 	keepRecentTokens: 20000,
 	mode: "llm",
-	algorithmicFallback: false,
+	algorithmicFallback: true,
 	calibrateCharsPerToken: false,
 };
 

@@ -148,7 +148,11 @@ export function findCutPoint(
 	while (cutIndex > startIndex) {
 		const prevEntry = entries[cutIndex - 1];
 		// Stop at compaction boundaries or context-visible entries.
-		if (prevEntry === undefined || prevEntry.type === "compaction" || sessionEntryToContextMessages(prevEntry).length > 0) {
+		if (
+			prevEntry === undefined ||
+			prevEntry.type === "compaction" ||
+			sessionEntryToContextMessages(prevEntry).length > 0
+		) {
 			break;
 		}
 		cutIndex--;

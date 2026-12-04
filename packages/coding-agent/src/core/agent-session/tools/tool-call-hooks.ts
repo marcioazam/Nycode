@@ -57,7 +57,12 @@ export class ToolCallHooks {
 		}
 		const runner = this.#s.extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
-		const gated = await gateToolCall(toolCall.name, args, { runner });
+		const annotations = this.#s.toolDefinitions.get(toolCall.name)?.definition.annotations;
+		const gated = await gateToolCall(toolCall.name, args, {
+			runner,
+			...(annotations === undefined ? {} : { annotations }),
+			sessionApprovals: this.#s.sessionApprovals,
+		});
 		if (gated) return gated;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -76,7 +81,11 @@ export class ToolCallHooks {
 			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
 			return (
 				this.recheckRewrittenToolCall(toolCall, args) ??
-				(await gateToolCall(toolCall.name, args, { runner })) ??
+				(await gateToolCall(toolCall.name, args, {
+					runner,
+					...(annotations === undefined ? {} : { annotations }),
+					sessionApprovals: this.#s.sessionApprovals,
+				})) ??
 				result
 			);
 		} catch (err) {

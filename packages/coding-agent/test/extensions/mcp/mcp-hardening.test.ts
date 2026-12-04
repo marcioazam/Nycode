@@ -85,7 +85,7 @@ async function startSession(delays: Record<string, number>, catalogCachePath?: (
 				loadConfig: () => ({ servers, errors: [] }),
 				createTransport: (server) =>
 					fakeServer([`${server.name}_one`, `${server.name}_two`], delays[server.name] ?? 0),
-				catalogCachePath,
+				...(catalogCachePath !== undefined ? { catalogCachePath } : {}),
 				startupWaitMs: 0,
 			}),
 		],

@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/xfs/BUILD.bazel` | codigo | omp-novo | sem equivalente | 29L; Alvos Bazel (`rust_library` e `rust_test`) para a crate `omp_xfs`. |
 | `crates/xfs/Cargo.toml` | config_ou_dado | omp-novo | sem equivalente | 50L; Manifesto Cargo de `omp-xfs` com dependências de busca/grep (`grep-searcher`, `grep-regex`, `grep-pcre2`, `memchr`, `xutf`, `om... |

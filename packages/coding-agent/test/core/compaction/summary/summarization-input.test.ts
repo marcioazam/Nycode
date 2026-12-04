@@ -1,6 +1,9 @@
 import type { Message } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
-import { serializeConversation } from "../../../../src/core/compaction/summary/summarization-input.ts";
+import {
+	extractCompactInstructions,
+	serializeConversation,
+} from "../../../../src/core/compaction/summary/summarization-input.ts";
 
 describe("serializeConversation", () => {
 	it("should truncate long tool results", () => {
@@ -105,5 +108,67 @@ describe("serializeConversation", () => {
 		const result = serializeConversation(messages);
 
 		expect(result).toBe('[Assistant]: visible reply\n\n[Assistant tool calls]: read(path="a.ts")');
+	});
+
+	it("handles undefined tool-call argument values without crashing and redacts defined secrets (U01-CMP-017)", () => {
+		const malformedArgs: Record<string, string> = {};
+		Object.defineProperty(malformedArgs, "optional", { value: undefined, enumerable: true });
+		malformedArgs.command = "echo AKIAIOSFODNN7EXAMPLE";
+		const messages: Message[] = [
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "toolCall",
+						id: "tc-undef",
+						name: "bash",
+						arguments: malformedArgs,
+					},
+				],
+				api: "anthropic-messages",
+				provider: "anthropic",
+				model: "test",
+				usage: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 0,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "toolUse",
+				timestamp: Date.now(),
+			},
+		];
+
+		const result = serializeConversation(messages);
+
+		expect(result).toContain("optional=undefined");
+		expect(result).not.toContain("AKIAIOSFODNN7EXAMPLE");
+	});
+});
+
+describe("extractCompactInstructions (U01-CMP-017)", () => {
+	it("ignores headings inside fenced code blocks and captures ## Compact Instructions outside fences", () => {
+		const content = [
+			"```markdown",
+			"## Compact Instructions",
+			"ignored inside backtick fence",
+			"```",
+			"## Compact Instructions",
+			"keep database schema invariants",
+			"~~~md",
+			"## Other Section",
+			"still inside compact instructions",
+			"~~~",
+			"## Next Real Heading",
+			"stop capturing here",
+		].join("\n");
+
+		const extracted = extractCompactInstructions([{ path: "AGENTS.md", content }]);
+		expect(extracted).toContain("keep database schema invariants");
+		expect(extracted).toContain("still inside compact instructions");
+		expect(extracted).not.toContain("ignored inside backtick fence");
+		expect(extracted).not.toContain("stop capturing here");
 	});
 });

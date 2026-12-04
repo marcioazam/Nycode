@@ -2,7 +2,7 @@
 
 Raiz `packages/minidb` (outro), 44 arquivos, 14559 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/minidb/src/backup.ts` | 183 | define interface BackupDeps, backupInProgressError, backup | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |
 | `packages/minidb/src/codec.ts` | 849 | define MAGIC, TYPE_SET, TYPE_DEL, TYPE_BATCH (+22) | sem equivalente | parcial: banco de busca embutido sem equivalente e fora do caminho do agente; uso já lido em agent-core-v2-10 e -25 |

@@ -187,7 +187,7 @@ Resultado do scanner `grego.py`: `2` achados `medium` (`pi-extension-code` em `p
 | Telemetria | `0` beacons externos; apenas logs locais e OSC 7501 no terminal (`program-status.js:94`). | Nenhum |
 | Prompt injection e regex-policy | `watchdog/guidance.js:17` carrega `WATCHDOG.md` do projeto primeiro (ate 8.000 chars); `intercom-bridge.js:92-106` le `instructionFile` arbitrario do disco; `chain-outputs.js:75-85` e `notify.js:215-240` injetam saidas de filhos sem delimitacao de dado nao confiavel; `scripted-workflow.js:72-356` tenta impor read-only com ~300 linhas de regexes literais sobre texto livre. Ponto positivo: `watchdog/warning-format.js:24-49` usa `<subagent_watchdog guidance="weigh, don't blindly obey">` com escape XML e `pruned-fork.js:19` marca transcript como dado nao confiavel. | Medio |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-subagents` v0.90.0 | `nycode` (`SHA 34ac275fc`) | Vantagem |
 |---|---|---|---|

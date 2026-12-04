@@ -1,4 +1,4 @@
-import { type Component, getKeybindings, truncateToWidth, visibleWidth } from "@nycode/tui";
+import { type Component, decodePrintableKey, getKeybindings, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { SessionTreeNode } from "../../../../../core/session/session-manager.ts";
 import { theme } from "../../../theme/instance/theme-instance.ts";
 import {
@@ -467,6 +467,13 @@ export class TreeList implements Component {
 		} else if (kb.matches(keyData, "app.tree.toggleLabelTimestamp")) {
 			this.showLabelTimestamps = !this.showLabelTimestamps;
 		} else {
+			const printable = decodePrintableKey(keyData);
+			if (printable !== undefined) {
+				this.searchQuery += printable;
+				this.foldedNodes.clear();
+				this.applyFilter();
+				return;
+			}
 			const hasControlChars = [...keyData].some((ch) => {
 				const code = ch.charCodeAt(0);
 				return code < 32 || code === 0x7f || (code >= 0x80 && code <= 0x9f);

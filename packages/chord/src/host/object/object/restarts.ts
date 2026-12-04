@@ -3,7 +3,9 @@
 // shown, the admissions let go), and a reload's fate for it (a restart whose old attempt serves old work until it
 // drained, or a retry on the new code). Functions over the object's state (`ObjectInternals`).
 
-import { ChordError, type FailureCause } from "../../../data/index.ts";
+import type { ChordError, FailureCause } from "../../../data/index.ts";
+import { stackless } from "../../../data/internal.ts";
+import { appended, NO_ITEMS } from "../../../lists.ts";
 import { revoked, type Verdict } from "../../admission/admission.ts";
 import { type Failed, LOADING, type RefState } from "../../reference/ref-state.ts";
 import { Readiness } from "../../reload/readiness.ts";
@@ -14,14 +16,14 @@ import type { CloseFailed } from "../native.ts";
 import type { ReloadFate } from "../object.ts";
 import { END, type ObjectInternals, type ObjectState, RELOAD, sameState } from "./internals.ts";
 import { runAttempt } from "./outcomes.ts";
+import { disallowObject, reloadDemand } from "./serving.ts";
 
 /**
  * `attempt`'s admission bound its requests: the admissions of the sealed attempts before it are let go (slice 14
  * §2.2, rule 4).
  */
 export function recordAdmission(o: ObjectInternals, attempt: Attempt): void {
-	o.admissions ??= [];
-	o.admissions.push(attempt);
+	o.admissions = appended(o.admissions ?? NO_ITEMS, attempt);
 	releaseSuperseded(o);
 }
 
@@ -33,10 +35,13 @@ function releaseSuperseded(o: ObjectInternals): void {
 	const { admissions } = o;
 	if (admissions === undefined) return;
 	const last = admissions.at(-1);
-	for (const attempt of [...admissions]) {
+	// The list as it is now: each release takes its attempt out by replacing the list.
+	for (const attempt of admissions) {
 		if (attempt === last || !attempt.sealed) continue;
 		attempt.releaseAdmission();
-		admissions.splice(admissions.indexOf(attempt), 1);
+		const left = o.admissions ?? NO_ITEMS;
+		const at = left.indexOf(attempt);
+		if (at !== -1) o.admissions = left.slice(0, at).concat(left.slice(at + 1));
 	}
 }
 
@@ -52,7 +57,7 @@ export function readmitAttempt(o: ObjectInternals, attempt: Attempt, verdict: Ve
 	const { state } = o;
 	if ((state.kind === "live" || state.kind === "activating") && state.attempt === attempt) {
 		rebuild(o, attempt, denial);
-	} else if (o.old === attempt && attempt.draining) {
+	} else if (o.extras?.old?.attempt === attempt && attempt.draining) {
 		sealDraining(o, attempt, denial);
 	} else if (state.kind === "failed" && o.admissions?.at(-1) === attempt) {
 		followFailed(o, attempt, verdict);
@@ -119,7 +124,7 @@ function followFailed(o: ObjectInternals, attempt: Attempt, verdict: Verdict): v
 /** What a change of its admission rejects running calls with: `forbidden/revoked` for a denial, else `unavailable`. */
 function readmitted(o: ObjectInternals, denial: ChordError | undefined): ChordError {
 	if (denial !== undefined) return revoked(o.label, denial);
-	return new ChordError({ code: "unavailable", message: `${o.label}: its admission changed` });
+	return stackless({ code: "unavailable", message: `${o.label}: its admission changed` });
 }
 
 /**
@@ -133,7 +138,7 @@ function showDenied(o: ObjectInternals, denial: ChordError): void {
 	else if (state.kind === "failed") o.state = { kind: "failed", failure: shown };
 	else return;
 	o.lastFailure = denial;
-	o.disallow();
+	disallowObject(o);
 }
 
 /**
@@ -153,6 +158,7 @@ function cut(o: ObjectInternals, attempt: Attempt): void {
  * retry's).
  */
 export function reloadObject(o: ObjectInternals, fate: ReloadFate, requests: readonly Request[]): Attempt {
+	reloadDemand(o);
 	const attempt = fate === "restart" ? restart(o, requests) : retryReloaded(o);
 	attempt.startedByReload();
 	return attempt;
@@ -169,20 +175,20 @@ export function reloadObject(o: ObjectInternals, fate: ReloadFate, requests: rea
 function restart(o: ObjectInternals, requests: readonly Request[]): Attempt {
 	// A restart starts from a live object (`reloadFate`).
 	const old = (o.state as Extract<ObjectState, { readonly kind: "live" }>).attempt;
-	o.old = old;
+	o.more().old = { kind: "old", attempt: old };
 	old.beginDrain();
 	old.stopRoutines();
-	if (!old.opensNatives) o.kept = old;
+	if (!old.opensNatives) o.more().kept = old;
 	o.instance = uuidv7();
 	const attempt = replace(o);
 	const shows = (cause: FailureCause | undefined): void => readinessShown(o, attempt, cause);
 	const readiness = new Readiness(o.host, o.caller(), requests, shows, o.context);
-	o.readiness = readiness;
+	o.more().readiness = readiness;
 	const due = Date.now() + o.host.timeouts.reload;
 	const ended = endOld(o, old, readiness, due);
 	o.host.ending(o.identity, o.reported(ended));
 	const ending = o.host.endingOf(o.identity);
-	o.startSuccessor = () => startRestarted(o, attempt, old, readiness, ended, ending);
+	o.more().startSuccessor = () => startRestarted(o, attempt, old, readiness, ended, ending);
 	return attempt;
 }
 
@@ -213,8 +219,8 @@ async function endOld(o: ObjectInternals, old: Attempt, readiness: Readiness, du
 
 /** Starts a restart's readiness and its successor, once every fate of the reload started (its served types are new). */
 export function startRestartedSuccessor(o: ObjectInternals): void {
-	const start = o.startSuccessor;
-	o.startSuccessor = undefined;
+	const start = o.extras?.startSuccessor;
+	if (o.extras !== undefined) o.extras.startSuccessor = undefined;
 	start?.();
 }
 
@@ -232,17 +238,17 @@ function startRestarted(
 	ended: Promise<unknown>,
 	ending: Promise<void> | undefined,
 ): void {
-	o.showsReadiness = attempt;
+	o.more().showsReadiness = attempt;
 	// Before the successor's own steps (`ending` settles after `ended`): its own checks show what it waits for then.
 	void ended.then(() => {
-		if (o.showsReadiness === attempt) o.showsReadiness = undefined;
+		if (o.extras?.showsReadiness === attempt) o.extras.showsReadiness = undefined;
 	});
 	readiness.start();
 	void runAttempt(o, attempt, ending);
 	void Promise.all([ended, attempt.checked]).then(() => {
 		old.releaseReferences();
 		readiness.release();
-		if (o.readiness === readiness) o.readiness = undefined;
+		if (o.extras?.readiness === readiness) o.extras.readiness = undefined;
 	});
 }
 
@@ -254,7 +260,7 @@ function startRestarted(
  */
 function readinessShown(o: ObjectInternals, attempt: Attempt, cause: FailureCause | undefined): void {
 	const { state } = o;
-	if (o.showsReadiness !== attempt || state.kind !== "activating" || state.attempt !== attempt) return;
+	if (o.extras?.showsReadiness !== attempt || state.kind !== "activating" || state.attempt !== attempt) return;
 	const shown: RefState = cause === undefined ? LOADING : { kind: "failed", cause, retryAt: undefined };
 	if (sameState(state.shown, shown)) return;
 	o.state = { kind: "activating", attempt, shown };
@@ -306,5 +312,5 @@ function replace(o: ObjectInternals): Attempt {
 
 /** The `released` error of an attempt a reload replaced. */
 function reloadedError(o: ObjectInternals): ChordError {
-	return new ChordError({ code: "released", reason: "ended", message: `${o.label}: replaced by a reload` });
+	return stackless({ code: "released", reason: "ended", message: `${o.label}: replaced by a reload` });
 }

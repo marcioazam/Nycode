@@ -11,18 +11,13 @@ import { getIdentityHeaders } from "../../utils/identity.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
-import { getDeclaredTools, resolveTranscript, resolveTranscriptTools } from "../../utils/transcript.ts";
+import { getDeclaredTools, resolveTranscript } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "../openai/openai-prompt-cache.ts";
 import { resolveTextVerbosity } from "../openai/openai-verbosity.ts";
-import { convertResponsesMessages } from "../openai/responses/convert-messages.ts";
+import { prepareResponsesPrompt } from "../openai/responses/convert-messages.ts";
 import { processResponsesStream } from "../openai/responses/process-stream.ts";
-import {
-	buildResponsesOutputSchemaFormat,
-	convertResponsesTools,
-	getResponsesToolSupport,
-	orderResponsesRequestPayload,
-} from "../openai/responses/request-payload.ts";
+import { buildResponsesOutputSchemaFormat, orderResponsesRequestPayload } from "../openai/responses/request-payload.ts";
 import { buildBaseOptions, resolveSamplingParams } from "../simple-options.ts";
 import { type AzureEndpointOptions, resolveAzureConfig, resolveDeploymentName } from "./azure-openai-config.ts";
 
@@ -55,7 +50,7 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
 	// Start async processing
-	(async () => {
+	void (async () => {
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],
@@ -115,6 +110,7 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 								return true;
 							}
 						: undefined,
+					onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
 				},
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
@@ -209,15 +205,7 @@ function buildParams(
 ) {
 	const supportsAdditionalTools = model.compat?.supportsAdditionalTools ?? false;
 	const supportsToolSearch = model.compat?.supportsToolSearch ?? false;
-	const transcriptTools = resolveTranscriptTools(
-		context.messages,
-		getResponsesToolSupport({
-			supportsMidConvoSystemMessages: model.compat?.supportsMidConvoSystemMessages ?? false,
-			supportsAdditionalTools,
-			supportsToolSearch,
-		}),
-	);
-	const messages = convertResponsesMessages(model, context, AZURE_TOOL_CALL_PROVIDERS, {
+	const { input, requestTools } = prepareResponsesPrompt(model, context, AZURE_TOOL_CALL_PROVIDERS, {
 		grammarToolInputProperties,
 		supportsMidConvoSystemMessages: model.compat?.supportsMidConvoSystemMessages ?? false,
 		supportsAdditionalTools,
@@ -232,7 +220,7 @@ function buildParams(
 		model.compat?.promptCacheKeyMode === "disabled" ? undefined : clampOpenAIPromptCacheKey(options?.sessionId);
 	const params: ResponseCreateParamsStreaming = {
 		model: deploymentName,
-		input: messages,
+		input,
 		stream: true,
 		// The key is left out, not sent as null, when there is none.
 		...(promptCacheKey === undefined ? {} : { prompt_cache_key: promptCacheKey }),
@@ -247,12 +235,7 @@ function buildParams(
 		params.temperature = options?.temperature;
 	}
 
-	if (transcriptTools.requestTools.length > 0) {
-		params.tools = convertResponsesTools(transcriptTools.requestTools, {
-			supportsStrictMode: model.compat?.supportsStrictMode ?? true,
-			supportsOpenAIGrammarTools: model.compat?.supportsOpenAIGrammarTools ?? false,
-		});
-	}
+	if (requestTools.length > 0) params.tools = requestTools;
 	if (options?.toolChoice !== undefined) {
 		params.tool_choice = options.toolChoice;
 	}

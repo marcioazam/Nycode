@@ -45,6 +45,8 @@ A basic run produces records like these:
 {"type":"agent_settled","aborted":false}
 ```
 
+A run that set a `/goal` ends with one more record, `{"type":"goal_result","state":"met|impossible|budget|paused","iterations":N}`, and the process exit code reflects it; see [Goal in print mode](cli.md#goal-in-print-mode).
+
 `agent_end` closes one low-level agent run. Automatic retry, overflow recovery, compaction retry, steering, or follow-up work can still continue. `agent_settled` means Nycode has no remaining automatic work for that session-level run.
 
 ## Agent and turn events
@@ -215,7 +217,7 @@ type JsonAgentSessionEvent =
     };
 ```
 
-Use the exported `JsonAgentSessionEvent` type from `@nycode/coding-agent`. Its implementation is in [`json-event.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/modes/json-event.ts).
+Use the exported `JsonAgentSessionEvent` type from `@nycode/coding-agent`. Its implementation is in [`json-event.ts`](https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/src/modes/json-event.ts).
 
 ## Example
 

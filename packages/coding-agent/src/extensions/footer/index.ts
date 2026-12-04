@@ -1,10 +1,10 @@
 /**
  * Footer só com os status das extensões, pedidos do usuário 2026-11-12: a linha de estatísticas
  * (↑↓ R W $ contexto modelo, stats.ts) só aparece com o setting `footer.stats` (desligado por padrão) e sem a linha "pasta (branch) • nome da sessão" (o nome já aparece na
- * borda do editor, extensions/rename.ts). Também esconde os status de HIDDEN: "turn N $x" do nycode
+ * borda do editor, extensions/rename.ts). Também esconde os status de HIDDEN: "turn N $x" do Nycode
  * e o indicador do ponytail. O HUD do status-line é um widget à parte e não é afetado.
  * Ponte (pedido 2026-11-13): publica o provedor de status em FOOTER_BRIDGE_CHANNEL; o HUD (status-line do
- * nycode) mostra na linha de tools as chaves que marca em `absorbed` (o 📋 do plano) e o footer as omite.
+ * Nycode) mostra na linha de tools as chaves que marca em `absorbed` (o 📋 do plano) e o footer as omite.
  * `folded` (set by the HUD while its widget is folded): the footer then shows nothing.
  * Os status são separados por " · " em dim.
  * Espelha dist/modes/interactive/components/input-area/footer.js do upstream 1.5.2; custo e contexto seguem em /session e no HUD.
@@ -35,15 +35,15 @@ export function fraca(theme: TemaRgb, s: string): string {
 	return theme.fg("borderMuted", s);
 }
 
-// plan-mode: o `⏸ plan` do nycode saía no HUD; agora o modo (ask/auto/plan) aparece junto ao bypass pelo
-// controlador de permissões (claude-compat/permissions), então o do nycode some do rodapé e do HUD.
+// plan-mode: o `⏸ plan` do Nycode saía no HUD; agora o modo (ask/auto/plan) aparece junto ao bypass pelo
+// controlador de permissões (claude-compat/permissions), então o do Nycode some do rodapé e do HUD.
 const HIDDEN = new Set(["nycode-status", "ponytail", "plan-mode"]);
 /** Mesmo nome de FOOTER_BRIDGE_CHANNEL em nycode/extensions/status-line.ts (sem import entre pacotes). */
 const FOOTER_BRIDGE_CHANNEL = "nycode:footer-bridge";
-/** Navegação das abas do nycode (section-nav/nav.ts `NAV_SLOT`): `shown()` é a aba aberta. */
+/** Navegação das abas do Nycode (section-nav/nav.ts `NAV_SLOT`): `shown()` é a aba aberta. */
 const NAV_SLOT = Symbol.for("nycode.group-nav");
 
-// Effort `max` em arco-íris animado: o HUD (widget do nycode abaixo do editor, processo à parte) imprime
+// Effort `max` em arco-íris animado: o HUD (widget do Nycode abaixo do editor, processo à parte) imprime
 // `(max)` numa cor só; aqui cada letra ganha uma cor do arco-íris que gira (uma volta a cada ARCO_MS). Movimento reduzido: parado.
 const MAX = /\x1b\[[0-9;]*m\(max\)/g;
 const ARCO_MS = 2400;
@@ -70,7 +70,7 @@ function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void 
 		ativo = false,
 		nosso = false;
 	wb[EMBRULHO] = true;
-	// Editor mais perto das abas: as abas do nycode (fleet-ui/chrome.ts) abrem com uma linha vazia; ela sai.
+	// Editor mais perto das abas: as abas do Nycode (fleet-ui/chrome.ts) abrem com uma linha vazia; ela sai.
 	const semVazia = (ls: string[]): string[] => (ls[0] === "" ? ls.slice(1) : ls);
 	wb.render = (w: number): string[] =>
 		semVazia(orig(w)).map((l: string) => {

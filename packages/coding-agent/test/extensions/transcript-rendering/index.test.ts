@@ -70,7 +70,7 @@ test("index registra a marca ❯ para mensagens do usuário", async () => {
 			regs.push({ f, o }),
 	} as never);
 	if (saved !== undefined) process.env.NYCODE_SUBAGENT = saved;
-	// Um só transformador: antes eram 2 registros (user, assistant), mas o nycode guarda um por extensão
+	// Um só transformador: antes eram 2 registros (user, assistant), mas o Nycode guarda um por extensão
 	// (loader.js: `extension.markdownTransformer = …`) e o 2º apagava o 1º: sem ❯, hora, brilho nem faixa fina.
 	assert.equal(regs.length, 1);
 	assert.deepEqual(regs[0]!.o, { messageTypes: ["user", "assistant"] });

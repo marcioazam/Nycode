@@ -15,6 +15,7 @@ import {
 	Doc,
 	Item,
 	type NativeWatchValueCall,
+	recorded,
 	reports,
 	Store,
 	store,
@@ -57,7 +58,7 @@ describe("onLive", () => {
 		let calls = 0;
 		const { host, errors } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.onLive(async (ctx) => {
 					calls++;
 					await sleep(1_000_000, ctx);
@@ -75,10 +76,10 @@ describe("onLive", () => {
 
 describe("routines and the end", () => {
 	it("start in the turn their object went live, next to a method call admitted in that turn", async () => {
-		const order: string[] = [];
+		const order = recorded<string>();
 		const { host } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.on(doc, async ({ value }) => void order.push(`on ${value.n}`));
 				self.onLive(async () => void order.push("onLive"));
 				return {
@@ -96,7 +97,7 @@ describe("routines and the end", () => {
 		// the call's commit may land while `on 0` runs, and a call after a busy one waits for the settling turn.
 		await item.state.watch(context).then((watch) => watch.stop());
 		await bumped;
-		await vi.waitFor(() => expect(order).toHaveLength(4), { timeout: 2_000 });
+		await order.reached(4);
 		expect(order).toEqual(["bump", "onLive", "on 0", "on 1"]);
 	});
 
@@ -105,7 +106,7 @@ describe("routines and the end", () => {
 		let held: { release(): void } | undefined;
 		const { host, errors } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.on(doc, async () => void calls.push("on"));
 				self.onLive(async () => {
 					calls.push("onLive #1");
@@ -126,7 +127,7 @@ describe("routines and the end", () => {
 		let held: { release(): void } | undefined;
 		const { host } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.open(
 					async () => null,
 					() => void events.push("native closed"),
@@ -158,7 +159,7 @@ describe("routines and the end", () => {
 		const calls: unknown[] = [];
 		const { host } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.on(doc, async ({ value }) => {
 					calls.push(value);
 					await gate.promise;
@@ -179,9 +180,9 @@ describe("routines and the end", () => {
 	it("release their calls' ctx.get references when each call settles", async () => {
 		const Other = local("app.other", { version: 1, params: { id: int() }, members: { n: int() } });
 		const { host } = await loaded((h) => {
-			h.serve(Other, (_, self) => ({ n: self.derive([self.state(Doc)], ([d]) => d.n) }));
+			h.serve(Other, (_, self) => ({ n: self.derive([self.document(Doc)], ([d]) => d.n) }));
 			h.serve(Store, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.onLive(async (ctx) => {
 					await ctx.get(Other, { id: 1 });
 				});
@@ -197,14 +198,14 @@ describe("routines and the end", () => {
 			version: 1,
 			params: {},
 			hostAddress: () => Server(),
-			variants: { v: { state: {} } },
+			state: {},
 		});
 		const seen: unknown[] = [];
 		const { client } = await linked(
 			(h) =>
 				h.serve(Watcher, (_, _principal, self) => {
 					self.onLive(async (ctx) => void seen.push(ctx.principal));
-					return { variant: "v", members: {} };
+					return {};
 				}),
 			{ child: { kind: "guest", session: "S1" } },
 		);
@@ -234,7 +235,7 @@ describe("routines and the end", () => {
 		const { host, errors } = await loaded(
 			(h) => {
 				h.serve(Store, (_, self) => {
-					const doc = self.state(Doc);
+					const doc = self.document(Doc);
 					self.onLive(async (ctx) => {
 						await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
 						await new Promise((resolve) => setTimeout(resolve, 10));
@@ -260,7 +261,7 @@ describe("routines and the end", () => {
 		let refs: WeakRef<object>[] = [];
 		const { host } = await loaded((h) =>
 			h.serve(Item, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				self.on(source, async (_change, ctx) => void refs.push(new WeakRef(ctx)));
 				self.on(doc, async (_change, ctx) => void refs.push(new WeakRef(ctx)));
 				return { n: self.derive([doc], ([d]) => d.n), bump: async (ctx) => bump(doc, ctx) };
@@ -279,7 +280,7 @@ describe("routines and the end", () => {
 describe("routine spans (slice 9)", () => {
 	it("traces each routine call as a root, its commits events of it, a throw `routine_failed`", async () => {
 		const telemetry = new InMemoryTelemetryContext();
-		const seen: number[] = [];
+		const seen = recorded<number>();
 		const { ref } = await store(
 			(doc, self) => {
 				self.on(doc, async ({ value }) => {
@@ -292,15 +293,9 @@ describe("routine spans (slice 9)", () => {
 			},
 			{ telemetry },
 		);
+		// The call of 1 threw; its span ends in the turn it threw.
+		await seen.reached(2);
 		await flushed();
-		await vi.waitFor(
-			() => {
-				const done = telemetry.getSpans().filter(({ name }) => name === "chord.routine");
-				expect(done.some(({ attributes }) => attributes.routine === "onLive")).toBe(true);
-				expect(done.some(({ status }) => status.status === "error")).toBe(true);
-			},
-			{ timeout: 2_000 },
-		);
 		expect(seen).toContain(1);
 		const routines = telemetry.getSpans().filter(({ name }) => name === "chord.routine");
 		const live = routines.find(({ attributes }) => attributes.routine === "onLive")!;
@@ -333,14 +328,13 @@ describe("routine spans (slice 9)", () => {
 
 	it("links a call to the method span whose commit changed its source (review L7)", async () => {
 		const telemetry = new InMemoryTelemetryContext();
-		const { ref } = await store((doc, self) => self.on(doc, async () => {}), { telemetry });
+		const ran = recorded<null>();
+		const { ref } = await store((doc, self) => self.on(doc, async () => void ran.push(null)), { telemetry });
 		await flushed();
 		await telemetry.startSpan({ name: "request" }, (span) => ref.bump(withTelemetry(span, context)));
+		// The second call's span ends in the turn it returned.
+		await ran.reached(2);
 		await flushed();
-		await vi.waitFor(
-			() => expect(telemetry.getSpans().filter(({ name }) => name === "chord.routine")).toHaveLength(2),
-			{ timeout: 2_000 },
-		);
 		const spans = telemetry.getSpans();
 		const bumped = spans.find(({ name, attributes }) => name === "chord.method" && attributes.member === "bump")!;
 		const calls = spans.filter(({ name }) => name === "chord.routine");

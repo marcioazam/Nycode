@@ -8,7 +8,7 @@
   - `pi-acp` v0.0.35 (`MIT`, [Ficha 09](../fichas/09-pi-acp.md))
   - `pi-claude-bridge` v0.13.1 (`MIT`, [Ficha 14](../fichas/14-pi-claude-bridge.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
 O `nycode` (SHA `34ac275fc`) suporta hoje tres modos de execucao em `packages/coding-agent/src/cli/args.ts:11,98-112` (`Mode = "text" | "json" | "rpc"`), com protocolo headless completo in-process em `packages/coding-agent/src/modes/rpc/rpc-mode.ts:55-200` (incluindo ponte `extension_ui_request` em `rpc-mode.ts:134-166`). Porem, existem duas lacunas de interoperabilidade externa:
 

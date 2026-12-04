@@ -38,11 +38,13 @@ export function resolveCacheRetention(cacheRetention?: CacheRetention, env?: Pro
 export function buildRetryOptions(
 	options: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal"> | undefined,
 	onUnauthorized: ProviderRetryOptions["onUnauthorized"],
+	onErrorResponse?: ProviderRetryOptions["onErrorResponse"],
 ): ProviderRetryOptions {
 	return {
 		...(options?.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
 		...(options?.maxRetryDelayMs === undefined ? {} : { maxRetryDelayMs: options.maxRetryDelayMs }),
 		...(options?.signal === undefined ? {} : { signal: options.signal }),
 		...(onUnauthorized === undefined ? {} : { onUnauthorized }),
+		...(onErrorResponse === undefined ? {} : { onErrorResponse }),
 	};
 }

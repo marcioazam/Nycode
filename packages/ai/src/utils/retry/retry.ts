@@ -27,6 +27,10 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	"admission ceiling",
 	"rate.?limit",
 	"too many requests",
+	// formatBedrockError uses this prefix for ThrottlingException.
+	"^throttling error:",
+	// OpenAI 429 `slow_down` (Codex) and Alibaba Qwen throttle wording (#12240, #2952).
+	"rate increased too quickly",
 	// Status codes must not be part of a longer word or number, e.g. a request id or byte count (#11057).
 	// 520, 524 and 525 are Cloudflare's: an unknown error, a timeout, and a failed TLS
 	// handshake between Cloudflare and the provider's origin, usually while it restarts.
@@ -57,6 +61,8 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	"upstream_stream_read_error",
 	"stream was interrupted",
 	"http/?2 stream failed",
+	// e.g. "upstream_error: upstream SSE stream failed" (#12605).
+	"upstream.?sse.?stream.?failed",
 
 	// Network, proxy, and fetch transport failures. This includes OpenAI Codex
 	// raw-fetch failures such as "upstream connect", "connection refused", and
@@ -105,6 +111,12 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	// An OpenAI-compatible stream that ended with `finish_reason: "error"`, which OpenRouter
 	// sends when its provider fails mid-stream; see `mapStopReason` in openai-completions.ts.
 	"provider finish_reason: error",
+	// Mistral's `finish_reason: "error"` for a transient server failure; see `mapChatStopReason`
+	// in mistral-conversations.ts (#10487).
+	"provider stopped with: error",
+	// Gemini's transient `MALFORMED_RESPONSE` stop on native google-generative-ai and google-vertex
+	// adapters (#12622).
+	"provider stopped with: malformed_response",
 	// OpenRouter: "Provider returned an empty response", and its wrapper for a provider that
 	// gave up, e.g. "Upstream error from Relace: The model stopped before completing the response."
 	"returned an empty response",
@@ -338,7 +350,7 @@ export function extractRetryAfterMs(
 	if (!errorMessage) return undefined;
 	const msMatch = /\bretry-after-ms\s*[:=]\s*(\d+(?:\.\d+)?)\b/i.exec(errorMessage);
 	if (msMatch) return Math.ceil(Number(msMatch[1]));
-	const textMatch = /\bretry[- ]after(?:\s*[:=]\s*|\s+)(\d+(?:\.\d+)?)(?:\s*([a-z]+))?/i.exec(errorMessage);
+	const textMatch = /\bretry[- ]after(?:[:=]\s*|\s+(?:[:=]\s*)?)(\d+(?:\.\d+)?)(?:\s*([a-z]+))?/i.exec(errorMessage);
 	if (textMatch) return Math.ceil(Number(textMatch[1]) * retryAfterUnitMs(textMatch[2] ?? ""));
 	return undefined;
 }

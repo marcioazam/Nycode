@@ -1,4 +1,4 @@
-// `/fork`, `/clone` and `doubleEscapeAction: "fork"` in the TUI (p2-tui-port.md section 10.8): nycode's message picker,
+// `/fork`, `/clone` and `doubleEscapeAction: "fork"` in the TUI (p2-tui-port.md section 10.8): Nycode's message picker,
 // `Sessions.fork` before the chosen message with its text in the new session's editor, `Sessions.clone`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -58,7 +58,6 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 						return created;
 					};
 					return {
-						variant: "owner",
 						sessions,
 						defaultCwd,
 						defaultEnv,
@@ -81,13 +80,13 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 						},
 					};
 				},
+				["owner"],
 			],
 		],
 		worker: [
 			[
 				Chat,
 				(raw, _principal, self) => ({
-					variant: "participant",
 					view: self.state(view((raw as { conversation: number }).conversation)),
 					model: self.state(META),
 					liveShell: self.state(null),
@@ -107,6 +106,7 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 					shell: () => ({ shellId: "x" }),
 					abortShell: () => ({ aborted: false }),
 				}),
+				["participant"],
 			],
 		],
 		facets: [tuiCoreFacet, chatTui],
@@ -119,7 +119,7 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 		return surface;
 	};
 	await poll(() => chat().editable);
-	// /fork: nycode's picker, the newest message selected; Up picks the first.
+	// /fork: Nycode's picker, the newest message selected; Up picks the first.
 	typed(send, "/fork");
 	send(ENTER);
 	await poll(async () => (await screen()).includes("Fork from Message"));
@@ -174,7 +174,6 @@ test("/fork selector with 10 messages fits an 80x24 terminal and shows title and
 			[
 				Sessions,
 				(_input, _principal, self) => ({
-					variant: "owner",
 					sessions: self.state([SESSION]),
 					defaultCwd: self.state("/work"),
 					defaultEnv: self.state(null),
@@ -189,13 +188,13 @@ test("/fork selector with 10 messages fits an 80x24 terminal and shows title and
 					clone: () => SESSION,
 					fork: () => SESSION,
 				}),
+				["owner"],
 			],
 		],
 		worker: [
 			[
 				Chat,
 				(_raw, _principal, self) => ({
-					variant: "participant",
 					view: self.state(view),
 					model: self.state(META),
 					liveShell: self.state(null),
@@ -212,6 +211,7 @@ test("/fork selector with 10 messages fits an 80x24 terminal and shows title and
 					shell: () => ({ shellId: "x" }),
 					abortShell: () => ({ aborted: false }),
 				}),
+				["participant"],
 			],
 		],
 		facets: [tuiCoreFacet, chatTui],

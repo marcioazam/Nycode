@@ -2,7 +2,7 @@
 // (● chosen, ○ the rest), drawn only once.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
-import { asTheme, captureTool, type Rendered } from "./question-fixtures.ts";
+import { asTheme, captureTool, fakeEditor, type Rendered } from "./question-fixtures.ts";
 
 // Fixed icon in the tests: without a Nerd Font the question uses `?` (see questionGlyph).
 beforeEach(() => vi.stubEnv("NYCODE_ASCII_ICONS", "1"));
@@ -142,7 +142,7 @@ describe("question result view", () => {
 			editMode: false,
 			multiSelect: false,
 			checked: [false],
-			editor: { render: () => [] } as never,
+			editor: fakeEditor,
 			theme: plainTheme,
 		}).join("\n");
 		expect(out).not.toContain("\x1b");

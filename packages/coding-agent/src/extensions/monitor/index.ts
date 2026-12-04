@@ -68,7 +68,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 	const watches = new Set<RunRecord>();
 
 	async function start(description: string, command: string, limitMs: number, cwd: string): Promise<RunRecord> {
-		const settingsShellPath = (nycode as { getSettings?: () => { shellPath?: string } }).getSettings?.().shellPath;
+		const settingsShellPath = nycode.getSettings().shellPath;
 		const shellConfig = getShellConfig(settingsShellPath ?? readGlobalSettings().shellPath);
 		const commandFromStdin = shellConfig.commandTransport === "stdin";
 		const sandbox = getActiveSandboxRuntime();
@@ -78,8 +78,12 @@ export default function monitor(nycode: ExtensionAPI): void {
 		mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
 		const rec = reg.add({ name: `monitor: ${description}`, command, cwd, repeatable: false });
 		rec.logPath = join(runsDir(), `${rec.id}.log`);
+		let logFailed = false;
 		const log = createWriteStream(rec.logPath, { mode: 0o600 });
-		log.on("error", () => {}); // a full disk must not take nycode down from a stream event
+		log.on("error", () => {
+			// a full disk or unwritable log directory must not take Nycode down or wedge finish()
+			logFailed = true;
+		});
 		const name = label(rec.id, description);
 		let endReason: string | undefined;
 		const stop = (reason: string): void => {
@@ -94,8 +98,11 @@ export default function monitor(nycode: ExtensionAPI): void {
 		let written = 0;
 		const record = (data: Buffer): void => {
 			written += data.length;
-			log.write(data);
-			if (written > MAX_OUTPUT_BYTES) stop(`${name} was stopped: its output passed the 5 GB limit.`);
+			if (written > MAX_OUTPUT_BYTES) {
+				stop(`${name} was stopped: its output passed the 5 GB limit.`);
+				return;
+			}
+			if (!logFailed && !log.destroyed && !log.writableEnded) log.write(data);
 		};
 		const deadline = setTimeout(
 			() =>
@@ -128,23 +135,34 @@ export default function monitor(nycode: ExtensionAPI): void {
 			child.stdin?.on("error", () => {});
 			child.stdin?.end(`${command}\n`);
 		}
-		rec.pid = rec.pgid = child.pid;
+		if (child.pid !== undefined) {
+			rec.pid = child.pid;
+			rec.pgid = child.pid;
+		}
 		watches.add(rec);
 		child.stdout?.on("data", (data: Buffer) => {
 			record(data);
 			if (!rec.stopRequested) batcher.push(decoder.write(data));
 		});
 		child.stderr?.on("data", record);
+		let finishing = false;
 		const finish = (exitCode: number | undefined, signal: string | undefined, error?: Error): void => {
-			if (rec.state !== "running") return;
+			if (finishing || rec.state !== "running") return;
+			finishing = true;
 			clearTimeout(deadline);
 			watches.delete(rec);
 			batcher.push(decoder.end());
 			const rest = batcher.drain();
 			// Stopped through task_stop or the session ending: nothing waits for a notice.
 			const onRequest = rec.stopRequested && endReason === undefined;
-			log.end(() => {
-				reg.finish(rec, { exitCode, signal });
+			let settled = false;
+			const finalize = (): void => {
+				if (settled) return;
+				settled = true;
+				reg.finish(rec, {
+					...(exitCode !== undefined ? { exitCode } : {}),
+					...(signal !== undefined ? { signal } : {}),
+				});
 				if (onRequest) return;
 				const last = rest !== undefined && !rec.stopRequested && gate.admit() ? [`${name} output:\n${rest}`] : [];
 				const notice =
@@ -153,7 +171,13 @@ export default function monitor(nycode: ExtensionAPI): void {
 						? `${name} could not run: ${error.message}`
 						: `${name} ended: the command exited with code ${exitCode ?? "?"}. Full output: ${rec.logPath}`);
 				send([...last, notice].join("\n"));
-			});
+			};
+			if (logFailed || log.destroyed || log.writableEnded) {
+				finalize();
+				return;
+			}
+			log.once("error", finalize);
+			log.end(finalize);
 		};
 		child.once("error", (error) => finish(127, undefined, error));
 		child.once("close", (code, signal) => finish(code ?? undefined, signal ?? undefined));

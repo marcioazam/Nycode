@@ -83,3 +83,45 @@ describe("pinnedLookup", () => {
 		expect(calls[0]?.[0]).toBeInstanceOf(Error);
 	});
 });
+
+describe("IPv6 edge cases and fail-closed classification (U01-RB-016)", () => {
+	it.each([
+		"not:an:ip",
+		":::",
+		"fe80::zzzz",
+		"http://127.0.0.1",
+		"8.8.8.8%eth0",
+	])("fails closed on malformed string %s containing colons or zones", (invalid) => {
+		expect(isPrivateAddress(invalid)).toBe(true);
+		expect(isLoopbackAddress(invalid)).toBe(false);
+	});
+
+	it.each(["fe8::1", "fc::1", "ff::1"])("does not falsely classify short first group %s as private", (ip) => {
+		expect(isPrivateAddress(ip)).toBe(false);
+	});
+
+	it.each([
+		"::0.0.127.1",
+		"64:ff9b::0.0.0.1",
+		"::ffff:0:127.0.0.1",
+		"64:ff9b:1::1",
+		"2002:7f00:1::1",
+		"100::1",
+		"2001:db8::1",
+	])("classifies embedded/special IPv6 %s as private", (ip) => {
+		expect(isPrivateAddress(ip)).toBe(true);
+	});
+
+	it("property: arbitrary strings with colons that are not valid IP literals fail closed", () => {
+		fc.assert(
+			fc.property(
+				fc.string().map((s) => `invalid:${s}:host`),
+				(bad) => {
+					expect(isPrivateAddress(bad)).toBe(true);
+					expect(isLoopbackAddress(bad)).toBe(false);
+				},
+			),
+			{ numRuns: 50 },
+		);
+	});
+});

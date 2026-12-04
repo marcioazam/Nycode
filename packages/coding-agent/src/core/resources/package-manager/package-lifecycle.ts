@@ -36,10 +36,10 @@ import {
 	type ConfiguredUpdateSource,
 	createAccumulator,
 	emitProgress,
+	type GitUpdateTarget,
 	getBaseDirForScope,
 	getGitInstallPath,
 	getManagedNpmInstallPath,
-	type GitUpdateTarget,
 	type InstalledSourceScope,
 	type MissingSourceAction,
 	type NpmUpdateTarget,
@@ -438,7 +438,10 @@ export async function updatePackages(state: PackageManagerState, source?: string
 
 	if (source && !matched) {
 		throw new Error(
-			buildNoMatchingPackageMessage(source, [...(globalSettings.packages ?? []), ...(projectSettings.packages ?? [])]),
+			buildNoMatchingPackageMessage(source, [
+				...(globalSettings.packages ?? []),
+				...(projectSettings.packages ?? []),
+			]),
 		);
 	}
 
@@ -462,9 +465,7 @@ export async function checkForAvailableUpdates(state: PackageManagerState): Prom
 
 	const packageSources = dedupePackages(state, allPackages);
 	const checks = packageSources
-		.filter(
-			(entry): entry is { pkg: PackageSource; scope: InstalledSourceScope } => entry.scope !== "temporary",
-		)
+		.filter((entry): entry is { pkg: PackageSource; scope: InstalledSourceScope } => entry.scope !== "temporary")
 		.map((entry) => async (): Promise<PackageUpdate | undefined> => {
 			const source = typeof entry.pkg === "string" ? entry.pkg : entry.pkg.source;
 			const parsed = parseSource(source);

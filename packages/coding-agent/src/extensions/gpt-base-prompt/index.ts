@@ -1,7 +1,7 @@
 /**
  * experimental.gptPrompt (OpenCode audit, finding 16): a base prompt written for GPT models.
  *
- * With the flag on and a GPT model, `before_agent_start` replaces nycode's default instructions (preamble, tools,
+ * With the flag on and a GPT model, `before_agent_start` replaces Nycode's default instructions (preamble, tools,
  * rules, docs) through `replaceDefaultInstructions`; every dynamic section (mcp_servers, project_context, skills,
  * cwd, ...) is kept. Flag off, another model, or a prompt already custom (SYSTEM.md, output style): nothing changes.
  * Rollback: turn the flag off or delete this directory.

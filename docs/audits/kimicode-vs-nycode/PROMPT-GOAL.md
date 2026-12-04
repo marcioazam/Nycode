@@ -1,4 +1,4 @@
-## GOAL: implementar a onda 1 do backlog Kimi Code x nycode
+## GOAL: implementar a onda 1 do backlog Kimi Code x Nycode
 
 A auditoria (Fases 0-4) está concluída na branch `docs/kimicode-vs-nycode-audit` (PR #461, só documentação). Este prompt é
 o ponto de partida para a implementação e só vale com autorização explícita do dono para a onda.

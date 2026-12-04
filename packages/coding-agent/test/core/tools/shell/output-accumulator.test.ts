@@ -1,6 +1,5 @@
-import type { WriteStream } from "node:fs";
-import { Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OutputFileResult, OutputFileStream } from "../../../../src/fs/output-files.ts";
 import * as outputFiles from "../../../../src/fs/output-files.ts";
 
 vi.mock("../../../../src/fs/output-files.ts", async () => {
@@ -15,26 +14,28 @@ vi.mock("../../../../src/fs/output-files.ts", async () => {
 
 import { OutputAccumulator } from "../../../../src/core/tools/shell/output-accumulator.ts";
 
-function makeFailingWriteStream(mode: "on-write" | "on-final"): WriteStream {
-	const stream = new Writable({
-		write(_chunk, _encoding, callback) {
-			if (mode === "on-write") {
-				const err = Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
-				queueMicrotask(() => callback(err));
-				return;
-			}
-			callback();
+function makeFailingOutputFile(path: string, mode: "on-write" | "on-final"): OutputFileStream {
+	let result: OutputFileResult = { kind: "saved", path };
+	let pending: Promise<void> = Promise.resolve();
+	return {
+		get result() {
+			return result;
 		},
-		final(callback) {
-			if (mode === "on-final") {
-				const err = Object.assign(new Error("EFBIG: file too large"), { code: "EFBIG" });
-				queueMicrotask(() => callback(err));
-				return;
+		write() {
+			if (mode === "on-write" && result.kind === "saved") {
+				pending = Promise.resolve().then(() => {
+					result = { kind: "failed", error: "ENOSPC: no space left on device" };
+				});
 			}
-			callback();
 		},
-	});
-	return stream as unknown as WriteStream;
+		async close() {
+			await pending;
+			if (mode === "on-final" && result.kind === "saved") {
+				result = { kind: "failed", error: "EFBIG: file too large" };
+			}
+			return result;
+		},
+	};
 }
 
 describe("OutputAccumulator WriteStream error handling (S01R0-014)", () => {
@@ -44,10 +45,7 @@ describe("OutputAccumulator WriteStream error handling (S01R0-014)", () => {
 
 	it("handles asynchronous WriteStream errors during append without uncaught exceptions", async () => {
 		const createSpy = vi.mocked(outputFiles.createOutputFileStream);
-		createSpy.mockImplementationOnce(() => ({
-			path: "/tmp/mock-failed-output.log",
-			stream: makeFailingWriteStream("on-write"),
-		}));
+		createSpy.mockImplementationOnce(() => makeFailingOutputFile("/tmp/mock-failed-output.log", "on-write"));
 
 		const acc = new OutputAccumulator({ maxBytes: 10, maxLines: 100 });
 		acc.append(Buffer.from("first-chunk-exceeding-limit\n"));
@@ -59,7 +57,7 @@ describe("OutputAccumulator WriteStream error handling (S01R0-014)", () => {
 		await expect(acc.closeTempFile()).resolves.toBeUndefined();
 
 		const snapshot = acc.snapshot({ persistIfTruncated: true });
-		expect(snapshot.fullOutputPath).toBeUndefined();
+		expect(snapshot.fullOutputFile?.kind).not.toBe("saved");
 		expect(snapshot.content).toContain("tail-line");
 		expect(createSpy).toHaveBeenCalledTimes(1);
 
@@ -69,17 +67,14 @@ describe("OutputAccumulator WriteStream error handling (S01R0-014)", () => {
 
 	it("settles closeTempFile cleanly when WriteStream errors during close/flush", async () => {
 		const createSpy = vi.mocked(outputFiles.createOutputFileStream);
-		createSpy.mockImplementationOnce(() => ({
-			path: "/tmp/mock-final-error-output.log",
-			stream: makeFailingWriteStream("on-final"),
-		}));
+		createSpy.mockImplementationOnce(() => makeFailingOutputFile("/tmp/mock-final-error-output.log", "on-final"));
 
 		const acc = new OutputAccumulator({ maxBytes: 10, maxLines: 100 });
 		acc.append(Buffer.from("overflow-content-1234567890\n"));
 		acc.finish();
 
 		await expect(acc.closeTempFile()).resolves.toBeUndefined();
-		expect(acc.snapshot().fullOutputPath).toBeUndefined();
+		expect(acc.snapshot().fullOutputFile?.kind).not.toBe("saved");
 	});
 
 	it("degrades gracefully if creating the temp file throws synchronously", async () => {
@@ -94,7 +89,7 @@ describe("OutputAccumulator WriteStream error handling (S01R0-014)", () => {
 		await expect(acc.closeTempFile()).resolves.toBeUndefined();
 
 		const snapshot = acc.snapshot({ persistIfTruncated: true });
-		expect(snapshot.fullOutputPath).toBeUndefined();
+		expect(snapshot.fullOutputFile?.kind).not.toBe("saved");
 		expect(snapshot.truncation.truncated).toBe(true);
 		expect(snapshot.content).toContain("6789abcdef");
 		expect(createSpy).toHaveBeenCalledTimes(1);

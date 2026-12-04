@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { obj, str } from "../../../../src/contracts/index.ts";
-import { defineState, type KeyedHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type KeyedHandle } from "../../../../src/documents/index.ts";
 import type { Watchable, WatchHandle } from "../../../../src/watch.ts";
 import { restartable } from "../../../support/hosts.ts";
 import { changesOf, delivered, expectCollected, flushed, rejection } from "../../../support/observation.ts";
@@ -13,7 +13,7 @@ describe("keyed reads in memory", () => {
 	it("get and keys take a context; keys come in code point order", async () => {
 		let memos: KeyedHandle<Note> | undefined;
 		const { host } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 		});
 		for (const key of ["b", "\u{1F600}", "a", "\uFFFF"])
 			await memos!.change(
@@ -35,7 +35,7 @@ describe("keyed reads in memory", () => {
 describe("migration on access", () => {
 	it("a newer version migrates each in-memory key when it is read; a key whose migrate fails fails the owner then", async () => {
 		const migrated: string[] = [];
-		const MemoV2 = defineState("notes.memo", {
+		const MemoV2 = defineDocument("notes.memo", {
 			schema: obj({ title: str() }),
 			version: 2,
 			initial: () => ({ title: "" }),
@@ -49,7 +49,7 @@ describe("migration on access", () => {
 		});
 		const memos: KeyedHandle<Note>[] = [];
 		const { attempts, restart, errors, reference } = await restartable(objects, (attempt, self) => {
-			memos.push(self.state(attempt === 1 ? Memo : MemoV2));
+			memos.push(self.document(attempt === 1 ? Memo : MemoV2));
 		});
 		for (const key of ["a", "b", "c"]) {
 			await memos[0]!.change(
@@ -121,7 +121,7 @@ describe("keys and the text rules", () => {
 	it("in memory too: one key per spelling, NUL refused", async () => {
 		let memos: KeyedHandle<Note> | undefined;
 		const { host } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 		});
 		await memos!.change("x\uDC00", title("one"), context);
 		expect(await memos!.get("x\uFFFD", context)).toEqual({ title: "one" });
@@ -148,7 +148,7 @@ describe("keyed watches", () => {
 	it("watch(key) is undefined when absent; it follows the address through a retirement and a recreation", async () => {
 		let memos: KeyedHandle<Note> | undefined;
 		const { host, attempts } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 		});
 		expect(await memos!.watch("a", context)).toBeUndefined();
 		await memos!.change(
@@ -197,7 +197,7 @@ describe("keyed watches", () => {
 	it("a stopped watch unpins its key: its source is collected", async () => {
 		let memos: KeyedHandle<Note> | undefined;
 		const { host } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 		});
 		await memos!.change(
 			"a",
@@ -225,7 +225,7 @@ describe("at(key)", () => {
 		let upper: Watchable<string> | undefined;
 		const seen: { title: string; retired: boolean }[] = [];
 		const { host } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 			pinned = memos.at("a");
 			upper = self.derive([pinned], ([note]) => note.title.toUpperCase());
 			self.on(pinned, async ({ value, retired }) => void seen.push({ title: value.title, retired }));
@@ -259,7 +259,7 @@ describe("at(key)", () => {
 	it("only in the factory", async () => {
 		let memos: KeyedHandle<Note> | undefined;
 		const { host } = await restartable(objects, (_, self) => {
-			memos = self.state(Memo);
+			memos = self.document(Memo);
 		});
 		expect(() => memos!.at("a")).toThrow("valid only in the factory");
 		await host.close(context);

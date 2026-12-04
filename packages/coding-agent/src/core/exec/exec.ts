@@ -62,7 +62,7 @@ export async function execCommand(
 
 	const proc = spawn(command, args, {
 		cwd,
-		env: options?.env,
+		...(options?.env !== undefined ? { env: options.env } : {}),
 		detached: process.platform !== "win32",
 		shell: false,
 		stdio: ["ignore", "pipe", "pipe"],

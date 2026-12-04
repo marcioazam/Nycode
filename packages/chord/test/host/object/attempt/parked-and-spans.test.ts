@@ -1,13 +1,14 @@
 // Parked Attempts and activation spans.
 
+import { spawnSync } from "node:child_process";
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withTelemetry } from "../../../../src/context/index.ts";
-import { int, local } from "../../../../src/contracts/index.ts";
+import { int, local, method, remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import type { Self } from "../../../../src/host/index.ts";
+import { allow, createHost, defineFacet, type Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { failLive, loaded } from "../../../support/hosts.ts";
+import { failLive, loaded, Server } from "../../../support/hosts.ts";
 import { failures, fakeTimers, flushed } from "../../../support/observation.ts";
 import { objects, Page } from "./attempt-test-support.ts";
 
@@ -234,5 +235,67 @@ describe("activation spans (slice 9)", () => {
 		expect(ref.label.value).toBe("p1");
 		const object = objects.at(-1)!.deref()!;
 		expect(object.activationSpan).toBeUndefined();
+	});
+});
+
+describe("the turns of an activation", () => {
+	const Plain = local("turns.plain", { version: 1, params: { id: str() }, members: { name: str() } });
+	const Roles = local("turns.roles", { version: 1, params: {}, members: { names: str() } });
+	const Admitted = remote("turns.admitted", {
+		version: 1,
+		params: { id: str() },
+		hostAddress: () => Server(),
+		state: { name: str() },
+		methods: { add: method(str(), str()) },
+		ticks: { adder: { gives: ["add"] } },
+	});
+
+	/** The turns until what `start` returns resolves. */
+	async function turnsOf(start: () => Promise<unknown>): Promise<number> {
+		let turns = 0;
+		let answered = -1;
+		void start().then(() => {
+			answered = turns;
+		});
+		for (let turn = 0; turn < 200 && answered < 0; turn++) {
+			await null;
+			turns++;
+		}
+		return answered;
+	}
+
+	it("are those before: a plain object live after 7, an admitted one after 14, the host closed after 51", async () => {
+		const h = createHost({ address: Server(), principal: { kind: "server" }, onError: () => {} });
+		const facet = defineFacet((host) => {
+			host.serve(Plain, ({ id }) => ({ name: constant(id) }));
+			host.serve(Roles, () => ({ names: constant("adder") }));
+			host.serve(Admitted, ({ id }) => ({ name: constant(id), add: async (text: string) => text }), {
+				admit: (_params, _principal, self) =>
+					self.derive([self.get(Roles, {}).names], ([name]) => allow({ granted: [name as "adder"] })),
+			});
+		});
+		await h.load([{ name: "@test/turns", facet }], context);
+		const counts: number[] = [];
+		for (let id = 0; id < 3; id++) {
+			counts.push(await turnsOf(() => h.get(Plain, { id: `p${id}` }, context)));
+			counts.push(await turnsOf(() => h.get(Admitted, { id: `a${id}` }, context)));
+		}
+		// The host's close with the six objects held: their attempts sealed, drained and closed.
+		counts.push(await turnsOf(() => h.close(context)));
+		// Measured on the base of the pass (every step an async function).
+		expect(counts).toEqual([7, 14, 7, 14, 7, 14, 51]);
+	});
+
+	it("reject an activation whose own steps throw at the turn they did: before another rejection made later", () => {
+		const run = spawnSync(
+			process.execPath,
+			["--conditions=source", "--experimental-strip-types", "test/host/fixtures/rejection-order.ts"],
+			{ encoding: "utf8" },
+		);
+		const error = "TypeError: Cannot convert object to primitive value";
+		expect(JSON.parse(run.stdout.trim().split("\n").at(-1) ?? "null")).toEqual([
+			`other ; ${error}`,
+			`other ; ${error}`,
+		]);
 	});
 });

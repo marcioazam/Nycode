@@ -26,8 +26,53 @@ const IGNORED_RE = /^(?:%%|style\s|classDef\s|class\s|linkStyle\s|click\s)/;
 // A node reference with an optional shape: A, A[x], A(x), A((x)), A{x}, A[[x]], A>x].
 const NODE = String.raw`([A-Za-z0-9_]+)(?:\[\[([^\]]*)\]\]|\(\(([^)]*)\)\)|\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\}|>([^\]]*)\])?`;
 const NODE_RE = new RegExp(`^${NODE}`);
-// An edge: -->, ---, -.->, ==>, optionally followed by |label|, or written -- label --> .
-const EDGE_RE = /^\s*(?:--\s+([^-|]+?)\s+-->|(-->|---|-\.->|==>))\s*(?:\|([^|]*)\|)?\s*/;
+const EDGE_ARROWS = ["-->", "---", "-.->", "==>"] as const;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f-\u009f]/;
+
+function isSpaceAt(text: string, index: number): boolean {
+	const ch = text[index];
+	return ch !== undefined && /\s/.test(ch);
+}
+
+function skipSpaces(text: string, index: number): number {
+	let i = index;
+	while (isSpaceAt(text, i)) i++;
+	return i;
+}
+
+/** Reads an edge (`-->`, `---`, `-.->`, `==>`, optional `|label|`, or `-- label -->`) in linear time. */
+function parseEdge(rest: string): { label: string; length: number } | undefined {
+	let i = skipSpaces(rest, 0);
+	let inlineLabel: string | undefined;
+
+	if (rest.startsWith("--", i) && isSpaceAt(rest, i + 2)) {
+		// `-- label -->`: label contains no `-` or `|`, so the first `-` or `|` must begin `-->`.
+		let j = i + 2;
+		while (j < rest.length && rest[j] !== "-" && rest[j] !== "|") j++;
+		if (!rest.startsWith("-->", j)) return undefined;
+		const between = rest.slice(i + 2, j);
+		// Must match `\s+([^-|]+?)\s+`: at least 3 chars, starting and ending with whitespace.
+		if (between.length < 3 || !isSpaceAt(between, between.length - 1)) return undefined;
+		inlineLabel = between.trim();
+		i = j + 3;
+	} else {
+		const arrow = EDGE_ARROWS.find((token) => rest.startsWith(token, i));
+		if (!arrow) return undefined;
+		i += arrow.length;
+	}
+
+	i = skipSpaces(rest, i);
+	let pipeLabel: string | undefined;
+	if (rest[i] === "|") {
+		const close = rest.indexOf("|", i + 1);
+		if (close !== -1) {
+			pipeLabel = rest.slice(i + 1, close).trim();
+			i = skipSpaces(rest, close + 1);
+		}
+	}
+
+	return { label: inlineLabel ?? pipeLabel ?? "", length: i };
+}
 
 /** The drawing for `source` within `width` columns, or the reason to show the source instead. */
 export function renderMermaid(source: string, width: number, open: boolean): MermaidRenderOutcome {
@@ -67,20 +112,21 @@ function parseStatement(statement: string, graph: Graph): boolean {
 	let label = "";
 	for (;;) {
 		const node = NODE_RE.exec(rest);
-		if (!node) return false;
-		const id = node[1] as string;
+		const id = node?.[1];
+		if (!node || !id) return false;
 		const text = node.slice(2).find((t) => t !== undefined);
-		if (!graph.labels.has(id) || text !== undefined)
-			graph.labels.set(id, (text ?? id).trim().replace(/^"|"$/g, "") || id);
+		const nodeLabel = (text ?? id).trim().replace(/^"|"$/g, "") || id;
+		if (CONTROL_CHAR_RE.test(nodeLabel)) return false;
+		if (!graph.labels.has(id) || text !== undefined) graph.labels.set(id, nodeLabel);
 		if (!graph.order.includes(id)) graph.order.push(id);
 		if (previous !== undefined) graph.edges.push({ from: previous, to: id, label });
 		rest = rest.slice(node[0].length);
 		if (rest.trim() === "") return true;
-		const edge = EDGE_RE.exec(rest);
-		if (!edge) return false;
-		label = (edge[1] ?? edge[3] ?? "").trim();
+		const edge = parseEdge(rest);
+		if (!edge || CONTROL_CHAR_RE.test(edge.label)) return false;
+		label = edge.label;
 		previous = id;
-		rest = rest.slice(edge[0].length);
+		rest = rest.slice(edge.length);
 	}
 }
 
@@ -104,10 +150,11 @@ function draw(graph: Graph): string[] | undefined {
 	if (reached.size !== graph.order.length) return undefined;
 	const chain = roots.length === 1 && graph.order.every((id) => children(id).length <= 1);
 	const label = (id: string) => graph.labels.get(id) ?? id;
-	if (chain)
+	const firstRoot = roots[0];
+	if (chain && firstRoot !== undefined)
 		return graph.direction === "LR"
-			? horizontalChain(roots[0] as string, children, label)
-			: verticalChain(roots[0] as string, children, label);
+			? horizontalChain(firstRoot, children, label)
+			: verticalChain(firstRoot, children, label);
 	return roots.flatMap((root) => tree(root, children, label));
 }
 

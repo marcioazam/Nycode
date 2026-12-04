@@ -1,4 +1,4 @@
-// Workers: the rollout step, GC, a worker's exit and incarnation, and the fix rounds.
+// The rollout step, GC, fix rounds, worker exit publishing and incarnation.
 
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,6 +40,26 @@ describe("the rollout step (§4)", () => {
 		await until(() => one.label.value === "S1 v2" && two.label.value === "S2 v2" && failed.label.value === "S3 v2");
 		expect(plugins.state.value.dirty).toEqual([]);
 		for (const ref of [one, two, failed, control]) ref.release();
+	});
+
+	// ERNDL-1293 (decision 10 of ERNDL-1061): the rollout retried the failed addresses, which ended a stop's suspension.
+	it("recovers a failed address without ending a stop's suspension: it stays stopped until retry", async () => {
+		const { server, workers, plugins, behaviours, starts } = await fleet();
+		behaviours.set("S1", { exit: 3 });
+		const notes = server.hold(Notes, { id: "S1" }, context);
+		await until(() => stateOf(workers.state.value, "S1")?.status === "failed");
+		await workers.stop(Session({ id: "S1" }), context);
+		behaviours.delete("S1");
+		const result = await plugins.rollout([workers.step("workers")], await plugins.build([], context), context);
+		expect(result.steps[0]!.hosts).toEqual([]);
+		expect(stateOf(workers.state.value, "S1")).toBeUndefined();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(starts).toEqual(["session|S1"]);
+		expect(notes.state.value).toMatchObject({ cause: { error: { message: "session|S1: suspended" } } });
+		await workers.retry(Session({ id: "S1" }), context);
+		await until(() => notes.state.value.kind === "live");
+		expect(starts).toEqual(["session|S1", "session|S1"]);
+		notes.release();
 	});
 
 	it("lists a worker stopped cleanly during it as stopped and one that crashed with its error (it stays dirty)", async () => {
@@ -113,6 +133,23 @@ describe("the rollout step (§4)", () => {
 describe("GC", () => {
 	// Real forks are costly (100 took the suite from 103 s to 700 s on one CPU at 1,000): 100 here; the 1,000 failed and
 	// retried addresses below cover the per-address records and suspensions at scale.
+	// ERNDL-1296 round 3 (Fable, Astra): a starting worker kept its start message's whole builds (sources included)
+	// until `ready`; it keeps only their digests and failed builds.
+	it("a build a rollout replaced is collectable while a worker that started with it is still starting", async () => {
+		const { server, workers, plugins, behaviours, label } = await fleet();
+		const replaced = new WeakRef(plugins.current("worker")![0]!.built);
+		behaviours.set("S1", { hang: true });
+		const notes = server.hold(Notes, { id: "S1" }, context);
+		await until(() => stateOf(workers.state.value, "S1")?.incarnation !== undefined);
+		await label("v2");
+		const built = await plugins.build(["@test/notes"], context);
+		// The reload waits for a `ready` that never comes: the deadline ends the wait.
+		await plugins.rollout([workers.step("v2")], built, withAbortSignal(AbortSignal.timeout(100), context));
+		expect(plugins.current("worker")![0]!.built).toBe(built.facets[0]);
+		await expectCollected(replaced);
+		notes.release();
+	});
+
 	it("100 addresses started and stopped leave no state, no record, no suspension (Astra, Sol)", async () => {
 		const refs: WeakRef<object>[] = [];
 		const { server, workers } = await fleet({
@@ -134,7 +171,7 @@ describe("GC", () => {
 		}
 		expect(workers.state.value).toEqual({});
 		await expectCollected(...refs);
-	}, 120_000);
+	});
 
 	it("1,000 failed and retried addresses leave no state, no record and no suspension", async () => {
 		const refs: WeakRef<object>[] = [];
@@ -154,7 +191,7 @@ describe("GC", () => {
 		}
 		expect(workers.state.value).toEqual({});
 		await expectCollected(...refs.slice(0, 50));
-	}, 120_000);
+	});
 });
 
 describe("fix round 2", () => {
@@ -308,11 +345,11 @@ describe("fix round 1", () => {
 		behaviours.set("S1", { disconnectAndBlock: true });
 		const notes = await server.get(Notes, { id: "S1" }, context);
 		behaviours.delete("S1");
-		await until(() => errors.some(({ kind }) => kind === "worker_link_lost"), 10_000);
-		await until(() => starts.length === 2 && notes.state.value.kind === "live", 10_000);
+		await until(() => errors.some(({ kind }) => kind === "worker_link_lost"));
+		await until(() => starts.length === 2 && notes.state.value.kind === "live");
 		expect(stateOf(workers.state.value, "S1")?.status).not.toBe("failed");
 		notes.release();
-	}, 25_000);
+	});
 
 	it("keeps no reload report once consumed: the reload queue settles to nothing (Sol)", async () => {
 		const env = await fleet();

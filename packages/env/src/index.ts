@@ -1,4 +1,11 @@
-export { Connection, type ConnectionOptions, type Reply, type RequestOptions } from "./connection/connection.ts";
+export {
+	Connection,
+	type ConnectionOptions,
+	type Reply,
+	type RequestOptions,
+	type Transport,
+	type TransportEvents,
+} from "./connection/connection.ts";
 export { isConnectionLost, RemoteError } from "./connection/remote-error.ts";
 export { nodePlatform, type RemoteInfo } from "./connection/remote-info.ts";
 export { LocalExecutionEnv, type LocalExecutionEnvOptions } from "./execution-env/local-execution-env.ts";
@@ -15,4 +22,4 @@ export { deployDaemon, localDaemon, packagedDaemon } from "./ssh/daemon-deployme
 export { acceptHostKey, forgetHostKey, scanHostKey } from "./ssh/host-keys.ts";
 export { detectPlatform, type RemotePlatform } from "./ssh/remote-platform.ts";
 export { HostKeyChangedError, HostKeyUnknownError, SshError, type SshTarget, sshArguments } from "./ssh/ssh-command.ts";
-export { connectSsh, type SshConnectOptions, sshConnection } from "./ssh/ssh-connection.ts";
+export { connectSsh, runDaemon, type SshConnectOptions, sshConnection } from "./ssh/ssh-connection.ts";

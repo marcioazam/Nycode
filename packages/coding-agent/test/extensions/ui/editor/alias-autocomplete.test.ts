@@ -27,8 +27,9 @@ function setup(registered: readonly string[] = COMMANDS) {
 		registered.map((name) => ({ name })),
 		process.cwd(),
 	);
+	const triggerCharacters = (real as unknown as { triggerCharacters?: string[] }).triggerCharacters;
 	e.setAutocompleteProvider({
-		triggerCharacters: (real as unknown as { triggerCharacters?: string[] }).triggerCharacters,
+		...(triggerCharacters !== undefined ? { triggerCharacters } : {}),
 		getSuggestions: async (lines, l, c, o) => {
 			const r = await real.getSuggestions(lines, l, c, o);
 			settled = lines.join("\n");

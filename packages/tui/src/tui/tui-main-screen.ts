@@ -501,11 +501,10 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			const isImage = isImageLine(line);
 			const imageReservedRows = isImage ? this.getKittyImageReservedRows(newLines, i, renderEnd) : 1;
 			if (imageReservedRows > 1) {
-				const imageStartScreenRow = i - viewportTop;
-				if (imageStartScreenRow < 0 || imageStartScreenRow + imageReservedRows > height) {
-					logRedraw(
-						`kitty image pre-clear would scroll (${imageStartScreenRow} + ${imageReservedRows} > ${height})`,
-					);
+				// Pre-clearing may scroll the screen when the image is appended at the bottom, like any appended line.
+				// Moving back up to the image's first row only fails when the image is taller than the screen.
+				if (imageReservedRows > height) {
+					logRedraw(`kitty image taller than screen (${imageReservedRows} > ${height})`);
 					fullRender(true);
 					return;
 				}
@@ -611,7 +610,6 @@ export class TuiMainScreen extends TuiBase implements TUI {
 		const strict = process.env.NYCODE_TUI_STRICT === "1";
 		if (!strict && this.renderOverflowLogged) return truncateToWidth(line, width);
 
-		const crashLogPath = path.join(this.crashLogDirectory(), "nycode-tui-crash.log");
 		const crashData = [
 			`${strict ? "Crash" : "Render overflow"} at ${new Date().toISOString()}`,
 			`Terminal width: ${width}`,
@@ -621,7 +619,16 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			...lines.map((l, idx) => `[${idx}] (w=${visibleWidth(l)}) ${l}`),
 			"",
 		].join("\n");
-		fs.writeFileSync(crashLogPath, crashData, { mode: 0o600 });
+		// A failed write (full or unwritable temp dir) must not hide the width error or skip `stop()`.
+		let crashLogPath = path.join(this.logDirectory ?? os.tmpdir(), "nycode-tui-crash.log");
+		let crashLogStatus = "";
+		try {
+			crashLogPath = path.join(this.crashLogDirectory(), "nycode-tui-crash.log");
+			fs.writeFileSync(crashLogPath, crashData, { mode: 0o600 });
+			crashLogStatus = `Debug log written to: ${crashLogPath}`;
+		} catch (error) {
+			crashLogStatus = `Could not write debug log to ${crashLogPath}: ${error instanceof Error ? error.message : String(error)}`;
+		}
 		if (!strict) {
 			this.renderOverflowLogged = true;
 			// After the frame: the handler may render (a warning) and must not re-enter this one.
@@ -639,7 +646,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 				"This is likely caused by a custom TUI component not truncating its output.",
 				"Use visibleWidth() to measure and truncateToWidth() to truncate lines.",
 				"",
-				`Debug log written to: ${crashLogPath}`,
+				crashLogStatus,
 			].join("\n"),
 		);
 	}

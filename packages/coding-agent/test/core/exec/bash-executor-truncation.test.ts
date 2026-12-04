@@ -1,5 +1,5 @@
 import { readFile, rm } from "node:fs/promises";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { executeBashWithOperations } from "../../../src/core/exec/bash-executor.ts";
 import { bashExecutionToText } from "../../../src/core/session/messages.ts";
 
@@ -31,11 +31,12 @@ describe("user bash output truncation (#10164)", () => {
 			},
 			{ signal: controller.signal },
 		);
-		if (result.fullOutputPath) tempFiles.push(result.fullOutputPath);
-		// The executor closes its file stream without awaiting its finish event.
-		await vi.waitFor(async () => {
-			expect(await readFile(result.fullOutputPath!, "utf-8")).toBe(first + last);
-		});
+		const fullOutputPath = result.fullOutputPath;
+		expect(fullOutputPath).toBeDefined();
+		if (fullOutputPath === undefined) return;
+		tempFiles.push(fullOutputPath);
+		// The executor returns after the file is flushed.
+		expect(await readFile(fullOutputPath, "utf-8")).toBe(first + last);
 
 		expect(result.cancelled).toBe(cancelled);
 		expect(result.output).toBe(last);

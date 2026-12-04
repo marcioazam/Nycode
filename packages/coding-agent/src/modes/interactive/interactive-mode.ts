@@ -47,9 +47,11 @@ import type { ThemedText } from "./components/widgets/themed-text.ts";
 import { BuiltInHeader } from "./mode-ui/chrome-components/built-in-header.ts";
 import type { ActiveEditor } from "./mode-ui/chrome-components/editor-capabilities.ts";
 import { HeldContainer } from "./mode-ui/chrome-components/held-container.ts";
+import { getProgramResumeCommand } from "./mode-ui/command-text/resume-command.ts";
 import type { InteractiveModeOptions } from "./mode-ui/interactive-mode-options.ts";
 import type { CompactionQueuedMessage } from "./mode-ui/transcript-items/compaction-types.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
+import { ProgramResumeReporter } from "./program-resume-reporter.ts";
 import { type BlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
 import { theme } from "./theme/instance/theme-instance.ts";
 import { initialThemeSetting } from "./theme/nycode-themes.ts";
@@ -72,7 +74,7 @@ import { type ExtensionChangelogUpdate, startupInfoMethods } from "./mode-ui/sta
 
 export { BuiltInHeader } from "./mode-ui/chrome-components/built-in-header.ts";
 export { HeldContainer } from "./mode-ui/chrome-components/held-container.ts";
-export { formatResumeCommand } from "./mode-ui/command-text/resume-command.ts";
+export { formatResumeCommand, getProgramResumeCommand } from "./mode-ui/command-text/resume-command.ts";
 export { formatCrashExtensionHint } from "./mode-ui/crash/crash-diagnostics.ts";
 export type { InteractiveModeOptions } from "./mode-ui/interactive-mode-options.ts";
 export { createInteractiveTui, createInteractiveTuiReference } from "./tui-renderer.ts";
@@ -185,6 +187,9 @@ export class InteractiveMode {
 		() => this.sessionManager.getSessionName(),
 	);
 
+	/** Reports how to resume the session to terminals that support OSC 7577. Undefined without a token. */
+	readonly programResume: ProgramResumeReporter | undefined;
+
 	/** The `/bug` hint is shown at most once per session so error output stays readable. */
 	bugReportHintShown = false;
 	installChangeWarningShown = false;
@@ -199,7 +204,7 @@ export class InteractiveMode {
 	nextBlockingOverlayId = 0;
 	/**
 	 * Open extension overlays (custom with overlay: true) and the function that removes each, in opening
-	 * order. Reset removes only these, not nycode's own overlays.
+	 * order. Reset removes only these, not Nycode's own overlays.
 	 */
 	readonly extensionOverlays = new Map<OverlayHandle, () => void>();
 	extensionTerminalInputSubscriptions = new Set<{
@@ -252,6 +257,13 @@ export class InteractiveMode {
 		const tuiMode = options.tuiMode ?? this.settingsManager.getTuiMode();
 		this.options = { ...options, tuiMode };
 		this.autoTrustOnReloadCwd = options.autoTrustOnReloadCwd;
+		if (options.programResumeToken) {
+			this.programResume = new ProgramResumeReporter(
+				options.programResumeToken,
+				() => this.ui.terminal,
+				() => getProgramResumeCommand(this.sessionManager, options.programResumeFlags ?? []),
+			);
+		}
 		this.runtimeHost.setBeforeSessionInvalidate(() => {
 			this.resetExtensionUI();
 			// Session switch (/clear, /new, /resume, /fork): blank until the new session's extensions set their
@@ -372,13 +384,14 @@ export class InteractiveMode {
 
 		// An external SIGTSTP (kill -TSTP) restores the terminal like Ctrl+Z (#12272).
 		this.ui.setSuspendSignalHandler(() => this.handleCtrlZ());
-		// The footer and ui extensions set the nycode footer and editor on session_start; drawing the built-in ones first flashed them.
+		// The footer and ui extensions set the Nycode footer and editor on session_start; drawing the built-in ones first flashed them.
 		this.footer.hidden = true;
 		this.defaultEditor.hidden = true;
 		// Start the UI before initializing extensions so session_start handlers can use interactive dialogs
 		this.ui.start();
 		this.isInitialized = true;
 		this.programStatus.report();
+		this.programResume?.report();
 		this.ensurePngTranscoder();
 
 		this.themeController.applyFromSettings();
@@ -446,12 +459,12 @@ export class InteractiveMode {
 				1,
 				0,
 			);
-			// The ui-visual extension sets the nycode header on session_start; drawing this one first flashed it.
+			// The ui-visual extension sets the Nycode header on session_start; drawing this one first flashed it.
 			header.hidden = true;
 			this.chatContainer.held = true;
 			this.builtInHeader = header;
 
-			// Setup UI layout. No spacer above: the nycode mark's top rows are already mostly blank.
+			// Setup UI layout. No spacer above: the Nycode mark's top rows are already mostly blank.
 			this.headerContainer.addChild(this.builtInHeader);
 			this.headerContainer.addChild(new Spacer(1));
 		} else {
@@ -543,7 +556,7 @@ export class InteractiveMode {
 		}
 
 		// Start version check asynchronously
-		checkForNewNycodeVersion(this.version, path.join(getAgentDir(), "version-check.json")).then((newRelease) => {
+		void checkForNewNycodeVersion(this.version, path.join(getAgentDir(), "version-check.json")).then((newRelease) => {
 			if (newRelease) {
 				this.showNewVersionNotification(newRelease);
 			}
@@ -587,11 +600,6 @@ export class InteractiveMode {
 			this.showWarning(`Migrated credentials to auth.json: ${migratedProviders.join(", ")}`);
 		}
 
-		const modelsJsonError = this.session.modelRuntime.getError();
-		if (modelsJsonError) {
-			this.showError(`models.json error: ${modelsJsonError}`);
-		}
-
 		if (modelFallbackMessage) {
 			this.showWarning(modelFallbackMessage);
 		}
@@ -600,7 +608,9 @@ export class InteractiveMode {
 		if (crash) {
 			const when = new Date(crash.timestamp).toLocaleString();
 			this.showWarning(
-				`${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.`,
+				crash.kind === "terminal_lost"
+					? `${APP_NAME} exited on ${when} because its terminal went away (${crash.message}). Use /resume to continue that session.`
+					: `${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.`,
 			);
 		}
 
@@ -646,6 +656,8 @@ export class InteractiveMode {
 	 * Stops the TUI before emitting shutdown events so extension UI cleanup cannot
 	 * repaint the final frame while the process is exiting.
 	 */
+	terminalLost = false;
+
 	stop(fullscreenExitOutput = this.settingsManager.getFullscreenExitOutput()): void {
 		this.disposeActiveSelector();
 		if (this.settingsManager.getShowTerminalProgress()) {

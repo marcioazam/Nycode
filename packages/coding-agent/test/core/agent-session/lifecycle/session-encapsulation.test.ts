@@ -1,4 +1,4 @@
-// ADR-0024: `AgentSession` keeps its state in a `#` field. An own property or a prototype member that is not listed
+// ADR-0038: `AgentSession` keeps its state in a `#` field. An own property or a prototype member that is not listed
 // here is state or an internal member that leaked onto the object.
 
 import { afterEach, describe, expect, it } from "vitest";

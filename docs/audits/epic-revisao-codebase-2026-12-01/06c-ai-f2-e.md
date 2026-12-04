@@ -52,7 +52,7 @@ Severidade | arquivo | evidência | correção | estado. Todos "corrigido" (prov
 | Id | Sev. | Arquivo:linha (antes) | Evidência | Correção | Estado |
 | --- | --- | --- | --- | --- | --- |
 | U06-F2E-001 | medium | simple-options.ts `thinkingBudgetForLevel` | `customBudgets?.[level] ?? DEFAULT[level]!`: um nível presente com `undefined` (chamador JS) devolvia `undefined` como orçamento | `customBudgets?.[level] ?? DEFAULT_THINKING_BUDGETS[level]` com `DEFAULT_THINKING_BUDGETS: Required<ThinkingBudgets>`, sem `!` | corrigido |
-| U06-F2E-002 | low | simple-options.ts `buildBaseOptions` | lista de chaves repetida à mão; `samplingParams`/`apiKey` entravam como `undefined` (viola ADR-0023) | rest-destructure que remove os campos só do simple; spreads condicionais | corrigido |
+| U06-F2E-002 | low | simple-options.ts `buildBaseOptions` | lista de chaves repetida à mão; `samplingParams`/`apiKey` entravam como `undefined` (viola ADR-0037) | rest-destructure que remove os campos só do simple; spreads condicionais | corrigido |
 | U06-F2E-003 | low | transform-messages.ts | casts redundantes, `thoughtSignature` apagado com `delete`-por-atribuição, laços por índice sem guarda | desestruturação, `for...of`/`.entries()`, predicado de tipo `ToolCall` | corrigido |
 | U06-F2E-004 | low | constrained-sampling.ts | `regexDefinition!`, retorno implícito de `normalizeStrictOptions`, opções `x?: T` recebendo `undefined` | helper `nonBlankGrammar`, tipo de retorno explícito, `StrictJsonSchemaOptions` alargado para `\| undefined` (leitores tratam undefined como ausente) | corrigido |
 | U06-F2E-005 | high | azure-openai-config.ts | URL base com `user:senha@` era aceita e, se inválida, o texto cru (com a senha) ia na mensagem de erro; esquemas como `ftp:` passavam | `sanitizeErrorText(baseUrl, 200)` na mensagem; rejeita protocolo que não seja http(s) e credenciais embutidas | corrigido |
@@ -118,7 +118,7 @@ Antes: 124 erros nos meus caminhos (85 em `src`, 39 em `test`; base `/tmp/epic-s
 Depois: 0 esperado, não medido (OWNER RULE). Dependência de um ripple: os erros de `ProviderRetryOptions`
 (azure, classifier-shared, llama, openrouter-images, `retryGoogleRequest`) só somem com o ripple 1.
 
-Escolha por tipo (ADR-0023):
+Escolha por tipo (ADR-0037):
 
 | Tipo | Escolha | Motivo |
 | --- | --- | --- |

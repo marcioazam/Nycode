@@ -50,7 +50,8 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		});
 		const runner = harness.session.extensionRunner;
 		expect(runner).toBeDefined();
-		return { keybindings, runner: runner!, notifications };
+		if (!runner) throw new Error("expected extensionRunner");
+		return { keybindings, runner, notifications };
 	}
 
 	// U16-001: the claude-compat shortcuts were inactive on a fresh install (no keybindings.json, no production caller).
@@ -75,7 +76,9 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		expect(shortcuts.has("ctrl+o")).toBe(true);
 		expect(shortcuts.has("ctrl+e")).toBe(true);
 
-		await shortcuts.get("ctrl+o")!.handler(runner.createContext());
+		const ctrlO = shortcuts.get("ctrl+o");
+		expect(ctrlO).toBeDefined();
+		await ctrlO?.handler(runner.createContext());
 		expect(notifications).toContain("A conversa ainda está vazia.");
 	});
 
@@ -149,13 +152,16 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 
 		const runner = harness.session.extensionRunner;
 		expect(runner).toBeDefined();
-		const shortcuts = runner!.getShortcuts(effective);
-		expect(runner!.getShortcutDiagnostics()).toEqual([]);
+		if (!runner) throw new Error("expected extensionRunner");
+		const shortcuts = runner.getShortcuts(effective);
+		expect(runner.getShortcutDiagnostics()).toEqual([]);
 		expect(shortcuts.has("ctrl+o")).toBe(true);
 		expect(shortcuts.has("ctrl+e")).toBe(true);
 
 		// Invoking the registered ctrl+o shortcut reaches the transcript handler (empty conversation notice).
-		await shortcuts.get("ctrl+o")!.handler(runner!.createContext());
+		const ctrlO = shortcuts.get("ctrl+o");
+		expect(ctrlO).toBeDefined();
+		await ctrlO?.handler(runner.createContext());
 		expect(notifications).toContain("A conversa ainda está vazia.");
 	});
 

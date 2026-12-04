@@ -1,13 +1,13 @@
 // The temporary agent dir, settings and DefaultPackageManager (set before and removed after each test) shared by the DefaultPackageManager tests of this directory.
 
 import { EventEmitter } from "node:events";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, vi } from "vitest";
-import { DefaultPackageManager } from "../../../../../src/core/resources/package-manager.ts";
 import type { ResolvedResource } from "../../../../../src/core/resources/package-manager/types.ts";
+import { DefaultPackageManager } from "../../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 
 function normalizeForMatch(value: string): string {
@@ -92,3 +92,25 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	rmSync(tempDir, { recursive: true, force: true });
 });
+
+/** A fake `runCommand` for tests that never run npm: an `install` leaves each requested package in the project, as npm does. */
+export function fakeNpmInstall(version = "1.0.0") {
+	// The spied runCommand is typed `(...args: unknown[])`; the second argument is npm's argv.
+	return async (...call: unknown[]): Promise<void> => {
+		const rawArgs = call[1];
+		if (!Array.isArray(rawArgs)) return;
+		const args = rawArgs.filter((arg): arg is string => typeof arg === "string");
+		const at = args.indexOf("install");
+		const flag = args.findIndex((arg) => arg === "--prefix" || arg === "--cwd");
+		if (at < 0 || flag < 0) return;
+		const root = args[flag + 1];
+		if (!root) return;
+		for (const spec of args.slice(at + 1)) {
+			if (spec.startsWith("-")) break;
+			const name = spec.replace(/(?<=.)@[^@/]*$/, "");
+			const dir = join(root, "node_modules", name);
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, "package.json"), JSON.stringify({ name, version }));
+		}
+	};
+}

@@ -63,7 +63,7 @@ describe("buildSystemPrompt", () => {
 			});
 
 			expect(
-				defaultPrompt.startsWith("You are a coding assistant running inside nycode, a coding agent harness."),
+				defaultPrompt.startsWith("You are a coding assistant running inside Nycode, a coding agent harness."),
 			).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
@@ -124,7 +124,7 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain(expected);
 		});
 
-		test("instructs models to resolve nycode docs and examples under absolute base paths", () => {
+		test("instructs models to resolve Nycode docs and examples under absolute base paths", () => {
 			const prompt = buildSystemPrompt({
 				contextFiles: [],
 				skills: [],
@@ -132,7 +132,7 @@ describe("buildSystemPrompt", () => {
 			});
 
 			expect(prompt).toContain(
-				"- When reading nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
+				"- When reading Nycode docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
 			);
 			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
 			expect(prompt).toContain(

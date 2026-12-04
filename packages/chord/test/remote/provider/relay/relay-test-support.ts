@@ -1,13 +1,14 @@
-// Relays, tabs, wire readers and placed-notes helpers shared by the relay tests of this directory.
+// Helpers, contracts and link wrappers shared by the relay tests of this directory.
 
-import { vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
+import { int, remote, str, whileFollowed } from "../../../../src/contracts/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { RelayedHold } from "../../../../src/remote/provider/relay.ts";
-import type { TestPrincipal } from "../../../support/hosts.ts";
+import { SERVER_ADDRESS, Session, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	EDITOR,
+	Notes,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
@@ -21,7 +22,7 @@ import { instancesOf } from "../../../support/observation.ts";
 /** Every relayed hold started in this file, weakly. */
 export const relayedHolds = instancesOf(RelayedHold, "start");
 
-export const READER = wireNames(PlacedNotes, "reader");
+export const READER = wireNames(PlacedNotes);
 
 export const { wait, add } = EDITOR.methods as { wait: number; add: number };
 
@@ -81,6 +82,41 @@ export function holdPlaced(peer: RawPeer, hold: number, session = "S1"): void {
 	});
 }
 
+/** A remote feed on a session's worker: one followed member, its id. */
+export const PlacedFeed = remote("app.placed-feed", {
+	version: 1,
+	params: { session: str(), id: int() },
+	hostAddress: ({ session }) => Session({ id: session }),
+	state: { items: whileFollowed(int()) },
+});
+
+/** Sends a hold of `PlacedFeed` `id` on session S1 with id `hold`, naming its address and following its `items`. */
+export function holdFeed(peer: RawPeer, hold: number, id: number): void {
+	peer.send({
+		kind: "hold",
+		hold,
+		type: PlacedFeed.name,
+		version: PlacedFeed.version,
+		fingerprint: PlacedFeed.fingerprint,
+		params: jsonPart({ session: "S1", id }),
+		address: { kind: "session", params: { id: "S1" } },
+		follows: { members: [0], n: 1 },
+	});
+}
+
+/** Sends a hold of `Notes` (served by the server) for `session` with id `hold`. */
+export function holdNotes(peer: RawPeer, hold: number, session: string): void {
+	peer.send({
+		kind: "hold",
+		hold,
+		type: Notes.name,
+		version: Notes.version,
+		fingerprint: Notes.fingerprint,
+		params: jsonPart({ session }),
+		address: SERVER_ADDRESS,
+	});
+}
+
 /** The raw worker at `index` once it exists (a resolve runs a turn after the hold arrived). */
 export async function workerAt(workers: RawPeer[], index = 0): Promise<RawPeer> {
 	for (let tries = 0; workers[index] === undefined && tries < 10; tries++) await transported();
@@ -95,16 +131,16 @@ export function originOf({ origin }: Held): { origin?: number } {
 	return origin === undefined ? {} : { origin };
 }
 
-/** Binds `held` on a raw worker with `PlacedNotes`'s editor (or reader) variant and `count`. */
-export function bindPlaced(peer: RawPeer, held: Held, count = 0, variant = EDITOR): void {
+/** Binds `held` on a raw worker with `PlacedNotes` granted as an owner's (or a guest's) and `count`. */
+export function bindPlaced(peer: RawPeer, held: Held, count = 0, grant = EDITOR): void {
 	const members = [
-		{ member: variant.state.notes!, value: "[]" },
-		{ member: variant.state.count!, value: jsonPart(count) },
+		{ member: grant.state.notes!, value: "[]" },
+		{ member: grant.state.count!, value: jsonPart(count) },
 	];
 	peer.send({
 		kind: "bound",
 		...originOf(held),
-		holds: [{ hold: held.hold, variant: variant.variant, members, failed: [] }],
+		holds: [{ hold: held.hold, granted: grant.granted, members, failed: [] }],
 	});
 }
 
@@ -119,11 +155,10 @@ export function countState(holds: readonly Held[], count: number): Extract<Messa
 			members: [{ member: EDITOR.state.count!, ops }],
 			failed: [],
 			retired: [],
+			fresh: [],
 		})),
 	};
 }
-/** How often a part was parsed in this file, by anyone. */
-export const parses = vi.hoisted(() => ({ count: 0 }));
 
 /**
  * A link end whose incoming messages can be held back (a slow tab): paused, they wait; resumed, they arrive in order.

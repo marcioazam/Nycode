@@ -9,11 +9,12 @@
  *
  * Scope: since the last user message. Edit = `edit`/`write` on a code file (`bash` does not count, as in plan-gate),
  * except scratch files in a temp directory outside the session directory. Check = `bash` whose command matches CHECK,
- * or `subagent` running `gate-runner`, that passed on evidence (`checkFailure`): not `isError`, no non-zero exit in a
- * gate-runner report, and, when the command masks its status (pipe without pipefail, `|| true`, `$?`), no failure
- * marker in the output (quality audit 2026-12-01, Q-01). Limits: a check of another file or language still counts,
- * and code changed only through `bash` is not seen. Blocks at most once per turn (a `custom` entry
- * `completion-gate`). Stays out of `subagent` workers, whose orchestrator runs the gate, and of plan mode.
+ * or `subagent` running `gate-runner`, that passed on evidence (`checkFailure`): not `isError`, no standalone non-zero
+ * `EXIT=` line, no non-zero exit or stub/failure/partial marker in a gate-runner report (including real
+ * `subagent-background` completions launched this turn), and, when the command masks its status (pipe without pipefail,
+ * `|| true`, `$?`), no failure marker in the output (quality audit 2026-12-01, Q-01). Limits: a check of another file
+ * or language still counts, and code changed only through `bash` is not seen. Blocks at most once per turn (a `custom`
+ * entry `completion-gate`). Stays out of `subagent` workers, whose orchestrator runs the gate, and of plan mode.
  * `harness.completionGate` (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
  */
 
@@ -90,7 +91,7 @@ const WRAP =
 	/^(\w+=\S*|env|time|nice|sudo|timeout\s+\S+|npx|bunx|pnpm\s+(exec|dlx)|yarn\s+dlx|poetry\s+run|pipenv\s+run|python3?\s+-m|systemd-run(?:\s+(?!--(?:\s|$))\S+)*\s+--|uv\s+run(\s+(--(with|python|project|directory|package|extra|group)\s+\S+|-p\s+\S+|-\S+))*)\s+/i;
 
 export function isCheckCommand(command: string): boolean {
-	return command.split(/&&|\|\||[;|\n(]/).some((segment) => {
+	return command.split(/&&|\|\||[;|\n()]/).some((segment) => {
 		let s = segment.trim().replace(/^\.\//, "");
 		for (let prev = ""; prev !== s; ) {
 			prev = s;
@@ -109,11 +110,29 @@ const PIPE = /(^|[^|])\|(?!\|)/;
 const MASKED = /\|\|\s*(true|:)(\s|$)|\$\?/;
 // gate-runner reports `{name, exit, secs}` per check and prints `EXIT=$?`.
 const GATE_RED = /\bexit(?:[ _]code)?\b["']?\s*[:=]\s*["']?[1-9]\d*/i;
+const FAILURE_EXIT_MARKER = /\bEXIT=[1-9]\d*\b|"exit"\s*:\s*[1-9]\d*\b|\bexit:\s*[1-9]\d*\b/i;
+const BASH_FAILURE_EXIT_LINE = /^\s*EXIT=[1-9]\d*\s*$/m;
+const BG_LAUNCH_STUB =
+	/\b(?:Started background run|runs in the background|moved this subagent call to the background)\b/i;
+const BG_HEADER =
+	/^(?:Report only,[^\n]*\r?\n\r?\n)?Background subagent run \S+ \(([^)]+)\) (\S+) after \d+ turns\.\r?\n\r?\n([\s\S]*)$/;
+const BG_PARTIAL_MARKER = /\[Output is partial:/i;
+const GATE_RUNNER_FAIL_LINE = /^\s*Agent (?:failed|error|aborted):/im;
+const GATE_RUNNER_BAD_STATUS = /^(?:incomplete|blocked|cancelled|failed)\b/i;
+const GATE_RUNNER_TIMEOUT = /\btimed out\b/i;
 
-const resultText = (e: Entry): string =>
-	Array.isArray(e.message?.content)
-		? e.message.content.map((b: Entry) => (b?.type === "text" ? String(b.text ?? "") : "")).join("\n")
-		: "";
+function isPassingGateRunnerOutput(text: string): boolean {
+	const trimmed = text.trim();
+	if (trimmed.length === 0 || trimmed === "(no output)") return false;
+	if (BG_LAUNCH_STUB.test(trimmed)) return false;
+	if (BG_PARTIAL_MARKER.test(trimmed)) return false;
+	if (FAILURE_EXIT_MARKER.test(trimmed) || GATE_RED.test(trimmed)) return false;
+	if (GATE_RUNNER_FAIL_LINE.test(trimmed)) return false;
+	if (GATE_RUNNER_TIMEOUT.test(trimmed)) return false;
+	const firstLine = trimmed.split(/\r?\n/, 1)[0]?.trim() ?? "";
+	if (GATE_RUNNER_BAD_STATUS.test(firstLine)) return false;
+	return true;
+}
 
 /** Why a check result that the tool reported as successful still did not pass; undefined when it passed. */
 export function checkFailure(call: Entry, text: string): string | undefined {
@@ -123,8 +142,11 @@ export function checkFailure(call: Entry, text: string): string | undefined {
 	}
 	const command = String(call.arguments?.command ?? "");
 	const masked = (PIPE.test(command) && !/pipefail/.test(command)) || MASKED.test(command);
-	const marker = masked ? text.match(FAILURE)?.[0] : undefined;
-	return marker && `its exit status was masked and the output shows \`${marker.trim().slice(0, 80)}\``;
+	const marker = masked ? text.match(FAILURE)?.[0] : text.match(BASH_FAILURE_EXIT_LINE)?.[0];
+	if (!marker) return undefined;
+	return masked
+		? `its exit status was masked and the output shows \`${marker.trim().slice(0, 80)}\``
+		: `the output shows \`${marker.trim().slice(0, 80)}\``;
 }
 
 // macOS: /tmp and /var are symlinks into /private, and either spelling may reach us.
@@ -143,12 +165,25 @@ const calls = (e: Entry): Entry[] =>
 		? e.message.content.filter((b: Entry) => b?.type === "toolCall")
 		: [];
 
-function isCheckCall(b: Entry): boolean {
-	if (b.name === "bash") return isCheckCommand(String(b.arguments?.command ?? ""));
-	if (b.name !== "subagent") return false;
+function textOf(e: Entry): string {
+	if (typeof e.content === "string") return e.content;
+	const content = e.message?.content ?? e.content;
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter((b: Entry) => b?.type === "text" && typeof b.text === "string")
+		.map((b: Entry) => String(b.text))
+		.join("\n");
+}
+
+type CheckKind = "bash" | "gate-runner";
+
+function checkCallKind(b: Entry): CheckKind | undefined {
+	if (b.name === "bash") return isCheckCommand(String(b.arguments?.command ?? "")) ? "bash" : undefined;
+	if (b.name !== "subagent") return undefined;
 	const a = b.arguments ?? {};
 	const many = [...(Array.isArray(a.tasks) ? a.tasks : []), ...(Array.isArray(a.chain) ? a.chain : [])];
-	return a.agent === "gate-runner" || many.some((t: Entry) => t?.agent === "gate-runner");
+	return a.agent === "gate-runner" || many.some((t: Entry) => t?.agent === "gate-runner") ? "gate-runner" : undefined;
 }
 
 export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd()): CompletionDecision {
@@ -163,9 +198,15 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 
 	let lastEdit = -1;
 	let lastPass = -1;
+	let bgGateLaunchAt = -1;
 	const edited = new Set<string>();
-	const pending = new Map<string, { at: number; call: Entry }>();
+	const pending = new Map<string, { at: number; kind: CheckKind; call: Entry }>();
 	let lastRed: { at: number; command: string; reason: string } | undefined;
+	const recordRed = (at: number, call: Entry, reason: string) => {
+		if (at <= (lastRed?.at ?? -1)) return;
+		const command = String(call.arguments?.command ?? call.arguments?.agent ?? "gate-runner");
+		lastRed = { at, command: command.slice(0, 120), reason };
+	};
 	for (let i = start; i < entries.length; i++) {
 		const e = entries[i];
 		if (e.type === "custom" && e.customType === "completion-gate") return { action: "none" }; // already blocked this turn
@@ -174,16 +215,46 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 			if ((b.name === "edit" || b.name === "write") && CODE.test(file) && !isScratch(file, cwd)) {
 				lastEdit = i;
 				edited.add(file);
-			} else if (isCheckCall(b)) pending.set(String(b.id), { at: i, call: b });
+			} else {
+				const kind = checkCallKind(b);
+				if (kind) pending.set(String(b.id), { at: i, kind, call: b });
+			}
 		}
-		const check = role(e) === "toolResult" ? pending.get(String(e.message?.toolCallId)) : undefined;
-		if (check) {
-			const reason =
-				e.message?.isError === true ? "it ended with an error" : checkFailure(check.call, resultText(e));
-			if (!reason) lastPass = Math.max(lastPass, check.at);
-			else if (check.at > (lastRed?.at ?? -1)) {
-				const command = String(check.call.arguments?.command ?? check.call.arguments?.agent ?? "gate-runner");
-				lastRed = { at: check.at, command: command.slice(0, 120), reason };
+		if (role(e) === "toolResult") {
+			const check = pending.get(String(e.message?.toolCallId));
+			if (check) {
+				const text = textOf(e);
+				if (e.message?.isError === true) {
+					recordRed(check.at, check.call, "it ended with an error");
+				} else if (check.kind === "bash") {
+					const reason = checkFailure(check.call, text);
+					if (!reason) lastPass = Math.max(lastPass, check.at);
+					else recordRed(check.at, check.call, reason);
+				} else if (BG_LAUNCH_STUB.test(text)) {
+					bgGateLaunchAt = Math.max(bgGateLaunchAt, check.at);
+				} else {
+					const reason =
+						checkFailure(check.call, text) ??
+						(isPassingGateRunnerOutput(text) ? undefined : "the gate-runner did not report a passing result");
+					if (!reason) lastPass = Math.max(lastPass, check.at);
+					else recordRed(check.at, check.call, reason);
+				}
+			}
+		}
+		if (e.type === "custom_message" && e.customType === "subagent-background") {
+			const text = textOf(e);
+			const header = BG_HEADER.exec(text);
+			let isPassingBg = false;
+			if (header) {
+				const [, agentName, runState, body] = header;
+				isPassingBg =
+					agentName === "gate-runner" && runState.toLowerCase() === "done" && isPassingGateRunnerOutput(body);
+			} else {
+				isPassingBg = e.details?.agent === "gate-runner" && isPassingGateRunnerOutput(text);
+			}
+			// Only a background gate-runner launched in this turn can verify this turn's edits.
+			if (isPassingBg && bgGateLaunchAt >= 0) {
+				lastPass = Math.max(lastPass, bgGateLaunchAt);
 			}
 		}
 	}

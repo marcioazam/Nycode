@@ -87,11 +87,11 @@ describe("HTML export deep session tree", () => {
 		const leafId = `e${depth - 1}`;
 		const flat = api.flattenTree(tree, api.buildActivePathIds(leafId));
 		expect(flat).toHaveLength(depth);
-		expect(flat[depth - 1].node.entry.id).toBe(leafId);
+		expect(flat[depth - 1]?.node.entry.id).toBe(leafId);
 		expect(api.findNewestLeaf("e0")).toBe(leafId);
 		const path = api.getPath(leafId);
 		expect(path).toHaveLength(depth);
-		expect(path[0].id).toBe("e0");
-		expect(path[depth - 1].id).toBe(leafId);
+		expect(path[0]?.id).toBe("e0");
+		expect(path[depth - 1]?.id).toBe(leafId);
 	});
 });

@@ -3,14 +3,12 @@ import { createHash } from "crypto";
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "fs";
 import { arch, platform } from "os";
 import { join } from "path";
-import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { getBinDir, VERSION } from "../config.ts";
 import { fetchWithRetry } from "./fetch-with-retry.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
 import { isOfflineModeEnabled } from "./offline-mode.ts";
 
-const TOOLS_DIR = getBinDir();
 const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 // A hung `<tool> --version` must not block startup: a healthy tool answers in milliseconds.
@@ -120,13 +118,15 @@ function commandExists(cmd: string): boolean {
 	}
 }
 
-// Get the path to a tool (system-wide or in our tools dir)
+// Get the path to a tool (system-wide or in our tools dir).
+// Reads the agent dir: do not call it while modules load, before main() has applied --agent-dir.
 export function getToolPath(tool: "fd" | "rg"): string | null {
 	const config = TOOLS[tool];
 	if (!config) return null;
 
 	// Check our tools directory first
-	const localPath = join(TOOLS_DIR, config.binaryName + (platform() === "win32" ? ".exe" : ""));
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- getBinDir() is the app bin dir and config.binaryName is a fixed literal from TOOLS ("fd" | "rg")
+	const localPath = join(getBinDir(), config.binaryName + (platform() === "win32" ? ".exe" : ""));
 	if (existsSync(localPath)) {
 		return localPath;
 	}
@@ -195,17 +195,16 @@ async function downloadFile(url: string, dest: string): Promise<void> {
 	}
 
 	let received = 0;
-	const limiter = new Transform({
-		transform(chunk: Buffer, _encoding, callback) {
-			received += chunk.length;
+	const limiter = new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			received += chunk.byteLength;
 			if (received > MAX_TOOL_DOWNLOAD_BYTES) {
-				callback(new Error(`Download exceeds the ${MAX_TOOL_DOWNLOAD_BYTES}-byte limit: ${url}`));
-			} else {
-				callback(null, chunk);
+				throw new Error(`Download exceeds the ${MAX_TOOL_DOWNLOAD_BYTES}-byte limit: ${url}`);
 			}
+			controller.enqueue(chunk);
 		},
 	});
-	await pipeline(Readable.fromWeb(response.body), limiter, createWriteStream(dest));
+	await pipeline(response.body.pipeThrough(limiter), createWriteStream(dest));
 }
 
 function findBinaryRecursively(rootDir: string, binaryFileName: string): string | null {
@@ -330,18 +329,19 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 	}
 	const assetName = config.getAssetName(version, target);
 
-	// Create tools directory
-	mkdirSync(TOOLS_DIR, { recursive: true });
+	const toolsDir = getBinDir();
+	mkdirSync(toolsDir, { recursive: true });
 
 	const baseUrl = (process.env.NYCODE_TOOLS_BASE_URL ?? "https://github.com").replace(/\/+$/, "");
 	const downloadUrl = `${baseUrl}/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
 	const uniqueId = `${config.binaryName}_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir, uniqueId is alphanumeric, and assetName is built from a validated version tag and fixed target suffix
-	const archivePath = join(TOOLS_DIR, `download_tmp_${uniqueId}_${assetName}`);
-	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir and uniqueId is alphanumeric
-	const extractDir = join(TOOLS_DIR, `extract_tmp_${uniqueId}`);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- toolsDir is the app bin dir, uniqueId is alphanumeric, and assetName is built from a validated version tag and fixed target suffix
+	const archivePath = join(toolsDir, `download_tmp_${uniqueId}_${assetName}`);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- toolsDir is the app bin dir and uniqueId is alphanumeric
+	const extractDir = join(toolsDir, `extract_tmp_${uniqueId}`);
 	const binaryExt = plat === "win32" ? ".exe" : "";
-	const binaryPath = join(TOOLS_DIR, config.binaryName + binaryExt);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- toolsDir is the app bin dir and config.binaryName is a fixed literal from TOOLS ("fd" | "rg")
+	const binaryPath = join(toolsDir, config.binaryName + binaryExt);
 
 	try {
 		// Download into a unique temporary path so concurrent processes never overwrite
@@ -416,6 +416,7 @@ export interface ToolStatus {
  * Ensure a tool is available, downloading if necessary.
  * Reports progress through `onStatus`; status messages are otherwise silent.
  * Returns the tool path, or undefined if unavailable.
+ * Reads the agent dir: do not call it while modules load, before main() has applied --agent-dir.
  */
 export async function ensureTool(
 	tool: "fd" | "rg",

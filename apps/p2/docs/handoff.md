@@ -1,6 +1,6 @@
 # p2 handoff
 
-For whoever continues p2, human or agent, starting cold. It assumes you know nycode and this repository, but not the
+For whoever continues p2, human or agent, starting cold. It assumes you know Nycode and this repository, but not the
 history of p2. Everything you need is in the repository; nothing depends on earlier conversations.
 
 ## What p2 is
@@ -16,10 +16,10 @@ unchanged state and resources; a successful reload publishes rebuilt web and TUI
 p2 replaced Nycode Mobile (formerly `apps/mobile`, removed; see git history). Its web UI matches Nycode Mobile's (same DOM,
 classes, styles); the data layer is Chord objects instead of Nycode Mobile's hand-written protocol. On top of Nycode Mobile,
 p2 has hot reload with explicit reload/restart controls, logs and owner notices, chat mode with replies and `@nycode`
-mentions, owner sign-in links, an isolated TUI with nycode's look and keys, and security hardening (CSP, restricted guest
+mentions, owner sign-in links, an isolated TUI with Nycode's look and keys, and security hardening (CSP, restricted guest
 web assets, WebSocket limits).
 
-p2 lives in `marcioazam/nycode` at `apps/p2` and keeps the name p2.
+p2 lives in `marcioazam/Nycode` at `apps/p2` and keeps the name p2.
 
 ## State at handoff
 
@@ -30,7 +30,7 @@ p2 lives in `marcioazam/nycode` at `apps/p2` and keeps the name p2.
 
 Done: everything Nycode Mobile did (checked by a four-part audit; what differs on purpose is under Decisions in
 `docs/p2-notes.md`), the switch of the phone, the TUI port phases P0–P7 and P9–P11, and Chord in `packages/chord`
-replacing the old facet/service runtime and the `nycode-client`, `nycode-protocol` and `nycode-server` packages (nycode
+replacing the old facet/service runtime and the `nycode-client`, `nycode-protocol` and `nycode-server` packages (Nycode
 `6db4070f1`). Open items are under [Open work](#open-work).
 
 ## The phone
@@ -93,7 +93,7 @@ public instance at p2.mariozechner.at is gone). Node 24: `~/node-v24.4.1-linux-x
 ## Architecture in five minutes
 
 - **Chord v2** (`packages/chord`, `docs/design.md` there): objects per (type, params, principal) placed on host kinds
-  (`Server`, `Session({ id })`), JSON Schema contracts, held references, documents (`defineState`) and derives,
+  (`Server`, `Session({ id })`), JSON Schema contracts, held references, documents (`defineDocument`) and derives,
   natives (`self.open`), keyed registries, binary links over WebSocket and IPC with routes (browser → server →
   worker), the workers component (`createWorkers`) and the plugins component (`createPlugins`: build, load,
   rollout). How p2 uses it: `docs/p2-notes.md` **Chord v2**.
@@ -117,7 +117,7 @@ public instance at p2.mariozechner.at is gone). Node 24: `~/node-v24.4.1-linux-x
 - **Durable** (`packages/durable`) runs the agent: conversations, inputs as custom entries (`p2.input`,
   `chat.mention`), display-only writes placed immediately, code mode (QuickJS sandbox; scripts call tools as
   `tools.<name>`, one-shot agents via `tools.agent`, tools grouped by the namespaces their extensions declare),
-  compaction with visible failures, deferred tools and `tool_search` (MCP tools are for code mode scripts, as in nycode;
+  compaction with visible failures, deferred tools and `tool_search` (MCP tools are for code mode scripts, as in Nycode;
   `tool_search` loads them only while code mode is off).
 
 ## The TUI
@@ -133,7 +133,7 @@ model: `DEV.md` and `README.md` (TUI isolation). Design and as-built notes: `doc
 
 From `AGENTS.md` and this project's history:
 
-- **One tree.** p2, the packages, root config and scripts change together in `marcioazam/nycode`. After p2 changes
+- **One tree.** p2, the packages, root config and scripts change together in `marcioazam/Nycode`. After p2 changes
   run `npm run check` both at the root and in `apps/p2`.
 - **Commit only verified states.** When several agents edit one tree, copy an agent's files into a separate worktree
   on top of `HEAD`, run `npm run check` and the full `npm test` there, and commit exactly that content
@@ -155,8 +155,9 @@ From `AGENTS.md` and this project's history:
 
 1. **The phone's daemon binary:** p2's file index uses the nycode-env daemon's `listFiles` when the packaged daemon has
    it, else the old git/walk index. slayer has a fresh build in `packages/env/bin/nycode-env-linux-x64` (static musl;
-   built with `RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo build --release --locked --target
-   x86_64-unknown-linux-musl` in `packages/env/daemon`). On the phone: `cargo build --release --locked` there and copy
+   built with `CC_x86_64_unknown_linux_musl=musl-gcc RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" cargo
+   build --release --locked --target x86_64-unknown-linux-musl` in `packages/env/daemon`; AWS-LC's C needs musl's
+   compiler, `musl-tools`). On the phone: `cargo build --release --locked` there and copy
    it to `packages/env/bin/nycode-env-android-arm64/nycode-env`. The next nycode-env release ships all targets through CI.
 2. **TUI:** launcher images, a filtered terminal relay, a "trust like SSH" mode, web tool cards
    (`docs/p2-tui-port.md` §10). Fork from subagent conversations; fork/clone, shell and templates have no web UI yet
@@ -167,7 +168,7 @@ From `AGENTS.md` and this project's history:
 4. **MCP:** `plugins/mcp` (WP6-8 of `docs/mcp-durable.md`: owner `mcp.json`, host stdio and HTTP, code mode
    tools (`tool_search` without code mode), servers on environments, project `.nycode/mcp.json`, OAuth sign-in); code mode
    namespaces are done (one composing `mcp` extension whose wraps show each conversation the servers of its
-   location's lease, each namespace `mcp__<server>` with nycode's one-line summary; `mcp_servers` only without code mode;
+   location's lease, each namespace `mcp__<server>` with Nycode's one-line summary; `mcp_servers` only without code mode;
    design and the Durable alternative: Radius artifact `01m7czh2mtetn9n716pzqnd7mk`); owner and account qualifiers for
    same-named servers of several people are p3's; whether Radius sends its cookie on a
    sign-in's redirect back is unverified.

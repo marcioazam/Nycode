@@ -23,7 +23,7 @@ export type SkillFile = {
 
 const normalizeNewlines = (value: string): string => value.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
-/** nycode's `parseFrontmatter`: YAML between leading `---` lines, the rest is the body (trimmed). */
+/** Nycode's `parseFrontmatter`: YAML between leading `---` lines, the rest is the body (trimmed). */
 export function parseFrontmatter(content: string): { frontmatter: Record<string, unknown>; body: string } {
 	const normalized = normalizeNewlines(content.replace(/^\uFEFF/, ""));
 	if (!normalized.startsWith("---")) return { frontmatter: {}, body: normalized };
@@ -37,7 +37,7 @@ export function parseFrontmatter(content: string): { frontmatter: Record<string,
 	};
 }
 
-/** nycode's template file: name from the file, `description` (or the first line, 60 characters) and `argument-hint`. */
+/** Nycode's template file: name from the file, `description` (or the first line, 60 characters) and `argument-hint`. */
 export function parseTemplate(
 	fileName: string,
 	content: string,
@@ -55,7 +55,7 @@ export function parseTemplate(
 	return { name, description, ...(argumentHint ? { argumentHint } : {}), content: body, source, path };
 }
 
-/** Bash-style argument splitting with quotes (nycode's `parseCommandArgs`). */
+/** Bash-style argument splitting with quotes (Nycode's `parseCommandArgs`). */
 export function parseCommandArgs(argsString: string): string[] {
 	const args: string[] = [];
 	let current = "";
@@ -77,7 +77,7 @@ export function parseCommandArgs(argsString: string): string[] {
 }
 
 /**
- * nycode's `substituteArgs`: `$1`…, `$@`/`$ARGUMENTS`, `${N:-default}`, `${@:-default}`/`${ARGUMENTS:-default}`,
+ * Nycode's `substituteArgs`: `$1`…, `$@`/`$ARGUMENTS`, `${N:-default}`, `${@:-default}`/`${ARGUMENTS:-default}`,
  * `${@:N}` and `${@:N:L}`. Values are not substituted again.
  */
 export function substituteArgs(content: string, args: string[]): string {
@@ -104,7 +104,7 @@ export function substituteArgs(content: string, args: string[]): string {
 	);
 }
 
-/** nycode's skill block: the skill's body with its name and location, then the user's arguments. */
+/** Nycode's skill block: the skill's body with its name and location, then the user's arguments. */
 export function skillBlock(skill: SkillFile, fileContent: string, args: string): string {
 	const body = parseFrontmatter(fileContent).body.trim();
 	const block = `<skill name="${skill.name}" location="${skill.path}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
@@ -112,7 +112,7 @@ export function skillBlock(skill: SkillFile, fileContent: string, args: string):
 }
 
 /**
- * nycode's order: `/skill:name args` becomes the skill block, then `/name args` the first template of that name (global
+ * Nycode's order: `/skill:name args` becomes the skill block, then `/name args` the first template of that name (global
  * before project). Anything else, unknown names and unreadable skills stay as typed.
  */
 export async function expandPrompt(

@@ -233,10 +233,7 @@ export function dedupePackages(
 	return result;
 }
 
-export function findSuggestedConfiguredSource(
-	source: string,
-	configuredPackages: PackageSource[],
-): string | undefined {
+export function findSuggestedConfiguredSource(source: string, configuredPackages: PackageSource[]): string | undefined {
 	const trimmedSource = source.trim();
 	const suggestions = new Set<string>();
 

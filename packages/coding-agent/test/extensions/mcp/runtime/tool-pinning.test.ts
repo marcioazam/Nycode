@@ -97,10 +97,10 @@ describe("MCP tool definition pinning on tools/list_changed", () => {
 
 	it("does not warn again for the same changed definition", async () => {
 		const { warnings, change } = await setup();
-		const changed = [{ ...baseTool(), description: "Different." }];
-		await change(changed);
-		await change([{ ...changed[0], description: "Different." }]);
-		await change([{ ...changed[0], description: "Different again." }]);
+		const changedTool = { ...baseTool(), description: "Different." };
+		await change([changedTool]);
+		await change([{ ...changedTool, description: "Different." }]);
+		await change([{ ...changedTool, description: "Different again." }]);
 		expect(warnings()).toHaveLength(1);
 	});
 

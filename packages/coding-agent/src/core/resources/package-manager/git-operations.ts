@@ -115,13 +115,7 @@ export async function getLocalGitUpdateTarget(
 		return {
 			ref: "@{upstream}",
 			head,
-			fetchArgs: [
-				"fetch",
-				"--prune",
-				"--no-tags",
-				"origin",
-				`+refs/heads/${branch}:refs/remotes/origin/${branch}`,
-			],
+			fetchArgs: ["fetch", "--prune", "--no-tags", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`],
 		};
 	} catch {
 		await runStateCommand(state, "git", ["remote", "set-head", "origin", "-a"], { cwd: installedPath }).catch(
@@ -171,11 +165,7 @@ export function hasMissingGitDependencies(targetDir: string): boolean {
 
 	try {
 		const manifest = JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8"))) as { dependencies?: unknown };
-		if (
-			!manifest.dependencies ||
-			typeof manifest.dependencies !== "object" ||
-			Array.isArray(manifest.dependencies)
-		) {
+		if (!manifest.dependencies || typeof manifest.dependencies !== "object" || Array.isArray(manifest.dependencies)) {
 			return false;
 		}
 
@@ -218,7 +208,7 @@ async function cleanAndInstallGitDependenciesInDir(
 	displayDir: string,
 ): Promise<boolean> {
 	// Clean untracked files (extensions should be pristine). On Windows, files loaded by
-	// another process (e.g. a native module of this extension in another nycode session) cannot
+	// another process (e.g. a native module of this extension in another Nycode session) cannot
 	// be deleted, so git clean fails. Still install dependencies for the new commit, and return
 	// false so the caller keeps the incomplete marker to retry the clean on the next update.
 	let cleaned = true;
@@ -231,7 +221,7 @@ async function cleanAndInstallGitDependenciesInDir(
 			type: "progress",
 			action: "update",
 			source: displayDir,
-			message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another nycode session; close it and run the update again.`,
+			message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another Nycode session; close it and run the update again.`,
 		});
 	}
 

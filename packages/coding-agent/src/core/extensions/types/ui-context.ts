@@ -25,6 +25,11 @@ export interface ExtensionUIDialogOptions {
 	signal?: AbortSignal;
 	/** Timeout in milliseconds. Dialog auto-dismisses with live countdown display. */
 	timeout?: number;
+	/**
+	 * What the dialog waits for, reported as blocked program status (OSC 7501) with the first line of the title.
+	 * Defaults to `"permission"` for `confirm()` and `"question"` for `select()` and `input()`.
+	 */
+	blockedKind?: NonNullable<ProgramStatus["kind"]>;
 }
 
 /** Placement for extension widgets. */
@@ -148,7 +153,7 @@ export interface ExtensionUIContext {
 			/** Called with the overlay handle after the overlay is shown. Use to control visibility. */
 			onHandle?: (handle: OverlayHandle) => void;
 			/**
-			 * Report nycode as blocked on user input (OSC 7501 program status) while this component waits for input.
+			 * Report Nycode as blocked on user input (OSC 7501 program status) while this component waits for input.
 			 * Inline components report it while visible. Overlays report it until `done()` is called, also while
 			 * hidden with `setHidden()`.
 			 */

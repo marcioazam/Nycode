@@ -478,7 +478,7 @@ class Execution {
 			return;
 		}
 		// The outcome is decided: a launcher that fails to stop its VM does not change it.
-		this.channel
+		void this.channel
 			.stop()
 			.catch(() => undefined)
 			.then(() => this.settled.resolve(result));

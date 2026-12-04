@@ -18,7 +18,7 @@ Estado de leitura: todos lidos. Os achados estão na seção seguinte; arquivos 
 
 ## Diário
 
-- 2026-12-03: relatório criado. Lidos contrato, brief, ADR-0023/0024, 01a (nota atomic-write), 08d-durable-p2 (U08-ORQ-002). Próximo: ler src/core/tools/file-mutation.
+- 2026-12-03: relatório criado. Lidos contrato, brief, ADR-0037/0024, 01a (nota atomic-write), 08d-durable-p2 (U08-ORQ-002). Próximo: ler src/core/tools/file-mutation.
 - 2026-12-03 (2): lidos e corrigidos (strict por leitura, lista /tmp/epic-strict.txt de 2026-12-02 como guia): file-mutation/* (edit-diff dividido em `diff/display-diff.ts`, `diff/edit-diff-windows.ts`, `encoding/editable-text.ts`; edit.ts, edit-line-prefix.ts), read/read.ts, read/read-pdf.ts, shell/bash.ts (lido, correções pendentes), shell/output-accumulator.ts (lido, pendente), truncate.ts (lido, pendente). Testes novos ainda não escritos. Próximo: truncate.ts, output-accumulator, bash.ts (strict), depois search/*, renderers/*, restante de shell/*, index/wrapper/result-cap/file-read-state, depois testes.
 
 - 2026-12-03 (3): source de `src/core/tools` concluído por leitura: shell/* (truncate, output-accumulator, bash, bash-exit, bash-exit-semantics, bash-minimizer), search/* (find, grep, ls, format), renderers/* (edit, read, write, format, bash, search/*), tool-definition-wrapper, tool-result-cap, file-read-state (`#records`), index. Achados reais nesta rodada: ls vaza listener de abort em saídas antecipadas; tool-result-cap parte par substituto nas bordas; grep descartava cursor errado no fallback e confiava em `null` do rg. Pendente: testes (ler, reapontar imports, TDD, strict), biome, CHANGELOG, relatório final.
@@ -41,7 +41,7 @@ Id = `U01-TOOLS-NNN`. Estado: C = corrigido com teste, H = corrigido por leitura
 | 008 | média | `file-mutation/atomic-write.ts` | Duplicata morta de `src/fs/atomic-write.ts` (só o teste `atomic-write-and-spill.test.ts` a importa). A versão viva não tem o fallback de gravação direta em diretório somente leitura; `edit`/`write` em arquivo bind-mounted em dir RO falha com EACCES. | Não removida (precisa de aprovação). Ver ripple 3. | R |
 | 009 | média | todo o pacote | Cerca de 150 erros sob strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`) pela lista de 2026-12-02. | Corrigidos por leitura, sem tsc. Escolhas por tipo na seção Tipagem estrita. | H |
 | 010 | baixa | `index.ts`, wrapper, `renderers/read.ts` | `any` sem justificativa. | `ToolRenderers` substitui `Pick<ToolDefinition<any, any>,...>` e removeu `args as any`/`result as any`; os `any` restantes têm comentário de uma linha. | H |
-| 011 | baixa | `read/file-read-state.ts` | Estado em campo `private`. | `readonly #records` (ADR-0024). | H |
+| 011 | baixa | `read/file-read-state.ts` | Estado em campo `private`. | `readonly #records` (ADR-0038). | H |
 | 012 | média | `edit-diff.ts` (≈ 780 linhas) | Arquivo grande com três responsabilidades. | Dividido: `diff/display-diff.ts` (168), `diff/edit-diff-windows.ts` (132), `encoding/editable-text.ts` (38); `edit-diff.ts` ficou com 490. | H |
 | 013 | baixa | `shell/bash-minimizer.ts` | `collapseRepeats` com índices e comparações duplicadas. | Reescrita por execuções (runs); `stripAnsi` vem de `text/ansi.ts`. | H |
 | 014 | baixa | `edit-diff.ts` | `computeEditDiff` exportada sem uso. | Removida. | H |
@@ -82,7 +82,7 @@ Mensagem de sobreposição que nomeia só a primeira edição de um grupo fuzzy 
 
 Nada foi medido (OWNER RULE): sem tsc, vitest, cobertura ou varredura de estrutura. Contagens acima são por leitura.
 
-Tipagem estrita, escolha por tipo (ADR-0023):
+Tipagem estrita, escolha por tipo (ADR-0037):
 
 - Espalhamento condicional (`...(v === undefined ? {} : { x: v })`), por serem exportados ou serializados: `EditDiff.firstChangedLine`, `BashToolDetails`, `OutputSnapshot.fullOutputPath`, `ReadPdfOptions`/`ReadPdfResult`, opções de `BashOperations.exec`, de `ReadOperations.createReadStream`, `AtomicWriteOptions` e os campos opcionais da ferramenta no wrapper.
 - Alargado com `| undefined`, por serem internos e lidos como ausente: `PdfObj`, `PureTsPages`, `ToolTimerState`, `EditCallRenderComponent`, `WriteCallRenderComponent.cache` e o `details` do renderer de `read`.

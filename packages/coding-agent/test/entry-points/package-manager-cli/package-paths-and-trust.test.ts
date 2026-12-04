@@ -7,6 +7,7 @@ import { ProjectTrustStore } from "../../../src/core/trust/trust-manager.ts";
 import { main } from "../../../src/main.ts";
 import {
 	agentDir,
+	fakeNpmInstallsPackage,
 	originalExecPath,
 	packageDir,
 	prepareStaleNpmPackage,
@@ -165,7 +166,8 @@ describe("package commands", () => {
 		const recordPath = join(tempDir, "project-update.json");
 		writeFileSync(
 			fakeNpmPath,
-			`const fs=require("node:fs");fs.writeFileSync(${JSON.stringify(recordPath)},JSON.stringify(process.argv.slice(2)));`,
+			`const fs=require("node:fs");fs.writeFileSync(${JSON.stringify(recordPath)},JSON.stringify(process.argv.slice(2)));
+${fakeNpmInstallsPackage(JSON.stringify({ name: "fake-package", version: "1.0.0" }))}`,
 		);
 		writeFileSync(
 			join(projectDir, ".nycode", "settings.json"),

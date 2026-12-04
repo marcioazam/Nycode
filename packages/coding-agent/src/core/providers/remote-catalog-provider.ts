@@ -21,24 +21,37 @@ export const REMOTE_CATALOG_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
  */
 export const REMOTE_CATALOG_MODEL_TYPES: readonly ModelType[] = ["chat", "image", "classifier"];
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value);
 }
 
+function isPositiveFiniteNumber(value: unknown): value is number {
+	return isFiniteNumber(value) && value > 0;
+}
+
 function isValidCost(value: unknown): boolean {
-	if (typeof value !== "object" || value === null) return false;
-	const cost = value as Record<string, unknown>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		isFiniteNumber(cost.input) &&
-		isFiniteNumber(cost.output) &&
-		isFiniteNumber(cost.cacheRead) &&
-		isFiniteNumber(cost.cacheWrite)
+		isFiniteNumber(value.input) &&
+		isFiniteNumber(value.output) &&
+		isFiniteNumber(value.cacheRead) &&
+		isFiniteNumber(value.cacheWrite)
 	);
 }
 
+function isValidHeaders(value: unknown): boolean {
+	if (value === undefined) return true;
+	if (!isPlainRecord(value)) return false;
+	return Object.values(value).every((entry) => typeof entry === "string");
+}
+
 function isValidCatalogModel(entry: unknown): entry is Record<string, unknown> {
-	if (typeof entry !== "object" || entry === null) return false;
-	const record = entry as Record<string, unknown>;
+	if (!isPlainRecord(entry)) return false;
+	const record = entry;
 	if (
 		typeof record.id !== "string" ||
 		record.id.length === 0 ||
@@ -46,9 +59,11 @@ function isValidCatalogModel(entry: unknown): entry is Record<string, unknown> {
 		typeof record.api !== "string" ||
 		record.api.length === 0 ||
 		typeof record.baseUrl !== "string" ||
+		record.baseUrl.trim().length === 0 ||
 		!Array.isArray(record.input) ||
 		!record.input.every((item) => typeof item === "string") ||
-		!isValidCost(record.cost)
+		!isValidCost(record.cost) ||
+		!isValidHeaders(record.headers)
 	) {
 		return false;
 	}
@@ -62,15 +77,15 @@ function isValidCatalogModel(entry: unknown): entry is Record<string, unknown> {
 	if (isModelType(candidate, "chat")) {
 		return (
 			typeof record.reasoning === "boolean" &&
-			isFiniteNumber(record.contextWindow) &&
-			isFiniteNumber(record.maxTokens)
+			isPositiveFiniteNumber(record.contextWindow) &&
+			isPositiveFiniteNumber(record.maxTokens)
 		);
 	}
 	if (isModelType(candidate, "image")) {
 		return Array.isArray(record.output) && record.output.every((item) => typeof item === "string");
 	}
 	if (isModelType(candidate, "classifier")) {
-		return isFiniteNumber(record.contextWindow);
+		return isPositiveFiniteNumber(record.contextWindow);
 	}
 	return false;
 }
@@ -97,16 +112,17 @@ function parseCatalog(providerId: string, value: unknown): AnyModel[] {
 async function readCatalog(
 	providerId: string,
 	response: Response,
-): Promise<{ models: AnyModel[]; lastModified: number; etag: string | undefined }> {
+): Promise<{ models: AnyModel[]; lastModified: number; etag?: string }> {
 	const lastModified = Date.parse(response.headers.get("last-modified") ?? "");
+	const etag = response.headers.get("etag") ?? undefined;
 	return {
 		models: parseCatalog(providerId, await response.json()),
 		lastModified: Number.isNaN(lastModified) ? 0 : lastModified,
-		etag: response.headers.get("etag") ?? undefined,
+		...(etag !== undefined ? { etag } : {}),
 	};
 }
 
-/** Whether a remote catalog is newer than the model data shipped with nycode. */
+/** Whether a remote catalog is newer than the model data shipped with Nycode. */
 function isNewer(lastModified: number | undefined, localGeneratedAt: number | undefined): boolean {
 	return localGeneratedAt === undefined || (lastModified !== undefined && lastModified > localGeneratedAt);
 }
@@ -116,7 +132,7 @@ function remoteModels(entry: ModelsStoreEntry | undefined, localGeneratedAt: num
 }
 
 /**
- * Request one provider's catalog from the configured catalog server. The User-Agent carries this nycode's
+ * Request one provider's catalog from the configured catalog server. The User-Agent carries this Nycode's
  * version, and the server may serve the newest catalog published for a minimum version at or below it (see
  * `scripts/model-catalog-minimum-version.mjs` and `selectModelCatalog()` in
  * `scripts/model-catalog-protocol.ts`). So a client receives catalogs published after its release,
@@ -186,7 +202,7 @@ export function withRemoteCatalog(
 			}
 			if (!context.allowNetwork || context.signal.aborted) return;
 			// Skip the request if the catalog server was checked less than REMOTE_CATALOG_REFRESH_INTERVAL_MS ago.
-			// An entry without lastModified (saved by an older nycode, or after a failed first request) is
+			// An entry without lastModified (saved by an older Nycode, or after a failed first request) is
 			// always refetched: remoteModels() ignores it, so waiting would leave the overlay empty.
 			if (
 				!context.force &&
@@ -215,7 +231,6 @@ export function withRemoteCatalog(
 						models: [],
 						checkedAt,
 						lastModified: 0,
-						etag: undefined,
 					},
 					update: () => {
 						dynamicModels = [];
@@ -244,11 +259,26 @@ export function withRemoteCatalog(
 }
 
 /**
+ * Rewrite a saved OpenRouter list from nycode 1.7.0 or older, where `openrouter-images` meant the chat
+ * completions image API, to `openrouter-chat-images`. `openrouter-images` now means `POST /images`,
+ * so a stale list would send chat-only image models there until the next network refresh, which
+ * print mode never runs. A list saved after the rename always holds `openrouter-chat-images` models,
+ * so a list with image models but none of those is old. Remove once `MINIMUM_PI_VERSION` passes 1.7.x.
+ */
+function migrateOpenRouterChatImageApi(models: readonly AnyModel[]): readonly AnyModel[] {
+	if (!models.some((model) => model.api === "openrouter-images")) return models;
+	if (models.some((model) => model.api === "openrouter-chat-images")) return models;
+	return models.map((model) =>
+		model.api === "openrouter-images" ? { ...model, api: "openrouter-chat-images" } : model,
+	);
+}
+
+/**
  * Like `withRemoteCatalog`, but on each network refresh the catalog (built-in models plus a newer
  * remote catalog, when a catalog server is configured) is passed through `personalize` and the result is saved. The saved entry holds
  * the personalized list, not the remote catalog, and replaces the catalog, including offline.
  * The refresh interval and etag revalidation are skipped. An empty list (nothing saved yet, or an
- * empty catalog saved by an older nycode after a failed or missing remote catalog) falls back to the
+ * empty catalog saved by an older Nycode after a failed or missing remote catalog) falls back to the
  * built-in models.
  */
 export function withPersonalizedCatalog(
@@ -266,7 +296,9 @@ export function withPersonalizedCatalog(
 		getModels: () => getAllModels().filter((model) => isModelType(model, "chat")),
 		getAllModels,
 		refreshModels: async (context) => {
-			const restored = (context.stored?.models ?? []).filter((model) => model.provider === provider.id);
+			const restored = migrateOpenRouterChatImageApi(
+				(context.stored?.models ?? []).filter((model) => model.provider === provider.id),
+			);
 			if (
 				!(await context.publish({
 					update: () => {
@@ -285,7 +317,8 @@ export function withPersonalizedCatalog(
 				if (response.status !== 404 && response.status !== 501) {
 					if (!response.ok) throw new Error(`Model catalog request failed for ${provider.id}: ${response.status}`);
 					const catalog = await readCatalog(provider.id, response);
-					if (isNewer(catalog.lastModified, localGeneratedAt)) remote = catalog.models;
+					if (isNewer(catalog.lastModified, localGeneratedAt))
+						remote = migrateOpenRouterChatImageApi(catalog.models);
 				}
 			}
 			const personalized = await personalize(mergeModels(builtinModels(), remote), context);

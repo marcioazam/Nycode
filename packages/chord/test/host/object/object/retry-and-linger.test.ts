@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, method, obj } from "../../../../src/contracts/index.ts";
 import { broken } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import type { Self } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { loaded } from "../../../support/hosts.ts";
@@ -86,13 +86,13 @@ describe("ref.retry()", () => {
 describe("linger", () => {
 	fakeTimers();
 	const Tally = local("app.tally", { version: 1, params: { id: int() }, members: { n: int(), bump: method() } });
-	const N = defineState("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+	const N = defineDocument("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 
 	/** Serves `Tally` with `linger`: a document, a derive that fails at 2, a native whose closes `closes` records. */
 	async function tallies(linger: number, open: () => Promise<void> = async () => {}) {
 		const closes: string[] = [];
 		const factory = vi.fn(({ id }: { id: number }, self: Self) => {
-			const doc = self.state(N);
+			const doc = self.document(N);
 			self.open(open, (_, reason) => void closes.push(`${id} ${reason.kind}`));
 			return {
 				n: self.derive([doc], ([{ n }]) => {

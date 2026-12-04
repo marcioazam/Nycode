@@ -69,17 +69,27 @@ function getActiveManagedInstallRoot(): string | undefined {
 	if (getCwdRelativePath(canonicalizePath(getPackageDir()), releasesDir) === undefined) return undefined;
 
 	const markerPath = join(managedRoot, MANAGED_INSTALL_MARKER);
+	let marker: { kind?: unknown; layout?: unknown; schemaVersion?: unknown; entrypoint?: { path?: unknown } };
 	try {
-		const marker = JSON.parse(stripBom(readFileSync(markerPath, "utf8"))) as {
-			kind?: unknown;
-			layout?: unknown;
-			schemaVersion?: unknown;
-		};
+		marker = JSON.parse(stripBom(readFileSync(markerPath, "utf8")));
 		if (marker.kind !== "nycode-managed-install" || marker.schemaVersion !== 1 || marker.layout !== "releases-v1") {
 			throw new Error();
 		}
 	} catch {
 		throw new Error(`Managed install marker is missing or invalid: ${markerPath}`);
+	}
+
+	// install.ps1 records a Windows entrypoint (C:\...\nycode.cmd). WSL can run that install
+	// through its sh launcher on Linux Node, where an update would rebuild it with Linux npm.
+	const entrypointPath = marker.entrypoint?.path;
+	if (
+		process.platform !== "win32" &&
+		typeof entrypointPath === "string" &&
+		/^(?:[A-Za-z]:\\|\\\\)/.test(entrypointPath)
+	) {
+		throw new Error(
+			`This is the Windows installation of ${APP_NAME}, run from WSL. Running the Windows installation from WSL is unsupported, so it cannot update itself here. Update it from Windows, or install ${APP_NAME} in WSL.`,
+		);
 	}
 
 	return managedRoot;
@@ -383,24 +393,24 @@ Examples:
 			console.log(`${chalk.bold("Usage:")}
   ${getPackageCommandUsage("update")}
 
-Update nycode, installed packages, or model catalogs.
+Update Nycode, installed packages, or model catalogs.
 
 Options:
-  --self                  Update nycode only (default when no target is given)
+  --self                  Update Nycode only (default when no target is given)
   --extensions            Update installed packages only
   --models                Refresh model catalogs only
-  --all                   Update nycode and installed packages
+  --all                   Update Nycode and installed packages
   --extension <source>    Update one package only
   -a, --approve           Trust project-local files for this command
   -na, --no-approve       Ignore project-local files for this command
-  --force                 Reinstall nycode even if the current version is latest
+  --force                 Reinstall Nycode even if the current version is latest
 
 Short forms:
-  ${APP_NAME} update                Update nycode only
-  ${APP_NAME} update --all          Update nycode and all extensions
+  ${APP_NAME} update                Update Nycode only
+  ${APP_NAME} update --all          Update Nycode and all extensions
   ${APP_NAME} update --models       Refresh model catalogs only
   ${APP_NAME} update <source>       Update one package
-  ${APP_NAME} update nycode             Update nycode only (self works as alias to nycode)
+  ${APP_NAME} update Nycode             Update Nycode only (self works as alias to Nycode)
 `);
 			return;
 
@@ -780,7 +790,7 @@ async function runConfiguredSelfUpdate(argv: string[], plan: SelfUpdatePlan): Pr
 		return;
 	}
 	// Exit code 0 does not prove an update. Wrappers such as mise or Nix install each version into a
-	// new directory and leave this installation untouched, so fall back to the nycode on PATH.
+	// new directory and leave this installation untouched, so fall back to the Nycode on PATH.
 	const change = detectInstallChange();
 	const installedVersion =
 		change?.kind === "updated" && change.version === plan.version ? change.version : readVersionOnPath();
@@ -795,9 +805,9 @@ async function runConfiguredSelfUpdate(argv: string[], plan: SelfUpdatePlan): Pr
 	);
 }
 
-/** Version printed by `nycode --version` as resolved from PATH, the nycode the user runs next. */
+/** Version printed by `nycode --version` as resolved from PATH, the Nycode the user runs next. */
 function readVersionOnPath(): string | undefined {
-	// NYCODE_PACKAGE_DIR points at this installation and would make the new nycode report the old version.
+	// NYCODE_PACKAGE_DIR points at this installation and would make the new Nycode report the old version.
 	const { NYCODE_PACKAGE_DIR: _, ...env } = process.env;
 	const result = spawnProcessSync(APP_NAME, ["--version"], {
 		encoding: "utf-8",

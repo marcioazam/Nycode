@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/natives/CHANGELOG.md` | doc | omp-novo | sem equivalente | 2558L; Registro de alterações das versões 19.2.1 até 18.18.1 de `@oh-my-pi/pi-natives` (shell embarcado com Perl/file, desktop automat... |
 | `packages/natives/LICENSE` | codigo | omp-novo | sem equivalente | 22L; Licença MIT do pacote `@oh-my-pi/pi-natives`. |

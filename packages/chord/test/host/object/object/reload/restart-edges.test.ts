@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../../src/context/index.ts";
 import { evolve, int, local, method, obj } from "../../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../../src/data/index.ts";
-import { defineState, type SingletonHandle } from "../../../../../src/documents/index.ts";
+import { defineDocument, type SingletonHandle } from "../../../../../src/documents/index.ts";
 import { createHost, defineFacet, type StoreSelf } from "../../../../../src/host/index.ts";
 import { defineJob } from "../../../../../src/jobs/index.ts";
 import { constant } from "../../../../../src/state/index.ts";
@@ -44,7 +44,7 @@ describe("a live failure: an older version's mapping follows the admitted commit
 	it("stops an older reference after its instance's admitted final commit published (Astra, G1)", async () => {
 		const V1 = local("app.admitted", { version: 1, params: {}, members: { n: int() } });
 		const V2 = evolve(V1, (e) => e.state("n", obj({ n: int() })));
-		const State = defineState("state", {
+		const State = defineDocument("state", {
 			version: 1,
 			schema: obj({ n: int() }),
 			initial: () => ({ n: 0 }),
@@ -59,7 +59,7 @@ describe("a live failure: an older version's mapping follows the admitted commit
 				V2,
 				(_, declared) => {
 					self = declared;
-					own = declared.state(State);
+					own = declared.document(State);
 					return { n: own };
 				},
 				{ accepts: { 1: { state: { n: (value) => value.n } } } },
@@ -95,7 +95,7 @@ describe("a live failure: an older version's mapping follows the admitted commit
 describe("a native restart: references take their last values after the admitted commits (final review)", () => {
 	it("keeps the value of a commit admitted before the restart's seal while the new instance opens (Sol, G1)", async () => {
 		const Type = local("app.restart-admitted", { version: 1, params: {}, members: { x: obj({ n: int() }) } });
-		const Doc = defineState("doc", {
+		const Doc = defineDocument("doc", {
 			version: 1,
 			schema: obj({ n: int() }),
 			initial: () => ({ n: 0 }),
@@ -105,7 +105,7 @@ describe("a native restart: references take their last values after the admitted
 		const facet = (open: () => Promise<number>) =>
 			defineFacet((h) =>
 				h.serve(Type, (_, self) => {
-					counter = self.state(Doc);
+					counter = self.document(Doc);
 					self.open(open, () => {});
 					return { x: counter };
 				}),
@@ -139,7 +139,7 @@ describe("held job state (D8)", () => {
 	fakeTimers();
 
 	it("leaves no timer behind when its object ends while a flush of held state is storing", async () => {
-		const Steps = defineState("app.steps", {
+		const Steps = defineDocument("app.steps", {
 			schema: obj({ n: int() }),
 			version: 1,
 			initial: () => ({ n: 0 }),

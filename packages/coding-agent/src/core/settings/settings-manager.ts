@@ -31,6 +31,7 @@ import type {
 	DefaultProjectTrust,
 	FullscreenExitOutput,
 	MermaidRenderingMode,
+	NoticeSettings,
 	PackageSource,
 	QuietStartup,
 	SessionShareDestination,
@@ -62,6 +63,7 @@ export type {
 	ImageSettings,
 	MarkdownSettings,
 	MermaidRenderingMode,
+	NoticeSettings,
 	PackageSource,
 	ProviderRetrySettings,
 	QuietStartup,
@@ -412,10 +414,6 @@ export class SettingsManager {
 		return this.#store.settings.hideThinkingBlock ?? SETTINGS_DEFAULTS.hideThinkingBlock;
 	}
 
-	getShowCacheMissNotices(): boolean {
-		return this.#store.settings.showCacheMissNotices ?? SETTINGS_DEFAULTS.showCacheMissNotices;
-	}
-
 	getExternalEditorCommand(): string {
 		const configuredEditor = this.#store.settings.externalEditor;
 		if (typeof configuredEditor === "string" && configuredEditor.trim() !== "") {
@@ -426,10 +424,6 @@ export class SettingsManager {
 
 	setHideThinkingBlock(hide: boolean): void {
 		this.#store.setGlobal("hideThinkingBlock", hide);
-	}
-
-	setShowCacheMissNotices(show: boolean): void {
-		this.#store.setGlobal("showCacheMissNotices", show);
 	}
 
 	getShellPath(): string | undefined {
@@ -475,13 +469,6 @@ export class SettingsManager {
 	}
 	setCollapseChangelog(collapse: boolean): void {
 		this.#store.setGlobal("collapseChangelog", collapse);
-	}
-
-	getEnableInstallTelemetry(): boolean {
-		return this.#store.settings.enableInstallTelemetry ?? SETTINGS_DEFAULTS.enableInstallTelemetry;
-	}
-	setEnableInstallTelemetry(enabled: boolean): void {
-		this.#store.setGlobal("enableInstallTelemetry", enabled);
 	}
 
 	getEnableAnalytics(): boolean {
@@ -785,5 +772,16 @@ export class SettingsManager {
 	}
 	setWarnings(warnings: WarningSettings): void {
 		this.#store.setGlobal("warnings", { ...warnings });
+	}
+
+	/** Which transcript notices to show, with defaults filled in. */
+	getNotices(): Required<NoticeSettings> {
+		return { ...SETTINGS_DEFAULTS.notices, ...this.#store.settings.notices };
+	}
+
+	/** Show or hide one transcript notice. Writes only that key, so the other notices keep following their defaults. */
+	setNotice(key: keyof NoticeSettings, shown: boolean): void {
+		this.#store.global.notices = { ...this.#store.global.notices, [key]: shown };
+		this.#store.saveGlobal("notices", key);
 	}
 }

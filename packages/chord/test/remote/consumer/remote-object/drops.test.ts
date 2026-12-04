@@ -1,9 +1,9 @@
-// A RemoteObject across a link drop: re-holds, gets, activating dependents, GC.
+// Re-holds, gets, activating dependents and GC across link drops.
 
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { int, local, method, remote, str } from "../../../../src/contracts/index.ts";
-import { createHost, defineFacet, type Host, type HostError, type RefIn } from "../../../../src/host/index.ts";
+import { createHost, defineFacet, type Host, type HostError } from "../../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../../src/link/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
@@ -70,7 +70,15 @@ forEachCodec(() => {
 			// The fresh decoder: the provider's new encoder starts over, interning paths anew.
 			next.send({
 				kind: "state",
-				holds: [{ hold, members: [{ member: EDITOR.state.count!, ops: '[["r",3]]' }], failed: [], retired: [] }],
+				holds: [
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: '[["r",3]]' }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
+				],
 			});
 			await delivered();
 			expect(counts.at(-1)).toEqual([3, [["r", 3]]]);
@@ -83,20 +91,21 @@ forEachCodec(() => {
 			await transported();
 			const next = await rawParent(client);
 			const { hold } = await next.next("hold");
-			const A = wireNames(Shifting, "a");
+			const A = wireNames(Shifting, ["a"]);
 			const members = [
 				{ member: A.state.x!, value: "10" },
 				{ member: A.state.y!, value: "20" },
 			];
-			next.send({ kind: "bound", holds: [{ hold, variant: A.variant, members, failed: [] }] });
+			next.send({ kind: "bound", holds: [{ hold, granted: A.granted, members, failed: [] }] });
 			await transported();
 			expect(sums.map(([sum]) => sum)).toEqual([30]);
 		});
 
-		it("another variant: vanished members fail (watches stay open), derives over them fail, new members get values, parked calls are checked (race 14)", async () => {
+		it("another grant: vanished members fail (watches stay open), derives over them fail, new members get values, parked calls are checked (race 14)", async () => {
 			const { client, peer, view, ref } = await shifting();
 			expect(view.sum.value).toBe(3);
-			const a = ref as RefIn<typeof Shifting, "a">;
+			// Taken before the rebind: a reference that was live has a grantable member only while granted.
+			const a = { x: ref.x!, y: ref.y, m: ref.m! };
 			const x = changesOf(await a.x.watch(context));
 			const y = framesOf(await a.y.watch(context));
 			const sum = changesOf(await view.sum.watch(context));
@@ -106,38 +115,35 @@ forEachCodec(() => {
 			const parked = rejection(a.m(context));
 			const next = await rawParent(client);
 			const { hold } = await next.next("hold");
-			const B = wireNames(Shifting, "b");
+			const B = wireNames(Shifting, ["b"]);
 			const members = [
 				{ member: B.state.y!, value: "20" },
 				{ member: B.state.z!, value: "30" },
 			];
-			next.send({ kind: "bound", holds: [{ hold, variant: B.variant, members, failed: [] }] });
+			next.send({ kind: "bound", holds: [{ hold, granted: B.granted, members, failed: [] }] });
 			await transported();
-			expect(ref.variant).toBe("b");
-			const vanished = { kind: "failed", error: expect.objectContaining({ code: "invalid", reason: "member" }) };
+			expect([...ref.granted]).toEqual(["b", "z"]);
+			expect([ref.x, ref.m]).toEqual([undefined, undefined]);
+			const vanished = { kind: "failed", error: expect.objectContaining({ code: "forbidden" }) };
 			expect(x).toEqual([vanished]);
 			expect(sum).toEqual([vanished]);
 			expect(y).toEqual([[20, [["r", 20]]]]);
-			// The variant changed in the same batch: the derive recomputed with the new one.
-			expect(labels.map(([label]) => label)).toEqual(["b:20"]);
-			expect((ref as RefIn<typeof Shifting, "b">).z.value).toBe(30);
-			expect(() => a.x.value).toThrow('app.shifting (variant b) has no state member "x"');
-			expect(await parked).toEqual({
-				code: "invalid",
-				reason: "member",
-				message: 'app.shifting (variant b) has no method "m"',
-			});
-			// A later binding of the variant that has `x` brings it back in the same watches; the derive heals.
+			// The grant changed in the same batch: the derive recomputed with the new one.
+			expect(labels.map(([label]) => label)).toEqual(["b,z:20"]);
+			expect(ref.z?.value).toBe(30);
+			expect(() => a.x.value).toThrow('app.shifting has not granted "x"');
+			expect(await parked).toEqual({ code: "forbidden", message: 'app.shifting has not granted "m"' });
+			// A later binding granted `x` brings it back in the same watches; the derive heals.
 			next.close();
 			await transported();
 			const third = await rawParent(client);
 			const again = (await third.next("hold")).hold;
-			const A = wireNames(Shifting, "a");
+			const A = wireNames(Shifting, ["a"]);
 			const back = [
 				{ member: A.state.x!, value: "5" },
 				{ member: A.state.y!, value: "6" },
 			];
-			third.send({ kind: "bound", holds: [{ hold: again, variant: A.variant, members: back, failed: [] }] });
+			third.send({ kind: "bound", holds: [{ hold: again, granted: A.granted, members: back, failed: [] }] });
 			await transported();
 			expect(x.at(-1)).toEqual({ kind: "value", value: 5, ops: [["r", 5]], retired: false });
 			expect(view.sum.value).toBe(11);
@@ -184,7 +190,7 @@ forEachCodec(() => {
 				version: 2,
 				params: { session: str() },
 				hostAddress: () => Server(),
-				variants: { editor: { state: { count: int() } } },
+				state: { count: int() },
 			});
 			const { server, client, links } = await linked((h) => void serveNotes(h));
 			const upgraded = createHost<TestPrincipal>({
@@ -192,9 +198,7 @@ forEachCodec(() => {
 				principal: { kind: "server" },
 				onError: () => {},
 			});
-			const facet = defineFacet<TestPrincipal>((h) =>
-				h.serve(NotesV2, () => ({ variant: "editor", members: { count: constant(0) } })),
-			);
+			const facet = defineFacet<TestPrincipal>((h) => h.serve(NotesV2, () => ({ count: constant(0) })));
 			await upgraded.load([{ name: "@test/app", facet }], context);
 			const notes = await client.get(Notes, { session: "S1" }, context);
 			/** Drops the client's link and connects it to `to`. */
@@ -241,13 +245,14 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { only: { state: {}, methods: { ping: method() } } },
+				state: {},
+				methods: { ping: method() },
 			});
 			let factories = 0;
 			const { client } = await linked((h) =>
 				h.serve(Flaky, () => {
 					if (++factories === 1) throw new Error("bad factory");
-					return { variant: "only", members: { ping: async () => null } };
+					return { ping: async () => null };
 				}),
 			);
 			const one = client.hold(Flaky, {}, context);

@@ -16,3 +16,4 @@ export {
 } from "./files/files.ts";
 export { copyFiles } from "./files/files-copy.ts";
 export { privateDirectory, privateStore } from "./layout.ts";
+export { flushDir } from "./sync-directory.ts";

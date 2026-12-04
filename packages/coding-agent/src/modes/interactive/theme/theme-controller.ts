@@ -172,7 +172,7 @@ export class InteractiveThemeController {
 		return this.currentThemeSetting ?? this.getSettingsManager().getThemeSetting();
 	}
 
-	/** The theme for the current setting and terminal appearance. Without a setting, nycode uses the system theme. */
+	/** The theme for the current setting and terminal appearance. Without a setting, Nycode uses the system theme. */
 	private resolveThemeName(): string {
 		return resolveThemeSetting(this.getThemeSetting(), getTerminalTheme()) ?? SYSTEM_THEME_NAME;
 	}

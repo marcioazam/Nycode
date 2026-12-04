@@ -128,7 +128,7 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 Problema: com a chave global, qualquer mudança funcional refaz as 22 tarefas de S4 e S5 (64% do custo da base),
 mesmo quando a PR não muda nada do que essas tarefas exercitam.
 
-- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço nycode gravar `providers.anthropic.baseUrl`
+- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço Nycode gravar `providers.anthropic.baseUrl`
   no `models.json` do estágio (`bench_pi_base_url`; sem a variável, a chave sai). O proxy guarda só corpos, nunca
   cabeçalhos, endereçados pelo SHA-256 do pedido normalizado (diretório da execução, datas, horas, UUIDs e
   `metadata` trocados por marcadores). O pedido pertence à tarefa cujo diretório `bench-<caso>-<8>` ele cita.
@@ -947,7 +947,7 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 
 Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
 
-- Env file do poster e das units: `~/.config/nycode/bench.env` (modo 0600) com `BENCH_REPO=marcioazam/nycode`; `bench-pr.sh`
+- Env file do poster e das units: `~/.config/nycode/bench.env` (modo 0600) com `BENCH_REPO=marcioazam/Nycode`; `bench-pr.sh`
   roda `--arm nycode`, e o `bench-nightly.sh` também.
 - Braço `nycode` (`bench/arms/nycode`): estágio `bench-nycode-<sha12>[-dirty]` com `HOME` descartável e
   `NYCODE_CODING_AGENT_DIR=<estágio>/.nycode/agent`; `npm ci --ignore-scripts` e `npm run build` na raiz do checkout;
@@ -963,3 +963,25 @@ Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
   `overlay_sha`; `model` e `jobs` continuam exigindo igualdade; margem de custo 1,10; o `verdict.json` ganha
   `parity.ignored_meta` e `parity.cost_max`.
 - Runner do `pi`: continua o `run_pi.py` da pelo-em-ovo, fora do repositório, via `BENCH_PELO_RUN_PI` (a skill sai de `claude-home` em F8).
+
+## Toolkit SOTA e seleção de benchmark
+
+O subcomando `python3 bench/run.py sota` (implementado em `bench/harbor/sota_cli.py`, motores em `bench/sota/` e escopo em `bench/classify/scope.py`) reúne seleção econômica por diff, planejamento estatístico, validação `nop`/`oracle`, execução intercalada com Docker travado (`bench/harbor/locked_docker.py`), Reference Vault (`$BENCH_SOTA_REF_STORE`, padrão `~/.local/state/bench/sota-refs`) e auditoria de integridade. A skill de seleção fica em `.nycode/skills/benchmark-selection.md`.
+
+Comandos de custo zero (sem chamadas pagas de modelo):
+
+```bash
+python3 bench/run.py sota recommend --goal auto
+python3 bench/run.py sota scope --base main --head HEAD
+python3 bench/run.py sota refs
+python3 bench/run.py sota plan --suite sota_tb21 --arms nycode,cc-vanilla --budget-usd 60
+python3 bench/run.py sota validate --suite sota_tb2 --limit 2
+python3 bench/run.py sota run --suite sota_tb2 --arms nycode,cc-vanilla --model claude-sonnet-5-5 --k 2 --budget-usd 100 --dry-run
+```
+
+Após uma rodada paga (`sota run` sem `--dry-run`, sempre com `--budget-usd` explícito), gerar relatório e auditoria determinística (`SCORE_INTEGRITY: PASS|FAIL`):
+
+```bash
+python3 bench/run.py sota report --round <dir-da-rodada> --suite sota_tb21
+python3 bench/run.py sota audit --round <dir-da-rodada> --suite sota_tb21
+```

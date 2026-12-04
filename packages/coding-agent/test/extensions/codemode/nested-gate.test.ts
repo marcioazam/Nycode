@@ -12,7 +12,7 @@ import { createCodemodeExtension } from "../../../src/extensions/codemode/index.
 import { createHarness, createTestUiContext, getToolResult, type Harness } from "../../suite/harness.ts";
 
 let root: string;
-let saved: { agentDir?: string; home?: string };
+let saved: { agentDir: string | undefined; home: string | undefined };
 const harnesses: Harness[] = [];
 
 beforeEach(() => {

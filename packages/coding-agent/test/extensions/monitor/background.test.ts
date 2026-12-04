@@ -1,9 +1,10 @@
 // Upstream parity (1.8–1.10): Claude Code's background commands on Nycode. bash run_in_background starts a run of
 // the shared registry, task_stop stops it, Claude's BASH_*_TIMEOUT_MS env vars move the timeout policy, the guard and
 // Bash-matched hooks judge a monitor command as Bash, and the monitor tool shapes stdout lines into rate-limited events.
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getBinDir } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionToolContext } from "../../../src/core/extensions/types.ts";
@@ -11,7 +12,15 @@ import { createBashToolDefinition } from "../../../src/core/tools/shell/bash.ts"
 import { applyBashTimeout, decideTimeout } from "../../../src/core/tools/shell/bash-timeout.ts";
 import { backgroundShell } from "../../../src/extensions/_shared/seams/background-shell.ts";
 import { claudePreCall } from "../../../src/extensions/claude-hooks/claude-tools.ts";
-import { deadlineMs, eventGate, lineBatcher, MAX_DEADLINE_MS } from "../../../src/extensions/monitor/events.ts";
+import { runPreToolUse } from "../../../src/extensions/claude-hooks/decisions.ts";
+import {
+	deadlineMs,
+	eventGate,
+	lineBatcher,
+	MAX_DEADLINE_MS,
+	MAX_EVENT_CHARS,
+	MIN_DEADLINE_MS,
+} from "../../../src/extensions/monitor/events.ts";
 import monitorExtension from "../../../src/extensions/monitor/index.ts";
 import { sharedRegistry } from "../../../src/extensions/run/registry.ts";
 import { registerTaskSurface } from "../../../src/extensions/run/tool.ts";
@@ -173,6 +182,7 @@ describe("monitor tool", () => {
 			registerTool: (t: typeof tool) => (tool = t),
 			getActiveTools: () => ["bash", "monitor"],
 			setActiveTools: () => {},
+			getSettings: () => ({}),
 			sendMessage: (m: { content: string }) => messages.push(m.content),
 		};
 		monitorExtension(api as unknown as ExtensionAPI);
@@ -244,6 +254,7 @@ describe("monitor tool", () => {
 					setActiveTools: (next: string[]) => {
 						active = next;
 					},
+					getSettings: () => ({}),
 				};
 				monitorExtension(api as unknown as ExtensionAPI);
 				return { handlers, registered, getActive: () => active };
@@ -272,7 +283,6 @@ describe("monitor tool", () => {
 
 describe("a Bash-matched hook rewriting a monitor or run command", () => {
 	it("replaces the command and keeps the tool's own fields", async () => {
-		const { runPreToolUse } = await import("../../../src/extensions/claude-hooks/decisions.ts");
 		const stdout = JSON.stringify({ hookSpecificOutput: { updatedInput: { command: "safe" } } });
 		const config = { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command" as const, command: "h" }] }] };
 		const runner = async () => ({ code: 0, stdout, stderr: "", timedOut: false });
@@ -282,5 +292,124 @@ describe("a Bash-matched hook rewriting a monitor or run command", () => {
 		const runInput = { action: "start", command: "make", name: "build" };
 		await runPreToolUse(config, "run", runInput, runner);
 		expect(runInput).toEqual({ action: "start", command: "safe", name: "build" });
+	});
+});
+
+describe("monitor hardening regressions and properties (U02-EXT30)", () => {
+	it("stops invoking stop() and refuses further admissions once eventGate triggers a flood stop", () => {
+		let clock = 0;
+		const sent: string[] = [];
+		const stops: string[] = [];
+		const gate = eventGate({
+			send: (event) => sent.push(event),
+			stop: (notice) => stops.push(notice),
+			capacity: 1,
+			refillMs: 1_000,
+			suppressionLimitMs: 2_000,
+			now: () => clock,
+		});
+		gate.offer("first");
+		gate.offer("suppressed-1");
+		clock = 2_500;
+		// Advance without enough quiet time to clear suppression, exhaust refilled token, then flood past limit.
+		gate.offer("after-1");
+		gate.offer("after-2");
+		clock = 5_000;
+		gate.offer("flood-trigger");
+		gate.offer("flood-again");
+		clock = 20_000;
+		expect(gate.admit()).toBe(false);
+		gate.offer("late-event");
+		expect(stops).toHaveLength(1);
+	});
+
+	it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+		"finishes the run and delivers its end notice even when the log stream fails to open",
+		async () => {
+			const roDir = join(dir, "ro-runs");
+			mkdirSync(roDir, { recursive: true });
+			chmodSync(roDir, 0o500);
+			const previousRunsDir = process.env.NYCODE_RUNS_DIR;
+			process.env.NYCODE_RUNS_DIR = roDir;
+			try {
+				const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+				const messages: string[] = [];
+				let tool:
+					| { execute: (...a: unknown[]) => Promise<{ content: Array<{ type: string; text?: string }> }> }
+					| undefined;
+				const api = {
+					on: (n: string, h: (e: unknown, c: unknown) => void) => handlers.set(n, h),
+					registerTool: (t: typeof tool) => (tool = t),
+					getActiveTools: () => ["bash", "monitor"],
+					setActiveTools: () => {},
+					getSettings: () => ({}),
+					sendMessage: (m: { content: string }) => messages.push(m.content),
+				};
+				monitorExtension(api as unknown as ExtensionAPI);
+				handlers.get("session_start")?.({}, { sessionManager: { getBranch: () => [] } });
+				const run = tool as NonNullable<typeof tool>;
+				const started = await run.execute(
+					"i",
+					{ description: "ro-log", command: "echo survived" },
+					undefined,
+					undefined,
+					{ hasUI: true, cwd: dir },
+				);
+				const idMatch = /^Monitor started with ID: (\S+)\./.exec(textOf(started));
+				const id = idMatch?.[1];
+				expect(id).toBeTruthy();
+				for (let i = 0; i < 100 && !messages.some((m) => m.includes("ended")); i++)
+					await new Promise((r) => setTimeout(r, 20));
+				expect(messages.join("\n")).toContain("ended: the command exited with code 0");
+				if (id) expect(sharedRegistry().get(id)?.state).toBe("done");
+			} finally {
+				chmodSync(roDir, 0o700);
+				if (previousRunsDir === undefined) delete process.env.NYCODE_RUNS_DIR;
+				else process.env.NYCODE_RUNS_DIR = previousRunsDir;
+			}
+		},
+	);
+
+	it("holds invariants for deadlineMs, lineBatcher, and eventGate across arbitrary inputs", () => {
+		fc.assert(
+			fc.property(fc.double({ min: MIN_DEADLINE_MS, max: 10 * MAX_DEADLINE_MS, noNaN: true }), (requested) => {
+				const ms = deadlineMs(requested);
+				expect(Number.isInteger(ms)).toBe(true);
+				expect(ms).toBeGreaterThanOrEqual(MIN_DEADLINE_MS);
+				expect(ms).toBeLessThanOrEqual(MAX_DEADLINE_MS);
+			}),
+		);
+
+		fc.assert(
+			fc.property(fc.array(fc.string({ maxLength: 600 }), { maxLength: 20 }), (chunks) => {
+				const emitted: string[] = [];
+				const batcher = lineBatcher({ emit: (event) => emitted.push(event), windowMs: 1_000, now: () => 0 });
+				for (const chunk of chunks) batcher.push(chunk);
+				const rest = batcher.drain();
+				if (rest !== undefined) emitted.push(rest);
+				for (const event of emitted) {
+					expect(event.trim().length).toBeGreaterThan(0);
+					expect(event.length).toBeLessThanOrEqual(MAX_EVENT_CHARS + "\n...(truncated)".length);
+				}
+			}),
+		);
+
+		fc.assert(
+			fc.property(
+				fc.integer({ min: 1, max: 10 }),
+				fc.array(fc.string({ minLength: 1, maxLength: 20 }), { maxLength: 30 }),
+				(capacity, events) => {
+					const sent: string[] = [];
+					const gate = eventGate({
+						send: (event) => sent.push(event),
+						stop: () => {},
+						capacity,
+						now: () => 0,
+					});
+					for (const event of events) gate.offer(event);
+					expect(sent.length).toBeLessThanOrEqual(capacity);
+				},
+			),
+		);
 	});
 });

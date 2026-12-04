@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { SessionShutdownEvent, SessionStartEvent } from "../../../../src/core/extensions/types.ts";
 import { createController } from "../../../../src/extensions/claude-compat/permissions/controller.ts";
 import {
 	getPlanControl,
@@ -11,7 +12,12 @@ import {
 	PERMISSION_MODES_SLOT,
 	registerPermissionModes,
 } from "../../../../src/extensions/claude-compat/permissions/slot.ts";
-import { installPermissionModes, sinkFor } from "../../../../src/extensions/claude-compat/permissions/wiring.ts";
+import {
+	installPermissionModes,
+	type PermissionModesAPI,
+	type SinkContext,
+	sinkFor,
+} from "../../../../src/extensions/claude-compat/permissions/wiring.ts";
 
 const g = globalThis as Record<symbol, unknown>;
 const api = () => {
@@ -59,15 +65,16 @@ test("cyclePermissionMode converte exceção em erro explícito", () => {
 	off();
 });
 
-test("plan-bridge: valida o slot do nycode e os tipos devolvidos", () => {
+test("plan-bridge: valida o slot do Nycode e os tipos devolvidos", () => {
 	delete g[PLAN_CONTROLLER_SLOT];
 	assert.equal(getPlanControl(), undefined);
 	g[PLAN_CONTROLLER_SLOT] = { active: () => "sim", set: () => 1 };
-	const p = getPlanControl()!;
+	const p = getPlanControl();
+	assert.ok(p);
 	assert.throws(() => p.active(), /boolean/);
 	assert.equal(p.set(true), false);
 	g[PLAN_CONTROLLER_SLOT] = { active: () => true, set: () => true };
-	assert.equal(getPlanControl()!.active(), true);
+	assert.equal(getPlanControl()?.active(), true);
 	g[PLAN_CONTROLLER_SLOT] = { active: 1 };
 	assert.equal(getPlanControl(), undefined);
 	delete g[PLAN_CONTROLLER_SLOT];
@@ -76,14 +83,16 @@ test("plan-bridge: valida o slot do nycode e os tipos devolvidos", () => {
 test("wiring: sessão nova assume o slot; shutdown remove só o próprio e solta o listener", () => {
 	delete g[PERMISSION_MODES_SLOT];
 	const make = () => {
-		const handlers: Record<string, Array<(...a: unknown[]) => unknown>> = {};
+		const starts: Array<(event: SessionStartEvent, ctx: SinkContext) => Promise<void> | void> = [];
+		const shutdowns: Array<(event: SessionShutdownEvent) => Promise<void> | void> = [];
 		let listener: ((d: unknown) => void) | undefined;
 		let removed = 0;
-		const nycode = {
-			on: (e: string, f: (...a: unknown[]) => unknown) => {
-				handlers[e] ??= [];
-				handlers[e].push(f);
-			},
+		const nycode: PermissionModesAPI = {
+			on: ((e: string, f: unknown) => {
+				if (e === "session_start")
+					starts.push(f as (event: SessionStartEvent, ctx: SinkContext) => Promise<void> | void);
+				if (e === "session_shutdown") shutdowns.push(f as (event: SessionShutdownEvent) => Promise<void> | void);
+			}) as PermissionModesAPI["on"],
 			events: {
 				on: (_c: string, f: (d: unknown) => void) => {
 					listener = f;
@@ -94,39 +103,50 @@ test("wiring: sessão nova assume o slot; shutdown remove só o próprio e solta
 			},
 		};
 		const env: NodeJS.ProcessEnv = {};
-		const controller = installPermissionModes(nycode as never, env);
-		return { handlers, listener: () => listener!, removed: () => removed, env, controller };
+		const controller = installPermissionModes(nycode, env);
+		return {
+			starts,
+			shutdowns,
+			listener: () => {
+				assert.ok(listener);
+				return listener;
+			},
+			removed: () => removed,
+			env,
+			controller,
+		};
 	};
 	const old = make();
 	const fresh = make(); // reload: a instância nova registra antes do shutdown da antiga
 	const slotBefore = getPermissionModes();
 	assert.ok(slotBefore);
-	void old.handlers.session_shutdown[0]();
+	void old.shutdowns[0]?.({ type: "session_shutdown", reason: "reload" });
 	assert.equal(old.removed(), 1);
 	assert.equal(getPermissionModes(), slotBefore, "o slot da instância nova permanece");
 	fresh.listener()({ active: true }); // sem controle semântico: usa a dica
 	assert.equal(fresh.env.NYCODE_PERMISSION_MODE, "plan");
 	fresh.listener()({ active: "x" });
 	assert.equal(fresh.env.NYCODE_PERMISSION_MODE, "plan");
-	void fresh.handlers.session_start[0]({}, { hasUI: false });
-	void fresh.handlers.session_shutdown[0]();
+	void fresh.starts[0]?.({ type: "session_start", reason: "startup" }, { hasUI: false });
+	void fresh.shutdowns[0]?.({ type: "session_shutdown", reason: "quit" });
 	assert.equal(getPermissionModes(), undefined);
 });
 
 test("sinkFor: sem UI não há sink; com contexto antigo as chamadas não lançam", () => {
-	assert.equal(sinkFor({ hasUI: false } as never), undefined);
+	assert.equal(sinkFor({ hasUI: false }), undefined);
 	const calls: unknown[] = [];
-	const ctx = {
+	const ctx: SinkContext = {
 		hasUI: true,
 		ui: {
 			notify: () => {
 				throw new Error("stale");
 			},
-			setStatus: (...a: unknown[]) => calls.push(a),
-			theme: { fg: (_c: string, t: string) => `<${t}>` },
+			setStatus: (...a) => void calls.push(a),
+			theme: { fg: (_c, t) => `<${t}>` },
 		},
 	};
-	const s = sinkFor(ctx as never)!;
+	const s = sinkFor(ctx);
+	assert.ok(s);
 	s.notify("x", "info");
 	// Partes tipadas: antes status(texto, perigo); agora cada parte leva o tipo que escolhe a cor.
 	s.status([{ tipo: "bypass", texto: "⚠ bypass ligado" }]);

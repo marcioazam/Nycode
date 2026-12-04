@@ -1,11 +1,11 @@
-// Calls over a link while a restart waits, and calls in flight across a loading unbind.
+// Calls over a link while a restart waits and calls in flight across a loading unbind (direct and through a relay).
 
 import { describe, expect, it } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, keyed, local, method, obj, remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
-import { createHost, defineFacet, type FacetHost, type Self } from "../../../../src/host/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
+import { allow, createHost, defineFacet, type FacetHost, type Self } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import type { Message } from "../../../../src/link/internal.ts";
@@ -32,8 +32,8 @@ describe('calls over a link while a restart waits (decision "Reload restarts eve
 		members: { name: str(), entries: keyed(obj({ n: int() })), set: method(int()) },
 	});
 	const ENTRIES = { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }), keyed: true } as const;
-	const Entries = defineState("entries", ENTRIES);
-	const PersistedEntries = defineState("entries", { ...ENTRIES, persist: true, checkpointWhen: () => false });
+	const Entries = defineDocument("entries", ENTRIES);
+	const PersistedEntries = defineDocument("entries", { ...ENTRIES, persist: true, checkpointWhen: () => false });
 	/** A local type whose native opens once `opened` resolves. */
 	const Slow = local("app.gate-slow", { version: 1, params: {}, members: { name: str() } });
 	/** A remote object over the provider: `bump` answers its code's number. */
@@ -41,7 +41,8 @@ describe('calls over a link while a restart waits (decision "Reload restarts eve
 		version: 1,
 		params: {},
 		hostAddress: () => Server(),
-		variants: { v: { state: { label: str() }, methods: { bump: method(undefined, int()) } } },
+		state: { label: str() },
+		methods: { bump: method(undefined, int()) },
 	});
 
 	/** Serves `Slow`, whose native opens once `opened` resolves. */
@@ -62,7 +63,7 @@ describe('calls over a link while a restart waits (decision "Reload restarts eve
 	function serveProvider(h: FacetHost<TestPrincipal>, name: string, options: { slow?: boolean; persisted?: boolean }) {
 		h.serve(Provider, (_, self) => {
 			if (options.slow === true) self.get(Slow, {});
-			const entries = self.state(options.persisted === true ? PersistedEntries : Entries);
+			const entries = self.document(options.persisted === true ? PersistedEntries : Entries);
 			return {
 				name: constant(name),
 				entries,
@@ -97,13 +98,10 @@ describe('calls over a link while a restart waits (decision "Reload restarts eve
 					? self.derive([provider.entries.at("k")], ([entry]) => `v${code} ${entry.n}`)
 					: self.derive([provider.name], ([name]) => `v${code} ${name}`);
 			return {
-				variant: "v",
-				members: {
-					label,
-					bump: async () => {
-						await options.gate;
-						return code;
-					},
+				label,
+				bump: async () => {
+					await options.gate;
+					return code;
 				},
 			};
 		});
@@ -158,19 +156,20 @@ describe('calls over a link while a restart waits (decision "Reload restarts eve
 // A call sent after the hold's `loading` by the names it was bound with (as a consumer sends it before it learns of the
 // `loading`) is kept as a call in flight at the unbind is: several tests below send their calls that way.
 describe('calls in flight across a `loading` unbind (decision "Calls in flight survive a `loading` unbind")', () => {
-	/** A remote object on the server: `bump` (variant `a` only) and `ping` answer its code's number. */
+	/** A remote object on the server: `bump` (granted by code `a` only) and `ping` answer its code's number. */
 	const Kept = remote("app.kept", {
 		version: 1,
 		params: {},
 		hostAddress: () => Server(),
-		variants: {
-			a: { state: { label: str() }, methods: { bump: method(undefined, int()), ping: method(undefined, int()) } },
-			b: { state: { label: str() }, methods: { ping: method(undefined, int()) } },
-		},
+		state: { label: str() },
+		methods: { bump: method(undefined, int()), ping: method(undefined, int()) },
+		ticks: { bumper: { gives: ["bump"] } },
 	});
-	const KEPT = wireNames(Kept, "a");
+	const KEPT = wireNames(Kept, ["bumper"]);
+	/** The admission of a `Kept` that grants `bump`. */
+	const KEPT_ADMIT = { admit: () => constant(allow({ granted: ["bumper"] })) } as const;
 	/** `Kept` v2: its label became an object, which v1 consumers are not mapped to (their version is dropped). */
-	const KeptV2 = evolve(Kept, (e) => e.state("a", "label", obj({ text: str() })));
+	const KeptV2 = evolve(Kept, (e) => e.state("label", obj({ text: str() })));
 	/** A local type whose factory throws (with params: no host-lifetime object): one needing it parks on its failure. */
 	const Broken = local("app.kept-broken", { version: 1, params: { id: int() }, members: { n: int() } });
 
@@ -178,7 +177,7 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 	type KeptCode = {
 		/** What `bump` and `ping` answer. */
 		readonly n: number;
-		readonly variant?: "a" | "b";
+		readonly grant?: "a" | "b";
 		/** Whether it opens a native (a reload then restarts it), which opens once `opened` resolves. */
 		readonly native?: boolean;
 		readonly opened?: Promise<void>;
@@ -196,30 +195,32 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 			h.serve(Broken, () => {
 				throw new Error("broken factory");
 			});
-			h.serve(Kept, (_, _principal, self) => {
-				if (code.native === true)
-					self.open(
-						async () => {
-							await code.opened;
-							return null;
-						},
-						() => {},
-					);
-				if (code.broken === true) self.get(Broken, { id: 1 });
-				const ping = async () => {
-					code.ran?.push("ping");
-					return code.n;
-				};
-				const bump = async () => {
-					await code.gate;
-					code.ran?.push("bump");
-					return code.n;
-				};
-				const label = constant(`v${code.n}`);
-				return code.variant === "b"
-					? { variant: "b", members: { label, ping } }
-					: { variant: "a", members: { label, bump, ping } };
-			});
+			h.serve(
+				Kept,
+				(_, _principal, _admitted, self) => {
+					if (code.native === true)
+						self.open(
+							async () => {
+								await code.opened;
+								return null;
+							},
+							() => {},
+						);
+					if (code.broken === true) self.get(Broken, { id: 1 });
+					const ping = async () => {
+						code.ran?.push("ping");
+						return code.n;
+					};
+					const bump = async () => {
+						await code.gate;
+						code.ran?.push("bump");
+						return code.n;
+					};
+					const label = constant(`v${code.n}`);
+					return { label, bump, ping };
+				},
+				{ admit: () => constant(code.grant === "b" ? allow({}) : allow({ granted: ["bumper"] })) },
+			);
 		});
 	}
 
@@ -249,7 +250,7 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		return { server, peer, reload, reloadFacet };
 	}
 
-	/** Sends call `call` of `method` (an index of `Kept`'s variant `a`) on hold 0. */
+	/** Sends call `call` of `method` (an index of `Kept` granted as `a`) on hold 0. */
 	function call(peer: RawPeer, call: number, method: "bump" | "ping"): void {
 		peer.send({ kind: "call", call, hold: 0, method: KEPT.methods[method]! });
 	}
@@ -367,18 +368,18 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		await server.close(context);
 	});
 
-	it("across a variant change a kept call runs by name: one the new variant lacks fails invalid/member", async () => {
+	it("across a grant change a kept call runs by name: one the new grant lacks fails forbidden", async () => {
 		const opened = Promise.withResolvers<void>();
 		const { server, peer, reload } = await keptServer({ n: 1, native: true });
-		await reload({ n: 2, variant: "b", native: true, opened: opened.promise });
+		await reload({ n: 2, grant: "b", native: true, opened: opened.promise });
 		call(peer, 0, "bump");
 		call(peer, 1, "ping");
 		await peer.next("loading");
 		opened.resolve();
 		const fresh = await peer.next("bound");
-		expect(fresh.holds[0]!.variant).toBe(wireNames(Kept, "b").variant);
+		expect(fresh.holds[0]!.granted).toEqual([]);
 		const missing = await peer.next("error");
-		expect(missing).toMatchObject({ call: 0, error: { error: { code: "invalid", reason: "member" } } });
+		expect(missing).toMatchObject({ call: 0, error: { error: { code: "forbidden" } } });
 		const result = await peer.next("result");
 		expect([result.call, partValue(result.value!)]).toEqual([1, 2]);
 		await server.close(context);
@@ -389,20 +390,24 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		const ran: string[] = [];
 		const { server, peer, reloadFacet } = await keptServer({ n: 1, native: true });
 		const v2 = defineFacet<TestPrincipal>((h) =>
-			h.serve(KeptV2, (_, _principal, self) => {
-				self.open(
-					async () => {
-						await opened.promise;
-						return null;
-					},
-					() => {},
-				);
-				const ping = async () => {
-					ran.push("ping");
-					return 2;
-				};
-				return { variant: "a", members: { label: constant({ text: "v2" }), bump: ping, ping } };
-			}),
+			h.serve(
+				KeptV2,
+				(_, _principal, _admitted, self) => {
+					self.open(
+						async () => {
+							await opened.promise;
+							return null;
+						},
+						() => {},
+					);
+					const ping = async () => {
+						ran.push("ping");
+						return 2;
+					};
+					return { label: constant({ text: "v2" }), bump: ping, ping };
+				},
+				KEPT_ADMIT,
+			),
 		);
 		await reloadFacet(v2);
 		call(peer, 0, "ping");
@@ -450,14 +455,18 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		let self: Self<TestPrincipal> | undefined;
 		const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
 		const facet = defineFacet<TestPrincipal>((h) =>
-			h.serve(Kept, (_, _principal, declared) => {
-				self = declared;
-				const ping = async () => {
-					await gate.promise;
-					return 1;
-				};
-				return { variant: "a", members: { label: constant("v1"), bump: ping, ping } };
-			}),
+			h.serve(
+				Kept,
+				(_, _principal, _admitted, declared) => {
+					self = declared;
+					const ping = async () => {
+						await gate.promise;
+						return 1;
+					};
+					return { label: constant("v1"), bump: ping, ping };
+				},
+				KEPT_ADMIT,
+			),
 		);
 		await server.load([{ name: "@test/app", facet }], context);
 		const objects = instancesOf(ChordObject, "attempt");
@@ -480,25 +489,23 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		await server.close(context);
 	});
 
-	it("a call by the old variant's index crossing a fresh bound of another variant is decoded by the old names (audit F4)", async () => {
+	it("a call by the old binding's index crossing a fresh bound of another grant is decoded by the old names (audit F4)", async () => {
 		const ran: string[] = [];
 		const { server, peer, reload } = await keptServer({ n: 1, ran }, { ack: false });
 		peer.ack();
-		await reload({ n: 2, variant: "b", ran });
+		await reload({ n: 2, grant: "b", ran });
 		const bound = await peer.next("bound");
-		expect(bound.holds[0]!.variant).toBe(1);
-		// Sent before the consumer applied that `bound`: by variant a's indexes (`bump` is 0, which is `ping` in b).
+		expect(bound.holds[0]!.granted).toEqual([]);
+		// Sent before the consumer applied that `bound`: by the old binding's indexes (`bump` is 0, `ping` in the new).
 		call(peer, 0, "bump");
 		call(peer, 1, "ping");
 		await transported();
-		expect(answersTo(peer, 0)).toMatchObject([
-			{ kind: "error", error: { error: { code: "invalid", reason: "member" } } },
-		]);
+		expect(answersTo(peer, 0)).toMatchObject([{ kind: "error", error: { error: { code: "forbidden" } } }]);
 		expect(answersTo(peer, 1).map((answer) => answer.kind === "result" && partValue(answer.value!))).toEqual([2]);
 		expect(ran).toEqual(["ping"]);
-		// Applied and acknowledged: now by variant b's indexes.
+		// Applied and acknowledged: now by the new binding's indexes.
 		peer.ack();
-		peer.send({ kind: "call", call: 2, hold: 0, method: wireNames(Kept, "b").methods.ping! });
+		peer.send({ kind: "call", call: 2, hold: 0, method: wireNames(Kept).methods.ping! });
 		expect(partValue((await peer.next("result")).value!)).toBe(2);
 		expect(ran).toEqual(["ping", "ping"]);
 		expect(peer.closed).toBe(false);
@@ -509,11 +516,12 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		const ran: string[] = [];
 		const { server, peer, reload } = await keptServer({ n: 1, ran }, { ack: false });
 		peer.ack();
-		// A (variant a, acknowledged), then B (variant b) and C (variant a again), neither acknowledged.
-		await reload({ n: 2, variant: "b", ran });
-		expect((await peer.next("bound")).holds[0]!.variant).toBe(1);
-		await reload({ n: 3, variant: "a", ran });
-		expect((await peer.next("bound")).holds[0]!.variant).toBe(0);
+		// A (granted `bump`, acknowledged), then B (granted nothing) and C (`bump` again), neither acknowledged.
+		await reload({ n: 2, grant: "b", ran });
+		expect((await peer.next("bound")).holds[0]!.granted).toEqual([]);
+		await reload({ n: 3, grant: "a", ran });
+		// `bump` and its tick `bumper`.
+		expect((await peer.next("bound")).holds[0]!.granted).toEqual([0, 1]);
 		// Sent before B was applied: index 0 is A's `bump`.
 		peer.send({ kind: "call", call: 0, hold: 0, method: 0 });
 		expect(partValue((await peer.next("result")).value!)).toBe(3);
@@ -532,15 +540,32 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		await server.close(context);
 	});
 
+	it('keeps rebindings under the window (decision "Answers go past the window"): another grant\'s third bound waits for an ack', async () => {
+		const { server, peer, reload } = await keptServer({ n: 1 }, { ack: false });
+		// The first bound (an answer) and B's rebinding (a push) fill the window.
+		await reload({ n: 2, grant: "b" });
+		expect((await peer.next("bound")).holds[0]!.granted).toEqual([]);
+		await reload({ n: 3, grant: "a" });
+		await transported();
+		expect(peer.kinds().filter((kind) => kind === "bound")).toEqual([]);
+		peer.ack();
+		expect((await peer.next("bound")).holds[0]!.granted).toEqual([0, 1]);
+		await server.close(context);
+	});
+
 	it("drops a fence with the ack of its bound: a consumer that never calls keeps none (GC)", async () => {
 		// The live attempt alone: a sealed one keeps the error it was sealed with.
 		let self: Self<TestPrincipal> | undefined;
 		const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
 		const facet = defineFacet<TestPrincipal>((h) =>
-			h.serve(Kept, (_, _principal, declared) => {
-				self = declared;
-				return { variant: "a", members: { label: constant("v1"), bump: async () => 1, ping: async () => 1 } };
-			}),
+			h.serve(
+				Kept,
+				(_, _principal, _admitted, declared) => {
+					self = declared;
+					return { label: constant("v1"), bump: async () => 1, ping: async () => 1 };
+				},
+				KEPT_ADMIT,
+			),
 		);
 		await server.load([{ name: "@test/app", facet }], context);
 		const objects = instancesOf(ChordObject, "attempt");
@@ -585,10 +610,7 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 		// The new code serves version 2 only: the version 1 hold is refused.
 		const answer = async () => 2;
 		const v2 = defineFacet<TestPrincipal>((h) =>
-			h.serve(KeptV2, () => ({
-				variant: "a",
-				members: { label: constant({ text: "v2" }), bump: answer, ping: answer },
-			})),
+			h.serve(KeptV2, () => ({ label: constant({ text: "v2" }), bump: answer, ping: answer }), KEPT_ADMIT),
 		);
 		await reloadFacet(v2);
 		const failed = await peer.next("failed");
@@ -604,7 +626,8 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 			version: 1,
 			params: { session: str() },
 			hostAddress: ({ session }) => Session({ id: session }),
-			variants: { a: { state: { label: str() }, methods: { ping: method(undefined, int()) } } },
+			state: { label: str() },
+			methods: { ping: method(undefined, int()) },
 		});
 
 		/** Serves `PlacedKept` answering `n` (recorded in `ran`), with a native that opens once `opened` resolves. */
@@ -621,7 +644,7 @@ describe('calls in flight across a `loading` unbind (decision "Calls in flight s
 					ran.push(n);
 					return n;
 				};
-				return { variant: "a", members: { label: constant(`v${n}`), ping } };
+				return { label: constant(`v${n}`), ping };
 			});
 		}
 

@@ -17,7 +17,7 @@
 | Peer dependencies (`package.json:75-78`) | `@earendil-works/pi-ai`, `@earendil-works/pi-coding-agent`, `@sinclair/typebox` (todas `*`) |
 | Lifecycle scripts | Nenhum (`scripts` contem apenas `typecheck`, `test`, `test:web-fetch`, `test:reader-foundations`, `test:live`, `package.json:52-60`) |
 | Origem local inspecionada (read-only) | `~/source/pi-ext-ref/28-pi-antigravity/pkg/package/` |
-| Baseline nycode comparado | `nycode` SHA `34ac275fc` + inventario estrutural de `~/.nycode/agent/packages/antigravity-acp` (`nycode-antigravity-acp` `0.1.23`, sem leitura de segredos) |
+| Baseline Nycode comparado | `nycode` SHA `34ac275fc` + inventario estrutural de `~/.nycode/agent/packages/antigravity-acp` (`nycode-antigravity-acp` `0.1.23`, sem leitura de segredos) |
 
 ## 2. Inventario e Cobertura de Leitura
 
@@ -130,7 +130,7 @@ Verificacao manual linha a linha:
 | Protecao SSRF com TOCTOU assumido | `src/search/search.ts:385-388`, `src/utils/address.ts:1-180` | **Risco medio**: comentario em `search.ts:385-388` reconhece DNS rebinding/TOCTOU porque resolve DNS antes do `fetch` sem fixar o IP no socket. |
 | Exfiltracao / telemetria / backdoor | 10 `telem_hits` revisados (`src/client/client.ts`, `src/stream/stream.ts`) | **Falso positivo de exfiltracao**: trafego restrito aos endpoints Google (`*.googleapis.com`, `accounts.google.com`, `oauth2.googleapis.com`) e URLs explicitamente pedidas pelo usuario em `web-fetch`. Nenhum beacon de terceiros. |
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
 | Dimensao | `pi-antigravity` v0.16.0 | `nycode` (SHA `34ac275fc` + `~/.nycode/agent/packages/antigravity-acp` v0.1.23) | Vantagem |
 |---|---|---|---|

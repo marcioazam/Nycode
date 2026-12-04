@@ -6,7 +6,16 @@ import { tuiCommand } from "../../../../src/extensions/claude-compat/commands/se
 import { type Controls, getControls } from "../../../../src/extensions/claude-compat/interface/controls.ts";
 import { failingOpener, fileOpener, mkCtx, tmp } from "../commands/command-fixtures.ts";
 
-const withTui = (setTuiMode?: Controls["setTuiMode"]) => ({ ...({} as Controls), apiVersion: 1 as const, setTuiMode });
+const withTui = (setTuiMode?: Controls["setTuiMode"]): Controls => ({
+	apiVersion: 1,
+	mode: () => "regular",
+	setFocus: () => {},
+	isFocus: () => false,
+	setPromptColor: () => {},
+	getPromptColor: () => "default",
+	reset: () => {},
+	...(setTuiMode === undefined ? {} : { setTuiMode }),
+});
 
 test("/tui-set grava e só então aplica ao vivo pelo controlador", async () => {
 	const dir = tmp();
@@ -31,7 +40,8 @@ test("recusa do core: avisa o motivo real, mantém o valor salvo e não diz apli
 				throw new Error("o core recusou a troca (há um diálogo aberto)");
 			}),
 	});
-	const last = c.notes.at(-1)!;
+	const last = c.notes.at(-1);
+	assert.ok(last);
 	assert.equal(last.t, "warning");
 	assert.match(last.m, /recusou[\s\S]*próximo início/);
 	assert.doesNotMatch(last.m, /aplicado agora/);
@@ -49,13 +59,13 @@ test("sem controlador, sem setTuiMode, valor inválido ou gravação falha: nada
 	}
 	const bad = mkCtx({ cwd: dir });
 	await tuiCommand("enorme", bad.ctx, { open, controls: () => withTui((m) => void calls.push(m)) });
-	assert.equal(bad.notes.at(-1)!.t, "error");
+	assert.equal(bad.notes.at(-1)?.t, "error");
 	const fail = mkCtx({ cwd: dir });
 	await tuiCommand("regular", fail.ctx, {
 		open: await failingOpener(),
 		controls: () => withTui((m) => void calls.push(m)),
 	});
-	assert.equal(fail.notes.at(-1)!.t, "error");
+	assert.equal(fail.notes.at(-1)?.t, "error");
 	assert.deepEqual(calls, []);
 });
 

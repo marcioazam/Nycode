@@ -4,7 +4,7 @@
  */
 
 export interface AliasRule {
-	/** Comando do nycode (sem `/`) que o alias aciona. */
+	/** Comando do Nycode (sem `/`) que o alias aciona. */
 	target: string;
 	/** `pass`: argumentos seguem ao destino; `none`: o destino não os aceita e o alias os recusa. */
 	args: "pass" | "none";
@@ -39,7 +39,7 @@ export const ALIASES: Readonly<Record<string, AliasRule>> = {
 	usage: {
 		target: "session",
 		args: "none",
-		notice: "/usage → /session (uso da sessão; limites de plano do Claude não existem no nycode).",
+		notice: "/usage → /session (uso da sessão; limites de plano do Claude não existem no Nycode).",
 		refuse: "/usage não aceita argumentos.",
 	},
 	stats: {
@@ -57,7 +57,7 @@ export const ALIASES: Readonly<Record<string, AliasRule>> = {
 	"release-notes": {
 		target: "changelog",
 		args: "none",
-		notice: "/release-notes → /changelog (changelog do nycode, não do Claude Code).",
+		notice: "/release-notes → /changelog (changelog do Nycode, não do Claude Code).",
 		refuse: "/release-notes não aceita argumentos.",
 	},
 	"reload-skills": {
@@ -89,7 +89,7 @@ export const ALIASES: Readonly<Record<string, AliasRule>> = {
 
 export type Resolved =
 	| { kind: "pass" }
-	| { kind: "rewrite"; text: string; notice?: string }
+	| { kind: "rewrite"; text: string; notice?: string | undefined }
 	| { kind: "refuse"; notice: string };
 
 const SLASH = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/;
@@ -98,8 +98,9 @@ const SLASH = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/;
 export function resolveAlias(text: string, has: (name: string) => boolean = () => false): Resolved {
 	const m = SLASH.exec(text.trim());
 	if (!m) return { kind: "pass" };
-	const name = m[1]!;
-	const rule = Object.hasOwn(ALIASES, name) ? ALIASES[name]! : undefined;
+	const name = m[1];
+	if (!name) return { kind: "pass" };
+	const rule = Object.hasOwn(ALIASES, name) ? ALIASES[name] : undefined;
 	if (!rule || has(name)) return { kind: "pass" };
 	const args = (m[2] ?? "").trim();
 	if (!args && rule.passBare) return { kind: "pass" };

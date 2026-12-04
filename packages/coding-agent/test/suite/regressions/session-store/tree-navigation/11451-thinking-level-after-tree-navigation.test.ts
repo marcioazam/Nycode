@@ -14,6 +14,7 @@ describe("issue #11451 thinking level after tree navigation", () => {
 
 	it("records the live thinking level on the new branch before the next prompt", async () => {
 		const harness = await createHarness({ models: [{ id: "faux-reasoning", reasoning: true }] });
+		harness.allowPrefixBreak("tree navigation switches branch");
 		harnesses.push(harness);
 		harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two"), fauxAssistantMessage("three")]);
 		const { session, sessionManager } = harness;

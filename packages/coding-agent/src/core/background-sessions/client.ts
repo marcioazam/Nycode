@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as net from "node:net";
-import { matchesKey } from "@nycode/tui";
+import { type KeyId, matchesKey } from "@nycode/tui";
 import { getAgentDir } from "../../config.ts";
 import { KeybindingsManager } from "../keybindings/keybindings.ts";
 import { removeWorktree } from "../worktree/manager.ts";
@@ -64,6 +64,15 @@ function connectAuthenticated(agentDir: string, meta: BgSessionMeta, timeoutMs =
 
 		socket.on("data", (chunk: string) => {
 			buffer += chunk;
+			if (Buffer.byteLength(buffer, "utf8") > 1024 * 1024) {
+				clearTimeout(timer);
+				socket.destroy();
+				if (!settled) {
+					settled = true;
+					reject(new Error(`Oversized control frame from background session ${meta.id}`));
+				}
+				return;
+			}
 			let nl = buffer.indexOf("\n");
 			while (nl >= 0) {
 				const line = buffer.slice(0, nl);
@@ -145,7 +154,7 @@ export interface AttachBgOptions {
 	target: string;
 	input?: NodeJS.ReadableStream;
 	output?: { write(chunk: string): unknown };
-	detachKey?: string;
+	detachKey?: KeyId;
 	signal?: AbortSignal;
 }
 
@@ -155,24 +164,30 @@ export type AttachBgResult =
 	| { kind: "rejected"; reason: string }
 	| { kind: "error"; error: string };
 
-function isDetachKeyChunk(chunk: string, detachKey: string): boolean {
+function isDetachKeyChunk(chunk: string, detachKey: KeyId): boolean {
 	if (detachKey === "ctrl+]" && chunk === "\x1d") return true;
-	return matchesKey(chunk, detachKey as never);
+	return matchesKey(chunk, detachKey);
 }
 
 /** Attaches an interactive terminal stream to a live `--bg` session with configurable `app.bg.detach` key. */
 export async function attachBgSession(opts: AttachBgOptions): Promise<AttachBgResult> {
+	if (opts.signal?.aborted) return { kind: "detached" };
 	const agentDir = opts.agentDir ?? getAgentDir();
 	const meta = resolveBgSession(agentDir, opts.target);
 	if (!meta) return { kind: "error", error: `Background session not found: "${opts.target}"` };
 
-	const detachKey = opts.detachKey ?? KeybindingsManager.create(agentDir).getKeys("app.bg.detach")[0] ?? "ctrl+]";
+	const detachKey: KeyId =
+		opts.detachKey ?? KeybindingsManager.create(agentDir).getKeys("app.bg.detach")[0] ?? "ctrl+]";
 
 	let conn: ConnectedSocket;
 	try {
 		conn = await connectAuthenticated(agentDir, meta);
 	} catch (error) {
 		return { kind: "error", error: error instanceof Error ? error.message : String(error) };
+	}
+	if (opts.signal?.aborted) {
+		conn.close();
+		return { kind: "detached" };
 	}
 
 	return new Promise<AttachBgResult>((resolve) => {
@@ -242,17 +257,25 @@ export async function readBgLogs(opts: {
 	const meta = resolveBgSession(agentDir, opts.target);
 	if (!meta) return { ok: false, error: `Background session not found: "${opts.target}"` };
 
-	const raw = fs.existsSync(meta.logPath) ? fs.readFileSync(meta.logPath, "utf8") : "";
+	const logStat = fs.lstatSync(meta.logPath, { throwIfNoEntry: false });
+	if (logStat && (logStat.isSymbolicLink() || !logStat.isFile())) {
+		return { ok: false, error: `Refusing to read non-regular log file for background session "${meta.id}"` };
+	}
+	const raw = logStat ? fs.readFileSync(meta.logPath, "utf8") : "";
 	const maxLines = opts.lines ?? 100;
 	const allLines = raw.length > 0 ? raw.split(/\r?\n/) : [];
-	const initial = allLines.slice(-maxLines).join("\n");
+	const initial = maxLines <= 0 ? "" : allLines.slice(-maxLines).join("\n");
 	if (initial && opts.output) opts.output(initial);
 
-	if (!opts.follow) return { ok: true, text: initial };
+	if (!opts.follow || opts.signal?.aborted) return { ok: true, text: initial };
 
 	let streamed = initial;
 	try {
 		const conn = await connectAuthenticated(agentDir, meta);
+		if (opts.signal?.aborted) {
+			conn.close();
+			return { ok: true, text: streamed };
+		}
 		await new Promise<void>((resolve) => {
 			const finish = () => {
 				opts.signal?.removeEventListener("abort", finish);
@@ -282,18 +305,35 @@ export async function stopBgSession(opts: {
 	agentDir?: string;
 	target: string;
 	force?: boolean;
+	timeoutMs?: number;
 }): Promise<{ ok: true; meta: BgSessionMeta } | { ok: false; error: string }> {
 	const agentDir = opts.agentDir ?? getAgentDir();
 	const meta = resolveBgSession(agentDir, opts.target);
 	if (!meta) return { ok: false, error: `Background session not found: "${opts.target}"` };
 
+	const stopTimeoutMs = opts.timeoutMs ?? 3000;
 	try {
 		const conn = await connectAuthenticated(agentDir, meta, 1500);
-		await new Promise<void>((resolve) => {
+		await new Promise<void>((resolve, reject) => {
+			let done = false;
+			const timer = setTimeout(() => {
+				if (done) return;
+				done = true;
+				conn.close();
+				reject(new Error(`Timed out waiting for background session ${meta.id} to stop`));
+			}, stopTimeoutMs);
+			timer.unref?.();
+			const finish = () => {
+				if (done) return;
+				done = true;
+				clearTimeout(timer);
+				conn.close();
+				resolve();
+			};
 			conn.onFrame((frame) => {
-				if (frame.kind === "stopped") resolve();
+				if (frame.kind === "stopped") finish();
 			});
-			conn.socket.once("close", () => resolve());
+			conn.socket.once("close", finish);
 			conn.send({ kind: "stop", force: opts.force === true });
 		});
 	} catch {
@@ -467,14 +507,31 @@ export async function runBgCliCommand(
 			return 0;
 		}
 		case "logs": {
-			const target = args.find((a) => !a.startsWith("-"));
+			let target: string | undefined;
+			let lines = 100;
+			let follow = false;
+			for (let i = 0; i < args.length; i++) {
+				const arg = args[i];
+				if (arg === undefined) continue;
+				if (arg === "-f" || arg === "--follow") {
+					follow = true;
+				} else if (arg === "-n") {
+					const next = args[++i];
+					if (next !== undefined) {
+						const parsed = Number(next);
+						lines = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 100;
+					}
+				} else if (arg.startsWith("-n=")) {
+					const parsed = Number(arg.slice(3));
+					lines = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 100;
+				} else if (!arg.startsWith("-") && target === undefined) {
+					target = arg;
+				}
+			}
 			if (!target) {
 				err("Usage: nycode logs <id|name> [-f|--follow] [-n <lines>]");
 				return 1;
 			}
-			const follow = args.includes("-f") || args.includes("--follow");
-			const nIdx = args.indexOf("-n");
-			const lines = nIdx >= 0 && args[nIdx + 1] ? Math.max(1, Number(args[nIdx + 1]) || 100) : 100;
 			const res = await readBgLogs({ agentDir, target, lines, follow, output: out });
 			if (!res.ok) {
 				err(res.error);
@@ -518,7 +575,11 @@ export async function runBgCliCommand(
 		case "respawn": {
 			const all = args.includes("--all");
 			const target = args.find((a) => !a.startsWith("-"));
-			const res = await respawnBgSession({ agentDir, target, all });
+			const res = await respawnBgSession({
+				agentDir,
+				...(target !== undefined ? { target } : {}),
+				all,
+			});
 			if (!res.ok) {
 				err(res.error);
 				return 1;

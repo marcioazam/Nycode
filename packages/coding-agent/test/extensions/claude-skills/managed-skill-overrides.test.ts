@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { InputEventResult } from "../../../src/core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionContext, InputEventResult } from "../../../src/core/extensions/types.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import skillsExtension from "../../../src/extensions/claude-skills/index.ts";
 
@@ -50,8 +50,7 @@ function setup() {
 		getSettings: () => ({}),
 		exec: () => Promise.resolve({ stdout: "", stderr: "", code: 0 }),
 	};
-	// oxlint-disable-next-line no-explicit-any -- partial extension harness, as the sibling tests'
-	skillsExtension(api as any);
+	skillsExtension(api as unknown as ExtensionAPI);
 	const ctx = {
 		cwd: tmp,
 		hasUI: true,
@@ -70,10 +69,9 @@ async function invoke(
 ): Promise<InputEventResult | undefined> {
 	const handler = handlers.get("input");
 	expect(handler).toBeDefined();
-	// oxlint-disable-next-line no-explicit-any -- partial extension context, as the sibling tests'
-	return Promise.resolve(handler?.({ type: "input", text, source: "interactive" }, ctx as any)) as Promise<
-		InputEventResult | undefined
-	>;
+	return Promise.resolve(
+		handler?.({ type: "input", text, source: "interactive" }, ctx as unknown as ExtensionContext),
+	) as Promise<InputEventResult | undefined>;
 }
 
 it("a skill turned off in managed-settings stays off and is swallowed with a notice", async () => {

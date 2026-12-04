@@ -8,18 +8,17 @@ import { after, before, describe, it } from "node:test";
 import type { ConversationId, ConversationView } from "@nycode/durable";
 import type { ExecutionEnv } from "@nycode/durable/env";
 import { NodeExecutionEnv } from "@nycode/durable/env/node";
-import { BACKGROUND_CONTEXT, constant, Session } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT, Session } from "@p2/app/v1";
 import { type HarnessParts, type Location, SessionLocation, type WorkerParts } from "@p2/app/v1/worker";
-import { Chat } from "../../plugins/chat/contract.ts";
+import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../plugins/chat/contract.ts";
 import { PromptResources } from "../../plugins/prompt/contract.ts";
 import promptWorker from "../../plugins/prompt/worker.ts";
-import { SessionLock, Sessions } from "../../plugins/sessions/contract.ts";
-import type { RefIn } from "../../src/runtime/chord.ts";
+import { SESSIONS_OWNER, SessionLock, Sessions } from "../../plugins/sessions/contract.ts";
 import { SERVER } from "../../src/runtime/principals.ts";
 import {
 	APP,
 	type Fixture,
-	holdIn,
+	holdWith,
 	memoryLinkPair,
 	startFixture,
 	TEST,
@@ -47,7 +46,7 @@ function sections(view: ConversationView | null | undefined): Record<string, str
 
 describe("prompt resources (fake provider)", () => {
 	let fixture: Fixture;
-	let chat: RefIn<typeof Chat, "participant">;
+	let chat: ChatParticipant;
 	let session: string;
 
 	before(async () => {
@@ -71,9 +70,11 @@ describe("prompt resources (fake provider)", () => {
 		await writeFile(join(fixture.workspace, ".nycode", "prompts", "project-tpl.md"), "Project template body: $1");
 		const owner = fixture.browser();
 		session = (
-			await (await holdIn(owner, Sessions, {}, "owner")).create({ cwd: fixture.workspace }, BACKGROUND_CONTEXT)
+			await (
+				await holdWith(owner, Sessions, {}, ...SESSIONS_OWNER)
+			).create({ cwd: fixture.workspace }, BACKGROUND_CONTEXT)
 		).id;
-		chat = await holdIn(owner, Chat, { session, conversation: 1 }, "participant");
+		chat = await holdWith(owner, Chat, { session, conversation: 1 }, ...CHAT_PARTICIPANT);
 	});
 
 	after(async () => {
@@ -100,7 +101,7 @@ describe("prompt resources (fake provider)", () => {
 	});
 
 	it("leaves the owner's global instructions and skills out of a locked session that did not pick them", async () => {
-		const locks = await holdIn(fixture.browser(), SessionLock, {}, "owner");
+		const locks = await holdWith(fixture.browser(), SessionLock, {}, "locks", "set");
 		await locks.set(
 			{ session, lock: { mcp: [], projectMcp: false, instructions: false, capabilities: [] } },
 			BACKGROUND_CONTEXT,
@@ -116,8 +117,8 @@ describe("prompt resources (fake provider)", () => {
 
 	it("hides and refuses to expand global skills and templates in a locked session with instructions:false", async () => {
 		const owner = fixture.browser();
-		const locks = await holdIn(owner, SessionLock, {}, "owner");
-		const resources = await holdIn(owner, PromptResources, { session, conversation: 1 }, "participant");
+		const locks = await holdWith(owner, SessionLock, {}, "locks", "set");
+		const resources = await holdWith(owner, PromptResources, { session, conversation: 1 });
 		try {
 			await until(
 				resources.templates,
@@ -230,7 +231,8 @@ describe("prompt worker startup load gating", () => {
 		const remoteLocation = { env: "remote-box", cwd: "/remote" };
 		const server = await testHost({
 			facets: [],
-			stubs: [[SessionLock, { variant: "worker", lock: constant(null) }]],
+			// The worker's tick grants `lock`, a state member: the stub serves it as a cell.
+			stubs: [[SessionLock, (_params, _principal, self) => ({ lock: self.state(null) }), ["worker"]]],
 		});
 		const fixture = await testHost({
 			kind: "worker",
@@ -263,7 +265,7 @@ describe("prompt worker startup load gating", () => {
 		});
 
 		const owner = fixture.client({ kind: "owner", access: "local" });
-		const localResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 1 }, "participant");
+		const localResources = await holdWith(owner, PromptResources, { session: "s1", conversation: 1 });
 		await localListBegan;
 
 		let settled = false;
@@ -277,7 +279,7 @@ describe("prompt worker startup load gating", () => {
 		assert.deepEqual(await expanding, { text: "Hello world!" });
 
 		// Remote environments stay non-blocking: expand resolves immediately even while initial remote load is pending.
-		const remoteResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 2 }, "participant");
+		const remoteResources = await holdWith(owner, PromptResources, { session: "s1", conversation: 2 });
 		assert.deepEqual(await remoteResources.expand({ text: "/greet remote" }, TEST), { text: "/greet remote" });
 	});
 });

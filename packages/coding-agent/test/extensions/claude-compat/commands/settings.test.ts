@@ -3,9 +3,11 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import fc from "fast-check";
 import { test } from "vitest";
 import {
 	autocompactCommand,
+	type ConfigLevels,
 	configCommand,
 	effortCommand,
 	scrollSpeedCommand,
@@ -14,6 +16,8 @@ import {
 } from "../../../../src/extensions/claude-compat/commands/settings/config.ts";
 import {
 	createPermissions,
+	type PermissionsEvents,
+	type PermissionsTools,
 	trackPlanMode,
 } from "../../../../src/extensions/claude-compat/commands/settings/permissions.ts";
 import { pluginCommand } from "../../../../src/extensions/claude-compat/commands/settings/plugin.ts";
@@ -21,11 +25,15 @@ import {
 	agentDir,
 	getSetting,
 	KEYS,
+	MAX_REMAPS,
 	parseRemaps,
 	readSettings,
+	realOpener,
 	removePackage,
 	setSetting,
+	type Thinking,
 } from "../../../../src/extensions/claude-compat/commands/settings/store.ts";
+import type { PermissionModes } from "../../../../src/extensions/claude-compat/permissions/controller.ts";
 import { failingOpener, fileOpener, mkCtx, tmp } from "./command-fixtures.ts";
 
 const STORE_URL = pathToFileURL(
@@ -80,7 +88,7 @@ test("store: chave fora da lista, valores inválidos: nada é gravado", async ()
 		["theme", "../../x y"],
 		["quietStartup", "maybe"],
 		["defaultThinkingLevel", "ultra"],
-		["showCacheMissNotices", "2"],
+		["notices.cacheMisses", "2"],
 	];
 	for (const [k, v] of bad) assert.equal((await setSetting(e.open, e.dir, k, v)).ok, false, `${k}=${v}`);
 	assert.equal(e.raw(), '{"a":1}');
@@ -89,7 +97,7 @@ test("store: chave fora da lista, valores inválidos: nada é gravado", async ()
 		["quietStartup", "true"],
 		["theme", "nycode-claro/nycode-escuro"],
 		["defaultThinkingLevel", "max"],
-		["showCacheMissNotices", "on"],
+		["notices.cacheMisses", "on"],
 		["tuiMode", "regular"],
 		["editorPaddingX", "3"],
 	] as const)
@@ -117,14 +125,14 @@ test("store: settings.json corrompido é recusado em toda chave e fica intacto",
 									? "true"
 									: k === "defaultThinkingLevel"
 										? "low"
-										: k === "showCacheMissNotices"
+										: k === "notices.cacheMisses"
 											? "true"
 											: k === "viewMode"
 												? "focus"
 												: "dark",
 		);
 		assert.equal(r.ok, false, k);
-		assert.match((r as { error: string }).error, /ilegível/);
+		if (!r.ok) assert.match(r.error, /ilegível/);
 	}
 	assert.equal(e.raw(), "{ruim");
 	assert.equal((await readSettings(e.open, e.dir)).ok, false);
@@ -135,14 +143,16 @@ test("store: falha de escrita do storage é reportada, nunca sucesso", async () 
 	const open = await failingOpener();
 	const r = await setSetting(open, "/tmp", "compaction.enabled", "on");
 	assert.equal(r.ok, false);
-	assert.match((r as { error: string }).error, /falha ao gravar.*disco cheio/);
+	if (!r.ok) assert.match(r.error, /falha ao gravar.*disco cheio/);
 	const v = await setSetting(open, "/tmp", "vimInsertModeRemaps", '["jj"]');
 	assert.equal(v.ok, false);
-	assert.match((v as { error: string }).error, /disco cheio/);
+	if (!v.ok) assert.match(v.error, /disco cheio/);
 	const throwing = async () => {
 		throw new Error("sem acesso");
 	};
-	assert.match(((await setSetting(throwing, "/tmp", "theme", "x")) as { error: string }).error, /sem acesso/);
+	const thrownRes = await setSetting(throwing, "/tmp", "theme", "x");
+	assert.equal(thrownRes.ok, false);
+	if (!thrownRes.ok) assert.match(thrownRes.error, /sem acesso/);
 	assert.equal((await readSettings(throwing, "/tmp")).ok, false);
 	assert.equal((await removePackage(throwing, "/tmp", "x")).ok, false);
 });
@@ -180,12 +190,34 @@ test("vimInsertModeRemaps: contrato público (2 imprimíveis → <Esc>), gravado
 	assert.equal((await setSetting(fresh.open, fresh.dir, "vimInsertModeRemaps", "[]")).ok, true);
 });
 
+test("parseRemaps (property): valid 2-char printable pairs normalize identically from array and object", () => {
+	const pairArb = fc.stringMatching(/^[\x21-\x7e]{2}$/);
+	fc.assert(
+		fc.property(fc.uniqueArray(pairArb, { minLength: 0, maxLength: MAX_REMAPS }), (pairs) => {
+			const expected = Object.fromEntries(pairs.map((p) => [p, "<Esc>"]));
+			assert.deepEqual(parseRemaps(JSON.stringify(pairs)), { ok: true, value: expected });
+			assert.deepEqual(parseRemaps(JSON.stringify(expected)), { ok: true, value: expected });
+		}),
+	);
+	fc.assert(
+		fc.property(fc.uniqueArray(pairArb, { minLength: MAX_REMAPS + 1, maxLength: MAX_REMAPS + 4 }), (pairs) => {
+			assert.equal(parseRemaps(JSON.stringify(pairs)).ok, false);
+		}),
+	);
+	fc.assert(
+		fc.property(fc.string(), (raw) => {
+			const res = parseRemaps(raw);
+			assert.equal(typeof res.ok, "boolean");
+		}),
+	);
+});
+
 test("config: ao vivo — tema por setTheme, thinking por setThinkingLevel, demais por reload quando ocioso", async () => {
 	const e = await env();
-	let level = "medium";
-	const nycode: any = {
+	let level: Thinking = "medium";
+	const nycode: ConfigLevels = {
 		getThinkingLevel: () => level,
-		setThinkingLevel: (l: string) => {
+		setThinkingLevel: (l) => {
 			level = l;
 		},
 	};
@@ -196,7 +228,7 @@ test("config: ao vivo — tema por setTheme, thinking por setThinkingLevel, dema
 	assert.equal(e.disk().theme, "light");
 	await configCommand("theme=neon", c.ctx, d); // inexistente: não grava nem troca
 	assert.equal(e.disk().theme, "light");
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	await configCommand("defaultThinkingLevel=high", c.ctx, d);
 	assert.equal(level, "high");
 	assert.equal(e.disk().defaultThinkingLevel, "high");
@@ -205,11 +237,11 @@ test("config: ao vivo — tema por setTheme, thinking por setThinkingLevel, dema
 	const busy = mkCtx({ cwd: e.dir, idle: false });
 	await configCommand("editorPaddingX=2", busy.ctx, d);
 	assert.deepEqual(busy.calls, []);
-	assert.match(busy.notes.at(-1)!.m, /próximo \/reload/);
+	assert.match(busy.last(), /próximo \/reload/);
 	const themeFail = mkCtx({ cwd: e.dir, themeFails: true });
 	await configCommand("theme=dark", themeFail.ctx, d);
-	assert.equal(themeFail.notes.at(-1)!.t, "warning");
-	const clamp: any = { getThinkingLevel: () => "off", setThinkingLevel: () => {} };
+	assert.equal(themeFail.lastNote().t, "warning");
+	const clamp: ConfigLevels = { getThinkingLevel: () => "off", setThinkingLevel: () => {} };
 	const cl = mkCtx({ cwd: e.dir });
 	await configCommand("defaultThinkingLevel=xhigh", cl.ctx, { open: e.open, nycode: clamp });
 	assert.ok(cl.notes.some((n) => n.t === "warning"));
@@ -223,15 +255,15 @@ test("config: lista, mostra chave, erros e arquivo corrompido", async () => {
 	await configCommand("editorPaddingX", c.ctx, { open: e.open });
 	assert.match(c.last(), /editorPaddingX = 2/);
 	await configCommand("auth", c.ctx, { open: e.open });
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	await configCommand("auth=1", c.ctx, { open: e.open });
 	assert.equal("auth" in e.disk(), false);
 	const bad = await env("{x");
 	const b = mkCtx({ cwd: bad.dir });
 	await configCommand("", b.ctx, { open: bad.open });
-	assert.equal(b.notes.at(-1)!.t, "error");
+	assert.equal(b.lastNote().t, "error");
 	await configCommand("theme", b.ctx, { open: bad.open });
-	assert.equal(b.notes.at(-1)!.t, "error");
+	assert.equal(b.lastNote().t, "error");
 });
 
 test("theme, tui, scroll-speed, autocompact: validam, gravam e avisam o que vale agora", async () => {
@@ -245,31 +277,31 @@ test("theme, tui, scroll-speed, autocompact: validam, gravam e avisam o que vale
 	await tuiCommand("", c.ctx, d);
 	assert.match(c.last(), /fullscreen/);
 	await tuiCommand("regular", c.ctx, d);
-	assert.match(c.notes.at(-1)!.m, /próximo início/);
+	assert.match(c.last(), /próximo início/);
 	assert.equal(c.calls.includes("reload"), false);
 	await tuiCommand("grande", c.ctx, d);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	await scrollSpeedCommand("", c.ctx, d);
 	assert.match(c.last(), /auto/);
 	await scrollSpeedCommand("100", c.ctx, d);
 	assert.equal(e.disk().fullscreenWheelScrollLines, 100);
 	await scrollSpeedCommand("101", c.ctx, d);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	assert.equal(e.disk().fullscreenWheelScrollLines, 100);
 	await autocompactCommand("", c.ctx, d);
 	assert.match(c.last(), /true/);
 	await autocompactCommand("off", c.ctx, d);
 	assert.equal(e.disk().compaction.enabled, false);
 	await autocompactCommand("talvez", c.ctx, d);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 });
 
 test("effort: níveis, auto = padrão configurado, inválido recusa, clamp avisado, não grava", async () => {
 	const e = await env('{"defaultThinkingLevel":"low"}');
-	let level = "medium";
-	const nycode: any = {
+	let level: Thinking = "medium";
+	const nycode: ConfigLevels = {
 		getThinkingLevel: () => level,
-		setThinkingLevel: (l: string) => {
+		setThinkingLevel: (l) => {
 			level = l;
 		},
 	};
@@ -280,16 +312,16 @@ test("effort: níveis, auto = padrão configurado, inválido recusa, clamp avisa
 	await effortCommand(nycode, "auto", c.ctx, d);
 	assert.equal(level, "low");
 	await effortCommand(nycode, "ultra", c.ctx, d);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	assert.equal(level, "low");
 	await effortCommand(nycode, "status", c.ctx, d);
 	assert.match(c.last(), /atual: low/);
-	const clamp: any = { getThinkingLevel: () => "off", setThinkingLevel: () => {} };
+	const clamp: ConfigLevels = { getThinkingLevel: () => "off", setThinkingLevel: () => {} };
 	await effortCommand(clamp, "high", c.ctx, d);
-	assert.equal(c.notes.at(-1)!.t, "warning");
+	assert.equal(c.lastNote().t, "warning");
 	assert.match(c.last(), /limita a off/);
 	// diag.jsonl 2026-11-29: glm-5.2 without xhigh rounds UP to max; the notice said "limita a max".
-	const up: any = { getThinkingLevel: () => "max", setThinkingLevel: () => {} };
+	const up: ConfigLevels = { getThinkingLevel: () => "max", setThinkingLevel: () => {} };
 	await effortCommand(up, "xhigh", c.ctx, d);
 	assert.match(c.last(), /^Esforço pedido xhigh, mas o modelo não tem esse nível: aplicado max\.$/);
 	assert.equal(e.disk().defaultThinkingLevel, "low");
@@ -300,13 +332,27 @@ test("effort: níveis, auto = padrão configurado, inválido recusa, clamp avisa
 
 test("permissions: ask|auto|plan|bypass on|off pelo controlador; status mostra modo e bypass; sem texto de auto indisponível", () => {
 	const calls: unknown[][] = [];
-	const st = { mode: "acceptEdits", label: "Auto", bypass: false, bypassAvailable: true, planControl: true };
-	const modes: any = {
-		select: (m: string, o: unknown) => calls.push(["select", m, o]),
-		setBypass: (on: boolean, o: unknown) => calls.push(["setBypass", on, o]),
+	const st: ReturnType<PermissionModes["status"]> = {
+		mode: "acceptEdits",
+		label: "Auto",
+		bypass: false,
+		bypassAvailable: true,
+		planControl: true,
+	};
+	const modes: PermissionModes = {
+		current: () => st.mode,
+		cycle: () => ({ ok: false, error: "disabled" }),
+		select: (m, o) => {
+			calls.push(["select", m, o]);
+			return { ok: true, mode: st.mode, bypass: st.bypass };
+		},
+		setBypass: (on, o) => {
+			calls.push(["setBypass", on, o]);
+			return { ok: true, mode: st.mode, bypass: on };
+		},
 		status: () => st,
 	};
-	const tools: any = { getActiveTools: () => ["read"], getAllTools: () => [], setActiveTools: () => {} };
+	const tools: PermissionsTools = { getActiveTools: () => ["read"], getAllTools: () => [], setActiveTools: () => {} };
 	const run = createPermissions(tools, () => false, {}, modes);
 	const c = mkCtx();
 	for (const w of ["ask", "auto", "default", "manual", "acceptEdits", "plan"]) run(w, c.ctx);
@@ -327,7 +373,7 @@ test("permissions: ask|auto|plan|bypass on|off pelo controlador; status mostra m
 	run("bypass talvez", c.ctx);
 	run("bypass", c.ctx);
 	assert.deepEqual(calls, []);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	run("status", c.ctx);
 	assert.match(c.last(), /Modo de permissão: Auto · bypass: desligado/);
 	assert.doesNotMatch(c.last(), /auto indisponível/);
@@ -339,10 +385,10 @@ test("permissions: ask|auto|plan|bypass on|off pelo controlador; status mostra m
 test("permissions: só restringe; plan mode recusa; religar só o que ele desligou; plan mode vem do barramento", () => {
 	let active = ["read", "bash", "write"];
 	let plan = false;
-	const tools: any = {
+	const tools: PermissionsTools = {
 		getActiveTools: () => active,
 		getAllTools: () => ["read", "bash", "write", "edit"].map((name) => ({ name })),
-		setActiveTools: (n: string[]) => {
+		setActiveTools: (n) => {
 			active = n;
 		},
 	};
@@ -361,7 +407,7 @@ test("permissions: só restringe; plan mode recusa; religar só o que ele deslig
 	run("tools off nada", c.ctx);
 	assert.match(c.last(), /desconhecida/);
 	run("mode acceptEdits", c.ctx);
-	assert.equal(c.notes.at(-1)!.t, "error");
+	assert.equal(c.lastNote().t, "error");
 	plan = true;
 	run("tools on bash", c.ctx);
 	assert.match(c.last(), /Plan mode/);
@@ -371,15 +417,16 @@ test("permissions: só restringe; plan mode recusa; religar só o que ele deslig
 	const off = createPermissions(tools, () => false, {});
 	off("show", c.ctx);
 	assert.match(c.last(), /bypass: desligado/);
-	let handler: any;
-	const bus: any = {
+	let handler: ((data: unknown) => void) | undefined;
+	const bus: PermissionsEvents = {
 		events: {
-			on: (_c: string, h: any) => {
+			on: (_c, h) => {
 				handler = h;
 			},
 		},
 	};
 	const get = trackPlanMode(bus);
+	assert.ok(handler);
 	assert.equal(get(), false);
 	handler({ active: true });
 	assert.equal(get(), true);
@@ -398,7 +445,7 @@ test("plugin: lista, remove, recusa add, falha explícita e arquivo corrompido i
 	await pluginCommand("remove git:b", c.ctx, e.open);
 	assert.deepEqual(e.disk(), { packages: ["npm:a"], x: 1 });
 	await pluginCommand("remove inexistente", c.ctx, e.open);
-	assert.equal(c.notes.at(-1)!.t, "warning");
+	assert.equal(c.lastNote().t, "warning");
 	await pluginCommand("add npm:evil", c.ctx, e.open);
 	assert.match(c.last(), /vete/);
 	await pluginCommand("remove", c.ctx, e.open);
@@ -413,12 +460,12 @@ test("plugin: lista, remove, recusa add, falha explícita e arquivo corrompido i
 	const b = mkCtx({ cwd: bad.dir });
 	await pluginCommand("remove npm:a", b.ctx, bad.open);
 	await pluginCommand("list", b.ctx, bad.open);
-	assert.equal(b.notes.at(-1)!.t, "error");
+	assert.equal(b.lastNote().t, "error");
 	assert.equal(bad.raw(), "{x");
 	const f = mkCtx();
 	await pluginCommand("remove npm:a", f.ctx, await failingOpener('{"packages":["npm:a"]}'));
 	assert.match(f.last(), /disco cheio/);
-	assert.equal(f.notes.at(-1)!.t, "error");
+	assert.equal(f.lastNote().t, "error");
 });
 
 /** Roda `setSetting` com o realOpener nativo em processo filho (handle novo), HOME do agente isolado. */
@@ -475,7 +522,6 @@ test("realOpener: só settings global (projeto não é lido), getPackages global
 	const old = process.env.NYCODE_CODING_AGENT_DIR;
 	process.env.NYCODE_CODING_AGENT_DIR = agent;
 	try {
-		const { readSettings, realOpener, removePackage, setSetting } = await import(STORE_URL);
 		const r = await readSettings(realOpener, proj);
 		assert.ok(r.ok && r.data.theme === undefined);
 		assert.deepEqual(await removePackage(realOpener, proj, "npm:proj"), { ok: true, removed: false });

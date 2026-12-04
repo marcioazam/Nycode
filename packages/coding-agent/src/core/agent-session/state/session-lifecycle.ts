@@ -21,6 +21,7 @@ export class SessionLifecycle {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this.#s.sessionApprovals.clear();
 		try {
 			this.#s.session.abortRetry();
 			this.#s.session.abortCompaction();
@@ -32,7 +33,7 @@ export class SessionLifecycle {
 		}
 
 		this.#s.extensionRunner.invalidate(
-			"This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+			"This extension ctx is stale after session replacement or reload. Do not use a captured Nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this.disconnectFromAgent();
 		this.#s.unsubscribeWritesLost?.();

@@ -32,7 +32,7 @@ const FOLDED_KEYWORDS: Record<string, (value: unknown) => string> = {
 };
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - `packages/durable/src/codemode/models.ts:37` e `extensions/subagent/core/concurrency.ts:6-26`: usam caps estaticos `MAX_CONCURRENT_MODEL_CALLS = 4` e `MAX_PARALLEL_TASKS = 8`.
 - `packages/ai/src/api/constrained-sampling.ts:56-135`: lanca `UnsupportedStrictJsonSchemaError` assim que encontra qualquer palavra-chave em `UNSUPPORTED_STRICT_SCHEMA_KEYS`, desligando `strict` inteiro na tool (`prefersJsonSchemaStrictSampling`).
@@ -65,7 +65,7 @@ const FOLDED_KEYWORDS: Record<string, (value: unknown) => string> = {
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/ai/src/api/constrained-sampling.ts:56-135`: dobrar `UNSUPPORTED_STRICT_SCHEMA_KEYS` elegiveis (`minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `default`) para `description` antes da checagem de strict mode em um passe deterministico.
 - `packages/coding-agent/src/core/model-resolver.ts:143-170`: flag opcional `preferProviderOrError` para subagentes/chamadas de programa avisarem `other_provider` em vez de trocar silenciosamente de provedor.

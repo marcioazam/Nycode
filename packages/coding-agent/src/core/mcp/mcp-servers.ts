@@ -3,16 +3,14 @@
  *
  * The core only validates and stores registrations. The MCP extension (built in, or another
  * extension that handles `mcp_servers_change`) connects them next to the servers from `mcp.json`.
- * The `mcpServers` shape itself (stdio and HTTP fields, `oauth`, `enabled`, `description`, `timeout`)
- * is nycode-mcp's; this file adds nycode's fields to it.
+ * The configuration types are those of the published `mcp.json` schema (`mcp-config-schema.ts`:
+ * nycode-mcp's shared `mcpServers` fields and Nycode's own), as validated here.
  */
 
-import {
-	type McpHttpServerConfig as McpHttpServerFields,
-	type McpOAuthConfig as McpOAuthFields,
-	type McpStdioServerConfig as McpStdioServerFields,
-	validateMcpServerConfig as validateMcpServerFields,
-} from "@nycode/mcp";
+import { validateMcpServerConfig as validateMcpServerFields } from "@nycode/mcp";
+import type { McpHttpServerEntry, McpStdioServerEntry } from "../mcp-config-schema.ts";
+
+export type { McpOAuthConfig } from "../mcp-config-schema.ts";
 
 /**
  * Regular expression for a tool name pattern where `*` matches any characters, as `toolExposure`,
@@ -49,6 +47,9 @@ export function isMcpToolName(name: string): boolean {
 	return name.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(name);
 }
 
+/** The exposures a server or tool may have, as validated configs name them. */
+export const MCP_EXPOSURES = ["codemode", "deferred", "direct", "hidden"] as const;
+
 /**
  * `names` with the MCP tools' slots sorted by name and every other name left in place. Servers connect in any order
  * and their tools are activated as they arrive; sorting within the same slots makes the declared tool list and the
@@ -69,90 +70,42 @@ export function orderMcpSlots(names: readonly string[]): string[] {
  * - `direct`: tools are declared to the model like any other tool (and callable from codemode).
  * - `hidden`: tools are registered but unreachable.
  */
-export type McpExposure = "codemode" | "deferred" | "direct" | "hidden";
-
-const MCP_EXPOSURES: readonly string[] = ["codemode", "deferred", "direct", "hidden"] satisfies McpExposure[];
+export type McpExposure = (typeof MCP_EXPOSURES)[number];
 
 /** Older exposure names, accepted in configs and replaced by their current name when validated. */
-const MCP_EXPOSURE_ALIASES: Readonly<Record<string, McpExposure>> = { "codemode-deferred": "codemode" };
+export const MCP_EXPOSURE_ALIASES: Readonly<Record<string, McpExposure>> = { "codemode-deferred": "codemode" };
 
 /**
- * nycode's fields of every server entry, beside the shared `mcpServers` fields of nycode-mcp. `description`
- * and `timeout` are shared fields, declared again for nycode's documentation.
+ * A server entry as validated: the schema's types with exposure aliases resolved to their current
+ * names, which the published schema still accepts.
  */
-interface McpServerConfigBase {
-	/** Default: `codemode`. */
+type Validated<Entry> = Omit<Entry, "exposure" | "toolExposure"> & {
 	exposure?: McpExposure;
-	/** When true, promotes tools to `direct` upfront exposure unless overridden by `toolExposure`. */
-	alwaysLoad?: boolean;
-	/**
-	 * What the server offers, in a sentence. The `mcp_servers` system prompt section lists the server
-	 * with it, tool search ranks the server's tools by it, and codemode's `describeNamespace()` returns it.
-	 */
-	description?: string;
-	/**
-	 * Exposure of single tools, overriding `exposure`. Keys are tool names as the server offers them,
-	 * or patterns where `*` matches any characters. An exact name wins over patterns; among patterns
-	 * the first match in the object wins. `hidden` removes tools, so `"exposure": "hidden"` with
-	 * overrides for a few tools exposes only those.
-	 */
 	toolExposure?: Record<string, McpExposure>;
-	/** Per-request timeout in seconds. Progress notifications from the server reset it. Default: 60. */
-	timeout?: number;
-}
+};
 
-export interface McpStdioServerConfig extends McpStdioServerFields, McpServerConfigBase {
-	// Shared fields, declared again for nycode's documentation.
-	/** Values may reference environment variables (`${NAME}`) or commands (`!cmd`). */
-	env?: Record<string, string>;
-	/** Relative paths resolve against the session working directory. */
-	cwd?: string;
-}
+/** A server started as a local program that speaks MCP over stdin and stdout. */
+export type McpStdioServerConfig = Validated<McpStdioServerEntry>;
 
-/** OAuth client settings for servers that do not support dynamic client registration. */
-export interface McpOAuthConfig extends McpOAuthFields {
-	// Shared fields, declared again for nycode's documentation.
-	/** May reference environment variables (`${NAME}`) or commands (`!cmd`). */
-	clientSecret?: string;
-	/**
-	 * `client_name` sent with dynamic client registration, for servers that only accept known clients.
-	 * Default: `nycode`.
-	 */
-	clientName?: string;
-	/**
-	 * How nycode identifies itself without `clientId`. nycode publishes no Client ID Metadata Document, so
-	 * `auto` (default) and `dcr` both register a client dynamically; `cimd` is refused.
-	 */
-	clientRegistration?: "auto" | "dcr";
-}
+/** A server reached over Streamable HTTP. */
+export type McpHttpServerConfig = Validated<McpHttpServerEntry>;
 
-export interface McpHttpServerConfig extends McpHttpServerFields, McpServerConfigBase {
-	// `headers` is shared, declared again for nycode's documentation; `oauth` narrows to nycode's documented type.
-	/** Values may reference environment variables (`${NAME}`) or commands (`!cmd`). */
-	headers?: Record<string, string>;
-	oauth?: McpOAuthConfig;
-	/**
-	 * Send the token of a nycode provider (`/login <provider>`) instead of using OAuth. Not allowed in project
-	 * `mcp.json` files, and requires https except on loopback hosts, since it sends the credential to `url`.
-	 */
-	auth?: { provider: string };
-}
-
+/** One validated server entry: a stdio or a Streamable HTTP server. */
 export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const EXPOSURE_VALUES: ReadonlySet<string> = new Set(MCP_EXPOSURES);
+
 function isExposure(value: unknown): value is McpExposure {
-	return typeof value === "string" && MCP_EXPOSURES.includes(value);
+	return typeof value === "string" && EXPOSURE_VALUES.has(value);
 }
 
 /** The exposure an alias stands for; other values are returned unchanged. */
 function resolveExposureAlias(value: unknown): unknown {
-	return typeof value === "string" && Object.hasOwn(MCP_EXPOSURE_ALIASES, value)
-		? MCP_EXPOSURE_ALIASES[value]
-		: value;
+	return typeof value === "string" && Object.hasOwn(MCP_EXPOSURE_ALIASES, value) ? MCP_EXPOSURE_ALIASES[value] : value;
 }
 
 /** A copy of the server entry with exposure aliases replaced by their current names. */

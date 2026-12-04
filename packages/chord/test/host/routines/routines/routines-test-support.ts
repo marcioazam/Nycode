@@ -7,7 +7,7 @@
 import type { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { int, local, method, obj } from "../../../../src/contracts/index.ts";
-import { defineState, type SingletonHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { HostError, Self } from "../../../../src/host/index.ts";
 import {
 	NativeWatch,
@@ -23,7 +23,7 @@ import { loaded } from "../../../support/hosts.ts";
 export type WatchValueCall<T> = Extract<WatchCall<T>, { kind: "value" }>;
 export type NativeWatchValueCall<T> = Extract<NativeWatchCall<T>, { kind: "value" }>;
 
-export const Doc = defineState("doc", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+export const Doc = defineDocument("doc", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 
 /** A host-lifetime object with a counter document and `bump`; its factory declares routines with `routines`. */
 export const Store = local("app.store", { version: 1, params: {}, members: { n: int(), bump: method() } });
@@ -39,7 +39,7 @@ export async function store(
 	const loadedHost = await loaded(
 		(h) =>
 			h.serve(Store, (_, self) => {
-				const doc = self.state(Doc);
+				const doc = self.document(Doc);
 				declare(doc, self);
 				return { n: self.derive([doc], ([d]) => d.n), bump: async (ctx) => bump(doc, ctx) };
 			}),
@@ -57,9 +57,30 @@ export async function bump(doc: SingletonHandle<{ n: number }>, ctx: Context): P
 	return null;
 }
 
-/** Waits one macrotask and a little: a call after a busy one waits for one (`settling`). */
-export function settled(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 5));
+/**
+ * A routine's calls, kept in a list a test waits on: `reached(count)` resolves once it holds `count` (a call after a
+ * busy one comes a macrotask later, `settling`; a fixed wait for it lost the race on a loaded machine, ERNDL-1412).
+ */
+export function recorded<T>(): T[] & { reached(count: number): Promise<void> } {
+	const waiting: { readonly count: number; readonly resolve: () => void }[] = [];
+	const list: T[] = [];
+	const push = (...items: T[]): number => {
+		const length = Array.prototype.push.apply(list, items);
+		for (const each of waiting.splice(0)) {
+			if (length >= each.count) each.resolve();
+			else waiting.push(each);
+		}
+		return length;
+	};
+	const reached = (count: number): Promise<void> => {
+		if (list.length >= count) return Promise.resolve();
+		const { promise, resolve } = Promise.withResolvers<void>();
+		waiting.push({ count, resolve });
+		return promise;
+	};
+	// Not enumerable: `toEqual` compares the calls alone.
+	Object.defineProperties(list, { push: { value: push }, reached: { value: reached } });
+	return list as T[] & { reached(count: number): Promise<void> };
 }
 
 /** The routine reports among `errors`, as `kind #position: message`. */

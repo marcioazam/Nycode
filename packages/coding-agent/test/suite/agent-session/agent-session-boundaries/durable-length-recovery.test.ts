@@ -70,6 +70,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("length-recovery compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first partial", { stopReason: "length" }),
@@ -118,6 +119,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("length-recovery compaction rewrites the history", 2);
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first partial", { stopReason: "length" }),
@@ -227,6 +229,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("overflow-recovery compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("retained error", { stopReason: "error", errorMessage: "prompt is too long" }),
@@ -307,6 +310,7 @@ describe("durable length recovery", () => {
 				retry: { enabled: false, maxRetries: 0, baseDelayMs: 1 },
 			},
 		});
+		harness.allowPrefixBreak("recovery compaction (failing) sends a summarization request");
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("partial response", { stopReason: "length" }),

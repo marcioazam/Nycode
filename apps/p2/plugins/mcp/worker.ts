@@ -2,7 +2,7 @@
 // conversations work at (the session's, active subagents' own), with the project `.nycode/mcp.json` read at each through
 // its environment, as its leases, again whenever they may have changed and whenever the view (re)activates, and offers
 // the session's servers as one composing Durable extension (`mcp`, `tools.ts`) that follows the view's `servers`,
-// `leases` and the code mode switch: each conversation sees the servers of its location's lease; as in nycode, tools are
+// `leases` and the code mode switch: each conversation sees the servers of its location's lease; as in Nycode, tools are
 // for code mode scripts, and only without code mode does `tool_search` (installed by the worker's registry) load them
 // for the model. No MCP process or credential is ever in a worker.
 
@@ -13,7 +13,7 @@ import {
 	type Ctx,
 	contribute,
 	defineFacet,
-	expectVariant,
+	expectGranted,
 	isChordError,
 	type Location,
 	type Ref,
@@ -37,7 +37,7 @@ import {
 	workerOf,
 } from "@p2/app/v1/worker";
 import { Subagents } from "../subagents/contract.worker.ts";
-import { Mcp, PROJECT_FILE_MAX_CHARS, type ProjectFile } from "./contract.ts";
+import { MCP_WORKER, Mcp, PROJECT_FILE_MAX_CHARS, type ProjectFile } from "./contract.ts";
 import {
 	createMcpExtension,
 	EMPTY_MCP_EXTENSION,
@@ -67,8 +67,8 @@ function mcpWorker(self: StoreSelf): void {
 	const locate: McpLocate = (conversationId, read, context) =>
 		harness().environments.locate(conversationId, context, read);
 	const call: McpCall = (request, context) =>
-		worker().root((ctx) => expectVariant(view, "worker").call(request, ctx), context);
-	// Code mode switched off or not loaded: the tools would be unreachable, so `tool_search` loads them, as nycode falls back.
+		worker().root((ctx) => expectGranted(view, ...MCP_WORKER).call(request, ctx), context);
+	// Code mode switched off or not loaded: the tools would be unreachable, so `tool_search` loads them, as Nycode falls back.
 	const reach = self.derive(
 		[self.registry(ExtensionSwitches)],
 		([switches]): McpReach => (switches.get(CODEMODE_EXTENSION) === true ? "codemode" : "tool_search"),
@@ -103,7 +103,7 @@ async function offerTools(
 	create: (offer: McpOffer) => Extension,
 	ctx: Ctx,
 ): Promise<void> {
-	const members = expectVariant(view, "worker");
+	const members = expectGranted(view, ...MCP_WORKER);
 	const servers = await members.servers.watch(ctx);
 	try {
 		const leases = await members.leases.watch(ctx);
@@ -188,7 +188,7 @@ function leaseLocations(
 				const { environments, durable } = harness();
 				const locations = await workLocations(durable, environments, durableContext(ctx));
 				const projects = await projectFiles(locations, environments, durableContext(ctx));
-				await expectVariant(view, "worker").setLocations({ locations, projects }, ctx);
+				await expectGranted(view, ...MCP_WORKER).setLocations({ locations, projects }, ctx);
 			} catch (error) {
 				if (signalOf(ctx).aborted) return;
 				if (isChordError(error, "forbidden")) {

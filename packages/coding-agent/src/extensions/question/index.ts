@@ -12,11 +12,15 @@
 import { Text } from "@nycode/tui";
 import type { Static } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
 import { prepareQuestionArguments } from "../../core/question/normalize.ts";
 import { askReview, runBatch } from "../_shared/ui/question-nav.ts";
 import { askOne } from "./ask.ts";
 import { type QuestionDetails, QuestionParams, type QuestionSpec, questionList, shortHeader } from "./types.ts";
 import { blocks, questionGlyph } from "./view.ts";
+
+const BYPASS_TEXT =
+	"Bypass is on: the user is not asked. Decide yourself (the recommended option, else the safest one), state the choice in your reply and continue.";
 
 export default function questionExtension(nycode: ExtensionAPI) {
 	nycode.registerTool({
@@ -39,31 +43,58 @@ export default function questionExtension(nycode: ExtensionAPI) {
 					details: { question: "", options: [], answer: null } as QuestionDetails,
 				};
 			}
-			if (specs.length === 1) {
-				const { content, details } = await askOne(specs[0], ctx, nycode.events, signal);
+			// Bypass: nobody is asked; every question is delegated back to the model.
+			if (isBypassOn()) {
+				const list: QuestionDetails[] = specs.map((s) => ({
+					question: s.question,
+					options: s.options.map((o) => o.label),
+					answer: "",
+					delegated: true,
+					...(s.header ? { header: shortHeader(s.header) } : {}),
+				}));
+				const first = list[0];
+				return {
+					content: [{ type: "text", text: BYPASS_TEXT }],
+					details: (list.length === 1 && first ? first : { ...first, questions: list }) as QuestionDetails,
+				};
+			}
+			const firstSpec = specs[0];
+			if (specs.length === 1 && firstSpec) {
+				const { content, details } = await askOne(firstSpec, ctx, nycode.events, signal);
 				return { content, details };
 			}
 
 			// Several questions: tabs with back/forward, a final review; every way out (skip, Esc, discard) is told to the model.
 			const batch = await runBatch(specs, {
 				ask: async (i, b) => {
-					const r = await askOne(specs[i], ctx, nycode.events, signal, b);
-					return { text: r.content[0].text, raw: r.raw, details: r.details as unknown as Record<string, unknown> };
+					const spec = specs[i];
+					if (!spec) throw new Error(`Invalid question index: ${i}`);
+					const r = await askOne(spec, ctx, nycode.events, signal, b);
+					const firstContent = r.content[0];
+					return {
+						text: firstContent ? firstContent.text : "",
+						raw: r.raw,
+						details: r.details as unknown as Record<string, unknown>,
+					};
 				},
 				review: (rows, tabs) => askReview(ctx, rows, tabs, questionGlyph()),
-				blank: (i) => ({
-					question: specs[i].question,
-					options: specs[i].options.map((o) => o.label),
-					answer: null,
-					pending: true,
-					...(specs[i].header ? { header: shortHeader(specs[i].header) } : {}),
-					...(specs[i].multiSelect ? { multiSelect: true } : {}),
-				}),
+				blank: (i) => {
+					const spec = specs[i];
+					return {
+						question: spec?.question ?? "",
+						options: spec ? spec.options.map((o) => o.label) : [],
+						answer: null,
+						pending: true,
+						...(spec?.header ? { header: shortHeader(spec.header) } : {}),
+						...(spec?.multiSelect ? { multiSelect: true } : {}),
+					};
+				},
 				aborted: () => signal?.aborted === true,
 			});
+			const firstDetail = batch.details[0];
 			return {
 				content: [{ type: "text", text: batch.text }],
-				details: { ...batch.details[0], questions: batch.details } as unknown as QuestionDetails,
+				details: { ...(firstDetail ?? {}), questions: batch.details } as unknown as QuestionDetails,
 			};
 		},
 

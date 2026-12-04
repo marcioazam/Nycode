@@ -87,8 +87,9 @@ const modeState = makeWatchable<{ kind: "loading" } | { kind: "live" }>({ kind: 
 const modeEnabled = makeWatchable(false);
 const modeVoice = makeWatchable<VoiceSettings | null>(null);
 
+// Granted names (ticks and the members they give) are empty while loading, as a reference not yet bound has.
 const voiceModeRef = {
-	variant: undefined as string | undefined,
+	granted: new Set<string>(),
 	state: modeState,
 	enabled: modeEnabled,
 	voice: modeVoice,
@@ -105,14 +106,15 @@ const voiceModeRef = {
 	},
 };
 
+// The owner: Access grants no `grant` member (a guest's has it).
 const accessRef = {
-	variant: "owner",
+	granted: new Set<string>(),
 	state: makeWatchable({ kind: "live" as const }),
 	release: () => {},
 };
 
 const serviceRef = {
-	variant: "talker",
+	granted: new Set<string>(),
 	state: makeWatchable({ kind: "live" as const }),
 	voices: makeWatchable(VOICES),
 	failure: makeWatchable<string | null>(null),
@@ -120,7 +122,7 @@ const serviceRef = {
 };
 
 const idleRef = {
-	variant: undefined,
+	granted: new Set<string>(),
 	state: makeWatchable({ kind: "loading" as const }),
 	release: () => {},
 };
@@ -146,7 +148,7 @@ const host = {
 	setCalls,
 	chooseCalls,
 	makeModeLive: () => {
-		voiceModeRef.variant = "owner";
+		voiceModeRef.granted.add("owner").add("choose");
 		modeState.set({ kind: "live" });
 	},
 };

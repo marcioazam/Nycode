@@ -39,13 +39,13 @@ export function stripAnsi(text: string): string {
 	for (let i = 0; i < text.length; i++) {
 		if (text[i] === "\x1b" && text[i + 1] === "[") {
 			let j = i + 2;
-			while (j < text.length && /[0-9;]/.test(text[j])) j++;
-			if (text[j] === "m") {
+			while (j < text.length && /[0-9;]/.test(text.charAt(j))) j++;
+			if (text.charAt(j) === "m") {
 				i = j;
 				continue;
 			}
 		}
-		out += text[i];
+		out += text.charAt(i);
 	}
 	return out;
 }

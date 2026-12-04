@@ -14,15 +14,17 @@ import type { GrepToolDetails } from "../../search/grep.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../../truncate.ts";
 import { getTextOutput, invalidArgText, sanitizeInline, shortenPath, str } from "../format.ts";
 
-function formatGrepCall(
-	args: { pattern: string; path?: string; glob?: string; limit?: number } | undefined,
-	theme: Theme,
-): string {
-	const pattern = str(args?.pattern);
-	const rawPath = str(args?.path);
+function isArgsRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function formatGrepCall(args: unknown, theme: Theme): string {
+	const record = isArgsRecord(args) ? args : undefined;
+	const pattern = str(record?.pattern);
+	const rawPath = str(record?.path);
 	const path = rawPath !== null ? sanitizeInline(shortenPath(rawPath || ".")) : null;
-	const glob = str(args?.glob);
-	const limit = args?.limit;
+	const glob = str(record?.glob);
+	const limit = record?.limit;
 	const invalidArg = invalidArgText(theme);
 	let text =
 		theme.fg("toolTitle", theme.bold("grep")) +

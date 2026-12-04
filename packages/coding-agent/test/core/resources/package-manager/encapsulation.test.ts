@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DefaultPackageManager } from "../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 
-describe("DefaultPackageManager encapsulation (ADR-0024)", () => {
+describe("DefaultPackageManager encapsulation (ADR-0038)", () => {
 	let tempDir: string;
 	let agentDir: string;
 

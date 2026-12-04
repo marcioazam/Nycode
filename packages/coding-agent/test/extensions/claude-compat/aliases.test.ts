@@ -1,14 +1,22 @@
 // Ports the claude-compat aliases test (node:test) to vitest.
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { test } from "vitest";
-import { ALIASES, resolveAlias } from "../../../src/extensions/claude-compat/aliases.ts";
+import { ALIASES, type Resolved, resolveAlias } from "../../../src/extensions/claude-compat/aliases.ts";
 
-test("alias exato reescreve para o comando do nycode", () => {
+function expectRewrite(input: string): Extract<Resolved, { kind: "rewrite" }> {
+	const r = resolveAlias(input);
+	assert.equal(r.kind, "rewrite");
+	return r;
+}
+
+test("alias exato reescreve para o comando do Nycode", () => {
 	assert.deepEqual(resolveAlias("/continue"), { kind: "rewrite", text: "/resume", notice: undefined });
 	assert.deepEqual(resolveAlias("  /config  "), { kind: "rewrite", text: "/settings", notice: undefined });
 	assert.deepEqual(resolveAlias("/exit"), { kind: "rewrite", text: "/quit", notice: undefined });
-	assert.equal((resolveAlias("/cost") as any).text, "/session");
-	assert.match((resolveAlias("/cost") as any).notice, /sessão/);
+	const cost = expectRewrite("/cost");
+	assert.equal(cost.text, "/session");
+	assert.match(cost.notice ?? "", /sessão/);
 });
 
 test("argumentos: passam quando o destino os aceita, recusam quando não", () => {
@@ -24,9 +32,9 @@ test("argumentos: passam quando o destino os aceita, recusam quando não", () =>
 		text: "/clone-as minha-copia",
 		notice: undefined,
 	});
-	assert.equal((resolveAlias("/branch") as any).text, "/clone");
-	assert.equal((resolveAlias("/theme escuro") as any).text, "/theme-set escuro");
-	assert.equal((resolveAlias("/tui regular") as any).text, "/tui-set regular");
+	assert.equal(expectRewrite("/branch").text, "/clone");
+	assert.equal(expectRewrite("/theme escuro").text, "/theme-set escuro");
+	assert.equal(expectRewrite("/tui regular").text, "/tui-set regular");
 	assert.equal(resolveAlias("/continue abc").kind, "refuse");
 });
 
@@ -63,7 +71,7 @@ test("/fork, /share, /bug, /import e /permissions nunca são aliases (semântica
 		assert.equal(Object.hasOwn(ALIASES, n), false, n);
 });
 
-test("todo destino de alias é comando nativo ou do nycode conhecido", () => {
+test("todo destino de alias é comando nativo ou do Nycode conhecido", () => {
 	const known = new Set([
 		"copy-pick",
 		"settings",
@@ -86,5 +94,22 @@ test("/copy: sem argumentos continua nativo; com argumentos vai ao /copy-pick", 
 	assert.deepEqual(
 		resolveAlias("/copy blocks", (n) => n === "copy"),
 		{ kind: "pass" },
+	);
+});
+
+test("propriedade: texto sem barra inicial ou chaves de Object.prototype sempre passam intactos", () => {
+	for (const key of ["__proto__", "constructor", "toString", "valueOf"]) {
+		assert.deepEqual(resolveAlias(`/${key}`), { kind: "pass" });
+	}
+	fc.assert(
+		fc.property(fc.string(), (raw) => {
+			if (!raw.trim().startsWith("/")) {
+				assert.deepEqual(resolveAlias(raw), { kind: "pass" });
+			}
+			assert.deepEqual(
+				resolveAlias(raw, () => true),
+				{ kind: "pass" },
+			);
+		}),
 	);
 });

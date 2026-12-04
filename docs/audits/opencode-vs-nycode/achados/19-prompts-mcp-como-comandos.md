@@ -13,7 +13,7 @@ Classe: **A**. Prioridade: **P2**.
 (`prompts/get`, `:62`) e envia o texto das mensagens devolvidas como prompt do usuário. `:18` reassina
 `Mcp.PromptsChanged` e recarrega a lista quando o servidor muda.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Não faz: `rg -n 'prompts/(list|get)' packages -g '!**/test/**'` vazio. `packages/mcp/src/client.ts:347` implementa
 `resources/list`, mas não `prompts/*`. A extensão MCP registra só o comando `/mcp`
@@ -21,7 +21,7 @@ Não faz: `rg -n 'prompts/(list|get)' packages -g '!**/test/**'` vazio. `package
 
 ## Diferença
 
-Prompts publicados por servidores MCP (templates do próprio servidor) ficam inacessíveis no nycode.
+Prompts publicados por servidores MCP (templates do próprio servidor) ficam inacessíveis no Nycode.
 
 ## Benefício
 

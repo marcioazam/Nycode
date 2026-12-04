@@ -158,7 +158,7 @@ export function buildPrintJsonResult(input: {
 	}>;
 	subtype: PrintJsonResult["subtype"];
 	isError: boolean;
-	// Optional inputs may be undefined (ADR-0023): each is read with a truthiness or `!== undefined` check.
+	// Optional inputs may be undefined (ADR-0037): each is read with a truthiness or `!== undefined` check.
 	sessionId?: string | undefined;
 	durationMs: number;
 	structuredOutput?: unknown;

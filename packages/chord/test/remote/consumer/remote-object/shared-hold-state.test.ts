@@ -1,16 +1,17 @@
-// References sharing one wire hold: sharing, state changes, too_large, seen members, accepted differences.
+// References sharing one wire hold: sharing, state changes, too_large/part retry, seen members and accepted differences.
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { remote, str } from "../../../../src/contracts/index.ts";
 import { ChordError, PluginError } from "../../../../src/data/index.ts";
-import type { RefIn } from "../../../../src/host/index.ts";
+import type { Reference } from "../../../../src/host/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import { Server } from "../../../support/hosts.ts";
 import {
 	bindHold,
 	bindNext,
 	EDITOR,
+	grantOf,
 	linked,
 	Notes,
 	partValue,
@@ -41,7 +42,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 2]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 2]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			await delivered();
@@ -92,7 +99,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 5]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 5]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			await delivered();
@@ -129,9 +142,9 @@ describe('references sharing one wire hold (decision "References share one wire 
 
 		it("calls through two references are both answered; calls parked per reference go in order once live", async () => {
 			const { client, peer } = await rawProvider();
-			const first = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
-			const second = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
-			const parked = [first.add({ text: "a" }, context), second.add({ text: "b" }, context)];
+			const first = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
+			const second = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
+			const parked = [first.add!({ text: "a" }, context), second.add!({ text: "b" }, context)];
 			const hold = await bindNext(peer);
 			const calls = [await peer.next("call"), await peer.next("call")];
 			expect(calls.map(({ hold: held, args }) => [held, partValue(args!)])).toEqual([
@@ -143,34 +156,33 @@ describe('references sharing one wire hold (decision "References share one wire 
 			expect(await Promise.all(parked)).toEqual([1, 2]);
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("state changes", () => {
-		it("a rebind to another variant moves every binding in one batch; a member the new variant lacks fails for all", async () => {
+		it("a rebind with another grant moves every binding in one batch; a member no longer granted fails for all", async () => {
 			const { client, peer } = await rawProvider();
-			const first = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
-			const second = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const first = client.hold(Panel, {}, context);
+			const second = client.hold(Panel, {}, context);
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 1, y: 2 });
 			await waitLive(second);
-			const calls = [changesOf(await first.y.watch(context)), changesOf(await second.y.watch(context))];
+			const y = second.y!;
+			const calls = [changesOf(await first.y!.watch(context)), changesOf(await y.watch(context))];
 			peer.send({ kind: "loading", hold });
 			bindPanel(peer, hold, "narrow", { x: 3 });
 			await delivered();
-			expect([first.variant, second.variant]).toEqual(["narrow", "narrow"]);
+			expect([grantOf(first), grantOf(second), first.y, second.y]).toEqual([[], [], undefined, undefined]);
 			expect(calls.map((each) => each.map(({ kind }) => kind))).toEqual([["failed"], ["failed"]]);
-			expect(() => second.y.value).toThrow('has no state member "y"');
+			expect(() => y.value).toThrow('app.panel has not granted "y"');
 		});
 
 		it("gone and the host's close end every binding exactly once (watches, subscriptions and calls too); a later reference holds anew", async () => {
 			const { client, peer } = await rawProvider();
-			const first = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
-			const second = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
+			const first = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
+			const second = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
 			const hold = await bindNext(peer);
 			await waitLive(second);
 			const watches = [await first.count.watch(context), await second.count.watch(context)];
-			const call = rejection(second.add({ text: "a" }, context));
+			const call = rejection(second.add!({ text: "a" }, context));
 			await peer.next("call");
 			const error = {
 				kind: "chord",
@@ -287,9 +299,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 			]);
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("too_large/part and the retry alone", () => {
 		/** A remote type whose `hostAddress` throws while `throws.now` is set. */
 		const throws = { now: false };
@@ -300,21 +310,22 @@ describe('references sharing one wire hold (decision "References share one wire 
 				if (throws.now) throw new Error("no address");
 				return Server();
 			},
-			variants: { v: { state: { text: str() }, methods: {} } },
+			state: { text: str() },
+			methods: {},
 		});
-		const PLACED = wireNames(Placed, "v");
+		const PLACED = wireNames(Placed);
 
 		/** Binds `hold` of `Placed` with `text`. */
 		const bindText = (peer: RawPeer, hold: number, text: string): void => {
 			const members = [{ member: PLACED.state.text!, value: jsonPart(text) }];
-			peer.send({ kind: "bound", holds: [{ hold, variant: PLACED.variant, members, failed: [] }] });
+			peer.send({ kind: "bound", holds: [{ hold, granted: PLACED.granted, members, failed: [] }] });
 		};
 
 		it("fails every binding broken; a new reference holds anew; a retry moves only its binding, keeping its last value", async () => {
 			throws.now = false;
 			const { client, peer } = await rawProvider({ limits: { part: 64 } });
-			const a1 = client.hold(Placed, {}, context) as unknown as RefIn<typeof Placed, "v">;
-			const a2 = client.hold(Placed, {}, context) as unknown as RefIn<typeof Placed, "v">;
+			const a1 = client.hold(Placed, {}, context) as unknown as Reference<typeof Placed>;
+			const a2 = client.hold(Placed, {}, context) as unknown as Reference<typeof Placed>;
 			const { hold } = await peer.next("hold");
 			bindText(peer, hold, "short");
 			await waitLive(a2);
@@ -328,6 +339,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 						members: [{ member: PLACED.state.text!, ops: jsonPart([["r", "x".repeat(100)]]) }],
 						failed: [],
 						retired: [],
+						fresh: [],
 					},
 				],
 			});
@@ -352,7 +364,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 			// D joins C's entry, not A1's private object.
 			bindText(peer, held.hold, "c");
 			await waitLive(c);
-			const d = client.hold(Placed, {}, context) as unknown as RefIn<typeof Placed, "v">;
+			const d = client.hold(Placed, {}, context) as unknown as Reference<typeof Placed>;
 			expect([d.state.value.kind, d.text.value, taken(peer, "hold")]).toEqual(["live", "c", 0]);
 			// The old object's last binding leaves: nothing more is sent for it.
 			a2.release();
@@ -397,56 +409,57 @@ describe('references sharing one wire hold (decision "References share one wire 
 			throws.now = false;
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("seen members", () => {
 		it("a join to a live object with a failed member: its watch rejects with the error, no last value, until a value arrives", async () => {
 			const { client, peer } = await rawProvider();
-			const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const a = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 7, y: 1 });
 			await waitLive(a);
 			setX(peer, hold, undefined);
 			await delivered();
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const b = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			expect([await opened(a.x), await opened(b.x)]).toEqual([{ opened: 7 }, { rejected: "x threw" }]);
 			setX(peer, hold, 8);
 			await delivered();
 			expect(await opened(b.x)).toEqual({ opened: 8 });
 		});
 
-		it("a member missing from the bound variant at the join: likewise, also across variants (missing, present, missing)", async () => {
+		it("a member not granted at the join: likewise, also across grants (missing, present, missing)", async () => {
 			const { client, peer } = await rawProvider();
-			const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const a = client.hold(Panel, {}, context);
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 1, y: 2 });
 			await waitLive(a);
+			// Taken while granted: a reference that was live has a grantable member only while granted.
+			const ay = a.y!;
 			peer.send({ kind: "loading", hold });
 			bindPanel(peer, hold, "narrow", { x: 3 });
 			await delivered();
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
-			expect((await opened(a.y)).opened).toBe(2);
-			expect((await opened(b.y)).rejected).toMatch('has no state member "y"');
+			const b = client.hold(Panel, {}, context);
+			expect((await opened(ay)).opened).toBe(2);
+			expect([a.y, b.y]).toEqual([undefined, undefined]);
 			peer.send({ kind: "loading", hold });
 			bindPanel(peer, hold, "wide", { x: 4, y: 5 });
 			await delivered();
+			const by = b.y!;
 			peer.send({ kind: "loading", hold });
 			bindPanel(peer, hold, "narrow", { x: 6 });
 			await delivered();
 			// Seen while present: its own last value now.
-			expect((await opened(b.y)).opened).toBe(5);
+			expect((await opened(by)).opened).toBe(5);
 		});
 
 		it("a join while loading sees nothing of before: the reconnect's snapshot with x failed rejects its watch; the old one starts at 7", async () => {
 			const { client, peer } = await rawProvider();
-			const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const a = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			bindPanel(peer, (await peer.next("hold")).hold, "wide", { x: 7, y: 1 });
 			await waitLive(a);
 			expect(a.x.value).toBe(7);
 			peer.close();
 			await transported();
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const b = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			const next = await rawParent(client);
 			bindPanel(next, (await next.next("hold")).hold, "wide", { y: 2 });
 			await waitLive(b);
@@ -455,13 +468,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 
 		it("failed, then good, then failed again before the joiner's first read: the joiner keeps that value as its own", async () => {
 			const { client, peer } = await rawProvider();
-			const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const a = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 7, y: 1 });
 			await waitLive(a);
 			setX(peer, hold, undefined);
 			await delivered();
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const b = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			setX(peer, hold, 9);
 			setX(peer, hold, undefined);
 			await delivered();
@@ -470,19 +483,25 @@ describe('references sharing one wire hold (decision "References share one wire 
 
 		it("unseen members and own last values survive the retry alone after too_large/part", async () => {
 			const { client, peer } = await rawProvider({ limits: { part: 64 } });
-			const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const a = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 7, y: 1 });
 			await waitLive(a);
 			setX(peer, hold, undefined);
 			await delivered();
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
-			expect((await opened(b.y)).opened).toBe(1);
+			const b = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
+			expect((await opened(b.y!)).opened).toBe(1);
 			const y = WIDE.state.y!;
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: y, ops: jsonPart([["r", "y".repeat(100)]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: y, ops: jsonPart([["r", "y".repeat(100)]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			await delivered();
@@ -499,9 +518,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 			expect(await opened(b.x)).toEqual({ opened: 3 });
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("the accepted differences", () => {
 		it("presence and activity at the provider: one entry and count per hold; a non-final release changes neither", async () => {
 			const { server, client } = await linked((h) => void serveNotes(h));
@@ -528,7 +545,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 2]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 2]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			const b = client.hold(Notes, { session: "S1" }, context);
@@ -539,21 +562,21 @@ describe('references sharing one wire hold (decision "References share one wire 
 
 		it("part limits apply to received parts: a value grown past the limit by deltas does not fail a joiner; an oversized call result fails only its call", async () => {
 			const { client, peer } = await rawProvider({ limits: { part: 64 } });
-			const a = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
+			const a = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
 			const hold = await bindNext(peer);
 			await waitLive(a);
 			for (let n = 0; n < 6; n++) {
 				const ops = jsonPart([["p", [], n, 0, [{ text: "0123456789" }]]]);
 				peer.send({
 					kind: "state",
-					holds: [{ hold, members: [{ member: EDITOR.state.notes!, ops }], failed: [], retired: [] }],
+					holds: [{ hold, members: [{ member: EDITOR.state.notes!, ops }], failed: [], retired: [], fresh: [] }],
 				});
 			}
 			await delivered();
 			expect(JSON.stringify(a.notes.value).length).toBeGreaterThan(64);
-			const b = client.hold(Notes, { session: "S1" }, context) as unknown as RefIn<typeof Notes, "editor">;
+			const b = client.hold(Notes, { session: "S1" }, context) as unknown as Reference<typeof Notes>;
 			expect(b.state.value).toEqual({ kind: "live" });
-			const calling = rejection(b.add({ text: "x" }, context));
+			const calling = rejection(b.add!({ text: "x" }, context));
 			const { call } = await peer.next("call");
 			peer.send({ kind: "result", call, value: jsonPart("y".repeat(100)) });
 			expect(await calling).toMatchObject({ code: "too_large" });
@@ -573,7 +596,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 4]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 4]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			await delivered();

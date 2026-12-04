@@ -6,7 +6,7 @@ import {
 	visibleWidth,
 } from "../ansi-text/ansi-text.ts";
 import { getKeybindings } from "../keyboard/keybindings.ts";
-import { decodeKittyPrintable } from "../keyboard/protocol/kitty-protocol.ts";
+import { decodePrintableKey } from "../keyboard/protocol/kitty-protocol.ts";
 import { type Component, CURSOR_MARKER, type Focusable, renderFakeCursor } from "../tui/component.ts";
 import type { TuiMouseEvent, TuiMouseEventResult } from "../tui/mouse-events.ts";
 import { KillRing } from "./kill-ring.ts";
@@ -25,14 +25,6 @@ function showControlCharacter(character: string): string {
 	const code = character.charCodeAt(0);
 	if (code < 0x20) return String.fromCharCode(0x2400 + code);
 	return code === 0x7f ? "\u2421" : "\ufffd";
-}
-
-/** The start of the grapheme that holds `index` (`index` itself on a boundary or past the end). */
-function graphemeStart(text: string, index: number): number {
-	for (const { index: start, segment } of segmenter.segment(text)) {
-		if (index < start + segment.length) return start;
-	}
-	return index;
 }
 
 interface InputState {
@@ -85,9 +77,15 @@ export class Input implements Component, Focusable {
 		return this.value;
 	}
 
+	/**
+	 * Replace the value and put the cursor after it, as `Editor.setText` does, so typing continues a prefilled value.
+	 * The change is one undo step, and typing, kills and yank-pop after it do not continue edits from before it.
+	 */
 	setValue(value: string): void {
+		this.lastAction = null;
+		if (value !== this.value) this.pushUndo();
 		this.value = value;
-		this.cursor = graphemeStart(value, Math.min(this.cursor, value.length));
+		this.cursor = value.length;
 	}
 
 	/**
@@ -248,13 +246,11 @@ export class Input implements Component, Focusable {
 			return;
 		}
 
-		// Kitty CSI-u printable character (e.g. \x1b[97u for 'a').
-		// Terminals with Kitty protocol flag 1 (disambiguate) send CSI-u for all keys,
-		// including plain printable characters. Decode before the control-char check
-		// since CSI-u sequences contain \x1b which would be rejected.
-		const kittyPrintable = decodeKittyPrintable(data);
-		if (kittyPrintable !== undefined) {
-			this.insertCharacter(kittyPrintable);
+		// Kitty CSI-u and xterm modifyOtherKeys printable character (e.g. \x1b[97u or \x1b[27;2;69~).
+		// Decode before the control-char check since escape sequences contain \x1b which would be rejected.
+		const printable = decodePrintableKey(data);
+		if (printable !== undefined) {
+			this.insertCharacter(printable);
 			return;
 		}
 

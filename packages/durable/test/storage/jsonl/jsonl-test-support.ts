@@ -104,6 +104,15 @@ export class InstrumentedEnv extends NodeExecutionEnv {
 		return err(new FileError("unknown", "injected post-append failure", path));
 	}
 
+	/** The directories flushed, in order. */
+	readonly flushedDirs: string[] = [];
+
+	override async flushDir(path: string, flushContext: Context): Promise<Result<void, FileError>> {
+		this.operations.push("flushDir");
+		this.flushedDirs.push(path);
+		return super.flushDir(path, flushContext);
+	}
+
 	override async flushFile(path: string, flushContext: Context): Promise<Result<void, FileError>> {
 		this.flushCalls++;
 		this.operations.push(`flush:${basename(path)}`);

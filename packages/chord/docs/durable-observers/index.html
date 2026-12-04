@@ -159,7 +159,7 @@ problem for Chord.</li>
 variant).</li>
 </ol>
 <h3 id="words-used-throughout">Words used throughout</h3>
-<p><strong>Durable</strong> is nycode&#39;s agent harness; a <strong>Session</strong> is its one line of atomic commits. <strong>Storage</strong> is Durable&#39;s storage
+<p><strong>Durable</strong> is Nycode&#39;s agent harness; a <strong>Session</strong> is its one line of atomic commits. <strong>Storage</strong> is Durable&#39;s storage
 interface; <code>Storage.commit(writes, adopt, context)</code> stores a batch and calls <strong><code>adopt(seq)</code></strong> once it is durable.
 Durable&#39;s <strong>trackers</strong> hold each loaded document&#39;s value in memory. <strong>Internal observers</strong> are Durable&#39;s own commit
 listeners (<code>observeCommits</code>): the conversation <strong>view</strong> mounts, the <strong>task graph</strong>, the <strong>scheduler</strong> and the

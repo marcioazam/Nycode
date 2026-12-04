@@ -32,7 +32,9 @@ describe("addCacheWarmingUsage", () => {
 		const mode = {
 			chatContainer: new Container(),
 			cacheWarmingNotice: undefined,
-			settingsManager: { getShowCacheMissNotices: () => true },
+			settingsManager: {
+				getNotices: () => ({ cacheMisses: true, cacheWarming: true, compactionCosts: true, reasoningDrops: true }),
+			},
 		};
 
 		chatMethods.addCacheWarmingUsage.call(

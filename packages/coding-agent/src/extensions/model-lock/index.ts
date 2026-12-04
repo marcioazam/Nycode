@@ -1,8 +1,8 @@
 /**
  * /travar-modelos: obriga a sessão (chat, subagentes, run, plano) a usar só os modelos e esforços escolhidos.
  * Ponto único: `stream`/`streamSimple` da instância ModelRuntime (docs/pi-travar-modelos-2026-11-14.md). A trava vive em
- * process.env.NYCODE_MODEL_LOCK, que os nycode filhos herdam. Sem trava os embrulhos só repassam. Nada lança para dentro do
- * nycode, exceto os dois erros deliberados (falha fechada) nas chamadas de modelo.
+ * process.env.NYCODE_MODEL_LOCK, que os Nycode filhos herdam. Sem trava os embrulhos só repassam. Nada lança para dentro do
+ * Nycode, exceto os dois erros deliberados (falha fechada) nas chamadas de modelo.
  */
 
 import { type Api, type Context, getSupportedThinkingLevels, type Model } from "@nycode/ai";

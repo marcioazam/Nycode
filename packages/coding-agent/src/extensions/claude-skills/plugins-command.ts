@@ -5,6 +5,7 @@
 
 import { type SettingItem, SettingsList } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
+import { sanitizeInline } from "../../core/tools/renderers/format.ts";
 import { getSettingsListTheme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type EnablementSource,
@@ -31,17 +32,18 @@ const LOCKED_NOTE: Partial<Record<EnablementSource, string>> = {
 const MAX_VISIBLE = 15;
 
 export function pluginLabel(state: PluginState): string {
-	return `${state.enabled ? "●" : "○"} ${state.qualified}: ${state.enabled ? "on" : "off"} (${SOURCE_LABEL[state.decidedBy]})`;
+	return `${state.enabled ? "●" : "○"} ${sanitizeInline(state.qualified)}: ${state.enabled ? "on" : "off"} (${SOURCE_LABEL[state.decidedBy]})`;
 }
 
 function settingItem(state: PluginState): SettingItem {
 	const value = state.enabled ? "on" : "off";
+	const label = sanitizeInline(state.qualified);
 	const locked = LOCKED_NOTE[state.decidedBy];
 	// An item without `values` cannot be cycled.
-	if (locked) return { id: state.qualified, label: state.qualified, currentValue: value, description: locked };
+	if (locked) return { id: state.qualified, label, currentValue: value, description: locked };
 	return {
 		id: state.qualified,
-		label: state.qualified,
+		label,
 		currentValue: value,
 		values: ["on", "off"],
 		description: `Currently from ${SOURCE_LABEL[state.decidedBy]}`,
@@ -54,7 +56,7 @@ function saveToggle(ctx: ExtensionCommandContext, list: SettingsList, item: Sett
 		setPluginEnabled(item.id, value === "on");
 	} catch (error) {
 		list.updateValue(item.id, value === "on" ? "off" : "on");
-		ctx.ui.notify(`Could not update settings: ${errorMessage(error)}`, "error");
+		ctx.ui.notify(`Could not update settings: ${sanitizeInline(errorMessage(error))}`, "error");
 		return;
 	}
 	const fresh = pluginStates().find((state) => state.qualified === item.id);

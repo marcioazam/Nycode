@@ -338,7 +338,7 @@ describe("pre-migration Nycode defaults (K4, C-F4-04)", () => {
 
 	it("prefixes bash commands so git and pagers never block on a terminal", () => {
 		expect(SettingsManager.inMemory().getShellCommandPrefix()).toBe(
-			"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat AWS_PAGER= LESS=FRX",
+			"export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=cat PAGER=cat MANPAGER=cat AWS_PAGER= LESS=FRX PIP_PROGRESS_BAR=off TQDM_DISABLE=1",
 		);
 		expect(SettingsManager.inMemory({ shellCommandPrefix: "echo x" }).getShellCommandPrefix()).toBe("echo x");
 	});

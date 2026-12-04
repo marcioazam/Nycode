@@ -7,6 +7,7 @@
 
 import * as fs from "node:fs";
 import * as os from "node:os";
+import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { parseCommandFile } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
@@ -53,8 +54,19 @@ function skillName(filePath: string, fallback: string): string {
 	return fallback;
 }
 
+function isInsideRealRoot(targetPath: string, realRoot: string): boolean {
+	const rel = path.relative(realRoot, targetPath);
+	return rel === "" || (!rel.startsWith(`..${path.sep}`) && rel !== ".." && !path.isAbsolute(rel));
+}
+
 /** The skills one directory holds (`<dir>/<name>/SKILL.md`), named `plugin:skill`. */
 function skillsIn(dir: string, pluginName: string, plugin: CommandPlugin): PluginSkill[] {
+	let realRoot: string;
+	try {
+		realRoot = fs.realpathSync(plugin.root);
+	} catch {
+		return [];
+	}
 	let entries: fs.Dirent[];
 	try {
 		entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -65,16 +77,29 @@ function skillsIn(dir: string, pluginName: string, plugin: CommandPlugin): Plugi
 	const seenRealDirs = new Set<string>();
 	for (const entry of entries) {
 		if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-		const subDir = `${dir}/${entry.name}`;
+		const subDir = path.join(dir, entry.name);
 		try {
 			const realSubDir = fs.realpathSync(subDir);
+			if (!isInsideRealRoot(realSubDir, realRoot)) {
+				warnOnce(`nycode-skills: ignoring ${subDir}, which resolves outside plugin root ${plugin.root}`);
+				continue;
+			}
 			if (seenRealDirs.has(realSubDir)) continue;
 			seenRealDirs.add(realSubDir);
 		} catch {
 			continue;
 		}
-		const filePath = `${subDir}/SKILL.md`;
-		if (!fs.existsSync(filePath)) continue;
+		const filePath = path.join(subDir, "SKILL.md");
+		let realFilePath: string;
+		try {
+			realFilePath = fs.realpathSync(filePath);
+		} catch {
+			continue;
+		}
+		if (!isInsideRealRoot(realFilePath, realRoot)) {
+			warnOnce(`nycode-skills: ignoring ${filePath}, which resolves outside plugin root ${plugin.root}`);
+			continue;
+		}
 		const own = skillName(filePath, entry.name);
 		const name = own.startsWith(`${pluginName}:`) ? own : `${pluginName}:${own}`;
 		const alias = `${pluginName}:${entry.name}`;

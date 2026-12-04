@@ -107,13 +107,17 @@ describe("Finding 32: Background sessions daemon lifecycle & security", () => {
 		// agents listing
 		const agents = await listBgAgents({ agentDir, filter: "running" });
 		expect(agents).toHaveLength(1);
-		expect(agents[0].id).toBe("bg-demo1");
-		expect(agents[0].alive).toBe(true);
+		expect(agents[0]?.id).toBe("bg-demo1");
+		expect(agents[0]?.alive).toBe(true);
 
 		// CLI agents --json
 		const cliOut: string[] = [];
 		expect(await runBgCliCommand("agents", ["--json"], { agentDir, stdout: (s) => cliOut.push(s) })).toBe(0);
-		expect(JSON.parse(cliOut[0])[0].id).toBe("bg-demo1");
+		const firstCliOut = cliOut[0];
+		expect(firstCliOut).toBeDefined();
+		if (firstCliOut !== undefined) {
+			expect(JSON.parse(firstCliOut)[0].id).toBe("bg-demo1");
+		}
 
 		// Write initial output + attach client 1 + reject concurrent attach client 2 + stream live logs
 		daemon.writeOutput("hello world\n");
@@ -183,8 +187,8 @@ describe("Finding 32: Background sessions daemon lifecycle & security", () => {
 		});
 		expect(respawned.ok).toBe(true);
 		if (respawned.ok) {
-			expect(respawned.respawned[0].version).toBe("2.1.0");
-			expect(respawned.respawned[0].sessionFile).toBe(sessionFile);
+			expect(respawned.respawned[0]?.version).toBe("2.1.0");
+			expect(respawned.respawned[0]?.sessionFile).toBe(sessionFile);
 		}
 	});
 

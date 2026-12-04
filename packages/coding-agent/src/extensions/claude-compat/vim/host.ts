@@ -16,7 +16,7 @@ export interface EditorLike {
 	insertTextAtCursor(text: string): void;
 	/** Entrada nativa só para texto digitado e ↑/↓ do histórico (não para movimento, delete nem undo). */
 	key(seq: string): void;
-	/** API pública do patch editor-actions; ausente no nycode sem o patch. */
+	/** API pública do patch editor-actions; ausente no Nycode sem o patch. */
 	runEditorAction?: (action: EditorAction) => void;
 	/** Agrupa a edição síncrona em um único passo de undo, preservando undo anterior e conteúdo colado. */
 	withUndoGroup?: <T>(edit: () => T) => T;
@@ -25,7 +25,7 @@ export interface EditorLike {
 /** Máximo de passos nativos (movimento + delete) por comando; acima disso nada é alterado. */
 export const MAX_OPS = 20_000;
 const NO_API =
-	"Vim precisa do patch editor-actions do nycode (runEditorAction/withUndoGroup ausentes); nada foi alterado.";
+	"Vim precisa do patch editor-actions do Nycode (runEditorAction/withUndoGroup ausentes); nada foi alterado.";
 
 export class EditorHost implements VimHost {
 	private readonly ed: EditorLike;
@@ -41,7 +41,7 @@ export class EditorHost implements VimHost {
 		this.notify = notify;
 	}
 
-	/** Falha antes de mutar quando o nycode não traz a API pública. */
+	/** Falha antes de mutar quando o Nycode não traz a API pública. */
 	private api(): { run: (a: EditorAction) => void; group: <T>(f: () => T) => T } {
 		const run = this.ed.runEditorAction,
 			group = this.ed.withUndoGroup;
@@ -74,7 +74,7 @@ export class EditorHost implements VimHost {
 		const { line, col } = this.ed.getCursor();
 		const lines = this.ed.getText().split("\n");
 		let o = 0;
-		for (let i = 0; i < line && i < lines.length; i++) o += lines[i]!.length + 1;
+		for (let i = 0; i < line && i < lines.length; i++) o += (lines[i]?.length ?? 0) + 1;
 		return o + col;
 	}
 

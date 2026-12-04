@@ -1,8 +1,8 @@
 /**
  * Claude Commands Extension
  *
- * Registers Claude Code's custom slash commands with nycode directly, rather than
- * handing `.claude/commands` to nycode's prompt-template loader. Owning registration
+ * Registers Claude Code's custom slash commands with Nycode directly, rather than
+ * handing `.claude/commands` to Nycode's prompt-template loader. Owning registration
  * is what makes the rest of Claude's command contract reachable: `$ARGUMENTS` and
  * positional substitution, `` !`cmd` `` bash output, `@file` inlining, subdirectory
  * commands (named by file name alone, as Claude documents; subdirectories only
@@ -16,14 +16,14 @@
  * Commands are also exposed to the model through a `slash_command` tool
  * (Claude's SlashCommand tool), listing every discovered command whose file
  * does not set `disable-model-invocation: true`. Only the command files this
- * extension discovers are listed: nycode built-ins and nycode's own UI commands
+ * extension discovers are listed: Nycode built-ins and Nycode's own UI commands
  * are user surfaces, not model surfaces. The model path is expansion only: the
  * expanded body comes back as the tool result (sendUserMessage would spawn a
  * second turn), `allowed-tools`/`disallowed-tools`/`model:` are not applied
  * (applying them from inside a tool call would narrow the running batch and
  * scope unrelated parallel tool calls, and the agent_end restore would lift
  * the grant before the next model step could rely on it), and `!` spans are
- * never executed on the model's demand: nycode has no permission engine to gate
+ * never executed on the model's demand: Nycode has no permission engine to gate
  * repo-authored shell, so each span is replaced with Claude's
  * "[shell command execution disabled by policy]" placeholder. The same
  * placeholder is applied on every path when the `disableSkillShellExecution`
@@ -102,7 +102,8 @@ export function slashCommandBudget(
 ): number {
 	const override = parseNumericEnv(env.SLASH_COMMAND_TOOL_CHAR_BUDGET);
 	if (override !== undefined && Number.isInteger(override) && override > 0) return override;
-	if (contextWindow && contextWindow > 0) return Math.floor(contextWindow / 25);
+	if (contextWindow !== undefined && Number.isFinite(contextWindow) && contextWindow > 0)
+		return Math.floor(contextWindow / 25);
 	return DEFAULT_TOOL_CHAR_BUDGET;
 }
 
@@ -120,7 +121,8 @@ export function slashCommandToolDescription(commands: SlashCommandEntry[], budge
 		// the argument hint; it shares the per-entry cap and never reaches the user surface.
 		const whenSuffix = command.whenToUse ? ` ${command.whenToUse}` : "";
 		const entry = `/${command.name} - ${command.description}${whenSuffix}${hintSuffix}`.slice(0, ENTRY_CHAR_CAP);
-		const growth = entry.length - lines[index].length;
+		const baseLine = lines[index] ?? "";
+		const growth = entry.length - baseLine.length;
 		if (used + growth > budget) continue;
 		used += growth;
 		lines[index] = entry;
@@ -145,7 +147,7 @@ function splitCommandLine(input: string): { name: string; args: string } {
 
 export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	const registered = new Set<string>();
-	/** Patch local (commands-print.patch): quem espera o próximo agent_settled (nycode -p / --mode json). */
+	/** Waiters for the next agent_settled in headless print/json mode (`nycode -p` / `--mode json`). */
 	const settledWaiters: Array<() => void> = [];
 	/** Every command file discovered for the current session, by name, for the
 	 * slash_command tool to resolve against. Rebuilt on each session_start (a resume,
@@ -153,7 +155,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	 * a command left over from a previous project's session. Kept fresh even for names
 	 * already registered. */
 	const discovered = new Map<string, DiscoveredCommand>();
-	/** nycode has no unregister, so the slash_command tool registers once per process. */
+	/** Nycode has no unregister, so the slash_command tool registers once per process. */
 	let toolRegistered = false;
 	/** The session_start approval decision, reused for per-invocation settings reads. */
 	let projectApproved = false;
@@ -170,7 +172,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	let pendingAgentRules: string[] | undefined;
 	/** `Skill(...)` name-pattern scopes enforced the same way. */
 	let pendingSkillRules: string[] | undefined;
-	/** Read/Edit path scopes enforced the same way, per nycode file tool. */
+	/** Read/Edit path scopes enforced the same way, per Nycode file tool. */
 	let pendingPathRules: Partial<Record<PathRuleTool, string[]>> | undefined;
 	/** The session model to restore after a command's `model:` override drove its run,
 	 * captured once per turn so a second command restores the original session model. */
@@ -186,9 +188,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 			try {
 				await nycode.setModel(model as Parameters<typeof nycode.setModel>[0]);
 			} catch (error) {
-				console.warn(
-					`nycode-commands: could not switch to ${typeof model === "object" && model !== null && "id" in model ? String((model as { id: unknown }).id) : String(model)}: ${errorMessage(error)}`,
-				);
+				console.warn(`nycode-commands: could not switch to ${model.id}: ${errorMessage(error)}`);
 			}
 		},
 	});
@@ -199,7 +199,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	});
 
 	// Claude's contract is "the grant clears when you send your next message", and
-	// nycode's turn_end fires after every assistant step: restoring there stripped a
+	// Nycode's turn_end fires after every assistant step: restoring there stripped a
 	// multi-step command's tool and model scoping as soon as its first tool batch
 	// came back. agent_end is not the end either: it fires once per agent loop, ahead
 	// of an automatic retry, an auto-compaction-and-retry, or a Stop-hook continuation,
@@ -221,11 +221,12 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 		if (isPlanModeState(data) && !data.active) liftToolScope();
 	});
 
-	// agent_settled never fires when nycode is quit mid-run (double Ctrl+C, Ctrl+D, a closed
+	// agent_settled never fires when Nycode is quit mid-run (double Ctrl+C, Ctrl+D, a closed
 	// terminal, SIGTERM), and the switch is already in the transcript: `nycode -c` resumed on the
 	// command's override model at its raised level. A run that settled has nothing armed, so
 	// this restores nothing twice.
 	nycode.on("session_shutdown", async () => {
+		for (const resolve of settledWaiters.splice(0)) resolve();
 		await modelOverride.settle();
 		await effortOverride.settle();
 	});
@@ -238,7 +239,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	// to the same matchers for hook `if` filters. Deliberately not merged: bash differs
 	// (here every segment of a compound command must match a rule; there the filter is
 	// best effort and errs toward running the hook). A new scoped tool must be added in
-	// both; the shared roster is ARG_RULE_TOOLS in internal/command-file.ts.
+	// both; the shared roster is ARG_RULE_TOOLS in ../_shared/commands/command-file.ts.
 	nycode.on("tool_call", (event, ctx) => {
 		const input = event.input as Record<string, unknown>;
 		const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -263,10 +264,13 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 			return scopeVerdict(pendingSkillRules, "slash_command", "Command", text(input.command), (rules) =>
 				matchesSkillRules(text(input.command), rules),
 			);
-		const rules = pendingPathRules?.[event.toolName as PathRuleTool];
+		const rules =
+			pendingPathRules && Object.hasOwn(pendingPathRules, event.toolName)
+				? pendingPathRules[event.toolName as PathRuleTool]
+				: undefined;
 		if (!rules) return;
-		// The shared reader takes nycode's `path` (or Claude's `file_path`) and normalises the
-		// value as nycode resolves it. The paired guard in
+		// The shared reader takes Nycode's `path` (or Claude's `file_path`) and normalises the
+		// value as Nycode resolves it. The paired guard in
 		// claude-hooks/matcher.ts judges the same paths against the same rules, so it normalises
 		// through the same helper rather than only aliasing the two keys.
 		const filePath = fileToolTarget(event) ?? "";
@@ -316,7 +320,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Apply a command's allowed-tools to the run it drives: intersect with the tools
-	 * nycode actually has, keep the bash and path scopes for the tool_call guard, and let
+	 * Nycode actually has, keep the bash and path scopes for the tool_call guard, and let
 	 * agent_settled restore the previous set. */
 	function applyAllowedTools(parsed: ParsedCommand, vars: Record<string, string | undefined>): void {
 		const allowed = parsed.allowedTools;
@@ -327,7 +331,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 		const original = captureRestorePoint();
 		const granted = allowed.filter((tool) => original.includes(tool));
 		// `allowed-tools: []` says no tools, and is honored. A non-empty list that
-		// intersects to nothing named only tools nycode has none of: that restriction cannot
+		// intersects to nothing named only tools Nycode has none of: that restriction cannot
 		// be expressed, and applying it as "no tools" is not what the command asked for.
 		if (granted.length > 0 || allowed.length === 0) nycode.setActiveTools(granted);
 		noteTakenAway();
@@ -399,7 +403,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 			// A failed injected command aborts the invocation; the model never sees a
 			// half-expanded body. The notify carries Claude's failure message format.
 			ctx.ui.notify(errorMessage(error), "error");
-			// Patch local (commands-print.patch): sem UI o notify some e o `nycode -p` saía 0 sem dizer nada.
+			// Without a UI, notify has no surface and `nycode -p` would exit 0 silently.
 			if (!ctx.hasUI) {
 				process.stderr.write(`${path.basename(filePath, ".md")}: ${errorMessage(error)}\n`);
 				process.exitCode = 1;
@@ -414,7 +418,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 		// A command invoked while the agent is streaming must not narrow the in-flight run's
 		// tools or switch its model (that would corrupt a run it does not own), and a bare
 		// sendUserMessage throws mid-stream and would be silently dropped. Queue it as a
-		// follow-up through nycode's own queue, which is abort-aware and shown to the user; its
+		// follow-up through Nycode's own queue, which is abort-aware and shown to the user; its
 		// frontmatter scoping is not applied in that case, since it cannot land on a run that
 		// has not started yet.
 		if (!ctx.isIdle()) {
@@ -432,31 +436,52 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 				dispatched = true;
 				return;
 			}
-			// No `nycode -p` e no `--mode json` o
-			// session.prompt() volta quando este handler volta, e o print mode descartava o runtime antes de a execução
-			// iniciada pelo sendUserMessage começar ("turn_end could not resolve...", ctx stale). Sem UI, o handler
-			// espera essa execução assentar; se ela não começar em 60 s (o prompt falhou antes), segue.
+			// In `nycode -p` and `--mode json`, session.prompt() returns as soon as this handler returns,
+			// which tore down the runtime before the run triggered by sendUserMessage even started.
+			// Without a UI, hold the handler until that run settles; give up after 60 s if none starts.
 			let resolveSettled: (() => void) | undefined;
 			const settled = new Promise<void>((resolve) => {
 				resolveSettled = resolve;
 				settledWaiters.push(resolve);
 			});
+			let stopPolling = false;
+			let cancelPoll: (() => void) | undefined;
+			const removeWaiter = (): void => {
+				if (!resolveSettled) return;
+				const idx = settledWaiters.indexOf(resolveSettled);
+				if (idx !== -1) settledWaiters.splice(idx, 1);
+				resolveSettled = undefined;
+			};
 			try {
 				nycode.sendUserMessage(expanded);
-			} catch (error) {
-				const idx = resolveSettled ? settledWaiters.indexOf(resolveSettled) : -1;
-				if (idx !== -1) settledWaiters.splice(idx, 1);
-				throw error;
+				dispatched = true;
+				const started = (async () => {
+					for (let waited = 0; waited < 60_000 && !stopPolling; waited += 50) {
+						if (!ctx.isIdle()) return true;
+						await new Promise<void>((resolve) => {
+							let timer: ReturnType<typeof setTimeout> | undefined;
+							const finish = () => {
+								if (timer !== undefined) clearTimeout(timer);
+								timer = undefined;
+								cancelPoll = undefined;
+								resolve();
+							};
+							cancelPoll = finish;
+							timer = setTimeout(finish, 50);
+							timer.unref?.();
+						});
+					}
+					return false;
+				})();
+				const didStart = await Promise.race([settled.then(() => false), started]);
+				stopPolling = true;
+				cancelPoll?.();
+				if (didStart) await settled;
+			} finally {
+				stopPolling = true;
+				cancelPoll?.();
+				removeWaiter();
 			}
-			dispatched = true;
-			const started = (async () => {
-				for (let waited = 0; waited < 60_000; waited += 50) {
-					if (!ctx.isIdle()) return true;
-					await new Promise((resolve) => setTimeout(resolve, 50));
-				}
-				return false;
-			})();
-			if (await Promise.race([settled.then(() => false), started])) await settled;
 		} finally {
 			if (!dispatched) {
 				liftToolScope();
@@ -470,7 +495,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	}
 
 	function registerUserCommand(command: DiscoveredCommand, parsed: ParsedCommand): void {
-		// nycode has no unregister, so a command already registered this process keeps its
+		// Nycode has no unregister, so a command already registered this process keeps its
 		// original file binding; re-registering would only add a numbered duplicate.
 		if (registered.has(command.name)) return;
 		registered.add(command.name);
@@ -490,12 +515,13 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("session_start", async (_event, ctx) => {
-		// nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
+		// Nycode's CLI builds a fresh extension instance per session replacement; only RPC mode can
 		// reuse one across sessions. A mid-turn /new there fires session_start on
 		// the same instance while a command's per-run scoping is still pending (its agent_settled
 		// never came). Carrying that into the next session would restore an unrelated tool set,
 		// bash/path scope, model, or effort onto it, so drop the pending state here. Drop only:
 		// no setActiveTools/setModel/setThinkingLevel, since the new session owns its own state.
+		for (const resolve of settledWaiters.splice(0)) resolve();
 		pendingRestore = undefined;
 		pendingBashRules = undefined;
 		pendingDomainRules = undefined;
@@ -506,10 +532,10 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 		effortOverride.reset();
 		const trusted = await isProjectApproved(ctx);
 		projectApproved = trusted;
-		// A resume/fork/new session can switch projects in-process. nycode cannot unregister a
+		// A resume/fork/new session can switch projects in-process. Nycode cannot unregister a
 		// command or re-describe the slash_command tool, so a name registered in an earlier
 		// project keeps its user-path binding and the tool description stays frozen at the
-		// first session's list; that is a nycode limitation. What must not persist is the map
+		// first session's list; that is a Nycode limitation. What must not persist is the map
 		// the model resolves against, so it is rebuilt from scratch here: a stale command
 		// from a previous project resolves to "unknown" rather than being expanded.
 		discovered.clear();
@@ -536,8 +562,8 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 				invocable.push({
 					name: command.name,
 					description: parsed.description,
-					argumentHint: parsed.argumentHint,
-					whenToUse: parsed.whenToUse,
+					...(parsed.argumentHint !== undefined ? { argumentHint: parsed.argumentHint } : {}),
+					...(parsed.whenToUse !== undefined ? { whenToUse: parsed.whenToUse } : {}),
 				});
 			// user-invocable:false is the inverse of disable-model-invocation: the command is
 			// hidden from the user slash-command surface but stays in `discovered` and the tool
@@ -562,7 +588,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 			}),
 			async execute(_toolCallId, params, _signal, _onUpdate, execCtx) {
 				const { name, args } = splitCommandLine(params.command);
-				// nycode marks a tool result as an error only when execute() throws, so the
+				// Nycode marks a tool result as an error only when execute() throws, so the
 				// failure paths below throw rather than return.
 				const command = discovered.get(name);
 				if (!name || !command)
@@ -589,7 +615,7 @@ export default function claudeCommandsExtension(nycode: ExtensionAPI) {
 					allowShell: false,
 				});
 				// Cap the tool result: a command body can inline an arbitrarily large @file, and
-				// an uncapped tool result overflows the model's context (every other nycode tool
+				// an uncapped tool result overflows the model's context (every other Nycode tool
 				// routes its output through capForContext). The user-invoked path stays uncapped.
 				return {
 					content: [

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { test } from "vitest";
 import { VimEngine, VimError, type VimHost } from "../../../../src/extensions/claude-compat/vim/engine.ts";
 import { Buf } from "../../../../src/extensions/claude-compat/vim/text.ts";
@@ -273,4 +274,39 @@ test("Ctrl+R em normal refaz undo (com contagem); em visual é consumido sem abr
 	assert.equal(e.handle("\x12", false), "consumed");
 	assert.equal(f.histCalls, 0);
 	assert.equal(f.t, "cd");
+});
+
+test("F5: produto de contagens operador*movimento (9999d9999w) é limitado e conclui imediatamente", () => {
+	const { f, feed } = setup("|um dois tres");
+	const t0 = performance.now();
+	feed("9999d9999w");
+	const elapsed = performance.now() - t0;
+	assert.equal(f.t, "");
+	assert.ok(elapsed < 500, `9999d9999w levou ${elapsed}ms`);
+});
+
+test("Buf (property): next/prev/clamp/lineStart/lineEnd preservam fronteiras válidas em strings arbitrárias", () => {
+	fc.assert(
+		fc.property(fc.string({ maxLength: 80 }), (text) => {
+			const b = new Buf(text);
+			assert.equal(b.has(0), true);
+			assert.equal(b.has(b.len), true);
+			let p = 0;
+			let steps = 0;
+			while (p < b.len) {
+				const n = b.next(p);
+				assert.ok(n > p && n <= b.len);
+				assert.equal(b.has(n), true);
+				assert.equal(b.prev(n), p);
+				const cl = b.clamp(p);
+				assert.ok(cl >= 0 && cl <= b.len && b.has(cl));
+				const ls = b.lineStart(p);
+				const le = b.lineEnd(p);
+				assert.ok(ls <= p && p <= le && le <= b.len);
+				p = n;
+				steps++;
+			}
+			assert.equal(b.between(0, b.len), steps);
+		}),
+	);
 });

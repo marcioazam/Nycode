@@ -17,7 +17,7 @@ afterEach(() => rmSync(project, { recursive: true, force: true }));
 
 function run(args: string): void {
 	const tools = { getActiveTools: () => ["read"], getAllTools: () => [], setActiveTools: () => {} };
-	createPermissions(tools, () => false, {})(args, { cwd: project, ui: { notify } } as never);
+	createPermissions(tools, () => false, {})(args, { cwd: project, ui: { notify } });
 }
 
 const lastMessage = () => notify.mock.calls.at(-1)?.[0] as string;

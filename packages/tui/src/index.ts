@@ -137,6 +137,7 @@ export {
 // Keyboard input handling
 export {
 	decodeKittyPrintable,
+	decodePrintableKey,
 	isKeyRelease,
 	isKeyRepeat,
 	isKittyProtocolActive,
@@ -164,6 +165,14 @@ export { Markdown } from "./markdown/markdown.ts";
 export type { DefaultTextStyle, MarkdownOptions, MarkdownTheme } from "./markdown/markdown-types.ts";
 // Native platform integration
 export { getNativeClipboard, type NativeClipboard } from "./native-platform.ts";
+// Program resume reporting (OSC 7577)
+export {
+	formatProgramResume,
+	formatProgramResumeClear,
+	type ProgramResumeCommand,
+	type ProgramResumeSender,
+	takeProgramResumeToken,
+} from "./program-resume.ts";
 export {
 	type SelectItem,
 	SelectList,

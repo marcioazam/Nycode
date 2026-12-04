@@ -1,13 +1,32 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "vitest";
+import { afterAll, test } from "vitest";
 import registerLifecycle from "../../../../src/extensions/claude-compat/lifecycle/index.ts";
-import { flagValueIndices, restartCommand } from "../../../../src/extensions/claude-compat/lifecycle/restart.ts";
+import {
+	flagValueIndices,
+	type RestartContext,
+	type RestartDeps,
+	restartCommand,
+} from "../../../../src/extensions/claude-compat/lifecycle/restart.ts";
+import type { TerminalSetupContext } from "../../../../src/extensions/claude-compat/lifecycle/terminal-setup.ts";
 
-function fx(o: { idle?: boolean; pending?: boolean; session?: string | undefined | "make"; dirMode?: number } = {}) {
+const temps: string[] = [];
+afterAll(() => {
+	for (const d of temps) rmSync(d, { recursive: true, force: true });
+});
+
+interface RestartFixtureOpts {
+	idle?: boolean;
+	pending?: boolean;
+	session?: string | undefined | "make";
+	dirMode?: number;
+}
+
+function fx(o: RestartFixtureOpts = {}) {
 	const root = mkdtempSync(join(tmpdir(), "lc-restart-"));
+	temps.push(root);
 	const dir = join(root, "priv");
 	mkdirSync(dir, { mode: 0o700 });
 	if (o.dirMode !== undefined) chmodSync(dir, o.dirMode);
@@ -15,12 +34,14 @@ function fx(o: { idle?: boolean; pending?: boolean; session?: string | undefined
 	writeFileSync(sess, "");
 	const notes: string[] = [];
 	const calls: string[] = [];
-	const ctx: any = {
-		ui: { notify: (m: string) => notes.push(m) },
+	const ctx: RestartContext = {
+		ui: { notify: (m: string) => void notes.push(m) },
 		isIdle: () => o.idle ?? true,
 		hasPendingMessages: () => o.pending ?? false,
-		sessionManager: { getSessionFile: () => (o.session === "make" || !("session" in o) ? sess : o.session) },
-		shutdown: () => calls.push("shutdown"),
+		sessionManager: {
+			getSessionFile: () => (o.session === "make" || !Object.hasOwn(o, "session") ? sess : o.session),
+		},
+		shutdown: () => void calls.push("shutdown"),
 	};
 	const req = join(dir, "restart.json");
 	const env: Record<string, string> = {
@@ -123,10 +144,10 @@ for (const [name, o, deps, re] of [
 	["caminho com aspas", { session: '/tmp/a"b.jsonl' }, {}, /Sem arquivo de sessão/],
 	["diretório do pedido acessível a outros", { dirMode: 0o755 }, {}, /não é privado/],
 	["dono diferente", {}, { uid: 123456 }, /não é privado/],
-] as const) {
+] as ReadonlyArray<readonly [string, RestartFixtureOpts, Partial<RestartDeps>, RegExp]>) {
 	test(`recusa: ${name}`, async () => {
-		const f = fx(o as any);
-		assert.equal(await restartCommand(f.ctx, "", { ...f.deps, ...(deps as object) }), "refused");
+		const f = fx(o);
+		assert.equal(await restartCommand(f.ctx, "", { ...f.deps, ...deps }), "refused");
 		assert.match(f.notes.join("\n"), re);
 		assert.deepEqual(f.calls, []); // nunca desliga
 		assert.equal(readdirSync(f.dir).length, 0); // nunca grava
@@ -145,21 +166,33 @@ test("argumentos recusados; falha de rename recusa sem desligar", async () => {
 		}),
 		"refused",
 	);
-	assert.match(f.notes.at(-1)!, /boom/);
+	assert.match(f.notes.at(-1) ?? "", /boom/);
 	assert.deepEqual(f.calls, []);
+	assert.deepEqual(readdirSync(f.dir), []); // arquivo temporário limpo após falha de rename
 });
 
 test("registra restart e update com o mesmo handler", async () => {
-	const reg: Record<string, any> = {};
+	type LifecycleCtx = RestartContext & TerminalSetupContext;
+	type CommandSpec = { description?: string; handler: (args: string, ctx: LifecycleCtx) => Promise<void> };
+	const reg: Record<string, CommandSpec> = {};
 	registerLifecycle({
-		registerCommand: (n: string, o: unknown) => {
+		registerCommand: (n: string, o: CommandSpec) => {
 			reg[n] = o;
 		},
-		on: () => () => {},
+		on: () => {},
 		getFlag: () => undefined,
-	} as any);
+	});
 	assert.deepEqual(Object.keys(reg).sort(), ["restart", "terminal-setup", "update"]);
 	const f = fx();
+	const lifecycleCtx: LifecycleCtx = {
+		...f.ctx,
+		hasUI: false,
+		ui: {
+			...f.ctx.ui,
+			confirm: async () => false,
+			select: async () => undefined,
+		},
+	};
 	const prev = { ...process.env };
 	Object.assign(process.env, {
 		NYCODE_RESTART_WRAPPER_PID: String(process.ppid),
@@ -169,7 +202,7 @@ test("registra restart e update com o mesmo handler", async () => {
 		NYCODE_BYPASS_PERMISSIONS: "0",
 	});
 	try {
-		await reg.update.handler("", f.ctx);
+		await reg.update?.handler("", lifecycleCtx);
 		assert.deepEqual(f.calls, ["shutdown"]);
 	} finally {
 		for (const k of [

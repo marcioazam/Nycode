@@ -83,7 +83,7 @@ Nenhuma (nenhum arquivo movido; `help.ts` e `offline-mode.ts` são extrações n
 
 Antes: linha de base `~/.local/state/nycode-epic/tsc-strict-3.txt` (layout antigo): 67 erros em `src/cli/*`, 3 em `changelog`, 4 em `tools-manager.test`, 7 em `auth-login.test`, 1 em `output-schema.test`, 1 em teste de governança. Depois: não medido (OWNER RULE); todos os pontos da linha de base foram tratados e `rg` não acha `!`, `as any` nem `: any` nos caminhos da lane.
 
-Escolhas por tipo (ADR-0023):
+Escolhas por tipo (ADR-0037):
 
 | tipo / ponto | escolha |
 |---|---|

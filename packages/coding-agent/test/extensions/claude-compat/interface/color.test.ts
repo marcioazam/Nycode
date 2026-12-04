@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { SessionStartEvent } from "../../../../src/core/extensions/types.ts";
 import {
 	COLOR_ENTRY,
+	type ColorContext,
+	type ColorRegisterAPI,
 	colorCommand,
 	registerColor,
 	savedColor,
@@ -26,14 +29,15 @@ function fake() {
 	return { c, calls };
 }
 const mk = (entries: unknown[] = []) => {
-	const notes: { m: string; t?: string }[] = [];
+	const notes: { m: string; t?: "info" | "warning" | "error" | undefined }[] = [];
 	const appended: [string, unknown][] = [];
+	const ctx: ColorContext = {
+		ui: { notify: (m, t) => void notes.push({ m, t }) },
+		sessionManager: { getEntries: () => entries },
+	};
 	return {
-		ctx: {
-			ui: { notify: (m: string, t?: any) => notes.push({ m, t }) },
-			sessionManager: { getEntries: () => entries },
-		},
-		nycode: { appendEntry: (t: string, d: unknown) => void appended.push([t, d]) } as any,
+		ctx,
+		nycode: { appendEntry: (t: string, d?: unknown) => void appended.push([t, d]) },
 		notes,
 		appended,
 	};
@@ -49,15 +53,16 @@ test("cada nome válido (e default) aplica e é guardado como entrada da sessão
 	}
 });
 
-test("sem argumento sorteia uma cor válida diferente da atual (extremos do sorteio)", async () => {
-	for (const r of [0, 0.4999, 0.9999999]) {
+test("sem argumento sorteia uma cor válida diferente da atual (extremos, negativos e NaN)", async () => {
+	for (const r of [-1, Number.NaN, 0, 0.4999, 0.9999999, 2]) {
 		const { c, calls } = fake();
-		await c.setPromptColor("red");
+		c.setPromptColor("red");
 		calls.length = 0;
 		const m = mk();
 		await colorCommand("", m.ctx, m.nycode, { controls: () => c, random: () => r });
 		assert.equal(calls.length, 1);
-		assert.ok((COLOR_NAMES as readonly string[]).includes(calls[0]) && calls[0] !== "red");
+		const picked = calls[0];
+		assert.ok(picked !== undefined && (COLOR_NAMES as readonly string[]).includes(picked) && picked !== "red");
 		assert.equal(m.appended.length, 1);
 	}
 });
@@ -69,11 +74,11 @@ test("nome inválido (inclusive escape ANSI), controlador ausente ou falha: erro
 	await colorCommand("\x1b[31m", m.ctx, m.nycode, { controls: () => c });
 	assert.deepEqual(calls, []);
 	assert.equal(m.appended.length, 0);
-	assert.match(m.notes[0].m, /Cores: red, blue, green, yellow, purple, orange, pink, cyan, default/);
-	assert.equal(m.notes[1].m.includes("\x1b"), false); // o eco do argumento nunca leva o escape
+	assert.match(m.notes[0]?.m ?? "", /Cores: red, blue, green, yellow, purple, orange, pink, cyan, default/);
+	assert.equal((m.notes[1]?.m ?? "").includes("\x1b"), false); // o eco do argumento nunca leva o escape
 	const none = mk();
 	await colorCommand("red", none.ctx, none.nycode, { controls: () => undefined });
-	assert.equal(none.notes[0].m, MISSING);
+	assert.equal(none.notes[0]?.m, MISSING);
 	const boom = mk();
 	const bad = {
 		...c,
@@ -82,7 +87,7 @@ test("nome inválido (inclusive escape ANSI), controlador ausente ou falha: erro
 		},
 	};
 	await colorCommand("red", boom.ctx, boom.nycode, { controls: () => bad });
-	assert.match(boom.notes[0].m, /Cor não aplicada: recusado/);
+	assert.match(boom.notes[0]?.m ?? "", /Cor não aplicada: recusado/);
 	assert.equal(boom.appended.length, 0);
 });
 
@@ -96,19 +101,21 @@ test("savedColor: última entrada válida vence; inválida/ausente = default", (
 });
 
 test("session_start restaura a cor da sessão (resume/fork) e nova sessão volta ao padrão", async () => {
-	const handlers: Record<string, (...a: any[]) => unknown> = {};
-	const nycode: any = {
+	let onSessionStart: ((event: SessionStartEvent, ctx: ColorContext) => Promise<void> | void) | undefined;
+	const nycode: ColorRegisterAPI = {
 		registerCommand: () => {},
-		on: (e: string, h: (...a: any[]) => unknown) => {
-			handlers[e] = h;
+		appendEntry: () => {},
+		on: (_e, h) => {
+			onSessionStart = h;
 		},
 	};
 	const { c, calls } = fake();
 	registerColor(nycode, { controls: () => c });
-	await handlers.session_start(
-		{ reason: "resume" },
+	assert.ok(onSessionStart);
+	await onSessionStart(
+		{ type: "session_start", reason: "resume" },
 		mk([{ type: "custom", customType: COLOR_ENTRY, data: { color: "green" } }]).ctx,
 	);
-	await handlers.session_start({ reason: "new" }, mk([]).ctx);
+	await onSessionStart({ type: "session_start", reason: "new" }, mk([]).ctx);
 	assert.deepEqual(calls, ["green", "default"]);
 });

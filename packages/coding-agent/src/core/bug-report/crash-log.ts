@@ -10,7 +10,8 @@ import { isSyntheticPath } from "../resources/source-info.ts";
 export interface CrashRecord {
 	timestamp: string;
 	version: string;
-	kind: "uncaught_exception" | "fatal_error";
+	/** `terminal_lost`: nycode exited because its terminal went away. Not a nycode bug; recorded so the next start can say why nycode disappeared. */
+	kind: "uncaught_exception" | "fatal_error" | "terminal_lost";
 	message: string;
 	stack: string | null;
 	sessionFile: string | null;
@@ -25,25 +26,36 @@ function crashLogPath(agentDir = getAgentDir()): string {
 	return join(agentDir, "crashes.json");
 }
 
+function isCrashKind(value: unknown): value is CrashRecord["kind"] {
+	return value === "uncaught_exception" || value === "fatal_error" || value === "terminal_lost";
+}
+
+function isValidCrashRecord(record: unknown): record is CrashRecord {
+	if (typeof record !== "object" || record === null || Array.isArray(record)) return false;
+	const r = record as Record<string, unknown>;
+	return (
+		typeof r.timestamp === "string" &&
+		typeof r.version === "string" &&
+		isCrashKind(r.kind) &&
+		typeof r.message === "string" &&
+		(r.stack === null || typeof r.stack === "string") &&
+		(r.sessionFile === null || typeof r.sessionFile === "string") &&
+		typeof r.cwd === "string" &&
+		(r.notified === undefined || typeof r.notified === "boolean")
+	);
+}
+
 export function readCrashLog(path = crashLogPath()): CrashRecord[] {
 	try {
 		const records: unknown = JSON.parse(readFileSync(path, "utf8"));
-		return Array.isArray(records)
-			? records.filter(
-					(record): record is CrashRecord =>
-						typeof record === "object" &&
-						record !== null &&
-						typeof (record as CrashRecord).timestamp === "string" &&
-						typeof (record as CrashRecord).message === "string",
-				)
-			: [];
+		return Array.isArray(records) ? records.filter(isValidCrashRecord) : [];
 	} catch {
 		return [];
 	}
 }
 
 function writeCrashLog(records: readonly CrashRecord[], path: string): void {
-	mkdirSync(dirname(path), { recursive: true });
+	mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 	writeFileAtomicSync(path, `${JSON.stringify(records, null, 2)}\n`, 0o600);
 }
 

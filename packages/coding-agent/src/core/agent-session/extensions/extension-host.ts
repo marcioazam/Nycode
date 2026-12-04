@@ -187,7 +187,7 @@ export class ExtensionHost {
 						this.#s.dispatch.emit({ type: "entry_appended", entry });
 					}
 				},
-				appendUsage: (kind, provider, model, usage, note) => {
+				appendUsage: ({ kind, provider, model, usage, note }) => {
 					const entry = this.#s.sessionManager.appendUsage(kind, provider, model, usage, note);
 					this.#s.dispatch.emit({ type: "entry_appended", entry });
 					this.#s.run.syncRemainingBudgetEnv();
@@ -316,7 +316,7 @@ export class ExtensionHost {
 				)
 			: createAllToolDefinitions(this.#s.cwd, {
 					read: { autoResizeImages, fileReadState: this.#s.fileReadState },
-					// nycode: K8 background-on-timeout comes from the resolved nycode settings
+					// nycode: K8 background-on-timeout comes from the resolved Nycode settings
 					grep: { searchV2: this.#s.experimental("searchV2") },
 					find: { searchV2: this.#s.experimental("searchV2") },
 					bash: {

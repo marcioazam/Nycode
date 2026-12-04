@@ -118,7 +118,7 @@ Não medida: a regra do dono proíbe `tsc`. Contagem por leitura, antes/depois d
 
 Estimativa de ~36 erros antes (leitura; sem medida) e 0 depois. O orquestrador confirma com o comando do passo 9.
 
-Decisão por tipo (ADR-0023):
+Decisão por tipo (ADR-0037):
 - `ModelsDevModel`, `ModelsDevCost`, `ModelsDevApi` (`catalog/sources/models-dev.ts`): alargados para `x?: T | undefined`.
   Todo leitor usa `??`, `||`, `=== undefined` ou `?.` (build, define, families, providers); nenhum espalha o objeto sobre
   padrões, serializa nem usa `in`/`Object.keys` (rg). Os tipos são internos de `catalog/` (não estão em `package.json`

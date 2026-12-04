@@ -6,6 +6,7 @@ import {
 	type Content,
 	FinishReason,
 	FunctionCallingConfigMode,
+	type GenerateContentResponsePromptFeedback,
 	ThinkingLevel as GoogleSdkThinkingLevel,
 	type Part,
 	type ThinkingConfig,
@@ -13,7 +14,7 @@ import {
 import { clampThinkingLevel } from "../../models.ts";
 import type { ThinkingLevel } from "../../providers/model-schema.ts";
 import type { ImageContent, StopReason, TextContent, ThinkingContent } from "../../types/messages.ts";
-import type { Model } from "../../types/model-types.ts";
+import type { Api, Model } from "../../types/model-types.ts";
 import type { StreamOptions, ThinkingBudgets } from "../../types/request-options.ts";
 import type { Tool, TranscriptContext } from "../../types/tools-and-context.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
@@ -25,11 +26,11 @@ import { transformMessages } from "../transform-messages.ts";
 type GoogleApiType = "google-generative-ai" | "google-vertex";
 
 /**
- * Thinking level for Gemini 3 models.
+ * Thinking level for Gemini models that use `thinkingLevel` instead of `thinkingBudget`.
  * Mirrors Google's ThinkingLevel enum values.
  */
-export type GoogleApiThinkingLevel = "THINKING_LEVEL_UNSPECIFIED" | "MINIMAL" | "LOW" | "MEDIUM" | "HIGH";
-export type ResolvedGoogleThinkingLevel = Exclude<ThinkingLevel, "xhigh" | "max">;
+export type GoogleApiThinkingLevel = "THINKING_LEVEL_UNSPECIFIED" | "MINIMAL" | "LOW" | "MEDIUM" | "HIGH" | "XHIGH";
+export type ResolvedGoogleThinkingLevel = Exclude<ThinkingLevel, "max">;
 
 const GOOGLE_SDK_THINKING_LEVEL_MAP: Record<GoogleApiThinkingLevel, GoogleSdkThinkingLevel> = {
 	THINKING_LEVEL_UNSPECIFIED: GoogleSdkThinkingLevel.THINKING_LEVEL_UNSPECIFIED,
@@ -37,9 +38,10 @@ const GOOGLE_SDK_THINKING_LEVEL_MAP: Record<GoogleApiThinkingLevel, GoogleSdkThi
 	LOW: GoogleSdkThinkingLevel.LOW,
 	MEDIUM: GoogleSdkThinkingLevel.MEDIUM,
 	HIGH: GoogleSdkThinkingLevel.HIGH,
+	XHIGH: GoogleSdkThinkingLevel.XHIGH,
 };
 
-/** Resolve a supported nycode level or model-specific Google mapping to a standard Google level. */
+/** Resolve a supported Nycode level or model-specific Google mapping to a standard Google level. */
 export function resolveGoogleThinkingLevel<T extends GoogleApiType>(
 	model: Model<T>,
 	level: ThinkingLevel,
@@ -51,6 +53,7 @@ export function resolveGoogleThinkingLevel<T extends GoogleApiType>(
 		case "low":
 		case "medium":
 		case "high":
+		case "xhigh":
 			return resolvedLevel;
 		default:
 			throw new Error(
@@ -60,7 +63,7 @@ export function resolveGoogleThinkingLevel<T extends GoogleApiType>(
 }
 
 /** Token budgets per level for the 2.5 family; flash-lite has a 512 floor, flash and pro accept 128. */
-const GOOGLE_BUDGETS_BY_FAMILY: ReadonlyArray<readonly [string, Record<ResolvedGoogleThinkingLevel, number>]> = [
+const GOOGLE_BUDGETS_BY_FAMILY: ReadonlyArray<readonly [string, Record<keyof ThinkingBudgets, number>]> = [
 	["2.5-pro", { minimal: 128, low: 2048, medium: 8192, high: 32768 }],
 	["2.5-flash-lite", { minimal: 512, low: 2048, medium: 8192, high: 24576 }],
 	["2.5-flash", { minimal: 128, low: 2048, medium: 8192, high: 24576 }],
@@ -69,9 +72,11 @@ const GOOGLE_BUDGETS_BY_FAMILY: ReadonlyArray<readonly [string, Record<ResolvedG
 /** `thinkingBudget` for a token-budget Gemini model (-1 = dynamic). Shared by the AI Studio and Vertex adapters. */
 export function getGoogleBudget<T extends GoogleApiType>(
 	model: Model<T>,
-	level: ResolvedGoogleThinkingLevel,
+	resolvedLevel: ResolvedGoogleThinkingLevel,
 	customBudgets?: ThinkingBudgets,
 ): number {
+	// Budgets stop at high, so xhigh uses the high budget.
+	const level = resolvedLevel === "xhigh" ? "high" : resolvedLevel;
 	const customBudget = customBudgets?.[level];
 	if (customBudget !== undefined) return customBudget;
 	// Order matters: "2.5-flash-lite" also contains "2.5-flash".
@@ -109,6 +114,8 @@ export function toGoogleThinkingLevel(level: ResolvedGoogleThinkingLevel): Googl
 			return "MEDIUM";
 		case "high":
 			return "HIGH";
+		case "xhigh":
+			return "XHIGH";
 	}
 }
 
@@ -181,8 +188,9 @@ export function shouldStartNewGoogleTextBlock(
 	return hasCurrentSignature || hasIncomingSignature;
 }
 
-// Thought signatures must be base64 for Google APIs (TYPE_BYTES).
-const base64SignaturePattern = /^[A-Za-z0-9+/]+={0,2}$/;
+// Thought signatures must be base64 for Google APIs (TYPE_BYTES). The proto3 JSON mapping accepts
+// both standard and URL-safe base64, and some Gemini-compatible hosts return URL-safe signatures.
+const base64SignaturePattern = /^[A-Za-z0-9+/_-]+={0,2}$/;
 
 function isValidThoughtSignature(signature: string | undefined): boolean {
 	if (!signature) return false;
@@ -525,6 +533,24 @@ export function resolveGoogleFunctionCallingMode(
 	return toolChoice ? mapToolChoice(toolChoice) : undefined;
 }
 
+/** Format prompt-block metadata returned instead of response candidates. */
+export function formatGooglePromptBlockError(
+	providerName: string,
+	feedback: GenerateContentResponsePromptFeedback,
+): string {
+	const details = [`${providerName} prompt blocked: ${feedback.blockReason ?? "unknown reason"}`];
+	if (feedback.blockReasonMessage) details.push(feedback.blockReasonMessage);
+	if (feedback.safetyRatings?.length) {
+		const ratings = feedback.safetyRatings.flatMap((rating) =>
+			rating.category ? [`${rating.category}${rating.probability ? ` (${rating.probability})` : ""}`] : [],
+		);
+		if (ratings.length > 0) {
+			details.push(`Safety rating${ratings.length === 1 ? "" : "s"}: ${ratings.join(", ")}`);
+		}
+	}
+	return details.join(". ");
+}
+
 /**
  * Map Gemini FinishReason to our StopReason.
  */
@@ -533,7 +559,7 @@ export function mapStopReason(reason: FinishReason): StopReason {
 		case FinishReason.STOP:
 			return "stop";
 		case FinishReason.MAX_TOKENS:
-		// Per-request token limit reached before generation completed; nycode does not resume with the continuation token.
+		// Per-request token limit reached before generation completed; Nycode does not resume with the continuation token.
 		case FinishReason.CONTINUATION:
 			return "length";
 		case FinishReason.BLOCKLIST:
@@ -552,6 +578,11 @@ export function mapStopReason(reason: FinishReason): StopReason {
 		case FinishReason.UNEXPECTED_TOOL_CALL:
 		case FinishReason.TOO_MANY_TOOL_CALLS:
 		case FinishReason.NO_IMAGE:
+		case FinishReason.MISSING_THOUGHT_SIGNATURE:
+		case FinishReason.MALFORMED_RESPONSE:
+		case FinishReason.ESCALATION:
+		case FinishReason.PUP_LIMITED_DISABLED:
+		case FinishReason.MODEL_ARMOR:
 			return "error";
 		default: {
 			const _exhaustive: never = reason;
@@ -567,11 +598,13 @@ export function mapStopReason(reason: FinishReason): StopReason {
  * retryProviderRequest. The SDK's ApiError has a `status` property but no
  * `headers` property, and retryProviderRequest only retries errors that carry
  * both, so normalize the error by adding the missing `headers` before
- * rethrowing.
+ * rethrowing. Failed attempts reach `onResponse` with their status and no
+ * headers.
  */
 export function retryGoogleRequest<T>(
 	request: () => Promise<T>,
-	options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal">,
+	model: Model<Api>,
+	options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal" | "onResponse">,
 ): Promise<T> {
 	return retryProviderRequest(
 		async () => {
@@ -588,6 +621,7 @@ export function retryGoogleRequest<T>(
 			maxRetries: options?.maxRetries,
 			maxRetryDelayMs: options?.maxRetryDelayMs,
 			signal: options?.signal,
+			onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
 		},
 	);
 }

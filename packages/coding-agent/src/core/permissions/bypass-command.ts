@@ -1,11 +1,11 @@
 /**
- * Bypass Permissions (estilo Claude Code) para o motor de permissões do nycode.
+ * Bypass Permissions (estilo Claude Code) para o motor de permissões do Nycode.
  *
  * Padrão: DESLIGADO (modo seguro). Liga com `nycode --bypass`, NYCODE_BYPASS_PERMISSIONS=1 ou `permissions.bypass`;
  * `nycode --safe` (ou NYCODE_BYPASS_PERMISSIONS=0) mantém as confirmações.
  *
  * O motor nativo de permissões (core/permissions) lê
- * NYCODE_BYPASS_PERMISSIONS do ambiente; os hooks herdam o process.env do nycode, então
+ * NYCODE_BYPASS_PERMISSIONS do ambiente; os hooks herdam o process.env do Nycode, então
  * alternar a variável aqui vale imediatamente para esta sessão (e subagents iniciados depois).
  *
  *   /bypass          alterna
@@ -78,8 +78,8 @@ function set(ctx: ExtensionContext | undefined, on: boolean, why?: string): void
 	render(ctx);
 	if (ctx?.hasUI) {
 		const base = on
-			? "Bypass ligado: o nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
-			: "Bypass desligado: o nycode volta a perguntar";
+			? "Bypass ligado: o Nycode age sem perguntar (bloqueios catastróficos continuam) · /bypass off desliga"
+			: "Bypass desligado: o Nycode volta a perguntar";
 		ctx.ui.notify(why ? `${base} (${why})` : base, on ? "warning" : "info");
 	}
 }
@@ -94,7 +94,7 @@ export default function (nycode: ExtensionAPI) {
 		render(ctx);
 	});
 
-	// nycode publica { active } no bus ao entrar/sair do plan mode. Com o controlador, ele cuida da restauração.
+	// Nycode publica { active } no bus ao entrar/sair do plan mode. Com o controlador, ele cuida da restauração.
 	// Sem ele: só restaura o bypass que já estava ligado antes do plano; nunca liga por conta própria (--safe segue seguro).
 	nycode.events.on(PLAN_MODE_CHANNEL, (data: unknown) => {
 		const active = (data as { active?: unknown } | undefined)?.active;

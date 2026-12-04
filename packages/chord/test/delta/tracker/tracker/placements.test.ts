@@ -224,7 +224,7 @@ describe("delta tracker by-value placements", () => {
 		expect(sparsePrepared.ops[0]?.[0]).toBe("r");
 		expect(replay(sparseBase, sparsePrepared.ops)).toEqual(sparsePrepared.value);
 		sparseTracker.adopt(sparsePrepared);
-	}, 30_000);
+	});
 
 	it("shares immutable operation placements with the materialized candidate", () => {
 		const tracker = track({ rows: [] as { value: number }[] });

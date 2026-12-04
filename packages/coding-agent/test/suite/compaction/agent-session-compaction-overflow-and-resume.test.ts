@@ -53,6 +53,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		let resumedRequest = "";
 		harness.setResponses([
@@ -153,6 +154,7 @@ describe("AgentSession compaction characterization", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("compaction rewrites the history");
 		harnesses.push(harness);
 		harness.setResponses([
 			() => fauxAssistantMessage("x".repeat(64), { stopReason: "length", timestamp: Date.now() + 10_000 }),

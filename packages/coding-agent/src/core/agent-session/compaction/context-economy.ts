@@ -229,7 +229,12 @@ export class ContextEconomy {
 		if (!model || isVirtualModel(model) || !this.exceedsCompactionThreshold(model, projection)) {
 			return { ...context, messages: projection.messages };
 		}
-		await this.#s.seams.runAutoCompaction("threshold", false);
+		const settings = this.#s.settingsManager.getCompactionSettings(this.#s.session.model);
+		const effectiveWindow = this.compactionWindow(
+			effectiveContextWindow(this.#s.sessionManager.getBranch(), model),
+			settings.reserveTokens,
+		);
+		await this.#s.auto.runThresholdCompactionGate(effectiveWindow, settings);
 		return { ...context, messages: this.#s.sessionManager.buildSessionProjection().messages };
 	}
 

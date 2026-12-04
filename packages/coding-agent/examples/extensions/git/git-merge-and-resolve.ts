@@ -8,7 +8,7 @@
  * with file, line range, and ours/theirs sections so it can resolve them.
  * Also re-sends unresolved conflicts from a previous incomplete merge.
  *
- * Start nycode with this extension:
+ * Start Nycode with this extension:
  *   nycode -e ./examples/extensions/git/git-merge-and-resolve.ts
  */
 import { createReadStream } from "node:fs";

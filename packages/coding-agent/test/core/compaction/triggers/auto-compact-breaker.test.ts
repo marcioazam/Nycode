@@ -74,7 +74,8 @@ describe("AgentSession threshold auto-compaction breaker", () => {
 	beforeEach(async () => {
 		tempDir = join(tmpdir(), `nycode-auto-breaker-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
-		const model = getModel("anthropic", "claude-haiku-4-5")!;
+		const model = getModel("anthropic", "claude-haiku-4-5");
+		if (!model) throw new Error("expected claude-haiku-4-5 model");
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
@@ -126,7 +127,8 @@ describe("AgentSession threshold auto-compaction breaker", () => {
 	});
 
 	function appendExchange(label: string): void {
-		const model = session.model!;
+		const model = session.model;
+		if (!model) throw new Error("expected session model");
 		const now = Date.now();
 		sessionManager.appendMessage({
 			role: "user",

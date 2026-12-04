@@ -74,6 +74,7 @@ describe("AgentSession experimental features", () => {
 		sessionManager.appendMessage({ role: "user", content: [{ type: "text", text: "first" }, image], timestamp: 1 });
 		sessionManager.appendMessage({ role: "user", content: [{ type: "text", text: "second" }, image], timestamp: 2 });
 		const harness = await start({ imageOffloadOnOverflow: true }, { sessionManager });
+		harness.allowPrefixBreak("overflow image offload rewrites older messages");
 		harness.setResponses([
 			fauxAssistantMessage("", {
 				stopReason: "error",

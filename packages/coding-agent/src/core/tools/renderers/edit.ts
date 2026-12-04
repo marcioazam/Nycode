@@ -29,7 +29,7 @@ type EditToolResultLike = {
 	content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
 	details?: EditToolDetails;
 };
-// Internal and read only here, so `undefined` stands for absent (ADR-0023).
+// Internal and read only here, so `undefined` stands for absent (ADR-0037).
 type EditCallRenderComponent = Box & {
 	preview?: EditPreview | undefined;
 	previewArgsKey?: string | undefined;

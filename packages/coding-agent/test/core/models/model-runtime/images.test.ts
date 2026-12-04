@@ -95,7 +95,10 @@ describe("ModelRuntime image generation", () => {
 		const images = runtime.getModelsOfType("image", "openrouter");
 		expect(images.length).toBeGreaterThan(0);
 		expect(runtime.getModels("openrouter").every((model) => isModelType(model, "chat"))).toBe(true);
-		expect(runtime.getModelOfType("image", "openrouter", images[0].id)).toBe(images[0]);
+		const firstImage = images[0];
+		expect(firstImage).toBeDefined();
+		if (!firstImage) throw new Error("expected openrouter image model");
+		expect(runtime.getModelOfType("image", "openrouter", firstImage.id)).toBe(firstImage);
 		expect(runtime.getModel("openrouter", "google/gemini-3-pro-image")?.api).toBe("openai-completions");
 		expect(runtime.getModelOfType("image", "openrouter", "google/gemini-3-pro-image")?.type).toBe("image");
 		const classifiers = runtime.getModelsOfType("classifier", "openrouter");
@@ -232,7 +235,7 @@ describe("ModelRuntime image generation", () => {
 		expect((await runtime.getAvailableOfType("image", "pixels")).map((entry) => entry.id)).toEqual(["flux"]);
 		const result = await runtime.generateImages(model, context);
 		expect(result.stopReason).toBe("stop");
-		expect(calls[0].options?.apiKey).toBe("sk-pixels");
+		expect(calls[0]?.options?.apiKey).toBe("sk-pixels");
 	});
 
 	it("rejects image models at every chat entry point before provider dispatch", async () => {

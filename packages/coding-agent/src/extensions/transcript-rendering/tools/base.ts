@@ -16,7 +16,7 @@ export type Ctx = {
 	args?: Record<string, unknown>;
 	cwd?: string;
 	argsComplete?: boolean;
-	/** Posto pelo nycode em tool_execution_start: daí em diante os args estão completos (o nycode só marca argsComplete no fim do streaming). */
+	/** Posto pelo Nycode em tool_execution_start: daí em diante os args estão completos (o Nycode só marca argsComplete no fim do streaming). */
 	executionStarted?: boolean;
 	expanded?: boolean;
 	isError?: boolean;
@@ -133,7 +133,7 @@ export const splitFile = (p: string): { base: string; dir: string } => {
 	return i < 0 ? { base: p, dir: "" } : { base: p.slice(i + 1) || p, dir: p.slice(0, i + 1) };
 };
 
-/** Args prontos para o cabeçalho. O nycode não marca argsComplete ao reconstruir o histórico nem quando a chamada nasce em
+/** Args prontos para o cabeçalho. O Nycode não marca argsComplete ao reconstruir o histórico nem quando a chamada nasce em
  * tool_execution_start (sem streaming dos args): com resultado ou com a execução iniciada, os args estão completos. */
 export const argsProntos = (ctx: Ctx): boolean =>
 	ctx.argsComplete !== false || ctx.isPartial === false || ctx.executionStarted === true;

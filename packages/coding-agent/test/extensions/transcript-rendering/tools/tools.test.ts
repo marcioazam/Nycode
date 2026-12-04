@@ -103,7 +103,7 @@ test("cabeçalho por ferramenta: ícone, nome, estado por nome, alvo; ícone por
 	assert.deepEqual(bashRows({ command: "ls -la" }), [regua("ls -la", "", 200)]);
 	assert.deepEqual(bashRows({ command: "echo a\necho b" }), [regua("echo a…", "", 200)]);
 	assert.equal(bashRows({ command: "sleep 9", timeout: 30 })[0], regua("sleep 9", "", 200));
-	// Fundo de volta (2026-11-15): shell padrão do nycode (Box com fundo e outputPad), nunca 'self'.
+	// Fundo de volta (2026-11-15): shell padrão do Nycode (Box com fundo e outputPad), nunca 'self'.
 	// Antigo: edit também no shell padrão. Novo: edit é 'self' e pinta a própria caixa neutra.
 	// Cartão 08: read/bash/grep/find/ls pintam o próprio cartão ('self'); só o write segue no shell padrão.
 	// Write no estilo do Read: antes o write seguia no shell padrão (fundo verde); agora também 'self'.
@@ -159,7 +159,7 @@ test("status: executando e erro por nome e cor, sucesso sem rótulo; duração a
 });
 
 test("args incompletos ou ausentes mostram …", () => {
-	// Antigo: argsComplete=false sempre dava …. O nycode 1.5.2 só chama setArgsComplete no fim do streaming; ao reconstruir o
+	// Antigo: argsComplete=false sempre dava …. O Nycode 1.5.2 só chama setArgsComplete no fim do streaming; ao reconstruir o
 	// histórico (resume/reload) e em tool_execution_start sem stream nunca chama, e o write mostrava `write · …` com o resultado
 	// já pronto. Novo: … só enquanto não há resultado (isPartial true).
 	assert.ok(
@@ -287,7 +287,7 @@ test("expandido e bash parcial delegam ao nativo, recuados sob o verbo; demais p
 });
 
 // Regressão 2026-11-14 (captura real-tools-expandidas): os renderers nativos reaproveitam context.lastComponent
-// (`lastComponent ?? new Text()` + setText). O nycode passa ali o NOSSO componente anterior; o nativo quebrava, o nycode caía
+// (`lastComponent ?? new Text()` + setText). O Nycode passa ali o NOSSO componente anterior; o nativo quebrava, o Nycode caía
 // no texto cru, sem recuo e sem cor de erro (achado C04 da auditoria).
 test("nativo recebe o próprio componente anterior como lastComponent, nunca o nosso", () => {
 	const made: unknown[] = [];
@@ -310,7 +310,7 @@ test("nativo recebe o próprio componente anterior como lastComponent, nunca o n
 	};
 	const w0 = resolverOf().resolver("read", () => ({ renderCall: base().renderCall, renderResult: nativeLike }));
 	const shared = ctx({ args: { path: "a" } });
-	// 1º desenho colapsado: devolvemos um componente nosso; o nycode o entrega de volta como lastComponent.
+	// 1º desenho colapsado: devolvemos um componente nosso; o Nycode o entrega de volta como lastComponent.
 	const ours = w0.renderResult(result("a"), { expanded: false, isPartial: false }, theme, shared);
 	const first = w0.renderResult(result("a"), { expanded: true, isPartial: false }, theme, {
 		...shared,
@@ -360,7 +360,7 @@ test("resumos: uma linha por chamada, resumo colado ao alvo após ·", () => {
 	assert.ok(one("read", { path: "a" }, result("a\nb\nc\n")).endsWith(" · 3 linhas"));
 	assert.ok(one("read", { path: "a" }, result("a")).endsWith(" · 1 linha"));
 	// Margem acima da imagem: antes o Read de imagem era só a linha do resumo; agora vem uma linha vazia
-	// de margem depois dela (o resultado devolve ['']), e a imagem do nycode entra abaixo.
+	// de margem depois dela (o resultado devolve ['']), e a imagem do Nycode entra abaixo.
 	{
 		const l = row("read", { path: "a" }, { content: [{ type: "image" }] });
 		assert.equal(l.length, 2);
@@ -391,7 +391,7 @@ test("resumos: uma linha por chamada, resumo colado ao alvo após ·", () => {
 		})().map((l: string) => l.trimEnd()),
 		[regua("x", "", 200)],
 	);
-	// Sem context.state (nycode antigo): não quebra, só não há resumo.
+	// Sem context.state (Nycode antigo): não quebra, só não há resumo.
 	assert.deepEqual(
 		wrapped("read")
 			.renderResult(result("a"), { expanded: false }, theme, ctx({ state: undefined }))
@@ -552,7 +552,7 @@ test("outras ferramentas: ícone muted na 1ª linha; lastComponent da base guard
 	const first = w0.renderCall({}, theme, shared);
 	const esperado = [`  <muted>${icon(toolIcon("mcp__x"))}</c> subagent foo`, "  segunda"];
 	assert.deepEqual(first.render(80), esperado);
-	// O nycode devolve o nosso componente como lastComponent; a base recebe o dela.
+	// O Nycode devolve o nosso componente como lastComponent; a base recebe o dela.
 	const second = w0.renderCall({}, theme, { ...shared, lastComponent: first });
 	assert.deepEqual(second.render(80), esperado);
 	assert.deepEqual(seen, [undefined, (shared.state as { uiCall?: unknown }).uiCall]);

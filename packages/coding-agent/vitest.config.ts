@@ -18,7 +18,7 @@ const asBunBinary = {
 // HOME and not NYCODE_CODING_AGENT_DIR, which would win over the fake homes many tests set up themselves.
 const testHome = mkdtempSync(join(tmpdir(), "nycode-vitest-home-"));
 process.on("exit", () => rmSync(testHome, { recursive: true, force: true }));
-// The workers inherit this environment, and ./test.sh already starts them from an empty one. A shell inside nycode
+// The workers inherit this environment, and ./test.sh already starts them from an empty one. A shell inside Nycode
 // exports its session's NYCODE_* (bypass, permission mode); provider keys put real providers in the model list and
 // once sent billed requests from unit tests. NYCODE_TEST_LIVE=1 keeps the keys for the live tests.
 for (const name of Object.keys(process.env)) {

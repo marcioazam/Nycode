@@ -139,7 +139,7 @@ Nenhuma.
 Antes: 38 erros (30 em `src/auth`, 8 em `test/auth`; `tsc` simples 0). Depois: esperado 0, **não medido**: cada erro da lista
 antiga foi corrigido por leitura, e o orquestrador confirma com o comando estrito do passo 9.
 
-Escolha por tipo (ADR-0023):
+Escolha por tipo (ADR-0037):
 
 | Tipo | Escolha | Motivo |
 | --- | --- | --- |

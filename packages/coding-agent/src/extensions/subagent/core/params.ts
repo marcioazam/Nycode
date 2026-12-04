@@ -212,7 +212,7 @@ export const subagentParams = (
 export type TypedCall = { isolated?: boolean; outputSchema?: Record<string, unknown> };
 
 /**
- * nycode only sets a tool result's error flag when execute() throws; a returned isError is
+ * Nycode only sets a tool result's error flag when execute() throws; a returned isError is
  * ignored (docs/extensions.md, "Signaling errors"). Throwing here would be worse: the
  * agent loop replaces the result with createErrorToolResult(message), discarding the
  * details renderResult needs to show the failed agent's transcript. The failure is

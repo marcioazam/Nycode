@@ -23,14 +23,14 @@ Hipóteses de defeito testadas por traço e descartadas (sem teste novo): marcad
 
 ## Diário
 
-- 2026-12-03: contrato, brief, ADR-0023/0024 lidos; todos os arquivos `src/session/*.ts` lidos.
+- 2026-12-03: contrato, brief, ADR-0037/0024 lidos; todos os arquivos `src/session/*.ts` lidos.
 - 2026-12-03: `transaction.ts` e `session.ts` viraram fachadas; os componentes ficaram em `transaction/`, `line/`, `publication/` e `cache/`. Teste do achado U08-P5A-003 escrito junto do reparo (em `transaction/table-staging.ts`).
 
 ## Achados
 
 | ID | Severidade | Onde | Achado | Estado |
 | --- | --- | --- | --- | --- |
-| U08-P5A-001 | medium (estrutura) | `src/session/session.ts` | 2109 linhas (limite 800) e várias responsabilidades (linha de mutação, cache de documentos, retenção, publicação, guardas). Dividido por composição: `line/{mutation-line,guarded-storage}.ts`, `cache/{document-cache,document-access,held-changes,entry-reads,retention}.ts`, `publication/{commit-publisher,commit-runner,task-documents,observer-guards}.ts`. `SessionImpl` mantém os mesmos membros públicos e protegidos (ADR-0024). | corrigido |
+| U08-P5A-001 | medium (estrutura) | `src/session/session.ts` | 2109 linhas (limite 800) e várias responsabilidades (linha de mutação, cache de documentos, retenção, publicação, guardas). Dividido por composição: `line/{mutation-line,guarded-storage}.ts`, `cache/{document-cache,document-access,held-changes,entry-reads,retention}.ts`, `publication/{commit-publisher,commit-runner,task-documents,observer-guards}.ts`. `SessionImpl` mantém os mesmos membros públicos e protegidos (ADR-0038). | corrigido |
 | U08-P5A-002 | medium (estrutura) | `src/session/transaction.ts` | 1364 linhas. Dividido em `transaction/{types,state,table-staging,document-staging,document-plans,held-commits,assembly}.ts`; `Transaction` mantém `#host` (marca de `ownedBy`) e `#state`, e todos os membros e sobrecargas. | corrigido |
 | U08-P5A-003 | medium | `transaction/table-staging.ts` `createTask` (antes `transaction.ts` ~508) | O checkpoint devolvido por `initial()` de uma definição de tarefa (vem de extensões) não era validado: `null`, array ou número eram gravados e faziam toda reserva da tarefa lançar em laço. Agora `tx.createTask()` rejeita com `TypeError` `Task <nome> initial() returned a checkpoint that is not an object: <null / an array / a number / undefined>`. Interpretação: o brief dizia "falhar a tarefa", mas a tarefa ainda não existe antes do commit; rejeitar a criação segue o padrão de um `initial()` que lança. | corrigido (teste junto) |
 | U08-P5A-004 | low | `src/session/forks.ts`, `transaction.ts` | Duas constantes iguais de página de varredura (`SCAN_PAGE_SIZE` e `INTERNAL_SCAN_PAGE_SIZE`, 256). Agora `forks.ts` exporta `SCAN_PAGE_SIZE` e `transaction/assembly.ts` a importa. `NO_OPERATIONS` tem um só dono (`transaction/held-commits.ts`) e `LISTENER` um só (`publication/commit-publisher.ts`). | corrigido |
@@ -75,7 +75,7 @@ Depois (linhas, `wc -l`):
 
 Diretórios: `src/session` 7 arquivos diretos; `cache/` 5; `line/` 2; `publication/` 4; `transaction/` 7. Todos ≤ 800; `session.ts` está a 1 linha do limite: qualquer acréscimo exige mover algo (por exemplo `createSession`). `structure.py` não foi rodado.
 
-ADR-0024 (membros antes/depois): `SessionImpl` e `Transaction` mantêm os mesmos membros públicos e protegidos e as mesmas sobrecargas; o estado vive em campos `#`. `documentCacheSizes` mantém as mesmas chaves. Nenhum membro novo público, protegido ou enumerável. `HarnessImpl` continua sobrescrevendo `membershipKeys`, `beforeClose` e `conversationCreated`; os componentes os chamam por closures (`this.membershipKeys(...)` etc.), então as sobrescritas valem.
+ADR-0038 (membros antes/depois): `SessionImpl` e `Transaction` mantêm os mesmos membros públicos e protegidos e as mesmas sobrecargas; o estado vive em campos `#`. `documentCacheSizes` mantém as mesmas chaves. Nenhum membro novo público, protegido ou enumerável. `HarnessImpl` continua sobrescrevendo `membershipKeys`, `beforeClose` e `conversationCreated`; os componentes os chamam por closures (`this.membershipKeys(...)` etc.), então as sobrescritas valem.
 
 Ordem de microtarefas preservada de propósito: o caminho do `snapshot()` em cache, o formato assíncrono de `snapshotAsOf` e a cadeia `enqueue` ficam como eram (`DocumentAccess` expõe `loadOnLine`, não um `snapshot`).
 

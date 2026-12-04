@@ -103,7 +103,7 @@ describe("GC", () => {
 						return { exit: 1 };
 					},
 				});
-				return { log: self.state(Log) };
+				return { log: self.document(Log) };
 			}),
 		);
 		const item = await host.get(Item, { id: 1 }, context);

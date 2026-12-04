@@ -1,5 +1,5 @@
 // Converted from no-context-files.test.ts (the removed no-context-files-covers-claude-md extension, D-10). That extension
-// armed CLAUDE_CODE_DISABLE_CLAUDE_MDS so nycode's own CLAUDE.md/rules injection stayed out of the context. The embedded
+// armed CLAUDE_CODE_DISABLE_CLAUDE_MDS so Nycode's own CLAUDE.md/rules injection stayed out of the context. The embedded
 // claude-rules honors that switch where a rule would be delivered; these cases prove it against the built-in, and that
 // without the switch a rule reaches the prompt once, never duplicated. The original's three cases (-nc, omitClaudeMd,
 // the child's `--system-prompt` name lookup) are ported at the end, against omit-claude-md.ts.

@@ -1,15 +1,25 @@
-// Events through a relay and across real hosts, and relayed calls in a real worker's finite window.
+// Events through a relay, real hosts, finite worker windows, follows and fences across re-holds.
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
-import { type EventSource, int, method, remote, str } from "../../../../src/contracts/index.ts";
+import { type EventSource, int, method, remote, str, whileFollowed } from "../../../../src/contracts/index.ts";
 import { untilAborted } from "../../../../src/host/index.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { SERVER_ADDRESS, Server, Session } from "../../../support/hosts.ts";
-import { forEachCodec, partValue, type RawPeer, rawWorkers, relayed, transported } from "../../../support/links.ts";
+import {
+	forEachCodec,
+	PlacedNotes,
+	partValue,
+	type RawPeer,
+	rawWorkers,
+	relayed,
+	transported,
+} from "../../../support/links.ts";
+import { fakeTimers } from "../../../support/observation.ts";
 import { Match, type MatchProbe, Sample, serveMatch } from "../../../support/test-contracts.ts";
-import { bindPlaced, type Held, holdPlaced, originOf, rawTab, workerAt } from "./relay-test-support.ts";
+import { bindPlaced, type Held, holdPlaced, originOf, rawRelay, rawTab, workerAt } from "./relay-test-support.ts";
 
+/** An `event` message from a raw worker for `held` (one entry per value), with its origin there. */
 function workerEvents(held: Held, values: readonly number[], hold = held.hold): Extract<Message, { kind: "event" }> {
 	return {
 		kind: "event",
@@ -228,14 +238,14 @@ const PlacedMatch = remote("app.placed-match", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: ({ session }) => Session({ id: session }),
-	variants: { player: { events: { paddle: Sample } } },
+	events: { paddle: Sample },
 });
 
 const Lobby = remote("app.lobby", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: () => Server(),
-	variants: { player: { events: { paddle: Sample } } },
+	events: { paddle: Sample },
 });
 
 describe("events across real hosts", () => {
@@ -247,13 +257,10 @@ describe("events across real hosts", () => {
 				h.serve(PlacedMatch, (_, _principal, self) => {
 					const paddle = self.events<Sample>();
 					paddles.push(paddle);
-					return { variant: "player", members: { paddle } };
+					return { paddle };
 				}),
 			server: (h) =>
-				h.serve(Lobby, ({ session }, _principal, self) => ({
-					variant: "player",
-					members: { paddle: self.get(PlacedMatch, { session }).paddle },
-				})),
+				h.serve(Lobby, ({ session }, _principal, self) => ({ paddle: self.get(PlacedMatch, { session }).paddle })),
 		});
 		return { ...relay, paddles };
 	}
@@ -287,7 +294,7 @@ describe("relayed calls in a real worker's finite window", () => {
 		version: 1,
 		params: { session: str(), id: int() },
 		hostAddress: ({ session }) => Session({ id: session }),
-		variants: { v: { methods: { wait: method(undefined, int()) } } },
+		methods: { wait: method(undefined, int()) },
 	});
 
 	it("never exceed it when a hold with a forwarded call is released: the release goes before the next call", async () => {
@@ -296,13 +303,10 @@ describe("relayed calls in a real worker's finite window", () => {
 			workerCallWindow: 1,
 			worker: (h) =>
 				h.serve(Waiter, ({ id }, _principal) => ({
-					variant: "v",
-					members: {
-						wait: async (ctx) => {
-							runs.push(id);
-							await untilAborted(ctx);
-							return id;
-						},
+					wait: async (ctx) => {
+						runs.push(id);
+						await untilAborted(ctx);
+						return id;
 					},
 				})),
 		});
@@ -322,4 +326,114 @@ describe("relayed calls in a real worker's finite window", () => {
 		expect(b.state.value).toEqual({ kind: "live" });
 		second.cancel();
 	});
+});
+
+describe("follows at a relay (ERNDL-1242)", () => {
+	fakeTimers();
+
+	it("forwards a hold's follows and each `follow` under the origin, unparsed, and holds again upstream with the latest: the consumer's own number", async () => {
+		const { raw, workers } = await rawRelay();
+		raw.send({
+			kind: "hold",
+			hold: 0,
+			type: PlacedNotes.name,
+			version: PlacedNotes.version,
+			fingerprint: PlacedNotes.fingerprint,
+			params: jsonPart({ session: "S1" }),
+			address: { kind: "session", params: { id: "S1" } },
+			follows: { members: [0], n: 1 },
+		});
+		const first = await workerAt(workers);
+		const held = await first.next("hold");
+		expect(held.follows).toEqual({ members: [0], n: 1 });
+		// The relay checks no index: the provider does (here a raw worker).
+		raw.send({ kind: "follow", hold: 0, members: [1, 2], n: 2 });
+		const follow = await first.next("follow");
+		expect(follow).toEqual({ kind: "follow", origin: held.origin, hold: held.hold, members: [1, 2], n: 2 });
+		first.close();
+		await transported();
+		const second = await workerAt(workers, 1);
+		// Its fresh starts and bound echo this number: they still name the consumer's follows.
+		expect((await second.next("hold")).follows).toEqual({ members: [1, 2], n: 2 });
+	});
+});
+
+describe("the fence across a relay's re-hold (ERNDL-1242, Astra round 2)", () => {
+	forEachCodec(() =>
+		it("a start for the relay's later set opens an unchanged member's watch on the new upstream; an old one does not", async () => {
+			const Pair = remote("app.pair", {
+				version: 1,
+				params: {},
+				hostAddress: () => Session({ id: "S1" }),
+				state: { a: whileFollowed(int()), b: whileFollowed(int()) },
+			});
+			const workers: RawPeer[] = [];
+			const { tab, server } = await relayed({ resolve: rawWorkers(workers) });
+			const getting = tab.get(Pair, {}, context);
+			await transported();
+			const one = workers[0]!;
+			const first = await one.next("hold");
+			type Held = typeof first;
+			const bind = (peer: RawPeer, held: Held, follows?: number) =>
+				peer.send({
+					kind: "bound",
+					origin: held.origin,
+					holds: [
+						{
+							hold: held.hold,
+							granted: [],
+							members: [],
+							failed: [],
+							...(follows === undefined ? {} : { follows }),
+						},
+					],
+				});
+			const start = (peer: RawPeer, held: Held, n: number, member: number, value: number) =>
+				peer.send({
+					kind: "state",
+					origin: held.origin,
+					holds: [
+						{
+							hold: held.hold,
+							members: [{ member, ops: jsonPart([["r", value]]) }],
+							failed: [],
+							retired: [],
+							fresh: [{ member, n }],
+						},
+					],
+				});
+			bind(one, first);
+			const pair = await getting;
+			// a followed (#1), unfollowed (#2), followed again (#3); then b too (#4).
+			const cancelled = withCancel(context);
+			const abandoned = pair.a.watch(cancelled.context).catch(() => undefined);
+			expect((await one.next("follow")).n).toBe(1);
+			cancelled.cancel();
+			await abandoned;
+			expect((await one.next("follow")).n).toBe(2);
+			const a = pair.a.watch(context);
+			expect((await one.next("follow")).n).toBe(3);
+			const b = pair.b.watch(context);
+			expect((await one.next("follow")).n).toBe(4);
+			// The first follow's late start: not a's (it started with #3).
+			start(one, first, 1, 0, 10);
+			await transported();
+			expect(() => pair.a.value).toThrow("a followed member has a value only while something follows it");
+			one.close();
+			await transported();
+			const two = workers[1]!;
+			const second = await two.next("hold");
+			// The relay holds again with the consumer's latest set: its starts echo #4, later than a's #3.
+			expect(second.follows).toEqual({ members: [0, 1], n: 4 });
+			bind(two, second, 4);
+			start(two, second, 4, 0, 30);
+			start(two, second, 4, 1, 40);
+			try {
+				expect([(await a).value, (await b).value]).toEqual([30, 40]);
+			} finally {
+				await tab.close(context);
+				await server.close(context);
+			}
+		}),
+	);
 });

@@ -172,4 +172,53 @@ describe("forked skill dedupe", () => {
 		await waitFor(() => harness.sentMessages.length === 2, "second background result delivery");
 		await flush();
 	});
+
+	it("forwards frontmatter model on background forked skills", async () => {
+		mkdirSync(join(agentDir, "skills", "forkmodel"), { recursive: true });
+		writeFileSync(
+			join(agentDir, "skills", "forkmodel", "SKILL.md"),
+			"---\ndescription: fork model test\ncontext: fork\nmodel: claude-haiku-4-5\n---\nRun task\n",
+		);
+		let seenModel: string | undefined;
+		setAgentRunner(async (request) => {
+			seenModel = request.model;
+			return "model-ok";
+		});
+		const harness = setup();
+		await harness.handlers.get("session_start")?.({}, harness.ctx);
+
+		expect(await invoke(harness, "/skill:forkmodel")).toEqual({ action: "handled" });
+		await waitFor(() => harness.sentMessages.length === 1, "background model result delivery");
+		expect(seenModel).toBe("claude-haiku-4-5");
+		await flush();
+	});
+
+	it("releases runningForks reservation if ctx.ui.notify throws when starting a background fork", async () => {
+		let calls = 0;
+		setAgentRunner(async () => {
+			calls += 1;
+			return `run-${calls}`;
+		});
+		const harness = setup();
+		await harness.handlers.get("session_start")?.({}, harness.ctx);
+		const ctx = harness.ctx as { ui: { notify: () => void; confirm: () => Promise<boolean> } };
+		const origNotify = ctx.ui.notify;
+		ctx.ui.notify = () => {
+			throw new Error("ui-down");
+		};
+
+		const first = invoke(harness, "/skill:forktest fast");
+		await waitFor(() => harness.spanPending("fast"), "first span");
+		harness.finishSpan("fast", { stdout: "fast-out", stderr: "", code: 0 });
+		await expect(first).rejects.toThrow("ui-down");
+
+		// Restore notify: a subsequent invocation must background rather than treat the failed run as still active.
+		ctx.ui.notify = origNotify;
+		const second = invoke(harness, "/skill:forktest fast");
+		await waitFor(() => harness.spanPending("fast"), "second span after notify failure");
+		harness.finishSpan("fast", { stdout: "fast-out", stderr: "", code: 0 });
+		expect(await second).toEqual({ action: "handled" });
+		await waitFor(() => harness.sentMessages.length === 1, "recovery background delivery");
+		await flush();
+	});
 });

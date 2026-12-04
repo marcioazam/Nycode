@@ -23,6 +23,18 @@ import {
 
 export const DEFAULT_MAX_LOG_BYTES = 16 * 1024 * 1024;
 const MAX_BACKLOG_BYTES = 64 * 1024;
+const MAX_FRAME_BYTES = 1024 * 1024;
+
+function trimUtf8Tail(text: string, maxBytes: number): string {
+	if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
+	const buf = Buffer.from(text, "utf8");
+	let start = buf.length - maxBytes;
+	// Advance past UTF-8 continuation bytes (0b10xxxxxx) to land on a valid code point boundary.
+	while (start < buf.length && ((buf[start] ?? 0) & 0xc0) === 0x80) {
+		start += 1;
+	}
+	return buf.subarray(start).toString("utf8");
+}
 
 export interface BgDaemonOptions {
 	agentDir?: string;
@@ -67,9 +79,9 @@ export class BgDaemonServer {
 	private readonly agentDir: string;
 	private readonly token: string;
 	private readonly maxLogBytes: number;
-	private readonly onInput?: (data: string) => void;
-	private readonly onResize?: (cols: number, rows: number) => void;
-	private readonly onStopRequested?: (force: boolean) => void | Promise<void>;
+	private readonly onInput: ((data: string) => void) | undefined;
+	private readonly onResize: ((cols: number, rows: number) => void) | undefined;
+	private readonly onStopRequested: ((force: boolean) => void | Promise<void>) | undefined;
 	private server: net.Server | undefined;
 	private attachedClient: ClientConn | undefined;
 	private readonly logSubscribers = new Set<ClientConn>();
@@ -131,16 +143,22 @@ export class BgDaemonServer {
 		const server = net.createServer((socket) => this.handleConnection(socket));
 		this.server = server;
 
-		await new Promise<void>((resolve, reject) => {
-			server.once("error", reject);
-			server.listen(this.meta.socketPath, () => {
-				server.off("error", reject);
-				if (process.platform !== "win32") {
-					fs.chmodSync(this.meta.socketPath, 0o600);
-				}
-				resolve();
+		try {
+			await new Promise<void>((resolve, reject) => {
+				server.once("error", reject);
+				server.listen(this.meta.socketPath, () => {
+					server.off("error", reject);
+					if (process.platform !== "win32") {
+						fs.chmodSync(this.meta.socketPath, 0o600);
+					}
+					resolve();
+				});
 			});
-		});
+		} catch (error) {
+			this.server = undefined;
+			releaseSessionLock(this.meta.sessionFile, process.pid);
+			throw error;
+		}
 
 		writeBgMeta(this.agentDir, this.meta);
 		return this.meta;
@@ -150,10 +168,7 @@ export class BgDaemonServer {
 	writeOutput(chunk: string): void {
 		if (!chunk || this.stopped) return;
 		this.appendLog(chunk);
-		this.backlog += chunk;
-		if (Buffer.byteLength(this.backlog, "utf8") > MAX_BACKLOG_BYTES) {
-			this.backlog = this.backlog.slice(-MAX_BACKLOG_BYTES);
-		}
+		this.backlog = trimUtf8Tail(this.backlog + chunk, MAX_BACKLOG_BYTES);
 		const frame: BgServerFrame = { kind: "output", data: chunk };
 		if (this.attachedClient) this.send(this.attachedClient.socket, frame);
 		for (const sub of this.logSubscribers) {
@@ -225,6 +240,11 @@ export class BgDaemonServer {
 		socket.setEncoding("utf8");
 		socket.on("data", (chunk: string) => {
 			conn.buffer += chunk;
+			if (Buffer.byteLength(conn.buffer, "utf8") > MAX_FRAME_BYTES) {
+				this.send(socket, { kind: "error", message: "Frame exceeds maximum size" });
+				socket.destroy();
+				return;
+			}
 			let nl = conn.buffer.indexOf("\n");
 			while (nl >= 0) {
 				const line = conn.buffer.slice(0, nl);
@@ -233,7 +253,12 @@ export class BgDaemonServer {
 				if (!frame) {
 					this.send(socket, { kind: "error", message: "Malformed frame" });
 				} else {
-					void this.handleFrame(conn, frame);
+					void this.handleFrame(conn, frame).catch((error: unknown) => {
+						this.send(socket, {
+							kind: "error",
+							message: error instanceof Error ? error.message : String(error),
+						});
+					});
 				}
 				nl = conn.buffer.indexOf("\n");
 			}

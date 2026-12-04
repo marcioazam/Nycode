@@ -28,7 +28,7 @@ function escapeNestedSystemReminderTags(body: string | readonly string[]): strin
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/modes/print-mode.ts:137-168`, `packages/coding-agent/src/extensions/hooks/decisions.ts:200-260`, `packages/coding-agent/src/extensions/hooks/claude-tools.ts:155-160` e `packages/coding-agent/src/extensions/subagent/core/child.ts:33-115`, junto de `docs/specs/0002-headless-lean.md` e `docs/specs/0008-bash-timeout-background.md`.
 - Em `-p`, `subagent` ja costuma ficar desativado no nivel raiz salvo configuracao explicita (`PI_HEADLESS_TOOLS=all`, spec `0002`), mas quando habilitado e usado em modo background (ou encadeado com RPC/fleet), `print-mode.ts` nao espera o desfecho apos `session.prompt()`.
@@ -62,7 +62,7 @@ function escapeNestedSystemReminderTags(body: string | readonly string[]): strin
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao independente no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/extensions/hooks/decisions.ts:233-250` e `hooks/index.ts`: pipeline `updatedInput` -> validar schema -> reavaliar `permissions/gate`; mascarar tokens/Bearer em `commands[i].command` nos erros.
 - `packages/coding-agent/src/extensions/_shared/`: helper `wrapSystemReminder` escapando `</system-reminder>`.

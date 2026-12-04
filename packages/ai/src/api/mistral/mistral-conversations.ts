@@ -36,7 +36,7 @@ export const stream: StreamFunction<"mistral-conversations", MistralOptions> = (
 	const stream = new AssistantMessageEventStream();
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
-	(async () => {
+	void (async () => {
 		const output = createOutput(model);
 		// Aborted when the call ends, so an idle timeout or a failure also closes the connection and the body reader.
 		const connection = new AbortController();

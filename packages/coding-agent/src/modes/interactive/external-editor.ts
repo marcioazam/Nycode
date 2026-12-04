@@ -35,20 +35,10 @@ export function editorFileArgument(filePath: string, platform: NodeJS.Platform =
 
 /** A failure of the temp file itself (disk full, editor deleted the file) is a failed edit, never a rejection. */
 export async function editInExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
+	let directory: string | undefined;
 	try {
-		return await runExternalEditor(options);
-	} catch (error) {
-		return {
-			status: "failed",
-			message: `External editor failed: ${error instanceof Error ? error.message : String(error)}`,
-		};
-	}
-}
-
-async function runExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
-	const directory = mkdtempSync(join(tmpdir(), "nycode-editor-"));
-	const filePath = join(directory, "prompt.md");
-	try {
+		directory = mkdtempSync(join(tmpdir(), "nycode-editor-"));
+		const filePath = join(directory, "prompt.md");
 		writeFileSync(filePath, options.content, "utf-8");
 		const [editor = "", ...editorArgs] = editorCommandWords(options.command);
 		process.stdout.write(
@@ -60,7 +50,7 @@ async function runExternalEditor(options: ExternalEditorOptions): Promise<Extern
 		// vim/nvim for the console input buffer until Ctrl+C cancels the pending read.
 		// Null means the editor could not be launched.
 		const exit = await new Promise<number | NodeJS.Signals | null>((resolve) => {
-			// The editor inherits nycode's cwd so project-relative paths, integrated terminals,
+			// The editor inherits Nycode's cwd so project-relative paths, integrated terminals,
 			// and similar editor features keep working. A long cwd can break Windows editors:
 			// Windows rejects working directories over MAX_PATH, and WSL launches Windows
 			// editors (code, notepad.exe) from the cwd's \\wsl.localhost\... path (#11592).
@@ -84,9 +74,16 @@ async function runExternalEditor(options: ExternalEditorOptions): Promise<Extern
 		}
 
 		return { status: "complete", content: stripBom(readFileSync(filePath, "utf-8")).replace(/\n$/, "") };
+	} catch (error) {
+		// Callers start the editor from key handlers, where a thrown error would crash nycode. A full or
+		// unwritable temp dir lands here.
+		return {
+			status: "failed",
+			message: `External editor failed: ${error instanceof Error ? error.message : String(error)}; prompt unchanged`,
+		};
 	} finally {
 		try {
-			rmSync(directory, { recursive: true, force: true });
+			if (directory) rmSync(directory, { recursive: true, force: true });
 		} catch {
 			// Cleanup is best effort.
 		}

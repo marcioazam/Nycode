@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test } from "vitest";
+import fc from "fast-check";
+import { afterAll, test } from "vitest";
 import {
 	collectUsage,
 	isEntry,
@@ -22,8 +23,14 @@ const NOW = Date.parse("2026-11-14T12:00:00Z");
 const DAY = 86_400_000;
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
 
+const temps: string[] = [];
+afterAll(() => {
+	for (const d of temps) rmSync(d, { recursive: true, force: true });
+});
+
 function sessions(): string {
 	const root = mkdtempSync(join(tmpdir(), "usage-"));
+	temps.push(root);
 	mkdirSync(join(root, "sessions", "slug"), { recursive: true });
 	return join(root, "sessions");
 }
@@ -193,11 +200,12 @@ test("comandos: raízes de caminho não contam; nome parecido com credencial vir
 	assert.deepEqual(u.commands, { "(invalid)": 1, ok: 1 });
 	assert.deepEqual(u.tools, { "(invalid)": 1, read: 1 });
 	assert.deepEqual(u.mcp, { "(invalid)": 1 });
-	assert.match(u.notes[0]!, /NÃO é o histórico completo/);
+	assert.match(u.notes[0] ?? "", /NÃO é o histórico completo/);
 });
 
 test("CLI real via symlink instalado: imprime JSON (regressão: guard comparava symlink ao realpath)", () => {
 	const root = mkdtempSync(join(tmpdir(), "usage-cli-"));
+	temps.push(root);
 	const sess = join(root, "agent", "sessions", "slug");
 	mkdirSync(sess, { recursive: true });
 	writeFileSync(
@@ -238,4 +246,34 @@ test("modelCategory e main (NYCODE_CODING_AGENT_DIR, só JSON)", () => {
 	});
 	assert.equal(code, 0);
 	assert.deepEqual(JSON.parse(out).tools, { read: 1 });
+});
+
+test("chaves de Object.prototype em comandos, ferramentas e limites não poluem nem corrompem contadores", () => {
+	const d = sessions();
+	put(d, "proto.jsonl", [
+		user("/toString"),
+		user("/valueOf"),
+		user("/constructor"),
+		asst(["__proto__", "constructor", "prototype", "toString", "mcp____proto____t"], "claude-opus-5"),
+	]);
+	const u = collectUsage({ dir: d, now: () => NOW });
+	assert.equal(u.commands.tostring, 1);
+	assert.equal(u.commands.valueof, 1);
+	assert.equal(u.commands["(invalid)"], 1);
+	assert.equal(u.tools.toString, 1);
+	assert.equal(u.tools["(invalid)"], 3);
+	assert.equal(u.mcp["(invalid)"], 1);
+	assert.throws(
+		() => resolveLimits({ toString: 1 } as unknown as Parameters<typeof resolveLimits>[0]),
+		/unknown limit/,
+	);
+});
+
+test("modelCategory propriedade: sempre devolve uma das categorias fechadas", () => {
+	const ALLOWED = new Set(["opus", "sonnet", "haiku", "claude-other", "gpt", "gemini", "other"]);
+	fc.assert(
+		fc.property(fc.oneof(fc.string(), fc.constant(undefined), fc.integer()), (model) => {
+			assert.ok(ALLOWED.has(modelCategory(model)));
+		}),
+	);
 });

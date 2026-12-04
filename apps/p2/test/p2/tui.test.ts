@@ -216,7 +216,6 @@ test("bare-host TUI facets register, render session/model pickers and reload wit
 					const defaultCwd = self.state("/fixture");
 					const defaultEnv = self.state(null);
 					return {
-						variant: "owner",
 						sessions,
 						defaultCwd,
 						defaultEnv,
@@ -236,6 +235,7 @@ test("bare-host TUI facets register, render session/model pickers and reload wit
 						restore: () => {},
 					};
 				},
+				["owner"],
 			],
 			[
 				Models,
@@ -262,7 +262,6 @@ test("bare-host TUI facets register, render session/model pickers and reload wit
 					const enabledModels = self.state([]);
 					const scopedModels = self.state([]);
 					return {
-						variant: "owner",
 						models,
 						resources,
 						defaultModel,
@@ -297,7 +296,7 @@ test("bare-host TUI facets register, render session/model pickers and reload wit
 	runtime.handleInput("\x1b[B");
 	runtime.handleInput("\r");
 	assert.equal(runtime.session, session.id);
-	// nycode's model selector as an overlay; without a session it sets the default for new sessions.
+	// Nycode's model selector as an overlay; without a session it sets the default for new sessions.
 	runtime.session = undefined;
 	runtime.navigate("sessions");
 	const screen = async () => (await terminal.flushAndGetViewport()).join("\n");

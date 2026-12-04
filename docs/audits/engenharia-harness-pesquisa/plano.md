@@ -107,7 +107,7 @@ Rodado pelo `gate-runner` em `e8c1e8a54`, com a `main` de `0b9b9de33` incorporad
 O `residuo` acusou 16 linhas dos registros de pesquisa. Correção em `a73895eca`:
 
 - Duas exceções em `residuo-allow.txt`, com regex estreita, como nas outras auditorias: o nome do agente externo nas citações (classe `terceiros`) e os nomes literais do braço guardado do bench e do arquivo de trace (classe `produto-externo`).
-- Quatro trechos de prosa própria foram reescritos em vez de liberados: um nome de produto em minúscula, o nome aposentado do harness num caminho e duas frases que afirmavam a origem do nycode.
+- Quatro trechos de prosa própria foram reescritos em vez de liberados: um nome de produto em minúscula, o nome aposentado do harness num caminho e duas frases que afirmavam a origem do Nycode.
 
 `scripts/ci/local.sh` rerodado em `a73895eca`: os três gates passaram (138 s). `npm run check` e `./test.sh` não foram rerodados, porque entre as duas heads só mudaram dois registros de pesquisa e a lista de exceções, que nenhum dos dois lê.
 
@@ -141,7 +141,7 @@ Um PR com tudo gastaria uma rodada de `bench-pr` que, com A desligada, só pode 
 
 A contagem de "Laços" de `medicao.md` não serve de prova como está. Ela só soma as mensagens que repetem a mesma chamada: com a chave ligada o modelo para de repetir e o número cai por construção, enquanto o turno aberto pelo aviso, que também relê o contexto, fica de fora.
 
-- **Unidade de comparação:** cada `run wait` que expira numa sessão interativa, usando o nycode daquela branch. Com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` a resposta da ferramenta traz "você será avisado quando terminar"; é esse texto que separa os dois grupos no log da sessão.
+- **Unidade de comparação:** cada `run wait` que expira numa sessão interativa, usando o Nycode daquela branch. Com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` a resposta da ferramenta traz "você será avisado quando terminar"; é esse texto que separa os dois grupos no log da sessão.
 - **Custo de espera:** a soma do custo das mensagens do assistente que só existem por causa da espera, da expiração até o resultado do run chegar ao modelo. Sem a chave, são as mensagens que só chamam `run wait` de novo para o mesmo run, inclusive a que recebe o resultado. Com a chave, são essas (se houver) mais a primeira mensagem do turno aberto pelo aviso de término.
 - **Comparação:** custo de espera médio por expiração, sem a chave contra com a chave, entre sessões do mesmo modelo.
 - **Amostra e limiar:** pelo menos 30 expirações de cada lado. A entra se a probabilidade de o custo ser menor com a chave for de 0,80 ou mais (bootstrap), a mesma regra de decisão do bench.

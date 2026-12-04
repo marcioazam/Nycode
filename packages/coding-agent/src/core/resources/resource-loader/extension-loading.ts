@@ -4,12 +4,7 @@ import { APP_NAME } from "../../../config.ts";
 import { resolvePath } from "../../../fs/paths.ts";
 import { stripBom } from "../../../text/bom.ts";
 import { loadExtensionFromFactory, loadExtensionsCached } from "../../extensions/loader.ts";
-import type {
-	Extension,
-	ExtensionRuntime,
-	InlineExtension,
-	LoadExtensionsResult,
-} from "../../extensions/types.ts";
+import type { Extension, ExtensionRuntime, InlineExtension, LoadExtensionsResult } from "../../extensions/types.ts";
 import type { PackageInstallFailure, PathMetadata } from "../package-manager/types.ts";
 import { BUILTIN_PATH_PREFIX, getResourcePathKey, isSyntheticPath } from "../source-info.ts";
 import { mergePaths } from "./source-resolution.ts";

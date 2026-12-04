@@ -1,5 +1,6 @@
 // References over a link at the consumer: races, protocol errors, hold wire format, cost guards, GC, state messages, $bytes.
 
+import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { int, local, map, method, remote, str } from "../../../../src/contracts/index.ts";
@@ -10,10 +11,13 @@ import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
 import { SERVER_ADDRESS, Server } from "../../../support/hosts.ts";
 import {
+	assertGranted,
 	bindNext,
 	EDITOR,
 	forEachCodec,
+	grantOf,
 	linked,
+	NOTES_EDITS,
 	Notes,
 	RawPeer,
 	rawProvider,
@@ -27,13 +31,13 @@ import { remoteObjects } from "./consumer-test-support.ts";
 
 forEachCodec(() => {
 	describe("references over a link", () => {
-		it("are live and hydrated when got, with the variant of the link's principal", async () => {
+		it("are live and hydrated when got, with the grant of the link's principal", async () => {
 			const { client, server } = await linked((h) => void serveNotes(h), {
 				child: { kind: "guest", session: "S1" },
 			});
 			await addNote(server, "S1", "a");
 			const notes = await client.get(Notes, { session: "S1" }, context);
-			expect(notes.variant).toBe("reader");
+			expect(grantOf(notes)).toEqual([]);
 			expect(notes.notes.value).toEqual([{ text: "a" }]);
 			expect(notes.count.value).toBe(1);
 			const frames = framesOf(await notes.notes.watch(context));
@@ -83,7 +87,7 @@ forEachCodec(() => {
 		it("call methods: results, ChordErrors, PluginErrors and other throws", async () => {
 			const { client } = await linked((h) => void serveNotes(h));
 			const notes = await client.get(Notes, { session: "S1" }, context);
-			if (notes.variant !== "editor") throw new Error("expected the editor");
+			assertGranted(notes, NOTES_EDITS);
 			expect(await notes.add({ text: "x" }, context)).toBe(1);
 			const chord = await rejection(notes.fail({ how: "chord" }, context));
 			expect(chord).toEqual({ code: "forbidden", message: "not yours" });
@@ -104,7 +108,7 @@ forEachCodec(() => {
 		it("carry bytes as raw segments both ways", async () => {
 			const { client } = await linked((h) => void serveNotes(h));
 			const notes = await client.get(Notes, { session: "S1" }, context);
-			if (notes.variant !== "editor") throw new Error("expected the editor");
+			assertGranted(notes, NOTES_EDITS);
 			const data = new Uint8Array([1, 2, 3]);
 			const echoed = await notes.echo({ data }, context);
 			expect(echoed).toBeInstanceOf(Uint8Array);
@@ -124,6 +128,24 @@ forEachCodec(() => {
 			await expect(call).rejects.toThrow("user cancelled");
 			await transported();
 			expect(probe!.waits[0]!.abortSignal?.aborted).toBe(true);
+		});
+
+		it("listen to the caller's signal until they settle: a settled call leaves no abort listener behind", async () => {
+			const { client } = await linked((h) => void serveNotes(h));
+			const notes = await client.get(Notes, { session: "S1" }, context);
+			const { context: cancellable, cancel } = withCancel(context);
+			const signal = cancellable.abortSignal!;
+			const before = getEventListeners(signal, "abort").length;
+			const call = notes.add!({ text: "a" }, cancellable);
+			expect(getEventListeners(signal, "abort").length).toBeGreaterThan(before);
+			await call;
+			expect(getEventListeners(signal, "abort")).toHaveLength(before);
+			// Cancelled while in flight: rejected with the reason, its listener gone with the abort.
+			const waiting = notes.wait(cancellable);
+			await transported();
+			cancel(new Error("stop"));
+			await expect(waiting).rejects.toThrow("stop");
+			expect(getEventListeners(signal, "abort")).toHaveLength(0);
 		});
 
 		it("release: pending calls reject released, the provider aborts their handlers and lets the object go", async () => {
@@ -173,11 +195,17 @@ forEachCodec(() => {
 				{ member: EDITOR.state.notes!, value: "[]" },
 				{ member: EDITOR.state.count!, value: "0" },
 			];
-			peer.send({ kind: "bound", holds: [{ hold, variant: EDITOR.variant, members, failed: [] }] });
+			peer.send({ kind: "bound", holds: [{ hold, granted: EDITOR.granted, members, failed: [] }] });
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold, members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 1]]) }], failed: [], retired: [] },
+					{
+						hold,
+						members: [{ member: EDITOR.state.count!, ops: jsonPart([["r", 1]]) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			const got = client.get(Notes, { session: "S1" }, context);
@@ -199,7 +227,7 @@ forEachCodec(() => {
 	describe("protocol errors at the consumer", () => {
 		it.each([
 			["wire ops failing Delta's checks", [{ member: EDITOR.state.count!, ops: '[["x"]]' }]],
-			["a member index outside the variant", [{ member: 9, ops: '[["r",1]]' }]],
+			["a member index outside the grant", [{ member: 9, ops: '[["r",1]]' }]],
 			[
 				"a member twice",
 				[
@@ -215,7 +243,7 @@ forEachCodec(() => {
 			const got = client.get(Notes, { session: "S1" }, context);
 			const hold = await bindNext(peer);
 			const notes = await got;
-			peer.send({ kind: "state", holds: [{ hold, members, failed: [], retired: [] }] });
+			peer.send({ kind: "state", holds: [{ hold, members, failed: [], retired: [], fresh: [] }] });
 			await transported();
 			expect(peer.closed).toBe(true);
 			expect(errors.map(({ kind }) => kind)).toEqual(["protocol_error"]);
@@ -284,7 +312,7 @@ forEachCodec(() => {
 				address: SERVER_ADDRESS,
 			});
 			const [bound] = (await peer.next("bound")).holds;
-			expect(bound!.variant).toBe(EDITOR.variant);
+			expect(bound!.granted).toEqual(EDITOR.granted);
 			expect(EDITOR.named(bound!.members)).toEqual({ notes: [], count: 0 });
 			await addNote(server, "S1", "a");
 			const state = await peer.next("state");
@@ -378,8 +406,8 @@ forEachCodec(() => {
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold: 0, members: count, failed: [], retired: [] },
-					{ hold: 1, members: count, failed, retired: [] },
+					{ hold: 0, members: count, failed: [], retired: [], fresh: [] },
+					{ hold: 1, members: count, failed, retired: [], fresh: [] },
 				],
 			});
 			await transported();
@@ -393,8 +421,20 @@ forEachCodec(() => {
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold: 0, members: [{ member: EDITOR.state.count!, ops: '[["r",1]]' }], failed: [], retired: [] },
-					{ hold: 1, members: [{ member: EDITOR.state.count!, ops: '[["x"]]' }], failed: [], retired: [] },
+					{
+						hold: 0,
+						members: [{ member: EDITOR.state.count!, ops: '[["r",1]]' }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
+					{
+						hold: 1,
+						members: [{ member: EDITOR.state.count!, ops: '[["x"]]' }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			await transported();
@@ -411,11 +451,9 @@ forEachCodec(() => {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: { methods: { echo: method(map(int()), map(int())) } } },
+				methods: { echo: method(map(int()), map(int())) },
 			});
-			const { client } = await linked((h) =>
-				h.serve(Echo, () => ({ variant: "v", members: { echo: async (args) => args } })),
-			);
+			const { client } = await linked((h) => h.serve(Echo, () => ({ echo: async (args) => args })));
 			const echo = await client.get(Echo, {}, context);
 			expect(await echo.echo({ $bytes: 0 }, context)).toEqual({ $bytes: 0 });
 		});

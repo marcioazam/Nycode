@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { obj, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import { defineJob } from "../../../../src/jobs/index.ts";
 import { delivered } from "../../../support/observation.ts";
@@ -57,7 +57,7 @@ describe("versions with incompatible state (review regression)", () => {
 		const run = await jobs.imports.start({ path: "a" }, context);
 		await delivered();
 		await jobs.crash();
-		const changed = defineState("import.progress", {
+		const changed = defineDocument("import.progress", {
 			schema: obj({ done: str() }),
 			version: 2,
 			initial: () => ({ done: "new" }),

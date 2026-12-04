@@ -1,5 +1,5 @@
-// Ported from subagent-panel/fleet-entry.test.ts (nycode patch tests); same cases and expectations.
-// Integração do ponto de entrada do subagente (subagent/index.ts, a cola do painel) com um nycode falso e um filho falso
+// Ported from subagent-panel/fleet-entry.test.ts (Nycode patch tests); same cases and expectations.
+// Integração do ponto de entrada do subagente (subagent/index.ts, a cola do painel) com um Nycode falso e um filho falso
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -72,7 +72,7 @@ function gone(pid: number): boolean {
 	}
 }
 
-// O nycode e o contexto falsos: registram tudo o que a extensão faz e guardam o gancho de teclas do painel.
+// O Nycode e o contexto falsos: registram tudo o que a extensão faz e guardam o gancho de teclas do painel.
 type Handler = (...a: unknown[]) => unknown;
 // Resultado da ferramenta como o teste o lê (o fonte tipa o conteúdo como união de blocos).
 type ToolRes = { content: Array<{ text: string }>; isError?: boolean; details?: Record<string, unknown> };
@@ -99,7 +99,7 @@ function boot(opts: { hasUI?: boolean; sendThrows?: boolean } = {}) {
 		sendMessage: (msg: Sent["msg"], o: Sent["opts"]) => {
 			if (opts.sendThrows) {
 				refused.push(msg);
-				throw new Error("session invalidated"); // a sessão trocou: toda chamada ao nycode velho lança
+				throw new Error("session invalidated"); // a sessão trocou: toda chamada ao Nycode velho lança
 			}
 			sent.push({ msg, opts: o });
 		},

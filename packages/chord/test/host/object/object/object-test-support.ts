@@ -2,7 +2,7 @@
 
 import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { arr, int, local, method, obj, remote, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { defineFacet, type FacetHost, type FacetSelf, type Host, type Self } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
@@ -11,7 +11,7 @@ import { SERVER_ADDRESS, Server, Session } from "../../../support/hosts.ts";
 import { type RawPeer, rawWorkers, relayed, transported } from "../../../support/links.ts";
 import { instancesOf } from "../../../support/observation.ts";
 
-export const List = defineState("list", {
+export const List = defineDocument("list", {
 	schema: obj({ items: arr(str()) }),
 	version: 1,
 	initial: () => ({ items: [] }),
@@ -26,7 +26,7 @@ export const Page = local("app.page", { version: 1, params: { id: int() }, membe
 
 /** The store: a list document, its count, and methods to add and clear. */
 export function serveStore(self: Self) {
-	const list = self.state(List);
+	const list = self.document(List);
 	return {
 		count: self.derive([list], ([l]) => l.items.length),
 		add: async ({ text }: { text: string }, ctx: Context) => {
@@ -73,7 +73,7 @@ export const Near = remote("app.near", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: () => Server(),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
 
 /** On the session's worker: its activation holds `Near` back on the server, or, with `local`, `Middle`. */
@@ -81,7 +81,7 @@ export const Far = remote("app.far", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: ({ session }) => Session({ id: session }),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
 
 /** On the server, held by `Far`: its activation holds `Hub` on its own host (a cycle closed on one host). */
@@ -89,7 +89,7 @@ export const Middle = remote("app.middle", {
 	version: 1,
 	params: { session: str() },
 	hostAddress: () => Server(),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
 
 /** On the server, a local type (no principal in its identity): its activation holds `Far` as the host. */
@@ -103,11 +103,7 @@ export async function nearBehindRawWorker() {
 	const workers: RawPeer[] = [];
 	const relay = await relayed({
 		resolve: rawWorkers(workers, { trusted: true }),
-		server: (h) =>
-			h.serve(Near, ({ session }, _principal, self) => ({
-				variant: "v",
-				members: { n: self.get(Far, { session }).n },
-			})),
+		server: (h) => h.serve(Near, ({ session }, _principal, self) => ({ n: self.get(Far, { session }).n })),
 	});
 	relay.tab.hold(Far, { session: "S1" }, context);
 	const worker = await (async () => {
@@ -154,7 +150,7 @@ export const Pure = local("app.pure", {
 /** Serves `Pure` labelled `label`; `bump` adds `by`, first awaiting `gates.shift()` when one is queued. */
 export function servePure(h: FacetHost, label: string, by: number, gates: Promise<void>[] = []): void {
 	h.serve(Pure, (_, self) => {
-		const doc = self.state(defineState("pure", COUNTER));
+		const doc = self.document(defineDocument("pure", COUNTER));
 		return {
 			n: self.derive([doc], ([d]) => d.n),
 			label: constant(label),

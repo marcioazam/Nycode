@@ -24,7 +24,7 @@ Cada "não verificado" é um item aberto. **[AUTORIZAÇÃO]** marca ação que e
 ```bash
 export ORIG=<clone da origem>      # origem: ler SÓ com git -C "$ORIG" show origin/main:<caminho>
 export DEST=~/source/nycode.wt/migration   # worktree do destino
-export UP=marcioazam/nycode ORIGREPO=<origem>
+export UP=marcioazam/Nycode ORIGREPO=<origem>
 ```
 
 O working tree de `$ORIG` está sujo (351 entradas): nunca é lido nem tocado.
@@ -650,23 +650,23 @@ linha de base é um PR; reverter o PR restaura a anterior.
 
 ## F11. Distribuição
 
-**Objetivo:** publicar o Nycode `2.0.0` (D-13) pelo repositório público `marcioazam/nycode`: etiqueta `v2.0.0`, GitHub
+**Objetivo:** publicar o Nycode `2.0.0` (D-13) pelo repositório público `marcioazam/Nycode`: etiqueta `v2.0.0`, GitHub
 Release com binários autocontidos e atestação de proveniência (D-17, D-42). Sem organização, sem registro e sem token de
 longa duração: `@nycode/*` não vai ao npm (`npm whoami` devolve 401 e as dependências `@nycode/*` não existem lá).
 
 **Pré-condições:** F10 fechada; D-17 (canal do repositório) e D-42 (autorização da publicação) registradas em
-[11](11-decisoes-e-pendencias.md); repositório público (`gh repo view marcioazam/nycode --json visibility`, `PUBLIC` em
+[11](11-decisoes-e-pendencias.md); repositório público (`gh repo view marcioazam/Nycode --json visibility`, `PUBLIC` em
 2026-11-21); `gh` 2.49 ou mais novo para `gh attestation verify` (a máquina do dono tem 2.46.0: instalar uma versão nova
 em `~/.local/bin` antes do passo 7); Docker (`docker version`, servidor 29.1.3 em 2026-11-21).
 
 **Estado real do aviso de versão e da autoatualização** (lido em `origin/main` `21243b690`, depois do K15, #228):
 
 - Aviso de versão e changelog **já** usam o GitHub Releases: `packages/coding-agent/src/management-http/version-check.ts:5-6`
-  (`RELEASES_URL = https://github.com/marcioazam/nycode/releases`, consulta
-  `api.github.com/repos/marcioazam/nycode/releases/latest`, `tag_name` sem o `v`), coberto por
+  (`RELEASES_URL = https://github.com/marcioazam/Nycode/releases`, consulta
+  `api.github.com/repos/marcioazam/Nycode/releases/latest`, `tag_name` sem o `v`), coberto por
   `test/version-check.test.ts`. `rg -n "pi\.dev" packages/*/src -g '!*.test.ts'` não devolve nada.
 - Binário `bun` (`detectInstallMethod() === "bun-binary"`): `nycode update` não executa nada e imprime
-  `Download from: https://github.com/marcioazam/nycode/releases/latest` (`config.ts:371`). É o comportamento certo para o
+  `Download from: https://github.com/marcioazam/Nycode/releases/latest` (`config.ts:371`). É o comportamento certo para o
   canal escolhido.
 - Instalação "gerenciada" (`package-manager-cli.ts:229-239`): sem `NYCODE_INSTALLER_API_BASE` falha e aponta para
   `RELEASES_URL`; nenhum canal do Nycode grava o marcador `nycode-managed-install`, então o ramo fica inerte (não mexer:
@@ -693,7 +693,7 @@ do passo 3 (macOS e Windows hospedados).
 (`1e69f48acb82d1966a394da916b4c1698aa569d6`; `actions/attest-build-provenance` `v4.2.2`,
 `4d101475d8b20a2381f78447822ac1eab6504dd8`, é só um invólucro dela desde a versão 4 e "novas implementações devem usar
 `actions/attest`"). Permissões: `id-token: write`, `contents: read`, `attestations: write`; entrada `subject-path`.
-Verificação: `gh attestation verify <artefato> -R marcioazam/nycode`. Fonte:
+Verificação: `gh attestation verify <artefato> -R marcioazam/Nycode`. Fonte:
 <https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations> e
 <https://github.com/actions/attest-build-provenance> (leitura de 2026-11-21; SHAs por `gh api repos/<repo>/git/ref/tags/<tag>`).
 
@@ -751,25 +751,25 @@ Verificação: `gh attestation verify <artefato> -R marcioazam/nycode`. Fonte:
 8. **Fumaça em contêiner limpo, do Release publicado (fora do CI):**
 
    ```bash
-   docker run --rm node:22 sh -c 'set -e; cd /tmp; b=https://github.com/marcioazam/nycode/releases/download/v2.0.0
+   docker run --rm node:22 sh -c 'set -e; cd /tmp; b=https://github.com/marcioazam/Nycode/releases/download/v2.0.0
      curl -fsSLO "$b/nycode-linux-x64.tar.gz"; curl -fsSLO "$b/SHA256SUMS"
      grep " nycode-linux-x64.tar.gz\$" SHA256SUMS | sha256sum -c -
      tar -xzf nycode-linux-x64.tar.gz; nycode/nycode --version'    # esperado: 2.0.0
-   gh release download v2.0.0 -R marcioazam/nycode -p nycode-linux-x64.tar.gz -D /tmp/f11v   # no host, gh >= 2.49
-   gh attestation verify /tmp/f11v/nycode-linux-x64.tar.gz -R marcioazam/nycode
+   gh release download v2.0.0 -R marcioazam/Nycode -p nycode-linux-x64.tar.gz -D /tmp/f11v   # no host, gh >= 2.49
+   gh attestation verify /tmp/f11v/nycode-linux-x64.tar.gz -R marcioazam/Nycode
    ```
 
 9. **Limpeza de `import/` (C-F11-10):** `git rm import/origem/install.sh import/origem/publish.list` e `git rm -r
    import/origem/npm`, em PR próprio (o `install.sh` instalava o pi por symlinks; o fluxo do Nycode é o do Release).
 
-**Verificação de saída:** `gh release view v2.0.0 -R marcioazam/nycode --json assets,isDraft,isPrerelease --jq
+**Verificação de saída:** `gh release view v2.0.0 -R marcioazam/Nycode --json assets,isDraft,isPrerelease --jq
 '{draft:.isDraft,pre:.isPrerelease,assets:[.assets[].name]}'` lista os 6 arquivos, o código-fonte, `SHA256SUMS` e
 `isDraft=false`; o contêiner imprime `2.0.0`; `gh attestation verify` sai com 0 para cada arquivo.
 
 **Evidência:** registro do mantenedor com a saída do `release:local` completo e do contêiner, o link do run de
 `publish.yml`, a saída de `gh attestation verify`, o SHA do commit de `release.md` e os do PR de remoção de `import/`.
-**Reversão:** o Release é um objeto do GitHub: `gh release delete v2.0.0 --cleanup-tag -R marcioazam/nycode` o retira
-(sem imutabilidade de Release ligada em 2026-11-21: `repos/marcioazam/nycode/immutable-releases` devolve `enabled: false`) e a
+**Reversão:** o Release é um objeto do GitHub: `gh release delete v2.0.0 --cleanup-tag -R marcioazam/Nycode` o retira
+(sem imutabilidade de Release ligada em 2026-11-21: `repos/marcioazam/Nycode/immutable-releases` devolve `enabled: false`) e a
 correção sai como `2.0.1`. A atestação continua nos registros públicos do Sigstore depois de apagar o Release (limite do
 serviço, não verificado). A remoção do Nix e o `release.mjs` novo revertem por `git revert`.
 
@@ -800,7 +800,7 @@ serviço, não verificado). A remoção do Nix e o `release.mjs` novo revertem p
 
    ```markdown
    > **Este repositório está arquivado.** O Nycode pré-migração foi incorporado ao core do
-   > [nycode](https://github.com/marcioazam/nycode). Baixe o binário em <https://github.com/marcioazam/nycode/releases>.
+   > [nycode](https://github.com/marcioazam/Nycode). Baixe o binário em <https://github.com/marcioazam/Nycode/releases>.
    > **This repository is archived.** pre-migration Nycode now lives in the core of nycode.
    ```
 

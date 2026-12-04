@@ -27,6 +27,7 @@ import type { SourceInfo } from "../../../core/resources/source-info.ts";
 import type { FullscreenExitOutput, TuiMode } from "../../../core/settings/settings-manager.ts";
 import { parseGitUrl } from "../../../git/git-url.ts";
 import { DynamicBorder } from "../components/widgets/dynamic-border.ts";
+import { keyText } from "../components/widgets/keybinding-hints.ts";
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import { getModelSearchText } from "../model-search.ts";
@@ -658,7 +659,9 @@ export const inputMethods = {
 				const command = isExcluded ? text.slice(2).trim() : text.slice(1).trim();
 				if (command) {
 					if (this.session.isBashRunning) {
-						this.showWarning("A bash command is already running. Press Esc to cancel it first.");
+						this.showWarning(
+							`A bash command is already running. Press ${keyText("app.interrupt")} to cancel it first.`,
+						);
 						this.editor.setText(text);
 						return;
 					}

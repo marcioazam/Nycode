@@ -97,6 +97,38 @@ Response:
 
 See [set_follow_up_mode](#set_follow_up_mode) for controlling how follow-up messages are processed.
 
+### Idempotent resend (`promptId`)
+
+`prompt`, `steer` and `follow_up` take an optional string `promptId`. A command whose `promptId` was already accepted in this process is not run again: the response stored for the first one comes back with the new `id` and `"replayed": true`, and the agent and the provider see nothing.
+
+```json
+{"id": "a", "type": "prompt", "message": "Hello", "promptId": "turn-17"}
+{"id": "a", "type": "response", "command": "prompt", "success": true, "data": {"disposition": "started"}}
+{"id": "b", "type": "prompt", "message": "Hello", "promptId": "turn-17"}
+{"id": "b", "type": "response", "command": "prompt", "success": true, "data": {"disposition": "started"}, "replayed": true}
+```
+
+- Only a successful acceptance is stored. A preflight error is not, so resending that `promptId` runs the command again.
+- A duplicate that arrives while the first is still being accepted waits for it and gets the same response.
+- The key is the command type plus `promptId`. The last 256 accepted commands are kept (least recently replayed dropped first); memory does not survive a restart.
+- A `promptId` that is not a non-empty string is rejected. `id` is never used for this: two commands with the same `id` and no `promptId` both run.
+
+### wait
+
+Respond when the current run ends or an interaction is pending, instead of polling `get_state`.
+
+```json
+{"id": "w", "type": "wait", "timeoutMs": 30000}
+```
+
+Response:
+
+```json
+{"id": "w", "type": "response", "command": "wait", "success": true, "data": {"timedOut": false}}
+```
+
+The response comes at the next `agent_end`, when an extension dialog (`extension_ui_request`) or a `can_use_tool` request waits for the client, at once when the agent is idle, or at `min(timeoutMs ?? 60000, 60000)` milliseconds with `"timedOut": true`. The cap is 60 s whatever `timeoutMs` says. `agent_end` is not `agent_settled`: retries, compaction or queued work can still follow it. `timeoutMs` must be a non-negative number.
+
 ### abort
 
 Abort the current operation and wait for the session to become idle before responding.
@@ -515,7 +547,7 @@ Response:
 }
 ```
 
-If output was truncated, includes `fullOutputPath`:
+If output was truncated, includes `fullOutputPath`, or `fullOutputError` with the reason when the full output could not be saved (for example a full temp directory):
 
 ```json
 {

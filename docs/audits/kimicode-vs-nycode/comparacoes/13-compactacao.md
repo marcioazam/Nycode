@@ -1,4 +1,4 @@
-# 13. Compactação: Kimi Code x nycode
+# 13. Compactação: Kimi Code x Nycode
 
 Escopo: quando e como o histórico é resumido, recuperação de overflow e o que o modelo recebe depois.
 
@@ -18,7 +18,7 @@ Escopo: quando e como o histórico é resumido, recuperação de overflow e o qu
 6. Trocar de modelo ou de esforço numa sessão com histórico oferece "compactar e continuar"
    (`apps/kimi-code/src/tui/commands/config.ts`, `compactForModelSwitch`), porque a troca perde o cache.
 
-## nycode
+## Nycode
 
 1. `compact` (`packages/coding-agent/src/core/compaction/compaction.ts:962`) com corte que mantém cerca de 20.000 tokens
    recentes literais (`keepRecentTokens`, `:129`, `:135`) e listas de arquivos lidos e modificados.
@@ -35,14 +35,14 @@ Escopo: quando e como o histórico é resumido, recuperação de overflow e o qu
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
-| Reuso de cache no resumo | padrão | atrás de flag | Kimi por padrão; o nycode já tem o código |
+| Reuso de cache no resumo | padrão | atrás de flag | Kimi por padrão; o Nycode já tem o código |
 | Overflow no resumo | 3 razões + teto memorizado | corte progressivo (flag) sem memória | Kimi evita repetir o mesmo erro no próximo ciclo |
 | Mensagens do usuário | orçamento dedicado 20k | dentro dos 20k recentes | Kimi preserva pedidos antigos do usuário |
 | Releitura após compactar | ponteiro para linhas do journal | não | Kimi: o modelo recupera detalhe perdido lendo o arquivo |
-| Laço de recompactação | não visto | disjuntor | nycode |
-| Microcompact | não | sim | nycode |
+| Laço de recompactação | não visto | disjuntor | Nycode |
+| Microcompact | não | sim | Nycode |
 | Troca de modelo | oferece compactar | troca direta | Kimi poupa um prefixo inteiro sem cache |
 
 ## Impacto
@@ -68,5 +68,5 @@ Escopo: quando e como o histórico é resumido, recuperação de overflow e o qu
 
 ## Veredito
 
-O nycode já tem mais guardas (disjuntor, microcompact); os ganhos do Kimi são o ponteiro de recuperação, o teto
+O Nycode já tem mais guardas (disjuntor, microcompact); os ganhos do Kimi são o ponteiro de recuperação, o teto
 observado e a oferta de compactar na troca de modelo.

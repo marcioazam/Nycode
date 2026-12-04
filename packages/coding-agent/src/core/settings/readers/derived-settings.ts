@@ -112,7 +112,7 @@ export function retrySettings(settings: Settings): {
 }
 
 export function providerRetrySettings(settings: Settings): {
-	// `| undefined`: both are read with `??` (ADR-0023).
+	// `| undefined`: both are read with `??` (ADR-0037).
 	timeoutMs?: number | undefined;
 	maxRetries?: number | undefined;
 	maxRetryDelayMs: number;

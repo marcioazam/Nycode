@@ -1,5 +1,5 @@
 // Copied from coding-agent interactive/components/{status-indicator,countdown-timer,custom-editor}.ts with the instance
-// theme and key hints (section 5.4). The editor keeps nycode's embedded working status in its top border and its
+// theme and key hints (section 5.4). The editor keeps Nycode's embedded working status in its top border and its
 // empty-editor Ctrl+D rule; the paste-image hook and extension shortcuts are gone (launcher-owned, section 3).
 import {
 	Editor,
@@ -99,7 +99,7 @@ export class CompactionStatusIndicator extends StatusIndicator {
 	}
 }
 
-/** nycode's CustomEditor: app actions by binding id, Escape and the empty-editor exit rule, embedded working status. */
+/** Nycode's CustomEditor: app actions by binding id, Escape and the empty-editor exit rule, embedded working status. */
 export class CustomEditor extends Editor {
 	private workingStatusIndicator: StatusIndicator | undefined;
 	readonly actionHandlers = new Map<string, () => void>();

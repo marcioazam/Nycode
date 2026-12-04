@@ -2,7 +2,7 @@
  * Mensagem `[plan-mode-execute]` em "Lista de etapas" + "Desliza". Recolhida:
  *   ` <\uf0ae>  Plano · estado                          feitas/TOTAL`
  *   `   ├ \uf42e 1. anterior` / `   ├ ● 2. atual (o ● respira, sem spinner)` / `   └ ○ 3. próxima`
- * Expandida (alt+o) devolve `undefined`: o nycode desenha o padrão, com o texto original. O progresso vem do ramo da sessão
+ * Expandida (alt+o) devolve `undefined`: o Nycode desenha o padrão, com o texto original. O progresso vem do ramo da sessão
  * (modelo.ts), redesenhado a cada quadro enquanto está na tela. Entrada: o bloco desliza 12 colunas da direita em 400 ms só
  * quando a mensagem acaba de chegar (< 400 ms); histórico nasce pronto; movimento reduzido ou NO_COLOR também.
  */
@@ -70,7 +70,7 @@ export type Deps = {
 const textoDe = (c: Msg["content"]): string =>
 	typeof c === "string" ? c : c.map((b) => (b.type === "text" ? (b.text ?? "") : "")).join("");
 
-/** O renderer da mensagem: `undefined` expandido (texto original do nycode) ou o componente que se desenha a cada quadro. */
+/** O renderer da mensagem: `undefined` expandido (texto original do Nycode) ou o componente que se desenha a cada quadro. */
 export function renderPlano(msg: Msg, expandido: boolean, t: Tema, d: Deps) {
 	if (expandido) return undefined;
 	const texto = textoDe(msg.content);

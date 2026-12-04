@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { keyed, local, obj, str } from "../../../../src/contracts/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
-import { defineState, type KeyedHandle, type SingletonHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type KeyedHandle, type SingletonHandle } from "../../../../src/documents/index.ts";
 import type { ChangedDocument, KeyedSlot } from "../../../../src/documents/keyed/keyed-slot.ts";
 import { RETENTION_MS } from "../../../../src/documents/keyed/residency.ts";
 import type { StoreSelf } from "../../../../src/host/index.ts";
@@ -102,7 +102,7 @@ describe("cold keyed loads on the line", () => {
 	])("tx.retire of a cold key stored at %s fails the owner broken as a read would and keeps it (R15, audit)", async (_, version, schema, message) => {
 		const store = await freshStore();
 		// Written by other code: a newer version, or the same version with another schema.
-		const Other = defineState("notes.note", {
+		const Other = defineDocument("notes.note", {
 			schema: obj(schema),
 			version,
 			initial: () => ({ title: "", n: "" }),
@@ -114,7 +114,7 @@ describe("cold keyed loads on the line", () => {
 			objects,
 			(_, self) => {
 				void self
-					.state(Other)
+					.document(Other)
 					.change("a", (draft) => void Object.assign(draft, { title: "kept", n: "1" }), context);
 			},
 			{ store },
@@ -128,7 +128,7 @@ describe("cold keyed loads on the line", () => {
 		expect(errors.map(({ kind }) => kind)).toEqual(["object_failed"]);
 		expect(reference.state.value).toMatchObject({ kind: "failed", cause: { kind: "broken" } });
 		await host.close(context);
-		const reader = await storeRestartable(objects, (_, self) => void self.state(Other), { store });
+		const reader = await storeRestartable(objects, (_, self) => void self.document(Other), { store });
 		expect(await store.read((executor) => executor.all("SELECT key FROM chord_documents"), context)).toEqual([
 			{ key: "a" },
 		]);
@@ -137,7 +137,7 @@ describe("cold keyed loads on the line", () => {
 
 	it("a retirement cut by its attempt's seal while it finds the document fails no successor (audit)", async () => {
 		const store = await freshStore();
-		const Newer = defineState("notes.note", {
+		const Newer = defineDocument("notes.note", {
 			schema: obj({ title: str() }),
 			version: 2,
 			initial: () => ({ title: "" }),
@@ -148,7 +148,7 @@ describe("cold keyed loads on the line", () => {
 		const writer = await storeRestartable(
 			objects,
 			(_, self) =>
-				void self.state(Newer).change(
+				void self.document(Newer).change(
 					"a",
 					(draft) => {
 						draft.title = "kept";
@@ -233,7 +233,7 @@ describe("cold keyed loads on the line", () => {
 	it("cold reads queued behind an admitted step are refused released when their attempt failed live meanwhile", async () => {
 		const store = await freshStore();
 		await seed(store, { a: "x" });
-		const P = defineState("notes.p", {
+		const P = defineDocument("notes.p", {
 			schema: obj({ title: str() }),
 			version: 1,
 			initial: () => ({ title: "" }),
@@ -242,7 +242,7 @@ describe("cold keyed loads on the line", () => {
 		});
 		let p: SingletonHandle<Note> | undefined;
 		const { host, notes, attempts } = await persisted(store, (_, self) => {
-			p = self.state(P);
+			p = self.document(P);
 		});
 		const held = holdNextCommit(store);
 		const change = p!.change((draft) => {
@@ -276,7 +276,7 @@ describe("cold keyed loads on the line", () => {
 			(h) =>
 				h.serve(Notes, (_, s) => {
 					self = s;
-					notes = s.state(Note);
+					notes = s.document(Note);
 					return { notes };
 				}),
 			{ store },
@@ -325,7 +325,7 @@ describe("cold keyed loads on the line", () => {
 	it("a plugin migrate throwing a ChordError fails its owner like any other error", async () => {
 		const store = await freshStore();
 		await seed(store, { a: "x" });
-		const V2 = defineState("notes.note", {
+		const V2 = defineDocument("notes.note", {
 			schema: obj({ title: str() }),
 			version: 2,
 			initial: () => ({ title: "" }),
@@ -340,7 +340,7 @@ describe("cold keyed loads on the line", () => {
 		const { host, errors, reference } = await storeRestartable(
 			objects,
 			(_, self) => {
-				notes = self.state(V2);
+				notes = self.document(V2);
 			},
 			{ store },
 		);
@@ -353,7 +353,7 @@ describe("cold keyed loads on the line", () => {
 	it("a key whose migrate fails fails its owner broken; the get rejects with the cause", async () => {
 		const store = await freshStore();
 		await seed(store, { a: "x" });
-		const V2 = defineState("notes.note", {
+		const V2 = defineDocument("notes.note", {
 			schema: obj({ title: str() }),
 			version: 2,
 			initial: () => ({ title: "" }),
@@ -368,7 +368,7 @@ describe("cold keyed loads on the line", () => {
 		const { host, errors, reference } = await storeRestartable(
 			objects,
 			(_, self) => {
-				notes = self.state(V2);
+				notes = self.document(V2);
 			},
 			{ store },
 		);

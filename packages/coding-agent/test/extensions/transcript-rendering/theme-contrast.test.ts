@@ -6,7 +6,7 @@ import * as __r2 from "../../../src/extensions/transcript-rendering/diff.ts";
 import * as __r1 from "../../../src/extensions/transcript-rendering/icons.ts";
 
 const DIR = new URL("../../../src/modes/interactive/theme/", import.meta.url);
-// Fundo do kitty (~/.config/kitty/tokyonight.conf): o tema do nycode não pinta o fundo, então todo tema escuro precisa passar nele também.
+// Fundo do kitty (~/.config/kitty/tokyonight.conf): o tema do Nycode não pinta o fundo, então todo tema escuro precisa passar nele também.
 const KITTY_BG = "#1a1b26";
 
 type Theme = {

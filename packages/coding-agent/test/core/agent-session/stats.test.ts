@@ -9,7 +9,7 @@ import { SettingsManager } from "../../../src/core/settings/settings-manager.ts"
 import { createInMemoryModelRegistry, getModelRuntime } from "../../session-builders/in-memory-model-registry.ts";
 import { createTestResourceLoader } from "../../session-builders/session-builders.ts";
 
-const model = getModel("anthropic", "claude-haiku-4-5")!;
+const model = getModel("anthropic", "claude-sonnet-4-6")!;
 
 function createUsage(totalTokens: number): Usage {
 	return {

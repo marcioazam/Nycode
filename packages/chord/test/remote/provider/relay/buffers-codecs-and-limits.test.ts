@@ -1,4 +1,4 @@
-// Received buffers at a relay, mixed codecs, and limits and compression through a relay.
+// Received buffers, mixed codecs, limits and compression through a relay.
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
@@ -6,8 +6,10 @@ import { type Compression, type Link, memoryLinkPair } from "../../../../src/lin
 import { binaryCodec, jsonPart, textCodec } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
 import {
+	assertGranted,
 	EDITOR,
 	forEachCodec,
+	NOTES_EDITS,
 	PlacedNotes,
 	RawPeer,
 	rawWorkers,
@@ -57,7 +59,7 @@ describe("mixed codecs", () => {
 		await addNote(workers.get("session|S1")!, "S1", "é");
 		await transported();
 		expect(notes.notes.value).toEqual([{ text: "é" }]);
-		if (notes.variant !== "editor") throw new Error("expected the editor");
+		assertGranted(notes, NOTES_EDITS);
 		expect(await notes.add({ text: "b" }, context)).toBe(2);
 		const { context: cancellable, cancel } = withCancel(context);
 		const waiting = notes.wait(cancellable);
@@ -127,7 +129,7 @@ forEachCodec(() => {
 		it("enforce the stamped limit where the part is decoded: the worker refuses the tab's large argument", async () => {
 			const relay = await relayed({ trusted: true, limits: { decoded: 1000 } });
 			const notes = await relay.tab.get(PlacedNotes, { session: "S1" }, context);
-			if (notes.variant !== "editor") throw new Error("bound as the editor");
+			assertGranted(notes, NOTES_EDITS);
 			// Within the tab link's wire limit, past its decoded limit, which the trusted worker link does not have.
 			expect(await rejection(notes.add({ text: "x".repeat(2000) }, context))).toMatchObject({
 				code: "too_large",
@@ -140,7 +142,7 @@ forEachCodec(() => {
 			const [server, tab] = [countingInflates(), countingInflates()];
 			const relay = await relayed({ compression: { server, worker: nodeCompression, tab } });
 			const notes = await relay.tab.get(PlacedNotes, { session: "S1" }, context);
-			if (notes.variant !== "editor") throw new Error("bound as the editor");
+			assertGranted(notes, NOTES_EDITS);
 			const text = "lorem ipsum ".repeat(3000);
 			await notes.add({ text }, context);
 			await transported();
@@ -155,7 +157,7 @@ forEachCodec(() => {
 				const tab = countingInflates();
 				const relay = await relayed({ compression: { worker: nodeCompression, tab } });
 				const notes = await relay.tab.get(PlacedNotes, { session: "S1" }, context);
-				if (notes.variant !== "editor") throw new Error("bound as the editor");
+				assertGranted(notes, NOTES_EDITS);
 				await notes.add({ text: "lorem ipsum ".repeat(3000) }, context);
 				await transported();
 				expect(tab.inflates).toBe(1);
@@ -173,13 +175,15 @@ forEachCodec(() => {
 			const held = await worker.next("hold");
 			bindPlaced(worker, held);
 			const notes = await getting;
-			if (notes.variant !== "editor") throw new Error("bound as the editor");
+			assertGranted(notes, NOTES_EDITS);
 			// A state part and a result past the route link's wire limit reach the tab, whose link has none that small.
 			const ops = jsonPart([["r", 1234567890], ...Array(10).fill(["r", 7])]);
 			worker.send({
 				kind: "state",
 				...originOf(held),
-				holds: [{ hold: held.hold, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [] }],
+				holds: [
+					{ hold: held.hold, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [], fresh: [] },
+				],
 			});
 			const added = notes.add({ text: "x" }, context);
 			const call = await worker.next("call");
@@ -202,7 +206,7 @@ forEachCodec(() => {
 				{ member: EDITOR.state.notes!, value: jsonPart([{ text: "z".repeat(60) }]) },
 				{ member: EDITOR.state.count!, value: jsonPart(1) },
 			];
-			first.send({ kind: "bound", holds: [{ hold: held.hold, variant: EDITOR.variant, members, failed: [] }] });
+			first.send({ kind: "bound", holds: [{ hold: held.hold, granted: EDITOR.granted, members, failed: [] }] });
 			expect(await first.next("release")).toMatchObject({ hold: held.hold });
 			expect(notes.state.value).toMatchObject({ kind: "failed", cause: { error: { code: "too_large" } } });
 			// The worker's link drops: nothing holds the address, so nothing resolves it again for this reference.
@@ -224,7 +228,7 @@ forEachCodec(() => {
 		it("let a tab without a compressor inflate the worker's deflated parts asynchronously, in order", async () => {
 			const relay = await relayed({ compression: { worker: nodeCompression, server: nodeCompression } });
 			const notes = await relay.tab.get(PlacedNotes, { session: "S1" }, context);
-			if (notes.variant !== "editor") throw new Error("bound as the editor");
+			assertGranted(notes, NOTES_EDITS);
 			const text = "lorem ipsum ".repeat(3000);
 			for (let i = 0; i < 3; i++) await notes.add({ text }, context);
 			for (let i = 0; i < 100 && notes.count.value < 3; i++) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -232,5 +236,3 @@ forEachCodec(() => {
 		});
 	});
 });
-
-/** An `event` message from a raw worker for `held` (one entry per value), with its origin there. */

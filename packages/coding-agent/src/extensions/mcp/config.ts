@@ -50,6 +50,7 @@ import {
 	pluginComponentPath,
 	substitutePluginVars,
 } from "../_shared/settings/plugins.ts";
+import { isRecord } from "../_shared/util/values.ts";
 import {
 	filterMcpServersByPolicy,
 	loadManagedMcpFile,
@@ -120,12 +121,9 @@ export interface LoadMcpConfigOptions {
 	bare?: boolean;
 }
 
-const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
+/** The fields a project entry without `command`, `url`, or `type` may override. */
+export const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
 const jsonEscape = (value: string): string => JSON.stringify(value).slice(1, -1);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 interface McpConfigState {
 	servers: Map<string, McpServerEntry>;
@@ -403,7 +401,7 @@ export function updateMcpServerConfig(
 	options: { override?: boolean } = {},
 ): void {
 	editMcpServers(path, (servers, parsed) => {
-		let server = servers?.[name];
+		let server = servers && Object.hasOwn(servers, name) ? servers[name] : undefined;
 		if (server === undefined && options.override) {
 			server = {};
 			parsed.mcpServers = { ...servers, [name]: server };
@@ -430,7 +428,7 @@ export function addMcpServerConfig(path: string, name: string, config: McpServer
 	let replaced = false;
 	editMcpServers(path, (servers, parsed) => {
 		const target = servers ?? {};
-		replaced = target[name] !== undefined;
+		replaced = Object.hasOwn(target, name) && target[name] !== undefined;
 		target[name] = config;
 		parsed.mcpServers = target;
 		return true;
@@ -443,7 +441,7 @@ export function removeMcpServerConfig(path: string, name: string): boolean {
 	if (!existsSync(path)) return false;
 	let removed = false;
 	editMcpServers(path, (servers) => {
-		if (!servers || servers[name] === undefined) return false;
+		if (!servers || !Object.hasOwn(servers, name) || servers[name] === undefined) return false;
 		delete servers[name];
 		removed = true;
 		return true;

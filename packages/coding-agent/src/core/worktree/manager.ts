@@ -8,6 +8,7 @@ import { worktreeHooksSlot } from "../../extensions/_shared/hooks/slots.ts";
 import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { git, localFilterOverrides, runGit } from "./git.ts";
 import { copyWorktreeIncludes } from "./include.ts";
+import { snapshotParentWorkingTree } from "./parent-wip.ts";
 import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
 
 export { matchesPrRef, type PrProvider, type PrRef, parsePrRef };
@@ -56,6 +57,8 @@ export interface CreateWorktreeOptions {
 	projectTrusted?: boolean;
 	useTempDir?: boolean;
 	branchPrefix?: string;
+	/** Start from a commit of the parent's working tree (uncommitted and untracked files) when it has changes. */
+	fromParentWorkingTree?: boolean;
 }
 
 export interface PrSessionCandidate {
@@ -123,7 +126,7 @@ function applySymlinkDirectories(repoRoot: string, worktreeDir: string, dirs: re
 		if (!fs.statSync(srcReal).isDirectory()) continue;
 		const dest = path.resolve(wtReal, trimmed);
 		if (!dest.startsWith(wtReal + path.sep)) continue;
-		if (fs.existsSync(dest)) continue;
+		if (fs.lstatSync(dest, { throwIfNoEntry: false })) continue;
 		fs.mkdirSync(path.dirname(dest), { recursive: true });
 		fs.symlinkSync(srcReal, dest, "dir");
 		created.push(trimmed.split(path.sep).join("/"));
@@ -169,17 +172,21 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 			: path.join(repoRoot, ".nycode", "worktrees", `${safeName}-${suffix}`);
 	const branchPrefix = opts.branchPrefix ?? "worktree/";
 	const branch = `${branchPrefix}${safeName}-${suffix}`;
-	const baseRef = await resolveDefaultBaseRef(repoRoot, opts.baseRef);
 
+	let worktreeAdded = false;
 	try {
+		const baseRef =
+			(opts.fromParentWorkingTree ? await snapshotParentWorkingTree(repoRoot) : undefined) ??
+			(await resolveDefaultBaseRef(repoRoot, opts.baseRef));
 		fs.mkdirSync(path.dirname(dir), { recursive: true });
 		// Create without checkout, then populate with repo-local filter drivers neutralized so none runs while files
 		// are written (hooks are off for every call).
 		await git(repoRoot, "worktree", "add", "--no-checkout", "-b", branch, dir, baseRef);
+		worktreeAdded = true;
 		const overrides = await localFilterOverrides(repoRoot);
 		if (opts.sparsePaths && opts.sparsePaths.length > 0) {
 			await git(dir, "sparse-checkout", "init", "--cone");
-			await git(dir, "sparse-checkout", "set", ...opts.sparsePaths);
+			await git(dir, "sparse-checkout", "set", "--", ...opts.sparsePaths);
 			await runGit(dir, ["checkout", branch], { extraConfig: overrides });
 		} else {
 			await runGit(dir, ["reset", "--hard", "--no-recurse-submodules", "HEAD"], { extraConfig: overrides });
@@ -203,6 +210,10 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 			},
 		};
 	} catch (error) {
+		if (worktreeAdded) {
+			await git(repoRoot, "worktree", "remove", "--force", "--", dir).catch(() => {});
+			await git(repoRoot, "branch", "-D", "--", branch).catch(() => {});
+		}
 		return { kind: "error", error: errorMessage(error) };
 	}
 }
@@ -255,7 +266,7 @@ export async function removeWorktree(opts: {
 		const hookResult = await hookHandlers.remove({
 			repoCwd: opts.repoCwd,
 			worktreePath: opts.worktree.dir,
-			branch: opts.worktree.branch || undefined,
+			...(opts.worktree.branch ? { branch: opts.worktree.branch } : {}),
 		});
 		if (hookResult) {
 			return hookResult.kind === "removed" ? { kind: "removed" } : { kind: "error", error: hookResult.error };
@@ -283,7 +294,7 @@ export async function removeWorktree(opts: {
 			const hookResult = await hookHandlers.remove({
 				repoCwd: opts.repoCwd,
 				worktreePath: opts.worktree.dir,
-				branch: opts.worktree.branch || undefined,
+				...(opts.worktree.branch ? { branch: opts.worktree.branch } : {}),
 			});
 			if (hookResult) {
 				return hookResult.kind === "removed" ? { kind: "removed" } : { kind: "error", error: hookResult.error };

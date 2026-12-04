@@ -1,5 +1,5 @@
-// D-62: nycode's user scope is its agent directory. The home directory of another tool is never read, the home
-// directory is never a project, and nycode's own settings.json is the user file of the settings chain.
+// D-62: Nycode's user scope is its agent directory. The home directory of another tool is never read, the home
+// directory is never a project, and Nycode's own settings.json is the user file of the settings chain.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("settings chain", () => {
-	it("the user file is nycode's settings.json, and the home directory adds no project files", () => {
+	it("the user file is Nycode's settings.json, and the home directory adds no project files", () => {
 		write(join(home, ".claude", "settings.json"), "{}");
 		expect(userSettingsFiles()).toEqual([join(agentDir, "settings.json")]);
 		expect(claudeSettingsChain(home, home, true)).toEqual([join(agentDir, "settings.json")]);
@@ -43,7 +43,7 @@ describe("settings chain", () => {
 		expect(claudeSettingsChain(project, home, true)).toContain(join(project, ".claude", "settings.json"));
 	});
 
-	it("loadHooks skips nycode's own settings.json, whose hooks loadSettingsHooks already merges", () => {
+	it("loadHooks skips Nycode's own settings.json, whose hooks loadSettingsHooks already merges", () => {
 		const project = join(home, "work", ".claude", "settings.json");
 		expect(hookSourceFiles([join(agentDir, "settings.json"), project])).toEqual([project]);
 	});
@@ -69,7 +69,7 @@ describe("managed settings", () => {
 		["linux", "/etc/nycode/managed-settings.json"],
 		["darwin", "/Library/Application Support/Nycode/managed-settings.json"],
 		["win32", String.raw`C:\Program Files\Nycode\managed-settings.json`],
-	] as const)("%s reads nycode's own policy file", (platform, file) => {
+	] as const)("%s reads Nycode's own policy file", (platform, file) => {
 		expect(managedSettingsPath(platform)).toBe(file);
 	});
 });
@@ -98,20 +98,20 @@ describe("user CLAUDE.md", () => {
 
 	it("is read from the agent directory beside its AGENTS.md, never from another tool's home", async () => {
 		write(join(agentDir, "AGENTS.md"), "agents body\n");
-		write(join(agentDir, "CLAUDE.md"), "nycode memory body\n");
+		write(join(agentDir, "CLAUDE.md"), "Nycode memory body\n");
 		write(join(home, ".claude", "CLAUDE.md"), "other tool body\n");
 		const cwd = join(home, "work");
 		mkdirSync(cwd, { recursive: true });
 		const text = await prompt(cwd, [{ path: join(agentDir, "AGENTS.md"), content: "agents body\n" }]);
-		expect(text).toContain("nycode memory body");
+		expect(text).toContain("Nycode memory body");
 		expect(text).not.toContain("other tool body");
 	});
 
-	it("is not repeated when nycode already loads it as the agent directory's context file", async () => {
-		write(join(agentDir, "CLAUDE.md"), "nycode memory body\n");
+	it("is not repeated when Nycode already loads it as the agent directory's context file", async () => {
+		write(join(agentDir, "CLAUDE.md"), "Nycode memory body\n");
 		const cwd = join(home, "work");
 		mkdirSync(cwd, { recursive: true });
-		const text = await prompt(cwd, [{ path: join(agentDir, "CLAUDE.md"), content: "nycode memory body\n" }]);
-		expect(text.split("nycode memory body").length - 1).toBe(1);
+		const text = await prompt(cwd, [{ path: join(agentDir, "CLAUDE.md"), content: "Nycode memory body\n" }]);
+		expect(text.split("Nycode memory body").length - 1).toBe(1);
 	});
 });

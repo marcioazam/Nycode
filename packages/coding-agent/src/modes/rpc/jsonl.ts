@@ -63,6 +63,7 @@ export function attachJsonlLineReader(
 
 	const onData = (chunk: string | Buffer) => {
 		const text = typeof chunk === "string" ? chunk : decoder.write(chunk);
+		// Only the new text is scanned, so a long line arriving in many chunks is not rescanned per chunk.
 		let start = 0;
 		while (start < text.length) {
 			const newlineIndex = text.indexOf("\n", start);

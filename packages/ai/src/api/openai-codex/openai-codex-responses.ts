@@ -95,7 +95,7 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 	const stream = new AssistantMessageEventStream();
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
-	(async () => {
+	void (async () => {
 		const configurationUpdateEffort = getConfigurationUpdateEffort(model, options);
 		const output: AssistantMessage = {
 			role: "assistant",

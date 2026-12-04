@@ -1,4 +1,4 @@
-// The nycode themes shipped next to dark.json and light.json (seam K4): tokyo-night, the default, mono, which the ui
+// The Nycode themes shipped next to dark.json and light.json (seam K4): tokyo-night, the default, mono, which the ui
 // extension applies under NO_COLOR, and nycode-claro, nycode-escuro and nycode-noite (D-56).
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -18,7 +18,7 @@ export function initialThemeSetting(requested: string | undefined, saved: string
 	return requested ?? (saved === undefined ? DEFAULT_THEME : undefined);
 }
 
-/** The nycode themes by name, read from the built-in themes directory. */
+/** The Nycode themes by name, read from the built-in themes directory. */
 export function loadNycodeThemes(): Record<string, ValidatedThemeJson> {
 	const themesDir = getThemesDir();
 	const themes: Record<string, ValidatedThemeJson> = {};

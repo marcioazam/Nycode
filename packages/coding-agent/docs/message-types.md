@@ -6,9 +6,9 @@ Message timestamps are Unix timestamps in milliseconds. They are different from 
 
 Source definitions:
 
-- [`packages/ai/src/types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/ai/src/types.ts) defines provider-facing messages and content blocks.
-- [`packages/agent/src/types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/agent/src/types.ts) defines the extensible `AgentMessage` union.
-- [`packages/coding-agent/src/core/session/messages.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/session/messages.ts) adds coding-agent message roles.
+- [`packages/ai/src/types/messages.ts`](https://github.com/marcioazam/Nycode/blob/main/packages/ai/src/types/messages.ts) defines provider-facing messages and content blocks.
+- [`packages/agent/src/types.ts`](https://github.com/marcioazam/Nycode/blob/main/packages/agent/src/types.ts) defines the extensible `AgentMessage` union.
+- [`packages/coding-agent/src/core/session/messages.ts`](https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/src/core/session/messages.ts) adds coding-agent message roles.
 
 ## Content blocks
 
@@ -210,6 +210,7 @@ interface BashExecutionMessage {
   cancelled: boolean;
   truncated: boolean;
   fullOutputPath?: string;
+  fullOutputError?: string; // why the full output could not be saved, when truncated
   excludeFromContext?: boolean;
   timestamp: number;
 }

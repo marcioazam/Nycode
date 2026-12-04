@@ -16,6 +16,7 @@ import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
 import {
 	ansi,
+	asTheme,
 	type Component,
 	captureTool,
 	type Detail,
@@ -34,7 +35,6 @@ beforeEach(() => vi.stubEnv("NYCODE_ASCII_ICONS", "1"));
 const strip = stripAnsi;
 const theme = ansi;
 const editor = fakeEditor;
-const _nav = { helpLines, exitLines };
 const opts: DisplayOption[] = [
 	{ label: "alpha", description: "primeira opção." },
 	{ label: "beta", description: "segunda opção." },
@@ -294,7 +294,8 @@ test('rodapé curto: omite ←→ sem lote e r sem recomendada; cabe na largura 
 			theme: ansi,
 			batch: { tabs, current: 0 },
 		}),
-	).at(-2)!;
+	).at(-2);
+	assert.ok(curto !== undefined);
 	assert.ok(
 		[...curto].length <= 50 &&
 			curto.endsWith("? ajuda · esc sai") &&
@@ -487,11 +488,11 @@ test("a resposta confirmada de uma pergunta revisitada aparece com ✔", async (
 
 test("S02R0-009: sanitizes ESC/CSI/OSC/DCS/C1 in tabsLine, reviewLines, and runBatch labels", async () => {
 	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
-	const plainTheme: any = {
+	const plainTheme = asTheme({
 		fg: (_c: string, s: string) => s,
 		bg: (_c: string, s: string) => s,
 		bold: (s: string) => s,
-	};
+	});
 	const osc = "\x1b]52;c;QUFB\x07";
 	const csi = "\x1b[2J\x1b[31m";
 	const dcs = "\x1bP+q544e\x1b\\";
@@ -541,14 +542,13 @@ test("S02R0-009: sanitizes ESC/CSI/OSC/DCS/C1 in tabsLine, reviewLines, and runB
 		blank: () => ({}),
 		aborted: () => false,
 	});
-	assert.equal(
-		HAS_CTRL.test(seenBatchTabs[0]!.label),
-		false,
-		`runBatch tab label leaked: ${JSON.stringify(seenBatchTabs[0]!.label)}`,
-	);
-	assert.equal(seenBatchTabs[0]!.label.includes("\n"), false);
-	assert.equal(seenBatchTabs[0]!.label, "Alpha Beta");
-	assert.equal(seenReviewRows[0]!.header, "Alpha Beta");
+	const firstTab = seenBatchTabs[0];
+	const firstRow = seenReviewRows[0];
+	assert.ok(firstTab !== undefined && firstRow !== undefined);
+	assert.equal(HAS_CTRL.test(firstTab.label), false, `runBatch tab label leaked: ${JSON.stringify(firstTab.label)}`);
+	assert.equal(firstTab.label.includes("\n"), false);
+	assert.equal(firstTab.label, "Alpha Beta");
+	assert.equal(firstRow.header, "Alpha Beta");
 });
 
 test("S02R2-7: revisitar pergunta multiSelect em lote restaura opção cujo rótulo contém vírgula", async () => {

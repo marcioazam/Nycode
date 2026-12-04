@@ -1,4 +1,5 @@
 import { existsSync } from "fs";
+import { dirname } from "path";
 import type { EntryByteLocation, FileEntry, LoadedSessionFile, SessionEntry } from "../entries/entry-types.ts";
 import {
 	appendEntryLine,
@@ -7,6 +8,7 @@ import {
 	syncFileToDisk,
 	terminateLastLine,
 } from "./entry-file-writer.ts";
+import { ensureSessionDir } from "./session-dirs.ts";
 import { SessionLockHandle } from "./write-lock.ts";
 
 /**
@@ -52,6 +54,7 @@ export class SessionFileSync {
 	/** Write `entry`: the first write creates the file with all of `entries`, later ones append one line. */
 	write(file: string, entries: readonly FileEntry[], entry: SessionEntry, sessionId: string): void {
 		if (!this.flushed) {
+			ensureSessionDir(dirname(file));
 			const written = createEntriesFile(file, entries);
 			this.locations = written.locations;
 			this.size = written.size;
@@ -67,6 +70,7 @@ export class SessionFileSync {
 
 	/** Replace the file with `entries`; the byte map of the new file takes over once the rename succeeded. */
 	rewrite(file: string, entries: readonly FileEntry[], sessionId: string, backupFromVersion?: number): void {
+		ensureSessionDir(dirname(file));
 		this.acquire(file, sessionId);
 		const written = rewriteEntriesFile(file, entries, backupFromVersion);
 		this.locations = written.locations;

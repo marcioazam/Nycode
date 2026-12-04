@@ -87,6 +87,32 @@ describe("StdioMcpServer", () => {
 		await client.close();
 		await server.stop();
 	});
+
+	// Spec 0010 A7: `nycode mcp serve` speaks only the legacy revisions; 2026-07-28 has no `initialize`.
+	it("answers an initialize that asks for 2026-07-28 with the latest legacy revision", async () => {
+		const clientToServer = new PassThrough();
+		const serverToClient = new PassThrough();
+		const server = createStdioMcpServer({
+			serverInfo: { name: "nycode-stdio-test", version: "1.0.0" },
+			input: clientToServer,
+			output: serverToClient,
+			tools: [],
+		});
+		server.start();
+		const firstLine = new Promise<string>((resolve) => {
+			let buffered = "";
+			serverToClient.on("data", (chunk: Buffer) => {
+				buffered += chunk.toString("utf8");
+				const newline = buffered.indexOf("\n");
+				if (newline !== -1) resolve(buffered.slice(0, newline));
+			});
+		});
+		const params = { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "c", version: "1" } };
+		clientToServer.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params })}\n`);
+		const response = JSON.parse(await firstLine) as { result?: { protocolVersion?: string } };
+		expect(response.result?.protocolVersion).toBe("2025-11-25");
+		await server.stop();
+	});
 });
 
 describe("StdioMcpServer framing", () => {

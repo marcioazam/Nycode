@@ -1,12 +1,8 @@
-// The sync protocol over stores with an outbox: slots created once, uploads from the outbox, pulls through
-// `applyBatch()`, archives for stores whose outbox does not reach back, folds into snapshots. The stores hold a plain
-// table: sync knows nothing of what a store keeps.
-//
-// Devices, lines and stores (removed after each test) shared by the sync tests of this directory.
+// Devices, stores, filesystems and seed batches shared by the sync tests of this directory.
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach } from "vitest";
 import { BACKGROUND_CONTEXT, type Context } from "../../../src/context/index.ts";
 import { int, opt, str } from "../../../src/contracts/index.ts";
@@ -35,7 +31,7 @@ import { nodeFiles } from "../node-files.ts";
 export const context = BACKGROUND_CONTEXT;
 export const SESSION = "session-1";
 export const directories: string[] = [];
-const stores: Store[] = [];
+export const stores: Store[] = [];
 
 afterEach(async () => {
 	for (const store of stores.splice(0)) await store.close(context);
@@ -46,6 +42,33 @@ export async function remote(files: SyncFileSystem = nodeFiles): Promise<FileSys
 	const directory = await mkdtemp(join(tmpdir(), "chord-sync-"));
 	directories.push(directory);
 	return new FileSystemSyncRemote(files, directory);
+}
+
+/**
+ * `nodeFiles` recording the operations that put a file or a name on disk, with their paths below the latest remote's
+ * root (`.` for the root itself).
+ */
+export function recordingFiles(operations: string[]): SyncFileSystem {
+	const below = (path: string) => relative(directories.at(-1)!, path) || ".";
+	return {
+		...nodeFiles,
+		createDir: (path, options, ctx) => {
+			operations.push(`createDir ${below(path)}`);
+			return nodeFiles.createDir(path, options, ctx);
+		},
+		flushFile: (path, ctx) => {
+			operations.push(`flushFile ${below(path)}`);
+			return nodeFiles.flushFile(path, ctx);
+		},
+		renameFile: (source, destination, ctx) => {
+			operations.push(`rename ${below(destination)}`);
+			return nodeFiles.renameFile(source, destination, ctx);
+		},
+		flushDir: (path, ctx) => {
+			operations.push(`flushDir ${below(path)}`);
+			return nodeFiles.flushDir(path, ctx);
+		},
+	};
 }
 
 /** `nodeFiles` counting the readers it opens and closes: a body left open shows without waiting for GC. */
@@ -82,13 +105,13 @@ export async function sessionStore(path = ":memory:"): Promise<Store> {
 }
 
 /** The table every copy writes: a counter per id. */
-const Counts = defineTable("counts", {
+export const Counts = defineTable("counts", {
 	version: 1,
 	columns: { id: str(), n: int(), pad: opt(str()) },
 	key: ["id"],
 });
-const TABLE = "app.sync:counts";
-const OPEN = { admit: () => true, adopt: () => {} };
+export const TABLE = "app.sync:counts";
+export const OPEN = { admit: () => true, adopt: () => {} };
 
 /** One batch of the test's history: rows to put. */
 export type Rows = readonly { readonly id: string; readonly n: number; readonly pad?: string }[];
@@ -120,6 +143,9 @@ export class MemoryState implements SyncStateStore {
 	}
 	async set(sessionId: string, state: SyncState, _context: Context): Promise<void> {
 		this.states.set(sessionId, state);
+	}
+	async delete(sessionId: string, _context: Context): Promise<void> {
+		this.states.delete(sessionId);
 	}
 }
 
@@ -195,7 +221,7 @@ export function device(name: string, remoteStore: FileSystemSyncRemote) {
 		async forget(sessionId = SESSION): Promise<void> {
 			const store = copies.get(sessionId);
 			copies.delete(sessionId);
-			await state.set(sessionId, { syncedHead: undefined }, context);
+			await state.delete(sessionId, context);
 			if (store !== undefined) {
 				stores.splice(stores.indexOf(store), 1);
 				await store.close(context);

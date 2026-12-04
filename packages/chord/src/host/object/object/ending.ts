@@ -4,9 +4,10 @@
 // (`ObjectInternals`).
 
 import type { ChordError, FailureCause } from "../../../data/index.ts";
+import { NO_ITEMS } from "../../../lists.ts";
 import type { CloseFailed, NativeCloseReason } from "../native.ts";
 import type { Removal } from "./holder.ts";
-import { CLOSE, END, type Ending, type ObjectInternals, type Teardown } from "./internals.ts";
+import { CLOSE, END, type Ending, NO_JOBS, type ObjectInternals, type Teardown } from "./internals.ts";
 
 /**
  * A remote object or a local one with params ends once it has no references and no running or finishing job runs:
@@ -79,26 +80,31 @@ function sealObject(o: ObjectInternals, ending: Ending): Teardown {
 	// A restart's teardown (its old attempt's end) finishes before this one (they share its documents).
 	const previous = o.host.endingOf(o.identity);
 	// Its ending rejects the callers of a restart's old attempt too, at once; that attempt's end closes it.
-	o.old?.seal(error);
+	o.extras?.old?.attempt.seal(error);
 	o.dropKept();
-	o.readiness?.release();
-	o.readiness = undefined;
-	o.showsReadiness = undefined;
-	o.startSuccessor = undefined;
+	o.extras?.readiness?.release();
+	if (o.extras !== undefined) o.extras.readiness = undefined;
+	if (o.extras !== undefined) o.extras.showsReadiness = undefined;
+	if (o.extras !== undefined) o.extras.startSuccessor = undefined;
 	o.state = { kind: "ended", ended: { kind: "ended", error } };
 	o.wakeGate();
-	for (const records of o.jobs.values()) records.end(error);
-	if (o.flush !== undefined) clearTimeout(o.flush.timer);
-	o.flush = undefined;
+	for (const records of o.extras?.jobs?.values() ?? NO_JOBS) records.end(error);
+	const flush = o.extras?.flush;
+	if (flush !== undefined) clearTimeout(flush.timer);
+	if (o.extras !== undefined) o.extras.flush = undefined;
 	o.documents.seal();
 	o.stopLingering();
-	o.wakes?.stop();
+	o.extras?.wakes?.stop();
 	o.host.forget(o.object);
 	// An object of the start barrier's cohort that ends before its first outcome settles it as ended.
 	o.settleFirstOutcome();
 	// Sealed: its instance stops changing; its references take their last values from it.
 	o.following = false;
-	const holders = [...o.holders];
+	// Its attempt's contexts abort before its references end: a call's context links both, and a transaction its
+	// end cancels then finds the attempt's end as what aborted it, not its caller's (ERNDL-1190). The seal below
+	// finishes the attempt's end.
+	if (state.kind === "activating" || state.kind === "live") state.attempt.abandon({ kind: "ended", error });
+	const holders = o.holders.snapshot();
 	o.holders.clear();
 	o.host.unreferenced(o.object, holders, o.context);
 	// Its type removed: its references wait with their last values, which they take from the instance shown (still
@@ -133,11 +139,13 @@ async function tearDown(o: ObjectInternals, teardown: Teardown, reason: NativeCl
 		teardown.attempt.releaseReferences();
 	}
 	// Last, as its references: nothing of it is admitted any more.
-	for (const attempt of o.admissions?.splice(0) ?? []) attempt.releaseAdmission();
+	const admissions = o.admissions ?? NO_ITEMS;
+	o.admissions = undefined;
+	for (const attempt of admissions) attempt.releaseAdmission();
 	await o.documents.settled();
 	o.documents.end();
 	o.host.store?.claims.release(o.object);
-	for (const records of o.jobs.values()) records.drop();
-	o.jobs.clear();
+	for (const records of o.extras?.jobs?.values() ?? NO_JOBS) records.drop();
+	if (o.extras !== undefined) o.extras.jobs = undefined;
 	return failures;
 }

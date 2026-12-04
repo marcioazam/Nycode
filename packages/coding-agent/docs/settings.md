@@ -2,7 +2,7 @@
 
 This reference lists user-configurable settings, their types, defaults, and purposes. Project settings override agent-directory settings. Resource lists are combined. See [Configuration](configuration.md) for file locations and trust behavior.
 
-Add `"$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas/settings.schema.json"` to `settings.json` for editor validation and completion.
+Add `"$schema": "https://raw.githubusercontent.com/marcioazam/Nycode/main/packages/coding-agent/schemas/settings.schema.json"` to `settings.json` for editor validation and completion.
 
 ## Model and thinking
 
@@ -17,7 +17,10 @@ Add `"$schema": "https://raw.githubusercontent.com/marcioazam/nycode/main/packag
 | `thinkingBudgets` | object | Built-in budgets | Token budgets for `minimal`, `low`, `medium`, and `high` thinking levels. |
 | `enabledModels` | `string[]` | All available models | Model patterns used for startup selection and model cycling. Uses the same format as `--models`. |
 | `hideThinkingBlock` | boolean | `false` | Hide thinking blocks in the transcript. |
-| `showCacheMissNotices` | boolean | `false` | Show notices for significant cache misses, successful cache warming, compaction usage, and provider recovery. |
+| `notices.cacheMisses` | boolean | `false` | Show a notice when a response re-bills a significant part of the prompt cache, such as after a model switch or an idle gap. |
+| `notices.cacheWarming` | boolean | `false` | Show the cost of cache warming requests. |
+| `notices.compactionCosts` | boolean | `false` | Show the cost of compactions and branch summaries. |
+| `notices.reasoningDrops` | boolean | `false` | Show a notice when a provider drops reasoning items from a request, such as OpenAI reasoning items after a prefix mismatch or Anthropic thinking blocks during recovery. |
 | `cacheWarming` | `"off" \| "streaming" \| "idle"` | `"idle"` | Keep eligible provider prompt caches warm during active runs and, with `"idle"`, for up to 30 minutes between runs. `"streaming"` warms only during active runs. Global setting only. |
 
 Cache warming runs only when the model declares a cache lifetime and Nycode estimates at least $0.05 in avoided cache-miss cost. Refresh usage counts toward session totals but does not enter model context. `/session` shows the next decision; extensions can override it with `cache_warming_decision`. See [Prompt Cache Lifetimes](models.md#prompt-cache-lifetimes).
@@ -75,7 +78,7 @@ CLI tool options override this setting for one invocation. `--tools` with only `
 | `compaction.keepRecentTokens` | number | `20000` | Recent tokens retained without summarization. |
 | `compaction.maxContextTokens` | number | `250000` | Absolute context size in tokens that triggers compaction, whatever the model window. `NYCODE_COMPACT_AT` takes precedence. |
 | `compaction.mode` | `"llm" \| "algorithmic"` | `"llm"` | Summarization mode. `llm` asks the model for the summary; `algorithmic` builds it deterministically with no model call. |
-| `compaction.algorithmicFallback` | boolean | `false` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error. |
+| `compaction.algorithmicFallback` | boolean | `true` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error. |
 | `compaction.calibrateCharsPerToken` | boolean | `false` | Calibrate the chars/token ratio used for the compaction cut point from the usage the provider reports. |
 | `compaction.modelOverrides` | object | None | Per-model token settings keyed by exact `provider/modelId`. |
 
@@ -209,7 +212,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `mcp.configPath` | string | `mcp.json` in the agent directory | `NYCODE_MCP_CONFIG` | MCP servers file. |
 | `hooks` | object | Embedded hooks (below) | none | Hooks by event name, each `[{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "...", "timeout": 30 }] }]` (a hook of the core is `{ "type": "internal", "name": "core-notes" }`); run by the hooks extension. An event named here replaces that event's embedded default. |
 | `statusLine` | object | Embedded claude-hud launcher (below) | none | `{ "type": "command", "command": "...", "padding": 0 }`; status line command. An empty `command` turns the status line off. |
-| `env` | `Record<string, string>` | `{ "EIO_BACKEND": "posix", "PONYTAIL_QUIET_STARTUP": "1" }` | none | Variables exported to the nycode process, so to hooks and the status line command. A value here overrides the default. |
+| `env` | `Record<string, string>` | `{ "EIO_BACKEND": "posix", "PONYTAIL_QUIET_STARTUP": "1" }` | none | Variables exported to the Nycode process, so to hooks and the status line command. A value here overrides the default. |
 
 `quietStartup`, `retry`, and `shellCommandPrefix` above carry the pre-migration Nycode defaults. `defaultProjectTrust` was `"never"` there; it is `"ask"` now, so entering an untrusted project prompts once and saves the decision instead of needing `/trust` and a restart.
 
@@ -223,7 +226,7 @@ The file must belong to you and have mode `0600` or `0400`; otherwise nothing is
 
 ### Embedded hooks and status line
 
-nycode registers one hook of the core by default, `core-notes`, which runs in-process (no `bash`, no `jq`). It only adds
+Nycode registers one hook of the core by default, `core-notes`, which runs in-process (no `bash`, no `jq`). It only adds
 notes to the model's context and never blocks. The permission guard is not a hook: it is the native engine
 (`permissions.engine`).
 
@@ -258,7 +261,7 @@ The ralph-loop `Stop` hook is not a default: the hooks extension registers it on
 The default `statusLine` runs `node "${NYCODE_RESOURCES}/statusline/statusline.mjs"`, the claude-hud launcher. It prints
 the built-in `calm` HUD; the claude-hud renderer (`"renderer": "claude-hud"`) is looked up only under
 `~/.nycode/agent/plugins/cache` (`/claude-hud-setup`). A `statusLine` in a project settings file replaces the default,
-and one in nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
+and one in Nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
 
 ## Agent permissions, saved rules, and rewind
 
@@ -285,15 +288,16 @@ A malformed `permissions:` in the frontmatter rejects the agent definition with 
 
 ### Allow always and `/permissions rules`
 
-When a call needs confirmation, the prompt offers `Permitir`, `Permitir sempre (neste projeto)` and `Negar`. The second choice saves the narrowest `permissions.allow` rule that matches exactly the call to `.nycode/settings.local.json` in the working directory, without duplicates, and applies it at once. The rule is `Bash(<command>)` (or `PowerShell(...)`), `WebFetch(domain:<host>)`, `Edit(//<absolute path>)` or `Write(//<absolute path>)` for one file, or the name of one MCP tool (`mcp__<server>__<tool>`).
+When a call needs confirmation, the prompt offers `Permitir`, `Permitir nesta sessão`, `Permitir sempre (neste projeto)` and `Negar`. `Permitir nesta sessão` derives the same narrow rule but keeps it only in the memory of the session that asked: it is never written to disk, is not shared with other sessions in the same process, is not saved in the session file and ends with the session. The third choice saves the narrowest `permissions.allow` rule that matches exactly the call to `.nycode/settings.local.json` in the working directory, without duplicates, and applies it at once. The rule is `Bash(<command>)` (or `PowerShell(...)`), `WebFetch(domain:<host>)`, `Edit(//<absolute path>)` or `Write(//<absolute path>)` for one file, or the name of one MCP tool (`mcp__<server>__<tool>`).
 
-- The option appears only for the final native confirmation and the classifier fallback, never in plan mode, and only in approved projects outside your home directory (and with local project settings enabled). It does not appear when a declarative `ask` rule asked, because an `ask` rule outranks `allow`.
+- Precedence at a call: built-in always-deny > declarative `deny` > native `deny` > declarative `ask` > session approval > declarative `allow` > permission engine (mode). A session approval is consulted only where the prompt would have appeared, so it never overrides a deny or an `ask` rule, is ignored in plan mode and past an agent layer that refuses the call. A host without a session (the `nycode mcp serve` gate, `apply_patch`'s per-file check, cross-session `send_message`) does not offer the session choice.
+- The options appear only for the final native confirmation and the classifier fallback, never in plan mode, and only in approved projects outside your home directory (and with local project settings enabled). It does not appear when a declarative `ask` rule asked, because an `ask` rule outranks `allow`.
 - A command containing `*` or a newline, a host or MCP tool name with `*`, or a path with glob characters (`* ? [ ] { } \`) or a trailing `/`, is never offered: the matcher would read it as a wildcard and the saved rule would be broader than the call.
 - `/permissions rules` lists the rules in `.nycode/settings.local.json` numbered; `/permissions rules remove <n>` deletes number `n`.
 
 ### Rewind, redo, and Esc
 
-- `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
+- `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, Nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
 - With `experimental.checkpointShellChanges`, files that a `bash` command changed inside a git repository also enter the checkpoint, so `/rewind` restores them. A file the command created is only listed, and `/rewind` removes it after you confirm. Nothing restores a whole work tree, because another session may be editing the same directory.
 - Esc while the model has not answered yet, with an empty editor, aborts the run and retracts the prompt: the session steps back to before your last message and puts its text back in the editor. It happens only when nothing but one empty aborted reply follows that message. The messages stay on a dead branch that `/tree` can still reach, and the checkpoint extension does not ask about files because the run edited none.
 
@@ -323,6 +327,7 @@ Every flag under `experimental` in `settings.json` is eval-gated and off by defa
 | `outputTokenContinue` | `NYCODE_EXP_OUTPUT_CONTINUE` | Continue up to twice when a reply stops at the output token limit (the older `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still works). |
 | `subagentMaxTurnsSummary` | `NYCODE_EXP_MAXTURNS_SUMMARY` | A subagent that reaches `maxTurns` takes one more, tool-less turn to summarize. An agent opts in alone with `summarizeOnMaxTurns: true`. |
 | `editMissHint` | `NYCODE_EXP_EDIT_MISS_HINT` | A failed `edit` says when `newText` is already present or names the closest lines. |
+| `runWaitHandoff` | `NYCODE_EXP_RUN_WAIT_HANDOFF` | In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again. |
 | `hideDeniedTools` | `NYCODE_EXP_HIDE_DENIED_TOOLS` | Leave tools that a `deny` rule without specifier removes out of the request. |
 | `openaiLowVerbosity` | `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `text.verbosity: low` for GPT-5 and later on the OpenAI and Azure OpenAI Responses APIs. |
 | `gptPrompt` | `NYCODE_EXP_GPT_PROMPT` | GPT-tuned base instructions when the model is a GPT model. |
@@ -333,11 +338,10 @@ Every flag under `experimental` in `settings.json` is eval-gated and off by defa
 | `subagentCacheAffinity` | `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | Subagent children use the root session id as prompt cache key (`NYCODE_CACHE_AFFINITY_KEY`). |
 | `instructionDiff` | `NYCODE_EXP_INSTRUCTION_DIFF` | Send a diff, not the whole section, when project instruction files change mid-session. |
 
-## Updates, telemetry, and warnings
+## Updates and warnings
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
 | `collapseChangelog` | boolean | `false` | Show a condensed changelog after an update. Also condenses extension package changelogs to one line per package. |
-| `enableInstallTelemetry` | boolean | `true` | Enable selected provider attribution headers (there is no install report). Does not control update checks. |
 | `enableAnalytics` | boolean | `false` | Opt in to analytics data sharing. Currently used only by the experimental first-run setup. |
 | `warnings.anthropicExtraUsage` | boolean | `true` | Warn when Anthropic subscription authentication may use paid extra usage. |

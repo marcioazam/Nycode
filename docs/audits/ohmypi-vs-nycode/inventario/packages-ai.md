@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/ai/CHANGELOG.md` | doc | pi0.9.4-modificado | `packages/ai/CHANGELOG.md` | mesmo caminho; Pi 073b0ba; +2177/-7; 2185L; Historico de mudancas de @oh-my-pi/pi-ai (v18.17.0 a v19.2.1) documentando recursos e correcoes em provedores, OAuth, gateway, ... |
 | `packages/ai/LICENSE` | codigo | omp-novo | `packages/ai` | 23L; Licença MIT do pacote `@oh-my-pi/pi-ai` (Mario Zechner, Can Bölük, Stencil Labs, Inc.). |
@@ -490,7 +490,7 @@ Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`)
 | `packages/ai/src/utils/thinking-loop.ts` | codigo | omp-novo | `packages/ai/src/utils` | 754L; Guarda contra loops degenerados de raciocínio e texto em streaming combinando ciclos exatos por Z-array, clusterização de trigr... |
 | `packages/ai/src/utils/tool-call-arguments.ts` | codigo | omp-novo | `packages/ai/src/utils` | 49L; Parseia argumentos finais de tool calls com reparo JSON, limita texto bruto em diagnósticos de erro e fornece `replayableToolCa... |
 | `packages/ai/src/utils/tool-call-loop-guard.ts` | codigo | omp-novo | `packages/ai/src/utils` | 141L; Detecta repetições consecutivas idênticas de tool calls entre turnos ignorando campos de intenção e evitando que polls ociosos ... |
-| `packages/ai/src/utils/tool-choice.ts` | codigo | omp-novo | `packages/ai/src/utils` | 101L; Mapeia `ToolChoice` unificado para os formatos de OpenAI Completions, OpenAI Responses e Anthropic (no nycode cada API faz esse... |
+| `packages/ai/src/utils/tool-choice.ts` | codigo | omp-novo | `packages/ai/src/utils` | 101L; Mapeia `ToolChoice` unificado para os formatos de OpenAI Completions, OpenAI Responses e Anthropic (no Nycode cada API faz esse... |
 | `packages/ai/src/utils/tool-names.ts` | codigo | omp-novo | `packages/ai/src/utils` | 22L; Constrói mapa reverso `nomeWire -> nomeTool` e rejeita colisões quando duas ferramentas codificam para o mesmo nome no wire. |
 | `packages/ai/src/utils/transport-fetch.ts` | codigo | omp-novo | `packages/ai/src/utils` | 104L; Wrapper único e idempotente de `fetch` para requisições de inferência (User-Agent, `NODE_EXTRA_CA_CERTS`, proxy por provedor, `... |
 | `packages/ai/src/utils/validation.ts` | codigo | pi0.9.4-modificado | `packages/ai/src/utils/validation.ts` | mesmo caminho; Pi 073b0ba; +2269/-44; 2290L; Início do pipeline de validação e coerção conservadora de argumentos de tool calls (coerções numéricas/booleanas, cura de JSON ... |
@@ -1002,7 +1002,7 @@ Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`)
 | `packages/ai/test/opencode-go-usage.test.ts` | teste | omp-novo | `packages/ai/test` | 214L; Testa o provedor de uso do OpenCode Go (/zen/go/v1/usage): decodificação das janelas 5h/7d/mensal, headers de atribuição, mapea... |
 | `packages/ai/test/opencode-login.test.ts` | teste | omp-novo | `packages/ai/test` | 59L; Testa separação dos prompts e instruções de login entre OpenCode Go e OpenCode Zen apesar de compartilharem a mesma URL de cons... |
 | `packages/ai/test/opencode-session-header.test.ts` | teste | omp-novo | `packages/ai/test` | 1150L; Testa headers de sessão e User-Agent em OpenCode, OpenAI (session-id/thread-id/x-client-request-id) e LiteLLM (x-litellm-sessio... |
-| `packages/ai/test/openrouter-error-metadata-raw.test.ts` | teste | omp-novo | `packages/ai/test` | 125L; Testa exposição de error.metadata.raw junto à mensagem genérica 403 da OpenRouter em Completions e Responses; nycode já propaga... |
+| `packages/ai/test/openrouter-error-metadata-raw.test.ts` | teste | omp-novo | `packages/ai/test` | 125L; Testa exposição de error.metadata.raw junto à mensagem genérica 403 da OpenRouter em Completions e Responses; Nycode já propaga... |
 | `packages/ai/test/openrouter-gemini-neon-tool-result-fold.test.ts` | teste | omp-novo | `packages/ai/test` | 97L; Testa dobra de mensagem user imediatamente posterior a toolResult para dentro de function_call_output em google/gemini-4-neon n... |
 | `packages/ai/test/openrouter-llama-split-tool-calls.test.ts` | teste | omp-novo | `packages/ai/test` | 120L; Testa intercalação individual de cada function_call antes de seu respectivo function_call_output em meta-llama/llama-3.1-8b-ins... |
 | `packages/ai/test/openrouter-login.test.ts` | teste | omp-novo | `packages/ai/test` | 84L; Testa resolução de OPENROUTER_API_KEY e validação da chave colada no login da OpenRouter contra GET /api/v1/auth/key (sucesso e... |

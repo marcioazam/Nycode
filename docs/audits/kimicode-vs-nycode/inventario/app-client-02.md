@@ -2,7 +2,7 @@
 
 Raiz `packages/app-client` (app), 135 arquivos, 48468 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `packages/app-client/src/stores/sessions.ts` | 93 | define useSessionsStore, sessionsStore | `apps/p2` | fora de escopo: superfície de app |
 | `packages/app-client/src/stores/tasks.ts` | 137 | define interface TasksHooks, setTasksHooks, useTasksStore, tasksStore | `apps/p2` | fora de escopo: superfície de app |

@@ -329,24 +329,24 @@ describe("startup across hosts (dependency model §6)", () => {
 		version: 1,
 		params: { session: str() },
 		hostAddress: ({ session }) => Session({ id: session }),
-		variants: { v: { state: { n: int() } } },
+		state: { n: int() },
 	});
 	const Catalog = remote("app.catalog", {
 		version: 1,
 		params: {},
 		hostAddress: () => Server(),
-		variants: { v: { state: { n: int() } } },
+		state: { n: int() },
 	});
 
 	it("starts two hosts that would have deadlocked (Sol's probe): an acyclic graph needs no timeout", async () => {
 		const { server, errors } = await relayed({
 			server: (h) => {
 				h.serve(Bootstrap, (_, self) => ({ n: self.get(Agent, { session: "S1" }).n }));
-				h.serve(Catalog, () => ({ variant: "v", members: { n: constant(7) } }));
+				h.serve(Catalog, () => ({ n: constant(7) }));
 			},
 			worker: (h) => {
 				// The worker's own host object waits for the server's catalog during the worker's load.
-				h.serve(Agent, (_params, _principal, self) => ({ variant: "v", members: { n: self.get(Catalog, {}).n } }));
+				h.serve(Agent, (_params, _principal, self) => ({ n: self.get(Catalog, {}).n }));
 			},
 		});
 		await transported();
@@ -392,7 +392,7 @@ describe("startup across hosts (dependency model §6)", () => {
 			version: 1,
 			params: { session: str() },
 			hostAddress: ({ session }) => Session({ id: session }),
-			variants: { v: { state: { n: int() } } },
+			state: { n: int() },
 		});
 		const order: string[] = [];
 		let catalogs = 0;
@@ -407,13 +407,13 @@ describe("startup across hosts (dependency model §6)", () => {
 						() => {},
 					);
 					self.onLive(async () => void order.push("catalog"));
-					return { variant: "v", members: { n: constant(attempt) } };
+					return { n: constant(attempt) };
 				}),
 			worker: (h) =>
 				h.serve(Chat, (_params, _principal, self) => {
 					const catalog = self.get(Catalog, {});
 					self.onLive(async () => void order.push("chat"));
-					return { variant: "v", members: { n: catalog.n } };
+					return { n: catalog.n };
 				}),
 		});
 		const view = tab.hold(Chat, { session: "S1" }, context);

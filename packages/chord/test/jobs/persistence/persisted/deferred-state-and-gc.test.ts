@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../../src/context/index.ts";
 import { arr, int, obj } from "../../../../src/contracts/index.ts";
 import { MAX_PENDING_OPS } from "../../../../src/delta/pending.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { defineJob, type RunState } from "../../../../src/jobs/index.ts";
 import { JobRun } from "../../../../src/jobs/runs/run.ts";
 import { delivered, expectCollected, instancesOf } from "../../../support/observation.ts";
@@ -132,7 +132,7 @@ describe("deferred state (D8)", () => {
 	it("an overflow of held ops stores the next change as a base", async () => {
 		const open = await storeFile();
 		const store = await open();
-		const Items = defineState("import.progress", {
+		const Items = defineDocument("import.progress", {
 			schema: obj({ done: int(), items: arr(int()) }),
 			version: 1,
 			initial: () => ({ done: 0, items: new Array<number>(MAX_PENDING_OPS + 2).fill(0) }),
@@ -171,7 +171,8 @@ describe("deferred state (D8)", () => {
 		// A new base prunes the older revisions (`history: none`): the start's base is gone.
 		expect(await stateRevisions(store)).toEqual([["base", expect.objectContaining({ done: 1 })]]);
 		await jobs.close();
-	});
+		// A ceiling, not a latency bound: 10,001 changes take ~0.8 s alone and passed 5 s under the full ./test.sh load.
+	}, 60_000);
 
 	it("is stored by the close writer at a clean stop, and after withinMs by the object's timer", async () => {
 		const open = await storeFile();

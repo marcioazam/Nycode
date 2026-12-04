@@ -44,7 +44,7 @@ Conversa|stop|||Interrompe o agente; com "agents", cancela também os subagentes
 Conversa|transcript|||Abre a transcrição rolável da conversa
 Conversa|focus|||Alterna o modo foco: último prompt, resumo e resposta final
 Conversa|recap|||Resume os últimos pedidos da sessão
-Configuração|docs-pointer|||Aponta os docs do nycode no prompt do sistema: completo, compacto ou automático
+Configuração|docs-pointer|||Aponta os docs do Nycode no prompt do sistema: completo, compacto ou automático
 Configuração|llama|||Gerencia os modelos do roteador llama.cpp
 Configuração|ponytail|||Muda o modo do ponytail e mostra o estado
 Modelo e raciocínio|model||app.model.select|Escolhe o modelo
@@ -66,7 +66,7 @@ Sessão|export|||Exporta a sessão (HTML ou .jsonl)
 Sessão|import|||Importa uma sessão .jsonl
 Sessão|share|||Compartilha a sessão (artefato ou gist)
 Sessão|heapdump|||Grava um heap snapshot local, após confirmação
-Sessão|quit||app.exit|Sai do nycode
+Sessão|quit||app.exit|Sai do Nycode
 Plano e tarefas|plan||ext.plan|Entra no modo plano
 Plano e tarefas|todos|||Mostra as tarefas do ramo
 Plano e tarefas|todos-widget|||Escolhe como a lista de tarefas aparece (/todos-widget off|compact|full)
@@ -98,7 +98,9 @@ Configuração|terminal-setup|||Instala o Shift+Enter (nova linha) no terminal d
 Configuração|login|||Configura a autenticação do provedor
 Configuração|devin-status|||Mostra a autenticação, o catálogo e a versão do Devin CLI
 Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
+Configuração|antigravity-acp|gemini-acp||Configura o Google Antigravity (ACP): runtime, permissões, cota e diagnóstico
 Configuração|logout|||Remove a autenticação do provedor
+Configuração|accounts|||Contas extras por provedor de login e pool de contas
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard
 Configuração|sandbox|||Mostra o estado, liga/desliga ou lista violações da sandbox de SO
@@ -110,14 +112,14 @@ Configuração|claude-plugins|||Liga ou desliga os plugins do Claude Code instal
 Configuração|reload|||Recarrega atalhos, extensões, skills e temas
 Configuração|painel|||Visão geral do que está ligado
 Configuração|notifications|avisos||Avisos, notificação, som e progresso na aba
-Configuração|diagnostico|||Erros, avisos e eventos do nycode nesta sessão
+Configuração|diagnostico|||Erros, avisos e eventos do Nycode nesta sessão
 Configuração|doctor|||Verifica a saúde do harness
 Configuração|keybindings|||Edita keybindings.json direto (avançado)
 Ajuda|atalhos|hotkeys|ext.atalhos|Ver, buscar e mudar atalhos
 Ajuda|help|||Ajuda: compatibilidade com o Claude Code e comandos carregados
 Ajuda|compat|||Mapa de comandos do Claude Code e seus limites
 Ajuda|changelog|||Mostra as novidades da versão
-Ajuda|bug|||Reporta um bug aos desenvolvedores do nycode`;
+Ajuda|bug|||Reporta um bug aos desenvolvedores do Nycode`;
 
 export const COMMANDS: Cmd[] = RAW.trim()
 	.split("\n")
@@ -180,7 +182,7 @@ export interface ExtAction {
 	intentional?: boolean;
 	unless?: string;
 }
-// `unless`: o editor só trata a tecla quando a ação nativa do nycode não a tem (ui/editor.ts handleInput); então some do catálogo, do painel e dos conflitos.
+// `unless`: o editor só trata a tecla quando a ação nativa do Nycode não a tem (ui/editor.ts handleInput); então some do catálogo, do painel e dos conflitos.
 export const EXT_ACTIONS: ExtAction[] = [
 	{ id: "ext.stash", label: "Guardar e devolver o rascunho", keys: ["ctrl+s"], origin: "harness" },
 	{ id: "ext.history", label: "Histórico de prompts", keys: ["ctrl+r"], origin: "harness" },
@@ -210,7 +212,7 @@ export const EXT_ACTIONS: ExtAction[] = [
 		keys: ["ctrl+b"],
 		origin: "extensão",
 		contexto: "subagentes",
-	}, // nycode fleet-ui/panel.ts: só consome com subagente em primeiro plano
+	}, // Nycode fleet-ui/panel.ts: só consome com subagente em primeiro plano
 	{ id: "ext.plan", label: "Modo plano", keys: ["ctrl+shift+p"], origin: "extensão" },
 	{ id: "ext.bypass", label: "Bypass de permissões", keys: ["ctrl+shift+b"], origin: "harness" },
 	{ id: "ext.atalhos", label: "Painel de atalhos (editor vazio)", keys: ["?"], origin: "harness" },
@@ -232,7 +234,7 @@ export const PARIDADE_ALT: Record<string, string[]> = Object.fromEntries(
 		.filter(([, ks]) => ks.length),
 );
 
-// Pares que o próprio nycode desenhou com a mesma tecla (a ação vale conforme o estado): não são conflito.
+// Pares que o próprio Nycode desenhou com a mesma tecla (a ação vale conforme o estado): não são conflito.
 export const NATIVOS_DUPLOS: string[][] = [["app.exit", "tui.editor.deleteCharForward"]];
 
 const LABELS = `

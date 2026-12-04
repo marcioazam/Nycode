@@ -1,11 +1,11 @@
-// References sharing one wire hold: events, cancellation, admission, cost, telemetry, GC.
+// References sharing one wire hold: events, cancellation, admission, cost, telemetry and GC.
 
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withTelemetry } from "../../../../src/context/index.ts";
 import { hostKind, int, method, remote, str } from "../../../../src/contracts/index.ts";
 import type { ChordError } from "../../../../src/data/index.ts";
-import { createHost, defineFacet, type FacetHost, type Host, type RefIn } from "../../../../src/host/index.ts";
+import { createHost, defineFacet, type FacetHost, type Host, type Reference } from "../../../../src/host/index.ts";
 import { resolveWatchable } from "../../../../src/host/reference/reference/member-handles.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
@@ -31,12 +31,12 @@ import {
 	wireNames,
 } from "../../../support/links.ts";
 import { delivered, expectCollected, instancesOf, rejection } from "../../../support/observation.ts";
-import { Match, waitLive } from "../../../support/test-contracts.ts";
+import { MATCH_PLAYER, Match, waitLive } from "../../../support/test-contracts.ts";
 import { bindPanel, opened, Panel, setX, taken } from "./remote-object-test-support.ts";
 
 describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("events", () => {
-		const PLAYER = wireNames(Match, "player");
+		const PLAYER = wireNames(Match, MATCH_PLAYER);
 
 		/** An `event` message of `Match`'s paddle for `hold` with `y`. */
 		const paddle = (peer: RawPeer, hold: number, ...ys: number[]): void =>
@@ -48,18 +48,18 @@ describe('references sharing one wire hold (decision "References share one wire 
 		/** `Match` bound as a player over a raw provider: two references to it. */
 		const match = async () => {
 			const { client, peer } = await rawProvider();
-			const a = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
+			const a = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
 			const { hold } = await peer.next("hold");
 			const members = [{ member: PLAYER.state.score!, value: jsonPart(0) }];
-			peer.send({ kind: "bound", holds: [{ hold, variant: PLAYER.variant, members, failed: [] }] });
+			peer.send({ kind: "bound", holds: [{ hold, granted: PLAYER.granted, members, failed: [] }] });
 			await waitLive(a);
 			return { client, peer, hold, a };
 		};
 
 		it("a subscription survives its reference's retry alone after too_large/part: the private hold's events reach it", async () => {
 			const { client, peer } = await rawProvider({ limits: { part: 64 } });
-			const a1 = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
-			const a2 = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
+			const a1 = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
+			const a2 = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
 			const { hold } = await peer.next("hold");
 			const bound = (id: number): void =>
 				peer.send({
@@ -67,7 +67,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 					holds: [
 						{
 							hold: id,
-							variant: PLAYER.variant,
+							granted: PLAYER.granted,
 							members: [{ member: PLAYER.state.score!, value: jsonPart(0) }],
 							failed: [],
 						},
@@ -76,12 +76,12 @@ describe('references sharing one wire hold (decision "References share one wire 
 			bound(hold);
 			await waitLive(a1);
 			const heard: string[] = [];
-			await a1.paddle.on(({ value }) => void heard.push(`a1:${value.y}`), context);
-			await a2.paddle.on(({ value }) => void heard.push(`a2:${value.y}`), context);
+			await a1.paddle!.on(({ value }) => void heard.push(`a1:${value.y}`), context);
+			await a2.paddle!.on(({ value }) => void heard.push(`a2:${value.y}`), context);
 			const ops = jsonPart([["r", "x".repeat(100)]]);
 			peer.send({
 				kind: "state",
-				holds: [{ hold, members: [{ member: PLAYER.state.score!, ops }], failed: [], retired: [] }],
+				holds: [{ hold, members: [{ member: PLAYER.state.score!, ops }], failed: [], retired: [], fresh: [] }],
 			});
 			await delivered();
 			await peer.next("release");
@@ -104,13 +104,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 				await client.load([], context);
 				const peer = await rawParent(client);
 				// Two references of a guest's scope (revocation ends a revoked principal's, never the host's own).
-				const refs: RefIn<typeof Match, "player">[] = [];
+				const refs: Reference<typeof Match>[] = [];
 				const ready = Promise.withResolvers<void>();
 				const scope = client
 					.root(
 						async (ctx) => {
 							for (let n = 0; n < 2; n++)
-								refs.push((await ctx.get(Match, { id: 1 })) as RefIn<typeof Match, "player">);
+								refs.push((await ctx.get(Match, { id: 1 })) as Reference<typeof Match>);
 							ready.resolve();
 							await new Promise(() => {});
 						},
@@ -120,15 +120,17 @@ describe('references sharing one wire hold (decision "References share one wire 
 					.catch(() => {});
 				const { hold } = await peer.next("hold");
 				const members = [{ member: PLAYER.state.score!, value: jsonPart(0) }];
-				peer.send({ kind: "bound", holds: [{ hold, variant: PLAYER.variant, members, failed: [] }] });
+				peer.send({ kind: "bound", holds: [{ hold, granted: PLAYER.granted, members, failed: [] }] });
 				await ready.promise;
 				const states = await Promise.all(refs.map(async (ref) => statesOf(await ref.state.watch(context))));
 				const watches = await Promise.all(refs.map((ref) => ref.score.watch(context)));
 				const heard: string[] = [];
-				for (const [index, ref] of refs.entries()) {
-					await ref.paddle.on(({ value }) => void heard.push(`${index}:${value.y}`), context);
+				// Taken while granted: an ended reference's members throw when read.
+				const paddles = refs.map((ref) => ref.paddle!);
+				for (const [index, member] of paddles.entries()) {
+					await member.on(({ value }) => void heard.push(`${index}:${value.y}`), context);
 				}
-				const calls = refs.map((ref) => rejection(ref.bump(context)));
+				const calls = refs.map((ref) => rejection(ref.bump!(context)));
 				await peer.next("call");
 				await peer.next("call");
 				paddle(peer, hold, 1);
@@ -157,7 +159,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 				const called = terminal === "the host's close" ? "unavailable" : code;
 				expect((await Promise.all(calls)).map((error) => (error as ChordError).code)).toEqual([called, called]);
 				// Their subscriptions ended: a new one is refused, and nothing more reaches the old listeners.
-				expect(await rejection(refs[0]!.paddle.on(() => {}, context))).toMatchObject({ code });
+				expect(await rejection(paddles[0]!.on(() => {}, context))).toMatchObject({ code });
 				if (!peer.closed) paddle(peer, hold, 2);
 				await delivered();
 				expect(heard).toEqual(["0:1", "1:1"]);
@@ -168,10 +170,10 @@ describe('references sharing one wire hold (decision "References share one wire 
 
 		it("two references subscribed to one member each get every event once; stopping one leaves the other's", async () => {
 			const { client, peer, hold, a } = await match();
-			const b = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
+			const b = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
 			const seen: string[] = [];
-			const stopA = await a.paddle.on(({ value }) => void seen.push(`a${value.y}`), context);
-			await b.paddle.on(({ value }) => void seen.push(`b${value.y}`), context);
+			const stopA = await a.paddle!.on(({ value }) => void seen.push(`a${value.y}`), context);
+			await b.paddle!.on(({ value }) => void seen.push(`b${value.y}`), context);
 			paddle(peer, hold, 1);
 			await delivered();
 			stopA.stop();
@@ -185,16 +187,16 @@ describe('references sharing one wire hold (decision "References share one wire 
 			const seen: string[] = [];
 			// In transit: sent before B joins, delivered after.
 			paddle(peer, hold, 1);
-			const b = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
-			await b.paddle.on(({ value }) => void seen.push(`b${value.y}`), context);
+			const b = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
+			await b.paddle!.on(({ value }) => void seen.push(`b${value.y}`), context);
 			await delivered();
 			expect(seen).toEqual(["b1"]);
 			// Queued for the flush: C joins in A's listener of the first of two entries; it gets neither.
-			let c: RefIn<typeof Match, "player"> | undefined;
-			await a.paddle.on(({ value }) => {
+			let c: Reference<typeof Match> | undefined;
+			await a.paddle!.on(({ value }) => {
 				if (value.y !== 2 || c !== undefined) return;
-				c = client.hold(Match, { id: 1 }, context) as unknown as RefIn<typeof Match, "player">;
-				void c.paddle.on(({ value: later }) => void seen.push(`c${later.y}`), context);
+				c = client.hold(Match, { id: 1 }, context) as unknown as Reference<typeof Match>;
+				void c.paddle!.on(({ value: later }) => void seen.push(`c${later.y}`), context);
 			}, context);
 			paddle(peer, hold, 2, 3);
 			await delivered();
@@ -206,24 +208,22 @@ describe('references sharing one wire hold (decision "References share one wire 
 		it("a binding's event cutoff stays when another binding joins", async () => {
 			const { client, peer, hold, a } = await match();
 			const seen: number[] = [];
-			await a.paddle.on(({ value }) => void seen.push(value.y), context);
+			await a.paddle!.on(({ value }) => void seen.push(value.y), context);
 			paddle(peer, hold, 1);
 			client.hold(Match, { id: 1 }, context);
 			await delivered();
 			expect(seen).toEqual([1]);
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("cancellation (accepted difference 4)", () => {
 		it("a non-final release: the caller gets released, the provider's handler aborted, a sibling's call survives; the last release: released", async () => {
 			let probe: ReturnType<typeof serveNotes> | undefined;
 			const { client } = await linked((h) => {
 				probe = serveNotes(h);
 			});
-			const a = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
-			const b = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
+			const a = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
+			const b = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
 			const aCall = rejection(a.wait(context));
 			const bCall = rejection(b.wait(context));
 			await transported();
@@ -246,28 +246,26 @@ describe('references sharing one wire hold (decision "References share one wire 
 			version: 1,
 			params: { session: str() },
 			hostAddress: ({ session }) => Session({ id: session }),
-			variants: { v: { state: { n: int() }, methods: { wait: method(str()) } } },
+			state: { n: int() },
+			methods: { wait: method(str()) },
 		});
 
 		/** Serves `Waiter`, recording each call's tag in `seen`. */
 		const serveWaiter = (h: FacetHost<TestPrincipal>, seen: string[]): void =>
 			h.serve(Waiter, () => ({
-				variant: "v",
-				members: {
-					n: constant(0),
-					wait: async (tag, ctx) => {
-						seen.push(tag);
-						await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
-						return null;
-					},
+				n: constant(0),
+				wait: async (tag, ctx) => {
+					seen.push(tag);
+					await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
+					return null;
 				},
 			}));
 
 		it("through a relay with an upstream window of 1 (A1 running, A2 and B1 queued there): the worker sees A1 and B1, never A2", async () => {
 			const seen: string[] = [];
 			const { tab } = await relayed({ workerCallWindow: 1, worker: (h) => serveWaiter(h, seen) });
-			const a = (await tab.get(Waiter, { session: "S1" }, context)) as RefIn<typeof Waiter, "v">;
-			const b = (await tab.get(Waiter, { session: "S1" }, context)) as RefIn<typeof Waiter, "v">;
+			const a = (await tab.get(Waiter, { session: "S1" }, context)) as Reference<typeof Waiter>;
+			const b = (await tab.get(Waiter, { session: "S1" }, context)) as Reference<typeof Waiter>;
 			const calls = [rejection(a.wait("A1", context)), rejection(a.wait("A2", context))];
 			const sibling = rejection(b.wait("B1", context));
 			await transported();
@@ -286,7 +284,8 @@ describe('references sharing one wire hold (decision "References share one wire 
 				version: 1,
 				params: {},
 				hostAddress: () => Deep(),
-				variants: { v: { state: { n: int() }, methods: { wait: method(str()) } } },
+				state: { n: int() },
+				methods: { wait: method(str()) },
 			});
 			const seen: string[] = [];
 			const provider = createHost<TestPrincipal>({
@@ -301,14 +300,11 @@ describe('references sharing one wire hold (decision "References share one wire 
 						name: "@test/deep",
 						facet: defineFacet<TestPrincipal>((h) =>
 							h.serve(DeepWaiter, () => ({
-								variant: "v",
-								members: {
-									n: constant(0),
-									wait: async (tag, ctx) => {
-										seen.push(tag);
-										await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
-										return null;
-									},
+								n: constant(0),
+								wait: async (tag, ctx) => {
+									seen.push(tag);
+									await new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve));
+									return null;
 								},
 							})),
 						),
@@ -347,8 +343,8 @@ describe('references sharing one wire hold (decision "References share one wire 
 			const [near, far] = memoryLinkPair();
 			outer.accept(far, { principal: { kind: "owner" }, codec: testCodec() }, context);
 			tab.connect(near, { principal: { kind: "server" }, codec: testCodec() }, context);
-			const a = (await tab.get(DeepWaiter, {}, context)) as RefIn<typeof DeepWaiter, "v">;
-			const b = (await tab.get(DeepWaiter, {}, context)) as RefIn<typeof DeepWaiter, "v">;
+			const a = (await tab.get(DeepWaiter, {}, context)) as Reference<typeof DeepWaiter>;
+			const b = (await tab.get(DeepWaiter, {}, context)) as Reference<typeof DeepWaiter>;
 			// The tab's window (2) sends A1 and A2, the outer relay forwards both (2), the inner one runs A1 (1) and queues
 			// A2; B1 and B2 wait in the tab.
 			const calls = [
@@ -377,9 +373,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 			for (const host of [tab, outer, inner, provider]) await host.close(context);
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("admission (accepted difference 2)", () => {
 		it("a relay's authorize turned false after A is held: B joins with no hold upstream and no authorization", async () => {
 			let allowed = true;
@@ -401,15 +395,13 @@ describe('references sharing one wire hold (decision "References share one wire 
 			expect(a.state.value.kind).toBe("live");
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("cost", () => {
 		it("two references, one hold: one encode per commit", async () => {
 			const telemetry = new InMemoryTelemetryContext();
 			const { client } = await linked((h) => void serveNotes(h), { telemetry });
-			const a = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
-			const b = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
+			const a = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
+			const b = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
 			await transported();
 			const encodes = () =>
 				telemetry
@@ -417,16 +409,14 @@ describe('references sharing one wire hold (decision "References share one wire 
 					.filter(({ name }) => name === "chord.link.encodes")
 					.reduce((sum, { value }) => sum + (value as number), 0);
 			const before = encodes();
-			await a.add({ text: "x" }, context);
-			await b.add({ text: "y" }, context);
+			await a.add!({ text: "x" }, context);
+			await b.add!({ text: "y" }, context);
 			await transported();
 			expect(encodes() - before).toBe(2);
 			expect([a.count.value, b.count.value]).toEqual([2, 2]);
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("telemetry", () => {
 		it("the shared hold is a root linked to its first getter; a joining getter links to it while open; an untraced first getter gives a root without a link", async () => {
 			const telemetry = new InMemoryTelemetryContext();
@@ -479,9 +469,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 			expect((await untraced.peer.next("hold")).trace).toBeUndefined();
 		});
 	});
-});
 
-describe('references sharing one wire hold (decision "References share one wire hold")', () => {
 	describe("GC", () => {
 		const objects = instancesOf(RemoteObject, "attach");
 		const paths = instancesOf(Path, "attach");
@@ -508,9 +496,9 @@ describe('references sharing one wire hold (decision "References share one wire 
 			const { server, client } = await linked((h) => {
 				probe = serveNotes(h);
 			});
-			const b = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
+			const b = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
 			const refs = await (async () => {
-				const a = (await client.get(Notes, { session: "S1" }, context)) as RefIn<typeof Notes, "editor">;
+				const a = (await client.get(Notes, { session: "S1" }, context)) as Reference<typeof Notes>;
 				const call = rejection(a.wait(context));
 				(await a.count.watch(context)).start(async () => {});
 				await transported();
@@ -531,18 +519,18 @@ describe('references sharing one wire hold (decision "References share one wire 
 			client.connect(near, { principal: { kind: "server" }, codec: testCodec() }, context);
 			const peer = new RawPeer(far, { calls: 1 });
 			await peer.next("hello");
-			const b = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+			const b = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 			const { hold } = await peer.next("hold");
 			bindPanel(peer, hold, "wide", { x: 7, y: 1 });
 			await waitLive(b);
 			setX(peer, hold, undefined);
 			await delivered();
 			// B's call takes the window's one slot: A's calls wait in its queue.
-			const sibling = b.poke("B1", context);
+			const sibling = b.poke!("B1", context);
 			const refs = await (async () => {
-				const a = client.hold(Panel, {}, context) as unknown as RefIn<typeof Panel, "wide">;
+				const a = client.hold(Panel, {}, context) as unknown as Reference<typeof Panel>;
 				expect(await opened(a.x)).toEqual({ rejected: "x threw" });
-				const queued = [rejection(a.poke("A1", context)), rejection(a.poke("A2", context))];
+				const queued = [rejection(a.poke!("A1", context)), rejection(a.poke!("A2", context))];
 				const refs = [new WeakRef(a), new WeakRef(resolveWatchable(a.x)!)];
 				a.release();
 				await Promise.all(queued);
@@ -565,7 +553,7 @@ describe('references sharing one wire hold (decision "References share one wire 
 				const ops = jsonPart([["r", [{ text: "x".repeat(100) }]]]);
 				peer.send({
 					kind: "state",
-					holds: [{ hold, members: [{ member: EDITOR.state.notes!, ops }], failed: [], retired: [] }],
+					holds: [{ hold, members: [{ member: EDITOR.state.notes!, ops }], failed: [], retired: [], fresh: [] }],
 				});
 				await delivered();
 				await peer.next("release");

@@ -133,10 +133,9 @@ export class AvailabilityTracker {
 			else storedProviders.delete(providerId);
 			const all = [...this.#models.getModels()];
 			const availableById = new Map(
-				[...this.#snapshot.available.filter((model) => model.provider !== providerId), ...available].map((model) => [
-					`${model.provider}\0${model.id}`,
-					model,
-				]),
+				[...this.#snapshot.available.filter((model) => model.provider !== providerId), ...available].map(
+					(model) => [`${model.provider}\0${model.id}`, model],
+				),
 			);
 			this.#snapshot = {
 				all,

@@ -71,7 +71,7 @@ function makeFakeContext(overrides: {
 }) {
 	const notifications: Array<{ text: string; level: string }> = [];
 	const sentUserMessages: string[] = [];
-	const newSessionCalls: Array<{ parentSession?: string }> = [];
+	const newSessionCalls: Array<{ parentSession?: string | undefined }> = [];
 	const completeCalls: Array<{ cacheRetention?: string; signal?: AbortSignal }> = [];
 	let editorInitialText: string | undefined;
 

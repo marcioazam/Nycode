@@ -112,7 +112,7 @@ Nenhuma (nenhum arquivo foi movido ou renomeado).
 
 ## Tipagem estrita
 
-Antes/depois: nao medido (OWNER RULE: sem tsc; o orquestrador mede). Foi uma passada de leitura nos arquivos tocados; pode restar erro nao visto em trechos nao editados de `rpc-types.ts`, `command-handler.ts` e testes. Escolha por tipo (ADR-0023):
+Antes/depois: nao medido (OWNER RULE: sem tsc; o orquestrador mede). Foi uma passada de leitura nos arquivos tocados; pode restar erro nao visto em trechos nao editados de `rpc-types.ts`, `command-handler.ts` e testes. Escolha por tipo (ADR-0037):
 
 | tipo | escolha | motivo |
 |---|---|---|

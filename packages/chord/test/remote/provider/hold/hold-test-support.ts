@@ -3,53 +3,53 @@
 import { expect } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { evolve, int, method, obj, remote, str } from "../../../../src/contracts/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
+import { broken } from "../../../../src/data/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
 import { defineFacet, type FacetHost, type Host } from "../../../../src/host/index.ts";
 import type { ChordHost } from "../../../../src/host/internal.ts";
+import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart } from "../../../../src/link/internal.ts";
 import { Hold } from "../../../../src/remote/provider/hold.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
-import { type RawPeer, rawLinked, wireNames } from "../../../support/links.ts";
+import { RawPeer, rawLinked, testCodec, wireNames } from "../../../support/links.ts";
 import { instancesOf } from "../../../support/observation.ts";
 
 /** Every hold started while this file runs, weakly. */
 export const holds = instancesOf(Hold, "start");
 
-export const N = defineState("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+export const N = defineDocument("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 
 /** `half` throws once `n` is 2: a member failing after the object is live (W1). */
 export const Halves = remote("app.halves", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: { v: { state: { n: obj({ n: int() }), half: int() }, methods: { set: method(int()), wait: method() } } },
+	state: { n: obj({ n: int() }), half: int() },
+	methods: { set: method(int()), wait: method() },
 });
 
 /** The wire's indexes of `Halves`. */
-export const HALVES = wireNames(Halves, "v");
+export const HALVES = wireNames(Halves);
 
 /** A server serving `Halves` and a raw peer; `set` writes `n` through hold 0, the object of the link's principal. */
 export async function halves() {
 	const linked = await rawLinked((h) =>
 		h.serve(Halves, (_, _principal, self) => {
-			const n = self.state(N);
+			const n = self.document(N);
 			return {
-				variant: "v",
-				members: {
-					n,
-					half: self.derive([n], ([{ n }]) => {
-						if (n === 2) throw new Error("half threw");
-						return n / 2;
-					}),
-					set: async (value, ctx) => {
-						await n.change((draft) => {
-							draft.n = value;
-						}, ctx);
-						return null;
-					},
-					wait: (ctx) => new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", () => resolve(null))),
+				n,
+				half: self.derive([n], ([{ n }]) => {
+					if (n === 2) throw new Error("half threw");
+					return n / 2;
+				}),
+				set: async (value, ctx) => {
+					await n.change((draft) => {
+						draft.n = value;
+					}, ctx);
+					return null;
 				},
+				wait: (ctx) => new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", () => resolve(null))),
 			};
 		}),
 	);
@@ -82,7 +82,7 @@ export const Pending = remote("app.pending", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
 
 export function servePending(h: Parameters<Parameters<typeof rawLinked>[0]>[0]) {
@@ -91,16 +91,40 @@ export function servePending(h: Parameters<Parameters<typeof rawLinked>[0]>[0]) 
 			(ctx) => new Promise((resolve) => ctx.abortSignal?.addEventListener("abort", resolve)),
 			() => {},
 		);
-		return { variant: "v", members: { n: constant(1) } };
+		return { n: constant(1) };
 	});
 }
 
+/** A remote type whose open throws `offline` (broken when `failing.broken`) while `failing.left` is above 0. */
 export const Flaky = remote("app.flaky", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: { v: { state: { n: int() } } },
+	state: { n: int() },
 });
+
+export function serveFlaky(
+	h: Parameters<Parameters<typeof rawLinked>[0]>[0],
+	failing: { left: number; broken: boolean },
+) {
+	h.serve(Flaky, (_, _principal, self) => {
+		self.open(
+			async () => {
+				if (failing.left-- <= 0) return;
+				throw failing.broken ? broken(new Error("offline")) : new Error("offline");
+			},
+			() => {},
+		);
+		return { n: constant(1) };
+	});
+}
+
+/** A second raw peer on `server`, stamped with the same principal as `rawLinked`'s: it holds the same objects. */
+export function secondPeer(server: Host<TestPrincipal>): RawPeer {
+	const [a, b] = memoryLinkPair();
+	server.accept(a, { principal: { kind: "owner" }, codec: testCodec() }, context);
+	return new RawPeer(b);
+}
 
 export const offline = { code: "unavailable", message: "app.flaky: offline" };
 
@@ -109,32 +133,30 @@ export const Shown = remote("app.shown", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	variants: { v: { state: { label: str(), n: int() }, methods: { bump: method(undefined, int()) } } },
+	state: { label: str(), n: int() },
+	methods: { bump: method(undefined, int()) },
 });
 
 /** `Shown` v2: its label became an object; v1 consumers map back through `accepts`. */
-const ShownV2 = evolve(Shown, (e) => e.state("v", "label", obj({ text: str() })));
+export const ShownV2 = evolve(Shown, (e) => e.state("label", obj({ text: str() })));
 
 /** Serves `Shown` labelled `label` (with a native when `native`); `bump` adds 1 to its in-memory counter. */
 export function serveShown(h: FacetHost<TestPrincipal>, label: string, native = false): void {
 	h.serve(Shown, (_, _principal, self) => {
-		const doc = self.state(N);
+		const doc = self.document(N);
 		if (native)
 			self.open(
 				async () => label,
 				() => {},
 			);
 		return {
-			variant: "v",
-			members: {
-				label: constant(label),
-				n: self.derive([doc], ([d]) => d.n),
-				bump: async (ctx) => {
-					await doc.change((draft) => {
-						draft.n += 1;
-					}, ctx);
-					return doc.value.n;
-				},
+			label: constant(label),
+			n: self.derive([doc], ([d]) => d.n),
+			bump: async (ctx) => {
+				await doc.change((draft) => {
+					draft.n += 1;
+				}, ctx);
+				return doc.value.n;
 			},
 		};
 	});
@@ -145,22 +167,19 @@ export function serveShownV2(h: FacetHost<TestPrincipal>, text: string, accept: 
 	h.serve(
 		ShownV2,
 		(_, _principal, self) => {
-			const doc = self.state(N);
+			const doc = self.document(N);
 			return {
-				variant: "v",
-				members: {
-					label: constant({ text }),
-					n: self.derive([doc], ([d]) => d.n),
-					bump: async (ctx) => {
-						await doc.change((draft) => {
-							draft.n += 1;
-						}, ctx);
-						return doc.value.n;
-					},
+				label: constant({ text }),
+				n: self.derive([doc], ([d]) => d.n),
+				bump: async (ctx) => {
+					await doc.change((draft) => {
+						draft.n += 1;
+					}, ctx);
+					return doc.value.n;
 				},
 			};
 		},
-		accept ? { accepts: { 1: { state: { v: { label: (current) => current.text } } } } } : {},
+		accept ? { accepts: { 1: { state: { label: (current) => current.text } } } } : {},
 	);
 }
 

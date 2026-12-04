@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { isLoopbackAddress } from "./ip-address-ranges.ts";
 
 export interface HttpProxyRule {
 	host: string;
@@ -37,35 +38,19 @@ function stripIpv6Brackets(host: string): string {
  * Loopback targets always bypass proxies even when `NO_PROXY` is unset.
  */
 export function isLoopbackHost(rawHost: string): boolean {
-	const host = stripIpv6Brackets(rawHost.trim()).toLowerCase();
-	if (!host) return false;
-	if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0:0:0:0:0:0:0:1") {
+	const trimmed = rawHost.trim().toLowerCase();
+	if (!trimmed) return false;
+	const host = stripIpv6Brackets(trimmed).replace(/\.$/, "");
+	if (host === "localhost" || host.endsWith(".localhost")) {
 		return true;
 	}
-	const ipv4 = parseIpv4Uint32(host);
-	if (ipv4 !== undefined) {
-		return ipv4 >>> 24 === 127;
-	}
-	if (host.startsWith("::ffff:")) {
-		const mapped = host.slice("::ffff:".length);
-		const mappedIpv4 = parseIpv4Uint32(mapped);
-		if (mappedIpv4 !== undefined) {
-			return mappedIpv4 >>> 24 === 127;
-		}
-		// URL parser normalizes `::ffff:127.0.0.1` to hex `::ffff:7f00:1`.
-		const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
-		if (hexMatch) {
-			const hi = Number.parseInt(hexMatch[1]!, 16);
-			return hi >>> 8 === 0x7f;
-		}
-	}
-	return false;
+	return isLoopbackAddress(trimmed);
 }
 
-/** Redact `username:password@` in proxy URLs before emitting any diagnostic message. */
+/** Redact `username:password@` or `:password@` in proxy URLs before emitting any diagnostic message. */
 export function redactProxyUrl(raw: string): string {
 	// The password part may hold "/" (that is what makes such a URL malformed), so it runs up to the last "@".
-	return raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+)(?::(\S*))?@/gi, "$1[redacted]@");
+	return raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)(?:[^/\s:@]+(?::\S*)?|:\S+)@/gi, "$1[redacted]@");
 }
 
 /**

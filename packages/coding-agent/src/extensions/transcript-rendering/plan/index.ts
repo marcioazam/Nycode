@@ -29,7 +29,7 @@ export default function plano(nycode: ExtensionAPI) {
 		}
 	};
 	const animar = animador(() => (tuiAtual() as { requestRender?: () => void } | undefined)?.requestRender?.());
-	// O patch plan-bloco-hook do nycode consulta este gancho a cada bloco de plano (tags, espera, bloqueio, cancelamento).
+	// O patch plan-bloco-hook do Nycode consulta este gancho a cada bloco de plano (tags, espera, bloqueio, cancelamento).
 	(globalThis as { __nyPlanoBloco?: unknown }).__nyPlanoBloco = (e: Parameters<typeof blocoPlano>[0]) =>
 		blocoPlano(e, { animar });
 	nycode.registerMessageRenderer?.(

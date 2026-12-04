@@ -4,7 +4,7 @@
  * estado do composer na ponta direita das réguas (rascunho em cima; shell, NORMAL e avisos embaixo),
  * e o setting `editorMode: "vim"` liga a edição modal (normal/insert/visual, claude-compat/vim); `/vim` não existe mais (Claude Code v2.1.92).
  * Compatibilidade Claude Code: aliases de comando no submit (claude-compat/aliases.ts), Ctrl+L redesenha,
- * Ctrl+T alterna a lista de tarefas (ctrl+shift+t do nycode), Ctrl+C interrompe o agente ocupado.
+ * Ctrl+T alterna a lista de tarefas (ctrl+shift+t do Nycode), Ctrl+C interrompe o agente ocupado.
  */
 
 import { readFileSync } from "node:fs";
@@ -15,6 +15,7 @@ import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { KeybindingsManager } from "../../core/keybindings/keybindings.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { sanitizeInline } from "../../core/tools/renderers/format.ts";
 import { CustomEditor } from "../../modes/interactive/components/input-area/custom-editor.ts";
 import { resolveAlias } from "../claude-compat/aliases.ts";
 import { detachAgents, stopAgents } from "../claude-compat/fleet.ts";
@@ -49,16 +50,19 @@ export const PLACEHOLDER = "Pergunte, ou / comandos · @ arquivos · ! shell";
 /** Escreve o placeholder no espaço em branco depois do cursor, sem mudar a largura da linha; `reserva` colunas ficam vazias no fim. */
 export function comPlaceholder(row: string, dim: (s: string) => string, reserva = 0): string {
 	const m = / +((?:\x1b\[[0-9;]*m)*)$/.exec(row);
-	const room = m ? m[0].length - m[1]!.length : 0;
-	if (!m || room < 6) return row;
+	const trail = m?.[1];
+	const room = m && trail !== undefined ? m[0].length - trail.length : 0;
+	if (!m || trail === undefined || room < 6) return row;
 	const t = truncateToWidth(PLACEHOLDER, room - 1 - reserva, "…");
-	return `${row.slice(0, m.index)} ${dim(t)}${" ".repeat(Math.max(0, room - 1 - visibleWidth(t)))}${m[1]}`;
+	return `${row.slice(0, m.index)} ${dim(t)}${" ".repeat(Math.max(0, room - 1 - visibleWidth(t)))}${trail}`;
 }
 
 /** Rótulo do nome na borda e a largura que sobra para a borda nativa; undefined quando não cabe. */
 export function nameLabel(name: string | undefined, width: number): { label: string; rest: number } | undefined {
 	if (!name) return undefined;
-	const label = ` ${truncateToWidth(name, Math.max(0, Math.floor(width / 2) - 2), "…")} `;
+	const safeName = sanitizeInline(name).trim();
+	if (!safeName) return undefined;
+	const label = ` ${truncateToWidth(safeName, Math.max(0, Math.floor(width / 2) - 2), "…")} `;
 	const rest = width - visibleWidth(label) - 3;
 	return label.trim() && rest >= 12 ? { label, rest } : undefined;
 }
@@ -71,7 +75,7 @@ export interface VimState {
 	remaps?: readonly string[];
 }
 
-/** Ações semânticas do patch editor-actions (métodos públicos do Editor patchado; ausentes no nycode sem o patch). */
+/** Ações semânticas do patch editor-actions (métodos públicos do Editor patchado; ausentes no Nycode sem o patch). */
 interface EditorActions {
 	runEditorAction(action: EditorAction): void;
 	withUndoGroup<T>(edit: () => T): T;
@@ -87,7 +91,7 @@ export function parseRemaps(v: unknown): string[] {
 
 const settingsPath = () => join(getAgentDir(), "settings.json");
 
-/** Remaps do settings.json do nycode (vence, mesmo vazio); sem a chave, cai no ui-state.json (legado explícito). */
+/** Remaps do settings.json do Nycode (vence, mesmo vazio); sem a chave, cai no ui-state.json (legado explícito). */
 const envStatePath = () => process.env.NYCODE_UI_STATE || STATE_PATH;
 
 export function loadRemaps(settings = settingsPath(), ui = envStatePath()): string[] {
@@ -124,7 +128,8 @@ export function sweepRow(row: string, width: number, progress: number, base: Rgb
 	let out = "";
 	let from = 0;
 	for (let i = 0; i < row.length; i++) {
-		const ch = row[i]!;
+		const ch = row[i];
+		if (ch === undefined) continue;
 		if (ch === "\x1b") {
 			inEsc = true;
 			continue;
@@ -150,30 +155,37 @@ export function sweepRow(row: string, width: number, progress: number, base: Rgb
 /** Troca o 1º e o último `─` visíveis (se forem as pontas) pelos cantos da cápsula. */
 export function cantos(row: string, ini: string, fim: string): string {
 	const a = /^((?:\x1b\[[0-9;]*m)*)─/.exec(row);
-	if (a) row = a[1] + ini + row.slice(a[0].length);
+	if (a) row = (a[1] ?? "") + ini + row.slice(a[0].length);
 	const b = /─((?:\x1b\[[0-9;]*m)*)$/.exec(row);
-	return b ? row.slice(0, b.index) + fim + b[1] : row;
+	return b ? row.slice(0, b.index) + fim + (b[1] ?? "") : row;
 }
 /** Lados da cápsula numa linha de conteúdo: o 1º espaço e o último espaço visível viram `│`. */
 export function lados(row: string, lado: string): string {
 	const b = / ((?:\x1b\[[0-9;]*m)*)$/.exec(row);
 	if (!row.startsWith(" ") || !b) return row;
-	return lado + row.slice(1, b.index) + lado + b[1];
+	return lado + row.slice(1, b.index) + lado + (b[1] ?? "");
 }
 
-/** Uma tab da barra de grupos do nycode está focada (section-nav/nav.ts, instância no slot global): o foco saiu do composer. */
+interface GroupNavSlot {
+	title?: unknown;
+	isTitle?: (title: unknown) => boolean;
+}
+
+/** Uma tab da barra de grupos do Nycode está focada (section-nav/nav.ts, instância no slot global): o foco saiu do composer. */
 const tabFocused = (): boolean => {
-	const nav = (globalThis as Record<symbol, any>)[Symbol.for("nycode.group-nav")];
-	return nav?.title !== undefined && nav.isTitle?.(nav.title) === true;
+	const raw = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode.group-nav")];
+	if (!raw || typeof raw !== "object") return false;
+	const nav = raw as GroupNavSlot;
+	return nav.title !== undefined && nav.isTitle?.(nav.title) === true;
 };
 
-/** Rótulo de modo shell pelo texto (como o nycode decide o modo): `!` roda no contexto, `!!` fora dele. */
+/** Rótulo de modo shell pelo texto (como o Nycode decide o modo): `!` roda no contexto, `!!` fora dele. */
 export function shellLabel(text: string): string | undefined {
 	const t = text.trimStart();
 	return t.startsWith("!!") ? "shell · fora do contexto" : t.startsWith("!") ? "shell" : undefined;
 }
 
-/** Ganchos do editor com o resto do nycode (opcionais; ausentes = comportamento nativo). */
+/** Ganchos do editor com o resto do Nycode (opcionais; ausentes = comportamento nativo). */
 export interface Compat {
 	abort?: () => void;
 	notify?: (message: string, level: "info" | "warning") => void;
@@ -182,7 +194,7 @@ export interface Compat {
 	openShortcuts?: (insert: (s: string) => void) => boolean;
 }
 
-// ctrl+shift+t em CSI-u: o editor o entrega ao atalho de extensão do nycode (alterna a lista de tarefas).
+// ctrl+shift+t em CSI-u: o editor o entrega ao atalho de extensão do Nycode (alterna a lista de tarefas).
 export const CTRL_SHIFT_T = "\x1b[116;6u";
 
 const MODE_LABEL: Record<VimMode, string> = {
@@ -235,7 +247,7 @@ export class UiEditor extends CustomEditor {
 		this.ui = ui;
 		this.vim = vim;
 		// Régua (barra de envio) no ciano do sistema só com o foco no composer: com uma tab da barra de
-		// grupos focada o ciano vai para ela; o modo shell mantém a cor que o nycode atribui.
+		// grupos focada o ciano vai para ela; o modo shell mantém a cor que o Nycode atribui.
 		let piBorder = this.borderColor;
 		Object.defineProperty(this, "borderColor", {
 			configurable: true,
@@ -288,8 +300,10 @@ export class UiEditor extends CustomEditor {
 	override setAutocompleteProvider(provider: AutocompleteProvider): void {
 		super.setAutocompleteProvider({
 			...provider,
-			triggerCharacters: provider.triggerCharacters,
-			shouldTriggerFileCompletion: provider.shouldTriggerFileCompletion?.bind(provider),
+			...(provider.triggerCharacters !== undefined ? { triggerCharacters: provider.triggerCharacters } : {}),
+			...(provider.shouldTriggerFileCompletion
+				? { shouldTriggerFileCompletion: provider.shouldTriggerFileCompletion.bind(provider) }
+				: {}),
 			applyCompletion: provider.applyCompletion.bind(provider),
 			getSuggestions: async (lines, line, col, options) => {
 				const found = await provider.getSuggestions(lines, line, col, options);
@@ -345,7 +359,10 @@ export class UiEditor extends CustomEditor {
 					result.refused ? "warning" : "info",
 				);
 			} catch (e) {
-				this.compat.notify?.(`Cancelamento falhou: ${e instanceof Error ? e.message : String(e)}`, "warning");
+				this.compat.notify?.(
+					`Cancelamento falhou: ${sanitizeInline(e instanceof Error ? e.message : String(e))}`,
+					"warning",
+				);
 			}
 			return true;
 		}
@@ -354,7 +371,10 @@ export class UiEditor extends CustomEditor {
 				const n = detachAgents();
 				this.compat.notify?.(`${n} chamada(s) de subagente movida(s) para background.`, "info");
 			} catch (e) {
-				this.compat.notify?.(`Background falhou: ${e instanceof Error ? e.message : String(e)}`, "warning");
+				this.compat.notify?.(
+					`Background falhou: ${sanitizeInline(e instanceof Error ? e.message : String(e))}`,
+					"warning",
+				);
 			}
 			return true;
 		}
@@ -364,14 +384,14 @@ export class UiEditor extends CustomEditor {
 	override handleInput(data: string): void {
 		if (!this.vim.enabled && this.engine.mode !== "insert") this.engine.reset();
 		// O controlador de modos (permissions/slot.ts) é dono do ciclo e notifica pela UI; só `undefined` (sem controlador)
-		// cai no fallback manual/plan do nycode. O rascunho do editor nunca é tocado aqui.
+		// cai no fallback manual/plan do Nycode. O rascunho do editor nunca é tocado aqui.
 		if (matchesKey(data, "shift+tab") && !this.kbm.matches(data, "app.thinking.cycle")) {
 			if (cyclePermissionMode() !== undefined) return;
 			if (!this.compat.hasCommand?.("plan")) {
 				this.compat.notify?.("Plan mode não está carregado nesta sessão.", "warning");
 				return;
 			}
-			super.handleInput("\x1b[112;6u"); // Ctrl+Shift+P: toggle protegido do nycode
+			super.handleInput("\x1b[112;6u"); // Ctrl+Shift+P: toggle protegido do Nycode
 			return;
 		}
 		if (this.mode === "insert" && matchesKey(data, "enter")) {
@@ -382,7 +402,7 @@ export class UiEditor extends CustomEditor {
 				return;
 			}
 		}
-		// Ctrl+L: redesenha (só quando o nycode não o usa como seletor de modelo); Ctrl+T: lista de tarefas (idem para o raciocínio).
+		// Ctrl+L: redesenha (só quando o Nycode não o usa como seletor de modelo); Ctrl+T: lista de tarefas (idem para o raciocínio).
 		if (matchesKey(data, "ctrl+l") && !this.kbm.matches(data, "app.model.select")) {
 			this.tuiRef.requestRender(true);
 			return;
@@ -396,7 +416,7 @@ export class UiEditor extends CustomEditor {
 			super.handleInput(data);
 			return;
 		}
-		// Ctrl+P/N = ↑/↓ nativos (cursor e, no limite, histórico), como no Claude; só quando o nycode não os usa (ciclo de modelo).
+		// Ctrl+P/N = ↑/↓ nativos (cursor e, no limite, histórico), como no Claude; só quando o Nycode não os usa (ciclo de modelo).
 		if (matchesKey(data, "ctrl+p") && !this.kbm.matches(data, "app.model.cycleForward")) {
 			super.handleInput("\x1b[A");
 			return;
@@ -446,11 +466,11 @@ export class UiEditor extends CustomEditor {
 		}
 		const api = this as unknown as Partial<EditorActions>;
 		if (typeof api.runEditorAction !== "function" || typeof api.withUndoGroup !== "function") {
-			// nycode sem o patch editor-actions: o Vim não edita (nada é alterado); a tecla segue o fluxo nativo.
+			// Nycode sem o patch editor-actions: o Vim não edita (nada é alterado); a tecla segue o fluxo nativo.
 			if (!this.apiWarned) {
 				this.apiWarned = true;
 				this.compat.notify?.(
-					"Modo vim inativo: falta o patch editor-actions do nycode (runEditorAction/withUndoGroup).",
+					"Modo vim inativo: falta o patch editor-actions do Nycode (runEditorAction/withUndoGroup).",
 					"warning",
 				);
 			}
@@ -477,8 +497,18 @@ export class UiEditor extends CustomEditor {
 	 * Cápsula: enquanto o agente trabalha a borda respira devagar entre a cor
 	 * da régua e o ciano; sem resposta há 10 s fica âmbar parada. Fora do turno, no modo shell ou sem movimento: cor de sempre.
 	 */
+	/** Cancel active animation subscriptions when the session shuts down or the editor is replaced. */
+	dispose(): void {
+		this.unsubRespiro?.();
+		this.unsubRespiro = undefined;
+		this.unsubAnim?.();
+		this.unsubAnim = undefined;
+	}
+
 	/** Texto e respiro do quadro em curso: o getter `borderColor` roda várias vezes por render e getText() junta todas as linhas. */
-	private frame: { text: string; shell: string | undefined; respiro?: [number, number, number] } | undefined;
+	private frame:
+		| { text: string; shell: string | undefined; respiro: [number, number, number] | undefined }
+		| undefined;
 	private texto(): string {
 		return this.frame ? this.frame.text : this.getText();
 	}
@@ -543,7 +573,7 @@ export class UiEditor extends CustomEditor {
 	 */
 	override render(width: number): string[] {
 		const text = this.getText();
-		this.frame = { text, shell: shellLabel(text) };
+		this.frame = { text, shell: shellLabel(text), respiro: undefined };
 		try {
 			this.frame.respiro = this.respiro();
 			return this.renderFrame(width);
@@ -555,20 +585,32 @@ export class UiEditor extends CustomEditor {
 	private renderFrame(width: number): string[] {
 		if (this.getPaddingX() < 4) this.setPaddingX(4);
 		const rows = this.desenha(width);
-		if (rows.length > 2 && rows[1]!.startsWith("    "))
-			rows[1] = `  ${this.ui.accent?.("❯") ?? "❯"} ${rows[1]!.slice(4)}`;
-		if (rows.length > 2 && this.texto() === "") rows[1] = comPlaceholder(rows[1]!, this.ui.dim ?? ((s) => s), 1); // 1 coluna: o lado `│`
+		const firstLine = rows[1];
+		if (rows.length > 2 && firstLine !== undefined) {
+			let line = firstLine.startsWith("    ")
+				? `  ${this.ui.accent?.("❯") ?? "❯"} ${firstLine.slice(4)}`
+				: firstLine;
+			if (this.texto() === "") line = comPlaceholder(line, this.ui.dim ?? ((s) => s), 1); // 1 coluna: o lado `│`
+			rows[1] = line;
+		}
 		const base = rows.length - 1 - this.autocompleteRows();
 		if (base >= 1) {
 			const lado = this.borderColor("│");
-			for (let i = 1; i < base; i++) rows[i] = lados(rows[i]!, lado);
-			rows[0] = cantos(rows[0]!, "╭", "╮");
-			rows[base] = cantos(rows[base]!, "╰", "╯");
+			for (let i = 1; i < base; i++) {
+				const row = rows[i];
+				if (row !== undefined) rows[i] = lados(row, lado);
+			}
+			const topRow = rows[0];
+			const bottomRow = rows[base];
+			if (topRow !== undefined) rows[0] = cantos(topRow, "╭", "╮");
+			if (bottomRow !== undefined) rows[base] = cantos(bottomRow, "╰", "╯");
 		}
 		const now = performance.now();
 		if (now < this.sweepUntil && rows.length >= 2) {
-			rows[0] = this.paintRuleSweep(rows[0]!, width, now);
-			rows[base] = this.paintRuleSweep(rows[base]!, width, now);
+			const topRow = rows[0];
+			const bottomRow = rows[base];
+			if (topRow !== undefined) rows[0] = this.paintRuleSweep(topRow, width, now);
+			if (bottomRow !== undefined) rows[base] = this.paintRuleSweep(bottomRow, width, now);
 		}
 		return rows;
 	}
@@ -628,7 +670,7 @@ export class UiEditor extends CustomEditor {
 			shell && this.borderColor(shell),
 			this.vim.enabled && this.mode !== "insert" && this.borderColor(MODE_LABEL[this.mode]),
 			this.selHidden && dim("seleção não exibida"),
-		].filter(Boolean);
+		].filter((v): v is string => Boolean(v));
 		// Réguas estreitas: o aviso de seleção não pintada tem prioridade sobre o rótulo de modo (não pode sumir calado).
 		const labels = modes.length
 			? [modes.join(dim(" · ")), ...(this.selHidden ? [dim("seleção não exibida")] : [])]
@@ -646,6 +688,7 @@ type ComandosBridge = { openShortcuts?: (insert: (s: string) => void) => void };
 
 export default function (nycode: ExtensionAPI) {
 	let tui: TUI | undefined;
+	let activeEditor: UiEditor | undefined;
 	let current: ExtensionContext | undefined; // último ctx: o editor sobrevive a /new e /resume
 	let historyOpen = false;
 	const vim: VimState = { enabled: false };
@@ -655,18 +698,25 @@ export default function (nycode: ExtensionAPI) {
 	nycode.registerCommand("rename", {
 		description: "Renomeia a sessão atual (alias de /name) [novo nome]",
 		handler: async (args, ctx) => {
-			const name = args.trim();
+			const name = sanitizeInline(args).trim();
 			if (name) {
 				nycode.setSessionName(name);
 				ctx.ui.notify(`Sessão renomeada para “${name}”`, "info");
 			} else {
-				const current = nycode.getSessionName();
-				ctx.ui.notify(current ? `Sessão: ${current}` : "Sessão sem nome (uso: /rename <nome>)", "info");
+				const currentName = nycode.getSessionName();
+				ctx.ui.notify(
+					currentName ? `Sessão: ${sanitizeInline(currentName)}` : "Sessão sem nome (uso: /rename <nome>)",
+					"info",
+				);
 			}
 		},
 	});
 
 	nycode.on("session_info_changed", () => tui?.requestRender());
+	nycode.on("session_shutdown", () => {
+		activeEditor?.dispose();
+		activeEditor = undefined;
+	});
 
 	const openHistory = async (editor: UiEditor) => {
 		const ctx = current;
@@ -687,7 +737,10 @@ export default function (nycode: ExtensionAPI) {
 			);
 			if (chosen !== undefined) editor.setText(chosen);
 		} catch (e) {
-			ctx.ui.notify(`Histórico indisponível: ${e instanceof Error ? e.message : e}`, "warning");
+			ctx.ui.notify(
+				`Histórico indisponível: ${sanitizeInline(e instanceof Error ? e.message : String(e))}`,
+				"warning",
+			);
 		} finally {
 			historyOpen = false;
 		}
@@ -700,6 +753,7 @@ export default function (nycode: ExtensionAPI) {
 		vim.enabled = resolveNycodeSettings(nycode.getSettings(), process.env).editorMode === "vim";
 		vim.remaps = loadRemaps(settingsPath(), statePath());
 		ctx.ui.setEditorComponent((t, theme, keybindings) => {
+			activeEditor?.dispose();
 			tui = t;
 			const ed = new UiEditor(t, theme, keybindings, vim, () => nycode.getSessionName(), {
 				dim: (s) => current?.ui?.theme?.fg("dim", s) ?? s,
@@ -725,6 +779,7 @@ export default function (nycode: ExtensionAPI) {
 					return true;
 				},
 			};
+			activeEditor = ed;
 			return ed;
 		});
 	});

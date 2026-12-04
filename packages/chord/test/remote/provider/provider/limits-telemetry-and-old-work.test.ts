@@ -1,4 +1,4 @@
-// Limits per part, telemetry at the provider, and old work from another host.
+// Call limits, limits per part, telemetry and old work from another host at the provider.
 
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
@@ -6,9 +6,9 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { int, method, remote } from "../../../../src/contracts/index.ts";
 import { defineFacet, type FacetHost } from "../../../../src/host/index.ts";
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../../src/link/index.ts";
-import { DeflatedPart, jsonPart, type Message } from "../../../../src/link/internal.ts";
+import { DeflatedPart, jsonPart } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
-import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
+import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import {
 	EDITOR,
 	forEachCodec,
@@ -23,7 +23,68 @@ import {
 } from "../../../support/links.ts";
 import { countInflated } from "../../../support/observation.ts";
 import { addNote } from "../../../support/test-contracts.ts";
-import { add, call, hold } from "./provider-test-support.ts";
+import { add, call, hold, notesHold, notesServer, wait } from "./provider-test-support.ts";
+
+forEachCodec(() => {
+	describe('the call limit (decision "Call windows only for untrusted links")', () => {
+		/** The `calls` of the `hello` the server sent the raw peer. */
+		const announced = (peer: RawPeer) => peer.received.find((message) => message.kind === "hello")!;
+
+		it("announces the host's callWindow on a link it was not given as trusted, 10,000 by default", async () => {
+			expect(announced((await notesServer()).peer)).toMatchObject({ calls: 10_000 });
+			expect(announced((await notesServer({ kind: "owner" }, "child", { callWindow: 8 })).peer)).toMatchObject({
+				calls: 8,
+			});
+		});
+
+		it("announces no window on a trusted link (accept and connect)", async () => {
+			for (const role of ["child", "parent"] as const) {
+				const { peer } = await notesServer({ kind: "owner" }, role, { callWindow: 8, trusted: true });
+				expect(announced(peer)).not.toHaveProperty("calls");
+			}
+		});
+
+		it("closes a link whose peer sends more calls than this side announced", async () => {
+			const { peer, errors } = await notesServer({ kind: "owner" }, "child", { callWindow: 8 });
+			hold(peer, 0, Notes, { session: "S1" });
+			await peer.next("bound");
+			for (let id = 0; id <= 8; id++) call(peer, id, 0, wait);
+			await transported();
+			expect(peer.closed).toBe(true);
+			expect(errors).toMatchObject([{ kind: "protocol_error", error: { message: "call 8: more than 8 calls" } }]);
+		});
+
+		it("never closes a trusted link for running calls: 300 run where the window would be 8", async () => {
+			const { peer, errors, probe } = await notesServer({ kind: "owner" }, "child", {
+				callWindow: 8,
+				trusted: true,
+			});
+			hold(peer, 0, Notes, { session: "S1" });
+			await peer.next("bound");
+			for (let id = 0; id < 300; id++) call(peer, id, 0, wait);
+			await transported();
+			expect(peer.closed).toBe(false);
+			expect(probe.waits).toHaveLength(300);
+			expect(errors).toEqual([]);
+		});
+
+		it("frees a slot per reply, cancel and release", async () => {
+			const { peer, errors } = await notesServer({ kind: "owner" }, "child", { callWindow: 8 });
+			hold(peer, 0, Notes, { session: "S1" });
+			await peer.next("bound");
+			for (let id = 0; id < 8; id++) call(peer, id, 0, wait);
+			peer.send({ kind: "abort", call: 0 });
+			call(peer, 8, 0, wait);
+			peer.send({ kind: "release", hold: 0 });
+			hold(peer, 1, Notes, { session: "S1" });
+			await peer.next("bound");
+			for (let id = 300; id < 308; id++) call(peer, id, 1, wait);
+			await transported();
+			expect(peer.closed).toBe(false);
+			expect(errors).toEqual([]);
+		});
+	});
+});
 
 forEachCodec(() => {
 	describe("limits per part at the provider", () => {
@@ -150,19 +211,6 @@ forEachCodec(() => {
 });
 
 /** A hold of `Notes` for S1 as a message. */
-function notesHold(id: number): Extract<Message, { kind: "hold" }> {
-	const { name: type, version, fingerprint } = Notes;
-	return {
-		kind: "hold",
-		hold: id,
-		type,
-		version,
-		fingerprint,
-		params: jsonPart({ session: "S1" }),
-		address: SERVER_ADDRESS,
-	};
-}
-
 const UTF8 = new TextEncoder();
 
 describe("telemetry at the provider (slice 9)", () => {
@@ -248,21 +296,19 @@ describe('old work from another host (decision "Reload restarts every affected o
 		version: 1,
 		params: {},
 		hostAddress: () => Server(),
-		variants: { v: { state: {}, methods: { slow: method(undefined, int()), ping: method(undefined, int()) } } },
+		state: {},
+		methods: { slow: method(undefined, int()), ping: method(undefined, int()) },
 	});
-	const CODED = wireNames(Coded, "v");
+	const CODED = wireNames(Coded);
 
 	/** Serves `Coded` as code `code`, `slow` first awaiting `gate`. */
 	const serveCoded = (h: FacetHost<TestPrincipal>, code: number, gate?: Promise<void>) =>
 		h.serve(Coded, () => ({
-			variant: "v",
-			members: {
-				slow: async () => {
-					await gate;
-					return code;
-				},
-				ping: async () => code,
+			slow: async () => {
+				await gate;
+				return code;
 			},
+			ping: async () => code,
 		}));
 
 	/**
@@ -306,5 +352,3 @@ describe('old work from another host (decision "Reload restarts every affected o
 		expect(await pingDuringDrain(false, true)).toEqual({ code: 2, early: false });
 	});
 });
-
-/** Every object of this file, weakly: a live failure is handed to its attempt's object. */

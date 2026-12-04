@@ -6,6 +6,8 @@ export interface OpenRouterPricing {
 	completion?: string;
 	input_cache_read?: string;
 	input_cache_write?: string;
+	/** Image output tokens; `completion` then prices the text and reasoning output of the same response. */
+	image_output?: string;
 	overrides?: OpenRouterPricingOverride[];
 }
 
@@ -24,7 +26,7 @@ export interface OpenRouterPricingOverride {
 	input_cache_write?: string;
 }
 
-/** The fields nycode reads from a model in OpenRouter's `GET /models` and `GET /models/user`. */
+/** The fields Nycode reads from a model in OpenRouter's `GET /models` and `GET /models/user`. */
 export interface OpenRouterModel {
 	id: string;
 	context_length?: number | null;
@@ -43,7 +45,7 @@ function perMillion(value: string | undefined, fallback: number): number {
 }
 
 /**
- * Convert OpenRouter's $/token prices to nycode's $/1M tokens. Missing, invalid and negative base
+ * Convert OpenRouter's $/token prices to Nycode's $/1M tokens. Missing, invalid and negative base
  * prices are 0. Prompt-length overrides become request-wide tiers; a rate a tier does not list
  * keeps the base price. Time-of-day overrides are skipped because ModelCost cannot express them.
  */
@@ -74,4 +76,15 @@ export function openRouterCost(pricing: OpenRouterPricing | undefined): ModelCos
 		];
 	});
 	return tiers.length > 0 ? { ...base, tiers } : base;
+}
+
+/**
+ * `openRouterCost` for image models, adding `image_output` as `imageOutput`. Image tokens often cost
+ * 10x or more the `completion` rate that the same response's text and reasoning tokens cost.
+ */
+export function openRouterImageCost(pricing: OpenRouterPricing | undefined): ModelCost {
+	const cost = openRouterCost(pricing);
+	return pricing?.image_output === undefined
+		? cost
+		: { ...cost, imageOutput: perMillion(pricing.image_output, cost.output) };
 }

@@ -1,5 +1,5 @@
-// What a binding is bound to (§7): the `Target` interface local and remote objects implement, what a reference follows
-// of it (`Followed`, `Attachable`), the walk of one `retry()` and the params a reference was checked with.
+// What a binding is bound to (§7): an object on this host (`ChordObject`), or an object held over a link
+// (`RemoteObject`), plus the small shapes its methods exchange (`Attachable`, `Followed`, `RetryWalk`, `CheckedParams`).
 
 import type { Context } from "../../../context/index.ts";
 import type { Contract, ParamsOf } from "../../../contracts/index.ts";
@@ -8,10 +8,12 @@ import type { KeyedSlot } from "../../../documents/internal.ts";
 import type { JsonValue } from "../../../json.ts";
 import { RETRY_HOPS } from "../../../link/internal.ts";
 import type { DeriveSource } from "../../../state/internal.ts";
+import type { ResolvedCached } from "../../cached-member.ts";
 import type { EventNode } from "../../members/events.ts";
 import type { PinnedKey } from "../../object/attempt/self.ts";
 import type { ChordObject } from "../../object/object.ts";
-import type { OwnQuery } from "../../queries/named-query.ts";
+import type { ResolvedOrdered } from "../../ordered-member.ts";
+import type { ResolvedQuery } from "../../queries/named-query.ts";
 import type { RefState } from "../ref-state.ts";
 import type { Binding } from "../reference.ts";
 
@@ -31,10 +33,22 @@ export interface Target {
 	 * old attempt binds that version (decision "Reload restarts every affected object", rule 5); `state` over a link.
 	 */
 	stateFor(version: number, fingerprint: string): RefState;
-	/** Whether its state members have values: live once, for a remote object bound once. */
-	readonly hydrated: boolean;
-	/** The variant bound last; `undefined` for a local object and before the first binding. */
-	readonly variant: string | undefined;
+	/**
+	 * Whether its state members have values for a reference of `version`: live once (and, on this host, a member its
+	 * version has plain that the instance's has followed has its first outcome, ERNDL-1242), for a remote object bound
+	 * once.
+	 */
+	hydratedFor(version: number): boolean;
+	/**
+	 * The names its binding was granted last (slice 15 §1.4): kept while it loads or failed; none for a local object,
+	 * before the first binding and while denied.
+	 */
+	readonly granted: ReadonlySet<string>;
+	/**
+	 * `granted` as a binding of `version` has it (D153 Q1): the same set at the version that granted it; an older
+	 * version's names (`grantedAt`) for an older consumer on this host.
+	 */
+	grantedFor(version: number): ReadonlySet<string>;
 	/** The error of its last failure (an attempt's, or the dependencies it is parked on) while none went live since. */
 	readonly lastFailure: ChordError | undefined;
 	/** Its instance id while it activates on this host (Q5); `undefined` otherwise and over a link. */
@@ -48,6 +62,11 @@ export interface Target {
 	hold(binding: Binding): void;
 	/** `binding` was released. */
 	unhold(binding: Binding): void;
+	/**
+	 * Followed member `member` is followed through one of its references now (`followed`), or no longer (ERNDL-1242):
+	 * over a link it asks the provider for the member, or stops; on this host the member's source is followed directly.
+	 */
+	memberFollowed(member: string, followed: boolean): void;
 	/**
 	 * Calls a method of the live object for `binding` (its caller, at its contract's version: an older one is mapped,
 	 * Q10); over a link the call is the binding's own, cancelled with its release.
@@ -65,8 +84,21 @@ export interface Target {
 	readonly instance: unknown;
 	/** The keyed member `member` of the live object: its ultimate slot (slice 6a §12; only local objects have any). */
 	keyedMember(member: string): KeyedSlot;
-	/** The named query `name` of `queries` member `member` of the live object (slice 14 §3.1; local objects only). */
-	queryMember(member: string, name: string): OwnQuery;
+	/**
+	 * Where the named query `name` of `queries` member `member` stands for a consumer of `contract` (slice 14 §3.1;
+	 * local objects only): the live object's declaration (through every facade), or why there is none, by state.
+	 */
+	resolveQuery(member: string, name: string, contract: Contract): ResolvedQuery;
+	/**
+	 * Where ordered member `member` stands for a consumer of `contract` (ERNDL-1317; local objects only): the live
+	 * object's source, or why there is none, by state.
+	 */
+	resolveOrdered(member: string, contract: Contract): ResolvedOrdered;
+	/**
+	 * Where `cached` member `member` stands for a consumer of `contract` (ERNDL-1354; local objects only): the live
+	 * object's caches, or why there are none, by state.
+	 */
+	resolveCached(member: string, contract: Contract): ResolvedCached;
 	/**
 	 * How a consumer of `version` reads keyed member `member`'s documents: mapped back to its version when older
 	 * (slice 7b §7), `undefined` when as they are; `contract_mismatch` when the provider refuses it.
@@ -95,20 +127,21 @@ export interface Target {
 }
 
 /**
- * An instance a reference attaches to (`Target.attachable`): it keeps last values in that instance's variant, and taps
- * its event members' nodes at its version (none for a member its variant lacks).
+ * An instance a reference attaches to (`Target.attachable`): it keeps last values of the members that instance was
+ * granted, and taps its event members' nodes at its version (none for a member it lacks).
  */
 export type Attachable = {
-	readonly variant: string | undefined;
+	readonly granted: ReadonlySet<string>;
 	eventNode(member: string, version: number): EventNode | undefined;
 };
 
 /**
  * What a reference follows of its target for one state member (`Target.followed`): the member of the instance it
- * follows (`instance`, still changing), a member its live variant lacks (`invalid/member`), or nothing: its target loads
- * (no call) or failed (one `failed` call with the cause's error); `last` is the member of `instance`, which stopped
- * changing, that a reference attached to it takes a last value from (never one it never attached to). `denied`: an
- * admission refused its caller (slice 14 §2.2): no value is kept, reads throw the error.
+ * follows (`instance`, still changing), a member its live instance lacks (`forbidden` when not granted, else
+ * `invalid/member`), or nothing: its target loads (no call) or failed (one `failed` call with the cause's error);
+ * `last` is the member of `instance`, which stopped changing, that a reference attached to it takes a last value from
+ * (never one it never attached to). `denied`: an admission refused its caller (slice 14 §2.2): no value is kept, reads
+ * throw the error.
  */
 export type Followed =
 	| { readonly kind: "live"; readonly source: DeriveSource; readonly instance: unknown }

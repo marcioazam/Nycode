@@ -9,8 +9,8 @@ import type { PromptTemplate } from "../prompts/prompt-templates.ts";
 import type { Skill } from "../prompts/skills.ts";
 import { SettingsManager } from "../settings/settings-manager.ts";
 import { experimentalEnabled } from "../settings/settings-nycode.ts";
-import { DefaultPackageManager } from "./package-manager.ts";
 import type { PathMetadata, ResolvedResource } from "./package-manager/types.ts";
+import { DefaultPackageManager } from "./package-manager.ts";
 import type { ResourceDiagnostic } from "./resource-diagnostics.ts";
 import { dedupeContextFiles, loadProjectContextFiles } from "./resource-loader/context-files.ts";
 import {

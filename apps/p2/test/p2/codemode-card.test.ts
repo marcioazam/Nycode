@@ -194,7 +194,7 @@ test("settled calls come from the result's details.calls", () => {
 	assert.equal(codemode(broken)?.calls, undefined);
 });
 
-test("TUI shows nycode's code mode card: the script, the newest nested calls by depth, then the output", () => {
+test("TUI shows Nycode's code mode card: the script, the newest nested calls by depth, then the output", () => {
 	const render = (view: ConversationView, expanded = false) =>
 		transcriptComponent(buildTranscript(wholeView(view)), false, expanded, { renderers: PLUGIN_TUI_RENDERERS })
 			.render(120)
@@ -202,7 +202,7 @@ test("TUI shows nycode's code mode card: the script, the newest nested calls by 
 			.join("\n");
 	const live = render(running());
 	assert.match(live, /codemode\n +\/\/ read every file/);
-	// nycode's renderer: the newest eight rows with status, name, JSON arguments, duration; earlier ones behind a hint.
+	// Nycode's renderer: the newest eight rows with status, name, JSON arguments, duration; earlier ones behind a hint.
 	assert.match(live, /2 earlier calls/);
 	assert.doesNotMatch(live, /subagent/);
 	assert.match(live, /✗ read .*f3\.ts.* 40ms\n +ENOENT: f3\.ts/);
@@ -220,7 +220,7 @@ test("TUI shows nycode's code mode card: the script, the newest nested calls by 
 
 test(
 	"browser: the script's step, its highlighted script and its calls, live and settled",
-	{ skip: !browserTests, timeout: 60_000 },
+	{ skip: !browserTests },
 	async () => {
 		const fixture = await startFixture({ web: true });
 		let browser: Browser | undefined;

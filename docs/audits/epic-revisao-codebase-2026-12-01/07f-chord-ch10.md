@@ -36,7 +36,7 @@ Lane CH10 da fase 2 do épico. Base: `0ed4c70f8`. Prefixo dos achados: `U07-CH10
 |----|-----------|---------------|-----------|----------|--------|
 | U07-CH10-001 | low | src/host/object/deadline.ts:39 | teste novo `an expired deadline stays expired...`: depois de expirar, `pause()` + `resume()` arma um segundo timer de 0 ms e `expired` roda 2 vezes, contra o doc "calling `expired` once". Em `Attempt` o caminho existe (deadline expira durante a carga, a tentativa estaciona: `#park` pausa e retoma); `abandon` é idempotente e `activate` limpa o timer, então hoje não há efeito visível | o disparo chama `clear()` antes de `expired` | corrigido |
 | U07-CH10-002 | low | src/host/host.ts:~1033 (`#startFate`) -> src/host/object/object.ts (`#restart`, `#retryReloaded`) | S2 confirmado por rastreio de código: `#commit` -> `#startFates` inicia os destinos em sequência, síncrono. Código de plugin rodado por um destino anterior (listeners de abort disparados por `stopRoutines`/`seal`, watchers de presença depois de `object.remove` -> `host.unreferenced`) pode soltar a última referência de um objeto de destino posterior. O objeto `ended` chega em `ChordObject.reload`: `#restart` trata o estado como `live` (cast) e `#retryReloaded` faz `this.attempt()!` com `undefined`: TypeError depois do commit, com os destinos restantes sem iniciar. Variante: objeto `live` que cai para `failed` antes do restart, também não tratado | ripple em `host.ts` (abaixo): `#startFate` devolve `{ object, kind: "ended" }` quando `object.state.kind === "ended"`. Sem teste: exige código de plugin reentrante e não pude validar sem rodar | corrigido pela CH08 (`7510293cd`) |
-| U07-CH10-003 | info | src/host/object/attempt.ts, object.ts, follow.ts (asserções `!`) | S4 falsificado como bug: cada `!` é um índice ou campo garantido (`#decision!` em `#admissionMoved`, `#activation!` em `activated`, `#abandoned!` depois de `#nextChange`, `handles[0]!` em `#prepareTables`, `#members!`, `claimTable`/`claimDocuments` com store); `follow.ts` não tem nenhum | comentários curtos com o porquê (ADR-0023); `dropVersion` reescrito sem `!` | corrigido (doc) |
+| U07-CH10-003 | info | src/host/object/attempt.ts, object.ts, follow.ts (asserções `!`) | S4 falsificado como bug: cada `!` é um índice ou campo garantido (`#decision!` em `#admissionMoved`, `#activation!` em `activated`, `#abandoned!` depois de `#nextChange`, `handles[0]!` em `#prepareTables`, `#members!`, `claimTable`/`claimDocuments` com store); `follow.ts` não tem nenhum | comentários curtos com o porquê (ADR-0037); `dropVersion` reescrito sem `!` | corrigido (doc) |
 | U07-CH10-004 | info | src/host/object/object.ts `#flushHeld` | S3 falsificado nos caminhos alcançáveis: `restart-edges.test.ts:141` ("leaves no timer behind when its object ends while a flush of held state is storing") já cobre o intercalamento e estava verde na linha de base; todo fim passa por `#seal` -> `attempt.seal` -> `Job.seal`. O mecanismo exato que esvazia ou bloqueia o estado preso não foi localizado | nenhuma mudança de código | falsificado (sem mudança) |
 
 ## TDD
@@ -167,7 +167,7 @@ packages/chord/test/host/object/attempt.test.ts(254,24): error TS2345 ('{ aborte
 packages/chord/test/host/object/dependencies.test.ts(392,42): error TS2379 (readyTimeout: number | undefined com exactOptionalPropertyTypes)
 ```
 
-Escolha por tipo (ADR-0023, regra da flag estrita): nada de `any`, `@ts-ignore`, `!` novo nem cast novo; os `!` e o cast
+Escolha por tipo (ADR-0037, regra da flag estrita): nada de `any`, `@ts-ignore`, `!` novo nem cast novo; os `!` e o cast
 que existiam foram levados junto com o comentário do porquê (`s.members`, `s.abandoned`, `o.wakes`, `object.principal`,
 `host.store`, `o.object.attempt()!`, `o.state as Extract<ObjectState, ...>` em `restart`). A divisão por composição não
 usa `abstract` nem `protected`. Esperado: 0 erros estritos; quem confirma é o `tsc` do gate.
@@ -310,4 +310,4 @@ corrigida pela CH08 (`7510293cd`).
 Conferido por script: os membros de `Attempt` e `ChordObject` são os mesmos de HEAD e nenhum `protected` existe em
 `host/object/**`; o estado fica em `AttemptState` e `ObjectInternals`, guardados em campos `#`. Ripple de `notLive`
 aplicado e o re-export saiu; os importadores de `reference.ts` dentro desta célula também foram repontados e os
-re-exports de `reference.ts` saíram. Regra registrada como ADR-0024.
+re-exports de `reference.ts` saíram. Regra registrada como ADR-0038.

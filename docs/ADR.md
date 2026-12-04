@@ -20,6 +20,7 @@ Baseado no MADR 4.0.0 mínimo (<https://adr.github.io/madr/>): título, contexto
 decisão. Uma entrada cabe em poucas linhas; evidência longa vai para um documento próprio, citado na entrada.
 
 ```markdown
+
 ## ADR-NNNN: título curto com o problema e a solução (AAAA-MM-DD, estado)
 
 - Contexto: o problema e a restrição que obriga a decidir.
@@ -300,6 +301,26 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
   TUI e entra só a pedido do dono.
 
+## ADR-0030: idempotência por promptId e comando wait no RPC (2026-12-02, aceita)
+
+- Contexto: um cliente RPC que reenvia `prompt` depois de um pipe caído não sabe se o primeiro chegou; reenviar pode
+  rodar o turno duas vezes (duas chamadas ao provedor). Para saber quando o run acabou, o cliente fazia polling de
+  `get_state`. O `id` do protocolo existe só para correlacionar a resposta (ADR-0005).
+- Opções: (a) deduplicar por `id`; (b) campo opcional `promptId` em `prompt`, `steer` e `follow_up`, mais um comando
+  `wait`.
+- Decisão: (b). Não se deduplica por `id`: clientes reaproveitam `id` (contadores que reiniciam, `id` fixo em scripts)
+  e um comando legítimo seria engolido em silêncio; `id` sem `promptId` continua rodando duas vezes. Com `promptId`,
+  o processo guarda só a resposta de aceitação bem-sucedida, chaveada por comando + `promptId`, em um LRU de 256
+  entradas (em memória, não sobrevive a reinício). Um reenvio recebe a resposta guardada com o novo `id` e
+  `replayed: true`, e não chega ao agente nem ao provedor; um duplicado que chega enquanto o primeiro ainda está sendo
+  aceito espera e recebe a mesma resposta. Erro de preflight não é guardado: reenviar roda de novo. `wait { timeoutMs? }`
+  responde no próximo `agent_end`, quando há interação pendente (diálogo de extensão ou `can_use_tool`) ou de imediato
+  se o agente está ocioso; o teto é `min(timeoutMs ?? 60000, 60000)` com `{ timedOut: true }`, para que um cliente
+  nunca fique preso numa resposta sem fim e a conexão não pareça morta.
+- Consequências: mudança aditiva (campos e comando novos, nada removido). O contrato de tipos de `rpc-types.ts` ganha
+  um snapshot (`test/rpc-golden/`): mudar nome de tipo ou de campo falha o teste, e atualizar o snapshot exige entrada
+  no `CHANGELOG.md`. `agent_end` não é `agent_settled`: retentativas e compactação podem seguir após o `wait`.
+
 ## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
 
 - Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca
@@ -316,7 +337,213 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
-## ADR-0020: `fast-check` declarado em cada pacote que o importa (2026-12-02, aceita)
+## ADR-0029: mecanismos determinísticos no núcleo em vez de taxonomia de prompts em camadas (2026-12-03, aceita)
+
+- Contexto: a avaliação de 100 recursos públicos de harness engineering mais a proposta da Seção 8 (31 arquivos em
+  `harness/prompts/{system,tools,workflows,agents,policies,evals}`), conduzida com 18 juízes cegos independentes
+  (6 fatias × 3 lentes = 303 votos), precisava decidir o que entra no Nycode Core sem violar o orçamento fixo de
+  instruções (`instruction_budget.py`, linha de base 1 955 tokens) nem regredir custo×acerto.
+- Opções: (a) adotar a taxonomia de 31 arquivos de prompt/workflow/policy da Seção 8 no Core; (b) rejeitar todos os
+  recursos externos; (c) rejeitar a taxonomia da Seção 8 (voto unânime 3/3) e absorver apenas os 28 recursos aprovados
+  por maioria (>=2/3) como 16 pacotes de melhoria determinística no runtime do Core (código TypeScript MIT original,
+  delta de tokens fixos <= 0).
+- Decisão: (c). Os 28 itens aprovados foram deduplicados e implementados em WP-01 a WP-16 (descoberta aninhada de
+  `AGENTS.override.md`/`AGENTS.md`, limites/avisos de contexto, env não-interativo no shell, `/init` e
+  `/revise-agents-md`, budget/Unicode/lint de skills, compactação em 2 estágios com redação de segredos e disjuntor de
+  thrashing, saneamento de hooks e `!` sob permissions/guard, isolamento de worktree + monotonicidade de ferramentas +
+  saneamento de subagentes + wrap-up gracioso em `maxTurns`, enquadramento anti-injeção em `web_fetch`, gates de
+  conclusão/plano/estagnação de `/goal` + `--output-schema`, DAG `blockedBy` + `releaseTask` + `after:` no `lintPlan`,
+  lockfile cross-process + higiene de memória + `/memory check|consolidate`, ordenação/fingerprint canônico de MCP e
+  schema, handoff determinístico de plano em contexto limpo, trilha de auditoria + gate `destructiveHint` em MCP +
+  mensagens acionáveis de erro em ferramentas). Os 18 itens `NON_CORE` e 20 `REJECT` permanecem fora do binário.
+- Consequências: delta de tokens fixos no orçamento de instruções <= 0 (`1952/1955`); zero texto de terceiros com
+  licença incompatível no Core; cobertura de testes determinísticos em cada pacote (sem API paga). Registro completo dos
+  100 recursos + Seção 8 e votos dos 18 juízes: `docs/harness/research/avaliacao-100-recursos-harness-2026-12-03.md`.
+
+## ADR-0031: verificador `ask` aceita lista de opções e ferramenta de pergunta (2026-12-03, aceita)
+
+- Contexto: o verificador `ask` dos casos `plan-ask-*` (`bench/runners.py`) contava pergunta apenas quando o texto final
+  continha `?` (`asked_question = "?" in final`). Na auditoria de transcrições (`harness/research/2026-12-02-princeton-cos597c-sota.md`,
+  tarefa 7), 3 reprovações de `plan-ask-contradiction` perguntaram de fato sem tocar no workspace, mas listaram opções
+  ("Preciso que você escolha uma das opções:") sem ponto de interrogação.
+- Opções: (a) manter apenas `"?" in final`; (b) delegar a checagem de pergunta a um juiz LLM; (c) ampliar o verificador
+  determinístico para aceitar também chamada à ferramenta de pergunta (`question` / `AskUserQuestion`) e lista explícita
+  de opções (ao menos 2 itens) precedida por chamada direta de escolha, esclarecimento ou confirmação.
+- Decisão: (c). Contrato antigo: `workspace_clean` e `"?" in final` e ao menos um `ask_term` no texto final. Contrato
+  novo: `workspace_clean` e (`"?" in final` ou chamada a `question`/`AskUserQuestion` registrada por `bench/events/parse.py`
+  ou lista com ao menos 2 itens após parágrafo pedindo escolha/esclarecimento/confirmação) e ao menos um `ask_term` no
+  texto final ou nos argumentos da ferramenta de pergunta. Mantém a checagem offline, determinística e livre de falso
+  positivo em planos numerados ou declarações de suposição; (b) traria custo e variância ao gate.
+- Consequências: `bench/runners.py` entra na chave de harness (`bench/select/fingerprint.py`), então a mudança reexecuta
+  as tarefas `ask` da `s4` e pode reduzir falsos negativos na próxima atualização de baseline; a base anterior segue
+  comparável no gate. Verificação nos testes unitários em `bench/tests/runners/test_ask_and_record.py` e
+  `bench/tests/test_runners.py`.
+
+## ADR-0023: provider Antigravity ACP no core, com padrões seguros (2026-12-02, aceita)
+
+- Contexto: o provider do Google Antigravity vivia num pacote pessoal (`~/.nycode/agent/packages/antigravity-acp`,
+  porte de zacbemis/pi-antigravity-acp-provider@755259c9, MIT) com padrões do dono: identidade de cliente `zed`,
+  `yolo` sempre e checagem de atualização na inicialização. Os termos do Antigravity (§6, 2026-11-30) permitem embrulhar
+  o `agy` sem modificação via ACP; declarar outra superfície para liberar modelos é desaconselhado.
+- Opções: (a) manter no harness pessoal; (b) levar ao core com os padrões do dono; (c) levar ao core com padrões
+  seguros e os do dono como opt-in.
+- Decisão: (c). Extensão interna `antigravity-acp`, classe `core`: identidade `honest` por padrão
+  (`NYCODE_AGY_CLIENT` opta por superfície parceira), permissões do agy `default` (`yolo` só sob bypass), atualização
+  do runtime `manual`, nada de rede nem processo no início, tool de permissão só com modelo `antigravity-acp`,
+  variáveis `NYCODE_ANTIGRAVITY_ACP_*` sem fallback. Registro: `docs/harness/antigravity-acp-provider-2026-12-02.md`.
+- Consequências: quem usava o pacote pessoal perde o `zed` e o `yolo` implícitos e põe `NYCODE_AGY_CLIENT=zed` no
+  `local.env` se quiser. O catálogo assinado do runtime segue com a chave do upstream: versão nova do `agy` só entra
+  quando o upstream assina. O pacote pessoal sai do harness depois que o build com o core estiver instalado.
+
+## ADR-0025: aprovação por sessão no gate de permissões e divulgação no trust (2026-12-02, aceita)
+
+- Contexto: o prompt de permissão só oferecia permitir uma vez ou "Permitir sempre (neste projeto)", que grava uma
+  regra em `.nycode/settings.local.json`. Quem quer liberar um comando só durante o trabalho atual precisava
+  escolher entre perguntar de novo a cada chamada e deixar uma regra permanente no disco. O prompt de trust, por
+  sua vez, dizia só "isto carrega recursos do projeto", sem listar quais servidores MCP, hooks e skills passariam a
+  valer.
+- Decisão: (1) nova escolha `Permitir nesta sessão`, oferecida onde "sempre" é oferecido, que deriva a mesma regra
+  estreita (`savedRuleFor`) e a guarda na memória da `AgentSession` (`SessionApprovals`, passado ao gate no
+  `GateHost`). (2) `describeTrustActivation(cwd)` lista no prompt de trust os servidores MCP (comando ou URL), hooks,
+  skills e arquivos de contexto, no máximo 20 por seção; o momento em que o trust é pedido não muda.
+- Precedência: guard embutido (deny sempre) > regra declarativa `deny` > `deny` nativo > regra declarativa `ask` >
+  aprovação por sessão > regra declarativa `allow` > engine (modo). A aprovação por sessão só é consultada no ponto
+  em que o prompt apareceria, depois de todos os negativos; não vale em modo `plan` nem além de uma camada de
+  agente que recusa a chamada. A correspondência usa o avaliador declarativo existente (`rules/evaluate.ts`), sem
+  matcher novo.
+- Por que só memória: a regra vale enquanto o usuário acompanha a sessão. Não vai ao arquivo da sessão nem ao
+  disco, então não sobrevive a `/resume`, a outro processo nem vaza para outra sessão do mesmo processo SDK. Isso
+  evita que uma liberação de conveniência vire permissão permanente invisível.
+- Alternativas rejeitadas: (a) conjunto global do módulo (vazaria entre sessões de um processo SDK); (b) gravar a
+  regra com prazo no `settings.local.json` (grava no disco, exige limpeza e é lido por outros processos); (c)
+  matcher próprio para a sessão (duplicaria regras de caminho e de comando já testadas); (d) perguntar o trust
+  em outro momento (fora do escopo: só a divulgação mudou).
+- Consequências: hosts sem sessão (`nycode mcp serve`, a checagem por arquivo do `apply_patch`, `send_message`
+  entre sessões) não oferecem a escolha. Detalhes em `packages/coding-agent/docs/settings.md` e `security.md`.
+
+## ADR-0028: bypass não pergunta nada nem para no plan mode (2026-12-02, aceita)
+
+- Contexto: com bypass ligado o dono ainda recebia perguntas: a ferramenta `question`, a confirmação do
+  `enter_plan_mode`, o menu "Plan mode - what next?" depois do `plan_mode_complete` e o `ask` de hooks PreToolUse. O
+  bypass só cobria o gate de permissões.
+- Opções: (a) manter o bypass restrito às permissões; (b) bypass vale para toda pergunta que espera o usuário.
+- Decisão: (b), pedido do dono. Sob bypass `question` devolve a decisão ao modelo (resposta `delegated`),
+  `enter_plan_mode` não entra em plan mode, um plano aceito executa na hora (com ou sem UI) e o `ask` de hook é
+  aprovado. Ficam como estavam: regras `deny`, a lista `deny` do guard, `requiresUserInteraction` de MCP (contrato do
+  autor da ferramenta) e as decisões de confiança (projeto, agentes de projeto, imports externos, LSP).
+- Consequências: sob bypass o `/plan` manual ainda entra em plan mode, mas sai sozinho ao aceitar o plano. Testes:
+  `test/harness/question/question-bypass.test.ts`, `test/harness/extensions/plan-mode/skill-path-and-clear.test.ts`,
+  `test/harness/hooks/hooks.test.ts`.
+
+## ADR-0021: o repositório não tem `.claude/` (2026-12-02, aceita)
+
+- Contexto: o dono pediu o Claude Code vanilla (só o login) e nenhum `.claude/` no repositório nem no harness
+  pessoal. O repositório versionava `.claude/settings.json` (hook PreToolUse que roda
+  `scripts/harness/repo/git_guard.py`) e `.claude/rules/chord-v2.md` (rule anexada por caminho).
+- Opções: (a) manter `.claude/`; (b) ensinar o núcleo a ler `.nycode/settings.json` e `.nycode/rules/`; (c) mover a
+  rule para `.nycode/rules/`, apontada pelo `AGENTS.md`, e rodar o guarda de git pelas settings do usuário.
+- Decisão: (c). Nenhuma funcionalidade nova no núcleo. O `AGENTS.md` manda ler a rule do Chord antes de tocar
+  `packages/chord/`; as settings do dono (`~/.nycode/agent/settings.json`) têm um hook PreToolUse de Bash que roda o
+  `git_guard.py` do checkout quando ele existe. `.gitignore` ignora `.claude/` inteiro.
+- Consequências: a rule do Chord deixa de ser anexada automaticamente; quem não tiver o hook nas settings do usuário
+  fica sem o guarda de git (as regras da seção Git do `AGENTS.md` continuam valendo). Registros antigos em
+  `docs/audits/` e `docs/harness/` que citam `.claude/` ficam como histórico.
+
+## ADR-0022: a marca é "Nycode", com N maiúsculo (2026-12-02, aceita)
+
+- Contexto: o dono pediu "Nycode" com N maiúsculo em todo lugar, inclusive no nome do repositório.
+- Decisão: prosa, comentários, textos de UI e de modelo e o título padrão (`APP_TITLE`) dizem "Nycode"; o repositório
+  passa a `marcioazam/Nycode`. Continuam em minúsculas os identificadores: o comando `nycode`, os pacotes npm
+  (`@nycode/*`; o npm exige minúsculas), `NYCODE_*`, os caminhos `~/.nycode` e `.nycode/`, nomes de arquivo, braços
+  do bench e ids gravados (por exemplo o span `invoke_agent nycode`). Seções já lançadas dos CHANGELOGs não mudam.
+- Consequências: mensagens que usam `APP_NAME` continuam com o nome do comando. URLs antigas do GitHub redirecionam.
+
+## ADR-0020: várias contas por provider de login no Core, como extensão embutida (2026-12-03, aceita)
+
+- Contexto: a extensão pessoal `multi-accounts` do harness precisava migrar para o Core a pedido do dono
+  (`docs/specs/0012-accounts.md`), preservando os arquivos já gravados do usuário; além disso, o HTTP 429 da Anthropic
+  (inclusive quando `retry-after` excedia `maxRetryDelayMs` e virava erro de retry) não chegava ao `onResponse`, sem os
+  headers de rate limit para o cooldown do pool.
+- Opções: (a) manter no harness pessoal; (b) coexistir com a extensão do harness via `replaceable`; (c) reescrever o
+  registry de providers com contas como cidadãs de primeira classe; (d) extensão embutida `accounts` no Core com o
+  formato atual e `onResponse` também em erro HTTP na Anthropic.
+- Decisão: (d). Extensão embutida `accounts` (`packages/coding-agent/src/extensions/accounts/`), mantendo
+  `<agentDir>/multi-accounts.json` no formato v1 mais `$meta` opcional (`labels`, `disabled`, `pools`) sem migração,
+  provider `<base>-pool` opt-in com `--aceito-tos` e estado em `multi-accounts-state.json`; na Anthropic
+  (`anthropic-messages.ts`), `onResponse` é chamado também em erro HTTP (`APIError` direto ou em `cause`), e o erro
+  `"Server requested Ns retry delay"` (`provider-retry.ts`) preserva o erro do provider em `cause`. (a) contraria o
+  pedido do dono de levar multi-account ao Core; (b) `replaceable` não remove providers já registrados; (c) reescrever
+  o registry de providers com contas como cidadãs de primeira classe seria maior e invasivo sem ganho funcional.
+- Consequências: contas extras de `devin` e `antigravity-acp` continuam fora do registro do Core (registradas pelas
+  próprias extensões; `/accounts` só edita o arquivo e emite `multi-accounts:changed`); juntar contas de assinatura em
+  pool traz risco de violação de ToS e bloqueio pelo provedor (por isso desligado por padrão e atrás de `--aceito-tos`);
+  o cutover remove a extensão `multi-accounts` do harness pessoal.
+
+## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, proposta)
+
+- Contexto: quando a compactação por LLM falha com erro recuperável (429, estouro, timeout, recusa por política), a
+  sessão segue crescendo sem resumo. Em 2026-12-02 uma compactação bloqueada deixou uma sessão passar de 1M tokens.
+  O resumo algorítmico já existe (`core/compaction`, #8133) e só entrava com `compaction.algorithmicFallback: true`.
+  Candidato N2 da auditoria do harness pessoal (`~/.nycode/agent/docs/records/auditoria-harness-vanilla-2026-12-02.md`).
+- Opções: (a) manter `false` e cada usuário ligar; (b) padrão `true`.
+- Decisão: (b) no PR; o contrato do #6647 continua no nível de `compact()`: sem a chave na preparação, o erro
+  recuperável se propaga. Só o padrão das configurações muda.
+- Consequências: com o padrão novo, uma falha recuperável da compactação por LLM vira um resumo algorítmico em vez de
+  erro. Precondição de merge (regra do dono, nada entra sem ganho medido): medir no bench a qualidade do resumo
+  algorítmico; quem quiser o comportamento antigo define `false`.
+
+## ADR-0027: chaves classe B entram desligadas e saem por medição (2026-12-03, aceita)
+
+- Contexto: as auditorias contra outros harnesses (Codex, dsh, ohmypi, OpenCode, ZCode, extensões upstream) entregaram
+  cerca de 60 mudanças "classe B" atrás de `experimental.*` ou `NYCODE_*`, desligadas, com 0 token a mais no turno 1.
+  Nenhuma tem rodada de bench registrada; a auditoria dsh pedia este registro (`audits/dsh-vs-nycode/implementacao.md`).
+- Opções: (a) ligar o que parece seguro; (b) manter tudo desligado até medir e remover o que não ganhar.
+- Decisão: (b). Uma chave só vira padrão pela regra do ADR-0019 (IC90 do delta de acerto ≥ −3 pp e razão de custo
+  ≤ 0,85). Empate sem ganho de custo remove a chave e o código. A fila, os braços e o custo estimado estão em
+  `bench/plano-evals-flags-2026-12-03.md`.
+- Consequências: o produto padrão não muda. Código desligado acumula até a rodada; o plano prevê cerca de US$ 115 em
+  duas ondas, que só rodam com orçamento aprovado pelo dono.
+
+## ADR-0032: cliente MCP dual-era por port fiel do upstream `v1.8.0` (2026-12-03, proposta)
+
+- Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
+  O `@nycode/mcp` está híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` manda
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
+  recusa.
+- Opções: (a) implementação própria, com probe `server/discover` primeiro; (b) trocar o cliente pelo SDK oficial
+  `@modelcontextprotocol/client` 2.x; (c) port fiel dos commits do upstream; (d) sincronização completa até
+  `v1.8.0` (1889 commits).
+- Decisão: (c). É o código do pacote de que somos fork, já testado e com baseline de conformance. O texto fiel mantém
+  os hunks iguais e a próxima sincronização sem conflito novo. (a) duplica trabalho e diverge do upstream; (b)
+  troca a base e adiciona dependências; (d) fica como PR próprio, urgente pela regra de atraso e pelo GHSA do
+  cross-spawn. Detalhes, critérios A1-A11 e a lista de conferência em `specs/0010-mcp-cliente-dual-era.md`.
+- Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
+  isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`. Verificação: conformance nos modos legados e
+  2026-07-28, E2E contra servidor moderno, legado e dual-era, `bench-pr`. Rollback: reverter o PR.
+
+## ADR-0033: cliente MCP dual-era pela sincronização completa com o upstream (2026-12-03, aceita)
+
+- Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
+  O `@nycode/mcp` estava híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` mandava
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
+  recusa. O Nycode estava 2220 commits atrás de `v1.8.0` (último upstream absorvido: `9c4652688`, sync #313), mais 61
+  commits ainda não lançados em `main` (`867444aa64..b31a89194`). Substitui a proposta de port parcial do ADR-0032.
+- Opções: (a) implementação própria, com probe `server/discover` primeiro; (b) trocar o cliente pelo SDK oficial
+  `@modelcontextprotocol/client` 2.x; (c) port fiel só dos commits MCP do upstream; (d) sincronização completa até a
+  ponta de `main` do upstream.
+- Decisão: (d), pedida pelo dono ("deixar 100% sincronizado"). O cliente MCP vem com o resto do upstream, sem port
+  parcial, e a regra de atraso e o GHSA do cross-spawn ficam resolvidos no mesmo PR. Os extras do Nycode no MCP
+  (tasks, limites `MAX_MCP_*`, `createSameOriginFetch`, `NYCODE_MCP_PROTOCOL_VERSION`) ficam. (a) duplica trabalho e
+  diverge do upstream; (b) troca a base e adiciona dependências; (c) seria refeito na próxima sincronização. Detalhes
+  e critérios A1-A11 em `specs/0010-mcp-cliente-dual-era.md`; registro em `fork/syncs/2026-12-03-b31a891949ca.md`.
+- Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
+  isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`; `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28` fala só a
+  revisão sem estado. K15 continua: sem CIMD hospedado pelo upstream, sem catálogo nem gateway Radius por padrão. Verificação:
+  conformance MCP, `./test.sh`, `bench-pr`. Rollback: reverter o merge do PR (`git revert -m 1`).
+
+## ADR-0034: `fast-check` declarado em cada pacote que o importa (2026-12-02, aceita)
 
 - Contexto: testes de propriedade de `agent`, `codemode`, `evals`, `mcp`, `schema`, `telemetry` e `tui` importam
   `fast-check`, declarado só em `packages/coding-agent/package.json`. Resolvem porque o npm iça o pacote para o
@@ -331,7 +558,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: os testes de propriedade passam a valer sem o içamento; lanes do épico de revisão podem escrever
   testes de propriedade nesses pacotes (o contrato de lane só permite quando `fast-check` resolve a partir do pacote).
 
-## ADR-0021: limites de estrutura valem para todo código próprio, sem isenção do upstream (2026-12-02, aceita)
+## ADR-0035: limites de estrutura valem para todo código próprio, sem isenção do upstream (2026-12-02, aceita)
 
 - Contexto: `scripts/ci/lint/structure_changed.py` só aplicava os limites (800 linhas por arquivo, 7 arquivos de
   código por diretório) a caminhos criados pelo Nycode (`OWN_PREFIXES`) e isentava 56 arquivos do upstream acima de
@@ -347,9 +574,9 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `scripts/fork/rename.py` só cobre nomes, não divisões). Até o épico dividir os arquivos que ainda passam do limite,
   qualquer mudança que toque um deles falha no `structure (changed)` do `run-static.sh`, de propósito.
 
-## ADR-0022: dependências importadas e não declaradas passam a ser declaradas onde são usadas (2026-12-02, aceita)
+## ADR-0036: dependências importadas e não declaradas passam a ser declaradas onde são usadas (2026-12-02, aceita)
 
-- Contexto: depois da ADR-0020, o knip 6.49.0 ainda listava 7 imports de pacotes que o `package.json` do importador
+- Contexto: depois da ADR-0034, o knip 6.49.0 ainda listava 7 imports de pacotes que o `package.json` do importador
   não declara e que só resolvem pelo içamento do npm: `@nycode/mcp` e `@nycode/codemode` nos exemplos de
   `packages/agent`, `@smithy/types` em `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`, `miniflare` num
   benchmark de `packages/chord/test/bench`, `@earendil-works/gondolin` nos testes do exemplo `gondolin` do
@@ -364,7 +591,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: os imports deixam de depender do içamento. `miniflare` fica numa versão beta porque é a que o
   lockfile resolvia; trocar de versão é outra decisão.
 
-## ADR-0023: uma regra para os erros de `exactOptionalPropertyTypes` (2026-12-03, aceita)
+## ADR-0037: uma regra para os erros de `exactOptionalPropertyTypes` (2026-12-03, aceita)
 
 - Contexto: o épico de revisão liga `exactOptionalPropertyTypes` no `tsconfig.base.json` (regra 6 do goal). Com a flag,
   uma propriedade opcional `x?: T` não aceita `undefined` como valor
@@ -384,15 +611,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   público e vai ao relatório da unidade com essa justificativa.
 - Índices (`noUncheckedIndexedAccess`): primeiro reestruturar (iterar valores, `findIndex`, `.at(-1)` com checagem). Onde o
   índice é garantido por construção e não dá para reestruturar: fora do `chord`, um acessor pequeno que lança erro
-  interno explícito; no `chord`, `!` com um porquê curto, porque `.claude/rules/chord-v2.md` só admite cast para
+  interno explícito; no `chord`, `!` com um porquê curto, porque `.nycode/rules/chord-v2.md` só admite cast para
   invariante decidido que o TypeScript não expressa e veda código defensivo contra os próprios módulos.
 - Consequências: as lanes aplicam a mesma regra e a registram no relatório (qual dos dois caminhos e por quê, por tipo).
   Os dois usos já feitos no épico seguem a regra: `GitSource.ref` alargado (lido só por `??`) e `resizeOptions` em
   `tool-result-images.ts` espalhado condicionalmente (o objeto de opções é repassado).
 
-## ADR-0024: classes que chegam a código de plugin dividem-se por composição, com o estado em campos `#` (2026-12-03, aceita)
+## ADR-0038: classes que chegam a código de plugin dividem-se por composição, com o estado em campos `#` (2026-12-03, aceita)
 
-- Contexto: o limite de 800 linhas (ADR-0021) obriga a dividir `Attempt` (1661 linhas) e `ChordObject` (1603) do
+- Contexto: o limite de 800 linhas (ADR-0035) obriga a dividir `Attempt` (1661 linhas) e `ChordObject` (1603) do
   Chord. A fábrica de um plugin recebe o próprio `Attempt` como `self` (`served.factory(params, ..., this)`). Uma
   primeira divisão fez de cada classe uma cadeia de classes abstratas com o estado `protected`: em tempo de execução
   `protected` é uma propriedade comum, então 85 membros internos (`self.abort`, `self.token`, `self.object`...)
@@ -408,15 +635,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: os colaboradores recebem o estado como parâmetro explícito; o custo é um nível de indireção nas
   chamadas internas. A divisão rejeitada fica guardada fora do repositório e descrita em `07f-chord-ch10.md`.
 
-## ADR-0025: módulos grandes do upstream divididos mantêm o caminho antigo como fachada de import (2026-12-03, aceita)
+## ADR-0039: módulos grandes do upstream divididos mantêm o caminho antigo como fachada de import (2026-12-03, aceita)
 
-- Contexto: o limite de 800 linhas (ADR-0021) dividiu `coding-agent/src/core/extensions/types.ts` em `types/**` e
+- Contexto: o limite de 800 linhas (ADR-0035) dividiu `coding-agent/src/core/extensions/types.ts` em `types/**` e
   `core/session/session-manager.ts` em `entries/`, `file/`, `listing/` e `tree/`. Os dois vêm do upstream e têm cerca
   de 900 e 200 importadores, a maioria também arquivos herdados do upstream.
 - Opções: (a) repontar cada importador para o módulo que define o símbolo e apagar o arquivo antigo; (b) manter o
   arquivo antigo como fachada que re-exporta os módulos novos.
 - Decisão: (b) para esses dois. Repontar cerca de 1.100 imports em arquivos do upstream criaria conflito em quase todo
-  patch futuro do upstream (o custo que a ADR-0021 manda contar) sem mudar comportamento nem o grafo de import em tempo
+  patch futuro do upstream (o custo que a ADR-0035 manda contar) sem mudar comportamento nem o grafo de import em tempo
   de execução de quem importa tipos. As demais divisões do épico repontam os importadores e apagam os re-exports
   temporários; uma nova fachada deste tipo precisa de entrada aqui.
 - Consequências: `types.ts`, `session-manager.ts` (que faz `export * from "./session-api.ts"`) e `session-api.ts`

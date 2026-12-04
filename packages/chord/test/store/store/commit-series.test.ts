@@ -8,7 +8,6 @@ import { importStore } from "../../../src/store/archive/import.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
 import { changeDocument, createDocument, findDocument } from "../../../src/store/engine.ts";
 import type { StagedWrite, Step } from "../../../src/store/step.ts";
-import type { ChordStore } from "../../../src/store/store.ts";
 import { stageTable } from "../../../src/store/tables/table-writes.ts";
 import { metered, rejection } from "../../support/observation.ts";
 import { exported, faultyStore } from "../../support/stores.ts";
@@ -210,11 +209,7 @@ describe("a commit series", () => {
 	it("counts only commits with writes against the seq bound: empty ones at Number.MAX_SAFE_INTEGER still stand", async () => {
 		const [manifest, ...rest] = await exported(await memoryStore());
 		const parts = [{ ...manifest!, lastSeq: Number.MAX_SAFE_INTEGER - 1 }, ...rest];
-		const store = (await importStore(
-			sqliteBackend(await openNodeSqliteDatabase(":memory:")),
-			parts,
-			context,
-		)) as ChordStore;
+		const store = await importStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), parts, context);
 		await created(store);
 		const receipts: [number, number][] = [];
 		const empty = await store.commitSeries(

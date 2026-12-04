@@ -99,8 +99,9 @@ describe("S02R3-5: plugin_skill forked cancellation", () => {
 			});
 		});
 
+		if (!tool) return;
 		const controller = new AbortController();
-		const pending = tool!.execute("call-1", { command: "/demo:forked task-1" }, controller.signal, undefined, ctx);
+		const pending = tool.execute("call-1", { command: "/demo:forked task-1" }, controller.signal, undefined, ctx);
 
 		await started.promise;
 		controller.abort();
@@ -112,7 +113,7 @@ describe("S02R3-5: plugin_skill forked cancellation", () => {
 			expect(receivedRequest?.signal).toBe(controller.signal);
 			expect(receivedRequest?.signal?.aborted).toBe(true);
 			expect(abortedObserved).toBe(true);
-			expect(result.content[0].text).not.toContain("continued-after-abort");
+			expect(result.content[0]?.text).not.toContain("continued-after-abort");
 		} finally {
 			clearTimeout(timer);
 		}

@@ -65,7 +65,7 @@ Nenhuma.
 
 ## Tipagem estrita
 
-Não medido (OWNER RULE). Pontos escritos a mão: `transform(chunk: Buffer, _encoding, callback)` com contexto de tipo de `TransformOptions`; sem `!`, `as` nem `any`. No teste do rollback, narrowing por `instanceof AggregateError` em vez de cast. Nenhum tipo opcional alterado (ADR-0023 não se aplica).
+Não medido (OWNER RULE). Pontos escritos a mão: `transform(chunk: Buffer, _encoding, callback)` com contexto de tipo de `TransformOptions`; sem `!`, `as` nem `any`. No teste do rollback, narrowing por `instanceof AggregateError` em vez de cast. Nenhum tipo opcional alterado (ADR-0037 não se aplica).
 
 ## Testes
 

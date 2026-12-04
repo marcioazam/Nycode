@@ -1,5 +1,5 @@
-// Trusted launcher: reads the visitor's own nycode files and p2 prefs, validates them and hands the worker data only
-// (p2-tui-port.md section 4.2). nycode's files are only ever read. Paths, env and launcher-only keys (external editor,
+// Trusted launcher: reads the visitor's own Nycode files and p2 prefs, validates them and hands the worker data only
+// (p2-tui-port.md section 4.2). Nycode's files are only ever read. Paths, env and launcher-only keys (external editor,
 // mouse policy, download folder) never leave this process.
 import { closeSync, existsSync, type FSWatcher, fstatSync, openSync, readdirSync, readSync, watch } from "node:fs";
 import { homedir } from "node:os";
@@ -19,11 +19,12 @@ import { BUILTIN_THEMES, SYSTEM_THEME_NAME, type ThemeJson } from "../tui/theme/
 import { validateThemeJson } from "../tui/theme/theme-schema.ts";
 import { configDirectory } from "./tui-config.ts";
 import type { MousePolicy } from "./tui-modes.ts";
+import { isWSL } from "./tui-wsl.ts";
 
 const MAX_THEME_BYTES = 1024 * 1024;
 
 export type LocalPreferenceSources = {
-	/** nycode's agent directory (`NYCODE_CODING_AGENT_DIR` or `~/.nycode/agent`). */
+	/** Nycode's agent directory (`NYCODE_CODING_AGENT_DIR` or `~/.nycode/agent`). */
 	agentDir: string;
 	/** p2's launcher directory (`P2_TUI_CONFIG_DIR` or `~/.nycode/p2-tui`), holding `prefs.json`. */
 	configDir: string;
@@ -120,7 +121,7 @@ function customThemes(directory: string, problems: string[]): Record<string, The
 	return themes;
 }
 
-/** nycode files first, then p2 prefs; only whitelisted keys are kept (section 4.2 flow step 1). */
+/** Nycode files first, then p2 prefs; only whitelisted keys are kept (section 4.2 flow step 1). */
 export function loadLocalPreferences(sources: LocalPreferenceSources): TuiLocalPreferences {
 	const problems: string[] = [];
 	const keybindings: KeybindingsConfig = {};
@@ -140,7 +141,7 @@ export function loadLocalPreferences(sources: LocalPreferenceSources): TuiLocalP
 		["prefs.json", record(prefs.settings)],
 	] as const) {
 		const { settings: valid, invalid } = sanitizeSettings(raw);
-		// nycode's settings.json holds much more than display keys; only report bad values of keys p2 uses.
+		// Nycode's settings.json holds much more than display keys; only report bad values of keys p2 uses.
 		for (const key of invalid) problems.push(`${label}: invalid ${key}`);
 		settings.push(valid);
 	}
@@ -210,12 +211,12 @@ export function launcherCapabilities(
 		trueColor: getCapabilities().trueColor,
 		platform,
 		// coding-agent useWindowsKeybindings: Windows and WSL terminals.
-		windowsKeys: platform === "win32" || (platform === "linux" && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP)),
+		windowsKeys: platform === "win32" || isWSL(platform, env),
 	};
 }
 
 /**
- * nycode's fullscreen captures the mouse by default: all-motion reporting, except button-motion inside multiplexers,
+ * Nycode's fullscreen captures the mouse by default: all-motion reporting, except button-motion inside multiplexers,
  * where every pointer movement would lag (nycode-tui tui-alt-screen.ts makes the same choice from the same variables).
  */
 export function defaultMouse(env: NodeJS.ProcessEnv = process.env): MousePolicy {
@@ -231,7 +232,7 @@ export function defaultMouse(env: NodeJS.ProcessEnv = process.env): MousePolicy 
 
 /**
  * Launcher-only preferences, never posted to the worker: the mouse policy, the download folder and the external
- * editor command (p2 prefs, then nycode's `externalEditor`, then $VISUAL/$EDITOR, then nycode's nano/notepad default).
+ * editor command (p2 prefs, then Nycode's `externalEditor`, then $VISUAL/$EDITOR, then Nycode's nano/notepad default).
  */
 export function launcherPreferences(
 	sources: LocalPreferenceSources,

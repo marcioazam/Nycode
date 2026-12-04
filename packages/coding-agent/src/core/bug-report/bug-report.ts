@@ -6,7 +6,8 @@ import { VERSION } from "../../config.ts";
 import { writeZipArchive } from "../../fs/zip.ts";
 import { getNycodeUserAgent } from "../../management-http/nycode-user-agent.ts";
 import { REDACTED, redactSecretsText } from "../../text/redact-secrets.ts";
-import { completeSummarization, estimateTokens, getSummarizationFailure } from "../compaction/compaction.ts";
+import { estimateTokens } from "../compaction/estimation/message-tokens.ts";
+import { completeSummarization, getSummarizationFailure } from "../compaction/summary/llm-summary.ts";
 import { serializeConversation } from "../compaction/summary/summarization-input.ts";
 import type { Extension } from "../extensions/types.ts";
 import type { ModelRuntime } from "../models/model-runtime.ts";
@@ -27,7 +28,7 @@ function isSensitiveKey(key: string): boolean {
 /** Strip credentials and secret-looking query parameters from a URL. */
 export function redactUrl(value: string): string {
 	const nested = /^([a-z][a-z0-9+.-]*:)([a-z][a-z0-9+.-]*:\/\/.*)$/i.exec(value);
-	if (nested) return `${nested[1]}${redactUrl(nested[2])}`;
+	if (nested?.[1] && nested[2]) return `${nested[1]}${redactUrl(nested[2])}`;
 	try {
 		const url = new URL(value);
 		let changed = false;
@@ -71,7 +72,8 @@ export function redactSessionJsonl(sessionJsonl: string): string {
 			try {
 				return JSON.stringify(redactJsonValue(JSON.parse(trimmed)));
 			} catch {
-				return sanitizeErrorText(redactUrl(line), line.length + 64);
+				const clean = redactSecretsText(redactUrl(line));
+				return sanitizeErrorText(clean, clean.length + 64);
 			}
 		})
 		.join("\n");
@@ -82,7 +84,7 @@ function redactSettings(settings: Settings): Settings {
 	return redactJsonValue(rest) as Settings;
 }
 
-/** Return sorted `NYCODE_*` and legacy `PI_*` environment variable names without exposing values. */
+/** Return sorted `NYCODE_*` environment variable names without exposing values. */
 export function collectNycodeEnvVariableNames(envRecord: NodeJS.ProcessEnv = process.env): string[] {
 	return Object.keys(envRecord)
 		.filter((name) => name.startsWith("NYCODE_"))
@@ -159,14 +161,14 @@ function describeExtension(extension: Extension) {
 }
 
 interface CollectBugReportMetadataOptions {
-	id?: string;
-	hint?: string;
+	id?: string | undefined;
+	hint?: string | undefined;
 	sessionId: string;
 	cwd: string;
 	includeSession: boolean;
 	includeSummary: boolean;
 	messageCount: number;
-	model?: Model<Api>;
+	model?: Model<Api> | undefined;
 	modelRuntime: ModelRuntime;
 	thinkingLevel: ThinkingLevel;
 	extensions: readonly Extension[];
@@ -297,10 +299,11 @@ export function bugReportFiles(bundle: BugReportBundle): BugReportFile[] {
 		});
 	}
 	if (bundle.summary !== undefined) {
+		const cleanSummary = redactSecretsText(bundle.summary);
 		files.push({
 			name: "summary.md",
 			contentType: "text/markdown",
-			data: bundle.summary.endsWith("\n") ? bundle.summary : `${bundle.summary}\n`,
+			data: cleanSummary.endsWith("\n") ? cleanSummary : `${cleanSummary}\n`,
 		});
 	}
 	return files;
@@ -314,7 +317,7 @@ export function bugReportArchiveFileName(id: string): string {
 	return `nycode-bug-report-${id}.zip`;
 }
 
-const BUG_SUMMARY_SYSTEM_PROMPT = `You are helping a user file a bug report about nycode, the coding agent they are talking to. You will be shown the conversation transcript. Write a report for the nycode developers describing what the user was doing and what went wrong.
+const BUG_SUMMARY_SYSTEM_PROMPT = `You are helping a user file a bug report about Nycode, the coding agent they are talking to. You will be shown the conversation transcript. Write a report for the Nycode developers describing what the user was doing and what went wrong.
 
 Do NOT continue the conversation. Do NOT respond to any questions in the conversation. ONLY output the report.`;
 
@@ -339,6 +342,7 @@ function selectMessages(messages: readonly AgentMessage[], tokenBudget: number):
 	let tokens = 0;
 	for (let index = messages.length - 1; index >= 0; index--) {
 		const message = messages[index];
+		if (message === undefined) continue;
 		const next = estimateTokens(message);
 		if (selected.length > 0 && tokens + next > tokenBudget) break;
 		selected.push(message);
@@ -349,16 +353,16 @@ function selectMessages(messages: readonly AgentMessage[], tokenBudget: number):
 
 interface GenerateBugReportSummaryOptions {
 	messages: readonly AgentMessage[];
-	hint?: string;
+	hint?: string | undefined;
 	model: Model<Api>;
-	apiKey?: string;
-	headers?: Record<string, string>;
-	env?: Record<string, string>;
+	apiKey?: string | undefined;
+	headers?: Record<string, string> | undefined;
+	env?: Record<string, string> | undefined;
 	signal: AbortSignal;
-	thinkingLevel?: ThinkingLevel;
-	streamFn?: StreamFn;
-	retry?: RetryPolicy;
-	sessionId?: string;
+	thinkingLevel?: ThinkingLevel | undefined;
+	streamFn?: StreamFn | undefined;
+	retry?: RetryPolicy | undefined;
+	sessionId?: string | undefined;
 }
 
 /** Ask the session model for a report when the user does not share the transcript. */
@@ -380,10 +384,10 @@ export async function generateBugReportSummary(options: GenerateBugReportSummary
 	const requestOptions: SimpleStreamOptions = {
 		maxTokens: Math.min(4096, model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY),
 		signal: options.signal,
-		apiKey: options.apiKey,
-		headers: options.headers,
-		env: options.env,
-		sessionId: options.sessionId,
+		...(options.apiKey === undefined ? {} : { apiKey: options.apiKey }),
+		...(options.headers === undefined ? {} : { headers: options.headers }),
+		...(options.env === undefined ? {} : { env: options.env }),
+		...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
 		...(model.reasoning && options.thinkingLevel && options.thinkingLevel !== "off"
 			? { reasoning: options.thinkingLevel }
 			: {}),

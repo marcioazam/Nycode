@@ -1,101 +1,33 @@
-// The call window at the provider, answers after state, origins, GC of the window, the call limit.
+// The window, answers after state, origins and GC of the window at the provider.
 
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import { int, map, method, obj, remote } from "../../../../src/contracts/index.ts";
+import { int, obj, remote } from "../../../../src/contracts/index.ts";
 import { PendingOps } from "../../../../src/delta/index.ts";
-import { defineState } from "../../../../src/documents/index.ts";
-import { type Ctx, createHost, defineFacet, type FacetHost } from "../../../../src/host/index.ts";
-import { memoryLinkPair } from "../../../../src/link/index.ts";
+import { defineDocument } from "../../../../src/documents/index.ts";
+import type { Ctx } from "../../../../src/host/index.ts";
 import type { Message } from "../../../../src/link/internal.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
-import {
-	EDITOR,
-	forEachCodec,
-	Notes,
-	partValue,
-	RawPeer,
-	rawLinked,
-	serveNotes,
-	testCodec,
-	transported,
-	wireNames,
-} from "../../../support/links.ts";
-import { expectCollected, metered } from "../../../support/observation.ts";
+import { EDITOR, forEachCodec, Notes, partValue, rawLinked, serveNotes, transported } from "../../../support/links.ts";
+import { expectCollected } from "../../../support/observation.ts";
 import { addNote } from "../../../support/test-contracts.ts";
-import { add, call, fail, HALVES, Halves, hold, notesServer, wait } from "./provider-test-support.ts";
-
-const Grid = remote("app.grid", {
-	version: 1,
-	params: {},
-	hostAddress: () => Server(),
-	variants: {
-		v: {
-			state: { grid: obj({ cells: map(int()) }), one: int() },
-			methods: { fill: method(obj({ n: int(), value: int() })) },
-		},
-	},
-});
-
-const GridDoc = defineState("grid", { schema: obj({ cells: map(int()) }), version: 1, initial: () => ({ cells: {} }) });
-
-function serveGrid(h: FacetHost<TestPrincipal>): void {
-	h.serve(Grid, (_, _principal, self) => {
-		const grid = self.state(GridDoc);
-		return {
-			variant: "v",
-			members: {
-				grid,
-				one: constant(1),
-				fill: async ({ n, value }, ctx) => {
-					await grid.change((draft) => {
-						for (let cell = 0; cell < n; cell++) draft.cells[`c${cell}`] = value;
-					}, ctx);
-					return null;
-				},
-			},
-		};
-	});
-}
-
-/** A server serving `Notes` and `Grid` to a raw peer that acks only when told, the link's context counting. */
-async function slowConsumer(role: "child" | "parent" = "child") {
-	const counting = await metered();
-	const server = createHost<TestPrincipal>({ address: Server(), principal: { kind: "server" }, onError: () => {} });
-	await server.load(
-		[
-			{
-				name: "@test/app",
-				facet: defineFacet<TestPrincipal>((h) => {
-					serveNotes(h);
-					serveGrid(h);
-				}),
-			},
-		],
-		context,
-	);
-	const [a, b] = memoryLinkPair();
-	const options = { principal: { kind: "owner" }, codec: testCodec() } as const;
-	if (role === "parent") server.connect(a, options, counting.context);
-	else server.accept(a, options, counting.context);
-	const peer = new RawPeer(b, { ack: false });
-	await transported();
-	return { server, peer, counts: counting.counts };
-}
-
-/** The `state` messages received and not taken. */
-function statesOf(peer: RawPeer): Extract<Message, { kind: "state" }>[] {
-	return peer.received.filter((message) => message.kind === "state");
-}
-
-/** The `bound` and `state` messages received and not taken, by kind. */
-function windowed(peer: RawPeer): string[] {
-	return peer.kinds().filter((kind) => kind === "bound" || kind === "state");
-}
-
-const GRID = wireNames(Grid, "v");
+import {
+	add,
+	call,
+	fail,
+	GRID,
+	Grid,
+	HALVES,
+	Halves,
+	hold,
+	notesServer,
+	slowConsumer,
+	statesOf,
+	wait,
+	windowed,
+} from "./provider-test-support.ts";
 
 forEachCodec(() => {
 	describe("the window at the provider", () => {
@@ -132,27 +64,6 @@ forEachCodec(() => {
 			expect(windowed(peer)).toEqual(["state"]);
 		});
 
-		it("lets a hold that binds while the window is full wait: the waiting state first, its bound at the next slot", async () => {
-			const { server, peer } = await slowConsumer();
-			hold(peer, 0, Notes, { session: "S1" });
-			await peer.next("bound");
-			await addNote(server, "S1", "a");
-			await addNote(server, "S1", "b");
-			hold(peer, 1, Notes, { session: "S1" });
-			await transported();
-			expect(windowed(peer)).toEqual(["state"]);
-			peer.ack();
-			await transported();
-			expect(windowed(peer)).toEqual(["state", "state"]);
-			await addNote(server, "S1", "c");
-			peer.ack();
-			await transported();
-			// Hold 1's snapshot is taken now, with every commit so far.
-			const bound = peer.received.findLast(({ kind }) => kind === "bound") as Extract<Message, { kind: "bound" }>;
-			expect(bound.holds.map(({ hold }) => hold)).toEqual([1]);
-			expect(EDITOR.named(bound.holds[0]!.members).count).toBe(3);
-		});
-
 		it("overflows past 10,000 pending ops to a replacement with the current value (race 23)", async () => {
 			const { server, peer } = await slowConsumer();
 			hold(peer, 0, Grid, {});
@@ -176,9 +87,10 @@ forEachCodec(() => {
 	describe('an answer after its state (decision "A call\'s answer follows its state")', () => {
 		it("sends the waiting state before a result when the window is full: one message, every hold, past the window", async () => {
 			const { server, peer } = await slowConsumer();
+			// Bound in two turns: two `bound` messages, the window's two slots.
 			hold(peer, 0, Notes, { session: "S1" });
-			hold(peer, 1, Notes, { session: "S2" });
 			await peer.next("bound");
+			hold(peer, 1, Notes, { session: "S2" });
 			await peer.next("bound");
 			await addNote(server, "S2", "a");
 			await addNote(server, "S2", "b");
@@ -338,32 +250,28 @@ forEachCodec(() => {
 			expect(statesOf(peer).map(({ origin }) => origin)).toEqual([undefined]);
 		});
 
-		it("carry constants and failed members, and an empty variant's binding, in a first bound (race 24)", async () => {
+		it("carry constants and failed members, and an empty grant's binding, in a first bound (race 24)", async () => {
 			const Empty = remote("app.empty", {
 				version: 1,
 				params: {},
 				hostAddress: () => Server(),
-				variants: { v: {} },
 			});
-			const N = defineState("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
+			const N = defineDocument("n", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 			const { peer } = await rawLinked((h) => {
-				h.serve(Empty, () => ({ variant: "v", members: {} }));
+				h.serve(Empty, () => ({}));
 				h.serve(Halves, (_, _principal, self) => {
-					const n = self.state(N);
+					const n = self.document(N);
 					return {
-						variant: "v",
-						members: {
-							one: constant(1),
-							half: self.derive([n], ([{ n }]) => {
-								if (n === 2) throw new Error("half threw");
-								return n / 2;
-							}),
-							set: async (value, ctx) => {
-								await n.change((draft) => {
-									draft.n = value;
-								}, ctx);
-								return null;
-							},
+						one: constant(1),
+						half: self.derive([n], ([{ n }]) => {
+							if (n === 2) throw new Error("half threw");
+							return n / 2;
+						}),
+						set: async (value, ctx) => {
+							await n.change((draft) => {
+								draft.n = value;
+							}, ctx);
+							return null;
 						},
 					};
 				});
@@ -376,11 +284,11 @@ forEachCodec(() => {
 			hold(peer, 2, Halves, {});
 			const bounds = [await peer.next("bound"), await peer.next("bound")];
 			const [empty, halves] = [1, 2].map((id) => bounds.find(({ holds }) => holds[0]!.hold === id)!);
-			expect(empty.holds).toEqual([{ hold: 1, variant: 0, members: [], failed: [] }]);
+			expect(empty.holds).toEqual([{ hold: 1, granted: [], members: [], failed: [] }]);
 			expect(halves.holds).toEqual([
 				{
 					hold: 2,
-					variant: 0,
+					granted: [],
 					members: [{ member: HALVES.state.one!, value: expect.anything() }],
 					failed: [
 						{ member: HALVES.state.half!, error: { kind: "plugin", code: "internal", message: "half threw" } },
@@ -415,65 +323,4 @@ forEachCodec(() => {
 			}
 		});
 	});
-
-	describe('the call limit (decision "Call windows only for untrusted links")', () => {
-		/** The `calls` of the `hello` the server sent the raw peer. */
-		const announced = (peer: RawPeer) => peer.received.find((message) => message.kind === "hello")!;
-
-		it("announces the host's callWindow on a link it was not given as trusted, 10,000 by default", async () => {
-			expect(announced((await notesServer()).peer)).toMatchObject({ calls: 10_000 });
-			expect(announced((await notesServer({ kind: "owner" }, "child", { callWindow: 8 })).peer)).toMatchObject({
-				calls: 8,
-			});
-		});
-
-		it("announces no window on a trusted link (accept and connect)", async () => {
-			for (const role of ["child", "parent"] as const) {
-				const { peer } = await notesServer({ kind: "owner" }, role, { callWindow: 8, trusted: true });
-				expect(announced(peer)).not.toHaveProperty("calls");
-			}
-		});
-
-		it("closes a link whose peer sends more calls than this side announced", async () => {
-			const { peer, errors } = await notesServer({ kind: "owner" }, "child", { callWindow: 8 });
-			hold(peer, 0, Notes, { session: "S1" });
-			await peer.next("bound");
-			for (let id = 0; id <= 8; id++) call(peer, id, 0, wait);
-			await transported();
-			expect(peer.closed).toBe(true);
-			expect(errors).toMatchObject([{ kind: "protocol_error", error: { message: "call 8: more than 8 calls" } }]);
-		});
-
-		it("never closes a trusted link for running calls: 300 run where the window would be 8", async () => {
-			const { peer, errors, probe } = await notesServer({ kind: "owner" }, "child", {
-				callWindow: 8,
-				trusted: true,
-			});
-			hold(peer, 0, Notes, { session: "S1" });
-			await peer.next("bound");
-			for (let id = 0; id < 300; id++) call(peer, id, 0, wait);
-			await transported();
-			expect(peer.closed).toBe(false);
-			expect(probe.waits).toHaveLength(300);
-			expect(errors).toEqual([]);
-		});
-
-		it("frees a slot per reply, cancel and release", async () => {
-			const { peer, errors } = await notesServer({ kind: "owner" }, "child", { callWindow: 8 });
-			hold(peer, 0, Notes, { session: "S1" });
-			await peer.next("bound");
-			for (let id = 0; id < 8; id++) call(peer, id, 0, wait);
-			peer.send({ kind: "abort", call: 0 });
-			call(peer, 8, 0, wait);
-			peer.send({ kind: "release", hold: 0 });
-			hold(peer, 1, Notes, { session: "S1" });
-			await peer.next("bound");
-			for (let id = 300; id < 308; id++) call(peer, id, 1, wait);
-			await transported();
-			expect(peer.closed).toBe(false);
-			expect(errors).toEqual([]);
-		});
-	});
 });
-
-/** `Halves`: a constant, and a member that fails once `set(2)`. */

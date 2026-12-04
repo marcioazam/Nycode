@@ -7,7 +7,7 @@
 import { afterEach } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { obj, str } from "../../../../src/contracts/index.ts";
-import { defineState, type KeyedHandle } from "../../../../src/documents/index.ts";
+import { defineDocument, type KeyedHandle } from "../../../../src/documents/index.ts";
 import type { StoreSelf } from "../../../../src/host/index.ts";
 import { ChordObject } from "../../../../src/host/object/object.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
@@ -19,14 +19,14 @@ export const objects = instancesOf(ChordObject, "attempt");
 
 export type Note = { title: string };
 
-export const Memo = defineState("notes.memo", {
+export const Memo = defineDocument("notes.memo", {
 	schema: obj({ title: str() }),
 	version: 1,
 	initial: () => ({ title: "" }),
 	keyed: true,
 });
 
-export const Note = defineState("notes.note", {
+export const Note = defineDocument("notes.note", {
 	schema: obj({ title: str() }),
 	version: 1,
 	initial: () => ({ title: "" }),
@@ -60,7 +60,7 @@ export async function persisted(
 	const restartable = await storeRestartable(
 		objects,
 		(attempt, self) => {
-			notes = self.state(Note);
+			notes = self.document(Note);
 			declare(attempt, self, notes);
 		},
 		{ store },

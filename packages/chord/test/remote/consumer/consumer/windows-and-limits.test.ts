@@ -7,10 +7,12 @@ import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { DeflatedPart, jsonPart, type Part } from "../../../../src/link/internal.ts";
 import { nodeCompression } from "../../../../src/node/compression.ts";
 import {
+	assertGranted,
 	bindHold,
 	bindNext,
 	EDITOR,
 	forEachCodec,
+	NOTES_EDITS,
 	Notes,
 	RawPeer,
 	rawParent,
@@ -114,7 +116,7 @@ forEachCodec(() => {
 
 forEachCodec(() => {
 	describe("limits per part at the consumer", () => {
-		/** `[member, value]` of `Notes`'s editor variant: `notes` and `count`, the notes' JSON given as text. */
+		/** `[member, value]` of `Notes`' editor grant: `notes` and `count`, the notes' JSON given as text. */
 		const members = (notes: string): { member: number; value: Part }[] => [
 			{ member: EDITOR.state.notes!, value: notes },
 			{ member: EDITOR.state.count!, value: "1" },
@@ -125,7 +127,7 @@ forEachCodec(() => {
 			const notes = client.hold(Notes, { session: "S1" }, context);
 			await bindNext(peer);
 			await transported();
-			if (notes.variant !== "editor") throw new Error("bound as the editor");
+			assertGranted(notes, NOTES_EDITS);
 			const added = notes.add({ text: "x" }, context);
 			const { call } = await peer.next("call");
 			peer.send({ kind: "result", call, value: jsonPart("y".repeat(60)) });
@@ -143,11 +145,11 @@ forEachCodec(() => {
 			const holds = [
 				{
 					hold: one.hold,
-					variant: EDITOR.variant,
+					granted: EDITOR.granted,
 					members: members(jsonPart([{ text: "z".repeat(60) }])),
 					failed: [],
 				},
-				{ hold: two.hold, variant: EDITOR.variant, members: members('[{"text":"a"}]'), failed: [] },
+				{ hold: two.hold, granted: EDITOR.granted, members: members('[{"text":"a"}]'), failed: [] },
 			];
 			peer.send({ kind: "bound", holds });
 			expect(await peer.next("release")).toEqual({ kind: "release", hold: one.hold });
@@ -172,13 +174,13 @@ forEachCodec(() => {
 			const { hold } = await peer.next("hold");
 			const list = [{ text: "q".repeat(30_000) }];
 			const value = new DeflatedPart(nodeCompression.deflate(new TextEncoder().encode(JSON.stringify(list))));
-			const bound = { hold, variant: EDITOR.variant, members: [...members("[]")], failed: [] };
+			const bound = { hold, granted: EDITOR.granted, members: [...members("[]")], failed: [] };
 			bound.members[0] = { member: EDITOR.state.notes!, value };
 			peer.send({ kind: "bound", holds: [bound] });
 			const ops = jsonPart([["r", 2]]);
 			peer.send({
 				kind: "state",
-				holds: [{ hold, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [] }],
+				holds: [{ hold, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [], fresh: [] }],
 			});
 			await peer.next("ack");
 			expect(notes.notes.value).toEqual(list);
@@ -192,7 +194,7 @@ forEachCodec(() => {
 			const { hold } = await peer.next("hold");
 			const list = [{ text: "q".repeat(30_000) }];
 			const value = new DeflatedPart(nodeCompression.deflate(new TextEncoder().encode(JSON.stringify(list))));
-			const bound = { hold, variant: EDITOR.variant, members: [...members("[]")], failed: [] };
+			const bound = { hold, granted: EDITOR.granted, members: [...members("[]")], failed: [] };
 			bound.members[0] = { member: EDITOR.state.notes!, value };
 			peer.send({ kind: "bound", holds: [bound] });
 			peer.close();
@@ -216,8 +218,14 @@ forEachCodec(() => {
 				peer.send({
 					kind: "state",
 					holds: [
-						{ hold: b, members: [{ member: EDITOR.state.count!, ops: corrupt() }], failed: [], retired: [] },
-						{ hold: a, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [] },
+						{
+							hold: b,
+							members: [{ member: EDITOR.state.count!, ops: corrupt() }],
+							failed: [],
+							retired: [],
+							fresh: [],
+						},
+						{ hold: a, members: [{ member: EDITOR.state.count!, ops }], failed: [], retired: [], fresh: [] },
 					],
 				});
 				await peer.next("ack");
@@ -238,7 +246,7 @@ forEachCodec(() => {
 					holds: [
 						{
 							hold,
-							variant: EDITOR.variant,
+							granted: EDITOR.granted,
 							members: [
 								{ member: EDITOR.state.notes!, value },
 								{ member: EDITOR.state.count!, value: "1" },
@@ -260,7 +268,7 @@ forEachCodec(() => {
 			peer.send({
 				kind: "bound",
 				holds: [
-					{ hold, variant: EDITOR.variant, members: members(jsonPart([{ text: "z".repeat(60) }])), failed: [] },
+					{ hold, granted: EDITOR.granted, members: members(jsonPart([{ text: "z".repeat(60) }])), failed: [] },
 				],
 			});
 			await peer.next("release");
@@ -299,7 +307,7 @@ forEachCodec(() => {
 					client.hold(Notes, { session: "S1" }, context);
 					const { hold } = await peer.next("hold");
 					const value = new DeflatedPart(nodeCompression.deflate(new TextEncoder().encode("[]")));
-					const entry = { hold, variant: EDITOR.variant, members: members("[]"), failed: [] };
+					const entry = { hold, granted: EDITOR.granted, members: members("[]"), failed: [] };
 					entry.members[0] = { member: EDITOR.state.notes!, value };
 					peer.send({ kind: "bound", holds: [entry] });
 					await transported();
@@ -325,8 +333,20 @@ forEachCodec(() => {
 			peer.send({
 				kind: "state",
 				holds: [
-					{ hold: a, members: [{ member: EDITOR.state.count!, ops: ops(5, 10) }], failed: [], retired: [] },
-					{ hold: b, members: [{ member: EDITOR.state.count!, ops: ops(7, 0) }], failed: [], retired: [] },
+					{
+						hold: a,
+						members: [{ member: EDITOR.state.count!, ops: ops(5, 10) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
+					{
+						hold: b,
+						members: [{ member: EDITOR.state.count!, ops: ops(7, 0) }],
+						failed: [],
+						retired: [],
+						fresh: [],
+					},
 				],
 			});
 			expect(await peer.next("release")).toEqual({ kind: "release", hold: a });

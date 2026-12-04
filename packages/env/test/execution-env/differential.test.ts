@@ -197,6 +197,13 @@ function randomOperation(next: () => number): { label: string; run: Operation } 
 			},
 		],
 		[
+			"flushDir",
+			() => {
+				const n = nameValue();
+				return (env) => env.flushDir(n, context);
+			},
+		],
+		[
 			"canonicalPath",
 			() => {
 				const n = nameValue();

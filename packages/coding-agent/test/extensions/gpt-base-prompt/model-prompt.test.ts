@@ -10,7 +10,7 @@ import type { Settings } from "../../../src/core/settings/settings-schema.ts";
 import { gptBasePrompt } from "../../../src/extensions/gpt-base-prompt/gpt-prompt.ts";
 import gptBasePromptExtension, { isGptModel } from "../../../src/extensions/gpt-base-prompt/index.ts";
 
-const DEFAULT_PREAMBLE = "You are a coding assistant running inside nycode";
+const DEFAULT_PREAMBLE = "You are a coding assistant running inside Nycode";
 
 type Handler = (event: BeforeAgentStartEvent, ctx: ExtensionContext) => unknown;
 
@@ -41,7 +41,7 @@ function makeEvent(overrides: { customPrompt?: string } = {}): BeforeAgentStartE
 		messageType: "user",
 		prompt: "hi",
 		systemPromptOptions,
-		// nycode re-renders the prompt from the options, as the real event does
+		// Nycode re-renders the prompt from the options, as the real event does
 		get systemPrompt() {
 			return buildSystemPrompt(systemPromptOptions);
 		},

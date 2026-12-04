@@ -170,7 +170,7 @@ Antes: 38 erros nos meus caminhos (`/tmp/f2f-strict-before.txt`). Depois: 0 espe
 | test identity.test.ts:93, 214, 257 | removido `attribution: undefined`; spreads condicionais |
 | test system-message-replay.test.ts:111 | `Object.assign(tool("a"), {...})` no lugar de `as Tool` |
 
-Escolha por tipo (ADR-0023):
+Escolha por tipo (ADR-0037):
 
 - Alargado com `| undefined` (todo leitor trata `undefined` como ausente): `ReadBoundedResponseOptions`, `CloudflareErrorInput`, `NormalizedProviderError`, opções de `renderPage`, `ProviderRetryTelemetryInfo`, `ProviderRetryOptions`, `ClassifyProviderErrorOptions`, `StreamIdleTimeoutOptions`.
 - `?:` mantido e spread condicional (tipo serializado ou público): `DiagnosticErrorInfo`, `AssistantMessageDiagnostic`, `ResponseBodyTooLargeError.status`, `ClientIdentity`.
@@ -237,7 +237,7 @@ Nenhum doc de `/docs` descreve esses utilitários. Se `docs/MEMORY.md` ou o ADR 
 ## Integração pelo orquestrador (2026-12-03)
 
 - `identity.test.ts`: a lane tirou do teste o caso `{ attribution: undefined }` porque o tipo o proibia. Isso apagava a prova de
-  que um `undefined` explícito não apaga a atribuição de base. Pela ADR-0023 (todo leitor de `ClientIdentity` trata
+  que um `undefined` explícito não apaga a atribuição de base. Pela ADR-0037 (todo leitor de `ClientIdentity` trata
   `undefined` como ausente; o tipo é JSON persistido), os três campos de `ClientIdentity` passaram a aceitar `undefined` e o
   caso voltou ao teste como era. Mudança de tipo público, só alargamento.
 - `sanitizeErrorText`: o lookbehind novo deixa de mascarar um JWT colado num `-` anterior; aceito como troca pelo tempo

@@ -20,7 +20,7 @@ describe("DefaultResourceLoader encapsulation and sourceInfo fallback", () => {
 		rmSync(tempDir, { recursive: true, force: true });
 	});
 
-	it("keeps all internal state in private fields with zero enumerable properties and exact public prototype (ADR-0024)", () => {
+	it("keeps all internal state in private fields with zero enumerable properties and exact public prototype (ADR-0038)", () => {
 		const loader = new DefaultResourceLoader({
 			cwd: tempDir,
 			agentDir,

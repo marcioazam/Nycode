@@ -74,7 +74,7 @@ function networkError(cause: unknown): ClassifierHttpError {
 	});
 }
 
-/** The server root: nycode's llama.cpp models use the OpenAI-compatible `/v1` URL as their base URL. */
+/** The server root: Nycode's llama.cpp models use the OpenAI-compatible `/v1` URL as their base URL. */
 export function llamaServerRoot(baseUrl: string): string {
 	return stripTrailingSlashes(baseUrl).replace(/\/v1$/u, "");
 }
@@ -225,7 +225,7 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 			model.headers,
 			options?.headers,
 		) ?? {};
-	const { response, json } = await retryProviderRequest(
+	return retryProviderRequest(
 		async () => {
 			const deadline =
 				options?.timeoutMs === undefined
@@ -254,8 +254,12 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 				throw networkError(error);
 			}
 			try {
+				// Reported before the body is read, so a body that fails to arrive still reports its status.
+				if (observe) {
+					await options?.onResponse?.({ status: next.status, headers: headersToRecord(next.headers) }, model);
+				}
 				if (!next.ok) throw httpError(LABEL, next, await next.text());
-				return { response: next, json: (await next.json()) as unknown };
+				return (await next.json()) as unknown;
 			} catch (error) {
 				const timeout = timeoutFailure();
 				if (timeout) throw timeout;
@@ -264,10 +268,6 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 		},
 		{ maxRetries: options?.maxRetries ?? 2, maxRetryDelayMs: options?.maxRetryDelayMs, signal: options?.signal },
 	);
-	if (observe) {
-		await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
-	}
-	return json;
 }
 
 function tokenIds(body: unknown): number[] {

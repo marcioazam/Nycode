@@ -3,11 +3,18 @@
 import { existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { commandOps } from "../../../../../src/core/resources/package-manager/command-runner.ts";
+import { gitOps } from "../../../../../src/core/resources/package-manager/git-operations.ts";
+import {
+	getGitDependencyInstallArgs,
+	getPackageManagerName,
+} from "../../../../../src/core/resources/package-manager/npm-operations.ts";
+import { createPackageManagerState } from "../../../../../src/core/resources/package-manager/types.ts";
 import { DefaultPackageManager } from "../../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 import {
 	agentDir,
-	type PackageManagerInternals,
+	fakeNpmInstall,
 	packageManager,
 	setPackageManager,
 	setSettingsManager,
@@ -31,7 +38,7 @@ describe("DefaultPackageManager", () => {
 				}),
 			);
 
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(fakeNpmInstall());
 
 			await packageManager.install("npm:@scope/pkg");
 
@@ -57,7 +64,7 @@ describe("DefaultPackageManager", () => {
 
 		it("should pass legacy peer deps when uninstalling npm packages", async () => {
 			mkdirSync(join(agentDir, "npm"), { recursive: true });
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.remove("npm:@scope/pkg");
 
@@ -89,7 +96,7 @@ describe("DefaultPackageManager", () => {
 					settingsManager,
 				}),
 			);
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(fakeNpmInstall());
 			const realNpmRoot = join(realpathSync(realAgentDir), "npm");
 
 			await packageManager.install("npm:@scope/pkg");
@@ -130,7 +137,7 @@ describe("DefaultPackageManager", () => {
 				}),
 			);
 
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(fakeNpmInstall());
 
 			await packageManager.install("npm:@scope/pkg");
 
@@ -155,15 +162,12 @@ describe("DefaultPackageManager", () => {
 		it("should install git package dependencies without auto-installing peers", async () => {
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					if (command === "git" && args.includes("clone")) {
-						mkdirSync(targetDir, { recursive: true });
-						writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
-					}
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				if (command === "git" && args.includes("clone")) {
+					mkdirSync(targetDir, { recursive: true });
+					writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
+				}
+			});
 
 			await packageManager.install(source);
 
@@ -179,8 +183,7 @@ describe("DefaultPackageManager", () => {
 		it("should remove a newly created checkout when git clone fails", async () => {
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
-			vi.spyOn(packageManager as any, "runCommand").mockImplementation(async (...callArgs: unknown[]) => {
-				const [command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
 				if (command === "git" && args.includes("clone")) {
 					mkdirSync(targetDir, { recursive: true });
 					throw new Error("simulated git clone failure");
@@ -195,8 +198,7 @@ describe("DefaultPackageManager", () => {
 		it("should remove a newly cloned checkout when dependency installation fails", async () => {
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
-			vi.spyOn(packageManager as any, "runCommand").mockImplementation(async (...callArgs: unknown[]) => {
-				const [command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
 				if (command === "git" && args.includes("clone")) {
 					mkdirSync(targetDir, { recursive: true });
 					writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
@@ -218,8 +220,7 @@ describe("DefaultPackageManager", () => {
 			mkdirSync(targetDir, { recursive: true });
 			writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			vi.spyOn(managerWithInternals, "runCommandCapture").mockImplementation(async (_command, args) => {
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) => {
 				if (args[0] === "rev-parse" && args[1] === "HEAD") {
 					return "old-head";
 				}
@@ -228,7 +229,7 @@ describe("DefaultPackageManager", () => {
 				}
 				throw new Error(`Unexpected runCommandCapture args: ${args.join(" ")}`);
 			});
-			const runCommandSpy = vi.spyOn(managerWithInternals, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.install(source);
 
@@ -250,8 +251,7 @@ describe("DefaultPackageManager", () => {
 			const source = "git:github.com/user/option-repo@--upload-pack=evil";
 			const targetDir = join(agentDir, "git", "github.com", "user", "option-repo");
 			mkdirSync(targetDir, { recursive: true });
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			const runCommandSpy = vi.spyOn(managerWithInternals, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await expect(packageManager.install(source)).rejects.toThrow(
 				"Refusing a git operand that selects an option or the ext:: transport",
@@ -265,13 +265,12 @@ describe("DefaultPackageManager", () => {
 			const fetchArgs = ["fetch", "--prune", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"];
 			mkdirSync(targetDir, { recursive: true });
 
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			vi.spyOn(managerWithInternals, "getLocalGitUpdateTarget").mockResolvedValue({
+			vi.spyOn(gitOps, "getLocalGitUpdateTarget").mockResolvedValue({
 				ref: "origin/HEAD",
 				head: "new-head",
 				fetchArgs,
 			});
-			vi.spyOn(managerWithInternals, "runCommandCapture").mockImplementation(async (_command, args) => {
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) => {
 				if (args[0] === "rev-parse" && args[1] === "HEAD") {
 					return "old-head";
 				}
@@ -280,7 +279,7 @@ describe("DefaultPackageManager", () => {
 				}
 				throw new Error(`Unexpected runCommandCapture args: ${args.join(" ")}`);
 			});
-			const runCommandSpy = vi.spyOn(managerWithInternals, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.install(source);
 
@@ -306,9 +305,9 @@ describe("DefaultPackageManager", () => {
 				}),
 			);
 
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			expect(managerWithInternals.getPackageManagerName()).toBe("pnpm");
-			expect(managerWithInternals.getGitDependencyInstallArgs()).toEqual([
+			const state = createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });
+			expect(getPackageManagerName(state)).toBe("pnpm");
+			expect(getGitDependencyInstallArgs(state)).toEqual([
 				"install",
 				"--prod",
 				"--config.auto-install-peers=false",
@@ -335,15 +334,12 @@ describe("DefaultPackageManager", () => {
 
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					if (command === "git" && args.includes("clone")) {
-						mkdirSync(targetDir, { recursive: true });
-						writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
-					}
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				if (command === "git" && args.includes("clone")) {
+					mkdirSync(targetDir, { recursive: true });
+					writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
+				}
+			});
 
 			await packageManager.install(source);
 
@@ -378,15 +374,12 @@ describe("DefaultPackageManager", () => {
 
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					if (command === "git" && args.includes("clone")) {
-						mkdirSync(targetDir, { recursive: true });
-						writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
-					}
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				if (command === "git" && args.includes("clone")) {
+					mkdirSync(targetDir, { recursive: true });
+					writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
+				}
+			});
 
 			await packageManager.install(source);
 
@@ -406,8 +399,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 			settingsManager.setProjectPackages([source]);
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockImplementation(async (...callArgs: unknown[]) => {
-				const [_command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) => {
 				if (args[0] === "rev-parse" && args[1] === "--abbrev-ref" && args[2] === "@{upstream}") {
 					return "origin/main";
 				}
@@ -419,7 +411,7 @@ describe("DefaultPackageManager", () => {
 				}
 				throw new Error(`Unexpected runCommandCapture args: ${args.join(" ")}`);
 			});
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.update(source);
 
@@ -443,14 +435,13 @@ describe("DefaultPackageManager", () => {
 			);
 			settingsManager.setPackages([source]);
 
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			vi.spyOn(managerWithInternals, "getLocalGitUpdateTarget").mockResolvedValue({
+			vi.spyOn(gitOps, "getLocalGitUpdateTarget").mockResolvedValue({
 				ref: "@{upstream}",
 				head: "current-head",
 				fetchArgs,
 			});
-			vi.spyOn(managerWithInternals, "runCommandCapture").mockResolvedValue("current-head");
-			const runCommandSpy = vi.spyOn(managerWithInternals, "runCommand").mockResolvedValue(undefined);
+			vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue("current-head");
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.update(source);
 
@@ -476,20 +467,17 @@ describe("DefaultPackageManager", () => {
 			);
 			settingsManager.setPackages([source]);
 
-			const managerWithInternals = packageManager as unknown as PackageManagerInternals;
-			vi.spyOn(managerWithInternals, "getLocalGitUpdateTarget").mockResolvedValue({
+			vi.spyOn(gitOps, "getLocalGitUpdateTarget").mockResolvedValue({
 				ref: "@{upstream}",
 				head: "new-head",
 				fetchArgs,
 			});
-			vi.spyOn(managerWithInternals, "runCommandCapture").mockImplementation(async (_command, args) =>
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) =>
 				args[1] === "HEAD" ? "old-head" : "new-head",
 			);
-			const runCommandSpy = vi
-				.spyOn(managerWithInternals, "runCommand")
-				.mockImplementation(async (_command, args) => {
-					if (args[0] === "clean") throw new Error("simulated clean failure");
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (_command, args) => {
+				if (args[0] === "clean") throw new Error("simulated clean failure");
+			});
 
 			await packageManager.update(source);
 
@@ -522,8 +510,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 			settingsManager.setProjectPackages([source]);
 
-			vi.spyOn(packageManager as any, "runCommandCapture").mockImplementation(async (...callArgs: unknown[]) => {
-				const [_command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommandCapture").mockImplementation(async (_command, args) => {
 				if (args[0] === "rev-parse" && args[1] === "--abbrev-ref" && args[2] === "@{upstream}") {
 					return "origin/main";
 				}
@@ -535,7 +522,7 @@ describe("DefaultPackageManager", () => {
 				}
 				throw new Error(`Unexpected runCommandCapture args: ${args.join(" ")}`);
 			});
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.update(source);
 
@@ -575,21 +562,18 @@ describe("DefaultPackageManager", () => {
 			const root22 = join(tempDir, "node22", "lib", "node_modules");
 			mkdirSync(join(root20, "@scope", "pkg"), { recursive: true });
 
-			const runCommandSyncSpy = vi
-				.spyOn(packageManager as any, "runCommandSync")
-				.mockImplementation((...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					if (command !== "mise") {
-						throw new Error(`unexpected command ${command}`);
-					}
-					if (args[1] === "node@20") {
-						return root20;
-					}
-					if (args[1] === "node@22") {
-						return root22;
-					}
-					throw new Error(`unexpected args ${args.join(" ")}`);
-				});
+			const runCommandSyncSpy = vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
+				if (command !== "mise") {
+					throw new Error(`unexpected command ${command}`);
+				}
+				if (args[1] === "node@20") {
+					return root20;
+				}
+				if (args[1] === "node@22") {
+					return root22;
+				}
+				throw new Error(`unexpected args ${args.join(" ")}`);
+			});
 
 			expect(packageManager.getInstalledPath("npm:@scope/pkg", "user")).toBe(join(root20, "@scope", "pkg"));
 			expect(runCommandSyncSpy).toHaveBeenNthCalledWith(1, "mise", ["exec", "node@20", "--", "npm", "root", "-g"]);
@@ -616,28 +600,25 @@ describe("DefaultPackageManager", () => {
 			);
 
 			const packagePath = join(agentDir, "npm", "node_modules", "pnpm-pkg");
-			vi.spyOn(packageManager as any, "runCommandSync").mockImplementation(() => {
+			vi.spyOn(commandOps, "runCommandSync").mockImplementation(() => {
 				throw new Error("legacy lookup unavailable");
 			});
-			const runCommandSpy = vi
-				.spyOn(packageManager as any, "runCommand")
-				.mockImplementation(async (...callArgs: unknown[]) => {
-					const [command, args] = callArgs as [string, string[]];
-					expect(command).toBe("pnpm");
-					expect(args).toEqual([
-						"install",
-						"pnpm-pkg",
-						"--prefix",
-						realpathSync(join(agentDir, "npm")),
-						"--config.auto-install-peers=false",
-						"--config.strict-peer-dependencies=false",
-						"--config.strict-dep-builds=false",
-						"--ignore-scripts",
-					]);
-					mkdirSync(join(packagePath, "extensions"), { recursive: true });
-					writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "pnpm-pkg", version: "1.0.0" }));
-					writeFileSync(join(packagePath, "extensions", "index.ts"), "export default function() {};");
-				});
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
+				expect(command).toBe("pnpm");
+				expect(args).toEqual([
+					"install",
+					"pnpm-pkg",
+					"--prefix",
+					realpathSync(join(agentDir, "npm")),
+					"--config.auto-install-peers=false",
+					"--config.strict-peer-dependencies=false",
+					"--config.strict-dep-builds=false",
+					"--ignore-scripts",
+				]);
+				mkdirSync(join(packagePath, "extensions"), { recursive: true });
+				writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "pnpm-pkg", version: "1.0.0" }));
+				writeFileSync(join(packagePath, "extensions", "index.ts"), "export default function() {};");
+			});
 
 			const first = await packageManager.resolve();
 			const second = await packageManager.resolve();
@@ -673,8 +654,7 @@ describe("DefaultPackageManager", () => {
 			writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "pnpm-pkg", version: "1.0.0" }));
 			writeFileSync(join(packagePath, "extensions", "index.ts"), "export default function() {};");
 
-			vi.spyOn(packageManager as any, "runCommandSync").mockImplementation((...callArgs: unknown[]) => {
-				const [command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
 				if (command !== "pnpm") {
 					throw new Error(`unexpected command ${command}`);
 				}
@@ -688,7 +668,7 @@ describe("DefaultPackageManager", () => {
 				}
 				throw new Error(`unexpected args ${args.join(" ")}`);
 			});
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
 
 			const result = await packageManager.resolve();
 
@@ -717,8 +697,7 @@ describe("DefaultPackageManager", () => {
 			const packagePath = join(pnpmRoot, "20-hash", "node_modules", "pnpm-pkg");
 			mkdirSync(packagePath, { recursive: true });
 
-			vi.spyOn(packageManager as any, "runCommandSync").mockImplementation((...callArgs: unknown[]) => {
-				const [command, args] = callArgs as [string, string[]];
+			vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
 				expect(command).toBe("mise");
 				if (args.join(" ") === "exec node@20 -- pnpm list -g --depth 0 --json") {
 					return JSON.stringify([{ path: pnpmRoot, dependencies: { "pnpm-pkg": { path: packagePath } } }]);
@@ -743,7 +722,7 @@ describe("DefaultPackageManager", () => {
 				}),
 			);
 
-			vi.spyOn(packageManager as any, "runCommandSync").mockReturnValue("not json");
+			vi.spyOn(commandOps, "runCommandSync").mockReturnValue("not json");
 
 			expect(packageManager.getInstalledPath("npm:pnpm-pkg", "user")).toBeUndefined();
 		});

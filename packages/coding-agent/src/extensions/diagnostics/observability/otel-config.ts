@@ -255,7 +255,7 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 
 type Trilha = ReturnType<typeof criarTrilha>;
 
-/** Hook de comando (patch do nycode, via sink) vira evento da trilha; stderr só no arquivo local e no painel. */
+/** Hook de comando (patch do Nycode, via sink) vira evento da trilha; stderr só no arquivo local e no painel. */
 export function registrarHookNaTrilha(trilha: Trilha, e: Entrada, d: Record<string, unknown>): void {
 	const a: Attrs = {};
 	if (typeof d.comando === "string") a["nycode.hook.command"] = redigir(d.comando).slice(0, 500);
@@ -270,7 +270,7 @@ export function registrarHookNaTrilha(trilha: Trilha, e: Entrada, d: Record<stri
 	).spanId;
 }
 
-/** Liga os eventos de sessão/seleção/subagente do nycode à trilha de spans. */
+/** Liga os eventos de sessão/seleção/subagente do Nycode à trilha de spans. */
 export function registrarEventosTrilha(nycode: ExtensionAPI, trilha: Trilha): void {
 	nycode.on(
 		"model_select",

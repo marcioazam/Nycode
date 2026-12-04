@@ -121,8 +121,9 @@ describe("direct .md file skills", () => {
 			(s) => s.filePath === join(skillsDir, "plain.md"),
 		);
 		expect(loadedPlain?.name).toBe("skills");
+		if (!loadedPlain) return;
 
-		const plainResult = await invoke(handlers, ctx, `/skill:${loadedPlain!.name} foo`);
+		const plainResult = await invoke(handlers, ctx, `/skill:${loadedPlain.name} foo`);
 		expect(plainResult?.action).toBe("transform");
 		if (plainResult?.action === "transform") {
 			expect(plainResult.text).toContain("plain=foo");
