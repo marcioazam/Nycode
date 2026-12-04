@@ -108,6 +108,7 @@
 
 ### Changed
 
+- Enabled the Biome noFloatingPromises rule; intentional fire-and-forget calls are now marked with void
 - Bypass (`NYCODE_BYPASS_PERMISSIONS=1`, `--bypass`, `/bypass`) asks nothing: `question` delegates every question back to the model, `enter_plan_mode` is skipped without a confirmation, a plan accepted by `plan_mode_complete` executes at once without the "what next?" menu, and a PreToolUse hook's `ask` is approved without a prompt. Deny rules, the guard's deny list and `_meta["anthropic/requiresUserInteraction"]` still apply
 - The brand is written "Nycode" (capital N) in prose, UI text and the default title; the command, npm packages, `NYCODE_*` and `.nycode` paths stay lowercase (ADR-0022)
 - `compaction.algorithmicFallback` defaults to `true`: a recoverable failure of LLM compaction (429, overflow, timeout, refusal) falls back to the algorithmic summary instead of leaving the session uncompacted; set it to `false` for the old behavior (ADR-0026)

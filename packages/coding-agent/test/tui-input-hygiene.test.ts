@@ -110,7 +110,7 @@ describe("secret login prompts", () => {
 		setKeybindings(new KeybindingsManager());
 		const dialog = new LoginDialogComponent({ requestRender: vi.fn() } as unknown as TUI, "p", vi.fn());
 		dialog.focused = true;
-		dialog.showPrompt("Domain");
+		void dialog.showPrompt("Domain");
 		for (const ch of "example.com") dialog.handleInput(ch);
 		expect(render(dialog)).toContain("example.com");
 	});

@@ -355,7 +355,7 @@ function streamCustomAnthropic(
 	const systemPrompt = getCurrentSystemPrompt(transcript.messages);
 	const tools = getCurrentTools(transcript.messages);
 
-	(async () => {
+	void (async () => {
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],

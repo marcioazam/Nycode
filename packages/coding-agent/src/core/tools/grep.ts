@@ -224,7 +224,7 @@ export function createGrepToolDefinition(
 					}
 				}
 
-				(async () => {
+				void (async () => {
 					try {
 						const rgPath = await ensureTool("rg");
 						if (!rgPath) {

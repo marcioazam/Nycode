@@ -9,6 +9,9 @@
 				"useConst": "error",
 				"useNodejsImportProtocol": "off"
 			},
+			"nursery": {
+				"noFloatingPromises": "error"
+			},
 			"suspicious": {
 				"noExplicitAny": "off",
 				"noControlCharactersInRegex": "off",

@@ -617,7 +617,7 @@ export class ProviderSide implements EventSender {
 			);
 			return;
 		}
-		this.#run(message.call, call, method.name, args, parent, this.link.context);
+		void this.#run(message.call, call, method.name, args, parent, this.link.context);
 	}
 
 	/**

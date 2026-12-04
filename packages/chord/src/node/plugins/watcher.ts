@@ -308,7 +308,7 @@ export class PluginWatcher extends Source {
 				if (scanned !== undefined) for (const file of sourceFiles(scanned)) paths.add(file);
 			}
 		}
-		for (const file of paths) this.#compare(file);
+		for (const file of paths) void this.#compare(file);
 	}
 
 	/** Compares the base file at `path` once its comparisons under way are done: reads of one path run in order. */

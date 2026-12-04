@@ -132,7 +132,7 @@ export const stream: StreamFunction<"mistral-conversations", MistralOptions> = (
 	const stream = new AssistantMessageEventStream();
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
-	(async () => {
+	void (async () => {
 		const output = createOutput(model);
 
 		try {

@@ -1001,7 +1001,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 	const normalizedContext = resolveTranscript(context, compat.supportsMidConvoSystemMessages);
 	const currentTools = getCurrentTools(normalizedContext.messages);
 
-	(async () => {
+	void (async () => {
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],

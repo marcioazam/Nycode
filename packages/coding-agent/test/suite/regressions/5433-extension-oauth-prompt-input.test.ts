@@ -68,7 +68,7 @@ describe("LoginDialogComponent OAuth prompts", () => {
 		const dialog = createDialog();
 
 		dialog.showAuth("https://example.invalid/login", "Authorize the extension");
-		dialog.showPrompt("First prompt:");
+		void dialog.showPrompt("First prompt:");
 
 		const output = renderDialog(dialog).join("\n");
 		expect(output).toContain("https://example.invalid/login");
@@ -82,7 +82,7 @@ describe("LoginDialogComponent OAuth prompts", () => {
 		dialog.showInfo("Configure credentials outside Nycode.", [
 			{ label: "Provider documentation", url: "https://example.invalid/docs" },
 		]);
-		dialog.showPrompt("Press Enter to continue:");
+		void dialog.showPrompt("Press Enter to continue:");
 
 		const output = renderDialog(dialog).join("\n");
 		expect(output).toContain("Configure credentials outside Nycode.");
@@ -94,7 +94,7 @@ describe("LoginDialogComponent OAuth prompts", () => {
 		const dialog = createDialog();
 
 		dialog.showDetails(["AWS credential setup:", "providers.md"]);
-		dialog.showPrompt("Enter API key:");
+		void dialog.showPrompt("Enter API key:");
 
 		const output = renderDialog(dialog).join("\n");
 		expect(output).toContain("AWS credential setup:");
