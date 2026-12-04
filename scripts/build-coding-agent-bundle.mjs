@@ -254,6 +254,16 @@ if (process.env.NYCODE_BUNDLE_INPUTS) {
 	const inputs = new Set(metafiles.flatMap((metafile) => Object.keys(metafile.inputs)));
 	writeFileSync(process.env.NYCODE_BUNDLE_INPUTS, `${JSON.stringify([...inputs].sort(), null, "\t")}\n`);
 }
+// bench pieces-map: input -> the inputs it imports, for the adaptive bench-pr file->piece map.
+if (process.env.NYCODE_BUNDLE_GRAPH) {
+	const graph = {};
+	for (const metafile of metafiles) {
+		for (const [input, meta] of Object.entries(metafile.inputs)) {
+			graph[input] = [...new Set([...(graph[input] ?? []), ...meta.imports.map((i) => i.path)])].sort();
+		}
+	}
+	writeFileSync(process.env.NYCODE_BUNDLE_GRAPH, `${JSON.stringify(graph, null, "\t")}\n`);
+}
 const cliLauncher = `#!/usr/bin/env node
 import { createRequire, enableCompileCache } from "node:module";
 

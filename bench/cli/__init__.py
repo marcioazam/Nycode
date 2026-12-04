@@ -7,6 +7,7 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
   publish       after a PASS: write the round file, update the per-task base and the README blocks (--check: CI)
   record        run a round command behind the recording proxy (the base, once per base commit)
   replay-aa     replay the base checkout against its own recording: which tasks reproduce themselves
+  pieces-map, pr-plan, pr-adaptive, pr-replay   adaptive bench-pr (bench/classify/prcli.py)
 """
 
 import argparse
@@ -20,12 +21,21 @@ from typing import Any
 
 from bench import gate, run, stats
 from bench.classify import affects
+from bench.classify import prcli as adaptive
 from bench.ledger import base as ledger
 from bench.publish import readme, rounds
 from bench.select import audit, cache, fingerprint, plan, proxy, replay
 
 CACHED_EXIT = 20  # select: the verdict is cached; exit CACHED_EXIT + stats.EXIT code
-COMMANDS = ("select", "cache-store", "bundle-guard", "publish", "record", "replay-aa")
+COMMANDS = (
+    "select",
+    "cache-store",
+    "bundle-guard",
+    "publish",
+    "record",
+    "replay-aa",
+    *adaptive.COMMANDS,
+)
 
 
 def cmd_select(a: argparse.Namespace) -> int:
@@ -320,7 +330,11 @@ def main(argv: list[str] | None = None) -> int:
     aa.add_argument("--model", required=True)
     aa.add_argument("--out", type=Path, required=True)
     aa.add_argument("--jobs", type=int, default=int(os.environ.get("BENCH_JOBS", "4")))
+    adaptive.add_parsers(sub)
     a = p.parse_args(args)
+    if a.cmd in adaptive.COMMANDS:
+        rc: int = adaptive.COMMANDS[a.cmd](a)
+        return rc
     if a.cmd == "record" and a.cmd_args[:1] == ["--"]:
         a.cmd_args = a.cmd_args[1:]
     return {

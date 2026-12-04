@@ -23,7 +23,9 @@ _TB21_PKG_HOSTS = (
     "releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,"
     "objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,"
     "huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,"
-    "transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org"
+    "transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,"
+    # task sources the oracle solutions fetch (install-windows-3.11, compile-compcert, build-pov-ray)
+    "download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org"
 )
 
 DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
@@ -41,6 +43,9 @@ DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
         "kind": "harbor",
         "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",  # Harbor 0.27 registry name, pinned
         "n_official": 89,
+        # written by `sota validate --write-manifest`; without it the run gets placeholder ids Harbor cannot resolve
+        "tasks_file": "tasks/tb21.json",
+        "excluded_file": "tasks/tb21.excluded.json",
         "est_cost_usd": 0.28,
         "est_wall_s": 210.0,
         "seed": 20261113,
