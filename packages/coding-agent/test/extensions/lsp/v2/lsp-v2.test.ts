@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
@@ -13,6 +14,7 @@ import { LateAdvisoryQueue, withWallBudget } from "../../../../src/core/lsp/budg
 import { dependentsOf, MAX_CASCADE_FILES } from "../../../../src/core/lsp/cascade.ts";
 import { verdictLine } from "../../../../src/core/lsp/verdict.ts";
 import lspExtension from "../../../../src/extensions/lsp/index.ts";
+import { registerLspActions } from "../../../../src/extensions/lsp/tools.ts";
 
 const fakeServer = fileURLToPath(new URL("../fixtures/fake-server.mjs", import.meta.url));
 const saved = { agentDir: process.env[ENV_AGENT_DIR], flag: process.env.NYCODE_EXP_LSP_V2 };
@@ -222,4 +224,48 @@ describe("wall budget with lspV2", () => {
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		expect(await afterWrite("unrelated.md", "read")).toContain("LSP diagnostics (late)");
 	}, 15_000);
+
+	it("handles malformed non-array codeAction and prepareCallHierarchy responses and non-integer apply indices", async () => {
+		const registered = new Map<string, Tool>();
+		const fakeApi = {
+			registerTool: (tool: { name: string } & Tool) => registered.set(tool.name, tool),
+		} as unknown as ExtensionAPI;
+		const testCtx = { cwd: "/ws", hasUI: false } as unknown as ExtensionContext;
+		const posSchema = Type.Object({
+			path: Type.String(),
+			line: Type.Number(),
+			character: Type.Number(),
+		});
+		registerLspActions(
+			fakeApi,
+			{
+				ensureDocumentForTool: async () => ({
+					file: "/ws/a.ts",
+					text: "const x = 1;",
+					match: { root: "/ws" },
+					client: {
+						request: async <R>(method: string): Promise<R> =>
+							(method === "textDocument/codeAction" ? { unexpected: true } : "not-an-array") as unknown as R,
+					},
+				}),
+			},
+			posSchema,
+			(_t, p) => p.character,
+		);
+		const run = async (name: string, params: Record<string, unknown>) =>
+			(
+				(await registered.get(name)?.execute("id", params, undefined, undefined, testCtx)) as {
+					content: { text: string }[];
+				}
+			).content[0]?.text ?? "";
+		expect(await run("lsp_code_action", { path: "a.ts", line: 0, character: 0 })).toBe(
+			"No code actions at that position",
+		);
+		expect(await run("lsp_code_action", { path: "a.ts", line: 0, character: 0, apply: 1.5 })).toContain(
+			"No code action 1.5",
+		);
+		expect(await run("lsp_call_hierarchy", { path: "a.ts", line: 0, character: 0, direction: "incoming" })).toBe(
+			"No function at that position",
+		);
+	});
 });

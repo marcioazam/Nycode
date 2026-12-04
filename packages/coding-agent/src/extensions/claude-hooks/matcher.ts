@@ -14,7 +14,7 @@ import {
 	matchesSkillRules,
 } from "../_shared/rules/scope-rules.ts";
 import { asNycodeReadsIt } from "../_shared/rules/tool-target.ts";
-import { errorMessage } from "../_shared/util/values.ts";
+import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import type { HookCommand, HookMatcher } from "./config.ts";
 import { internalHook } from "./internal/registry.ts";
 
@@ -29,7 +29,7 @@ function foldName(name: string): string {
 }
 
 /** A matcher string's compiled form: a set of folded exact names, or a regex. */
-type CompiledMatcher = { tokens: Set<string> } | { regex: RegExp };
+type CompiledMatcher = { kind: "tokens"; tokens: Set<string> } | { kind: "regex"; regex: RegExp };
 
 function exactTokens(matcher: string): Set<string> {
 	return new Set(
@@ -65,18 +65,18 @@ function compileMatcher(matcher: string): CompiledMatcher {
 	matcherCompiles += 1;
 	let compiled: CompiledMatcher;
 	if (EXACT_MATCHER.test(matcher)) {
-		compiled = { tokens: exactTokens(matcher) };
+		compiled = { kind: "tokens", tokens: exactTokens(matcher) };
 	} else {
 		try {
 			// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- a hook matcher is a regex by contract (Claude Code hooks) from the user's settings; project settings load only after approval
-			compiled = { regex: new RegExp(matcher, "i") };
+			compiled = { kind: "regex", regex: new RegExp(matcher, "i") };
 		} catch (error) {
 			// The fallback matches the literal text, which almost never matches a tool name, so
 			// the hook simply never fires. Say so: the matcher reads as merely wrong otherwise.
 			console.warn(
 				`nycode-hooks: matcher ${matcher} is not a valid regular expression (${errorMessage(error)}); it will only match a tool of that exact name`,
 			);
-			compiled = { tokens: exactTokens(matcher) };
+			compiled = { kind: "tokens", tokens: exactTokens(matcher) };
 		}
 	}
 	if (compiledMatchers.size >= COMPILED_MATCHER_BOUND) compiledMatchers.clear();
@@ -87,7 +87,7 @@ function compileMatcher(matcher: string): CompiledMatcher {
 function matcherApplies(matcher: string | undefined, names: readonly string[]): boolean {
 	if (!matcher || matcher === "*") return true;
 	const compiled = compileMatcher(matcher);
-	if ("regex" in compiled) {
+	if (compiled.kind === "regex") {
 		const { regex } = compiled;
 		return names.some((name) => regex.test(name));
 	}
@@ -154,7 +154,8 @@ function keepOnce(result: HookCommand[], seen: Map<string, number>, hook: HookCo
 		return;
 	}
 	// Replaced in place: the handler keeps the position of its first occurrence.
-	if ((hook.sourceRank ?? 0) > (result[kept].sourceRank ?? 0)) result[kept] = hook;
+	const existing = result[kept];
+	if (existing && (hook.sourceRank ?? 0) > (existing.sourceRank ?? 0)) result[kept] = hook;
 }
 
 function collectCommands(matchers: HookMatcher[] | undefined, applies: (entry: HookMatcher) => boolean): HookCommand[] {
@@ -208,9 +209,10 @@ export function passesIfFilter(hook: HookCommand, target: IfFilterTarget | undef
 	// Digits and hyphens are part of a tool name: an MCP tool is mcp__<server>__<tool> and
 	// server names carry both, so a stricter class silently matched nothing.
 	const parsed = /^([\w|-]+?)(?:\((.*)\))?$/.exec(hook.if.trim());
-	if (!parsed) return false;
+	const toolGroup = parsed?.[1];
+	if (!parsed || !toolGroup) return false;
 	const fold = (name: string): string => name.toLowerCase().replaceAll("-", "_");
-	const ruleTools = new Set(parsed[1].split("|").map(fold));
+	const ruleTools = new Set(toolGroup.split("|").map(fold));
 	// A rule may name the tool by any Claude spelling, aliases included (`TaskCreate` for `todo`).
 	const toolMatches =
 		ruleTools.has(fold(target.nycodeName)) ||
@@ -224,7 +226,7 @@ export function passesIfFilter(hook: HookCommand, target: IfFilterTarget | undef
 		CLAUDE_TOOL_MAP[fold(target.nycodeName)] ??
 		CLAUDE_TOOL_MAP[fold(target.claudeName ?? "")] ??
 		fold(target.nycodeName);
-	return matchesToolPattern(tool, target.input as Record<string, unknown> | null, pattern, target.anchors);
+	return matchesToolPattern(tool, isRecord(target.input) ? target.input : null, pattern, target.anchors);
 }
 
 /** One `if` pattern against a call's arguments. Claude evaluates the rule "against

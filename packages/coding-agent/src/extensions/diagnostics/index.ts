@@ -7,7 +7,16 @@
  * go on and every warning/error goes as a TSV line to the parent's NYCODE_DIAG_INBOX, with source `sub:<agent>`.
  */
 
-import { accessSync, appendFileSync, existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import {
+	accessSync,
+	appendFileSync,
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	unlinkSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { format } from "node:util";
@@ -42,7 +51,7 @@ import {
 	VIGIA_MS,
 } from "./base.ts";
 import { caminhosDiagnostico, registrarContexto } from "./diagnostic-context.ts";
-import { type Achado, formatarDoctor, verificar } from "./doctor.ts";
+import { type Achado, abreviarHome, formatarDoctor, verificar } from "./doctor.ts";
 import { chave, criarRegistro, type Entrada, lerCaixa, redigir } from "./issue-log.ts";
 import { createRawApiBodyCapture } from "./observability/body-capture.ts";
 import { criarExportadorSessao, registrarEventosTrilha, registrarHookNaTrilha } from "./observability/otel-config.ts";
@@ -72,12 +81,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const crashes = deps.crashes ?? join(agentDir, "crashes.json");
 	const caminhoLog = join(dir, "diag.jsonl");
 	const caminhoTrilha = join(dir, "traces.jsonl");
-	const til = (c: string) => {
-		const home = env.HOME ?? homedir();
-		return c.startsWith(home) ? `~${c.slice(home.length)}` : c;
-	};
+	const til = (c: string) => abreviarHome(c, env.HOME ?? homedir()) ?? c;
 	let sessao: string | undefined;
-	const reg = criarRegistro({ agora, arquivo: filho ? undefined : caminhoLog, sessao: () => sessao });
+	const reg = criarRegistro({ agora, ...(filho ? {} : { arquivo: caminhoLog }), sessao: () => sessao });
 	let achados: Achado[] | undefined;
 	let exp: ReturnType<typeof criarExportadorSessao> | undefined;
 	let sessaoExp: string | undefined;
@@ -86,7 +92,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	// Trilha: uma por processo; o filho herda o trace id de TRACEPARENT, o pai publica o seu para os filhos.
 	const trilha = criarTrilha({
 		agora,
-		traceparent: env.TRACEPARENT,
+		...(env.TRACEPARENT !== undefined ? { traceparent: env.TRACEPARENT } : {}),
 		aoFechar: (s) => {
 			exp?.enfileirar(s);
 			detector.aoFechar(s);
@@ -104,7 +110,14 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const detector = criarDetector({
 		agora,
 		limites: lerLimites(env),
-		relatar: (d) => capturar({ sev: d.sev, fonte: "detector", tipo: d.regra, msg: d.msg, spanId: d.spanId }),
+		relatar: (d) =>
+			capturar({
+				sev: d.sev,
+				fonte: "detector",
+				tipo: d.regra,
+				msg: d.msg,
+				...(d.spanId !== undefined ? { spanId: d.spanId } : {}),
+			}),
 	});
 	const vigiar = () => {
 		try {
@@ -123,6 +136,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let gravando = false;
 	let offset = 0;
 	let restaurar: Array<() => void> = [];
+	let limparDoctor: (() => void) | undefined;
 	const dono = {};
 
 	/** Rodapé, o único lugar em que um problema novo aparece: `✕ 2 erros · ▲ 1 aviso · ctrl+e abre` (onda 12, D4).
@@ -132,13 +146,13 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			const ui = ctxRef?.ui;
 			if (!ui) return;
 			const th = ui.theme;
-			const cor = (c: string, s: string) => (th?.fg ? th.fg(c as ThemeColor, s) : s);
+			const cor = (c: ThemeColor, s: string) => (th?.fg ? th.fg(c, s) : s);
 			const { erros, avisos } = reg.contagem();
 			if (!erros && !avisos) {
 				const total = reg.lista().filter((r) => r.sev >= 13 && r.tipo !== "crash-anterior").length;
 				return ui.setStatus("diag", total ? cor("dim", `diagnóstico: ${total}`) : undefined);
 			}
-			const monta = (c: (k: string, s: string) => string, palavras: boolean) => {
+			const monta = (c: (k: ThemeColor, s: string) => string, palavras: boolean) => {
 				const n = (q: number, um: string, varios: string) =>
 					palavras ? `${q} ${q === 1 ? um : varios}` : String(q);
 				const partes = [
@@ -176,10 +190,14 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			let m = escapar(msg);
 			let d = e.detalhe ? escapar(redigir(e.detalhe)) : "";
 			const tam = (x: string) => Buffer.byteLength(x);
-			const resto = () => MAX_LINHA - 1 - tam(cab); // 1 byte do \n final
-			if (d) d = cortar(d, Math.max(0, resto() - tam(m) - 1));
-			while (tam(m) + (d ? tam(d) + 1 : 0) > resto() && m.length > 1) m = cortar(m, Math.floor(m.length * 0.9));
-			appendFileSync(caminho, `${cab}${m}${d ? `\t${d}` : ""}\n`);
+			const resto = Math.max(1, MAX_LINHA - 1 - tam(cab)); // 1 byte do \n final
+			while (tam(m) > resto && m.length > 1) m = cortar(m, Math.floor(m.length * 0.9));
+			if (d) {
+				const maxDet = resto - tam(m) - 1;
+				d = maxDet > 0 ? cortar(d, maxDet) : "";
+				while (d && tam(m) + tam(d) + 1 > resto) d = d.length > 1 ? cortar(d, Math.floor(d.length * 0.9)) : "";
+			}
+			appendFileSync(caminho, `${cab}${m}${d ? `\t${d}` : ""}\n`, { mode: 0o600 });
 		} catch {}
 	};
 
@@ -210,7 +228,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			return;
 		}
 		modeloVisto.set(msg, { quem, ts: t });
-		capturar({ sev: 17, fonte: "modelo", tipo, msg, spanId });
+		capturar({ sev: 17, fonte: "modelo", tipo, msg, ...(spanId !== undefined ? { spanId } : {}) });
 	};
 
 	const lerInbox = () => {
@@ -226,9 +244,15 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const podarInbox = () => {
 		try {
 			for (const f of readdirSync(dir)) {
+				if (!/^inbox-.*\.tsv$/.test(f)) continue;
 				const p = join(dir, f);
-				if (/^inbox-.*\.tsv$/.test(f) && p !== env.NYCODE_DIAG_INBOX && agora() - statSync(p).mtimeMs > 7 * DIA)
-					unlinkSync(p);
+				if (p === env.NYCODE_DIAG_INBOX) continue;
+				try {
+					const st = lstatSync(p);
+					if (st.isFile() && agora() - st.mtimeMs > 7 * DIA) unlinkSync(p);
+				} catch {
+					// a file removed or changed between readdir and lstat is skipped; pruning is best effort
+				}
 			}
 		} catch {}
 	};
@@ -236,10 +260,12 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const crashesAnteriores = () => {
 		try {
 			if (!existsSync(crashes)) return;
-			const lista = JSON.parse(readFileSync(crashes, "utf8"));
+			const lista: unknown = JSON.parse(readFileSync(crashes, "utf8"));
 			if (!Array.isArray(lista)) return;
-			for (const c of lista) {
-				const ts = typeof c?.timestamp === "number" ? c.timestamp : Date.parse(String(c?.timestamp));
+			for (const item of lista) {
+				if (!item || typeof item !== "object") continue;
+				const c = item as Record<string, unknown>;
+				const ts = typeof c.timestamp === "number" ? c.timestamp : Date.parse(String(c.timestamp));
 				if (!Number.isFinite(ts) || agora() - ts > DIA) continue;
 				capturar(
 					{
@@ -247,7 +273,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 						fonte: "nycode",
 						tipo: "crash-anterior",
 						msg: String(c.message ?? c.kind ?? "crash"),
-						detalhe: typeof c.stack === "string" ? c.stack : undefined,
+						...(typeof c.stack === "string" ? { detalhe: c.stack } : {}),
 					},
 					{ visto: true, ts, persistir: false },
 				);
@@ -290,13 +316,13 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			const original = con[tipo];
 			const fn = (...args: unknown[]) => {
 				try {
-					const erro = args.find((a) => a instanceof Error) as Error | undefined;
+					const erro = args.find((a): a is Error => a instanceof Error);
 					capturar({
 						sev: tipo === "error" ? 17 : 13,
 						fonte: "console",
 						tipo,
 						msg: format(...args),
-						detalhe: erro?.stack,
+						...(erro?.stack !== undefined ? { detalhe: erro.stack } : {}),
 					});
 				} catch {}
 			};
@@ -314,7 +340,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			fonte: "nycode",
 			tipo: "crash",
 			msg: mensagem(err),
-			detalhe: err instanceof Error ? err.stack : undefined,
+			...(err instanceof Error && err.stack !== undefined ? { detalhe: err.stack } : {}),
 		});
 	const hookParaTrilha = (e: Entrada, d: Record<string, unknown>) => registrarHookNaTrilha(trilha, e, d);
 
@@ -332,7 +358,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		filho,
 		agora,
 		registrarLog: (record) => exp?.enfileirarLog(record),
-		bodyCapture,
+		...(bodyCapture !== undefined ? { bodyCapture } : {}),
 	});
 	if (bodyCapture) {
 		nycode.on("before_provider_request", (e) => {
@@ -361,8 +387,8 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			caminhoTrilha,
 			filho,
 			versao: deps.versao ?? VERSION,
-			sessao,
-			fetch: deps.fetch,
+			...(sessao !== undefined ? { sessao } : {}),
+			...(deps.fetch !== undefined ? { fetch: deps.fetch } : {}),
 			now: agora,
 			coletarMetricas: () => metricasBuf.flush(),
 			aoFalhar: (m) => capturar({ sev: 13, fonte: "otlp", tipo: "exportar", msg: m }),
@@ -447,6 +473,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			} catch {}
 		}
 		restaurar = [];
+		limparDoctor?.();
 		ctxRef = undefined;
 		// Entrega final com teto de 2 s: nunca atrasa o encerramento do Nycode.
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -567,8 +594,8 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 					fonte: "tool",
 					tipo: String(e.toolName ?? "ferramenta"),
 					msg: primeiraLinha(texto) || "erro sem texto",
-					detalhe: texto || undefined,
-					spanId: id,
+					...(texto ? { detalhe: texto } : {}),
+					...(id !== undefined ? { spanId: id } : {}),
 				});
 			}
 		} catch {}
@@ -718,8 +745,8 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 				exec: deps.exec ?? execReal,
 				fs: { existsSync, readFileSync, statSync, accessSync, readdirSync },
 				sessao: {
-					modelo: modelo ? eventoModelo(modelo) : undefined,
-					temAuth,
+					...(modelo ? { modelo: eventoModelo(modelo) } : {}),
+					...(temAuth !== undefined ? { temAuth } : {}),
 					erros: l.filter((r) => r.sev >= 17).length - crashes,
 					avisos: l.filter((r) => r.sev === 13).length,
 					crashes,
@@ -742,6 +769,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	};
 	// O claude-compat registra /doctor antes (ordem de carga) e delega para cá por este símbolo.
 	g[DOCTOR] = rodarDoctor;
+	limparDoctor = () => {
+		if (g[DOCTOR] === rodarDoctor) delete g[DOCTOR];
+	};
 	nycode.registerCommand("doctor", {
 		description: "Verifica a saúde do nycode: config, hooks, MCP, credencial, exportação",
 		handler: async (_args: string, ctx) => rodarDoctor(ctx),

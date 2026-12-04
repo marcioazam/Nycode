@@ -115,6 +115,7 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { managedSettingsWatchPaths, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { installedPlugins, managedForceEnabled } from "../_shared/settings/plugins.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
+import { isRecord } from "../_shared/util/values.ts";
 import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { registerCompactionEvents } from "./bridge/compaction-events.ts";
 import {
@@ -176,7 +177,6 @@ import {
 	runMcpToolHook,
 	runPromptHook,
 	sessionEndTimeoutMs,
-	timeoutMs,
 } from "./runners.ts";
 
 export * from "./config.ts";
@@ -293,25 +293,24 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 					ctx.modelRegistry,
 					(provider, modelId, usage) => nycode.appendUsage?.("hook", provider, modelId, usage),
 				);
-			if (hook.type === "agent")
-				return runAgentHook(hook, merged, ms, (ctx.model as { id?: string } | undefined)?.id);
+			if (hook.type === "agent") return runAgentHook(hook, merged, ms, ctx.model?.id);
 			if (hook.type === "mcp_tool") return runMcpToolHook(hook, merged, ms);
 			if (hook.type === "internal") return runInternalHook(hook, merged, ms);
 			const eventName = typeof merged.hook_event_name === "string" ? merged.hook_event_name : "";
 			const useEnvFile = extendedHooksEnabled() && !isBackgroundHook(hook) && ENV_FILE_EVENTS.has(eventName);
 			const envFile = useEnvFile ? createTempEnvFile() : undefined;
 			try {
+				const sessionId = typeof merged.session_id === "string" ? merged.session_id : undefined;
 				return await runHookCommand(hook.command, merged, ms, {
 					projectDir: hook.projectDir ?? projectDir,
-					args: hook.args,
-					onChild,
-					shell: hook.shell,
-					plugin:
-						hook.pluginRoot !== undefined && hook.pluginDataDir !== undefined
-							? { root: hook.pluginRoot, dataDir: hook.pluginDataDir }
-							: undefined,
-					sessionId: merged.session_id as string | undefined,
-					envFile,
+					...(hook.args !== undefined ? { args: hook.args } : {}),
+					...(onChild !== undefined ? { onChild } : {}),
+					...(hook.shell !== undefined ? { shell: hook.shell } : {}),
+					...(hook.pluginRoot !== undefined && hook.pluginDataDir !== undefined
+						? { plugin: { root: hook.pluginRoot, dataDir: hook.pluginDataDir } }
+						: {}),
+					...(sessionId !== undefined ? { sessionId } : {}),
+					...(envFile !== undefined ? { envFile } : {}),
 				});
 			} finally {
 				if (envFile) recordSessionEnvDelta(readAndRemoveEnvFile(envFile));
@@ -327,7 +326,7 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 	const boundRunner =
 		(ctx: ExtensionContext, extra?: Record<string, unknown>): HookRunner =>
 		(hook, payload, ms) => {
-			const merged = { ...commonPayload(ctx), ...extra, ...(payload as Record<string, unknown>) };
+			const merged = { ...commonPayload(ctx), ...extra, ...(isRecord(payload) ? payload : {}) };
 			const dispatch = (onChild?: (kill: () => void) => void): Promise<HookRunResult> =>
 				dispatchHook(ctx, hook, merged, ms, onChild);
 			// Claude's `once` (skill-frontmatter hooks only): removed after the first
@@ -508,15 +507,12 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 		allowedHttpHookUrls = readAllowedHttpHookUrls(files, managedSettings);
 		httpHookAllowedEnvVars = readHttpHookAllowedEnvVars(files, managedSettings);
 		const ownSettingsPath = path.join(getAgentDir(), "settings.json");
-		settingsHooks = isReload
-			? fs.existsSync(ownSettingsPath)
-				? (readGlobalSettings().hooks as Record<string, unknown> | undefined)
-				: undefined
-			: initialSettingsHooks !== undefined
-				? initialSettingsHooks
-				: fs.existsSync(ownSettingsPath)
-					? (readGlobalSettings().hooks as Record<string, unknown> | undefined)
-					: undefined;
+		const diskHooks = (): Record<string, unknown> | undefined => {
+			if (!fs.existsSync(ownSettingsPath)) return undefined;
+			const raw = readGlobalSettings().hooks;
+			return isRecord(raw) ? raw : undefined;
+		};
+		settingsHooks = isReload ? diskHooks() : (initialSettingsHooks ?? diskHooks());
 		// The disableAllHooks escape hatch, checked before any config loads. The tiers
 		// differ, as Claude documents: managed-level disableAllHooks turns everything
 		// off, while a settings-level one cannot disable the hooks an administrator
@@ -556,8 +552,10 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 				loadSettingsHooks(settingsHooks, hookSources, stamps.get(path.join(userConfigDir(), "settings.json"))),
 			),
 			...Object.entries(loadHooks(hookSourceFiles(files), hookSources, stamps)),
-		])
-			config[eventName] = [...(config[eventName] ?? []), ...matchers];
+		]) {
+			const existing = Object.hasOwn(config, eventName) ? (config[eventName] ?? []) : [];
+			config[eventName] = [...existing, ...matchers];
+		}
 		// Plugins are user-installed and enabled by user settings (see installedPlugins),
 		// so a checked-out repo cannot toggle which code-bearing plugin hooks run.
 		loadPluginHooks(config, installedPlugins(os.homedir()), hookSources);
@@ -623,8 +621,8 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 		const source = claudeSpelling(SESSION_START_SOURCE, event.reason);
 		const commands = matchingCommands(config.SessionStart, source.names);
 		const payload = { hook_event_name: "SessionStart", source: source.value };
-		const run = boundRunner(ctx);
-		const results = await Promise.all(commands.map((command) => run(command, payload, timeoutMs(command))));
+		// Route through runNotifyHooks so hooks carrying `if` never run on SessionStart (non-tool event).
+		const results = await runNotifyHooks(commands, payload, boundRunner(ctx));
 		surfaceSystemMessages(results, hookSink(ctx, "SessionStart"));
 		pendingSessionContext = results.map((result) => promptContext(result.stdout)).filter(Boolean);
 		const declaredWatchPaths = results.flatMap((result) => {

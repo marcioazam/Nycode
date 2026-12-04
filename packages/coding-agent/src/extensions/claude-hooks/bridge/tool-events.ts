@@ -177,6 +177,8 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	// every call, after tool_result for one that ran, so a stop still pending here belongs
 	// to a call that never ran.
 	nycode.on("tool_execution_end", (event, ctx) => {
+		pendingToolContext.delete(event.toolCallId);
+		toolStartTimes.delete(event.toolCallId);
 		const reason = pendingStops.get(event.toolCallId);
 		if (reason === undefined) return;
 		pendingStops.delete(event.toolCallId);
@@ -194,7 +196,12 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			? [event.toolName, translatedName, ...claudeToolAliases(event.toolName)]
 			: [event.toolName];
 		const anchors = { cwd: ctx.cwd, projectRoot: getProjectDir() || ctx.cwd, home: os.homedir() };
-		const target = { nycodeName: event.toolName, claudeName: translatedName, input: event.input, anchors };
+		const target = {
+			nycodeName: event.toolName,
+			...(translatedName !== undefined ? { claudeName: translatedName } : {}),
+			input: event.input,
+			anchors,
+		};
 		return matchingCommands(event.isError ? getConfig().PostToolUseFailure : getConfig().PostToolUse, names).filter(
 			(command) => passesIfFilter(command, target),
 		);
@@ -319,5 +326,11 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		return rewrittenUserBash(event.command, input.command, ctx);
 	});
 
-	return { clearPendingContext: () => pendingToolContext.clear() };
+	return {
+		clearPendingContext: () => {
+			pendingToolContext.clear();
+			pendingStops.clear();
+			toolStartTimes.clear();
+		},
+	};
 }

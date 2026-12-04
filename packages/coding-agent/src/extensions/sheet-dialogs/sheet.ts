@@ -3,20 +3,23 @@
  * Puro: sem estado global; quem abre decide o que fazer com o valor escolhido.
  */
 
-import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
+import { getKeybindings, truncateToWidth, visibleWidth } from "@nycode/tui";
 import { movimento } from "../_shared/ui/a11y.ts";
 
+export type SheetFgColor = "accent" | "borderMuted" | "dim" | "error" | "warning" | "text" | "muted";
+export type SheetBgColor = "selectedBg" | "customMessageBg";
+
 export interface ThemeLike {
-	fg(c: string, s: string): string;
-	bg(c: string, s: string): string;
+	fg(c: SheetFgColor, s: string): string;
+	bg(c: SheetBgColor, s: string): string;
 	bold(s: string): string;
-	getFgAnsi?(c: string): string;
+	getFgAnsi?(c: SheetFgColor): string;
 }
 export type Line =
 	| { kind: "group"; text: string }
-	| { kind: "row"; left: string; right?: string; value?: string }
+	| { kind: "row"; left: string; right?: string | undefined; value?: string | undefined }
 	| { kind: "text"; text: string };
-export type SheetModel = { title: string; right?: string; lines: Line[]; footer: string };
+export type SheetModel = { title: string; right?: string | undefined; lines: Line[]; footer: string };
 
 export const MAX_ROWS = 12;
 const GLIDE_MS = 140;
@@ -72,13 +75,18 @@ export class Sheet {
 	private active: number; // índice em `lines` da linha selecionável ativa; -1 sem seleção
 	private offset = 0; // primeira linha visível quando não há seleção
 	private movedAt = 0;
-	private glideTimer?: ReturnType<typeof setInterval>;
+	private glideTimer: ReturnType<typeof setInterval> | undefined;
 	private readonly theme: ThemeLike;
 	private readonly model: SheetModel;
-	private readonly done: (value?: string) => void;
+	private readonly done: (value: string | undefined) => void;
 	private readonly redraw: () => void;
 
-	constructor(theme: ThemeLike, model: SheetModel, done: (value?: string) => void, requestRender: () => void) {
+	constructor(
+		theme: ThemeLike,
+		model: SheetModel,
+		done: (value: string | undefined) => void,
+		requestRender: () => void,
+	) {
 		this.theme = theme;
 		this.model = model;
 		this.done = (v) => {
@@ -115,13 +123,14 @@ export class Sheet {
 	}
 
 	handleInput(data: string): void {
-		if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) {
+		const kb = getKeybindings();
+		if (kb.matches(data, "tui.select.cancel")) {
 			this.done(undefined);
 			return;
 		}
-		const up = matchesKey(data, "up");
-		const down = matchesKey(data, "down");
-		if (matchesKey(data, "enter")) {
+		const up = kb.matches(data, "tui.select.up");
+		const down = kb.matches(data, "tui.select.down");
+		if (kb.matches(data, "tui.select.confirm")) {
 			const l = this.model.lines[this.active];
 			if (l?.kind === "row" && l.value !== undefined) this.done(l.value);
 			return;
@@ -153,7 +162,8 @@ export class Sheet {
 			start = Math.max(0, Math.min(this.active - Math.floor(MAX_ROWS / 2), lines.length - MAX_ROWS));
 		const out = [rule(t, width, this.model.title, this.model.right)];
 		for (let i = start; i < Math.min(lines.length, start + MAX_ROWS); i++) {
-			const l = lines[i]!;
+			const l = lines[i];
+			if (!l) continue;
 			if (l.kind === "group") out.push(fitLine(dim(` ${l.text}`)));
 			else if (l.kind === "text") out.push(fitLine(`   ${l.text}`));
 			else {

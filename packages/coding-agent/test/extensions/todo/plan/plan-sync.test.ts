@@ -18,10 +18,10 @@ function boot(branch?: Loose[]) {
 			getBranch: () => branch ?? [],
 		},
 	});
-	for (const h of fake.handlers.session_start) h({}, ctx);
+	for (const h of fake.handlers.session_start ?? []) h({}, ctx);
 	const todo = (params: Loose) => fake.tools.todo.execute("t", params, undefined, undefined, ctx);
 	const list = async () => (await todo({ action: "list" })).details.todos as Loose[];
-	const turn = (text: string) => fake.on.turn_end({ message: assistant(text) }, ctx);
+	const turn = (text: string) => fake.on.turn_end?.({ message: assistant(text) }, ctx);
 	const planTodos = () => fake.entries.filter((e) => e.customType === "plan-mode").at(-1)?.data.todos as Loose[];
 	return { fake, ctx, todo, list, turn, planTodos };
 }
@@ -43,7 +43,7 @@ test("aprovar o plano semeia o todo com as 13 etapas; a primeira em andamento; i
 	assert.equal(linked(todos).length, 13);
 	assert.equal(statusOf(todos, 1), "in_progress");
 	assert.equal(todos.find((t) => t.text === "coisa paralela")?.status, "pending");
-	assert.equal(linked(todos)[0].text, "1. Etapa 1");
+	assert.equal(linked(todos)[0]?.text, "1. Etapa 1");
 });
 
 test("[DONE:n] fora de ordem conclui o item; a próxima etapa aberta assume", async () => {
@@ -130,7 +130,8 @@ test("lembrete de lista parada não cobra itens ligados ao plano", async () => {
 	const b = boot();
 	await execute13(b);
 	assert.equal(linked(await b.list()).length, 13);
-	const toolResult = b.fake.handlers.tool_result.at(-1);
+	const toolResult = b.fake.handlers.tool_result?.at(-1);
+	assert.ok(toolResult);
 	let out: Loose;
 	for (let i = 0; i < 12; i++)
 		out = toolResult({ toolName: "bash", input: {}, content: [{ type: "text", text: "ok" }] }, b.ctx) ?? out;

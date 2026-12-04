@@ -1,6 +1,6 @@
 import type { Api, AssistantMessage, Model, Usage } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExtensionAPI, ToolDefinition } from "../../../../src/core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../../src/core/extensions/types.ts";
 import { completeText, setCompleteBackend } from "../../../../src/extensions/_shared/model/model-complete.ts";
 import webExtension from "../../../../src/extensions/web/index.ts";
 
@@ -90,14 +90,14 @@ describe("completeText", () => {
 		} as unknown as ExtensionAPI;
 
 		webExtension(api);
-		expect(webFetchTool).toBeDefined();
+		if (webFetchTool === undefined) throw new Error("expected web_fetch tool to be registered");
 
-		const result = await webFetchTool!.execute(
+		const result = await webFetchTool.execute(
 			"call-1",
 			{ url: "https://example.com/article", prompt: "extract everything" },
 			undefined,
 			undefined,
-			{ model: FAKE_MODEL } as never,
+			{ model: FAKE_MODEL } as unknown as ExtensionToolContext,
 		);
 
 		const textBlock = result.content.find((block) => block.type === "text");

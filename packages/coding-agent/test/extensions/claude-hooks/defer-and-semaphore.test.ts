@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../../src/extensions/_shared/hooks/slots.ts";
 import { setAgentRunner } from "../../../src/extensions/_shared/seams/agent-run.ts";
 import { withStatusMessage } from "../../../src/extensions/claude-hooks/bridge/fs-worktree-events.ts";
@@ -12,13 +13,15 @@ import {
 	runAgentHook,
 } from "../../../src/extensions/claude-hooks/runners.ts";
 
+type StubHandler = (event: unknown, ctx: ExtensionContext) => unknown;
+
 function makeStubApi(settingsHooks: Record<string, unknown> = {}) {
-	const handlers = new Map<string, Array<(...args: any[]) => any>>();
+	const handlers = new Map<string, StubHandler[]>();
 	const bus = new Map<string, Array<(data: unknown) => void>>();
 	const emittedBus: Array<{ channel: string; data: unknown }> = [];
 	const entries: Array<{ type: string; data: unknown }> = [];
-	const api: any = {
-		on(event: string, fn: (...args: any[]) => any) {
+	const api = {
+		on(event: string, fn: StubHandler) {
 			const list = handlers.get(event) ?? [];
 			list.push(fn);
 			handlers.set(event, list);
@@ -38,12 +41,12 @@ function makeStubApi(settingsHooks: Record<string, unknown> = {}) {
 		registerCommand: () => {},
 		sendMessage: () => {},
 		appendEntry: (type: string, data: unknown) => entries.push({ type, data }),
-	};
+	} as unknown as ExtensionAPI;
 	return {
 		api,
 		entries,
 		emittedBus,
-		async emit(event: string, payload: unknown, ctx: unknown) {
+		async emit(event: string, payload: unknown, ctx: ExtensionContext) {
 			let last: unknown;
 			for (const fn of handlers.get(event) ?? []) last = await fn(payload, ctx);
 			return last;
@@ -106,11 +109,11 @@ describe("LLM hook semaphore (cap 12), statusMessage, and PreToolUse defer", () 
 
 	it("displays and clears statusMessage via ctx.ui.setWorkingMessage", async () => {
 		const seen: Array<string | undefined> = [];
-		const ctx: any = {
+		const ctx = {
 			ui: {
 				setWorkingMessage: (msg?: string) => seen.push(msg),
 			},
-		};
+		} as unknown as ExtensionContext;
 		await withStatusMessage(ctx, "Running lint hook...", async () => {
 			await withStatusMessage(ctx, "Running typecheck hook...", async () => {
 				expect(seen).toEqual(["Running lint hook...", "Running typecheck hook..."]);
@@ -135,7 +138,7 @@ describe("LLM hook semaphore (cap 12), statusMessage, and PreToolUse defer", () 
 		const deferredReceived: DeferredToolCallPayload[] = [];
 		deferredToolCallSlot.set((payload) => deferredReceived.push(payload));
 
-		const headlessCtx: any = {
+		const headlessCtx = {
 			cwd: tmpDir,
 			hasUI: false,
 			sessionManager: { getSessionId: () => "sess-defer-42", getSessionFile: () => undefined },
@@ -146,7 +149,7 @@ describe("LLM hook semaphore (cap 12), statusMessage, and PreToolUse defer", () 
 			},
 			abort: vi.fn(),
 			isProjectTrusted: () => false,
-		};
+		} as unknown as ExtensionContext;
 		await stub.emit("session_start", { reason: "startup" }, headlessCtx);
 
 		const headlessResult = (await stub.emit(
@@ -170,7 +173,11 @@ describe("LLM hook semaphore (cap 12), statusMessage, and PreToolUse defer", () 
 
 		// Interactive UI falls through to confirm ("ask") and proceeds when user approves.
 		const confirmSpy = vi.fn(async () => true);
-		const uiCtx: any = { ...headlessCtx, hasUI: true, ui: { ...headlessCtx.ui, confirm: confirmSpy } };
+		const uiCtx = {
+			...headlessCtx,
+			hasUI: true,
+			ui: { ...headlessCtx.ui, confirm: confirmSpy },
+		} as unknown as ExtensionContext;
 		const uiResult = await stub.emit(
 			"tool_call",
 			{ toolCallId: "tc-2", toolName: "bash", input: { command: "deploy.sh" } },

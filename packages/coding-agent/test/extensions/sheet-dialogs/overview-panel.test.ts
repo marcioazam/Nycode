@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as m from "../../../src/extensions/sheet-dialogs/overview-panel.ts";
-import type { Line } from "../../../src/extensions/sheet-dialogs/sheet.ts";
+import type { Line, SheetModel } from "../../../src/extensions/sheet-dialogs/sheet.ts";
 
 const leftOf = (l: Line | undefined): string | undefined => (l?.kind === "row" ? l.left : undefined);
 const base = { bypass: false, project: "demo" };
-const lefts = (r: any) => r.lines.map((l: any) => (l.kind === "row" ? l.left.trimEnd() : `# ${l.text}`));
+const lefts = (r: SheetModel) => r.lines.map((l) => (l.kind === "row" ? l.left.trimEnd() : `# ${l.text}`));
 const bar = (n: number) => "━".repeat(n) + "─".repeat(20 - n);
 
 test("modelo completo, números em pt-BR", () => {
@@ -33,7 +33,7 @@ test("modelo completo, números em pt-BR", () => {
 	]);
 	assert.deepEqual(r.lines[0], { kind: "row", left: leftOf(r.lines[0]), right: "/model", value: "/model" });
 	assert.deepEqual(
-		r.lines.slice(-5).map((l: any) => l.value),
+		r.lines.slice(-5).map((l) => (l.kind === "row" ? l.value : undefined)),
 		["/memory", "/mcp", "/agents", "/hooks", "/settings"],
 	);
 	assert.equal(r.footer, "↑↓ escolher · ⏎ levar ao campo · esc fechar");
@@ -56,27 +56,31 @@ test("bypass e projeto não confiável", () => {
 });
 
 test("comando: sem UI não faz nada; escolha vai ao campo", async () => {
-	let cmd: any;
+	let cmd:
+		| { n: string; description: string; handler: (args: string, ctx: m.PainelContext) => Promise<void> }
+		| undefined;
 	m.registerPainel({
-		registerCommand: (n: string, o: any) => {
+		registerCommand: (n, o) => {
 			cmd = { n, ...o };
 		},
 		getThinkingLevel: () => "high",
 	});
+	assert.ok(cmd);
 	assert.equal(cmd.n, "painel");
 	assert.equal(cmd.description, "Visão geral do que está ligado");
 	let opened = 0;
 	await cmd.handler("", {
 		hasUI: false,
 		ui: {
-			custom: () => {
+			custom: async <T>() => {
 				opened++;
+				return undefined as T;
 			},
 		},
 	});
 	assert.equal(opened, 0);
 	let text: string | undefined;
-	const ctx = {
+	const ctx: m.PainelContext = {
 		hasUI: true,
 		cwd: "/srv/app",
 		model: { name: "M" },
@@ -85,7 +89,7 @@ test("comando: sem UI não faz nada; escolha vai ao campo", async () => {
 			throw new Error("sem API");
 		},
 		ui: {
-			custom: async () => "/memory",
+			custom: async <T>() => "/memory" as T,
 			setEditorText: (t: string) => {
 				text = t;
 			},

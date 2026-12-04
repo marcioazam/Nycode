@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	statSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import * as __d_index from "../../../src/extensions/diagnostics/index.ts";
+import { lerCaixa } from "../../../src/extensions/diagnostics/issue-log.ts";
+import type { PainelDiagnostico } from "../../../src/extensions/diagnostics/panel.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -15,28 +28,75 @@ afterEach(() => {
 
 const m = __d_index;
 const SINK = Symbol.for("nycode:diag");
+const DOCTOR = Symbol.for("nycode:doctor");
 const T0 = Date.parse("2026-11-14T12:00:00Z");
 
-function cria(env: Record<string, string> = {}, pre?: (d: string) => void, colunas?: number) {
+type Handler = (...a: unknown[]) => unknown;
+type MockCommand = {
+	description: string;
+	handler: (args: string, ctx: MockCtx) => Promise<void> | void;
+	getArgumentCompletions?: (prefix: string) => Array<{ value: string; label: string }> | null;
+};
+type MockShortcut = { handler: (ctx: MockCtx) => Promise<void> | void };
+type MockTheme = {
+	fg: (c: string, s: string) => string;
+	bg?: (c: string, s: string) => string;
+	bold?: (s: string) => string;
+};
+type CustomFactory = (
+	tui: { requestRender(): void },
+	theme: { fg: (c: string, s: string) => string; bg: (c: string, s: string) => string; bold: (s: string) => string },
+	kb: unknown,
+	done: () => void,
+) => PainelDiagnostico;
+type MockUi = {
+	setWidget: (...a: unknown[]) => void;
+	notify: (msg: string, tipo: string) => void;
+	setStatus: (k: string, t?: string) => void;
+	custom: (f: CustomFactory) => Promise<void>;
+	painel?: PainelDiagnostico;
+	theme?: MockTheme;
+};
+type MockCtx = { hasUI: boolean; mode?: string; ui: MockUi };
+type DiagJsonlRow = {
+	severityNumber: number;
+	source: string;
+	"error.type": string;
+	body: string;
+	detail?: string;
+};
+type GlobalDiag = typeof globalThis & {
+	[SINK]?: (entry: unknown) => void;
+	[DOCTOR]?: unknown;
+};
+
+function cria(env: Record<string, string> = {}, pre?: (d: string) => void, colunas?: number, customDir?: string) {
 	const d = mkdtempSync(join(tmpdir(), "diag-idx-"));
+	const diagDir = customDir ?? join(d, "diag");
 	pre?.(d);
-	const handlers = new Map<string, (...a: any[]) => any>();
-	const comandos = new Map<string, any>();
-	const atalhos = new Map<string, any>();
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		registerCommand: (n: string, c: any) => comandos.set(n, c),
-		registerShortcut: (k: string, o: any) => atalhos.set(k, o),
+	const handlers = new Map<string, Handler>();
+	const comandos = new Map<string, MockCommand>();
+	const atalhos = new Map<string, MockShortcut>();
+	const nycode = {
+		on: (n: string, h: Handler) => handlers.set(n, h),
+		registerCommand: (n: string, c: MockCommand) => comandos.set(n, c),
+		registerShortcut: (k: string, o: MockShortcut) => atalhos.set(k, o),
 	};
 	const status: Array<string | undefined> = [];
 	const notices: Array<[string, string]> = [];
-	const widgets: any[] = [];
+	const widgets: unknown[][] = [];
 	const copiados: string[] = [];
-	const ui: any = {
-		setWidget: (...a: any[]) => widgets.push(a),
-		notify: (msg: string, tipo: string) => notices.push([msg, tipo]),
-		setStatus: (_k: string, t?: string) => status.push(t),
-		custom: async (f: any) => {
+	const ui: MockUi = {
+		setWidget: (...a: unknown[]) => {
+			widgets.push(a);
+		},
+		notify: (msg: string, tipo: string) => {
+			notices.push([msg, tipo]);
+		},
+		setStatus: (_k: string, t?: string) => {
+			status.push(t);
+		},
+		custom: async (f: CustomFactory) => {
 			ui.painel = f(
 				{ requestRender() {} },
 				{ fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s },
@@ -45,47 +105,79 @@ function cria(env: Record<string, string> = {}, pre?: (d: string) => void, colun
 			);
 		},
 	};
-	const ctx: any = { hasUI: true, mode: "tui", ui };
+	const ctx: MockCtx = { hasUI: true, mode: "tui", ui };
 	const original = ui.notify;
-	const chamadas: any[] = [];
-	const con: any = { warn: (...a: any[]) => chamadas.push(["w", a]), error: (...a: any[]) => chamadas.push(["e", a]) };
+	const chamadas: Array<["w" | "e", unknown[]]> = [];
+	const con: Pick<Console, "warn" | "error"> = {
+		warn: (...a: unknown[]) => {
+			chamadas.push(["w", a]);
+		},
+		error: (...a: unknown[]) => {
+			chamadas.push(["e", a]);
+		},
+	};
 	const conOriginal = { ...con };
-	const ouvintes: Array<[string, any]> = [];
+	const ouvintes: Array<[string, (err: unknown) => void]> = [];
 	const processo = {
-		on: (e: string, f: any) => ouvintes.push([e, f]),
-		off: (e: string, f: any) =>
+		on: (e: "uncaughtExceptionMonitor", f: (err: unknown) => void) => ouvintes.push([e, f]),
+		off: (e: "uncaughtExceptionMonitor", f: (err: unknown) => void) =>
 			ouvintes.splice(
 				ouvintes.findIndex(([x, y]) => x === e && y === f),
 				1,
 			),
 	};
-	m.montar(nycode, {
+	// minimal ExtensionAPI test stub for mounting the diagnostics extension
+	m.montar(nycode as unknown as ExtensionAPI, {
 		env,
 		agora: () => T0,
-		dir: join(d, "diag"),
+		dir: diagDir,
 		console: con,
 		processo,
 		crashes: join(d, "crashes.json"),
-		colunas: colunas ? () => colunas : undefined,
-		copiar: async (t: string) => void copiados.push(t),
+		...(colunas !== undefined ? { colunas: () => colunas } : {}),
+		copiar: async (t: string) => {
+			copiados.push(t);
+		},
 	});
-	const h = (n: string, ...a: any[]) => handlers.get(n)!(...a);
-	const log = () =>
-		existsSync(join(d, "diag", "diag.jsonl"))
-			? readFileSync(join(d, "diag", "diag.jsonl"), "utf8")
+	const h = (n: string, ...a: unknown[]) => {
+		const fn = handlers.get(n);
+		assert.ok(fn, `missing handler ${n}`);
+		return fn(...a);
+	};
+	const cmd = (n: string): MockCommand => {
+		const c = comandos.get(n);
+		assert.ok(c, `missing command ${n}`);
+		return c;
+	};
+	const shortcut = (k: string): MockShortcut => {
+		const s = atalhos.get(k);
+		assert.ok(s, `missing shortcut ${k}`);
+		return s;
+	};
+	const painel = (): PainelDiagnostico => {
+		assert.ok(ui.painel, "expected painel to be open");
+		return ui.painel;
+	};
+	const log = (): DiagJsonlRow[] =>
+		existsSync(join(diagDir, "diag.jsonl"))
+			? readFileSync(join(diagDir, "diag.jsonl"), "utf8")
 					.trim()
 					.split("\n")
-					.map((l) => JSON.parse(l))
+					.map((l) => JSON.parse(l) as DiagJsonlRow)
 			: [];
 	return {
 		d,
+		diagDir,
 		nycode,
 		handlers,
 		comandos,
+		cmd,
 		atalhos,
+		shortcut,
 		widgets,
 		copiados,
 		ui,
+		painel,
 		ctx,
 		h,
 		status,
@@ -96,7 +188,7 @@ function cria(env: Record<string, string> = {}, pre?: (d: string) => void, colun
 		chamadas,
 		ouvintes,
 		log,
-		start: () => h("session_start", {}, ctx),
+		start: () => h("session_start", {}, ctx as unknown as ExtensionContext),
 		ultimo: () => status.at(-1),
 	};
 }
@@ -130,10 +222,11 @@ test("notify é embrulhado uma vez e registra sem aviso duplicado", () => {
 		["hook falhou\nstack...", "error"],
 		["só info", "info"],
 	]);
-	assert.equal(t.log().length, 2);
-	assert.equal(t.log()[0].severityNumber, 17);
-	assert.equal(t.log()[0].source, "notify");
-	assert.equal(t.log()[1].severityNumber, 9);
+	const rows = t.log();
+	assert.equal(rows.length, 2);
+	assert.equal(rows[0]?.severityNumber, 17);
+	assert.equal(rows[0]?.source, "notify");
+	assert.equal(rows[1]?.severityNumber, 9);
 	assert.equal(t.ultimo(), "✕ 1 erro · ctrl+e abre");
 });
 
@@ -147,14 +240,14 @@ test("console.warn/error: registra sem notify nem stderr; repetição soma; rest
 	assert.equal(t.log().length, 2);
 	t.con.error(new Error("boom"));
 	assert.deepEqual(t.notices, []);
-	assert.ok(t.log().at(-1).detail.includes("Error: boom"));
+	assert.ok(t.log().at(-1)?.detail?.includes("Error: boom"));
 	assert.equal(t.ultimo(), "✕ 1 erro · ▲ 1 aviso · ctrl+e abre");
 	t.h("session_shutdown", {});
 	assert.equal(t.con.warn, t.conOriginal.warn);
 	assert.equal(t.con.error, t.conOriginal.error);
 	assert.equal(t.ui.notify, t.original);
 	assert.equal(t.ouvintes.length, 0);
-	assert.equal((globalThis as any)[SINK], undefined);
+	assert.equal((globalThis as GlobalDiag)[SINK], undefined);
 });
 
 test("modo rpc: console.warn/error seguem para o stderr (canal dos diagnósticos do runtime)", () => {
@@ -169,7 +262,8 @@ test("modo rpc: console.warn/error seguem para o stderr (canal dos diagnósticos
 test("sink global valida e registra sem notify", () => {
 	const t = cria();
 	t.start();
-	const sink = (globalThis as any)[SINK];
+	const sink = (globalThis as GlobalDiag)[SINK];
+	assert.ok(sink);
 	for (const lixo of [null, 3, {}, { sev: 5, fonte: "a", tipo: "b", msg: "c" }, { sev: 13, fonte: "a" }])
 		assert.doesNotThrow(() => sink(lixo));
 	assert.equal(t.notices.length, 0);
@@ -179,7 +273,7 @@ test("sink global valida e registra sem notify", () => {
 	assert.deepEqual(t.notices, []);
 	assert.equal(t.ultimo(), "✕ 1 erro · ▲ 1 aviso · ctrl+e abre");
 	t.h("session_shutdown", {});
-	assert.equal((globalThis as any)[SINK], undefined);
+	assert.equal((globalThis as GlobalDiag)[SINK], undefined);
 });
 
 test("erro de tool, erro de modelo e compactação, sem aviso extra", () => {
@@ -198,7 +292,7 @@ test("erro de tool, erro de modelo e compactação, sem aviso extra", () => {
 	t.h("session_compact_failed", { reason: "threshold", errorMessage: "sem espaço", willRetry: true });
 	t.h("session_compact_failed", { reason: "overflow", willRetry: false });
 	t.h("session_compact_failed", { reason: "manual", aborted: true });
-	const l = t.log().map((x: any) => [x.source, x["error.type"], x.severityNumber, x.body, x.detail]);
+	const l = t.log().map((x) => [x.source, x["error.type"], x.severityNumber, x.body, x.detail]);
 	assert.deepEqual(l, [
 		["tool", "bash", 13, "falhou", "falhou\nlinha 2"],
 		["tool", "read", 13, "erro sem texto", undefined],
@@ -217,10 +311,10 @@ test("caixa de entrada: lê no start e nos eventos, sem notify", () => {
 	const t = cria({ NYCODE_DIAG_INBOX: inbox });
 	t.start();
 	assert.equal(t.log().length, 1);
-	assert.equal(t.log()[0].detail, "detalhe\ncompleto");
+	assert.equal(t.log()[0]?.detail, "detalhe\ncompleto");
 	appendFileSync(inbox, "13\tguard\tex\tnovo\n13\tguard\tex\tparcial");
 	t.h("turn_end", {});
-	assert.equal(t.log().at(-1).body, "novo");
+	assert.equal(t.log().at(-1)?.body, "novo");
 	assert.equal(t.log().length, 2);
 	appendFileSync(inbox, "\n");
 	t.h("agent_settled", {});
@@ -259,8 +353,8 @@ test("crashes.json: últimas 24 h entram já vistos, sem aviso e fora do rodapé
 	assert.equal(t.ultimo(), undefined);
 	const l = t.log();
 	assert.equal(l.length, 0); // histórico anterior não é regravado no log
-	await t.comandos.get("diagnostico").handler("", t.ctx);
-	const o = t.ui.painel.render(100).join("\n");
+	await t.cmd("diagnostico").handler("", t.ctx);
+	const o = t.painel().render(100).join("\n");
 	assert.ok(o.includes("caiu") && !o.includes("velho"));
 	assert.equal(cria().ultimo(), undefined);
 	const inv = cria({}, (d) => writeFileSync(join(d, "crashes.json"), "{lixo"));
@@ -274,11 +368,14 @@ test("crash da sessão: monitor grava FATAL; nunca registra unhandledRejection/u
 		t.ouvintes.map(([e]) => e),
 		["uncaughtExceptionMonitor"],
 	);
-	t.ouvintes[0]![1](new Error("fatal!"));
+	const monitor = t.ouvintes[0];
+	assert.ok(monitor);
+	monitor[1](new Error("fatal!"));
 	const l = t.log()[0];
+	assert.ok(l);
 	assert.equal(l.severityNumber, 21);
 	assert.equal(l["error.type"], "crash");
-	assert.ok(l.detail.includes("fatal!"));
+	assert.ok(l.detail?.includes("fatal!"));
 	assert.deepEqual(t.notices, []);
 	assert.equal(t.ultimo(), "✕ 1 erro · ctrl+e abre");
 });
@@ -288,15 +385,15 @@ test("/diagnostico marca tudo visto: o rodapé troca a contagem pelo total da se
 	t.start();
 	t.ui.notify("erro qualquer", "error");
 	assert.ok(t.ultimo());
-	await t.comandos.get("diagnostico").handler("", t.ctx);
+	await t.cmd("diagnostico").handler("", t.ctx);
 	assert.equal(t.ultimo(), "diagnóstico: 1");
-	const out = t.ui.painel.render(120);
-	assert.equal(t.ui.painel.aba, "problemas");
-	assert.match(out[0], /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
+	const out = t.painel().render(120);
+	assert.equal(t.painel().aba, "problemas");
+	assert.match(out[0] ?? "", /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
 	assert.ok(out.join("\n").includes("erro qualquer"));
-	await t.comandos.get("diagnostico").handler("limpar", t.ctx);
+	await t.cmd("diagnostico").handler("limpar", t.ctx);
 	assert.equal(t.ultimo(), undefined); // lista vazia: nada no rodapé
-	assert.match(t.comandos.get("diagnostico").description, /Erros e avisos internos/);
+	assert.match(t.cmd("diagnostico").description, /Erros e avisos internos/);
 });
 
 test("notify chamado durante a captura não reentra", () => {
@@ -326,19 +423,19 @@ test("atalho ctrl+e registrado: abre o modal em problemas, marca visto; s silenc
 	assert.deepEqual([...t.atalhos.keys()], ["ctrl+e"]);
 	assert.equal(m.ATALHO, "ctrl+e");
 	t.ui.notify("falha", "error");
-	await t.atalhos.get("ctrl+e").handler(t.ctx);
-	assert.equal(t.ui.painel.aba, "problemas");
+	await t.shortcut("ctrl+e").handler(t.ctx);
+	assert.equal(t.painel().aba, "problemas");
 	assert.equal(t.ultimo(), "diagnóstico: 1");
-	t.ui.painel.handleInput("s");
-	assert.ok(t.ui.painel.render(120).join("\n").includes("falha (silenciado)"));
-	t.ui.painel.handleInput("s");
-	assert.ok(!t.ui.painel.render(120).join("\n").includes("silenciado"));
-	t.ui.painel.handleInput("c");
+	t.painel().handleInput("s");
+	assert.ok(t.painel().render(120).join("\n").includes("falha (silenciado)"));
+	t.painel().handleInput("s");
+	assert.ok(!t.painel().render(120).join("\n").includes("silenciado"));
+	t.painel().handleInput("c");
 	await new Promise((r) => setImmediate(r));
-	assert.ok(t.copiados[0]!.startsWith("falha\nnotify · notify · "));
+	assert.ok(t.copiados[0]?.startsWith("falha\nnotify · notify · "));
 	const semUi = cria();
 	semUi.start();
-	await semUi.atalhos.get("ctrl+e").handler({ hasUI: false, ui: semUi.ui });
+	await semUi.shortcut("ctrl+e").handler({ hasUI: false, ui: semUi.ui });
 	assert.equal(semUi.ui.painel, undefined);
 });
 
@@ -351,7 +448,7 @@ test("nada acima do editor nem notify para o que é capturado; notify alheio seg
 		isError: true,
 		result: { content: [{ type: "text", text: "EXIT=0\n\nCommand exited with code 1" }] },
 	});
-	(globalThis as any)[SINK]({ sev: 17, fonte: "hook", tipo: "hook", msg: "Stop · h.sh · saiu 1 · 3 ms" });
+	(globalThis as GlobalDiag)[SINK]?.({ sev: 17, fonte: "hook", tipo: "hook", msg: "Stop · h.sh · saiu 1 · 3 ms" });
 	t.h("message_end", {
 		message: {
 			role: "assistant",
@@ -369,7 +466,7 @@ test("nada acima do editor nem notify para o que é capturado; notify alheio seg
 });
 
 test("rodapé: contagem com singular e plural, sem título do problema; cor só no texto; encurta quando falta largura", () => {
-	const marcado = (t: any) => {
+	const marcado = (t: ReturnType<typeof cria>) => {
 		t.ui.theme = { fg: (c: string, s: string) => `<${c}>${s}</>` };
 	};
 	const largo = cria({}, undefined, 120);
@@ -389,7 +486,9 @@ test("rodapé: contagem com singular e plural, sem título do problema; cor só 
 	});
 	assert.equal(largo.ultimo(), "✕ 1 erro · ▲ 1 aviso · ctrl+e abre");
 	marcado(largo);
-	largo.ouvintes[0]![1](new Error("quebrou de vez"));
+	const monitor = largo.ouvintes[0];
+	assert.ok(monitor);
+	monitor[1](new Error("quebrou de vez"));
 	assert.equal(largo.ultimo(), "<error>✕ 2 erros</><dim> · </><warning>▲ 1 aviso</><dim> · </><dim>ctrl+e abre</>");
 	const medio = cria({}, undefined, 80);
 	medio.start();
@@ -404,16 +503,16 @@ test("rodapé: contagem com singular e plural, sem título do problema; cor só 
 test("/diagnostico nivel não existe mais: erro de uso; completions sem nivel", async () => {
 	const t = cria({ NYCODE_DIAG_NIVEL: "tudo" });
 	t.start();
-	const cmd = t.comandos.get("diagnostico");
+	const cmd = t.cmd("diagnostico");
 	await cmd.handler("nivel erros", t.ctx);
 	assert.deepEqual(t.notices.at(-1), ["uso: /diagnostico [eventos|trace|limpar]", "info"]);
 	assert.equal(t.ui.painel, undefined);
 	assert.deepEqual(
-		cmd.getArgumentCompletions("").map((x: any) => x.value),
+		cmd.getArgumentCompletions?.("")?.map((x) => x.value),
 		["eventos", "trace", "limpar"],
 	);
-	assert.equal(cmd.getArgumentCompletions("n"), null);
-	(globalThis as any)[SINK]({ sev: 9, fonte: "hook", tipo: "hook", msg: "h ok", quieto: true });
+	assert.equal(cmd.getArgumentCompletions?.("n"), null);
+	(globalThis as GlobalDiag)[SINK]?.({ sev: 9, fonte: "hook", tipo: "hook", msg: "h ok", quieto: true });
 	assert.deepEqual(t.widgets, []);
 	t.h("session_shutdown", {});
 });
@@ -433,4 +532,73 @@ test("S8: sem UI (nycode -p, subagente) também poda inbox antigo; o atual fica"
 	const f = cria({ NYCODE_SUBAGENT: "1" }, pre);
 	f.h("session_start", {}, { hasUI: true, mode: "tui", ui: f.ui });
 	assert.ok(!existsSync(join(f.d, "diag", "inbox-1.tsv")));
+});
+
+test("til: HOME=/home/u não abrevia prefixo irmão /home/uu no /diagnostico trace", async () => {
+	const base = mkdtempSync(join(tmpdir(), "diag-home-"));
+	const home = join(base, "u");
+	const siblingDir = join(base, "uu", "diag");
+	mkdirSync(siblingDir, { recursive: true });
+	const t = cria({ HOME: home }, undefined, undefined, siblingDir);
+	t.start();
+	await t.cmd("diagnostico").handler("trace", t.ctx);
+	const last = t.notices.at(-1)?.[0] ?? "";
+	assert.ok(last.includes(join(siblingDir, "diag.jsonl")), last);
+	assert.ok(!last.includes("~u/"), last);
+	t.h("session_shutdown", {});
+});
+
+test("session_shutdown remove o manipulador global DOCTOR", () => {
+	const t = cria();
+	assert.notEqual((globalThis as GlobalDiag)[DOCTOR], undefined);
+	t.start();
+	t.h("session_shutdown", {});
+	assert.equal((globalThis as GlobalDiag)[DOCTOR], undefined);
+});
+
+test("podarInbox ignora symlink quebrado e diretório sem abortar a poda de arquivos antigos", () => {
+	const t = cria({}, (d) => {
+		mkdirSync(join(d, "diag"));
+		symlinkSync(join(d, "nao-existe"), join(d, "diag", "inbox-a-quebrado.tsv"));
+		mkdirSync(join(d, "diag", "inbox-b-pasta.tsv"));
+		const velho = new Date(T0 - 8 * 86400_000);
+		utimesSync(join(d, "diag", "inbox-b-pasta.tsv"), velho, velho);
+		writeFileSync(join(d, "diag", "inbox-c-velho.tsv"), "");
+		utimesSync(join(d, "diag", "inbox-c-velho.tsv"), velho, velho);
+	});
+	t.start();
+	assert.ok(!existsSync(join(t.d, "diag", "inbox-c-velho.tsv")));
+	assert.ok(existsSync(join(t.d, "diag", "inbox-b-pasta.tsv")));
+	t.h("session_shutdown", {});
+});
+
+test("crashes.json com entradas null ou primitivas não derruba session_start", async () => {
+	const t = cria({}, (d) => {
+		writeFileSync(
+			join(d, "crashes.json"),
+			JSON.stringify([null, 42, "texto", { timestamp: T0 - 1000, message: "crash-valido" }]),
+		);
+	});
+	assert.doesNotThrow(() => t.start());
+	await t.cmd("diagnostico").handler("", t.ctx);
+	assert.ok(t.painel().render(100).join("\n").includes("crash-valido"));
+	t.h("session_shutdown", {});
+});
+
+test("relayar trunca linha UTF-8 multibyte em <= 2048 bytes e cria inbox com modo 0600", () => {
+	const inbox = join(mkdtempSync(join(tmpdir(), "diag-utf8-")), "inbox.tsv");
+	const t = cria({ NYCODE_SUBAGENT: "1", NYCODE_DIAG_INBOX: inbox });
+	t.start();
+	t.h("tool_execution_end", {
+		toolName: "bash",
+		isError: true,
+		result: { content: [{ type: "text", text: `${"é".repeat(1500)}\n${"ç".repeat(1500)}` }] },
+	});
+	const raw = readFileSync(inbox);
+	assert.ok(raw.length > 0 && raw.length <= 2048, `expected <= 2048 bytes, got ${raw.length}`);
+	assert.equal(statSync(inbox).mode & 0o777, 0o600);
+	const parsed = lerCaixa(inbox, 0);
+	assert.equal(parsed.entradas.length, 1);
+	assert.ok(parsed.entradas[0]?.msg.startsWith("é"));
+	t.h("session_shutdown", {});
 });

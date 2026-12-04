@@ -1,6 +1,7 @@
 /** Stop / SubagentStop / Notification (idle_prompt) bridge on agent_end. */
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import { runningBackgroundAgents } from "../../_shared/seams/background-agents.ts";
+import { isRecord } from "../../_shared/util/values.ts";
 import type { HooksConfig } from "../config.ts";
 import { combinedStopBlock, surfaceSystemMessages } from "../decisions.ts";
 import {
@@ -102,8 +103,24 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 	 * not apply to them. Only the agent's own frontmatter hooks (stamped agent:<name>): the
 	 * settings-level SubagentStop is fired by the parent when the child completes, so the
 	 * child firing it too ran it twice. */
+	const normalizeMessages = (
+		messages: readonly unknown[] | undefined,
+	): Array<{ role: string; content: unknown; stopReason?: string; errorMessage?: string }> => {
+		const out: Array<{ role: string; content: unknown; stopReason?: string; errorMessage?: string }> = [];
+		for (const item of messages ?? []) {
+			if (!isRecord(item) || typeof item.role !== "string") continue;
+			out.push({
+				role: item.role,
+				content: item.content,
+				...(typeof item.stopReason === "string" ? { stopReason: item.stopReason } : {}),
+				...(typeof item.errorMessage === "string" ? { errorMessage: item.errorMessage } : {}),
+			});
+		}
+		return out;
+	};
+
 	const fireChildSubagentStop = async (
-		event: { messages?: Array<{ role: string; content: unknown }> },
+		messages: ReadonlyArray<{ role: string; content: unknown }>,
 		ctx: ExtensionContext,
 	): Promise<void> => {
 		const agentIdentity = getAgentIdentity();
@@ -112,7 +129,7 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 			command.origin?.startsWith("agent:"),
 		);
 		if (subStop.length === 0) return;
-		const subText = lastAssistantText(event.messages ?? []);
+		const subText = lastAssistantText(messages);
 		const subPayload = {
 			hook_event_name: "SubagentStop",
 			agent_type: agentIdentity.agent,
@@ -142,13 +159,11 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 
 	nycode.on("agent_end", async (event, ctx) => {
 		armIdlePrompt(ctx);
-		await fireChildSubagentStop(event as { messages?: Array<{ role: string; content: unknown }> }, ctx);
+		const turnMessages = normalizeMessages(event.messages);
+		await fireChildSubagentStop(turnMessages, ctx);
 
 		// Stop is the main agent's event; the child's completion was handled above.
 		if (inSubagentChild()) return;
-		const turnMessages =
-			(event as { messages?: Array<{ role: string; content: unknown; stopReason?: string; errorMessage?: string }> })
-				.messages ?? [];
 		const lastAssistant = [...turnMessages].reverse().find((message) => message.role === "assistant");
 		if (extendedHooksEnabled() && lastAssistant?.stopReason === "error") {
 			const errorType = classifyStopFailure(lastAssistant.errorMessage);
@@ -175,15 +190,13 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 			return;
 		}
 		// Claude: Stop does not run when the stoppage was a user interrupt.
-		if (endedByInterrupt(event as { messages?: Array<{ role: string; stopReason?: string }> })) {
+		if (endedByInterrupt({ messages: turnMessages })) {
 			stopHookActive = false;
 			return;
 		}
 		// Claude's Stop payload carries the turn's final assistant text so a hook need
 		// not re-read the transcript; included only when there is one.
-		const lastText = lastAssistantText(
-			(event as { messages?: Array<{ role: string; content: unknown }> }).messages ?? [],
-		);
+		const lastText = lastAssistantText(turnMessages);
 		const payload = {
 			hook_event_name: "Stop",
 			stop_hook_active: stopHookActive,

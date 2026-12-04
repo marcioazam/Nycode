@@ -27,8 +27,8 @@ const ach = (id: string, estado: Estado, titulo: string, detalhe?: string, corre
 	id,
 	estado,
 	titulo,
-	detalhe,
-	correcao,
+	...(detalhe !== undefined ? { detalhe } : {}),
+	...(correcao !== undefined ? { correcao } : {}),
 });
 type Json = Record<string, unknown>;
 const json = (d: Entrada, p: string): Json | undefined =>
@@ -46,7 +46,7 @@ const ehExec = (d: Entrada, p: string) => {
 /** Caminho (com ~ e $HOME expandidos) ou nome resolvido no PATH; devolve o caminho achado e se é executável. */
 function resolver(d: Entrada, cmd: string): { caminho: string; achou: boolean } {
 	const home = d.env.HOME ?? "";
-	const c = cmd.replace(/^~(?=\/|$)/, home).replace(/^\$\{?HOME\}?/, home);
+	const c = cmd.replace(/^~(?=\/|$)/, home).replace(/^(?:\$\{HOME\}|\$HOME)(?=\/|$)/, home);
 	if (c.includes("/")) return { caminho: c, achou: d.fs.existsSync(c) && ehExec(d, c) };
 	for (const dir of (d.env.PATH ?? "").split(":").filter(Boolean)) {
 		const p = juntar(dir, c);
@@ -70,7 +70,7 @@ export function abreviarHome(s: string | undefined, home: string | undefined): s
 	let out = "";
 	let i = 0;
 	for (let k = s.indexOf(h); k >= 0; k = s.indexOf(h, i)) {
-		const prev = k > 0 ? s[k - 1]! : "";
+		const prev = k > 0 ? (s[k - 1] ?? "") : "";
 		const next = s[k + h.length] ?? "";
 		const inteiro = !(prev && antes.test(prev)) && (next === "" || next === "/" || !depois.test(next));
 		out += s.slice(i, k) + (inteiro ? "~" : h);
@@ -298,7 +298,17 @@ export async function verificar(d: Entrada): Promise<Achado[]> {
 	} catch {
 		/* env inválido: sem abreviação */
 	}
-	return out.map((a) => ({ ...a, detalhe: abreviarHome(a.detalhe, home), correcao: abreviarHome(a.correcao, home) }));
+	return out.map((a) => {
+		const detalhe = abreviarHome(a.detalhe, home);
+		const correcao = abreviarHome(a.correcao, home);
+		return {
+			id: a.id,
+			estado: a.estado,
+			titulo: a.titulo,
+			...(detalhe !== undefined ? { detalhe } : {}),
+			...(correcao !== undefined ? { correcao } : {}),
+		};
+	});
 }
 
 const ORDEM: Estado[] = ["erro", "aviso", "ok"];
@@ -312,18 +322,32 @@ export function blocosDoctor(achados: Achado[]): Bloco[] {
 	for (const e of ORDEM) {
 		const l = achados.filter((x) => x.estado === e);
 		for (let i = 0; i < l.length; ) {
-			const a = l[i]!;
+			const a = l[i];
+			if (!a) break;
 			let j = i + 1;
-			if (a.correcao) while (j < l.length && l[j]!.id === a.id && l[j]!.correcao === a.correcao) j++;
+			if (a.correcao) {
+				while (j < l.length) {
+					const prox = l[j];
+					if (!prox || prox.id !== a.id || prox.correcao !== a.correcao) break;
+					j++;
+				}
+			}
 			const g = l.slice(i, j);
 			i = j;
 			const corte = g.map((x) => x.titulo.lastIndexOf(": "));
-			const prefixo = a.titulo.slice(0, Math.max(0, corte[0]!));
-			if (g.length > 1 && corte.every((c, k) => c > 0 && g[k]!.titulo.slice(0, c) === prefixo)) {
+			const primeiroCorte = corte[0] ?? -1;
+			const prefixo = a.titulo.slice(0, Math.max(0, primeiroCorte));
+			if (
+				g.length > 1 &&
+				corte.every((c, k) => {
+					const item = g[k];
+					return c > 0 && item !== undefined && item.titulo.slice(0, c) === prefixo;
+				})
+			) {
 				const linhas: string[] = [];
 				const vistos = new Set<string>();
 				g.forEach((x, k) => {
-					const s = x.titulo.slice(corte[k]! + 2);
+					const s = x.titulo.slice((corte[k] ?? 0) + 2);
 					if (!vistos.has(s)) linhas.push(s);
 					vistos.add(s);
 					if (x.detalhe) linhas.push(x.detalhe);
@@ -332,15 +356,16 @@ export function blocosDoctor(achados: Achado[]): Bloco[] {
 					estado: e,
 					titulo: `${prefixo} (${vistos.size})`,
 					linhas,
-					correcao: a.correcao,
+					...(a.correcao !== undefined ? { correcao: a.correcao } : {}),
 				});
 			} else {
 				g.forEach((x, k) => {
+					const correcao = k === g.length - 1 ? x.correcao : undefined;
 					out.push({
 						estado: e,
 						titulo: x.titulo,
 						linhas: x.detalhe ? [x.detalhe] : [],
-						correcao: k === g.length - 1 ? x.correcao : undefined,
+						...(correcao !== undefined ? { correcao } : {}),
 					});
 				});
 			}

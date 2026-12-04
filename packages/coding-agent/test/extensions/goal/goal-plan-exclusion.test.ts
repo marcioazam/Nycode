@@ -82,7 +82,7 @@ describe("plan and goal exclusion", () => {
 		expect(h.plan.active()).toEqual(tools);
 		expect(h.userSent).toEqual([]);
 		// The shortcut goes through the same toggle.
-		await h.plan.shortcuts[0].handler(h.ctx);
+		await h.plan.shortcuts[0]?.handler(h.ctx);
 		expect(h.planActive()).not.toBe(true);
 
 		await h.goal("clear");

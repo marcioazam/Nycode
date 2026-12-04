@@ -31,6 +31,15 @@ const span = (o: Partial<Span> = {}): Span => ({
 	attrs: {},
 	...o,
 });
+const spanAberto = (o: Partial<Span> = {}): Span => ({
+	traceId: "a".repeat(32),
+	spanId: `s${++seq}`,
+	nome: "execute_tool bash",
+	tipo: "span",
+	inicio: 0,
+	attrs: {},
+	...o,
+});
 const hook = (durMs: number, evento = "Stop", comando = "/x/y/lento.sh --a b") =>
 	span({
 		nome: `nycode.hook ${evento}`,
@@ -112,7 +121,7 @@ test("modelo-lento: chat no limite avisa uma vez por modelo; 0 desliga", () => {
 	t.d.aoFechar(lento);
 	t.d.aoFechar(chat({ durMs: 500_000 }));
 	assert.deepEqual(t.msgs(), [["modelo-lento", 13, "modelo p/m levou 130 s"]]);
-	assert.equal((t.vistos as Deteccao[])[0]!.spanId, lento.spanId);
+	assert.equal((t.vistos as Deteccao[])[0]?.spanId, lento.spanId);
 	t.d.aoFechar(chat({ nome: "chat p/outro", durMs: 120_000 }));
 	assert.equal(t.vistos.length, 2);
 	const off = cria({ modeloLentoMs: 0 });
@@ -170,8 +179,8 @@ test("erros-de-modelo: 3 chats com erro em 5 min, sev 17, uma vez", () => {
 test("tool-travada: tool aberta além do limite, uma vez por span; outros spans e 0 não", () => {
 	const t = cria();
 	// bash, não subagent: o subagent em primeiro plano é longo por natureza e não alerta (D12, docs/sync-observabilidade.md).
-	const aberta = span({ nome: "execute_tool bash", inicio: t.agora(), fim: undefined, durMs: undefined });
-	const turno = span({ nome: "turn", inicio: t.agora(), fim: undefined, durMs: undefined });
+	const aberta = spanAberto({ nome: "execute_tool bash", inicio: t.agora() });
+	const turno = spanAberto({ nome: "turn", inicio: t.agora() });
 	t.avanca(599_999);
 	t.d.verificarAbertos([aberta, turno]);
 	assert.deepEqual(t.vistos, []);
@@ -180,17 +189,16 @@ test("tool-travada: tool aberta além do limite, uma vez por span; outros spans 
 	t.avanca(600_000);
 	t.d.verificarAbertos([aberta, turno]);
 	assert.deepEqual(t.msgs(), [["tool-travada", 13, "tool bash rodando há 11 min"]]);
-	assert.equal((t.vistos as Deteccao[])[0]!.spanId, aberta.spanId);
+	assert.equal((t.vistos as Deteccao[])[0]?.spanId, aberta.spanId); // deepEqual above narrowed vistos to never[]
 	const off = cria({ toolTravadaMs: 0 });
 	off.avanca(9_999_999);
-	off.d.verificarAbertos([span({ inicio: 0, fim: undefined })]);
+	off.d.verificarAbertos([spanAberto({ inicio: 0 })]);
 	assert.deepEqual(off.vistos, []);
 });
 
 test("tool-travada: question (espera o usuário) não alerta; bash aberto há 11 min alerta", () => {
 	const t = cria();
-	const aberta = (nome: string) =>
-		span({ nome: `execute_tool ${nome}`, inicio: t.agora(), fim: undefined, durMs: undefined });
+	const aberta = (nome: string) => spanAberto({ nome: `execute_tool ${nome}`, inicio: t.agora() });
 	const q = aberta("question");
 	const b = aberta("bash");
 	t.avanca(11 * 60_000);
@@ -202,8 +210,7 @@ test("tool-travada: question (espera o usuário) não alerta; bash aberto há 11
 
 test("tool-travada D12: subagent em primeiro plano (longo e legítimo) não alerta, nem aos 11 nem aos 60 min; bash continua alertando", () => {
 	const t = cria();
-	const aberta = (nome: string) =>
-		span({ nome: `execute_tool ${nome}`, inicio: t.agora(), fim: undefined, durMs: undefined });
+	const aberta = (nome: string) => spanAberto({ nome: `execute_tool ${nome}`, inicio: t.agora() });
 	const sub = aberta("subagent");
 	const b = aberta("bash");
 	t.avanca(11 * 60_000);

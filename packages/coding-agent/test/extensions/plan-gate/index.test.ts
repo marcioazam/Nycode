@@ -172,7 +172,7 @@ const opts = (expanded: boolean) =>
 	({ expanded, outputPad: 1, keyText: () => "ctrl+o" }) as unknown as MessageRenderOptions;
 const msg = (blocks?: number) => ({
 	content: "Plan gate: no plan-reviewer verdict yet. Finish the remaining plan items.",
-	details: blocks === undefined ? undefined : { blocks },
+	...(blocks === undefined ? {} : { details: { blocks } }),
 });
 type Clicavel = { render(w: number): readonly string[]; handleMouse(e: { type: string; button: string }): unknown };
 
@@ -228,11 +228,15 @@ test("aviso final em português com N", () => {
 test("handler: bloqueio mantém o content e grava o contador em details; give_up notifica em português", async () => {
 	const saved = process.env.NYCODE_SUBAGENT;
 	delete process.env.NYCODE_SUBAGENT;
-	const h: Record<string, (...a: unknown[]) => Promise<any>> = {};
+	interface BeforeSettleOutcome {
+		entries?: Array<{ content?: unknown; details?: unknown }>;
+		continue?: boolean;
+	}
+	const h: Record<string, (...a: unknown[]) => Promise<BeforeSettleOutcome | undefined>> = {};
 	const renderers: Record<string, unknown> = {};
 	planGateExtension({
-		on: (e: string, f: (...a: unknown[]) => Promise<unknown>) => {
-			h[e] = f as never;
+		on: (e: string, f: (...a: unknown[]) => Promise<BeforeSettleOutcome | undefined>) => {
+			h[e] = f;
 		},
 		getSettings: () => ({}),
 		registerMessageRenderer: (t: string, f: unknown) => {
@@ -248,13 +252,15 @@ test("handler: bloqueio mantém o content e grava o contador em details; give_up
 		ui: { notify: (...a: unknown[]) => notes.push(a) },
 	};
 	const expected = decidePlanGate(branch);
-	const out = await (h.agent_before_settle as (...a: unknown[]) => Promise<any>)({ entries: [] }, ctx);
-	const m = out.entries.at(-1);
-	assert.equal(m.content, expected.message);
-	assert.deepEqual(m.details, { blocks: 1 });
-	assert.equal(out.continue, true);
+	const handler = h.agent_before_settle;
+	assert.ok(handler !== undefined);
+	const out = await handler({ entries: [] }, ctx);
+	const m = out?.entries?.at(-1);
+	assert.equal(m?.content, expected.message);
+	assert.deepEqual(m?.details, { blocks: 1 });
+	assert.equal(out?.continue, true);
 	for (let i = 0; i < 3; i++) branch.push(record(decidePlanGate(branch).record ?? {}), say("sem progresso"));
-	const fin = await (h.agent_before_settle as (...a: unknown[]) => Promise<any>)({ entries: [] }, ctx);
+	const fin = await handler({ entries: [] }, ctx);
 	assert.equal(fin?.continue, undefined);
 	assert.deepEqual(notes, [[giveUpNotice(3, 3), "warning"]]);
 });
@@ -403,4 +409,40 @@ test("WP-11 (#100): gap diferente zera sameGapsStreak e continua bloqueando norm
 	d = decidePlanGate(entries);
 	assert.equal(d.action, "block");
 	assert.equal(d.record?.sameGapsStreak, 1);
+});
+
+test("apply_patch and notebook_edit after a complete review invalidate the verdict", () => {
+	for (const toolName of ["apply_patch", "notebook_edit"]) {
+		const decision = decidePlanGate([
+			approve(),
+			...review("complete", "rv-1"),
+			call(toolName, { patchText: "*** Begin Patch\n*** End Patch" }, "ed-1"),
+			say("done"),
+		]);
+		assert.equal(decision.action, "block");
+		assert.equal(decision.why, "edit_after_review");
+	}
+});
+
+test("missing toolCall id does not collide with missing toolCallId on subagent results", () => {
+	const missingIdCall: Entry = {
+		type: "message",
+		id: id(),
+		message: {
+			role: "assistant",
+			content: [{ type: "toolCall", name: "subagent", arguments: { agent: "plan-reviewer", task: "review" } }],
+		},
+	};
+	const missingIdResult: Entry = {
+		type: "message",
+		id: id(),
+		message: {
+			role: "toolResult",
+			toolName: "subagent",
+			content: [{ type: "text", text: "PLAN_REVIEW: complete" }],
+		},
+	};
+	const decision = decidePlanGate([approve(), missingIdCall, missingIdResult, say("done")]);
+	assert.equal(decision.action, "block");
+	assert.equal(decision.why, "no_review");
 });

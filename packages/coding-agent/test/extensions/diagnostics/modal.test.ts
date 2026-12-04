@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { Registro } from "../../../src/extensions/diagnostics/issue-log.ts";
+import type { Span } from "../../../src/extensions/diagnostics/observability/span-trail.ts";
+import type { Aba, Acoes } from "../../../src/extensions/diagnostics/panel.ts";
 import * as __d_painel from "../../../src/extensions/diagnostics/panel.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -22,7 +25,7 @@ const marcado = {
 	bold: (s: string) => s,
 };
 const h = (hh: number, mm: number, ss = 0) => new Date(2026, 10, 14, hh, mm, ss).getTime();
-const reg = (o: object) => ({
+const reg = (o: Partial<Registro>): Registro => ({
 	ts: h(9, 5),
 	ultimo: h(9, 5),
 	sev: 17,
@@ -61,8 +64,8 @@ const MOCKUP = () => [
 ];
 
 function cria(
-	lista: any[],
-	o: { altura?: number; env?: Record<string, string>; tema?: any; aba?: string; obs?: boolean } = {},
+	lista: Registro[],
+	o: { altura?: number; env?: Record<string, string>; tema?: typeof theme; aba?: Aba; obs?: boolean } = {},
 ) {
 	const calls = {
 		silenciar: [] as string[],
@@ -72,30 +75,41 @@ function cria(
 		redraw: 0,
 		copiado: [] as string[],
 	};
-	const acoes: any = {
+	const acoes: Acoes = {
 		lista: () => lista,
-		silenciar: (k: string) => calls.silenciar.push(k),
-		reativar: (k: string) => calls.reativar.push(k),
+		silenciar: (k: string) => {
+			calls.silenciar.push(k);
+		},
+		reativar: (k: string) => {
+			calls.reativar.push(k);
+		},
 		limpar: () => {
 			calls.limpar++;
-			return lista.splice(0);
+			lista.splice(0);
 		},
 		caminhoLog: "~/d/diag.jsonl",
-		copiar: (s: string) => calls.copiado.push(s),
+		copiar: (s: string) => {
+			calls.copiado.push(s);
+		},
+		...(o.obs
+			? {
+					eventos: () => [],
+					resumo: () => ({ spans: 0, erros: 0, tokensEntrada: 0, tokensSaida: 0 }),
+					saude: () => undefined,
+				}
+			: {}),
 	};
-	if (o.obs)
-		Object.assign(acoes, {
-			eventos: () => [],
-			resumo: () => ({ spans: 0, erros: 0, tokensEntrada: 0, tokensSaida: 0 }),
-			saude: () => undefined,
-		});
 	const p = new m.PainelDiagnostico(
 		o.tema ?? theme,
 		acoes,
-		() => calls.done++,
-		() => calls.redraw++,
+		() => {
+			calls.done++;
+		},
+		() => {
+			calls.redraw++;
+		},
 		() => o.altura ?? 20,
-		o.aba as never,
+		o.aba,
 		o.env ?? {},
 	);
 	return { p, calls, acoes };
@@ -110,23 +124,30 @@ const TAB = "\t",
 	PGDN = "\x1b[6~",
 	PGUP = "\x1b[5~";
 /** Painel sem moldura: régua no topo e na base, corpo preenchido até a largura pedida. */
+const at = (xs: string[], i: number): string => {
+	const v = xs.at(i);
+	assert.ok(v !== undefined, `missing line at ${i}`);
+	return v;
+};
 function aberta(out: string[], w: number, ascii = false) {
 	for (const l of out) assert.ok(visibleWidth(l) <= w, `largura ${w}: ${l}`);
-	assert.ok(out[0]!.startsWith(ascii ? "-- " : "── "), out[0]);
-	assert.match(out.at(-1)!, ascii ? /^-+$/ : /^─+$/);
+	assert.ok(at(out, 0).startsWith(ascii ? "-- " : "── "), out[0]);
+	assert.match(at(out, -1), ascii ? /^-+$/ : /^─+$/);
 }
 const sem = (l: string) => semAnsi(l).trimEnd();
 
 test("desenho aprovado em 80 colunas: régua com a visão, contagem, lista, divisória, detalhe e dicas", () => {
 	const out = cria(MOCKUP(), { obs: true }).p.render(80);
 	aberta(out, 80);
-	assert.match(out[0]!, /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
-	assert.equal(sem(out[1]!), " ✕ 3 erros · ▲ 1 aviso");
-	assert.equal(sem(out[2]!), ` ❯ erro    Limite de requisições (429)${" ".repeat(36)}17:21`);
-	assert.ok(sem(out[3]!).startsWith("   erro    Limite de requisições (429) ×2"));
-	assert.ok(sem(out[4]!).startsWith("   erro    Cota da conta esgotada (429)"));
-	assert.ok(sem(out[5]!).startsWith("   atenção tool bash: saiu com código 1") && sem(out[5]!).endsWith("17:16"));
-	assert.match(out[6]!, /^─+$/);
+	assert.match(at(out, 0), /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
+	assert.equal(sem(at(out, 1)), " ✕ 3 erros · ▲ 1 aviso");
+	assert.equal(sem(at(out, 2)), ` ❯ erro    Limite de requisições (429)${" ".repeat(36)}17:21`);
+	assert.ok(sem(at(out, 3)).startsWith("   erro    Limite de requisições (429) ×2"));
+	assert.ok(sem(at(out, 4)).startsWith("   erro    Cota da conta esgotada (429)"));
+	assert.ok(
+		sem(at(out, 5)).startsWith("   atenção tool bash: saiu com código 1") && sem(at(out, 5)).endsWith("17:16"),
+	);
+	assert.match(at(out, 6), /^─+$/);
 	assert.deepEqual(out.slice(7, -2).map(sem), [
 		" modelo · rate_limit_error · 17:21:04",
 		"",
@@ -135,49 +156,49 @@ test("desenho aprovado em 80 colunas: régua com a visão, contagem, lista, divi
 		" → aguarde a renovação ou troque de modelo com /model",
 		" request_id req_011CZx4a… · trace 4bf92f35… · span 00f067aa…",
 	]);
-	assert.equal(sem(out.at(-2)!), "  enter  json bruto    c  copiar    tab  visão    esc  fechar    ?  mais");
+	assert.equal(sem(at(out, -2)), "  enter  json bruto    c  copiar    tab  visão    esc  fechar    ?  mais");
 });
 
 test("larguras 100/80/40 e ASCII: régua nos extremos, em 40 a fonte some e o texto quebra na largura", () => {
 	for (const w of [100, 80, 40]) aberta(cria(MOCKUP()).p.render(w), w);
 	const o40 = cria(MOCKUP()).p.render(40);
-	assert.equal(sem(o40[0]!), "── Diagnóstico ──────────  problemas  ──");
-	assert.equal(sem(o40[2]!), " ❯ erro    Limite de requisições… 17:21");
-	assert.equal(sem(o40[5]!), "   atenção tool bash: saiu com c… 17:16");
+	assert.equal(sem(at(o40, 0)), "── Diagnóstico ──────────  problemas  ──");
+	assert.equal(sem(at(o40, 2)), " ❯ erro    Limite de requisições… 17:21");
+	assert.equal(sem(at(o40, 5)), "   atenção tool bash: saiu com c… 17:16");
 	assert.ok(!o40.join("\n").includes("swarm-worker"), "sem a coluna da fonte");
 	assert.ok(
 		o40.some((l: string) => l.includes("→ aguarde a renovação ou troque de")),
 		"correção quebrada na largura",
 	);
-	assert.match(sem(o40.at(-2)!), /^ {1,2}enter {2}json bruto {4}c {2}copiar {4}esc…$/, "dicas cortadas com … em 40");
-	assert.ok(!cria(MOCKUP()).p.render(100).at(-2)!.includes("tab  visão")); // sem eventos/saúde não há outra visão
-	assert.ok(cria(MOCKUP(), { obs: true }).p.render(100).at(-2)!.includes("tab  visão"));
+	assert.match(sem(at(o40, -2)), /^ {1,2}enter {2}json bruto {4}c {2}copiar {4}esc…$/, "dicas cortadas com … em 40");
+	assert.ok(!at(cria(MOCKUP()).p.render(100), -2).includes("tab  visão")); // sem eventos/saúde não há outra visão
+	assert.ok(at(cria(MOCKUP(), { obs: true }).p.render(100), -2).includes("tab  visão"));
 	const a = cria(MOCKUP(), { env: { NYCODE_ASCII_ICONS: "1" } }).p.render(80);
-	assert.equal(sem(a[1]!), " x 3 erros · ! 1 aviso");
-	assert.match(a[0]!, /^── Diagnóstico ─+ +problemas +──$/);
+	assert.equal(sem(at(a, 1)), " x 3 erros · ! 1 aviso");
+	assert.match(at(a, 0), /^── Diagnóstico ─+ +problemas +──$/);
 });
 
 test("contagem com plural certo e só do que existe; vazio", () => {
 	const um = cria([reg({ sev: 13, msg: "a" })]).p.render(80);
-	assert.equal(sem(um[1]!), " ▲ 1 aviso");
+	assert.equal(sem(at(um, 1)), " ▲ 1 aviso");
 	const dois = cria([reg({ sev: 13, msg: "a" }), reg({ sev: 13, msg: "b" }), reg({ sev: 21, msg: "c" })]).p.render(80);
-	assert.equal(sem(dois[1]!), " ✕ 1 erro · ▲ 2 avisos");
+	assert.equal(sem(at(dois, 1)), " ✕ 1 erro · ▲ 2 avisos");
 	const vazio = cria([]).p.render(80);
 	aberta(vazio, 80);
 	assert.equal(vazio.length, 4);
-	assert.ok(vazio[1]!.includes("Nenhum erro ou aviso nesta sessão"));
+	assert.ok(at(vazio, 1).includes("Nenhum erro ou aviso nesta sessão"));
 });
 
 test("cores: régua em borderMuted, glifo pela severidade, linha escolhida com selectedBg e dicas accent/dim", () => {
 	const out = cria(MOCKUP(), { tema: marcado }).p.render(400);
-	assert.ok(out[0]!.startsWith("<borderMuted>── </>Diagnóstico"));
-	assert.ok(out[1]!.includes("<error>✕ 3 erros</>") && out[1]!.includes("<warning>▲ 1 aviso</>"));
-	assert.ok(out[2]!.includes("[selectedBg]") && out[2]!.includes("<accent>❯</>"));
-	assert.ok(!out[3]!.includes("[selectedBg]"));
-	assert.ok(out[5]!.includes("<warning>atenção</>"));
-	assert.ok(out.at(-2)!.includes("[customMessageBg]") && out.at(-2)!.includes("<dim>json bruto</>"));
+	assert.ok(at(out, 0).startsWith("<borderMuted>── </>Diagnóstico"));
+	assert.ok(at(out, 1).includes("<error>✕ 3 erros</>") && at(out, 1).includes("<warning>▲ 1 aviso</>"));
+	assert.ok(at(out, 2).includes("[selectedBg]") && at(out, 2).includes("<accent>❯</>"));
+	assert.ok(!at(out, 3).includes("[selectedBg]"));
+	assert.ok(at(out, 5).includes("<warning>atenção</>"));
+	assert.ok(at(out, -2).includes("[customMessageBg]") && at(out, -2).includes("<dim>json bruto</>"));
 	assert.ok(out.some((l: string) => l.includes("com <accent>/model</>")));
-	assert.ok(out.at(-3)!.includes("<dim>request_id req_011CZx4a… · trace 4bf92f35… · span 00f067aa…</>"));
+	assert.ok(at(out, -3).includes("<dim>request_id req_011CZx4a… · trace 4bf92f35… · span 00f067aa…</>"));
 });
 
 test("↑↓ trocam o item e o detalhe acompanha; sem ids nem correção a última linha é o corpo", () => {
@@ -208,11 +229,11 @@ test("enter alterna o detalhe entre a leitura humana e o texto original", () => 
 	const s = o.map(sem).join("").replace(/ /g, "");
 	assert.ok(s.includes(J429.replace(/ /g, "")), "json original inteiro, só quebrado");
 	assert.ok(!o.join("\n").includes("→ aguarde"));
-	assert.ok(sem(o.at(-2)!).includes("enter  resumo"));
+	assert.ok(sem(at(o, -2)).includes("enter  resumo"));
 	assert.ok(o.join("\n").includes("trace 4bf92f35…"));
 	p.handleInput(ENTER);
 	o = p.render(100);
-	assert.ok(o.join("\n").includes("→ aguarde") && sem(o.at(-2)!).includes("enter  json bruto"));
+	assert.ok(o.join("\n").includes("→ aguarde") && sem(at(o, -2)).includes("enter  json bruto"));
 	const q = cria([reg({ msg: "curta", detalhe: "Error: outra\n  at x (y.ts:1)" })]).p;
 	q.handleInput(ENTER);
 	const b = q.render(80).map(sem).join("\n");
@@ -234,13 +255,14 @@ test("t inclui as informativas; s silencia e reativa; l limpa; esc fecha", () =>
 	assert.ok(!p.render(120).join("\n").includes("só informação"));
 	p.handleInput("s");
 	assert.deepEqual(calls.silenciar, ["a|b|c"]);
-	lista[0]!.silencioso = true;
+	assert.ok(lista[0]);
+	lista[0].silencioso = true;
 	assert.ok(p.render(120).join("\n").includes("c (silenciado)"));
 	p.handleInput("s");
 	assert.deepEqual(calls.reativar, ["a|b|c"]);
 	p.handleInput("l");
 	assert.equal(calls.limpar, 1);
-	assert.ok(p.render(80)[1]!.includes("Nenhum erro ou aviso"));
+	assert.ok(at(p.render(80), 1).includes("Nenhum erro ou aviso"));
 	p.handleInput(ESC);
 	assert.equal(calls.done, 1);
 });
@@ -249,19 +271,19 @@ test("c copia título humano, texto original e ids inteiros; sem `copiar` a tecl
 	const { p, calls } = cria(MOCKUP());
 	p.handleInput("c");
 	assert.equal(calls.copiado.length, 1);
-	const c = calls.copiado[0]!;
+	const c = at(calls.copiado, 0);
 	assert.ok(c.startsWith("Limite de requisições (429)\nmodelo · rate_limit_error · 17:21:04 · ×1\n\n"));
 	assert.ok(c.includes(J429));
 	assert.ok(
 		c.endsWith(`request_id req_011CZx4abcdefgh · trace ${"4bf92f35".repeat(4)} · span ${"00f067aa".repeat(2)}`),
 	);
-	assert.ok(p.render(100).at(-2)!.includes("c  copiado"));
+	assert.ok(at(p.render(100), -2).includes("c  copiado"));
 	p.handleInput(DOWN);
-	assert.ok(p.render(100).at(-2)!.includes("c  copiar"));
+	assert.ok(at(p.render(100), -2).includes("c  copiar"));
 	const s = cria(MOCKUP());
 	delete s.acoes.copiar;
 	s.p.handleInput("c");
-	assert.ok(!s.p.render(100).at(-2)!.includes("copiar"));
+	assert.ok(!at(s.p.render(100), -2).includes("copiar"));
 });
 
 test("altura: lista com … acima/abaixo, nunca passa do orçamento, régua de baixo sempre presente", () => {
@@ -282,7 +304,7 @@ test("altura: lista com … acima/abaixo, nunca passa do orçamento, régua de b
 					o.some((l: string) => /… \d+ acima/.test(l)) && o.some((l: string) => /… \d+ abaixo/.test(l)),
 					`meio ${w}x${altura}`,
 				);
-			assert.ok(o.find((l: string) => l.includes("m6"))!.includes("❯"));
+			assert.ok((o.find((l: string) => l.includes("m6")) ?? "").includes("❯"));
 			for (let i = 0; i < 9; i++) p.handleInput(DOWN);
 			o = p.render(w);
 			assert.ok(o.some((l: string) => l.includes("m11")) && !o.some((l: string) => /\d+ abaixo/.test(l)));
@@ -336,11 +358,11 @@ test("tab e shift+tab ciclam problemas → eventos → saúde; a régua do topo 
 	for (const w of [100, 80]) {
 		const o = p.render(w);
 		aberta(o, w);
-		assert.match(o[0]!, /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
+		assert.match(at(o, 0), /^── Diagnóstico ─+ +problemas +eventos +saúde +──$/);
 	}
-	assert.match(p.render(40)[0]!, /^── Diagnóstico ─+ +saúde +──$/, "em 40 só cabe a visão atual");
+	assert.match(at(p.render(40), 0), /^── Diagnóstico ─+ +saúde +──$/, "em 40 só cabe a visão atual");
 	p.handleInput(SHIFT_TAB);
-	assert.match(p.render(40)[0]!, /^── Diagnóstico ─+ +eventos +──$/);
+	assert.match(at(p.render(40), 0), /^── Diagnóstico ─+ +eventos +──$/);
 	const so = cria([]).p;
 	so.handleInput(TAB);
 	assert.equal(so.aba, "problemas"); // sem eventos nem saúde só existe uma visão
@@ -348,7 +370,7 @@ test("tab e shift+tab ciclam problemas → eventos → saúde; a régua do topo 
 
 test("linha do wrapper sem o `nycode: ` redundante; silenciada continua legível em 40", () => {
 	const o = cria([reg({ sev: 13, fonte: "wrapper", msg: "nycode: Nycode 9.9.9 is not 1.7.0" })]).p.render(100);
-	assert.ok(sem(o[2]!).startsWith(" ❯ atenção Nycode 9.9.9 is not 1.7.0"));
+	assert.ok(sem(at(o, 2)).startsWith(" ❯ atenção Nycode 9.9.9 is not 1.7.0"));
 	assert.ok(o.map(sem).some((l) => l.includes(" wrapper · error · 09:05:00")));
 	const e = cria([
 		reg({
@@ -360,13 +382,13 @@ test("linha do wrapper sem o `nycode: ` redundante; silenciada continua legível
 		}),
 	]).p.render(40);
 	aberta(e, 40);
-	assert.ok(e[2]!.includes("mmm") && !e[2]!.includes("fonte-x"));
+	assert.ok(at(e, 2).includes("mmm") && !at(e, 2).includes("fonte-x"));
 	assert.ok(e.map(sem).some((l) => l === " fonte-x · error · 09:05:00"));
 });
 
 // --- rastreabilidade: problema ↔ evento da trilha pelo span_id ---
 const T1 = h(9, 5);
-const sp = (id: string, nome: string, s: number, o: object = {}) => ({
+const sp = (id: string, nome: string, s: number, o: Partial<Span> = {}): Span => ({
 	traceId: "a".repeat(32),
 	spanId: id,
 	nome,
@@ -377,13 +399,11 @@ const sp = (id: string, nome: string, s: number, o: object = {}) => ({
 	attrs: {},
 	...o,
 });
-function criaTrilha(lista: any[], spans: any[]) {
+function criaTrilha(lista: Registro[], spans: Span[]) {
 	const t = cria(lista);
-	Object.assign(t.acoes, {
-		eventos: () => spans,
-		resumo: () => ({ spans: spans.length, erros: 0, tokensEntrada: 0, tokensSaida: 0 }),
-		saude: () => undefined,
-	});
+	t.acoes.eventos = () => spans;
+	t.acoes.resumo = () => ({ spans: spans.length, erros: 0, tokensEntrada: 0, tokensSaida: 0 });
+	t.acoes.saude = () => undefined;
 	return t;
 }
 
@@ -401,16 +421,16 @@ test("e salta do problema para o evento com o mesmo span_id (mesmo agrupado); se
 		reg({ msg: "span antigo", spanId: "zz" }),
 	];
 	const { p } = criaTrilha(lista, spans);
-	assert.ok(p.render(100).at(-2)!.includes("?  mais")); // e/p ficam na ajuda expandida
+	assert.ok(at(p.render(100), -2).includes("?  mais")); // e/p ficam na ajuda expandida
 	p.handleInput("e");
 	assert.deepEqual([p.aba, p.index], ["eventos", 2]);
 	let o = p.render(100);
-	assert.ok(o.find((l: string) => l.includes("❯"))!.includes("chat p/m"));
-	assert.ok(o.at(-2)!.includes("enter  detalhe"));
+	assert.ok((o.find((l: string) => l.includes("❯")) ?? "").includes("chat p/m"));
+	assert.ok(at(o, -2).includes("enter  detalhe"));
 	p.handleInput(ENTER);
 	o = p.render(100);
 	assert.ok(o.join("\n").includes("│ chat p/m · 09:05:06 · 6000 ms · erro · 1 problema"));
-	assert.ok(o.at(-2)!.includes("enter  fechar detalhe"));
+	assert.ok(at(o, -2).includes("enter  fechar detalhe"));
 	p.handleInput("p");
 	assert.deepEqual([p.aba, p.index], ["problemas", 0]);
 	p.handleInput(DOWN);
@@ -419,8 +439,8 @@ test("e salta do problema para o evento com o mesmo span_id (mesmo agrupado); se
 	assert.ok(
 		p
 			.render(100)
-			.find((l: string) => l.includes("❯"))!
-			.includes("tool bash"),
+			.find((l: string) => l.includes("❯"))
+			?.includes("tool bash"),
 	);
 	p.handleInput("p");
 	assert.deepEqual([p.aba, p.index], ["problemas", 1]);
@@ -433,7 +453,7 @@ test("e salta do problema para o evento com o mesmo span_id (mesmo agrupado); se
 		assert.ok(o.map(sem).some((l) => l.includes("sem evento correlacionado")));
 		p.handleInput(UP);
 		p.handleInput(DOWN);
-		assert.ok(p.render(100).at(-2)!.includes("?  mais")); // a linha de dicas volta ao normal
+		assert.ok(at(p.render(100), -2).includes("?  mais")); // a linha de dicas volta ao normal
 	}
 });
 
@@ -446,7 +466,7 @@ test("p num evento sem problema: fica e avisa; dois problemas no mesmo span cont
 	];
 	const { p } = criaTrilha(lista, spans);
 	p.handleInput(TAB);
-	assert.ok(!p.render(100).at(-2)!.includes("p  problema")); // turn só tem entrada informativa
+	assert.ok(!at(p.render(100), -2).includes("p  problema")); // turn só tem entrada informativa
 	p.handleInput("p");
 	assert.equal(p.aba, "eventos");
 	assert.ok(

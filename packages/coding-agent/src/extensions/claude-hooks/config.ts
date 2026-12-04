@@ -371,6 +371,8 @@ function stampPluginPaths(entries: HookMatcher[], plugin: { root: string; dataDi
 	}
 }
 
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function mergeHooksJson(
 	config: HooksConfig,
 	raw: string,
@@ -380,7 +382,7 @@ function mergeHooksJson(
 	plugin?: { root: string; dataDir: string },
 	stamp?: SourceStamp,
 ): void {
-	let parsed: { hooks?: HooksConfig };
+	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
 	} catch (error) {
@@ -389,8 +391,9 @@ function mergeHooksJson(
 		console.warn(`nycode-hooks: ignoring the hooks in ${source}: ${errorMessage(error)}`);
 		return;
 	}
-	for (const [event, matchers] of Object.entries(parsed?.hooks ?? {})) {
-		if (!Array.isArray(matchers)) continue;
+	if (!isRecord(parsed) || !isRecord(parsed.hooks)) return;
+	for (const [event, matchers] of Object.entries(parsed.hooks)) {
+		if (PROTOTYPE_KEYS.has(event) || !Array.isArray(matchers)) continue;
 		// Entries are validated here rather than where they run: a malformed entry that
 		// throws from the tool_call handler becomes an error result there, so every tool
 		// call for the rest of the session fails with an opaque type error.
@@ -400,7 +403,8 @@ function mergeHooksJson(
 		if (plugin !== undefined) stampPluginPaths(usable, plugin);
 		if (stamp !== undefined)
 			for (const entry of usable) for (const hook of entry.hooks ?? []) Object.assign(hook, stamp);
-		config[event] = [...(config[event] ?? []), ...usable];
+		const existing = Object.hasOwn(config, event) ? (config[event] ?? []) : [];
+		config[event] = [...existing, ...usable];
 		// Each parse produces fresh entry objects, so object identity keys the /hooks
 		// viewer's source attribution without touching the entries themselves.
 		for (const entry of usable) sources?.set(entry, source);
@@ -425,28 +429,25 @@ const USER_CONFIG_REF = /\$\{user_config\./;
  * costs itself, not the plugin's other hooks.
  */
 function withoutUserConfigShellCommands(raw: string, source: string): string {
-	let parsed: { hooks?: Record<string, unknown> };
+	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
 	} catch {
 		return raw; // mergeHooksJson reports the parse failure
 	}
+	if (!isRecord(parsed) || !isRecord(parsed.hooks)) return raw;
 	let dropped = false;
-	for (const matchers of Object.values(parsed?.hooks ?? {})) {
+	for (const matchers of Object.values(parsed.hooks)) {
 		if (!Array.isArray(matchers)) continue;
 		for (const entry of matchers) {
 			// A malformed entry is left for mergeHooksJson to report by name; this pass must
 			// not throw on it, because the inline-manifest caller has no catch.
-			if (!isRecord(entry) || !Array.isArray(entry.hooks)) continue;
-			const record = entry;
-			const kept = (record.hooks as unknown[]).filter((hook) => {
+			if (!isRecord(entry)) continue;
+			const hooks: unknown = entry.hooks;
+			if (!Array.isArray(hooks)) continue;
+			const kept = hooks.filter((hook: unknown) => {
 				if (!isRecord(hook)) return true;
-				const candidate = hook as { command?: unknown; args?: unknown };
-				if (
-					Array.isArray(candidate.args) ||
-					typeof candidate.command !== "string" ||
-					!USER_CONFIG_REF.test(candidate.command)
-				)
+				if (Array.isArray(hook.args) || typeof hook.command !== "string" || !USER_CONFIG_REF.test(hook.command))
 					return true;
 				console.warn(
 					`nycode-hooks: ignoring a hook in ${source}: a shell-form command cannot reference \${user_config.*}; use exec form with "args", or read CLAUDE_PLUGIN_OPTION_<KEY> from the environment`,
@@ -454,7 +455,7 @@ function withoutUserConfigShellCommands(raw: string, source: string): string {
 				dropped = true;
 				return false;
 			});
-			record.hooks = kept;
+			entry.hooks = kept;
 		}
 	}
 	return dropped ? JSON.stringify(parsed) : raw;
@@ -532,25 +533,24 @@ function loadPluginHooksEntry(
  * is reported by name and skipped, so one bad entry costs its own hooks, not the
  * session's tool calls. */
 function isUsableMatcher(entry: unknown, file: string, event: string): entry is HookMatcher {
-	const candidate = entry as HookMatcher | null;
-	if (candidate === null || typeof candidate !== "object") {
+	if (!isRecord(entry)) {
 		console.warn(`nycode-hooks: ignoring a non-object ${event} entry in ${file}`);
 		return false;
 	}
-	if (candidate.hooks !== undefined && !Array.isArray(candidate.hooks)) {
+	if (entry.hooks !== undefined && !Array.isArray(entry.hooks)) {
 		console.warn(`nycode-hooks: ignoring ${event} entry in ${file}: "hooks" must be a list`);
 		return false;
 	}
 	// The list's entries too: the dispatcher reads `.type` of each, so one `null` (a
 	// hand-edit that removed an entry's body) failed every tool call for the session.
-	if (Array.isArray(candidate.hooks)) {
-		const objects = candidate.hooks.filter((hook: unknown) => isRecord(hook));
-		if (objects.length !== candidate.hooks.length)
+	if (Array.isArray(entry.hooks)) {
+		const objects = entry.hooks.filter((hook): hook is Record<string, unknown> => isRecord(hook));
+		if (objects.length !== entry.hooks.length)
 			console.warn(
-				`nycode-hooks: ignoring ${candidate.hooks.length - objects.length} non-object hook(s) in a ${event} entry in ${file}`,
+				`nycode-hooks: ignoring ${entry.hooks.length - objects.length} non-object hook(s) in a ${event} entry in ${file}`,
 			);
-		candidate.hooks = objects as HookCommand[];
-		for (const hook of candidate.hooks) {
+		entry.hooks = objects;
+		for (const hook of objects) {
 			if (hook.type === "internal" && internalHook(hook.name) === undefined) {
 				console.warn(
 					`nycode-hooks: ignoring an internal hook in a ${event} entry in ${file}: "${String(hook.name)}" is not a core hook (known: ${internalHookNames().join(", ")})`,
@@ -564,7 +564,7 @@ function isUsableMatcher(entry: unknown, file: string, event: string): entry is 
 			}
 		}
 	}
-	if (candidate.matcher !== undefined && typeof candidate.matcher !== "string") {
+	if (entry.matcher !== undefined && typeof entry.matcher !== "string") {
 		console.warn(`nycode-hooks: ignoring ${event} entry in ${file}: "matcher" must be a string`);
 		return false;
 	}

@@ -30,9 +30,17 @@ export function killSubtree(
 ): string {
 	if (pid === root) return "/ps kill não encerra o próprio Nycode.";
 	const tree = sessionTree(reader, root);
-	const start = tree.findIndex((p) => p.pid === pid);
-	if (start < 0) return `pid ${pid} não é um processo desta sessão.`;
-	const targets = sessionTree(reader, pid);
+	const rootProc = tree.find((p) => p.pid === pid);
+	if (!rootProc) return `pid ${pid} não é um processo desta sessão.`;
+	// Extract the subtree from the single snapshot instead of rescanning /proc (avoids PID-reuse races).
+	const inSubtree = new Set<number>([pid]);
+	const targets = [rootProc];
+	for (const p of tree) {
+		if (p.pid !== pid && inSubtree.has(p.ppid)) {
+			inSubtree.add(p.pid);
+			targets.push(p);
+		}
+	}
 	let sent = 0;
 	for (const p of targets.reverse()) {
 		try {

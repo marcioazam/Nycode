@@ -93,7 +93,7 @@ describe("onFailure", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		try {
 			const loaded = loadHooks([file]);
-			expect(loaded.PreToolUse[0].hooks.map((h) => h.onFailure)).toEqual(["block", undefined, "continue"]);
+			expect(loaded.PreToolUse?.[0]?.hooks.map((h) => h.onFailure)).toEqual(["block", undefined, "continue"]);
 			expect(warn.mock.calls.filter(([message]) => String(message).includes("onFailure"))).toHaveLength(1);
 		} finally {
 			warn.mockRestore();

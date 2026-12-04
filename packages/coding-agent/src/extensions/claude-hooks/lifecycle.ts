@@ -16,7 +16,7 @@ import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
 export function lastAssistantText(messages: ReadonlyArray<{ role: string; content: unknown }>): string {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
-		if (message.role !== "assistant") continue;
+		if (!message || message.role !== "assistant") continue;
 		return contentText(message.content);
 	}
 	return "";
@@ -187,7 +187,7 @@ export function rewrittenUserBash(
 	} catch {
 		shellPath = undefined;
 	}
-	const local = createLocalBashOperations({ shellPath });
+	const local = createLocalBashOperations(shellPath === undefined ? {} : { shellPath });
 	return {
 		operations: {
 			exec: (command, cwd, options) =>

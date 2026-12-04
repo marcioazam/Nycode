@@ -30,6 +30,7 @@ import * as path from "node:path";
 import { parseStructuredPath } from "../../core/structured-read/index.ts";
 import { claudeToolName } from "../_shared/rules/claude-tool-names.ts";
 import { asNycodeReadsIt } from "../_shared/rules/tool-target.ts";
+import { isRecord } from "../_shared/util/values.ts";
 
 export { claudeToolName };
 
@@ -41,10 +42,7 @@ function absolutePath(value: unknown, cwd: string): unknown {
 	return path.resolve(cwd, asNycodeReadsIt(value));
 }
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
-	value !== null && typeof value === "object" && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: undefined;
+const record = (value: unknown): Record<string, unknown> | undefined => (isRecord(value) ? value : undefined);
 
 /** Only the entries whose value passes the filter, so optional fields stay absent
  * rather than arriving as explicit undefined. */

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { criarTrilha, lerTraceparent } from "../../../../src/extensions/diagnostics/observability/span-trail.ts";
+import {
+	criarGuardaLaco,
+	criarTrilha,
+	lerTraceparent,
+} from "../../../../src/extensions/diagnostics/observability/span-trail.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -68,10 +73,11 @@ test("abrir/fechar: pai padrão é a raiz, durMs usa o relógio injetado, attrs 
 	const { trilha, avanca } = fake();
 	const a = trilha.abrir("a", { x: 1 });
 	avanca(25);
-	const s = trilha.fechar(a, { y: "z" })!;
+	const s = trilha.fechar(a, { y: "z" });
+	assert.ok(s);
 	assert.equal(s.parentId, trilha.raizId);
 	assert.equal(s.durMs, 25);
-	assert.equal(s.fim! - s.inicio, 25);
+	assert.equal((s.fim ?? 0) - s.inicio, 25);
 	assert.deepEqual(s.attrs, { x: 1, y: "z" });
 	assert.equal(s.tipo, "span");
 	assert.equal(s.traceId, trilha.traceId);
@@ -83,7 +89,7 @@ test("pai explícito e erro", () => {
 	const p = trilha.abrir("p");
 	const f = trilha.abrir("f", {}, p);
 	assert.equal(trilha.fechar(f, {}, "boom")?.parentId, p);
-	assert.equal(trilha.recentes()[0].erro, "boom");
+	assert.equal(trilha.recentes()[0]?.erro, "boom");
 });
 
 test("fechar id desconhecido devolve undefined", () => {
@@ -128,7 +134,7 @@ test("máximo padrão do anel é 500", () => {
 	for (let i = 0; i < 520; i++) trilha.evento(`e${i}`);
 	const r = trilha.recentes();
 	assert.equal(r.length, 500);
-	assert.equal(r[0].nome, "e20");
+	assert.equal(r[0]?.nome, "e20");
 });
 
 test("spans abertos limitados a 1000: o mais antigo é descartado", () => {
@@ -154,4 +160,55 @@ test("resumo soma tokens, conta por nome e erros", () => {
 	trilha.evento("ev");
 	const r = trilha.resumo();
 	assert.deepEqual(r, { spans: 3, erros: 1, tokensEntrada: 15, tokensSaida: 3, porNome: { "chat m": 2, ev: 1 } });
+});
+
+test("propriedade: lerTraceparent aceita W3C válido e nunca lança para entradas arbitrárias", () => {
+	const hex32 = fc.stringMatching(/^[0-9a-f]{32}$/).filter((s) => !/^0+$/.test(s));
+	const hex16 = fc.stringMatching(/^[0-9a-f]{16}$/).filter((s) => !/^0+$/.test(s));
+	const hex2 = fc.stringMatching(/^[0-9a-f]{2}$/);
+	fc.assert(
+		fc.property(hex32, hex16, hex2, (traceId, spanId, flags) => {
+			assert.deepEqual(lerTraceparent(`00-${traceId}-${spanId}-${flags}`), { traceId, spanId });
+		}),
+		{ numRuns: 100 },
+	);
+	fc.assert(
+		fc.property(fc.string({ maxLength: 80 }), (raw) => {
+			const res = lerTraceparent(raw);
+			if (res !== undefined) {
+				assert.match(res.traceId, /^[0-9a-f]{32}$/);
+				assert.match(res.spanId, /^[0-9a-f]{16}$/);
+			}
+		}),
+		{ numRuns: 100 },
+	);
+});
+
+test("propriedade: guarda de laço é invariante à ordem das chaves e tolera objetos cíclicos", () => {
+	fc.assert(
+		fc.property(
+			fc.dictionary(fc.stringMatching(/^[a-z]{1,6}$/), fc.oneof(fc.integer(), fc.string({ maxLength: 10 })), {
+				minKeys: 1,
+				maxKeys: 6,
+			}),
+			(obj) => {
+				const reversed = Object.fromEntries(Object.entries(obj).reverse());
+				const g = criarGuardaLaco(2);
+				assert.equal(g.aoChamar("1", "read", obj), undefined);
+				g.aoResultado("1", { ok: true });
+				assert.equal(g.aoChamar("2", "read", reversed), undefined);
+				g.aoResultado("2", { ok: true });
+				assert.ok(g.aoChamar("3", "read", obj));
+			},
+		),
+		{ numRuns: 50 },
+	);
+	const cyclic: Record<string, unknown> = { a: 1 };
+	cyclic.self = cyclic;
+	const g = criarGuardaLaco(2);
+	assert.equal(g.aoChamar("c1", "bash", cyclic), undefined);
+	g.aoResultado("c1", cyclic);
+	assert.equal(g.aoChamar("c2", "bash", cyclic), undefined);
+	g.aoResultado("c2", cyclic);
+	assert.ok(g.aoChamar("c3", "bash", cyclic));
 });

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { Achado } from "../../../src/extensions/diagnostics/doctor.ts";
+import type { Registro } from "../../../src/extensions/diagnostics/issue-log.ts";
+import type { Span } from "../../../src/extensions/diagnostics/observability/span-trail.ts";
+import type { Aba, Acoes } from "../../../src/extensions/diagnostics/panel.ts";
 import * as __d_painel from "../../../src/extensions/diagnostics/panel.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -22,19 +26,20 @@ const L = (txt: string, w: number) => txt.padEnd(w); // corpo sem moldura: preen
 const miolo = (out: string[]) => out.slice(1, -1); // entre a régua do título e a de baixo
 
 // A visão `problemas` (lista + detalhe) está em modal.test.ts; aqui ficam `eventos` e `saúde` dentro da mesma moldura.
-const span = (o: object = {}) => ({
+const span = (o: Partial<Span> = {}): Span => ({
 	traceId: "a".repeat(32),
 	spanId: "b".repeat(16),
 	nome: "execute_tool bash",
 	tipo: "span",
 	inicio: new Date(2026, 10, 14, 9, 5, 7).getTime(),
+	fim: new Date(2026, 10, 14, 9, 5, 7).getTime() + 120,
 	durMs: 120,
 	attrs: { "gen_ai.tool.name": "bash" },
 	...o,
 });
-function criaObs(spans: any[], achados: any[] | undefined, altura = 16, aba?: string) {
-	const acoes = {
-		lista: () => [] as any[],
+function criaObs(spans: Span[], achados: Achado[] | undefined, altura = 16, aba?: Aba) {
+	const acoes: Acoes = {
+		lista: () => [],
 		silenciar() {},
 		reativar() {},
 		limpar() {},
@@ -55,7 +60,7 @@ function criaObs(spans: any[], achados: any[] | undefined, altura = 16, aba?: st
 		() => {},
 		() => {},
 		() => altura,
-		aba as never,
+		aba,
 		{},
 	);
 }
@@ -77,10 +82,10 @@ test("aba eventos: resumo, hora HH:MM:SS, nome, duração e marca de erro, em 10
 		);
 		assert.ok(s.includes("09:05:07"), `hora em ${w}`);
 		assert.match(s, /❯ erro /, `marca de erro em ${w}`);
-		assert.match(out[0]!, /eventos/);
+		assert.match(out[0] ?? "", /eventos/);
 	}
 	assert.match(
-		criaObs(spans, undefined, 16, "eventos").render(100)[0]!,
+		criaObs(spans, undefined, 16, "eventos").render(100)[0] ?? "",
 		/^── Diagnóstico ─+ +problemas +eventos +saúde +──$/,
 	);
 });
@@ -116,7 +121,7 @@ test("aba eventos vazia e aba saúde antes do /doctor", () => {
 });
 
 test("aba saúde: achados com ✓ ▲ ✕, detalhe e correção, rola e cabe em 100/80/40", () => {
-	const achados = [
+	const achados: Achado[] = [
 		{ id: "a", estado: "ok", titulo: "node 22" },
 		{ id: "b", estado: "aviso", titulo: "wrapper fora de uso", correcao: "abra pelo ~/.local/bin/nycode" },
 		{
@@ -128,7 +133,7 @@ test("aba saúde: achados com ✓ ▲ ✕, detalhe e correção, rola e cabe em 
 		},
 	];
 	for (const w of [100, 80, 40]) {
-		const p = criaObs(achados, achados as any, 16, "saúde");
+		const p = criaObs([], achados, 16, "saúde");
 		const out = p.render(w);
 		for (const l of out) assert.ok(visibleWidth(l) <= w, `largura ${w}`);
 		const s = out.join("\n");
@@ -138,8 +143,8 @@ test("aba saúde: achados com ✓ ▲ ✕, detalhe e correção, rola e cabe em 
 		assert.equal(out[1], L(" ✕ 1 erro · ▲ 1 aviso · ✓ 1 ok", w)); // resumo fixo na 1ª linha do corpo, na ordem da lista
 		assert.ok(!out.slice(2).some((l) => /\d+ ok/.test(l)), "sem resumo repetido no fim");
 	}
-	const longa = Array.from({ length: 30 }, (_, i) => ({ id: `i${i}`, estado: "ok", titulo: `item ${i}` }));
-	const p = criaObs(longa, longa as any, 8, "saúde");
+	const longa: Achado[] = Array.from({ length: 30 }, (_, i) => ({ id: `i${i}`, estado: "ok", titulo: `item ${i}` }));
+	const p = criaObs([], longa, 8, "saúde");
 	assert.ok(p.render(80).length <= 8 && !p.render(80).join("\n").includes("item 29"));
 	assert.equal(p.render(80)[1], L(" ✓ 30 verificações, nenhum problema", 80));
 	for (let i = 0; i < 40; i++) p.handleInput("\x1b[B");
@@ -154,8 +159,7 @@ const PGDN = "\x1b[6~",
 const _DICA = /↑↓|enter |tab visão|esc fechar|pgup/;
 /** Itens das dicas na ordem: a linha de dicas (`tecla  verbo` separados por 4 espaços) logo acima da régua de baixo. */
 const itensDica = (out: string[]) =>
-	out
-		.at(-2)!
+	(out.at(-2) ?? "")
 		.trim()
 		.split(/ {4}/)
 		.map((i) => i.replace(/ {2,}/g, " "));
@@ -169,9 +173,9 @@ test("dicas acima da régua de baixo: inteiras em 100 e 80, cortadas com … em 
 	for (const w of [100, 80, 40]) {
 		const out = criaObs([], [{ id: "a", estado: "ok", titulo: "x" }], 16, "saúde").render(w);
 		for (const l of out) assert.ok(visibleWidth(l) <= w, `largura ${w}`);
-		assert.match(out.at(-1)!, /^─+$/, "a última linha é a régua");
+		assert.match(out.at(-1) ?? "", /^─+$/, "a última linha é a régua");
 	}
-	const estreito = criaObs([], [], 16, "saúde").render(40).at(-2)!;
+	const estreito = criaObs([], [], 16, "saúde").render(40).at(-2) ?? "";
 	assert.match(estreito, /…/, "em 40 a linha de dicas é cortada com …");
 	const ev = criaObs([span()], undefined, 16, "eventos");
 	assert.deepEqual(itensDica(ev.render(100)), ["enter detalhe", "tab visão", "esc fechar", "↑↓ escolher"]);
@@ -191,7 +195,7 @@ test("rodapé por visão: trilha completa e /doctor verifica de novo", () => {
 });
 
 const T1 = new Date(2026, 10, 14, 9, 5, 0).getTime();
-const sp = (id: string, nome: string, fimS: number, o: object = {}) => ({
+const sp = (id: string, nome: string, fimS: number, o: Partial<Span> = {}): Span => ({
 	traceId: "a".repeat(32),
 	spanId: id,
 	parentId: "raiz",
@@ -203,9 +207,9 @@ const sp = (id: string, nome: string, fimS: number, o: object = {}) => ({
 	attrs: {},
 	...o,
 });
-const ev = (id: string, nome: string, fimS: number, attrs: object = {}, o: object = {}) =>
+const ev = (id: string, nome: string, fimS: number, attrs: Span["attrs"] = {}, o: Partial<Span> = {}): Span =>
 	sp(id, nome, fimS, { tipo: "evento", inicio: T1 + fimS * 1000, durMs: 0, attrs, ...o });
-const hk = (id: string, evento: string, fimS: number, code: number, ms: number, o: object = {}) =>
+const hk = (id: string, evento: string, fimS: number, code: number, ms: number, o: Partial<Span> = {}): Span =>
 	ev(
 		id,
 		`nycode.hook ${evento}`,
@@ -311,7 +315,7 @@ test("aba eventos: recuo limitado a 3 níveis; 80 e 40 colunas cabem e mantêm a
 	];
 	const linhas = corpoEventos(criaObs(fundo, undefined, 20, "eventos").render(100));
 	assert.deepEqual(
-		linhas.map((l) => /•( +)/.exec(l)![1]!.length - 2),
+		linhas.map((l) => (/•( +)/.exec(l)?.[1]?.length ?? 0) - 2),
 		[0, 2, 4, 6, 6],
 	);
 	for (const w of [80, 40]) {
@@ -320,7 +324,7 @@ test("aba eventos: recuo limitado a 3 níveis; 80 e 40 colunas cabem e mantêm a
 		const c = corpoEventos(out);
 		assert.equal(c.length, 12);
 		assert.ok(
-			c[1]!.includes("•    turno") && c[4]!.includes("•      tool bash") && c[2]!.includes("hook Stop · bash-g"),
+			c[1]?.includes("•    turno") && c[4]?.includes("•      tool bash") && c[2]?.includes("hook Stop · bash-g"),
 		);
 		assert.ok(!out.join("\n").includes("Status · st · ok"));
 	}
@@ -340,7 +344,7 @@ test("aba eventos: detalhe mantém o nome OTel na 1ª linha, sem `· 0 ms` em ev
 });
 
 const CORRECAO = "corrija os arquivos de configuração listados e rode /doctor de novo";
-const ACHADOS = [
+const ACHADOS: Achado[] = [
 	{ id: "config", estado: "erro", titulo: "config: a.json", correcao: CORRECAO },
 	{ id: "config", estado: "erro", titulo: "config: b.json", correcao: CORRECAO },
 	{ id: "crashes", estado: "aviso", titulo: "1 crash nas últimas 24 h", correcao: "veja os erros no /diagnostico" },
@@ -349,7 +353,7 @@ const ACHADOS = [
 
 test("aba saúde: resumo primeiro, bloco agrupado, recuos 3/4 na quebra em 100/80/40", () => {
 	for (const w of [100, 80, 40]) {
-		const out = criaObs([], ACHADOS as any, 30, "saúde").render(w);
+		const out = criaObs([], ACHADOS, 30, "saúde").render(w);
 		for (const l of out) assert.ok(visibleWidth(l) <= w, `${w}: ${l}`);
 		assert.equal(out[1], L(" ✕ 2 erros · ▲ 1 aviso · ✓ 1 ok", w));
 		const dentro = miolo(out);
@@ -365,7 +369,7 @@ test("aba saúde: resumo primeiro, bloco agrupado, recuos 3/4 na quebra em 100/8
 		const i = corpo.findIndex((l) => l.startsWith("    → corrija"));
 		assert.ok(i > 0);
 		if (w >= 80) assert.equal(corpo[i], `    → ${CORRECAO}`);
-		else assert.match(corpo[i + 1]!, /^ {4}\S/); // continuação da correção: 4 espaços
+		else assert.match(corpo[i + 1] ?? "", /^ {4}\S/); // continuação da correção: 4 espaços
 		for (const l of corpo)
 			assert.ok(/^ [✕▲✓] /.test(l) || /^ {3}\S/.test(l) || /^ {4}\S/.test(l), `recuo em ${w}: ${l}`);
 		assert.ok(corpo.includes(" ▲ 1 crash nas últimas 24 h") && corpo.includes("    detalhe curto"));
@@ -375,9 +379,9 @@ test("aba saúde: resumo primeiro, bloco agrupado, recuos 3/4 na quebra em 100/8
 });
 
 test("aba saúde: marcadores … linhas acima/abaixo e PgUp/PgDn com a página da aba", () => {
-	const longa = Array.from({ length: 40 }, (_, i) => ({ id: `i${i}`, estado: "ok", titulo: `item ${i}` }));
+	const longa: Achado[] = Array.from({ length: 40 }, (_, i) => ({ id: `i${i}`, estado: "ok", titulo: `item ${i}` }));
 	for (const w of [100, 80, 40]) {
-		const p = criaObs([], longa as any, 12, "saúde");
+		const p = criaObs([], longa, 12, "saúde");
 		let o = p.render(w);
 		assert.ok(o.length <= 12);
 		assert.ok(
@@ -392,7 +396,7 @@ test("aba saúde: marcadores … linhas acima/abaixo e PgUp/PgDn com a página d
 			o.some((l: string) => / … \d+ linhas acima/.test(l)) && o.some((l: string) => l.includes("linhas abaixo")),
 			`meio em ${w}`,
 		);
-		const primeiro = Number(/item (\d+)/.exec(o.find((l: string) => /item \d+/.test(l))!)![1]);
+		const primeiro = Number(/item (\d+)/.exec(o.find((l: string) => /item \d+/.test(l)) ?? "")?.[1]);
 		assert.ok(
 			primeiro >= visiveis - 2 && primeiro <= visiveis,
 			`PgDn anda uma página da aba (${primeiro} de ${visiveis}) em ${w}`,
@@ -421,7 +425,7 @@ test("S02R0-002: sanitizes ESC/CSI/OSC/DCS/C1 in event details, problem details,
 			"nycode.hook.stderr": `err${osc}tail`,
 		},
 	});
-	const badReg = {
+	const badReg: Registro = {
 		ts: new Date(2026, 10, 14, 9, 5, 7).getTime(),
 		ultimo: new Date(2026, 10, 14, 9, 5, 7).getTime(),
 		sev: 17,
@@ -435,16 +439,16 @@ test("S02R0-002: sanitizes ESC/CSI/OSC/DCS/C1 in event details, problem details,
 		visto: true,
 		silencioso: false,
 	};
-	const acoes = {
-		lista: () => [badReg as any],
+	const acoes: Acoes = {
+		lista: () => [badReg],
 		silenciar() {},
 		reativar() {},
 		limpar() {},
 		caminhoLog: `/tmp/${osc}x.jsonl`,
 		caminhoTrilha: `/tmp/${csi}traces.jsonl`,
-		eventos: () => [badSpan as any],
+		eventos: () => [badSpan],
 		resumo: () => ({ spans: 1, erros: 1, tokensEntrada: 10, tokensSaida: 5 }),
-		saude: () => [{ id: "cfg", estado: "erro", titulo: `cfg ${osc}bad`, correcao: `fix ${csi}it` }] as any,
+		saude: () => [{ id: "cfg", estado: "erro", titulo: `cfg ${osc}bad`, correcao: `fix ${csi}it` }],
 	};
 
 	const pEv = new m.PainelDiagnostico(
@@ -485,4 +489,37 @@ test("S02R0-002: sanitizes ESC/CSI/OSC/DCS/C1 in event details, problem details,
 	assert.equal(HAS_CTRL.test(probRaw), false, `problem raw leaked control chars: ${JSON.stringify(probRaw)}`);
 	assert.ok(probRaw.includes("detail body"));
 	assert.ok(probRaw.includes("second line"));
+});
+
+test("aba eventos: sanitiza causa desconhecida de cache miss e resolve caminhoTrilha com separador Windows", () => {
+	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	const acoes: Acoes = {
+		lista: () => [],
+		silenciar() {},
+		reativar() {},
+		limpar() {},
+		caminhoLog: "C:\\Users\\u\\diag.jsonl",
+		eventos: () => [span()],
+		resumo: () => ({
+			spans: 1,
+			erros: 0,
+			tokensEntrada: 10,
+			tokensSaida: 5,
+			cache: { "custom\x1b[31m\x1b]52;c;QQ==\x07key": 2 },
+		}),
+		saude: () => undefined,
+	};
+	const p = new m.PainelDiagnostico(
+		theme,
+		acoes,
+		() => {},
+		() => {},
+		() => 20,
+		"eventos",
+		{},
+	);
+	const out = p.render(120).join("\n");
+	assert.equal(HAS_CTRL.test(out), false);
+	assert.ok(out.includes("customkey"));
+	assert.ok(out.includes("C:\\Users\\u\\traces.jsonl"));
 });

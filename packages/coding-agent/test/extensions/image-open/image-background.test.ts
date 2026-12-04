@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import * as __r1 from "../../../src/extensions/image-open/image-background.ts";
-import * as __r2 from "../../../src/extensions/image-open/image-background.ts";
-import * as __r3 from "../../../src/extensions/image-open/image-background.ts";
-import * as __r4 from "../../../src/extensions/image-open/image-background.ts";
-import * as __r5 from "../../../src/extensions/image-open/image-background.ts";
-import { pintarImagem } from "../../../src/extensions/image-open/image-background.ts";
+import {
+	fichaDe,
+	instalarFundo,
+	MINI_COLS,
+	pintarImagem,
+} from "../../../src/extensions/image-open/image-background.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -91,7 +91,7 @@ test("iTerm2 continua intacto mesmo com fg", () => {
 // ou erro (toolErrorBg). Antes era o verde de sucesso (toolSuccessBg) e o ciano em execução. O fundo respeita a margem do
 // chat: com o chat-margin por dentro (linhas já com a margem), o fundo fica entre as margens; antes ia de ponta a ponta.
 test("instalarFundo: fundo neutro, âmbar só em aviso e vermelho só em erro; respeita a margem do chat", async () => {
-	const { instalarFundo } = __r1;
+	// Direct import used below.
 	const k = seq("c=4,r=2");
 	const RGB: Record<string, string> = {
 		customMessageBg: "40;42;54",
@@ -113,14 +113,14 @@ test("instalarFundo: fundo neutro, âmbar só em aviso e vermelho só em erro; r
 		imageSpacers = [sp];
 		outputPad = 1;
 		isPartial = false;
-		result: any = {};
+		result: { isError?: boolean; details?: { truncation?: { truncated?: boolean } } } = {};
 		render(w: number) {
 			return [` cab${" ".repeat(w - 5)} `, "  ", k, "  "];
 		}
 	}
-	instalarFundo(Comp.prototype as any, () => tema);
+	instalarFundo(Comp.prototype, () => tema);
 	const fundos = (ls: string[]) => [
-		...new Set(ls.flatMap((l) => [...l.matchAll(/\x1b\[48;2;(\d+;\d+;\d+)m/g)].map((m) => m[1]))),
+		...new Set(ls.flatMap((l) => [...l.matchAll(/\x1b\[48;2;(\d+;\d+;\d+)m/g)].map((m) => m[1] ?? ""))),
 	];
 	const c = new Comp();
 	const out = c.render(40);
@@ -138,7 +138,8 @@ test("instalarFundo: fundo neutro, âmbar só em aviso e vermelho só em erro; r
 	c.result = { details: { truncation: { truncated: true } } };
 	const av = fundos(c.render(40));
 	assert.equal(av.length, 1);
-	assert.ok(av[0] !== RGB.customMessageBg && Number(av[0]!.split(";")[0]) > 40, `aviso puxa ao âmbar: ${av}`);
+	const firstAv = av[0] ?? "";
+	assert.ok(firstAv !== RGB.customMessageBg && Number(firstAv.split(";")[0]) > 40, `aviso puxa ao âmbar: ${av}`);
 	c.result = {};
 	c.isPartial = true;
 	assert.deepEqual(fundos(c.render(40)), [RGB.customMessageBg], "em execução também neutro");
@@ -152,28 +153,27 @@ test("ficha: linhas ao lado da moldura, cortadas com …; poucas linhas juntam a
 	const out = pintarImagem(["cab", "", k, ""], 3, 44, bg, 1, fg, ficha);
 	// … antes o nome ficava na 1ª linha da imagem e a última linha na borda de baixo;
 	// agora a ficha é centrada na moldura (4 linhas → 2 de texto, nas duas linhas da imagem).
-	assert.match(strip(out[1]!), /\[╭────╮\] +>$/);
-	assert.match(strip(out[2]!), /\[│\] {3}a\.png +>$/);
-	assert.match(out[3]!, /\[│\] {3}png · 10×5 · 1 KB · clique abre +>$/);
-	assert.match(out[4]!, /\[╰────╯\] +>$/);
+	assert.match(strip(out[1] ?? ""), /\[╭────╮\] +>$/);
+	assert.match(strip(out[2] ?? ""), /\[│\] {3}a\.png +>$/);
+	assert.match(out[3] ?? "", /\[│\] {3}png · 10×5 · 1 KB · clique abre +>$/);
+	assert.match(out[4] ?? "", /\[╰────╯\] +>$/);
 	for (const l of out.slice(1)) assert.equal(vw(strip(l)), 44);
 	const um = pintarImagem(["cab", "", seq("c=4,r=1")], 2, 50, bg, 1, fg, ficha); // 50: a junção (31 colunas) cabe sem corte
-	assert.match(um[1]!, /a\.png +>$/); // moldura de 3 linhas: 3 linhas de texto, uma por linha da moldura
-	assert.match(um[2]!, /png · 10×5 · 1 KB +>$/);
-	assert.match(um[3]!, /clique abre +>$/);
+	assert.match(um[1] ?? "", /a\.png +>$/); // moldura de 3 linhas: 3 linhas de texto, uma por linha da moldura
+	assert.match(um[2] ?? "", /png · 10×5 · 1 KB +>$/);
+	assert.match(um[3] ?? "", /clique abre +>$/);
 	const curto = pintarImagem(["cab", "", k, ""], 3, 20, bg, 1, fg, ficha);
 	for (const l of curto.slice(1)) assert.equal(vw(strip(l)), 20);
 	assert.ok(curto.some((l) => l.includes("…")));
 });
 
 test("instalarFundo: Read encolhe a imagem para MINI_COLS e escreve a ficha; outra tool não", async () => {
-	const { instalarFundo, MINI_COLS } = __r2;
 	const tema = { bg: (_c: string, s: string) => s, fg: (_c: string, s: string) => s };
 	class Comp {
 		toolName = "read";
 		args = { path: "/tmp/x/foto.png" };
 		outputPad = 0;
-		result: any = {};
+		result: Record<string, unknown> = {};
 		imageSpacers = [{ render: () => [""] }];
 		imageComponents = [
 			{
@@ -191,34 +191,33 @@ test("instalarFundo: Read encolhe a imagem para MINI_COLS e escreve a ficha; out
 			},
 		];
 		render(_w: number) {
-			return ["cab", "", ...this.imageComponents[0]!.render()];
+			return ["cab", "", ...(this.imageComponents[0]?.render() ?? [])];
 		}
 	}
-	instalarFundo(Comp.prototype as any, () => tema);
+	instalarFundo(Comp.prototype, () => tema);
 	const c = new Comp();
 	const out = c.render(80).map(strip).join("\n");
-	assert.equal(c.imageComponents[0]!.options.maxWidthCells, MINI_COLS);
+	assert.equal(c.imageComponents[0]?.options.maxWidthCells, MINI_COLS);
 	assert.ok(out.includes("foto.png") && out.includes("png · 1712×345 · 3 KB") && out.includes("clique abre"), out);
 	c.render(80);
-	assert.equal(c.imageComponents[0]!.inv, 1, "invalida uma vez só");
+	assert.equal(c.imageComponents[0]?.inv, 1, "invalida uma vez só");
 	const b = new Comp();
 	b.toolName = "bash";
 	const ob = b.render(80).map(strip).join("\n");
-	assert.equal(b.imageComponents[0]!.options.maxWidthCells, 60);
+	assert.equal(b.imageComponents[0]?.options.maxWidthCells, 60);
 	assert.ok(!ob.includes("foto.png"));
 });
 
 // Moldura alinhada com a margem do chat: o chat-margin põe 1 espaço dos dois lados também
 // na linha da imagem; a moldura somava esses espaços e o `│` direito e a ficha saíam 2 colunas à direita.
 test("instalarFundo: linha da imagem com a margem do chat fica alinhada à moldura", async () => {
-	const { instalarFundo } = __r3;
 	const tema = { bg: (_c: string, s: string) => s, fg: (_c: string, s: string) => s };
 	const k = seq("c=16,r=1");
 	class Comp {
 		toolName = "read";
 		args = { path: "/tmp/a.png" };
 		outputPad = 1;
-		result: any = {};
+		result: Record<string, unknown> = {};
 		imageSpacers = [{ render: () => [""] }];
 		imageComponents = [
 			{ options: { maxWidthCells: 16 }, mimeType: "image/png", base64Data: "AAAA", render: () => [k] },
@@ -227,12 +226,14 @@ test("instalarFundo: linha da imagem com a margem do chat fica alinhada à moldu
 			return [` cab${" ".repeat(w - 5)} `, "  ", ` ${k} `];
 		}
 	}
-	instalarFundo(Comp.prototype as any, () => tema);
+	instalarFundo(Comp.prototype, () => tema);
 	const out = new Comp().render(60).map(strip);
 	// … antes o 1º `│` da saída era o da miniatura; agora a moldura externa vem antes, então
 	// a linha da imagem é a seguinte ao topo e os dois `│` da miniatura ficam sob o ╭ e o ╮.
-	const topo = out.find((l) => l.includes("╭"))!,
-		img = out[out.indexOf(topo) + 1]!;
+	const topo = out.find((l) => l.includes("╭"));
+	assert.ok(topo !== undefined);
+	const img = out[out.indexOf(topo) + 1];
+	assert.ok(img !== undefined);
 	assert.equal(img[topo.indexOf("╭")], "│", `│ sob o ╭:\n${topo}\n${img}`);
 	assert.equal(img[topo.indexOf("╮")], "│", `│ sob o ╮:\n${topo}\n${img}`);
 	for (const l of out.slice(1)) assert.equal(l.length, 60);
@@ -246,13 +247,13 @@ test("moldura: a caixa ganha │ dos dois lados e o fecho ╰─╯; a miniatura
 	const ficha = { linhas: [["a.png", "png", "clique abre"]], cor: (_i: number, s: string) => s };
 	const out = pintarImagem(["cab", "", k, ""], 3, 30, bg, 1, fg, ficha, mf);
 	assert.equal(out[0], "cab");
-	assert.ok(out[1]!.startsWith("{│}") && out[1]!.endsWith("{│}"), out[1]);
+	assert.ok((out[1] ?? "").startsWith("{│}") && (out[1] ?? "").endsWith("{│}"), out[1]);
 	assert.equal(out.at(-1), `{╰${"─".repeat(28)}╯}`);
 	assert.ok(
 		out.some((l) => strip(l).includes("╭") && l.startsWith("{│}")),
 		"miniatura emoldurada por dentro",
 	);
-	assert.match(out[3]!, /\[│\]/);
+	assert.match(out[3] ?? "", /\[│\]/);
 	for (const l of out.slice(1)) assert.equal(strip(l).replace(/[{}<>[\]]/g, "").length, 30, l);
 	assert.ok(out.some((l) => strip(l).includes("a.png")));
 });
@@ -274,7 +275,6 @@ test("moldura: sem miniatura emoldurada (iTerm2, estreito, sem fg) o desenho de 
 });
 
 test("instalarFundo: moldura em borderMuted (error no erro) só no Read; nasce do fundo em 450 ms se visto executando, uma vez", async () => {
-	const { instalarFundo } = __r4;
 	delete process.env.NYCODE_REDUCED_MOTION;
 	delete process.env.NO_COLOR;
 	const k = seq("c=4,r=2");
@@ -291,7 +291,7 @@ test("instalarFundo: moldura em borderMuted (error no erro) só no Read; nasce d
 		args = { path: "/tmp/a.png" };
 		outputPad = 0;
 		isPartial = true;
-		result: any = {};
+		result: { isError?: boolean } = {};
 		imageSpacers = [{ render: () => [""] }];
 		imageComponents = [
 			{ options: { maxWidthCells: 4 }, mimeType: "image/png", base64Data: "AAAA", render: () => [k, ""] },
@@ -301,7 +301,7 @@ test("instalarFundo: moldura em borderMuted (error no erro) só no Read; nasce d
 		}
 	}
 	instalarFundo(
-		Comp.prototype as any,
+		Comp.prototype,
 		() => tema,
 		() => agora,
 	);
@@ -313,18 +313,19 @@ test("instalarFundo: moldura em borderMuted (error no erro) só no Read; nasce d
 	const t200 = c.render(40);
 	agora = 1500;
 	const t500 = c.render(40);
-	assert.ok(t500[1]!.includes("\x1b[38;2;0;0;9m│"), "borderMuted");
-	assert.ok(t500.at(-1)!.includes("\x1b[38;2;0;0;9m╰"));
+	assert.ok((t500[1] ?? "").includes("\x1b[38;2;0;0;9m│"), "borderMuted");
+	assert.ok((t500.at(-1) ?? "").includes("\x1b[38;2;0;0;9m╰"));
 	assert.notEqual(t0[1], t500[1]);
 	assert.notEqual(t200[1], t500[1]);
 	assert.equal(t0[0], "cab", "o cabeçalho não é mexido");
 	c.result = { isError: true };
-	assert.ok(c.render(40)[1]!.includes("\x1b[38;2;9;0;0m│"), "error");
+	assert.ok((c.render(40)[1] ?? "").includes("\x1b[38;2;9;0;0m│"), "error");
 	const h = new Comp();
 	h.isPartial = false; // histórico: nunca visto executando
 	agora = 1000;
 	assert.deepEqual(h.render(40), h.render(40));
-	assert.ok(h.render(40)[1]!.includes("\x1b[38;2;0;0;9m│") && !h.render(40)[1]!.includes("\x1b[38;2;4"), "assentado");
+	const hLine = h.render(40)[1] ?? "";
+	assert.ok(hLine.includes("\x1b[38;2;0;0;9m│") && !hLine.includes("\x1b[38;2;4"), "assentado");
 	const b = new Comp();
 	b.toolName = "bash";
 	b.isPartial = false;
@@ -333,7 +334,6 @@ test("instalarFundo: moldura em borderMuted (error no erro) só no Read; nasce d
 
 // Ficha centrada na moldura: para cada proporção e largura, o centro das linhas de texto é o centro da moldura.
 test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadrada, alta; 80/110/180)", async () => {
-	const { instalarFundo } = __r5;
 	const tema = { bg: (_c: string, s: string) => s, fg: (_c: string, s: string) => s };
 	for (const [nome, wpx, hpx] of [
 		["larga", 1675, 75],
@@ -345,7 +345,7 @@ test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadr
 			toolName = "read";
 			args = { path: "/tmp/x/foto.png" };
 			outputPad = 0;
-			result: any = {};
+			result: Record<string, unknown> = {};
 			imageSpacers = [{ render: () => [""] }];
 			imageComponents = [
 				{
@@ -353,14 +353,14 @@ test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadr
 					mimeType: "image/png",
 					base64Data: "A".repeat(4096),
 					dimensions: { widthPx: wpx, heightPx: hpx },
-					render: () => [seq(`c=16,r=${R}`), ...Array(R - 1).fill("")],
+					render: () => [seq(`c=16,r=${R}`), ...Array<string>(R - 1).fill("")],
 				},
 			];
 			render(_w: number) {
-				return ["cab", "", ...this.imageComponents[0]!.render()];
+				return ["cab", "", ...(this.imageComponents[0]?.render() ?? [])];
 			}
 		}
-		instalarFundo(Comp.prototype as any, () => tema);
+		instalarFundo(Comp.prototype, () => tema);
 		for (const w of [80, 110, 180]) {
 			const out = new Comp().render(w).map(strip);
 			const topo = out.findIndex((l) => l.includes("╭")),
@@ -370,9 +370,12 @@ test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadr
 				l.includes("foto.png") || l.includes("png ·") || l.includes("clique abre") ? [i] : [],
 			);
 			assert.ok(com.length >= 2 && com.length <= 3, `${nome} ${w}: linhas da ficha ${com}`);
-			assert.equal(com.at(-1)! - com[0]! + 1, com.length, "linhas seguidas");
+			const firstCom = com[0];
+			const lastCom = com.at(-1);
+			assert.ok(firstCom !== undefined && lastCom !== undefined);
+			assert.equal(lastCom - firstCom + 1, com.length, "linhas seguidas");
 			assert.equal(
-				com[0]! + com.at(-1)!,
+				firstCom + lastCom,
 				topo + base,
 				`${nome} ${w}: texto ${com} centrado na moldura ${topo}-${base}`,
 			);
@@ -381,7 +384,6 @@ test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadr
 });
 
 test("S02R2-2: fichaDe e instalarFundo sanitizam nome e metadados sem alterar sequência kitty", () => {
-	const { fichaDe, instalarFundo } = __r1;
 	const evilName = "foto\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m_ok\x1b[0m\r\n.png";
 	const ficha = fichaDe(
 		{ args: { path: `/tmp/${evilName}` } },
@@ -404,7 +406,7 @@ test("S02R2-2: fichaDe e instalarFundo sanitizam nome e metadados sem alterar se
 		toolName = "read";
 		args = { path: `/tmp/${evilName}` };
 		outputPad = 0;
-		result: any = {};
+		result: Record<string, unknown> = {};
 		imageSpacers = [{ render: () => [""] }];
 		imageComponents = [
 			{
@@ -419,7 +421,7 @@ test("S02R2-2: fichaDe e instalarFundo sanitizam nome e metadados sem alterar se
 			return ["cab", "", k, ""];
 		}
 	}
-	instalarFundo(Comp.prototype as any, () => tema);
+	instalarFundo(Comp.prototype, () => tema);
 	const rawLines = new Comp().render(80);
 	assert.ok(
 		rawLines.some((l) => l.includes(k)),
@@ -429,4 +431,13 @@ test("S02R2-2: fichaDe e instalarFundo sanitizam nome e metadados sem alterar se
 	assert.ok(!withoutKitty.includes("\x1b") && !withoutKitty.includes("\x07"), JSON.stringify(withoutKitty));
 	assert.ok(!withoutKitty.includes("52;c;QQ=="));
 	assert.ok(withoutKitty.includes("foto_ok .png"));
+});
+
+test("fichaDe não vaza propriedades de Object.prototype em mimeType", () => {
+	const ficha = fichaDe(
+		{ args: { path: "/tmp/a.png" } },
+		{ render: () => [], mimeType: "toString", base64Data: "AAAA" },
+	);
+	assert.ok(!ficha.join("\n").includes("[native code]"));
+	assert.ok(ficha[1]?.startsWith("toString"));
 });

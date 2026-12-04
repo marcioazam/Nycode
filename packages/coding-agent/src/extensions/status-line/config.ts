@@ -19,9 +19,16 @@ function parseStatusLineEntry(entry: unknown): StatusLineConfig | undefined {
 	if (record.type !== undefined && record.type !== "command") return undefined;
 	return {
 		command: record.command,
-		padding: typeof record.padding === "number" && record.padding > 0 ? record.padding : 0,
+		padding:
+			typeof record.padding === "number" && Number.isFinite(record.padding) && record.padding > 0
+				? Math.min(Math.floor(record.padding), 64)
+				: 0,
 		refreshInterval:
-			typeof record.refreshInterval === "number" && record.refreshInterval >= 1 ? record.refreshInterval : undefined,
+			typeof record.refreshInterval === "number" &&
+			Number.isFinite(record.refreshInterval) &&
+			record.refreshInterval >= 1
+				? Math.min(record.refreshInterval, 86_400)
+				: undefined,
 	};
 }
 

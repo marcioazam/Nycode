@@ -46,6 +46,7 @@ test("clique esquerdo simples abre o arquivo 0600 com os bytes certos, em dir 07
 	assert.deepEqual(handleMouse.call(img(), ev({})), { handled: true });
 	await wait(() => f.got().length > 0 && existsSync(f.copy));
 	const [file] = f.got();
+	assert.ok(file !== undefined);
 	assert.match(file, /nycode-images-\d+-\d+\/[0-9a-f]{24}\.png$/); // por processo: antes nycode-images-<uid>
 	assert.equal(statSync(file).mode & 0o777, 0o600);
 	assert.equal(statSync(path.dirname(file)).mode & 0o777, 0o700);
@@ -79,8 +80,17 @@ test("press, release, direito, meio, wheel, modificadores, hover: undefined e na
 test("base64 inválido, vazio, mime desconhecido: não abre; abridor inexistente não lança", async () => {
 	const f = fakeOpener("bad");
 	process.env.NYCODE_IMAGE_OPENER = f.bin;
-	for (const i of [img(""), img("@@@not base64@@@"), img(PNG, "image/bmp"), img(null as any)])
+	for (const i of [
+		img(""),
+		img("@@@not base64@@@"),
+		img(PNG, "image/bmp"),
+		img(PNG, "toString"),
+		img(PNG, "constructor"),
+		img(null as unknown as string),
+	])
 		assert.equal(handleMouse.call(i, ev({})), undefined);
+	assert.equal(writeTemp(PNG, "toString"), undefined);
+	assert.equal(writeTemp(PNG, "constructor"), undefined);
 	await new Promise((r) => setTimeout(r, 300));
 	assert.deepEqual(f.got(), []);
 	process.env.NYCODE_IMAGE_OPENER = path.join(root, "nao-existe");
@@ -239,10 +249,11 @@ test("F11: segundo clique na mesma imagem não decodifica/grava de novo (cache p
 	process.env.NYCODE_IMAGE_OPENER = f.bin;
 	const b64 = Buffer.from(`imagem-cache-${process.pid}-${Date.now()}`).toString("base64");
 	const orig = Buffer.from;
+	const bufferStatic = Buffer as unknown as { from: (...args: unknown[]) => Buffer };
 	let decodes = 0;
-	(Buffer as any).from = (...a: any[]) => {
+	bufferStatic.from = (...a: unknown[]) => {
 		if (a[1] === "base64") decodes++;
-		return (orig as any).apply(Buffer, a);
+		return (orig as unknown as (...args: unknown[]) => Buffer).apply(Buffer, a);
 	};
 	try {
 		handleMouse.call(img(b64), ev({}));
@@ -250,7 +261,7 @@ test("F11: segundo clique na mesma imagem não decodifica/grava de novo (cache p
 		handleMouse.call(img(b64), ev({}));
 		await wait(() => f.got().length === 2);
 	} finally {
-		(Buffer as any).from = orig;
+		bufferStatic.from = orig as unknown as (...args: unknown[]) => Buffer;
 	}
 	assert.equal(decodes, 1);
 	assert.equal(f.got()[0], f.got()[1]);
@@ -264,35 +275,47 @@ test("F11: cache miss não grava no clique: handleMouse volta antes do arquivo e
 	const nome = `${createHash("sha256").update(Buffer.from(b64, "base64")).digest("hex").slice(0, 24)}.png`;
 	assert.equal(existsSync(path.join(tmpdirUid(), nome)), false, "nada gravado de forma síncrona no clique");
 	await wait(() => f.got().length === 1);
-	assert.match(f.got()[0], new RegExp(`${nome}$`));
+	assert.match(f.got()[0] ?? "", new RegExp(`${nome}$`));
 });
 const tmpdirUid = () => path.join(tmpdir(), `nycode-images-${process.getuid?.() ?? 0}-${process.pid}`);
 
 // Clicar na imagem do chat abre. No core o ToolExecutionComponent com renderShell 'self' (todos os
 // blocos do Nycode) só repassa o clique ao próprio conteúdo; as imagens, desenhadas depois dele, nunca recebiam o clique.
 test("rotearImagens: clique abaixo do conteúdo self chega à imagem certa, com y local", async () => {
-	const recebidos: any[] = [];
-	const img = (n: number, tag: string) => ({
-		render: () => Array(n).fill(""),
-		handleMouse: (e: any) => {
+	const recebidos: Array<[string, number, number]> = [];
+	const makeImg = (n: number, tag: string) => ({
+		render: () => Array<string>(n).fill(""),
+		handleMouse: (e: TuiMouseEvent) => {
 			recebidos.push([tag, e.y, e.height]);
 			return { handled: true as const };
 		},
 	});
-	const proto: any = {
+	interface TestComp {
+		shell: string;
+		selfRenderHeight: number;
+		imageSpacers: Array<{ render: () => string[] }>;
+		imageComponents: Array<ReturnType<typeof makeImg>>;
+		getRenderShell(): string;
+		handleMouse: (e: TuiMouseEvent) => unknown;
+	}
+	const proto: {
+		handleMouse?: (this: TestComp, event: TuiMouseEvent) => unknown;
+		getRenderShell(this: TestComp): string;
+	} = {
 		handleMouse: () => undefined,
 		getRenderShell() {
 			return this.shell;
 		},
 	};
-	rotearImagens(proto);
-	const comp = Object.assign(Object.create(proto), {
+	rotearImagens(proto as unknown as Parameters<typeof rotearImagens>[0]);
+	const comp: TestComp = Object.assign(Object.create(proto) as TestComp, {
 		shell: "self",
 		selfRenderHeight: 3,
 		imageSpacers: [{ render: () => [""] }, { render: () => [""] }],
-		imageComponents: [img(4, "a"), img(2, "b")],
+		imageComponents: [makeImg(4, "a"), makeImg(2, "b")],
 	});
-	const ev = (y: number) => ({ type: "click", button: "left", x: 2, y, width: 80, height: 20 });
+	const ev = (y: number): TuiMouseEvent =>
+		({ type: "click", button: "left", x: 2, y, width: 80, height: 20 }) as unknown as TuiMouseEvent;
 	// linhas: 0 vazia, 1–3 conteúdo, 4 espaço, 5–8 imagem a, 9 espaço, 10–11 imagem b
 	assert.equal(comp.handleMouse(ev(4)), undefined);
 	assert.deepEqual(comp.handleMouse(ev(6)), { handled: true });
@@ -305,14 +328,15 @@ test("rotearImagens: clique abaixo do conteúdo self chega à imagem certa, com 
 	comp.shell = "default";
 	assert.equal(comp.handleMouse(ev(6)), undefined, "fora do self o Nycode já roteia");
 	const antes = proto.handleMouse;
-	rotearImagens(proto);
+	rotearImagens(proto as unknown as Parameters<typeof rotearImagens>[0]);
 	assert.equal(proto.handleMouse, antes, "embrulho único");
 });
 
 // Cada Nycode gravava em os.tmpdir()/nycode-images-<uid> e apagava o diretório inteiro ao sair, levando as imagens
 // que outra sessão aberta acabara de gravar para o visualizador (o e2e nativo falhava sob carga por isso). Agora um por processo.
 test("outra sessão saindo não apaga a imagem desta (diretório por processo)", () => {
-	const nosso = writeTemp(PNG, "image/png")!;
+	const nosso = writeTemp(PNG, "image/png");
+	assert.ok(nosso !== undefined);
 	const filho = spawnSync(
 		process.execPath,
 		[

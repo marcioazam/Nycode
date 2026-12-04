@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { test } from "vitest";
 import { sanitizarExibicao, sanitizarTextoPlano } from "../../../../src/extensions/_shared/ui/a11y.ts";
 
@@ -31,4 +32,35 @@ test("sanitizarTextoPlano remove SGR, OSC, DCS, CSI, C1, CR e DEL mantendo tab/n
 	const out = sanitizarTextoPlano(ruim);
 	assert.ok(performance.now() - t0 < 500);
 	assert.ok(!out.includes("\u001b"));
+});
+
+test("sanitizarTextoPlano escapa controles bidi (RLO/LRI/PDI)", () => {
+	const raw = "safe\u202Egpj.exe\u202C\u2066hidden\u2069";
+	const out = sanitizarTextoPlano(raw);
+	assert.ok(!/[\u202A-\u202E\u2066-\u2069]/.test(out), `raw bidi leaked: ${JSON.stringify(out)}`);
+	assert.ok(out.includes("safe") && out.includes("hidden"));
+});
+
+test("property: sanitizarTextoPlano nunca deixa ESC, controles C0/C1 (exceto tab/LF) ou bidi brutos", () => {
+	const pieceArb = fc.oneof(
+		fc.constant("\u001b[31m"),
+		fc.constant("\u001b]52;c;QQ==\u0007"),
+		fc.constant("\u001bPq#0\u001b\\"),
+		fc.constant("\u009b2J"),
+		fc.constant("\u202E"),
+		fc.constant("\u2066"),
+		fc.constant("\u0000"),
+		fc.constant("\r\n\t"),
+		fc.string({ maxLength: 16 }),
+	);
+
+	fc.assert(
+		fc.property(fc.array(pieceArb, { maxLength: 12 }), (pieces) => {
+			const out = sanitizarTextoPlano(pieces.join(""));
+			assert.ok(!out.includes("\u001b"));
+			assert.ok(!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(out));
+			assert.ok(!/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/.test(out));
+		}),
+		{ numRuns: 80 },
+	);
 });

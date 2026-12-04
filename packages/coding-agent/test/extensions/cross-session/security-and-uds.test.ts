@@ -124,7 +124,7 @@ describe("Cross-session UDS messaging security, protocol, and event-driven notif
 		});
 		expect(acceptAck.status).toBe("accepted");
 		expect(received).toHaveLength(1);
-		expect(received[0]!.msg.text).toBe("hello alpha");
+		expect(received[0]?.msg.text).toBe("hello alpha");
 
 		// "hold" policy queues as held
 		agentA.setInboundPolicy("hold");
@@ -213,7 +213,9 @@ describe("Cross-session UDS messaging security, protocol, and event-driven notif
 		expect(ext.tools.get("send_message")?.definition.exposure).toBe("deferred");
 
 		const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
-		const sendTool = ext.tools.get("send_message")!.definition;
+		const sendTool = ext.tools.get("send_message")?.definition;
+		expect(sendTool).toBeDefined();
+		if (!sendTool) return;
 		const res = await sendTool.execute(
 			"tc-cs-1",
 			{ to: "sess-other", message: "hi" },

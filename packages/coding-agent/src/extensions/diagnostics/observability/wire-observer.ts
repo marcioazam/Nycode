@@ -264,7 +264,7 @@ export function criarFio(d: DepsFio): Fio {
 			}
 		},
 		limpar() {
-			for (const h of holders) h.obs = undefined;
+			for (const h of holders) delete h.obs;
 			holders = [];
 		},
 	};

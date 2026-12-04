@@ -19,7 +19,7 @@ const hl = (code: string, lang: string, p = ONE_DARK) =>
 	hljsToAnsi(hljs.highlight(code, { language: lang, ignoreIllegals: true }).value, p, lang === "bash");
 
 test("python: palavra-chave, nome de função, built-in, string, número e comentário em itálico", () => {
-	const [l1, l2, l3] = hl('def soma(a, b):\n    x = "oi"  # nota\n    return len(a) + 1', "python");
+	const [l1 = "", l2 = "", l3 = ""] = hl('def soma(a, b):\n    x = "oi"  # nota\n    return len(a) + 1', "python");
 	assert.equal(colorOf(l1, "def"), rgb("#c678dd"));
 	assert.equal(colorOf(l1, "soma"), rgb("#61aeee"));
 	assert.equal(colorOf(l2, '"oi"'), rgb("#98c379"));
@@ -31,16 +31,19 @@ test("python: palavra-chave, nome de função, built-in, string, número e comen
 
 test("js: function, literal, título de classe e interpolação", () => {
 	// biome-ignore lint/suspicious/noTemplateCurlyInString: the highlighted source is JavaScript with a template literal
-	const [l] = hl("function f(x){ const y = `a${x}`; return true }", "javascript");
+	const [l = ""] = hl("function f(x){ const y = `a${x}`; return true }", "javascript");
 	assert.equal(colorOf(l, "function"), rgb("#c678dd"));
 	assert.equal(colorOf(l, "f\x1b"), rgb("#61aeee"));
 	assert.equal(colorOf(l, "true"), rgb("#56b6c2"));
-	const [c] = hl("class Pessoa extends Base {}", "javascript");
+	const [c = ""] = hl("class Pessoa extends Base {}", "javascript");
 	assert.equal(colorOf(c, "Pessoa"), rgb("#e6c07b"));
 });
 
 test("bash: comando como função, opção como atributo, variável, string e atribuição neutra", () => {
-	const [a, b, c] = hl('npm install --save-dev typescript\nFOO=1 make -j4 | grep "ok"\necho "$HOME"', "bash");
+	const [a = "", b = "", c = ""] = hl(
+		'npm install --save-dev typescript\nFOO=1 make -j4 | grep "ok"\necho "$HOME"',
+		"bash",
+	);
 	assert.equal(colorOf(a, "npm"), rgb("#61aeee"));
 	assert.equal(colorOf(a, "--save-dev"), rgb("#d19a66"));
 	assert.equal(colorOf(a, "typescript"), rgb("#abb2bf"));
@@ -51,7 +54,7 @@ test("bash: comando como função, opção como atributo, variável, string e at
 });
 
 test("tema claro usa One Light; entidades HTML voltam ao texto original; sem vazamento de cor no fim da linha", () => {
-	const [l] = hl('if (a < b && c > "x") {}', "javascript", ONE_LIGHT);
+	const [l = ""] = hl('if (a < b && c > "x") {}', "javascript", ONE_LIGHT);
 	assert.equal(colorOf(l, "if"), rgb("#a626a4"));
 	assert.ok(l.replace(/\x1b\[[\d;]*m/g, "") === 'if (a < b && c > "x") {}');
 	assert.ok(l.endsWith("\x1b[39m"));
@@ -87,13 +90,16 @@ const WRAPPERS = new Set(["function", "class", "params", "tag"]);
 
 test("catálogo de classes: toda classe que alguma das ~190 gramáticas emite tem estilo (ou é invólucro)", () => {
 	const seen = new Set<string>();
-	const walk = (m: any, vis: Set<any>) => {
+	const walk = (m: unknown, vis: Set<unknown>) => {
 		if (!m || typeof m !== "object" || vis.has(m)) return;
 		vis.add(m);
-		for (const k of ["className", "scope"])
-			if (typeof m[k] === "string") for (const c of m[k].split(/[ .]/)) if (c) seen.add(c);
+		const rec = m as Record<string, unknown>;
+		for (const k of ["className", "scope"]) {
+			const val = rec[k];
+			if (typeof val === "string") for (const c of val.split(/[ .]/)) if (c) seen.add(c);
+		}
 		for (const k of ["contains", "variants", "starts"]) {
-			const v = m[k];
+			const v = rec[k];
 			if (Array.isArray(v)) for (const x of v) walk(x, vis);
 			else if (v && typeof v === "object") walk(v, vis);
 		}
@@ -111,17 +117,12 @@ test("contraste: toda cor de sintaxe ajustada fica >= 4.5:1 no fundo escuro e no
 		[[242, 242, 247], ONE_LIGHT],
 	] as [RGB, typeof ONE_DARK][]) {
 		const f = fitPalette(p, base);
-		const colors = [
-			f.text,
-			f.command.color!,
-			f.flag.color!,
-			...(Object.values(f.byClass)
-				.map((s) => s.color)
-				.filter(Boolean) as string[]),
-		];
+		const colors = [f.text, f.command.color, f.flag.color, ...Object.values(f.byClass).map((s) => s.color)].filter(
+			(c): c is string => typeof c === "string",
+		);
 		for (const c of colors) assert.ok(contrast(hexToRgb(c), base) >= 4.5, `${c} em ${base}`);
 	}
-	assert.equal(fitPalette(ONE_DARK, [38, 39, 52]).byClass.keyword.color, "#c678dd");
+	assert.equal(fitPalette(ONE_DARK, [38, 39, 52]).byClass.keyword?.color, "#c678dd");
 });
 
 test("etiquetas comuns acham gramática do highlight.js pelo catálogo do Linguist", () => {
@@ -210,8 +211,11 @@ test("cores de rótulo do catálogo inteiro passam 4.5:1 depois do ajuste", () =
 	] as RGB[]) {
 		for (const t of ["py", "json", "lua", "powershell", "c", "yaml", "ini", "mdx", "env", "csv"]) {
 			const p = palette(resolveLang(t).color, base, { bg: "", label: "", button: "" });
-			const fgc = /38;2;(\d+);(\d+);(\d+)m/.exec(p.label)!.slice(1).map(Number) as RGB;
-			assert.ok(contrast(fgc, parseBgAnsi(p.head)!) >= 4.5, t);
+			const m = /38;2;(\d+);(\d+);(\d+)m/.exec(p.label);
+			const head = parseBgAnsi(p.head);
+			assert.ok(m !== null && head !== undefined, t);
+			const fgc: RGB = [Number(m[1]), Number(m[2]), Number(m[3])];
+			assert.ok(contrast(fgc, head) >= 4.5, t);
 		}
 	}
 });
@@ -224,11 +228,11 @@ test("U26 themePalette: token do tema vence a cor fixa; ausente, sem truecolor o
 		syntaxType: "\x1b[38;2;999;0;0m",
 	};
 	const p = themePalette(ONE_DARK, (t) => tema[t]);
-	assert.equal(p.byClass.keyword!.color, "#010203");
-	assert.equal(p.byClass.doctag!.color, "#010203");
-	assert.equal(p.byClass.string!.color, ONE_DARK.byClass.string!.color, "256 cores: sem truecolor, fica a fixa");
-	assert.equal(p.byClass.type!.color, ONE_DARK.byClass.type!.color, "valor fora de 0-255 é ignorado");
-	assert.equal(p.byClass.comment!.italic, true, "só a cor muda");
+	assert.equal(p.byClass.keyword?.color, "#010203");
+	assert.equal(p.byClass.doctag?.color, "#010203");
+	assert.equal(p.byClass.string?.color, ONE_DARK.byClass.string?.color, "256 cores: sem truecolor, fica a fixa");
+	assert.equal(p.byClass.type?.color, ONE_DARK.byClass.type?.color, "valor fora de 0-255 é ignorado");
+	assert.equal(p.byClass.comment?.italic, true, "só a cor muda");
 	assert.deepEqual(
 		themePalette(ONE_DARK, () => undefined),
 		ONE_DARK,
@@ -240,11 +244,11 @@ test("U26 themePalette: token do tema vence a cor fixa; ausente, sem truecolor o
 		}),
 		ONE_LIGHT,
 	);
-	const [l] = hl("if (a) {}", "javascript", p);
+	const [l = ""] = hl("if (a) {}", "javascript", p);
 	assert.equal(colorOf(l, "if"), "38;2;1;2;3m");
 	const ajustada = fitPalette(p, [0, 0, 0]);
 	assert.notEqual(
-		ajustada.byClass.keyword!.color,
+		ajustada.byClass.keyword?.color,
 		"#010203",
 		"o ajuste de contraste continua valendo sobre a cor do tema",
 	);

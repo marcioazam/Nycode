@@ -21,7 +21,7 @@ function boot(withRun = false) {
 	todoExtension(fake.nycode);
 	if (withRun) runExtension(fake.nycode);
 	const ctx = fakeCtx({ cwd: process.cwd() });
-	for (const h of fake.handlers.session_start) h({ reason: "startup" }, ctx);
+	for (const h of fake.handlers.session_start ?? []) h({ reason: "startup" }, ctx);
 	const list = async () =>
 		(await fake.tools.todo.execute("t", { action: "list" }, undefined, undefined, ctx)).details.todos as Loose[];
 	return { fake, ctx, list, cwd: process.cwd() };
@@ -34,7 +34,7 @@ describe("announceExternal*", () => {
 		announceExternalStart(b.fake.nycode, "run:a1", "run build");
 		const todos = await b.list();
 		assert.equal(todos.length, 1);
-		assert.equal(todos[0].linkId, "run:a1");
+		assert.equal(todos[0]?.linkId, "run:a1");
 		const r = announceExternalFinish(b.fake.nycode, "run:a1", true, "exit 0");
 		assert.match(r ?? "", /todo complete id=1/);
 		assert.equal(announceExternalFinish(b.fake.nycode, "run:a1", true), undefined);
@@ -70,7 +70,8 @@ describe("run extension", () => {
 		const reg = sharedRegistry() as RunRegistry;
 		const rec = reg.add({ name: "build", command: "make", cwd: b.cwd, awaited });
 		if (finishFirst) reg.finish(rec, finishFirst);
-		const toolResult = b.fake.handlers.tool_result.at(-1);
+		const toolResult = b.fake.handlers.tool_result?.at(-1);
+		assert.ok(toolResult);
 		toolResult(
 			{
 				toolName: "run",
@@ -90,15 +91,15 @@ describe("run extension", () => {
 		assert.equal((await b.list()).filter((t) => t.linkId === `run:${rec.id}`).length, 1);
 		reg.finish(rec, { exitCode: 2 });
 		assert.equal(b.fake.sent.length, 1);
-		assert.match(b.fake.sent[0].content, /Run terminou/);
-		assert.match(b.fake.sent[0].content, /todo fail id=/);
+		assert.match(b.fake.sent[0]?.content ?? "", /Run terminou/);
+		assert.match(b.fake.sent[0]?.content ?? "", /todo fail id=/);
 	});
 	test("unawaited run: a quiet reminder message, no turn", async () => {
 		const b = boot(true);
 		const { reg, rec } = startRun(b, false);
 		reg.finish(rec, { exitCode: 0 });
 		assert.equal(b.fake.sent.length, 1);
-		assert.match(b.fake.sent[0].content, /todo complete id=/);
+		assert.match(b.fake.sent[0]?.content ?? "", /todo complete id=/);
 	});
 	test("off: the finish message is today's, unawaited sends nothing, no item", async () => {
 		process.env.NYCODE_TODO_SYNC_V2 = "0";
@@ -109,7 +110,7 @@ describe("run extension", () => {
 		reg.finish(rec, { exitCode: 0 });
 		reg.finish(rec2, { exitCode: 0 });
 		assert.equal(b.fake.sent.length, 1);
-		assert.doesNotMatch(b.fake.sent[0].content, /todo|system-reminder/);
+		assert.doesNotMatch(b.fake.sent[0]?.content ?? "", /todo|system-reminder/);
 	});
 
 	test("a run that already finished at tool_result gets no item (it would wait forever)", async () => {
@@ -129,8 +130,8 @@ describe("run extension", () => {
 		rec.stopRequested = true;
 		reg.finish(rec, { exitCode: 143 });
 		assert.equal(b.fake.sent.length, 1);
-		assert.match(b.fake.sent[0].content, /todo cancel id=/);
-		assert.doesNotMatch(b.fake.sent[0].content, /todo fail/);
+		assert.match(b.fake.sent[0]?.content ?? "", /todo cancel id=/);
+		assert.doesNotMatch(b.fake.sent[0]?.content ?? "", /todo fail/);
 	});
 	test("a waiter reads the result itself: no reminder, and the item stays for the model", async () => {
 		const b = boot(true);
@@ -147,6 +148,6 @@ describe("run extension", () => {
 		};
 		assert.doesNotThrow(() => reg.finish(rec, { exitCode: 0 }));
 		assert.equal(b.fake.sent.length, 1);
-		assert.match(b.fake.sent[0].content, /Run terminou/);
+		assert.match(b.fake.sent[0]?.content ?? "", /Run terminou/);
 	});
 });

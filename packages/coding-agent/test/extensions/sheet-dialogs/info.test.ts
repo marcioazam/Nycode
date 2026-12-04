@@ -116,16 +116,19 @@ test("fora do formato → undefined", () => {
 		assert.equal(m.parseInfo(s, HOME), undefined, s);
 });
 
-function harness(custom?: (...a: any[]) => any) {
-	const orig: any[][] = [];
-	const customs: any[][] = [];
-	const ui: any = {
-		notify: (...a: any[]) => {
-			orig.push(a);
+function harness(custom?: () => Promise<never>) {
+	const orig: unknown[][] = [];
+	const customs: Array<[Parameters<NonNullable<m.NotifyUI["custom"]>>[0], unknown]> = [];
+	const ui: m.NotifyUI & { notify: NonNullable<m.NotifyUI["notify"]> } = {
+		notify: (message, type) => {
+			orig.push(type === undefined ? [message] : [message, type]);
 		},
-		custom: (...a: any[]) => {
-			customs.push(a);
-			return custom ? custom() : Promise.resolve(undefined);
+		custom: <T>(
+			factory: Parameters<NonNullable<m.NotifyUI["custom"]>>[0],
+			options?: Parameters<NonNullable<m.NotifyUI["custom"]>>[1],
+		): Promise<T> => {
+			customs.push([factory, options]);
+			return custom ? custom() : (Promise.resolve(undefined) as Promise<T>);
 		},
 	};
 	m.installNotify(ui, HOME);
@@ -139,13 +142,15 @@ test("notify: formato real abre folha em overlay; original não é chamado", asy
 	await tick();
 	assert.equal(h.customs.length, 2);
 	assert.equal(h.orig.length, 0);
-	assert.deepEqual(h.customs[0][1], {
+	const firstCustom = h.customs[0];
+	assert.ok(firstCustom);
+	assert.deepEqual(firstCustom[1], {
 		overlay: true,
 		overlayOptions: { anchor: "bottom-center", width: "100%", maxHeight: "70%" },
 	});
 	const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
-	const sheet = h.customs[0][0]({ requestRender() {} }, theme, null, () => {});
-	assert.equal(sheet.render(40)[0].includes("Contexto"), true);
+	const sheet = firstCustom[0]({ requestRender() {} }, theme, null, () => {});
+	assert.equal((sheet.render(40)[0] ?? "").includes("Contexto"), true);
 });
 
 test("notify: desconhecido, warning/error e parecido → original", async () => {

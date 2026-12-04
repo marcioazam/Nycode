@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import fc from "fast-check";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import {
 	criarExportador,
@@ -10,6 +11,28 @@ import {
 	paraOtlp,
 	redigirTextoTelemetria,
 } from "../../../../src/extensions/diagnostics/observability/otlp-export.ts";
+
+interface OtlpAttr {
+	key: string;
+	value: Record<string, unknown>;
+}
+interface OtlpSpanDto {
+	traceId: string;
+	spanId: string;
+	parentSpanId?: string;
+	name: string;
+	kind: number;
+	startTimeUnixNano: string;
+	endTimeUnixNano: string;
+	status: { code: number; message?: string };
+	attributes: OtlpAttr[];
+}
+interface OtlpTracePayload {
+	resourceSpans: Array<{
+		resource: { attributes: OtlpAttr[] };
+		scopeSpans: Array<{ scope: { name: string }; spans: OtlpSpanDto[] }>;
+	}>;
+}
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -32,16 +55,16 @@ const span = (extra: object = {}) => ({
 	...extra,
 });
 const dir = () => mkdtempSync(join(tmpdir(), "diag-exp-"));
-const linhas = (f: string) =>
+const linhas = (f: string): OtlpTracePayload[] =>
 	readFileSync(f, "utf8")
 		.trim()
 		.split("\n")
-		.map((l) => JSON.parse(l));
+		.map((l) => JSON.parse(l) as OtlpTracePayload);
 const resp = (status: number) => ({ ok: status >= 200 && status < 300, status }) as Response;
 
 function fakeFetch(status = 200) {
-	const chamadas: { url: string; init: any }[] = [];
-	const f = (async (url: any, init: any) => {
+	const chamadas: { url: string; init: RequestInit | undefined }[] = [];
+	const f = (async (url: string | URL | Request, init?: RequestInit) => {
 		chamadas.push({ url: String(url), init });
 		return resp(status);
 	}) as typeof fetch;
@@ -49,13 +72,17 @@ function fakeFetch(status = 200) {
 }
 
 test("paraOtlp: forma, ids, nanos via BigInt e status", () => {
-	const o: any = paraOtlp([span({ parentId: "c".repeat(16), attrs: { s: "a", i: 3, d: 1.5, b: true } })], {
+	const o = paraOtlp([span({ parentId: "c".repeat(16), attrs: { s: "a", i: 3, d: 1.5, b: true } })], {
 		"service.name": "nycode",
-	});
+	}) as OtlpTracePayload;
 	const rs = o.resourceSpans[0];
+	assert.ok(rs);
 	assert.deepEqual(rs.resource.attributes, [{ key: "service.name", value: { stringValue: "nycode" } }]);
-	assert.equal(rs.scopeSpans[0].scope.name, "nycode.diagnostico");
-	const s = rs.scopeSpans[0].spans[0];
+	const ss = rs.scopeSpans[0];
+	assert.ok(ss);
+	assert.equal(ss.scope.name, "nycode.diagnostico");
+	const s = ss.spans[0];
+	assert.ok(s);
 	assert.equal(s.traceId, T);
 	assert.equal(s.parentSpanId, "c".repeat(16));
 	assert.equal(s.startTimeUnixNano, "1700000000123000000");
@@ -71,11 +98,12 @@ test("paraOtlp: forma, ids, nanos via BigInt e status", () => {
 });
 
 test('paraOtlp: sem parentSpanId, CLIENT em "chat ", erro vira status 2, evento fim = início', () => {
-	const o: any = paraOtlp(
+	const o = paraOtlp(
 		[span({ nome: "chat m", erro: "falhou" }), span({ tipo: "evento", fim: 1700000009999 })],
 		{},
-	);
-	const [a, b] = o.resourceSpans[0].scopeSpans[0].spans;
+	) as OtlpTracePayload;
+	const [a, b] = o.resourceSpans[0]?.scopeSpans[0]?.spans ?? [];
+	assert.ok(a && b);
 	assert.equal("parentSpanId" in a, false);
 	assert.equal(a.kind, 3);
 	assert.deepEqual(a.status, { code: 2, message: "falhou" });
@@ -97,7 +125,7 @@ test("arquivo: uma linha por lote, modo 0600, diretório criado", async () => {
 	await e.descarregar();
 	const l = linhas(arquivo);
 	assert.equal(l.length, 1);
-	assert.equal(l[0].resourceSpans[0].scopeSpans[0].spans.length, 2);
+	assert.equal(l[0]?.resourceSpans[0]?.scopeSpans[0]?.spans.length, 2);
 	assert.equal(statSync(arquivo).mode & 0o777, 0o600);
 	await e.descarregar(); // fila vazia: nada novo
 	assert.equal(linhas(arquivo).length, 1);
@@ -109,7 +137,7 @@ test("lote divide a fila em várias linhas", async () => {
 	for (let i = 0; i < 5; i++) e.enfileirar(span());
 	await e.descarregar();
 	assert.deepEqual(
-		linhas(arquivo).map((l) => l.resourceSpans[0].scopeSpans[0].spans.length),
+		linhas(arquivo).map((l) => l.resourceSpans[0]?.scopeSpans[0]?.spans.length),
 		[2, 2, 1],
 	);
 });
@@ -143,19 +171,23 @@ test("rede: POST em {endpoint}/v1/traces com headers; filtro só na cópia de re
 	e.enfileirar(span({ attrs: { "nycode.hook.stderr": "segredo", ok: 1 } }));
 	await e.descarregar();
 	assert.equal(chamadas.length, 1);
-	assert.equal(chamadas[0].url, "http://c.local:4318/v1/traces");
-	assert.equal(chamadas[0].init.method, "POST");
-	assert.equal(chamadas[0].init.headers["content-type"], "application/json");
-	assert.equal(chamadas[0].init.headers.authorization, "k");
-	assert.ok(chamadas[0].init.signal instanceof AbortSignal);
-	const rede = JSON.parse(chamadas[0].init.body).resourceSpans[0].scopeSpans[0].spans[0].attributes;
+	const chamada = chamadas[0];
+	assert.ok(chamada?.init);
+	const hdrs = chamada.init.headers as Record<string, string>;
+	assert.equal(chamada.url, "http://c.local:4318/v1/traces");
+	assert.equal(chamada.init.method, "POST");
+	assert.equal(hdrs["content-type"], "application/json");
+	assert.equal(hdrs.authorization, "k");
+	assert.ok(chamada.init.signal instanceof AbortSignal);
+	const redePayload = JSON.parse(String(chamada.init.body)) as OtlpTracePayload;
+	const rede = redePayload.resourceSpans[0]?.scopeSpans[0]?.spans[0]?.attributes ?? [];
 	assert.deepEqual(
-		rede.map((a: any) => a.key),
+		rede.map((a) => a.key),
 		["ok"],
 	);
-	const local = linhas(arquivo)[0].resourceSpans[0].scopeSpans[0].spans[0].attributes;
+	const local = linhas(arquivo)[0]?.resourceSpans[0]?.scopeSpans[0]?.spans[0]?.attributes ?? [];
 	assert.deepEqual(
-		local.map((a: any) => a.key),
+		local.map((a) => a.key),
 		["nycode.hook.stderr", "ok"],
 	);
 });
@@ -169,7 +201,7 @@ test("falha de rede (status e rejeição) chama aoFalhar uma vez por mensagem e 
 		await e.descarregar();
 	}
 	assert.equal(msgs.length, 1);
-	assert.match(msgs[0], /500/);
+	assert.match(msgs[0] ?? "", /500/);
 	const rej = criarExportador({
 		endpoint: "https://c.local",
 		recurso: {},
@@ -183,7 +215,7 @@ test("falha de rede (status e rejeição) chama aoFalhar uma vez por mensagem e 
 		await rej.descarregar();
 	}
 	assert.equal(msgs.length, 2);
-	assert.match(msgs[1], /caiu/);
+	assert.match(msgs[1] ?? "", /caiu/);
 });
 
 test("esquema de endpoint inválido: aoFalhar uma vez, sem requisição", async () => {
@@ -205,7 +237,7 @@ test("fila limitada descarta o mais antigo", async () => {
 	const e = criarExportador({ arquivo, recurso: {}, fila: 3 });
 	for (let i = 0; i < 5; i++) e.enfileirar(span({ nome: `s${i}` }));
 	await e.descarregar();
-	const nomes = linhas(arquivo)[0].resourceSpans[0].scopeSpans[0].spans.map((s: any) => s.name);
+	const nomes = (linhas(arquivo)[0]?.resourceSpans[0]?.scopeSpans[0]?.spans ?? []).map((s) => s.name);
 	assert.deepEqual(nomes, ["s2", "s3", "s4"]);
 });
 
@@ -216,7 +248,7 @@ test("descarregar concorrente não escreve o mesmo span duas vezes", async () =>
 	e.enfileirar(span());
 	e.enfileirar(span());
 	await Promise.all([e.descarregar(), e.descarregar()]);
-	const total = linhas(arquivo).reduce((n, l) => n + l.resourceSpans[0].scopeSpans[0].spans.length, 0);
+	const total = linhas(arquivo).reduce((n, l) => n + (l.resourceSpans[0]?.scopeSpans[0]?.spans.length ?? 0), 0);
 	assert.equal(total, 2);
 	assert.equal(chamadas.length, 1);
 });
@@ -226,7 +258,6 @@ test("falha de escrita no arquivo vai a aoFalhar e não lança", async () => {
 	const base = dir();
 	const e = criarExportador({ arquivo: join(base, "dir", "x"), recurso: {}, aoFalhar: (m) => msgs.push(m) });
 	// cria um arquivo no lugar do diretório pai
-	const { writeFileSync } = await import("node:fs");
 	writeFileSync(join(base, "dir"), "");
 	e.enfileirar(span());
 	await e.descarregar();
@@ -276,8 +307,8 @@ test("redação automática em cascata, teto de 4 MiB e rejeição de credenciai
 	e.enfileirar(span({ attrs: { det: "Bearer secret_token_xyz e MEU_SEGREDO_CUSTOM" } }));
 	await e.descarregar();
 	assert.equal(chamadas.length, 1);
-	assert.equal(chamadas[0].init.redirect, "error");
-	const enviado = chamadas[0].init.body as string;
+	assert.equal(chamadas[0]?.init?.redirect, "error");
+	const enviado = String(chamadas[0]?.init?.body ?? "");
 	assert.ok(!enviado.includes("secret_token_xyz"));
 	assert.ok(!enviado.includes("MEU_SEGREDO_CUSTOM"));
 	assert.ok(!enviado.includes("ghp_1234567890abcdef123456"));
@@ -288,5 +319,27 @@ test("redação automática em cascata, teto de 4 MiB e rejeição de credenciai
 	await e.descarregar();
 	assert.equal(chamadas.length, 1);
 	assert.equal(msgs.length, 2);
-	assert.match(msgs[1], /payload excedeu teto/);
+	assert.match(msgs[1] ?? "", /payload excedeu teto/);
+});
+
+test("propriedade: redigirTextoTelemetria é idempotente, remove segredos gerados e resiste a redator com erro", () => {
+	fc.assert(
+		fc.property(fc.string({ maxLength: 80 }), (texto) => {
+			const once = redigirTextoTelemetria(texto);
+			assert.equal(redigirTextoTelemetria(once), once);
+		}),
+		{ numRuns: 100 },
+	);
+	fc.assert(
+		fc.property(fc.stringMatching(/^[A-Za-z0-9_-]{16,32}$/), (tok) => {
+			const input = `err sk-${tok} Bearer ${tok}`;
+			const out = redigirTextoTelemetria(input, [
+				() => {
+					throw new Error("broken redactor");
+				},
+			]);
+			assert.ok(!out.includes(tok));
+		}),
+		{ numRuns: 50 },
+	);
 });

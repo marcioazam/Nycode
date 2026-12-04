@@ -124,7 +124,7 @@ describe("Deterministic Dynamic Workflows on QuickJS-WASM", () => {
 	it("holds followers in parallel() via PrefixCacheStagger until leader emits first stream event", async () => {
 		const agentDir = makeTempDir("nycode-wf-stagger-");
 		const timeline: string[] = [];
-		let releaseLeaderStream!: () => void;
+		let releaseLeaderStream: (() => void) | undefined;
 		const leaderGate = new Promise<void>((resolve) => {
 			releaseLeaderStream = resolve;
 		});
@@ -158,7 +158,7 @@ describe("Deterministic Dynamic Workflows on QuickJS-WASM", () => {
 		await new Promise((resolve) => setTimeout(resolve, 30));
 		expect(timeline).toEqual(["start:leader"]);
 
-		releaseLeaderStream();
+		releaseLeaderStream?.();
 		const res = await runPromise;
 		expect(res.ok).toBe(true);
 		expect(timeline[0]).toBe("start:leader");

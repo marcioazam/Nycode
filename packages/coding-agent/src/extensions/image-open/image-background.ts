@@ -18,7 +18,7 @@ const ITERM = "\x1b]1337;File=";
 /** Colunas (c=) e linhas (r=) dos parâmetros kitty (antes do primeiro `;`); undefined se faltar algum. */
 function kittyCelulas(line: string): { cols: number; rows: number } | undefined {
 	const i = line.indexOf(KITTY);
-	const ctrl = line.slice(i + KITTY.length).split(";", 1)[0];
+	const ctrl = line.slice(i + KITTY.length).split(";", 1)[0] ?? "";
 	const c = /(?:^|,)c=(\d+)(?:,|$)/.exec(ctrl)?.[1];
 	const r = /(?:^|,)r=(\d+)(?:,|$)/.exec(ctrl)?.[1];
 	const cols = Number(c);
@@ -64,6 +64,7 @@ export function pintarImagem(
 	const out: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
+		if (line === undefined) continue;
 		if (i < start) {
 			out.push(line);
 			continue;
@@ -100,9 +101,9 @@ export function pintarImagem(
 				const ini = Math.floor((rows + 2 - fl.length) / 2);
 				const lado = (f: number) => {
 					const t = fl[f - ini];
-					if (!t) return rest(used);
+					if (!t || !ficha) return rest(used);
 					const c = t.length > livre ? `${t.slice(0, livre - 1)}…` : t;
-					return `   ${ficha!.cor(f - ini, c)}${rest(used + 3 + c.length)}`;
+					return `   ${ficha.cor(f - ini, c)}${rest(used + 3 + c.length)}`;
 				};
 				out[out.length - 1] = bg(indent + fg(`╭${bar}╮`) + lado(0));
 				out.push(`${bg(indent + fg("│"))}${line}${bg(" ".repeat(cols) + fg("│") + lado(1))}`);
@@ -169,7 +170,8 @@ function fundoDe(tool: Tool, theme: Theme): (s: string) => string {
 			const b = rgb(theme.getBgAnsi?.("customMessageBg")),
 				w = rgb(theme.getFgAnsi?.("warning"));
 			if (b && w)
-				return (s) => `\x1b[48;2;${b.map((v, i) => Math.round(v + (w[i]! - v) * 0.28)).join(";")}m${s}\x1b[49m`;
+				return (s) =>
+					`\x1b[48;2;${b.map((v, i) => Math.round(v + ((w[i] ?? v) - v) * 0.28)).join(";")}m${s}\x1b[49m`;
 		} catch {
 			/* tema sem cor: neutro */
 		}
@@ -181,13 +183,13 @@ const imagem = (l: string) => l.includes(KITTY) || l.includes(ITERM);
 
 /** Miniatura do Read: imagem lida em MINI_COLS colunas, com nome, tipo, tamanho e o clique ao lado. */
 export const MINI_COLS = 16;
-const EXT: Record<string, string> = {
-	"image/png": "png",
-	"image/jpeg": "jpg",
-	"image/jpg": "jpg",
-	"image/gif": "gif",
-	"image/webp": "webp",
-};
+const EXT = new Map<string, string>([
+	["image/png", "png"],
+	["image/jpeg", "jpg"],
+	["image/jpg", "jpg"],
+	["image/gif", "gif"],
+	["image/webp", "webp"],
+]);
 const tamanho = (b64: string) => {
 	const b = Math.floor((b64.length * 3) / 4);
 	return b < 1024 * 1024
@@ -202,7 +204,7 @@ export function fichaDe(tool: Tool, img: Img): string[] {
 			.trim() || "imagem";
 	const d = img.dimensions;
 	const tipo =
-		sanitizarTextoPlano(EXT[img.mimeType ?? ""] ?? img.mimeType ?? "imagem")
+		sanitizarTextoPlano(EXT.get(img.mimeType ?? "") ?? img.mimeType ?? "imagem")
 			.replace(/[\t\n]+/g, " ")
 			.trim() || "imagem";
 	const meta = [tipo, d ? `${d.widthPx}×${d.heightPx}` : "", img.base64Data ? tamanho(img.base64Data) : ""]
@@ -246,8 +248,11 @@ export function instalarFundo(
 				vazio = " ".repeat(2 * m);
 			const medir = (w: number) => {
 				let n = 0;
-				for (let i = 0; i < imgs.length; i++)
-					n += (this.imageSpacers?.[i]?.render(w).length ?? 0) + imgs[i].render(w).length;
+				for (let i = 0; i < imgs.length; i++) {
+					const img = imgs[i];
+					if (!img) continue;
+					n += (this.imageSpacers?.[i]?.render(w).length ?? 0) + img.render(w).length;
+				}
 				return Math.min(n, lines.length);
 			};
 			const iw = width - 2 * m;
@@ -265,11 +270,12 @@ export function instalarFundo(
 			const fonte = margem
 				? [...lines.slice(0, lines.length - n), ...regiao.map((l) => (l === vazio ? "" : semMargem(l)))]
 				: lines;
+			const themeFg = theme.fg;
 			const ficha =
-				leitura && theme.fg
+				leitura && themeFg
 					? {
 							linhas: imgs.map((im) => fichaDe(this, im)),
-							cor: (k: number, s: string) => theme.fg!(k === 0 ? "text" : k === 2 ? "accent" : "dim", s),
+							cor: (k: number, s: string) => themeFg(k === 0 ? "text" : k === 2 ? "accent" : "dim", s),
 						}
 					: undefined;
 			const cor = this.result?.isError ? "error" : "borderMuted";
@@ -279,9 +285,9 @@ export function instalarFundo(
 				w,
 				fundoDe(this, theme),
 				pad,
-				theme.fg && ((s) => theme.fg!("dim", s)),
+				themeFg ? (s) => themeFg("dim", s) : undefined,
 				ficha,
-				leitura && theme.fg ? (s) => theme.fg!(cor, s) : undefined,
+				leitura && themeFg ? (s) => themeFg(cor, s) : undefined,
 			);
 			const idade = leitura && v.t0 !== undefined && anima() ? agora() - v.t0 : undefined;
 			const ini0 = fonte.length - n;

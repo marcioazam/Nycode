@@ -225,7 +225,8 @@ describe("status-line provider payload", () => {
 			}
 			expect(widgetFactory).toBeDefined();
 			expect(absorbed.has("plan-mode")).toBe(true);
-			const rendered = widgetFactory!({ requestRender() {} }, bridgeCtx.ui.theme)
+			if (!widgetFactory) throw new Error("expected widgetFactory to be defined");
+			const rendered = widgetFactory({ requestRender() {} }, bridgeCtx.ui.theme)
 				.render(120)
 				.join("\n");
 			expect(rendered).toContain("plan 2/5");

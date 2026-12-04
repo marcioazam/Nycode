@@ -47,6 +47,15 @@ describe("mcp_tool input substitution", () => {
 			),
 		).toEqual({ line: 42, flags: [1, 2], at: "a.ts:42" });
 	});
+
+	it("does not traverse inherited prototype keys (U02-EXT26-013)", () => {
+		const protoRef = ref("constructor.name");
+		const toStrRef = ref("toString");
+		expect(substituteInputPaths({ proto: protoRef, toStr: toStrRef }, { a: 1 })).toEqual({
+			proto: protoRef,
+			toStr: toStrRef,
+		});
+	});
 });
 
 describe("hook context spill", () => {
@@ -93,5 +102,10 @@ describe("background hook concurrency", () => {
 		await Promise.all(tasks);
 		expect(peak).toBe(2);
 		expect(order).toEqual([0, 1, 2, 3]);
+	});
+
+	it("clamps non-positive limits to 1 instead of deadlocking (U02-EXT26-013)", async () => {
+		const limit = createConcurrencyLimit(0);
+		expect(await limit(async () => "ran")).toBe("ran");
 	});
 });

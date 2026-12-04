@@ -130,11 +130,13 @@ export function linhasEventos(spans: Span[]): Array<{ span: Span; nivel: number;
 /** Dicas em linhas de até `width` colunas, quebrando só entre itens. */
 export function quebrarDica(itens: Dica[], width: number): Dica[][] {
 	const larg = (l: Dica[]) => visibleWidth(l.map(([k, v]) => `${k} ${v}`).join(" · "));
-	const out: Dica[][] = [[]];
+	let atual: Dica[] = [];
+	const out: Dica[][] = [atual];
 	for (const i of itens) {
-		const atual = out.at(-1)!;
-		if (atual.length && larg([...atual, i]) > width) out.push([i]);
-		else atual.push(i);
+		if (atual.length && larg([...atual, i]) > width) {
+			atual = [i];
+			out.push(atual);
+		} else atual.push(i);
 	}
 	return out;
 }
@@ -255,7 +257,8 @@ export class PainelDiagnostico {
 		const volta = matchesKey(data, "shift+tab");
 		if (volta || matchesKey(data, "tab")) {
 			const abas = this.abas();
-			this.aba = abas[(abas.indexOf(this.aba) + (volta ? abas.length - 1 : 1)) % abas.length]!;
+			const proxima = abas[(abas.indexOf(this.aba) + (volta ? abas.length - 1 : 1)) % abas.length];
+			if (proxima) this.aba = proxima;
 			zerar();
 		} else if (matchesKey(data, "up")) mover(-1);
 		else if (matchesKey(data, "down")) mover(1);
@@ -279,7 +282,8 @@ export class PainelDiagnostico {
 		else if (data === "e") {
 			// Do problema para o evento da trilha com o mesmo span_id.
 			if (!this.acoes.eventos) return;
-			const i = atual?.spanId ? this.eventos().findIndex((x) => this.grupo.get(x)!.includes(atual.spanId!)) : -1;
+			const spanId = atual?.spanId;
+			const i = spanId ? this.eventos().findIndex((x) => this.grupo.get(x)?.includes(spanId) ?? false) : -1;
 			if (i < 0) this.nota = "sem evento correlacionado";
 			else {
 				this.aba = "eventos";
@@ -345,9 +349,10 @@ export class PainelDiagnostico {
 	}
 
 	private linhaProblema(r: Registro, sel: boolean, width: number): string {
-		const [estado, cor] = r.sev >= 17 ? ["erro", "error"] : r.sev === 13 ? ["atenção", "warning"] : ["info", "dim"];
+		const [estado, cor]: readonly [string, string] =
+			r.sev >= 17 ? ["erro", "error"] : r.sev === 13 ? ["atenção", "warning"] : ["info", "dim"];
 		const texto = limpo(humano(r).titulo) + (r.silencioso ? " (silenciado)" : "") + (r.n > 1 ? ` ×${r.n}` : "");
-		return this.fila(sel, width, estado!, cor!, texto, hhmm(r.ultimo), r.silencioso);
+		return this.fila(sel, width, estado, cor, texto, hhmm(r.ultimo), r.silencioso);
 	}
 
 	private linhaEvento(r: Registro, sel: boolean, width: number): string {
@@ -490,7 +495,10 @@ export class PainelDiagnostico {
 		this.pagLista = Math.max(1, fim - this.topo - 1);
 		const out: string[] = [];
 		if (this.topo > 0) out.push(fitLine(dim(` … ${this.topo} acima`)));
-		for (let i = this.topo; i < fim; i++) out.push(linha(itens[i]!, i === this.index));
+		for (let i = this.topo; i < fim; i++) {
+			const item = itens[i];
+			if (item) out.push(linha(item, i === this.index));
+		}
 		if (fim < n) out.push(fitLine(dim(` … ${n - fim} abaixo`)));
 		return out;
 	}
@@ -587,7 +595,7 @@ export class PainelDiagnostico {
 			: wrapTextWithAnsi(
 					this.aba === "saúde"
 						? " /doctor verifica de novo"
-						: ` trilha completa: ${limpo(this.acoes.caminhoTrilha ?? this.acoes.caminhoLog.replace(/[^/]*$/, "traces.jsonl"))}`,
+						: ` trilha completa: ${limpo(this.acoes.caminhoTrilha ?? this.acoes.caminhoLog.replace(/[^/\\]*$/, "traces.jsonl"))}`,
 					iw,
 				).map((l) => fitLine(dim(l)));
 		const ajuda = this.ajuda ? quebrarDica(pares, Math.max(1, iw - 2)).map((g) => fitLine(` ${this.dicas(g)}`)) : [];
@@ -621,7 +629,7 @@ export class PainelDiagnostico {
 					: `tok ${r.tokensEntrada}/${r.tokensSaida}`;
 			const misses = Object.entries(r.cache ?? {});
 			const cache = misses.length
-				? ` · cache miss: ${misses.map(([causa, n]) => `${n} ${CAUSA_CACHE[causa] ?? causa}`).join(", ")}`
+				? ` · cache miss: ${misses.map(([causa, n]) => `${n} ${CAUSA_CACHE[causa] ?? limpo(causa)}`).join(", ")}`
 				: "";
 			corpo = [
 				fitLine(dim(` ${pl(r.spans, "evento", "eventos")} · ${r.erros} com erro · ${tokens}${cache}`)),
@@ -638,7 +646,8 @@ export class PainelDiagnostico {
 			fitLine(rodape),
 			rule(t, iw),
 		];
-		return out.length > H ? [...out.slice(0, H - 1), out.at(-1)!] : out;
+		const ultima = out.at(-1);
+		return out.length > H && ultima !== undefined ? [...out.slice(0, H - 1), ultima] : out;
 	}
 
 	/** Visão problemas: uma linha com a contagem (a única vez que ela aparece) e depois lista + detalhe. */

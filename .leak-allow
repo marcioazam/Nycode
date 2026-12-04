@@ -283,3 +283,6 @@ docs/audits/epic-revisao-codebase-2026-12-01/progresso.md:marcio
 packages/chord/test/node/workers/workers/rollout-exit-and-fixes.test.ts:/home/o
 packages/coding-agent/test/entry-points/package-manager-cli/package-commands-test-support.ts:marcio
 packages/coding-agent/test/entry-points/package-manager-cli/self-update.test.ts:marcio
+# EXT29 (2026-12-04): fake home `/home/u` and its sibling `/home/uu` in the til() path-boundary tests. Verified benign.
+packages/coding-agent/test/extensions/diagnostics/doctor.test.ts:/home/u_DIR/h\.sh
+docs/audits/epic-revisao-codebase-2026-12-01/02b-extensions-ext29.md:/home/uu?\b

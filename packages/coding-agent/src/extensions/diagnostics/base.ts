@@ -82,7 +82,7 @@ export function entradaValida(x: unknown): Entrada | undefined {
 		fonte: o.fonte,
 		tipo: o.tipo,
 		msg: o.msg,
-		detalhe: typeof o.detalhe === "string" ? o.detalhe : undefined,
+		...(typeof o.detalhe === "string" ? { detalhe: o.detalhe } : {}),
 		quieto: o.quieto === true,
 	};
 }

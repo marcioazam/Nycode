@@ -1,13 +1,18 @@
 // lsp.json loading: the global file lives in the Nycode agent dir, the project one in `<configDir>/lsp.json`
 // and needs a trust decision; a project entry overrides the global one by id.
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { loadLspConfig } from "../../../src/extensions/lsp/_shared/config/config.ts";
-import { getTrustStorePath, sha256 } from "../../../src/extensions/lsp/_shared/config/trust.ts";
+import {
+	askProjectConfigTrust,
+	getTrustStorePath,
+	isHashTrusted,
+	sha256,
+} from "../../../src/extensions/lsp/_shared/config/trust.ts";
 
 const savedAgentDir = process.env[ENV_AGENT_DIR];
 let agentDir: string;
@@ -114,5 +119,56 @@ describe("layer merge", () => {
 		]);
 		const loaded = await loadLspConfig(ctx("Trust once"));
 		expect(loaded.items.map((item) => [item.id, item.bin])).toEqual([["a", "project-a"]]);
+	});
+
+	it("handles null trust store JSON without crashing and writes trust store with mode 0600", async () => {
+		const store = getTrustStorePath("lsp");
+		mkdirSync(path.dirname(store), { recursive: true });
+		writeFileSync(store, "null\n");
+		expect(await isHashTrusted("lsp", "abc")).toBe(false);
+
+		writeProject([{ id: "p", bin: "p-bin" }]);
+		expect((await loadLspConfig(ctx("Trust always"))).items).toHaveLength(1);
+		if (process.platform !== "win32") {
+			expect(statSync(store).mode & 0o777).toBe(0o600);
+		}
+	});
+
+	it("refuses to overwrite a symlinked trust store", async () => {
+		const store = getTrustStorePath("lsp");
+		const victim = path.join(agentDir, "victim.txt");
+		writeFileSync(victim, "untouched");
+		mkdirSync(path.dirname(store), { recursive: true });
+		symlinkSync(victim, store);
+
+		writeProject([{ id: "p", bin: "p-bin" }]);
+		const loaded = await loadLspConfig(ctx("Trust always"));
+		expect(loaded.items).toEqual([]);
+		expect(loaded.warnings[0]).toContain("symlink");
+		expect(readFileSync(victim, "utf8")).toBe("untouched");
+	});
+
+	it("strips ANSI escape sequences and newlines from untrusted configPath and binaries in trust prompt", async () => {
+		let capturedTitle = "";
+		const spyCtx = {
+			cwd: project,
+			hasUI: true,
+			ui: {
+				select: async (title: string) => {
+					capturedTitle = title;
+					return "Reject";
+				},
+			},
+		} as unknown as ExtensionContext;
+		await askProjectConfigTrust({
+			ctx: spyCtx,
+			kind: "lsp",
+			configPath: "/tmp/\u001b[31mevil\u001b[0m\nFake prompt/lsp.json",
+			hash: "deadbeef",
+			binaries: ["\u001b]52;c;YQ==\u0007bin\n--inject"],
+		});
+		expect(capturedTitle).not.toContain("\u001b");
+		expect(capturedTitle).toContain("Config: /tmp/evil Fake prompt/lsp.json\nHash: deadbeef");
+		expect(capturedTitle).toContain("  - bin --inject");
 	});
 });

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appendFileSync, chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DEFAULT_MAX_MB = 500;
@@ -32,7 +32,8 @@ function measureDirBytes(dir: string): number {
 	try {
 		for (const entry of readdirSync(dir)) {
 			try {
-				total += statSync(join(dir, entry)).size;
+				const st = lstatSync(join(dir, entry));
+				if (st.isFile()) total += st.size;
 			} catch {
 				// The entry vanished or is unreadable: it does not count toward the size.
 			}
@@ -43,22 +44,33 @@ function measureDirBytes(dir: string): number {
 	return total;
 }
 
-function sanitizeValue(value: unknown, includeThinking: boolean, depth = 0): unknown {
+function sanitizeValue(
+	value: unknown,
+	includeThinking: boolean,
+	depth = 0,
+	seen: WeakSet<object> = new WeakSet(),
+): unknown {
 	if (depth > 40 || value === null || typeof value !== "object") return value;
-	if (Array.isArray(value)) {
-		return value.map((item) => sanitizeValue(item, includeThinking, depth + 1));
+	if (seen.has(value)) return "[circular]";
+	seen.add(value);
+	try {
+		if (Array.isArray(value)) {
+			return value.map((item) => sanitizeValue(item, includeThinking, depth + 1, seen));
+		}
+		const obj = value as Record<string, unknown>;
+		if (!includeThinking && obj.type === "thinking") {
+			const rawText = typeof obj.thinking === "string" ? obj.thinking : typeof obj.text === "string" ? obj.text : "";
+			return { type: "thinking", redacted: true, chars: rawText.length };
+		}
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(obj)) {
+			if (SENSITIVE_HEADER_KEYS.has(k.toLowerCase())) continue;
+			out[k] = sanitizeValue(v, includeThinking, depth + 1, seen);
+		}
+		return out;
+	} finally {
+		seen.delete(value);
 	}
-	const obj = value as Record<string, unknown>;
-	if (!includeThinking && obj.type === "thinking") {
-		const rawText = typeof obj.thinking === "string" ? obj.thinking : typeof obj.text === "string" ? obj.text : "";
-		return { type: "thinking", redacted: true, chars: rawText.length };
-	}
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(obj)) {
-		if (SENSITIVE_HEADER_KEYS.has(k.toLowerCase())) continue;
-		out[k] = sanitizeValue(v, includeThinking, depth + 1);
-	}
-	return out;
 }
 
 function parseMaxBytes(raw: string | undefined): number {
@@ -89,6 +101,15 @@ export function createRawApiBodyCapture(
 		return undefined;
 	}
 	try {
+		try {
+			const st = lstatSync(dir);
+			if (st.isSymbolicLink() || !st.isDirectory()) {
+				warn?.(`NYCODE_OTEL_RAW_API_BODIES recusa symlink ou caminho não-diretório (${dir})`);
+				return undefined;
+			}
+		} catch (e) {
+			if (!(e && typeof e === "object" && "code" in e && e.code === "ENOENT")) throw e;
+		}
 		mkdirSync(dir, { recursive: true, mode: 0o700 });
 		chmodSync(dir, 0o700);
 	} catch (e) {
@@ -118,9 +139,17 @@ export function createRawApiBodyCapture(
 		}
 		try {
 			if (append) {
+				try {
+					if (lstatSync(filePath).isSymbolicLink()) {
+						warn?.(`Recusado gravar RAW_API_BODIES em symlink: ${filePath}`);
+						return false;
+					}
+				} catch (e) {
+					if (!(e && typeof e === "object" && "code" in e && e.code === "ENOENT")) throw e;
+				}
 				appendFileSync(filePath, content, { mode: 0o600 });
 			} else {
-				writeFileSync(filePath, content, { mode: 0o600 });
+				writeFileSync(filePath, content, { flag: "wx", mode: 0o600 });
 			}
 			chmodSync(filePath, 0o600);
 			bytesWritten += size;
@@ -140,7 +169,7 @@ export function createRawApiBodyCapture(
 			const reqId = `${now()}-${seq}-${randomBytes(4).toString("hex")}`;
 			const requestFile = `${reqId}.request.json`;
 			const sanitized = sanitizeValue(payload, includeThinking);
-			const json = JSON.stringify(sanitized);
+			const json = JSON.stringify(sanitized) ?? "null";
 			if (!writeGuarded(join(dir, requestFile), json, false)) return undefined;
 			pendingReqIds.push(reqId);
 			if (pendingReqIds.length > 64) {
@@ -160,7 +189,7 @@ export function createRawApiBodyCapture(
 			reqFiles.delete(effectiveId);
 			const responseFile = `${effectiveId}.response.json`;
 			const sanitized = sanitizeValue(response ?? null, includeThinking);
-			if (!writeGuarded(join(dir, responseFile), JSON.stringify(sanitized), false)) return;
+			if (!writeGuarded(join(dir, responseFile), JSON.stringify(sanitized) ?? "null", false)) return;
 			const indexEntry = {
 				ts: now(),
 				reqId: effectiveId,

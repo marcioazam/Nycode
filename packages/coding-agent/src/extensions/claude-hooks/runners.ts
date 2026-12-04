@@ -12,7 +12,7 @@ import { runAgent } from "../_shared/seams/agent-run.ts";
 import { callMcpTool } from "../_shared/seams/mcp-call.ts";
 import { killProcessTree } from "../_shared/shell/process-tree.ts";
 import { resolveShell } from "../_shared/shell/shell-resolve.ts";
-import { errorMessage } from "../_shared/util/values.ts";
+import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { type HookCommand, httpUrlAllowed, isBackgroundHook } from "./config.ts";
 import { internalHook } from "./internal/registry.ts";
 
@@ -79,7 +79,10 @@ export function timeoutMs(command: HookCommand): number {
 	// hook runs, and a timed-out PreToolUse hook fails closed, bricking the tool.
 	const declared = command.timeout;
 	const fallback = TYPE_DEFAULT_TIMEOUT_S[command.type ?? "command"] ?? DEFAULT_TIMEOUT_S;
-	const seconds = typeof declared === "number" && declared > 0 ? Math.min(declared, MAX_TIMEOUT_S) : fallback;
+	const seconds =
+		typeof declared === "number" && Number.isFinite(declared) && declared > 0
+			? Math.min(declared, MAX_TIMEOUT_S)
+			: fallback;
 	return seconds * 1000;
 }
 
@@ -91,7 +94,7 @@ export function timeoutMs(command: HookCommand): number {
 export function sessionEndTimeoutMs(command: HookCommand): number {
 	if (isBackgroundHook(command) && command.asyncRewake !== true) return timeoutMs(command);
 	const declared = command.timeout;
-	if (typeof declared === "number" && declared > 0) return Math.min(declared, 60) * 1000;
+	if (typeof declared === "number" && Number.isFinite(declared) && declared > 0) return Math.min(declared, 60) * 1000;
 	return 1500;
 }
 
@@ -172,9 +175,9 @@ function hookEnv(
 /** Um registro por execução no sink de diagnóstico do harness (ausente: não faz nada). Nunca lança. */
 function reportHook(command: string, payload: unknown, t0: number, r: HookRunResult): void {
 	try {
-		const sink = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag")];
+		const sink: unknown = Reflect.get(globalThis, Symbol.for("nycode:diag"));
 		if (typeof sink !== "function") return;
-		const ev = (payload as { hook_event_name?: unknown } | null)?.hook_event_name;
+		const ev = isRecord(payload) ? payload.hook_event_name : undefined;
 		const evento = typeof ev === "string" && ev ? ev : "hook";
 		const durMs = Math.round(Date.now() - t0);
 		const timedOut = r.timedOut === true;
@@ -339,9 +342,10 @@ export const runHookCommand: HookCommandRunner = (
 			if (updated.truncated) stderrTruncated = true;
 			if (totalBytesSeen > floodLimit) abortOnFlood();
 		});
-		child.on("close", (code) =>
+		child.on("close", (code, signal) =>
 			finish({
-				code: code ?? 0,
+				// A child killed externally by signal has code === null; never report it as exit 0 (clean allow).
+				code: code ?? (signal ? 1 : 0),
 				stdout,
 				stderr,
 				timedOut: false,
@@ -357,7 +361,7 @@ export const runHookCommand: HookCommandRunner = (
 		// A hook that exits without reading stdin (e.g. `exit 2`) closes the pipe first,
 		// so ignore EPIPE on this write rather than crashing the host process.
 		child.stdin?.on("error", () => {});
-		child.stdin?.end(JSON.stringify(payload));
+		child.stdin?.end(JSON.stringify(payload) ?? "");
 	});
 
 /** `$VAR` / `${VAR}` in header values, from allowlisted env vars only; a reference
@@ -436,10 +440,9 @@ export async function runHttpHook(
 			stderr: `${url} does not match allowedHttpHookUrls; the hook was not called`,
 			timedOut: false,
 		};
+	const globalSet = globalAllowedEnvVars === undefined ? undefined : new Set(globalAllowedEnvVars);
 	const effectiveAllowedEnvVars =
-		globalAllowedEnvVars === undefined
-			? hook.allowedEnvVars
-			: (hook.allowedEnvVars ?? []).filter((name) => new Set(globalAllowedEnvVars).has(name));
+		globalSet === undefined ? hook.allowedEnvVars : (hook.allowedEnvVars ?? []).filter((name) => globalSet.has(name));
 	try {
 		const response = await fetch(url, {
 			method: "POST",
@@ -496,7 +499,7 @@ const PROMPT_HOOK_SYSTEM = [
 
 /** Replace `$ARGUMENTS` with the event JSON via a replacer function so `$`-sequences stay literal. */
 function substituteArguments(prompt: string | undefined, payload: unknown): string {
-	const json = JSON.stringify(payload);
+	const json = JSON.stringify(payload) ?? "";
 	return (prompt ?? "").replaceAll("$ARGUMENTS", () => json);
 }
 
@@ -534,7 +537,8 @@ export function createSemaphore(limit: number): Semaphore {
 	const release = (): void => {
 		inFlight = Math.max(0, inFlight - 1);
 		while (queue.length > 0 && inFlight < cap) {
-			const next = queue.shift()!;
+			const next = queue.shift();
+			if (!next) break;
 			if (next.signal && next.onAbort) next.signal.removeEventListener("abort", next.onAbort);
 			if (next.signal?.aborted) continue;
 			inFlight++;
@@ -563,7 +567,7 @@ export function createSemaphore(limit: number): Semaphore {
 				});
 			}
 			return new Promise<() => void>((resolve, reject) => {
-				const entry: (typeof queue)[number] = { resolve, reject, signal };
+				const entry: (typeof queue)[number] = { resolve, reject, ...(signal ? { signal } : {}) };
 				if (signal) {
 					entry.onAbort = () => {
 						const idx = queue.indexOf(entry);
@@ -608,13 +612,14 @@ export async function runPromptHook(
 	let release: (() => void) | undefined;
 	try {
 		release = await llmHookSemaphore.acquire(signal);
+		const maxTokens = modelOutputLimit(model);
 		const { text: answer, usage } = await completeText(model, prompt, {
 			system: PROMPT_HOOK_SYSTEM,
 			// Claude Code sets no output cap here: the model's own limit applies, so a long reason is never
 			// cut off mid-JSON.
-			maxTokens: modelOutputLimit(model),
+			...(maxTokens !== undefined ? { maxTokens } : {}),
 			signal,
-			registry,
+			...(registry !== undefined ? { registry } : {}),
 		});
 		if (usage) onUsage?.(model.provider, model.id, usage);
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
@@ -629,9 +634,8 @@ export async function runPromptHook(
 function lookupPath(payload: unknown, dotted: string): unknown {
 	let current: unknown = payload;
 	for (const key of dotted.split(".")) {
-		if (current === null || typeof current !== "object") return undefined;
-		// nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- read-only lookup, nothing is assigned
-		current = (current as Record<string, unknown>)[key];
+		if (current === null || typeof current !== "object" || !Object.hasOwn(current, key)) return undefined;
+		current = Reflect.get(current, key);
 	}
 	return current;
 }
@@ -642,10 +646,11 @@ function lookupPath(payload: unknown, dotted: string): unknown {
  * JSON-encoded into the string. */
 /** A gate running at most `max` tasks at once; later ones wait in arrival order. */
 export function createConcurrencyLimit(max: number): <T>(task: () => Promise<T>) => Promise<T> {
+	const cap = Number.isFinite(max) ? Math.max(1, Math.floor(max)) : 1;
 	let running = 0;
 	const waiting: Array<() => void> = [];
 	return async (task) => {
-		if (running >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+		if (running >= cap) await new Promise<void>((resolve) => waiting.push(resolve));
 		running++;
 		try {
 			return await task();
@@ -690,10 +695,8 @@ export async function runMcpToolHook(hook: HookCommand, payload: unknown, timeou
 		return { code: 1, stdout: "", stderr: "mcp_tool hook needs server and tool", timedOut: false };
 	// Claude: `input` is the arguments passed to the tool; without it the tool is
 	// called with no arguments, never handed the whole event payload.
-	const input =
-		hook.input && typeof hook.input === "object"
-			? (substituteInputPaths(hook.input, payload) as Record<string, unknown>)
-			: {};
+	const substituted = hook.input && typeof hook.input === "object" ? substituteInputPaths(hook.input, payload) : {};
+	const input = isRecord(substituted) ? substituted : {};
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const deadline = new Promise<HookRunResult>((resolve) => {
 		// Marked as a timeout so a gated event fails closed on it, like a command hook.
@@ -739,10 +742,11 @@ export async function runAgentHook(
 	let release: (() => void) | undefined;
 	try {
 		release = await llmHookSemaphore.acquire(signal);
+		const model = hook.model ?? sessionModelId;
 		const answer = await runAgent({
 			prompt,
-			model: hook.model ?? sessionModelId,
-			systemPrompt: hook.systemPrompt,
+			...(model !== undefined ? { model } : {}),
+			...(hook.systemPrompt !== undefined ? { systemPrompt: hook.systemPrompt } : {}),
 			signal,
 		});
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
@@ -774,7 +778,7 @@ export async function runInternalHook(hook: HookCommand, payload: unknown, timeo
 			timeoutMs,
 		);
 	});
-	const call = run(payload as Record<string, unknown>)
+	const call = run(isRecord(payload) ? payload : {})
 		.then((result): HookRunResult => ({ ...result, timedOut: false }))
 		.catch((error): HookRunResult => ({ code: 1, stdout: "", stderr: errorMessage(error), timedOut: false }));
 	try {

@@ -3,8 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
+import type { Deps } from "../../../../src/extensions/diagnostics/base.ts";
 import * as __d_index from "../../../../src/extensions/diagnostics/index.ts";
 import * as __d_registro from "../../../../src/extensions/diagnostics/issue-log.ts";
+import type { PainelDiagnostico } from "../../../../src/extensions/diagnostics/panel.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -22,80 +25,144 @@ const SEGREDO = "SEGREDO-NAO-VAZA-123";
 const TP = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
 const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
 
-function cria(env: Record<string, string> = {}, extra: Record<string, any> = {}) {
+type OtlpAttrValue = { stringValue?: string; intValue?: string; boolValue?: boolean; doubleValue?: number };
+type OtlpAttr = { key: string; value: OtlpAttrValue };
+type OtlpSpan = {
+	traceId: string;
+	spanId: string;
+	parentSpanId?: string;
+	name: string;
+	startTimeUnixNano: string;
+	endTimeUnixNano: string;
+	attributes: OtlpAttr[];
+	status: { code: number; message?: string };
+};
+type OtlpBatch = { resourceSpans: Array<{ scopeSpans: Array<{ spans: OtlpSpan[] }> }> };
+type DiagRow = { severityNumber: number; source: string; "error.type": string; body: string; detail?: string };
+type Handler = (...a: unknown[]) => unknown;
+type MockCommand = { description: string; handler: (args: string, ctx: MockCtx) => Promise<void> | void };
+type CustomFactory = (
+	tui: { requestRender(): void },
+	th: typeof theme,
+	kb: unknown,
+	done: () => void,
+) => PainelDiagnostico;
+type MockUi = {
+	theme: typeof theme;
+	notify: (msg: string, tipo: string) => void;
+	setStatus: (k: string, v: string | undefined) => void;
+	setWidget: (k: string, v: unknown) => void;
+	custom: (f: CustomFactory) => Promise<void>;
+	painel?: PainelDiagnostico;
+};
+type StreamFn = ((...a: unknown[]) => { result: () => Promise<unknown> }) & { original?: StreamFn };
+type MockRuntime = {
+	streamSimple: StreamFn;
+	stream: StreamFn;
+	vistos: Array<{ self: unknown; a: unknown[] }>;
+	proximo: (...a: unknown[]) => { result: () => Promise<unknown> };
+};
+type MockCtx = {
+	hasUI: boolean;
+	ui: MockUi;
+	model: { provider: string; id: string };
+	sessionManager: { getSessionId: () => string };
+	modelRegistry: { runtime: MockRuntime; hasConfiguredAuth: () => boolean };
+};
+type GlobalWithSink = typeof globalThis & { [SINK]?: (entry: unknown) => void };
+
+function cria(env: Record<string, string> = {}, extra: { hasUI?: boolean; deps?: Partial<Deps> } = {}) {
 	const d = mkdtempSync(join(tmpdir(), "diag-obs-"));
-	const handlers = new Map<string, (...a: any[]) => any>();
-	const comandos = new Map<string, any>();
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		registerCommand: (n: string, c: any) => comandos.set(n, c),
+	const handlers = new Map<string, Handler>();
+	const comandos = new Map<string, MockCommand>();
+	const nycode = {
+		on: (n: string, h: Handler) => handlers.set(n, h),
+		registerCommand: (n: string, c: MockCommand) => comandos.set(n, c),
 		registerShortcut() {},
 	};
 	const chamadasUi: string[] = [];
-	const widgets: any[] = [];
-	const status: any[] = [];
+	const widgets: unknown[] = [];
+	const status: Array<string | undefined> = [];
 	const notices: Array<[string, string]> = [];
-	const ui: any = {
+	const ui: MockUi = {
 		theme,
-		notify: (msg: string, tipo: string) => notices.push([msg, tipo]),
-		setStatus: (_k: string, v: any) => {
+		notify: (msg: string, tipo: string) => {
+			notices.push([msg, tipo]);
+		},
+		setStatus: (_k: string, v: string | undefined) => {
 			chamadasUi.push("setStatus");
 			status.push(v);
 		},
-		setWidget: (_k: string, v: any) => {
+		setWidget: (_k: string, v: unknown) => {
 			chamadasUi.push("setWidget");
 			widgets.push(v);
 		},
-		custom: async (f: any) => {
+		custom: async (f: CustomFactory) => {
 			ui.painel = f({ requestRender() {} }, theme, null, () => {});
 		},
 	};
-	const rt: any = {
-		streamSimple: function (this: any, ...a: any[]) {
+	const rt: MockRuntime = {
+		streamSimple: function (this: unknown, ...a: unknown[]) {
 			rt.vistos.push({ self: this, a });
 			return rt.proximo(...a);
 		},
-		stream: (...a: any[]) => rt.proximo(...a),
-		vistos: [] as any[],
-		proximo: (..._a: any[]): any => ({ result: () => Promise.resolve({ stopReason: "stop" }) }),
+		stream: (...a: unknown[]) => rt.proximo(...a),
+		vistos: [],
+		proximo: () => ({ result: () => Promise.resolve({ stopReason: "stop" }) }),
 	};
-	const ctx: any = {
+	const ctx: MockCtx = {
 		hasUI: extra.hasUI ?? true,
 		ui,
 		model: { provider: "p", id: "m" },
 		sessionManager: { getSessionId: () => "sess-1" },
 		modelRegistry: { runtime: rt, hasConfiguredAuth: () => true },
 	};
-	const con: any = { warn() {}, error() {} };
+	const con: Pick<Console, "warn" | "error"> = { warn() {}, error() {} };
 	const logs: string[] = [];
-	m.montar(nycode, {
+	// minimal ExtensionAPI test stub for observability integration tests
+	m.montar(nycode as unknown as ExtensionAPI, {
 		env,
 		agora: () => T0,
 		dir: join(d, "diag"),
 		console: con,
 		processo: { on() {}, off() {} },
 		crashes: join(d, "crashes.json"),
-		log: (l: string) => logs.push(l),
+		log: (l: string) => {
+			logs.push(l);
+		},
 		colunas: () => 80,
 		exec: async () => ({ code: 0, stdout: "OK\n", stderr: "" }),
 		...extra.deps,
 	});
-	const h = (n: string, ...a: any[]) => handlers.get(n)!(...a);
-	const traces = () =>
+	const h = (n: string, ...a: unknown[]) => {
+		const fn = handlers.get(n);
+		assert.ok(fn, `missing handler ${n}`);
+		return fn(...a);
+	};
+	const cmd = (n: string): MockCommand => {
+		const c = comandos.get(n);
+		assert.ok(c, `missing command ${n}`);
+		return c;
+	};
+	const painel = (): PainelDiagnostico => {
+		assert.ok(ui.painel, "expected painel");
+		return ui.painel;
+	};
+	const traces = (): OtlpSpan[] =>
 		existsSync(join(d, "diag", "traces.jsonl"))
 			? readFileSync(join(d, "diag", "traces.jsonl"), "utf8")
 					.trim()
 					.split("\n")
 					.flatMap((l) =>
-						JSON.parse(l).resourceSpans.flatMap((r: any) => r.scopeSpans.flatMap((s: any) => s.spans)),
+						(JSON.parse(l) as OtlpBatch).resourceSpans.flatMap((r) => r.scopeSpans.flatMap((s) => s.spans)),
 					)
 			: [];
-	const log = () =>
+	const log = (): DiagRow[] =>
 		existsSync(join(d, "diag", "diag.jsonl"))
 			? readFileSync(join(d, "diag", "diag.jsonl"), "utf8")
 					.trim()
 					.split("\n")
-					.map((l) => JSON.parse(l))
+					.map((l) => JSON.parse(l) as DiagRow)
 			: [];
 	return {
 		d,
@@ -103,7 +170,9 @@ function cria(env: Record<string, string> = {}, extra: Record<string, any> = {})
 		h,
 		handlers,
 		comandos,
+		cmd,
 		ui,
+		painel,
 		ctx,
 		rt,
 		notices,
@@ -117,13 +186,18 @@ function cria(env: Record<string, string> = {}, extra: Record<string, any> = {})
 		fim: () => h("session_shutdown", {}),
 	};
 }
-const attr = (s: any, k: string) => {
-	const a = s.attributes.find((x: any) => x.key === k);
+const attr = (s: OtlpSpan | undefined, k: string) => {
+	assert.ok(s, `missing span when reading attr ${k}`);
+	const a = s.attributes.find((x) => x.key === k);
 	if (!a) return undefined;
 	const v = Object.values(a.value)[0];
 	return "intValue" in a.value ? Number(v) : v;
 };
-const porNome = (sp: any[], n: string) => sp.find((s) => s.name === n);
+const porNome = (sp: OtlpSpan[], n: string): OtlpSpan => {
+	const found = sp.find((s) => s.name === n);
+	assert.ok(found, `missing span ${n}`);
+	return found;
+};
 const tick = () => new Promise((r) => setImmediate(r));
 
 test("eventos viram spans com pais certos e nenhum conteúdo vaza", async () => {
@@ -171,7 +245,7 @@ test("NYCODE_DIAG=0: nada registrado e TRACEPARENT intocado; pai publica TRACEPA
 	assert.equal(off.comandos.size, 0);
 	assert.equal(off.env.TRACEPARENT, undefined);
 	const pai = cria();
-	assert.match(pai.env.TRACEPARENT!, /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+	assert.match(pai.env.TRACEPARENT ?? "", /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
 });
 
 test("fio: passa os mesmos argumentos, this e retorno; fecha com usage e motivo de parada", async () => {
@@ -186,9 +260,9 @@ test("fio: passa os mesmos argumentos, this e retorno; fecha com usage e motivo 
 	const opts = { reasoning: "high" };
 	const r = t.rt.streamSimple(model, ctxArg, opts);
 	assert.equal(r, ret);
-	assert.equal(t.rt.vistos[0].self, t.rt);
-	assert.deepEqual(t.rt.vistos[0].a, [model, ctxArg, opts]);
-	assert.equal(t.rt.vistos[0].a[1], ctxArg);
+	assert.equal(t.rt.vistos[0]?.self, t.rt);
+	assert.deepEqual(t.rt.vistos[0]?.a, [model, ctxArg, opts]);
+	assert.equal(t.rt.vistos[0]?.a[1], ctxArg);
 	await tick();
 	await t.fim();
 	const s = porNome(t.traces(), "chat anthropic/opus");
@@ -209,7 +283,7 @@ test("fio: embrulha uma vez por instância (segundo session_start)", () => {
 	const f = t.rt.streamSimple;
 	t.start();
 	assert.equal(t.rt.streamSimple, f);
-	assert.equal(f.original.original, undefined);
+	assert.equal(f.original?.original, undefined);
 });
 
 test("fio: rejeição vira span de erro + registro, sem unhandledRejection", async () => {
@@ -229,7 +303,7 @@ test("fio: rejeição vira span de erro + registro, sem unhandledRejection", asy
 		assert.equal(attr(s, "nycode.effort"), "off");
 		const l = t.log().filter((x) => x.source === "modelo");
 		assert.equal(l.length, 1);
-		assert.deepEqual([l[0].severityNumber, l[0]["error.type"], l[0].body], [17, "chamada", "rede caiu"]);
+		assert.deepEqual([l[0]?.severityNumber, l[0]?.["error.type"], l[0]?.body], [17, "chamada", "rede caiu"]);
 		assert.equal(sem.length, 0);
 	} finally {
 		process.off("unhandledRejection", g);
@@ -276,7 +350,8 @@ test("fio: throw síncrono é registrado e relançado igual", async () => {
 test("hooks: sink vira evento nycode.hook; sev 9 é quieto, falha avisa", async () => {
 	const t = cria({}, {});
 	t.start();
-	const sink = (globalThis as any)[SINK];
+	const sink = (globalThis as GlobalWithSink)[SINK];
+	assert.ok(sink);
 	sink({
 		sev: 9,
 		fonte: "hook",
@@ -297,9 +372,9 @@ test("hooks: sink vira evento nycode.hook; sev 9 é quieto, falha avisa", async 
 	assert.deepEqual(t.notices, [], "sem notify: a falha aparece só no rodapé");
 	assert.equal(t.ultimo(), "▲ 1 aviso · ctrl+e abre");
 	await t.fim();
-	const hooks = t.traces().filter((s: any) => s.name === "nycode.hook PreToolUse");
+	const hooks = t.traces().filter((s) => s.name === "nycode.hook PreToolUse");
 	assert.equal(hooks.length, 2);
-	const falha = hooks.find((s: any) => s.status.code === 2);
+	const falha = hooks.find((s) => s.status.code === 2);
 	assert.equal(attr(falha, "nycode.hook.exit_code"), 2);
 	assert.equal(attr(falha, "nycode.hook.command"), "/x/h.sh");
 	assert.equal(attr(falha, "nycode.hook.duration_ms"), 9);
@@ -310,16 +385,17 @@ test("hooks: sink vira evento nycode.hook; sev 9 é quieto, falha avisa", async 
 
 test("exportador: stderr de hook fica no arquivo local e não vai para a rede", async () => {
 	const corpos: string[] = [];
-	const fetch = (async (_u: any, init: any) => {
-		corpos.push(init.body);
-		return { ok: true, status: 200 };
-	}) as any;
+	// minimal fetch stub recording OTLP request bodies
+	const mockFetch = (async (_u: string | URL | Request, init?: RequestInit) => {
+		corpos.push(String(init?.body ?? ""));
+		return new Response("", { status: 200 });
+	}) as typeof fetch;
 	const t = cria(
 		{ OTEL_EXPORTER_OTLP_ENDPOINT: "http://coletor.local:4318", OTEL_EXPORTER_OTLP_HEADERS: "x-k=v" },
-		{ deps: { fetch } },
+		{ deps: { fetch: mockFetch } },
 	);
 	t.start();
-	(globalThis as any)[SINK]({
+	(globalThis as GlobalWithSink)[SINK]?.({
 		sev: 13,
 		fonte: "hook",
 		tipo: "hook",
@@ -358,18 +434,24 @@ test("filho: sem UI/comandos/diag.jsonl; relata sev>=13 como TSV em NYCODE_DIAG_
 	t.h("tool_execution_end", erroTool); // mesma chave: uma linha só
 	t.h("message_end", { message: { role: "assistant", stopReason: "error", errorMessage: "529" } });
 	t.h("session_compact_failed", { reason: "overflow", willRetry: false, errorMessage: "sem espaço" });
-	(globalThis as any)[SINK]({ sev: 9, fonte: "hook", tipo: "hook", msg: "quieto", quieto: true });
-	(globalThis as any)[SINK]({ sev: 13, fonte: "hook", tipo: "hook", msg: "hook falhou", detalhe: "x".repeat(5000) });
+	(globalThis as GlobalWithSink)[SINK]?.({ sev: 9, fonte: "hook", tipo: "hook", msg: "quieto", quieto: true });
+	(globalThis as GlobalWithSink)[SINK]?.({
+		sev: 13,
+		fonte: "hook",
+		tipo: "hook",
+		msg: "hook falhou",
+		detalhe: "x".repeat(5000),
+	});
 	const bruto = readFileSync(inbox, "utf8");
 	const linhas = bruto.trimEnd().split("\n");
 	assert.equal(linhas.length, 4);
 	assert.ok(linhas.every((l) => Buffer.byteLength(l) + 1 <= 2048));
-	assert.ok(linhas[0]!.startsWith("13\tsub:Explore\ttool:bash\tfalhou "));
+	assert.ok(linhas[0]?.startsWith("13\tsub:Explore\ttool:bash\tfalhou "));
 	assert.ok(!bruto.includes("sk-abcdefghij12345"));
-	assert.ok(bruto.includes("linha\\t2") && !/\t2\n/.test(bruto.split("\n")[0]!));
+	assert.ok(bruto.includes("linha\\t2") && !/\t2\n/.test(bruto.split("\n")[0] ?? ""));
 	const { entradas } = lerCaixa(inbox, 0);
 	assert.deepEqual(
-		entradas.map((e: any) => [e.sev, e.fonte, e.tipo]),
+		entradas.map((e) => [e.sev, e.fonte, e.tipo]),
 		[
 			[13, "sub:Explore", "tool:bash"],
 			[17, "sub:Explore", "modelo:erro"],
@@ -377,14 +459,14 @@ test("filho: sem UI/comandos/diag.jsonl; relata sev>=13 como TSV em NYCODE_DIAG_
 			[13, "sub:Explore", "hook:hook"],
 		],
 	);
-	assert.equal(entradas[1]!.msg, "529");
-	assert.ok(entradas[0]!.detalhe?.includes("\n"));
+	assert.equal(entradas[1]?.msg, "529");
+	assert.ok(entradas[0]?.detalhe?.includes("\n"));
 	assert.deepEqual(t.chamadasUi, []);
 	assert.ok(!existsSync(join(t.d, "diag", "diag.jsonl")));
 	assert.equal(t.env.TRACEPARENT, TP); // filho não republica
 	await t.fim();
 	const sp = t.traces();
-	assert.ok(sp.length > 0 && sp.every((s: any) => s.traceId === "a".repeat(32)));
+	assert.ok(sp.length > 0 && sp.every((s) => s.traceId === "a".repeat(32)));
 	assert.equal(porNome(sp, "nycode").parentSpanId, "b".repeat(16));
 	assert.equal(attr(porNome(sp, "session_start"), "nycode.subagent"), true);
 });
@@ -415,7 +497,7 @@ test("pai lê a caixa quando a ferramenta termina (falha de subagente aparece ao
 test("rodapé: info não conta, aviso e erro contam, limpar zera e abrir marca como visto", async () => {
 	const t = cria();
 	t.start();
-	const cmd = t.comandos.get("diagnostico");
+	const cmd = t.cmd("diagnostico");
 	t.ui.notify("só info", "info");
 	assert.equal(t.ultimo(), undefined);
 	t.ui.notify("atenção", "warning");
@@ -430,14 +512,14 @@ test("rodapé: info não conta, aviso e erro contam, limpar zera e abrir marca c
 	await cmd.handler("", t.ctx); // abrir o painel marca tudo como visto
 	assert.equal(t.ultimo(), "diagnóstico: 1");
 	await cmd.handler("eventos", t.ctx);
-	assert.equal(t.ui.painel.aba, "eventos");
-	assert.match(t.ui.painel.render(100)[0], /eventos/);
+	assert.equal(t.painel().aba, "eventos");
+	assert.match(t.painel().render(100)[0] ?? "", /eventos/);
 });
 
 test("hooks quietos e chamadas de modelo bem-sucedidas não entram no rodapé", async () => {
 	const t = cria();
 	t.start();
-	(globalThis as any)[SINK]({ sev: 9, fonte: "hook", tipo: "hook", msg: "h ok", quieto: true });
+	(globalThis as GlobalWithSink)[SINK]?.({ sev: 9, fonte: "hook", tipo: "hook", msg: "h ok", quieto: true });
 	assert.equal(t.ultimo(), undefined);
 	t.rt.proximo = () => ({
 		result: () => Promise.resolve({ stopReason: "stop", usage: { input: 5, output: 2, cacheRead: 0 } }),
@@ -451,22 +533,25 @@ test("hooks quietos e chamadas de modelo bem-sucedidas não entram no rodapé", 
 test("/doctor: popula a aba saúde; sem UI imprime pelo log original", async () => {
 	const t = cria();
 	t.start();
-	const doc = t.comandos.get("doctor");
+	const doc = t.cmd("doctor");
 	assert.match(doc.description, /^Verifica a saúde do nycode/);
-	await t.comandos.get("diagnostico").handler("", t.ctx);
-	t.ui.painel.handleInput("\t"); // problemas -> eventos
-	t.ui.painel.handleInput("\t"); // eventos -> saúde
-	assert.equal(t.ui.painel.aba, "saúde");
-	assert.ok(t.ui.painel.render(100).join("\n").includes("rode /doctor"));
+	await t.cmd("diagnostico").handler("", t.ctx);
+	t.painel().handleInput("\t"); // problemas -> eventos
+	t.painel().handleInput("\t"); // eventos -> saúde
+	assert.equal(t.painel().aba, "saúde");
+	assert.ok(t.painel().render(100).join("\n").includes("rode /doctor"));
 	await doc.handler("", t.ctx);
-	assert.equal(t.ui.painel.aba, "saúde");
-	const out = t.ui.painel.render(100);
-	assert.match(out[1], /^ (✕ \d+ erros? · ▲ \d+ avisos? · ✓ \d+ ok|✓ \d+ verificaç(ão|ões), nenhum problema) *$/); // resumo fixo no topo
+	assert.equal(t.painel().aba, "saúde");
+	const out = t.painel().render(100);
+	assert.match(
+		out[1] ?? "",
+		/^ (✕ \d+ erros? · ▲ \d+ avisos? · ✓ \d+ ok|✓ \d+ verificaç(ão|ões), nenhum problema) *$/,
+	); // resumo fixo no topo
 	assert.ok(!out.join("\n").includes("rode /doctor"));
 	const s = cria({}, { hasUI: false });
 	s.start();
-	await s.comandos.get("doctor").handler("", s.ctx);
-	assert.match(s.logs.at(-1)!, /^\d+ erros? · \d+ avisos? · \d+ ok$/);
+	await s.cmd("doctor").handler("", s.ctx);
+	assert.match(s.logs.at(-1) ?? "", /^\d+ erros? · \d+ avisos? · \d+ ok$/);
 });
 
 test("filho sem hooks: nome do agente vem do registro do fleet do Nycode", () => {
@@ -512,7 +597,7 @@ test("L7: span chat registra cache_creation (total e 1h)", async () => {
 test("L6: span nycode.hook mede a duração real do hook (início recuado, fim agora)", async () => {
 	const t = cria();
 	t.start();
-	(globalThis as any)[SINK]({
+	(globalThis as GlobalWithSink)[SINK]?.({
 		sev: 9,
 		fonte: "hook",
 		tipo: "hook",

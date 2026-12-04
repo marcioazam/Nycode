@@ -1,10 +1,10 @@
 // Ports the active local extension test ui/a11y (node:test) to vitest; the plainHeader cases are covered by
 // test/harness/core/appearance/header-no-color.test.ts (the plain header is core, K10).
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, test, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import a11y, {
 	definirMovimento,
@@ -26,6 +26,9 @@ afterEach(() => {
 
 const nycodeStub = { getSettings: () => ({}) } as unknown as ExtensionAPI;
 const vazio = mkdtempSync(join(tmpdir(), "a11y-test-"));
+afterAll(() => {
+	rmSync(vazio, { recursive: true, force: true });
+});
 
 test("noColor: só valor não vazio liga", () => {
 	assert.equal(noColor({}), false);
@@ -101,13 +104,14 @@ function run(
 	process.env.NYCODE_CODING_AGENT_DIR = vazio;
 	Object.assign(process.env, env);
 	const calls: unknown[][] = [];
-	let handler: any;
+	let handler: ((event: unknown, ctx: unknown) => void) | undefined;
 	a11y({
-		on: (_n: string, h: unknown) => {
+		on: (_n: string, h: (event: unknown, ctx: unknown) => void) => {
 			handler = h;
 		},
 		getSettings: () => ({}),
-	} as any);
+	} as unknown as ExtensionAPI);
+	assert.ok(handler !== undefined);
 	handler(
 		{},
 		{
@@ -162,21 +166,26 @@ test("/movimento: grava a escolha, troca o indicador e respeita o ambiente mais 
 	delete process.env.NYCODE_REDUCED_MOTION;
 	writeFileSync(join(dir, "ui-state.json"), '{"vim":true}');
 	writeFileSync(join(dir, "settings.json"), '{"movimento":"reduzido"}');
-	let cmd: any;
+	interface RegisteredMovimento {
+		getArgumentCompletions: (prefix: string) => Array<{ value: string; label: string }>;
+		handler: (args: string, ctx: { ui: unknown }) => Promise<void>;
+	}
+	let cmd: [string, RegisteredMovimento] | undefined;
 	const calls: unknown[][] = [];
 	a11y({
 		on: () => {},
 		getSettings: () => ({}),
-		registerCommand: (n: string, c: unknown) => {
+		registerCommand: (n: string, c: RegisteredMovimento) => {
 			cmd = [n, c];
 		},
-	} as any);
+	} as unknown as ExtensionAPI);
 	const ui = {
 		theme: { fg: (_c: string, t: string) => `<${t}>` },
 		setWorkingIndicator: (o: unknown) => calls.push(["ind", o]),
 		notify: (m: string, l: string) => calls.push([l, m]),
 	};
 	try {
+		assert.ok(cmd !== undefined);
 		assert.equal(cmd[0], "movimento");
 		assert.equal(movimentoSalvo(), "reduzido", "sem /movimento vale settings.json");
 		assert.deepEqual(cmd[1].getArgumentCompletions("d"), [{ value: "desligado", label: "desligado" }]);
@@ -194,7 +203,9 @@ test("/movimento: grava a escolha, troca o indicador e respeita o ambiente mais 
 			["info", "Movimento: desligado"],
 		]);
 		await cmd[1].handler("normal", { ui });
-		assert.deepEqual((calls.at(-2) as any)[1].frames.length, 10, "normal volta ao spinner");
+		const prevCall = calls.at(-2);
+		const indicatorArg = prevCall?.[1] as { frames?: unknown[] } | undefined;
+		assert.deepEqual(indicatorArg?.frames?.length, 10, "normal volta ao spinner");
 		process.env.NYCODE_REDUCED_MOTION = "1";
 		await cmd[1].handler("normal", { ui });
 		assert.deepEqual(calls.at(-1), ["info", "Movimento: reduzido (o ambiente pede reduzido; normal fica salvo)"]);
@@ -202,6 +213,7 @@ test("/movimento: grava a escolha, troca o indicador e respeita o ambiente mais 
 		assert.deepEqual(calls.at(-1), ["info", "Movimento: reduzido (uso: /movimento normal|reduzido|desligado)"]);
 	} finally {
 		definirMovimento(undefined);
+		rmSync(dir, { recursive: true, force: true });
 		for (const [k, v] of [
 			["NYCODE_UI_STATE", saved.a],
 			["NYCODE_CODING_AGENT_DIR", saved.b],

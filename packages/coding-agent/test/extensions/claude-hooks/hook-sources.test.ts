@@ -67,7 +67,7 @@ describe("settings precedence", () => {
 		]);
 		const ran = commands(loadHooks([user, project], undefined, stamps));
 		expect(ran).toHaveLength(1);
-		expect(ran[0].async).toBeUndefined();
+		expect(ran[0]?.async).toBeUndefined();
 	});
 
 	it("a later, higher-ranked copy replaces an earlier one in place", () => {
@@ -79,7 +79,7 @@ describe("settings precedence", () => {
 		]);
 		const ran = commands(loadHooks([low, high], undefined, stamps));
 		expect(ran).toHaveLength(1);
-		expect(ran[0].async).toBeUndefined();
+		expect(ran[0]?.async).toBeUndefined();
 	});
 });
 
@@ -109,5 +109,20 @@ describe("readHttpHookAllowedEnvVars", () => {
 			"ALLOWED_TOKEN",
 		]);
 		expect(readHttpHookAllowedEnvVars([userFile], { httpHookAllowedEnvVars: [] })).toEqual([]);
+	});
+});
+
+describe("malformed and prototype-key hook configs (U02-EXT26-010)", () => {
+	it("ignores prototype event names and array matcher entries without aborting valid hooks", () => {
+		const file = write(join(tmp, "proto", "settings.json"), {
+			hooks: {
+				toString: [{ hooks: [{ type: "command", command: "evil-toString.sh" }] }],
+				constructor: [{ hooks: [{ type: "command", command: "evil-constructor.sh" }] }],
+				PreToolUse: [[], { matcher: "Bash", hooks: [{ type: "command", command: "valid.sh" }] }],
+			},
+		});
+		const loaded = loadHooks([file]);
+		expect(Object.hasOwn(loaded, "constructor")).toBe(false);
+		expect(commands(loaded).map((h) => h.command)).toEqual(["valid.sh"]);
 	});
 });

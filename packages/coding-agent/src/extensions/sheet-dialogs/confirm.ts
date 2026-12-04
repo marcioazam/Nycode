@@ -1,7 +1,9 @@
 /** Confirmação em cartão: foco inicial seguro, guarda anti-Enter acidental, orientação inline ao recusar e fallback seguro. */
 import { getKeybindings, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
+import type { ExtensionUIContext, ExtensionUIDialogOptions } from "../../core/extensions/types.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { setLastPermissionSteerNote } from "../_shared/ui/permission-steer.ts";
-import type { ThemeLike } from "./sheet.ts";
+import type { SheetFgColor, ThemeLike } from "./sheet.ts";
 
 export const APPROVE_ARM_MS = 250;
 
@@ -20,7 +22,7 @@ function isPrintableInput(data: string): boolean {
 	return true;
 }
 
-type Opts = { signal?: AbortSignal; timeout?: number } | undefined;
+type Opts = ExtensionUIDialogOptions | undefined;
 type Select = (title: string, options: string[], opts?: Opts) => Promise<string | undefined>;
 type Confirm = (title: string, message: string, opts?: Opts) => Promise<boolean>;
 export type Labels = { title: string; safe: string; action: string };
@@ -37,10 +39,10 @@ const CATALOG: Record<string, Labels> = {
 };
 
 export function labelsFor(title: string): Labels {
-	const known = CATALOG[title];
+	const known = Object.hasOwn(CATALOG, title) ? CATALOG[title] : undefined;
 	if (known) return known;
 	const allow = /^Allow (.+)\?$/s.exec(title);
-	if (allow) return { title: `Permitir ${allow[1]}?`, safe: "Não permitir", action: "Permitir" };
+	if (allow?.[1] !== undefined) return { title: `Permitir ${allow[1]}?`, safe: "Não permitir", action: "Permitir" };
 	return { title, safe: "Não", action: "Sim" };
 }
 
@@ -88,8 +90,13 @@ export class CartaoConfirmar {
 		options?: CartaoConfirmarOptions,
 	) {
 		this.t = theme;
-		this.l = labels;
-		this.message = message.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, " ");
+		const cleanInline = (s: string) => sanitizarTextoPlano(s).replace(/[\r\n\t]+/g, " ");
+		this.l = {
+			title: cleanInline(labels.title),
+			safe: cleanInline(labels.safe),
+			action: cleanInline(labels.action),
+		};
+		this.message = sanitizarTextoPlano(message);
 		this.done = done;
 		this.redraw = redraw;
 		this.altura = altura;
@@ -134,6 +141,7 @@ export class CartaoConfirmar {
 			kb.matches(data, "tui.editor.cursorLeft") ||
 			kb.matches(data, "tui.editor.cursorRight") ||
 			kb.matches(data, "tui.input.tab") ||
+			// TUI_KEYBINDINGS has no backtab/shift+tab action yet (ripple).
 			data === "\x1b[Z"
 		) {
 			this.acao = !this.acao;
@@ -157,7 +165,9 @@ export class CartaoConfirmar {
 		const t = this.t;
 		const w = Math.max(1, width - 4);
 		const ascii = Boolean(process.env.NYCODE_ASCII_ICONS) || /^(?:dumb|linux)$/.test(process.env.TERM ?? "");
-		const [tl, tr, bl, br, rg, v] = ascii ? ["+", "+", "+", "+", "-", "|"] : ["╭", "╮", "╰", "╯", "─", "│"];
+		const [tl, tr, bl, br, rg, v] = ascii
+			? (["+", "+", "+", "+", "-", "|"] as const)
+			: (["╭", "╮", "╰", "╯", "─", "│"] as const);
 		const borda = (x: string) => t.fg("borderMuted", x);
 		const row = (s: string) => {
 			const txt = truncateToWidth(s, w, "…");
@@ -167,7 +177,7 @@ export class CartaoConfirmar {
 				"",
 			);
 		};
-		const botao = (label: string, ativo: boolean, cor: string) => {
+		const botao = (label: string, ativo: boolean, cor: SheetFgColor) => {
 			const txt = t.fg(cor, `[ ${label} ]`);
 			return ativo ? `\x1b[7m${t.bold(txt)}\x1b[27m` : txt;
 		};
@@ -204,24 +214,40 @@ export class CartaoConfirmar {
 
 const MARK = Symbol.for("nycode.folha.confirm");
 
-export function installConfirm(ui: any): void {
+export interface ConfirmTui {
+	requestRender(): void;
+	terminal?: { rows: number };
+}
+
+type CustomOptions = Parameters<ExtensionUIContext["custom"]>[1];
+
+export interface ConfirmUI {
+	select?: Select;
+	confirm?: Confirm;
+	custom?: <T>(
+		factory: (tui: ConfirmTui, theme: ThemeLike, keybindings: unknown, done: (result: T) => void) => CartaoConfirmar,
+		options?: CustomOptions,
+	) => Promise<T>;
+	setEditorText?: (text: string) => void;
+	[MARK]?: boolean;
+}
+
+export function installConfirm(ui: ConfirmUI | null | undefined): void {
 	if (!ui || ui[MARK] || typeof ui.select !== "function" || typeof ui.confirm !== "function") return;
+	const selectFn = ui.select.bind(ui);
 	const original: Confirm = ui.confirm.bind(ui);
-	const safe = safeConfirm((t, o, opts) => ui.select(t, o, opts));
+	const safe = safeConfirm((t, o, opts) => selectFn(t, o, opts));
 	ui.confirm = async (title: string, message: string, opts?: Opts) => {
 		if (opts?.signal?.aborted) return false;
-		if (typeof ui.custom === "function") {
+		const customFn = ui.custom;
+		if (typeof customFn === "function") {
 			let cancelar: (() => void) | undefined;
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			try {
 				return (
-					(await ui.custom(
-						(
-							tui: { requestRender(): void; terminal?: { rows: number } },
-							t: ThemeLike,
-							_kb: unknown,
-							done: (r: boolean) => void,
-						) => {
+					(await customFn.call(
+						ui,
+						(tui: ConfirmTui, t: ThemeLike, _kb: unknown, done: (r: boolean) => void) => {
 							const risk = riscoDe(title, message);
 							setLastPermissionSteerNote(undefined);
 							const card = new CartaoConfirmar(
@@ -242,13 +268,16 @@ export function installConfirm(ui: any): void {
 							cancelar = () => done(false);
 							opts?.signal?.addEventListener("abort", cancelar, { once: true });
 							if (opts?.signal?.aborted) queueMicrotask(cancelar);
-							if (opts?.timeout && opts.timeout > 0) timer = setTimeout(cancelar, opts.timeout);
+							if (opts?.timeout !== undefined && Number.isFinite(opts.timeout) && opts.timeout > 0) {
+								timer = setTimeout(cancelar, opts.timeout);
+								timer.unref?.();
+							}
 							return card;
 						},
 						{
 							overlay: true,
 							overlayOptions: { anchor: "center", width: "80%" },
-							blocked: { kind: "permission", message: labelsFor(title).title },
+							blocked: { kind: "permission", message: sanitizarTextoPlano(labelsFor(title).title) },
 						},
 					)) === true
 				);

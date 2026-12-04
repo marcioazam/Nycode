@@ -6,15 +6,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchSettingsFiles } from "../../../../src/extensions/_shared/settings/settings-watch.ts";
 
 const disposers: Array<() => void> = [];
+const tempDirs: string[] = [];
 afterEach(() => {
 	for (const dispose of disposers.splice(0)) dispose();
+	for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 	vi.unstubAllEnvs();
 });
 
 describe("watchSettingsFiles", () => {
 	it("polls at NYCODE_SETTINGS_WATCH_INTERVAL_MS and reloads on a content change", async () => {
 		vi.stubEnv("NYCODE_SETTINGS_WATCH_INTERVAL_MS", "20");
-		const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nycode-watch-")), "settings.json");
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-watch-"));
+		tempDirs.push(dir);
+		const file = path.join(dir, "settings.json");
 		fs.writeFileSync(file, "{}");
 		const reload = vi.fn();
 		disposers.push(watchSettingsFiles([file], reload));
@@ -24,7 +28,9 @@ describe("watchSettingsFiles", () => {
 
 	it("ignores the Nycode variable", async () => {
 		vi.stubEnv("PI_CODE_SETTINGS_WATCH_INTERVAL_MS", "20");
-		const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nycode-watch-")), "settings.json");
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-watch-"));
+		tempDirs.push(dir);
+		const file = path.join(dir, "settings.json");
 		fs.writeFileSync(file, "{}");
 		const reload = vi.fn();
 		disposers.push(watchSettingsFiles([file], reload));

@@ -65,8 +65,13 @@ test("rótulo e botão sempre com contraste >= 4.5 no escuro e no claro, até co
 	for (const base of [DARK, LIGHT]) {
 		for (const lang of ["python", "bash", "js", "json", "lua", "powershell", "c", "yaml", "x"]) {
 			const p = palette(resolveLang(lang).color, base, FB);
-			const head = parseBgAnsi(p.head)!;
-			const fg = (s: string) => /38;2;(\d+);(\d+);(\d+)m/.exec(s)!.slice(1).map(Number) as RGB;
+			const head = parseBgAnsi(p.head);
+			assert.ok(head !== undefined, `${lang} head`);
+			const fg = (s: string): RGB => {
+				const m = /38;2;(\d+);(\d+);(\d+)m/.exec(s);
+				assert.ok(m !== null, `${lang} fg`);
+				return [Number(m[1]), Number(m[2]), Number(m[3])];
+			};
 			assert.ok(contrast(fg(p.label), head) >= 4.5, `${lang} rótulo`);
 			assert.ok(contrast(fg(p.button), head) >= 4.5, `${lang} botão`);
 		}
@@ -112,18 +117,20 @@ test("bloco: sem cerca nem borda, toda linha com a largura exata e fundo, botão
 	assert.ok(!plain.some((l: string) => l.includes("```") || /[│╭╮╰╯─]/.test(l)));
 	assert.equal(plain[0], "▄".repeat(40)); // meia linha em cima e embaixo do rótulo, na cor do cabeçalho
 	assert.equal(plain[2], "▀".repeat(40));
+	const [row0 = "", row1 = "", row2 = "", , row4 = ""] = out;
+	const plain1 = plain[1] ?? "";
 	const headFg = pal.head.replace("\x1b[48;", "\x1b[38;");
-	assert.ok(out[0].startsWith(headFg) && !out[0].includes(pal.head), "em cima: fundo de fora");
-	assert.ok(out[2].startsWith(pal.body + headFg), "embaixo: sobre o fundo do corpo");
-	assert.match(plain[1], /^ {3}python +⧉ copiar {3}$/);
+	assert.ok(row0.startsWith(headFg) && !row0.includes(pal.head), "em cima: fundo de fora");
+	assert.ok(row2.startsWith(pal.body + headFg), "embaixo: sobre o fundo do corpo");
+	assert.match(plain1, /^ {3}python +⧉ copiar {3}$/);
 	assert.equal(plain[3], " ".repeat(40));
 	assert.equal(plain[5], "       return x * 2".padEnd(40));
 	assert.equal(plain.at(-1), " ".repeat(40));
 	for (const l of out.slice(3)) assert.ok(l.startsWith(pal.body));
-	assert.ok(out[4].includes(`\x1b[0m${pal.body}`), "fundo volta depois do reset do realce");
-	const col = plain[1].indexOf("⧉");
-	assert.equal(getOsc8LinkAtColumn(out[1], col), `nycode-copy:${id}`);
-	assert.equal(getOsc8LinkAtColumn(out[1], 3), undefined);
+	assert.ok(row4.includes(`\x1b[0m${pal.body}`), "fundo volta depois do reset do realce");
+	const col = plain1.indexOf("⧉");
+	assert.equal(getOsc8LinkAtColumn(row1, col), `nycode-copy:${id}`);
+	assert.equal(getOsc8LinkAtColumn(row1, 3), undefined);
 });
 
 test("linha longa quebra dentro do fundo; id estável por conteúdo", () => {
@@ -168,7 +175,7 @@ test("cabeçalho nunca passa da largura, com rótulo de até 200 colunas (ASCII,
 					for (const l of out) assert.equal(visibleWidth(l), width);
 					if (button)
 						assert.ok(
-							stripTerminalSequences(out[1]).includes(stripTerminalSequences(button)),
+							stripTerminalSequences(out[1] ?? "").includes(stripTerminalSequences(button)),
 							`botão some em w=${width}`,
 						);
 				}
@@ -178,7 +185,7 @@ test("cabeçalho nunca passa da largura, com rótulo de até 200 colunas (ASCII,
 test("rótulo truncado leva reticências; rótulo que cabe fica intacto", () => {
 	const pal = palette("#3572A5", DARK, FB);
 	const head = (lang: string) =>
-		stripTerminalSequences(renderCodeBlock({ lines: [], lang, button: "/copy-code", width: 30, pal }, u)[1]);
+		stripTerminalSequences(renderCodeBlock({ lines: [], lang, button: "/copy-code", width: 30, pal }, u)[1] ?? "");
 	assert.match(head("python"), /^ python +\/copy-code $/);
 	assert.match(head("x".repeat(80)), /^ x+… \/copy-code $/);
 });
@@ -196,8 +203,9 @@ test("S02R1-11: blockId separa pares que colidem em FNV-1a 32-bit e mantém cóp
 			{ lines: code.split("\n"), lang: "python", button: osc8(`nycode-copy:${id}`, "⧉ copiar"), width: 40, pal },
 			u,
 		);
-		const plain = stripTerminalSequences(out[1]);
-		return getOsc8LinkAtColumn(out[1], plain.indexOf("⧉"));
+		const row1 = out[1] ?? "";
+		const plain = stripTerminalSequences(row1);
+		return getOsc8LinkAtColumn(row1, plain.indexOf("⧉"));
 	};
 	const linkA = renderLink(benign, idA);
 	const linkB = renderLink(spoof, idB);

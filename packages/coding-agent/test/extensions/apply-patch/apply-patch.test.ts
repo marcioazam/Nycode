@@ -6,6 +6,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -204,7 +205,7 @@ describe("apply_patch", () => {
 		put("r.txt", "one\n");
 		const manager = session();
 		await expect(run(wrap("*** Update File: r.txt\n-one\n+two"), manager)).rejects.toThrow("has not been read");
-		const { mtimeMs, size } = (await import("node:fs")).statSync(file("r.txt"));
+		const { mtimeMs, size } = statSync(file("r.txt"));
 		recordRead(manager as never, file("r.txt"), { mtimeMs, size }, undefined);
 		await run(wrap("*** Update File: r.txt\n-one\n+two"), manager);
 		// The patch's own write counts as seen: a second patch needs no new read.

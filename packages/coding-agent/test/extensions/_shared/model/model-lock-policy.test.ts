@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { test } from "vitest";
 import type { Effort, Trava } from "../../../../src/extensions/_shared/model/model-lock-policy.ts";
 import * as t from "../../../../src/extensions/_shared/model/model-lock-policy.ts";
@@ -65,6 +66,26 @@ test("decidir", () => {
 		mudou: true,
 	});
 	assert.equal(t.decidir(tr, { modelo: "x/y", esforco: "low" }, "fora/lista").modelo, "a/b");
+	assert.deepEqual(t.decidir(tr, { modelo: "toString", esforco: "low" }, "constructor"), {
+		modelo: "a/b",
+		esforco: "low",
+		mudou: true,
+	});
+});
+
+test("property: decidir sempre devolve modelo e esforço permitidos pela trava", () => {
+	const effortArb = fc.constantFrom(...t.EFFORTS);
+	const keyArb = fc.constantFrom("a/b", "c/d", "x/y", "toString", "constructor", "__proto__");
+	const tr = T({ "a/b": ["low", "high"], "c/d": ["medium"] });
+
+	fc.assert(
+		fc.property(keyArb, effortArb, fc.option(keyArb, { nil: undefined }), (modelo, esforco, preferido) => {
+			const res = t.decidir(tr, { modelo, esforco }, preferido);
+			assert.ok(Object.hasOwn(tr.models, res.modelo));
+			assert.ok(tr.models[res.modelo]?.includes(res.esforco));
+		}),
+		{ numRuns: 60 },
+	);
 });
 
 test("formatar", () => {

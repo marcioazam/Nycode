@@ -1,6 +1,8 @@
 // The session's process tree read from Linux /proc: every descendant of the Nycode process (MCP servers, run jobs,
 // subagents, hooks) with its resident memory and swap. Pure over a small reader so tests feed a fake /proc.
 
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
+
 export interface Proc {
 	pid: number;
 	ppid: number;
@@ -23,9 +25,14 @@ export function readProc(reader: ProcReader, pid: number): Proc | undefined {
 	const status = reader.read(pid, "status");
 	if (stat === undefined || status === undefined) return undefined;
 	// The command name (field 2) is in parentheses and may hold spaces or ")": fields resume after the last ")".
+	const open = stat.indexOf("(");
 	const close = stat.lastIndexOf(")");
-	const comm = stat.slice(stat.indexOf("(") + 1, close);
-	const ppid = Number(stat.slice(close + 2).split(" ")[1]);
+	if (open < 0 || close <= open) return undefined;
+	const comm = stat.slice(open + 1, close);
+	const fields = stat.slice(close + 2).split(" ");
+	const ppidRaw = fields[1];
+	if (ppidRaw === undefined || !/^\d+$/.test(ppidRaw)) return undefined;
+	const ppid = Number(ppidRaw);
 	const kb = (re: RegExp) => Number(re.exec(status)?.[1] ?? 0);
 	const argv = (reader.read(pid, "cmdline") ?? "").split("\0").filter(Boolean).join(" ");
 	return { pid, ppid, rssKb: kb(/^VmRSS:\s+(\d+)/m), swapKb: kb(/^VmSwap:\s+(\d+)/m), cmd: argv || `[${comm}]` };
@@ -39,7 +46,10 @@ export function sessionTree(reader: ProcReader, root: number): Proc[] {
 	const top = all.find((p) => p.pid === root);
 	if (!top) return [];
 	const out: Proc[] = [];
+	const visited = new Set<number>();
 	const visit = (p: Proc) => {
+		if (visited.has(p.pid)) return;
+		visited.add(p.pid);
 		out.push(p);
 		for (const c of children.get(p.pid) ?? []) visit(c);
 	};
@@ -51,13 +61,15 @@ const mb = (kb: number) => `${(kb / 1024).toFixed(0)} MB`;
 
 /** One line per process, indented by depth under `root`, then the totals; `width` caps each line. */
 export function formatTree(procs: Proc[], root: number, width = 120): string[] {
+	const cap = Math.max(1, Math.floor(width));
 	const depth = new Map<number, number>([[root, 0]]);
 	const lines = procs.map((p) => {
 		const d = p.pid === root ? 0 : (depth.get(p.ppid) ?? 0) + 1;
 		depth.set(p.pid, d);
 		const swap = p.swapKb > 0 ? ` swap ${mb(p.swapKb)}` : "";
-		const line = `${"  ".repeat(d)}${p.pid}  ${mb(p.rssKb)}${swap}  ${p.cmd}`;
-		return line.length > width ? `${line.slice(0, width - 1)}…` : line;
+		const safeCmd = sanitizarTextoPlano(p.cmd).replace(/[\r\n\t]+/g, " ");
+		const line = `${"  ".repeat(d)}${p.pid}  ${mb(p.rssKb)}${swap}  ${safeCmd}`;
+		return line.length > cap ? `${line.slice(0, cap - 1)}…` : line;
 	});
 	const rss = procs.reduce((s, p) => s + p.rssKb, 0);
 	const swap = procs.reduce((s, p) => s + p.swapKb, 0);

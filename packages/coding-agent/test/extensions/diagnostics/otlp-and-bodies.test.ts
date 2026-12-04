@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,7 +31,8 @@ function makeTempDir(prefix: string): string {
 afterEach(() => {
 	setManagedSettingsPath(undefined);
 	while (tempDirs.length > 0) {
-		const dir = tempDirs.pop()!;
+		const dir = tempDirs.pop();
+		if (!dir) break;
 		try {
 			rmSync(dir, { recursive: true, force: true });
 		} catch {}
@@ -123,7 +133,8 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 		expect(urls).toContain("http://127.0.0.1:4318/v1/metrics");
 		expect(urls).toContain("http://127.0.0.1:4318/v1/logs");
 
-		const traceReq = requests.find((r) => r.url.endsWith("/v1/traces"))!;
+		const traceReq = requests.find((r) => r.url.endsWith("/v1/traces"));
+		if (!traceReq) throw new Error("expected /v1/traces request");
 		const traceBody = traceReq.body as {
 			resourceSpans: Array<{
 				resource: { attributes: Array<{ key: string; value: Record<string, unknown> }> };
@@ -132,33 +143,38 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 				}>;
 			}>;
 		};
-		const resAttrs = Object.fromEntries(traceBody.resourceSpans[0]!.resource.attributes.map((a) => [a.key, a.value]));
+		const firstResourceSpan = traceBody.resourceSpans[0];
+		if (!firstResourceSpan) throw new Error("expected resourceSpan");
+		const resAttrs = Object.fromEntries(firstResourceSpan.resource.attributes.map((a) => [a.key, a.value]));
 		expect(resAttrs["service.name"]).toEqual({ stringValue: "custom-nycode" });
 		expect(resAttrs["deployment.environment"]).toEqual({ stringValue: "test env" });
 
-		const chatSpan = traceBody.resourceSpans[0]!.scopeSpans[0]!.spans.find((s) => s.name.startsWith("chat "))!;
+		const chatSpan = firstResourceSpan.scopeSpans[0]?.spans.find((s) => s.name.startsWith("chat "));
+		if (!chatSpan) throw new Error("expected chat span");
 		const chatAttrs = Object.fromEntries(chatSpan.attributes.map((a) => [a.key, a.value]));
 		expect(chatAttrs["nycode.usage.cost_usd"]).toEqual({ doubleValue: 0.015 });
 		expect(chatAttrs["nycode.usage.cache_creation_5m.input_tokens"]).toEqual({ intValue: "60" });
 		expect(chatAttrs["nycode.usage.cache_creation_1h.input_tokens"]).toEqual({ intValue: "20" });
 
-		const metricsReq = requests.find((r) => r.url.endsWith("/v1/metrics"))!;
+		const metricsReq = requests.find((r) => r.url.endsWith("/v1/metrics"));
+		if (!metricsReq) throw new Error("expected /v1/metrics request");
 		expect(metricsReq.headers["x-shared"]).toBe("one");
 		expect(metricsReq.headers["x-metrics"]).toBe("two");
 		const metricsBody = metricsReq.body as {
 			resourceMetrics: Array<{ scopeMetrics: Array<{ metrics: Array<{ name: string }> }> }>;
 		};
-		const metricNames = metricsBody.resourceMetrics[0]!.scopeMetrics[0]!.metrics.map((m) => m.name);
+		const metricNames = metricsBody.resourceMetrics[0]?.scopeMetrics[0]?.metrics.map((m) => m.name) ?? [];
 		expect(metricNames).toContain("nycode.token.usage");
 		expect(metricNames).toContain("nycode.cost.usage");
 		expect(metricNames).toContain("nycode.tool.calls");
 		expect(metricNames).toContain("nycode.tool.duration_ms");
 
-		const logsReq = requests.find((r) => r.url.endsWith("/v1/logs"))!;
+		const logsReq = requests.find((r) => r.url.endsWith("/v1/logs"));
+		if (!logsReq) throw new Error("expected /v1/logs request");
 		const logsBody = logsReq.body as {
 			resourceLogs: Array<{ scopeLogs: Array<{ logRecords: Array<{ body: { stringValue: string } }> }> }>;
 		};
-		expect(logsBody.resourceLogs[0]!.scopeLogs[0]!.logRecords[0]!.body.stringValue).toBe("api_request");
+		expect(logsBody.resourceLogs[0]?.scopeLogs[0]?.logRecords[0]?.body.stringValue).toBe("api_request");
 	});
 
 	it("honors per-signal endpoint precedence and exporter=none flags", () => {
@@ -210,7 +226,9 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 				if (runs === 2) return { code: 0, stdout: "not-json", stderr: "" };
 				return { code: 0, stdout: JSON.stringify({ "x-auth": "tok-2" }), stderr: "" };
 			},
-		})!;
+		});
+		expect(provider).toBeDefined();
+		if (!provider) return;
 
 		expect(await provider()).toEqual({ "x-auth": "tok-1" });
 		nowMs += 500;
@@ -237,15 +255,18 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 				NYCODE_OTEL_RAW_API_BODIES_MAX_MB: "0.001", // ~1048 bytes
 			},
 			{ now: () => 1_700_000_000_000, onWarn: (m) => warnings.push(m) },
-		)!;
+		);
+		expect(cap).toBeDefined();
+		if (!cap) return;
 
 		expect(statSync(outDir).mode & 0o777).toBe(0o700);
 		const reqId = cap.recordRequest({
 			model: "claude-sonnet-5-5",
 			authorization: "redacted-in-test",
 			messages: [{ role: "user", content: "hi" }],
-		})!;
+		});
 		expect(reqId).toBeTruthy();
+		if (!reqId) return;
 		cap.recordResponse(
 			reqId,
 			{
@@ -258,8 +279,11 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 		);
 
 		const files = readdirSync(outDir);
-		const reqFile = files.find((f) => f.endsWith(".request.json"))!;
-		const resFile = files.find((f) => f.endsWith(".response.json"))!;
+		const reqFile = files.find((f) => f.endsWith(".request.json"));
+		const resFile = files.find((f) => f.endsWith(".response.json"));
+		expect(reqFile).toBeDefined();
+		expect(resFile).toBeDefined();
+		if (!reqFile || !resFile) return;
 		expect(statSync(join(outDir, reqFile)).mode & 0o777).toBe(0o600);
 		expect(statSync(join(outDir, resFile)).mode & 0o777).toBe(0o600);
 
@@ -274,11 +298,57 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 
 		const indexLines = readFileSync(join(outDir, "index.jsonl"), "utf8").trim().split("\n");
 		expect(indexLines).toHaveLength(1);
-		expect(JSON.parse(indexLines[0]!).reqId).toBe(reqId);
+		expect((JSON.parse(indexLines[0] ?? "{}") as { reqId?: string }).reqId).toBe(reqId);
 
 		// Exceeding MAX_MB stops writing with a single warning.
 		const over = cap.recordRequest({ big: "x".repeat(2000) });
 		expect(over).toBeUndefined();
 		expect(warnings).toHaveLength(1);
+	});
+
+	it("drops CRLF, NUL, and __proto__ headers from otelHeadersHelper", async () => {
+		const provider = createHeadersProvider("my-helper", {
+			exec: async () => ({
+				code: 0,
+				stdout: '{"x-ok":"1","x-bad":"a\\r\\nb","bad\\nname":"2","__proto__":"polluted"}',
+				stderr: "",
+			}),
+		});
+		expect(provider).toBeDefined();
+		if (!provider) return;
+		const headers = await provider();
+		expect(headers).toEqual({ "x-ok": "1" });
+		expect(Object.hasOwn(headers, "__proto__")).toBe(false);
+	});
+
+	it("refuses symlink RAW_API_BODIES dir and tolerates undefined and cyclic payloads", () => {
+		const root = makeTempDir("nycode-bodies-hardening-");
+		const realTarget = join(root, "real");
+		const linkDir = join(root, "link");
+		mkdirSync(realTarget, { recursive: true });
+		symlinkSync(realTarget, linkDir);
+		const warnings: string[] = [];
+		expect(
+			createRawApiBodyCapture(
+				{ NYCODE_OTEL_RAW_API_BODIES: `file:${linkDir}` },
+				{ onWarn: (m) => warnings.push(m) },
+			),
+		).toBeUndefined();
+		expect(warnings.some((w) => w.includes("symlink"))).toBe(true);
+
+		const capDir = join(root, "safe");
+		const cap = createRawApiBodyCapture({ NYCODE_OTEL_RAW_API_BODIES: `file:${capDir}` });
+		expect(cap).toBeDefined();
+		if (!cap) return;
+		expect(cap.recordRequest(undefined)).toBeTruthy();
+		const cyclic: Record<string, unknown> = { ok: true };
+		cyclic.self = cyclic;
+		const reqId = cap.recordRequest(cyclic);
+		expect(reqId).toBeTruthy();
+		const savedFile = readdirSync(capDir).find((f) => reqId && f.startsWith(reqId));
+		expect(savedFile).toBeDefined();
+		if (savedFile) {
+			expect(JSON.parse(readFileSync(join(capDir, savedFile), "utf8"))).toEqual({ ok: true, self: "[circular]" });
+		}
 	});
 });

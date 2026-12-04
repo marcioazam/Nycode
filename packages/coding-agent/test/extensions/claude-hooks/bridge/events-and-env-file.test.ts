@@ -1,7 +1,9 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { createBashTool } from "../../../../src/core/tools/shell/bash.ts";
 import {
 	applySessionEnvDelta,
@@ -23,12 +25,14 @@ import { passesIfFilter } from "../../../../src/extensions/claude-hooks/matcher.
 import { runHookCommand } from "../../../../src/extensions/claude-hooks/runners.ts";
 import { cleanupAgentWorktree, createAgentWorktree } from "../../../../src/extensions/subagent/core/worktree.ts";
 
+type StubHandler = (event: unknown, ctx: ExtensionContext) => unknown;
+
 function makeStubApi(settingsHooks: Record<string, unknown> = {}) {
-	const handlers = new Map<string, Array<(...args: any[]) => any>>();
+	const handlers = new Map<string, StubHandler[]>();
 	const bus = new Map<string, Array<(data: unknown) => void>>();
 	const entries: Array<{ type: string; data: unknown }> = [];
-	const api: any = {
-		on(event: string, fn: (...args: any[]) => any) {
+	const api = {
+		on(event: string, fn: StubHandler) {
 			const list = handlers.get(event) ?? [];
 			list.push(fn);
 			handlers.set(event, list);
@@ -47,11 +51,11 @@ function makeStubApi(settingsHooks: Record<string, unknown> = {}) {
 		registerCommand: () => {},
 		sendMessage: () => {},
 		appendEntry: (type: string, data: unknown) => entries.push({ type, data }),
-	};
+	} as unknown as ExtensionAPI;
 	return {
 		api,
 		entries,
-		async emit(event: string, payload: unknown, ctx: unknown) {
+		async emit(event: string, payload: unknown, ctx: ExtensionContext) {
 			let last: unknown;
 			for (const fn of handlers.get(event) ?? []) last = await fn(payload, ctx);
 			return last;
@@ -62,7 +66,7 @@ function makeStubApi(settingsHooks: Record<string, unknown> = {}) {
 function makeCtx(cwd: string, overrides: Record<string, unknown> = {}) {
 	const notifications: Array<{ msg: string; level: string }> = [];
 	const workingMessages: Array<string | undefined> = [];
-	const ctx: any = {
+	const ctx = {
 		cwd,
 		hasUI: false,
 		sessionManager: {
@@ -77,7 +81,7 @@ function makeCtx(cwd: string, overrides: Record<string, unknown> = {}) {
 		abort: vi.fn(),
 		isProjectTrusted: () => false,
 		...overrides,
-	};
+	} as unknown as ExtensionContext;
 	return { ctx, notifications, workingMessages };
 }
 
@@ -222,7 +226,8 @@ describe("extended hook events & CLAUDE_ENV_FILE", () => {
 
 		const deniedRunner = permissionDeniedHookSlot.get();
 		expect(deniedRunner).toBeDefined();
-		const deniedRes = await deniedRunner!({ toolName: "bash", toolInput: { command: "rm -rf x" }, reason: "denied" });
+		if (!deniedRunner) throw new Error("expected permissionDeniedHookSlot runner");
+		const deniedRes = await deniedRunner({ toolName: "bash", toolInput: { command: "rm -rf x" }, reason: "denied" });
 		expect(deniedRes.retry).toBe(true);
 		expect(deniedRes.additionalContext).toContain("use read-only flag");
 	});
@@ -278,5 +283,64 @@ describe("extended hook events & CLAUDE_ENV_FILE", () => {
 			cell_number: 1,
 		});
 		expect(back).toEqual({ notebook_path: "/tmp/x.ipynb", edit_mode: "delete", cell_number: 1 });
+	});
+
+	it("rejects single-quoted values mixing valid escapes with stray quotes and refuses symlinks (U02-EXT26-009)", () => {
+		const mixed = "FOO='a'\\''b'c'";
+		const parsed = parseEnvFileContent(mixed);
+		expect(parsed.set.FOO).toBeUndefined();
+		expect(parsed.rejectedLines).toContain(mixed);
+
+		const valid = parseEnvFileContent("OK='it'\\''s fine'");
+		expect(valid.set.OK).toBe("it's fine");
+
+		if (process.platform !== "win32") {
+			const target = path.join(tmpDir, "secret.env");
+			const link = path.join(tmpDir, "hook.env");
+			fs.writeFileSync(target, "LEAKED_VAR=secret\n", "utf8");
+			fs.symlinkSync(target, link);
+			const delta = readAndRemoveEnvFile(link);
+			expect(delta.set).toEqual({});
+			expect(fs.existsSync(link)).toBe(false);
+			expect(fs.existsSync(target)).toBe(true);
+		}
+	});
+
+	it("never runs a SessionStart hook carrying an `if` filter (U02-EXT26-012)", async () => {
+		const ranPlain = path.join(tmpDir, "plain.txt");
+		const ranFiltered = path.join(tmpDir, "filtered.txt");
+		const stub = makeStubApi({
+			SessionStart: [
+				{
+					matcher: "startup",
+					hooks: [
+						{ type: "command", command: `echo ok > "${ranPlain}"` },
+						{ type: "command", command: `echo bad > "${ranFiltered}"`, if: "Bash(git *)" },
+					],
+				},
+			],
+		});
+		claudeHooksExtension(stub.api);
+		const { ctx } = makeCtx(tmpDir);
+		await stub.emit("session_start", { reason: "startup" }, ctx);
+		expect(fs.existsSync(ranPlain)).toBe(true);
+		expect(fs.existsSync(ranFiltered)).toBe(false);
+	});
+
+	it("parseEnvFileContent invariants hold for arbitrary input (property test)", () => {
+		fc.assert(
+			fc.property(fc.string(), (raw) => {
+				const delta = parseEnvFileContent(raw);
+				const setKeys = Object.keys(delta.set);
+				for (const key of setKeys) {
+					expect(isBlockedEnvFileKey(key)).toBe(false);
+					expect(delta.unset).not.toContain(key);
+				}
+				for (const key of delta.unset) {
+					expect(isBlockedEnvFileKey(key)).toBe(false);
+				}
+			}),
+			{ numRuns: 100 },
+		);
 	});
 });

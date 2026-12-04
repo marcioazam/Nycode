@@ -156,7 +156,9 @@ function criaNycode(lista: unknown[]) {
 	const handlers = new Map<string, (...a: never[]) => unknown>();
 	const nycode = { on: (n: string, h: never) => handlers.set(n, h) };
 	m.registrarContexto(nycode as never, { lista: () => lista } as never, caminhos);
-	return handlers.get("before_agent_start")!;
+	const fn = handlers.get("before_agent_start");
+	assert.ok(fn);
+	return fn;
 }
 
 test("handler: injeta mensagem escondida em prompt que pede diagnóstico", () => {

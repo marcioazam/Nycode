@@ -12,7 +12,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import fc from "fast-check";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { Entrada } from "../../../src/extensions/diagnostics/issue-log.ts";
 import * as __d_registro from "../../../src/extensions/diagnostics/issue-log.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -25,19 +27,19 @@ afterEach(() => {
 
 const m = __d_registro;
 const dir = () => mkdtempSync(join(tmpdir(), "diag-reg-"));
-const e = (msg: string, extra: object = {}) => ({ sev: 17, fonte: "f", tipo: "t", msg, ...extra });
+const e = (msg: string, extra: Partial<Entrada> = {}): Entrada => ({ sev: 17, fonte: "f", tipo: "t", msg, ...extra });
 
 test("dedup soma n, atualiza ultimo e sobe para o topo", () => {
 	let t = 100;
 	const r = m.criarRegistro({ agora: () => t });
-	assert.equal(r.adicionar(e("a") as never).novo, true);
+	assert.equal(r.adicionar(e("a")).novo, true);
 	t = 200;
-	r.adicionar(e("b") as never);
+	r.adicionar(e("b"));
 	t = 300;
-	const x = r.adicionar(e("a") as never);
+	const x = r.adicionar(e("a"));
 	assert.equal(x.novo, false);
 	assert.deepEqual(
-		r.lista().map((z: any) => [z.msg, z.n, z.ts, z.ultimo]),
+		r.lista().map((z) => [z.msg, z.n, z.ts, z.ultimo]),
 		[
 			["a", 2, 100, 300],
 			["b", 1, 200, 200],
@@ -47,19 +49,19 @@ test("dedup soma n, atualiza ultimo e sobe para o topo", () => {
 
 test("limite de registros em memória", () => {
 	const r = m.criarRegistro({ agora: () => 1, limite: 3 });
-	for (const i of [1, 2, 3, 4]) r.adicionar(e(`m${i}`) as never);
+	for (const i of [1, 2, 3, 4]) r.adicionar(e(`m${i}`));
 	assert.deepEqual(
-		r.lista().map((z: any) => z.msg),
+		r.lista().map((z) => z.msg),
 		["m4", "m3", "m2"],
 	);
 });
 
 test("msg de uma linha; várias linhas sem detalhe viram detalhe", () => {
 	const r = m.criarRegistro({ agora: () => 1 });
-	const a = r.adicionar(e("\nprimeira\nsegunda") as never).registro;
+	const a = r.adicionar(e("\nprimeira\nsegunda")).registro;
 	assert.equal(a.msg, "primeira");
 	assert.equal(a.detalhe, "primeira\nsegunda");
-	const b = r.adicionar(e("x\ny", { detalhe: "det" }) as never).registro;
+	const b = r.adicionar(e("x\ny", { detalhe: "det" })).registro;
 	assert.equal(b.detalhe, "det");
 });
 
@@ -93,7 +95,7 @@ test("JSONL com campos OTel, redigido; rotação acima de maxBytes", () => {
 		session: "s1",
 		pid: process.pid,
 	});
-	for (let i = 0; i < 6; i++) r.adicionar(e(`longa ${i} ${"x".repeat(100)}`) as never);
+	for (let i = 0; i < 6; i++) r.adicionar(e(`longa ${i} ${"x".repeat(100)}`));
 	assert.ok(existsSync(`${arquivo}.1`));
 	assert.ok(readFileSync(arquivo, "utf8").length <= 400 + 400);
 });
@@ -102,30 +104,30 @@ test("falha de escrita não lança e é contada", () => {
 	const d = dir();
 	writeFileSync(join(d, "arq"), "");
 	const r = m.criarRegistro({ agora: () => 1, arquivo: join(d, "arq", "dentro", "diag.jsonl") }); // pai é arquivo
-	assert.doesNotThrow(() => r.adicionar(e("a") as never));
+	assert.doesNotThrow(() => r.adicionar(e("a")));
 	assert.equal(r.falhasDeEscrita(), 1);
 	assert.equal(r.lista().length, 1);
 });
 
 test("silenciar mantém n, tira da contagem e novo=false", () => {
 	const r = m.criarRegistro({ agora: () => 1 });
-	const { registro } = r.adicionar(e("a") as never);
+	const { registro } = r.adicionar(e("a"));
 	r.silenciar(m.chave(registro));
-	const x = r.adicionar(e("a") as never);
+	const x = r.adicionar(e("a"));
 	assert.equal(x.novo, false);
 	assert.equal(x.registro.n, 2);
 	assert.equal(x.registro.silencioso, true);
 	assert.deepEqual(r.contagem(), { erros: 0, avisos: 0 });
 	r.limpar();
-	assert.equal(r.adicionar(e("a") as never).novo, false); // silêncio sobrevive ao limpar
+	assert.equal(r.adicionar(e("a")).novo, false); // silêncio sobrevive ao limpar
 });
 
 test("contagem de não vistos e marcarVistos", () => {
 	const r = m.criarRegistro({ agora: () => 1 });
-	r.adicionar(e("a", { sev: 17 }) as never);
-	r.adicionar(e("b", { sev: 21 }) as never);
-	r.adicionar(e("c", { sev: 13 }) as never);
-	r.adicionar(e("d", { sev: 9 }) as never);
+	r.adicionar(e("a", { sev: 17 }));
+	r.adicionar(e("b", { sev: 21 }));
+	r.adicionar(e("c", { sev: 13 }));
+	r.adicionar(e("d", { sev: 9 }));
 	assert.deepEqual(r.contagem(), { erros: 2, avisos: 1 });
 	r.marcarVistos();
 	assert.deepEqual(r.contagem(), { erros: 0, avisos: 0 });
@@ -151,38 +153,42 @@ test("lerCaixa: escapes, malformadas, linha final incompleta, continuação por 
 
 test("reativar desfaz o silêncio: registro volta a contar e novas ocorrências também", () => {
 	const r = m.criarRegistro({ agora: () => 1 });
-	const { registro } = r.adicionar(e("a") as never);
+	const { registro } = r.adicionar(e("a"));
 	r.silenciar(m.chave(registro));
 	r.reativar(m.chave(registro));
 	assert.equal(registro.silencioso, false);
-	assert.equal(r.adicionar(e("a") as never).registro.silencioso, false);
+	assert.equal(r.adicionar(e("a")).registro.silencioso, false);
 	r.limpar();
-	assert.equal(r.adicionar(e("a") as never).novo, true);
+	assert.equal(r.adicionar(e("a")).novo, true);
 });
 
 test("trace_id e span_id: gravados por ocorrência, fora da chave, ausentes quando não vieram", () => {
 	const d = dir();
 	const arquivo = join(d, "diag.jsonl");
 	const r = m.criarRegistro({ agora: () => 1, arquivo });
-	r.adicionar(e("a") as never);
-	r.adicionar(e("a", { traceId: "t".repeat(32), spanId: "1".repeat(16) }) as never);
-	const x = r.adicionar(e("a", { traceId: "t".repeat(32), spanId: "2".repeat(16) }) as never);
+	r.adicionar(e("a"));
+	r.adicionar(e("a", { traceId: "t".repeat(32), spanId: "1".repeat(16) }));
+	const x = r.adicionar(e("a", { traceId: "t".repeat(32), spanId: "2".repeat(16) }));
 	assert.equal(x.novo, false); // mesma chave: ids não entram no agrupamento
 	assert.equal(r.lista().length, 1);
 	assert.deepEqual([x.registro.n, x.registro.traceId, x.registro.spanId], [3, "t".repeat(32), "2".repeat(16)]);
-	const l = readFileSync(arquivo, "utf8")
+	type JsonlRow = { trace_id?: string; span_id?: string; body?: string };
+	const l: JsonlRow[] = readFileSync(arquivo, "utf8")
 		.trim()
 		.split("\n")
-		.map((y: string) => JSON.parse(y));
-	assert.ok(!("trace_id" in l[0]) && !("span_id" in l[0]));
+		.map((y: string) => JSON.parse(y) as JsonlRow);
+	const first = l[0];
+	const second = l[1];
+	assert.ok(first && second);
+	assert.ok(!("trace_id" in first) && !("span_id" in first));
 	assert.deepEqual(
-		l.slice(1).map((y: any) => [y.trace_id, y.span_id]),
+		l.slice(1).map((y) => [y.trace_id, y.span_id]),
 		[
 			["t".repeat(32), "1".repeat(16)],
 			["t".repeat(32), "2".repeat(16)],
 		],
 	);
-	assert.equal(l[1].body, "a");
+	assert.equal(second.body, "a");
 });
 
 // --- título humano, corpo e correção (só exibição) ---
@@ -286,7 +292,7 @@ test("humano: fonte sub:<agente> recebe o mesmo tratamento; desconhecido fica co
 
 test("humano: tool sempre com o nome; EXIT=0 de um comando que saiu ≠ 0 vira `saiu com código N`", () => {
 	const t = (tipo: string, msg: string, detalhe?: string, fonte = "tool") =>
-		humano({ fonte, tipo, msg, detalhe }).titulo;
+		humano({ fonte, tipo, msg, ...(detalhe !== undefined ? { detalhe } : {}) }).titulo;
 	assert.equal(t("bash", "EXIT=0", "EXIT=0\n\nCommand exited with code 1"), "tool bash: saiu com código 1");
 	assert.equal(t("bash", "Command exited with code 2"), "tool bash: saiu com código 2");
 	assert.equal(t("bash", "RC=3", "RC=3\nls: não achei x\n\nCommand exited with code 2"), "tool bash: ls: não achei x");
@@ -317,7 +323,7 @@ test("humano: última linha útil de falhas bash", () => {
 
 test("humano: correções das entradas que não são de provedor; a correção que a entrada já traz vence", () => {
 	const c = (fonte: string, tipo: string, msg: string, detalhe?: string) =>
-		humano({ fonte, tipo, msg, detalhe }).correcao;
+		humano({ fonte, tipo, msg, ...(detalhe !== undefined ? { detalhe } : {}) }).correcao;
 	assert.equal(
 		c("detector", "hook-lento", "hook Stop · lento.sh levou 2500 ms"),
 		"veja o comando do hook em settings.json",
@@ -352,7 +358,7 @@ test("humano: correções das entradas que não são de provedor; a correção q
 test("diag.jsonl nasce 0600 em diretório 0700", () => {
 	const d = join(dir(), "novo", "sub");
 	const arquivo = join(d, "diag.jsonl");
-	m.criarRegistro({ agora: () => 1, arquivo }).adicionar(e("x") as never);
+	m.criarRegistro({ agora: () => 1, arquivo }).adicionar(e("x"));
 	assert.equal(statSync(arquivo).mode & 0o777, 0o600);
 	assert.equal(statSync(d).mode & 0o777, 0o700);
 });
@@ -401,7 +407,7 @@ test("lerCaixa: arquivo truncado/rotacionado (size < offset) recomeça do zero",
 test("F14: rotação mantém .1 e .2 (geração antiga não some) com teto de 3 arquivos", () => {
 	const arquivo = join(dir(), "diag.jsonl");
 	const r = m.criarRegistro({ agora: () => 1, arquivo, maxBytes: 300 });
-	for (let i = 0; i < 20; i++) r.adicionar(e(`msg-${i} ${"x".repeat(150)}`) as never);
+	for (let i = 0; i < 20; i++) r.adicionar(e(`msg-${i} ${"x".repeat(150)}`));
 	assert.ok(existsSync(`${arquivo}.1`));
 	assert.ok(existsSync(`${arquivo}.2`));
 	assert.ok(!existsSync(`${arquivo}.3`));
@@ -417,4 +423,54 @@ test("F14: rotacionar com decisão velha (outro processo já rotacionou) não ap
 	assert.ok(readFileSync(`${arquivo}.1`, "utf8").startsWith("GRANDE-ANTIGO"));
 	assert.ok(!existsSync(`${arquivo}.2`));
 	assert.equal(readFileSync(arquivo, "utf8"), "pequeno-novo\n");
+});
+
+test("lerCaixa: limita leitura por chamada a 4 MiB e avança offset em bloco gigante sem quebra de linha", () => {
+	const fakeSize = 10 * 1024 * 1024;
+	let maxRequested = 0;
+	const fakeIo: NonNullable<Parameters<typeof m.lerCaixa>[2]> = {
+		openSync: () => 42,
+		fstatSync: (() => ({ size: fakeSize })) as unknown as typeof fstatSync, // minimal fstat mock for size cap test
+		readSync: ((_fd: number, buf: Buffer, offsetBuf: number, length: number) => {
+			maxRequested = Math.max(maxRequested, length);
+			buf.fill(0x78, offsetBuf, offsetBuf + length); // 'x', no newline
+			return length;
+		}) as typeof readSync,
+		closeSync: () => {},
+	};
+	const r = m.lerCaixa("/fake/giant.tsv", 0, fakeIo);
+	assert.equal(maxRequested, 4 * 1024 * 1024);
+	assert.deepEqual(r.entradas, []);
+	assert.equal(r.offset, 4 * 1024 * 1024);
+});
+
+test("property: redigir é idempotente e nunca deixa segredos conhecidos intactos", () => {
+	const token = fc.stringMatching(/^[A-Za-z0-9_-]{12,24}$/);
+	fc.assert(
+		fc.property(token, (tok) => {
+			const sample = `err sk-${tok} Bearer ${tok} api_key=${tok}`;
+			const once = m.redigir(sample);
+			assert.ok(!once.includes(tok));
+			assert.equal(m.redigir(once), once);
+		}),
+		{ numRuns: 100 },
+	);
+});
+
+test("property: humano nunca lança para entradas arbitrárias", () => {
+	fc.assert(
+		fc.property(
+			fc.string(),
+			fc.string(),
+			fc.string(),
+			fc.option(fc.string(), { nil: undefined }),
+			(fonte, tipo, msg, detalhe) => {
+				const out = humano({ fonte, tipo, msg, ...(detalhe !== undefined ? { detalhe } : {}) });
+				assert.equal(typeof out.titulo, "string");
+				assert.equal(typeof out.tipo, "string");
+				assert.equal(typeof out.corpo, "string");
+			},
+		),
+		{ numRuns: 100 },
+	);
 });

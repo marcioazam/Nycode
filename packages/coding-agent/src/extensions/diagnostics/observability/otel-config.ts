@@ -85,8 +85,14 @@ export function readGlobalOtelSettings(agentDir: string): GlobalOtelSettings {
 	try {
 		const userSettingsPath = join(agentDir, "settings.json");
 		if (existsSync(userSettingsPath)) {
-			const parsed = JSON.parse(readFileSync(userSettingsPath, "utf8")) as Record<string, unknown>;
-			if (typeof parsed.otelHeadersHelper === "string" && parsed.otelHeadersHelper.trim()) {
+			const parsed: unknown = JSON.parse(readFileSync(userSettingsPath, "utf8"));
+			if (
+				parsed &&
+				typeof parsed === "object" &&
+				"otelHeadersHelper" in parsed &&
+				typeof parsed.otelHeadersHelper === "string" &&
+				parsed.otelHeadersHelper.trim()
+			) {
 				return { otelHeadersHelper: parsed.otelHeadersHelper.trim() };
 			}
 		}
@@ -113,25 +119,28 @@ export function resolveOtelConfig(
 	const baseEndpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT;
 	const baseHeaders = parseOtelHeaders(env.OTEL_EXPORTER_OTLP_HEADERS);
 
+	const tracesEndpoint = resolveSignalEndpoint(
+		env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
+		baseEndpoint,
+		"/v1/traces",
+		env.OTEL_TRACES_EXPORTER,
+	);
+	const metricsEndpoint = resolveSignalEndpoint(
+		env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,
+		baseEndpoint,
+		"/v1/metrics",
+		env.OTEL_METRICS_EXPORTER,
+	);
+	const logsEndpoint = resolveSignalEndpoint(
+		env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
+		baseEndpoint,
+		"/v1/logs",
+		env.OTEL_LOGS_EXPORTER,
+	);
 	const endpoints = {
-		traces: resolveSignalEndpoint(
-			env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
-			baseEndpoint,
-			"/v1/traces",
-			env.OTEL_TRACES_EXPORTER,
-		),
-		metrics: resolveSignalEndpoint(
-			env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,
-			baseEndpoint,
-			"/v1/metrics",
-			env.OTEL_METRICS_EXPORTER,
-		),
-		logs: resolveSignalEndpoint(
-			env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
-			baseEndpoint,
-			"/v1/logs",
-			env.OTEL_LOGS_EXPORTER,
-		),
+		...(tracesEndpoint !== undefined ? { traces: tracesEndpoint } : {}),
+		...(metricsEndpoint !== undefined ? { metrics: metricsEndpoint } : {}),
+		...(logsEndpoint !== undefined ? { logs: logsEndpoint } : {}),
 	};
 
 	const headers = {
@@ -145,7 +154,7 @@ export function resolveOtelConfig(
 		resource,
 		endpoints,
 		headers,
-		headersHelper: helper ? helper : undefined,
+		...(helper ? { headersHelper: helper } : {}),
 	};
 }
 
@@ -191,7 +200,17 @@ export function createHeadersProvider(
 				}
 				const next: Record<string, string> = {};
 				for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-					if (typeof v === "string" && k.trim()) next[k.trim()] = v;
+					const name = k.trim();
+					if (
+						typeof v !== "string" ||
+						!name ||
+						name === "__proto__" ||
+						/[\r\n\0]/.test(name) ||
+						/[\r\n\0]/.test(v)
+					) {
+						continue;
+					}
+					next[name] = v;
 				}
 				cached = { headers: next, expiresAt: now() + ttlMs };
 				return next;
@@ -227,24 +246,25 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 	};
 	if (input.versao) baseResource["service.version"] = input.versao;
 	if (input.sessao) baseResource["nycode.session.id"] = input.sessao;
-	if (input.filho && /^[\w-]{1,40}$/.test(input.env.NYCODE_FLEET_RUN_ID ?? "")) {
-		baseResource["nycode.run.id"] = input.env.NYCODE_FLEET_RUN_ID as string;
+	const fleetRunId = input.env.NYCODE_FLEET_RUN_ID;
+	if (input.filho && fleetRunId && /^[\w-]{1,40}$/.test(fleetRunId)) {
+		baseResource["nycode.run.id"] = fleetRunId;
 	}
 	const globalSettings = readGlobalOtelSettings(input.agentDir);
 	const resolved = resolveOtelConfig(input.env, globalSettings, baseResource);
 	const headersProvider = createHeadersProvider(resolved.headersHelper, {
-		now: input.now,
-		exec: input.helperExec,
+		...(input.now !== undefined ? { now: input.now } : {}),
+		...(input.helperExec !== undefined ? { exec: input.helperExec } : {}),
 		onError: input.aoFalhar,
 	});
 	return criarExportador({
 		arquivo: input.caminhoTrilha,
 		endpoints: resolved.endpoints,
 		signalHeaders: resolved.headers,
-		headersProvider,
+		...(headersProvider !== undefined ? { headersProvider } : {}),
 		recurso: resolved.resource,
-		fetch: input.fetch,
-		coletarMetricas: input.coletarMetricas,
+		...(input.fetch !== undefined ? { fetch: input.fetch } : {}),
+		...(input.coletarMetricas !== undefined ? { coletarMetricas: input.coletarMetricas } : {}),
 		filtro: (s) => {
 			const { "nycode.hook.stderr": _omitido, ...attrs } = s.attrs;
 			return { ...s, attrs };

@@ -16,6 +16,7 @@ import {
 	type WorktreeHookHandlers,
 	worktreeHooksSlot,
 } from "../../_shared/hooks/slots.ts";
+import { isRecord } from "../../_shared/util/values.ts";
 import { claudeToolName } from "../claude-tools.ts";
 import type { HooksConfig } from "../config.ts";
 import { jsonBlockVerdict, sanitizeHookContext, surfaceSystemMessages, tryParseJson } from "../decisions.ts";
@@ -302,24 +303,21 @@ export function registerFsWorktreeEvents(nycode: ExtensionAPI, deps: FsWorktreeD
 	elicitationHooksSlot.set(elicitationHandlers);
 
 	nycode.events.on("nycode:cwd_changed", (data) => {
-		const rec = data as { oldCwd?: unknown; newCwd?: unknown } | undefined;
-		if (typeof rec?.oldCwd === "string" && typeof rec?.newCwd === "string") {
-			void fireCwdChanged(rec.oldCwd, rec.newCwd).catch(() => {});
+		if (isRecord(data) && typeof data.oldCwd === "string" && typeof data.newCwd === "string") {
+			void fireCwdChanged(data.oldCwd, data.newCwd).catch(() => {});
 		}
 	});
 	nycode.events.on("nycode:file_changed", (data) => {
-		const rec = data as { filePath?: unknown; event?: unknown } | undefined;
-		if (typeof rec?.filePath === "string") {
-			void fireFileChanged(rec.filePath, rec.event === "unlink" ? "unlink" : "change").catch(() => {});
+		if (isRecord(data) && typeof data.filePath === "string") {
+			void fireFileChanged(data.filePath, data.event === "unlink" ? "unlink" : "change").catch(() => {});
 		}
 	});
 	nycode.events.on("nycode:permission_denied", (data) => {
-		const rec = data as { toolName?: unknown; toolInput?: unknown; reason?: unknown } | undefined;
-		if (typeof rec?.toolName === "string") {
+		if (isRecord(data) && typeof data.toolName === "string") {
 			void runPermissionDenied({
-				toolName: rec.toolName,
-				toolInput: rec.toolInput,
-				reason: typeof rec.reason === "string" ? rec.reason : undefined,
+				toolName: data.toolName,
+				toolInput: data.toolInput,
+				...(typeof data.reason === "string" ? { reason: data.reason } : {}),
 			}).catch(() => {});
 		}
 	});
@@ -330,8 +328,8 @@ export function registerFsWorktreeEvents(nycode: ExtensionAPI, deps: FsWorktreeD
 		const nextMap = new Map<number, string>();
 		const createdCmds = allCommands(getConfig().TaskCreated);
 		const completedCmds = allCommands(getConfig().TaskCompleted);
-		for (const item of data as Array<{ id?: unknown; text?: unknown; status?: unknown }>) {
-			if (typeof item?.id !== "number" || typeof item.status !== "string") continue;
+		for (const item of data) {
+			if (!isRecord(item) || typeof item.id !== "number" || typeof item.status !== "string") continue;
 			nextMap.set(item.id, item.status);
 			const prev = seenTodoStatuses.get(item.id);
 			if (prev === undefined && createdCmds.length > 0) {

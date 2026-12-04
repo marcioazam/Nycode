@@ -93,7 +93,10 @@ export async function commitChanges(changes: FileChange[]): Promise<void> {
 			}
 		}
 	} catch (error) {
-		for (const step of undo.reverse()) await step().catch(() => {});
+		for (const step of undo.reverse()) {
+			// Best-effort rollback: preserve the original write failure.
+			await step().catch(() => {});
+		}
 		throw error;
 	}
 }

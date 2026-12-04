@@ -10,7 +10,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extension
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../../../src/core/tools/truncate.ts";
 import { hasConfiguredLspServers } from "../../../src/extensions/lsp/_shared/config/config.ts";
 import lspExtension from "../../../src/extensions/lsp/index.ts";
-import { formatUnknownResult } from "../../../src/extensions/lsp/render.ts";
+import { formatUnknownResult, registerDiagnosticsRenderer } from "../../../src/extensions/lsp/render.ts";
 
 const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
 const savedAgentDir = process.env[ENV_AGENT_DIR];
@@ -225,5 +225,36 @@ describe("server failures", () => {
 	it("skips servers whose root markers are missing without a warning", async () => {
 		writeServers([{ ...fakeServerConfig, rootMarkers: ["no-such-marker.zz"] }]);
 		expect(await afterWrite("bad.txt")).toBeUndefined();
+	});
+
+	it("formatUnknownResult handles values where JSON.stringify returns undefined", () => {
+		expect(formatUnknownResult(Symbol("lsp"))).toBe("Symbol(lsp)");
+	});
+
+	it("registerDiagnosticsRenderer strips terminal escape sequences from diagnostic output", () => {
+		let renderer:
+			| ((
+					message: { content: unknown; details?: unknown },
+					options: unknown,
+					theme: {
+						bg: (_k: string, v: string) => string;
+						fg: (_k: string, v: string) => string;
+						bold: (v: string) => string;
+					},
+			  ) => { render: (w: number) => string[] })
+			| undefined;
+		registerDiagnosticsRenderer({
+			registerMessageRenderer: (_type: string, fn: typeof renderer) => {
+				renderer = fn;
+			},
+		} as unknown as ExtensionAPI);
+		const box = renderer?.(
+			{ content: "a.ts:1:1 - error: \u001b]52;c;YQ==\u0007\u001b[31mbad\u001b[0m" },
+			{},
+			{ bg: (_k, v) => v, fg: (_k, v) => v, bold: (v) => v },
+		);
+		const rendered = box?.render(80).join("\n") ?? "";
+		expect(rendered).toContain("bad");
+		expect(rendered).not.toContain("\u001b");
 	});
 });

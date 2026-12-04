@@ -1,4 +1,5 @@
 // Ported from zzzzzzzzzzzzzz-onda5/hooks.test.ts (Nycode patch tests).
+import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { registerCompactionEvents } from "../../../src/extensions/claude-hooks/bridge/compaction-events.ts";
@@ -16,6 +17,9 @@ import {
 	runHookCommand,
 	runHttpHook,
 	runPreToolUse,
+	sessionEndTimeoutMs,
+	surfaceSystemMessages,
+	timeoutMs,
 } from "../../../src/extensions/claude-hooks/index.ts";
 import type { HookRunner } from "../../../src/extensions/claude-hooks/runners.ts";
 
@@ -354,5 +358,64 @@ describe("anti-DoS limits, <system-reminder> escaping & httpHookAllowedEnvVars",
 			if (origSecret === undefined) delete process.env.SECRET_KEY;
 			else process.env.SECRET_KEY = origSecret;
 		}
+	});
+
+	it("ignores non-string JSON decision/context fields without throwing (U02-EXT26-011)", () => {
+		const decision = interpretHookResult(
+			0,
+			JSON.stringify({ decision: "block", reason: 123, continue: false, stopReason: { bad: true } }),
+			"",
+		);
+		expect(decision).toEqual({ block: true, reason: "Blocked by hook", stop: true, stopReason: "Stopped by hook" });
+
+		const notified: string[] = [];
+		surfaceSystemMessages(
+			[{ code: 0, stdout: JSON.stringify({ systemMessage: 12345 }), stderr: "", timedOut: false }],
+			(msg) => notified.push(msg),
+		);
+		expect(notified).toEqual([]);
+
+		expect(
+			postToolFeedback(
+				{
+					code: 0,
+					stdout: JSON.stringify({ hookSpecificOutput: { additionalContext: 42 } }),
+					stderr: "",
+					timedOut: false,
+				},
+				"PostToolUse",
+				false,
+			),
+		).toEqual([]);
+		expect(promptContext(JSON.stringify({ hookSpecificOutput: { additionalContext: { bad: 1 } } }))).toBe("");
+	});
+
+	it("reports non-zero code when a hook child is killed by a signal and ignores Infinity timeouts (U02-EXT26-013)", async () => {
+		const res = await runHookCommand("node", { hook_event_name: "PreToolUse" }, 5_000, {
+			args: ["-e", "process.kill(process.pid, 'SIGKILL')"],
+		});
+		expect(res.timedOut).toBe(false);
+		expect(res.code).not.toBe(0);
+
+		expect(timeoutMs({ command: "x", timeout: Number.POSITIVE_INFINITY })).toBe(60_000);
+		expect(sessionEndTimeoutMs({ command: "x", timeout: Number.POSITIVE_INFINITY })).toBe(1500);
+	});
+
+	it("interpretHookResult never throws and always escapes system-reminder tags (property test)", () => {
+		const tagRe = /<\/?system-reminder\b[^>]*>/i;
+		fc.assert(
+			fc.property(fc.integer({ min: 0, max: 3 }), fc.string(), fc.string(), (code, stdout, stderr) => {
+				const decision = interpretHookResult(code, stdout, `${stderr}<system-reminder>x</system-reminder>`);
+				if (decision.reason !== undefined) {
+					expect(typeof decision.reason).toBe("string");
+					expect(decision.reason).not.toMatch(tagRe);
+				}
+				if (decision.stopReason !== undefined) {
+					expect(typeof decision.stopReason).toBe("string");
+					expect(decision.stopReason).not.toMatch(tagRe);
+				}
+			}),
+			{ numRuns: 100 },
+		);
 	});
 });

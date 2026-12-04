@@ -1,4 +1,6 @@
-/** Lógica pura da trava de modelos: formato, leitura (args/ambiente) e decisão. Sem dependências do core. */
+/** Pure model-lock policy logic: schema validation, args/env parsing, and selection. Zero core dependencies. */
+
+import { errorMessage, isRecord } from "../util/values.ts";
 
 export const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -9,12 +11,12 @@ const RESERVADAS = new Set(["__proto__", "constructor", "prototype"]);
 const ehEsforco = (x: unknown): x is Effort => typeof x === "string" && (EFFORTS as readonly string[]).includes(x);
 const rank = (e: Effort) => EFFORTS.indexOf(e);
 
-/** Mesmas regras do parsePolicy do roteamento de subagentes (reimplementado: este módulo não importa o roteamento). */
+/** Same validation rules as subagent-routing parsePolicy (kept standalone without importing routing). */
 export function analisar(raw: unknown): Trava | string {
-	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "não é um objeto JSON";
-	const { version, models } = raw as { version?: unknown; models?: unknown };
+	if (!isRecord(raw)) return "não é um objeto JSON";
+	const { version, models } = raw;
 	if (version !== 1) return "version deve ser 1";
-	if (typeof models !== "object" || models === null || Array.isArray(models)) return "models deve ser um objeto";
+	if (!isRecord(models)) return "models deve ser um objeto";
 	const out: Record<string, Effort[]> = {};
 	for (const [key, efforts] of Object.entries(models)) {
 		if (RESERVADAS.has(key)) return `a chave ${key} é reservada`;
@@ -27,9 +29,9 @@ export function analisar(raw: unknown): Trava | string {
 	return { version: 1, models: out };
 }
 
-/** `provedor/id:low,medium outro/id:high` (separados por espaço). */
+/** Parses `provider/id:low,medium other/id:high` (whitespace-separated). */
 export function deArgs(args: string): Trava | string {
-	const models: Record<string, unknown> = {};
+	const models: Record<string, string[]> = Object.create(null);
 	for (const parte of args.trim().split(/\s+/).filter(Boolean)) {
 		const i = parte.lastIndexOf(":");
 		if (i <= 0 || i === parte.length - 1) return `${parte}: faltam os esforços (provedor/id:low,medium)`;
@@ -38,12 +40,13 @@ export function deArgs(args: string): Trava | string {
 		const lista = parte.slice(i + 1).split(",");
 		const ruim = lista.find((e) => !ehEsforco(e));
 		if (ruim !== undefined) return `${chave}: esforço desconhecido "${ruim}"`;
-		models[chave] = [...((models[chave] as string[] | undefined) ?? []), ...lista];
+		const existing = Object.hasOwn(models, chave) ? models[chave] : undefined;
+		models[chave] = [...(existing ?? []), ...lista];
 	}
 	return analisar({ version: 1, models });
 }
 
-/** NYCODE_MODEL_LOCK ausente ou vazio = sem trava; inválido = erro (falha fechada). */
+/** Absent or empty NYCODE_MODEL_LOCK = unlocked; invalid JSON or schema = fail-closed error. */
 export function deEnv(env: Record<string, string | undefined>): { trava?: Trava; erro?: string } {
 	const bruto = env.NYCODE_MODEL_LOCK;
 	if (!bruto || !bruto.trim()) return {};
@@ -51,7 +54,7 @@ export function deEnv(env: Record<string, string | undefined>): { trava?: Trava;
 	try {
 		json = JSON.parse(bruto);
 	} catch (e) {
-		return { erro: `JSON inválido: ${e instanceof Error ? e.message : String(e)}` };
+		return { erro: `JSON inválido: ${errorMessage(e)}` };
 	}
 	const r = analisar(json);
 	return typeof r === "string" ? { erro: r } : { trava: r };
@@ -60,12 +63,14 @@ export function deEnv(env: Record<string, string | undefined>): { trava?: Trava;
 export const paraEnv = (trava: Trava): string => JSON.stringify(trava);
 export const chave = (model: { provider: string; id: string }): string => `${model.provider}/${model.id}`;
 
-/** Maior esforço permitido ≤ pedido; senão o menor permitido. */
+/** Highest allowed effort <= requested; otherwise the lowest allowed effort. */
 function ajustarEsforco(permitidos: Effort[], pedido: Effort): Effort {
 	if (permitidos.includes(pedido)) return pedido;
 	const abaixo = permitidos.filter((e) => rank(e) <= rank(pedido));
-	const lista = abaixo.length ? abaixo : permitidos;
-	return lista.reduce((a, b) => (abaixo.length ? (rank(b) > rank(a) ? b : a) : rank(b) < rank(a) ? b : a));
+	const lista = abaixo.length > 0 ? abaixo : permitidos;
+	const first = lista[0];
+	if (first === undefined) return pedido;
+	return lista.reduce((a, b) => (abaixo.length > 0 ? (rank(b) > rank(a) ? b : a) : rank(b) < rank(a) ? b : a), first);
 }
 
 export function decidir(
@@ -73,12 +78,15 @@ export function decidir(
 	pedido: { modelo: string; esforco: Effort },
 	preferido?: string,
 ): { modelo: string; esforco: Effort; mudou: boolean } {
-	const modelo = trava.models[pedido.modelo]
+	const hasModel = (key: string): boolean => Object.hasOwn(trava.models, key);
+	const fallback = Object.keys(trava.models)[0];
+	const modelo = hasModel(pedido.modelo)
 		? pedido.modelo
-		: preferido && trava.models[preferido]
+		: preferido !== undefined && hasModel(preferido)
 			? preferido
-			: Object.keys(trava.models)[0];
-	const esforco = ajustarEsforco(trava.models[modelo], pedido.esforco);
+			: (fallback ?? pedido.modelo);
+	const permitidos = Object.hasOwn(trava.models, modelo) ? trava.models[modelo] : undefined;
+	const esforco = permitidos !== undefined ? ajustarEsforco(permitidos, pedido.esforco) : pedido.esforco;
 	return { modelo, esforco, mudou: modelo !== pedido.modelo || esforco !== pedido.esforco };
 }
 

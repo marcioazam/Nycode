@@ -7,6 +7,7 @@ import {
 	type OtlpMetricInput,
 	type OtlpSpanInput,
 	parseOtelHeaders,
+	type SpanAttributes,
 	toOtlpLogs,
 	toOtlpMetrics,
 	toOtlpTraces,
@@ -62,8 +63,9 @@ function redigirSpan(s: Span, extras: readonly RedatorTelemetria[]): Span {
 /** Redige o corpo e os atributos de texto de um registro de log exportado. */
 function redigirLog(r: OtlpLogRecord, extras: readonly RedatorTelemetria[]): OtlpLogRecord {
 	if (!r.attributes) return { ...r, body: redigirTextoTelemetria(r.body, extras) };
-	const attributes: NonNullable<OtlpLogRecord["attributes"]> & Record<string, unknown> = {};
+	const attributes: SpanAttributes = {};
 	for (const [k, v] of Object.entries(r.attributes)) {
+		if (v === undefined) continue;
 		attributes[k] = typeof v === "string" ? redigirTextoTelemetria(v, extras) : v;
 	}
 	return { ...r, body: redigirTextoTelemetria(r.body, extras), attributes };
@@ -73,7 +75,7 @@ function toSpanInput(s: Span): OtlpSpanInput {
 	return {
 		traceId: s.traceId,
 		spanId: s.spanId,
-		parentSpanId: s.parentId,
+		...(s.parentId !== undefined ? { parentSpanId: s.parentId } : {}),
 		name: s.nome,
 		kind: s.nome.startsWith("chat ") ? 3 : 1,
 		startTimeMs: s.inicio,
@@ -147,6 +149,7 @@ export function criarExportador(o: OpcoesExportador) {
 
 	const falhar = (msg: string) => {
 		if (dito.has(msg)) return;
+		if (dito.size >= 500) dito.clear();
 		dito.add(msg);
 		try {
 			o.aoFalhar?.(msg);
@@ -169,7 +172,7 @@ export function criarExportador(o: OpcoesExportador) {
 		if (!a) return;
 		try {
 			if (!preparado) {
-				mkdirSync(dirname(a), { recursive: true });
+				mkdirSync(dirname(a), { recursive: true, mode: 0o700 });
 				preparado = true;
 			}
 			rotacionar(a, maxBytes);
@@ -242,10 +245,11 @@ export function criarExportador(o: OpcoesExportador) {
 					const parte = pegos.slice(i, i + lote);
 					gravar(JSON.stringify(paraOtlp(parte, o.recurso)));
 					if (tracesUrl) {
-						const rede = o.filtro
+						const filtro = o.filtro;
+						const rede = filtro
 							? parte.map((s) => {
 									try {
-										return o.filtro!(s);
+										return filtro(s);
 									} catch {
 										return s;
 									}

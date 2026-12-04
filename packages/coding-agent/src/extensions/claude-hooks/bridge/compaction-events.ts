@@ -65,7 +65,7 @@ export function registerCompactionEvents(nycode: ExtensionAPI, deps: CompactionE
 	nycode.on("session_compact", async (event, ctx) => {
 		const trigger = claudeSpelling(PRECOMPACT_TRIGGER, event.reason);
 		// Claude's compact_summary: the summary that replaced the compacted history.
-		const summary = (event as { compactionEntry?: { summary?: unknown } }).compactionEntry?.summary;
+		const summary = event.compactionEntry?.summary;
 		const payload = {
 			hook_event_name: "PostCompact",
 			trigger: trigger.value,
@@ -97,11 +97,7 @@ export function registerCompactionEvents(nycode: ExtensionAPI, deps: CompactionE
 		// against the model switched to; it can't block. PreModelSwitch stays
 		// unbridged: Nycode's model_select has no veto seam, and a "Pre" hook whose block
 		// decision is silently ignored would be worse than an absent event.
-		const { model, previousModel, source } = event as {
-			model: { id: string };
-			previousModel?: { id: string };
-			source: string;
-		};
+		const { model, previousModel, source } = event;
 		if (!previousModel || previousModel.id === model.id) return;
 		const commands = matchingCommands(getConfig().PostModelSwitch, model.id);
 		if (commands.length === 0) return;

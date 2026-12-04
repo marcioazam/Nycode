@@ -27,13 +27,17 @@ test("a failed current step stays failed when a plan event arrives (not restarte
 test("blocked and cancelled current steps also stay", () => {
 	for (const status of ["blocked", "cancelled"] as const) {
 		const r = reconcilePlan([linked(1, 1, status), linked(2, 2, "pending")], 3, ev(false, false));
-		assert.equal(r.todos[0].status, status);
+		const first = r.todos[0];
+		assert.ok(first);
+		assert.equal(first.status, status);
 	}
 });
 
 test("completing the step (the plan marks it done, e.g. [DONE:n]) clears the reason of an earlier failure", () => {
 	const r = reconcilePlan([linked(1, 1, "failed", "gate red"), linked(2, 2, "pending")], 3, ev(true, false));
-	assert.equal(r.todos[0].status, "completed");
-	assert.equal(r.todos[0].reason, undefined);
-	assert.equal("reason" in r.todos[0], false);
+	const first = r.todos[0];
+	assert.ok(first);
+	assert.equal(first.status, "completed");
+	assert.equal(first.reason, undefined);
+	assert.equal("reason" in first, false);
 });

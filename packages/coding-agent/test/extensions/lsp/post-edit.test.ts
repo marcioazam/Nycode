@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Diagnostic } from "vscode-languageserver-protocol";
 import { filePathToUri } from "../../../src/extensions/lsp/_shared/paths.ts";
+import { withTimeout } from "../../../src/extensions/lsp/client.ts";
 import { DiagnosticsStore } from "../../../src/extensions/lsp/diagnostics.ts";
 import { formatPostEdit, oncePerSession } from "../../../src/extensions/lsp/post-edit.ts";
 
@@ -94,5 +95,25 @@ describe("DiagnosticsStore", () => {
 		store.dispose();
 		await disposed;
 		expect(store.pendingWaiterCount()).toBe(0);
+	});
+
+	it("ignores non-file URIs without throwing", () => {
+		const store = new DiagnosticsStore();
+		expect(() => store.set("ts", "/tmp", "untitled:Untitled-1", [diag(1, "x")])).not.toThrow();
+		expect(() => store.set("ts", "/tmp", "git:///repo/a.ts", [diag(1, "y")])).not.toThrow();
+	});
+
+	it("withTimeout aborts promptly on signal and suppresses late rejection from losing promise", async () => {
+		const ac = new AbortController();
+		let rejectLate: ((err: Error) => void) | undefined;
+		const slow = new Promise<string>((_resolve, reject) => {
+			rejectLate = reject;
+		});
+		const race = withTimeout(slow, 5_000, "init", ac.signal);
+		ac.abort();
+		await expect(race).rejects.toThrow("aborted");
+		// Rejecting the losing promise must not trigger an unhandled rejection.
+		rejectLate?.(new Error("late failure after dispose"));
+		await new Promise((resolve) => setTimeout(resolve, 10));
 	});
 });

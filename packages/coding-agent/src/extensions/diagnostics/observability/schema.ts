@@ -170,8 +170,8 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 			point = {
 				kind,
 				name,
-				unit: options?.unit,
-				description: options?.description,
+				...(options?.unit !== undefined ? { unit: options.unit } : {}),
+				...(options?.description !== undefined ? { description: options.description } : {}),
 				attributes: cleanAttributes(attributes),
 				startTimeMs: now,
 				endTimeMs: now,
@@ -179,8 +179,9 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 				sum: 0,
 				min: value,
 				max: value,
-				boundaries,
-				bucketCounts: boundaries ? Array.from({ length: boundaries.length + 1 }, () => 0) : undefined,
+				...(boundaries !== undefined
+					? { boundaries, bucketCounts: Array.from({ length: boundaries.length + 1 }, () => 0) }
+					: {}),
 			};
 			points.set(key, point);
 		}
@@ -191,8 +192,8 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 		point.endTimeMs = now;
 		if (point.boundaries && point.bucketCounts) {
 			let idx = point.boundaries.length;
-			for (let i = 0; i < point.boundaries.length; i++) {
-				if (value <= point.boundaries[i]!) {
+			for (const [i, boundary] of point.boundaries.entries()) {
+				if (value <= boundary) {
 					idx = i;
 					break;
 				}
@@ -236,15 +237,15 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 					endTimeMs: p.endTimeMs,
 					name: p.name,
 					kind: p.kind,
-					unit: p.unit,
-					description: p.description,
+					...(p.unit !== undefined ? { unit: p.unit } : {}),
+					...(p.description !== undefined ? { description: p.description } : {}),
 					attributes: p.attributes,
 					count: p.count,
 					sum: p.sum,
 					min: p.min,
 					max: p.max,
-					boundaries: p.boundaries,
-					bucketCounts: p.bucketCounts,
+					...(p.boundaries !== undefined ? { boundaries: p.boundaries } : {}),
+					...(p.bucketCounts !== undefined ? { bucketCounts: p.bucketCounts } : {}),
 				});
 			}
 			points.clear();

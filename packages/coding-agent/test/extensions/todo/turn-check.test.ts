@@ -9,7 +9,7 @@ import {
 } from "../../../src/extensions/_shared/events/plan-mode-state.ts";
 import { decideTurnCheck, registerTurnCheck } from "../../../src/extensions/todo/turn-check.ts";
 
-type Entry = Record<string, any>;
+type Entry = Record<string, unknown>;
 let n = 0;
 const user = (): Entry => ({ type: "message", id: `e${++n}`, message: { role: "user", content: "go" } });
 const calls = (...names: Array<[string, Record<string, unknown>?]>): Entry => ({
@@ -97,6 +97,25 @@ describe("todo turn check", () => {
 		const after = [item(1, "completed", { planStep: 1 }), item(2, "completed")];
 		assert.equal(decideTurnCheck([before, user(), calls(["todo"]), snap([])], [], after), undefined);
 	});
+	it("U02-EXT26-002: ignores malformed snapshot entries without throwing or leaking undefined planStep", () => {
+		const corruptSnap: Entry = {
+			type: "custom",
+			customType: "nycode:todo",
+			data: {
+				todos: [
+					null,
+					"bad",
+					{ id: "not-a-number", text: "bad", status: "pending" },
+					{ id: Number.NaN, text: "nan", status: "pending" },
+					{ id: 1, status: "in_progress", planStep: 1 },
+					{ id: 2, status: "pending" },
+				],
+			},
+		};
+		const after = [item(1, "in_progress", { planStep: 1 }), item(2, "completed")];
+		const d = decideTurnCheck([corruptSnap, user(), calls(["todo"]), snap([])], [], after);
+		assert.equal(d?.kind, "step");
+	});
 });
 
 describe("registerTurnCheck", () => {
@@ -116,11 +135,12 @@ describe("registerTurnCheck", () => {
 	});
 
 	function boot(branch: Entry[], settings: object = {}) {
-		let handler: any;
+		type SettleResult = { continue: boolean; entries: Entry[] } | undefined;
+		let handler: ((event: { entries: Entry[] }, ctx: unknown) => SettleResult) | undefined;
 		const bus: Record<string, Array<(d: unknown) => void>> = {};
 		const nycode = {
 			getSettings: () => settings,
-			on: (_e: string, h: unknown) => {
+			on: (_e: string, h: (event: { entries: Entry[] }, ctx: unknown) => SettleResult) => {
 				handler = h;
 			},
 			events: {
@@ -144,9 +164,10 @@ describe("registerTurnCheck", () => {
 		const branch = [user(), bash3()];
 		const b = boot(branch);
 		const r = b.settle();
+		assert.ok(r);
 		assert.equal(r.continue, true);
 		assert.deepEqual(
-			r.entries.map((e: Entry) => `${e.type}:${e.customType}`),
+			r.entries.map((e: Entry) => `${String(e.type)}:${String(e.customType)}`),
 			["custom:todo-turn-check", "custom_message:todo-turn-check"],
 		);
 		branch.push(...r.entries);

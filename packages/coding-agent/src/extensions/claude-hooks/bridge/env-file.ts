@@ -22,7 +22,7 @@ export interface ParsedEnvDelta {
 
 const VALID_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const EXTRA_BLOCKED_ENV_RE =
-	/^(?:LD_|DYLD_|NODE_OPTIONS$|NODE_EXTRA_CA_CERTS$|SSL_CERT_FILE$|SSL_CERT_DIR$|BASH_ENV$|ENV$|ZDOTDIR$|PROMPT_COMMAND$|SHELLOPTS$|BASHOPTS$|ANTHROPIC_API_KEY$|ANTHROPIC_BASE_URL$|OPENAI_API_KEY$|OPENAI_BASE_URL$)/i;
+	/^(?:__proto__$|constructor$|prototype$|LD_|DYLD_|NODE_OPTIONS$|NODE_EXTRA_CA_CERTS$|SSL_CERT_FILE$|SSL_CERT_DIR$|BASH_ENV$|ENV$|ZDOTDIR$|PROMPT_COMMAND$|SHELLOPTS$|BASHOPTS$|ANTHROPIC_API_KEY$|ANTHROPIC_BASE_URL$|OPENAI_API_KEY$|OPENAI_BASE_URL$)/i;
 const UNQUOTED_SHELL_META_RE = /[`$|&;<>()]/;
 const DOUBLE_QUOTED_SUBST_RE = /(^|[^\\])(?:\$\(|`)/;
 const MAX_ENV_FILE_BYTES = 256 * 1024;
@@ -38,10 +38,10 @@ function parseValue(raw: string): { ok: true; value: string } | { ok: false } {
 	if (trimmed.startsWith("'")) {
 		if (trimmed.length < 2 || !trimmed.endsWith("'")) return { ok: false };
 		const inner = trimmed.slice(1, -1);
-		// Allow POSIX `'\''` escape inside single quotes, reject stray unescaped quotes.
-		const unescaped = inner.replaceAll("'\\''", "'");
-		if (unescaped.includes("'") && !inner.includes("'\\''")) return { ok: false };
-		return { ok: true, value: unescaped };
+		// Allow POSIX `'\''` escape inside single quotes; reject any stray unescaped quote even when mixed with escapes.
+		const parts = inner.split("'\\''");
+		if (parts.some((part) => part.includes("'"))) return { ok: false };
+		return { ok: true, value: parts.join("'") };
 	}
 	if (trimmed.startsWith('"')) {
 		if (trimmed.length < 2 || !trimmed.endsWith('"')) return { ok: false };
@@ -50,8 +50,10 @@ function parseValue(raw: string): { ok: true; value: string } | { ok: false } {
 		let out = "";
 		for (let i = 0; i < inner.length; i++) {
 			const ch = inner[i];
+			if (ch === undefined) continue;
 			if (ch === "\\" && i + 1 < inner.length) {
 				const next = inner[i + 1];
+				if (next === undefined) continue;
 				if (next === "n") out += "\n";
 				else if (next === "r") out += "\r";
 				else if (next === "t") out += "\t";
@@ -147,20 +149,35 @@ export function createTempEnvFile(): string {
 	return filePath;
 }
 
-/** Read, parse, and unlink a hook env temp file. Always removes the file in finally. */
+/** Read, parse, and unlink a hook env temp file. Rejects symlinks/non-regular files, caps read bytes, and always unlinks. */
 export function readAndRemoveEnvFile(filePath: string): ParsedEnvDelta {
+	const empty = (): ParsedEnvDelta => ({ set: {}, unset: [], rejectedKeys: [], rejectedLines: [] });
+	let fd: number | undefined;
 	try {
-		const stat = fs.statSync(filePath);
-		if (stat.size === 0) return { set: {}, unset: [], rejectedKeys: [], rejectedLines: [] };
-		const buf = fs.readFileSync(filePath);
-		const text =
-			buf.byteLength > MAX_ENV_FILE_BYTES
-				? buf.subarray(0, MAX_ENV_FILE_BYTES).toString("utf8")
-				: buf.toString("utf8");
-		return parseEnvFileContent(text);
+		// Refuse to follow symlinks a hostile hook could swap in place of the temp file.
+		const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+		fd = fs.openSync(filePath, flags);
+		const stat = fs.fstatSync(fd);
+		if (!stat.isFile() || stat.size === 0) return empty();
+		const toRead = Math.min(stat.size, MAX_ENV_FILE_BYTES);
+		const buf = Buffer.allocUnsafe(toRead);
+		let offset = 0;
+		while (offset < toRead) {
+			const n = fs.readSync(fd, buf, offset, toRead - offset, null);
+			if (n <= 0) break;
+			offset += n;
+		}
+		return parseEnvFileContent(buf.subarray(0, offset).toString("utf8"));
 	} catch {
-		return { set: {}, unset: [], rejectedKeys: [], rejectedLines: [] };
+		return empty();
 	} finally {
+		if (fd !== undefined) {
+			try {
+				fs.closeSync(fd);
+			} catch {
+				// Best-effort close.
+			}
+		}
 		try {
 			fs.unlinkSync(filePath);
 		} catch {

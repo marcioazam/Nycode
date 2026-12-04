@@ -326,7 +326,8 @@ describe("llama.cpp extension", () => {
 
 	it("stays dormant until configured and stores URL plus optional key", async () => {
 		const { provider } = createLlamaProvider();
-		const auth = provider.auth.apiKey!;
+		const auth = provider.auth.apiKey;
+		if (!auth || !auth.login) throw new Error("expected llama apiKey auth with login");
 		const emptyContext: AuthContext = {
 			env: async () => undefined,
 			fileExists: async () => false,
@@ -340,9 +341,9 @@ describe("llama.cpp extension", () => {
 			json(response, { data: [] });
 		});
 		const answers = [url, "secret"];
-		const credential = await auth.login!({
+		const credential = await auth.login({
 			signal,
-			prompt: async (_prompt: AuthPrompt) => answers.shift()!,
+			prompt: async (_prompt: AuthPrompt) => answers.shift() ?? "",
 			notify: () => {},
 		});
 		expect(credential).toEqual({

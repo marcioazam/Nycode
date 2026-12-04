@@ -10,6 +10,7 @@ import {
 	installedPlugins,
 	pluginStates,
 	resetInstalledPluginsCache,
+	substitutePluginVars,
 } from "../../../../src/extensions/_shared/settings/plugins.ts";
 
 describe("plugins split-key precedence (S02G3R0-002) and sha version fallback (S02G3R0-003)", () => {
@@ -124,6 +125,32 @@ describe("plugins split-key precedence (S02G3R0-002) and sha version fallback (S
 			expect(byName.get("a")).toBe(aNew);
 			expect(byName.get("b")).toBe(bNew);
 			expect(byName.get("c")).toBe(cNew);
+		});
+	});
+
+	describe("prototype-property safety in pluginConfigs and substitutePluginVars", () => {
+		it(`does not leak Object.prototype properties through \${user_config.toString} or mutate prototypes`, () => {
+			addCachedPlugin("mk", "plug", "1.0.0", { name: "plug" });
+			writeJson(join(agentDir, "settings.json"), {
+				enabledPlugins: { "plug@mk": true },
+				pluginConfigs: {
+					"plug@mk": { options: { token: "abc" } },
+					toString: { options: { evil: "1" } },
+				},
+			});
+			const plugins = installedPlugins(tmp);
+			expect(plugins).toHaveLength(1);
+			const plugin = plugins[0];
+			expect(plugin).toBeDefined();
+			if (plugin !== undefined) {
+				expect(
+					substitutePluginVars(
+						`\${user_config.token}:\${user_config.toString}:\${user_config.constructor}`,
+						plugin,
+					),
+				).toBe("abc::");
+			}
+			expect((Object.prototype.toString as unknown as Record<string, unknown>).evil).toBeUndefined();
 		});
 	});
 });

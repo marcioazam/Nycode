@@ -30,8 +30,10 @@ const RE_TP = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/;
 /** Entrada não confiável: só o formato W3C estrito; ids zerados são inválidos. */
 export function lerTraceparent(v: string | undefined): { traceId: string; spanId: string } | undefined {
 	const m = typeof v === "string" ? RE_TP.exec(v) : null;
-	if (!m || /^0+$/.test(m[1]) || /^0+$/.test(m[2])) return undefined;
-	return { traceId: m[1], spanId: m[2] };
+	const traceId = m?.[1];
+	const spanId = m?.[2];
+	if (!traceId || !spanId || /^0+$/.test(traceId) || /^0+$/.test(spanId)) return undefined;
+	return { traceId, spanId };
 }
 
 export function criarTrilha(o: OpcoesTrilha = {}) {
@@ -46,7 +48,7 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 	const novo = (nome: string, attrs: Attrs | undefined, parentId: string | undefined, spanId: string): Span => ({
 		traceId,
 		spanId,
-		parentId,
+		...(parentId !== undefined ? { parentId } : {}),
 		nome,
 		tipo: "span",
 		inicio: agora(),
@@ -186,14 +188,23 @@ export const lerLimiteLaco = (env: Record<string, string | undefined>): number =
 	return typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : LACO_PADRAO;
 };
 
-const estavel = (x: unknown): string =>
-	x && typeof x === "object"
-		? Array.isArray(x)
-			? `[${x.map(estavel)}]`
-			: `{${Object.keys(x)
-					.sort()
-					.map((k) => `${JSON.stringify(k)}:${estavel((x as Record<string, unknown>)[k])}`)}}`
-		: (JSON.stringify(x) ?? "undefined");
+const estavel = (x: unknown, depth = 0, seen: WeakSet<object> = new WeakSet()): string => {
+	if (!x || typeof x !== "object") return JSON.stringify(x) ?? "undefined";
+	if (depth > 40) return '"[max-depth]"';
+	if (seen.has(x)) return '"[circular]"';
+	seen.add(x);
+	try {
+		if (Array.isArray(x)) {
+			return `[${x.map((item) => estavel(item, depth + 1, seen))}]`;
+		}
+		const obj = x as Record<string, unknown>;
+		return `{${Object.keys(obj)
+			.sort()
+			.map((k) => `${JSON.stringify(k)}:${estavel(obj[k], depth + 1, seen)}`)}}`;
+	} finally {
+		seen.delete(x);
+	}
+};
 
 /** Escalada do `tool-em-laco`: depois de `limite` chamadas idênticas seguidas (mesma tool, entrada e resultado), cujo resultado o modelo já
  * viu, `aoChamar` devolve o motivo do bloqueio da próxima. Outra entrada ou tool zera; o bloqueio não conta como resultado visto. */
@@ -251,7 +262,11 @@ const TOOLS_SEM_ALERTA: ReadonlySet<string> = new Set(["question", "subagent"]);
 
 export function criarDetector(o: { agora?: () => number; limites?: Partial<Limites>; relatar: (d: Deteccao) => void }) {
 	const agora = o.agora ?? Date.now;
-	const lim: Limites = { ...LIMITES_PADRAO, ...o.limites };
+	const lim: Limites = {
+		hookLentoMs: o.limites?.hookLentoMs ?? LIMITES_PADRAO.hookLentoMs,
+		modeloLentoMs: o.limites?.modeloLentoMs ?? LIMITES_PADRAO.modeloLentoMs,
+		toolTravadaMs: o.limites?.toolTravadaMs ?? LIMITES_PADRAO.toolTravadaMs,
+	};
 	const relatadas = new Set<string>();
 	const seguidas = new Map<string, number>(); // tool → erros seguidos
 	let falhasModelo: number[] = [];
@@ -260,7 +275,7 @@ export function criarDetector(o: { agora?: () => number; limites?: Partial<Limit
 		if (relatadas.size > 500) relatadas.clear(); // ponytail: teto simples; depois dele uma chave antiga pode repetir
 		relatadas.add(chave);
 		try {
-			o.relatar({ chave, regra, sev, msg, spanId });
+			o.relatar({ chave, regra, sev, msg, ...(spanId !== undefined ? { spanId } : {}) });
 		} catch {}
 	};
 

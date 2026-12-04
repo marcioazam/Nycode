@@ -35,8 +35,8 @@ const model: SheetModel = {
 		{ kind: "row", left: "b", value: "/b" },
 	],
 };
-function make(mdl: any) {
-	const r: { done: boolean; value?: string } = { done: false };
+function make(mdl: SheetModel) {
+	const r: { done: boolean; value?: string | undefined } = { done: false };
 	let renders = 0;
 	const s = new m.Sheet(
 		theme,
@@ -57,12 +57,12 @@ test("Sheet: render, ↑↓ sem dar a volta, Enter, Esc", () => {
 	const out = s.render(30);
 	assert.equal(out.length, 1 + 4 + 1 + 1);
 	assert.ok(out.every((l: string) => cols(l) === 30));
-	assert.match(out[2], /^\[ ❯ a +ra\s*\]$/);
-	assert.match(out[4], /^ {3}b/);
+	assert.match(out[2] ?? "", /^\[ ❯ a +ra\s*\]$/);
+	assert.match(out[4] ?? "", /^ {3}b/);
 	s.handleInput(KEYS.up);
 	assert.equal(renders(), 0);
 	s.handleInput(KEYS.down);
-	assert.match(s.render(30)[4], /^\[ ❯ b/);
+	assert.match(s.render(30)[4] ?? "", /^\[ ❯ b/);
 	s.handleInput(KEYS.down);
 	assert.equal(renders(), 1);
 	s.handleInput(KEYS.enter);
@@ -81,20 +81,20 @@ test("Sheet: truncamento com …", () => {
 		footer: "f",
 		lines: [{ kind: "row", left: "x".repeat(50), right: "dir", value: "v" }],
 	});
-	const l = s.render(20)[1];
+	const l = s.render(20)[1] ?? "";
 	assert.equal(cols(l), 20);
 	assert.ok(l.includes("…") && l.includes("dir"));
 });
 
 test("Sheet: sem seleção rola com mais de 12 linhas; Enter não faz nada", () => {
-	const lines = Array.from({ length: 20 }, (_, i) => ({ kind: "text", text: `l${i}` }));
+	const lines: SheetModel["lines"] = Array.from({ length: 20 }, (_, i) => ({ kind: "text" as const, text: `l${i}` }));
 	const { s, r, renders } = make({ title: "T", footer: "f", lines });
 	assert.equal(s.render(20).length, 12 + 3);
-	assert.match(s.render(20)[1], /l0/);
+	assert.match(s.render(20)[1] ?? "", /l0/);
 	s.handleInput(KEYS.down);
-	assert.match(s.render(20)[1], /l1/);
+	assert.match(s.render(20)[1] ?? "", /l1/);
 	for (let i = 0; i < 20; i++) s.handleInput(KEYS.down);
-	assert.match(s.render(20)[12], /l19/);
+	assert.match(s.render(20)[12] ?? "", /l19/);
 	s.handleInput(KEYS.enter);
 	assert.equal(r.done, false);
 	assert.ok(renders() > 0);
@@ -117,7 +117,7 @@ test("Sheet: Selection Glide 120Hz ilumina ❯ em tema truecolor ao mover seleç
 		() => {},
 	);
 	s.handleInput(KEYS.down);
-	const activeRow = s.render(30)[4]!;
+	const activeRow = s.render(30)[4] ?? "";
 	assert.match(activeRow, /\x1b\[38;2;\d+;\d+;\d+m❯\x1b\[39m/);
 	s.handleInput(KEYS.esc);
 	if (term === undefined) delete process.env.TERM;

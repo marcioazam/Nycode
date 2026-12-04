@@ -56,12 +56,16 @@ const HOOK_CONTEXT_EDGE_CHARS = 4_000;
  */
 export function capHookContext(text: string): string {
 	if (process.env.NYCODE_HOOK_OUTPUT_SPILL !== "1" || text.length <= HOOK_CONTEXT_MAX_CHARS) return text;
-	const dir = join(tmpdir(), "nycode-hook-outputs");
-	mkdirSync(dir, { recursive: true, mode: 0o700 });
-	const file = join(dir, `${randomUUID()}.txt`);
-	writeFileSync(file, text, { mode: 0o600 });
 	const omitted = text.length - 2 * HOOK_CONTEXT_EDGE_CHARS;
-	return `${text.slice(0, HOOK_CONTEXT_EDGE_CHARS)}\n[… ${omitted} characters omitted; full output: ${file}]\n${text.slice(-HOOK_CONTEXT_EDGE_CHARS)}`;
+	try {
+		const dir = join(tmpdir(), "nycode-hook-outputs");
+		mkdirSync(dir, { recursive: true, mode: 0o700 });
+		const file = join(dir, `${randomUUID()}.txt`);
+		writeFileSync(file, text, { mode: 0o600, flag: "wx" });
+		return `${text.slice(0, HOOK_CONTEXT_EDGE_CHARS)}\n[… ${omitted} characters omitted; full output: ${file}]\n${text.slice(-HOOK_CONTEXT_EDGE_CHARS)}`;
+	} catch {
+		return `${text.slice(0, HOOK_CONTEXT_EDGE_CHARS)}\n[… ${omitted} characters omitted]\n${text.slice(-HOOK_CONTEXT_EDGE_CHARS)}`;
+	}
 }
 
 /** The continuation for a round of Stop verdicts: every blocking reason joined, or none when any hook stops. */
@@ -114,37 +118,69 @@ export interface HookDecision {
  * string, or a bare number is plain text. Multi-line output whose lines each parse
  * as JSON on their own with no output field set is plain text too (that case
  * arrives here as a parse failure and hookJsonError sorts it from a real error). */
-export function tryParseJson(text: string):
-	| {
-			hookSpecificOutput?: {
-				permissionDecision?: string;
-				permissionDecisionReason?: string;
-				additionalContext?: string;
-				updatedInput?: unknown;
-				suppressOriginalPrompt?: boolean;
-				updatedToolOutput?: unknown;
-				updatedMCPToolOutput?: unknown;
-				retry?: boolean;
-				worktreePath?: string;
-				watchPaths?: string[];
-				decision?: { behavior?: string; message?: string };
-			};
-			decision?: string;
-			reason?: string;
-			continue?: boolean;
-			stopReason?: string;
-			systemMessage?: string;
-			ok?: boolean;
-			impossible?: boolean;
-	  }
-	| undefined {
+export interface ParsedHookSpecificOutput {
+	permissionDecision?: string;
+	permissionDecisionReason?: string;
+	additionalContext?: string;
+	updatedInput?: unknown;
+	suppressOriginalPrompt?: boolean;
+	updatedToolOutput?: unknown;
+	updatedMCPToolOutput?: unknown;
+	retry?: boolean;
+	worktreePath?: string;
+	watchPaths?: string[];
+	decision?: { behavior?: string; message?: string };
+}
+
+export interface ParsedHookJson {
+	hookSpecificOutput?: ParsedHookSpecificOutput;
+	decision?: string;
+	reason?: string;
+	continue?: boolean;
+	stopReason?: string;
+	systemMessage?: string;
+	ok?: boolean;
+	impossible?: boolean;
+}
+
+function parseSpecificOutput(raw: Record<string, unknown>): ParsedHookSpecificOutput {
+	const out: ParsedHookSpecificOutput = {};
+	if (typeof raw.permissionDecision === "string") out.permissionDecision = raw.permissionDecision;
+	if (typeof raw.permissionDecisionReason === "string") out.permissionDecisionReason = raw.permissionDecisionReason;
+	if (typeof raw.additionalContext === "string") out.additionalContext = raw.additionalContext;
+	if (raw.updatedInput !== undefined) out.updatedInput = raw.updatedInput;
+	if (typeof raw.suppressOriginalPrompt === "boolean") out.suppressOriginalPrompt = raw.suppressOriginalPrompt;
+	if (raw.updatedToolOutput !== undefined) out.updatedToolOutput = raw.updatedToolOutput;
+	if (raw.updatedMCPToolOutput !== undefined) out.updatedMCPToolOutput = raw.updatedMCPToolOutput;
+	if (typeof raw.retry === "boolean") out.retry = raw.retry;
+	if (typeof raw.worktreePath === "string") out.worktreePath = raw.worktreePath;
+	if (Array.isArray(raw.watchPaths))
+		out.watchPaths = raw.watchPaths.filter((entry): entry is string => typeof entry === "string");
+	if (isRecord(raw.decision)) {
+		const nested: { behavior?: string; message?: string } = {};
+		if (typeof raw.decision.behavior === "string") nested.behavior = raw.decision.behavior;
+		if (typeof raw.decision.message === "string") nested.message = raw.decision.message;
+		out.decision = nested;
+	}
+	return out;
+}
+
+export function tryParseJson(text: string): ParsedHookJson | undefined {
 	const trimmed = text.trim();
 	if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return undefined;
 	try {
 		const parsed: unknown = JSON.parse(trimmed);
-		return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-			? (parsed as ReturnType<typeof tryParseJson>)
-			: undefined;
+		if (!isRecord(parsed)) return undefined;
+		const out: ParsedHookJson = {};
+		if (isRecord(parsed.hookSpecificOutput)) out.hookSpecificOutput = parseSpecificOutput(parsed.hookSpecificOutput);
+		if (typeof parsed.decision === "string") out.decision = parsed.decision;
+		if (typeof parsed.reason === "string") out.reason = parsed.reason;
+		if (typeof parsed.continue === "boolean") out.continue = parsed.continue;
+		if (typeof parsed.stopReason === "string") out.stopReason = parsed.stopReason;
+		if (typeof parsed.systemMessage === "string") out.systemMessage = parsed.systemMessage;
+		if (typeof parsed.ok === "boolean") out.ok = parsed.ok;
+		if (typeof parsed.impossible === "boolean") out.impossible = parsed.impossible;
+		return out;
 	} catch {
 		return undefined;
 	}
@@ -288,7 +324,7 @@ function replaceRecord(target: Record<string, unknown>, next: Record<string, unk
 const redacted = (text: string): string => sanitizeErrorText(text, Number.MAX_SAFE_INTEGER);
 
 /** The first stderr line of a failed hook, masked. */
-const firstStderrLine = (result: HookRunResult): string => redacted(result.stderr.trim().split("\n")[0]);
+const firstStderrLine = (result: HookRunResult): string => redacted(result.stderr.trim().split("\n")[0] ?? "");
 
 /** Claude surfaces a hook error notice; on ungated events the action proceeds, while
  * PreToolUse and UserPromptSubmit additionally fail closed on the same results (see
@@ -296,12 +332,14 @@ const firstStderrLine = (result: HookRunResult): string => redacted(result.stder
 function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], notify?: SystemMessageSink): void {
 	if (!notify) return;
 	for (const [i, result] of results.entries()) {
-		if (result.spawnFailed) notify(spawnFailure(commands[i], result));
+		const command = commands[i];
+		if (!command) continue;
+		if (result.spawnFailed) notify(spawnFailure(command, result));
 		// Claude shows a `<hook> hook error` notice when {..}-shaped stdout cannot be
 		// read as JSON output (exit 2 still blocks and reads its own channels).
 		const jsonError = result.code === 2 ? undefined : hookJsonError(result.stdout);
 		if (jsonError !== undefined) {
-			notify(`${redacted(commands[i].command)} hook error: ${jsonError}`);
+			notify(`${redacted(command.command)} hook error: ${jsonError}`);
 			continue;
 		}
 		// A non-zero exit that is neither a block (2) nor a timeout, with nothing parseable
@@ -311,7 +349,7 @@ function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], 
 		// on stderr. A spawn failure is reported above and skipped here.
 		if (!result.spawnFailed && !result.timedOut && result.code !== 0 && result.code !== 2)
 			notify(
-				`${redacted(commands[i].command)} hook error: Failed with non-blocking status code: ${firstStderrLine(result) || result.code}`,
+				`${redacted(command.command)} hook error: Failed with non-blocking status code: ${firstStderrLine(result) || result.code}`,
 			);
 	}
 }
@@ -361,28 +399,30 @@ function onFailureBlock(command: HookCommand, result: HookRunResult): string | u
  * reached no verdict, and its silence must not read as an allow. */
 function failClosedVerdict(commands: HookCommand[], results: HookRunResult[]): HookDecision | undefined {
 	for (const [i, result] of results.entries()) {
+		const command = commands[i];
+		if (!command) continue;
 		// A killed hook never reached its verdict, and SIGKILL leaves a null exit code
 		// that would otherwise read as a clean allow.
-		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]) };
+		if (result.timedOut) return { block: true, reason: timeoutFailure(command) };
 		// A hook that never spawned (EMFILE, missing /bin/sh) reached no verdict either;
 		// its code 0 must fail closed like a timeout, not read as an allow exactly when
 		// the machine is degraded.
-		if (result.spawnFailed) return { block: true, reason: sanitizeHookFeedback(spawnFailure(commands[i], result)) };
+		if (result.spawnFailed) return { block: true, reason: sanitizeHookFeedback(spawnFailure(command, result)) };
 		if (result.flooded)
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output flood aborted: ${redacted(commands[i].command)}: ${redacted(result.stderr.trim()) || "flood limit exceeded"}`,
+					`Hook output flood aborted: ${redacted(command.command)}: ${redacted(result.stderr.trim()) || "flood limit exceeded"}`,
 				),
 			};
 		if (result.stdoutTruncated && tryParseJson(result.stdout) === undefined)
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output was truncated and could not be parsed as JSON: ${redacted(commands[i].command)}`,
+					`Hook output was truncated and could not be parsed as JSON: ${redacted(command.command)}`,
 				),
 			};
-		const failed = onFailureBlock(commands[i], result);
+		const failed = onFailureBlock(command, result);
 		if (failed) return { block: true, reason: sanitizeHookFeedback(failed) };
 	}
 	return undefined;
@@ -424,7 +464,14 @@ export async function runPreToolUse(
 	// tools keep the Nycode shape (MCP input passes through untranslated in Claude too).
 	const translatedInput = claudeName === undefined ? call.input : undefined;
 	const names = translatedName ? [toolName, translatedName, ...claudeToolAliases(toolName)] : [toolName];
-	const target = anchors ? { nycodeName: toolName, claudeName: translatedName, input: toolInput, anchors } : undefined;
+	const target = anchors
+		? {
+				nycodeName: toolName,
+				...(translatedName !== undefined ? { claudeName: translatedName } : {}),
+				input: toolInput,
+				anchors,
+			}
+		: undefined;
 	const commands = matchingCommands(config.PreToolUse, names).filter((command) => passesIfFilter(command, target));
 	const payload = {
 		hook_event_name: "PreToolUse",
@@ -455,17 +502,20 @@ function combinePreToolDecisions(decisions: HookDecision[], context: string[]): 
 	// One hook's continue false stops the run whatever the combined verdict on the call.
 	const stop = decisions.find((decision) => decision.stop);
 	const withStop = <T extends HookDecision>(decision: T): T =>
-		stop ? { ...decision, stop: true, stopReason: stop.stopReason } : decision;
+		stop
+			? { ...decision, stop: true, ...(stop.stopReason !== undefined ? { stopReason: stop.stopReason } : {}) }
+			: decision;
 	// Claude's precedence is deny > defer > ask > allow: scan for any deny first, and
 	// only fall back to the first defer, then the first ask.
 	let defer: HookDecision | undefined;
 	let ask: HookDecision | undefined;
 	for (const decision of decisions) {
-		if (decision.defer) defer ??= { block: true, defer: true, reason: decision.reason };
-		else if (decision.ask) ask ??= { block: true, ask: true, reason: decision.reason };
-		else if (decision.block) return withStop({ block: true, reason: decision.reason });
+		const reasonPart = decision.reason !== undefined ? { reason: decision.reason } : {};
+		if (decision.defer) defer ??= { block: true, defer: true, ...reasonPart };
+		else if (decision.ask) ask ??= { block: true, ask: true, ...reasonPart };
+		else if (decision.block) return withStop({ block: true, ...reasonPart });
 	}
-	return withStop(defer ?? ask ?? { block: false, context: context.length > 0 ? context : undefined });
+	return withStop(defer ?? ask ?? { block: false, ...(context.length > 0 ? { context } : {}) });
 }
 
 type SystemMessageSink = (message: string) => void;
@@ -513,37 +563,22 @@ export async function runUserPromptSubmit(
 		commands.map((command) => runner(command, { hook_event_name: "UserPromptSubmit", prompt }, timeoutMs(command))),
 	);
 	surfaceHookFailures(commands, results, onSystemMessage);
-	for (const [i, result] of results.entries()) {
-		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]), context: "" };
-		// No verdict was delivered, so fail closed like a timeout (see runPreToolUse).
-		if (result.spawnFailed)
-			return { block: true, reason: sanitizeHookFeedback(spawnFailure(commands[i], result)), context: "" };
-		if (result.flooded)
-			return {
-				block: true,
-				reason: sanitizeHookFeedback(
-					`Hook output flood aborted: ${redacted(commands[i].command)}: ${redacted(result.stderr.trim()) || "flood limit exceeded"}`,
-				),
-				context: "",
-			};
-		if (result.stdoutTruncated && tryParseJson(result.stdout) === undefined)
-			return {
-				block: true,
-				reason: sanitizeHookFeedback(
-					`Hook output was truncated and could not be parsed as JSON: ${redacted(commands[i].command)}`,
-				),
-				context: "",
-			};
-		const failed = onFailureBlock(commands[i], result);
-		if (failed) return { block: true, reason: sanitizeHookFeedback(failed), context: "" };
-	}
+	const failClosed = failClosedVerdict(commands, results);
+	if (failClosed)
+		return { block: true, ...(failClosed.reason !== undefined ? { reason: failClosed.reason } : {}), context: "" };
 	if (onSystemMessage) surfaceSystemMessages(results, onSystemMessage);
 	const contexts: string[] = [];
 	for (const result of results) {
 		const decision = interpretHookResult(result.code, result.stdout, result.stderr);
-		if (decision.block) return { block: true, reason: decision.reason, context: "" };
+		if (decision.block)
+			return { block: true, ...(decision.reason !== undefined ? { reason: decision.reason } : {}), context: "" };
 		// continue:false stops the prompt as Claude does, even when the hook did not block it.
-		if (decision.stop) return { block: true, reason: decision.stopReason, context: "" };
+		if (decision.stop)
+			return {
+				block: true,
+				...(decision.stopReason !== undefined ? { reason: decision.stopReason } : {}),
+				context: "",
+			};
 		const context = promptContext(result.stdout);
 		if (context) contexts.push(context);
 	}
@@ -581,5 +616,6 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
  * Nycode skip that call once every tool in the batch agrees, ending the run: only for blocks
  * Claude ends the turn on. */
 export function blockedToolCall(reason: string | undefined, terminate: boolean): ToolCallEventResult {
-	return terminate ? { block: true, reason, terminate: true } : { block: true, reason };
+	const reasonPart = reason !== undefined ? { reason } : {};
+	return terminate ? { block: true, ...reasonPart, terminate: true } : { block: true, ...reasonPart };
 }

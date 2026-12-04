@@ -5,6 +5,7 @@ import { access, constants, readFile } from "node:fs/promises";
 import path from "node:path";
 import { readGlobalSettings } from "../../../core/permissions/global-settings.ts";
 import { resolveNycodeSettings } from "../../../core/settings/settings-nycode.ts";
+import { isRecord } from "../../_shared/util/values.ts";
 import type { InternalHookResult } from "./registry.ts";
 
 /** The harness's own confirmations of the agent's edits, task updates and questions: not external input, never scanned. */
@@ -81,7 +82,7 @@ function looksInjected(payload: Record<string, unknown>): boolean {
 }
 
 function testEditNote(input: unknown): string | undefined {
-	const fields = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+	const fields = isRecord(input) ? input : {};
 	const file = text(fields.file_path) || text(fields.notebook_path) || text(fields.path);
 	if (!file || !TEST_PATH.test(file)) return undefined;
 	return `Test file edited: ${file}. The request and spec outrank tests; change a test only when the test itself is wrong, never to make a check pass, and say why in the final report.`;
@@ -111,15 +112,13 @@ async function missingLaunchers(): Promise<Array<{ name: string; command: string
 		const file = resolveNycodeSettings(readGlobalSettings(), process.env).mcp.configPath;
 		// The file is user input: anything that is not an object of servers counts as no servers.
 		const config: unknown = JSON.parse(await readFile(file, "utf8"));
-		const section =
-			(config as { mcpServers?: unknown; servers?: unknown } | null)?.mcpServers ??
-			(config as { servers?: unknown } | null)?.servers;
-		servers = typeof section === "object" && section !== null ? (section as Record<string, unknown>) : {};
+		const section = isRecord(config) ? (config.mcpServers ?? config.servers) : undefined;
+		servers = isRecord(section) ? section : {};
 	} catch {
 		return [];
 	}
 	const launchers = Object.entries(servers).flatMap(([name, server]) => {
-		const command = (server as { command?: unknown } | null)?.command;
+		const command = isRecord(server) ? server.command : undefined;
 		return typeof command === "string" && path.isAbsolute(command) ? [{ name, command }] : [];
 	});
 	const executable = await Promise.all(

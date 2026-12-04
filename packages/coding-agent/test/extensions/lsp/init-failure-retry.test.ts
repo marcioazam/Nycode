@@ -165,8 +165,10 @@ describe("LSP failed initialize recovery (S02B0-005)", () => {
 
 		const afterFirst = readLog();
 		expect(afterFirst).toHaveLength(1);
-		const firstPid = afterFirst[0]!.pid;
-		expect(afterFirst[0]!.method).toBe("initialize");
+		const firstEntry = afterFirst[0];
+		if (!firstEntry) throw new Error("expected initialize log entry");
+		const firstPid = firstEntry.pid;
+		expect(firstEntry.method).toBe("initialize");
 
 		// The hung child from the failed initialize must be terminated rather than leaked.
 		await vi.waitFor(() => expect(isPidAlive(firstPid)).toBe(false), { timeout: 2_000, interval: 25 });

@@ -1,5 +1,6 @@
 /** Registro de erros e avisos: memória (dedup, limite), log JSONL com campos OTel, leitura da caixa de entrada TSV e título humano (só exibição). */
 
+import type * as fs from "node:fs";
 import {
 	appendFileSync,
 	closeSync,
@@ -157,8 +158,12 @@ export function criarRegistro(o: Opcoes) {
 			if (r) {
 				r.n++;
 				r.ultimo = agora;
-				r.detalhe ??= detalhe;
-				if (e.spanId) [r.traceId, r.spanId] = [e.traceId, e.spanId]; // a ocorrência mais recente
+				if (r.detalhe === undefined && detalhe !== undefined) r.detalhe = detalhe;
+				if (e.spanId !== undefined) {
+					r.spanId = e.spanId;
+					if (e.traceId !== undefined) r.traceId = e.traceId;
+					else delete r.traceId;
+				} // a ocorrência mais recente
 				lista = [r, ...lista.filter((x) => x !== r)];
 			} else {
 				r = {
@@ -168,12 +173,12 @@ export function criarRegistro(o: Opcoes) {
 					fonte: e.fonte,
 					tipo: e.tipo,
 					msg,
-					detalhe,
+					...(detalhe !== undefined ? { detalhe } : {}),
 					n: 1,
 					visto: op.visto === true,
 					silencioso,
-					traceId: e.traceId,
-					spanId: e.spanId,
+					...(e.traceId !== undefined ? { traceId: e.traceId } : {}),
+					...(e.spanId !== undefined ? { spanId: e.spanId } : {}),
 				};
 				lista = [r, ...lista].slice(0, limite);
 			}
@@ -210,8 +215,9 @@ export function criarRegistro(o: Opcoes) {
 }
 
 const desescapar = (s: string) => s.replace(/\\([tn])/g, (_m, c: string) => (c === "t" ? "\t" : "\n"));
+const MAX_CAIXA_LEITURA = 4 * 1024 * 1024;
 
-type IoCaixa = Pick<typeof import("node:fs"), "openSync" | "fstatSync" | "readSync" | "closeSync">;
+type IoCaixa = Pick<typeof fs, "openSync" | "fstatSync" | "readSync" | "closeSync">;
 
 /** Lê a caixa de entrada a partir de `offset`; só consome linhas completas (terminadas em \n). Lê só os bytes novos. */
 export function lerCaixa(
@@ -227,7 +233,8 @@ export function lerCaixa(
 			const { size } = io.fstatSync(fd);
 			if (size < base) base = 0; // arquivo recriado
 			if (size <= base) return { entradas: [], offset: base };
-			buf = Buffer.alloc(size - base);
+			const aLer = Math.min(size - base, MAX_CAIXA_LEITURA);
+			buf = Buffer.alloc(aLer);
 			let lido = 0;
 			while (lido < buf.length) {
 				const n = io.readSync(fd, buf, lido, buf.length - lido, base + lido);
@@ -242,14 +249,14 @@ export function lerCaixa(
 		return { entradas: [], offset };
 	}
 	const fim = buf.lastIndexOf(0x0a);
-	if (fim < 0) return { entradas: [], offset: base };
+	if (fim < 0) return { entradas: [], offset: buf.length >= MAX_CAIXA_LEITURA ? base + buf.length : base };
 	const entradas: Entrada[] = [];
 	for (const linha of buf.subarray(0, fim).toString("utf8").split("\n")) {
-		const c = linha.replace(/\r$/, "").split("\t");
-		if (c.length < 4 || !c[1] || !c[2] || !c[3]) continue;
-		const n = Number(c[0]);
-		const e: Entrada = { sev: (SEVS.includes(n) ? n : 13) as Sev, fonte: c[1], tipo: c[2], msg: desescapar(c[3]) };
-		if (c.length > 4) e.detalhe = desescapar(c.slice(4).join("\t"));
+		const [sevRaw, fonte, tipo, msgRaw, ...resto] = linha.replace(/\r$/, "").split("\t");
+		if (!fonte || !tipo || !msgRaw) continue;
+		const n = Number(sevRaw);
+		const e: Entrada = { sev: (SEVS.includes(n) ? n : 13) as Sev, fonte, tipo, msg: desescapar(msgRaw) };
+		if (resto.length > 0) e.detalhe = desescapar(resto.join("\t"));
 		entradas.push(e);
 	}
 	return { entradas, offset: base + fim + 1 };
@@ -263,7 +270,7 @@ export interface Humano {
 	titulo: string;
 	tipo: string;
 	corpo: string;
-	correcao?: string;
+	correcao?: string | undefined;
 	requestId?: string;
 }
 type Alvo = Pick<Registro, "fonte" | "tipo" | "msg" | "detalhe">;
@@ -305,8 +312,9 @@ function erroDeProvedor(
 	texto: string,
 ): { status: number; tipo?: string; mensagem?: string; requestId?: string } | undefined {
 	const m = /(?:^|[:\s])([1-5]\d\d)\s+(\{[\s\S]*)$/.exec(texto);
-	if (!m) return undefined;
-	const json = m[2]!;
+	const statusRaw = m?.[1];
+	const json = m?.[2];
+	if (!statusRaw || !json) return undefined;
 	let o: { error?: { type?: unknown; message?: unknown }; request_id?: unknown } | undefined;
 	try {
 		o = JSON.parse(json);
@@ -321,11 +329,14 @@ function erroDeProvedor(
 			return s.replace(/\\n/g, "\n").replace(/\\(.)/g, "$1");
 		}
 	};
+	const tipo = texto1(o?.error?.type) ?? pega(/"error"\s*:\s*\{[^{}]*?"type"\s*:\s*"([^"]+)"/);
+	const mensagem = texto1(o?.error?.message) ?? (desescapar1(pega(/"message"\s*:\s*"((?:[^"\\]|\\.)*)/)) || undefined);
+	const requestId = texto1(o?.request_id) ?? pega(/"request_id"\s*:\s*"([^"]+)/);
 	return {
-		status: Number(m[1]),
-		tipo: texto1(o?.error?.type) ?? pega(/"error"\s*:\s*\{[^{}]*?"type"\s*:\s*"([^"]+)"/),
-		mensagem: texto1(o?.error?.message) ?? (desescapar1(pega(/"message"\s*:\s*"((?:[^"\\]|\\.)*)/)) || undefined),
-		requestId: texto1(o?.request_id) ?? pega(/"request_id"\s*:\s*"([^"]+)/),
+		status: Number(statusRaw),
+		...(tipo !== undefined ? { tipo } : {}),
+		...(mensagem !== undefined ? { mensagem } : {}),
+		...(requestId !== undefined ? { requestId } : {}),
 	};
 }
 
@@ -351,7 +362,7 @@ const MARCA_SHELL = /^[A-Za-z_]\w*=\S*$/;
 
 export function humano(r: Alvo): Humano {
 	const sub = /^sub(:|$)/.test(r.fonte);
-	const origem = sub ? r.tipo.split(":")[0]! : r.fonte;
+	const origem = sub ? (r.tipo.split(":")[0] ?? r.fonte) : r.fonte;
 	const cru = r.detalhe ?? r.msg;
 	// Correção que a própria entrada já traz (`→ …` ou `correção: …` no detalhe).
 	const propria = /^\s*(?:→|corre[cç][aã]o:)\s*(.+)$/im.exec(r.detalhe ?? "");
@@ -370,7 +381,8 @@ export function humano(r: Alvo): Humano {
 			.map((l) => l.trim())
 			.filter(Boolean);
 		const statusIndex = linhas.findIndex((l) => STATUS_BASH.test(l));
-		const codigo = statusIndex < 0 ? undefined : STATUS_BASH.exec(linhas[statusIndex]!)?.[1];
+		const linhaStatus = statusIndex >= 0 ? linhas[statusIndex] : undefined;
+		const codigo = linhaStatus ? STATUS_BASH.exec(linhaStatus)?.[1] : undefined;
 		const candidatas = statusIndex < 0 ? linhas : linhas.slice(0, statusIndex).reverse();
 		const util = candidatas.find((l) => !STATUS_BASH.test(l) && !(codigo && MARCA_SHELL.test(l)));
 		return { ...base, titulo: `tool ${nome}: ${util ?? (codigo ? `saiu com código ${codigo}` : r.msg)}` };
@@ -381,15 +393,21 @@ export function humano(r: Alvo): Humano {
 	const corpo = p?.mensagem ?? base.corpo;
 	const tipo = p?.tipo ?? r.tipo;
 	if (/quota exceeded|usage limit/i.test(`${r.msg}\n${cru}`))
-		return { titulo: "Cota da conta esgotada (429)", tipo, corpo, correcao: COTA, requestId: p?.requestId };
+		return {
+			titulo: "Cota da conta esgotada (429)",
+			tipo,
+			corpo,
+			correcao: COTA,
+			...(p?.requestId !== undefined ? { requestId: p.requestId } : {}),
+		};
 	if (!p) return base;
 	const regra = REGRAS.find((x) => x.tipo === p.tipo) ?? REGRAS.find((x) => x.status(p.status));
-	if (!regra) return { ...base, tipo, corpo, requestId: p.requestId };
+	if (!regra) return { ...base, tipo, corpo, ...(p.requestId !== undefined ? { requestId: p.requestId } : {}) };
 	return {
 		titulo: regra.titulo(p.status),
 		tipo,
 		corpo,
 		correcao: regra.correcao ?? base.correcao,
-		requestId: p.requestId,
+		...(p.requestId !== undefined ? { requestId: p.requestId } : {}),
 	};
 }

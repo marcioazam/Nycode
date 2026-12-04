@@ -39,12 +39,14 @@ export async function judgeInSession(
 	const level = nycode.getThinkingLevel();
 	const progress = { turn: active.iterations + 1, elapsedMs: Date.now() - active.setAt };
 	try {
+		const maxTokens = modelOutputLimit(model);
+		const reasoning = model.reasoning && level !== "off" ? level : undefined;
 		const reply = await completeInSession(model, messages, sessionJudgePrompt(active.condition, progress), {
 			registry: ctx.modelRegistry,
 			signal,
-			maxTokens: modelOutputLimit(model),
 			sessionId: ctx.sessionManager.getSessionId(),
-			reasoning: model.reasoning && level !== "off" ? level : undefined,
+			...(maxTokens !== undefined ? { maxTokens } : {}),
+			...(reasoning !== undefined ? { reasoning } : {}),
 		});
 		nycode.appendUsage?.("goal", model.provider, model.id, reply.usage);
 		active.evaluatorTokens += usageTokens(reply.usage as TokenUsage);

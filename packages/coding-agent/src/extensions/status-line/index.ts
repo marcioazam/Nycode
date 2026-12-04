@@ -40,6 +40,7 @@ import { approvalRecheck, isProjectApprovedSilently } from "../_shared/project/p
 import { linkedWorktreeName } from "../_shared/project/project-root.ts";
 import { addDirFlagValue } from "../_shared/seams/add-dir-flag.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { PACKAGE_VERSION } from "../_shared/util/package-version.ts";
 import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { hookFiles, runHookCommand } from "../claude-hooks/index.ts";
@@ -439,6 +440,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 		debounceTimer = setTimeout(() => {
 			void runCommand(ctx);
 		}, DEBOUNCE_MS);
+		debounceTimer.unref?.();
 	}
 
 	const footer = hudFooterBridge();
@@ -486,7 +488,12 @@ export default function statusLine(nycode: ExtensionAPI) {
 		if (event.status === 429 && !rateLimitWarned) {
 			rateLimitWarned = true;
 			const retryAfter = headers["retry-after"];
-			const detail = retryAfter ? `; retry after ${retryAfter}s` : "";
+			const safeRetryAfter = retryAfter
+				? sanitizarTextoPlano(retryAfter)
+						.replace(/[\r\n\t]+/g, " ")
+						.trim()
+				: "";
+			const detail = safeRetryAfter ? `; retry after ${safeRetryAfter}s` : "";
 			try {
 				ctx.ui.notify(`Provider rate limit reached (429)${detail}`, "warning");
 			} catch {
@@ -568,6 +575,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 			refreshTimer = config?.refreshInterval
 				? setInterval(() => scheduleRefresh(), config.refreshInterval * 1000)
 				: undefined;
+			refreshTimer?.unref?.();
 		};
 		armRefresh();
 		// Claude re-runs the script when the statusLine settings change mid-session; a
@@ -612,6 +620,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 			primeira,
 			new Promise((resolve) => {
 				limite = setTimeout(resolve, PRIMEIRA_MAX_MS);
+				limite.unref?.();
 			}),
 		]);
 		clearTimeout(limite);
@@ -674,12 +683,15 @@ export default function statusLine(nycode: ExtensionAPI) {
 
 	nycode.on("session_shutdown", () => {
 		if (sessionCtx) setRows(sessionCtx, []);
-		sectionBridge.onPlanChange = undefined;
+		delete sectionBridge.onPlanChange;
 		nav.resetTabs();
 		nav.unregister("status");
 		clearInterval(refreshTimer);
 		clearTimeout(debounceTimer);
 		clearTimeout(expiryTimer);
+		rerunQueued = false;
+		killInflight?.();
+		killInflight = undefined;
 		// Nycode's CLI loads a fresh extension instance for every session replacement, so no later
 		// session_start reaches this watcher: left armed, it polls for the life of the process.
 		disposeSettingsWatch();

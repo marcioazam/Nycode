@@ -32,31 +32,34 @@ function load(hasUI?: boolean, enabled = true, sync = false) {
 	return { call, onTodos };
 }
 
-const open = [
-	{ id: 1, text: "feito", status: "completed" },
-	{ id: 2, text: "Rodando o gate", status: "in_progress" },
-	{ id: 3, text: "depois", status: "pending" },
-];
+const openDone = { id: 1, text: "feito", status: "completed" };
+const openActive = { id: 2, text: "Rodando o gate", status: "in_progress" };
+const openPending = { id: 3, text: "depois", status: "pending" };
+const open = [openDone, openActive, openPending];
 
 test("sem item aberto não há lembrete", () => {
 	assert.equal(reminder([], EVERY), undefined);
-	assert.equal(reminder([open[0]], EVERY), undefined);
+	assert.equal(reminder([openDone], EVERY), undefined);
 });
 
 test("lembrete cita o item em andamento e a contagem de abertos", () => {
-	const text = reminder(open, EVERY) as string;
+	const text = reminder(open, EVERY);
+	assert.ok(text);
 	assert.match(text, /2 open item\(s\)/);
 	assert.match(text, /#2 "Rodando o gate"/);
-	assert.match(reminder([open[2]], EVERY) as string, /none in progress/);
+	const pendingText = reminder([openPending], EVERY);
+	assert.ok(pendingText);
+	assert.match(pendingText, /none in progress/);
 });
 
 test("lembra na chamada EVERY, preserva a saída e rearma", () => {
 	const { call, onTodos } = load();
 	onTodos(open);
 	for (let i = 1; i < EVERY; i++) assert.equal(call(), undefined);
-	const out = call() as NonNullable<Result>;
-	assert.equal(out.content[0].text, "out");
-	assert.match(out.content[1].text, /^<system-reminder>/);
+	const out = call();
+	assert.ok(out);
+	assert.equal(out.content[0]?.text, "out");
+	assert.match(out.content[1]?.text ?? "", /^<system-reminder>/);
 	for (let i = 1; i < EVERY; i++) assert.equal(call(), undefined);
 	assert.ok(call());
 });
@@ -73,7 +76,7 @@ test("chamar a ferramenta todo zera a contagem", () => {
 test("lista vazia ou toda concluída: silêncio", () => {
 	const { call, onTodos } = load();
 	for (let i = 0; i < EVERY * 2; i++) assert.equal(call(), undefined);
-	onTodos([open[0]]);
+	onTodos([openDone]);
 	for (let i = 0; i < EVERY * 2; i++) assert.equal(call(), undefined);
 });
 
@@ -85,7 +88,7 @@ test("sem UI: texto e ritmo idênticos ao antigo", () => {
 		const { call, onTodos } = load(hasUI);
 		onTodos(open);
 		for (let i = 1; i < EVERY; i++) assert.equal(call(), undefined);
-		assert.equal((call() as NonNullable<Result>).content[1].text, OLD);
+		assert.equal(call()?.content[1]?.text, OLD);
 		assert.equal(call("todo", { action: "list" }), undefined);
 		for (let i = 1; i < EVERY; i++) assert.equal(call(), undefined);
 		assert.ok(call());
@@ -122,7 +125,7 @@ test("com UI: texto estrito lista itens, sem frase de saída", () => {
 	const { call, onTodos } = load(true);
 	onTodos([...open, { id: 4, text: "x".repeat(80), status: "pending" }]);
 	for (let i = 1; i < EVERY; i++) call();
-	const t = (call() as NonNullable<Result>).content[1].text;
+	const t = call()?.content[1]?.text ?? "";
 	assert.match(t, /#2 \[in_progress\] Rodando o gate/);
 	assert.match(t, new RegExp(`#4 \\[pending\\] ${"x".repeat(60)}(?!x)`));
 	assert.match(t, /one todo call that changes it/);
@@ -133,7 +136,7 @@ test("com UI: corta em 12 itens com +N more", () => {
 	const { call, onTodos } = load(true);
 	onTodos(Array.from({ length: 15 }, (_, i) => ({ id: i + 1, text: `t${i + 1}`, status: "pending" })));
 	for (let i = 1; i < EVERY; i++) call();
-	const t = (call() as NonNullable<Result>).content[1].text;
+	const t = call()?.content[1]?.text ?? "";
 	assert.match(t, /#12 /);
 	assert.doesNotMatch(t, /#13 /);
 	assert.match(t, /\+3 more/);
@@ -142,7 +145,7 @@ test("com UI: corta em 12 itens com +N more", () => {
 test("sem item aberto nada é escrito em nenhum modo", () => {
 	for (const hasUI of [false, true]) {
 		const { call, onTodos } = load(hasUI);
-		onTodos([open[0]]);
+		onTodos([openDone]);
 		for (let i = 0; i < EVERY * 3; i++) assert.equal(call(), undefined);
 	}
 });
@@ -224,11 +227,11 @@ test("todo.sync desligado: session_start não zera a contagem (igual ao origin/m
 		onTodos(open);
 		const run = (n: number) => {
 			let out: Result;
-			for (let i = 0; i < n; i++) out = handlers.tool_result({ toolName: "bash", content: [] }, { hasUI: false });
+			for (let i = 0; i < n; i++) out = handlers.tool_result?.({ toolName: "bash", content: [] }, { hasUI: false });
 			return out;
 		};
 		assert.equal(run(4), undefined);
-		handlers.session_start({ reason: "startup" }, { cwd: "/" });
+		handlers.session_start?.({ reason: "startup" }, { cwd: "/" });
 		// off: 4 + 6 = EVERY reminds; on: the reset means 6 more calls are far from SYNC_EVERY.
 		assert.equal(run(EVERY - 4) !== undefined, !sync, `sync=${sync} expected=${expected}`);
 	}
