@@ -31,7 +31,7 @@ DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
     },
     "sota_tb21": {
         "kind": "harbor",
-        "dataset": "terminal-bench@2.1",
+        "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",  # Harbor 0.27 registry name, pinned
         "n_official": 89,
         "est_cost_usd": 0.28,
         "est_wall_s": 210.0,
