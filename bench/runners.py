@@ -274,9 +274,9 @@ def harbor_agent(
         return [*cc, "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
     if arm == "pi-vanilla":
         if api:
-            args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.5.2", "-m", m]  # fmt: skip
+            args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.8.0", "-m", m]  # fmt: skip
             return args, {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_API_KEY"
-        return ["-a", "pi", "--ak", "version=1.5.2", "-m", m], {}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
+        return ["-a", "pi", "--ak", "version=1.8.0", "-m", m], {}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
     # bench/harbor/nycode_agent.py; run.py builds its bundle (bench/harbor/bundle.sh) first
     return ["-a", "nycode_agent:NycodeAgent", "-m", m], {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
 

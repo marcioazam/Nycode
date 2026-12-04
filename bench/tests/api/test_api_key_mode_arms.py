@@ -29,7 +29,7 @@ def test_pi_vanilla_api_mode_uses_subclass() -> None:
     args, extra, _ = rn.harbor_agent("pi-vanilla", "m", HD, api=True)
     assert (
         "pi_vanilla_api_agent:PiVanillaApiAgent" in args
-        and "version=1.5.2" in " ".join(args)
+        and "version=1.8.0" in " ".join(args)
     )
     assert extra == {"PYTHONPATH": "/hd"}
 

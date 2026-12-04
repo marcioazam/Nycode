@@ -217,7 +217,7 @@ def test_harbor_cmd_and_agents(monkeypatch: MP) -> None:
         and cc[1]["CLAUDE_FORCE_OAUTH"]
     )
     assert "version=2.1.336" in cc[0]
-    assert "version=1.5.2" in rn.harbor_agent("pi-vanilla", "m", Path("/hd"))[0]
+    assert "version=1.8.0" in rn.harbor_agent("pi-vanilla", "m", Path("/hd"))[0]
     mp = rn.harbor_agent("nycode", "m", Path("/hd"))
     assert "nycode_agent:NycodeAgent" in mp[0] and mp[1] == {"PYTHONPATH": "/hd"}
     capped = rn.harbor_cmd("ds", [], "j", Path("/o"), ["t"], timeout_mult=0.125)

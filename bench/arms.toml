@@ -12,7 +12,7 @@ profile = "isolated CLAUDE_CONFIG_DIR, auto permission mode, autoupdater off"
 [pi-vanilla]
 bin = "arms/pi-vanilla"
 runner = "run_pi.py"         # PELO_PI_BIN
-version = "pi 1.5.2"
+version = "pi 1.8.0"
 effort = "medium"            # --thinking medium
 profile = "empty PI_CODING_AGENT_DIR (no packages/extensions/skills); eval-only flags dropped"
 
