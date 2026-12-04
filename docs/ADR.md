@@ -503,3 +503,21 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `bench/plano-evals-flags-2026-12-03.md`.
 - Consequências: o produto padrão não muda. Código desligado acumula até a rodada; o plano prevê cerca de US$ 115 em
   duas ondas, que só rodam com orçamento aprovado pelo dono.
+
+## ADR-0032: cliente MCP dual-era por port fiel do upstream `v1.8.0` (2026-12-03, proposta)
+
+- Contexto: o MCP 2026-07-28 remove `initialize` e sessões, e um cliente só legado não fala com servidor só moderno.
+  O `@nycode/mcp` está híbrido desde o PR #465: `LATEST_PROTOCOL_VERSION = "2026-07-28"`, mas `connect` manda
+  `initialize` com essa versão. O upstream (tag `v1.8.0`, 2026-12-03) já suporta as duas eras
+  (commits `981a5ee961` e `57310f8ce8`): manda `initialize` primeiro e passa a `server/discover` quando o servidor
+  recusa.
+- Opções: (a) implementação própria, com probe `server/discover` primeiro; (b) trocar o cliente pelo SDK oficial
+  `@modelcontextprotocol/client` 2.x; (c) port fiel dos commits do upstream; (d) sincronização completa até
+  `v1.8.0` (1889 commits).
+- Decisão: (c). É o código do pacote de que somos fork, já testado e com baseline de conformance. O texto fiel mantém
+  os hunks iguais e a próxima sincronização sem conflito novo. (a) duplica trabalho e diverge do upstream; (b)
+  troca a base e adiciona dependências; (d) fica como PR próprio, urgente pela regra de atraso e pelo GHSA do
+  cross-spawn. Detalhes, critérios A1-A11 e a lista de conferência em `specs/0010-mcp-cliente-dual-era.md`.
+- Consequências: o servidor só moderno paga o round trip do `initialize` recusado; `protocol: "2026-07-28"` evita
+  isso por servidor. `LATEST_PROTOCOL_VERSION` volta a `2025-11-25`. Verificação: conformance nos modos legados e
+  2026-07-28, E2E contra servidor moderno, legado e dual-era, `bench-pr`. Rollback: reverter o PR.
