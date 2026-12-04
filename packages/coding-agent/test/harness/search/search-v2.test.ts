@@ -42,12 +42,19 @@ beforeAll(() => {
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
 describe("search format helpers", () => {
-	it.each([".*", ".+", "*", "^.*$", "\\s*", ".", "  "])("refuses the pattern %j", (pattern) => {
+	it.each([".*", ".+", "*", "^.*$", "\\s*", "\\S*", "[]*", "[^]*", ".", "  "])("refuses the pattern %j", (pattern) => {
 		expect(checkGrepPattern(pattern).kind).toBe("rejected_wildcard");
 	});
 
 	it.each(["auth", "a.*b", "^export", "\\bfoo\\b"])("accepts the pattern %j", (pattern) => {
 		expect(checkGrepPattern(pattern)).toEqual({ kind: "valid" });
+	});
+
+	it("evaluates pathological repeated wildcard patterns in linear time", () => {
+		const started = performance.now();
+		expect(checkGrepPattern(`${".*".repeat(5_000)}!`)).toEqual({ kind: "valid" });
+		expect(checkGrepPattern(".*".repeat(5_000)).kind).toBe("rejected_wildcard");
+		expect(performance.now() - started).toBeLessThan(200);
 	});
 
 	it("binds a cursor to its query and rejects a malformed one", () => {

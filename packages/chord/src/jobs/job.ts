@@ -301,7 +301,7 @@ export class Job implements JobHandle<JsonValue, unknown, JsonValue | undefined>
 				invocation.settle();
 			}
 		})();
-		running
+		void running
 			.then(
 				(result) => this.#settled(run, invocation, ctx, { kind: "done", result }),
 				(error: unknown) => this.#settled(run, invocation, ctx, this.#failed(run, invocation, error)),

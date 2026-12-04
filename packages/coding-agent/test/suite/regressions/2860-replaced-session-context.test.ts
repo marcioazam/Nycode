@@ -75,7 +75,7 @@ describe("regression #2860: replaced session callbacks", () => {
 									maxTokens: registeredModel.maxTokens,
 								})),
 							});
-							extensionFactory(nycode);
+							void extensionFactory(nycode);
 						},
 					],
 					noSkills: true,

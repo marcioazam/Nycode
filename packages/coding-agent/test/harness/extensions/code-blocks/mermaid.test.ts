@@ -65,6 +65,26 @@ describe("renderMermaid", () => {
 			reason: "too-wide",
 		});
 	});
+
+	it("rejects malformed edges with many spaces in linear time and keeps --!> invalid", () => {
+		const started = performance.now();
+		expect(renderMermaid(`graph TD\nA -- ${" ".repeat(20_000)}x`, 80, false)).toEqual({
+			kind: "fallback",
+			reason: "warnings",
+		});
+		expect(renderMermaid(`graph TD\nA -- ,${" ".repeat(20_000)}x`, 80, false)).toEqual({
+			kind: "fallback",
+			reason: "warnings",
+		});
+		expect(performance.now() - started).toBeLessThan(200);
+		expect(renderMermaid("graph TD\nA --!> B", 80, false)).toEqual({ kind: "fallback", reason: "warnings" });
+		expect(renderMermaid("graph TD\nA -- x --!> B", 80, false)).toEqual({ kind: "fallback", reason: "warnings" });
+		expect(drawn("graph LR\nA --- B -.->|step| C")).toEqual([
+			"┌───┐   ┌───┐         ┌───┐",
+			"│ A │──▶│ B │─ step ─▶│ C │",
+			"└───┘   └───┘         └───┘",
+		]);
+	});
 });
 
 describe("mermaid blocks in markdown", () => {

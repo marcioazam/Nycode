@@ -187,7 +187,7 @@ export function createFindToolDefinition(
 					cursorOffset = decoded.payload.offset;
 				}
 
-				(async () => {
+				void (async () => {
 					try {
 						const searchPath = resolveToCwd(searchDir || ".", ctx?.cwd || cwd);
 						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1.

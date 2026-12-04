@@ -150,7 +150,7 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 	// Bedrock has no mid-conversation system messages; fold them into the leading prompt.
 	const normalizedContext = collapseSystemMessages(context);
 
-	(async () => {
+	void (async () => {
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],

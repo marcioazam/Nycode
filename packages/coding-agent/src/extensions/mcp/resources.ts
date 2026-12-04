@@ -29,6 +29,7 @@ import {
 	LIST_MCP_RESOURCES_TOOL,
 	READ_MCP_RESOURCE_TOOL,
 } from "../../core/mcp-servers.ts";
+import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import type { McpExposure } from "./config.ts";
 import { type McpToolDetails, saveToTempFile, toToolExposure } from "./tools.ts";
 
@@ -183,7 +184,7 @@ async function jsonResult(
 	payload: Record<string, unknown>,
 ): Promise<{ content: (TextContent | ImageContent)[]; details: McpToolDetails; structuredContent: JsonValue }> {
 	const { content, fullOutputPath } = await limitMcpContent(
-		[{ type: "text", text: JSON.stringify(payload) }],
+		[{ type: "text", text: neutralizeSystemReminderTags(JSON.stringify(payload)) }],
 		saveToTempFile,
 	);
 	return {
@@ -324,6 +325,10 @@ export function createMcpResourceToolDefinitions(options: {
 				{ type: "resource" as const, resource: contents },
 			]);
 			const converted = await toMcpModelContent(server.name, { content: blocks }, { saveOutput: saveToTempFile });
+			for (let i = 0; i < converted.length; i++) {
+				const block = converted[i]!;
+				if (block.type === "text") converted[i] = { ...block, text: neutralizeSystemReminderTags(block.text) };
+			}
 			const { content, fullOutputPath } = await limitMcpContent(
 				converted.length > 0 ? converted : [{ type: "text", text: `Resource ${uri} is empty.` }],
 				saveToTempFile,

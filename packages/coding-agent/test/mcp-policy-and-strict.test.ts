@@ -251,7 +251,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 				throw new Error("should not connect");
 			},
 		});
-		ext(api);
+		void ext(api);
 		handlers.get("session_start")?.({}, {
 			cwd,
 			isProjectTrusted: () => true,

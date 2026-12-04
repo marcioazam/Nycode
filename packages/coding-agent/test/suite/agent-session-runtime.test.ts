@@ -80,7 +80,7 @@ describe("AgentSessionRuntime characterization", () => {
 								maxTokens: registeredModel.maxTokens,
 							})),
 						});
-						extensionFactory(nycode);
+						void extensionFactory(nycode);
 					},
 				],
 				noSkills: true,

@@ -90,6 +90,18 @@ describe("in-band SSE throttle codes and Retry-After handling", () => {
 		).toBe(5000);
 		expect(extractRetryAfterMs("429 Too Many Requests: retry-after: 2.5s")).toBe(2500);
 		expect(extractRetryAfterMs("429 error (retry-after-ms=750)")).toBe(750);
+		expect(extractRetryAfterMs("retry-after : 3")).toBe(3000);
+		expect(extractRetryAfterMs("retry-after = 4 sec")).toBe(4000);
+		expect(extractRetryAfterMs("retry after 5 seconds")).toBe(5000);
+		expect(extractRetryAfterMs("retry-after:1")).toBe(1000);
+		expect(extractRetryAfterMs("retry-after1")).toBeUndefined();
+	});
+
+	it("handles pathological whitespace after retry-after in linear time", () => {
+		const started = performance.now();
+		expect(extractRetryAfterMs(`retry-after${" ".repeat(50_000)}x`)).toBeUndefined();
+		expect(extractRetryAfterMs(`retry-after${" ".repeat(25_000)}:${" ".repeat(25_000)}x`)).toBeUndefined();
+		expect(performance.now() - started).toBeLessThan(200);
 	});
 
 	it("fails fast without sleeping when Retry-After exceeds maxAgentDelayMs", async () => {

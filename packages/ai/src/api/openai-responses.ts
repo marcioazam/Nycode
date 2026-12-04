@@ -163,7 +163,7 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 	const normalizedContext = resolveTranscript(context, getCompat(model).supportsMidConvoSystemMessages);
 
 	// Start async processing
-	(async () => {
+	void (async () => {
 		const compat = getCompat(model);
 		const configurationUpdateEffort = getConfigurationUpdateEffort(model, options, compat);
 		const output: AssistantMessage = {

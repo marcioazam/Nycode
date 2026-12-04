@@ -48,7 +48,7 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
 	// Start async processing
-	(async () => {
+	void (async () => {
 		const deploymentName = resolveDeploymentName(model, options);
 
 		const output: AssistantMessage = {
