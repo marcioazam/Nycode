@@ -22,6 +22,13 @@ const ALLOWLIST = new Map<string, string>([
 		"skills/ponytail-help/SKILL.md|command:/reload-plugins",
 		"Claude Code host command in the update instructions for that host",
 	],
+	...["SKILL.md", "references/evaluation.md"].map(
+		(file) =>
+			[
+				`skills/skill-creator/${file}|command:/skill`,
+				"the `/skill:<name>` invocation form with a placeholder name",
+			] as [string, string],
+	),
 	...["origin", "debug", "test", "status", "metrics", "env", "config", "admin", "health"].map(
 		(route) =>
 			[

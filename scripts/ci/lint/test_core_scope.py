@@ -195,7 +195,7 @@ def test_real_repo(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 # The shipped skills after the core/harness/personal split (spec 0005): the four generic ones stay in the
-# model context; plan-workflow and the ponytail set are core but hidden (`/skill:<name>` or a command).
+# model context; plan-workflow, skill-creator and the ponytail set are core but hidden (`/skill:<name>` or a command).
 CORE_VISIBLE_SKILLS = ("code-simplification", "diagnose", "pr-review", "security-audit")
 CORE_HIDDEN_SKILLS = (
     "plan-workflow",
@@ -205,6 +205,7 @@ CORE_HIDDEN_SKILLS = (
     "ponytail-gain",
     "ponytail-help",
     "ponytail-review",
+    "skill-creator",
 )
 CORE_AGENTS = (
     "Explore",
