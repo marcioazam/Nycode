@@ -963,3 +963,25 @@ Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
   `overlay_sha`; `model` e `jobs` continuam exigindo igualdade; margem de custo 1,10; o `verdict.json` ganha
   `parity.ignored_meta` e `parity.cost_max`.
 - Runner do `pi`: continua o `run_pi.py` da pelo-em-ovo, fora do repositório, via `BENCH_PELO_RUN_PI` (a skill sai de `claude-home` em F8).
+
+## Toolkit SOTA e seleção de benchmark
+
+O subcomando `python3 bench/run.py sota` (implementado em `bench/harbor/sota_cli.py`, motores em `bench/sota/` e escopo em `bench/classify/scope.py`) reúne seleção econômica por diff, planejamento estatístico, validação `nop`/`oracle`, execução intercalada com Docker travado (`bench/harbor/locked_docker.py`), Reference Vault (`$BENCH_SOTA_REF_STORE`, padrão `~/.local/state/bench/sota-refs`) e auditoria de integridade. A skill de seleção fica em `.nycode/skills/benchmark-selection.md`.
+
+Comandos de custo zero (sem chamadas pagas de modelo):
+
+```bash
+python3 bench/run.py sota recommend --goal auto
+python3 bench/run.py sota scope --base main --head HEAD
+python3 bench/run.py sota refs
+python3 bench/run.py sota plan --suite sota_tb21 --arms nycode,cc-vanilla --budget-usd 60
+python3 bench/run.py sota validate --suite sota_tb2 --limit 2
+python3 bench/run.py sota run --suite sota_tb2 --arms nycode,cc-vanilla --model claude-sonnet-5-5 --k 2 --budget-usd 100 --dry-run
+```
+
+Após uma rodada paga (`sota run` sem `--dry-run`, sempre com `--budget-usd` explícito), gerar relatório e auditoria determinística (`SCORE_INTEGRITY: PASS|FAIL`):
+
+```bash
+python3 bench/run.py sota report --round <dir-da-rodada> --suite sota_tb21
+python3 bench/run.py sota audit --round <dir-da-rodada> --suite sota_tb21
+```
