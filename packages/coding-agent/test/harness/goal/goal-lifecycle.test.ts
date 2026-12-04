@@ -544,6 +544,70 @@ describe("goalStallOnRepeat", () => {
 	});
 });
 
+test("WP-11 (#100): estagnação de delta pausa /goal mesmo com tool calls e registra goal-iteration", async () => {
+	process.env.NYCODE_GOAL_STAGNATION_CAP = "3";
+	let turn = 0;
+	mc.setCompleteBackend(async () => {
+		turn += 1;
+		return reply(
+			JSON.stringify({ ok: false, reason: `Tests still failing at src/app.ts:${10 + turn} (commit deadbeef)` }),
+		);
+	});
+	try {
+		const h = harness();
+		await h.fire("session_start");
+		await h.command().handler("Pass all tests", h.ctx);
+
+		for (let i = 1; i <= 3; i++) {
+			await h.fire("agent_start");
+			await h.fire("tool_execution_start");
+			await h.fire("agent_end", { messages: [assistant()] });
+		}
+		const iterEntries = h.branch.filter((e) => e.type === "custom" && e.customType === "goal-iteration");
+		assert.equal(iterEntries.length, 3);
+		assert.equal(iterEntries[0].data.usedTools, true);
+		assert.equal(iterEntries[2].data.stagnantDeltaStreak, 3);
+		// First 2 turns continued, 3rd paused without queueing a new continuation.
+		const notMetSent = h.sent.filter((s) => s.content.startsWith("Goal not yet met"));
+		assert.equal(notMetSent.length, 2);
+		assert.match(h.notes.at(-1)!.text, /Objetivo pausado após 3 turnos seguidos com o mesmo bloqueio/);
+	} finally {
+		delete process.env.NYCODE_GOAL_STAGNATION_CAP;
+		mc.setCompleteBackend(null);
+	}
+});
+
+test("WP-11 (#100): NYCODE_GOAL_MAX_TURNS pausa no teto de turnos e razões distintas resetam estagnação", async () => {
+	process.env.NYCODE_GOAL_MAX_TURNS = "2";
+	process.env.NYCODE_GOAL_STAGNATION_CAP = "4";
+	const reasons = ["Missing migration script for users table", "Typecheck failing in auth middleware"];
+	mc.setCompleteBackend(async () => reply(JSON.stringify({ ok: false, reason: reasons.shift() ?? "done" })));
+	try {
+		const h = harness();
+		await h.fire("session_start");
+		await h.command().handler("Ship feature", h.ctx);
+
+		await h.fire("agent_start");
+		await h.fire("tool_execution_start");
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.equal(h.sent.filter((s) => s.content.startsWith("Goal not yet met")).length, 1);
+
+		await h.fire("agent_start");
+		await h.fire("tool_execution_start");
+		await h.fire("agent_end", { messages: [assistant()] });
+		// Turn 2 hits NYCODE_GOAL_MAX_TURNS=2 -> pauses instead of sending turn 3.
+		assert.equal(h.sent.filter((s) => s.content.startsWith("Goal not yet met")).length, 1);
+		assert.match(h.notes.at(-1)!.text, /NYCODE_GOAL_MAX_TURNS/);
+		const iters = h.branch.filter((e) => e.type === "custom" && e.customType === "goal-iteration");
+		assert.equal(iters.length, 2);
+		assert.equal(iters[1].data.stagnantDeltaStreak, 1);
+	} finally {
+		delete process.env.NYCODE_GOAL_MAX_TURNS;
+		delete process.env.NYCODE_GOAL_STAGNATION_CAP;
+		mc.setCompleteBackend(null);
+	}
+});
+
 describe("how a failed goal says why it ended", () => {
 	test("an evaluator verdict of impossible ends the goal as failed with cause impossible", async () => {
 		mc.setCompleteBackend(async () => reply('{"ok": false, "impossible": true, "reason": "needs a missing key"}'));

@@ -587,3 +587,33 @@ test("lintPlan: P1 sem falso positivo nas formas que o plan-workflow gera (revie
 	].join("\n");
 	assert.deepEqual(lint(p), []);
 });
+
+test("WP-12 (#61): lintPlan valida dependências after: (DAG válido, pendente, auto-dependência e ciclo)", () => {
+	const valid = [
+		"Tier: T0 (dag)",
+		"1. Criar schema base",
+		"   - after: (nenhum)",
+		"2. Adicionar migração",
+		"   - after: T1 (phase 9)",
+		"3. Rodar integração",
+		"   - after: 1, T2 — wait for schema v4",
+	].join("\n");
+	assert.deepEqual(lintPlan(valid), []);
+
+	const dangling = ["Tier: T0 (dangling)", "1. Criar schema base", "   - after: 99"].join("\n");
+	assert.ok(lintPlan(dangling).some((p) => /unknown dependency task 99/.test(p)));
+
+	const selfRef = ["Tier: T0 (self)", "1. Criar schema base", "   - after: 1"].join("\n");
+	assert.ok(lintPlan(selfRef).some((p) => /cannot depend on itself/.test(p)));
+
+	const cycle = [
+		"Tier: T0 (cycle)",
+		"1. Passo um",
+		"   - after: 3",
+		"2. Passo dois",
+		"   - after: 1",
+		"3. Passo três",
+		"   - after: 2",
+	].join("\n");
+	assert.ok(lintPlan(cycle).some((p) => /dependency cycle/.test(p)));
+});

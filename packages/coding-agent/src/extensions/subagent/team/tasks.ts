@@ -7,6 +7,7 @@ import {
 	BOARD_KINDS,
 	type BoardEntry,
 	type BoardKind,
+	LEAD_ID,
 	LIMITS,
 	type Result,
 	type RosterEntry,
@@ -122,6 +123,16 @@ export function findCycle(tasks: TeamTask[], taskId: string, blockedBy: string[]
 	return visit(taskId);
 }
 
+/** Canonical POSIX-style owned path for consistent overlap detection across `./`, trailing `/`, `..`, and `\`. */
+export function normalizeOwnedPath(raw: string): string {
+	const trimmed = raw.trim().replaceAll("\\", "/");
+	if (!trimmed) return "";
+	let norm = path.posix.normalize(trimmed);
+	if (norm.startsWith("./") && norm.length > 2) norm = norm.slice(2);
+	if (norm.length > 1 && norm.endsWith("/")) norm = norm.slice(0, -1);
+	return norm;
+}
+
 /** The id is the first free task-N.json, taken with O_EXCL, so concurrent adders never share one. */
 export function addTask(
 	dir: string,
@@ -133,7 +144,14 @@ export function addTask(
 	const td = teamDir(dir);
 	if (!td) return NO_DIR;
 	if (typeof title !== "string" || title.trim() === "") return { ok: false, error: "team: title is empty" };
-	const clean = (Array.isArray(files) ? files : []).filter((f) => typeof f === "string" && f !== "").slice(0, 50);
+	const clean = [
+		...new Set(
+			(Array.isArray(files) ? files : [])
+				.filter((f): f is string => typeof f === "string")
+				.map(normalizeOwnedPath)
+				.filter((f) => f !== ""),
+		),
+	].slice(0, 50);
 	const tasks = listTasks(dir);
 	// A new task cannot be referenced yet, so it cannot close a cycle; only existence and duplicates matter.
 	const blockers = checkBlockers(tasks, undefined, blockedBy);
@@ -197,7 +215,17 @@ export function updateTask(
 	return { ok: true, revision: next };
 }
 
-const overlaps = (a: string, b: string): boolean => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+const overlaps = (rawA: string, rawB: string): boolean => {
+	const a = normalizeOwnedPath(rawA);
+	const b = normalizeOwnedPath(rawB);
+	if (!a || !b) return false;
+	if (a === b) return true;
+	if (a === "." && !b.startsWith("/") && !b.startsWith("..")) return true;
+	if (b === "." && !a.startsWith("/") && !a.startsWith("..")) return true;
+	if (a === "/" && b.startsWith("/")) return true;
+	if (b === "/" && a.startsWith("/")) return true;
+	return a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+};
 const open = (t: TeamTask): boolean => t.claimedBy !== undefined && !t.done;
 const numberOf = (id: unknown): string | undefined =>
 	typeof id === "string" && /^t[1-9]\d*$/.test(id) ? id.slice(1) : undefined;
@@ -340,6 +368,37 @@ export function doneTask(dir: string, self: Self, id: string, note: string): Res
 	if (!exclusive(path.join(td, `done-${n}.json`), { by: self.id, note: String(note ?? "").slice(0, LIMITS.board) }))
 		return { ok: false, error: `team: ${id} is already done` };
 	return { ok: true, id };
+}
+
+/**
+ * Release an unfinished task claim so another agent can take it (and freeing its reserved files).
+ * Allowed for the current claimer, for `lead`, or when the claiming run is no longer `running`.
+ */
+export function releaseTask(dir: string, self: Self, id: string): Result<{ id: string }> {
+	const td = teamDir(dir);
+	const n = numberOf(id);
+	if (!td || !n) return { ok: false, error: `team: bad task id ${String(id)}` };
+	const lock = acquireClaimLock(td);
+	if (!lock.acquired && !lock.reentrant) return { ok: false, error: "team: claim lock busy; retry" };
+	try {
+		const task = listTasks(dir).find((t) => t.id === id);
+		if (!task) return { ok: false, error: `team: no task ${id}` };
+		if (task.done) return { ok: false, error: `team: ${id} is already done` };
+		if (!task.claimedBy) return { ok: false, error: `team: ${id} is not claimed` };
+		if (self.id !== task.claimedBy && self.id !== LEAD_ID) {
+			const holder = readRecords(dir).find((r) => r.id === task.claimedBy);
+			if (!holder || holder.state === "running") {
+				return {
+					ok: false,
+					error: `team: only ${task.claimedBy} or lead can release ${id} while its holder is running`,
+				};
+			}
+		}
+		fs.rmSync(path.join(td, `claim-${n}.json`), { force: true });
+		return { ok: true, id };
+	} finally {
+		lock.release();
+	}
 }
 
 // ---- roster ------------------------------------------------------------------------

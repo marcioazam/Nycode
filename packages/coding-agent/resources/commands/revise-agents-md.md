@@ -20,7 +20,8 @@ acréscimos aos arquivos de instrução do projeto.
 
 Que contexto faltou? Comandos de build, teste ou lint usados ou descobertos; padrões de código seguidos; abordagens
 de teste que funcionaram; peculiaridades de ambiente ou configuração; armadilhas encontradas. Só o que vale para
-sessões futuras, com evidência nesta conversa.
+sessões futuras, com evidência nesta conversa. Ignore fatos óbvios de manifestos/configs (`package.json`, linters, `--help`).
+Ao ler o arquivo-alvo, identifique também linhas obsoletas, contraditas pelo código atual ou duplicadas de outros docs ("sedimento") para propor remoção ou substituição.
 
 ## 2. Ache os arquivos
 
@@ -38,15 +39,16 @@ Onde vai cada acréscimo:
 
 Curto: uma linha por conceito, no formato `<comando ou padrão>` - `<descrição breve>`. Esses arquivos entram no
 prompt, então cada linha custa. Evite explicação longa, o óbvio, correção pontual que não vai se repetir, e o que o
-arquivo já diz (leia-o antes).
+arquivo já diz (leia-o antes). Quando documentação detalhada já existir no disco, prefira um ponteiro de uma linha indicando o gatilho para lê-la em vez de duplicar o conteúdo.
 
 ## 4. Mostre
 
-Para cada acréscimo:
+Para cada mudança (acréscimo, substituição ou remoção de sedimento):
 
     ### Update: ./AGENTS.md
     **Por quê:** <uma linha>
     ```diff
+    - <linha obsoleta ou duplicada, quando aplicável>
     + <o acréscimo>
     ```
 

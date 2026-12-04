@@ -445,5 +445,77 @@ describe("skills", () => {
 				loserPath,
 			});
 		});
+
+		it("supports Unicode lowercase NFKC names, compatibility validation, non-mapping YAML rejection, and budget/overrides", () => {
+			const dir = mkdtempSync(join(tmpdir(), "nycode-skills-spec-"));
+			try {
+				const uniDir = join(dir, "uni");
+				mkdirSync(join(uniDir, "revisao"), { recursive: true });
+				writeFileSync(
+					join(uniDir, "revisao", "SKILL.md"),
+					"---\nname: revisão\ndescription: Skill com acento.\ncompatibility: Requires git\n---\nbody\n",
+				);
+				const upperDir = join(dir, "upper");
+				mkdirSync(join(upperDir, "bad"), { recursive: true });
+				writeFileSync(join(upperDir, "bad", "SKILL.md"), "---\nname: CAFÉ\ndescription: Uppercase.\n---\n");
+				const compatDir = join(dir, "compat");
+				mkdirSync(join(compatDir, "long"), { recursive: true });
+				writeFileSync(
+					join(compatDir, "long", "SKILL.md"),
+					`---\nname: compat-test\ndescription: ok\ncompatibility: ${"x".repeat(501)}\n---\n`,
+				);
+				const listDir = join(dir, "list");
+				mkdirSync(join(listDir, "bad"), { recursive: true });
+				writeFileSync(join(listDir, "bad", "SKILL.md"), "---\n- not\n- a\n- map\n---\n");
+
+				const uniRes = loadSkillsFromDir({ dir: uniDir, source: "test" });
+				expect(uniRes.skills).toHaveLength(1);
+				expect(uniRes.skills[0].name).toBe("revisão");
+				expect(uniRes.diagnostics).toHaveLength(0);
+
+				const upperRes = loadSkillsFromDir({ dir: upperDir, source: "test" });
+				expect(upperRes.diagnostics.some((d) => d.message.includes("invalid characters"))).toBe(true);
+
+				const compatRes = loadSkillsFromDir({ dir: compatDir, source: "test" });
+				expect(compatRes.diagnostics.some((d) => d.message.includes("compatibility exceeds 500"))).toBe(true);
+
+				const listRes = loadSkillsFromDir({ dir: listDir, source: "test" });
+				expect(listRes.skills).toHaveLength(0);
+				expect(listRes.diagnostics.some((d) => d.message.includes("YAML mapping"))).toBe(true);
+
+				const s1 = createTestSkill({
+					name: "alpha",
+					description: "A".repeat(120),
+					filePath: "/a/SKILL.md",
+					baseDir: "/a",
+				});
+				const s2 = createTestSkill({
+					name: "beta",
+					description: "B".repeat(120),
+					filePath: "/b/SKILL.md",
+					baseDir: "/b",
+				});
+				const s3 = createTestSkill({
+					name: "gamma",
+					description: "C".repeat(120),
+					filePath: "/c/SKILL.md",
+					baseDir: "/c",
+				});
+				const overridden = formatSkillsForPrompt([s1, s2, s3], "read", {
+					skillOverrides: { alpha: "off", beta: "name-only", gamma: "user-invocable-only" },
+				});
+				expect(overridden).not.toContain("<name>alpha</name>");
+				expect(overridden).toContain("<name>beta</name>");
+				expect(overridden).not.toContain("BBBB");
+				expect(overridden).not.toContain("<name>gamma</name>");
+
+				const budgeted = formatSkillsForPrompt([s1, s2, s3], "read", { budgetChars: 650 });
+				expect(budgeted.length).toBeLessThanOrEqual(650);
+				expect(budgeted).toContain("<name>alpha</name>");
+				expect(budgeted).toContain("<name>beta</name>");
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
 	});
 });

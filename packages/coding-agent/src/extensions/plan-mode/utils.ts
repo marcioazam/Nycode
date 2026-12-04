@@ -423,7 +423,7 @@ export function numberedStepText(line: string): string | undefined {
 
 const DESCRIPTION_MAX = 1200;
 
-interface PlanTask {
+export interface PlanTask {
 	item: TodoItem;
 	/** The number written in the plan (lint messages cite it). */
 	num: string;

@@ -56,11 +56,36 @@ const GUARDED_TOOLS = new Set([
 
 const isGuardedTool = (tool: string): boolean => GUARDED_TOOLS.has(tool) || tool.startsWith("mcp__");
 
-/** What the gate needs from the session: a way to reach the UI and project trust state. */
+/** What the gate needs from the session: a way to reach the UI, project trust state, and optional tool annotations. */
 export interface GateHost {
 	runner: { createContext(): ExtensionContext };
+	/** Optional tool annotations (e.g. MCP `destructiveHint` / `readOnlyHint`). */
+	annotations?: { destructiveHint?: boolean; readOnlyHint?: boolean };
 	/** The session's in-memory approvals; without it the prompt does not offer "this session". */
 	sessionApprovals?: SessionApprovals;
+}
+
+type AuditDecision = "block" | "ask_approved" | "ask_declined" | "engine_unavailable" | "engine_error" | "fail_open";
+
+/** Metadata-only audit event to the diagnostico sink (zero raw tool inputs, never throws). */
+function emitPermissionAudit(decision: AuditDecision, toolName: string, reason: string): void {
+	try {
+		const sink = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag")];
+		if (typeof sink !== "function") return;
+		const mode = process.env.NYCODE_PERMISSION_MODE || "legacy";
+		const bypass = isBypassOn();
+		sink({
+			sev: decision === "ask_approved" ? 9 : decision === "engine_error" ? 17 : 13,
+			fonte: "permissions",
+			tipo: decision,
+			msg: `${toolName} (${mode}${bypass ? ",bypass" : ""})`,
+			detalhe: reason,
+			quieto: decision === "ask_approved",
+			dados: { tool: toolName, decision, mode, bypass },
+		});
+	} catch {
+		// Audit sink errors must never disrupt permission decisions.
+	}
 }
 
 /** Why no engine can decide, or undefined for "native". The removed "script" engine is refused by name: fail closed. */
@@ -179,17 +204,25 @@ async function resolveAsk(
 	always?: SavedRuleOffer,
 ): Promise<ToolCallEventResult | undefined> {
 	if (!permissionPromptsEnabled) {
+		const suppressedReason = `Permission prompt suppressed (--no-permission-prompts): ${reason}`;
+		emitPermissionAudit("ask_declined", toolName, suppressedReason);
 		return {
 			block: true,
-			reason: `Permission prompt suppressed (--no-permission-prompts): ${reason}`,
+			reason: suppressedReason,
 		};
 	}
 	// The answer holds only for the permission state it was asked under: a mode or bypass change while the prompt was
 	// open (TOCTOU) blocks the call, and the model retries it under the current state.
 	const asked = permissionStateToken();
 	if (ctx.hasUI && (await promptAllow(toolName, reason, ctx, always))) {
-		return asked === permissionStateToken() ? undefined : { block: true, reason: STATE_CHANGED };
+		if (asked === permissionStateToken()) {
+			emitPermissionAudit("ask_approved", toolName, reason);
+			return undefined;
+		}
+		emitPermissionAudit("block", toolName, STATE_CHANGED);
+		return { block: true, reason: STATE_CHANGED };
 	}
+	emitPermissionAudit("ask_declined", toolName, reason);
 	const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
 	if (steerNote) return { block: true, reason: `${reason}\nUser feedback: ${steerNote}` };
 	// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
@@ -251,7 +284,10 @@ async function evaluateGateToolCall(
 		// Step 1: Engine verification (global-only, fail-closed).
 		const engine = globalPermissionsEngine();
 		const unavailable = engineUnavailable(engine);
-		if (unavailable !== undefined) return { block: true, reason: unavailable };
+		if (unavailable !== undefined) {
+			emitPermissionAudit("engine_unavailable", toolName, unavailable);
+			return { block: true, reason: unavailable };
+		}
 
 		const ctx = host.runner.createContext();
 		const cwd = ctx.cwd || process.cwd();
@@ -288,7 +324,9 @@ async function evaluateGateToolCall(
 			policy.agent.allowGates.some((gate) => evaluateDeclarativeRules(gate, ruleCall).kind !== "allow");
 		const ruleMatch = agentRefuses && matched.kind === "allow" ? { kind: "none" as const } : matched;
 		if (ruleMatch.kind === "deny") {
-			return { block: true, reason: `Bloqueado por regra declarativa (${ruleMatch.rule})` };
+			const reason = `Bloqueado por regra declarativa (${ruleMatch.rule})`;
+			emitPermissionAudit("block", toolName, reason);
+			return { block: true, reason };
 		}
 
 		// Step 3: Native guard `deny` findings (immune to bypass and declarative allow).
@@ -305,6 +343,7 @@ async function evaluateGateToolCall(
 						additionalDirectories: policy.additionalDirectories,
 						blockWritesOutsideWorkingDirectories: policy.blockWritesOutsideWorkingDirectories,
 						workingDirectoriesExclude: policy.workingDirectoriesExclude,
+						mcpReadOnly: host.annotations?.readOnlyHint,
 						child: process.env.NYCODE_SUBAGENT === "1",
 						isolated: process.env.NYCODE_SUBAGENT_ISOLATED === "1",
 						isolatedWorktreeRoot: process.env.NYCODE_SUBAGENT_WORKTREE || undefined,
@@ -313,13 +352,17 @@ async function evaluateGateToolCall(
 		if (tool !== undefined && native !== undefined && native.modeVerdict.kind !== "allow")
 			auditVerdict(native.modeVerdict, tool, guardInput, cwd);
 		if (native?.nativeDeny !== undefined) {
+			emitPermissionAudit("block", toolName, native.nativeDeny);
 			return { block: true, reason: native.nativeDeny };
 		}
 
 		// Step 3.5: `_meta["anthropic/requiresUserInteraction"] === true` is enforced BEFORE bypass/allow/mode.
 		if (requiresInteraction) {
 			const reason = `Tool "${toolName}" requires explicit user interaction (_meta["anthropic/requiresUserInteraction"]).`;
-			if (!ctx.hasUI) return { block: true, reason };
+			if (!ctx.hasUI) {
+				emitPermissionAudit("block", toolName, reason);
+				return { block: true, reason };
+			}
 			return await resolveAsk(toolName, reason, ctx);
 		}
 
@@ -327,7 +370,11 @@ async function evaluateGateToolCall(
 		if (ruleMatch.kind === "ask") {
 			if (bypass) return undefined;
 			const reason = `Confirmação necessária por regra declarativa (${ruleMatch.rule})`;
-			if (mode === "dontAsk") return { block: true, reason: `Denied in dontAsk mode: ${reason}` };
+			if (mode === "dontAsk") {
+				const deniedReason = `Denied in dontAsk mode: ${reason}`;
+				emitPermissionAudit("block", toolName, deniedReason);
+				return { block: true, reason: deniedReason };
+			}
 			return await resolveAsk(toolName, reason, ctx);
 		}
 
@@ -337,8 +384,18 @@ async function evaluateGateToolCall(
 		// Step 6: Permission mode decision (`default`, `acceptEdits`, `auto`, `plan`, `dontAsk`, `bypassPermissions`).
 		if (native !== undefined && native.modeVerdict.kind === "deny") {
 			const why = policy.agent.failClosed ? ` (${policy.rules.diagnostics.at(-1)})` : "";
-			return { block: true, reason: `${native.modeVerdict.reason}${why}` };
+			const reason = `${native.modeVerdict.reason}${why}`;
+			emitPermissionAudit("block", toolName, reason);
+			return { block: true, reason };
 		}
+
+		const mcpDestructiveAsk =
+			toolName.startsWith("mcp__") &&
+			host.annotations?.destructiveHint === true &&
+			host.annotations.readOnlyHint !== true &&
+			!bypass
+				? `MCP tool ${toolName} declares destructiveHint: true`
+				: undefined;
 
 		// "Always allow" is offered only on the final native ask and the classifier's fallback: a declarative ask
 		// would beat the saved allow. A session approval is honored at the same point (every deny and ask is behind us),
@@ -366,10 +423,14 @@ async function evaluateGateToolCall(
 		const isShellCall = tool === "Bash" || tool === "PowerShell" || (tool === "run" && guardInput.action === "start");
 		if (mode === "auto" && !bypass) {
 			const autoPolicy = resolveAutoModePolicy({ cwd, projectApproved });
-			const needsClassifier = native?.modeVerdict.kind === "ask" || (autoPolicy.classifyAllShell && isShellCall);
+			const needsClassifier =
+				native?.modeVerdict.kind === "ask" ||
+				mcpDestructiveAsk !== undefined ||
+				(autoPolicy.classifyAllShell && isShellCall);
 			if (needsClassifier) {
 				const askReason =
-					native?.modeVerdict.kind === "ask" ? native.modeVerdict.reason : "autoMode.classifyAllShell enabled";
+					mcpDestructiveAsk ??
+					(native?.modeVerdict.kind === "ask" ? native.modeVerdict.reason : "autoMode.classifyAllShell enabled");
 				if (autoPolicy.disabledByPolicy) {
 					return await resolveAsk(toolName, `${askReason} (auto mode disabled by managed policy)`, ctx);
 				}
@@ -384,26 +445,37 @@ async function evaluateGateToolCall(
 				switch (verdict.kind) {
 					case "allow":
 						return undefined;
-					case "hard_deny":
-						return { block: true, reason: `Auto mode hard-denied: ${verdict.reason}` };
-					case "soft_deny":
-						return {
-							block: true,
-							reason: verdict.retryHint
-								? `Auto mode denied: ${verdict.reason} (${verdict.retryHint})`
-								: `Auto mode denied: ${verdict.reason}`,
-						};
+					case "hard_deny": {
+						const reason = `Auto mode hard-denied: ${verdict.reason}`;
+						emitPermissionAudit("block", toolName, reason);
+						return { block: true, reason };
+					}
+					case "soft_deny": {
+						const reason = verdict.retryHint
+							? `Auto mode denied: ${verdict.reason} (${verdict.retryHint})`
+							: `Auto mode denied: ${verdict.reason}`;
+						emitPermissionAudit("block", toolName, reason);
+						return { block: true, reason };
+					}
 					case "fallback_ask":
 						return await askNative(`${askReason} (${verdict.reason})`);
 				}
 			}
 		}
 
-		if (native === undefined || native.modeVerdict.kind === "allow") return undefined;
-		return await askNative(native.modeVerdict.reason);
+		const finalAskReason =
+			mcpDestructiveAsk ??
+			(native !== undefined && native.modeVerdict.kind === "ask" ? native.modeVerdict.reason : undefined);
+		if (finalAskReason === undefined) return undefined;
+		return await askNative(finalAskReason);
 	} catch (error) {
-		if (failOpen()) return undefined;
-		return { block: true, reason: failure(error) };
+		const reason = failure(error);
+		if (failOpen()) {
+			emitPermissionAudit("fail_open", toolName, reason);
+			return undefined;
+		}
+		emitPermissionAudit("engine_error", toolName, reason);
+		return { block: true, reason };
 	}
 }
 
@@ -420,7 +492,10 @@ export async function gateUserBash(
 	try {
 		const engine = globalPermissionsEngine();
 		const unavailable = engineUnavailable(engine);
-		if (unavailable !== undefined) return { block: true, reason: unavailable };
+		if (unavailable !== undefined) {
+			emitPermissionAudit("engine_unavailable", "bash", unavailable);
+			return { block: true, reason: unavailable };
+		}
 
 		const ctx = host.runner.createContext();
 		const effectiveCwd = cwd || ctx.cwd || process.cwd();
@@ -443,26 +518,39 @@ export async function gateUserBash(
 			anchors: { cwd: effectiveCwd, projectRoot, home: os.homedir() },
 		});
 		if (ruleMatch.kind === "deny") {
-			return { block: true, reason: `Bloqueado por regra declarativa (${ruleMatch.rule})` };
+			const reason = `Bloqueado por regra declarativa (${ruleMatch.rule})`;
+			emitPermissionAudit("block", "bash", reason);
+			return { block: true, reason };
 		}
 
 		// Native guard `deny` findings ONLY (catastrophic commands and secret reads).
 		const found = checkBash(command, abspath(effectiveCwd));
 		const denies = found.filter(([level]) => level === "deny").map(([, reason]) => reason);
 		if (denies.length > 0) {
-			return { block: true, reason: `Bloqueado pelo guard: ${unique(denies)}` };
+			const reason = `Bloqueado pelo guard: ${unique(denies)}`;
+			emitPermissionAudit("block", "bash", reason);
+			return { block: true, reason };
 		}
 
 		// Explicit declarative `ask` rules (never prompt for native asks on human `!cmd`).
 		if (ruleMatch.kind === "ask" && !bypass) {
 			const reason = `Confirmação necessária por regra declarativa (${ruleMatch.rule})`;
-			if (mode === "dontAsk") return { block: true, reason: `Denied in dontAsk mode: ${reason}` };
+			if (mode === "dontAsk") {
+				const deniedReason = `Denied in dontAsk mode: ${reason}`;
+				emitPermissionAudit("block", "bash", deniedReason);
+				return { block: true, reason: deniedReason };
+			}
 			return await resolveAsk("bash", reason, ctx);
 		}
 
 		return undefined;
 	} catch (error) {
-		if (failOpen()) return undefined;
-		return { block: true, reason: failure(error) };
+		const reason = failure(error);
+		if (failOpen()) {
+			emitPermissionAudit("fail_open", "bash", reason);
+			return undefined;
+		}
+		emitPermissionAudit("engine_error", "bash", reason);
+		return { block: true, reason };
 	}
 }

@@ -9,8 +9,8 @@ import { contentSha256, type InstructionFilesMode, readContextFile } from "./sou
 /** Claude context files checked per nested directory, in load order. */
 const NESTED_CLAUDE_NAMES = [path.join(".claude", "CLAUDE.md"), "CLAUDE.md", "CLAUDE.local.md"] as const;
 
-/** AGENTS.md context files checked per nested directory (override wins over AGENTS.md). */
-const NESTED_AGENTS_NAMES = ["AGENTS.override.md", "AGENTS.md"] as const;
+/** AGENTS.md context files checked per nested directory (override wins over AGENTS.md / AGENTS.MD). */
+const NESTED_AGENTS_NAMES = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD"] as const;
 
 /** Everything the on-demand load needs from the session and the tool call, grouped so
  * the per-file worker stays a three-argument function. */
@@ -36,8 +36,8 @@ function nestedContextBlock(
 	file: string,
 	dir: string,
 	load: NestedLoadContext,
-	loaded: Set<string>,
-): { read: boolean; real?: string; text?: string; events?: InstructionLoadEvent[] } {
+	loaded: ReadonlySet<string>,
+): { read: boolean; real?: string; empty?: boolean; text?: string; events?: InstructionLoadEvent[] } {
 	if (isExcludedPath(file, load.excludeGlobs, load.home)) return { read: false };
 	// The file itself may be a link out of the project, whatever its directory is.
 	const [real] = realRoots([file]);
@@ -46,7 +46,7 @@ function nestedContextBlock(
 	const content = readContextFile(real);
 	if (content === undefined) return { read: false };
 	const body = stripBlockComments(content).trim();
-	if (body.length === 0) return { read: true, real };
+	if (body.length === 0) return { read: true, real, empty: true };
 	const hash = contentSha256(body);
 	if (load.loadedHashes?.has(hash)) {
 		return { read: true, real };
@@ -73,6 +73,8 @@ function nestedContextBlock(
 	return {
 		read: true,
 		real,
+		// The refusal notice rides along, so an import this file names and does not get is
+		// as visible here as it is at launch.
 		text:
 			[
 				instructionsBlock(file, body),
@@ -110,7 +112,8 @@ function nestedContextDirs(from: string, cwd: string): string[] {
 }
 
 /** The blocks and instruction loads for one touched directory. `loaded` is the
- * session's set of already-attached files (lexical and realpath) and is updated in place. */
+ * session's set of already-attached files (lexical and canonical realpaths) and is
+ * updated in place, so a file that exists is attached once and a missing one can still appear later. */
 export function nestedContextAttachments(
 	touchedDir: string,
 	load: NestedLoadContext,
@@ -123,18 +126,18 @@ export function nestedContextAttachments(
 	const bodies: string[] = [];
 	const events: InstructionLoadEvent[] = [];
 
-	const tryFile = (file: string, dir: string): boolean => {
-		if (loaded.has(file)) return true;
+	const tryFile = (file: string, dir: string): { read: boolean; empty: boolean } => {
+		if (loaded.has(file)) return { read: true, empty: false };
 		const block = nestedContextBlock(file, dir, load, loaded);
 		if (block.read) {
 			loaded.add(file);
-			if (block.real) loaded.add(block.real);
+			if (block.real !== undefined) loaded.add(block.real);
 		}
 		if (block.text !== undefined) {
 			bodies.push(block.text);
 			events.push(...(block.events ?? []));
 		}
-		return block.read;
+		return { read: block.read, empty: block.empty === true };
 	};
 
 	for (const dir of nestedContextDirs(touchedDir, load.realCwd)) {
@@ -142,15 +145,18 @@ export function nestedContextAttachments(
 		for (const name of NESTED_CLAUDE_NAMES) {
 			if (name === "CLAUDE.local.md" && !localsApproved) continue;
 			const file = path.join(dir, name);
-			if (tryFile(file, dir)) foundClaudeInDir = true;
+			const result = tryFile(file, dir);
+			if (result.read && !result.empty) foundClaudeInDir = true;
 		}
 		if (mode === "claude-md") continue;
 		if (mode === "claude-md-or-agents-md" && foundClaudeInDir) continue;
 
-		// Prefer AGENTS.override.md over AGENTS.md in the same directory.
+		// Prefer first non-empty AGENTS candidate (AGENTS.override.md > AGENTS.md > AGENTS.MD);
+		// an empty override falls through to AGENTS.md.
 		for (const name of NESTED_AGENTS_NAMES) {
 			const file = path.join(dir, name);
-			if (tryFile(file, dir)) break;
+			const result = tryFile(file, dir);
+			if (result.read && !result.empty) break;
 		}
 	}
 

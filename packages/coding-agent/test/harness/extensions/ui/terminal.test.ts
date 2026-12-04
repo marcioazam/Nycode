@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { afterAll, test, vi } from "vitest";
 import terminal, { baseTitle, lastFocus, parseFocus, titleFor } from "../../../../src/extensions/ui/terminal.ts";
-import { tique } from "../../../../src/extensions/ui-visual/motion/motion.ts";
 
 delete process.env.NYCODE_SUBAGENT; // o próprio teste pode rodar dentro de um subagente
 
@@ -79,8 +78,8 @@ async function withStdout<T>(fn: () => T | Promise<T>): Promise<{ out: string[];
 	}
 }
 
-test("anima enquanto trabalha, termina fora de foco com ✓ e volta ao focar (regular)", async () => {
-	vi.spyOn(performance, "now").mockImplementation(() => 1000);
+test("anima enquanto trabalha (também sem foco), termina fora de foco com ✓ e volta ao focar (regular)", async () => {
+	vi.useFakeTimers();
 	const antes = process.env;
 	process.env = { ...antes, TERM: "xterm-256color", NYCODE_ASCII_ICONS: "", NYCODE_REDUCED_MOTION: "" };
 	afterAll(() => {
@@ -91,16 +90,22 @@ test("anima enquanto trabalha, termina fora de foco com ✓ e volta ao focar (re
 	assert.deepEqual(out, ["\x1b[?1004h"]);
 	s.handlers.agent_start({}, s.ctx);
 	assert.equal(s.titles.at(-1), "⠋ proj");
-	tique(1160);
+	vi.advanceTimersByTime(160);
 	assert.equal(s.titles.at(-1), "⠙ proj");
 	const n = s.titles.length;
-	tique(1260);
+	vi.advanceTimersByTime(100);
 	assert.equal(s.titles.length, n);
 	assert.deepEqual(s.input()("\x1b[O"), { consume: true });
 	focusIn("\x1b[O");
 	focusIn("\x1b[O"); // repetido: sem novo evento
+	vi.advanceTimersByTime(60); // aba de fundo: o título continua girando
+	assert.equal(s.titles.at(-1), "⠹ proj");
 	s.handlers.agent_settled({}, s.ctx);
 	assert.equal(s.titles.at(-1), "✓ proj");
+	const m = s.titles.length;
+	vi.advanceTimersByTime(500); // parado: sem timer
+	assert.equal(s.titles.length, m);
+	vi.useRealTimers(); // o teste de movimento reduzido abaixo espera em tempo real
 	assert.deepEqual(s.input()("\x1b[I"), { consume: true });
 	focusIn(Buffer.from("x\x1b[I"));
 	assert.equal(s.titles.at(-1), "proj");

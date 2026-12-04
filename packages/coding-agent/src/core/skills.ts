@@ -13,6 +13,12 @@ const MAX_NAME_LENGTH = 64;
 /** Max description length per spec */
 const MAX_DESCRIPTION_LENGTH = 1024;
 
+/** Max optional compatibility field length per Agent Skills spec */
+const MAX_COMPATIBILITY_LENGTH = 500;
+
+/** Zero-width and bidi control characters stripped from skill metadata. */
+const BIDI_OR_ZW_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
 const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
 const MAX_SKILL_SCAN_DEPTH = 8;
 const SKIPPED_SKILL_DIRS = new Set(["node_modules", "dist", "build", ".venv", "__pycache__", "target"]);
@@ -80,6 +86,9 @@ export interface SkillFrontmatter {
 	context?: string;
 	agent?: string;
 	paths?: string | string[];
+	license?: string;
+	compatibility?: string;
+	metadata?: Record<string, unknown>;
 	[key: string]: unknown;
 }
 
@@ -108,8 +117,12 @@ export interface FormatSkillsOptions {
 	fileReadTool?: "read" | "bash" | "indirect" | "skill";
 	contextWindowTokens?: number;
 	budgetFraction?: number;
+	/** Explicit total character budget for the rendered skills block (WP-05). */
+	budgetChars?: number;
 	maxDescChars?: number;
-	skillOverrides?: Record<string, SkillOverrideMode>;
+	/** Alias for `maxDescChars` (WP-05). */
+	maxDescriptionChars?: number;
+	skillOverrides?: Record<string, SkillOverrideMode | string>;
 	useSkillTool?: boolean;
 	activatedPathsSkills?: ReadonlySet<string>;
 }
@@ -120,25 +133,26 @@ export interface LoadSkillsResult {
 }
 
 /**
- * Validate skill name per Agent Skills spec.
+ * Validate skill name per Agent Skills spec (Unicode lowercase alphanumeric + hyphens, NFKC).
  * Returns array of validation error messages (empty if valid).
  */
 function validateName(name: string): string[] {
 	const errors: string[] = [];
+	const normalized = name.normalize("NFKC");
 
-	if (name.length > MAX_NAME_LENGTH) {
-		errors.push(`name exceeds ${MAX_NAME_LENGTH} characters (${name.length})`);
+	if ([...normalized].length > MAX_NAME_LENGTH) {
+		errors.push(`name exceeds ${MAX_NAME_LENGTH} characters (${[...normalized].length})`);
 	}
 
-	if (!/^[a-z0-9-]+$/.test(name)) {
-		errors.push(`name contains invalid characters (must be lowercase a-z, 0-9, hyphens only)`);
+	if (normalized.length === 0 || normalized !== normalized.toLowerCase() || !/^[\p{L}\p{N}-]+$/u.test(normalized)) {
+		errors.push(`name contains invalid characters (must be lowercase alphanumeric and hyphens only)`);
 	}
 
-	if (name.startsWith("-") || name.endsWith("-")) {
+	if (normalized.startsWith("-") || normalized.endsWith("-")) {
 		errors.push(`name must not start or end with a hyphen`);
 	}
 
-	if (name.includes("--")) {
+	if (normalized.includes("--")) {
 		errors.push(`name must not contain consecutive hyphens`);
 	}
 
@@ -157,6 +171,36 @@ function validateDescription(description: unknown): string[] {
 		errors.push(`description exceeds ${MAX_DESCRIPTION_LENGTH} characters (${description.length})`);
 	}
 
+	return errors;
+}
+
+/** Validate optional Agent Skills spec metadata fields (warnings only, lenient loading). */
+function validateOptionalFrontmatter(frontmatter: SkillFrontmatter): string[] {
+	const errors: string[] = [];
+	if (frontmatter.compatibility !== undefined) {
+		if (typeof frontmatter.compatibility !== "string" || frontmatter.compatibility.trim() === "") {
+			errors.push("compatibility must be a non-empty string");
+		} else if (frontmatter.compatibility.length > MAX_COMPATIBILITY_LENGTH) {
+			errors.push(
+				`compatibility exceeds ${MAX_COMPATIBILITY_LENGTH} characters (${frontmatter.compatibility.length})`,
+			);
+		}
+	}
+	if (frontmatter.license !== undefined && typeof frontmatter.license !== "string") {
+		errors.push("license must be a string");
+	}
+	if (frontmatter.metadata !== undefined) {
+		const meta = frontmatter.metadata;
+		if (typeof meta !== "object" || meta === null || Array.isArray(meta)) {
+			errors.push("metadata must be a YAML mapping");
+		} else {
+			for (const [k, v] of Object.entries(meta)) {
+				if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") {
+					errors.push(`metadata.${k} must be a scalar value`);
+				}
+			}
+		}
+	}
 	return errors;
 }
 
@@ -447,14 +491,29 @@ function loadSkillFromFile(
 		});
 	}
 
-	const description = frontmatter.description;
+	if (typeof frontmatter !== "object" || frontmatter === null || Array.isArray(frontmatter)) {
+		if (isDeclaredSkill) {
+			diagnostics.push({ type: "warning", message: "frontmatter must be a YAML mapping", path: filePath });
+		}
+		return { skill: null, diagnostics };
+	}
+
+	const rawDescription = frontmatter.description;
+	const description = typeof rawDescription === "string" ? rawDescription.replace(BIDI_OR_ZW_RE, "") : rawDescription;
+	if (typeof rawDescription === "string" && description !== rawDescription) {
+		diagnostics.push({
+			type: "warning",
+			message: "description contained invisible zero-width or bidi control characters (stripped)",
+			path: filePath,
+		});
+	}
 	const hasDescription = typeof description === "string" && description.trim() !== "";
 	if (!isDeclaredSkill && !hasDescription) {
 		return { skill: null, diagnostics };
 	}
 
 	const skillDir = dirname(filePath);
-	const parentDirName = basename(skillDir);
+	const parentDirName = basename(skillDir).trim().normalize("NFKC");
 
 	// Validate description
 	const descErrors = validateDescription(description);
@@ -462,13 +521,24 @@ function loadSkillFromFile(
 		diagnostics.push({ type: "warning", message: error, path: filePath });
 	}
 
-	// Use name from frontmatter, or fall back to parent directory name
-	const frontmatterName = typeof frontmatter.name === "string" ? frontmatter.name : undefined;
-	const name = frontmatterName || parentDirName;
+	// Use trimmed NFKC-normalized name from frontmatter, or fall back to parent directory name
+	const rawName = typeof frontmatter.name === "string" ? frontmatter.name : undefined;
+	const cleanedName = rawName?.replace(BIDI_OR_ZW_RE, "").trim().normalize("NFKC");
+	if (rawName !== undefined && rawName.replace(BIDI_OR_ZW_RE, "") !== rawName) {
+		diagnostics.push({
+			type: "warning",
+			message: "name contained invisible zero-width or bidi control characters (stripped)",
+			path: filePath,
+		});
+	}
+	const name = cleanedName && cleanedName.length > 0 ? cleanedName : parentDirName;
 
-	// Validate name
+	// Validate name and optional Agent Skills spec metadata
 	const nameErrors = validateName(name);
 	for (const error of nameErrors) {
+		diagnostics.push({ type: "warning", message: error, path: filePath });
+	}
+	for (const error of validateOptionalFrontmatter(frontmatter)) {
 		diagnostics.push({ type: "warning", message: error, path: filePath });
 	}
 
@@ -536,8 +606,8 @@ function renderSkillEntry(skill: Skill, descText: string | undefined, includeLoc
  * Uses XML format per Agent Skills standard.
  * See: https://agentskills.io/integrate-skills
  *
- * Skills with disableModelInvocation=true are excluded from the prompt
- * (they can only be invoked explicitly via /skill:name commands).
+ * Skills with disableModelInvocation=true (or skillOverrides "off" / "user-invocable-only")
+ * are excluded from the prompt (they can only be invoked explicitly via /skill:name commands).
  *
  * `fileReadToolOrOptions` names the tool that loads skill files (`read` | `bash` | `indirect` | `skill`)
  * or provides structured formatting/budget options. Always preserves the
@@ -546,9 +616,12 @@ function renderSkillEntry(skill: Skill, descText: string | undefined, includeLoc
 export function formatSkillsForPrompt(
 	skills: Skill[],
 	fileReadToolOrOptions: "read" | "bash" | "indirect" | "skill" | FormatSkillsOptions = "read",
+	extraOptions?: FormatSkillsOptions,
 ): string {
 	const opts: FormatSkillsOptions =
-		typeof fileReadToolOrOptions === "string" ? { fileReadTool: fileReadToolOrOptions } : fileReadToolOrOptions;
+		typeof fileReadToolOrOptions === "string"
+			? { ...extraOptions, fileReadTool: extraOptions?.fileReadTool ?? fileReadToolOrOptions }
+			: { ...fileReadToolOrOptions, ...extraOptions };
 	const fileReadTool = opts.fileReadTool ?? (opts.useSkillTool ? "skill" : "read");
 	const useSkillTool = opts.useSkillTool === true || fileReadTool === "skill";
 	const overrides = opts.skillOverrides ?? {};
@@ -585,13 +658,8 @@ export function formatSkillsForPrompt(
 	];
 	const header = headerLines.join("\n");
 	const footer = "\n</available_skills>";
-
-	const maxDescChars = opts.maxDescChars ?? SKILL_DEFAULT_MAX_DESC_CHARS;
-	const budgetFraction = opts.budgetFraction ?? SKILL_DEFAULT_BUDGET_FRACTION;
-	const budgetChars =
-		opts.contextWindowTokens && opts.contextWindowTokens > 0
-			? Math.min(Math.floor(opts.contextWindowTokens * budgetFraction), SKILL_BUDGET_CAP_CHARS)
-			: SKILL_BUDGET_CAP_CHARS;
+	const includeLocation = !useSkillTool;
+	const maxDescChars = opts.maxDescChars ?? opts.maxDescriptionChars ?? SKILL_DEFAULT_MAX_DESC_CHARS;
 
 	const combinedDesc = (skill: Skill, cap: number): string | undefined => {
 		if (overrides[skill.name] === "name-only") return undefined;
@@ -599,9 +667,57 @@ export function formatSkillsForPrompt(
 		return truncateDesc(full, cap);
 	};
 
+	if (opts.budgetChars !== undefined) {
+		const budget = opts.budgetChars;
+		const entries = visibleSkills.map((skill) => {
+			const desc = combinedDesc(skill, maxDescChars);
+			return {
+				skill,
+				nameOnly: desc === undefined,
+				rendered: renderSkillEntry(skill, desc, includeLocation),
+			};
+		});
+		const joinAll = (blocks: string[], omitted = 0): string => {
+			const body =
+				omitted > 0
+					? [...blocks, `  <!-- ${omitted} more skills omitted due to budget -->`].join("\n")
+					: blocks.join("\n");
+			return `${header}\n${body}${footer}`;
+		};
+
+		let rendered = joinAll(entries.map((e) => e.rendered));
+		if (rendered.length <= budget) return rendered;
+
+		// Degrade descriptions from the tail to name+location first so every skill remains discoverable.
+		for (let i = entries.length - 1; i >= 0 && rendered.length > budget; i--) {
+			if (entries[i].nameOnly) continue;
+			entries[i].nameOnly = true;
+			entries[i].rendered = renderSkillEntry(entries[i].skill, undefined, includeLocation);
+			rendered = joinAll(entries.map((e) => e.rendered));
+		}
+
+		// If even name-only entries exceed the budget, drop trailing entries with a count comment.
+		let omitted = 0;
+		while (entries.length > 1 && rendered.length > budget) {
+			entries.pop();
+			omitted++;
+			rendered = joinAll(
+				entries.map((e) => e.rendered),
+				omitted,
+			);
+		}
+
+		return rendered;
+	}
+
+	const budgetFraction = opts.budgetFraction ?? SKILL_DEFAULT_BUDGET_FRACTION;
+	const budgetChars =
+		opts.contextWindowTokens && opts.contextWindowTokens > 0
+			? Math.min(Math.floor(opts.contextWindowTokens * budgetFraction), SKILL_BUDGET_CAP_CHARS)
+			: SKILL_BUDGET_CAP_CHARS;
+
 	// The budget covers names and descriptions. A location is never dropped: without it the model could not
 	// open the skill with a file reader.
-	const includeLocation = !useSkillTool;
 	const sizeOf = (skill: Skill, desc: string | undefined) => renderSkillEntry(skill, desc, false).length + 1;
 	const totalOf = (list: Array<string | undefined>) =>
 		header.length + footer.length + visibleSkills.reduce((sum, skill, i) => sum + sizeOf(skill, list[i]), 0);
@@ -670,7 +786,8 @@ export function loadSkills(options: LoadSkillsOptions): LoadSkillsResult {
 				continue;
 			}
 
-			const existing = skillMap.get(skill.name);
+			const nameKey = skill.name.normalize("NFKC");
+			const existing = skillMap.get(nameKey);
 			if (existing) {
 				collisionDiagnostics.push({
 					type: "collision",
@@ -684,7 +801,7 @@ export function loadSkills(options: LoadSkillsOptions): LoadSkillsResult {
 					},
 				});
 			} else {
-				skillMap.set(skill.name, skill);
+				skillMap.set(nameKey, skill);
 				realPathSet.add(realPath);
 			}
 		}

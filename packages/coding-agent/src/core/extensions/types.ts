@@ -1557,6 +1557,8 @@ export interface SessionBeforeForkResult {
 export interface SessionBeforeCompactResult {
 	cancel?: boolean;
 	compaction?: CompactionResult;
+	/** Optional instructions merged into Nycode's default compaction prompt. */
+	customInstructions?: string;
 }
 
 export interface SessionBeforeTreeResult {

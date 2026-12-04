@@ -110,8 +110,8 @@ function directSkillName(filePath: string): string | undefined {
 	const hasDescription = typeof frontmatter.description === "string" && frontmatter.description.trim() !== "";
 	if (!isDeclaredSkill && !hasDescription) return undefined;
 	const declared = frontmatter.name;
-	if (typeof declared === "string" && declared.trim()) return declared.trim();
-	return path.basename(path.dirname(filePath));
+	if (typeof declared === "string" && declared.trim()) return declared.trim().normalize("NFKC");
+	return path.basename(path.dirname(filePath)).trim().normalize("NFKC");
 }
 
 function collectDirectSkillNames(roots: string[], target: Set<string>): void {
@@ -242,10 +242,10 @@ function skillAt(root: string, dirName: string): { name: string; filePath: strin
 	} catch {
 		return undefined;
 	}
-	let name = dirName;
+	let name = dirName.trim().normalize("NFKC");
 	try {
 		const declared = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter.name;
-		if (typeof declared === "string" && declared.trim()) name = declared.trim();
+		if (typeof declared === "string" && declared.trim()) name = declared.trim().normalize("NFKC");
 	} catch {
 		// Malformed frontmatter: Nycode's loader falls back to the directory name too.
 	}
@@ -326,6 +326,21 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 		return skillPaths.length > 0 ? { skillPaths } : undefined;
 	});
 
+	nycode.on("before_agent_start", (event, ctx) => {
+		const trusted = isProjectApprovedSilently(ctx);
+		const overrides = resolveSkillOverrides(ctx.cwd, trusted);
+		const contextWindow = ctx.model?.contextWindow ?? 200_000;
+		// 1% of context window in chars (~4 chars/token) with an 8,000-char floor so compact catalogs stay intact.
+		const budgetChars = Math.max(8_000, Math.floor(contextWindow * 4 * 0.01));
+		event.systemPromptOptions.skillBudgetChars = budgetChars;
+		if (Object.keys(overrides).length > 0) {
+			event.systemPromptOptions.skillOverrides = {
+				...event.systemPromptOptions.skillOverrides,
+				...overrides,
+			};
+		}
+	});
+
 	// The dynamic-content shim: only for skills this extension contributed; Nycode's own
 	// `.pi/skills` (or an unknown name) pass through to Nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
@@ -334,22 +349,27 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	});
 }
 
-/** Claude's `skillOverrides` value for one skill from the settings chain, later
- * files winning: "off" hides the skill entirely, "name-only" trims its listing
- * (a nycode-loader surface, noted in docs). The managed-settings.json layer ends
- * the chain: Claude documents `skillOverrides` as settable in any file and managed
- * settings as the highest precedence, so an organization turning a skill off cannot
- * be re-enabled by user, project, local or flag settings. */
-function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
-	let value: string | undefined;
+/** Merge `skillOverrides` across the Claude settings chain + managed settings (later files win). */
+export function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, string> {
+	const merged: Record<string, string> = {};
 	for (const settings of readSettingsChain([
 		...claudeSettingsChain(cwd, os.homedir(), trusted),
 		managedSettingsFile(),
 	])) {
 		const overrides = settings.skillOverrides;
-		if (isRecord(overrides) && typeof overrides[name] === "string") value = overrides[name];
+		if (!isRecord(overrides)) continue;
+		for (const [k, v] of Object.entries(overrides)) {
+			if (typeof v === "string") merged[k.trim().normalize("NFKC")] = v;
+		}
 	}
-	return value;
+	return merged;
+}
+
+/** Claude's `skillOverrides` value for one skill from the settings chain, later
+ * files winning: "off" hides the skill entirely, "name-only" trims its listing.
+ * The managed-settings.json layer ends the chain so managed policy always wins. */
+function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
+	return resolveSkillOverrides(cwd, trusted)[name.trim().normalize("NFKC")];
 }
 
 /** Claude's skillOverrides "off": the skill is hidden and does not run; the

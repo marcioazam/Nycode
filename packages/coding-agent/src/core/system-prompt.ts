@@ -48,6 +48,10 @@ export interface BuildSystemPromptOptions {
 	 * `sections`) from the system prompt so they can be sent via `buildDynamicPromptSections()`.
 	 */
 	excludeDynamicSections?: boolean;
+	/** Optional character budget for `<available_skills>` listing. */
+	skillBudgetChars?: number;
+	/** Optional per-skill listing overrides (`off`, `user-invocable-only`, `name-only`, `on`). */
+	skillOverrides?: Record<string, string>;
 }
 
 export type NormalizedBuildSystemPromptOptions = BuildSystemPromptOptions & {
@@ -89,6 +93,8 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
 		includeDynamicBoundary: input.includeDynamicBoundary,
 		excludeDynamicSections: input.excludeDynamicSections,
+		skillBudgetChars: input.skillBudgetChars,
+		skillOverrides: input.skillOverrides ? { ...input.skillOverrides } : undefined,
 	};
 }
 
@@ -185,6 +191,8 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		cwd,
 		contextFiles,
 		skills,
+		skillBudgetChars,
+		skillOverrides,
 	} = options;
 	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
 	const dynamicSections: Record<string, string> = {};
@@ -199,7 +207,14 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		readers.find((tool) => declaredTools.includes(tool)) ??
 		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
 	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
+		const formatOpts =
+			skillBudgetChars !== undefined || skillOverrides !== undefined
+				? {
+						...(skillBudgetChars !== undefined ? { budgetChars: skillBudgetChars } : {}),
+						...(skillOverrides !== undefined ? { skillOverrides } : {}),
+					}
+				: undefined;
+		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool, formatOpts).trim();
 		if (skillsPrompt) dynamicSections.skills = skillsPrompt;
 	}
 	if (cwd) dynamicSections.cwd = cwd.replace(/\\/g, "/");

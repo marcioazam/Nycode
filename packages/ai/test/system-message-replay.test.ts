@@ -142,4 +142,33 @@ describe("system message replay", () => {
 		expect(hasNonAdditiveToolChanges(redeclared.messages)).toBe(true);
 		expect(hasToolRedefinitions(redeclared.messages)).toBe(true);
 	});
+
+	test("WP-14 (#90): declarationsEqual ignores JSON Schema object key permutation", () => {
+		const left: Tool = {
+			name: "mcp__docs__search",
+			description: "Search docs",
+			parameters: {
+				type: "object",
+				properties: {
+					query: { type: "string", description: "Search query" },
+					limit: { type: "number", minimum: 1 },
+				},
+				required: ["query"],
+			} as unknown as Tool["parameters"],
+		};
+		const right: Tool = {
+			name: "mcp__docs__search",
+			description: "Search docs",
+			parameters: {
+				required: ["query"],
+				properties: {
+					limit: { minimum: 1, type: "number" },
+					query: { description: "Search query", type: "string" },
+				},
+				type: "object",
+			} as unknown as Tool["parameters"],
+		};
+		expect(declarationsEqual(left, right)).toBe(true);
+		expect(getToolStateChanges([left], [right])).toEqual({ toolsAdded: [], toolsRemoved: [] });
+	});
 });

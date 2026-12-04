@@ -3,6 +3,7 @@
  * Placeholder, duplicate-id and per-AC SHALL rules: docs/harness/research/juizes-e-especificacao-2026-12-03.md (P1).
  */
 
+import { planDependencyProblems } from "../lint/dependencies.ts";
 import { cleanStepText, LINT_LINE_MAX, numberedMarker, numberedStepText, PLAN_HEADER, planTasks } from "../utils.ts";
 
 const LINT_TIER = /Tier:\s*T([0-3])\b/i;
@@ -51,6 +52,7 @@ export function lintPlan(plan: string): string[] {
 		if (task.bullets === 0)
 			problems.push(`task ${task.num} has no description (add '-' bullets under it: action, done criterion)`);
 	}
+	problems.push(...planDependencyProblems(tasks));
 	const assumptions = new Set<string>();
 	for (const l of lines) {
 		const m = LINT_ASSUMPTION.exec(l);

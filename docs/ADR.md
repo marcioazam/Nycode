@@ -337,6 +337,29 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
   relida.
 
+## ADR-0029: mecanismos determinísticos no núcleo em vez de taxonomia de prompts em camadas (2026-12-03, aceita)
+
+- Contexto: a avaliação de 100 recursos públicos de harness engineering mais a proposta da Seção 8 (31 arquivos em
+  `harness/prompts/{system,tools,workflows,agents,policies,evals}`), conduzida com 18 juízes cegos independentes
+  (6 fatias × 3 lentes = 303 votos), precisava decidir o que entra no Nycode Core sem violar o orçamento fixo de
+  instruções (`instruction_budget.py`, linha de base 1 955 tokens) nem regredir custo×acerto.
+- Opções: (a) adotar a taxonomia de 31 arquivos de prompt/workflow/policy da Seção 8 no Core; (b) rejeitar todos os
+  recursos externos; (c) rejeitar a taxonomia da Seção 8 (voto unânime 3/3) e absorver apenas os 28 recursos aprovados
+  por maioria (>=2/3) como 16 pacotes de melhoria determinística no runtime do Core (código TypeScript MIT original,
+  delta de tokens fixos <= 0).
+- Decisão: (c). Os 28 itens aprovados foram deduplicados e implementados em WP-01 a WP-16 (descoberta aninhada de
+  `AGENTS.override.md`/`AGENTS.md`, limites/avisos de contexto, env não-interativo no shell, `/init` e
+  `/revise-agents-md`, budget/Unicode/lint de skills, compactação em 2 estágios com redação de segredos e disjuntor de
+  thrashing, saneamento de hooks e `!` sob permissions/guard, isolamento de worktree + monotonicidade de ferramentas +
+  saneamento de subagentes + wrap-up gracioso em `maxTurns`, enquadramento anti-injeção em `web_fetch`, gates de
+  conclusão/plano/estagnação de `/goal` + `--output-schema`, DAG `blockedBy` + `releaseTask` + `after:` no `lintPlan`,
+  lockfile cross-process + higiene de memória + `/memory check|consolidate`, ordenação/fingerprint canônico de MCP e
+  schema, handoff determinístico de plano em contexto limpo, trilha de auditoria + gate `destructiveHint` em MCP +
+  mensagens acionáveis de erro em ferramentas). Os 18 itens `NON_CORE` e 20 `REJECT` permanecem fora do binário.
+- Consequências: delta de tokens fixos no orçamento de instruções <= 0 (`1952/1955`); zero texto de terceiros com
+  licença incompatível no Core; cobertura de testes determinísticos em cada pacote (sem API paga). Registro completo dos
+  100 recursos + Seção 8 e votos dos 18 juízes: `docs/harness/research/avaliacao-100-recursos-harness-2026-12-03.md`.
+
 ## ADR-0031: verificador `ask` aceita lista de opções e ferramenta de pergunta (2026-12-03, aceita)
 
 - Contexto: o verificador `ask` dos casos `plan-ask-*` (`bench/runners.py`) contava pergunta apenas quando o texto final

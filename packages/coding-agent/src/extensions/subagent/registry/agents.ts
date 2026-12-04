@@ -134,10 +134,13 @@ function parseSkillsField(raw: unknown): string[] | undefined {
  * does not inherit the parent's skill discovery, so the bodies travel in the prompt.
  * A name that resolves to nothing is reported rather than dropped: a silently missing
  * instruction is worse than a visible gap. */
+const MAX_PRELOADED_SKILLS = 32;
+
 export function withPreloadedSkills(prompt: string, skills: string[] | undefined, skillDirs: string[]): string {
 	if (!skills || skills.length === 0) return prompt;
 	const sections: string[] = [];
-	for (const name of skills) {
+	const capped = skills.slice(0, MAX_PRELOADED_SKILLS);
+	for (const name of capped) {
 		const body = readSkillBody(name, skillDirs);
 		sections.push(
 			body === undefined
@@ -151,7 +154,7 @@ export function withPreloadedSkills(prompt: string, skills: string[] | undefined
 /** A skill name is a single directory or file stem, never a path. The name comes from
  * agent frontmatter, which a repository can control, and the body is inlined into the
  * prompt sent to the model, so a traversal would be an arbitrary-file read. */
-const SKILL_NAME = /^[A-Za-z0-9_.-]+$/;
+const SKILL_NAME = /^[\p{L}\p{N}_.-]+$/u;
 
 /** Read one candidate file, but only if it really sits under `root` once symlinks
  * are resolved. Both sides are canonicalised: on macOS /var is itself a symlink, so
@@ -160,7 +163,14 @@ function readConfined(candidate: string, root: string): string | undefined {
 	try {
 		const real = fs.realpathSync(candidate);
 		if (real !== root && !real.startsWith(root + path.sep)) return undefined;
-		return stripFrontmatter(fs.readFileSync(real, "utf-8"));
+		const raw = fs.readFileSync(real, "utf-8");
+		try {
+			const parsed = parseClaudeFrontmatter<Record<string, unknown>>(raw);
+			if (parsed.frontmatter["disable-model-invocation"] === true) return undefined;
+			return parsed.body;
+		} catch {
+			return stripFrontmatter(raw);
+		}
 	} catch {
 		return undefined;
 	}
@@ -311,6 +321,7 @@ function parseAgentFile(
 				? (frontmatter.hooks as Record<string, unknown>)
 				: undefined,
 		background: frontmatter.background === true ? true : undefined,
+		omitClaudeMd: frontmatter.omitClaudeMd === true ? true : undefined,
 		override: frontmatter.override === true ? true : undefined,
 		systemPrompt: body,
 		source,
@@ -455,6 +466,8 @@ export interface AgentConfig {
 	/** Claude's `background: true`: keep this agent in the background even when
 	 * asked to run it in the foreground. */
 	background?: boolean;
+	/** Skip loading project/user CLAUDE.md/AGENTS.md context files in this subagent. */
+	omitClaudeMd?: boolean;
 	/** `override: true`: this file intentionally replaces a built-in agent of the same name (no warning). */
 	override?: true;
 	systemPrompt: string;

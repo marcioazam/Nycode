@@ -4,6 +4,7 @@
 
 ### Added
 
+- Harness hardening WP-01..16 from the 100-resource evaluation (ADR-0029): nested `AGENTS.override.md`/`AGENTS.md` discovery, context limit warnings, non-interactive shell env, `/init` and `/revise-agents-md`, skill budget/Unicode lint, two-stage compaction with secret redaction and a thrashing breaker, hook and `!` sanitization under the permission guard, subagent worktree isolation and `maxTurns` wrap-up, `web_fetch` injection framing, `/goal` turn and stagnation caps plus `--output-schema`, team `blockedBy` DAG and `releaseTask`, plan `after:` dependency lint, memory lockfile and `/memory check|consolidate`, canonical MCP ordering and `destructiveHint` gate
 - Built-in `antigravity-acp` provider (ported from zacbemis/pi-antigravity-acp-provider@755259c9, MIT): Google Antigravity models through the unmodified `agy acp` runtime over the Agent Client Protocol (`@agentclientprotocol/sdk` 2.12.0), with `/login antigravity-acp` (Google login, Gemini API key or Agent Platform), `/antigravity-acp` (runtime install and updates from the signed manifest, permissions, quota, diagnostics; alias `/gemini-acp`) and Nycode tools bridged to agy over a local MCP server. Honest client identity by default (`NYCODE_AGY_CLIENT` opts into a partner surface), agy permission mode `default` (`yolo` only under bypass), manual runtime updates, no network or process at startup, and the `antigravity_acp_permission` tool active only while an `antigravity-acp` model is selected
 - RPC: optional `promptId` on `prompt`, `steer` and `follow_up` makes a resend idempotent (the stored response comes back with `replayed: true` and the agent never sees it; `id` stays correlation-only), and the new `wait { timeoutMs? }` command answers at the end of the run or when an interaction is pending, capped at 60 s; the wire types are pinned by a golden snapshot (`test/rpc-golden/`, ADR-0030)
 - MCP: when a tool call fails on a transport error before any response, the runtime pings the server (5 s) and retries the call once if it answers; otherwise the original error surfaces and the server is marked down
@@ -138,6 +139,7 @@
 
 ### Fixed
 
+- Completion gate counts a check inside a subshell (`(cd sub && pytest)`) as a check
 - The permission guard denies reads of other agent CLIs' credential stores (`~/.local/share/opencode/auth.json` and `mcp-auth.json`, `~/.config/github-copilot/apps.json`) in every mode. Before, `cat ~/.local/share/opencode/auth.json | python3 ...` was allowed and sent a provider key to the model
 - `/resume` of a session another nycode process is writing shows an error and keeps the current session, instead of reporting a crash.
 - `edit` and `write` rewrite an existing file in place when its directory forbids the sibling temp file (EACCES, EPERM, EROFS: a bind-mounted file in a read-only directory) instead of failing; the unused duplicate `core/tools/atomic-write.ts` is removed (dsh audit 03)

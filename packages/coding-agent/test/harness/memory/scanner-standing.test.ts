@@ -267,7 +267,9 @@ describe("memory extension", () => {
 			content: "# Deploy\nblue-green <private>vpn pw</private>\n## Rollback\nmake rollback",
 		});
 		expect(readFileSync(join(store, "deploy.md"), "utf8")).toContain("blue-green [private]");
-		expect((await read("deploy#rollback")).content[0]?.text).toBe("## Rollback\nmake rollback");
+		expect((await read("deploy#rollback")).content[0]?.text).toMatch(
+			/^\[modified: \d{4}-\d{2}-\d{2} \(\d+d ago\)\]\n## Rollback\nmake rollback$/,
+		);
 		expect((await read("deploy#nope")).content[0]?.text).toContain("blue-green");
 	});
 

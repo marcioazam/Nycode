@@ -13,7 +13,17 @@ import { subagentDepth } from "../nesting/index.ts";
 import { digest, type FeedState, newFeedState } from "./feed.ts";
 import { sendMessage } from "./route.ts";
 import { mainInboxFile, selfOf } from "./store.ts";
-import { addTask, appendBoard, claimTask, doneTask, listTasks, readBoard, roster, updateTask } from "./tasks.ts";
+import {
+	addTask,
+	appendBoard,
+	claimTask,
+	doneTask,
+	listTasks,
+	readBoard,
+	releaseTask,
+	roster,
+	updateTask,
+} from "./tasks.ts";
 import { BOARD_KINDS, KINDS, type Result, teamEnabled } from "./types.ts";
 
 const TICK_MS = 1000;
@@ -121,6 +131,12 @@ const Params = Type.Object({
 	claim: Type.Optional(
 		Type.Object({ id: Type.String() }, { description: "tasks: claim a task exclusively (one open claim per agent)" }),
 	),
+	release: Type.Optional(
+		Type.Object(
+			{ id: Type.String() },
+			{ description: "tasks: release an unfinished claim (self, lead, or non-running holder)" },
+		),
+	),
 	done: Type.Optional(
 		Type.Object(
 			{ id: Type.String(), note: Type.Optional(Type.String()) },
@@ -170,6 +186,7 @@ export function runTeamTool(dir: string, args: Args): string {
 					(r) =>
 						`claimed ${args.claim?.id}; files reserved: ${JSON.stringify((r.task as { files: string[] }).files)}`,
 				);
+			if (args.release) return show(releaseTask(dir, self, args.release.id), () => `${args.release?.id} released`);
 			if (args.done)
 				return show(doneTask(dir, self, args.done.id, args.done.note ?? ""), () => `${args.done?.id} done`);
 			return JSON.stringify(listTasks(dir));

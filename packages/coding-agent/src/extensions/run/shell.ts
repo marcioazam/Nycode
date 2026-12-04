@@ -21,6 +21,7 @@ import { StringDecoder } from "node:string_decoder";
 
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
+import { NON_INTERACTIVE_SHELL_ENV } from "../../core/settings-defaults.ts";
 import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
 import { getPowerShellConfig, getShellConfig, getShellEnv, type ShellConfig } from "../../utils/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
@@ -244,10 +245,11 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 			child.unref();
 			closeFdOnce();
 		};
+		const env: NodeJS.ProcessEnv = { ...getShellEnv(), ...NON_INTERACTIVE_SHELL_ENV };
 		const sandbox = getActiveSandboxRuntime();
 		if (sandbox?.getStatus().enabled) {
 			void sandbox
-				.prepareCommandSpawn(opts.command, opts.cwd, getShellEnv())
+				.prepareCommandSpawn(opts.command, opts.cwd, env)
 				.then((prepared) => {
 					if (prepared.sandboxed) {
 						const child = spawn(prepared.file, prepared.args, {
@@ -285,7 +287,6 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 			ensurePolling(reg);
 			return entry;
 		}
-		const env = getShellEnv();
 		const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
 		const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, env, { commandText: opts.command });
 		const child = spawn(wrapped.command, wrapped.args, {

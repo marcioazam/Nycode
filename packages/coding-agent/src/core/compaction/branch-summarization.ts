@@ -28,6 +28,7 @@ import {
 	extractFileOpsFromMessage,
 	type FileOperations,
 	formatFileOperations,
+	redactSecrets,
 	SUMMARIZATION_SYSTEM_PROMPT,
 	serializeConversation,
 } from "./utils.ts";
@@ -304,7 +305,7 @@ Use this EXACT format:
 ## Next Steps
 1. [What should happen next to continue this work]
 
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
+Keep each section concise. Preserve exact file paths, function names, and error messages. Reference plans, specs, ADRs, commits, and diffs by path or SHA instead of duplicating their contents. Never include API keys, tokens, passwords, or secrets.`;
 
 /**
  * Generate a summary of abandoned branch entries.
@@ -388,7 +389,7 @@ export async function generateBranchSummary(
 		return { error: "Branch summarization attempted to call a tool" };
 	}
 
-	let summary = contentText(response.content);
+	let summary = redactSecrets(contentText(response.content));
 
 	// Prepend preamble to provide context about the branch summary
 	summary = BRANCH_SUMMARY_PREAMBLE + summary;

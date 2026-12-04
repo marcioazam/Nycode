@@ -117,7 +117,8 @@ export interface McpExtensionOptions {
 const DEFAULT_STARTUP_WAIT_MS = 10_000;
 
 /** What registering a server's tools needs: a live connection, or the catalog cached from the last one. */
-type ToolSource = Pick<McpServerConnection, "entry" | "tools" | "instructions" | "timeoutMs">;
+type ToolSource = Pick<McpServerConnection, "entry" | "tools" | "instructions" | "timeoutMs"> &
+	Partial<Pick<McpServerConnection, "hasResources">>;
 
 const RESOURCE_TOOL_NAMES: ReadonlySet<string> = new Set([
 	LIST_MCP_RESOURCES_TOOL,
@@ -149,6 +150,24 @@ const EXPOSURE_DESCRIPTIONS: Record<Exclude<McpExposure, "hidden">, string> = {
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
+}
+
+function canonicalJson(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalJson);
+	if (value !== null && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		const out: Record<string, unknown> = {};
+		for (const key of Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+			const entry = record[key];
+			if (entry !== undefined) out[key] = canonicalJson(entry);
+		}
+		return out;
+	}
+	return value;
+}
+
+function codeUnitCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function firstLine(text: string): string {
@@ -416,6 +435,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		const serverTools = new Map<string, Set<string>>();
 		/** Tool aliases currently offered by each server, published on `MCP_TOOLS_CHANNEL`. */
 		const serverAliases = new Map<string, McpToolAlias[]>();
+		/** Canonical fingerprint of the last registered tool set per server (skips no-op refreshes). */
+		const serverFingerprints = new Map<string, string>();
 		/** Last definition registered under each tool name, to re-register withdrawn tools as hidden. */
 		const definitions = new Map<string, ToolDefinition<TSchema, McpToolDetails>>();
 		const publishToolAliases = () => {
@@ -443,9 +464,22 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			const current = new Set<string>();
 			const visibleTools = connection.tools.filter(isMcpToolModelVisible);
 			const aliases: McpToolAlias[] = [];
+			const sortedTools = [...visibleTools].sort((a, b) => codeUnitCompare(a.name, b.name));
+			const fingerprint = JSON.stringify(
+				canonicalJson({
+					namespace,
+					hasResources: connection.hasResources ?? false,
+					tools: sortedTools.map((tool) => ({
+						tool,
+						exposure: getMcpToolExposure(entry.config, tool.name),
+					})),
+				}),
+			);
+			if (serverFingerprints.get(server) === fingerprint) return;
+			serverFingerprints.set(server, fingerprint);
 			// Like Codex, all tools whose names sanitize to the same name get the hash suffix, so which
 			// one would keep the plain name does not depend on the order of the list.
-			const plain = [...new Set(visibleTools.map((tool) => tool.name))].map((tool) =>
+			const plain = [...new Set(sortedTools.map((tool) => tool.name))].map((tool) =>
 				createMcpToolName(server, tool),
 			);
 			const assignName = (tool: string, owner: string) => {
@@ -461,7 +495,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				current.add(name);
 				return name;
 			};
-			for (const tool of visibleTools) {
+			for (const tool of sortedTools) {
 				const qualifiedName = assignName(tool.name, `${server}\0${tool.name}`);
 				if (!isValidMcpToolNameLength(qualifiedName)) {
 					current.delete(qualifiedName);
@@ -525,6 +559,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			serverTools.set(server, new Set());
 			promptRegistry.clearServer(server, nycode);
 			serverAliases.delete(server);
+			serverFingerprints.delete(server);
 			publishToolAliases();
 			syncResourceTools();
 		};
@@ -1318,6 +1353,17 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				}),
 			]);
 			clearTimeout(timer);
+			// Canonicalize active direct MCP tool order once after initial startup wait so racy
+			// multi-server connection timing never permutes the initial prompt-cache tool prefix.
+			const active = nycode.getActiveTools();
+			const sortedDirectMcp = active.filter((name) => name.startsWith("mcp__")).sort(codeUnitCompare);
+			if (sortedDirectMcp.length > 1) {
+				let idx = 0;
+				const normalized = active.map((name) => (name.startsWith("mcp__") ? sortedDirectMcp[idx++] : name));
+				if (normalized.some((name, i) => name !== active[i])) {
+					nycode.setActiveTools(normalized);
+				}
+			}
 			if (!finished) {
 				ctx.ui.notify("MCP servers are still connecting; their tools become available once connected.", "info");
 			}
@@ -1408,6 +1454,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			for (const server of servers) promptRegistry.clearServer(server.entry.name, nycode);
 			servers = [];
 			serverAliases.clear();
+			serverFingerprints.clear();
 			publishToolAliases();
 			emitChange();
 			await Promise.all([...backgroundActions, ...closing.map((connection) => connection.close())]);
