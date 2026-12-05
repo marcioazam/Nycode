@@ -10,7 +10,7 @@ import { cutOffCount, endRun, LiveDoc, type LiveState, type RunEnd, salvageable 
 import type { AfterFailedRun } from "../../settings.ts";
 import type { ModelRef } from "../../types.ts";
 import { convertPartial } from "../assistant-entries.ts";
-import { startRun } from "./run.ts";
+import { installedGenerationTask, startRun } from "./run.ts";
 import type { GenerationCheckpoint, Next, Runtime } from "./types.ts";
 
 /** Settle the run's inputs `unanswered` with `model_error` and fail with `text`. */
@@ -184,5 +184,14 @@ export async function endFailedRun(
 	if (failure.policy === "withdraw") await withdrawQueuedInputs(tx, conversationId, "run_failed");
 	if (failure.boundary === undefined) return;
 	const { users, first } = await applyBoundary(tx, failure.boundary, "final", runtime.now());
-	if (users.length > 0) await startRun(tx, conversationId, live, { inputs: users, first }, { keepFailure: true });
+	if (users.length > 0) {
+		await startRun(
+			tx,
+			conversationId,
+			live,
+			installedGenerationTask(runtime.registry),
+			{ inputs: users, first },
+			{ keepFailure: true },
+		);
+	}
 }

@@ -15,7 +15,7 @@ import type { ToolControl } from "../../types.ts";
 import { appendAssistant } from "../assistant-entries.ts";
 import { endFailedRun } from "./failures.ts";
 import { asksAfterRun, createHookTasks, holdRun, type PreparedTask, prepareHookTasks } from "./hooks.ts";
-import { createGeneration, handOver, startRun } from "./run.ts";
+import { createGeneration, handOver, installedGenerationTask, startRun } from "./run.ts";
 import type { Next, Request, Runtime } from "./types.ts";
 
 /** The calls `callIds` of the assistant entry, in the given order. */
@@ -168,6 +168,7 @@ export async function endToolRound(
 	// Read from the phase's agent, as every agent field; a `configure()` during the round applies at its end.
 	const maxTurns = (await runtime.agent(context)).maxTurns;
 	const afterRun = terminate && (await asksAfterRun(runtime, context));
+	const generation = installedGenerationTask(runtime.registry);
 	await runtime.commit(async (tx): Promise<Next> => {
 		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
 		if (added.length > 0) await addTools(tx, conversationId, added);
@@ -188,7 +189,7 @@ export async function endToolRound(
 		if (terminate) {
 			const { users, first } = await applyBoundary(tx, boundary, "final", now);
 			endRun(tx, live, runtime.taskId, { status: "done", answer: assistant });
-			if (users.length > 0) await startRun(tx, conversationId, live, { inputs: users, first });
+			if (users.length > 0) await startRun(tx, conversationId, live, generation, { inputs: users, first });
 		} else if (maxTurns !== undefined && turns >= maxTurns) {
 			// The turn limit ends the run like a failure: `afterFailedRun` decides the queued items, and a continue resumes
 			// it on the round's results. The table was read for the boundary already, before any write.
@@ -205,13 +206,13 @@ export async function endToolRound(
 				// The queued reset cut the run's context before an answer.
 				endRun(tx, live, runtime.taskId, { status: "unanswered", reason: "reset" });
 				if (users.length > 0) {
-					await startRun(tx, conversationId, live, { inputs: users, first }, { keepFailure: true });
+					await startRun(tx, conversationId, live, generation, { inputs: users, first }, { keepFailure: true });
 				}
 			} else {
 				delete live.tools;
 				delete live.nestedTools;
 				if (live.run?.taskId === runtime.taskId) live.run.inputs.push(...users);
-				handOver(live, runtime.taskId, await createGeneration(tx, conversationId));
+				handOver(live, runtime.taskId, await createGeneration(tx, conversationId, generation));
 			}
 		}
 		return { status: "terminal", outcome: { status: "completed", result: { entryId: assistant } } };

@@ -48,6 +48,7 @@ import { addUsageState, UsageDoc, type UsageState } from "./documents/usage.ts";
 import { BUILTIN_TASKS } from "./extensions/registry.ts";
 import type { RegistrySnapshot } from "./extensions/types.ts";
 import { createCompaction } from "./model-requests/compaction.ts";
+import { GenerationTask } from "./model-requests/generation.ts";
 import type { InvocationBinding } from "./scheduling/model/types.ts";
 import { TaskScheduler } from "./scheduling/scheduler.ts";
 import { type TaskGraph, TaskGraphView, type TaskGraphWatch } from "./scheduling/task-graph.ts";
@@ -262,7 +263,14 @@ class HarnessImpl<Tool extends ToolRegistration> extends SessionImpl implements 
 			context: withoutAbortSignal(context),
 			readOnly: options.readOnly === true,
 		});
-		this.#submissions = new Submissions(this, now, settings, () => this.#tasks.resume(), options.telemetry);
+		this.#submissions = new Submissions(
+			this,
+			now,
+			settings,
+			() => this.#tasks.resume(),
+			GenerationTask,
+			options.telemetry,
+		);
 		this.#taskGraph = new TaskGraphView(this, {
 			blocked: (record) => this.#tasks.blockedReason(record),
 			subscribeBlocked: (listener) => this.#tasks.subscribeBlocked(listener),

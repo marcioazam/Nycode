@@ -38,6 +38,7 @@ import type {
 } from "../settings.ts";
 import { admitSubmission } from "../submissions.ts";
 import type { ContextView, ModelRef } from "../types.ts";
+import { installedGenerationTask } from "./generation/run.ts";
 import type { CompactionHooks } from "./hooks.ts";
 
 export type CompactionInput = { reason: CompactionReason; instructions?: string };
@@ -494,6 +495,7 @@ async function placeSummary(
 							{ type: "write", requestId: `compaction:${runtime.taskId}`, entry },
 							runtime.now(),
 							runtime.settings,
+							installedGenerationTask(runtime.registry),
 						)
 					).id,
 				}

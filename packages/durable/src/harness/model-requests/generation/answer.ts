@@ -16,7 +16,7 @@ import { appendAssistant } from "../assistant-entries.ts";
 import { compactionPolicy, createCompaction, selectCut } from "../compaction.ts";
 import { endFailedRun, prepareFailure } from "./failures.ts";
 import { asksAfterRun, createHookTasks, holdRun, type PreparedTask, prepareHookTasks } from "./hooks.ts";
-import { createGeneration, handOver, startRun } from "./run.ts";
+import { createGeneration, handOver, installedGenerationTask, startRun } from "./run.ts";
 import { startToolRound } from "./tool-round.ts";
 import type { GenerationCheckpoint, Next, Request, Runtime } from "./types.ts";
 
@@ -177,6 +177,7 @@ export async function concludeAnswer(
 	afterRun: boolean,
 ): Promise<Next> {
 	const conversationId = runtime.conversationId;
+	const generation = installedGenerationTask(runtime.registry);
 	const result: Next = { status: "terminal", outcome: { status: "completed", result: { entryId: answer } } };
 	const continues = takesContinuation(continuation, boundary) ? continuation : undefined;
 	if (continues === undefined && afterRun) {
@@ -189,12 +190,12 @@ export async function concludeAnswer(
 		await tx.appendEntry(UserEntry, conversationId, { model: [user] });
 		// The continuation starts the run's turn count over: bounding `onYield` loops is the extension's job.
 		if (live.run?.taskId === runtime.taskId) live.run.turns = 0;
-		handOver(live, runtime.taskId, await createGeneration(tx, conversationId));
+		handOver(live, runtime.taskId, await createGeneration(tx, conversationId, generation));
 		delete live.generation;
 		return result;
 	}
 	endRun(tx, live, runtime.taskId, { status: "done", answer });
-	if (users.length > 0) await startRun(tx, conversationId, live, { inputs: users, first });
+	if (users.length > 0) await startRun(tx, conversationId, live, generation, { inputs: users, first });
 	return result;
 }
 
@@ -204,12 +205,13 @@ export async function concludeAnswer(
  */
 export async function endAnsweredRun(runtime: Runtime, answer: EntryId, context: Context): Promise<void> {
 	const conversationId = runtime.conversationId;
+	const generation = installedGenerationTask(runtime.registry);
 	await runtime.commit(async (tx): Promise<Next> => {
 		const boundary = await prepareBoundary(tx, conversationId, runtime.settings);
 		const live = await tx.doc(LiveDoc, conversationId);
 		const { users, first } = await applyBoundary(tx, boundary, "final", runtime.now());
 		endRun(tx, live, runtime.taskId, { status: "done", answer });
-		if (users.length > 0) await startRun(tx, conversationId, live, { inputs: users, first });
+		if (users.length > 0) await startRun(tx, conversationId, live, generation, { inputs: users, first });
 		return { status: "terminal", outcome: { status: "completed", result: { entryId: answer } } };
 	}, context);
 }
