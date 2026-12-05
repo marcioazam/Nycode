@@ -4,27 +4,31 @@
  * ANTES de enviar a mensagem e a regrava a cada mudança; `plan-complete` e `plan-cancelled` são mensagens que fecham a execução.
  * Sem essas entradas só resta o texto `Execute the plan. Start with: <1ª etapa>`: mostra só a 1ª etapa, sem total (nunca inventa).
  */
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
+
 export type Etapa = { text: string; completed: boolean };
 export type Estado = "executando" | "concluido" | "encerrado";
 export type Plano = { etapas: Etapa[]; total?: number; estado: Estado };
-type Entrada = Record<string, any>;
+type Entrada = Record<string, unknown>;
 
 const TIPO = "plan-mode-execute";
 const INICIO = /^Execute the plan\. Start with: (.+)$/m;
+/** Step texts come from the model: one line of plain text (U02-EXT37-006). */
+const plano = (s: string): string => sanitizarTextoPlano(s).replace(/\s+/g, " ").trim();
 
 const etapasDe = (data: unknown): Etapa[] | undefined => {
 	const todos = (data as { todos?: unknown } | undefined)?.todos;
 	if (!Array.isArray(todos) || !todos.length) return undefined;
 	const out = todos
 		.filter((t) => typeof t?.text === "string")
-		.map((t) => ({ text: String(t.text), completed: Boolean(t.completed) }));
+		.map((t) => ({ text: plano(String(t.text)), completed: Boolean(t.completed) }));
 	return out.length === todos.length ? out : undefined;
 };
 
 /** Só o texto da mensagem: a 1ª etapa, ou nenhuma quando o plano não tem etapas rastreadas. */
 export const planoDoTexto = (texto: string): Plano => {
 	const m = INICIO.exec(texto);
-	return { etapas: m ? [{ text: m[1]!.trim(), completed: false }] : [], estado: "executando" };
+	return { etapas: m?.[1] ? [{ text: plano(m[1]), completed: false }] : [], estado: "executando" };
 };
 
 /** O plano desta mensagem: etapas da entrada `plan-mode` anterior a ela; progresso e fim das entradas depois dela. */
@@ -35,7 +39,7 @@ export function planoDe(entradas: Entrada[] | undefined, texto: string, ts: numb
 		melhor = Infinity;
 	entradas.forEach((e, i) => {
 		if (e.type !== "custom_message" || e.customType !== TIPO || e.content !== texto) return;
-		const d = Math.abs(Date.parse(e.timestamp) - ts);
+		const d = Math.abs(Date.parse(String(e.timestamp)) - ts);
 		const dd = Number.isNaN(d) ? Number.MAX_VALUE : d;
 		if (dd <= melhor) {
 			melhor = dd;

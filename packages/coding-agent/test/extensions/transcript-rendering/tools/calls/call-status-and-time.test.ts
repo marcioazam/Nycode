@@ -371,6 +371,17 @@ test("run A: nome, estado e resumo em uma linha; id, log e saída expandidos, se
 			falhou.cru.includes("<error>falhou</c>") &&
 			falhou.cru.includes("<error>exit 1</c>"),
 	);
+	// U02-EXT37-007: the result is the tail of an arbitrary process's output (and the tool's own text when it does not
+	// parse); expanded, it is drawn without terminal sequences.
+	const evil = "a\x1b]52;c;QQ==\x07\x1b[2Jb";
+	for (const text of [
+		`rhwep1 [shell] failed exit 1 · 01:05 · gw${evil} · log ${log}\n${evil}`,
+		`iniciado r9 (pid 7)\nlog: ${log}\n${evil}`,
+		`erro qualquer ${evil}`,
+	]) {
+		const cru = draw({ action: "tail", id: "rhwep1" }, text, {}, true).cru;
+		assert.ok(!cru.includes("]52;") && !cru.includes("\x1b[2J"), JSON.stringify(cru));
+	}
 	const ok = draw(
 		{ action: "tail", id: "rhwep1" },
 		`rhwep1 [shell] done exit 0 · 03:12 · gw-lean · log ${log}\n412 passed`,

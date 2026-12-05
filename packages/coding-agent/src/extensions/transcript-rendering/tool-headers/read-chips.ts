@@ -54,7 +54,7 @@ export const semCor = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
 
 /** Idade desde o fim enquanto a transição dura (e pede os quadros dela); undefined assentado, sem movimento ou sem fim visto. */
 const idade = (ctx: Ctx): number | undefined =>
-	anima() && (ctx.isError || ctx.isPartial === false) ? idadeFim(ctx as never, janelaLeitura(ctx)) : undefined;
+	anima() && (ctx.isError || ctx.isPartial === false) ? idadeFim(ctx, janelaLeitura(ctx)) : undefined;
 const desfecho = (ctx: Ctx): string =>
 	ctx.isError ? "error" : ctx.isPartial !== false ? "syntaxType" : ctx.state?.uiLeitura?.trunc ? "warning" : "success";
 

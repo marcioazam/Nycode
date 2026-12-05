@@ -1,6 +1,7 @@
 import { visibleWidth } from "@nycode/tui";
 import { highlightCode } from "../../../modes/interactive/theme/highlight/code-highlight.ts";
 import { getLanguageFromPath } from "../../../modes/interactive/theme/highlight/language-from-path.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { bgOpen, type DiffTheme, keepBg, memoLine, renderDiff } from "../diff.ts";
 import { cabecalhoCurvo, moldurado, molduraOk } from "../frame/result-frame.ts";
 import { estadoNome, icon, iconGap } from "../icons.ts";
@@ -182,16 +183,8 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 			return [
 				comFundoEdit(theme, boxName(ctx), ctx.outputPad, w, (iw) => {
 					const partes = [
-						pilulaVerbo(
-							theme as never,
-							ctx,
-							[0, 0, 0],
-							theme.fg("muted", icon("edit")),
-							"Edit",
-							vivo,
-							agora,
-							true,
-						) + (estado ? SEP(theme) + estado : ""),
+						pilulaVerbo(theme, ctx, [0, 0, 0], theme.fg("muted", icon("edit")), "Edit", vivo, agora, true) +
+							(estado ? SEP(theme) + estado : ""),
 						rel
 							? linkArquivo(theme.fg("toolTitle", theme.bold(fileBase)), raw, ctx.cwd, ctx.state?.uiLinha)
 							: theme.fg("muted", "…"),
@@ -208,7 +201,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 		const reserve = (hora ? HORA_W : 0) + (dica ? teclaDe(ctx).length + dica.length + 5 : 0);
 		// Read em chips sem o fundo do cartão, a pílula na margem do chat (antes cartão cinza com 1 espaço de recuo).
 		// Write igual ao Read com a bolinha cheia (antes cartão verde do shell padrão com `write` minúsculo).
-		const box = (name === "read" && card) || name === "write" ? fundoLeitura(theme as never, ctx) : undefined;
+		const box = (name === "read" && card) || name === "write" ? fundoLeitura(theme, ctx) : undefined;
 		const lw = box ? w : uw;
 		const width = Math.max(1, lw - reserve);
 		const estado = ctx.isPartial === false && !ctx.isError ? "" : statusNome(ctx, theme, ctx.state?.uiStatus);
@@ -223,7 +216,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 		if (box) {
 			// `Read` com maiúscula e sem pílula (antes `read` numa pílula tingida).
 			const pil = pilulaVerbo(
-				theme as never,
+				theme,
 				ctx,
 				box,
 				live ? icon(name) : marker,
@@ -232,11 +225,11 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 				now,
 			);
 			// `·` entre o verbo e o alvo (antes só um espaço).
-			const esq = `${pil}${estado ? SEP(theme) + estado : ""}${target ? SEP(theme) + target : ""}${pilulaFaixa(theme as never, box, meta)}`;
+			const esq = `${pil}${estado ? SEP(theme) + estado : ""}${target ? SEP(theme) + target : ""}${pilulaFaixa(theme, box, meta)}`;
 			const dir =
 				name === "write"
 					? [ctx.state?.uiRight, dur].filter(Boolean).join(theme.fg("dim", " · "))
-					: pilulasDireita(theme as never, ctx, box, dur);
+					: pilulasDireita(theme, ctx, box, dur);
 			// Régua como no Run: antes espaços entre o alvo e a contagem, e a hora em pílula à parte; agora
 			// `read  alvo ──────── 3 linhas · 11:14`, com `·` entre a contagem e a hora.
 			// A pílula da contagem já termina num espaço: `·` com um espaço só de cada lado (antes dois à esquerda).
@@ -247,9 +240,9 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 				wl = width + (hora ? HORA_W : 0);
 			const e = rw === 0 || rw > wl / 2 ? "" : fitLine(esq, wl - rw - 4);
 			// Moldura: com corpo embaixo a régua dobra em ╮ (frame/result-frame.ts).
-			const curva = ctx.state?.uiMoldura === true && molduraOk(theme as never, wl);
+			const curva = ctx.state?.uiMoldura === true && molduraOk(theme, wl);
 			first = curva
-				? cabecalhoCurvo(esq, lado, wl, theme as never, ctx.isError === true)
+				? cabecalhoCurvo(esq, lado, wl, theme, ctx.isError === true)
 				: e
 					? `${e} ${theme.fg("borderMuted", "─".repeat(Math.max(1, wl - visibleWidth(e) - rw - 2)))} ${lado}`
 					: fitLine(esq, wl);
@@ -297,7 +290,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 			// Read/Write com pulso: o erro também fica vivo até o fim do pulso; antes guardava o 1º quadro do erro.
 			const vivoFim =
 				name === "read" || name === "write"
-					? idadeFim(ctx, Math.max(SETTLE_DURATION_MS, janelaLeitura(ctx as never))) !== undefined
+					? idadeFim(ctx, Math.max(SETTLE_DURATION_MS, janelaLeitura(ctx))) !== undefined
 					: !ctx.isError && idadeFim(ctx, SETTLE_DURATION_MS) !== undefined;
 			if (!(ctx.isError || ctx.isPartial === false) || vivoFim) return desenha(w);
 			const s = ctx.state;
@@ -338,6 +331,11 @@ const nonEmpty = (text: string): string[] =>
 		.split("\n")
 		.map((l) => l.replace(/\s+$/, ""))
 		.filter((l) => l.trim() !== "");
+/** First non-empty line of a tool error, as plain text: it may echo a model path or file text (U02-EXT37-008). */
+const primeiroErro = (result: Result): string | undefined => {
+	const l = nonEmpty(textOf(result))[0];
+	return l === undefined ? undefined : sanitizarTextoPlano(l);
+};
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Resumo que vai após o alvo na linha da chamada; '' quando não há o que dizer. */
@@ -387,7 +385,7 @@ const leituraDe = (result: Result): Leitura => {
 };
 
 const errorComponent = (_name: ToolName, result: Result, theme: Theme, _ctx: Ctx): Component => {
-	const first = nonEmpty(textOf(result))[0];
+	const first = primeiroErro(result);
 	return first ? detail([theme.fg("error", first)], theme) : empty();
 };
 
@@ -480,7 +478,7 @@ const comSintaxe = (c: Component, s: Sintaxe | undefined, theme: Theme): Compone
 	!s
 		? c
 		: {
-				render: (w) => [...c.render(w), ...detail([linhaSintaxe(s, theme as never)], theme).render(w)],
+				render: (w) => [...c.render(w), ...detail([linhaSintaxe(s, theme)], theme).render(w)],
 				invalidate: () => c.invalidate(),
 			};
 
@@ -548,15 +546,14 @@ export const wrap = (name: ToolName, base: Renderers): Renderers => ({
 				expanded: options.expanded === true,
 				ctx: context,
 				theme,
-				erro: context.isError ? nonEmpty(textOf(result))[0] : undefined,
-				sintaxe: sintaxe ? linhaSintaxe(sintaxe, theme as never) : undefined,
+				erro: context.isError ? primeiroErro(result) : undefined,
+				sintaxe: sintaxe ? linhaSintaxe(sintaxe, theme) : undefined,
 				nativo: () => native(true),
 			});
 			if (mold) return mold;
 			if (name === "edit" && !partial && !context.isError && typeof diff === "string" && diff.trim() !== "")
 				return finish(comSintaxe(diffComponent(name, diff, theme, context, native), sintaxe, theme), partial);
-			if (sintaxe && name === "write" && !options.expanded)
-				return detail([linhaSintaxe(sintaxe, theme as never)], theme);
+			if (sintaxe && name === "write" && !options.expanded) return detail([linhaSintaxe(sintaxe, theme)], theme);
 			if (options.expanded) return finish(native(), partial);
 			if (partial) return empty();
 			// Imagem lida: uma linha a mais entre o cabeçalho e a imagem (antes só o espaçador do Nycode).

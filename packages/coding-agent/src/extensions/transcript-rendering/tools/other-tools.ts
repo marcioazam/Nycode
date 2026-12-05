@@ -1,4 +1,5 @@
 import { visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { keepBg } from "../diff.ts";
 import { estadoBg, icon, iconGap, toolIcon } from "../icons.ts";
 import { ehMcp, linhaMcp, type McpEstado, resumoMcp } from "../mcp/mcp-line.ts";
@@ -91,10 +92,13 @@ const runCorpo = (
 	ctx: Ctx,
 	st: OutroState,
 ): Component => {
-	const texto = ((result as { content?: { type?: string; text?: string }[] } | undefined)?.content ?? [])
-		.filter((c) => c.type === "text")
-		.map((c) => c.text ?? "")
-		.join("\n");
+	// The result carries the tail of an arbitrary process's output: plain text only (U02-EXT37-007).
+	const texto = sanitizarTextoPlano(
+		((result as { content?: { type?: string; text?: string }[] } | undefined)?.content ?? [])
+			.filter((c) => c.type === "text")
+			.map((c) => c.text ?? "")
+			.join("\n"),
+	);
 	const linhas = texto.split("\n");
 	// The optional `; ...` suffix is the handoff notice of run/tool.ts (experimental.runWaitHandoff).
 	const espera = /^ainda rodando após (\d+)s(?:;.*)?$/.exec(linhas[0] ?? "");
@@ -265,7 +269,7 @@ export const caixa = (inner: Component, theme: Theme, ctx: Ctx, edge: "call" | "
 		if (!rows.length) return [];
 		if (!theme.bg) return rows;
 		const neutra = (SEM_ESTADO.has(name) || st?.uiNeutro === true) && !ctx.isError;
-		const bg = neutra ? (x: string) => theme.bg!("customMessageBg", x) : estadoBg(estadoDe(ctx), theme as never); // neutro, como o edit
+		const bg = neutra ? (x: string) => theme.bg!("customMessageBg", x) : estadoBg(estadoDe(ctx), theme); // neutro, como o edit
 		const open = bg("\u0000").split("\u0000")[0] ?? "";
 		const paint = (row: string) => {
 			const r = keepBg(fitLine(row, iw), open);

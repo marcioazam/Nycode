@@ -349,3 +349,20 @@ test("bloco: Pulso pulsa a cor do estado nos primeiros 1,2 s e assenta; reduzido
 	amb(() => assert.ok(!/\x1b/.test(blocoPlano(bl({ theme: th2 }) as never, d)!)), { NO_COLOR: "1" });
 	assert.equal(blocoPlano(bl({ theme: undefined }) as never, d), undefined);
 });
+
+// U02-EXT37-006: plan step texts come from the model (plan-mode entry and the "Start with:" line); the message
+// draws them without terminal sequences.
+test("U02-EXT37-006: etapas do plano saem sem sequências de terminal", () => {
+	const evil = "a\x1b]52;c;QQ==\x07\x1b[2Jb";
+	const comMal = {
+		type: "custom",
+		customType: "plan-mode",
+		data: { todos: [{ step: 1, text: evil, completed: false }] },
+	};
+	const texto = `Execute the plan. Start with: ${evil}`;
+	for (const p of [planoDe([comMal, msg({ content: texto })], texto, 1000), planoDoTexto(texto)]) {
+		const out = planoLinhas(p, th, 200, 0).join("\n");
+		assert.ok(!out.includes("]52;") && !out.includes("\x1b[2J"), JSON.stringify(out));
+		assert.ok(plain(out).includes("ab"), plain(out));
+	}
+});

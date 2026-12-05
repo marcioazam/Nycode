@@ -1,4 +1,5 @@
 import { isAbsolute, relative } from "node:path";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { bgOpen } from "../diff.ts";
 import { fitLine, indent, util } from "../motion/chrome.ts";
 import type { SaidaShell } from "../motion/shell.ts";
@@ -116,13 +117,17 @@ export const indented = (inner: Component): Component => {
 
 export const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
 
+/** Model text on one line without terminal sequences: paths and patterns are tool arguments (U02-EXT37-001/002). */
+const plano = (s: string): string => sanitizarTextoPlano(s).replace(/\s+/g, " ");
+
+/** Display path (relative to `cwd` when inside it), as plain text. */
 export const relPath = (p: string, cwd?: string): string => {
 	if (cwd && isAbsolute(p)) {
 		const r = relative(cwd, p);
 		if (r === "") return ".";
-		if (!r.startsWith("..") && !isAbsolute(r)) return r;
+		if (!r.startsWith("..") && !isAbsolute(r)) return plano(r);
 	}
-	return p;
+	return plano(p);
 };
 
 export const argPath = (args: Record<string, unknown>) => str(args.file_path) ?? str(args.path);
@@ -148,7 +153,7 @@ export const describe = (name: ToolName, ctx: Ctx, theme: Theme): { target: stri
 		if (!pattern) return ellipsis;
 		const where = str(args.path);
 		return {
-			target: theme.fg("muted", pattern),
+			target: theme.fg("muted", plano(pattern)),
 			meta: where ? theme.fg("dim", ` em ${relPath(where, ctx.cwd)}`) : "",
 		};
 	}
