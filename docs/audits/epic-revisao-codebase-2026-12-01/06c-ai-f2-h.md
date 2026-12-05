@@ -155,6 +155,7 @@ achado herdado a revalidar.
 ## Linhas de CHANGELOG (packages/ai/CHANGELOG.md, `## [Unreleased]`; aplicadas pelo orquestrador)
 
 ### Fixed
+
 - `catalog/generate.ts --json-output <dir>` no longer deletes the whole directory; it replaces only the catalog JSON files it writes and rejects a flag where the directory belongs.
 - Catalog generation upstream fetches stop after 60 seconds instead of hanging the build.
 - models.dev `gte` context-size price tiers start one token earlier, matching how nycode applies tiers; a null `when.context` no longer aborts generation.

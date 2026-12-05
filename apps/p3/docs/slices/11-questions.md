@@ -12,7 +12,7 @@ The brief is filled out when the slice is next.
 
 **Also read (docs audit, 2026-11-14; "Chord dec." is `packages/chord/docs/decisions.md` by entry title and line, "archive" is `../archive/`, "research" is `/home/badlogic/chord-notes/research/p3-people-2026-11-13/` on slayer):**
 
--  design §20 "The Questions service"; Chord dec. Q6 (633); `packages/durable/docs/suspendable/spec.md`
+- design §20 "The Questions service"; Chord dec. Q6 (633); `packages/durable/docs/suspendable/spec.md`
   (**not built**: decide whether Durable comes first); `apps/p2/docs/waiting.md`; `status-2026-11-09.md:87-95`;
   `merged.md` §2 #8 (wake bridge) and §5 tests 5-6; `sharing.md:25-26` (approvals stay the owner's: an owner
   decision).

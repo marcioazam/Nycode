@@ -77,7 +77,7 @@ Nenhuma.
 
 Para a CH01/orquestrador aplicar em `packages/chord/CHANGELOG.md`, `## [Unreleased]`, `### Fixed`:
 
-```
+```text
 - Counted the heartbeat's ping and pong bytes in `chord.link.bytes`, as the instrument documents for every encoded message (they were the only messages sent uncounted, unlike fence pings)
 ```
 

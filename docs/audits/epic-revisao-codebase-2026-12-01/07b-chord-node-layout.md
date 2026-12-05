@@ -1,9 +1,11 @@
 # Lane L07B: layout de packages/chord/src/node e test/node
 
 ## Diário
+
 - 2026-12-02: lido o contrato, AGENTS.md e chord-v2.md; inventário feito; mapas escritos em `layout-maps/L07B-*.tsv` (ainda nada movido). Próximo: baseline de testes, depois aplicar os lotes na ordem app, http, plugins, surfaces-workers, reload.
 
 ## Árvore alvo (src/node, espelhada em test/node)
+
 - `app/`: núcleo do kit (app.ts, worker.ts, index.ts, files-entry.ts, info.ts, layout.ts; entradas públicas ficam)
 - `app/archive/`: arquivos tar de dados por endereço (archive.ts, tar.ts, data.ts)
 - `app/files/`: Files v2 (files, files-copy, files-index, folder-views, uploads, blobs)
@@ -26,11 +28,13 @@
 - Arquivos que as exportações públicas e `paths` do tsconfig/vitest.base apontam não se movem: http/index, workers/index, workers/child, compression, plugins/index, plugins/runtime, app/index, app/files-entry, surfaces/index, tui/index.
 
 ## Renomeações
+
 - `app/ephemeral.ts` -> `app/optional-plugins/ephemeral-login.ts` (é o plugin de login efêmero), teste idem.
 
 ## Mapa de movimentos (old -> new)
 
-# L07B-app.tsv
+## L07B-app.tsv
+
 packages/chord/src/node/app/archive.ts -> packages/chord/src/node/app/archive/archive.ts
 packages/chord/src/node/app/tar.ts -> packages/chord/src/node/app/archive/tar.ts
 packages/chord/src/node/app/data.ts -> packages/chord/src/node/app/archive/data.ts
@@ -65,7 +69,8 @@ packages/chord/test/node/app/users.test.ts -> packages/chord/test/node/app/optio
 packages/chord/test/node/app/invite.test.ts -> packages/chord/test/node/app/optional-plugins/invite.test.ts
 packages/chord/test/node/app/ephemeral.test.ts -> packages/chord/test/node/app/optional-plugins/ephemeral-login.test.ts
 
-# L07B-http.tsv
+## L07B-http.tsv
+
 packages/chord/src/node/http/request.ts -> packages/chord/src/node/http/request/request.ts
 packages/chord/src/node/http/incoming.ts -> packages/chord/src/node/http/request/incoming.ts
 packages/chord/src/node/http/admission.ts -> packages/chord/src/node/http/request/admission.ts
@@ -82,7 +87,8 @@ packages/chord/test/node/http/response.test.ts -> packages/chord/test/node/http/
 packages/chord/test/node/http/headers.test.ts -> packages/chord/test/node/http/response/headers.test.ts
 packages/chord/test/node/http/file.test.ts -> packages/chord/test/node/http/response/file.test.ts
 
-# L07B-plugins.tsv
+## L07B-plugins.tsv
+
 packages/chord/src/node/plugins/build.ts -> packages/chord/src/node/plugins/scripts/build.ts
 packages/chord/src/node/plugins/css-modules.ts -> packages/chord/src/node/plugins/scripts/css-modules.ts
 packages/chord/src/node/plugins/base-inputs.ts -> packages/chord/src/node/plugins/scripts/base-inputs.ts
@@ -99,11 +105,13 @@ packages/chord/test/node/plugins/discover.test.ts -> packages/chord/test/node/pl
 packages/chord/test/node/plugins/install.test.ts -> packages/chord/test/node/plugins/sources/install.test.ts
 packages/chord/test/node/plugins/watcher.test.ts -> packages/chord/test/node/plugins/sources/watcher.test.ts
 
-# L07B-reload.tsv
+## L07B-reload.tsv
+
 packages/chord/test/node/reload/jobs.test.ts -> packages/chord/test/node/reload/rollout/jobs.test.ts
 packages/chord/test/node/reload/rollout.test.ts -> packages/chord/test/node/reload/rollout/rollout.test.ts
 
-# L07B-surfaces-workers.tsv
+## L07B-surfaces-workers.tsv
+
 packages/chord/src/node/surfaces/bundle.ts -> packages/chord/src/node/surfaces/serving/bundle.ts
 packages/chord/src/node/surfaces/current.ts -> packages/chord/src/node/surfaces/serving/current.ts
 packages/chord/src/node/surfaces/published.ts -> packages/chord/src/node/surfaces/serving/published.ts

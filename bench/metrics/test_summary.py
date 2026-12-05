@@ -133,7 +133,7 @@ def test_claude_session_file_is_chosen_in_sorted_order(
     folder = tmp_path / "agent/sessions/projects/p"
     folder.mkdir(parents=True)
     for name, reply in (("a.jsonl", 4), ("b.jsonl", 10)):
-        rows = [
+        rows: list[dict[str, Any]] = [
             {"type": "api-request", "timestamp": "1970-01-01T00:00:02Z"},
             {"type": "assistant", "timestamp": f"1970-01-01T00:00:{reply:02d}Z", "message": {"id": "m", "content": []}},
         ]  # fmt: skip

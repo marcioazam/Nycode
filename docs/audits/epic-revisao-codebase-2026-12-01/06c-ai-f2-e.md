@@ -146,7 +146,7 @@ Os caminhos do plano (`packages/ai/src/api/google-vertex.ts`, `llama-cpp-classif
 
 ## Ripples fora do escopo
 
-1. `packages/ai/src/utils/retry/provider-retry.ts` | `	maxRetries?: number;\n	maxRetryDelayMs?: number;` e os demais campos opcionais de `ProviderRetryOptions` (`maxConnectionRetryDurationMs`, `signal`, `noRetryStatuses`, `onUnauthorized`, `onFallbackHttp`, `onRetry`) | os mesmos campos com `?: T \| undefined` | todo leitor trata `undefined` como ausente; os chamadores nos meus arquivos passam `options?.signal` etc.
+1. `packages/ai/src/utils/retry/provider-retry.ts` |  `maxRetries?: number;\n maxRetryDelayMs?: number;` e os demais campos opcionais de `ProviderRetryOptions` (`maxConnectionRetryDurationMs`, `signal`, `noRetryStatuses`, `onUnauthorized`, `onFallbackHttp`, `onRetry`) | os mesmos campos com `?: T \| undefined` | todo leitor trata `undefined` como ausente; os chamadores nos meus arquivos passam `options?.signal` etc.
 2. `packages/ai/test/api/transform-messages/orphan-tool-result-and-retry-decision.test.ts` (meu, mas o segundo `describe` testa `utils/retry`, de outro grupo) | `describe("Typed RetryDecision, WebSocket 1009 fallback, content-filter guidance, and offline guards (Achado 22)"` | mover o bloco para `packages/ai/test/utils/retry/` (grupo dono) e deixar aqui só o `describe` de órfãos | duas responsabilidades num arquivo; não movi porque o destino não é meu
 3. `packages/ai/CHANGELOG.md`: ver "Linhas de CHANGELOG".
 

@@ -209,6 +209,7 @@ Testes lidos só em parte (nomes dos casos e trechos): `overflow.test.ts`, `erro
 `packages/ai/CHANGELOG.md`, em `## [Unreleased]`:
 
 ### Fixed
+
 - Fixed `readBoundedResponseText`/`readBoundedResponseJson` returning a partial body as success when the signal aborted mid-body
 - Fixed the invalid proxy URL error echoing the proxy credentials
 - Fixed `Retry-After` hints in error text ("retry after 5 minutes") being read as seconds
@@ -219,6 +220,7 @@ Testes lidos só em parte (nomes dos casos e trechos): `overflow.test.ts`, `erro
 - Fixed `StringEnum` dropping an empty-string default
 
 ### Changed
+
 - `healLeakedReasoningText` now also extracts `<think>` in any letter case; a DSML tag containing `<` before its `>` is no longer stripped
 
 ## Docs a corrigir

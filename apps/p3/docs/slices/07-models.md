@@ -12,7 +12,7 @@ The brief is filled out when the slice is next.
 
 **Also read (docs audit, 2026-11-14; "Chord dec." is `packages/chord/docs/decisions.md` by entry title and line, "archive" is `../archive/`, "research" is `/home/badlogic/chord-notes/research/p3-people-2026-11-13/` on slayer):**
 
--  `accounts/book.md` (Stored on the Server :337, Models :442); `resources-code/book.md:141-217`;
+- `accounts/book.md` (Stored on the Server :337, Models :442); `resources-code/book.md:141-217`;
   `handoff.md:76-77`; `model-stress/report.md:829-863`; `resource-model/book.md:1393-1397` (Bedrock/Vertex);
   `map/book.md:290-295`; `merged.md` §2 #5 (model wraps cover nycode-ai callbacks).
 - **source:** `packages/ai/src/auth/types.ts`, `packages/ai/src/models/models.ts`; p2 `plugins/login/`,

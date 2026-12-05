@@ -17,7 +17,7 @@ Preparos no original antes do corte:
   desembrulhado (um `describe` com o mesmo título por provedor); `models-runtime.test.ts` foi cortado nas linhas 509 e
   921.
 
-### Divisões
+## Divisões
 
 Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
 separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.
@@ -32,7 +32,7 @@ separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos 
 | `providers/registry/builtin-providers.test.ts` (826) | `builtin-providers/` | 30 | apoio 22; builtin-providers 448; env-auth-create-and-faux 367 |
 | `utils/json/streaming-json.test.ts` (852) | `streaming-json/` | 31 | fuzzing-strings-and-vectors 280; malformed-changes-and-cost 327; apoio 283 |
 
-### F2-C (lane parada): openai-codex-stream
+## F2-C (lane parada): openai-codex-stream
 
 Mesmas ferramentas e provas; testes e nomes iguais antes e depois em cada um. Diferenças de linhas de código: só
 separadores `//`, assinaturas que o Biome quebrou depois do `export` e caminhos rebaseados.

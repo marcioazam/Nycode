@@ -146,7 +146,7 @@ Nenhuma. Todas as edicoes ficaram nos caminhos da unidade. Dependencia de leitur
 
 Para `packages/coding-agent/CHANGELOG.md`, `## [Unreleased]` (nao editado: arquivo da raiz do pacote):
 
-```
+```text
 ### Fixed
 - RPC and ACP modes cap one input line at 128 Mi characters: a longer line is dropped up to its next newline and answered with an error (RPC `parse` response, ACP `-32600`) instead of growing memory without bound
 - ACP answers a JSON line that is not an object with `-32600` instead of throwing, denies a permission request at once when its tool call is cancelled, and skips prompt blocks that are not objects

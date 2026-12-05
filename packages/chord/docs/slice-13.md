@@ -16,20 +16,20 @@ component's security baseline"); `design.md` §3, §4, §10, §21, §23 (all of 
 ```ts
 // start.ts (the app's start script)
 const app = await startApp<P>({
-	name: "acme",                                   // the default data directory: ~/.acme
-	dataDir: process.argv[2],                       // optional; no environment variables
-	listen: { host: "127.0.0.1", port: 8788 },
-	api: { name: "@acme/app", versions: ["v3"], modules: { "@acme/app/v3": apiV3, "@acme/app/v3/server": apiV3Server } },
-	kinds: { server: { platform: "node" }, worker: { platform: "node" }, web: { platform: "browser", packages: { react, "react/jsx-runtime": jsx } } },
-	principal: { server: { kind: "server" }, worker: (address) => ({ kind: "worker", key: address.key }) },
-	workers: [{
-		kind: Project,                              // a host kind the app defines, any params
-		entry: "./worker.ts",
-		start: (address, ctx) => ({ id: address.params.id }),
-		authorize: (principal, address) => mayReach(principal, address),
-		idleMs: () => 5 * 60_000,
-	}],
-	onError: (error) => log(error),
+ name: "acme",                                   // the default data directory: ~/.acme
+ dataDir: process.argv[2],                       // optional; no environment variables
+ listen: { host: "127.0.0.1", port: 8788 },
+ api: { name: "@acme/app", versions: ["v3"], modules: { "@acme/app/v3": apiV3, "@acme/app/v3/server": apiV3Server } },
+ kinds: { server: { platform: "node" }, worker: { platform: "node" }, web: { platform: "browser", packages: { react, "react/jsx-runtime": jsx } } },
+ principal: { server: { kind: "server" }, worker: (address) => ({ kind: "worker", key: address.key }) },
+ workers: [{
+  kind: Project,                              // a host kind the app defines, any params
+  entry: "./worker.ts",
+  start: (address, ctx) => ({ id: address.params.id }),
+  authorize: (principal, address) => mayReach(principal, address),
+  idleMs: () => 5 * 60_000,
+ }],
+ onError: (error) => log(error),
 }, ctx);
 // app.host, app.http, app.workers, app.plugins, app.applyChanges(ctx), app.exportAddress(address, ctx),
 // app.importAddress(archive, address, ctx), app.ownerLink(), app.close(ctx)

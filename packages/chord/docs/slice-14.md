@@ -46,9 +46,9 @@ for other plugins).
 
 ```ts
 export const Transcript = remote("transcript", { version: 1, params: { session: str(), conversation: int() },
-	hostAddress: ({ session }) => Session({ id: session }),
-	admission: obj({ mode: oneOf("read", "write", "owner", "server") }),   // a JSON schema; not part of the wire fingerprint
-	variants: { viewer: { … }, participant: { … } } });
+ hostAddress: ({ session }) => Session({ id: session }),
+ admission: obj({ mode: oneOf("read", "write", "owner", "server") }),   // a JSON schema; not part of the wire fingerprint
+ variants: { viewer: { … }, participant: { … } } });
 
 host.serve(Type, factory, { admit });
 export type Admission<T> = { readonly kind: "allow"; readonly value: T } | { readonly kind: "deny"; readonly reason: string };
@@ -111,7 +111,7 @@ type AdmittedFactory<C, P> = (params: ParamsOf<C>, principal: P, admitted: Admit
 
 ```ts
 host.route(Session, { authorize, resolve,
-	admit: (principal, address, self: AdmitSelf<P>) => Watchable<Admission<null>> }, context);
+ admit: (principal, address, self: AdmitSelf<P>) => Watchable<Admission<null>> }, context);
 createWorkers(host, Session, { …, admit });        // passed through (src/node/workers/workers.ts:49, :144)
 ```
 
@@ -174,9 +174,9 @@ sessions: queries(SessionRow, { visible: obj({ condition: unknown(), app: str() 
 
 // provider: the table's owner (StoreSelf) gives one builder per listed query; the handle implements the member
 const sessions = self.queries(rows, { map: rowOf, reads: ["id", "title", "app", "state", "lastTouch"] }, {
-	visible: ({ condition, app }) => query(Rows).where((s) => eq(s.app, app)).whereNode(SessionColumns, condition)
-		.orderBy((s) => s.lastTouch, "desc").orderBy((s) => s.id, "desc"),                  // index byApp (app, lastTouch)
-	one: ({ condition, id }) => query(Rows).where((s) => eq(s.id, Session({ id }))).whereNode(SessionColumns, condition),
+ visible: ({ condition, app }) => query(Rows).where((s) => eq(s.app, app)).whereNode(SessionColumns, condition)
+  .orderBy((s) => s.lastTouch, "desc").orderBy((s) => s.id, "desc"),                  // index byApp (app, lastTouch)
+ one: ({ condition, id }) => query(Rows).where((s) => eq(s.id, Session({ id }))).whereNode(SessionColumns, condition),
 });
 
 // reader: any factory or admission on the store's host
@@ -315,16 +315,16 @@ one order, each driven from what the person has, merged into one list.
 ```ts
 // one remote object per screen: `view` is the screen's own id (a fresh id is a fresh list)
 export const SessionsList = remote("sessions.list", { version: 1, params: { app: str(), view: str() }, hostAddress: () => Server(),
-	variants: { list: { state: { list: listOf(SessionRow) }, methods: { more: method() } } } });
+ variants: { list: { state: { list: listOf(SessionRow) }, methods: { more: method() } } } });
 host.serve(SessionsList, ({ app }, principal, _admitted, self) => {
-	const me = personOf(principal), access = self.get(PersonAccess, { person: me });                      // §8
-	const list = self.list("sessions", [
-		// the member's rule in this app: dense, by the app's own index; `NOTHING` (an empty `or`) for a person who is no member
-		[self.get(SessionsStore, {}).sessions.visible, self.derive([access.rules], ([rules]) => ({ app, condition: rules[app] ?? NOTHING }))],
-		// the person's shares: few rows, joined with their sessions
-		[self.get(PeopleStore, {}).shares.sessionsOf, self.derive([access.condition], ([condition]) => ({ app, person: me, condition }))],
-	], { first: 50 });
-	return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx) } };
+ const me = personOf(principal), access = self.get(PersonAccess, { person: me });                      // §8
+ const list = self.list("sessions", [
+  // the member's rule in this app: dense, by the app's own index; `NOTHING` (an empty `or`) for a person who is no member
+  [self.get(SessionsStore, {}).sessions.visible, self.derive([access.rules], ([rules]) => ({ app, condition: rules[app] ?? NOTHING }))],
+  // the person's shares: few rows, joined with their sessions
+  [self.get(PeopleStore, {}).shares.sessionsOf, self.derive([access.condition], ([condition]) => ({ app, person: me, condition }))],
+ ], { first: 50 });
+ return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx) } };
 }, { admit: signedIn, linger: 30_000 });
 ```
 
@@ -386,18 +386,18 @@ host.serve(SessionsList, ({ app }, principal, _admitted, self) => {
 ```ts
 // the owning plugin's contract file, once
 export const SessionColumns = defineColumns("sessions.columns", {
-	columns: { id: host(Session), app: str(), title: str(), creator: str(), private: bool(), state: str(), lastTouch: int(), archivedAt: opt(int()) },
-	key: ["id"] });
+ columns: { id: host(Session), app: str(), title: str(), creator: str(), private: bool(), state: str(), lastTouch: int(), archivedAt: opt(int()) },
+ key: ["id"] });
 export const TeamSessions = defineColumns("club.team-sessions", {
-	columns: { team: str(), session: host(Session) }, key: ["team", "session"], indexes: { ofSession: ["session"] } });
+ columns: { team: str(), session: host(Session) }, key: ["team", "session"], indexes: { ofSession: ["session"] } });
 // its server file: the table spreads the public columns in and says so
 const Rows = defineTable("sessions.rows", { version: 3, columns: { ...SessionColumns.columns, cwd: str() },
-	key: ["id"], indexes: { byApp: ["app", "lastTouch"] }, exposes: SessionColumns });
+ key: ["id"], indexes: { byApp: ["app", "lastTouch"] }, exposes: SessionColumns });
 
 exists(TeamSessions, { session: s.id }, (t) => inArray(t.team, teams))            // matched by the declared index `ofSession`
 existsNode(SessionColumns, { id: n.session }, node)                               // the inner condition as data (§6)
 query(TeamRows).where((t) => eq(t.team, team)).join(SessionColumns, (t) => ({ id: t.session }))
-	.where((_t, session) => eq(session.app, "club")).orderBy((_t, session) => session.lastTouch, "desc")
+ .where((_t, session) => eq(session.app, "club")).orderBy((_t, session) => session.lastTouch, "desc")
 ```
 
 - A column set names scalar columns, its **key** and the **indexes** others may match by. `defineTable` checks
@@ -489,27 +489,27 @@ and every run blocks its host: the store's backend is synchronous.
 
 ```ts
 export type AppEntry = { readonly id: string; readonly shares: boolean;
-	visible(member: Member, s: typeof SessionColumns.refs): Condition | undefined;       // undefined: all of the app's sessions
-	mode(member: Member, session: PublicSession): "read" | "write" };
+ visible(member: Member, s: typeof SessionColumns.refs): Condition | undefined;       // undefined: all of the app's sessions
+ mode(member: Member, session: PublicSession): "read" | "write" };
 // family: private is private to its creator, parents included
 self.contribute(Apps, { id: "family", shares: true, visible: (m, s) => or(eq(s.private, false), eq(s.creator, m.person)), mode: () => "write" });
 // club: the sessions of the member's teams, and what the member created
 self.contribute(Apps, { id: "club", shares: false,
-	visible: (m, s) => or(eq(s.creator, m.person), exists(TeamSessions, { session: s.id }, (t) => inArray(t.team, teamsOf(m)))), mode: (m) => (m.role === "coach" ? "write" : "read") });
+ visible: (m, s) => or(eq(s.creator, m.person), exists(TeamSessions, { session: s.id }, (t) => inArray(t.team, teamsOf(m)))), mode: (m) => (m.role === "coach" ? "write" : "read") });
 
 host.serve(PersonAccess, ({ person }, self) => {                         // local, on the server
-	const members = self.liveQuery(self.get(PeopleStore, {}).members.ofPerson, { person }, { first: 100 });   // one row per app
-	const mine = self.derive([members], ([m]) => {
-		if (m.more) throw new Error("apps: more memberships than this reads");            // a source of access fails closed
-		return m.rows; });
-	const app = SessionColumns.refs.app, apps = self.registry(Apps);
-	return { members,
-		// app id -> the member's rule alone: what a list's dense source walks (§4)
-		rules: self.derive([mine, apps], ([rows, all]) => Object.fromEntries(rows.map((m) => [m.app, compile(SessionColumns, ruleOf(all, m))]))),
-		// everything the person may see: what every source and every single read is checked by
-		condition: self.derive([mine, apps], ([rows, all]) => compile(SessionColumns, or(
-			...rows.map((m) => and(eq(app, m.app), ruleOf(all, m))),
-			and(inArray(app, sharing(all)), exists(Shares, { session: SessionColumns.refs.id }, (x) => eq(x.person, person)))))) };
+ const members = self.liveQuery(self.get(PeopleStore, {}).members.ofPerson, { person }, { first: 100 });   // one row per app
+ const mine = self.derive([members], ([m]) => {
+  if (m.more) throw new Error("apps: more memberships than this reads");            // a source of access fails closed
+  return m.rows; });
+ const app = SessionColumns.refs.app, apps = self.registry(Apps);
+ return { members,
+  // app id -> the member's rule alone: what a list's dense source walks (§4)
+  rules: self.derive([mine, apps], ([rows, all]) => Object.fromEntries(rows.map((m) => [m.app, compile(SessionColumns, ruleOf(all, m))]))),
+  // everything the person may see: what every source and every single read is checked by
+  condition: self.derive([mine, apps], ([rows, all]) => compile(SessionColumns, or(
+   ...rows.map((m) => and(eq(app, m.app), ruleOf(all, m))),
+   and(inArray(app, sharing(all)), exists(Shares, { session: SessionColumns.refs.id }, (x) => eq(x.person, person)))))) };
 });
 ```
 
@@ -520,30 +520,30 @@ re-run.
 
 ```ts
 host.serve(SessionAnswer, ({ session, person }, self) => {               // local, on the server
-	const access = self.get(PersonAccess, { person });
-	const people = self.get(PeopleStore, {});
-	const one = self.liveQuery(self.get(SessionsStore, {}).sessions.one,
-		self.derive([access.condition], ([condition]) => ({ condition, id: session })), { first: 1 });
-	const share = self.liveQuery(people.shares.one, { person, session }, { first: 1 });
-	return { admitted: self.derive([one, share, access.members, self.registry(Apps)], ([found, x, m, apps]) =>
-		found.rows.length === 0 ? deny("no access") : allow({ mode: modeOf(found.rows[0], m.rows, x.rows[0], apps) })) };
+ const access = self.get(PersonAccess, { person });
+ const people = self.get(PeopleStore, {});
+ const one = self.liveQuery(self.get(SessionsStore, {}).sessions.one,
+  self.derive([access.condition], ([condition]) => ({ condition, id: session })), { first: 1 });
+ const share = self.liveQuery(people.shares.one, { person, session }, { first: 1 });
+ return { admitted: self.derive([one, share, access.members, self.registry(Apps)], ([found, x, m, apps]) =>
+  found.rows.length === 0 ? deny("no access") : allow({ mode: modeOf(found.rows[0], m.rows, x.rows[0], apps) })) };
 });
 // the app's API owns the contracts the worker and the route read (`SessionAdmission`, `SessionRoute`); the sessions plugin serves them
 host.serve(SessionAdmission, ({ session, person }, principal, self) => {  // remote on the server
-	if (principal.kind !== "worker" || principal.session !== session) throw forbidden("the session's worker only");
-	return { variant: "worker", members: { admitted: self.get(SessionAnswer, { session, person }).admitted } };
+ if (principal.kind !== "worker" || principal.session !== session) throw forbidden("the session's worker only");
+ return { variant: "worker", members: { admitted: self.get(SessionAnswer, { session, person }).admitted } };
 });
 host.serve(PersonHere, ({ session, person }, self) => ({ admitted: self.get(SessionAdmission, { session, person }).admitted }));   // local, on the worker
 const inSession = ({ session }, principal, self) =>
-	principal.kind === "owner" ? constant(allow({ mode: "owner" })) : principal.kind === "server" ? constant(allow({ mode: "server" }))
-	: principal.kind === "person" ? self.get(PersonHere, { session, person: principal.id }).admitted : constant(deny("no access"));
+ principal.kind === "owner" ? constant(allow({ mode: "owner" })) : principal.kind === "server" ? constant(allow({ mode: "server" }))
+ : principal.kind === "person" ? self.get(PersonHere, { session, person: principal.id }).admitted : constant(deny("no access"));
 host.serve(Transcript, ({ conversation }, _principal, admitted, self) =>
-	admitted.mode === "read" ? { variant: "viewer", members: viewer(conversation, self) } : { variant: "participant", members: participant(conversation, self) },
-	{ admit: inSession });
+ admitted.mode === "read" ? { variant: "viewer", members: viewer(conversation, self) } : { variant: "participant", members: participant(conversation, self) },
+ { admit: inSession });
 // base code (the workers component's `admit`): nobody denied starts a worker; `SessionRoute` is local, on the server, over `SessionAnswer`
 admit: (principal, address, self) => principal.kind === "person"
-	? self.derive([self.get(SessionRoute, { session: address.params.id, person: principal.id }).admitted], ([a]) => (a.kind === "allow" ? allow(null) : a))
-	: constant(allow(null)),
+ ? self.derive([self.get(SessionRoute, { session: address.params.id, person: principal.id }).admitted], ([a]) => (a.kind === "allow" ? allow(null) : a))
+ : constant(allow(null)),
 ```
 
 Max removed from the family: his member row goes, his condition changes, `one` re-opens and is empty, the answer is
@@ -554,29 +554,29 @@ last touch, the session's current app checked. The team page's team comes from t
 
 ```ts
 const teamSessions = self.queries(teamRows, { map: (_row, session) => sessionItem(session), reads: [], partnerReads: ["id", "title", "state", "lastTouch"] }, {
-	ofTeams: ({ teams, condition }) => query(TeamRows).where((t) => inArray(t.team, teams))  // key (team, session): a probe by session is one lookup per team
-		.join(SessionColumns, (t) => ({ id: t.session }))
-		.where((_t, session) => and(eq(session.app, "club"), isNull(session.archivedAt)))   // a session that moved to another app is gone at once
-		.whereNode(SessionColumns, condition)                                              // the person's access, on the joined side
-		.orderBy((_t, session) => session.lastTouch, "desc").orderBy((_t, session) => session.id, "desc"),
+ ofTeams: ({ teams, condition }) => query(TeamRows).where((t) => inArray(t.team, teams))  // key (team, session): a probe by session is one lookup per team
+  .join(SessionColumns, (t) => ({ id: t.session }))
+  .where((_t, session) => and(eq(session.app, "club"), isNull(session.archivedAt)))   // a session that moved to another app is gone at once
+  .whereNode(SessionColumns, condition)                                              // the person's access, on the joined side
+  .orderBy((_t, session) => session.lastTouch, "desc").orderBy((_t, session) => session.id, "desc"),
 });
 host.serve(ClubSessions, (_params, principal, _admitted, self) => {      // a member's sessions: their teams', and what they created
-	const me = personOf(principal), access = self.get(PersonAccess, { person: me });
-	const list = self.list("mine", [
-		[self.get(ClubStore, {}).teamSessions.ofTeams, self.derive([access.members, access.condition], ([m, condition]) => ({ teams: clubTeams(m.rows), condition }))],
-		[self.get(SessionsStore, {}).sessions.createdBy, self.derive([access.condition], ([condition]) => ({ app: "club", person: me, condition }))],
-	], { first: 50 });                                                  // a session in two of the teams, or created and in a team, is one row
-	return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx) } };
+ const me = personOf(principal), access = self.get(PersonAccess, { person: me });
+ const list = self.list("mine", [
+  [self.get(ClubStore, {}).teamSessions.ofTeams, self.derive([access.members, access.condition], ([m, condition]) => ({ teams: clubTeams(m.rows), condition }))],
+  [self.get(SessionsStore, {}).sessions.createdBy, self.derive([access.condition], ([condition]) => ({ app: "club", person: me, condition }))],
+ ], { first: 50 });                                                  // a session in two of the teams, or created and in a team, is one row
+ return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx) } };
 }, { admit: signedIn });
 const inTeam = ({ team }, principal, self) => principal.kind === "owner" ? constant(allow({ team }))
-	: self.derive([self.get(PersonAccess, { person: principal.id }).members], ([m]) =>
-		clubTeams(m.rows).includes(team) ? allow({ team }) : deny("not your team"));
+ : self.derive([self.get(PersonAccess, { person: principal.id }).members], ([m]) =>
+  clubTeams(m.rows).includes(team) ? allow({ team }) : deny("not your team"));
 host.serve(TeamPage, (_params, principal, admitted, self) => {
-	const teams = self.get(ClubStore, {}).teamSessions.ofTeams;
-	const args = self.derive([conditionOf(self, principal)], ([condition]) => ({ teams: [admitted.team], condition }));
-	const list = self.list("team", [[teams, args]], { first: 50 });
-	return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx),
-		count: self.count(teams, args) } };                             // "u12 · 300 sessions": reads the team's rows on each re-run
+ const teams = self.get(ClubStore, {}).teamSessions.ofTeams;
+ const args = self.derive([conditionOf(self, principal)], ([condition]) => ({ teams: [admitted.team], condition }));
+ const list = self.list("team", [[teams, args]], { first: 50 });
+ return { variant: "list", members: { list: list.value, more: (ctx) => list.more(ctx),
+  count: self.count(teams, args) } };                             // "u12 · 300 sessions": reads the team's rows on each re-run
 }, { admit: inTeam });
 ```
 
@@ -596,22 +596,22 @@ Chord's decoding and diffing come on top):
 
 ```ts
 host.serve(Sidebar, (_params, principal, _admitted, self) => {
-	const hour = self.writable(hourNow());
-	self.onLive(async (ctx) => { for (;;) { await sleep(untilNextHour(), ctx); hour.set(hourNow()); } });
-	const condition = conditionOf(self, principal), sessions = self.get(SessionsStore, {}).sessions, me = personOf(principal);
-	const mine = self.derive([condition], ([c]) => ({ person: me, condition: c }));
-	const lists = {
-		active: self.list("active", [[sessions.inStates, self.derive([condition], ([c]) => ({ condition: c, states: ["working", "waiting", "failed"] }))]], { first: 50 }),
-		recent: self.list("recent", [[sessions.since, self.derive([condition, hour], ([c, h]) => ({ condition: c, since: h - WINDOW }))]], { first: 50 }),
-		pinned: self.list("pinned", [[self.get(Pins, {}).pins.ofPerson, mine]], { first: 50 }),
-		unread: self.list("unread", [[self.get(Reads, {}).marks.ofPerson, mine]], { first: 50 }) };
-	return { variant: "person", members: {
-		sections: self.derive([lists.active.value, lists.recent.value, lists.pinned.value, lists.unread.value, self.registry(Groupings)], sectionsOf),
-		more: (which, ctx) => lists[which].more(ctx) } };
+ const hour = self.writable(hourNow());
+ self.onLive(async (ctx) => { for (;;) { await sleep(untilNextHour(), ctx); hour.set(hourNow()); } });
+ const condition = conditionOf(self, principal), sessions = self.get(SessionsStore, {}).sessions, me = personOf(principal);
+ const mine = self.derive([condition], ([c]) => ({ person: me, condition: c }));
+ const lists = {
+  active: self.list("active", [[sessions.inStates, self.derive([condition], ([c]) => ({ condition: c, states: ["working", "waiting", "failed"] }))]], { first: 50 }),
+  recent: self.list("recent", [[sessions.since, self.derive([condition, hour], ([c, h]) => ({ condition: c, since: h - WINDOW }))]], { first: 50 }),
+  pinned: self.list("pinned", [[self.get(Pins, {}).pins.ofPerson, mine]], { first: 50 }),
+  unread: self.list("unread", [[self.get(Reads, {}).marks.ofPerson, mine]], { first: 50 }) };
+ return { variant: "person", members: {
+  sections: self.derive([lists.active.value, lists.recent.value, lists.pinned.value, lists.unread.value, self.registry(Groupings)], sectionsOf),
+  more: (which, ctx) => lists[which].more(ctx) } };
 }, { admit: signedIn });
 // Pins (Reads alike): the person's own rows drive, the condition decides, the order is the row's own column
 ofPerson: ({ person, condition }) => query(PinRows).where((p) => eq(p.person, person))      // key (person, session)
-	.join(SessionColumns, (p) => ({ id: p.session })).whereNode(SessionColumns, condition).orderBy((p) => p.pinnedAt, "desc"),
+ .join(SessionColumns, (p) => ({ id: p.session })).whereNode(SessionColumns, condition).orderBy((p) => p.pinnedAt, "desc"),
 // sessions.inStates orders by state, then last touch: index (state, lastTouch); by last touch alone it walks every session (§7)
 ```
 
@@ -628,7 +628,7 @@ ofPerson: ({ person, condition }) => query(PinRows).where((p) => eq(p.person, pe
 
 ```ts
 forPerson: ({ person, condition }) => query(Notes).where((n) => and(eq(n.person, person),
-	or(isNull(n.session), existsNode(SessionColumns, { id: n.session }, condition)))).orderBy((n) => n.at, "desc"),
+ or(isNull(n.session), existsNode(SessionColumns, { id: n.session }, condition)))).orderBy((n) => n.at, "desc"),
 ```
 
 **A session moves to another app:** the sessions plugin updates the row, then calls `deleteHostData(address, ctx,
@@ -749,7 +749,7 @@ join's match after an `eq` prefix, an `exists` match), and a read without a keye
 10. arguments that follow a value: parked until the source has a value; the old result until the new is adopted; A,
     B, C with B failing; a failed new read is a failed member; a first argument derive that throws.
 11. column sets: not served, then served; a column of another type fails the read at open. (Reloads: 17, 18.)
-13. two persons: one cannot get the other's rows by any params (the condition comes from the admission's sources);
+12. two persons: one cannot get the other's rows by any params (the condition comes from the admission's sources);
     with the same sessions and different pins and marks each sees only their own, and the other's write runs and
     probes nothing.
 13a. **the oracle, written before the skip code:** in a randomized run of writes (`put`, `update`, `delete`, group commits) over own, joined and

@@ -189,7 +189,7 @@ relatório 06a/06b; não houve `rg` repo-wide por esses termos).
 
 ## Ripples fora do escopo
 
-0.
+1.
 
 ## Candidatos a teste de propriedade
 

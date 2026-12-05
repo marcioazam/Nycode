@@ -44,7 +44,7 @@ Todos os arquivos lidos (sim em todos). Contagens de linhas no estado atual:
 | id | severidade | arquivo:linha | evidência | fix | status |
 |---|---|---|---|---|---|
 | U13BC-001 | high | scripts/session-reports/context-cost-stats.ts:94 | lookup de um cwd só lia o diretório legado `--<slug>--`; SessionManager escreve em `--<slug>-<sha256_12>--` (encodeSessionDir de cost.ts, confirmado em ~/.nycode/agent/sessions), logo o relatório saía vazio para qualquer sessão atual sem `--all-cwds`. Irmãos cost.ts/stats.ts/session-transcripts.ts já usavam findMatchingSessionFiles (bug da mesma classe, D10, já corrigido neles) | usar findMatchingSessionFiles no caso de um cwd | corrigido |
-| U13BC-002 | medium | scripts/fork/seams.txt:32 | K25 listava `packages/env/daemon/src/sys/unix.rs`, que virou o diretório `sys/unix/`; check-seams.sh falha fechado (`[ -e ] && grep || found=0`), então a seam K25 estava quebrada: `seams 22/25` com todas as outras 7 entradas de K25 com o marcador presente | path atualizado para `packages/env/daemon/src/sys/unix` (diretório, busca recursiva) | corrigido |
+| U13BC-002 | medium | scripts/fork/seams.txt:32 | K25 listava `packages/env/daemon/src/sys/unix.rs`, que virou o diretório `sys/unix/`; check-seams.sh falha fechado (`[ -e ] && grep \|\| found=0`), então a seam K25 estava quebrada:`seams 22/25` com todas as outras 7 entradas de K25 com o marcador presente | path atualizado para `packages/env/daemon/src/sys/unix` (diretório, busca recursiva) | corrigido |
 | U13BC-003 | low | scripts/dependencies/check-entry-graphs.mjs:76 | comentário citava `transports/redirect.ts`; o arquivo é `transports/http/same-origin-fetch.ts` (comentário drifted, STALE do check-path-fragments) | comentário corrigido | corrigido |
 | U13BC-004 | low | scripts/model-catalog/model-catalog-protocol.ts:134 | único erro strict de scripts/ (`noUncheckedIndexedAccess`): `userAgent[index]` é `string \| undefined` dentro de loop que garante o índice | `charAt(index)` — idêntico em faixa, tipa `string` | corrigido |
 | U13BC-005 | low | scripts/session-core/session-transcripts.ts:23 | non-null assertion `c.text!` (o filter provava, mas sem narrowing) | flatMap com narrow `typeof c.text === "string"` | corrigido |
@@ -113,7 +113,7 @@ scripts/ no plano e no strict (`--noUncheckedIndexedAccess --exactOptionalProper
 | S09R1-008 (hash do pipeline) | FIXED a1f0edad2 | corrigido de fato | pipeline hash inclui update-lock.mjs; test_image.py verde |
 | S09-S4 (build-binaries --out) | FIXED a1f0edad2 | corrigido de fato | validate_output_dir + marker + 3 testes verdes |
 | S09R0-7 (percent-encoding) | FIXED a1f0edad2 | corrigido de fato | teste extract S09R0-7 verde |
-| T09R0-4 (preview-packages) | FIXED 9b93bc2d6 | obsoleto | scripts/preview-packages.(mjs|test.mjs) não existe mais no repositório |
+| T09R0-4 (preview-packages) | FIXED 9b93bc2d6 | obsoleto | scripts/preview-packages.(mjs\|test.mjs) não existe mais no repositório |
 | T09R0-6 (UA wall-clock) | FIXED a1f0edad2 | corrigido de fato | teste agora inspeciona o scanner linear no fonte, sem limiar de tempo; verde |
 
 ## Ripples fora do escopo

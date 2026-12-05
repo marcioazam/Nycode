@@ -4,10 +4,9 @@ Sessions are stored as JSONL (JSON Lines) files. Each line is a JSON object with
 
 For programmatic creation, persistence, and tree navigation, see the [`SessionManager` API](sdk.md#sessionmanager-api).
 
-
 ## File Location
 
-```
+```text
 ~/.nycode/agent/sessions/--<path>--/<timestamp>_<session-id>.jsonl
 ```
 
@@ -216,7 +215,7 @@ Entries normally form one tree, but navigation APIs can create multiple roots:
 - The "leaf" is the current position in the tree
 - Calling `resetLeaf()` or `branchWithSummary(null, ...)` allows a later entry to become another root
 
-```
+```text
 [user msg] ─── [assistant] ─── [user msg] ─── [assistant] ─┬─ [user msg] ← current leaf
                                                             │
                                                             └─ [branch_summary] ─── [user msg] ← alternate branch

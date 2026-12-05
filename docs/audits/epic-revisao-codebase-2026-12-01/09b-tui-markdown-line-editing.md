@@ -41,7 +41,7 @@ Linhas citadas são do HEAD `0ed4c70f8` (árvore antiga extraída em `/tmp/t2/ol
 | Id | Sev. | Arquivo:linha (HEAD) | Evidência | Correção | Estado |
 |---|---|---|---|---|---|
 | U09B-001 | high | `markdown/markdown.ts:573` (`renderToken`) e `:374` (`render`) | A fonte Markdown não era saneada: ESC, OSC 52 (escrita na área de transferência), CSI `2J` e OSC 0 (título) chegavam crus às linhas renderizadas em 10 dos 11 tipos de fonte (texto, code span, bloco e linguagem de código, link, autolink, URL solta, título, tabela, citação), com e sem hiperlinks. Vermelho: 20 de 22 casos. A correção antiga (S06G3R0-S2-F) tratava só a contabilidade de largura. | `markdown/source-sanitizer.ts` remove sequências ESC e C1 e controles C0/DEL (mantém tab, LF, CR) antes de `transform`; só `transform` pode inserir sequências (imagem inline). Varredura linear. | corrigido |
-| U09B-002 | medium | `markdown/markdown.ts:573` | Citação, lista e ênfase aninhadas em 5000 níveis (`>`, `> `, `- `, `1. `, `*a `) lançavam `RangeError: Maximum call stack size exceeded` por `Markdown.render`. | `Markdown.render` captura `RangeError` e devolve `renderPlainText` (texto simples quebrado em linhas). | corrigido |
+| U09B-002 | medium | `markdown/markdown.ts:573` | Citação, lista e ênfase aninhadas em 5000 níveis (`>`, `>`, `-`, `1.`, `*a`) lançavam `RangeError: Maximum call stack size exceeded` por `Markdown.render`. | `Markdown.render` captura `RangeError` e devolve `renderPlainText` (texto simples quebrado em linhas). | corrigido |
 | U09B-003 | medium | `markdown/markdown.ts:381,459` | `paddingX` sem limite: `new Markdown("hi there", 1, 0, theme).render(1)` devolvia linhas de 3 colunas (`[" h "," i ",...]`); com `NYCODE_TUI_STRICT=1` isso derruba o TUI. | `paddingX` efetivo = `min(paddingX, max(0, floor((width-1)/2)))`. | corrigido |
 | U09B-004 | high | `markdown/markdown.ts:134` (`tokenizeBlockLatex`), `:160-170` | `$$`/`\[` abertos procuravam o fechamento no resto do documento a cada abertura que o marked perguntava: quadrático. `$$\n` x30000 = 4,5 s, x60000 = 19 s, x120000 = 77-94 s no HEAD (hoje 48/138/253 ms). Um `$$` sem fechamento também engolia o documento todo (`["=","","# Heading"]`). | `DISPLAY_MATH_LIMIT = 8192` (exportado): fechado ou pendente, o bloco de matemática só é reconhecido dentro da janela; um bloco maior fica texto. Mudança semântica documentada no CHANGELOG e no README. | corrigido |
 | U09B-005 | medium | `markdown/markdown.ts:162` (`start` da extensão `latexBlock`) | O `start` devolvia o índice 0 de qualquer parágrafo e cortava no 2º caractere: `a$$b$$ c` renderizava `["a","b c"]` e `x\[y\] z` renderizava `["x","","\[y\] z"]`. Vermelho no HEAD: `["a ...","b c ..."]`. | `blockLatexStart` (exportado) só corta onde `tokenizeBlockLatex` reconhece um bloco de verdade, andando só pelas linhas do parágrafo atual. | corrigido |
@@ -66,7 +66,7 @@ Linhas citadas são do HEAD `0ed4c70f8` (árvore antiga extraída em `/tmp/t2/ol
 | U09B-024 | low | `README.md` | Deriva do README: Input sem opções, `onEscape`, `mask`, `clear()`, sanitização do paste, teclas `Alt+D`, `Ctrl+Y`/`Alt+Y`, `Ctrl+-`; Markdown sem `MarkdownOptions`, `codeBlockIndent`, sanitização, matemática, tabelas; interface `Terminal` sem `restoreOnExit`, `drainInput`, `kittyProtocolActive`, `setTitle`, `setProgress`, `setProgramStatus`; `ImageOptions` sem `imageId`; o Quick Start importava `./test/test-themes.ts`, que o pacote não publica (`files` só lista `dist` e `native`). | README atualizado contra o código; o Quick Start usa um tema inline. | corrigido |
 | U09B-025 | low | `src/index.ts` | 61 dos 185 exports nomeados não são usados fora de `packages/tui` (lista em R7). É API pública: remover é decisão de versão. | `index.ts`: só o caminho de `renderLatex` mudou (`./markdown/latex/render-latex.ts`); nada removido nem reordenado. | registrado (decisão do dono; sem edição) |
 | U09B-026 | low | `package.json:5,45` | Há `main` e `types`, mas não há campo `exports`: qualquer subcaminho `dist/**` é importável, então a superfície pública é maior que `index.ts` e a divisão em subpastas vira API de fato. Nenhum importador fora do pacote usa subcaminho de `dist` (`rg "@nycode/tui/"`: só mapas de `paths` do tsconfig e nomes de `Symbol.for`). | Sem mudança: o brief proíbe editar `package.json`. | registrado (decisão do dono; sem edição) |
-| U09B-027 | medium | `markdown/blocks/markdown-inline.ts:79-84` (`case "link"`, igual no HEAD em `markdown.ts`) | Com `hyperlinks: true`, um link cujo destino `isSafeHyperlinkTarget` recusa (sem esquema http, https, file ou mailto: `[the docs](docs/a.md)`, `[section](#usage)`, `[x](/etc/hosts)`, `[x](javascript:alert(1))`, `[x](<-rf>)`) saía só com o texto: `hyperlink()` devolve o texto puro e o ramo OSC 8 nunca imprime o destino. Sem hiperlinks o mesmo link mostra `the docs (docs/a.md)`. O usuário perdia a única informação de para onde o link vai (contrato novo de `isSafeHyperlinkTarget` em `image/image-fallback.ts`, U09F-002 da lane T6). Vermelho: 7 casos (`/tmp/t2/red-links.txt`). | O ramo OSC 8 só vale quando `getCapabilities().hyperlinks && isSafeHyperlinkTarget(token.href)`; os outros casos caem no mesmo ramo de fallback de antes (um só caminho, sem cópia): texto estilizado mais ` (href)` quando difere do texto. Um destino permitido continua OSC 8 sem URL impressa. O destino impresso passa pela mesma sanitização do resto do texto (o `source-sanitizer.ts` remove sequências da fonte antes do parse; há teste com `\x1b]52` e `\x1b[2J` no destino). | corrigido |
+| U09B-027 | medium | `markdown/blocks/markdown-inline.ts:79-84` (`case "link"`, igual no HEAD em `markdown.ts`) | Com `hyperlinks: true`, um link cujo destino `isSafeHyperlinkTarget` recusa (sem esquema http, https, file ou mailto: `[the docs](docs/a.md)`, `[section](#usage)`, `[x](/etc/hosts)`, `[x](javascript:alert(1))`, `[x](<-rf>)`) saía só com o texto: `hyperlink()` devolve o texto puro e o ramo OSC 8 nunca imprime o destino. Sem hiperlinks o mesmo link mostra `the docs (docs/a.md)`. O usuário perdia a única informação de para onde o link vai (contrato novo de `isSafeHyperlinkTarget` em `image/image-fallback.ts`, U09F-002 da lane T6). Vermelho: 7 casos (`/tmp/t2/red-links.txt`). | O ramo OSC 8 só vale quando `getCapabilities().hyperlinks && isSafeHyperlinkTarget(token.href)`; os outros casos caem no mesmo ramo de fallback de antes (um só caminho, sem cópia): texto estilizado mais `(href)` quando difere do texto. Um destino permitido continua OSC 8 sem URL impressa. O destino impresso passa pela mesma sanitização do resto do texto (o `source-sanitizer.ts` remove sequências da fonte antes do parse; há teste com `\x1b]52` e `\x1b[2J` no destino). | corrigido |
 
 ## TDD
 
@@ -76,7 +76,7 @@ Ordem seguida: divisões puras com testes verdes, depois testes novos rodados co
 
 Markdown e LaTeX:
 
-```
+```text
 comando: cd /tmp/t2/old && NYCODE_TUI_STRICT=1 node --test test/markdown/latex-hardening.test.ts test/markdown/markdown-hardening.test.ts
 ℹ tests 37
 ℹ pass 4
@@ -86,7 +86,7 @@ comando: cd /tmp/t2/old && NYCODE_TUI_STRICT=1 node --test test/markdown/latex-h
 
 O pulado é `scans a long run of unterminated sequences in one pass`: no HEAD não termina em 600 s (R5), então foi pulado só na rodada vermelha; no estado atual ele roda e passa. Os 4 que passam são guardas do comportamento que já valia. Mensagens de falha escolhidas:
 
-```
+```text
 AssertionError: \constructor -> function Object() { [native code] }
 Actual message: "Maximum call stack size exceeded"                (deep nesting; reserved marker; 200000 rows)
 AssertionError: width 1 padding 1: [" h "," i "," t "," h "," e "," r "," e "]
@@ -97,7 +97,7 @@ AssertionError: "│ quote \u001b[2J ..."                            (blockquote
 
 Controles na fonte, só esse grupo (`--test-name-pattern "reaches the output"`):
 
-```
+```text
 ℹ tests 22
 ℹ pass 2        (link title: o título não é renderizado; guarda)
 ℹ fail 20
@@ -105,7 +105,7 @@ Controles na fonte, só esse grupo (`--test-name-pattern "reaches the output"`):
 
 Corte no meio da linha (005), arquivo `/tmp/t2/midline-red.test.ts` (o mesmo teste vive em `markdown-hardening.test.ts`):
 
-```
+```text
 ℹ tests 1
 ℹ pass 0
 ℹ fail 1
@@ -114,7 +114,7 @@ AssertionError: ["a   ...","b c ..."]
 
 Input (`test/line-editing/input-hardening.test.ts` contra o HEAD):
 
-```
+```text
 ℹ tests 9
 ℹ pass 1        (guarda: texto normal acumulado)
 ℹ fail 8
@@ -130,14 +130,14 @@ Input (`test/line-editing/input-hardening.test.ts` contra o HEAD):
 
 `test/line-editing/paste-sanitize.test.ts` (9 casos) cobre `sanitizePaste` diretamente; no HEAD a função não existe (a lógica estava inline em `handlePaste`), e o quadrático foi medido com `/tmp/t2/probe12.ts`:
 
-```
+```text
 old 20000  168 ms     old 40000  667 ms     old 80000  2845 ms
 tui 20000    1 ms     tui 40000    1 ms     tui 80000     1 ms
 ```
 
 U09B-027, `test/markdown/inline/links.test.ts` (14 casos novos) contra a árvore sem a correção (`/tmp/t2/red-links.txt`):
 
-```
+```text
 $ NYCODE_TUI_STRICT=1 node --test test/markdown/inline/links.test.ts
 ℹ tests 25
 ℹ pass 18
@@ -156,7 +156,7 @@ Os 7 que passam são guardas: os mesmos 5 destinos com `hyperlinks: false`, o te
 
 ### Verde (árvore atual, depois da última edição de código)
 
-```
+```text
 $ NYCODE_TUI_STRICT=1 node --test test/markdown/latex-hardening.test.ts test/markdown/markdown-hardening.test.ts test/line-editing/input-hardening.test.ts test/line-editing/paste-sanitize.test.ts
 ℹ tests 63
 ℹ pass 63

@@ -14,17 +14,17 @@ A runner's process link that tells who closed it is the root's `TellingLink`.
 ```ts
 // server.ts
 const workers = createWorkers(server, Session, {
-	kind: "worker", entry: "./worker.ts", execArgv: ["--import", resolver], env: { … },      // bootstrap
-	baseDir: join(dataDir, "cache", "workers", "session"), compileCache: join(dataDir, "cache", "node"),   // optional
-	authorize: (principal, address) => app.mayReach(principal, address),                   // the route's (synchronous)
-	principal: (address) => ({ kind: "worker", session: address.params.id }),
-	start: (address, ctx) => app.startData(address, ctx),                                  // JSON, before each start
-	lock: (address) => `app:${dataDir}:worker:${address.key}`,                             // one live worker per address
-	idleMs: () => app.idleMs(),                                                            // 5 min by default
-	store,                                                                                 // the server host's (required)
-	plugins,
-	onOutput: (address, stream, chunk) => logs.append(address.key, stream, chunk),
-	onError: (error) => log(error),                                                        // WorkersError
+ kind: "worker", entry: "./worker.ts", execArgv: ["--import", resolver], env: { … },      // bootstrap
+ baseDir: join(dataDir, "cache", "workers", "session"), compileCache: join(dataDir, "cache", "node"),   // optional
+ authorize: (principal, address) => app.mayReach(principal, address),                   // the route's (synchronous)
+ principal: (address) => ({ kind: "worker", session: address.params.id }),
+ start: (address, ctx) => app.startData(address, ctx),                                  // JSON, before each start
+ lock: (address) => `app:${dataDir}:worker:${address.key}`,                             // one live worker per address
+ idleMs: () => app.idleMs(),                                                            // 5 min by default
+ store,                                                                                 // the server host's (required)
+ plugins,
+ onOutput: (address, stream, chunk) => logs.append(address.key, stream, chunk),
+ onError: (error) => log(error),                                                        // WorkersError
 }, ctx);
 workers.state                                   // { [address key]: WorkerState }, a JSON watchable
 await workers.build()                           // { kind: "built", inputs } | { kind: "failed", error }; never rejects
@@ -35,11 +35,11 @@ await workers.close(ctx);
 
 // worker.ts (imports `workerMain` from "@nycode/chord/workers/child")
 workerMain(async ({ address, start, parent, plugins, onClose }, ctx) => {
-	const host = createHost({ address, principal: { kind: "worker" }, store, onError });
-	onClose((ctx) => host.close(ctx));                                    // closers run in reverse order
-	host.connect(parent, { principal: { kind: "server" }, trusted: true }, ctx);   // first: `started` goes out now
-	await plugins.load(host, { kind: "worker", core: [{ name: "@app/core", facet: core(start) }] }, ctx);
-	return { busy: harness.activeTasks };                                 // extra keep-alive counts
+ const host = createHost({ address, principal: { kind: "worker" }, store, onError });
+ onClose((ctx) => host.close(ctx));                                    // closers run in reverse order
+ host.connect(parent, { principal: { kind: "server" }, trusted: true }, ctx);   // first: `started` goes out now
+ await plugins.load(host, { kind: "worker", core: [{ name: "@app/core", facet: core(start) }] }, ctx);
+ return { busy: harness.activeTasks };                                 // extra keep-alive counts
 }, { hostPackages: { "@nycode/chord": chord }, redact: (error) => ({ message: redacted(error) }), onError });
 ```
 

@@ -20,11 +20,11 @@
 
 | Prática | Fonte primária | Status |
 |---------|----------------|--------|
-| `exactOptionalPropertyTypes` e `noUncheckedIndexedAccess` são opções de checagem de tipos fora de `strict` | https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html | trecho lido via Firecrawl |
-| Knip trata workspaces nativamente; config por workspace com `entry`/`project` | https://knip.dev/features/monorepos-and-workspaces | trecho lido via Exa |
-| Knip monta o grafo a partir das entradas; ler achados da raiz para baixo (arquivos, depois exports, depois dependências) | https://knip.dev/explanations/how-knip-works | trecho lido via Exa |
-| Stryker tem runner vitest (`related: true`) e modo `--incremental`, com relatório completo de testes no vitest | https://stryker-mutator.io/docs/stryker-js/vitest-runner/ , https://stryker-mutator.io/docs/stryker-js/incremental/ | trechos lidos via Exa |
-| dependency-cruiser valida regras de dependência (`--init`, `--config`) | https://github.com/sverweij/dependency-cruiser | trecho lido via Firecrawl |
+| `exactOptionalPropertyTypes` e `noUncheckedIndexedAccess` são opções de checagem de tipos fora de `strict` | <https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html> | trecho lido via Firecrawl |
+| Knip trata workspaces nativamente; config por workspace com `entry`/`project` | <https://knip.dev/features/monorepos-and-workspaces> | trecho lido via Exa |
+| Knip monta o grafo a partir das entradas; ler achados da raiz para baixo (arquivos, depois exports, depois dependências) | <https://knip.dev/explanations/how-knip-works> | trecho lido via Exa |
+| Stryker tem runner vitest (`related: true`) e modo `--incremental`, com relatório completo de testes no vitest | <https://stryker-mutator.io/docs/stryker-js/vitest-runner/> , <https://stryker-mutator.io/docs/stryker-js/incremental/> | trechos lidos via Exa |
+| dependency-cruiser valida regras de dependência (`--init`, `--config`) | <https://github.com/sverweij/dependency-cruiser> | trecho lido via Firecrawl |
 
 ## Linha de base local (2026-12-01, `a563d0a25`)
 

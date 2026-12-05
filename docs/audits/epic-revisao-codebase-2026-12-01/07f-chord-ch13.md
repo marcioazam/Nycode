@@ -90,4 +90,4 @@ Nenhuma: os dois READMEs da célula descrevem o código atual com precisão.
 - Cobertura: nenhum arquivo fonte alterado (só teste), então nada a medir; não medida.
 - Contagem de testes antes/depois: sem baseline próprio (OWNER RULE); as suítes da célula passam com a mesma contagem de `it` do HEAD — a edição não adiciona nem remove teste nem asserção.
 
-`git status --porcelain` final dos caminhos próprios: ` M packages/chord/test/node/app/app/base-code.test.ts` (única alteração de código da lane) e o presente relatório.
+`git status --porcelain` final dos caminhos próprios: `M packages/chord/test/node/app/app/base-code.test.ts` (única alteração de código da lane) e o presente relatório.

@@ -287,3 +287,10 @@ packages/coding-agent/test/entry-points/package-manager-cli/self-update.test.ts:
 # EXT29 (2026-12-04): fake home `/home/u` and its sibling `/home/uu` in the til() path-boundary tests. Verified benign.
 packages/coding-agent/test/extensions/diagnostics/doctor.test.ts:/home/u_DIR/h\.sh
 docs/audits/epic-revisao-codebase-2026-12-01/02b-extensions-ext29.md:/home/uu?\b
+# Epic review reports: an example secret path in a guard finding and path-anchor names, no personal data (2026-12-05)
+docs/audits/epic-revisao-codebase-2026-12-01/01b-coding-agent-core-permissions.md:^\| U01-PERM-004 \|
+docs/audits/epic-revisao-codebase-2026-12-01/16-plano-remediacao.md:^\| S02R2-1 \|
+# Guard gap tests use a fake home; a TODO names its owner by first name (the public account holder) (2026-12-05)
+packages/coding-agent/test/core/permissions/guard/gaps/review-gaps.test.ts:^const HOME = "/home/guard-test-user";
+packages/coding-agent/test/core/permissions/guard/gaps/powershell-evasion.test.ts:^const HOME = "/home/guard-test-user";
+packages/ai/src/api/openai-codex/websocket/websocket-connection.ts:TODO\(marcio, oven-sh/bun#15489, 2027-03-01\)

@@ -108,7 +108,7 @@ Escolhas ADR-0037: nenhuma decisão de narrowing foi necessária nos meus arquiv
 
 Para a CH01 aplicar em `packages/chord/CHANGELOG.md`, sob `## [Unreleased]` / `### Fixed`:
 
-```
+```text
 Fixed the member check reporting a raw `TypeError: Cannot convert undefined or null to object` when a factory returns nothing; it now reports each missing member by name (for example `app.store: go: a method is a function`)
 ```
 
@@ -116,7 +116,7 @@ Fixed the member check reporting a raw `TypeError: Cannot convert undefined or n
 
 | # | path | exact old text | exact new text | why |
 |---|------|----------------|----------------|-----|
-| R1 | `packages/chord/src/contracts/contract/declare.ts` | `	readonly gives?: readonly G[];` | `	readonly gives?: readonly G[] \| undefined;` | ADR-0037, primeiro caso: sob `exactOptionalPropertyTypes`, `gives: undefined` (forma que o design de tipos prevê — `GivesKnown` testa `D extends { readonly gives?: undefined }` e `evolve.ts` já usa `gives?: undefined`) deixa de ser atribuível; o único leitor do runtime (`readTick`) trata `undefined` como ausente, byte a byte idêntico a chave ausente. Sem o alargamento restam 5 erros estritos em `test/host/members/members.test.ts` (U07-CH09-004). |
+| R1 | `packages/chord/src/contracts/contract/declare.ts` |  `readonly gives?: readonly G[];` |  `readonly gives?: readonly G[] \| undefined;` | ADR-0037, primeiro caso: sob `exactOptionalPropertyTypes`, `gives: undefined` (forma que o design de tipos prevê — `GivesKnown` testa `D extends { readonly gives?: undefined }` e `evolve.ts` já usa `gives?: undefined`) deixa de ser atribuível; o único leitor do runtime (`readTick`) trata `undefined` como ausente, byte a byte idêntico a chave ausente. Sem o alargamento restam 5 erros estritos em `test/host/members/members.test.ts` (U07-CH09-004). |
 
 ## Candidatos a teste de propriedade
 

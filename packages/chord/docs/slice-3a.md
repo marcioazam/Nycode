@@ -85,7 +85,7 @@ if (notes.variant === "reader") console.log(notes.notes.value);   // narrowed by
 
 ## 2. Messages (R1, R4, Q1, Q4, §22)
 
-```
+```text
 | u32 header length, big-endian | header JSON (UTF-8) | part 0 | part 1 | … |
 ```
 

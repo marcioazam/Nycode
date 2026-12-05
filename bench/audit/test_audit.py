@@ -266,7 +266,7 @@ def test_validate_accepts_only_the_contract() -> None:
 
 def test_validate_rejects_an_unhashable_mode_instead_of_raising() -> None:
     # U14B-013: `[...] in TAXONOMY` raised TypeError and one bad answer killed the whole judging pool
-    for mode in (list(GOOD["mode"]), {"a": 1}, 3, None):
+    for mode in (list(str(GOOD["mode"])), {"a": 1}, 3, None):
         assert jg.validate({**GOOD, "mode": mode}) is None
     v = jg.judge("x", lambda _: jg.Reply({**GOOD, "mode": ["FM-3.2"]}, 0.02))
     assert v["mode"] == jg.INVALID and v["cost_usd"] == 0.02

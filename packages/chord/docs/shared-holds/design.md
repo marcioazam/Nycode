@@ -73,11 +73,11 @@ address's path). The key is an injective tuple built with Chord's escaped key jo
 
 ```ts
 key = joinKey([
-	Type.name, String(Type.version), Type.fingerprint,
-	params.key,                                                     // CheckedParams' identity key
-	joinKey([address.kind, canonicalJson(address.params)]),         // the WireAddress the placement computed
-	caller.principal === undefined ? "-" : `+${principalJson(caller.principal)}`, // the principal's own JSON
-	caller.incarnation,
+ Type.name, String(Type.version), Type.fingerprint,
+ params.key,                                                     // CheckedParams' identity key
+ joinKey([address.kind, canonicalJson(address.params)]),         // the WireAddress the placement computed
+ caller.principal === undefined ? "-" : `+${principalJson(caller.principal)}`, // the principal's own JSON
+ caller.incarnation,
 ]);
 ```
 

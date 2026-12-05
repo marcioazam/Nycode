@@ -119,49 +119,49 @@ private sessions are data.
 ```ts
 // plugins/sessions (server): the session facts, and the decision a worker asks for
 export const SessionsStore = local("sessions.store", { version: 1, params: {}, members: {
-	facts: keyed(SessionFacts),                       // absent key: initial() = { kind: "absent" }
+ facts: keyed(SessionFacts),                       // absent key: initial() = { kind: "absent" }
 } });
 export const SessionAccess = remote("sessions.access", { version: 1,
-	params: { session: str(), person: str() },        // the person as data: a worker acts as itself upward (§4)
-	hostAddress: () => Server(),
-	variants: { worker: { state: { admission: AdmissionSchema } } } });
+ params: { session: str(), person: str() },        // the person as data: a worker acts as itself upward (§4)
+ hostAddress: () => Server(),
+ variants: { worker: { state: { admission: AdmissionSchema } } } });
 
 host.serve(SessionAccess, ({ session, person }, principal, self) => {
-	if (principal.kind !== "worker" || principal.session !== session) throw forbidden("session workers only");
-	const facts = self.get(SessionsStore, {}).facts.at(session);
-	const apps = self.registry(Apps);
-	return { variant: "worker", members: {
-		admission: self.derive([facts, apps], ([f, table]) =>
-			f.kind === "absent" ? deny("no access") : (table.get(f.app)?.value.access(person, f) ?? deny("no access"))),
-	} };
+ if (principal.kind !== "worker" || principal.session !== session) throw forbidden("session workers only");
+ const facts = self.get(SessionsStore, {}).facts.at(session);
+ const apps = self.registry(Apps);
+ return { variant: "worker", members: {
+  admission: self.derive([facts, apps], ([f, table]) =>
+   f.kind === "absent" ? deny("no access") : (table.get(f.app)?.value.access(person, f) ?? deny("no access"))),
+ } };
 });
 ```
 
 ```ts
 // an app's rule changes with its data: its contribution is a writable the app replaces (registries follow it, §17)
 host.serve(FamilyStore, (_params, self) => {
-	const all = self.query(self.table(Members), query(Members), 200);
-	const entry = self.writable(familyApp(all.value));
-	self.on(all, ({ value }) => entry.set(familyApp(value)));
-	self.contribute(Apps, entry);
-	return {};
+ const all = self.query(self.table(Members), query(Members), 200);
+ const entry = self.writable(familyApp(all.value));
+ self.on(all, ({ value }) => entry.set(familyApp(value)));
+ self.contribute(Apps, entry);
+ return {};
 });
 function familyApp(rows: readonly MemberRow[]): AppContribution {
-	const member = (person: string) => rows.some((r) => r.person === person);
-	return { id: "family", access: (person, f) =>
-		f.private ? (f.creator === person ? allow("write") : deny("no access"))
-		: member(person) ? allow("write") : deny("no access") };
+ const member = (person: string) => rows.some((r) => r.person === person);
+ return { id: "family", access: (person, f) =>
+  f.private ? (f.creator === person ? allow("write") : deny("no access"))
+  : member(person) ? allow("write") : deny("no access") };
 }
 ```
 
 ```ts
 // any session object on the worker: admitted per person
 host.serve(Transcript, ({ session, conversation }, principal, level, self) =>
-	level === "write" ? { variant: "participant", members: { /* … */ } } : { variant: "viewer", members: { /* … */ } },
+ level === "write" ? { variant: "participant", members: { /* … */ } } : { variant: "viewer", members: { /* … */ } },
 { admit: ({ session }, principal, self) =>
-	principal.kind === "owner" ? constant(allow("write"))
-	: principal.kind === "person" ? self.get(SessionAccess, { session, person: principal.id }).admission
-	: constant(deny("no access")) });
+ principal.kind === "owner" ? constant(allow("write"))
+ : principal.kind === "person" ? self.get(SessionAccess, { session, person: principal.id }).admission
+ : constant(deny("no access")) });
 ```
 
 Max opens `01jf`: his transcript attempt asks `SessionAccess { 01jf, max }`, the server answers `deny`, he sees "no

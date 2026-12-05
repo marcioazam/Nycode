@@ -71,6 +71,7 @@ Todos os 47 arquivos originais da lane foram lidos na integra (45 arquivos de co
 Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 
 ### U02-EXT30-001 — `eventGate` sem trava apos flood stop (`monitor/events.ts`)
+
 - **Severidade**: media | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/monitor/events.ts:52-90`
 - **Causa raiz**: `eventGate` nao registrava estado `stopped` apos chamar `o.stop(...)` por supressao prolongada, e chamava `now()` duas vezes dentro do fluxo `offer -> admit`. Novos eventos em rajada reacionavam `o.stop(...)` repetidas vezes e, apos recarga de tokens, `admit()` voltava a entregar eventos de um monitor ja parado.
@@ -78,6 +79,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/monitor/background.test.ts` (regressao de stop unico + invariante de capacidade com `fast-check`).
 
 ### U02-EXT30-002 — Wedge de `finish()` com erro de stream de log e cast inseguro em `monitor/index.ts`
+
 - **Severidade**: alta | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/monitor/index.ts:95-210`
 - **Causa raiz**: Quando `createWriteStream(logPath)` falhava (diretorio sem permissao) ou sofria erro/destruicao, `log.end(close)` podia nao disparar o callback e deixar o `RunRecord` travado em `"running"`; alem disso, `error` e `close` concorrentes no processo filho podiam disparar `finish()` duas vezes. Havia tambem cast inseguro `(nycode.getSettings() as { shellPath?: string }).shellPath`.
@@ -85,6 +87,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/monitor/background.test.ts` (regressao com diretorio de log somente leitura `0o500`).
 
 ### U02-EXT30-003 — ReDoS exponencial em glob de `serverUrl` (`mcp/policy.ts`)
+
 - **Severidade**: alta (seguranca/DoS) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/policy.ts:78-100`
 - **Causa raiz**: `urlPatternMatches` compilava padroes com `*` para `new RegExp(...)` com grupos `.*`, sujeitando a avaliacao de politicas `allowedMcpServers`/`deniedMcpServers` a backtracking exponencial (ex.: `a*a*...*b` contra `aaa...c`).
@@ -92,6 +95,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/mcp-extension/core-hardening.test.ts` (teste de latencia <100ms em padrao patologico + equivalencia via `fast-check` contra regex em entradas curtas).
 
 ### U02-EXT30-004 — Controles C1, linhas sem limite e seguimento de symlink em `mcp/log.ts`
+
 - **Severidade**: alta (seguranca/disco) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/log.ts:1-95`
 - **Causa raiz**: `diskSafeText` removia apenas controles C0 (`\x00-\x1f`), permitindo sequencias C1 de 8 bits (`\u007F-\u009F` como OSC/DCS/APC); `formatMcpLogMessage` nao impunha teto por linha; `McpServerLog` escrevia/rotacionava sem verificar se `this.path` ou `${this.path}.1` eram symlinks e criava arquivos com umask padrao.
@@ -99,6 +103,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/mcp-extension/core-hardening.test.ts` (regressao de C1, truncamento de entrada >64 KB, recusa de symlink e propriedade `fast-check`).
 
 ### U02-EXT30-005 — Poluicao/colisao com `Object.prototype` em lookups de servidor (`mcp/config.ts`, `mcp/oauth/oauth.ts`)
+
 - **Severidade**: media (seguranca/corretude) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/config.ts:390-465`, `packages/coding-agent/src/extensions/mcp/oauth/oauth.ts:148-157`
 - **Causa raiz**: `updateMcpServerConfig`, `addMcpServerConfig`, `removeMcpServerConfig` e `McpOAuthCredentialStore.remove` usavam lookup direto ou operador `in` em objetos simples, tratando chaves herdadas (`toString`, `constructor`) como servidores ou credenciais existentes.
@@ -106,6 +111,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/mcp-extension/core-hardening.test.ts` e `test/extensions/mcp/cli/cli-hardening.test.ts`.
 
 ### U02-EXT30-006 — Promessa sem catch, vazamento de erro bruto e timer nao limpo no auto-background (`mcp/tools.ts`)
+
 - **Severidade**: alta | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/tools.ts:284-322`
 - **Causa raiz**: Na corrida de auto-background, `clearTimeout(timer)` ficava fora de `finally` (vazava se `callPromise` rejeitasse antes do limite); a conclusao em background encadeava `.then(async () => ...)` sem `try/catch` envolvendo `convertMcpResult` (podendo gerar rejeicao nao tratada e deixar `RunRecord` em `"running"`), e erros rejeitados eram gravados sem `redactError` nem sanitizacao `diskSafeText`.
@@ -113,6 +119,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/mcp-extension/core-hardening.test.ts` (regressao com `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=10`, erro com segredo + escape ANSI e verificacao de `rec.state === "failed"` e `rec.tail`).
 
 ### U02-EXT30-007 — Injecao de escapes de terminal e coercao de vazio para `0` em `mcp/features/elicitation.ts`
+
 - **Severidade**: alta (seguranca/corretude) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/features/elicitation.ts:1-174`
 - **Causa raiz**: Campos nao confiaveis enviados pelo servidor MCP (`serverName`, `params.message`, `title`, `description`, `key`, `default`, `url`/dominio e opcoes de `enum`) eram exibidos diretamente nos dialogos TUI sem sanitizacao de ANSI/C1; entradas vazias ou espacos em campos `number`/`integer` passavam por `Number("   ") === 0` e eram aceitas como `0` em vez de cancelar.
@@ -120,6 +127,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/runtime/features-hardening.test.ts`.
 
 ### U02-EXT30-008 — Parser de argumentos com aspas, cast inseguro e notificacoes sem sanitizacao (`mcp/features/prompts.ts`)
+
 - **Severidade**: media | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/features/prompts.ts:1-211`
 - **Causa raiz**: `parsePromptCommandArgs` usava regex simples que falhava em `key="valor com espacos"` e aspas escapadas; `unregisterCommand` usava cast `as unknown as`; mensagens de `ctx.ui.notify` interpolavam nomes/erros sem sanitizacao de terminal.
@@ -127,6 +135,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/runtime/features-hardening.test.ts` (casos de regressao + propriedade `fast-check` para `key="valor"`).
 
 ### U02-EXT30-009 — Persistencia de tasks sem validacao de status, sem protecao de symlink/atomicidade e wedge em status terminal (`mcp/features/tasks.ts`)
+
 - **Severidade**: alta | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/features/tasks.ts:54-330`
 - **Causa raiz**: `loadPersisted` confiava em `raw.status as McpTaskStatus` sem validar contra o conjunto de status validos; leitura e gravacao seguiam symlinks e usavam `writeFileSync` nao atomico; quando o servidor respondia `createToolTask` ja em status terminal (`completed`/`failed`/`cancelled`), o registro em `RunRegistry` permanecia `"running"` sem ser encerrado.
@@ -134,6 +143,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/runtime/features-hardening.test.ts`.
 
 ### U02-EXT30-010 — Interceptacao de `--help` apos `--`, vazamento de conexao em `list()` e duplo teardown em `serveMcpStdio` (`mcp/cli/cli.ts`, `mcp/cli/serve.ts`)
+
 - **Severidade**: media | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/cli/cli.ts:237-266, 610-635`, `packages/coding-agent/src/extensions/mcp/cli/serve.ts:210-255`
 - **Causa raiz**: `args.includes("--help") || args.includes("-h")` interceptava flags destinadas ao comando do servidor (ex.: `nycode mcp add srv -- cmd --help`); `list()` abria `McpServerConnection` sem bloco `try/finally` garantindo `close()`; `serveMcpStdio` registrava o mesmo callback `finish` em `end` e `close` sem idempotencia.
@@ -141,6 +151,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/cli/cli-hardening.test.ts`.
 
 ### U02-EXT30-011 — Vazamento de segredos em `refreshPrompts` e backoff de retry nao abortavel (`mcp/runtime/runtime.ts`)
+
 - **Severidade**: alta (seguranca/ciclo de vida) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/runtime/runtime.ts:435-460, 690-725`
 - **Causa raiz**: O `catch` de `refreshPrompts` gravava `errorMessage(error)` cru em `this.error` sem `this.redactErrorText` e sem checar se o cliente ja estava obsoleto ou fechado; o retry transitorio em `withClient` usava `setTimeout` nao ligado a `this.shutdown.signal`, atrasando `close()`.
@@ -148,6 +159,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/runtime/runtime-hardening.test.ts` (regressao de redacao em `refreshPrompts`, abort imediato do retry em `close()` e propriedade `fast-check` em `collectMcpSecrets`/`redactMcpText`).
 
 ### U02-EXT30-012 — Divisao de `mcp/index.ts` (1563 -> 430 linhas) e hardening da orquestracao de sessao
+
 - **Severidade**: alta (estrutura + ciclo de vida + seguranca) | **Status**: corrigido
 - **Local**: `packages/coding-agent/src/extensions/mcp/index.ts` e `packages/coding-agent/src/extensions/mcp/session/{state,tool-registry,connections,manager-ui,commands}.ts`
 - **Causa raiz**: `mcp/index.ts` violava severamente o limite de 800 linhas (1563 linhas); `tokensAtSignIn` nao era limpo em `session_shutdown`/`session_start` e `pending` nao era resetado; `registerTools` deixava entrada orfa em `toolOwners` se `!isValidMcpToolNameLength(qualifiedName)`; notificacoes em `ctx.ui.notify` interpolavam nomes de servidor, ferramentas e erros sem sanitizacao de escapes; `defaultLoadConfig` fazia cast inseguro sobre `Settings`.
@@ -155,6 +167,7 @@ Todos os 13 achados foram corrigidos (zero abertos ou suspeitos).
 - **Teste**: `test/extensions/mcp/mcp-extension/session-hardening.test.ts` (sanitizacao de problemas no startup, limpeza de rastreamento em `session_shutdown`, registro de ferramentas pela fachada dividida e propriedade `fast-check` de `renderServersSection <= MAX_SERVERS_SECTION_CHARS`).
 
 ### U02-EXT30-013 — Conformidade com tipagem estrita (ADR-0037) e desduplicacao
+
 - **Severidade**: baixa/media (qualidade/ADR-0037) | **Status**: corrigido
 - **Local**: Todos os arquivos modificados de `src/extensions/mcp/**`, `src/extensions/monitor/**`, `test/extensions/mcp/**` e `test/extensions/monitor/**`
 - **Causa raiz**: Presenca de non-null assertions (`!`), casts `as never`, `await import()` inline em `background.test.ts`, helpers duplicados `isRecord`/`errorMessage` (ja existentes em `src/extensions/_shared/util/values.ts`), e violacoes de `exactOptionalPropertyTypes` e `noUncheckedIndexedAccess` em fontes e testes (alem de mocks de `ExtensionAPI` sem `unregisterCommand` em `meta-and-retry.test.ts` e `mcp-policy-and-strict.test.ts`).

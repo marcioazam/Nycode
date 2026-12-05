@@ -135,22 +135,22 @@ says the same in development and in the release, as Chord's and coding-agent's d
 
 ```json
 {
-	"name": "@nycode/p3",
-	"version": "0.0.1",
-	"private": true,
-	"type": "module",
-	"bin": { "p3": "dist/p3.js" },
-	"exports": {
-		"./v1": { "source": "./src/api/v1/index.ts", "types": "./dist/api/v1/index.d.ts", "import": "./dist/api/v1/index.js" },
-		"./v1/server": { "source": "./src/api/v1/server.ts", "types": "./dist/api/v1/server.d.ts", "import": "./dist/api/v1/server.js" },
-		"./v1/worker": { "source": "./src/api/v1/worker.ts", "types": "./dist/api/v1/worker.d.ts", "import": "./dist/api/v1/worker.js" }
-	},
-	"files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
-	"engines": { "node": ">=24.4.0" },
-	"dependencies": {
-		"@nycode/chord": "1.5.2", "@nycode/schema": "1.5.2", "@nycode/telemetry": "1.5.2",
-		"esbuild": "0.28.2"
-	}
+ "name": "@nycode/p3",
+ "version": "0.0.1",
+ "private": true,
+ "type": "module",
+ "bin": { "p3": "dist/p3.js" },
+ "exports": {
+  "./v1": { "source": "./src/api/v1/index.ts", "types": "./dist/api/v1/index.d.ts", "import": "./dist/api/v1/index.js" },
+  "./v1/server": { "source": "./src/api/v1/server.ts", "types": "./dist/api/v1/server.d.ts", "import": "./dist/api/v1/server.js" },
+  "./v1/worker": { "source": "./src/api/v1/worker.ts", "types": "./dist/api/v1/worker.d.ts", "import": "./dist/api/v1/worker.js" }
+ },
+ "files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
+ "engines": { "node": ">=24.4.0" },
+ "dependencies": {
+  "@nycode/chord": "1.5.2", "@nycode/schema": "1.5.2", "@nycode/telemetry": "1.5.2",
+  "esbuild": "0.28.2"
+ }
 }
 ```
 

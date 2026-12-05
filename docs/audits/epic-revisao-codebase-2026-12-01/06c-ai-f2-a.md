@@ -34,7 +34,6 @@ conferidas). Prefixo dos achados: `U06-F2A`.
 | `packages/ai/test/api/anthropic/tools/anthropic-strict-tool-schema.test.ts` | 150 | parcial (nomes dos testes e busca de padrões; sem leitura linha a linha) | - |
 | `packages/ai/test/api/anthropic/tools/anthropic-tool-name-normalization.test.ts` | 320 | sim | 011 |
 
-
 Novos (criados pela lane): `src/api/anthropic/anthropic-{request-params,convert,message-threads,context-management,transport}.ts`,
 `test/api/anthropic/stream/{anthropic-stream-fixtures.ts,anthropic-sse-framing.test.ts,anthropic-stop-reasons.test.ts}`,
 `test/api/anthropic/thinking/anthropic-redacted-thinking-replay.test.ts`.

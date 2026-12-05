@@ -175,6 +175,7 @@ usa `abstract` nem `protected`. Esperado: 0 erros estritos; quem confirma é o `
 Depois (não rodado, regra do dono): o primeiro erro foi corrigido pelo orquestrador no teste dividido
 (`aborted`); o segundo aqui: `viewOverParent(readyTimeout?: number)` espalha `...(readyTimeout === undefined ? {} :
 { readyTimeout })` e a chamada passa `50`. Esperado: 0 erros estritos. Quem confirma é o `tsc` do gate.
+
 ## Testes
 
 Antes (`test/host/object test/host/status`, ambiente limpo): 9 arquivos, 203 testes, 203 passaram.
@@ -208,7 +209,7 @@ Formato: `caminho | texto antigo | texto novo | por quê`.
 
 Re-export `epic-integration` deixado em `attempt.ts` (`notLive`, que agora mora em `attempt/activation.ts`):
 
-2. `src/host/hosting/placement.ts:15` e `src/host/hosting/publication.ts:16` | `import { notLive } from "../object/attempt.ts";` | `import { notLive } from "../object/attempt/activation.ts";` | depois disso o re-export sai de `attempt.ts`.
+1. `src/host/hosting/placement.ts:15` e `src/host/hosting/publication.ts:16` | `import { notLive } from "../object/attempt.ts";` | `import { notLive } from "../object/attempt/activation.ts";` | depois disso o re-export sai de `attempt.ts`.
 
 `AttemptTrace` e `Activated` deixaram de ser exportados por `attempt.ts` (moveram para `attempt/state.ts`); `rg` não acha
 importador fora de `attempt.ts`. Nenhum outro símbolo exportado mudou de caminho (`Attempt`, `ChordObject`, `ReloadFate`
@@ -277,7 +278,7 @@ o teste vermelho antes, e a divisão de `attempt.ts` (1672) e `object.ts` (1606)
   `Attempt`, e `ChordObject` é comparado por identidade; colaboradores por closure não chegam a 800 linhas porque os
   `docs` dos métodos públicos ficam). Gerador em `/tmp/ch10/gen_attempt.py` (extrai membros por faixa de linhas do
   original, `#x` -> `x` só nos membros que cruzam camadas). `attempt.ts` gerado: `attempt/{declarations,members,parking,work}.ts`
-  + `attempt.ts` (622). Próximo: ler os arquivos gerados, depois `object.ts` (camadas `object/{view,serving,outcomes,restarts,state}.ts`).
+  - `attempt.ts` (622). Próximo: ler os arquivos gerados, depois `object.ts` (camadas `object/{view,serving,outcomes,restarts,state}.ts`).
 - 2026-12-03 (continuação 2, lane CH10, fim): camadas de `attempt.ts` relidas e corrigidas (import de `Activated` em
   `parking.ts`, docs, ordem dos imports pelo Biome; nenhum `this.#x` sobrando de membro que virou `protected`).
   `object.ts` gerado por `/tmp/ch10/gen_object.py` (`object/{state,view,serving,outcomes,restarts}.ts` + topo com 230

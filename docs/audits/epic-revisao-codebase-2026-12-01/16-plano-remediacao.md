@@ -313,7 +313,7 @@ TF = teste ausente.
 | S09R1-004 | `scripts/check-runtime-deps.mjs:57-92` | R | alias de `createRequire` rastreado (`createRequireFns`); `scripts/check-runtime-deps.test.mjs` |
 | S09R1-005 | `scripts/check-lockfile-commit.mjs:51-80` | R | mudança só de metadado do workspace distinguida de nova dependência externa; `scripts/check-lockfile-commit.test.mjs:67-100` |
 | S09R1-006 | `bench/metrics/classify.py:1-10` | R | negação cancela só a afirmação do mesmo trecho; `bench/metrics/test_classify.py:199` |
-| S09R1-011 | `scripts/harness/ui-gates/nycode-ui-final-gate.sh:20` | R | confere status, diffs rastreados e conteúdo de não rastreados; `scripts/harness/ui-gates/test_nycode_ui_final_gate.py:87` (assere que o proxy `git status --porcelain | sha256sum` saiu) |
+| S09R1-011 | `scripts/harness/ui-gates/nycode-ui-final-gate.sh:20` | R | confere status, diffs rastreados e conteúdo de não rastreados; `scripts/harness/ui-gates/test_nycode_ui_final_gate.py:87` (assere que o proxy `git status --porcelain \| sha256sum` saiu) |
 | T01R17-2 | `coding-agent/test/core/session/session-manager/persistence/migration.test.ts` | R | migra v1, idempotência, `firstKeptEntryIndex` válido e fora do intervalo (4 casos, 169 linhas); revalidado por leitura dos nomes de caso |
 | T01R17-6 | `coding-agent/test/core/export-html/xss.test.ts:14-24` | R | extrai o `session-data` e o script do visualizador do HTML gerado (não só regex no template); revalidado por leitura |
 | T01R17-8 | `coding-agent/test/extensions/subagent/registry/project-agent-gate.test.ts:46-66` | R | 4 casos de confirmação (projeto confiável com/sem flag, não confiável, recusa) |

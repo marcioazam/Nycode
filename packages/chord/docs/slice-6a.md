@@ -257,7 +257,7 @@ their calls into it fail.
 
 ## 4. Transactions (decision "A Chord transaction enters the commit step as Durable's does")
 
-```
+```text
 take the object's line
   -> run fn (only await tx.*)
   -> abort or error: discard everything, reject
@@ -472,7 +472,7 @@ take the object's line
   `latest` the current value as the base); an `end` with the counts. Retired `latest` records, blobs, the outbox and
   sync state are not in it; tables of plugins that are not loaded travel along.
 
-  ```
+  ```text
   {"kind":"manifest","format":1,"lastSeq":4812,"schema":1}
   {"kind":"table","table":"session:file-history.store:edits","version":4,"state":"ready","columns":{…},"key":["id"]}
   {"kind":"put","table":"session:file-history.store:edits","row":{…},"v":4,"columns":{"meta":1}}

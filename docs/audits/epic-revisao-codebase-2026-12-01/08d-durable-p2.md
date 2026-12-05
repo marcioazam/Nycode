@@ -58,7 +58,6 @@ Defeito na cópia do coding-agent (ripple, não corrigido por mim): nenhum prova
 
 Dono único proposto: um pacote folha novo (por exemplo `@nycode/edit-text`, sem dependências de runtime além de `diff`) com `normalizeToLF`, `applyEditsToNormalizedContent`, `applyReplacementsToOriginal`, `decodeEditable` e `generateDiffString`/`generateEditDiff`, importado pelos dois. Razão: nenhum pacote pode importar o outro, a regra é pura (texto in, texto out) e o coding-agent tem o superconjunto (replaceAll, missHint, diff janelado), que então sobe como está. A criação do pacote é decisão do orquestrador (arquivos de raiz fora de escopo).
 
-
 ## Achados
 
 | Id | Sev. | Arquivo | Defeito | Estado |
@@ -147,6 +146,7 @@ Tipos públicos com `undefined` rejeitado por teste de runtime (proposta, fora d
 ## Linhas de CHANGELOG (packages/durable/CHANGELOG.md, `## [Unreleased]`)
 
 ### Fixed
+
 - `edit` refuses files that are not valid UTF-8 or contain null bytes instead of rewriting them with replacement characters, and refuses a link to a device or FIFO.
 - `edit` keeps the line endings of the lines it does not change (mixed CRLF/LF files and lone CRs) and the characters of lines no fuzzy match touched.
 - `edit` no longer treats whitespace-only `oldText` as a match at the start of the file.

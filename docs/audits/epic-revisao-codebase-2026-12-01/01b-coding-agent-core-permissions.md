@@ -83,7 +83,7 @@ lido por busca e trechos (ver "O que nao foi feito"). Arquivos novos da lane mar
 | U01-PERM-024 | low | test/core/permissions/bypass-command.test.ts:35-93 | Identificadores em portugues (`ctxFalso`, `inicia`, `controlador`) e `any` explicito (`ctx: any`, `api: any`, `Map<.., any>`) contra as regras do repositorio | renomeados (`fakeContext`, `startBypass`, `fakeController`); tipos `ExtensionAPI`/`ExtensionContext` via `as unknown as`, mapas tipados, helper `present` no lugar de `!`; comportamento igual | corrigido |
 
 Falsificados durante a leitura (nao viraram achado):
-- `modes/classify.ts` ja rejeita `$ { } \ \`` e redirects: 001/002 afetam o bypass e o guard sem modo, nao o modo `auto`.
+- `modes/classify.ts` ja rejeita `$ { } \ \`` e redirects: 001/002 afetam o bypass e o guard sem modo, nao o modo`auto`.
 - `rules/claude-tool-names.ts`: mapa Claude <-> nycode sem nome ausente que abra bypass.
 - `gateUserBash` (`!cmd`): so deny nativo e regras declarativas por desenho (documentado no codigo); nao e fail-open.
 
@@ -188,7 +188,7 @@ Nenhum.
 
 ## Candidatos a teste de propriedade
 
-Feitos (ver TDD). Restantes: `tokenizePs` nunca lanca e e linear (entradas aleatorias com aspas, here-strings e parenteses abertos); `modes/classify.ts` (todo texto aceito como "seguro" nao contem `$ { } \ ` nem redirect) e `rules/path-rules.ts` `globToRegExpSource` (nunca lanca, nunca casa fora da ancora).
+Feitos (ver TDD). Restantes: `tokenizePs` nunca lanca e e linear (entradas aleatorias com aspas, here-strings e parenteses abertos); `modes/classify.ts` (todo texto aceito como "seguro" nao contem `$ { } \` nem redirect) e `rules/path-rules.ts` `globToRegExpSource` (nunca lanca, nunca casa fora da ancora).
 
 ## O que nao foi feito e por que
 

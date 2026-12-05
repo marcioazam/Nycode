@@ -4,12 +4,15 @@ Lane L07C. Donos: packages/chord/src/{contracts,data,documents,jobs,link,remote,
 Mapas de movimento (fonte da verdade, formato `old<TAB>new`): `layout-maps/L07C-<área>.tsv` (contracts, data, documents, jobs, link, remote, state, surfaces, sync, tui).
 
 ## Diário
+
 - 2026-12-01 início: inventário e baseline feitos (77 arquivos de teste, 1531 testes passando, 0 falhas). Plano e mapas escritos, dry-run valida todos. Próximo: aplicar os mapas um a um (contracts, data, documents, jobs, link, remote, state, surfaces, sync, tui), tsc filtrado após cada um.
 
 ## Estrutura antes (over-7-code-files, arquivos de código diretos)
+
 src: contracts=13, data=8, documents=13, jobs=10, link=12, remote=10, state=8, surfaces=18, sync=8, tui=8. test: contracts=10, documents=11, link=8, remote=9, surfaces=14.
 
 ## Árvore alvo (index.ts e internal.ts ficam na raiz de cada área: entradas/barris, importados por todo o pacote)
+
 Regra: o teste de src/<área>/<sub>/<arq>.ts fica em test/<área>/<sub>/<arq>.test.ts.
 - contracts/: declarações de tipos de objeto (raiz: index, internal, contract, declare, host-kind, names, params)
   - versions/: evolução de versões (accepts, evolve, history)
@@ -40,6 +43,7 @@ Regra: o teste de src/<área>/<sub>/<arq>.ts fica em test/<área>/<sub>/<arq>.te
 - Entradas públicas (exports/tsconfig paths) dentro das áreas: `src/tui/index.ts` e `src/sync/index.ts`; não se movem.
 
 ## Renomeações (além de mover)
+
 - data/errors.ts -> data/errors/chord-error.ts (evita errors/errors.ts)
 - contracts/schema.ts -> contracts/schema/constructors.ts (evita schema/schema.ts; os testes seguem)
 - 2026-12-01 aplicados: contracts, data, documents, jobs (tsc ainda não checado). Próximo: link, remote, state, surfaces, sync, tui.

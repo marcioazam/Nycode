@@ -9,7 +9,8 @@ nycode --extension ./examples/extensions/overlays/doom-overlay
 ```
 
 Then run:
-```
+
+```text
 /doom-overlay
 ```
 

@@ -329,7 +329,7 @@ used: sessions with background work (subagent reporters, code mode scripts) are 
 
 ### 7.5 Rollout of a plugin reload
 
-```
+```text
 owner: npm run reload -- drafts            (explicit, once the edits are done; never on save)
 server: builds the facet scripts of drafts for every surface (a failed build refuses the reload)
 server: installs: load → publish → after → report
@@ -358,7 +358,7 @@ code versions. Order: server, workers, clients.
 | Dependencies | runtime deps in `dependencies` (bundled into each facet); host packages in `peerDependencies` (external; the host supplies them) |
 | Native addons | refused (`binding.gyp`, `.node` files) with a notice; on Termux most would not build anyway; `npm` and `git` must be installed (`pkg install`) |
 | Identity | npm package name, git URL without ref, local absolute path; one package loads once |
-| UI / CLI | a Plugins sheet (owner) lists, enables, disables, updates; a future CLI `p2 install|remove|list|update` (no such command exists yet) |
+| UI / CLI | a Plugins sheet (owner) lists, enables, disables, updates; a future CLI `p2 install\|remove\|list\|update` (no such command exists yet) |
 
 No facet bundle, of any surface, contains a host package (9.2).
 
@@ -585,7 +585,6 @@ D removes `nodeLoader`'s module copy per reload.
    before web D, else bound in-place web reloads (a full reload after N generations).
 
 ## 14. Loader model D
-
 
 ### 14.1 Loader variants (measured)
 

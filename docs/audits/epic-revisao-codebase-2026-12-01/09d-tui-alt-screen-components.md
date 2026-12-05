@@ -77,10 +77,10 @@ Total na base: 7867 linhas; atual: 8596 (testes novos e cabeçalhos de import do
 | U09D-015 | baixa | test/manual/viewport-overwrite-repro.ts | no erro parava uma TUI nova (não a iniciada) e engolia o erro do `stop`; largura por `line.length` | `ui` no escopo do módulo, erro do `stop` relatado, `truncateToWidth` | corrigido (idem) |
 | U09D-016 | baixa | test/bench/render-churn-bench.ts | bytes contados como `data.length` (UTF-16); cast `as SamplingNode` | `Buffer.byteLength(data)`; cast removido (tipo compatível) | corrigido (bench não rodado) |
 | U09D-017 | info | src/components/text.ts `render` | ramo `[""]` inalcançável | removido | corrigido |
-| U09D-018 | info | src/components/loader.ts | `ui: TUI | null` sempre definido; `render` sem `override` | `private readonly ui: TUI`, `override render` | corrigido |
+| U09D-018 | info | src/components/loader.ts | `ui: TUI \| null` sempre definido; `render` sem `override` | `private readonly ui: TUI`, `override render` | corrigido |
 | U09D-019 | info | src/alt-screen/tui-alt-screen.ts `handleMouseEvent` | `this.mousePressTarget!` evitável | alvo lido uma vez em variável local | corrigido |
 | U09D-020 | info | src/alt-screen/alt-screen-search.ts | `findAltScreenSearchMatches` exportada só para teste | removida; testes usam `new AltScreenSearchIndex().search(...).matches` | corrigido |
-| U09D-021 | info | box.ts, settings-list.ts, text.ts | `invalidate?.()` em método obrigatório; `newValue` `string | undefined` sem estreitar; opcionais sem `| undefined` | chamada direta, `if (newValue === undefined) return;`, `T | undefined` | corrigido |
+| U09D-021 | info | box.ts, settings-list.ts, text.ts | `invalidate?.()` em método obrigatório; `newValue` `string \| undefined` sem estreitar; opcionais sem `\| undefined` | chamada direta, `if (newValue === undefined) return;`, `T \| undefined` | corrigido |
 
 Suspeitos descartados: S9 (`SelectList` seta para cima em lista filtrada vazia deixa `selectedIndex = -1`): sem efeito
 observável, `render` mostra a mensagem de vazio, Enter e mouse guardam o item e `setFilter` zera o índice; não mudado.
@@ -264,7 +264,7 @@ Benchmarks (não rodados, proibido nesta lane):
   `test/alt-screen/exit-paths.test.ts` (4 casos) e `test/alt-screen/host-callbacks.test.ts` (5 casos). O vermelho de
   cada teste não foi registrado: esta execução o reproduz revertendo a correção. Próximo: baseline da área.
 - 2026-12-03: baseline da área 135/135; vermelho dos 6 testes herdados reproduzido (U09D-001..006). Lidos por
-  inteiro: alt-screen-flash, public-hooks, wheel-scroll, alt-screen-search, components/* e selection-lists/*.
+  inteiro: alt-screen-flash, public-hooks, wheel-scroll, alt-screen-search, components/*e selection-lists/*.
   Suspeitos anotados (a confirmar): S1 `TruncatedText` estoura a largura quando `width <= 2*paddingX`; S2 `Box` idem
   (`width < paddingX + 1`); S3 `SelectList` "  No matching commands" e `SettingsList` "  No settings available" sem
   truncar; S4 `SettingsList.closeSubmenu` com `navigateTo` desconhecido reabre o submenu do item atual; S5

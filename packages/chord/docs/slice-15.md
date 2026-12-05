@@ -27,13 +27,13 @@ member or a flag, never both (the types refuse it, and the declaration).
 
 ```ts
 export const Canvas = remote("canvas.board", {
-	version: 1,
-	params: { canvas: str() },
-	hostAddress: () => Server(),
-	state: { shapes: arr(ShapeRow), history: grantable(arr(Change)) },
-	events: { motion: Motion, reported: grantable(obj({ shape: str(), by: str() })) },
-	methods: { point: method(Point), add: grantable(method(obj({ shapes: arr(Shape) }), arr(str()))), clear: grantable(method()) },
-	flags: { export: messages.message("flagExport") },
+ version: 1,
+ params: { canvas: str() },
+ hostAddress: () => Server(),
+ state: { shapes: arr(ShapeRow), history: grantable(arr(Change)) },
+ events: { motion: Motion, reported: grantable(obj({ shape: str(), by: str() })) },
+ methods: { point: method(Point), add: grantable(method(obj({ shapes: arr(Shape) }), arr(str()))), clear: grantable(method()) },
+ flags: { export: messages.message("flagExport") },
 });
 type Names = GrantableName<typeof Canvas>; // "history" | "reported" | "add" | "clear" | "export"
 ```
@@ -100,8 +100,8 @@ type Names = GrantableName<typeof Canvas>; // "history" | "reported" | "add" | "
 
 ```ts
 type Reference<C> = PlainMembers<C> & { readonly [M in Grantable]?: Member<M> } & {
-	readonly granted: ReadonlySet<GrantableName<C>>;
-	readonly state: NativeWatchable<RefState>; retry(): void; release(): void;
+ readonly granted: ReadonlySet<GrantableName<C>>;
+ readonly state: NativeWatchable<RefState>; retry(): void; release(): void;
 };
 ```
 

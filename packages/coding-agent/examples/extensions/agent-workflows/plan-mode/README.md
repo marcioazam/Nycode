@@ -23,26 +23,28 @@ Read-only exploration mode for safe code analysis.
 2. Ask the agent to analyze code and create a plan
 3. The agent should output a numbered plan under a `Plan:` header:
 
-```
+```text
 Plan:
 1. First step description
 2. Second step description
 3. Third step description
 ```
 
-4. Choose "Execute the plan" when prompted
-5. During execution, the agent marks steps complete with `[DONE:n]` tags
-6. Progress widget shows completion status
+1. Choose "Execute the plan" when prompted
+2. During execution, the agent marks steps complete with `[DONE:n]` tags
+3. Progress widget shows completion status
 
 ## How It Works
 
 ### Plan Mode (Read-Only)
+
 - Built-in edit/write tools disabled
 - Other active tools remain available
 - Bash commands filtered through allowlist
 - Agent creates a plan without making changes
 
 ### Execution Mode
+
 - Full tool access restored
 - Agent executes steps in order
 - `[DONE:n]` markers track completion

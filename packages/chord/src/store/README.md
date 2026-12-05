@@ -14,20 +14,20 @@ const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)),
 const host = createHost({ store, onError });          // one open host per store; the app closes the store after it
 
 const EditsV1 = defineTable("edits", {
-	version: 1,
-	columns: { id: str(), path: str(), at: int(), done: bool({ default: false }), meta: opt(json(Meta, { version: 1 })) },
-	key: ["id"],
-	indexes: { by_path: ["path", "at"] },
+ version: 1,
+ columns: { id: str(), path: str(), at: int(), done: bool({ default: false }), meta: opt(json(Meta, { version: 1 })) },
+ key: ["id"],
+ indexes: { by_path: ["path", "at"] },
 });
 const EditsV2 = evolveTable(EditsV1, (t) => t.add("dir", str({ default: "" })).rows((row) => ({ dir: dirname(row.path) })));
 
 host.serve(History, (_, self) => {                     // a local type with empty params (P3)
-	const edits = self.table(EditsV2);                 // created or migrated at activation
-	const q = query(EditsV2).where((e) => prefix(e.path, "src/")).orderBy((e) => e.at, "desc");
-	return {
-		add: async (row, ctx) => self.tx(async (tx) => tx.put(edits, row), ctx),
-		list: async ({ after }, ctx) => edits.page(q, 50, ctx, { after }),
-	};
+ const edits = self.table(EditsV2);                 // created or migrated at activation
+ const q = query(EditsV2).where((e) => prefix(e.path, "src/")).orderBy((e) => e.at, "desc");
+ return {
+  add: async (row, ctx) => self.tx(async (tx) => tx.put(edits, row), ctx),
+  list: async ({ after }, ctx) => edits.page(q, 50, ctx, { after }),
+ };
 });
 
 for await (const part of store.export(ctx)) write(part);              // or encodeJsonl(store.export(ctx))

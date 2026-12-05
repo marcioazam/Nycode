@@ -67,7 +67,7 @@ Ambos os achados seguiram TDD (teste escrito antes da correção). **O vermelho 
 
 ## Mapa de renomeações
 
-_(nenhuma — estrutura já conforme)_
+*(nenhuma — estrutura já conforme)*
 
 ## Tipagem estrita
 
@@ -96,7 +96,7 @@ _(nenhuma — estrutura já conforme)_
 
 `packages/chord/CHANGELOG.md` pertence a outra lane (CH01); registrar lá, sob `## [Unreleased]` → `### Fixed`:
 
-```
+```text
 - Fixed the plugin sandbox's runtime `require` accepting the bare API name (e.g. `@acme/app`), which bypassed the build-time refusal and latched an empty API version, breaking later legitimate versioned requires (U07-CH15-001)
 - Fixed unbounded memory accumulation of npm/git command output during plugin dependency installation; the output kept for error messages is now bounded to its 64 KiB tail (U07-CH15-002)
 ```

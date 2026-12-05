@@ -23,7 +23,7 @@ asserções neles; ver "Não feito").
 | runner/dispatch/handlers.ts, event-types.ts, lifecycle-events.ts, request-events.ts, resource-and-input-events.ts, tool-events.ts (novos) | 30, 96, 211, 194, 93, 159 |
 | isolation/policy.ts, tiers.ts, worker-bootstrap.ts, worker-host.ts, worker-messages.ts (novo) | 124, 242, 249, 410, 115 |
 | types.ts (era 2473, agora barril) | 216 |
-| types/*.ts e types/events|runtime/*.ts (16 módulos novos) | de 42 a 453 |
+| types/*.ts e types/events\|runtime/*.ts (16 módulos novos) | de 42 a 453 |
 
 Maior arquivo: `types/api.ts` com 453 linhas. Nenhum arquivo passa de 800 linhas e nenhum diretório passa de 7 arquivos de
 código diretos (conferido com `wc -l` e `ls`, não com `structure.py`).

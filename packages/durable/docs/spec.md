@@ -2351,6 +2351,7 @@ abort: async (task, runtime, context) => {
   await runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted", reason: "user" } }), context);
 },
 ```
+
 `memo(name, candidate)` is one gated commit; `memo(name)` reads the committed
 record. A phase never waits for time in memory: `sleepUntil()` ends the phase
 with a durable sleep (section 5.6), and `setTimer()` only paces work inside a
@@ -6115,7 +6116,6 @@ fails with `model_error`. A threshold generation sends its request anyway
 when the compaction completed (it found nothing to compact or was declined),
 and fails with `model_error` when it failed, faulted, was orphaned, or was
 aborted directly (section 8.3).
-
 
 ## 9. Document observation and Chord
 

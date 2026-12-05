@@ -127,7 +127,7 @@ Nenhuma.
 
 `packages/chord/CHANGELOG.md`, `## [Unreleased]`, `### Fixed`:
 
-```
+```text
 Fixed the client update path calling `outdated` with the connection loop still running when a scripts set with another base arrived; the loop now stops first, as documented and as the reconnect path already did
 ```
 

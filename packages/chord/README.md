@@ -51,17 +51,17 @@ const context = BACKGROUND_CONTEXT; // every call takes a context, used for canc
 
 // A contract: params select the instance (one object per language), members are state and methods.
 const Greeter = local("example.greeter", {
-	version: 1,
-	params: { language: str() },
-	members: { language: str(), greet: method(obj({ name: str() }), str()) },
+ version: 1,
+ params: { language: str() },
+ members: { language: str(), greet: method(obj({ name: str() }), str()) },
 });
 
 // A facet serves types with factories; a factory only declares and returns the implementation.
 const facet = defineFacet((host) => {
-	host.serve(Greeter, ({ language }) => ({
-		language: constant(language),
-		greet: async ({ name }) => (language === "de" ? `Hallo ${name}` : `Hello ${name}`),
-	}));
+ host.serve(Greeter, ({ language }) => ({
+  language: constant(language),
+  greet: async ({ name }) => (language === "de" ? `Hallo ${name}` : `Hello ${name}`),
+ }));
 });
 
 const host = createHost({ onError: (error) => console.error(error) });
@@ -182,8 +182,8 @@ argument):
 
 ```ts
 watch.start(async (call) => {
-	if (call.kind === "failed") return showError(call.error);
-	render(call.value);
+ if (call.kind === "failed") return showError(call.error);
+ render(call.value);
 });
 ```
 

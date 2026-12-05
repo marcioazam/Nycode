@@ -1,17 +1,20 @@
 # L08B: layout de packages/durable/test (fase 1, só movimentos)
 
 ## Diário
+
 - 2026-12-02: run retomado. Parte 1 (src) verificada: os 37 movimentos de L08A-*.tsv estão no disco (fonte ausente, alvo presente). Árvore alvo e mapa dos testes escritos abaixo; nada de teste movido ainda. Próximo: baseline (tsc filtrado, check-ts-relative-imports, vitest por diretório), depois lotes.
 
 - 2026-12-02: todos os 4 lotes aplicados (175 movimentos); checks finais verdes (tsc filtrado, check-ts-relative-imports, biome, estrutura: 0 over-7, vitest idêntico à baseline). Relatórios 08a e 08b completos. Lane concluída.
 
 ## Estado de partida
+
 - test/: 130 arquivos de código direto (+1 .sql), test/examples: 48, test/fixtures: 2. Achados over-7: test e test/examples.
 - Configs que nomeiam caminhos de teste: `vitest.config.ts` (setupFiles `./test/setup-document-retention.ts`), `vitest.store.config.ts` (25 includes `test/harness-*.test.ts`, `test/store-storage-node.ts`, alias regex `^\.\./src/storage/sqlite/node\.ts$` casa o especificador literal e quebra com a profundidade nova), `vitest.benchmark.config.ts` (`test/**/*.bench.ts`, sem mudança), `package.json` scripts `bench:*` (caminhos de bench), `test-workers/` (não nomeia test/).
 - Caminhos relativos por `import.meta`: image-fixtures/images-wasm-module (resolve de pacote, sem caminho), storage-memory.ts (`new URL("..")` = pacote), tools-images.test.ts (`../src/tools/image-input/image-processor.ts`), env-truncate.test.ts (`./fixtures/*`), sqlite-migrations.test.ts (`sqlite-schema-baseline.sql` irmão), storage-runtime-boundary.test.ts (`../src`).
 - Docs que citam test/examples/NN-*.ts: README.md do pacote (43 linhas), docs/suspendable/{book.md,index.html,spec.md} citam só o diretório `test/examples/`. Fora do pacote: `knip.json` (packages/durable entry `test/examples/*.ts`) é ripple.
 
 ## Árvore alvo
+
 Convenção do repositório mantida: um teste por arquivo-fonte com nome `<arquivo>.test.ts`; os testes de harness são de comportamento (não 1:1), então agrupo por tema dentro de `test/harness/`, espelhando os subdiretórios de src/harness quando existe um (model-requests, scheduling, tool-calls, extensions, documents, conversation-view). O prefixo de área do nome antigo (`harness-`, `session-`, `env-`, `sqlite-`, `store-storage-`, `codemode-`, `tools-`, `images-`) sai porque o diretório o carrega.
 
 - `test/` (4): truncate.test.ts (era env-truncate: testa src/truncate.ts), types.test.ts, spec-usage.test.ts, setup-document-retention.ts (setup global do vitest). `fixtures/` (2) fica (carregados por `./fixtures/` do truncate.test.ts).
@@ -26,6 +29,7 @@ Convenção do repositório mantida: um teste por arquivo-fonte com nome `<arqui
 - `test/examples/` em 8 grupos temáticos (00-47 mantêm o número): `session-and-tasks` (00,01,02,03,04,08,11), `harness-configuration` (05,06,07,09,10,14), `chat-and-clients` (13,15,17,18,19,20,31), `coding-agents` (16,25,26,27,28,29,47), `subagents-and-child-tasks` (21,22,23,42,43), `run-hooks` (24,32,33,34,44,45,46), `recovery-and-waits` (12,30,38,39,40,41), `on-the-store` (35,36,37).
 
 ## Mapa de movimentos
+
 Os TSV completos (old<TAB>new) ficam em `layout-maps/L08B-*.tsv`.
 - 2026-12-02: baseline: tsc filtrado vazio; check-ts-relative-imports ok; vitest do pacote inteiro (env limpo): 24 arquivos carregam, 598 passados, 2 pendentes, 0 falhos; 84 arquivos não carregam (@nycode/ai sem dist). Lote examples aplicado (48 movimentos, tsc limpo; README, comentários de cabeçalho e links ajustados por substituição de caminho). Próximo: lote support.
 - 2026-12-02: lote support aplicado (22 movimentos: support/, benchmarks/, e2e/, helpers de store). Ajustes manuais: package.json scripts bench:*, cwd de storage-memory-bench.ts (URL ../../..). tsc limpo. Próximo: lote areas.
@@ -219,6 +223,7 @@ test/conversation-transcript.test.ts -> test/harness/conversation-view/transcrip
 ```
 
 ## Edições de conteúdo (só caminhos)
+
 - `package.json`: 10 scripts `bench:*` apontam para `test/benchmarks/{harness,storage}/...`.
 - `vitest.store.config.ts`: 25 includes (ordenados), caminho do opener `test/storage/store/store-storage-node.ts`, comentário. O alias era a regex `^\.\./src/storage/sqlite/node\.ts$`, que casa o especificador literal e só valia para testes na raiz de test/; agora `^(\.\./)+src/storage/sqlite/node\.ts$` (qualquer profundidade). Verificado por script: os 52 arquivos que importam `sqlite/node.ts` casam a regex.
 - `vitest.config.ts` (setupFiles `./test/setup-document-retention.ts`) e `vitest.benchmark.config.ts` (`test/**/*.bench.ts`) não mudam: o arquivo de setup ficou em test/ e `storage.bench.ts` continua casando.
@@ -229,11 +234,13 @@ test/conversation-transcript.test.ts -> test/harness/conversation-view/transcrip
 - Imports reordenados pelo `biome check --write` em 12 arquivos (ordem de import após o caminho mudar); nenhuma outra linha de código mudou (conferido por diff: só especificadores, caminhos e ordem de import).
 
 ## Estrutura
+
 - Antes (pacote inteiro): 7 achados over-7: src (11), src/harness (25), src/storage/sqlite (10), src/testing (8), src/tools (11), test (129 arquivos de código), test/examples (48).
 - Depois: 0 achados over-7 em packages/durable (comando de estrutura). Maior diretório: 7 arquivos de código. Restam 33 achados over-800-lines no pacote (13 fontes em src, 19 testes e docs/suspendable/index.html; por grupo na partição).
 - Arquivos de teste > 800 linhas hoje: codemode/codemode.test.ts 1152; env/node.test.ts 1007; harness/context/context.test.ts 990; harness/failure-recovery/tasks-recovery.test.ts 914; harness/model-requests/compaction.test.ts 2652; harness/run-control/after-run.test.ts 1212; harness/submissions/inbox.test.ts 1118; harness/tasks/{ownership 1419, structured-concurrency 1938, tasks 1840}.test.ts; harness/telemetry/telemetry.test.ts 1098; harness/tool-calls/{nested-tools 1358, tool-hooks 806, tools 1322}.test.ts; session/commits/group-commit.test.ts 1017; session/documents/{checkpoints-migrations 872, watches 861}.test.ts; storage/jsonl.test.ts 1429; storage/sqlite/storage.test.ts 932.
 
 ## Testes
+
 - Comando: `vitest --run` do pacote, env limpo, sem build (relatório JSON em /tmp).
 - Baseline e final idênticos, comparados arquivo a arquivo pelo mapa de movimentos (108 arquivos de teste, 0 diferenças): 24 arquivos carregam e passam, 598 testes passados, 2 pendentes, 0 falhos; 84 arquivos não carregam em nenhum dos dois estados porque `@nycode/ai` não tem `dist` (`Cannot find package '@nycode/ai/...'` / `Failed to resolve entry for package "@nycode/ai"`): são todos os testes que importam `@nycode/ai` (harness, session, codemode, storage/store, e2e, tools/images etc.). Para esses, a prova de que os caminhos resolvem é o tsc limpo (resolve todo especificador relativo) e o check-ts-relative-imports.
 - Os 24 que rodam (mesmo conjunto antes, com os nomes antigos): env/line-scan.test.ts, env/node-conformance.test.ts, env/node-list-race.test.ts, env/node-spill.test.ts, env/node.test.ts, harness/model-requests/assign-json.test.ts, harness/telemetry/options.test.ts, images/wasm-module.test.ts, session/conversation-tails.test.ts, storage/indexeddb.test.ts, storage/jsonl.test.ts, storage/memory.test.ts, storage/runtime-boundary.test.ts, storage/sqlite/cloudflare.test.ts, storage/sqlite/commit.test.ts, storage/sqlite/facade.test.ts, storage/sqlite/migrations.test.ts, storage/sqlite/storage.test.ts, tool-search/ranking.test.ts, tools/images.test.ts, tools/read-differential.test.ts, tools/read-quoting.test.ts, tools/tools.test.ts, truncate.test.ts.
@@ -242,6 +249,7 @@ test/conversation-transcript.test.ts -> test/harness/conversation-view/transcrip
 - Checks finais: `tsc --noEmit` filtrado em packages/durable: vazio; `node scripts/check-ts-relative-imports.mjs`: ok; `biome check packages/durable`: limpo (282 arquivos).
 
 ## Ripples fora do escopo
+
 Formato `path | texto antigo | texto novo | por quê`:
 1. `knip.json` (bloco `packages/durable`, linha 119) | `"entry": ["test/examples/*.ts"],` | `"entry": ["test/examples/*/*.ts"],` | os 48 exemplos agora estão em 8 subdiretórios; sem isso o knip os vê como arquivos sem uso.
 2. `packages/chord/docs/benchmarks.md:499` | `packages/durable/test/storage.bench.ts` | `packages/durable/test/benchmarks/storage/storage.bench.ts` | arquivo movido.
@@ -252,6 +260,7 @@ Formato `path | texto antigo | texto novo | por quê`:
 - Nenhum outro arquivo de código fora do pacote importa caminhos movidos (a ferramenta reescreveu o que havia; tsc do pacote limpo; check de imports ok).
 
 ## Partição proposta para a fase 2 (src + testes)
+
 | Grupo | Diretórios (src + test) | Linhas | Arquivos > 800 linhas |
 |---|---|---|---|
 | P1a | src/harness/scheduling; test/harness/scheduling | 6626 | src: scheduler.ts 3401 |
@@ -270,6 +279,7 @@ Formato `path | texto antigo | texto novo | por quê`:
 Soma 100226 linhas (src + test + test-workers, .ts e .sql), igual ao total medido; os grupos são disjuntos e cobrem tudo. Arquivos > 800 linhas fora de src/test: docs/suspendable/index.html (991, é HTML gerado do book.md).
 
 ## O que não foi feito e por quê
+
 - Nenhum arquivo foi dividido nem teve conteúdo alterado além de caminhos (contrato de fase 1); os 19 testes e 13 fontes acima de 800 linhas ficam para a fase 2.
 - `chat-support`, `harness-support`, `live-support`, `session-support`, `task-support` mantêm o sufixo `-support` dentro de `test/support/` para não colidir em nome com os módulos de src (a divisão de `session-support.ts`, 285 linhas, por dono é da fase 2).
 - Execução real dos 84 arquivos que dependem do build de `@nycode/ai`, do `test:workers` e do `vitest.store.config.ts`: exige `npm run build`, proibido nesta lane; a orquestração roda no gate final.

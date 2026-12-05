@@ -108,7 +108,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# A. Automations
+## A. Automations
 
 ### U1. Scheduled agent runs and cron reports
 
@@ -185,7 +185,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# B. Stats and observability
+## B. Stats and observability
 
 ### U7. Usage and cost across sessions
 
@@ -251,7 +251,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# C. Memory, knowledge and search
+## C. Memory, knowledge and search
 
 ### U13. Long-term memory across sessions
 
@@ -296,7 +296,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# D. Approvals and human in the loop
+## D. Approvals and human in the loop
 
 ### U17. Tool approvals
 
@@ -340,7 +340,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# E. Chat apps and the personal assistant
+## E. Chat apps and the personal assistant
 
 ### U21. Personal assistant over iMessage, WhatsApp, Telegram, Signal (the owner's OpenClaw case)
 
@@ -354,7 +354,7 @@ file of the plugin that serves them"): not base.
   network and posts the answer back to their chat (replies route to where the question came from). Attachments go
   through `Files`.
 - **Needs:** N-SESSIONS (submit into an existing session from the server), D-CONV (`InputEntry` provenance), N-NATIVE
-  + D-OBS (answers, streaming edits from `ConversationView` live parts), N-CHAIN (`afterRun` if hooks are used
+  - D-OBS (answers, streaming edits from `ConversationView` live parts), N-CHAIN (`afterRun` if hooks are used
   instead), X-HTTP + N-ORIGIN + N-INGRESS (webhooks), N-HANDS (iMessage and Signal live on a machine), N-SECRETS,
   X-FILES, N-POLICY (who may text the assistant: the bridge maps phone numbers to users).
 
@@ -404,7 +404,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# F. Home, orchestration, projects
+## F. Home, orchestration, projects
 
 ### U26. Home orchestrator with cards (Armin's walkthrough)
 
@@ -444,7 +444,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# G. Bespoke apps
+## G. Bespoke apps
 
 ### U29. Triage inside Nycode Roam (triagent rebuilt as a plugin)
 
@@ -496,7 +496,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# H. Agent-built UI
+## H. Agent-built UI
 
 ### U33. The agent composes a view (canvas)
 
@@ -543,7 +543,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# I. Coding workflows
+## I. Coding workflows
 
 ### U36. A coding session with review (the coding walkthrough)
 
@@ -583,7 +583,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# J. Machines, sandboxes, browsers, computer use
+## J. Machines, sandboxes, browsers, computer use
 
 ### U40. Connect machines (hands)
 
@@ -641,7 +641,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# K. MCP
+## K. MCP
 
 ### U45. MCP servers as tools
 
@@ -665,7 +665,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# L. Email, calendar, files and drives
+## L. Email, calendar, files and drives
 
 ### U47. Email triage assistant
 
@@ -707,7 +707,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# M. Voice, mobile, multi-device, terminal, notifications
+## M. Voice, mobile, multi-device, terminal, notifications
 
 ### U51. Voice mode
 
@@ -759,7 +759,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# N. Sharing, teams, Radius
+## N. Sharing, teams, Radius
 
 ### U56. Share a session (Cristina's proposal)
 
@@ -827,7 +827,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# O. Plugins: distribution, settings, models
+## O. Plugins: distribution, settings, models
 
 ### U61. Plugin catalog, install, update, rollback
 
@@ -860,7 +860,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# P. Long-running work and the rest
+## P. Long-running work and the rest
 
 ### U64. Long-running jobs (hours)
 
@@ -927,7 +927,7 @@ file of the plugin that serves them"): not base.
 
 ---
 
-# Merged list of base pieces, ranked
+## Merged list of base pieces, ranked
 
 Counted from the **Needs** lines of the 70 use cases above (U30 inherits U29's list and is counted only for what it
 adds). The harness parts (N-TOOLS, N-SECTIONS, N-MODELS, N-ENVS, N-TASKS) are under-counted: every session that runs a
@@ -978,12 +978,12 @@ principal kinds (U56, U68), session creation with an initial transcript (U65).
 
 ---
 
-# The minimal set I propose
+## The minimal set I propose
 
 Three tiers, because "minimal base" and "stable API" are different questions. Base code (restart to change) stays
 vocabulary, as decided ("Reloads first"); the providers are plugins of the required root.
 
-## Tier 1: kit and base code (cannot be plugins)
+### Tier 1: kit and base code (cannot be plugins)
 
 1. **Principal kinds** `server`, `worker`, `user`, `guest`, plus one generic `{ kind: "external"; provider; id; name }`
    for chat-network users, Radius users and other instances (U21-U23, U56, U68). Plugins cannot add kinds (design §4).
@@ -997,35 +997,35 @@ vocabulary, as decided ("Reloads first"); the providers are plugins of the requi
 5. **Page base hooks:** route `(kind, id)` with `navigate`, `Layouts` (one active), `Views` by kind, and delegation of
    the manifest and root-scope service worker to contributions (N-PWA). Everything else on the page is a plugin.
 
-## Tier 2: core contracts in `@p3/app/v1`, served by required-root plugins
+### Tier 2: core contracts in `@p3/app/v1`, served by required-root plugins
 
-6. **Harness parts** (worker): `Tools`, `PromptSections`, `Tasks`, `ModelProviders`, `Environments`, `Input`, as
+1. **Harness parts** (worker): `Tools`, `PromptSections`, `Tasks`, `ModelProviders`, `Environments`, `Input`, as
    discussed; plus **one** `Limits` registry instead of three, whose contribution is
    `{ filter?: { tools?, sections?, models?, environments?, input? }; chain?: HookRegistration[]; wrap?: { tools?,
    sections?, env?, models? } }`, applied to every conversation of the session whatever its selection. This is the
    piece that makes restrictions, budgets, approvals and redaction plugins (N-FILTER, N-CHAIN, N-WRAP: 25 use cases
    together). `HarnessNative` + `chord()` for observers (14).
-7. **Sessions** (one plugin, one owner): `SessionService` + `SessionCatalog` (rows double as the worker's
+2. **Sessions** (one plugin, one owner): `SessionService` + `SessionCatalog` (rows double as the worker's
    `SessionFacts`; `wakeAt` makes it the wake scheduler; `status: "failed"` replaces exposing `workers.state`). Merges
    N-SESSIONS, N-CATALOG, N-FACTS, N-WAKE and the worker-state part of U10. `create` takes `{ key, origin, owner,
    agent, location, open, labels }`; templates are resolved by the caller.
-8. **`Questions`** (22 use cases): asks, approvals, the inbox, login flows, device requests (U44). The inbox, push and
+3. **`Questions`** (22 use cases): asks, approvals, the inbox, login flows, device requests (U44). The inbox, push and
    chat buttons are plugins over it.
-9. **`Policy`**: one provider, default "the owner may do everything", asked by the sessions, sharing and plugin
+4. **`Policy`**: one provider, default "the owner may do everything", asked by the sessions, sharing and plugin
    manager providers at typed operations (create, submit across sessions, share, install, change a lock).
-10. **`Secrets`** and **`Settings`**: one owner each; secrets encrypted and exportable as an opaque blob.
-11. **`PublicOrigin`**: a registry token; Radius and tunnel plugins contribute.
-12. **Page and terminal**: `Renderers` (entry kinds, tools, contracts by form) and `Commands`. Alternative layouts must
+5. **`Secrets`** and **`Settings`**: one owner each; secrets encrypted and exportable as an opaque blob.
+6. **`PublicOrigin`**: a registry token; Radius and tunnel plugins contribute.
+7. **Page and terminal**: `Renderers` (entry kinds, tools, contracts by form) and `Commands`. Alternative layouts must
     honour them, so they are API, not a layout plugin's contract.
 
-## Tier 3: plugin contracts (not base; first plugins define them)
+### Tier 3: plugin contracts (not base; first plugins define them)
 
 Slots, groupings and the composer's extension points (contracts of the default layout and chat plugins); notification
 channels; search providers; canvas `Components`/`DataSources`/`Actions`; templates; hands and their capabilities;
 sandboxes; memory; usage store; MCP manager; triage, Discord, Slack, WhatsApp, voice. A replacement layout either
 serves the same slot contracts or accepts that plugins targeting them do not show.
 
-## Cut or merged
+### Cut or merged
 
 - **A central session event log** (cut): every plugin's worker facet runs in every session, so consumers observe there
   and push to their own server tables (U5, U7, U15, U21).
@@ -1035,7 +1035,7 @@ serves the same slot contracts or accepts that plugins targeting them do not sho
 - **N-HANDS** is a plugin over `Environments`, once environments can be used from the server and carry capabilities
   beyond `ExecutionEnv` (open question 5).
 
-## Cannot be a plugin, and why
+### Cannot be a plugin, and why
 
 | What | Why |
 | --- | --- |
@@ -1051,7 +1051,7 @@ serves the same slot contracts or accepts that plugins targeting them do not sho
 
 ---
 
-# Open questions
+## Open questions
 
 1. **Order of limits.** Contributor order is plugin-name order and "deliberately meaningless" (design §17). Filters
    commute (all must pass), a chain's first `block` wins, but argument rewrites and wraps do not commute. Rule

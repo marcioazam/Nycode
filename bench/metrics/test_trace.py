@@ -100,7 +100,7 @@ def test_parse_and_cc_session_ignore_a_message_that_is_not_an_object(
     assert t.final == "Done." and len(t.turns) == 1
     f = tmp_path / "s.jsonl"
     stamp = "1970-01-01T00:00:0{}Z"
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"type": "api-request", "timestamp": stamp.format(2)},
         {"type": "assistant", "timestamp": stamp.format(3), "message": "x"},
         {"type": "assistant", "timestamp": stamp.format(4), "message": {"id": "m", "content": [{"type": "tool_use"}]}},

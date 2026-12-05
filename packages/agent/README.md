@@ -50,7 +50,7 @@ LLMs only understand `system`, `user`, `assistant`, and `toolResult`. The `conve
 
 ### Message Flow
 
-```
+```text
 AgentMessage[] → transformContext() → AgentMessage[] → convertToLlm() → Message[] → LLM
                     (optional)                           (required)
 ```
@@ -66,7 +66,7 @@ The agent emits events for UI updates. Understanding the event sequence helps bu
 
 When you call `prompt("Hello")`:
 
-```
+```text
 prompt("Hello")
 ├─ agent_start
 ├─ turn_start
@@ -84,7 +84,7 @@ prompt("Hello")
 
 If the assistant calls tools, the loop continues:
 
-```
+```text
 prompt("Read config.json")
 ├─ agent_start
 ├─ turn_start

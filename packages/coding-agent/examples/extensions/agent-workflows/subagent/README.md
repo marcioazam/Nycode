@@ -13,7 +13,7 @@ Delegate tasks to specialized subagents with isolated context windows.
 
 ## Structure
 
-```
+```text
 subagent/
 ├── README.md            # This file
 ├── index.ts             # The extension (entry point)
@@ -67,22 +67,26 @@ When running interactively, the tool prompts for confirmation before running pro
 ## Usage
 
 ### Single agent
-```
+
+```text
 Use scout to find all authentication code
 ```
 
 ### Parallel execution
-```
+
+```text
 Run 2 scouts in parallel: one to find models, one to find providers
 ```
 
 ### Chained workflow
-```
+
+```text
 Use a chain: first have scout find the read tool, then have planner suggest improvements
 ```
 
 ### Workflow prompts
-```
+
+```text
 /implement add Redis caching to the session store
 /scout-and-plan refactor auth to support OAuth
 /implement-and-review add input validation to API endpoints

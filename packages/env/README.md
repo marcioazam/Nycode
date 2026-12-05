@@ -67,9 +67,9 @@ refused, as Node refuses them without a shell, so callers start them through `cm
 
 ```ts
 const server = await openProcess(connection, {
-	cwd: "/home/me/project",
-	argv: ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."],
-	onStdout: (bytes) => parser.push(bytes),
+ cwd: "/home/me/project",
+ argv: ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."],
+ onStdout: (bytes) => parser.push(bytes),
 });
 server.write(`${JSON.stringify(initialize)}\n`);
 ```
@@ -83,13 +83,13 @@ machine running `nycode-env agent`, reached through a relayed channel:
 
 ```ts
 const connection = new Connection({
-	transport: async (token, events) => {
-		const socket = await openChannel(); // anything carrying bytes both ways
-		socket.send(JSON.stringify({ type: "nycode-env", token }));
-		socket.on("message", (bytes) => events.data(bytes));
-		socket.on("close", () => events.end("channel closed"));
-		return { write: (bytes) => socket.send(bytes), close: () => socket.close() };
-	},
+ transport: async (token, events) => {
+  const socket = await openChannel(); // anything carrying bytes both ways
+  socket.send(JSON.stringify({ type: "nycode-env", token }));
+  socket.on("message", (bytes) => events.data(bytes));
+  socket.on("close", () => events.end("channel closed"));
+  return { write: (bytes) => socket.send(bytes), close: () => socket.close() };
+ },
 });
 ```
 

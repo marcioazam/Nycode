@@ -121,7 +121,7 @@ Chamadores conferidos: `rg "@nycode/schema" packages apps -l` lista 267 arquivos
 
 Vermelho (testes escritos pela execução de 2026-12-01, conferidos: cada um falha pelo motivo pretendido):
 
-```
+```text
 FAIL test/coerce.test.ts > pass 3: primitive coercion by type > coerces only own properties: a property the schema names but the value only inherits is not read
 AssertionError: expected {} to be {} // Object.is equality
 FAIL test/validator.test.ts > options > names the reference whose fragment has malformed percent-encoding
@@ -135,7 +135,7 @@ Verde: `Test Files  2 passed (2)   Tests  113 passed (113)`.
 
 U10D-006 (teste errado, não bug do código; contrato antigo = novo: o validador coletado some do cache):
 
-```
+```text
 FAIL test/regex-cache.test.ts > shared checks > share a pattern's regular expression and drop it with the last schema that uses it
 AssertionError: expected [Function] to be undefined
 ```

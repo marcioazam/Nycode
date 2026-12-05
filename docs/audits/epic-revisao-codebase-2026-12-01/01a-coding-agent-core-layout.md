@@ -21,7 +21,6 @@ Caminhos fixos (não se movem):
 - `core/lifecycle/supervisor.ts` usa `import.meta.url` só para detectar o binário Bun (sem caminho relativo): móvel,
   mas não há motivo para mover.
 
-
 ## Árvore alvo
 
 `core/` fica com 4 arquivos (`index.ts`, `event-bus.ts`, `experimental.ts`, `footer-data-provider.ts`) e um diretório
@@ -351,28 +350,28 @@ quando o texto do arquivo usa a forma longa; o orchestrator aplica com o texto e
 
 ### Testes que a ferramenta não reescreveu
 
-17. `packages/coding-agent/test/modes/rpc-bidirectional.test.ts:31-34` | `join(srcRoot, "core", "agent-session.ts")`, `"core", "session-manager.ts"`, `"core", "settings-manager.ts"`, `"core", "auth-storage.ts"` | `"core", "agent-session", "agent-session.ts"`, `"core", "session", "session-manager.ts"`, `"core", "settings", "settings-manager.ts"`, `"core", "auth", "auth-storage.ts"` | caminho montado por `join`, o teste quebra
-18. `packages/coding-agent/test/harness/extensions/comandos/catalog.test.ts:35` | `"../core/slash-commands.ts"` | `"../core/resources/slash-commands.ts"` | caminho literal
-19. `vi.mock` de `output-guard` com especificador `.js`: `test/rpc-prompt-response-semantics.test.ts:24` (`../src/core/output-guard.js`), `test/suite/modes/print-mode-session-start-events.test.ts:20` (`../../src/core/output-guard.js`), `test/suite/regressions/modes/rpc-and-json/10470-rpc-session-replacement-start-once.test.ts:26`, `.../5868-rpc-unknown-command-id.test.ts:13`, `test/suite/regressions/tools/bash/9068-user-bash-fail-closed.test.ts:15` (`../../../src/core/output-guard.js`) | mesmo prefixo com `core/lifecycle/output-guard.js` | o mock aponta para um caminho que não existe e deixa de ter efeito sem erro
+ 1. `packages/coding-agent/test/modes/rpc-bidirectional.test.ts:31-34` | `join(srcRoot, "core", "agent-session.ts")`, `"core", "session-manager.ts"`, `"core", "settings-manager.ts"`, `"core", "auth-storage.ts"` | `"core", "agent-session", "agent-session.ts"`, `"core", "session", "session-manager.ts"`, `"core", "settings", "settings-manager.ts"`, `"core", "auth", "auth-storage.ts"` | caminho montado por `join`, o teste quebra
+ 2. `packages/coding-agent/test/harness/extensions/comandos/catalog.test.ts:35` | `"../core/slash-commands.ts"` | `"../core/resources/slash-commands.ts"` | caminho literal
+ 3. `vi.mock` de `output-guard` com especificador `.js`: `test/rpc-prompt-response-semantics.test.ts:24` (`../src/core/output-guard.js`), `test/suite/modes/print-mode-session-start-events.test.ts:20` (`../../src/core/output-guard.js`), `test/suite/regressions/modes/rpc-and-json/10470-rpc-session-replacement-start-once.test.ts:26`, `.../5868-rpc-unknown-command-id.test.ts:13`, `test/suite/regressions/tools/bash/9068-user-bash-fail-closed.test.ts:15` (`../../../src/core/output-guard.js`) | mesmo prefixo com `core/lifecycle/output-guard.js` | o mock aponta para um caminho que não existe e deixa de ter efeito sem erro
 
 ### Imports fora de core para o biome
 
-20. Cerca de 120 arquivos fora de `core` (lista de `biome check packages/coding-agent apps/p2 scripts packages/evals`: `src/cli`, `src/extensions`, `src/modes`, `src/main.ts`, `src/index.ts`, `src/config.ts`, `test/**`) têm imports fora de ordem depois da reescrita | — | `npm run check` (biome `--write`) do orchestrator ordena | só formatação
+ 1. Cerca de 120 arquivos fora de `core` (lista de `biome check packages/coding-agent apps/p2 scripts packages/evals`: `src/cli`, `src/extensions`, `src/modes`, `src/main.ts`, `src/index.ts`, `src/config.ts`, `test/**`) têm imports fora de ordem depois da reescrita | — | `npm run check` (biome `--write`) do orchestrator ordena | só formatação
 
 ### Comentários e docs (menções; não quebram nada)
 
-21. `AGENTS.md:37` e `.nycode/skills/terminal-design.md:23` | `packages/coding-agent/src/core/keybindings.ts` | `packages/coding-agent/src/core/keybindings/keybindings.ts` | caminho citado
-22. `.nycode/skills/add-llm-provider.md:49` e `packages/ai/README.md:1980` | `model-resolver.ts` em `core/` | `core/models/model-resolver.ts` | caminho citado
-23. `packages/coding-agent/examples/tsconfig.json:1` | `core/extensions/virtual-modules.ts` | `core/extensions/module-loading/virtual-modules.ts` | comentário
-24. `packages/coding-agent/src/extensions/contexto/archive-tool.ts:2` | `core/context-history/archive.ts` | `core/compaction/layered/archive.ts` | comentário
-25. `packages/coding-agent/src/extensions/contexto/index.ts:3` | `core/compaction/session-limit.ts` | `core/compaction/triggers/session-limit.ts` | comentário
-26. `packages/coding-agent/src/extensions/diagnostico/painel.ts:32` | `core/context-history/cache-miss.ts` | `core/prompt-cache/cache-miss.ts` | comentário
-27. `packages/coding-agent/src/extensions/subagent/nesting/limits.ts:3` | `core/subagents/` | `core/subagent/` | comentário
-28. `packages/coding-agent/src/extensions/skills-compat/index.ts:92` e `output-styles/index.ts:86` | `core/skills.ts`, `dist/core/system-prompt.js` | `core/prompts/skills.ts`, `dist/core/prompts/system-prompt.js` | comentário (o canary citado em output-styles fixa o caminho do dist: conferir)
-29. `packages/coding-agent/examples/extensions/tools/truncated-tool.ts:14` | `src/core/tools/grep.ts` | `src/core/tools/search/grep.ts` | comentário
-30. Comentários de testes: `test/file-read-state.test.ts:2` (`core/tools/file-read-state.ts` -> `core/tools/read/file-read-state.ts`), `test/harness/core/bash-timeout.test.ts:2` (`core/tools/bash-timeout.ts` -> `core/tools/shell/bash-timeout.ts`), `test/harness/subagent/child-env/max-turns-summary.test.ts:2` (`core/max-turns-summary.ts` -> `core/subagent/max-turns-summary.ts`), `test/harness/skills-compat/direct-md-skills.test.ts:134` (`core/skills.ts` -> `core/prompts/skills.ts`) | comentário
-31. `apps/p2` (comentários "cópia de"): `src/tui/tools/render-utils.ts:1`, `plugins/prompt/templates.ts`, `plugins/prompt/context-files.ts:68`, `src/tui/keybindings.ts:1-2`, `src/runtime/shell.ts:42`, `src/tui/components/skill-invocation.ts:1`, `plugins/models/scope.ts:1` | caminhos antigos de `core` | caminhos novos do mapa | origem da cópia
-32. Docs: `packages/chord/docs/slice-7c.md:16`, `packages/coding-agent/docs/{extensions,compaction,session-format,sdk,message-types,settings}.md`, `docs/ADR.md`, `docs/MEMORY.md:19` (`core/subagents/scratch.ts`), `docs/migration/nycode-core/*`, `docs/research/2026-12-02-*`, `docs/harness/*`, `apps/p2/docs/mcp-durable.md`, `apps/p3/docs/slices/07-models.md` | caminhos antigos | caminhos do mapa | docs; CHANGELOG de versões lançadas não muda
+ 1. `AGENTS.md:37` e `.nycode/skills/terminal-design.md:23` | `packages/coding-agent/src/core/keybindings.ts` | `packages/coding-agent/src/core/keybindings/keybindings.ts` | caminho citado
+ 2. `.nycode/skills/add-llm-provider.md:49` e `packages/ai/README.md:1980` | `model-resolver.ts` em `core/` | `core/models/model-resolver.ts` | caminho citado
+ 3. `packages/coding-agent/examples/tsconfig.json:1` | `core/extensions/virtual-modules.ts` | `core/extensions/module-loading/virtual-modules.ts` | comentário
+ 4. `packages/coding-agent/src/extensions/contexto/archive-tool.ts:2` | `core/context-history/archive.ts` | `core/compaction/layered/archive.ts` | comentário
+ 5. `packages/coding-agent/src/extensions/contexto/index.ts:3` | `core/compaction/session-limit.ts` | `core/compaction/triggers/session-limit.ts` | comentário
+ 6. `packages/coding-agent/src/extensions/diagnostico/painel.ts:32` | `core/context-history/cache-miss.ts` | `core/prompt-cache/cache-miss.ts` | comentário
+ 7. `packages/coding-agent/src/extensions/subagent/nesting/limits.ts:3` | `core/subagents/` | `core/subagent/` | comentário
+ 8. `packages/coding-agent/src/extensions/skills-compat/index.ts:92` e `output-styles/index.ts:86` | `core/skills.ts`, `dist/core/system-prompt.js` | `core/prompts/skills.ts`, `dist/core/prompts/system-prompt.js` | comentário (o canary citado em output-styles fixa o caminho do dist: conferir)
+ 9. `packages/coding-agent/examples/extensions/tools/truncated-tool.ts:14` | `src/core/tools/grep.ts` | `src/core/tools/search/grep.ts` | comentário
+10. Comentários de testes: `test/file-read-state.test.ts:2` (`core/tools/file-read-state.ts` -> `core/tools/read/file-read-state.ts`), `test/harness/core/bash-timeout.test.ts:2` (`core/tools/bash-timeout.ts` -> `core/tools/shell/bash-timeout.ts`), `test/harness/subagent/child-env/max-turns-summary.test.ts:2` (`core/max-turns-summary.ts` -> `core/subagent/max-turns-summary.ts`), `test/harness/skills-compat/direct-md-skills.test.ts:134` (`core/skills.ts` -> `core/prompts/skills.ts`) | comentário
+11. `apps/p2` (comentários "cópia de"): `src/tui/tools/render-utils.ts:1`, `plugins/prompt/templates.ts`, `plugins/prompt/context-files.ts:68`, `src/tui/keybindings.ts:1-2`, `src/runtime/shell.ts:42`, `src/tui/components/skill-invocation.ts:1`, `plugins/models/scope.ts:1` | caminhos antigos de `core` | caminhos novos do mapa | origem da cópia
+12. Docs: `packages/chord/docs/slice-7c.md:16`, `packages/coding-agent/docs/{extensions,compaction,session-format,sdk,message-types,settings}.md`, `docs/ADR.md`, `docs/MEMORY.md:19` (`core/subagents/scratch.ts`), `docs/migration/nycode-core/*`, `docs/research/2026-12-02-*`, `docs/harness/*`, `apps/p2/docs/mcp-durable.md`, `apps/p3/docs/slices/07-models.md` | caminhos antigos | caminhos do mapa | docs; CHANGELOG de versões lançadas não muda
 
 Contagem: 32 ripples (16 de gate/config, 3 de teste, 1 de formatação, 12 de comentário/doc).
 
@@ -409,7 +408,6 @@ Grupos de até cerca de 10k linhas, cada um com seus testes principais e os arqu
 - Custo de sincronização com o upstream: `compaction/`, `extensions/` e `tools/` vieram do upstream; `scripts/fork`
   (`rename.py`, `seams.txt`) vai precisar de regras de caminho para aplicar patches do upstream nos caminhos novos.
 - Strict tsc, achados herdados e revisão linha a linha: não fazem parte desta fase (só layout).
-
 
 ## Diário
 

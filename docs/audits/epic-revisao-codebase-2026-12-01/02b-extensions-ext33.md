@@ -126,12 +126,14 @@ Conforme a REGRA DO DONO (2026-12-02), nenhum comando de teste foi executado nes
 Nenhuma violação estrutural (`<= 800` linhas/arquivo e `<= 7` arquivos diretos de código por diretório).
 
 ### Splits realizados
+
 | arquivo | antes | depois | extração |
 |---|---:|---:|---|
 | `src/extensions/subagent/core/run.ts` | 797 | 652 | `src/extensions/subagent/core/runner/process.ts` (207 linhas) |
 | `src/extensions/subagent/core/modes.ts` | 796 | 413 | `src/extensions/subagent/core/modes/background.ts` (354 linhas), `src/extensions/subagent/core/modes/fork.ts` (97 linhas) |
 
 ### Contagem de arquivos diretos por diretório
+
 - `src/extensions/subagent/core`: **7** (`core/modes`: **2**, `core/runner`: **1**)
 - `src/extensions/subagent/routing`: **7**
 - `src/extensions/subagent/team`: **7**

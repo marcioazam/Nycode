@@ -18,12 +18,14 @@ the value's size; 500 KB is touched only when a new viewer takes its first snaps
 ## 1. Commit
 
 **Before** (`documents/owner.ts:614-622`):
+
 ```ts
 // per commit, per touched document
 assertDocumentValue(value);                       // isJsonValue walk of the whole document: ~2 ms
 assertValid("document", name, schema, value);      // schema check of the whole document: 6.7-8.5 ms
 if (dev) freezeValue(value);                       // whole-document freeze: 1.7-2.6 ms
 ```
+
 **After** (as Durable): Delta's `prepare()` already copied and checked the placed values (only the new data); the
 commit adopts by pointer swap. No walk, no schema check, no freeze. The schema is checked by fingerprint (D9), once
 per access, O(1).

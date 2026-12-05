@@ -33,4 +33,4 @@ decision source does (Fable's S4: seal with `unavailable`, or keep the decision 
 - **design:** §4, §6, §7, §16, §19, §21 (staging), §22 (wire, protocol version), §31.
 - **Chord docs:** `docs/shared-holds/design.md` and Chord dec. "References share one wire hold" (3506); "Reload
   restarts every affected object" (2620); `docs/slices.md` (add the slice and its carry-over, root AGENTS.md).
--  root `AGENTS.md` "Chord v2 Code Style" (tests per file, examples `test/examples/NN-topic.ts`).
+- root `AGENTS.md` "Chord v2 Code Style" (tests per file, examples `test/examples/NN-topic.ts`).

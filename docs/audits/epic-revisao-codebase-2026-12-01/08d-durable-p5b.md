@@ -117,7 +117,7 @@ Nenhum: as linhas do plano que citam packages/durable nomeiam `partial-changes.t
 
 Dois, ambos em `packages/durable/docs/spec.md` — o teste spec-usage copia os blocos do spec ("Keep the two in sync"), então a correção strict precisa chegar ao original:
 
-1. `packages/durable/docs/spec.md` | `      return runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: { text } } }), context);` | `      return runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: { ...(text === undefined ? {} : { text }) } } }), context);` | o bloco copiado em spec-usage.test.ts não compila sob exactOptionalPropertyTypes; o outcome é JSON persistido, onde undefined já seria omitido — comportamento idêntico
+1. `packages/durable/docs/spec.md` | `return runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: { text } } }), context);` | `return runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: { ...(text === undefined ? {} : { text }) } } }), context);` | o bloco copiado em spec-usage.test.ts não compila sob exactOptionalPropertyTypes; o outcome é JSON persistido, onde undefined já seria omitido — comportamento idêntico
 2. `packages/durable/docs/spec.md` | `escaped!.generation = undefined; // throws: the draft was revoked` | `delete escaped!.generation; // throws: the draft was revoked` | idem: atribuir undefined a prop opcional não compila sob exactOptionalPropertyTypes; `delete` preserva a asserção (draft revogado lança em qualquer mutação)
 
 Até os ripples serem aplicados, spec-usage.test.ts diverge do spec nesses dois blocos — intencional e temporário.

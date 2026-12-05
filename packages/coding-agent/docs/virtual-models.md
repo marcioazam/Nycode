@@ -8,7 +8,7 @@ Register virtual models from an [extension](extensions.md). They appear in `/mod
 
 A virtual model selects a model and a thinking level. A router maps that pair to a physical pair for each request:
 
-```
+```text
 selected (virtual model, virtual level)  ->  dispatched (physical model, physical level)
 jev/auto:low                             ->  anthropic/claude-sonnet-4-5:high
 ```

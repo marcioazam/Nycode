@@ -195,68 +195,79 @@ utils). `biome check` limpo em `src`, `catalog`, `scripts` e `package.json`.
 Formato `path | texto antigo exato | texto novo exato | por quê`. Os blocos longos estão em arquivos gerados pelos
 scripts citados; o texto vai abaixo na íntegra.
 
-1. `tsconfig.json` | `			"@nycode/ai/*": ["./packages/ai/src/*.ts", "./packages/ai/src/providers/*.ts"],` |
+1. `tsconfig.json` |    `"@nycode/ai/*": ["./packages/ai/src/*.ts", "./packages/ai/src/providers/*.ts"],` |
    as duas linhas abaixo seguidas da linha antiga sem mudança | espelha as chaves explícitas de `exports`
    (sem isso, 13 TS2307 em coding-agent e durable). TypeScript tenta as substituições em ordem; todo arquivo dos
    subdiretórios é exportado, então o espelho é exato.
+
 ```text
-			"@nycode/ai/utils/*": ["./packages/ai/src/utils/*.ts", "./packages/ai/src/utils/abort/*.ts", "./packages/ai/src/utils/errors/*.ts", "./packages/ai/src/utils/http/*.ts", "./packages/ai/src/utils/ids/*.ts", "./packages/ai/src/utils/json/*.ts", "./packages/ai/src/utils/oauth/*.ts", "./packages/ai/src/utils/retry/*.ts", "./packages/ai/src/utils/stream/*.ts", "./packages/ai/src/utils/text/*.ts", "./packages/ai/src/utils/usage/*.ts"],
-			"@nycode/ai/api/*": ["./packages/ai/src/api/*.ts", "./packages/ai/src/api/anthropic/*.ts", "./packages/ai/src/api/azure/*.ts", "./packages/ai/src/api/bedrock/*.ts", "./packages/ai/src/api/classifiers/*.ts", "./packages/ai/src/api/cloudflare/*.ts", "./packages/ai/src/api/google/*.ts", "./packages/ai/src/api/images/*.ts", "./packages/ai/src/api/mistral/*.ts", "./packages/ai/src/api/nycode/*.ts", "./packages/ai/src/api/openai/*.ts", "./packages/ai/src/api/openai-codex/*.ts", "./packages/ai/src/api/system-one/*.ts"],
+   "@nycode/ai/utils/*": ["./packages/ai/src/utils/*.ts", "./packages/ai/src/utils/abort/*.ts", "./packages/ai/src/utils/errors/*.ts", "./packages/ai/src/utils/http/*.ts", "./packages/ai/src/utils/ids/*.ts", "./packages/ai/src/utils/json/*.ts", "./packages/ai/src/utils/oauth/*.ts", "./packages/ai/src/utils/retry/*.ts", "./packages/ai/src/utils/stream/*.ts", "./packages/ai/src/utils/text/*.ts", "./packages/ai/src/utils/usage/*.ts"],
+   "@nycode/ai/api/*": ["./packages/ai/src/api/*.ts", "./packages/ai/src/api/anthropic/*.ts", "./packages/ai/src/api/azure/*.ts", "./packages/ai/src/api/bedrock/*.ts", "./packages/ai/src/api/classifiers/*.ts", "./packages/ai/src/api/cloudflare/*.ts", "./packages/ai/src/api/google/*.ts", "./packages/ai/src/api/images/*.ts", "./packages/ai/src/api/mistral/*.ts", "./packages/ai/src/api/nycode/*.ts", "./packages/ai/src/api/openai/*.ts", "./packages/ai/src/api/openai-codex/*.ts", "./packages/ai/src/api/system-one/*.ts"],
 ```
-2. `apps/p2/tsconfig.json` | `			"@nycode/ai/*": ["../../packages/ai/src/*.ts", "../../packages/ai/src/providers/*.ts"],` |
+
+1. `apps/p2/tsconfig.json` |    `"@nycode/ai/*": ["../../packages/ai/src/*.ts", "../../packages/ai/src/providers/*.ts"],` |
    as duas linhas abaixo antes da antiga | mesmo motivo (p2 importa `api/anthropic-messages.lazy`,
    `utils/estimate` etc.).
+
 ```text
-			"@nycode/ai/utils/*": ["../../packages/ai/src/utils/*.ts", "../../packages/ai/src/utils/abort/*.ts", "../../packages/ai/src/utils/errors/*.ts", "../../packages/ai/src/utils/http/*.ts", "../../packages/ai/src/utils/ids/*.ts", "../../packages/ai/src/utils/json/*.ts", "../../packages/ai/src/utils/oauth/*.ts", "../../packages/ai/src/utils/retry/*.ts", "../../packages/ai/src/utils/stream/*.ts", "../../packages/ai/src/utils/text/*.ts", "../../packages/ai/src/utils/usage/*.ts"],
-			"@nycode/ai/api/*": ["../../packages/ai/src/api/*.ts", "../../packages/ai/src/api/anthropic/*.ts", "../../packages/ai/src/api/azure/*.ts", "../../packages/ai/src/api/bedrock/*.ts", "../../packages/ai/src/api/classifiers/*.ts", "../../packages/ai/src/api/cloudflare/*.ts", "../../packages/ai/src/api/google/*.ts", "../../packages/ai/src/api/images/*.ts", "../../packages/ai/src/api/mistral/*.ts", "../../packages/ai/src/api/nycode/*.ts", "../../packages/ai/src/api/openai/*.ts", "../../packages/ai/src/api/openai-codex/*.ts", "../../packages/ai/src/api/system-one/*.ts"],
+   "@nycode/ai/utils/*": ["../../packages/ai/src/utils/*.ts", "../../packages/ai/src/utils/abort/*.ts", "../../packages/ai/src/utils/errors/*.ts", "../../packages/ai/src/utils/http/*.ts", "../../packages/ai/src/utils/ids/*.ts", "../../packages/ai/src/utils/json/*.ts", "../../packages/ai/src/utils/oauth/*.ts", "../../packages/ai/src/utils/retry/*.ts", "../../packages/ai/src/utils/stream/*.ts", "../../packages/ai/src/utils/text/*.ts", "../../packages/ai/src/utils/usage/*.ts"],
+   "@nycode/ai/api/*": ["../../packages/ai/src/api/*.ts", "../../packages/ai/src/api/anthropic/*.ts", "../../packages/ai/src/api/azure/*.ts", "../../packages/ai/src/api/bedrock/*.ts", "../../packages/ai/src/api/classifiers/*.ts", "../../packages/ai/src/api/cloudflare/*.ts", "../../packages/ai/src/api/google/*.ts", "../../packages/ai/src/api/images/*.ts", "../../packages/ai/src/api/mistral/*.ts", "../../packages/ai/src/api/nycode/*.ts", "../../packages/ai/src/api/openai/*.ts", "../../packages/ai/src/api/openai-codex/*.ts", "../../packages/ai/src/api/system-one/*.ts"],
 ```
-3. `packages/coding-agent/examples/tsconfig.json` | bloco `"@nycode/ai/*": [` (linhas 145-148) | as duas chaves
+
+1. `packages/coding-agent/examples/tsconfig.json` | bloco `"@nycode/ai/*": [` (linhas 145-148) | as duas chaves
    abaixo antes dele (o arquivo usa arrays expandidos: o Biome formata) | mesmo motivo.
+
 ```text
-			"@nycode/ai/utils/*": ["../../../packages/ai/src/utils/*.ts", "../../../packages/ai/src/utils/abort/*.ts", "../../../packages/ai/src/utils/errors/*.ts", "../../../packages/ai/src/utils/http/*.ts", "../../../packages/ai/src/utils/ids/*.ts", "../../../packages/ai/src/utils/json/*.ts", "../../../packages/ai/src/utils/oauth/*.ts", "../../../packages/ai/src/utils/retry/*.ts", "../../../packages/ai/src/utils/stream/*.ts", "../../../packages/ai/src/utils/text/*.ts", "../../../packages/ai/src/utils/usage/*.ts"],
-			"@nycode/ai/api/*": ["../../../packages/ai/src/api/*.ts", "../../../packages/ai/src/api/anthropic/*.ts", "../../../packages/ai/src/api/azure/*.ts", "../../../packages/ai/src/api/bedrock/*.ts", "../../../packages/ai/src/api/classifiers/*.ts", "../../../packages/ai/src/api/cloudflare/*.ts", "../../../packages/ai/src/api/google/*.ts", "../../../packages/ai/src/api/images/*.ts", "../../../packages/ai/src/api/mistral/*.ts", "../../../packages/ai/src/api/nycode/*.ts", "../../../packages/ai/src/api/openai/*.ts", "../../../packages/ai/src/api/openai-codex/*.ts", "../../../packages/ai/src/api/system-one/*.ts"],
+   "@nycode/ai/utils/*": ["../../../packages/ai/src/utils/*.ts", "../../../packages/ai/src/utils/abort/*.ts", "../../../packages/ai/src/utils/errors/*.ts", "../../../packages/ai/src/utils/http/*.ts", "../../../packages/ai/src/utils/ids/*.ts", "../../../packages/ai/src/utils/json/*.ts", "../../../packages/ai/src/utils/oauth/*.ts", "../../../packages/ai/src/utils/retry/*.ts", "../../../packages/ai/src/utils/stream/*.ts", "../../../packages/ai/src/utils/text/*.ts", "../../../packages/ai/src/utils/usage/*.ts"],
+   "@nycode/ai/api/*": ["../../../packages/ai/src/api/*.ts", "../../../packages/ai/src/api/anthropic/*.ts", "../../../packages/ai/src/api/azure/*.ts", "../../../packages/ai/src/api/bedrock/*.ts", "../../../packages/ai/src/api/classifiers/*.ts", "../../../packages/ai/src/api/cloudflare/*.ts", "../../../packages/ai/src/api/google/*.ts", "../../../packages/ai/src/api/images/*.ts", "../../../packages/ai/src/api/mistral/*.ts", "../../../packages/ai/src/api/nycode/*.ts", "../../../packages/ai/src/api/openai/*.ts", "../../../packages/ai/src/api/openai-codex/*.ts", "../../../packages/ai/src/api/system-one/*.ts"],
 ```
-4. `packages/coding-agent/tsconfig.build.json` | `			"@nycode/ai/*": ["../ai/dist/*.d.ts", "../ai/dist/providers/*.d.ts"],` |
+
+1. `packages/coding-agent/tsconfig.build.json` |    `"@nycode/ai/*": ["../ai/dist/*.d.ts", "../ai/dist/providers/*.d.ts"],` |
    as duas linhas abaixo antes da antiga | o build do coding-agent importa `api/anthropic-messages`,
    `api/llama-cpp-classify.lazy`, `api/typesafe-system-one.lazy`, `utils/retry`, `utils/oauth-page`.
    `packages/agent/tsconfig.build.json:7` tem a mesma chave mas nenhum import movido: opcional, por simetria.
+
 ```text
-			"@nycode/ai/utils/*": ["../ai/dist/utils/*.d.ts", "../ai/dist/utils/abort/*.d.ts", "../ai/dist/utils/errors/*.d.ts", "../ai/dist/utils/http/*.d.ts", "../ai/dist/utils/ids/*.d.ts", "../ai/dist/utils/json/*.d.ts", "../ai/dist/utils/oauth/*.d.ts", "../ai/dist/utils/retry/*.d.ts", "../ai/dist/utils/stream/*.d.ts", "../ai/dist/utils/text/*.d.ts", "../ai/dist/utils/usage/*.d.ts"],
-			"@nycode/ai/api/*": ["../ai/dist/api/*.d.ts", "../ai/dist/api/anthropic/*.d.ts", "../ai/dist/api/azure/*.d.ts", "../ai/dist/api/bedrock/*.d.ts", "../ai/dist/api/classifiers/*.d.ts", "../ai/dist/api/cloudflare/*.d.ts", "../ai/dist/api/google/*.d.ts", "../ai/dist/api/images/*.d.ts", "../ai/dist/api/mistral/*.d.ts", "../ai/dist/api/nycode/*.d.ts", "../ai/dist/api/openai/*.d.ts", "../ai/dist/api/openai-codex/*.d.ts", "../ai/dist/api/system-one/*.d.ts"],
+   "@nycode/ai/utils/*": ["../ai/dist/utils/*.d.ts", "../ai/dist/utils/abort/*.d.ts", "../ai/dist/utils/errors/*.d.ts", "../ai/dist/utils/http/*.d.ts", "../ai/dist/utils/ids/*.d.ts", "../ai/dist/utils/json/*.d.ts", "../ai/dist/utils/oauth/*.d.ts", "../ai/dist/utils/retry/*.d.ts", "../ai/dist/utils/stream/*.d.ts", "../ai/dist/utils/text/*.d.ts", "../ai/dist/utils/usage/*.d.ts"],
+   "@nycode/ai/api/*": ["../ai/dist/api/*.d.ts", "../ai/dist/api/anthropic/*.d.ts", "../ai/dist/api/azure/*.d.ts", "../ai/dist/api/bedrock/*.d.ts", "../ai/dist/api/classifiers/*.d.ts", "../ai/dist/api/cloudflare/*.d.ts", "../ai/dist/api/google/*.d.ts", "../ai/dist/api/images/*.d.ts", "../ai/dist/api/mistral/*.d.ts", "../ai/dist/api/nycode/*.d.ts", "../ai/dist/api/openai/*.d.ts", "../ai/dist/api/openai-codex/*.d.ts", "../ai/dist/api/system-one/*.d.ts"],
 ```
-5. `vitest.base.ts` | antes de `			{\n				find: /^@nycode\/ai\/utils\/(.+)$/,` (linha 106) | as 22 linhas abaixo |
+
+1. `vitest.base.ts` | antes de    `{\n    find: /^@nycode\/ai\/utils\/(.+)$/,` (linha 106) | as 22 linhas abaixo |
    espelho dos aliases de teste (o alias genérico mapearia `utils/retry` para `src/utils/retry.ts`, que não existe).
+
 ```text
-			{ find: /^@nycode\/ai\/utils\/(abort|abort-signals|sleep)$/, replacement: `${workspaceSourcePaths.aiUtils}/abort/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(diagnostics|error-body|models-error|overflow)$/, replacement: `${workspaceSourcePaths.aiUtils}/errors/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(headers|host|node-http-proxy)$/, replacement: `${workspaceSourcePaths.aiUtils}/http/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(hash|uuid)$/, replacement: `${workspaceSourcePaths.aiUtils}/ids/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(json-parse|streaming-json)$/, replacement: `${workspaceSourcePaths.aiUtils}/json/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(jwt|oauth-page)$/, replacement: `${workspaceSourcePaths.aiUtils}/oauth/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(provider-retry|retry|stream-replay-retry)$/, replacement: `${workspaceSourcePaths.aiUtils}/retry/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(event-stream|stream-idle)$/, replacement: `${workspaceSourcePaths.aiUtils}/stream/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(leaked-thinking|sanitize-unicode|text)$/, replacement: `${workspaceSourcePaths.aiUtils}/text/$1.ts` },
-			{ find: /^@nycode\/ai\/utils\/(estimate|openrouter-cost)$/, replacement: `${workspaceSourcePaths.aiUtils}/usage/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(anthropic-messages|anthropic-messages\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/anthropic/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(azure-openai-config|azure-openai-responses|azure-openai-responses\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/azure/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(bedrock-converse-stream|bedrock-converse-stream\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/bedrock/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(classifier-shared|llama-cpp-classify|llama-cpp-classify\.lazy|openai-decisions|openai-decisions\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/classifiers/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(cloudflare|cloudflare-ai-binding)$/, replacement: `${workspaceSourcePaths.aiApi}/cloudflare/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(google-generative-ai|google-generative-ai\.lazy|google-shared|google-vertex|google-vertex\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/google/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(openrouter-images|openrouter-images\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/images/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(mistral-conversations|mistral-conversations\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/mistral/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(nycode-messages|nycode-messages\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/nycode/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(openai-completions|openai-completions\.lazy|openai-prompt-cache|openai-responses|openai-responses-shared|openai-responses\.lazy|openai-verbosity)$/, replacement: `${workspaceSourcePaths.aiApi}/openai/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(openai-codex-responses|openai-codex-responses\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/openai-codex/$1.ts` },
-			{ find: /^@nycode\/ai\/api\/(cloudflare-workers-ai-system-one|cloudflare-workers-ai-system-one\.lazy|system-one-shared|typesafe-system-one|typesafe-system-one\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/system-one/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(abort|abort-signals|sleep)$/, replacement: `${workspaceSourcePaths.aiUtils}/abort/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(diagnostics|error-body|models-error|overflow)$/, replacement: `${workspaceSourcePaths.aiUtils}/errors/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(headers|host|node-http-proxy)$/, replacement: `${workspaceSourcePaths.aiUtils}/http/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(hash|uuid)$/, replacement: `${workspaceSourcePaths.aiUtils}/ids/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(json-parse|streaming-json)$/, replacement: `${workspaceSourcePaths.aiUtils}/json/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(jwt|oauth-page)$/, replacement: `${workspaceSourcePaths.aiUtils}/oauth/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(provider-retry|retry|stream-replay-retry)$/, replacement: `${workspaceSourcePaths.aiUtils}/retry/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(event-stream|stream-idle)$/, replacement: `${workspaceSourcePaths.aiUtils}/stream/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(leaked-thinking|sanitize-unicode|text)$/, replacement: `${workspaceSourcePaths.aiUtils}/text/$1.ts` },
+   { find: /^@nycode\/ai\/utils\/(estimate|openrouter-cost)$/, replacement: `${workspaceSourcePaths.aiUtils}/usage/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(anthropic-messages|anthropic-messages\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/anthropic/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(azure-openai-config|azure-openai-responses|azure-openai-responses\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/azure/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(bedrock-converse-stream|bedrock-converse-stream\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/bedrock/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(classifier-shared|llama-cpp-classify|llama-cpp-classify\.lazy|openai-decisions|openai-decisions\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/classifiers/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(cloudflare|cloudflare-ai-binding)$/, replacement: `${workspaceSourcePaths.aiApi}/cloudflare/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(google-generative-ai|google-generative-ai\.lazy|google-shared|google-vertex|google-vertex\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/google/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(openrouter-images|openrouter-images\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/images/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(mistral-conversations|mistral-conversations\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/mistral/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(nycode-messages|nycode-messages\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/nycode/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(openai-completions|openai-completions\.lazy|openai-prompt-cache|openai-responses|openai-responses-shared|openai-responses\.lazy|openai-verbosity)$/, replacement: `${workspaceSourcePaths.aiApi}/openai/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(openai-codex-responses|openai-codex-responses\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/openai-codex/$1.ts` },
+   { find: /^@nycode\/ai\/api\/(cloudflare-workers-ai-system-one|cloudflare-workers-ai-system-one\.lazy|system-one-shared|typesafe-system-one|typesafe-system-one\.lazy)$/, replacement: `${workspaceSourcePaths.aiApi}/system-one/$1.ts` },
 ```
-6. `scripts/check-entry-graphs.mjs` | ver diff | sem ele o gate continua verde mas enfraquece em silêncio:
+
+1. `scripts/check-entry-graphs.mjs` | ver diff | sem ele o gate continua verde mas enfraquece em silêncio:
    (a) `resolveSpec` tenta `src/<tail>.ts` e trata `@nycode/ai/utils/retry` como externo, então o grafo de
    `packages/durable` "." deixa de contar os utils movidos; (b) `expand` do budget `./utils/*` só lista arquivos
    diretos de `src/utils`, então as 26 chaves explícitas ficam sem budget. O diff faz `resolveSpec` consultar a chave
    explícita de `exports` e `expand` incluir as chaves explícitas sob o prefixo do padrão. Verificado numa cópia em
    `/tmp/l06a/check-entry-graphs.mjs`: passa, 33 chaves de utils checadas. Também a linha 82 (comentário):
    `utils/streaming-json.ts (and its json-parse.ts)` -> `utils/json/streaming-json.ts (and its json-parse.ts)`.
+
 ```diff
 18c18
 < const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -266,51 +277,52 @@ scripts citados; o texto vai abaixo na íntegra.
 > const manifests = new Map();
 > /** The `exports` map of the workspace package whose source root is `src`. */
 > function exportsOf(src) {
-> 	if (!manifests.has(src)) {
-> 		manifests.set(src, JSON.parse(readFileSync(resolve(ROOT, dirname(src), "package.json"), "utf8")).exports ?? {});
-> 	}
-> 	return manifests.get(src);
+>  if (!manifests.has(src)) {
+>   manifests.set(src, JSON.parse(readFileSync(resolve(ROOT, dirname(src), "package.json"), "utf8")).exports ?? {});
+>  }
+>  return manifests.get(src);
 > }
 > 
 123a133,137
-> 		// An explicit `exports` key wins over the source tree layout, as it does in Node.
-> 		const declared = exportsOf(src)[`./${tail}`];
-> 		const target = typeof declared === "string" ? declared : declared?.import;
-> 		const explicit = target === undefined ? undefined : sourceFor(dirname(src), target);
-> 		if (explicit) return explicit;
+>   // An explicit `exports` key wins over the source tree layout, as it does in Node.
+>   const declared = exportsOf(src)[`./${tail}`];
+>   const target = typeof declared === "string" ? declared : declared?.import;
+>   const explicit = target === undefined ? undefined : sourceFor(dirname(src), target);
+>   if (explicit) return explicit;
 154c168
 < function expand(pkgDir, entry, target) {
 ---
 > function expand(pkgDir, entry, target, manifest) {
 157,163c171,184
-< 	if (!existsSync(dir)) return [];
-< 	return readdirSync(dir)
-< 		.filter((name) => name.endsWith(".ts"))
-< 		.map((name) => {
-< 			const stem = name.slice(0, -".ts".length);
-< 			return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
-< 		});
+<  if (!existsSync(dir)) return [];
+<  return readdirSync(dir)
+<   .filter((name) => name.endsWith(".ts"))
+<   .map((name) => {
+<    const stem = name.slice(0, -".ts".length);
+<    return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
+<   });
 ---
-> 	const listed = existsSync(dir)
-> 		? readdirSync(dir)
-> 				.filter((name) => name.endsWith(".ts") && !manifest.exports[entry.replaceAll("*", name.slice(0, -".ts".length))])
-> 				.map((name) => {
-> 					const stem = name.slice(0, -".ts".length);
-> 					return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
-> 				})
-> 		: [];
-> 	// Explicit keys under the wildcard's prefix (files moved below it) carry the same budget.
-> 	const prefix = entry.slice(0, entry.indexOf("*"));
-> 	const explicit = Object.entries(manifest.exports)
-> 		.filter(([key]) => !key.includes("*") && key.startsWith(prefix))
-> 		.map(([key, value]) => [key, typeof value === "string" ? value : value.import]);
-> 	return [...listed, ...explicit];
+>  const listed = existsSync(dir)
+>   ? readdirSync(dir)
+>     .filter((name) => name.endsWith(".ts") && !manifest.exports[entry.replaceAll("*", name.slice(0, -".ts".length))])
+>     .map((name) => {
+>      const stem = name.slice(0, -".ts".length);
+>      return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
+>     })
+>   : [];
+>  // Explicit keys under the wildcard's prefix (files moved below it) carry the same budget.
+>  const prefix = entry.slice(0, entry.indexOf("*"));
+>  const explicit = Object.entries(manifest.exports)
+>   .filter(([key]) => !key.includes("*") && key.startsWith(prefix))
+>   .map(([key, value]) => [key, typeof value === "string" ? value : value.import]);
+>  return [...listed, ...explicit];
 177c198
-< 		for (const [name, distPath] of expand(pkgDir, entry, target)) {
+<   for (const [name, distPath] of expand(pkgDir, entry, target)) {
 ---
-> 		for (const [name, distPath] of expand(pkgDir, entry, target, manifest)) {
+>   for (const [name, distPath] of expand(pkgDir, entry, target, manifest)) {
 ```
-7. `packages/ai/test/stream-idle-wiring.test.ts` (linhas 131-144) | `readdirSync(dir).filter(` e os nomes
+
+1. `packages/ai/test/stream-idle-wiring.test.ts` (linhas 131-144) | `readdirSync(dir).filter(` e os nomes
    `"anthropic-messages.ts"`, `"openai-completions.ts"`, `"openai-responses.ts"`, `"azure-openai-responses.ts"`,
    `"openai-codex-responses.ts"`, `"google-generative-ai.ts"`, `"google-vertex.ts"`, `"bedrock-converse-stream.ts"`,
    `"mistral-conversations.ts"`, `"nycode-messages.ts"` | `readdirSync(dir, { recursive: true }).filter(` e
@@ -318,36 +330,36 @@ scripts citados; o texto vai abaixo na íntegra.
    `"azure/azure-openai-responses.ts"`, `"openai-codex/openai-codex-responses.ts"`, `"google/google-generative-ai.ts"`,
    `"google/google-vertex.ts"`, `"bedrock/bedrock-converse-stream.ts"`, `"mistral/mistral-conversations.ts"`,
    `"nycode/nycode-messages.ts"` | o teste lê o diretório plano (falha hoje).
-8. `apps/p2/test/p2/worker-base.test.ts:42` | `"auth/oauth/anthropic.ts", "api/bedrock-converse-stream.ts"` |
+2. `apps/p2/test/p2/worker-base.test.ts:42` | `"auth/oauth/anthropic.ts", "api/bedrock-converse-stream.ts"` |
    `"auth/oauth/authorization-code/anthropic.ts", "api/bedrock/bedrock-converse-stream.ts"` | caminhos de fonte
    procurados nos chunks do bundle (`radius.ts` não mudou).
-9. `apps/p2/test/p2/worker-oauth.test.ts:26` | `join(ai, "api/bedrock-converse-stream.lazy.ts")` |
+3. `apps/p2/test/p2/worker-oauth.test.ts:26` | `join(ai, "api/bedrock-converse-stream.lazy.ts")` |
    `join(ai, "api/bedrock/bedrock-converse-stream.lazy.ts")` | caminho montado por `join`, a ferramenta não reescreve.
-10. `scripts/build-coding-agent-bundle.mjs:170` | `"packages/ai/dist/api/bedrock-converse-stream.lazy.js"` |
+4. `scripts/build-coding-agent-bundle.mjs:170` | `"packages/ai/dist/api/bedrock-converse-stream.lazy.js"` |
     `"packages/ai/dist/api/bedrock/bedrock-converse-stream.lazy.js"` | saída do bundle procurada pelo caminho
     (`dist/auth/oauth/load.js` da linha 171 não mudou).
-11. `scripts/check-empty-catch.baseline.json:2-3` | `"packages/ai/src/api/mistral-conversations.ts"`,
+5. `scripts/check-empty-catch.baseline.json:2-3` | `"packages/ai/src/api/mistral-conversations.ts"`,
     `"packages/ai/src/api/openai-codex-responses.ts"` | `"packages/ai/src/api/mistral/mistral-conversations.ts"`,
     `"packages/ai/src/api/openai-codex/openai-codex-responses.ts"` | baseline por caminho.
-12. `scripts/ci/lint/structure-upstream.txt:5-10` | `packages/ai/src/api/anthropic-messages.ts`,
+6. `scripts/ci/lint/structure-upstream.txt:5-10` | `packages/ai/src/api/anthropic-messages.ts`,
     `.../bedrock-converse-stream.ts`, `.../mistral-conversations.ts`, `.../openai-codex-responses.ts`,
     `.../openai-completions.ts`, `.../openai-responses-shared.ts` | `packages/ai/src/api/anthropic/anthropic-messages.ts`,
     `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`, `packages/ai/src/api/mistral/mistral-conversations.ts`,
     `packages/ai/src/api/openai-codex/openai-codex-responses.ts`, `packages/ai/src/api/openai/openai-completions.ts`,
     `packages/ai/src/api/openai/openai-responses-shared.ts` | lista de upstream acima de 800 linhas, por caminho.
-13. `.nycode/skills/add-llm-provider.md` | linha 19 `- \`src/api/<api-id>.ts\` exports exactly`; linha 22
-    `\`src/api/<api-id>.lazy.ts\``; linha 24 `The \`./api/*\` subpath export in \`package.json\` already covers the new module.`;
-    linha 26 `(\`packages/ai/catalog/providers/<id>.ts\`)` | `src/api/<group>/<api-id>.ts`; `src/api/<group>/<api-id>.lazy.ts`;
+7. `.nycode/skills/add-llm-provider.md` | linha 19 `- \`src/api/<api-id>.ts\` exports exactly`; linha 22
+    `\`src/api/<api-id>.lazy.ts\``; linha 24`The \`./api/*\` subpath export in \`package.json\` already covers the new module.`;
+    linha 26`(\`packages/ai/catalog/providers/<id>.ts\`)` | `src/api/<group>/<api-id>.ts`;`src/api/<group>/<api-id>.lazy.ts`;
     `A file under \`src/api/<group>/\` needs explicit \`./api/<api-id>\` and \`./api/<api-id>.lazy\` keys in \`package.json\` \`exports\` and the name in the group's alias in \`vitest.base.ts\`; a new group also needs its entry in the \`@nycode/ai/api/*\` paths of \`tsconfig.json\`, \`apps/p2/tsconfig.json\`, \`packages/coding-agent/examples/tsconfig.json\` and \`packages/coding-agent/tsconfig.build.json\`.`;
     `(\`packages/ai/catalog/providers/<group>/<id>.ts\`)` | o roteiro de novo provedor mudou.
-14. `packages/ai/README.md` | linha 1933 `#### 2. API Implementation (\`src/api/<api-id>.ts\`, only for a new API)`;
-    linha 1942 `\`src/api/<api-id>.lazy.ts\``; linha 1944 `(\`catalog/providers/<id>.ts\`)` | `src/api/<group>/<api-id>.ts`;
-    `src/api/<group>/<api-id>.lazy.ts`; `(\`catalog/providers/<group>/<id>.ts\`)` | mesmo motivo (README não é caminho meu).
-15. `packages/coding-agent/examples/extensions/custom-provider-anthropic/index.ts:168` |
+8. `packages/ai/README.md` | linha 1933 `#### 2. API Implementation (\`src/api/<api-id>.ts\`, only for a new API)`;
+    linha 1942`\`src/api/<api-id>.lazy.ts\``; linha 1944`(\`catalog/providers/<id>.ts\`)` | `src/api/<group>/<api-id>.ts`;
+    `src/api/<group>/<api-id>.lazy.ts`;`(\`catalog/providers/<group>/<id>.ts\`)` | mesmo motivo (README não é caminho meu).
+9. `packages/coding-agent/examples/extensions/custom-provider-anthropic/index.ts:168` |
     `packages/ai/src/api/anthropic-messages.ts` | `packages/ai/src/api/anthropic/anthropic-messages.ts` | comentário.
-16. `docs/catalogo-modelos-aposentados-2026-12-01.md:24` | `packages/ai/catalog/providers/groq.ts` |
+10. `docs/catalogo-modelos-aposentados-2026-12-01.md:24` | `packages/ai/catalog/providers/groq.ts` |
     `packages/ai/catalog/providers/open-model-hosts/groq.ts` | menção de caminho.
-17. Opcionais (notas de pesquisa datadas, registro histórico): `docs/research/2026-12-02-observabilidade-sota.md`
+11. Opcionais (notas de pesquisa datadas, registro histórico): `docs/research/2026-12-02-observabilidade-sota.md`
     (30, 148: `ai/src/utils/provider-retry.ts` -> `ai/src/utils/retry/provider-retry.ts`,
     `ai/src/api/anthropic-messages.ts` -> `ai/src/api/anthropic/anthropic-messages.ts`),
     `docs/harness/devin-provider-2026-11-26.md:77` (`packages/ai/src/utils/retry.ts` -> `packages/ai/src/utils/retry/retry.ts`).

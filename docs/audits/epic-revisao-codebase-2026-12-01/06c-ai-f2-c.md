@@ -160,7 +160,7 @@ Linhas de `docs/audits/plano-remediacao-2026-11-27.md` que citam estes arquivos 
 
 Formato: `caminho | texto antigo exato | texto novo exato | por quê`.
 
-1. `scripts/check-empty-catch.baseline.json` | `	"packages/ai/src/api/openai-codex/openai-codex-responses.ts": 4,` | (linha removida) | todos os
+1. `scripts/check-empty-catch.baseline.json` |  `"packages/ai/src/api/openai-codex/openai-codex-responses.ts": 4,` | (linha removida) | todos os
    `catch` vazios do arquivo e dos módulos novos agora têm comentário; o contador é 0 e a entrada ficou obsoleta.
 2. `packages/ai/src/utils/abort/sleep.ts` e `packages/ai/src/utils/retry/provider-retry.ts` (outras lanes) |
    `setTimeout(…, ms)` com `ms` vindo de `Retry-After` | `setTimeout(…, Math.min(ms, 2 ** 31 - 1))` | mesmo defeito do

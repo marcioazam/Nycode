@@ -77,7 +77,7 @@ Arquivos rastreados por `git ls-files` no escopo. "lido" = lido por inteiro nest
 | id | severidade | arquivo:linha | evidência | correção | status |
 |---|---|---|---|---|---|
 | U13A-001 | medium | `scripts/ci/changed-files.sh:13-21` | Num repositório de um commit, o fallback concatenava a saída do `git rev-parse HEAD~1` malsucedido com o id da árvore vazia e `git log` saía 128 (`fatal: ambiguous argument 'HEAD~1\n4b825...'`). | `--verify --quiet` para `HEAD~1`; quando a base é a árvore vazia (não commit), a procura da imagem upstream usa só `HEAD`. Teste de repositório com um commit. | corrigido |
-| U13A-002 | medium | `scripts/ci/lint/structure_changed.py:26-28,121-129` | `EXCLUDED_PREFIXES=("bench/suites/",)` isentava até arquivos soltos de código. O comentário de `run-static.sh:80-82` só isenta payloads `repo/`, `hidden/`, `oracle/`; red: `bench/suites/loose.py` com 801 linhas produzia `[]`. | Exclusão passou a exigir `bench/suites/<suite>/<task>/<repo|hidden|oracle>/...`; arquivos soltos voltaram ao limite. | corrigido |
+| U13A-002 | medium | `scripts/ci/lint/structure_changed.py:26-28,121-129` | `EXCLUDED_PREFIXES=("bench/suites/",)` isentava até arquivos soltos de código. O comentário de `run-static.sh:80-82` só isenta payloads `repo/`, `hidden/`, `oracle/`; red: `bench/suites/loose.py` com 801 linhas produzia `[]`. | Exclusão passou a exigir `bench/suites/<suite>/<task>/<repo\|hidden\|oracle>/...`; arquivos soltos voltaram ao limite. | corrigido |
 | U13A-003 | low | `scripts/harness/ui-gates/lib.sh:47-49` | O gate de UI lia `git ls-files` em linhas; um arquivo `scripts/harness/bad\nname.py` com 801 linhas não era detectado (rc 0 no red). | `git ls-files -z` alimentando `structure_changed.py -z`, o mesmo contrato NUL de `run-static.sh`. | corrigido |
 | U13A-004 | low | `scripts/ci/lint/skill_lint.py:120-138` | Com vários `SKILLS_DIR`, uma raiz existente vazia ou uma raiz ausente passava se outra raiz tivesse uma skill válida, contradizendo o docstring; red: dois casos retornaram 0. | Validação por raiz: ausente falha sem `--allow-missing`; diretório existente sem `SKILL.md` sempre falha. | corrigido |
 | U13A-005 | high | `scripts/ci/instruction_budget.py:83-218` | O gate comparava com o baseline já editado no PR. Red: depois de crescer as instruções e rodar `update`, `tokens: 376 (baseline 376, delta +0)` retornou 0 sem `budget-increase`; o rótulo era inútil. | O teto passa a ser o baseline do commit-base em PR/BASE_SHA; baseline aumentado sem crescimento medido falha; JSON valida total=soma e tipos; push/merge_group aceitam o baseline já aprovado porque não carregam rótulos. | corrigido; depende do ripple 1 |
@@ -145,18 +145,22 @@ Cobertura focada dos Python de produção alterados, medida com coverage no venv
 ## Ripples fora do escopo
 
 1. `.github/workflows/instruction-budget.yml` | texto antigo exato:
+
    ```yaml
         with:
           persist-credentials: false
       # Fails when always-loaded instructions grow past the baseline, unless the PR carries `budget-increase`.
    ```
+
    texto novo exato:
+
    ```yaml
         with:
           fetch-depth: 0
           persist-credentials: false
       # Fails when always-loaded instructions grow past the baseline, unless the PR carries `budget-increase`.
    ```
+
    Motivo: U13A-005 precisa ler `git show <pull_request.base.sha>:scripts/ci/instruction_budget.baseline.json`; o checkout atual é shallow (`fetch-depth` padrão 1), então o commit-base não está garantido localmente.
 
 ## Candidatos a teste de propriedade

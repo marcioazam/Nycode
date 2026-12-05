@@ -137,6 +137,7 @@ Não executados (OWNER RULE). Arquivos novos: `test/async/{sleep,abort}.test.ts`
 Para `packages/coding-agent/CHANGELOG.md`, `## [Unreleased]` (a integração aplica):
 
 ### Fixed
+
 - Fixed images declared as another type (or BMP) bypassing the decode pixel limit, and the conversion and resize entries decoding oversized images (U03-F22-002).
 - Fixed `sleep` leaking its abort listener after the timer fired (U03-F22-001).
 - Fixed a FIFO whose relative name starts with `-` being read as a node option (U03-F22-003).
@@ -148,6 +149,7 @@ Para `packages/coding-agent/CHANGELOG.md`, `## [Unreleased]` (a integração apl
 - Fixed the synchronous atomic writer replacing a symlink loop with a regular file (U03-F22-015).
 
 ### Changed
+
 - Unified git hardening in `git/hardened-git.ts` and the synchronous atomic writers in `fs/atomic-write.ts`.
 
 ## Docs a corrigir

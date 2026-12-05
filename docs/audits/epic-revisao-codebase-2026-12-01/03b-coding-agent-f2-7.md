@@ -57,6 +57,7 @@ Caminhos próprios (em `packages/coding-agent/src` e no espelho `test/`):
 | `src/modes/interactive/components/widgets/keybinding-hints.ts` | 48 | sim | |
 | `src/modes/interactive/components/widgets/themed-text.ts` | 32 | sim | |
 | `test/modes/interactive/components/widgets/themed-text.test.ts` | 26 | sim | |
+
 Depois da divisão e das mudanças: `easter-eggs/easter-egg-3d.ts` 527 linhas; novos `easter-eggs/value-at.ts` (8),
 `easter-eggs/easter-egg-3d/{block-raster,color,hash,model,screen-cells,timeline}.ts` (445, 19, 10, 118, 131, 60);
 testes novos `easter-eggs/easter-egg-3d.test.ts`, `easter-eggs/easter-egg-3d.lazy.test.ts`,
@@ -93,9 +94,10 @@ testes novos `easter-eggs/easter-egg-3d.test.ts`, `easter-eggs/easter-egg-3d.laz
 
 ## TDD
 
+Nada executado (regra do dono). Vermelho esperado com a correção revertida:
+
 | Achado | Teste | Vermelho esperado sem a correção |
 |---|---|---|
-Nada executado (regra do dono). Vermelho esperado com a correção revertida:
 
 | U03-F27-003 | `easter-eggs/easter-egg-3d.test.ts` "plays again after a start that failed" | `expected [] to have a length of 1` (o segundo `playArmin3dOverlay` volta cedo com `playing` preso) |
 | U03-F27-003 | `easter-eggs/easter-egg-3d.lazy.test.ts` "falls back to the inline Armin when the overlay fails to start" e "plays the inline Armin at once when the terminal is not in fullscreen mode" | `expected "spy" to be called once` (sem o fallback, ninguém chama `playInline`); o terceiro caso caracteriza |
@@ -109,12 +111,14 @@ Nada executado (regra do dono). Vermelho esperado com a correção revertida:
 | U03-F27-018 | `widgets/bordered-loader.test.ts` (3 casos) | caracterização da refatoração: verdes antes e depois |
 
 ## Estrutura
+
 Antes: `easter-eggs/easter-egg-3d.ts` com 1294 linhas (único arquivo acima de 800 nos caminhos próprios). Depois: maior
 arquivo 777 (`test/.../tool-output/tool-execution.test.ts`), maior fonte 527; nenhum diretório acima de 7 arquivos de
 código (`easter-eggs/` 5, `easter-eggs/easter-egg-3d/` 6). Conferido por `wc -l` e `find -maxdepth 1`; o
 `structure.py` não foi rodado (regra do dono).
 
 ## Mapa de renomeações
+
 - `easter-eggs/easter-egg-3d.ts` -> dividido; novos `easter-eggs/easter-egg-3d/*.ts` (arquivos novos, não movidos).
 - `easter-eggs/easter-egg-3d/value-at.ts` -> `easter-eggs/value-at.ts` (`layout-maps/F2-7-1.tsv`, ferramenta de movimentos).
 - `playEasterEgg3d` -> `playArmin3dOverlay` (só `easter-egg-3d.lazy.ts` chama); tipo `EasterEgg3d` removido.
@@ -122,6 +126,7 @@ código (`easter-eggs/` 5, `easter-eggs/easter-egg-3d/` 6). Conferido por `wc -l
 - alias `avisos` -> `notices` (3 arquivos).
 
 ## Tipagem estrita
+
 Não medida (nada executado). Lido e corrigido à mão: índices (`valueAt`, `charAt`, `entries()`, cursor até
 `undefined`), opcionais exatos (campos privados alargados; `MarkdownTransformContext`, `InputOptions` e
 `CancellableLoader.onAbort` com espalhamento condicional ou `delete`, por serem tipos públicos de outros donos),
@@ -129,6 +134,7 @@ Não medida (nada executado). Lido e corrigido à mão: índices (`valueAt`, `ch
 -> `string | undefined` (nenhum leitor); `MarkdownTransformContext` (público, de `core`) -> espalhamento condicional.
 
 ## Testes
+
 Nada executado. 5 arquivos de teste novos e 7 alterados (lista no Inventário e no TDD). Cobertura não medida.
 
 ## Achados herdados
@@ -161,6 +167,7 @@ Formato: `caminho | texto antigo | texto novo | por quê`.
    import não resolve).
 
 ## Linhas de CHANGELOG
+
 Para `packages/coding-agent/CHANGELOG.md`, `## [Unreleased]` / `### Fixed`:
 
 - The 3D Armin falls back to the inline Armin when it cannot load or start, and plays again after a failed start
@@ -170,14 +177,17 @@ Para `packages/coding-agent/CHANGELOG.md`, `## [Unreleased]` / `### Fixed`:
 - The Armin easter egg's closing line no longer overflows terminals narrower than 14 columns
 
 ## Docs a corrigir
+
 Nenhum doc de `/docs` cita `playEasterEgg3d`, `nycodeLogoModel` ou os caminhos divididos (`rg` em `docs/` e
 `packages/coding-agent/docs/`).
 
 ## Candidatos a teste de propriedade
+
 `parseScreen` (`easter-egg-3d/screen-cells.ts`): toda linha produz no máximo `width` colunas e nenhuma célula contém
 ESC. `parseDiffLine` (`tool-output/diff.ts`): linear e total sobre qualquer string. Não escritos.
 
 ## O que não foi feito e por quê
+
 - Nada executado (regra do dono): tsc, testes, cobertura e `structure.py` ficam para a verificação final.
 - Todos os arquivos próprios (fonte e teste) lidos por inteiro.
 - Decisão do dono: teclas fixas `"\n"`, `"j"` e `"k"` em `extension-dialogs/extension-{input,selector}.ts` (o

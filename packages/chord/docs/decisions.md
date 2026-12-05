@@ -1459,6 +1459,7 @@ validation and copies the v2 kernel added around Delta.
   await worker.close(ctx);
   await store.close();
   ```
+
 - **A Chord transaction enters the commit step as Durable's does (owner, 2026-10-26; slice 6a point 2: "if this is
   Durable's proven flow we should use it here too"; checked against Durable's `#runCommit`):** the object's line ~~(and
   the facet's)~~ (facet documents removed the same day) is held from the callback until the step returned; an abort or error before the step discards
@@ -1471,12 +1472,13 @@ validation and copies the v2 kernel added around Delta.
   `storage_failed` (the commit stays published if it was adopted). A transaction with only in-memory writes never
   enters the queue and commits synchronously as before (W12): no extra await or promise.
 
-  ```
+  ```text
   line -> fn -> (abort/error: discard) -> prepare, checkpointWhen
     -> await store.commit(writes, adopt)   // queue; BEGIN; revision, version, rows, outbox, head; COMMIT
          adopt(seq) = host.batch.commit(() => { persisted; in-memory; staged })
     -> release line(s) -> settle staged -> drafts revoked
   ```
+
 - **Facet documents are removed; persisted data stays in objects (owner, 2026-10-26; slice 6a point 5; reviews
   `/tmp/facet-persist-review-{astra,fable,opus,sol}.md`):** cut C16 accepted (supersedes its rejection in "Slice 1
   approved"): a facet has no documents (`FacetSelf.state` goes), so no facet line, no lock order across two lines, no
@@ -1514,6 +1516,7 @@ validation and copies the v2 kernel added around Delta.
     tx.updateWhere(edits, (e) => prefix(e.path, from), { path: replacePrefix(from, to) });
   }, ctx);
   ```
+
 - **Chunks of `rows` migrations (owner, 2026-10-26; slice 6a point 6):** 100 rows per commit, a fixed constant.
   Measured on slayer (`node:sqlite`, WAL, 20,000 rows of about 3 KB, a primary-key `UPDATE` plus an outbox `INSERT`
   per row): the total is flat from 100 to 1000 rows per chunk (about 15 µs per row); the step's median is 0.94 ms at
@@ -2435,7 +2438,7 @@ validation and copies the v2 kernel added around Delta.
   `LD_LIBRARY_PATH` copied when the launcher has one: needed to run the same binary, set by the user), its directory
   a private empty one, `--permission` with nothing granted (no file system, network, child processes, workers,
   addons, inspector, WASI), `--no-experimental-sqlite` (SQLite opens files past the permission model, Node gist
-  https://gist.github.com/badlogic/a83cd80d0669dbcf77e029ac7b25ac96). Messages are length-prefixed binary frames on
+  <https://gist.github.com/badlogic/a83cd80d0669dbcf77e029ac7b25ac96>). Messages are length-prefixed binary frames on
   the pipes, not Node's IPC. The JavaScript layer stays as a second barrier (evaluation only through the bootstrap,
   the builtin allowlist, a frozen substitute `process`); the V8 code-generation toggle goes (the bridge evaluates
   strings anyway). Known gaps, accepted until Node closes them: the child can signal the user's processes

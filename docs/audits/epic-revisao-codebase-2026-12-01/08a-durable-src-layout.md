@@ -1,12 +1,14 @@
 # L08A: layout de packages/durable/src (fase 1, só movimentos)
 
 ## Diário
+
 - Plano e mapas escritos (layout-maps/L08A-*.tsv). Nada movido ainda. Próximo: baseline de testes, depois aplicar os 3 lotes na ordem root, harness, tools-sqlite-testing.
 
 - Baseline de testes feito (ver Testes). Próximo: lote root.
 - 2026-12-02 (run morreu no reboot das 12:30): o orquestrador aplicou os 3 mapas (37 movimentos) e commitou em ab68d66dd (tsc e npm run check limpos). Run L08B retomado: conferi cada linha dos 3 TSV contra o disco (fonte ausente e alvo presente nos 37), `git diff --stat -M 6fe7959d5 HEAD -- packages/durable/src` = 65 arquivos, 256 inserções, 236 remoções (só especificadores). Nenhum movimento de src faltando, nenhum mapa novo L08A necessário. Relatório completado; testes em 08b-durable-test-layout.md.
 
 ## Árvore alvo (diretórios alterados; o resto de src não muda)
+
 - `src/` (6 arquivos): index.ts (entrada pública), errors.ts, ids.ts, timers.ts, truncate.ts, types.ts.
 - `src/definitions/`: defineDoc, defineEntry, defineSignal, defineTask (documents, entries, signals, tasks).
 - `src/tool-search/`: index.ts e tool-search.ts (entrada pública), ranking.ts (era src/search.ts, ranking BM25 usado por codemode e tool-search).
@@ -27,25 +29,31 @@
 - `src/testing/storage/`: suíte e benchmark de Storage (commit-writes, storage-benchmark, storage-conformance).
 
 ## Mapa de movimentos e renomeações
+
 Ver os TSV em `layout-maps/L08A-root.tsv`, `L08A-harness.tsv`, `L08A-tools-sqlite-testing.tsv` (old<TAB>new, completo).
 Renomeações: src/search.ts -> tool-search/ranking.ts; harness/json.ts -> model-requests/assign-json.ts; tools/image.ts -> tools/image-input/image-format.ts.
 Não renomeados de propósito: harness/util.ts (mistura Waiters, scanAll, closedError, optionalExtension, conversationEntries: a divisão por dono é da fase 2).
 
 ## Testes
+
 Baseline (de packages/durable, env limpo, `vitest --run` da suíte inteira, sem build): 24 arquivos carregaram e passaram, 598 testes passados, 2 pendentes, 0 falhos; 84 arquivos de test não carregaram porque `@nycode/ai` não está compilado (sem dist: `Cannot find package '@nycode/ai/...'`), logo não rodaram. A lista por arquivo está em /tmp/l08a-base-ok.json (arquivo: [passados, falhos]).
 
 ## Estrutura
+
 - Antes (src): 5 diretórios com mais de 7 arquivos de código: src (11), src/harness (25), src/storage/sqlite (10), src/testing (8), src/tools (11).
 - Depois: 0 achados over-7 em packages/durable/src (nem no pacote inteiro, com a fase de testes de 08b). Maior diretório de src: 7 arquivos (images, session). Contagens diretas atuais: src 6, definitions 4, harness 6 (+6 subdiretórios), tools 6, storage/sqlite 5, testing 5, tool-search 3, ver a árvore alvo.
 - 13 fontes continuam acima de 800 linhas (fase 2): src/types.ts 1492, codemode/codemode.ts 1112, env/node.ts 1237, harness/types.ts 1240, harness/model-requests/generation.ts 1375, harness/scheduling/scheduler.ts 3401, harness/tool-calls/tool.ts 1501, session/session.ts 2109, session/transaction.ts 1364, storage/indexeddb.ts 1275, storage/memory.ts 895, storage/jsonl/storage.ts 967, testing/storage/storage-conformance.ts 2148.
 
 ## Testes (final)
+
 Baseline e final no estado após os movimentos de src e de test: 24 arquivos carregam e passam, 598 testes passados, 2 pendentes, 0 falhos; 84 arquivos não carregam (sem dist de `@nycode/ai`), igual à baseline de src. Detalhes e comparação por arquivo em 08b. tsc filtrado vazio, check-ts-relative-imports ok, biome limpo.
 
 ## Ripples (src)
+
 Os caminhos antigos de src só sobrevivem em registros históricos de docs/audits (não editados); nenhum arquivo fora do pacote precisa de edição por causa dos movimentos de src. Os ripples dos movimentos de test (knip.json, packages/chord/docs/benchmarks.md, docs/MEMORY.md) estão em 08b.
 
 ## Partição proposta para a fase 2 (src + testes)
+
 | Grupo | Diretórios (src + test) | Linhas | Arquivos > 800 linhas |
 |---|---|---|---|
 | P1a | src/harness/scheduling; test/harness/scheduling | 6626 | src: scheduler.ts 3401 |

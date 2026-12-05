@@ -226,7 +226,7 @@ Não escritos nesta execução (fast-check resolve do pacote):
 - 2026-12-02 #3: baseline da área (`test/keyboard/**`, `test/terminal/**`, `test/native-*.test.ts`): 219 testes,
   217 pass, 0 fail, 2 skipped (clipboard nativo Linux sem DISPLAY e helper Windows). Strict tsc antes: 15 erros nos
   meus caminhos (keybindings.ts 1, kitty-protocol.ts 1, stdin-buffer.ts 1, terminal.ts 10, stdin-buffer.test.ts 2).
-  Lidos em full: src/keyboard/* (todos), src/terminal/* (todos), src/native-*.ts. Achados candidatos confirmados
+  Lidos em full: src/keyboard/*(todos), src/terminal/* (todos), src/native-*.ts. Achados candidatos confirmados
   por sonda: `parseKey("constructor")` devolve uma função (lookup em objeto com protótipo). Próximo: ler testes,
   nativos, registrar achados.
 - 2026-12-02 #4 (retomada após 429): nenhuma edição de código ainda. Lidos em full: todos os testes de

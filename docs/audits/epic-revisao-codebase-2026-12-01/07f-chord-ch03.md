@@ -179,7 +179,7 @@ dados, como no HEAD; (3) `rg 'private|protected|public' src/delta` sem resultado
 
 ## Ripples fora do escopo
 
-0. Nenhum caminho fora de `src/delta` e `test/delta` precisou mudar. `package.json`, `tsconfig.json` e `vitest.base.ts`
+1. Nenhum caminho fora de `src/delta` e `test/delta` precisou mudar. `package.json`, `tsconfig.json` e `vitest.base.ts`
 apontam para `src/delta/index.ts`, que mantém o caminho. (O CHANGELOG é da CH01: nenhuma linha, pois não há correção
 visível ao usuário.)
 

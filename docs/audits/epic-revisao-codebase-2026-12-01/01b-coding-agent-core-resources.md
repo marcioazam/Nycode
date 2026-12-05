@@ -48,7 +48,7 @@ OWNER RULE: nada foi executado (sem testes, tsc, build, cobertura, estrutura); a
 - `discoverAndLoadExtensions` (`src/core/extensions/loader.ts:466`): re-exportada em `src/core/extensions/index.ts`, `src/core/index.ts` e `src/index.ts`; chamada apenas em testes unitários (`test/core/extensions/**`). Nenhum caminho CLI em `packages/` ou `apps/` alcança `discoverAndLoadExtensions`.
 - Caminho CLI (`src/main.ts` -> `createAgentSessionServices` -> `DefaultResourceLoader.reload({ resolveProjectTrust })` -> `DefaultPackageManager.resolve()`):
   - Bootstrap pré-confiança força `setProjectTrusted(false)`.
-  - Quando `projectTrusted === false`, `SettingsStore.getProjectSettings()` retorna `{}` (`settings-store.ts:28,98`), `DefaultPackageManager.addAutoDiscoveredResources()` pula `cwd/.nycode/{extensions,skills,prompts,themes}` e ancestrais `.agents/skills`, `DefaultResourceLoader` passa `includeDefaults: false` para skills/prompts/temas, e `discoverSystemPromptFile`/`discoverAppendSystemPromptFile` verificam `settingsManager.isProjectTrusted()`.
+  - Quando `projectTrusted === false`, `SettingsStore.getProjectSettings()` retorna `{}` (`settings-store.ts:28,98`), `DefaultPackageManager.addAutoDiscoveredResources()` pula `cwd/.nycode/{extensions,skills,prompts,themes}` e ancestrais `.agents/skills`, `DefaultResourceLoader` passa `includeDefaults: false` para skills, prompts e temas, e `discoverSystemPromptFile`/`discoverAppendSystemPromptFile` verificam `settingsManager.isProjectTrusted()`.
   - `install`, `remove` e `resolveExtensionSources(..., { local: true })` exigem `assertProjectTrustedForScope("project")`.
 - Resultado: nenhum bypass de confiança de projeto encontrado nos caminhos CLI.
 

@@ -80,7 +80,6 @@ Nenhum achado em `docs/audits/plano-remediacao-2026-11-27.md` referencia `transc
 
 ## Ripples fora do escopo
 
-
 - `extensions/hook-message-view/index.ts:336` e `extensions/queued-messages/index.ts:156` ainda têm a própria cópia de
   `NASCE_MS = 450` e da curva cúbica; o dono é `transcript-rendering/frame/rise-in.ts`.
 - `extensions/transcript-rendering/tools/other-tools.ts` (EXT37) monta `RunVisto.nome` cru; a sanitização ficou no

@@ -20,25 +20,25 @@ Trecho exato sugerido para `packages/chord/test/sqlite/fake-durable-object-stora
 
 ```ts
 function hasReusableStatements(): boolean {
-	if (!("setAuthorizer" in DatabaseSync.prototype)) return false;
-	const db = new DatabaseSync(":memory:");
-	try {
-		db.exec("CREATE TABLE t (a INTEGER PRIMARY KEY, b INTEGER NOT NULL); CREATE INDEX t_b ON t (b, a);");
-		let compiles = 0;
-		(db as unknown as { setAuthorizer(authorize: (action: number) => number): void }).setAuthorizer((action) => {
-			if (action === SQLITE_SELECT) compiles++;
-			return SQLITE_OK;
-		});
-		// SQLite 3.54.0/3.54.1 expires statements with `col = ? ... ORDER BY` on `sqlite3_clear_bindings()`
-		// (fixed post-3.54.1 in SQLite 535a77cf and worked around in Node.js #66800), even with a literal `LIMIT 1`.
-		const stmt = db.prepare("SELECT a FROM t WHERE b = ? ORDER BY a LIMIT 1");
-		stmt.all(1);
-		const before = compiles;
-		stmt.all(1);
-		return compiles === before;
-	} finally {
-		db.close();
-	}
+ if (!("setAuthorizer" in DatabaseSync.prototype)) return false;
+ const db = new DatabaseSync(":memory:");
+ try {
+  db.exec("CREATE TABLE t (a INTEGER PRIMARY KEY, b INTEGER NOT NULL); CREATE INDEX t_b ON t (b, a);");
+  let compiles = 0;
+  (db as unknown as { setAuthorizer(authorize: (action: number) => number): void }).setAuthorizer((action) => {
+   if (action === SQLITE_SELECT) compiles++;
+   return SQLITE_OK;
+  });
+  // SQLite 3.54.0/3.54.1 expires statements with `col = ? ... ORDER BY` on `sqlite3_clear_bindings()`
+  // (fixed post-3.54.1 in SQLite 535a77cf and worked around in Node.js #66800), even with a literal `LIMIT 1`.
+  const stmt = db.prepare("SELECT a FROM t WHERE b = ? ORDER BY a LIMIT 1");
+  stmt.all(1);
+  const before = compiles;
+  stmt.all(1);
+  return compiles === before;
+ } finally {
+  db.close();
+ }
 }
 
 export const COUNTS_COMPILES = hasReusableStatements();

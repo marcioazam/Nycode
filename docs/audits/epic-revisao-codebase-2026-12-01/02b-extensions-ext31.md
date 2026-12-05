@@ -116,9 +116,9 @@ Todas as correcoes foram precedidas por casos de regressao direcionados (nao exe
 | `U02-EXT31-004` | Segundo `RunRegistry` substitui poller do primeiro, deixando runs orfaos | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-004`) |
 | `U02-EXT31-005` | `stopRun` durante wrap assincrono do sandbox ainda dispara `spawn` | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-005`) |
 | `U02-EXT31-006` | `adoptRunningProcess` trava em processo ja encerrado e perde bytes UTF-8 pendentes | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-006`) |
-| `U02-EXT31-007` | `cmd |& cat` classificado como background; `"` quebra `lastTopLevel`; nonce errado aceito | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-007`) |
+| `U02-EXT31-007` | `cmd \|& cat` classificado como background; `"` quebra `lastTopLevel`; nonce errado aceito | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-007`) |
 | `U02-EXT31-008` | `task_id: "   "` ou `lines: NaN` aceitos sem rejeicao | `packages/coding-agent/test/extensions/run/run-hardening.test.ts` (`U02-EXT31-008`) |
-| `U02-EXT31-009`, `U02-EXT31-010` | Sequencias `[31m`, `]8;;`, ``, `` vazam no drawer e no cabecalho de `PlanSection` | `packages/coding-agent/test/extensions/plan-mode/plan-hardening.test.ts` (`U02-EXT31-009`) |
+| `U02-EXT31-009`, `U02-EXT31-010` | Sequencias `[31m`, `]8;;`, ``, `\n` vazam no drawer e no cabecalho de `PlanSection` | `packages/coding-agent/test/extensions/plan-mode/plan-hardening.test.ts` (`U02-EXT31-009`) |
 | `U02-EXT31-011` | `promptPlanNextAction` nao despacha `PLAN_RESET_CHOICE` para `host.startFreshExecution` | `packages/coding-agent/test/extensions/plan-mode/plan-hardening.test.ts` (`U02-EXT31-011`) |
 | `U02-EXT31-012` | `~~~` fecha ```` ``` ```` gerando erro de placeholder; `AC3-AC1` acusa AC nao coberto | `packages/coding-agent/test/extensions/plan-mode/plan-hardening.test.ts` (`U02-EXT31-012`) |
 | `U02-EXT31-013` | `spendSince` soma timestamp `NaN`; `tableRow` corrompe texto `"pausado"`; `restore` aceita `status: "blocked"` | `packages/coding-agent/test/extensions/plan-mode/plan-hardening.test.ts` (`U02-EXT31-013`) |
@@ -209,7 +209,8 @@ Todos os 12 achados herdados no escopo foram revalidados contra o codigo-fonte e
   4. `instrument` / `extractPid` (`test/extensions/run/run-hardening.test.ts`): preserva nonce e extrai PID exato sem falso positivo para nonces distintos.
   5. `isSafeCommand` (`test/extensions/plan-mode/plan-hardening.test.ts`): rejeita substituicao de comando (`$(...)`, crases) e redirecionamentos de saida (`>`, `>>`) fora de aspas.
   6. `numberedMarker` / `numberedStepText` / `cleanStepText` (`test/extensions/plan-mode/plan-hardening.test.ts`): nunca lanca excecao e respeita o corte de 50 caracteres.
-  7. `drawerLines` (`test/extensions/plan-mode/plan-hardening.test.ts`): nunca emite ``, `` ou `` crus sob tema plano.
+  7. `drawerLines` (`test/extensions/plan-mode/plan-hardening.test.ts`): nunca emite ``, `` ou `
+` crus sob tema plano.
   8. `lintPlan` (`test/extensions/plan-mode/plan-hardening.test.ts`): nunca lanca excecao em entradas multilinhas com cercas arbitrarias.
 - **Candidatos adicionais para o integrador / futuras rodadas**:
   - `renderDoneTags` (`plan-mode/render/done-view.ts`): invariante de ausencia de sequencias de controle nao-SGR sob tema plano em texto arbitrario com tags `[DONE:n]` e blocos `PLAN WAITING/BLOCKED`.

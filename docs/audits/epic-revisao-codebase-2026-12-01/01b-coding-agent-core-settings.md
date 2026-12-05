@@ -111,9 +111,9 @@ Fonte verificada: `docs/audits/plano-remediacao-2026-11-27.md`.
 | 009 | `sandbox/runtime-lifecycle.test.ts` "removes the run directory when starting fails…" | `expected [ 'nycode-sbx-…' ] to deeply equal []` |
 | 010 | `runtime-lifecycle.test.ts` "closes the proxy of a start that finishes after dispose" | `expected 0 to be 1` (closes) |
 | 004 | `settings/settings-manager/file-integrity.test.ts` "reports a settings file that holds an array…" | `expected [] to have a length of 1`; para string e null a mensagem difere (TypeError) |
-| 005 | `file-integrity.test.ts` "does not let a __proto__ key of the project layer reach…" | `expected 'from-prototype' to be undefined` |
+| 005 | `file-integrity.test.ts` "does not let a **proto** key of the project layer reach…" | `expected 'from-prototype' to be undefined` |
 | 006 | `file-integrity.test.ts` "creates the global settings file owner-only" | `expected 420 to be 384` |
-| 007 | `keybindings/keybindings.test.ts` "keeps a key named like an Object.prototype member…" e "keeps a __proto__ key an own key…" | `migrated` true e chave `function Object() { [native code] }`; protótipo trocado |
+| 007 | `keybindings/keybindings.test.ts` "keeps a key named like an Object.prototype member…" e "keeps a **proto** key an own key…" | `migrated` true e chave `function Object() { [native code] }`; protótipo trocado |
 | 002/003 | testes da 1ª execução em `config-hardening.test.ts` | (registrados na 1ª execução) |
 | 012 | `keybindings/keybindings.test.ts` "keeps ctrl+v as a paste key on WSL" | `TypeError: createDefaultKeybindings is not a function` (antes de fatorar a função sem `await import`) |
 | 014 | `sandbox/egress-proxy.test.ts` "refuses a body over the buffered limit with 413…" | `expected 200 to be 413` |
@@ -126,7 +126,7 @@ Fonte verificada: `docs/audits/plano-remediacao-2026-11-27.md`.
 | 030, 031 | mesmo arquivo: "normalizes dot and empty segments outside S3", "signs with the Date header's time…" | 030: `/a/./b/../c//d/`; 031: `authorization` com `20260101T000000Z` |
 | 024 a 029 | `sandbox/credentials/credential-rewrite.test.ts` (novo; subdiretório porque `test/core/sandbox/` já tem 7 arquivos) | 024: `authorization` diferente da assinatura do pedido final; 025: `/p?key=a&b c&other=1`; 026: `expected undefined to contain 'STREAMING-…'`; 027: `…arn%3Aaws…` em vez de `…arn%253Aaws…`; 028: `nycode_msk_…oken=t` não casa; 029: `expected 'real-secret' to be undefined` |
 | 021 | `credentials-proxy.test.ts` "issues leaves that a user-supplied CA verifies as their issuer" (precisa do `openssl`; sem ele é pulado) | `expected false to be true` (`checkIssued`) |
-| 032 | `settings/settings-manager/file-integrity.test.ts` "deletes cleared optional global fields and writes nested __proto__ keys safely" | erro de tipo em `setGlobal` (`TS2322`/`TS2345`) e `mergedNested["__proto__"]` altera protótipo durante persistência em vez de chave própria |
+| 032 | `settings/settings-manager/file-integrity.test.ts` "deletes cleared optional global fields and writes nested **proto** keys safely" | erro de tipo em `setGlobal` (`TS2322`/`TS2345`) e `mergedNested["__proto__"]` altera protótipo durante persistência em vez de chave própria |
 | 033 | `file-integrity.test.ts` "prevents a trusted project from overriding permissions.engine or weakening OS sandbox settings" (e cobertura de chaves perigosas em "ignores dangerous keys from an untrusted project settings file") | `expected 'script' to be 'native'` (e `sandbox` retornando `{ mode: 'off', allowNetwork: true, writableRoots: ['/etc', '/root/.ssh'] }`) |
 | 034 | `file-integrity.test.ts` "backs up a corrupt project settings file when setProjectTrusted(true) loads it" | `expected [] to have a length of 1` (nenhum arquivo `.corrupt.` criado em `.nycode/`) |
 | 035 | `keybindings/keybindings.test.ts` "ignores a keybindings.json file containing a JSON array" | `expected { '0': 'ctrl+a' } to deeply equal {}` |

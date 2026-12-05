@@ -66,7 +66,6 @@ Selection values use typed tool/section/task tokens in code and declaration iden
 The following is a **39/39 directory census**, not a proposed one-to-one port. “Needs” lists base/API dependencies; the old feature itself remains plugin code. F4 references below mean the public per-part API, not continued access to Durable Extension.
 Host shorthand: **worker** means the session worker; **client** means a page or terminal facet with local native UI. Server/worker owners expose data and methods; UI functions never cross a Chord wire.
 
-
 | ID / p2 plugin | User experience (parity) | Concrete Nycode Roam plugin implementation | Needs | Current evidence; missing seam |
 |---|---|---|---|---|
 | P01 agent | A script asks a one-shot agent for a structured result. Its transcript remains inspectable and stopping the parent stops its child. | Worker contributes a tools-callable tool to Tools, a conditional Section, and owned task/conversation creation; validates JSON output/retries; page/TUI renders child references. | F1 F2 F4 F5 F9 | `P/agent/worker.ts:11–25`, `P/agent/tool.ts:38–163`. EXISTS mechanism; NEEDED public nested-tool/ownership APIs and tool/entry renderers. |
@@ -284,7 +283,6 @@ A template is a plugin that prepares a plan and its own referenced metadata, not
 Do not inspect another plugin's private documents. Owners expose typed facts/views they want observed. Actual billing totals and category estimates are separate, child usage must not be counted twice, and “tool reported a write” differs from “sandbox audit proves this path changed”. Include failed, aborted, cache-warm and direct non-generation model calls. Exact provider payload capture may reveal secrets and is opt-in/redacted; a general dashboard need not store every body forever.
 Durable afterTool hooks can be skipped at restart/abort limits (`H:1060–1070`); complete statistics must catch up committed result/task records instead of relying on one callback per terminal outcome.
 
-
 ### D. Policy hooks versus a real confinement boundary
 
 **Problem:** hidden tools are not blocked tools, and intercepted agent tools are not all paths to an environment. Example: deny `bash`, but a user opens a PTY or another tool calls Models directly or writes through workspace upload.
@@ -431,4 +429,3 @@ This is packaging, **not five new generic registries**. The existing Chord servi
 10. **Client parity:** exact lowest common command/composer/renderer API, and which terminal-only actions get launcher support. How do multi-viewer prompts choose a respondent and unavailable-client actions fail?
 11. **Observability/privacy:** which harness/document facts are public, request/attempt identity, usage ownership and retention limits; how domains expose provenance without private document reads. Full sensitive payload retention must be explicit.
 12. **Required providers/reload:** compatibility and dependency order, behavior when required contribution disappears or schema migrates during work, and rollback boundaries for native/DB changes. Kit rollout does not magically undo external effects.
-

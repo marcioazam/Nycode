@@ -1124,7 +1124,40 @@ member of the team of 20, 20 workers (194 reads: 152 lists with their first page
 reads of one row, and the rest). Lists over several sources are not built, so each source of such a list is a list
 of its own here. The script exits 1 when a budget is missed.
 
-```
+    slice 14, §9: per run (one read of a page of 50 rows through `page`, Chord's decoding and mapping included)
+      ok   a family member's list, the rule's source (dense): 0.086 ms (budget 2)
+      ok   the team page, T = 300, ordered by the sessions' last touch: 0.393 ms (budget 2)
+      ok   a club member's list, the teams' source (two teams, 600 rows): 0.666 ms (budget 2)
+      ok   a club member's list, the source of what they created: 0.120 ms (budget 2)
+      ok   sparse: a guest with 2 shares among 3,000: 0.050 ms (budget 0.2)
+      ok   sparse: a member of one team of 20 in a club of 3,000: 0.112 ms (budget 0.2)
+      ok   a sidebar's active list, a club member: 0.214 ms (budget 2)
+      ok   a sidebar's recent list, a club member: 0.224 ms (budget 2)
+      ok   a sidebar's active list, the guest: 0.104 ms (budget 2)
+
+    slice 14, §9: a touch of a club session at the mix
+      194 reads open; a touch with no read open takes 0.044 ms
+      ok   runs a touch causes: 9 (expected 9)
+      ok   keyed probes a touch causes: 101 (expected 101)
+      ok   reads a touch skips: 185 (expected 185)
+      ok   an ordinary commit, every re-run included: 3.496 ms (budget 5)
+      a touch of a session nobody shows: 0 runs and 109 probes per touch
+      ok   a probe: 0.004 ms (budget 0.02)
+      ok   runs a touch of a session nobody shows causes: 0 (expected 0)
+      reported: an archive of a club session: 21 runs, 32 probes, 6.256 ms
+
+    slice 14, §9: reported without a budget: the same touch at ten times the mix
+      1940 reads open: 81 runs, 1010 probes, 31.155 ms
+
+    slice 14, §9: a session's 5,000 subagents (a list by last touch, 20 pages loaded)
+      ok   the first page of 50 of 5,000 (the object's activation included): 0.641 ms (budget 2)
+      ok   rows loaded by 20 pages: 1000 (expected 1000)
+      ok   runs a message causes (the page the child left, the first page): 2 (expected 2)
+      ok   a message: one child to the top, 20 pages loaded: 0.630 ms (budget 5)
+      after 10,000 touches: 1000 rows loaded in 26 pages
+      ok   pages for the loaded rows after 10,000 touches: 26.000 pages (budget 41)
+
+    all of §9's numbers for the built parts are met
 slice 14, §9: per run (one read of a page of 50 rows through `page`, Chord's decoding and mapping included)
   ok   a family member's list, the rule's source (dense): 0.086 ms (budget 2)
   ok   the team page, T = 300, ordered by the sessions' last touch: 0.393 ms (budget 2)
@@ -1159,7 +1192,6 @@ slice 14, §9: a session's 5,000 subagents (a list by last touch, 20 pages loade
   ok   pages for the loaded rows after 10,000 touches: 26.000 pages (budget 41)
 
 all of §9's numbers for the built parts are met
-```
 
 - **Per run** (through `page`, which also compiles the plan each time; a live read compiles once): every kind of
   read is inside its budget. The slowest are the reads driven from a team's rows and ordered by the sessions' last
@@ -1957,10 +1989,11 @@ trees alternating, the medians (each run's figures in `/tmp/rework/1304/r4/bench
   with their closures and its step (the previous version's ticks mapped to its own); an older version's images are
   composed only when a stored row or an older consumer asks for it (round 3: round 2 composed every older version's
   images at every `evolve`, quadratic in the history's length, 762 µs and 13.2 KiB per added version).
+
 ## A base change answers restart needed (2026-11-29; ERNDL-1294, D129, D130, D136, D154, D172, D179, D191, D207)
 
-
 ## A base change answers restart needed (2026-11-29; ERNDL-1294, D129, D130, D136, D154, D172)
+
 An apply rebuilds no base: it answers the changed base files (`restartNeeded`); it first reads and hashes every file the
 watcher tracks (in 64 KiB steps, ended by a read of nothing or by a short read once the size `fstat` gave is in) and
 lists every tracked directory, so every save completed before it counts, without trusting a timestamp (D136, D172, D179;
@@ -2149,9 +2182,8 @@ commit; with the cache but no ordered index; and with the bench's spec: keeping 
 ordered index's share amortized over this workload's moves, derived from the medians); the first line of a run names the
 commit measured. Run through `heavy.sh bench`:
 
-```
+    node --conditions=source --experimental-strip-types --expose-gc test/bench/store/cache.ts [rows] [batch] [extra]
 node --conditions=source --experimental-strip-types --expose-gc test/bench/store/cache.ts [rows] [batch] [extra]
-```
 
 Targets, re-stated per part by ERNDL-1382 (they were one total each: at most 300 bytes per cached row of the things
 layer's tables, and an update's read-back and adoption at most 5 µs per row; a row's shape and indexes vary, so one

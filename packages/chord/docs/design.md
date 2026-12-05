@@ -84,7 +84,7 @@ versions and adapters · 28 building: slices · 29 telemetry · 30 cost model ·
 
 A Node app has one shape:
 
-```
+```text
 client client client      browsers, TUIs: not addressable
    └──────┼──────┘
         server            exactly one, addressable
@@ -988,7 +988,7 @@ host.serve(Notes, ({ session }, principal, admitted, self) => ({
 
 ### Lifecycle
 
-```
+```text
 (get) → [admitting] → activating (parked on its dependencies → own steps) → live → ending → ended
               │              └→ failed (backoff) → activating …
               └→ failed (denied): parked until its admission allows
@@ -1260,7 +1260,7 @@ host.serve(NoteStore, ({ session }, self) => {
 
 ### Pattern: shared store, per-principal views
 
-```
+```text
 NoteStore {S1}          local shared store: the stored notes, once
    ▲ self.get                 ▲
 Notes {S1} as owner      Notes {S1} as read-only guest
@@ -1615,6 +1615,7 @@ host.serve(DraftStore, (_, self) => {               // local, empty params: may 
   // Branch on existence (keyed documents): read first, outside the transaction.
   if ((await drafts.get(conversation, ctx)) === undefined) { … }
   ```
+
 - Document roots are `JsonObject` (as in Durable; lists live in a field); documents hold JSON only (bytes are a value
   and wire type). A singleton that does not exist yet reads `initial()` through its handle; retiring resets it to
   `initial()`. Handles may be used only in transactions of their own object.
@@ -1788,6 +1789,7 @@ host.serve(DraftStore, (_, self) => {               // local, empty params: may 
   }, ctx);
   await edits.get({ id }, ctx);                                    // outside: committed state, ctx last
   ```
+
 - **Reads in the commit step (owner, 2026-11-03; slice 14; section 11):** the store keeps which reads read which
   table (`store.reads`: the owner's `self.query` windows, named queries read with `self.liveQuery`, counts),
   whoever owns them. A transaction that wrote tables stages one more step write after its own. Inside the commit
@@ -2029,6 +2031,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
 - **Rows kept (`where`, ERNDL-1390):** a table that flags rows instead of moving them (an archive's `archivedAt`, 0
   while live) would keep every flagged row in memory for good. `where` keeps only the rows whose stored values hold the
   given values:
+
   ```ts
   const Links = defineTable("links", {
     version: 1,
@@ -2043,6 +2046,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
   });
   tx.updateWhere(table, (l) => eq(l.workspace, "family"), { archivedAt: now });   // Family's links leave the cache
   ```
+
   Its columns are non-`opt` `str`, `int` or `bool` columns of the table (never a `host(...)` one: an address), cached
   or not: an uncached one is selected in the load and the read-back for the check only, never decoded or held; a
   cached `str` one is interned (one string for every row; a record shares it only where its own field keeps that
@@ -2066,6 +2070,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
 - **Records (`map`, ERNDL-1380):** a table row is shaped for SQL (a long path per row, millisecond timestamps past the
   small-integer range, a JSON summary of which the owner reads one field). With `map`, the cache holds the owner's
   compact record of each row instead:
+
   ```ts
   const ws = self.cache(t.workspaces, {
     columns: ["workspace", "parent", "pathText", "kind", "attention", "touchedAt", "summary"], // read back, typed
@@ -2079,6 +2084,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
   });
   ws.get({ workspace: id });                        // the record, typed by map's result; the feed carries records
   ```
+
   `map` gets each row read back (`columns`, every scalar column by default, typed and read-only: `columns` and `map` are
   separate type parameters, so the row's type comes from the listed columns) and returns a fresh plain object whose
   top-level fields are writable; it is pure and synchronous, called once per loaded and read-back row; the record is the
@@ -2146,12 +2152,14 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
   watch listener; the commit stands. The load tells nothing (it is no commit): a listener subscribed in the factory
   hears from the first commit after the load. The feed ends with the attempt: its listeners are dropped, and
   `subscribe` on an ended cache throws the object's error; a restart's successor subscribes its own in its factory.
+
   ```ts
   const links = self.cache(t.links, { indexes: { here: byEq("workspace") } });
   links.subscribe((changes) => {                            // once per commit that changed a link
     for (const { before, after } of changes) moved(before?.workspace, after?.workspace);
   });
   ```
+
 - **The commit feed** (`store/cache-commits/cache-commit.ts`, ERNDL-1389): an owner whose memos read several of its tables must
   update them once per commit, after all of that commit's tables: a per-table listener runs while a later table of the
   same commit is still to be told, and buffering its calls until a microtask relies on the tables being told in one
@@ -2170,6 +2178,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
   declares its own), and a reload's staging, which loads no cache, declares them inert. A commit no listening owner
   hears allocates nothing for the feed (the dispatch walks its changed caches once, and makes its owners' buckets only
   on meeting one that listens).
+
   ```ts
   const members = self.cache(t.members, {});
   const ticks = self.cache(t.ticks, { indexes: { of: byEq("workspace", "person") } });
@@ -2177,6 +2186,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
     world.apply(commit.changes(members), commit.changes(ticks));
   });
   ```
+
 - **Activation:** after the tables are prepared, inside the host data gate, before the object goes live, the cache
   loads every row in key order, a page of 1,000 rows per statement (a bound on the load's transient memory: every row is
   read), all in one turn of the commit queue (`ChordStore.inLine`), so no commit lands between a read and its adoption.
@@ -2653,6 +2663,7 @@ host.serve(ThingsList, ({ workspace, view }, principal, _admitted, self) => {
   72 rows loaded, a search's 51 rows were judged against the old end: `moreAfter` false, the rest unreachable). So the
   input is the source's: `over` is a writable of the attempt's, `attach(input, observer, ctx)` attaches for the value
   it holds, and a method sets it.
+
   ```ts
   host.serve(PickerRows, (params, self) => {
     const typed = self.writable("");
@@ -2663,6 +2674,7 @@ host.serve(ThingsList, ({ workspace, view }, principal, _admitted, self) => {
   });
   // the list object is unchanged: self.list("rows", self.get(PickerRows, params).rows, { first: 50 })
   ```
+
   Each new value (by identity) is another input, other rows. The source is a dependent of the writable for its attempt's
   life: a batch that changes it marks the source, which reconciles a microtask later with its value (A, B, A in one
   batch changes nothing), and a call or settlement of the current attachment in that batch is read after the value (a
@@ -3165,6 +3177,7 @@ host.serve(ChatStore, ({ conversation }, self) => {          // local: no princi
     // abort(id); a native restart on reload, in-memory runs (slice 7b); "restart": a persisted run abandoned after a crash (slice 6b),
     // or a run cut off by its attempt's seal while the object continues (slice 6a)
   ```
+
 - **Abort is a request:** `abort(id)` fires `run`'s `ctx.abortSignal`; `run` decides what it returns (a result that
   already arrived stays a success); a run ignoring the signal keeps its slot. Abort of a finishing run does nothing;
   abort of a blocked run drops it (no `finish`, its record, key and state document go, reported; owner, 2026-10-24).
@@ -3486,7 +3499,7 @@ type ReloadReport = {
 };
 ```
 
-```
+```text
 1. load      new bundles (the app's or loader's: a facet arrives evaluated); a plugin whose build or evaluation
              fails keeps its loaded facet (`reload(facets, context, { failed })`)
 2. staging   every new setup into a staged table, and every affected object's new factory against a recording
@@ -4097,10 +4110,10 @@ The core is one Web-standard handler built from the registry `Http` (decision "T
 
 ```ts
 const http = createHttp(server, {                    // settings are arguments, fixed for the component's life
-	listen: { host: "127.0.0.1", port: 8788 },        // Chord's own Node listener; none: the app mounts `fetch`
-	links: { path: "/chord", options: (request, principal) => ({ limits, maxPayload }), opened: (request, principal) => onClosed },
-	closeTimeout: 30_000,
-	onError,                                          // HttpError
+ listen: { host: "127.0.0.1", port: 8788 },        // Chord's own Node listener; none: the app mounts `fetch`
+ links: { path: "/chord", options: (request, principal) => ({ limits, maxPayload }), opened: (request, principal) => onClosed },
+ closeTimeout: 30_000,
+ onError,                                          // HttpError
 }, ctx);
 await plugins.load(server, { kind: "server", core: [{ name: "chord.http", facet: http.facet }, appCore], modules }, ctx);
 // an app with its own server: hono.all("/*", (c) => http.fetch(c.req.raw, { localAddress, localPort, remoteAddress }))
@@ -4480,8 +4493,8 @@ server, workers, pages and terminals and `LocaleChoice` on the server. Apps re-e
 ```ts
 // plugins/notes/messages.ts: one shared file every facet that renders imports
 export const messages = defineMessages("notes", {
-	en: { newNote: "New note", count: (n: number) => (n === 1 ? "1 note" : `${n} notes`), saved: (title: string, at: string) => `Saved "${title}" at ${formatTime(at)}` },
-	de: { newNote: "Neue Notiz", count: (n) => `${n} Notizen`, saved: (title, at) => `„${title}“ um ${formatTime(at)} gespeichert` },
+ en: { newNote: "New note", count: (n: number) => (n === 1 ? "1 note" : `${n} notes`), saved: (title: string, at: string) => `Saved "${title}" at ${formatTime(at)}` },
+ de: { newNote: "Neue Notiz", count: (n) => `${n} Notizen`, saved: (title, at) => `„${title}“ um ${formatTime(at)} gespeichert` },
 });
 // plugins/notes/web.tsx
 const { t, locale } = useMessages(messages);                 // re-renders on a locale or translation change
@@ -4887,7 +4900,7 @@ Chord reports traces, events and metrics through `@nycode/telemetry`; one adapte
 - **Across links:** `call` and `hold` carry the caller's carrier as a bounded header field (section 22); the provider
   extracts it and runs the method under it; relays add a `chord.relay` span.
 
-  ```
+  ```text
   chord.call Notes.add            [tab A]
   └─ chord.relay                  [server]
      └─ chord.method Notes.add    [session:S1] principal=guest
