@@ -76,10 +76,11 @@ Verificação feita apenas por leitura de código e histórico git no HEAD do wo
 | H-062 | `docs/audits/epic-revisao-codebase-2026-12-01/14a-bench-core.md:79,127` (`S04`) | `bench/stats.py:121-122` devolve IC degenerado `[theta, theta]` e permite veredito `PASS` com apenas 1 tarefa pareada | `bench/stats.py:121-122` | sim — leitura de `bench/stats.py:122`: `if max(diffs) == min(diffs): return theta, theta` sem mínimo de tarefas pareadas; o relatório `14a-bench-core.md:86,149` registra S04 como `decisão do dono` com proposta | decisão do dono | L14A (decisão dono) |
 | H-063 | `docs/audits/epic-revisao-codebase-2026-12-01/progresso.md:439,514,704-725` | Trava órfã `.git/refs/remotes/upstream/fix/11264-fullscreen-warnings.lock` no git comum (pode barrar `git fetch upstream`); identificadores/comentários em português em extensões/testes; 12 `TODO`/`FIXME` sem `(dono, #issue, prazo)` (`FIXME(xiaomi)` x8, `apps/p2` x3); fechamento global (`noExplicitAny` 1.629, `knip`, 32 ciclos `dependency-cruiser`, 4 flags estritas, tetos `check-entry-graphs.mjs`) | `.git/refs/remotes/upstream/...lock`, `packages/coding-agent/src/extensions/`, `packages/ai/test/provider-conformance/`, `scripts/check-entry-graphs.mjs` | sim — `.git/refs/remotes/upstream/fix/11264-fullscreen-warnings.lock` existe no git comum e `tokens.test.ts:260,273,283,293` mantém 8 `FIXME(xiaomi)` sem dono/prazo | aberto | INTEGRAÇÃO / EXT / FECHAMENTO |
 | H-064 | `docs/audits/epic-revisao-codebase-2026-12-01/{01b-core-tools,01b-core-extensions,01b-core-settings,01b-core-rest-b,03b-f2-7,08d-p3,merge-2026-12-04/M1,M2}` | Ripples anteriores já integrados: fallback de escrita em dir só-leitura em `fs/atomic-write.ts` (e remoção de `file-mutation/atomic-write.ts`); `source-info.ts` `baseDir` condicional; `http-proxy-policy.ts` usando `isLoopbackAddress`; `package.json` `copy-assets` de `export-html`; `playArmin3d` e `environmentExternalEditorCommand`; `ai/src/api/lazy.ts` `forwardStream`; `encapsulation.test.ts`; `chat-notices.test.ts` e `assistant-diagnostics.test.ts` | `packages/coding-agent/`, `packages/ai/`, `packages/chord/` | não — todos confirmados aplicados na leitura do worktree (`ed11a8f48`, `1589f26dc`, `e0e4695b0` e working tree do merge) | já corrigido em `ed11a8f48` | — |
+| H-065 | fechamento knip (2026-12-05), lane de pacotes | Hooks `type: "mcp_tool"` do Claude sempre falham com `no MCP server connected`: o seam `mcp-call` nunca teve registrante (a extensão `mcp` não chama o setter; knip acusou `setMcpToolCaller` sem uso e ele foi apagado em `0216c475a`) | `packages/coding-agent/src/extensions/_shared/seams/mcp-call.ts`, `src/extensions/claude-hooks/runners.ts:687-708`, `src/extensions/mcp/` | sim — leitura: `callMcpTool` lê `slot.get()` e rejeita sem caller; nenhum `slot.set` no código | aberto | EXT (mcp + claude-hooks), teste primeiro |
 
 ## Resumo de contagens
 
-### Por fonte primária (total: 64 entradas deduplicadas)
+### Por fonte primária (total: 65 entradas deduplicadas)
 
 | fonte | total | aberto | decisão do dono | já corrigido | obsoleto |
 |---|---:|---:|---:|---:|---:|
@@ -87,8 +88,8 @@ Verificação feita apenas por leitura de código e histórico git no HEAD do wo
 | CI (`main`, PRs 30 dias, anotações dos últimos runs verdes) | 18 | 2 | 0 | 12 | 4 |
 | `docs/MEMORY.md` | 10 | 2 | 1 | 7 | 0 |
 | `docs/audits/**` (incl. `plano-remediacao-2026-11-27.md`, PR #459, auditorias comparativas) | 9 | 4 | 5 | 0 | 0 |
-| `docs/audits/epic-revisao-codebase-2026-12-01/**` (ripples, `Não resolvido`, `suspect`, `Pendências`) | 24 | 6 | 5 | 12 | 1 |
-| **Total** | **64** | **14** | **11** | **32** | **7** |
+| `docs/audits/epic-revisao-codebase-2026-12-01/**` (ripples, `Não resolvido`, `suspect`, `Pendências`) | 25 | 7 | 5 | 12 | 1 |
+| **Total** | **65** | **15** | **11** | **32** | **7** |
 
 ## Top 10 itens abertos por severidade
 
