@@ -104,7 +104,7 @@ describe("compiled dist/ ESM closure invariants", () => {
 	});
 
 	it.skipIf(!distBuilt)("keeps @nycode/ai/models isolated from provider SDK barrels", () => {
-		const aiModels = walkDistClosure("packages/ai/dist/models.js");
+		const aiModels = walkDistClosure("packages/ai/dist/models/models.js");
 		expect(aiModels.files.length).toBeGreaterThan(0);
 		expect(aiModels.files.some((f) => f.includes("packages/ai/dist/providers/"))).toBe(false);
 		expect(aiModels.files.some((f) => f.endsWith("packages/ai/dist/models.generated.js"))).toBe(false);

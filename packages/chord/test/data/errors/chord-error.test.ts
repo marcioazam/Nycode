@@ -174,7 +174,11 @@ describe("wire round-trip (property)", () => {
 							? fc.constant(undefined)
 							: fc.option(fc.constantFrom(...reasons), { nil: undefined }),
 				message: fc.string(),
-				details: fc.option(fc.jsonValue(), { nil: undefined }),
+				// JSON has no -0 (it reads back as 0): normalize the generated value through JSON, as the wire does.
+				details: fc.option(
+					fc.jsonValue().map((value) => JSON.parse(JSON.stringify(value)) as typeof value),
+					{ nil: undefined },
+				),
 			}),
 		);
 		fc.assert(
