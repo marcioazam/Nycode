@@ -237,11 +237,13 @@ export async function admitSubmission(
 			return { id: existing.id, status: existing.status === "unanswered" ? "done" : existing.status };
 		}
 	}
+	// A stored record has no key whose value is undefined; hosts may leave the optional ones unset.
+	const trace = span?.propagation?.inject(span);
 	const fields = {
 		conversationId,
-		requestId: draft.requestId,
-		trace: span?.propagation?.inject(span),
-		notify: draft.notify,
+		...(draft.requestId === undefined ? {} : { requestId: draft.requestId }),
+		...(trace === undefined ? {} : { trace }),
+		...(draft.notify === undefined ? {} : { notify: draft.notify }),
 	};
 	if (
 		draft.type === "write" &&

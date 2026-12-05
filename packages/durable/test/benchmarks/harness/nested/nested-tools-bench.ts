@@ -26,9 +26,9 @@ import {
 	type Storage,
 	type StorageWrite,
 	ToolResultEntry,
-} from "../../../src/index.ts";
-import { openNodeJsonlStorage } from "../../../src/storage/jsonl/node.ts";
-import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
+} from "../../../../src/index.ts";
+import { openNodeJsonlStorage } from "../../../../src/storage/jsonl/node.ts";
+import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 
 type Backend = "sqlite" | "jsonl";
 type Scenario = {

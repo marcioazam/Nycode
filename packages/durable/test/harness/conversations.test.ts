@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../src/storage/sqlite/node.ts";
 import { addTool, openHarness, tool, user } from "../support/harness-support.ts";
 import { ControlledStorage, context } from "../support/session-support.ts";
+import { withUndefinedKey } from "../support/undefined-key.ts";
 
 const directories = new Set<string>();
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -345,7 +346,7 @@ describe("Harness agent", () => {
 		expect((await root.agent(context)).model).toBeUndefined();
 
 		await root.configure({ model: { provider: "openai", modelId: "gpt" }, thinkingLevel: "medium" }, context);
-		await root.configure({ model: undefined, instructions: "Be terse." }, context);
+		await root.configure(withUndefinedKey({ instructions: "Be terse." }, "model"), context);
 		expect(await stored()).toEqual({
 			model: { provider: "openai", modelId: "gpt" },
 			thinkingLevel: "medium",

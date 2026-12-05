@@ -1,7 +1,7 @@
 // The worker thread of `createNodePhotonImages()`: Photon prepares images here, off the caller's event loop.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createPhotonImages } from "./index.ts";
+import { createPhotonImages } from "../index.ts";
 import { serveImages } from "./thread.ts";
 
 serveImages(

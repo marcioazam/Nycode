@@ -1,11 +1,11 @@
-// The Node thread host every processor's `/node` entry shares (src/images/thread.ts). Its work in a thread, the
+// The Node thread host every processor's `/node` entry shares (src/images/node/thread.ts). Its work in a thread, the
 // results equal to the calling thread's, the caller's bytes kept, and a new worker after the idle one exited are run
 // with both processors in tools-images.test.ts; this file covers the fallback and the thread a burst gets.
 import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
-import { threadedImages } from "../src/images/thread.ts";
-import { DEFAULT_IMAGE_LIMITS, type ImageProcessor } from "../src/tools/image-input/image-processor.ts";
+import { threadedImages } from "../../src/images/node/thread.ts";
+import { DEFAULT_IMAGE_LIMITS, type ImageProcessor } from "../../src/tools/image-input/image-processor.ts";
 
 const terminate = Worker.prototype.terminate;
 const postMessage = Worker.prototype.postMessage;
@@ -43,7 +43,7 @@ describe("threadedImages", () => {
 	});
 
 	it("leaves no request behind when an image cannot be posted, so the idle thread still exits", async () => {
-		const images = threadedImages(new URL("./image-thread-id-worker.ts", import.meta.url), 20, async () => {
+		const images = threadedImages(new URL("./workers/image-thread-id-worker.ts", import.meta.url), 20, async () => {
 			throw new Error("a worker is required");
 		});
 		const first = (await prepare(images))!.data;
@@ -61,7 +61,7 @@ describe("threadedImages", () => {
 			started = this;
 			throw new Error("the image cannot be sent");
 		};
-		const images = threadedImages(new URL("./image-thread-id-worker.ts", import.meta.url), 25, async () => {
+		const images = threadedImages(new URL("./workers/image-thread-id-worker.ts", import.meta.url), 25, async () => {
 			throw new Error("a worker is required");
 		});
 		await expect(prepare(images)).rejects.toThrow("the image cannot be sent");
@@ -72,7 +72,7 @@ describe("threadedImages", () => {
 	});
 
 	it("keeps the thread a new burst started while the idle one still terminated", async () => {
-		const images = threadedImages(new URL("./image-thread-id-worker.ts", import.meta.url), 20, async () => {
+		const images = threadedImages(new URL("./workers/image-thread-id-worker.ts", import.meta.url), 20, async () => {
 			throw new Error("a worker is required");
 		});
 		const a = (await prepare(images))!.data;

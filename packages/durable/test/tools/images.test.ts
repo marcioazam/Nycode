@@ -10,11 +10,11 @@ import { createCodingTools } from "@nycode/durable/tools";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getOrThrow } from "../../src/env/index.ts";
 import { NodeExecutionEnv } from "../../src/env/node.ts";
-import { exifOrientation } from "../../src/images/exif.ts";
+import { exifOrientation } from "../../src/images/policy/exif.ts";
 import { imageDimensions } from "../../src/tools/image-input/image-format.ts";
 import { DEFAULT_IMAGE_LIMITS, type ImageProcessor, toBase64 } from "../../src/tools/image-input/image-processor.ts";
 import { createReadTool } from "../../src/tools/read.ts";
-import { PROCESSORS } from "../image-processors.ts";
+import { PROCESSORS } from "../images/image-processors.ts";
 import {
 	blocks,
 	bmp,

@@ -1,4 +1,4 @@
-// The policy every image processor shares (src/images/encode.ts): when an image goes back as it is, the size it is
+// The policy every image processor shares (src/images/policy/encode.ts): when an image goes back as it is, the size it is
 // fitted to, and the encode loop, driven here by an encoder whose output size is a function of the image size.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -8,9 +8,9 @@ import {
 	type ImageSize,
 	mayReturnAsIs,
 	withinLimits,
-} from "../src/images/encode.ts";
-import { base64Length, DEFAULT_IMAGE_LIMITS, fromBase64 } from "../src/tools/image-input/image-processor.ts";
-import { bmp, encode, gif, initPhoton, noisyPng, webpWithOrientation } from "./support/image-fixtures.ts";
+} from "../../src/images/policy/encode.ts";
+import { base64Length, DEFAULT_IMAGE_LIMITS, fromBase64 } from "../../src/tools/image-input/image-processor.ts";
+import { bmp, encode, gif, initPhoton, noisyPng, webpWithOrientation } from "../support/image-fixtures.ts";
 
 describe("returning an image as it is", () => {
 	const limits = { maxWidth: 100, maxHeight: 50, maxBytes: 4000 };

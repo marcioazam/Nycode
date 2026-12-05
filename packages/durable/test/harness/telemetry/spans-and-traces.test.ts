@@ -6,10 +6,11 @@ import { CompactionTask, defineTask, defineTool, MemoryStorage, type TaskId } fr
 import { obj, str } from "@nycode/schema";
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
-import { chatSetup, waitFor } from "../../../support/chat-support.ts";
-import { addHooks, addTask, addTool } from "../../../support/harness-support.ts";
-import { ControlledStorage, context } from "../../../support/session-support.ts";
-import { aborted } from "../../../support/task-support.ts";
+import { chatSetup, waitFor } from "../../support/chat-support.ts";
+import { addHooks, addTask, addTool } from "../../support/harness-support.ts";
+import { ControlledStorage, context } from "../../support/session-support.ts";
+import { aborted } from "../../support/task-support.ts";
+import { withUndefinedKey } from "../../support/undefined-key.ts";
 import { openTracked, toolReply } from "./telemetry-test-support.ts";
 
 describe("Durable telemetry", () => {
@@ -168,7 +169,11 @@ describe("Durable telemetry", () => {
 			root.commit(
 				async (tx) => [
 					await tx.createTask(Task, null, { ownership: { kind: "conversation" } }),
-					await tx.createTask(Task, null, { ownership: { kind: "conversation" }, trace: undefined }),
+					await tx.createTask(
+						Task,
+						null,
+						withUndefinedKey({ ownership: { kind: "conversation" as const } }, "trace"),
+					),
 					await tx.createTask(Task, null, { ownership: { kind: "conversation" }, trace: "root" }),
 				],
 				withTelemetry(span, context),

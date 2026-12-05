@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import type { ImageProcessor } from "../tools/image-input/image-processor.ts";
-import { createPhotonImages } from "./index.ts";
+import type { ImageProcessor } from "../../tools/image-input/image-processor.ts";
+import { createPhotonImages } from "../index.ts";
 import { threadedImages } from "./thread.ts";
 
 export type NodePhotonImagesOptions = {

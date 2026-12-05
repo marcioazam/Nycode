@@ -12,11 +12,11 @@ import {
 	type TelemetryContext,
 } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
-import { createCodemodeTool } from "../../../../src/codemode/codemode.ts";
-import { chatSetup, waitFor } from "../../../support/chat-support.ts";
-import { addHooks, addTask, addTool } from "../../../support/harness-support.ts";
-import { ControlledStorage, context, flush, onValue } from "../../../support/session-support.ts";
-import { aborted, openTasks } from "../../../support/task-support.ts";
+import { createCodemodeTool } from "../../../src/codemode/codemode.ts";
+import { chatSetup, waitFor } from "../../support/chat-support.ts";
+import { addHooks, addTask, addTool } from "../../support/harness-support.ts";
+import { ControlledStorage, context, flush, onValue } from "../../support/session-support.ts";
+import { aborted, openTasks } from "../../support/task-support.ts";
 import { openTracked, toolReply } from "./telemetry-test-support.ts";
 
 describe("Durable telemetry", () => {

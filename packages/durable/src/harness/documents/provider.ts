@@ -39,6 +39,7 @@ export async function ensureProviderSessionId<I, S, R, H extends object>(
 		}, context);
 		if (sessionId === undefined) throw new Error(`Conversation ${runtime.conversationId} has no provider session ID`);
 	}
+	// Set at the runtime's construction (task-runtime.ts), before any phase of it can run.
 	providerSessionsByRuntime.get(runtime)!.add(sessionId);
 	return sessionId;
 }

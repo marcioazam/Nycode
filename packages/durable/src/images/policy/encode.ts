@@ -3,14 +3,14 @@
 // 3/4 smaller each round, down to 1x1, until the base64 fits). The processors bring the mechanics: decoding, turning
 // upright, resizing, encoding.
 
-import { detectSupportedImageMimeType } from "../tools/image-input/image-format.ts";
+import { detectSupportedImageMimeType } from "../../tools/image-input/image-format.ts";
 import {
 	base64Length,
 	type ImageLimits,
 	INLINE_IMAGE_TYPES,
 	type PreparedImage,
 	toBase64,
-} from "../tools/image-input/image-processor.ts";
+} from "../../tools/image-input/image-processor.ts";
 
 /** A width and height in pixels. */
 export type ImageSize = { readonly width: number; readonly height: number };

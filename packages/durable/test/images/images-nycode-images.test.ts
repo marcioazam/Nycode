@@ -11,10 +11,10 @@ import { compileImages } from "@earendil-works/pi-images";
 import { createNycodeImages } from "@nycode/durable/images/nycode-images";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { createNodePhotonImages } from "../src/images/node.ts";
-import { threadedImages } from "../src/images/thread.ts";
-import { DEFAULT_IMAGE_LIMITS, type ImageProcessor } from "../src/tools/image-input/image-processor.ts";
-import { encode, gif, initPhoton, withOrientation } from "./support/image-fixtures.ts";
+import { createNodePhotonImages } from "../../src/images/node/node.ts";
+import { threadedImages } from "../../src/images/node/thread.ts";
+import { DEFAULT_IMAGE_LIMITS, type ImageProcessor } from "../../src/tools/image-input/image-processor.ts";
+import { encode, gif, initPhoton, withOrientation } from "../support/image-fixtures.ts";
 
 let module: WebAssembly.Module;
 
@@ -118,7 +118,7 @@ describe("one instance per burst", () => {
 		`;
 		const started = performance.now();
 		const result = spawnSync(process.execPath, ["--conditions=source", "--input-type=module", "-e", script], {
-			cwd: fileURLToPath(new URL("..", import.meta.url)),
+			cwd: fileURLToPath(new URL("../..", import.meta.url)),
 			encoding: "utf8",
 			timeout: 30_000,
 		});
@@ -329,7 +329,7 @@ describe("onDropped", () => {
 describe("in a thread", () => {
 	it("keeps its instance as long as the thread lives, not a shorter time of its own", async () => {
 		// Thread idleMs 5 s; images 1.2 s apart: the thread and its one instance serve both.
-		const images = threadedImages(new URL("./image-counting-worker.ts", import.meta.url), 5000, async () => {
+		const images = threadedImages(new URL("./workers/image-counting-worker.ts", import.meta.url), 5000, async () => {
 			throw new Error("a worker is required");
 		});
 		const first = await images.prepare(png(), "image/png", LIMITS);
@@ -342,7 +342,7 @@ describe("in a thread", () => {
 describe("one idle clock for a thread", () => {
 	it("keeps the thread's instance while the host still sends images, however long it takes to send the next", async () => {
 		// Thread idleMs 100; the host is busy 350 ms between two requests it sends without waiting for the first.
-		const images = threadedImages(new URL("./image-counting-worker.ts", import.meta.url), 100, async () => {
+		const images = threadedImages(new URL("./workers/image-counting-worker.ts", import.meta.url), 100, async () => {
 			throw new Error("a worker is required");
 		});
 		expect((await images.prepare(png(), "image/png", LIMITS))?.data).toBe("1");

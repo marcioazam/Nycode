@@ -11,7 +11,7 @@ import {
 	type ReportInfo,
 	type Storage,
 } from "@nycode/durable";
-import { pendingWait } from "../pending.ts";
+import { pendingWait } from "../setup/pending.ts";
 import { context, flush } from "./session-support.ts";
 
 export type Deferred<T = void> = {

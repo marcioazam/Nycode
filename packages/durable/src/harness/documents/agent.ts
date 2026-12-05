@@ -344,7 +344,7 @@ function filterTools<Tool extends ToolRegistration>(tools: Tool[], filter: Agent
 			return tool === undefined ? [] : [tool];
 		});
 	}
-	const removed = new Set((filter as { remove: string[] }).remove);
+	const removed = new Set(filter.remove);
 	return tools.filter((tool) => !removed.has(tool.name));
 }
 
@@ -358,9 +358,8 @@ function selectExtensions<Tool extends ToolRegistration>(
 	if (Array.isArray(stored)) selected = stored;
 	else {
 		const base = settings.extensions?.map((extension) => extension.name) ?? snapshot.installed().map((e) => e.name);
-		const edit = stored as { add?: string[]; remove?: string[] } | undefined;
-		const removed = new Set(edit?.remove ?? []);
-		selected = [...base, ...(edit?.add ?? [])].filter((name) => !removed.has(name));
+		const removed = new Set(stored?.remove ?? []);
+		selected = [...base, ...(stored?.add ?? [])].filter((name) => !removed.has(name));
 	}
 	const extensions: Extension<Tool>[] = [];
 	for (const name of new Set(selected)) {

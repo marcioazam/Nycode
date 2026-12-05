@@ -10,8 +10,8 @@ import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import { num, obj } from "@nycode/schema";
-import { createRegistry, defineExtension, defineTool, Harness, ToolResultEntry } from "../../../src/index.ts";
-import { MemoryStorage } from "../../../src/storage/memory.ts";
+import { createRegistry, defineExtension, defineTool, Harness, ToolResultEntry } from "../../../../src/index.ts";
+import { MemoryStorage } from "../../../../src/storage/memory.ts";
 
 async function run(calls: number): Promise<{ ms: number; commits: number }> {
 	const faux = fauxProvider();

@@ -24,11 +24,11 @@ import {
 	type PreparedImage,
 	toBase64,
 } from "../../src/tools/image-input/image-processor.ts";
-import { PROCESSORS } from "../image-processors.ts";
 import { allEntries, chatSetup, openChat } from "../support/chat-support.ts";
 import { addTool } from "../support/harness-support.ts";
 import { bmp, decodedImage, encode, initPhoton, noisyPng, withOrientation } from "../support/image-fixtures.ts";
 import { context } from "../support/session-support.ts";
+import { PROCESSORS } from "./image-processors.ts";
 
 /** The processor of the suite running, set by its `beforeAll`. */
 let images: ImageProcessor;

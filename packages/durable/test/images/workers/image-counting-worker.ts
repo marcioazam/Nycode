@@ -1,7 +1,7 @@
 // A worker file for images-nycode-images.test.ts: nycode-images' own thread (`src/images/nycode-images/node-worker.ts`), with every
 // answer's data replaced by how many instances the thread made so far.
 import { parentPort } from "node:worker_threads";
-import type { PrepareReply } from "../src/images/thread.ts";
+import type { PrepareReply } from "../../../src/images/node/thread.ts";
 
 let instances = 0;
 const instantiate = WebAssembly.instantiate.bind(WebAssembly) as (...args: unknown[]) => Promise<unknown>;
@@ -17,4 +17,4 @@ port.postMessage = (reply: PrepareReply) =>
 			? { ...reply, result: { ...reply.result, data: String(instances) } }
 			: reply,
 	);
-await import("../src/images/nycode-images/node-worker.ts");
+await import("../../../src/images/nycode-images/node-worker.ts");

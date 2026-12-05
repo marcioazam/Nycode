@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createModels } from "@nycode/ai/models";
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
-import { SCHEDULER_INDEX_SIZES } from "../../../src/harness/harness.ts";
+import { SCHEDULER_INDEX_SIZES } from "../../../../src/harness/harness.ts";
 import {
 	type ConversationId,
 	createRegistry,
@@ -19,9 +19,9 @@ import {
 	defineTask,
 	Harness,
 	type TaskId,
-} from "../../../src/index.ts";
-import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
-import { retainedBytes } from "../heap-retained.ts";
+} from "../../../../src/index.ts";
+import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
+import { retainedBytes } from "../../heap-retained.ts";
 
 const waiting = new Map<string, () => void>();
 /** Holds until released by name, then completes. */

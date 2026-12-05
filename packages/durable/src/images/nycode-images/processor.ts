@@ -8,8 +8,8 @@ import {
 	type PreparedImage,
 	toBase64,
 } from "../../tools/image-input/image-processor.ts";
-import { encodeToFit, mayReturnAsIs, withinLimits } from "../encode.ts";
-import { exifOrientation } from "../exif.ts";
+import { encodeToFit, mayReturnAsIs, withinLimits } from "../policy/encode.ts";
+import { exifOrientation } from "../policy/exif.ts";
 
 /**
  * How long a processor keeps its instance after the last image: `idle`, `ms` after it (the next image opens a new

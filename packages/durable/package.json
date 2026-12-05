@@ -55,10 +55,10 @@
 			"default": "./dist/images/fit.js"
 		},
 		"./images/node": {
-			"source": "./src/images/node.ts",
-			"types": "./dist/images/node.d.ts",
-			"import": "./dist/images/node.js",
-			"default": "./dist/images/node.js"
+			"source": "./src/images/node/node.ts",
+			"types": "./dist/images/node/node.d.ts",
+			"import": "./dist/images/node/node.js",
+			"default": "./dist/images/node/node.js"
 		},
 		"./images/cloudflare": {
 			"source": "./src/images/cloudflare.ts",
@@ -155,10 +155,10 @@
 		"bench:storage": "vitest bench --config vitest.benchmark.config.ts",
 		"bench:storage:memory": "node --conditions=source --experimental-strip-types test/benchmarks/storage/storage-memory-bench.ts",
 		"bench:tool-output": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/tool-output-bench.ts",
-		"bench:nested-tools": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested-tools-bench.ts",
-		"bench:nested-images": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested-images-bench.ts",
-		"bench:scheduler-fanout": "node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler-fanout-bench.ts",
-		"bench:scheduler-memory": "node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler-memory-bench.ts",
+		"bench:nested-tools": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested/nested-tools-bench.ts",
+		"bench:nested-images": "node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested/nested-images-bench.ts",
+		"bench:scheduler-fanout": "node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler/scheduler-fanout-bench.ts",
+		"bench:scheduler-memory": "node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler/scheduler-memory-bench.ts",
 		"bench:document-cache": "node --conditions=source --experimental-strip-types test/benchmarks/storage/session-document-cache-bench.ts",
 		"bench:document-append": "node --conditions=source --experimental-strip-types test/benchmarks/storage/document-append-bench.ts",
 		"bench:codemode": "node --conditions=source --experimental-strip-types test/benchmarks/harness/codemode-bench.ts",

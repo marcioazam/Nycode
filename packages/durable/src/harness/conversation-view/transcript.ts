@@ -253,6 +253,7 @@ export class ConversationTranscript {
 
 	/** The view with the current items; the previous one when nothing changed. */
 	#result(): TranscriptView {
+		// Set: every caller merged first, or rejected before reaching here.
 		const last = this.#last!;
 		const previous = this.#view;
 		if (

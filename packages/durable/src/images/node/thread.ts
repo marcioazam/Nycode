@@ -2,7 +2,7 @@
 // caller's event loop, which exits after a while without images, freeing what it holds; both sides of it, the
 // caller's (`threadedImages`) and the thread's (`serveImages`).
 import { parentPort, Worker } from "node:worker_threads";
-import type { ImageLimits, ImageProcessor, PreparedImage } from "../tools/image-input/image-processor.ts";
+import type { ImageLimits, ImageProcessor, PreparedImage } from "../../tools/image-input/image-processor.ts";
 
 /** One request: the image to prepare, and its ID for the reply. */
 export type PrepareRequest = {

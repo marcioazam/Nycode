@@ -123,11 +123,11 @@ const BUDGETS = {
 		// Photon's processor, whose 1.9 MB wasm a Workers bundle of `/images/nycode-images/cloudflare` would otherwise carry.
 		"./images/nycode-images": {
 			maxFiles: 6,
-			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node.ts"],
+			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node/node.ts"],
 		},
 		"./images/nycode-images/cloudflare": {
 			maxFiles: 7,
-			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node.ts"],
+			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node/node.ts"],
 		},
 		// The fit-images extension hooks the Harness's tool task, so it reaches most of the root's graph (what a Harness
 		// user loads anyway); the processors stay behind `./images` and `./images/nycode-images`.
@@ -136,7 +136,7 @@ const BUDGETS = {
 			maxFiles: 128,
 			forbid: [
 				"packages/durable/src/images/index.ts",
-				"packages/durable/src/images/node.ts",
+				"packages/durable/src/images/node/node.ts",
 				"packages/durable/src/images/nycode-images/",
 			],
 		},
