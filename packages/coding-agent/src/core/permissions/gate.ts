@@ -192,7 +192,7 @@ interface SavedRuleOffer {
 	rule: string;
 	cwd: string;
 	/** Where "allow this session" keeps the rule, when the host has a session. */
-	session?: SessionApprovals;
+	session?: SessionApprovals | undefined;
 }
 
 async function resolveAsk(
@@ -245,7 +245,7 @@ function resolveGuardedToolName(toolName: string, claudeName: string | undefined
 	return undefined;
 }
 
-function notifyPermissionDenied(toolName: string, toolInput: unknown, reason?: string): void {
+function notifyPermissionDenied(toolName: string, toolInput: unknown, reason?: string | undefined): void {
 	const runner = permissionDeniedHookSlot.get();
 	if (!runner) return;
 	try {

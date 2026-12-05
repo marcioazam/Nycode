@@ -25,13 +25,13 @@ export type FallbackDecision =
 export interface DecideModelFallbackParams {
 	currentModel: Model<Api>;
 	message: AssistantMessage;
-	configuredFallback?: Model<Api>;
+	configuredFallback?: Model<Api> | undefined;
 	refusalPolicy: RefusalFallbackPolicy;
-	refusalTargetPattern?: string;
+	refusalTargetPattern?: string | undefined;
 	availableModels: readonly Model<Api>[];
 	alreadyFellBackThisTurn: boolean;
-	contextTokens?: number;
-	env?: NodeJS.ProcessEnv;
+	contextTokens?: number | undefined;
+	env?: NodeJS.ProcessEnv | undefined;
 }
 
 const ANTHROPIC_REFUSAL_SOURCE_PATTERN = /opus|mythos|fable/i;

@@ -56,17 +56,17 @@ export interface MicrocompactConfig {
 }
 
 export interface MicrocompactEvaluationContext {
-	api?: string;
-	provider?: string;
-	contextWindow?: number;
+	api?: string | undefined;
+	provider?: string | undefined;
+	contextWindow?: number | undefined;
 	/** Milliseconds since the previous assistant response refreshed the cache. */
-	idleMs?: number;
+	idleMs?: number | undefined;
 	/** Prompt cache TTL in milliseconds (e.g. 5m or 1h). Defaults to 5m on Anthropic. */
-	prefixTtlMs?: number;
-	now?: number;
-	turnsSinceLastEdit?: number;
+	prefixTtlMs?: number | undefined;
+	now?: number | undefined;
+	turnsSinceLastEdit?: number | undefined;
 	/** True when server-side Anthropic context_management is active for this session. */
-	serverContextManagementActive?: boolean;
+	serverContextManagementActive?: boolean | undefined;
 }
 
 export interface MicrocompactEditTarget {

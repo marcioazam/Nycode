@@ -7,7 +7,7 @@ export interface ShellConfig {
 	shell: string;
 	args: string[];
 	/** How the command reaches the shell: appended to `args` (default), written to stdin, or set in `SHELL_COMMAND_ENV_VAR`. */
-	commandTransport?: "argv" | "stdin" | "env";
+	commandTransport?: "argv" | "stdin" | "env" | undefined;
 }
 
 /** Environment variable that carries the command when `commandTransport` is `"env"`. */

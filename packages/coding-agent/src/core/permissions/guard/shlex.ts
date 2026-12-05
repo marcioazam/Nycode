@@ -30,8 +30,8 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 	// `$'..'` (ANSI-C quoting) is decoded and `$".."` loses its `$`, as bash builds the word; `ch` is the `$` just read.
 	const dollarQuote = (ch: string): "ansi-c" | "double" | undefined => {
 		if (ch !== "$") return undefined;
-		if (text[pos] === '"') return "double";
-		if (text[pos] !== "'") return undefined;
+		if (text.charAt(pos) === '"') return "double";
+		if (text.charAt(pos) !== "'") return undefined;
 		const ansi = readAnsiCQuoted(text, pos + 1);
 		if (ansi === undefined) throw new ShlexError("No closing quotation");
 		token += ansi.value;
@@ -45,7 +45,8 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 		let literal = false;
 		let escapedState = " ";
 		for (;;) {
-			const ch = pushback.length > 0 ? (pushback.pop() as string) : pos < text.length ? text[pos++] : "";
+			const pushed = pushback.length > 0 ? pushback.pop() : undefined;
+			const ch = pushed !== undefined ? pushed : pos < text.length ? text.charAt(pos++) : "";
 			if (state === null) {
 				token = "";
 				break;
@@ -111,7 +112,7 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 						state = " ";
 						break;
 					}
-				} else if (ch === "$" && text[pos] === '"') {
+				} else if (ch === "$" && text.charAt(pos) === '"') {
 					// `$"..."` is a double-quoted word: drop the `$`.
 				} else if (ch === "$" && dollarQuote(ch) === "ansi-c") {
 					quoted = true;

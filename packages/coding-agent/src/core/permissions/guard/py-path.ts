@@ -12,6 +12,13 @@ export const PY_WORD = "\\p{L}\\p{N}_";
 const STRIP_RE = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu");
 const SPLIT_RE = new RegExp(`[${PY_SPACE}]+`, "u");
 
+/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("path helper index out of bounds");
+	return value;
+}
+
 /** Python `str.strip()`. */
 export function pyStrip(text: string): string {
 	return text.replace(STRIP_RE, "");
@@ -72,7 +79,7 @@ function passwdHome(name: string): string | undefined {
 	}
 	for (const line of passwd.split("\n")) {
 		const fields = line.split(":");
-		if (fields[0] === name && fields.length > 5) return fields[5];
+		if (fields[0] === name && fields.length > 5) return at(fields, 5);
 	}
 	return undefined;
 }
@@ -177,7 +184,7 @@ export function nativeRealpath(targetPath: string): string {
 		try {
 			const resolved = fs.realpathSync.native(cur);
 			let out = resolved;
-			for (let i = tail.length - 1; i >= 0; i--) out = join(out, tail[i]);
+			for (let i = tail.length - 1; i >= 0; i--) out = join(out, at(tail, i));
 			return normpath(out);
 		} catch {
 			// Keep climbing until an existing ancestor is found.

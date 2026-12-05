@@ -55,10 +55,10 @@ export type AgentSessionEvent =
 			result: CompactionResult | undefined;
 			aborted: boolean;
 			willRetry: boolean;
-			errorMessage?: string;
+			errorMessage?: string | undefined;
 	  }
 	| { type: "auto_retry_start"; attempt: number; maxAttempts: number; delayMs: number; errorMessage: string }
-	| { type: "auto_retry_end"; success: boolean; attempt: number; finalError?: string }
+	| { type: "auto_retry_end"; success: boolean; attempt: number; finalError?: string | undefined }
 	| {
 			type: "summarization_retry_scheduled";
 			attempt: number;
@@ -83,7 +83,7 @@ export type AgentSessionEvent =
 			scope: "turn" | "session";
 			refusalCategory?: string | null;
 	  }
-	| { type: "bash_execution_update"; id?: string; delta: string }
+	| { type: "bash_execution_update"; id?: string | undefined; delta: string }
 	| SessionWritesLostEvent;
 
 /** Listener function for agent session events */
@@ -95,59 +95,59 @@ export interface AgentSessionConfig {
 	settingsManager: SettingsManager;
 	cwd: string;
 	/** Models to cycle through with Ctrl+P (from --models flag) */
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
+	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
 	/** Resource loader for extensions, skills, prompts, themes, context files, and system prompt */
 	resourceLoader: ResourceLoader;
 	/** SDK custom tools registered outside extensions */
-	customTools?: ToolDefinition[];
+	customTools?: ToolDefinition[] | undefined;
 	/** Canonical model/auth runtime used by coding-agent internals. */
 	modelRuntime: ModelRuntime;
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 	/** Fingerprints of the session's last requests, used to name the component behind a cache miss. */
-	requestFingerprints?: RequestFingerprintTracker;
+	requestFingerprints?: RequestFingerprintTracker | undefined;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
-	initialActiveToolNames?: string[];
+	initialActiveToolNames?: string[] | undefined;
 	/**
 	 * Whether the initial tools come from the `defaultTools` setting. When true, a resumed session
 	 * replaces them with the loadout its transcript records, with `defaultToolModifiers` applied, and
 	 * reload activates tools newly added to the setting. Tools removed from it stay active.
 	 */
-	usesDefaultTools?: boolean;
+	usesDefaultTools?: boolean | undefined;
 	/**
 	 * `+name`/`-name` entries applied on top of the `defaultTools` setting, from `--tools`. Reload
 	 * applies them to the reloaded setting too, so a removed tool stays removed.
 	 */
-	defaultToolModifiers?: string[];
+	defaultToolModifiers?: string[] | undefined;
 	/**
 	 * Optional allowlist of tool names or patterns (`*` matches any characters). When provided, only
 	 * matching tools are exposed. A non-empty list without `mcp__` entries also keeps MCP tools
 	 * registered for codemode and tool_search; only tool_search can declare them. An empty list
 	 * exposes no tools.
 	 */
-	allowedToolNames?: string[];
+	allowedToolNames?: string[] | undefined;
 	/** Optional denylist of tool names or patterns. When provided, matching tools are not exposed. */
-	excludedToolNames?: string[];
+	excludedToolNames?: string[] | undefined;
 	/**
 	 * Override base tools (useful for custom runtimes).
 	 *
 	 * These are synthesized into minimal ToolDefinitions internally so AgentSession can keep
 	 * a definition-first registry even when callers provide plain AgentTool instances.
 	 */
-	baseToolsOverride?: Record<string, AgentTool>;
+	baseToolsOverride?: Record<string, AgentTool> | undefined;
 	/** Mutable ref used by Agent to access the current ExtensionRunner */
-	extensionRunnerRef?: { current?: ExtensionRunner };
+	extensionRunnerRef?: { current?: ExtensionRunner | undefined } | undefined;
 	/** Session start event metadata emitted when extensions bind to this runtime. */
-	sessionStartEvent?: SessionStartEvent;
+	sessionStartEvent?: SessionStartEvent | undefined;
 	/** Maximum cumulative session spend in USD before aborting further turns. */
-	maxBudgetUsd?: number;
+	maxBudgetUsd?: number | undefined;
 	/** Maximum number of assistant turns per prompt run. */
-	maxTurns?: number;
+	maxTurns?: number | undefined;
 	/** Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery. */
-	fallbackModel?: string;
+	fallbackModel?: string | undefined;
 	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
-	excludeDynamicSystemPromptSections?: boolean;
+	excludeDynamicSystemPromptSections?: boolean | undefined;
 }
 
 export interface ExtensionBindings {
@@ -169,9 +169,9 @@ export interface PromptOptions {
 	/** When true, skip command dispatch, input transforms, skill expansion, and template expansion, sending text verbatim. */
 	verbatim?: boolean;
 	/** Image attachments */
-	images?: ImageContent[];
+	images?: ImageContent[] | undefined;
 	/** When streaming, how to queue the message: "steer" (interrupt) or "followUp" (wait). Required if streaming. */
-	streamingBehavior?: "steer" | "followUp";
+	streamingBehavior?: "steer" | "followUp" | undefined;
 	/** Source of input for extension input event handlers. Defaults to "interactive". */
 	source?: InputSource;
 	/** Internal hook used by RPC mode to observe how an accepted prompt was dispatched. Not called if the prompt is rejected. */
@@ -209,5 +209,5 @@ export interface SessionStats {
 		total: number;
 	};
 	cost: number;
-	contextUsage?: ContextUsage;
+	contextUsage?: ContextUsage | undefined;
 }

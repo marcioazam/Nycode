@@ -13,12 +13,19 @@ import { abspath, basename, expanduser, isabs, join, realpath, tempDir } from ".
 import { inside } from "./read.ts";
 
 export interface FileCheckOptions {
-	bypass?: boolean;
-	additionalDirectories?: string[];
-	blockWritesOutsideWorkingDirectories?: boolean;
-	workingDirectoriesExclude?: string[];
+	bypass?: boolean | undefined;
+	additionalDirectories?: string[] | undefined;
+	blockWritesOutsideWorkingDirectories?: boolean | undefined;
+	workingDirectoriesExclude?: string[] | undefined;
 	/** An isolated subagent's worktree root: any write whose path or real path leaves it is denied (also under bypass). */
-	isolatedWorktreeRoot?: string;
+	isolatedWorktreeRoot?: string | undefined;
+}
+
+/** Index proved by the surrounding length check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("edit-rule index out of bounds");
+	return value;
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
@@ -107,7 +114,7 @@ function isClaudeCredentialsFile(p: string, hs: string[]): boolean {
 		const prefix = `${h.replace(/\/+$/, "")}/`;
 		if (!p.startsWith(prefix)) continue;
 		const rest = p.slice(prefix.length).split("/");
-		if (rest.length === 2 && CLAUDE_CREDS_SEGMENT_RE.test(rest[0])) return true;
+		if (rest.length === 2 && CLAUDE_CREDS_SEGMENT_RE.test(at(rest, 0))) return true;
 	}
 	return false;
 }
@@ -236,7 +243,7 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 	const hits = candidates
 		.flatMap((c) => [gitMetadataFinding(c), standingFinding(c), sensitiveFile(c, bypass)])
 		.filter((hit): hit is Finding => hit !== undefined);
-	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
+	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? at(hits, 0)];
 
 	// Only edit/write tools are bounded: a bash command that writes elsewhere cannot be proven, so it is out of scope here.
 	const worktreeRoot = options.isolatedWorktreeRoot;

@@ -59,7 +59,10 @@ function substitutionBodies(command: string): string[] {
 const headUnresolvable = (segment: string): boolean => /[$`]/.test(segment.split(/\s+/, 1)[0] ?? "");
 
 /** Whether a pattern names more than the command itself, like `git push *` against `git *`. */
-const namesMoreThanCommand = (rule: string): boolean => rule.split("*", 1)[0].trim().includes(" ");
+const namesMoreThanCommand = (rule: string): boolean => {
+	const [head = rule] = rule.split("*", 1);
+	return head.trim().includes(" ");
+};
 
 /** Strips leading `VAR=val` and wrapper commands (`sudo`, `env`, `timeout`, `nohup`, etc.) from a segment. */
 function candidateForms(segment: string): string[] {

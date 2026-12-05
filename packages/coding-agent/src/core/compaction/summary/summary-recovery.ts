@@ -64,7 +64,7 @@ export interface CacheReuseRequest {
 	headers?: Record<string, string>;
 	env?: Record<string, string>;
 	thinkingLevel: ThinkingLevel;
-	sessionId?: string;
+	sessionId?: string | undefined;
 }
 
 /**

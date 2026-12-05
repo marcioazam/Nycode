@@ -62,7 +62,7 @@ export interface CompactionResult<T = unknown> {
 	tokensBefore: number;
 	estimatedTokensAfter?: number;
 	/** Usage from the LLM call(s) that generated this summary, if available */
-	usage?: Usage;
+	usage?: Usage | undefined;
 	/** Extension-specific data (e.g., ArtifactIndex, version markers for structured compaction) */
 	details?: T;
 }

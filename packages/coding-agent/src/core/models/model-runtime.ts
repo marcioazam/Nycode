@@ -78,24 +78,24 @@ export type { ModelRuntimeAuthOverrides };
 
 export interface CreateModelRuntimeOptions {
 	/** Credential storage. Defaults to the file at authPath. */
-	credentials?: CredentialStore;
-	authPath?: string;
-	modelsPath?: string | null;
-	modelsStore?: ModelsStore;
-	modelsStorePath?: string;
+	credentials?: CredentialStore | undefined;
+	authPath?: string | undefined;
+	modelsPath?: string | null | undefined;
+	modelsStore?: ModelsStore | undefined;
+	modelsStorePath?: string | undefined;
 	/** Allow create() to refresh model catalogs over the network. Defaults to false. */
-	allowModelNetwork?: boolean;
+	allowModelNetwork?: boolean | undefined;
 	/** Timeout for the create-time network model refresh. */
-	modelRefreshTimeoutMs?: number;
+	modelRefreshTimeoutMs?: number | undefined;
 	/**
 	 * Base URL of a model catalog server. Falls back to `NYCODE_MODEL_CATALOG_URL`; without either, the runtime
 	 * uses only the built-in model data and never requests a remote catalog.
 	 */
-	catalogBaseUrl?: string;
+	catalogBaseUrl?: string | undefined;
 	/** Optional caller cancellation for initial cache restoration and availability checks. */
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 	/** Skip initial catalog and availability refresh. Static models remain available. */
-	refreshOnCreate?: boolean;
+	refreshOnCreate?: boolean | undefined;
 }
 
 export type CredentialSynchronizationOperation = "login" | "logout" | "setRuntimeApiKey" | "removeRuntimeApiKey";

@@ -18,11 +18,11 @@ export function joinContinuations(cmd: string): string {
 	const out: string[] = [];
 	let quote = "";
 	for (let i = 0; i < cmd.length; i++) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote === "'") {
 			out.push(c);
 			if (c === "'") quote = "";
-		} else if (c === "\\" && i + 1 < cmd.length && cmd[i + 1] === "\n") {
+		} else if (c === "\\" && i + 1 < cmd.length && cmd.charAt(i + 1) === "\n") {
 			i++;
 		} else if (c === "\\" && i + 1 < cmd.length) {
 			out.push(cmd.slice(i, i + 2));
@@ -45,11 +45,11 @@ function newlinesToSeparators(cmd: string): string {
 	const out: string[] = [];
 	let quote = "";
 	for (let i = 0; i < cmd.length; i++) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote) {
 			out.push(c);
 			if (c === "\\" && quote === '"' && i + 1 < cmd.length) {
-				out.push(cmd[i + 1]);
+				out.push(cmd.charAt(i + 1));
 				i++;
 			} else if (c === quote) {
 				quote = "";
@@ -98,7 +98,7 @@ export function shortFlags(args: string[]): Set<string> {
 export function longOpt(flags: Set<string>, full: string): boolean {
 	for (const f of flags) {
 		if (!f.startsWith("--")) continue;
-		const key = f.split("=")[0];
+		const [key = f] = f.split("=");
 		if (key.length >= 3 && full.startsWith(key)) return true;
 	}
 	return false;
@@ -108,7 +108,7 @@ export function longOpt(flags: Set<string>, full: string): boolean {
 export function stripSpaceTab(line: string): string {
 	let start = 0;
 	let end = line.length;
-	while (start < end && (line[start] === " " || line[start] === "\t")) start++;
-	while (end > start && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
+	while (start < end && (line.charAt(start) === " " || line.charAt(start) === "\t")) start++;
+	while (end > start && (line.charAt(end - 1) === " " || line.charAt(end - 1) === "\t")) end--;
 	return line.slice(start, end);
 }

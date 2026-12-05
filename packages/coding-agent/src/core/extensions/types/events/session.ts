@@ -70,7 +70,7 @@ export interface SessionStartEvent {
 	/** Why this session start happened. */
 	reason: "startup" | "reload" | "new" | "resume" | "fork";
 	/** Previously active session file. Present for "new", "resume", and "fork". */
-	previousSessionFile?: string;
+	previousSessionFile?: string | undefined;
 }
 
 /** Fired when the current session metadata changes. */
@@ -84,7 +84,7 @@ export interface SessionInfoChangedEvent {
 export interface SessionBeforeSwitchEvent {
 	type: "session_before_switch";
 	reason: "new" | "resume";
-	targetSessionFile?: string;
+	targetSessionFile?: string | undefined;
 }
 
 /** Fired before forking a session (can be cancelled) */
@@ -99,7 +99,7 @@ export interface SessionBeforeCompactEvent {
 	type: "session_before_compact";
 	preparation: CompactionPreparation;
 	branchEntries: SessionEntry[];
-	customInstructions?: string;
+	customInstructions?: string | undefined;
 	/** What triggered the compaction: manual /compact, the context threshold, or context overflow recovery */
 	reason: "manual" | "threshold" | "overflow";
 	/** True when the aborted turn is retried after this compaction (overflow recovery) */
@@ -124,7 +124,7 @@ export interface SessionCompactFailedEvent {
 	/** What triggered the compaction: manual /compact, the context threshold, or context overflow recovery */
 	reason: "manual" | "threshold" | "overflow";
 	/** Error text when compaction failed for a non-abort reason. */
-	errorMessage?: string;
+	errorMessage?: string | undefined;
 	/** True when compaction was cancelled or aborted. */
 	aborted: boolean;
 	/** True when the aborted turn would have been retried after this compaction (overflow recovery) */
@@ -138,7 +138,7 @@ export interface SessionShutdownEvent {
 	type: "session_shutdown";
 	reason: "quit" | "reload" | "new" | "resume" | "fork";
 	/** Destination session file when shutting down due to session replacement. */
-	targetSessionFile?: string;
+	targetSessionFile?: string | undefined;
 }
 
 /** Preparation data for tree navigation */
@@ -149,13 +149,13 @@ export interface TreePreparation {
 	entriesToSummarize: SessionEntry[];
 	userWantsSummary: boolean;
 	/** Custom instructions for summarization */
-	customInstructions?: string;
+	customInstructions?: string | undefined;
 	/** If true, customInstructions replaces the default prompt instead of being appended */
-	replaceInstructions?: boolean;
+	replaceInstructions?: boolean | undefined;
 	/** Label to attach to the branch summary entry */
-	label?: string;
+	label?: string | undefined;
 	/** "retract": Esc dropped a prompt the model never answered; no files were edited, so nothing to restore. */
-	reason?: "retract";
+	reason?: "retract" | undefined;
 }
 
 /** Fired before navigating in the session tree (can be cancelled) */
@@ -170,8 +170,8 @@ export interface SessionTreeEvent {
 	type: "session_tree";
 	newLeafId: string | null;
 	oldLeafId: string | null;
-	summaryEntry?: BranchSummaryEntry;
-	fromExtension?: boolean;
+	summaryEntry?: BranchSummaryEntry | undefined;
+	fromExtension?: boolean | undefined;
 }
 
 export type SessionEvent =

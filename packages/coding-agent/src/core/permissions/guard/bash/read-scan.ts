@@ -165,6 +165,13 @@ const WGET_FILE_OPTS = new Set(["--post-file", "--body-file", "--config", "--loa
 const HOME_VAR_RE = /^(\$\{HOME\}|\$HOME)(?=\/|$)/;
 const hasGlob = (s: string): boolean => /[*?[]/.test(s);
 
+/** Index proved by the surrounding loop bound; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("read-scan argv index out of bounds");
+	return value;
+}
+
 function expandHomeVar(raw: string): string {
 	if (HOME_VAR_RE.test(raw)) return raw.replace(HOME_VAR_RE, expanduser("~"));
 	return raw;
@@ -196,13 +203,13 @@ export function checkReadOperand(raw: string, cwd: string): Finding | undefined 
 function stripRedirects(args: string[]): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
-		const tok = args[i];
+		const tok = at(args, i);
 		if (ALL_REDIRECTS.has(tok)) {
 			i++;
 			continue;
 		}
 		// Skip bare fd number immediately preceding a redirect operator (e.g. `0 < file`, `2 >& 1`).
-		if (/^\d+$/.test(tok) && i + 1 < args.length && ALL_REDIRECTS.has(args[i + 1])) {
+		if (/^\d+$/.test(tok) && i + 1 < args.length && ALL_REDIRECTS.has(at(args, i + 1))) {
 			i += 2;
 			continue;
 		}
@@ -229,7 +236,7 @@ function scanCurl(args: string[], cwd: string): Finding[] {
 		if (hit) found.push(hit);
 	};
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		const eq = a.indexOf("=");
 		const key = eq >= 0 ? a.slice(0, eq) : a;
 		const val = eq >= 0 ? a.slice(eq + 1) : args[i + 1];
@@ -271,7 +278,7 @@ function scanCurl(args: string[], cwd: string): Finding[] {
 function scanWget(args: string[], cwd: string): Finding[] {
 	const found: Finding[] = [];
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		const eq = a.indexOf("=");
 		const key = eq >= 0 ? a.slice(0, eq) : a;
 		if (!WGET_FILE_OPTS.has(key)) continue;
@@ -296,7 +303,7 @@ function scanPatternFirst(name: string, args: string[], cwd: string): Finding[] 
 	let dd = false;
 
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) {
 			positionals.push(a);
 			continue;
@@ -321,7 +328,7 @@ function scanPatternFirst(name: string, args: string[], cwd: string): Finding[] 
 			continue;
 		}
 		if (JQ_CMDS.has(name) && (key === "--rawfile" || key === "--slurpfile")) {
-			if (i + 2 < args.length) pushIfDenied(args[i + 2]);
+			if (i + 2 < args.length) pushIfDenied(at(args, i + 2));
 			i += 2;
 			continue;
 		}
@@ -345,7 +352,7 @@ function scanPatternFirst(name: string, args: string[], cwd: string): Finding[] 
 
 function scanInterpreter(args: string[], cwd: string): Finding[] {
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (a === "-c" || a === "-e" || a === "-m" || a === "--eval") return [];
 		if (a === "--") {
 			const next = args[i + 1];
@@ -368,7 +375,7 @@ function scanReadContent(name: string, args: string[], cwd: string): Finding[] {
 	};
 	let dd = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) {
 			pushIfDenied(a);
 			continue;
@@ -385,7 +392,7 @@ function scanReadContent(name: string, args: string[], cwd: string): Finding[] {
 			(a === "--files-from" || a === "--files0-from" || (name === "openssl" && a === "-in")) &&
 			i + 1 < args.length
 		) {
-			pushIfDenied(args[++i]);
+			pushIfDenied(at(args, ++i));
 			continue;
 		}
 		if (name === "tar" && /^-[A-Za-z]*f$/.test(a) && i + 1 < args.length) {
@@ -408,14 +415,14 @@ function scanReadContent(name: string, args: string[], cwd: string): Finding[] {
 export function scanSegmentReads(argv: string[], real: string[], cwd: string): Finding[] {
 	const found: Finding[] = [];
 	for (let i = 0; i < argv.length; i++) {
-		if (INPUT_REDIRECTS.has(argv[i]) && i + 1 < argv.length) {
-			const hit = checkReadOperand(argv[i + 1], cwd);
+		if (INPUT_REDIRECTS.has(at(argv, i)) && i + 1 < argv.length) {
+			const hit = checkReadOperand(at(argv, i + 1), cwd);
 			if (hit) found.push(hit);
 		}
 	}
 	if (real.length === 0) return found;
 
-	const name = basename(real[0]);
+	const name = basename(at(real, 0));
 	const args = stripRedirects(real.slice(1));
 
 	if (name === "dd") {

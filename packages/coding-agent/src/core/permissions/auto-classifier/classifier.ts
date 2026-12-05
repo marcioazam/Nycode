@@ -84,7 +84,9 @@ function extractJsonObject(rawText: string): string | undefined {
 	const trimmed = rawText.trim();
 	if (!trimmed) return undefined;
 	const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-	const body = fenced ? fenced[1].trim() : trimmed;
+	const fencedBody = fenced?.[1];
+	if (fenced && fencedBody === undefined) throw new Error("classifier fence match without body");
+	const body = fencedBody !== undefined ? fencedBody.trim() : trimmed;
 	const start = body.indexOf("{");
 	const end = body.lastIndexOf("}");
 	if (start < 0 || end <= start) return undefined;
@@ -206,10 +208,11 @@ export async function classifyPermissionAsk(req: ClassifyPermissionAskInput): Pr
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let timedOut = false;
 
+	const reasoning = minimalReasoning(model);
 	const streamOptions: ModelsSimpleStreamOptions = {
 		maxTokens: 256,
 		signal: controller.signal,
-		reasoning: minimalReasoning(model),
+		...(reasoning === undefined ? {} : { reasoning }),
 		cacheRetention: "short",
 	};
 

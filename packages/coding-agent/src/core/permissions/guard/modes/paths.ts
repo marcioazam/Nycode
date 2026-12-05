@@ -63,6 +63,13 @@ const PROTECTED_FILES = new Set([
 ]);
 const WALK_LIMIT = 5000;
 
+/** Index proved by the surrounding length check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("mode path index out of bounds");
+	return value;
+}
+
 /** The lexical and the real path of an argument, or undefined for a form the modes do not trust. */
 export function resolve(input: unknown, cwd: string): [string, string] | undefined {
 	if (typeof input !== "string" || input === "" || input.includes("\0")) return undefined;
@@ -114,7 +121,7 @@ export function isProtected(path: string): boolean {
 		}
 		if (p === ".config" && parts[i + 1] === "git") return true;
 	}
-	return parts.length > 0 && PROTECTED_FILES.has(parts[parts.length - 1]);
+	return parts.length > 0 && PROTECTED_FILES.has(at(parts, parts.length - 1));
 }
 
 /** Targets rm and rmdir never get an automatic approval for: the root, its children, home, the scope and its ancestors. */
@@ -150,7 +157,8 @@ export function noProtectedBelow(real: string): boolean {
 	let seen = 0;
 	const stack = [real];
 	while (stack.length > 0) {
-		const dir = stack.pop() as string;
+		const dir = stack.pop();
+		if (dir === undefined) throw new Error("protected-path walk stack invariant failed");
 		let entries: fs.Dirent[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });

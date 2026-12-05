@@ -7,6 +7,13 @@ import { globPaths } from "./glob.ts";
 import { isCritical, noProtectedBelow, resolve, scopedTarget } from "./paths.ts";
 
 type ReadDenied = (path: string) => boolean;
+
+/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("mode classification index out of bounds");
+	return value;
+}
 export type Kind = "readonly" | "edit";
 
 const FORBIDDEN_CHARS = new Set("`$<>\n\r\\{}!()");
@@ -177,12 +184,13 @@ function bannedOption(name: string, a: string): boolean {
 	const banned = BANNED_ARGS.get(name) ?? new Set<string>();
 	if (banned.has(a) || (BANNED_PREFIXES.get(name) ?? []).some((p) => a.startsWith(p))) return true;
 	if (a.startsWith("--")) {
-		const key = a.split("=")[0];
+		const [key = a] = a.split("=");
 		return GNU_LONG.has(name) && key.length >= 3 && [...banned].some((b) => b.startsWith("--") && b.startsWith(key));
 	}
-	if (a.startsWith("-") && a.length > 2 && a[1] !== "-") {
+	if (a.startsWith("-") && a.length > 2 && a.charAt(1) !== "-") {
 		return (
-			name !== "find" && [...banned].some((b) => b.length === 2 && !b.startsWith("--") && a.slice(1).includes(b[1]))
+			name !== "find" &&
+			[...banned].some((b) => b.length === 2 && !b.startsWith("--") && a.slice(1).includes(b.charAt(1)))
 		);
 	}
 	return false;
@@ -222,7 +230,7 @@ function explicitRegularFiles(operands: string[], cwd: string, readDenied: ReadD
 function grepRecursive(a: string): boolean {
 	if (a === "recurse" || a.includes("recurse")) return true;
 	if (a.startsWith("--")) {
-		const key = a.split("=")[0];
+		const [key = a] = a.split("=");
 		return key.length >= 4 && GREP_RECURSION_LONG.some((b) => b.startsWith(key));
 	}
 	return a.startsWith("-") && a.length > 1 && [...a.slice(1)].some((c) => c === "r" || c === "R");
@@ -257,7 +265,7 @@ function uniqOperands(args: string[]): string[] | undefined {
 	let dd = false;
 	let i = 0;
 	while (i < args.length) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) operands.push(a);
 		else if (a === "--") dd = true;
 		else if (a.startsWith("--")) {
@@ -271,7 +279,7 @@ function uniqOperands(args: string[]): string[] | undefined {
 		} else {
 			const chars = a.slice(1);
 			for (let j = 0; j < chars.length; j++) {
-				const c = chars[j];
+				const c = chars.charAt(j);
 				if (valueShort.has(c)) {
 					if (chars.slice(j + 1) === "") {
 						if (i + 1 >= args.length) return undefined;
@@ -332,19 +340,20 @@ function sedKind(args: string[], cwd: string, roots: string[], readDenied: ReadD
 	const operands: string[] = [];
 	let dd = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) operands.push(a);
 		else if (a === "--") dd = true;
 		else if (a === "-n" || a === "-E" || a === "-r") continue;
 		else if (SED_INPLACE.test(a)) inplace = true;
 		else if (a === "-e" && script === undefined && i + 1 < args.length) {
 			i++;
-			script = args[i];
+			script = at(args, i);
 		} else return undefined;
 	}
 	if (script === undefined) {
 		if (operands.length === 0) return undefined;
-		script = operands.shift() as string;
+		script = at(operands, 0);
+		operands.shift();
 	}
 	if (!SED_S.test(script) || (inplace && operands.length === 0)) return undefined;
 	if (!targetsOk(operands, cwd, roots, false) || operands.some((o) => readBlocked(o, cwd, readDenied)))
@@ -354,10 +363,10 @@ function sedKind(args: string[], cwd: string, roots: string[], readDenied: ReadD
 
 function filePairOk(name: string, operands: string[], cwd: string): boolean {
 	if (operands.length !== 2) return false;
-	const src = resolve(operands[0], cwd);
-	const dst = resolve(operands[1], cwd);
+	const src = resolve(at(operands, 0), cwd);
+	const dst = resolve(at(operands, 1), cwd);
 	if (src === undefined || dst === undefined || isLink(src[0]) || !isFile(src[1])) return false;
-	if (isLink(dst[0]) || isDir(dst[1]) || operands[1].endsWith("/") || !isDir(dirname(dst[1]))) return false;
+	if (isLink(dst[0]) || isDir(dst[1]) || at(operands, 1).endsWith("/") || !isDir(dirname(dst[1]))) return false;
 	let exists = true;
 	try {
 		fs.lstatSync(dst[1]);
@@ -368,8 +377,15 @@ function filePairOk(name: string, operands: string[], cwd: string): boolean {
 	return true;
 }
 
-function fsOk(name: string, args: string[], cwd: string, roots: string[], readDenied: ReadDenied): boolean {
-	const [allowed, minimum, critical] = FS_FLAGS.get(name) as [Set<string>, number, boolean];
+function fsOk(
+	name: string,
+	args: string[],
+	cwd: string,
+	roots: string[],
+	readDenied: ReadDenied,
+	spec: [Set<string>, number, boolean],
+): boolean {
+	const [allowed, minimum, critical] = spec;
 	const parsed = parseOperands(args, allowed);
 	if (parsed === undefined) return false;
 	const [flags, operands] = parsed;
@@ -381,7 +397,8 @@ function fsOk(name: string, args: string[], cwd: string, roots: string[], readDe
 	if (name === "cp" || name === "mv") return filePairOk(name, operands, cwd);
 	if (name === "rm" && recursive) {
 		return operands.every((o) => {
-			const r = resolve(o, cwd) as [string, string];
+			const r = resolve(o, cwd);
+			if (r === undefined) throw new Error("rm target resolution invariant failed");
 			return r[0] === r[1] && noProtectedBelow(r[1]);
 		});
 	}
@@ -395,11 +412,12 @@ function segmentKind(
 	readDenied: ReadDenied,
 	piped: boolean,
 ): Kind | undefined {
-	const name = argv[0];
+	const name = at(argv, 0);
 	const args = argv.slice(1);
 	if (name.includes("/") || name.includes("=")) return undefined;
 	if (name === "sed") return sedKind(args, cwd, roots, readDenied);
-	if (FS_FLAGS.has(name)) return fsOk(name, args, cwd, roots, readDenied) ? "edit" : undefined;
+	const spec = FS_FLAGS.get(name);
+	if (spec) return fsOk(name, args, cwd, roots, readDenied, spec) ? "edit" : undefined;
 	if (READONLY.has(name)) return readonlyOk(name, args, cwd, readDenied, piped) ? "readonly" : undefined;
 	return undefined;
 }
@@ -426,7 +444,7 @@ export function analyze(cmd: unknown, cwd: string, roots: string[], readDenied: 
 	if (!toks || !segs) return undefined;
 	const piped = pipedFlags(toks, segs);
 	if (piped === undefined) return undefined;
-	const kinds = segs.map((s, i) => segmentKind(s, cwd, roots, readDenied, piped[i]));
+	const kinds = segs.map((s, i) => segmentKind(s, cwd, roots, readDenied, at(piped, i)));
 	if (kinds.includes(undefined)) return undefined;
 	if (kinds.includes("edit")) return segs.length === 1 ? "edit" : undefined;
 	return "readonly";

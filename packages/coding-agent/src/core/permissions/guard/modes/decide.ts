@@ -50,10 +50,10 @@ export interface ModeCall {
 	asks: string[];
 	readDenied: (path: string) => boolean;
 	bypass: boolean;
-	additionalDirectories?: string[];
-	workingDirectoriesExclude?: string[];
+	additionalDirectories?: string[] | undefined;
+	workingDirectoriesExclude?: string[] | undefined;
 	/** For MCP tools: true when the tool is explicitly annotated readOnlyHint: true. */
-	mcpReadOnly?: boolean;
+	mcpReadOnly?: boolean | undefined;
 }
 
 /** Undefined (allow), an ask, or a dontAsk deny. `asks` are the guard's ask reasons; denies were decided before. */

@@ -75,27 +75,27 @@ export interface GenerateBranchSummaryOptions {
 	/** Model to use for summarization */
 	model: Model<Api>;
 	/** API key for the model */
-	apiKey?: string;
+	apiKey?: string | undefined;
 	/** Request headers for the model */
-	headers?: Record<string, string>;
+	headers?: Record<string, string> | undefined;
 	/** Provider-scoped environment values for the model */
-	env?: Record<string, string>;
+	env?: Record<string, string> | undefined;
 	/** Abort signal for cancellation */
 	signal: AbortSignal;
 	/** Thinking level for reasoning-capable models */
-	thinkingLevel?: ThinkingLevel;
+	thinkingLevel?: ThinkingLevel | undefined;
 	/** Optional custom instructions for summarization */
-	customInstructions?: string;
+	customInstructions?: string | undefined;
 	/** If true, customInstructions replaces the default prompt instead of being appended */
-	replaceInstructions?: boolean;
+	replaceInstructions?: boolean | undefined;
 	/** Tokens reserved when selecting branch history (default 16384) */
-	reserveTokens?: number;
+	reserveTokens?: number | undefined;
 	/** Optional session stream function. Used to preserve SDK request behavior without mutating agent state. */
-	streamFn?: StreamFn;
+	streamFn?: StreamFn | undefined;
 	/** Retry policy for transient summarization errors. Reuses coding-agent's `settings.retry`. */
-	retry?: RetryPolicy;
+	retry?: RetryPolicy | undefined;
 	/** Optional callbacks for retry reporting (e.g. TUI retry indicators). */
-	callbacks?: RetryCallbacks;
+	callbacks?: RetryCallbacks | undefined;
 }
 
 // ============================================================================

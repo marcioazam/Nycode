@@ -13,7 +13,14 @@ const BACKGROUND_AMP_RE = /(?<![&>|])&(?![&>])/;
 const BOMB_WINDOW = 256;
 const WORD_START = " \t\n;&|(";
 
-export const commentStart = (cmd: string, i: number): boolean => i === 0 || WORD_START.includes(cmd[i - 1]);
+/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("heredoc index out of bounds");
+	return value;
+}
+
+export const commentStart = (cmd: string, i: number): boolean => i === 0 || WORD_START.includes(cmd.charAt(i - 1));
 
 /** Where each line's text (stripped of spaces and tabs) appears, so a heredoc terminator is found by bisection. */
 export class LineIndex {
@@ -23,8 +30,8 @@ export class LineIndex {
 	constructor(cmd: string) {
 		const lines = cmd.split("\n");
 		for (let idx = 0; idx < lines.length; idx++) {
-			this.offsets.push(this.offsets[this.offsets.length - 1] + lines[idx].length + 1);
-			const s = stripSpaceTab(lines[idx]);
+			this.offsets.push(at(this.offsets, this.offsets.length - 1) + at(lines, idx).length + 1);
+			const s = stripSpaceTab(at(lines, idx));
 			if (s) {
 				const at = this.where.get(s);
 				if (at) at.push(idx);
@@ -39,7 +46,7 @@ export class LineIndex {
 		let hi = this.offsets.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
-			if (pos < this.offsets[mid]) hi = mid;
+			if (pos < at(this.offsets, mid)) hi = mid;
 			else lo = mid + 1;
 		}
 		return lo - 1;
@@ -52,10 +59,10 @@ export class LineIndex {
 		let hi = lines.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
-			if (lines[mid] < firstLine) lo = mid + 1;
+			if (at(lines, mid) < firstLine) lo = mid + 1;
 			else hi = mid;
 		}
-		return lo < lines.length ? lines[lo] : undefined;
+		return lo < lines.length ? at(lines, lo) : undefined;
 	}
 }
 
@@ -65,7 +72,7 @@ export function matchParen(cmd: string, start: number, lazy: LineIndex[]): numbe
 	let depth = 1;
 	let quote = "";
 	while (i < cmd.length) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote === "'") {
 			if (c === "'") quote = "";
 		} else if (c === "\\") {
@@ -74,12 +81,17 @@ export function matchParen(cmd: string, start: number, lazy: LineIndex[]): numbe
 			if (c === '"') quote = "";
 		} else if (c === "'" || c === '"') {
 			quote = c;
-		} else if (c === "<" && cmd.startsWith("<<", i) && (i === 0 || cmd[i - 1] !== "<") && headAt(cmd, i)) {
-			const head = headAt(cmd, i) as RegExpExecArray;
-			if (lazy.length === 0) lazy.push(new LineIndex(cmd));
-			const term = lazy[0].terminator(head[2], lazy[0].lineOf(i) + 1);
-			i = term !== undefined ? lazy[0].offsets[term + 1] - 1 : i + head[0].length;
-			continue;
+		} else if (c === "<" && cmd.startsWith("<<", i) && (i === 0 || cmd.charAt(i - 1) !== "<")) {
+			const head = headAt(cmd, i);
+			if (head) {
+				if (lazy.length === 0) lazy.push(new LineIndex(cmd));
+				const first = at(lazy, 0);
+				const tag = head[2];
+				if (tag === undefined) throw new Error("heredoc head without terminator tag");
+				const term = first.terminator(tag, first.lineOf(i) + 1);
+				i = term !== undefined ? at(first.offsets, term + 1) - 1 : i + head[0].length;
+				continue;
+			}
 		} else if (c === "(") {
 			depth++;
 		} else if (c === ")") {
@@ -105,7 +117,7 @@ function substKeep(cmd: string, start: number, end: number): Set<number> {
 		for (let k = from; k <= to; k++) keep.add(k);
 	};
 	while (i < end) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote === "'") {
 			if (c === "'") quote = "";
 			i++;
@@ -127,14 +139,14 @@ function substKeep(cmd: string, start: number, end: number): Set<number> {
 		}
 		if (c === "`") {
 			let j = i + 1;
-			while (j < end && cmd[j] !== "`") j += cmd[j] === "\\" ? 2 : 1;
+			while (j < end && cmd.charAt(j) !== "`") j += cmd.charAt(j) === "\\" ? 2 : 1;
 			if (j < end) {
 				mark(i, j);
 				i = j + 1;
 				continue;
 			}
 		}
-		if (c === "$" && i + 1 < end && cmd[i + 1] === "(") {
+		if (c === "$" && i + 1 < end && cmd.charAt(i + 1) === "(") {
 			const j = matchParen(cmd, i + 2, []);
 			if (j >= 0 && j < end) {
 				mark(i, j);
@@ -167,7 +179,7 @@ export function maskHeredocs(cmd: string): string {
 	let quote = "";
 	let i = 0;
 	while (i < n) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		const jumpTo = c === "\n" ? jump.get(i) : undefined;
 		if (jumpTo !== undefined) {
 			i = jumpTo;
@@ -185,19 +197,21 @@ export function maskHeredocs(cmd: string): string {
 			const nl = cmd.indexOf("\n", i);
 			i = nl < 0 ? n : nl;
 			continue;
-		} else if (c === "<" && (i === 0 || cmd[i - 1] !== "<") && cmd.startsWith("<<", i)) {
+		} else if (c === "<" && (i === 0 || cmd.charAt(i - 1) !== "<") && cmd.startsWith("<<", i)) {
 			const head = headAt(cmd, i);
 			if (head) {
 				const headLine = index.lineOf(i);
 				const first = nextLine.get(headLine) ?? headLine + 1;
-				const term = index.terminator(head[2], first);
+				const tag = head[2];
+				if (tag === undefined) throw new Error("heredoc head without terminator tag");
+				const term = index.terminator(tag, first);
 				if (term !== undefined) {
 					nextLine.set(headLine, term + 1);
-					jump.set(offsets[headLine + 1] - 1, offsets[term + 1] - 1);
-					if (!shellOnLine(cmd, offsets[headLine], offsets[headLine + 1] - 1)) {
-						const keep = head[1] ? new Set<number>() : substKeep(cmd, offsets[first], offsets[term]);
-						for (let p = offsets[first]; p < offsets[term]; p++)
-							if (out[p] !== "\n" && !keep.has(p)) out[p] = " ";
+					jump.set(at(offsets, headLine + 1) - 1, at(offsets, term + 1) - 1);
+					if (!shellOnLine(cmd, at(offsets, headLine), at(offsets, headLine + 1) - 1)) {
+						const keep = head[1] ? new Set<number>() : substKeep(cmd, at(offsets, first), at(offsets, term));
+						for (let p = at(offsets, first); p < at(offsets, term); p++)
+							if (at(out, p) !== "\n" && !keep.has(p)) out[p] = " ";
 					}
 				}
 				i += head[0].length;
@@ -214,9 +228,9 @@ export function maskText(cmd: string): string {
 	const out = [...maskHeredocs(cmd)];
 	let quote = "";
 	for (let i = 0; i < out.length; i++) {
-		const c = out[i];
+		const c = at(out, i);
 		if (quote) {
-			if (c === quote && (quote === "'" || out[i - 1] !== "\\")) quote = "";
+			if (c === quote && (quote === "'" || at(out, i - 1) !== "\\")) quote = "";
 			else out[i] = "x";
 		} else if (c === "'" || c === '"') {
 			quote = c;
@@ -230,8 +244,8 @@ function functionBody(text: string, from: number): string {
 	let depth = 0;
 	const end = Math.min(text.length, from + BOMB_WINDOW);
 	for (let i = from; i < end; i++) {
-		if (text[i] === "{") depth++;
-		else if (text[i] === "}" && depth-- === 0) return text.slice(from, i);
+		if (text.charAt(i) === "{") depth++;
+		else if (text.charAt(i) === "}" && depth-- === 0) return text.slice(from, i);
 	}
 	return text.slice(from, end);
 }
@@ -250,7 +264,7 @@ export function forkBomb(text: string): boolean {
 	BOMB_OPEN_RE.lastIndex = 0;
 	for (let m = BOMB_OPEN_RE.exec(text); m !== null; m = BOMB_OPEN_RE.exec(text)) {
 		let j = m.index;
-		while (j > 0 && " \t\n\r\f\v".includes(text[j - 1])) j--;
+		while (j > 0 && " \t\n\r\f\v".includes(text.charAt(j - 1))) j--;
 		const name = BOMB_NAME_AT_END_RE.exec(text.slice(Math.max(0, j - 65), j))?.[1];
 		if (name !== undefined && recursesInBackground(functionBody(text, m.index + m[0].length), name)) return true;
 	}

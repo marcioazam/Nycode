@@ -12,6 +12,13 @@ export const PROTECTED_BRANCHES = new Set(["main", "master"]);
 const HEADS_PREFIX = "ref: refs/heads/";
 const FIRST_CHUNK = 8192; // Python's text reader decodes this much before readline returns
 
+/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("git argv index out of bounds");
+	return value;
+}
+
 const stripRef = (ref: string): string => (ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : ref);
 
 function isFile(path: string): boolean {
@@ -39,7 +46,8 @@ function firstLine(path: string): string {
 		const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, read), {
 			stream: true,
 		});
-		return pyStrip(text.split(/\r\n|\r|\n/)[0]);
+		const [first = ""] = text.split(/\r\n|\r|\n/);
+		return pyStrip(first);
 	} finally {
 		fs.closeSync(fd);
 	}
@@ -119,16 +127,16 @@ const MERGE_VALUE_LONG = new Set(["--message", "--file", "--strategy", "--strate
  */
 function skipsHooks(args: string[], valueShort: Set<string>, valueLong: Set<string>, shortN: boolean): boolean {
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (a === "--") return false;
 		if (a.startsWith("--")) {
-			const key = a.split("=")[0];
+			const [key = a] = a.split("=");
 			if (key.length >= 6 && "--no-verify".startsWith(key)) return true;
 			if (valueLong.has(key) && !a.includes("=")) i++;
 		} else if (a.startsWith("-") && a.length > 1) {
 			for (let k = 1; k < a.length; k++) {
-				if (shortN && a[k] === "n") return true;
-				if (valueShort.has(a[k])) {
+				if (shortN && a.charAt(k) === "n") return true;
+				if (valueShort.has(a.charAt(k))) {
 					if (k === a.length - 1) i++;
 					break;
 				}
@@ -169,7 +177,7 @@ function checkPush(rest: string[], head: string | undefined, repoOverridden: boo
 	}
 	const refspecs = pos.slice(1);
 	const force = [...flags].some((f) => f === "-f" || f.startsWith("--force")) || pos.some((a) => a.startsWith("+"));
-	const targets = new Set(pos.map((a) => stripRef(lstripPlus(a).split(":").at(-1) as string)));
+	const targets = new Set(pos.map((a) => stripRef(lstripPlus(a).split(":").at(-1) ?? "")));
 	const headName = head ?? "";
 	const targetsHead = targets.has("HEAD") || targets.has("@");
 	if (targetsHead) targets.add(headName);
@@ -202,24 +210,28 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 	let repoOverridden = false;
 	const found: Finding[] = [];
 	let i = 0;
-	while (i < args.length && args[i].startsWith("-")) {
-		const a = args[i];
+	while (i < args.length && at(args, i).startsWith("-")) {
+		const a = at(args, i);
 		const lower = a.toLowerCase();
 		if (
-			(a === "-c" && i + 1 < args.length && args[i + 1].toLowerCase().startsWith("alias.")) ||
+			(a === "-c" &&
+				i + 1 < args.length &&
+				at(args, i + 1)
+					.toLowerCase()
+					.startsWith("alias.")) ||
 			lower.startsWith("-calias.")
 		) {
 			found.push(["ask", "git com alias definido em linha (-c alias.x=...)"]);
 		}
 		if (a === "-C") {
 			repoOverridden = true;
-			cwd = i + 1 < args.length ? stepDir(cwd, args[i + 1]) : "";
+			cwd = i + 1 < args.length ? stepDir(cwd, at(args, i + 1)) : "";
 		} else if (a.startsWith("-C") && a.length > 2) {
 			repoOverridden = true;
 			cwd = stepDir(cwd, a.slice(2));
 		} else if (a === "--git-dir") {
 			repoOverridden = true;
-			gitDir = i + 1 < args.length ? args[i + 1] : "";
+			gitDir = i + 1 < args.length ? at(args, i + 1) : "";
 		} else if (a.startsWith("--git-dir=")) {
 			repoOverridden = true;
 			gitDir = a.slice("--git-dir=".length);
@@ -233,7 +245,7 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 		i += GIT_VALUE_OPTS.has(a) ? 2 : 1;
 	}
 	if (i >= args.length) return found;
-	const sub = args[i];
+	const sub = at(args, i);
 	const rest = args.slice(i + 1);
 	const flags = shortFlags(rest);
 	const skip: Finding = ["deny", `git ${sub} --no-verify pula os hooks`];

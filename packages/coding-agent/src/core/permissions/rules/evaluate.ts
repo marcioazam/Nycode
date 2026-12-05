@@ -67,8 +67,8 @@ export type RuleMatch =
 
 export interface RuleCall {
 	nycodeName: string;
-	claudeName?: string;
-	mcpAlias?: string;
+	claudeName?: string | undefined;
+	mcpAlias?: string | undefined;
 	input: Record<string, unknown>;
 	anchors: PathAnchors;
 }
@@ -201,7 +201,9 @@ function compileList(
 			warnOnce(`ignoring malformed permission rule "${raw}"`, diagnostics);
 			continue;
 		}
-		const tool = compileToolMatcher(match[1]);
+		const toolName = match[1];
+		if (toolName === undefined) throw new Error("permission rule match without tool name");
+		const tool = compileToolMatcher(toolName);
 		const specifier = compileSpecifier(raw, action, tool, match[2], diagnostics);
 		compiled.push({ raw, action, tool, specifier });
 	}
@@ -319,7 +321,7 @@ function matchList(rules: readonly CompiledRule[], call: RuleCall): string | und
 /** Whether a `deny` rule with no specifier names this tool, so no call to it can ever pass (`Bash(rm *)` does not). */
 export function isToolFullyDenied(
 	compiled: CompiledPermissionRules,
-	tool: { nycodeName: string; claudeName?: string },
+	tool: { nycodeName: string; claudeName?: string | undefined },
 ): boolean {
 	return compiled.deny.some((rule) => rule.specifier.kind === "any" && toolMatchesCall(rule.tool, tool));
 }

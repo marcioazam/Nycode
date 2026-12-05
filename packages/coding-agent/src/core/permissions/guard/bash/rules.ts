@@ -89,15 +89,22 @@ const SSH_AGENT_EVAL_RE = /(?:^|[;&|]\s*)eval\s+"?(?:\$\(ssh-agent(?: -s)?\)|`ss
 export const UNKNOWN_CWD = "/nycode-unknown-cwd";
 const deepAsk: Finding = ["ask", `shell aninhado além de ${MAX_DEPTH} níveis`];
 
+/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
+function at<T>(values: readonly T[], index: number): T {
+	const value = values[index];
+	if (value === undefined) throw new Error("bash-rule argv index out of bounds");
+	return value;
+}
+
 /** The text a shell executes: the argument of `-c` (`-lc` too) or the here-string (`<<< text`). */
 function shellScript(args: string[]): string | undefined {
 	const here = args.indexOf("<<<");
-	if (here >= 0) return here + 1 < args.length ? args[here + 1] : undefined;
+	if (here >= 0) return here + 1 < args.length ? at(args, here + 1) : undefined;
 	for (let k = 0; k < args.length; k++) {
-		if (!SHELL_C_RE.test(args[k])) continue;
+		if (!SHELL_C_RE.test(at(args, k))) continue;
 		let i = k + 1;
 		while (i < args.length) {
-			const b = args[i];
+			const b = at(args, i);
 			if ((b === "-o" || b === "+o") && i + 1 < args.length) {
 				i += 2;
 				continue;
@@ -115,8 +122,8 @@ function shellScript(args: string[]): string | undefined {
 
 function xargsCommand(args: string[]): string[] {
 	let i = 0;
-	while (i < args.length && args[i].startsWith("-")) {
-		const a = args[i];
+	while (i < args.length && at(args, i).startsWith("-")) {
+		const a = at(args, i);
 		i++;
 		if (a === "--") break;
 		if (XARGS_VALUE_OPTS.has(a) && i < args.length) i++;
@@ -127,7 +134,7 @@ function xargsCommand(args: string[]): string[] {
 function execFindings(tokens: string[], top: string, cwd: string, depth: number, hu: boolean): Finding[] {
 	const cmdv: string[] = [];
 	for (const [k, t] of tokens.entries()) {
-		if (FIND_EXEC.has(t) || EXEC_END.has(t) || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
+		if (FIND_EXEC.has(t) || EXEC_END.has(t) || (t === "+" && k > 0 && at(tokens, k - 1) === "{}")) break;
 		cmdv.push(t);
 	}
 	return cmdv.length > 0 ? checkSegment(cmdv, false, new Set(), top, cwd, depth, false, hu)[0] : [];
@@ -154,8 +161,8 @@ function checkFind(args: string[], top: string, cwd: string, depth: number, feed
 			if (why) found.push(["deny", `find alimentando outro comando em área de segredos (${why}): ${root ?? cwd}`]);
 		}
 		for (const [k, a] of args.entries()) {
-			if (FIND_NAME_TESTS.has(a) && k + 1 < args.length && namePatternSecret(args[k + 1]))
-				found.push(["deny", `find alimentando outro comando por nome de segredo: ${args[k + 1]}`]);
+			if (FIND_NAME_TESTS.has(a) && k + 1 < args.length && namePatternSecret(at(args, k + 1)))
+				found.push(["deny", `find alimentando outro comando por nome de segredo: ${at(args, k + 1)}`]);
 		}
 	}
 	return found;
@@ -173,7 +180,7 @@ function fdExecFlag(token: string): { attached: string } | undefined {
 	}
 	if (!token.startsWith("-")) return undefined;
 	for (let k = 1; k < token.length; k++) {
-		const c = token[k];
+		const c = token.charAt(k);
 		if (c === "x" || c === "X") return { attached: token.slice(k + 1) };
 		if (FD_SHORT_VALUE_FLAGS.has(c)) return undefined;
 	}
@@ -189,13 +196,13 @@ function checkFd(args: string[], top: string, cwd: string, depth: number, feeds:
 	let pattern = true;
 
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		const exec = endOfOpts ? undefined : fdExecFlag(a);
 		if (exec) {
 			const cmdv: string[] = exec.attached === "" ? [] : [exec.attached];
 			let j = i + 1;
-			while (j < args.length && !EXEC_END.has(args[j])) {
-				cmdv.push(args[j]);
+			while (j < args.length && !EXEC_END.has(at(args, j))) {
+				cmdv.push(at(args, j));
 				j++;
 			}
 			if (cmdv.length > 0) execCommands.push(cmdv);
@@ -223,8 +230,8 @@ function checkFd(args: string[], top: string, cwd: string, depth: number, feeds:
 			continue;
 		}
 		if (FD_SEARCH_PATH_OPTS.has(a) && i + 1 < args.length) {
-			positionals.push(args[++i]);
-			roots.push(positionals[positionals.length - 1]);
+			positionals.push(at(args, ++i));
+			roots.push(at(positionals, positionals.length - 1));
 			continue;
 		}
 		if (FD_VALUE_OPTS.has(a) && i + 1 < args.length) i++;
@@ -236,8 +243,8 @@ function checkFd(args: string[], top: string, cwd: string, depth: number, feeds:
 		if (hit) found.push(hit);
 	}
 	if (execCommands.length === 0 && !feeds) return found;
-	if (feeds && positionals.length > 0 && namePatternSecret(positionals[0]))
-		found.push(["deny", `fd alimentando outro comando por nome de segredo: ${positionals[0]}`]);
+	if (feeds && positionals.length > 0 && namePatternSecret(at(positionals, 0)))
+		found.push(["deny", `fd alimentando outro comando por nome de segredo: ${at(positionals, 0)}`]);
 
 	// fd runs the command on every file it finds: a root that is or holds a secret area (the cwd when none is given).
 	// Deny, not ask: bypass mode turns an ask into an allow.
@@ -250,7 +257,7 @@ function checkFd(args: string[], top: string, cwd: string, depth: number, feeds:
 
 	const candidates = new Set<string>(positionals);
 	if (positionals.length >= 2) {
-		const pattern = positionals[0];
+		const pattern = at(positionals, 0);
 		for (const searchPath of positionals.slice(1)) {
 			candidates.add(join(searchPath, pattern));
 		}
@@ -310,7 +317,7 @@ function checkIndirection(
 		found.push(...checkFd(args, top, cwd, depth, feeds, hu));
 	}
 	const runsText =
-		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||
+		(isInterpreter(name) && pos.length > 0 && at(pos, 0).includes(FETCH_SUBST)) ||
 		((name === "eval" || name === "source" || name === ".") && args.some((a) => a.includes(FETCH_SUBST)));
 	if (runsText) found.push(["deny", "executa texto baixado ou decodificado (curl/wget/base64 -d via $( ) ou <( ))"]);
 	return found;
@@ -347,31 +354,31 @@ export function checkSegment(
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
 	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)"]);
-	const scanReal = real.length > 0 && TABLE_SCANNED_READ_CMDS.has(basename(real[0])) ? [] : real;
+	const scanReal = real.length > 0 && TABLE_SCANNED_READ_CMDS.has(basename(at(real, 0))) ? [] : real;
 	found.push(...scanSegmentReads(argv, scanReal, cwd));
 	for (const [i, t] of argv.entries()) {
 		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
-			const hit = secretReadFinding(argv[i + 1], cwd);
+			const hit = secretReadFinding(at(argv, i + 1), cwd);
 			if (hit) found.push(hit);
 		}
 	}
 	if (real.length === 0) return [found, undefined];
-	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth, hu)], undefined];
-	if (EXPANSION_WORD_RE.test(real[0])) {
+	if (FIND_EXEC.has(at(real, 0))) return [[...found, ...execFindings(real.slice(1), top, cwd, depth, hu)], undefined];
+	if (EXPANSION_WORD_RE.test(at(real, 0))) {
 		for (const f of checkSegment(["rm", ...real.slice(1)], false, new Set(), top, cwd, depth, false, hu)[0])
 			if (f[0] === "deny") found.push(f);
 		found.push(["ask", "palavra de comando vem de expansão ($VAR, $( ), $IFS)"]);
 		return [found, undefined];
 	}
-	const name = basename(real[0]);
+	const name = basename(at(real, 0));
 	const args = real.slice(1);
 	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdinArg(args, cwd))))
 		found.push(["deny", "download com pipe direto para shell"]);
 	if (fetchTag(real)) prevNames.add("<fetch>");
 	found.push(...checkIndirection(name, args, top, cwd, depth, feeds, hu));
 	for (const [i, t] of argv.entries()) {
-		if ((REDIRECTS.has(t) || t === "<>") && i + 1 < argv.length && devBlocked(argv[i + 1], cwd))
-			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
+		if ((REDIRECTS.has(t) || t === "<>") && i + 1 < argv.length && devBlocked(at(argv, i + 1), cwd))
+			found.push(["deny", `escrita direta em disco ${at(argv, i + 1)}`]);
 	}
 	found.push(...commandFindings(name, args, top, cwd), ...protectedWriteFindings(name, argv, args, cwd));
 	return [found, name];
@@ -388,7 +395,7 @@ function pkillSelfMatch(tokens: string[], top: string): Finding[] {
 		}
 		const [real] = stripPrefixes(piece);
 		piece = [];
-		if (real.length > 0 && real[0] === "pkill") {
+		if (real.length > 0 && at(real, 0) === "pkill") {
 			const pattern = fullMatchPattern(real.slice(1));
 			if (pattern && matchesSelf(pattern, top)) found.push(["deny", selfKillMessage("pkill")]);
 		}
@@ -439,14 +446,14 @@ function changeDir(name: string, args: string[], st: DirState, env: CdEnv): DirS
 	const lost = { ...st, here: UNKNOWN_CWD, old: st.here };
 	if (name === "popd") {
 		if (target !== undefined || st.stack.length === 0) return lost;
-		return { here: st.stack[0], old: st.here, stack: st.stack.slice(1) };
+		return { here: at(st.stack, 0), old: st.here, stack: st.stack.slice(1) };
 	}
 	if (name === "pushd") {
 		if (args.some((a) => /^[+-]\d+$/.test(a))) return lost;
 		if (target === undefined) {
 			return st.stack.length === 0
 				? lost
-				: { here: st.stack[0], old: st.here, stack: [st.here, ...st.stack.slice(1)] };
+				: { here: at(st.stack, 0), old: st.here, stack: [st.here, ...st.stack.slice(1)] };
 		}
 		return { here: resolveDir(target, st, env), old: st.here, stack: [st.here, ...st.stack] };
 	}
@@ -530,7 +537,7 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string, h
 		// A substitution body runs where the segment runs: after a `cd` that is not the line's own cwd.
 		const markers = argv.reduce((n, t) => n + t.split(PLAIN_SUBST).length + t.split(FETCH_SUBST).length - 2, 0);
 		for (let m = 0; m < markers && nextInner < inners.length; m++) {
-			const body = inners[nextInner++];
+			const body = at(inners, nextInner++);
 			if (st.here !== cwd) found.push(...checkBash(body, st.here, depth + 1, top, homeAssigned));
 		}
 		if (name) prevNames.add(name);

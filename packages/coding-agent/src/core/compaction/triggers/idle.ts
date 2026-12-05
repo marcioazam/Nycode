@@ -26,10 +26,10 @@ const DEFAULT_CLOCK: IdleCompactionClock = {
 
 export interface IdleCompactionConfig {
 	/** Minutes of inactivity before idle compaction fires (0 disables). */
-	idleMinutes?: number;
+	idleMinutes?: number | undefined;
 	/** Fraction of effective context window required before idle compaction triggers. Default 0.50. */
-	idleThresholdRatio?: number;
-	enabled?: boolean;
+	idleThresholdRatio?: number | undefined;
+	enabled?: boolean | undefined;
 }
 
 export interface IdleCompactionHost {
