@@ -82,6 +82,24 @@ describe("SessionManager integrity (U01-SESS-001..005, 016)", () => {
 		expect(session.getLeafId()).toBe("m1");
 	});
 
+	// H-049: a `{"type":"message"}` line with an id but no usable `message` object survived parsing and
+	// crashed `hasConversation` and the usage totals on `entry.message.role`.
+	it("drops message entries whose message is not an object with a string role", () => {
+		const file = write("malformed-message.jsonl", [
+			HEADER,
+			'{"type":"message","id":"bad1","parentId":null,"timestamp":"2026-12-01T00:00:01.000Z"}',
+			'{"type":"message","id":"bad2","parentId":null,"timestamp":"2026-12-01T00:00:02.000Z","message":"x"}',
+			'{"type":"message","id":"bad3","parentId":null,"timestamp":"2026-12-01T00:00:03.000Z","message":{"content":"no role"}}',
+			JSON.stringify(message("m1", null, "real")),
+		]);
+
+		const session = SessionManager.open(file, dir, undefined, { readOnly: true });
+
+		expect(session.getEntries().map((entry) => entry.id)).toEqual(["m1"]);
+		expect(session.getLeafId()).toBe("m1");
+		session.dispose();
+	});
+
 	// 003: opening read-only repaired the last line on disk.
 	it("leaves the bytes of a read-only open untouched", () => {
 		const content = `${HEADER}\n${JSON.stringify(message("m1", null, "tail"))}`;

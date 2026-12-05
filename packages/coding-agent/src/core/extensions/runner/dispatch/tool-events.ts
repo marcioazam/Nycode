@@ -1,3 +1,4 @@
+import { guardFailOpen } from "../../../permissions/guard/fail-open.ts";
 import { dispatchTieredToolCall, hasCustomTiers } from "../../isolation/tiers.ts";
 import type { ToolCallEvent, ToolCallEventResult, UserBashEvent, UserBashEventResult } from "../../types.ts";
 import { type DispatchHost, snapshotEventHandlers, toExtensionError } from "./handlers.ts";
@@ -97,7 +98,6 @@ export async function emitToolCall(
 	if (hasCustomTiers(host.extensions)) {
 		return dispatchTieredToolCall(host.extensions, event, ctx);
 	}
-	const failOpen = process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 	let result: ToolCallEventResult | undefined;
 
 	for (const { ext, handlers } of snapshotEventHandlers(host.extensions, "tool_call")) {
@@ -110,7 +110,7 @@ export async function emitToolCall(
 				);
 				if (outcome.timedOut) {
 					host.emitError({ extensionPath: ext.path, event: "tool_call", error: outcome.message });
-					if (failOpen) continue;
+					if (guardFailOpen()) continue;
 					return { block: true, reason: `${outcome.message}; call denied` };
 				}
 				const handlerResult = outcome.value;
@@ -123,7 +123,7 @@ export async function emitToolCall(
 			} catch (err) {
 				const failure = toExtensionError(ext.path, "tool_call", err);
 				host.emitError(failure);
-				if (failOpen) continue;
+				if (guardFailOpen()) continue;
 				return {
 					block: true,
 					reason: `Extension "${ext.path}" tool_call handler failed (${failure.error}); call denied`,

@@ -27,6 +27,7 @@ import { globalPermissionsEngine } from "./global-settings.ts";
 import { appendGuardAudit } from "./guard/audit.ts";
 import { checkBash } from "./guard/bash/rules.ts";
 import { evaluateNativeGuard, type GuardVerdict } from "./guard/decide.ts";
+import { guardFailOpen } from "./guard/fail-open.ts";
 import { currentMode } from "./guard/modes/decide.ts";
 import { abspath } from "./guard/py-path.ts";
 import { clearPermissionPolicyCache, type EffectivePermissionPolicy, loadPermissionPolicy } from "./policy.ts";
@@ -95,9 +96,6 @@ function engineUnavailable(engine: string): string | undefined {
 		? 'permissions.engine "script" was removed (the guard.py engine is gone); set "native" or delete the key; call denied'
 		: `permissions.engine "${engine}" is not known (use "native"); call denied`;
 }
-
-/** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches Nycode, lets calls through when the engine itself fails. */
-const failOpen = (): boolean => process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 
 const failure = (error: unknown): string =>
 	`The permission engine failed, call denied: ${error instanceof Error ? error.message : String(error)}`;
@@ -477,7 +475,7 @@ async function evaluateGateToolCall(
 		return await askNative(finalAskReason);
 	} catch (error) {
 		const reason = failure(error);
-		if (failOpen()) {
+		if (guardFailOpen()) {
 			emitPermissionAudit("fail_open", toolName, reason);
 			return undefined;
 		}
@@ -553,7 +551,7 @@ export async function gateUserBash(
 		return undefined;
 	} catch (error) {
 		const reason = failure(error);
-		if (failOpen()) {
+		if (guardFailOpen()) {
 			emitPermissionAudit("fail_open", "bash", reason);
 			return undefined;
 		}

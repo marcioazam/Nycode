@@ -89,8 +89,8 @@ describe("multi-select free text", () => {
 		const st = state();
 		st.index = 2;
 		expect(selectKey(" ", st, options, true)).toBeUndefined();
-		expect(selectKey("\r", st, options, true)).toEqual({ edit: "free" });
-		expect(selectKey("o", state(), options, true)).toEqual({ edit: "free" });
+		expect(selectKey("\r", st, options, true)).toEqual({ kind: "edit", edit: "free" });
+		expect(selectKey("o", state(), options, true)).toEqual({ kind: "edit", edit: "free" });
 		const all = state();
 		selectKey("a", all, options, true);
 		expect(all.checked).toEqual([true, true, false, false]);

@@ -72,7 +72,7 @@ export interface SelectState {
 	exit: number;
 	edit?: EditKind;
 }
-export type Effect = { done: Answer } | { edit: EditKind } | "redraw" | undefined;
+export type Effect = { kind: "done"; done: Answer } | { kind: "edit"; edit: EditKind } | { kind: "redraw" } | undefined;
 
 const AGAIN = "Decide whether to ask again or proceed on your own judgment.";
 export const SKIPPED_TEXT = `User skipped this question. ${AGAIN}`;
@@ -112,41 +112,44 @@ function exitKey(data: string, st: { exit: number }): ExitChoice {
 export function selectKey(data: string, st: SelectState, opts: Opt[], multi: boolean, batch?: Batch): Effect {
 	if (st.mode === "help") {
 		st.mode = "select";
-		return "redraw";
+		return { kind: "redraw" };
 	}
 	if (st.mode === "exit") {
 		const r = exitKey(data, st);
-		if (r === "send" || r === "discard") return { done: { answer: "", wasCustom: false, exit: r } };
+		if (r === "send" || r === "discard") return { kind: "done", done: { answer: "", wasCustom: false, exit: r } };
 		if (r === "continue") st.mode = "select";
-		return r ? "redraw" : undefined;
+		return r ? { kind: "redraw" } : undefined;
 	}
 	const last = opts.length - 1;
 	const go = (i: number): Effect => {
 		if (opts.length === 0) return undefined;
 		st.index = i;
-		return "redraw";
+		return { kind: "redraw" };
 	};
 	const toggle = (i: number): Effect => {
 		st.checked[i] = !st.checked[i];
-		return "redraw";
+		return { kind: "redraw" };
 	};
 	const confirm = (): Effect => {
 		const current = opts[st.index];
 		if (!current) return undefined;
 		if (current.isChat)
-			return { done: { answer: multi ? selectedLabels(opts, st.checked) : "", wasCustom: false, chat: true } };
-		if (current.isOther) return { edit: "free" };
-		if (multi) return { done: { answer: selectedLabels(opts, st.checked), wasCustom: false } };
-		return { done: { answer: current.label, wasCustom: false, index: st.index + 1 } };
+			return {
+				kind: "done",
+				done: { answer: multi ? selectedLabels(opts, st.checked) : "", wasCustom: false, chat: true },
+			};
+		if (current.isOther) return { kind: "edit", edit: "free" };
+		if (multi) return { kind: "done", done: { answer: selectedLabels(opts, st.checked), wasCustom: false } };
+		return { kind: "done", done: { answer: current.label, wasCustom: false, index: st.index + 1 } };
 	};
 	if (matchesKey(data, "up")) return go(st.index <= 0 ? last : st.index - 1);
 	if (matchesKey(data, "down")) return go(st.index >= last ? 0 : st.index + 1);
 	if (data === "g" || matchesKey(data, "home")) return go(0);
 	if (data === "G" || matchesKey(data, "end")) return go(last);
 	if (batch && (matchesKey(data, "right") || matchesKey(data, "tab")))
-		return { done: { answer: "", wasCustom: false, nav: "next" } };
+		return { kind: "done", done: { answer: "", wasCustom: false, nav: "next" } };
 	if (batch && batch.current > 0 && (matchesKey(data, "left") || matchesKey(data, "shift+tab")))
-		return { done: { answer: "", wasCustom: false, nav: "prev" } };
+		return { kind: "done", done: { answer: "", wasCustom: false, nav: "prev" } };
 	// A digit picks its option directly: single choice confirms at once (free text opens the editor), multiple toggles.
 	if (/^[1-9]$/.test(data) && Number(data) <= opts.length) {
 		st.index = Number(data) - 1;
@@ -163,52 +166,52 @@ export function selectKey(data: string, st: SelectState, opts: Opt[], multi: boo
 	if (multi && data === "a") {
 		const all = opts.every((o, i) => !checkable(o) || st.checked[i]);
 		st.checked = opts.map((o) => checkable(o) && !all);
-		return "redraw";
+		return { kind: "redraw" };
 	}
 	if (multi && data === "i") {
 		st.checked = opts.map((o, i) => checkable(o) && !st.checked[i]);
-		return "redraw";
+		return { kind: "redraw" };
 	}
 	if (data === "o" || data === "0") {
 		const other = opts.findIndex((o) => o.isOther);
 		if (other < 0) return undefined;
 		st.index = other;
-		return { edit: "free" };
+		return { kind: "edit", edit: "free" };
 	}
-	if (data === "s") return { done: { answer: "", wasCustom: false, skipped: true } };
+	if (data === "s") return { kind: "done", done: { answer: "", wasCustom: false, skipped: true } };
 	if (data === "r") {
 		const rec = opts.findIndex(isRecommended);
 		if (rec < 0) return undefined;
 		st.index = rec;
 		if (multi) {
 			st.checked[rec] = true;
-			return "redraw";
+			return { kind: "redraw" };
 		}
 		return confirm();
 	}
-	if (data === "d") return { edit: "delegate" };
+	if (data === "d") return { kind: "edit", edit: "delegate" };
 	if (data === "n") {
 		const current = opts[st.index];
 		if (!current || current.isChat || current.isOther) return undefined;
 		if (multi) st.checked[st.index] = true;
-		return { edit: "note" };
+		return { kind: "edit", edit: "note" };
 	}
 	if (data === "e") {
 		st.expanded = !st.expanded;
-		return "redraw";
+		return { kind: "redraw" };
 	}
 	if (data === "?") {
 		st.mode = "help";
-		return "redraw";
+		return { kind: "redraw" };
 	}
 	if (matchesKey(data, "enter")) return confirm();
 	if (matchesKey(data, "escape")) {
 		if (batch && batch.answered > 0) {
 			st.mode = "exit";
 			st.exit = 0;
-			return "redraw";
+			return { kind: "redraw" };
 		}
-		return { done: null };
+		return { kind: "done", done: null };
 	}
 	return undefined;
 }

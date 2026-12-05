@@ -101,6 +101,12 @@ export function parseSessionEntryLine(line: string): FileEntry | null {
 		// Trust boundary: `JSON.parse` yields `any`; the shape is checked before the value is used as an entry.
 		const parsed = JSON.parse(line);
 		if (typeof parsed !== "object" || parsed === null || typeof parsed.type !== "string") return null;
+		// A message entry without a usable message object crashes `hasConversation` and the usage totals
+		// on `entry.message.role` later, so it is dropped here.
+		if (parsed.type === "message") {
+			const message = parsed.message;
+			if (typeof message !== "object" || message === null || typeof message.role !== "string") return null;
+		}
 		return parsed;
 	} catch {
 		return null;

@@ -12,8 +12,9 @@ describe("selectKey empty options guard", () => {
 			expect(selectKey(key, emptyState(), [], false)).toBeUndefined();
 		}
 		expect(selectKey("s", emptyState(), [], false)).toEqual({
+			kind: "done",
 			done: { answer: "", wasCustom: false, skipped: true },
 		});
-		expect(selectKey("d", emptyState(), [], false)).toEqual({ edit: "delegate" });
+		expect(selectKey("d", emptyState(), [], false)).toEqual({ kind: "edit", edit: "delegate" });
 	});
 });

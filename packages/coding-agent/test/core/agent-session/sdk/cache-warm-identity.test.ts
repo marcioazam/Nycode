@@ -3,10 +3,17 @@
 // another timestamp. Messages now match by content; the timestamp never reaches the provider.
 import { describe, expect, it } from "vitest";
 import { nycodeSameContextMessage as same } from "../../../../src/core/agent-session/sdk.ts";
+import type { CustomMessage } from "../../../../src/core/session/messages.ts";
 
 const content = "context";
-const live = { role: "custom", customType: "claude-hook-context", content, display: false, timestamp: 1 };
-const projected = { ...live, details: undefined, timestamp: 2 };
+const live: CustomMessage = {
+	role: "custom",
+	customType: "claude-hook-context",
+	content,
+	display: false,
+	timestamp: 1,
+};
+const projected: CustomMessage = { ...live, details: undefined, timestamp: 2 };
 
 describe("nycodeSameContextMessage", () => {
 	it("accepts the same object", () => {
@@ -24,9 +31,10 @@ describe("nycodeSameContextMessage", () => {
 	});
 
 	it("rejects changed content, role or details", () => {
-		expect(same(live, { ...projected, content: [{ type: "text", text: "context" }] })).toBe(false);
+		expect(same(live, { ...projected, content: [{ type: "text" as const, text: "context" }] })).toBe(false);
 		expect(same(live, { ...projected, content: "other" })).toBe(false);
-		expect(same(live, { ...projected, role: "user" })).toBe(false);
+		// Deliberately off-shape input (a custom message carrying a user role): the negative case needs it.
+		expect(same(live, { ...projected, role: "user" as const })).toBe(false);
 		expect(same(live, { ...projected, details: { x: 1 } })).toBe(false);
 	});
 

@@ -250,9 +250,8 @@ export function askViaOverlay(
 
 			function apply(effect: ReturnType<typeof selectKey>): void {
 				if (effect === undefined) return;
-				if (effect === "redraw") refresh();
-				// Effect is defined in ../_shared/ui/question-nav.ts (shared untagged union).
-				else if ("done" in effect) finish(effect.done);
+				if (effect.kind === "redraw") refresh();
+				else if (effect.kind === "done") finish(effect.done);
 				else {
 					if (draftKind !== effect.edit) editor.setText("");
 					draftKind = effect.edit;

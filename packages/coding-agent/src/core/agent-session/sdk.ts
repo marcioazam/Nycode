@@ -182,11 +182,14 @@ function getDefaultAgentDir(): string {
  * Session projection recreates custom messages and summaries with new objects and timestamps; the JSON
  * comparison only runs on messages that lost identity (the reprojected ones are small).
  */
-export function nycodeSameContextMessage(a: any, b: any): boolean {
+export function nycodeSameContextMessage(a: AgentMessage | undefined, b: AgentMessage | undefined): boolean {
 	if (a === b) return true;
 	if (!a || !b || a.role !== b.role) return false;
-	for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-		if (k !== "timestamp" && a[k] !== b[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+	// Field-wise JSON comparison needs a string-keyed view; context messages are plain data objects.
+	const ra = a as unknown as Record<string, unknown>;
+	const rb = b as unknown as Record<string, unknown>;
+	for (const k of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+		if (k !== "timestamp" && ra[k] !== rb[k] && JSON.stringify(ra[k]) !== JSON.stringify(rb[k])) return false;
 	}
 	return true;
 }
