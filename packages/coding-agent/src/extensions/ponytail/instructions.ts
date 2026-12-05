@@ -12,7 +12,7 @@ import { DEFAULT_MODE, normalizeMode, normalizePersistedMode } from "./config.ts
 export function filterSkillBodyForMode(body: unknown, mode: unknown): string {
 	const effectiveMode = normalizeMode(mode) ?? DEFAULT_MODE;
 	return String(body ?? "")
-		.replace(/^---[\s\S]*?---\s*/, "")
+		.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)\s*/, "") // a block between `---` lines (U02-EXT39-005)
 		.split(/\r?\n/)
 		.filter((line) => {
 			const table = /^\|\s*\*\*(.+?)\*\*\s*\|/.exec(line);

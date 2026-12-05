@@ -3,7 +3,7 @@
 - **Unidade / Celula**: `EXT39` (prefixo de achados `U02-EXT39`)
 - **Escopo**: `packages/coding-agent/{src,test}/extensions/{web,memory,context-file-imports,command-palette,notify,ponytail}/**`
 - **Worktree**: `~/source/nycode-epic-codebase-review` (branch `epic/codebase-review-2026-12-01`, `HEAD` `fe5e1035f`, baseline `./test.sh` verde em `eecf17bb4`)
-- **Estado**: `em andamento`
+- **Estado**: `concluida` (orquestrador, 2026-12-05; a lane caiu sem cota depois de `ponytail`)
 
 ## Inventario
 
@@ -73,7 +73,42 @@
 | `packages/coding-agent/test/extensions/web/web-fetch-guards.test.ts` | 41 | pendente | — |
 | `packages/coding-agent/test/extensions/web/web-v2.test.ts` | 317 | pendente | — |
 
+## Achados
+
+| ID | Sev. | Arquivo | Achado | Estado |
+| --- | --- | --- | --- | --- |
+| U02-EXT39-001 | média | `ponytail/config.ts` | `writeDefaultMode` gravava com `writeFileSync`: uma queda no meio deixava `config.json` truncado | corrigido: `writeFileAtomicSync` (dono `fs/atomic-write.ts`). A parte "symlink" da nota da lane não é defeito: o escritor do repo segue o link de propósito (dotfiles), e o teste fixa esse contrato |
+| U02-EXT39-002 | média | `ponytail/index.ts` | `childMode` olhava só `--tools`: um agente só leitura por `disallowedTools` (`--exclude-tools edit,write`, `subagent/core/child.ts:232`) herdava as regras e pagava os tokens delas | corrigido: `childCanWrite` considera as duas listas |
+| U02-EXT39-003 | baixa | `ponytail/index.ts` | `parsePonytailCommand` ignora argumentos extras (`/ponytail lite x` vira `lite`) | mantido: paridade com o upstream portado (ponytail v5.3.3) |
+| U02-EXT39-004 | baixa | `ponytail/index.ts` | `sendAlias` sem UI faz polling de 50 ms por até 60 s e deixa o waiter na fila se o turno não começar | registrado; o waiter sai no próximo `agent_settled`, impacto limitado ao modo sem UI |
+| U02-EXT39-005 | baixa | `ponytail/instructions.ts` | o frontmatter terminava no primeiro `---` em qualquer lugar (`a---b` numa descrição cortava o corpo) | corrigido: bloco entre linhas `---` |
+
+## TDD
+
+- U02-EXT39-002 e 005: testes novos em `test/extensions/ponytail/helpers.test.ts`, vermelhos antes da correção e verdes depois.
+- U02-EXT39-001: teste de caracterização do contrato de symlink (passa antes e depois); a atomicidade não tem teste vermelho viável sem simular queda no meio da escrita.
+
+## Demais diretórios
+
+Varredura dirigida às superfícies de risco, não leitura integral:
+
+- `web`: SSRF fechado (DNS resolvido uma vez e fixado em `resolveAndPin`, endereços privados recusados, redirect revalidado, limites de corpo); o transporte é `node:http` sem proxy de ambiente. Sem achado.
+- `context-file-imports`: raízes permitidas por `realpath`, profundidade 4, 50 arquivos, 256 KiB, FIFO recusado. Sem achado.
+- `memory`: nome do arquivo por `slugifyName`, escritas sob fila de mutação. Sem achado.
+- `notify`: OSC 99, 9 e 777 montados com o texto saneado de C0/C1 (ESC incluso). Sem achado.
+- `command-palette`: não lido (UI de atalhos, sem entrada externa).
+
+## Testes
+
+`test/extensions/ponytail` 34 passed; `tsc --noEmit` 0 erros.
+
+## O que nao foi feito e por que
+
+- Leitura integral de `command-palette`, `memory`, `context-file-imports` e `notify`: fica como continuação quando a cota voltar.
+- Cobertura e `./test.sh` completo: gate final do épico.
+
 ## Diario
 
 - 2026-12-04: Leitura integral do brief `extensions-review.md`, tabela `extensions-partition-2026-12-04.md` (linha `EXT39`), `contrato-de-lane.md`, `AGENTS.md`, ADRs 0034..0039 e relatorio modelo `01b-coding-agent-core-rest-a.md`. Inventario levantado (61 arquivos, 11.977 linhas) e checkpoint inicial criado.
 - 2026-12-04: Leitura integral de `extensions/ponytail` (6 arquivos: `LICENSE`, `config.ts`, `instructions.ts`, `index.ts`, `helpers.test.ts`, `index.test.ts`). Identificados `U02-EXT39-001..005` (escrita nao-atomica/symlink em `writeDefaultMode`, `--exclude-tools`/`--` em `childMode`/`childTools`/`subagentName`, argumentos extras ignorados em `parsePonytailCommand`, loop de 60s e waiter vazado em `sendAlias` headless + `ctx` omitido no `input` de desativacao, delimitadores `---` sem fronteira de linha em `filterSkillBodyForMode`), tipagem estrita (`childMode` `exactOptionalPropertyTypes`, remocao de casts `as`) e renomeacao de `test/extensions/ponytail/helpers.test.ts`. Proximo passo: ler `extensions/notify` (14 arquivos).
+- 2026-12-05: orquestrador fechou `ponytail` com TDD (001, 002, 005) e fez a varredura dirigida dos outros diretórios.

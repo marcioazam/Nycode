@@ -1,6 +1,6 @@
 // Ported from DietrichGebert/ponytail v5.3.3 (MIT; its helpers and subagent tests): the pure helpers of the
 // embedded ponytail extension, with the config file under XDG_CONFIG_HOME in a temp directory.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -94,6 +94,18 @@ describe("config", () => {
 		expect(writeDefaultMode("review")).toBeNull();
 	});
 
+	// U02-EXT39-001: the config is written through the shared atomic writer (temp file + rename, never a truncated
+	// file). Like every Nycode config write, a symlinked config (dotfile managers) keeps its link and the target changes.
+	it("U02-EXT39-001: writeDefaultMode keeps a symlinked config's link and updates its target", () => {
+		const alvo = join(xdg, "alvo.json");
+		writeFileSync(alvo, JSON.stringify({ quietStartup: true }));
+		mkdirSync(join(xdg, "ponytail"), { recursive: true });
+		symlinkSync(alvo, join(xdg, "ponytail", "config.json"));
+		expect(writeDefaultMode("lite")).toBe("lite");
+		expect(lstatSync(join(xdg, "ponytail", "config.json")).isSymbolicLink()).toBe(true);
+		expect(JSON.parse(readFileSync(alvo, "utf8"))).toEqual({ quietStartup: true, defaultMode: "lite" });
+	});
+
 	it("writeDefaultMode keeps the other keys of the config file", () => {
 		writeConfig({ quietStartup: true });
 		writeDefaultMode("ultra");
@@ -185,6 +197,18 @@ describe("instructions", () => {
 describe("subagent matcher", () => {
 	const argv = (name: string) => ["node", "nycode", "--system-prompt", `/tmp/x/prompt-${name}.md`];
 
+	// U02-EXT39-002: an agent made read-only by `disallowedTools` (child.ts passes --exclude-tools) cannot write either,
+	// so it does not pay for the rules.
+	it("U02-EXT39-002: turns the level off when --exclude-tools removes every write tool", () => {
+		const base = { parentMode: "ultra", fallback: "full" as const };
+		const run = (...extra: string[]) => childMode({ ...base, argv: [...argv("a"), ...extra] });
+		expect(run("--exclude-tools", "edit,write")).toBe("off");
+		expect(run("--tools", "read,edit", "--exclude-tools", "edit")).toBe("off");
+		expect(run("--exclude-tools", "edit")).toBe("ultra");
+		expect(run("--tools", "read,edit,write", "--exclude-tools", "bash")).toBe("ultra");
+		expect(run()).toBe("ultra");
+	});
+
 	it("reads the agent name from the prompt file name", () => {
 		expect(subagentName(argv("swarm-worker"))).toBe("swarm-worker");
 		expect(subagentName(["node", "nycode"])).toBeNull();
@@ -228,5 +252,14 @@ describe("subagent matcher", () => {
 		expect(childMode({ parentMode: "lite", matcher: "(", argv: argv("x"), fallback: "full" })).toBe("lite");
 		expect(childMode({ parentMode: "lite", matcher: "^a$", argv: ["node"], fallback: "full" })).toBe("lite");
 		expect(childMode({ parentMode: "lite", matcher: undefined, argv: argv("x"), fallback: "full" })).toBe("lite");
+	});
+});
+
+// U02-EXT39-005: the frontmatter ends at a `---` line, not at the first `---` inside a value.
+describe("filterSkillBodyForMode frontmatter", () => {
+	it("U02-EXT39-005: strips only the frontmatter block delimited by --- lines", () => {
+		const body = "---\nname: ponytail\ndescription: a---b rules\n---\n\n# Rules\nkeep---this";
+		expect(filterSkillBodyForMode(body, "full")).toBe("# Rules\nkeep---this");
+		expect(filterSkillBodyForMode("# No frontmatter\n---\ntext", "full")).toBe("# No frontmatter\n---\ntext");
 	});
 });
