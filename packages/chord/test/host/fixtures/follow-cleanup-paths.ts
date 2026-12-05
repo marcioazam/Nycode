@@ -1,6 +1,7 @@
 // The over form's three ways of giving up an observation whose detach throws (Astra, round 7 of ERNDL-1191): `stale`,
-// `release` or `replace`, run in a process of its own by `follow.test.ts` (a throw escaping ends the process); prints
-// what it observed as JSON. Run from packages/chord: node --conditions=source test/host/fixtures/follow-cleanup-paths.ts stale
+// `release` or `replace`, run in a process of its own by `object/follow/follow-idle.test.ts` (a throw escaping ends
+// the process); prints what it observed as JSON. Run from packages/chord:
+//   node --conditions=source test/host/fixtures/follow-cleanup-paths.ts stale
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, str } from "../../../src/contracts/index.ts";
 import { createHost, defineFacet, type FollowAttach } from "../../../src/host/index.ts";

@@ -1,5 +1,6 @@
-// A plain follow's attach that reports a failure, then honours its cancellation (Astra, round 4 of ERNDL-1191): run in a
-// process of its own by `follow.test.ts` (an unobserved rejection ends the process). Run from packages/chord:
+// A plain follow's attach that reports a failure, then honours its cancellation (Astra, round 4 of ERNDL-1191): run in
+// a process of its own by `object/follow/follow-registry.test.ts` (an unobserved rejection ends the process). Run
+// from packages/chord:
 //   node --conditions=source --unhandled-rejections=strict test/host/fixtures/follow-cancelled-attach.ts
 import { BACKGROUND_CONTEXT as ctx } from "../../../src/context/index.ts";
 import { int, local, str } from "../../../src/contracts/index.ts";

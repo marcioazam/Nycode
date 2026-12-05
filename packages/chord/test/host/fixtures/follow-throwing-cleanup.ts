@@ -1,6 +1,6 @@
 // A first attachment that fails, its detach throwing (Astra, round 6 of ERNDL-1191): run in a process of its own by
-// `follow.test.ts` with `plain` or `over` (an exception thrown out of a microtask ends the process). Run from
-// packages/chord: node --conditions=source test/host/fixtures/follow-throwing-cleanup.ts over
+// `object/follow/follow-idle.test.ts` with `plain` or `over` (an exception thrown out of a microtask ends the
+// process). Run from packages/chord: node --conditions=source test/host/fixtures/follow-throwing-cleanup.ts over
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, str } from "../../../src/contracts/index.ts";
 import { createHost, defineFacet, type FollowAttach } from "../../../src/host/index.ts";
