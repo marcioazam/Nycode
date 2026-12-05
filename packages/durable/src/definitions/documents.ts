@@ -155,6 +155,7 @@ export function documentCreate(definition: AnyDocDefinition, address: DocumentAd
 				kind: address.kind,
 				...key,
 				scope: address.scope,
+				// A conversation-scope definition always declares history and fork (DocumentSemantics).
 				history: definition.history!,
 				fork: definition.fork!,
 			} as DocumentCreate;
@@ -201,5 +202,6 @@ export function materializeDocumentValue(
 	checkRecordScope(definition, record);
 	checkRecordVersion(definition, record, version);
 	if (version === definition.version) return value;
+	// checkRecordVersion threw for a newer version or a missing migration: older here, so migrate exists.
 	return copyJson(definition.migrate!(value, version)) as JsonObject;
 }

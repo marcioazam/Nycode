@@ -5,7 +5,8 @@ import { BACKGROUND_CONTEXT, createContextKey, withAbortSignal, withContextValue
 import type { WatchCall } from "@nycode/chord/watch";
 import { describe, expect, it } from "vitest";
 import { context, documentValues, flush, onValue, openTestSession } from "../../../support/session-support.ts";
-import { createState, deferred, endOf, type Keys, KeysDoc, type State, StateDoc } from "./watches-test-support.ts";
+import { deferred } from "../../../support/task-support.ts";
+import { createState, endOf, type Keys, KeysDoc, type State, StateDoc } from "./watches-test-support.ts";
 
 describe("Session document watches", () => {
 	it("never creates an absent document", async () => {

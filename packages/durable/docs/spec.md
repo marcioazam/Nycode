@@ -1703,7 +1703,7 @@ let escaped: Draft<LiveState> | undefined;
 await session.commit(async tx => {
   escaped = await tx.doc(LiveDoc, conversationId);
 }, context);
-escaped!.generation = undefined; // throws: the draft was revoked
+delete escaped!.generation; // throws: the draft was revoked
 ```
 
 Fire-and-forget work that mutates a draft before the owner callback settles may
@@ -3078,7 +3078,10 @@ const AskPerson = defineTask<{ question: string }, { phase: "ask" } | { phase: "
     answered: async (_task, runtime, context) => {
       const state = await runtime.readSignal(Answer, "answer", context); // { value } when answered, { expired } after the deadline
       const text = state?.kind === "value" ? state.value.text : undefined;
-      return runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: { text } } }), context);
+      return runtime.commit(
+        () => ({ status: "terminal", outcome: { status: "completed", result: { ...(text === undefined ? {} : { text }) } } }),
+        context,
+      );
     },
   },
   abort: (_task, runtime, context) => runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),

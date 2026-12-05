@@ -24,16 +24,6 @@ export const KeysDoc = defineDoc<Keys>({
 	initial: () => ({ keys: {} }),
 });
 
-type Deferred = { readonly promise: Promise<void>; readonly resolve: () => void };
-
-export function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
 /** The end of `closed`, or undefined while the watch is open. */
 export function endOf(watch: { readonly closed: Promise<WatchEnd> }): { readonly end: WatchEnd | undefined } {
 	const settled: { end: WatchEnd | undefined } = { end: undefined };

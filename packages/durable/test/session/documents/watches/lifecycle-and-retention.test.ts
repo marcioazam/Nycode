@@ -10,7 +10,8 @@ import { type DocumentWatch, defineDoc, defineDocFamily, MemoryStorage } from "@
 import { describe, expect, it } from "vitest";
 import { SessionImpl } from "../../../../src/session/session.ts";
 import { context, createConversation, flush, onValue, openTestSession } from "../../../support/session-support.ts";
-import { createState, deferred, type State, StateDoc } from "./watches-test-support.ts";
+import { deferred } from "../../../support/task-support.ts";
+import { createState, type State, StateDoc } from "./watches-test-support.ts";
 
 describe("Session document watches", () => {
 	it("Session close discards retirement buffered before start", async () => {
