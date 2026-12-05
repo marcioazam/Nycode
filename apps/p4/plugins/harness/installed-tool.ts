@@ -16,7 +16,7 @@ type Installed = NonNullable<Extension["tools"]>[number];
  * A tool the harness installs: a part's or an always-installed extension's, `defineTool`'s (`HarnessTool`) or Durable's
  * own (`createCodingTools`), read for `direct` and `scope`.
  */
-type Given = Installed & { readonly direct?: true; readonly scope?: "main" };
+type Given = Installed & { readonly direct?: true | undefined; readonly scope?: "main" | undefined };
 
 /** `tool` as the harness installs it. */
 export function installedTool(tool: Given): Installed {

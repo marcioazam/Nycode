@@ -50,9 +50,9 @@ export function ShareAndTicks({
 }: {
 	readonly workspace: string;
 	readonly thing: string;
-	readonly layout?: "table" | "cards";
-	readonly ticks?: readonly string[];
-	readonly parties?: WhoMayParties;
+	readonly layout?: "table" | "cards" | undefined;
+	readonly ticks?: readonly string[] | undefined;
+	readonly parties?: WhoMayParties | undefined;
 }) {
 	const { t } = useMessages(page);
 	const text = useMessageText();

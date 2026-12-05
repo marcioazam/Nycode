@@ -38,11 +38,11 @@ export class ViewBoundary extends Component<BoundaryProps, BoundaryState> {
 	}
 
 	/** Reported once per failure. */
-	componentDidCatch(error: unknown): void {
+	override componentDidCatch(error: unknown): void {
 		reportError("chrome: the page's view failed", error, BACKGROUND_CONTEXT);
 	}
 
-	render(): ReactNode {
+	override render(): ReactNode {
 		const { failed } = this.state;
 		if (failed === undefined) return this.props.children;
 		const text = failed.error instanceof Error ? failed.error.message : String(failed.error);

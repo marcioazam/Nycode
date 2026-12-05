@@ -15,7 +15,7 @@ const PAGE = 500;
 export async function* pages<A, T>(query: Paged<A, T>, args: A, context: Context): AsyncGenerator<readonly T[]> {
 	let after: string | undefined;
 	do {
-		const page = await query.page(args, PAGE, context, { after });
+		const page = await query.page(args, PAGE, context, after === undefined ? undefined : { after });
 		yield page.items;
 		after = page.next;
 	} while (after !== undefined);

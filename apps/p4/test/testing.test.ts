@@ -66,6 +66,7 @@ describe("testPlugin's directories", () => {
 			const [one, other] = [await testPlugin(plugin, facet, context), await testPlugin(plugin, facet, context)];
 			const dirs = [one, other].map(async (t) => (await t.host.get(Dir, {}, context)).dir.value);
 			const [first, second] = await Promise.all(dirs);
+			if (first === undefined || second === undefined) throw new Error("testPlugin: a directory is missing");
 			assert.notEqual(first, second);
 			// Each test's own: a file one writes is not the other's.
 			await writeFile(join(first, "marker"), "one");
@@ -148,7 +149,10 @@ describe("testServer", () => {
 		const t = await testServer({ plugins: [PROBE, AGENTS_PROBE], leaveOut: WITHOUT_SESSIONS }, context);
 		try {
 			const asked = (headers: Record<string, string>) =>
-				fetch(`http://127.0.0.1:${t.port}/_probe/principal`, { headers, signal: context.abortSignal });
+				fetch(`http://127.0.0.1:${t.port}/_probe/principal`, {
+					headers,
+					...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
+				});
 			const signedIn = await asked({ authorization: `Bearer ${t.token(ANN)}` });
 			// A person's token carries a sign-in of its own, as the sign-in plugin's do.
 			const { signIn, ...person } = (await signedIn.json()) as P4Principal & { signIn?: string };

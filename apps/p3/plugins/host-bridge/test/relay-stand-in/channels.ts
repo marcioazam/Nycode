@@ -62,7 +62,7 @@ async function fetchFromP3(
 	const response = await fetch(`http://127.0.0.1:${open.port}${head.path}`, {
 		method: head.method,
 		headers: open.headers,
-		body: head.method === "GET" || head.method === "HEAD" ? undefined : Buffer.concat(body),
+		...(head.method === "GET" || head.method === "HEAD" ? {} : { body: Buffer.concat(body) }),
 		redirect: "manual",
 		signal,
 	});

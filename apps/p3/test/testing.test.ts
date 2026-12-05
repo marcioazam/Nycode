@@ -60,6 +60,7 @@ describe("testPlugin's directories", () => {
 			const [one, other] = [await testPlugin(plugin, facet, context), await testPlugin(plugin, facet, context)];
 			const dirs = [one, other].map(async (t) => (await t.host.get(Dir, {}, context)).dir.value);
 			const [first, second] = await Promise.all(dirs);
+			if (first === undefined || second === undefined) throw new Error("testPlugin: a directory is missing");
 			assert.notEqual(first, second);
 			// Each test's own: a file one writes is not the other's.
 			await writeFile(join(first, "marker"), "one");

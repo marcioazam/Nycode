@@ -671,7 +671,14 @@ async function randomRun(t: TestContext, seed: number, writes: number): Promise<
 		}
 		if (roll < 0.7) {
 			const shown = random() < 0.5 ? false : undefined;
-			return store.setSwitch({ workspace: at, item: { kind: "party", party: pick(parties()) }, shown }, context);
+			return store.setSwitch(
+				{
+					workspace: at,
+					item: { kind: "party", party: pick(parties()) },
+					...(shown === undefined ? {} : { shown }),
+				},
+				context,
+			);
 		}
 		if (roll < 0.78) return store.setDefaults({ workspace: at, showsPeople: random() < 0.5 }, context);
 		if (roll < 0.88) {

@@ -69,14 +69,14 @@ export function serveWorkspace(host: FacetHost<P3Principal>): void {
 							message: messages.message("mayNotMake", kind),
 						});
 					}
-					const args = { kind, name: name ?? "", by, input, defaults };
+					const args = { kind, name: name ?? "", by, input, ...(defaults === undefined ? {} : { defaults }) };
 					return kinds.value.get(kind)?.value.workspace === "no"
 						? store.create({ ...args, workspace }, ctx)
 						: store.createWorkspace({ ...args, parent: workspace, showsPeople: secret !== true }, ctx);
 				},
 				link: async ({ thing: linked, defaults }, ctx) => {
 					await mayLink(store, linked, principal, ctx);
-					await store.link({ workspace, thing: linked, defaults }, ctx);
+					await store.link({ workspace, thing: linked, ...(defaults === undefined ? {} : { defaults }) }, ctx);
 					return null;
 				},
 				unlink: async ({ thing: unlinked }, ctx) => {
@@ -104,7 +104,15 @@ export function serveWorkspace(host: FacetHost<P3Principal>): void {
 				},
 				configure: async ({ thing: configured, name, view, settings }, ctx) => {
 					await mustBeHere(store, workspace, configured, ctx);
-					await store.configure({ thing: configured, name, view, settings }, ctx);
+					await store.configure(
+						{
+							thing: configured,
+							...(name === undefined ? {} : { name }),
+							...(view === undefined ? {} : { view }),
+							...(settings === undefined ? {} : { settings }),
+						},
+						ctx,
+					);
 					return null;
 				},
 				// Manage people (ERNDL-1144): the picker, invite links, groups; a caller but the owner and server code names
@@ -140,7 +148,17 @@ export function serveWorkspace(host: FacetHost<P3Principal>): void {
 					return null;
 				},
 				setTick: async ({ thing: ticked, party, tick, gives: given }, ctx) => {
-					await store.setTick({ workspace, thing: ticked, party, tick, gives: given, source: by }, ctx);
+					await store.setTick(
+						{
+							workspace,
+							thing: ticked,
+							party,
+							tick,
+							...(given === undefined ? {} : { gives: given }),
+							source: by,
+						},
+						ctx,
+					);
 					return null;
 				},
 			};

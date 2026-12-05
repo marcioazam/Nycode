@@ -558,7 +558,9 @@ function textsOf(view: unknown) {
 }
 
 class Control {
-	gate?: { when: "before" | "after"; entered: PromiseWithResolvers<void>; ready: PromiseWithResolvers<void> };
+	gate?:
+		| { when: "before" | "after"; entered: PromiseWithResolvers<void>; ready: PromiseWithResolvers<void> }
+		| undefined;
 	holdEnd = false;
 	lateEnd?: () => void;
 	close!: () => Promise<void>;

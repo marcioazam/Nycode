@@ -37,7 +37,10 @@ export type Permission = { allowed(asks: Asks): boolean; refusal(): Error };
  * A write's check (see the file's head): the caller's permission (none for server code), then `structure`, which throws
  * why the write may not run.
  */
-export type Checked = { readonly permission?: Permission; readonly structure?: (asks: Asks) => void };
+export type Checked = {
+	readonly permission?: Permission | undefined;
+	readonly structure?: (asks: Asks) => void;
+};
 
 /** Puts a check into the running write: one that reads what its check needs first (an invite's row). */
 export type CheckIn = (checked: Checked) => void;

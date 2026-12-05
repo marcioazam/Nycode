@@ -75,7 +75,7 @@ export function kindTicksOf(
 		readonly info: {
 			readonly for: Readonly<Record<string, "agents" | "people" | "all">>;
 			readonly stacking: "all" | "nearest";
-			readonly defaultTicks: { readonly guests?: readonly string[] };
+			readonly defaultTicks: { readonly guests?: readonly string[] | undefined };
 			readonly contract: Contract;
 		};
 	}[],

@@ -75,9 +75,9 @@ export type MakeTickName = `@make:${string}`;
  * decision 100: ticks that change nothing, the author's promise; never written per link, a share applies it, slice 8).
  */
 export type DefaultGrants<T extends string = string> = {
-	readonly everyone?: readonly T[];
-	readonly agents?: readonly T[];
-	readonly guests?: readonly T[];
+	readonly everyone?: readonly T[] | undefined;
+	readonly agents?: readonly T[] | undefined;
+	readonly guests?: readonly T[] | undefined;
 };
 
 /** A kind's data as every host reads it from `ThingKinds`: what the index, the Settings view and the picker need. */

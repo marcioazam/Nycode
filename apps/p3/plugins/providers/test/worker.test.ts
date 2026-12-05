@@ -92,6 +92,12 @@ const recording = defineFacet((_host, self) => {
 /** A faux script. */
 const SCRIPT: Step[] = [{ when: "hello", reply: [{ kind: "text", text: "hi there" }] }];
 
+/** `value`, which the case guarantees; throws what it is when absent. */
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`providers test: ${what} is missing`);
+	return value;
+}
+
 /** The models of the logins the tests hold, as the stand-in server's `SessionModels.catalog` lists them. */
 const CATALOGS: LoginDefinitions[] = [
 	...["a", "b", "c", "x"].map((login) => ({ login, models: [...CATALOG] })),
@@ -223,7 +229,10 @@ describe("the providers of the logins the agent holds", () => {
 
 	it("loads no request code until a request; one for a provider nobody has fails that request only", async () => {
 		await catalogued();
-		const [{ provider }] = providers(held("x", SCRIPT, [], { ...FAUX, provider: "nobody" }));
+		const { provider } = must(
+			providers(held("x", SCRIPT, [], { ...FAUX, provider: "nobody" }))[0],
+			"the nobody provider",
+		);
 		assert.equal(provider.id, "nobody~x");
 		const models = createModels();
 		models.setProvider(provider);
@@ -237,7 +246,10 @@ describe("the providers of the logins the agent holds", () => {
 	it("hands the request code the model under its provider's own id (request code checks it)", async () => {
 		given.length = 0;
 		await catalogued();
-		const [{ provider }] = providers(held("r", SCRIPT, [], { ...FAUX, provider: "rec" }));
+		const { provider } = must(
+			providers(held("r", SCRIPT, [], { ...FAUX, provider: "rec" }))[0],
+			"the recording provider",
+		);
 		const models = createModels();
 		models.setProvider(provider);
 		await models.completeSimple(models.getModel("rec~r", "m")!, {
@@ -276,7 +288,10 @@ describe("the providers of the logins the agent holds", () => {
 					: next(specifier, hookContext),
 		});
 		try {
-			const [{ provider }] = providers(held("a", SCRIPT, [], { ...FAUX, provider: "openai" }));
+			const { provider } = must(
+				providers(held("a", SCRIPT, [], { ...FAUX, provider: "openai" }))[0],
+				"the openai provider",
+			);
 			const models = createModels();
 			models.setProvider(provider);
 			const asked = models.completeSimple(provider.getModels()[0]!, {
@@ -303,7 +318,7 @@ describe("the providers of the logins the agent holds", () => {
 	it("answers a request with the login's auth, through the provider's own request code", async () => {
 		const calls: string[] = [];
 		await catalogued();
-		const [{ provider }] = providers(held("a", SCRIPT, calls));
+		const { provider } = must(providers(held("a", SCRIPT, calls))[0], "the login's provider");
 		const models = createModels();
 		models.setProvider(provider);
 		const model = models.getModel(`${FAUX_PROVIDER}~a`, FAUX_MODEL)!;
@@ -363,7 +378,10 @@ describe("a provider replaced while a login is held", () => {
 				within("the login kind's part", context),
 			);
 			const part = parts.get(LoginKind.name);
-			const [{ provider }] = part!.value.part([login as unknown as HeldThing], SESSION).providers ?? [];
+			const { provider } = must(
+				part!.value.part([login as unknown as HeldThing], SESSION).providers?.[0],
+				"the replacement provider",
+			);
 			const models = createModels();
 			models.setProvider(provider);
 			// No server here: the model as the session's catalog would give it, under the login's provider id.

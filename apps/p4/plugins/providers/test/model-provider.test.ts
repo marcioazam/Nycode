@@ -201,12 +201,16 @@ describe("ticks", () => {
 		const again = await s.signIn(ann, Anthropic.name, "api_key", "sk-second");
 		await holding(ann, ws, thing, async (ref) => ref.signInAgain!({ attempt: again }, context));
 		const after = storedProvider(s.w, thing);
-		assert.ok(after?.token === before.token, "sign-in again changed the opaque Secrets token");
+		assert.ok(after !== undefined && after.token === before.token, "sign-in again changed the opaque Secrets token");
 		assert.ok(typeof after.token === "string");
 		assert.ok(after.revision !== before.revision, "sign-in again reused the Secrets revision");
 		assert.equal(after.revision, await secretRevision(thing, after.token));
 		const secretAfter = s.w.rows("secrets").find((secret) => secret.thing === thing);
-		assert.ok(secretAfter?.vault === secretBefore.vault && secretAfter.reference === secretBefore.reference);
+		assert.ok(
+			secretAfter !== undefined &&
+				secretAfter.vault === secretBefore.vault &&
+				secretAfter.reference === secretBefore.reference,
+		);
 		const auth = await holding({ kind: "worker", session: ws }, ws, thing, async (ref) =>
 			ref.authorize!({}, context),
 		);

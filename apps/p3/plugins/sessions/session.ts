@@ -64,7 +64,10 @@ export function serveSessionKind(host: FacetHost<P3Principal>): void {
 		create: async ({ thing: session, input, workspace, by }, ctx) => {
 			const defaults = await nearestDefaults(workspace, ctx);
 			const location = await startsAt(input.location, defaults.location, workspace, makerOf(by), ctx);
-			await (await ctx.get(SessionsStore, {})).insert({ id: session, location, model: defaults.model }, ctx);
+			await (await ctx.get(SessionsStore, {})).insert(
+				{ id: session, ...(location === undefined ? {} : { location }), model: defaults.model },
+				ctx,
+			);
 			return {
 				...(defaults.shared ? {} : { defaultGrants: PRIVATE, showsPeople: false }),
 				...(defaults.opensWith === null ? {} : { view: defaults.opensWith }),

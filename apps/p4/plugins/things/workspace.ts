@@ -291,9 +291,9 @@ export type WorkspaceKind<I = unknown, W extends readonly string[] = readonly st
 	readonly name: string;
 	readonly info: WorkspaceKindInfo;
 	/** The input's type (type only: absent at runtime). */
-	readonly "~input"?: I;
+	readonly "~input"?: I | undefined;
 	/** Its view ids, in order (type only: `info.views` at runtime), which type its `workspacePage`. */
-	readonly "~views"?: W;
+	readonly "~views"?: W | undefined;
 };
 
 /**

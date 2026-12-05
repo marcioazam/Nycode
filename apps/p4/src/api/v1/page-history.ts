@@ -29,7 +29,7 @@ export type HistoryNavigation = {
 	 * How the document was loaded: the entry it was loaded from (`null` from another site; a reload's is the entry
 	 * itself). Absent before Chrome 123, where a page loaded on a stack's entry goes to its base as after a reload.
 	 */
-	readonly activation?: { readonly from: { readonly index: number } | null } | null;
+	readonly activation?: { readonly from: { readonly index: number } | null } | null | undefined;
 	traverseTo(
 		key: string,
 		options: { readonly info: unknown },

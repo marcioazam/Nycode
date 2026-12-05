@@ -22,9 +22,9 @@ import { RESERVED, type TickFor } from "./contract.ts";
  * what a share's guests get under Read (`guests`, decision 100: ticks that change nothing, never written per link).
  */
 export type DefaultTicks<T extends string = string> = {
-	readonly everyone?: readonly T[];
-	readonly agents?: readonly T[];
-	readonly guests?: readonly T[];
+	readonly everyone?: readonly T[] | undefined;
+	readonly agents?: readonly T[] | undefined;
+	readonly guests?: readonly T[] | undefined;
 };
 
 /** Refuses a name with a `/` (Make ticks read `@make:<kind>`) or the reserved `@`. */
@@ -93,7 +93,8 @@ export function chordTicks(
 	return Object.fromEntries(
 		Object.entries(ticks).map(([tick, { label, gives }]) => [
 			tick,
-			gives === undefined ? { label } : { label, gives },
+			// Absent rather than present-but-`undefined`: the same to `readTick`, which destructures them.
+			{ ...(label === undefined ? {} : { label }), ...(gives === undefined ? {} : { gives }) },
 		]),
 	);
 }

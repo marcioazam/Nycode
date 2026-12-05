@@ -20,7 +20,8 @@ export async function signOut(context: Context): Promise<void> {
 		const response = await fetch(SIGN_OUT_PATH, {
 			method: "POST",
 			headers: { Authorization: `Bearer ${token}` },
-			signal: context.abortSignal,
+			// `signal: undefined` is no signal; the DOM type takes only a present one.
+			...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
 		});
 		if (response.status === 403) throw forbidden("p4: the server can't end this sign-in");
 		if (!response.ok && response.status !== 401) throw new Error(`p4: signing out failed (${response.status})`);

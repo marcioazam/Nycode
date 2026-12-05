@@ -15,7 +15,7 @@ import { FAUX_MODEL, FAUX_PROVIDER, type FauxRequest, type Step } from "./contra
 /** The faux provider; each request it answers is told to `recorded`. */
 export function scriptedProvider(recorded: (request: FauxRequest) => void): Provider {
 	const faux = fauxProvider({ provider: FAUX_PROVIDER, api: "faux", models: [{ id: FAUX_MODEL }] });
-	const answer = (context: { messages: Message[] }, options: { apiKey?: string } | undefined) => {
+	const answer = (context: { messages: Message[] }, options: { apiKey?: string | undefined } | undefined) => {
 		const script = scriptOf(options?.apiKey);
 		const last = lastText(context.messages);
 		const step = script.find(({ when }) => last.includes(when));

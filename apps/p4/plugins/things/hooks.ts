@@ -75,7 +75,7 @@ export type ServerHooks<I> = {
 	 */
 	readonly made?: (made: Making<I>, ctx: Ctx<P4Principal>) => Promise<void>;
 	/** Clears what is in a thing that went (also one whose commit was refused after `making`); safe to repeat, retried. */
-	readonly deleted?: (thing: string, ctx: Ctx<P4Principal>) => Promise<void>;
+	readonly deleted?: ((thing: string, ctx: Ctx<P4Principal>) => Promise<void>) | undefined;
 	/** Clears what the kind keeps for a workspace that is gone; safe to repeat, retried. */
 	readonly workspaceGone?: (workspace: string, ctx: Ctx<P4Principal>) => Promise<void>;
 };

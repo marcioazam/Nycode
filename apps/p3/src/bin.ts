@@ -152,6 +152,7 @@ async function serve(path: string, port: number | undefined): Promise<void> {
 			);
 	for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => end(0));
 	const kept = await keptPort(dataDir);
+	const catalogBaseUrl = catalogUrlOf(process.env.P3_CATALOG_URL);
 	const server = await startServer(
 		{
 			dataDir,
@@ -163,7 +164,7 @@ async function serve(path: string, port: number | undefined): Promise<void> {
 			port: port ?? kept.port,
 			version: version(),
 			worker: WORKER,
-			catalogBaseUrl: catalogUrlOf(process.env.P3_CATALOG_URL),
+			...(catalogBaseUrl === undefined ? {} : { catalogBaseUrl }),
 			onStop: (why) => end(why.kind === "stopped" ? 0 : 1),
 			onError: (error) => reportError(`p3: ${error.kind}`, error.error, context),
 		},

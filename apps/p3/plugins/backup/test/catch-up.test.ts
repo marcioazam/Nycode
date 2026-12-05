@@ -38,7 +38,11 @@ async function pending({ t }: TargetWorld) {
 /** Session `session`'s worker reports `state`, for `target` when given, through the door. */
 async function report({ t }: TargetWorld, session: string, state: BackupStatus["state"], target?: string) {
 	await t.root(
-		async (ctx) => (await ctx.get(SessionBackup, {})).report({ status: { state, at: 1 }, target }, ctx),
+		async (ctx) =>
+			(await ctx.get(SessionBackup, {})).report(
+				{ status: { state, at: 1 }, ...(target === undefined ? {} : { target }) },
+				ctx,
+			),
 		context,
 		{ principal: { kind: "worker", session } },
 	);

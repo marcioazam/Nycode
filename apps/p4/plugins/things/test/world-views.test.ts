@@ -1148,7 +1148,6 @@ describe("views, counted", () => {
 		const view = world.views.open("same", {
 			...specs(0).get("everything")!,
 			depth: "everything",
-			group: undefined,
 			of: { kind: "kinds", kinds: [Board.name] },
 		});
 		// "t1-@p1" < "t10@p1" < "t1@p1": '-' and '0' before '@'.

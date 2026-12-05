@@ -86,7 +86,13 @@ export function Invite({ workspace, onClose }: { readonly workspace: string; rea
 								action.run(async (ctx) => {
 									if (manage === undefined) return;
 									const made = await manage.invite(
-										{ name: name.trim(), role, uses, expires: days * DAY, group: group?.group },
+										{
+											name: name.trim(),
+											role,
+											uses,
+											expires: days * DAY,
+											...(group?.group === undefined ? {} : { group: group.group }),
+										},
 										ctx,
 									);
 									setUrl(new URL(made.url, location.origin).href);

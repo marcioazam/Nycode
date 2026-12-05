@@ -438,7 +438,8 @@ export async function ownerCookie(dataDir: string, port: number, context: Contex
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ token }),
-		signal: context.abortSignal,
+		// `signal: undefined` is no signal; the fetch type takes only a present one.
+		...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
 	});
 	const cookie = signedIn.headers.get("set-cookie")?.split(";")[0];
 	if (!signedIn.ok || cookie === undefined) throw new Error(`ownerCookie: the sign-in failed: ${signedIn.status}`);

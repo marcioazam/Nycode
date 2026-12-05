@@ -64,20 +64,21 @@ export function admitThing(contract: Contract) {
 }
 
 /** The server's admission reads the thing's row (target §22: a gone thing's row denies server code that holds it). */
-function serverRow(thing: string, self: AdmitSelf): Watchable<Static<typeof ThingRow> | undefined> {
+function serverRow(thing: string, self: AdmitSelf): Watchable<Static<typeof ThingRow> | null> {
 	const row = self.liveQuery(self.get(ThingsStore, {}).things.one, { thing }, { first: 1 });
-	return self.derive([row], ([{ rows }]) => rows[0]);
+	// A watchable's value is JSON: no row is `null`, never `undefined`.
+	return self.derive([row], ([{ rows }]) => rows[0] ?? null);
 }
 
 /**
  * The server's decision on a thing whose row is `found`: denied once it is gone, or of another kind; else `allowed`.
  */
 function serverDecision<A>(
-	found: Static<typeof ThingRow> | undefined,
+	found: Static<typeof ThingRow> | null,
 	contract: Contract,
 	allowed: (found: Static<typeof ThingRow>) => Admission<A>,
 ): Admission<A> {
-	if (found === undefined || found.kind !== contract.name) return DENIED;
+	if (found === null || found.kind !== contract.name) return DENIED;
 	return allowed(found);
 }
 

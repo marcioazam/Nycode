@@ -34,7 +34,7 @@ import styles from "./page-parts.module.css";
 import { ThingPages } from "./thing-page.ts";
 
 /** What is here in `workspace`, narrowed to `of` when given. */
-export function WhatIsHere({ workspace, of }: { readonly workspace: string; readonly of?: ListOf }) {
+export function WhatIsHere({ workspace, of }: { readonly workspace: string; readonly of?: ListOf | undefined }) {
 	const { t } = useMessages(page);
 	const narrow = useNarrowViewport();
 	const held = useWorkspace(workspace);

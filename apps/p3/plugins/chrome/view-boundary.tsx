@@ -40,7 +40,7 @@ export class ViewBoundary extends Component<BoundaryProps, BoundaryState> {
 		return { failed: { error } };
 	}
 
-	render(): ReactNode {
+	override render(): ReactNode {
 		const { failed } = this.state;
 		if (failed === undefined) return this.props.children;
 		const message = failed.error instanceof Error ? failed.error.message : String(failed.error);
