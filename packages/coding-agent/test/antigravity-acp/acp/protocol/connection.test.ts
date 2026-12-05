@@ -36,10 +36,7 @@ describe("AntigravityAcpConnection", () => {
 			args: [fakeAgent],
 		});
 		const realClose = connection.process.close.bind(connection.process);
-		let releaseClose!: () => void;
-		const closeGate = new Promise<void>((resolve) => {
-			releaseClose = resolve;
-		});
+		const { promise: closeGate, resolve: releaseClose } = Promise.withResolvers<void>();
 		connection.process.close = async () => {
 			await closeGate;
 			await realClose();

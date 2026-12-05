@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ModelsPublication, type ModelsStoreEntry, normalizeContext } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
-
 import {
 	AntigravityAcpConnection,
 	type AntigravityConnectionOptions,
@@ -17,6 +16,7 @@ import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/set
 import { projectModels, resolveAcpModelId } from "../../../src/extensions/antigravity-acp/models.ts";
 import { createAntigravityProvider } from "../../../src/extensions/antigravity-acp/provider.ts";
 import { AntigravityRuntime } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "./must.ts";
 
 const fixture = fileURLToPath(new URL("../fixtures/model-selection-agent.mjs", import.meta.url));
 function connection(scenario: string, options: Partial<AntigravityConnectionOptions> = {}) {
@@ -40,7 +40,7 @@ describe("model selection integration", () => {
 		const acp = connection(scenario);
 		try {
 			const session = await acp.newSession(process.cwd());
-			for (const model of sessionModels(session)!.availableModels) {
+			for (const model of must(sessionModels(session), "session models").availableModels) {
 				await acp.setModel(session.sessionId, model.modelId);
 				expect(sessionModels(acp.getSessionState(session.sessionId))?.currentModelId).toBe(model.modelId);
 			}
@@ -177,7 +177,10 @@ describe("model selection integration", () => {
 				},
 			});
 			expect(published).toBe(true);
-			const model = provider.getModels().find((candidate) => candidate.id === "gemini-b")!;
+			const model = must(
+				provider.getModels().find((candidate) => candidate.id === "gemini-b"),
+				"gemini-b",
+			);
 			expect(model).toMatchObject({
 				reasoning: true,
 				thinkingLevelMap: { low: "gemini-b-low", high: "gemini-b-high" },
@@ -205,11 +208,17 @@ describe("model selection integration", () => {
 	it("routes a stale Pi startup model by exact ID after discovery, never by its copied Flash map", async () => {
 		const runtime = new AntigravityRuntime((options) => connection("new-gemini-4", options));
 		const { provider } = createAntigravityProvider(runtime);
-		const flash = provider.getModels().find((model) => model.id === "gemini-3.8-flash")!;
+		const flash = must(
+			provider.getModels().find((model) => model.id === "gemini-3.8-flash"),
+			"gemini-3.8-flash",
+		);
 		const synthetic = { ...flash, id: "gemini-4-test" };
 		try {
 			expect(resolveAcpModelId(synthetic, "high")).toBe("gemini-4-test");
-			const neon = provider.getModels().find((model) => model.id === "gemini-4-neon")!;
+			const neon = must(
+				provider.getModels().find((model) => model.id === "gemini-4-neon"),
+				"gemini-4-neon",
+			);
 			expect(resolveAcpModelId(neon, "high")).toBe("gemini-4-neon-high");
 			await provider.refreshModels!({
 				allowNetwork: true,
@@ -296,7 +305,7 @@ describe("model selection integration", () => {
 				publish,
 			});
 			expect(persisted).toHaveLength(1);
-			const stored = persisted[0]!;
+			const stored = must(persisted[0], "persisted model");
 			expect(stored.checkedAt).toEqual(expect.any(Number));
 			expect(stored.models.map((model) => model.id)).toEqual(provider.getModels().map((model) => model.id));
 			expect(stored.models.some((model) => model.id === "gemini-b")).toBe(true);
@@ -378,8 +387,14 @@ describe("model selection integration", () => {
 				})),
 			),
 		);
-		const modelA = models.find((model) => model.id === "gemini-a")!;
-		const modelB = models.find((model) => model.id === "gemini-b")!;
+		const modelA = must(
+			models.find((model) => model.id === "gemini-a"),
+			"gemini-a",
+		);
+		const modelB = must(
+			models.find((model) => model.id === "gemini-b"),
+			"gemini-b",
+		);
 		const context = { messages: [{ role: "user" as const, content: "first", timestamp: 1 }] };
 		const options = { sessionId: "selection-recovery", reasoning: "high" as const, apiKey: "test-key" };
 		try {

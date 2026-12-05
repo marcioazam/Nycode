@@ -13,10 +13,7 @@ describe("catalog refresh cancellation", () => {
 		};
 		process.on("unhandledRejection", listener);
 		try {
-			let reject!: (error: Error) => void;
-			const pending = new Promise<never>((_resolve, fail) => {
-				reject = fail;
-			});
+			const { promise: pending, reject } = Promise.withResolvers<never>();
 			const helper = Connection.prototype as unknown as {
 				withAbort: (promise: Promise<unknown>, signal: AbortSignal) => Promise<unknown>;
 			};

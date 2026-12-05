@@ -54,7 +54,7 @@ of the app use them, also across process boundaries.
 An app on Chord runs as several participants. Chord calls each participant a **host**. In a Node app (the playground,
 p3) there are three roles:
 
-```
+```text
 browser   browser   TUI          clients: any number, not addressable
    └─────────┼───────┘
            server                exactly one
@@ -217,7 +217,7 @@ export const Notes = remote("notes", {
 
 **A call, step by step:**
 
-```
+```text
 browser    get(Notes, { session: "S1" })
            runs the placement function → Session({ id: "S1" })
            has only a link to the server → sends the request there, with the address
@@ -269,7 +269,7 @@ a `kind`. p3's principals:
 **Where principals come from.** Chord never sees cookies, share links or grants; that is app code (in p3 the sharing
 feature, `p3-functions/sessions-access.md`). Chord only receives the finished principal and stamps it on the link:
 
-```
+```text
 owner: "copy share link" for S1, read/write
   sharing (app code on the server) creates a link token for (S1, write)
 guest opens the link → join page → enters a name
@@ -430,7 +430,7 @@ const notes = await client.get(Notes, { session: "S1" });
 
 **The first `get` for S1, step by step:**
 
-```
+```text
 browser   Notes {S1} → Session({ id: "S1" }) → over its link to the server
 server    not me; route(Session): authorize(owner, { id: "S1" }) ok
           no link to S1 yet → resolve({ id: "S1" }): fork, start message, IPC link
@@ -597,7 +597,7 @@ host.serve(NoteStore, ({ session }, self) => {
 
 The lifecycle:
 
-```
+```text
 (first get) → activating → live → ending → ended
                    └→ failed (backoff) → activating …
 ```
@@ -786,7 +786,7 @@ host.serve(Notes, ({ session }, principal, self) => {
 });
 ```
 
-```
+```text
 NoteStore {S1}           local shared store: the notes and their redaction, once
    ▲ self.get                  ▲
 Notes {S1} as owner       Notes {S1} as read-only guest (and every other reader)
@@ -850,7 +850,7 @@ const server = createHost<P, Revocation>({ address: Server(), principal: { kind:
 
 **What `host.revoke(r)` does** with one label `r`:
 
-```
+```text
 for each live object and each link on this host:
   r in revokedBy(its principal)?  (compared as canonical JSON; never the host's own principal)
     → end the object / close the link
@@ -872,7 +872,7 @@ is plain data that can be sent; a function could not.
 
 **Removing guest g1, step by step:**
 
-```
+```text
 owner removes guest g1
   sharing (app): marks grant g1 blocked in its stored guest records
   server.revoke({ grant: "g1" })
@@ -1474,7 +1474,7 @@ broken change must not leave a host half-updated.
 
 **The idea, per host:**
 
-```
+```text
 1. load      the plugin's new bundles; an import or syntax error rejects
 2. staging   facet setups and every live object's new factory run with a recording `self`
              (declarations only, nothing activated); a throw rejects
@@ -1723,7 +1723,7 @@ adapter (`createHost({ telemetry })`, nothing by default) that decides sampling,
   trace under it, and a relay adds its own span. An unknown or missing carrier just starts a new trace, never an
   error.
 
-  ```
+  ```text
   chord.call Notes.add            [tab A]
   └─ chord.relay                  [server]
      └─ chord.method Notes.add    [session:S1] principal=guest

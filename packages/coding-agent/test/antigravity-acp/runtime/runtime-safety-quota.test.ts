@@ -7,6 +7,7 @@ import type { AntigravityQuotaSnapshot } from "../../../src/extensions/antigravi
 import { AntigravityAcpConnection } from "../../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
 import { AntigravityRuntime } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "./must.ts";
 import { drain, fakeAgent, model, roots, runtimes, setup, tools, turn, user } from "./safety-support.ts";
 
 describe("live quota", () => {
@@ -27,7 +28,7 @@ describe("live quota", () => {
 				.filter((entry) => entry.method === "session/prompt")
 				.map((entry) => entry.prompt),
 		).toEqual([[{ type: "text", text: "/usage" }]]);
-		await connections[0]!.process.exited;
+		await must(connections[0], "connection 0").process.exited;
 		expect((await runtime.snapshot()).bindings).toBe(0);
 	});
 
@@ -191,7 +192,7 @@ describe("throwaway conversations", () => {
 		const { root, runtime, connections } = setup();
 		const store = conversationsIn(root);
 		expect((await runtime.quota(undefined)).groups).toHaveLength(3);
-		await connections[0]!.process.exited;
+		await must(connections[0], "connection 0").process.exited;
 		expect(store.files()).toEqual(userFiles);
 		expect(store.token()).toBe(true);
 	});
@@ -203,7 +204,7 @@ describe("throwaway conversations", () => {
 		const afterTurn = store.files();
 		expect(afterTurn).toHaveLength(8);
 		await runtime.quota(undefined);
-		await connections.at(-1)!.process.exited;
+		await must(connections.at(-1), "last connection").process.exited;
 		expect(store.files()).toEqual(afterTurn);
 	});
 
@@ -211,7 +212,7 @@ describe("throwaway conversations", () => {
 		const { root, runtime, connections } = setup();
 		const store = conversationsIn(root, "plain");
 		await runtime.quota(undefined);
-		await connections[0]!.process.exited;
+		await must(connections[0], "connection 0").process.exited;
 		expect(store.files()).toEqual(
 			[...userFiles, "fake-session.db", "fake-session.db-shm", "fake-session.db-wal", "fake-session.meta"].sort(),
 		);
@@ -400,9 +401,9 @@ describe("closed connection eviction and retry recovery", () => {
 		try {
 			const first = await turn(runtime, [user("hello")], "between-turns");
 			expect(first.stopReason).toBe("stop");
-			await connections[0]!.close();
-			expect(connections[0]!.closed).toBe(true);
-			expect(connections[0]!.process.alive).toBe(true);
+			await must(connections[0], "connection 0").close();
+			expect(must(connections[0], "connection 0").closed).toBe(true);
+			expect(must(connections[0], "connection 0").process.alive).toBe(true);
 
 			const second = await turn(runtime, [user("hello"), first, user("next", 2)], "between-turns");
 			expect(second.stopReason).toBe("stop");

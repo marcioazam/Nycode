@@ -18,6 +18,11 @@ type McpToolCaller = (server: string, tool: string, input: Record<string, unknow
 
 const slot = sharedSlot<McpToolCaller>("mcp-tool-caller");
 
+/** The mcp extension registers its caller here; pass undefined to clear it. */
+export function setMcpToolCaller(fn: McpToolCaller | undefined): void {
+	slot.set(fn);
+}
+
 /** Invoke a tool on a connected MCP server. Throws when no server is connected. */
 export function callMcpTool(server: string, tool: string, input: Record<string, unknown>): Promise<McpToolResult> {
 	const caller = slot.get();

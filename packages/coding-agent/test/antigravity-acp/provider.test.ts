@@ -2,14 +2,14 @@ import { fileURLToPath } from "node:url";
 import { normalizeContext } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-
 import { AntigravityAcpConnection } from "../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { FALLBACK_MODELS } from "../../src/extensions/antigravity-acp/models.ts";
 import { createAntigravityProvider } from "../../src/extensions/antigravity-acp/provider.ts";
 import { AntigravityRuntime } from "../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "./must.ts";
 
 const fakeAgent = fileURLToPath(new URL("fixtures/fake-agent.mjs", import.meta.url));
-const model = FALLBACK_MODELS[0]!;
+const model = must(FALLBACK_MODELS[0], "fallback model");
 
 describe("native Pi provider", () => {
 	it("passes transcript instructions through to the ACP prompt", async () => {

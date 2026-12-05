@@ -51,7 +51,7 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		const runner = harness.session.extensionRunner;
 		expect(runner).toBeDefined();
 		if (!runner) throw new Error("expected extensionRunner");
-		return { keybindings, runner, notifications };
+		return { harness, keybindings, runner, notifications };
 	}
 
 	// U16-001: the claude-compat shortcuts were inactive on a fresh install (no keybindings.json, no production caller).
@@ -80,6 +80,34 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		expect(ctrlO).toBeDefined();
 		await ctrlO?.handler(runner.createContext());
 		expect(notifications).toContain("A conversa ainda está vazia.");
+	});
+
+	it("/reload keeps the claude-compat shortcuts: keybindings reload first, then the session reload's session_start merges them again (U16-001)", async () => {
+		const agentDir = createEmptyAgentDir();
+		const { harness, keybindings } = await startFreshSession(agentDir);
+		expect(keybindings.getEffectiveConfig()["app.tools.expand"]).toBe("alt+o");
+
+		// The /reload ordering of modes/interactive/mode-actions/commands.ts: the keybindings reload
+		// from the file first, which drops the in-memory merge on a file-less fresh install.
+		keybindings.reload();
+		expect(keybindings.getEffectiveConfig()["app.tools.expand"]).toBe("ctrl+o");
+
+		// The session reload re-emits session_start, whose claude-compat merge runs on top.
+		// Red without the fix: app.tools.expand stays "ctrl+o" and the shortcuts are gone until restart.
+		await harness.session.reload();
+		const effective = keybindings.getEffectiveConfig();
+		expect(effective["app.tools.expand"]).toBe("alt+o");
+		expect(effective["app.tree.filter.cycleForward"]).toBe("alt+shift+o");
+
+		const runner = harness.session.extensionRunner;
+		expect(runner).toBeDefined();
+		if (!runner) throw new Error("expected extensionRunner");
+		const shortcuts = runner.getShortcuts(effective);
+		expect(runner.getShortcutDiagnostics()).toEqual([]);
+		expect(shortcuts.has("ctrl+o")).toBe(true);
+		expect(shortcuts.has("ctrl+e")).toBe(true);
+		// The file is still untouched: the merge is in memory only, also after a reload.
+		expect(fs.existsSync(path.join(agentDir, "keybindings.json"))).toBe(false);
 	});
 
 	it("in-memory merge keeps what the user set in keybindings.json and leaves the file untouched", async () => {

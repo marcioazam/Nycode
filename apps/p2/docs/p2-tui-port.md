@@ -811,13 +811,13 @@ set from launcher messages:
 ```ts
 // P2/src/tui/theme/theme.ts (copied tokens/schema/system theme beside it; built-ins in builtin-themes.ts)
 class Theme {
-	readonly name?: string; readonly mode: TerminalColorMode; readonly terminal: TerminalState;
-	get appearance(): "dark" | "light"; get colors(): Readonly<Record<ThemeToken, Color>>;
-	fg(token: ThemeColor, text): string; bg(token: ThemeBg, text): string; style(text, ThemeStyle): string;
-	bold/italic/underline/inverse/strikethrough(text): string;     // plain SGR, no Chalk
-	getFgAnsi/getBgAnsi; getThinkingBorderColor(level); getBashModeBorderColor();
-	highlight(code, lang?): string[];                               // lowlight `common`, syntax* tokens, per line
-	static language(hint): string | undefined;                      // fence info / file path → registered language
+ readonly name?: string; readonly mode: TerminalColorMode; readonly terminal: TerminalState;
+ get appearance(): "dark" | "light"; get colors(): Readonly<Record<ThemeToken, Color>>;
+ fg(token: ThemeColor, text): string; bg(token: ThemeBg, text): string; style(text, ThemeStyle): string;
+ bold/italic/underline/inverse/strikethrough(text): string;     // plain SGR, no Chalk
+ getFgAnsi/getBgAnsi; getThinkingBorderColor(level); getBashModeBorderColor();
+ highlight(code, lang?): string[];                               // lowlight `common`, syntax* tokens, per line
+ static language(hint): string | undefined;                      // fence info / file path → registered language
 }
 type TerminalState = { colors: TerminalColors; scheme?: "dark" | "light"; pending?: boolean };
 createTheme(json, mode, terminal?): Theme; createSystemTheme(mode, terminal?): Theme;
@@ -825,7 +825,7 @@ resolveTheme({ setting, themes, mode, terminal }): { theme; error? }  // pairs, 
 
 // P2/src/tui/theme/ref.ts
 class ThemeRef { get current(): Theme; version: number; set(theme); subscribe(fn): () => void;
-	readonly markdown: MarkdownTheme; selectList; editor; settingsList }  // created once, deref `current` per call
+ readonly markdown: MarkdownTheme; selectList; editor; settingsList }  // created once, deref `current` per call
 ```
 
 `TuiRuntime.appearance` (`P2/src/runtime/tui-appearance.ts`) merges server defaults and the launcher's preferences,
@@ -908,12 +908,12 @@ Collision handling:
 ```ts
 // P2/src/runtime/tui-commands.ts
 export type TuiCommand = {
-	title: string;
-	category?: string;
-	keys?: KeyId | KeyId[];   // defaults; nycode defaults for nycode ids
-	when?: string;            // "chat && editorEmpty && !overlay"
-	slash?: { name: string; argumentHint?: string; complete?(prefix: string, ctx: TuiContext): Awaitable<AutocompleteItem[] | null> };
-	run(ctx: TuiContext, args?: string): void | Promise<void>;
+ title: string;
+ category?: string;
+ keys?: KeyId | KeyId[];   // defaults; nycode defaults for nycode ids
+ when?: string;            // "chat && editorEmpty && !overlay"
+ slash?: { name: string; argumentHint?: string; complete?(prefix: string, ctx: TuiContext): Awaitable<AutocompleteItem[] | null> };
+ run(ctx: TuiContext, args?: string): void | Promise<void>;
 };
 export const TuiCommands = defineRegistry<TuiCommand>("p2.tui-commands", { conflict: "error" }); // key = command id
 ```
@@ -996,11 +996,11 @@ against hardcoded key checks.
 // P2/plugins/artifacts/tui.ts
 const Facet = local("p2.tui-artifacts", { version: 1, input: obj({}, { open: true }) });
 export default defineFacet((host) =>
-	host.serve(Facet, (_input, _principal, self) => {
-		self.register(TuiToolRenderers, { artifact: artifactRenderers });
-		self.register(TuiCommands, { "artifacts.list": listCommand });
-		return {};
-	}, { lifetime: "host" }),
+ host.serve(Facet, (_input, _principal, self) => {
+  self.register(TuiToolRenderers, { artifact: artifactRenderers });
+  self.register(TuiCommands, { "artifacts.list": listCommand });
+  return {};
+ }, { lifetime: "host" }),
 );
 ```
 

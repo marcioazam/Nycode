@@ -13,25 +13,25 @@ set -eu
 data=/tmp/p3-mac-ui
 bin="$(cd "$(dirname "$0")/../../p3" && pwd)/src/bin.ts"
 
-# shellcheck source=node.sh
+# shellcheck source=apps/p3-mac/scripts/node.sh
 . "$(dirname "$0")/node.sh"
 p3() { "$node" --conditions=source --disable-warning=ExperimentalWarning "$bin" "$@"; }
 
 case "${1:-}" in
 start)
-	# A p3 an interrupted run left behind is stopped first: every run starts from an empty Nycode. One that does not stop
-	# keeps its directory, and this run fails. `p3 start` waits until the server runs; it prints an owner link, which
-	# nobody needs (the app asks for its own). Its providers ask for no catalogs, as p3's own tests' servers.
-	p3 stop --dir "$data" >/dev/null
-	rm -rf "$data"
-	P3_CATALOG_URL=off p3 start --dir "$data" >/dev/null
-	;;
+  # A p3 an interrupted run left behind is stopped first: every run starts from an empty Nycode. One that does not stop
+  # keeps its directory, and this run fails. `p3 start` waits until the server runs; it prints an owner link, which
+  # nobody needs (the app asks for its own). Its providers ask for no catalogs, as p3's own tests' servers.
+  p3 stop --dir "$data" >/dev/null
+  rm -rf "$data"
+  P3_CATALOG_URL=off p3 start --dir "$data" >/dev/null
+  ;;
 stop)
-	# The data directory stays for reading after a failure; the next start clears it.
-	p3 stop --dir "$data" >/dev/null
-	;;
+  # The data directory stays for reading after a failure; the next start clears it.
+  p3 stop --dir "$data" >/dev/null
+  ;;
 *)
-	echo "usage: ui-test-nycode.sh start|stop" >&2
-	exit 2
-	;;
+  echo "usage: ui-test-nycode.sh start|stop" >&2
+  exit 2
+  ;;
 esac

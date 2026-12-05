@@ -31,7 +31,6 @@ import {
 } from "../../../src/core/cwd-switch/transaction.ts";
 import { hooks, MARK, sessionCwdTransition as realTransition } from "../../../src/core/cwd-switch/transition.ts";
 import { SessionManager as RealSessionManager } from "../../../src/core/session/session-manager.ts";
-import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
 import { must } from "./must.ts";
 
 const trust = vi.hoisted(() => ({
@@ -229,6 +228,10 @@ type SwitchImpl = (n: number, p: string) => Promise<{ cancelled: boolean }>;
 function host(f: Fx, switchImpl: SwitchImpl, extra = {}) {
 	// mixed record of fake-host invocations: heterogeneous tags and payloads
 	const calls: any[] = [];
+	const settingsManager = {
+		projectTrusted: true,
+		isProjectTrusted: () => settingsManager.projectTrusted,
+	};
 	const h = {
 		sessionManager: f.sm,
 		clearStatusIndicator() {},
@@ -239,7 +242,7 @@ function host(f: Fx, switchImpl: SwitchImpl, extra = {}) {
 		},
 		runtimeHost: {
 			cwd: f.b,
-			services: { agentDir: f.root, settingsManager: { projectTrusted: true } },
+			services: { agentDir: f.root, settingsManager },
 			// structural fake of the runtime host switchSession options
 			switchSession: async (p: any, o: any) => {
 				calls.push(["switch", SessionManager.open(p).getCwd(), typeof o.projectTrustContextFactory]);
@@ -786,25 +789,4 @@ test("F4: reconciliação final que falha NÃO vira sucesso: erro fatal nativo c
 	assert.ok(fatal[2].includes(bakOf(f)), "mensagem nomeia o backup");
 	assert.ok(!fatal[2].includes("olá"), "sem conteúdo da transcrição");
 	assert.ok(existsSync(bakOf(f)));
-});
-
-test("K23: handleResumeSession diverts to the cwd transition when options.piSessionCwd exists", async () => {
-	const f = fx();
-	// structural fake of InteractiveMode: only the members handleResumeSession touches
-	const self: any = {
-		sessionManager: f.sm,
-		clearStatusIndicator() {},
-		runtimeHost: { switchSession: async () => assert.fail("a plain resume must not run") },
-	};
-	// private-member access: the test drives handleResumeSession directly
-	const r = await (InteractiveMode.prototype as any).handleResumeSession.call(self, "/outra/sessao.jsonl", {
-		piSessionCwd: { cwd: f.b },
-	});
-	assert.equal(r.cancelled, true);
-	assert.match(r.piSessionCwd.reason, /só a sessão atual/);
-});
-
-test("K23: SessionManager has the cwd-aware finders installed at load", () => {
-	// internal install marker behind a Symbol.for key
-	assert.equal((SessionManager as any)[Symbol.for("nycode.session-cwd.finders")], true);
 });

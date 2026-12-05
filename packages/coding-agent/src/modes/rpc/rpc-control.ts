@@ -54,8 +54,10 @@ export interface RpcMcpControl {
 }
 
 /**
- * @public Test seam: `test/modes/rpc/rpc-client/bidirectional-protocol.test.ts` imports it from a generated harness
- * file (a string import knip cannot follow). Nothing in src registers it yet (H-065).
+ * Live MCP control (status/reconnect/toggle) for the RPC `mcp_*` commands. The mcp extension
+ * registers it through `sharedSlot` with the same key when its connections exist (H-065);
+ * `test/modes/rpc/rpc-client/bidirectional-protocol.test.ts` imports it from a generated harness
+ * file (a string import knip cannot follow).
  */
 export const rpcMcpControlSlot = sharedSlot<RpcMcpControl>("rpc-mcp-control");
 

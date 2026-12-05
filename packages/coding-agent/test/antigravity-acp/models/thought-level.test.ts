@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sessionModels } from "../../../src/extensions/antigravity-acp/acp/protocol/session-state.ts";
 import { projectModels, resolveAcpModelId } from "../../../src/extensions/antigravity-acp/models.ts";
+import { must } from "./must.ts";
 
 // Regression: agy 1.5.2 lists thought_level only for the current family, so Neon/Hydrogen xhigh vanished.
 const family = (id: string, levels: string[]) =>
@@ -43,7 +44,7 @@ const state = {
 } as unknown as Parameters<typeof sessionModels>[0];
 
 describe("thought_level discovery regression", () => {
-	const available = sessionModels(state)!.availableModels;
+	const available = must(sessionModels(state), "session models").availableModels;
 
 	it("keeps a family's xhigh tier that thought_level does not list, and invents none for other families", () => {
 		const ids = available.map((model) => model.modelId);
@@ -57,7 +58,10 @@ describe("thought_level discovery regression", () => {
 	});
 
 	it("resolves max/xhigh to the real xhigh variant", () => {
-		const neon = projectModels(available).find((model) => model.id === "gemini-4-neon")!;
+		const neon = must(
+			projectModels(available).find((model) => model.id === "gemini-4-neon"),
+			"gemini-4-neon",
+		);
 		expect(resolveAcpModelId(neon, "xhigh")).toBe("gemini-4-neon-xhigh");
 		expect(resolveAcpModelId(neon, "max")).toBe("gemini-4-neon-xhigh");
 	});
@@ -69,19 +73,27 @@ describe("thought_level discovery regression", () => {
 			{ modelId: "gpt-oss-120b", name: "GPT-OSS 120B (Medium)" },
 		]);
 		for (const id of ["claude-opus-5.5", "claude-sonnet-5.5"]) {
-			const claude = models.find((model) => model.id === id)!;
+			const claude = must(
+				models.find((model) => model.id === id),
+				"claude model",
+			);
 			expect(claude.reasoning).toBe(true);
 			expect(resolveAcpModelId(claude, "low")).toBe(id);
 			expect(resolveAcpModelId(claude, "high")).toBe(id);
 		}
-		expect(models.find((model) => model.id === "gpt-oss-120b")!.reasoning).toBe(false);
+		expect(
+			must(
+				models.find((model) => model.id === "gpt-oss-120b"),
+				"gpt-oss-120b",
+			).reasoning,
+		).toBe(false);
 	});
 
 	it("groups Claude effort-qualified variants into one model", () => {
 		const grouped = projectModels(
 			["low", "medium", "high"].map((level) => ({
 				modelId: `claude-sonnet-5.5-${level}`,
-				name: `Claude Sonnet 5.5 (${level[0]!.toUpperCase()}${level.slice(1)})`,
+				name: `Claude Sonnet 5.5 (${must(level[0], "level initial").toUpperCase()}${level.slice(1)})`,
 			})),
 		);
 		expect(grouped).toHaveLength(1);

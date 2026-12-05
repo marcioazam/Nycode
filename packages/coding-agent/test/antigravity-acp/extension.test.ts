@@ -16,6 +16,7 @@ import {
 	type FakeExtensionApi,
 	type FakeProviderRegistry,
 } from "./helpers/fake-extension-api.ts";
+import { must } from "./must.ts";
 
 const fakeAgent = fileURLToPath(new URL("fixtures/fake-agent.mjs", import.meta.url));
 const usageReply = fs.readFileSync(new URL("fixtures/usage-reply.md", import.meta.url), "utf8");
@@ -147,21 +148,30 @@ describe("extension entry point", () => {
 	it("completes arguments on the existing commands without opening an ACP connection", async () => {
 		const { pi, ctx } = await load("parent");
 		for (const name of ["antigravity-acp", "gemini-acp"]) {
-			const complete = pi.commands.get(name)!.getArgumentCompletions!;
+			const complete = must(must(pi.commands.get(name), "command").getArgumentCompletions, "argument completion");
 			expect(await complete("tool-activity f")).toEqual([{ value: "tool-activity full", label: "full" }]);
 			expect(await complete("doctor --v")).toEqual([{ value: "doctor --verbose", label: "--verbose" }]);
 		}
 		expect([...pi.commands.keys()]).toEqual(["antigravity-acp", "gemini-acp"]);
 		expect(connections).toHaveLength(0);
-		const items = (await pi.commands.get("antigravity-acp")!.getArgumentCompletions!("tool-activity o"))!;
-		await pi.commands.get("antigravity-acp")!.handler(items[0]!.value, ctx as never);
+		const items = must(
+			await must(
+				must(pi.commands.get("antigravity-acp"), "antigravity-acp command").getArgumentCompletions,
+				"argument completion",
+			)("tool-activity o"),
+			"completion items",
+		);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler(
+			must(items[0], "completion item").value,
+			ctx as never,
+		);
 		expect(ctx.ui.notify).toHaveBeenCalledWith("Antigravity tool activity: off", "info");
 	});
 
 	it("does not open an ACP quota session after Pi logout", async () => {
 		const { pi, ctx } = await load("parent");
 		ctx.modelRegistry.getApiKeyForProvider.mockResolvedValue(undefined);
-		await pi.commands.get("antigravity-acp")!.handler("quota", ctx as never);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler("quota", ctx as never);
 		expect(ctx.ui.notify).toHaveBeenCalledWith(
 			expect.stringContaining("Sign in with /login antigravity-acp"),
 			"info",
@@ -195,11 +205,11 @@ describe("extension entry point", () => {
 
 		await child.pi.emit("session_shutdown", { reason: "quit" }, child.ctx);
 
-		await childConnection!.process.exited;
-		expect(parentConnection!.process.alive).toBe(true);
+		await must(childConnection, "child connection").process.exited;
+		expect(must(parentConnection, "parent connection").process.alive).toBe(true);
 		await stream([user("hello"), first, user("next", 2)], "parent");
 		expect(connections).toHaveLength(2);
-		expect(parentConnection!.process.alive).toBe(true);
+		expect(must(parentConnection, "parent connection").process.alive).toBe(true);
 	});
 
 	it("resolves a permission parked through one instance with another instance's permission tool", async () => {
@@ -232,9 +242,9 @@ describe("extension entry point", () => {
 	it("reports process token totals without counting reasoning twice", async () => {
 		const { pi, ctx } = await load("parent");
 		await stream([user("usage single")], "parent");
-		await pi.commands.get("antigravity-acp")!.handler("quota", ctx as never);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler("quota", ctx as never);
 		// Thought tokens are already part of output, so tokens= is input + output + cacheRead + cacheWrite.
-		expect(ctx.ui.notify.mock.calls.at(-1)![0]).toContain(
+		expect(must(ctx.ui.notify.mock.calls.at(-1), "notify call")[0]).toContain(
 			"Usage this process: turns=1 tokens=1200 input=600 output=200 reasoning=50 cacheRead=400",
 		);
 	});
@@ -242,7 +252,7 @@ describe("extension entry point", () => {
 	it("configures tool-activity via command arguments, interactive selector, and doctor output", async () => {
 		const { pi, ctx } = await load("parent");
 		const { loadConfig } = await import("../../src/extensions/antigravity-acp/config.ts");
-		const command = pi.commands.get("antigravity-acp")!;
+		const command = must(pi.commands.get("antigravity-acp"), "antigravity-acp command");
 
 		expect(loadConfig().toolActivity).toBe("compact");
 
@@ -280,13 +290,13 @@ describe("extension entry point", () => {
 		]);
 
 		await command.handler("doctor", ctx as never);
-		expect(ctx.ui.notify.mock.calls.at(-1)![0]).toContain("Tool activity mode: full");
+		expect(must(ctx.ui.notify.mock.calls.at(-1), "notify call")[0]).toContain("Tool activity mode: full");
 	});
 
 	it("preserves existing updates and permissions subcommand behavior alongside tool-activity", async () => {
 		const { pi, ctx } = await load("parent");
 		const { loadConfig } = await import("../../src/extensions/antigravity-acp/config.ts");
-		const command = pi.commands.get("antigravity-acp")!;
+		const command = must(pi.commands.get("antigravity-acp"), "antigravity-acp command");
 
 		await command.handler("tool-activity off", ctx as never);
 		await command.handler("updates notify", ctx as never);
@@ -308,7 +318,7 @@ describe("live quota", () => {
 		const { pi, ctx } = await load("a");
 		const quota = (await spyQuota()).mockResolvedValue(snapshot);
 
-		await pi.commands.get("antigravity-acp")!.handler("quota", ctx as never);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler("quota", ctx as never);
 		expect(quota).toHaveBeenCalled();
 		expect(ctx.ui.notify).toHaveBeenCalledWith(
 			expect.stringContaining(
@@ -317,7 +327,7 @@ describe("live quota", () => {
 			"info",
 		);
 		expect(ctx.ui.notify).toHaveBeenCalledWith(expect.stringContaining("Usage this process: turns=0"), "info");
-		expect(ctx.ui.notify.mock.calls[0]![0]).not.toContain("not supplied");
+		expect(must(ctx.ui.notify.mock.calls[0], "notify call")[0]).not.toContain("not supplied");
 	});
 
 	it("labels groups without percentages as no percentage limits reported", async () => {
@@ -328,7 +338,7 @@ describe("live quota", () => {
 		const { pi, ctx } = await load("a");
 		(await spyQuota()).mockResolvedValue(snapshot);
 
-		await pi.commands.get("antigravity-acp")!.handler("quota", ctx as never);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler("quota", ctx as never);
 
 		expect(ctx.ui.notify).toHaveBeenCalledWith(
 			expect.stringContaining("Other: no percentage limits reported"),
@@ -345,9 +355,9 @@ describe("live quota", () => {
 			),
 		);
 
-		await pi.commands.get("antigravity-acp")!.handler("quota", ctx as never);
+		await must(pi.commands.get("antigravity-acp"), "antigravity-acp command").handler("quota", ctx as never);
 
-		const text = ctx.ui.notify.mock.calls.at(-1)![0] as string;
+		const text = must(ctx.ui.notify.mock.calls.at(-1), "notify call")[0] as string;
 		expect(text).toContain("Antigravity quota: unavailable (");
 		expect(text).toContain("Unable to retrieve quota status");
 	});

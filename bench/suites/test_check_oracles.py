@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import check_oracles as co
 import pytest
 
-TEST_CMD = "python3 -m pytest -q -p no:cacheprovider hidden"
+# sys.executable, not python3: the oracle run must use the interpreter that already has pytest
+# (this file imports it), never the system python of the host, which may not.
+TEST_CMD = f"{sys.executable} -m pytest -q -p no:cacheprovider hidden"
 TEST_BODY = "from m import f\n\n\ndef test_f():\n    assert f() == 2\n"
 STUB = "def f():\n    return 1\n"
 GOOD = "def f():\n    return 2\n"

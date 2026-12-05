@@ -285,6 +285,39 @@ describe("TuiAltScreen", () => {
 		tui.stop();
 	});
 
+	it("clamps an overlay taller than the terminal to the viewport height", async () => {
+		// H-038 falsification pin: TuiAltScreen.showOverlay injects maxHeight "100%" and overlay-layout
+		// clamps row so row + height never exceeds the terminal height, so the frame never grows past
+		// the viewport and the top slice in doRender never drops a line.
+		const terminal = new VirtualTerminal(20, 6);
+		const tui = new TuiAltScreen(terminal);
+		tui.addChild(new Text(Array.from({ length: 6 }, (_, index) => `line ${index + 1}`).join("\n"), 0, 0));
+		const overlay = {
+			render: () => Array.from({ length: 10 }, (_, index) => `ov${index + 1}`),
+			invalidate() {},
+		};
+		tui.start();
+		await terminal.waitForRender();
+
+		tui.showOverlay(overlay, { anchor: "top-left", width: 10 });
+		await terminal.waitForRender();
+
+		assert.deepStrictEqual(
+			terminal.getViewport().map((line) => line.trimEnd()),
+			["ov1", "ov2", "ov3", "ov4", "ov5", "ov6"],
+		);
+
+		// Same clamp when maxHeight is explicit and the row absolute: the height is capped by the
+		// available height and the row pulled up so the overlay never extends past the last row.
+		tui.showOverlay(overlay, { anchor: "top-left", width: 10, maxHeight: 1000, row: 4 });
+		await terminal.waitForRender();
+		const viewport = terminal.getViewport().map((line) => line.trimEnd());
+		assert.strictEqual(viewport.length, 6);
+		assert.strictEqual(viewport[0], "ov1");
+		assert.strictEqual(viewport[5], "ov6", "the clamped overlay ends at the terminal's last row");
+		tui.stop();
+	});
+
 	it("invalidates overlays with an explicit layout root", () => {
 		const tui = new TuiAltScreen(new VirtualTerminal());
 		const overlay = new Text("overlay", 0, 0);

@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	AcpSessionStore,
 	resolveSessionStorePath,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
+import { must } from "./must.ts";
 
 const roots: string[] = [];
 const originalPiCodingAgentDir = process.env.NYCODE_CODING_AGENT_DIR;
@@ -37,7 +37,7 @@ describe("AcpSessionStore", () => {
 			lastActive: Date.now(),
 		});
 		expect(new AcpSessionStore(file).get("pi-1")?.acpSessionId).toBe("acp-1");
-		store.save({ ...store.get("pi-1")!, acpSessionId: "acp-2", lastActive: Date.now() });
+		store.save({ ...must(store.get("pi-1"), "stored session"), acpSessionId: "acp-2", lastActive: Date.now() });
 		expect(store.get("pi-1")?.acpSessionId).toBe("acp-2");
 		store.remove("pi-1");
 		expect(store.get("pi-1")).toBeUndefined();

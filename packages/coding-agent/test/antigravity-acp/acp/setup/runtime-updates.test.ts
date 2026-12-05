@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import {
 	latestManifestRelease,
 	RUNTIME_MANIFEST_URL,
@@ -13,11 +12,12 @@ import {
 	platformKey,
 	updateAntigravityAcpRuntime,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/setup.ts";
+import { must } from "./must.ts";
 
 const manifest = readBundledRuntimeManifest();
 const approved = latestManifestRelease(manifest);
 const platform = platformKey();
-const asset = approved.platforms[platform]!;
+const asset = must(approved.platforms[platform], "platform asset");
 const pendingVersion = "999.0.0";
 const pendingArchive = "https://dl.google.com/agy-extensions/releases/pending-999.0.0.zip";
 let home: string;
@@ -150,7 +150,7 @@ describe("explicit updates during signed catalog lag", () => {
 
 	it("rejects tampered remote metadata and falls back only to the signed bundled catalog", async () => {
 		const tampered = structuredClone(manifest);
-		latestManifestRelease(tampered).platforms[platform]!.archiveSha256 = "0".repeat(64);
+		must(latestManifestRelease(tampered).platforms[platform], "platform asset").archiveSha256 = "0".repeat(64);
 		fetchMock.mockImplementationOnce(async () => Response.json(tampered));
 
 		await expect(updateAntigravityAcpRuntime()).rejects.toThrow("download size did not match its signed manifest");

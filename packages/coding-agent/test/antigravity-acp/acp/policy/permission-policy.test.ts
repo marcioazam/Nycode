@@ -4,8 +4,9 @@ import {
 	permissionModeId,
 } from "../../../../src/extensions/antigravity-acp/acp/policy/permission-policy.ts";
 import type { SessionState } from "../../../../src/extensions/antigravity-acp/acp/protocol/session-state.ts";
+import { must } from "./must.ts";
 
-function state(ids: string[], current = ids[0]!): SessionState {
+function state(ids: string[], current = must(ids[0], "mode id")): SessionState {
 	return { modes: { currentModeId: current, availableModes: ids.map((id) => ({ id, name: id })) } };
 }
 

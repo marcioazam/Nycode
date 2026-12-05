@@ -53,7 +53,7 @@ every backend host has a name:
 
 **How they connect:**
 
-```
+```text
 browser ──┐  WebSocket          IPC  ┌── worker session:S1
 browser ──┼───────────── server ─────┤
 TUI ──────┘                          └── worker session:S2
@@ -228,6 +228,7 @@ host.serve(Notes, ({ session }, principal, self) => {
     await notes.add({ text: "hi" });    // fine: narrowed to editor
   }
   ```
+
 - **One object per (type, input, caller).** The factory builds something different per caller, so each caller gets its
   own object. Concept 1's "one object per address" holds per caller: two tabs of the owner share one `Notes`; two guests
   get one each.
@@ -258,7 +259,6 @@ host.serve(Notes, ({ session }, principal, self) => {
 - Every `Notes` factory asks for it with the same principal, `host` (this worker's own code), so there is one
   `NoteStore` per session, shared by all `Notes` objects of that session.
 - This "store plus view" pattern is everywhere in p2.
-
 
 **Check questions**
 
@@ -699,7 +699,6 @@ const flow = self.operation(async (ctx) => runOAuth(provider, ctx));
 
 It keeps its own code until it finishes, so a reload of unrelated code doesn't interrupt it.
 
-
 **Check questions**
 
 1. Why does a handler on state have to reconcile?
@@ -738,7 +737,6 @@ export default defineFacet((host, self) => {
 - Registries are per process: a worker facet can't add a server route. Things that cross processes go through objects.
 - Only the facet and `lifetime: "host"` objects register (an object that comes and goes would make its entries flicker).
 
-
 **Check questions**
 
 1. Why can't an ordinary (referenced) object register a route?
@@ -765,7 +763,6 @@ const harness = host.value(Harness);       // the Durable harness
 - They are there before any plugin loads; no waiting, no `!`.
 - Each key has a version; a plugin built against an older version gets an adapted value or a clear error at load.
 
-
 **Check questions**
 
 1. Why are host values not ordinary objects?
@@ -789,7 +786,6 @@ const viewers = self.derive([host.references(Chat)], (refs) => refs.length);
 
 `host.references(Type)` lists who (input, principal, how many clients) holds references to objects of a type in this
 process. A disconnect counts as leaving.
-
 
 **Check questions**
 
@@ -860,7 +856,6 @@ cancelled.
 `migrate` is needed: the truth is in SQLite. The `NoteStore` objects are handed over: their calls finish, `init` loads
 the notes with their tags, and the waiting calls continue. Browsers get the new value. Nothing else stops.
 
-
 **Check questions**
 
 1. You fix a bug in a method and reload. What happens to a call to that method that is running right now?
@@ -890,7 +885,6 @@ host.serve(Notes, factory, { accepts: { 1: (current) => oldView(current) } });  
 
 - **Internal versions**, between old and new code of the same object: state and resource versions. Nobody adapts
   them; a bump triggers a handover (concept 11) with `migrate` or a reopen.
-
 
 **Check questions**
 

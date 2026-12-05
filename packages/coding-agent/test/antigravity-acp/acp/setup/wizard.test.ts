@@ -4,6 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../../../src/extensions/antigravity-acp/config.ts";
 import type { AntigravityRuntime } from "../../../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "./must.ts";
 
 const setup = vi.hoisted(() => ({
 	ensureAntigravityAcpReady: vi.fn(async (onProgress?: (message: string) => void) => onProgress?.("installed")),
@@ -65,7 +66,7 @@ describe("runSetupWizard", () => {
 		await runSetupWizard(ctx, runtime);
 		expect(runtime.setPermissionMode).toHaveBeenCalledWith("auto_edit");
 		expect(loadConfig().permissions).toBe("auto_edit");
-		const summary = notices.at(-1)!;
+		const summary = must(notices.at(-1), "summary notice");
 		expect(summary.level).toBe("info");
 		expect(summary.message).toContain("Models discovered: 3");
 		expect(summary.message).toContain("Permission mode: auto-edit.");

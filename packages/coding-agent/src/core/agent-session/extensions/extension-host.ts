@@ -390,7 +390,6 @@ export class ExtensionHost {
 		const oldRunner = this.#s.extensionRunner;
 		const previousFlagValues = oldRunner.getFlagValues();
 		await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
-		oldRunner.invalidate();
 		const getDefaultTools = () =>
 			this.#s.usesDefaultTools
 				? applyToolModifiers(
@@ -414,6 +413,9 @@ export class ExtensionHost {
 			flagValues: previousFlagValues,
 			includeAllExtensionTools: true,
 		});
+		// The old runner stays valid until its replacement exists: a failed settings/resource reload must not
+		// leave this session without a runner.
+		oldRunner.invalidate();
 
 		if (this.#s.extensionsBound) {
 			await options?.beforeSessionStart?.();

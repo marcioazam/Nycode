@@ -94,17 +94,17 @@ extension once without hooks, then one extension per (stage, extension) holding 
  * install order (p2 never sets a conversation's `extensions`), so every hook point runs its stages in that order.
  */
 function installStaged(builder: Registry<P2Tool>, installed: readonly P2Extension[]): void {
-	for (const extension of installed) {
-		const { hooks: _hooks, ...parts } = extension;
-		builder.install(parts.tools ? { ...parts, tools: parts.tools.map(guardTool) } : parts);
-	}
-	for (const stage of STAGES) {
-		for (const extension of installed) {
-			const hooks = (extension.hooks ?? []).filter((staged) => staged.stage === stage).map((staged) => staged.hook);
-			if (hooks.length === 0) continue;
-			builder.install({ name: `${extension.name}#${stage}`, hooks: stage === "observe" ? hooks.map(muted) : hooks });
-		}
-	}
+ for (const extension of installed) {
+  const { hooks: _hooks, ...parts } = extension;
+  builder.install(parts.tools ? { ...parts, tools: parts.tools.map(guardTool) } : parts);
+ }
+ for (const stage of STAGES) {
+  for (const extension of installed) {
+   const hooks = (extension.hooks ?? []).filter((staged) => staged.stage === stage).map((staged) => staged.hook);
+   if (hooks.length === 0) continue;
+   builder.install({ name: `${extension.name}#${stage}`, hooks: stage === "observe" ? hooks.map(muted) : hooks });
+  }
+ }
 }
 
 /**
@@ -112,21 +112,21 @@ function installStaged(builder: Registry<P2Tool>, installed: readonly P2Extensio
  * is reported, not rethrown (a throwing `beforeTool` would block the call, spec §7.2).
  */
 function muted(registration: HookRegistration): HookRegistration {
-	const handlers = Object.fromEntries(
-		Object.entries(registration.handlers).map(([name, handler]) => [
-			name,
-			async (...args: unknown[]): Promise<undefined> => {
-				try {
-					// A hook handler map holds functions only (Durable's `HooksOf<K>`).
-					await (handler as (...args: unknown[]) => unknown)(...args);
-				} catch (error) {
-					console.error(`durable: observer ${registration.task}.${name} threw:`, error);
-				}
-				return undefined;
-			},
-		]),
-	);
-	return { task: registration.task, handlers };
+ const handlers = Object.fromEntries(
+  Object.entries(registration.handlers).map(([name, handler]) => [
+   name,
+   async (...args: unknown[]): Promise<undefined> => {
+    try {
+     // A hook handler map holds functions only (Durable's `HooksOf<K>`).
+     await (handler as (...args: unknown[]) => unknown)(...args);
+    } catch (error) {
+     console.error(`durable: observer ${registration.task}.${name} threw:`, error);
+    }
+    return undefined;
+   },
+  ]),
+ );
+ return { task: registration.task, handlers };
 }
 ```
 
@@ -155,53 +155,53 @@ declare function isRisky(args: JsonObject): boolean;
 declare function canonicalDigest(value: JsonValue): string;
 
 export default defineFacet((host) => {
-	contribute(host, "approvals", (self) => {
-		const worker = workerOf(self);
-		self.contribute(Signals, { [Approval.name]: Approval });
-		self.contribute(Extensions, {
-			approvals: {
-				name: "approvals",
-				hooks: [{
-					stage: "check",
-					hook: hook(ToolTask, {
-						beforeTool: async (call, api, context) => {
-							if (call.name !== "bash" || !isRisky(call.arguments)) return undefined;
-							const key = canonicalDigest(call.arguments);
-							const state = await api.readSignal(Approval, key, context);
-							if (state !== undefined)
-								return "expired" in state ? { block: "No approval within a day" } : state.value.allow ? undefined : { block: "Not approved" };
-							const until = await api.memo(`approvals.until.${key}`, api.now() + DAY, context);
-							// The record a person answers (section 2); idempotent, so every pass may write it.
-							await worker().root(async (ctx) => (await ctx.get(Waits, {})).open({
-								task: api.taskId, signal: Approval.name, key, until,
-								answer: { kind: "person", title: `Run: ${String(call.arguments.command)}`, payload: { command: call.arguments.command } },
-							}, ctx), context);
-							return { sleep: { signals: [Approval.key(key)], until } };
-						},
-					}),
-				}],
-			},
-		});
-	});
+ contribute(host, "approvals", (self) => {
+  const worker = workerOf(self);
+  self.contribute(Signals, { [Approval.name]: Approval });
+  self.contribute(Extensions, {
+   approvals: {
+    name: "approvals",
+    hooks: [{
+     stage: "check",
+     hook: hook(ToolTask, {
+      beforeTool: async (call, api, context) => {
+       if (call.name !== "bash" || !isRisky(call.arguments)) return undefined;
+       const key = canonicalDigest(call.arguments);
+       const state = await api.readSignal(Approval, key, context);
+       if (state !== undefined)
+        return "expired" in state ? { block: "No approval within a day" } : state.value.allow ? undefined : { block: "Not approved" };
+       const until = await api.memo(`approvals.until.${key}`, api.now() + DAY, context);
+       // The record a person answers (section 2); idempotent, so every pass may write it.
+       await worker().root(async (ctx) => (await ctx.get(Waits, {})).open({
+        task: api.taskId, signal: Approval.name, key, until,
+        answer: { kind: "person", title: `Run: ${String(call.arguments.command)}`, payload: { command: call.arguments.command } },
+       }, ctx), context);
+       return { sleep: { signals: [Approval.key(key)], until } };
+      },
+     }),
+    }],
+   },
+  });
+ });
 });
 ```
 
 ```ts
 // plugins/quota/worker.ts (sketch of its extension): a claim and its release
 {
-	name: "quota",
-	hooks: [
-		{ stage: "claim", hook: hook(ToolTask, { beforeTool: async (call, api, context) => {
-			if (!METERED.has(call.name)) return undefined;
-			// The quota plugin's server object, reserved idempotently by the task's ID (section 2.5 explains effects).
-			const reserved = await worker().root(async (ctx) => (await ctx.get(Quota, {})).reserve({ task: api.taskId, tool: call.name }, ctx), context);
-			return reserved.kind === "reserved" ? undefined : { sleep: { until: reserved.opensAt } };
-		} }) },
-		{ stage: "observe", hook: hook(ToolTask, { afterTool: async (call, _result, api, context) => {
-			if (METERED.has(call.name))
-				await worker().root(async (ctx) => (await ctx.get(Quota, {})).release({ task: api.taskId }, ctx), context);
-		} }) },
-	],
+ name: "quota",
+ hooks: [
+  { stage: "claim", hook: hook(ToolTask, { beforeTool: async (call, api, context) => {
+   if (!METERED.has(call.name)) return undefined;
+   // The quota plugin's server object, reserved idempotently by the task's ID (section 2.5 explains effects).
+   const reserved = await worker().root(async (ctx) => (await ctx.get(Quota, {})).reserve({ task: api.taskId, tool: call.name }, ctx), context);
+   return reserved.kind === "reserved" ? undefined : { sleep: { until: reserved.opensAt } };
+  } }) },
+  { stage: "observe", hook: hook(ToolTask, { afterTool: async (call, _result, api, context) => {
+   if (METERED.has(call.name))
+    await worker().root(async (ctx) => (await ctx.get(Quota, {})).release({ task: api.taskId }, ctx), context);
+  } }) },
+ ],
 }
 ```
 
@@ -214,10 +214,10 @@ like any other, so its transforms, checks, claims and observers run in the same 
 type RegionDecision = { readonly block?: string; readonly sleep?: { readonly until?: number; readonly signals?: readonly SignalKey<unknown>[] } };
 let decision: RegionDecision | undefined;
 await runtime.hooks.each("beforeRegion", async (handler) => {
-	if (decision === undefined) decision = (await handler(step, api, context)) ?? undefined;   // the first that decides
+ if (decision === undefined) decision = (await handler(step, api, context)) ?? undefined;   // the first that decides
 });
 if (decision?.sleep !== undefined)
-	return runtime.commit(() => ({ status: "sleeping", checkpoint, ...decision.sleep }), context);
+ return runtime.commit(() => ({ status: "sleeping", checkpoint, ...decision.sleep }), context);
 ```
 
 ### 1.6 What stays unguaranteed
@@ -245,8 +245,8 @@ import { method, param, remote, serverHost, sessionHost } from "@p2/app/v1";
 
 /** Who answers a wait: a person (shown by the asking plugin's renderer) or a service (found by its match). */
 export const Answerer = union([
-	obj({ kind: lit("person"), title: str(), payload: unknown() }),   // payload: small JSON for the renderer
-	obj({ kind: lit("service"), match: str() }),                     // a correlation ID the service sends back
+ obj({ kind: lit("person"), title: str(), payload: unknown() }),   // payload: small JSON for the renderer
+ obj({ kind: lit("service"), match: str() }),                     // a correlation ID the service sends back
 ]);
 
 /** One open wait, as its task opens it: the task, the token's name, the key, an optional deadline, the answerer. */
@@ -260,41 +260,41 @@ export const SignalOutcome = oneOf(["delivered", "duplicate", "invalid", "closed
 
 /** A session worker's link to the index: its principal names the session. */
 export const WaitReports = remote("waits.reports", {
-	version: 1,
-	params: {},
-	hostAddress: serverHost,
-	variants: {
-		worker: {
-			methods: {
-				open: method(WaitOpen),
-				/** The waits of these tasks are over (the tasks ended): their records go. */
-				ended: method(obj({ tasks: arr(int()) })),
-			},
-		},
-	},
+ version: 1,
+ params: {},
+ hostAddress: serverHost,
+ variants: {
+  worker: {
+   methods: {
+    open: method(WaitOpen),
+    /** The waits of these tasks are over (the tasks ended): their records go. */
+    ended: method(obj({ tasks: arr(int()) })),
+   },
+  },
+ },
 });
 
 /** Delivery into a session's worker; started on demand. Only the server holds it. */
 export const WaitDelivery = remote("waits.delivery", {
-	version: 1,
-	params: { session: param.str() },
-	hostAddress: sessionHost,
-	variants: {
-		server: { methods: { deliver: method(obj({ task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome) } },
-	},
+ version: 1,
+ params: { session: param.str() },
+ hostAddress: sessionHost,
+ variants: {
+  server: { methods: { deliver: method(obj({ task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome) } },
+ },
 });
 
 /** The waits people answer, per principal: the owner sees every session's. */
 export const PersonWaits = remote("waits.person", {
-	version: 1,
-	params: {},
-	hostAddress: serverHost,
-	variants: {
-		owner: {
-			state: { open: arr(WaitRecord) },
-			methods: { answer: method(obj({ session: str(), task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome) },
-		},
-	},
+ version: 1,
+ params: {},
+ hostAddress: serverHost,
+ variants: {
+  owner: {
+   state: { open: arr(WaitRecord) },
+   methods: { answer: method(obj({ session: str(), task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome) },
+  },
+ },
 });
 ```
 
@@ -302,20 +302,20 @@ export const PersonWaits = remote("waits.person", {
 // plugins/waits/contract.server.ts
 /** The index of open waits (server, host lifetime); its table belongs to it alone. */
 export const WaitIndex = local("waits.index", {
-	version: 1,
-	params: {},
-	members: {
-		/** Open waits a person answers, every session's: a live query over its table (at most 200). */
-		persons: arr(WaitRecord),
-		/** Records answered by a service whose `match` is this; for the plugin's own webhook route. */
-		byMatch: method(obj({ match: str() }), arr(WaitRecord)),
-		/** Delivers `value` into the record's session (starting its worker) and settles the record by the outcome. */
-		deliver: method(obj({ session: str(), task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome),
-		/** Writes a record (idempotent: its identity is its key); `WaitReports.open` calls it with the worker's session. */
-		put: method(WaitRecord),
-		/** Removes every record of these tasks of `session`; `WaitReports.ended` calls it. */
-		removeTasks: method(obj({ session: str(), tasks: arr(int()) })),
-	},
+ version: 1,
+ params: {},
+ members: {
+  /** Open waits a person answers, every session's: a live query over its table (at most 200). */
+  persons: arr(WaitRecord),
+  /** Records answered by a service whose `match` is this; for the plugin's own webhook route. */
+  byMatch: method(obj({ match: str() }), arr(WaitRecord)),
+  /** Delivers `value` into the record's session (starting its worker) and settles the record by the outcome. */
+  deliver: method(obj({ session: str(), task: int(), signal: str(), key: str(), value: unknown() }), SignalOutcome),
+  /** Writes a record (idempotent: its identity is its key); `WaitReports.open` calls it with the worker's session. */
+  put: method(WaitRecord),
+  /** Removes every record of these tasks of `session`; `WaitReports.ended` calls it. */
+  removeTasks: method(obj({ session: str(), tasks: arr(int()) })),
+ },
 });
 
 // plugins/waits/contract.worker.ts
@@ -337,53 +337,53 @@ export const Signals = keyedRegistry<SignalToken<unknown>>("p2.signals");
 ```ts
 // plugins/waits/server.ts (the index; the person view and the delivery route through it)
 const WaitsTable = defineTable("waits.open", {
-	version: 1,
-	// `answerer` is "person" or "service" and `match` is "" for a person: index columns are non-opt str or int.
-	columns: { session: str(), task: int(), signal: str(), key: str(), answerer: str(), match: str(), record: json(WaitRecord, { version: 1 }) },
-	key: ["session", "task", "signal", "key"],
-	indexes: { by_match: ["match"], by_answerer: ["answerer", "session"] },
+ version: 1,
+ // `answerer` is "person" or "service" and `match` is "" for a person: index columns are non-opt str or int.
+ columns: { session: str(), task: int(), signal: str(), key: str(), answerer: str(), match: str(), record: json(WaitRecord, { version: 1 }) },
+ key: ["session", "task", "signal", "key"],
+ indexes: { by_match: ["match"], by_answerer: ["answerer", "session"] },
 });
 
 host.serve(WaitIndex, (_params, self) => {
-	const table = self.table(WaitsTable);
-	const server = serverOf(self);
-	return {
-		byMatch: async ({ match }, ctx) =>
-			(await table.page(query(WaitsTable).where((t) => eq(t.match, match)), 100, ctx)).items.map((row) => row.record),
-		deliver: async ({ session, task, signal, key, value }, ctx) => {
-			// As the server (design §4): the worker's delivery object refuses anyone else.
-			const outcome = await server().root(async (root) =>
-				expectVariant(await root.get(WaitDelivery, { session }), "server").deliver({ task, signal, key, value }, root),
-				withoutAbortSignal(ctx));
-			// A wait that cannot take a value any more goes; delivered and duplicate stay until their task ends.
-			if (outcome === "closed" || outcome === "not_found")
-				await self.tx(async (tx) => tx.delete(table, { session, task, signal, key }), ctx);
-			return outcome;
-		},
-		put: async (record, ctx) => {
-			const { session, task, signal, key, answer } = record;
-			const row = { session, task, signal, key, answerer: answer.kind, match: answer.kind === "service" ? answer.match : "", record };
-			await self.tx(async (tx) => tx.put(table, row), ctx);
-			return null;
-		},
-		removeTasks: async ({ session, tasks }, ctx) => {
-			await self.tx(async (tx) => tx.deleteWhere(table, (t) => and(eq(t.session, session), inArray(t.task, tasks))), ctx);
-			return null;
-		},
-	};
+ const table = self.table(WaitsTable);
+ const server = serverOf(self);
+ return {
+  byMatch: async ({ match }, ctx) =>
+   (await table.page(query(WaitsTable).where((t) => eq(t.match, match)), 100, ctx)).items.map((row) => row.record),
+  deliver: async ({ session, task, signal, key, value }, ctx) => {
+   // As the server (design §4): the worker's delivery object refuses anyone else.
+   const outcome = await server().root(async (root) =>
+    expectVariant(await root.get(WaitDelivery, { session }), "server").deliver({ task, signal, key, value }, root),
+    withoutAbortSignal(ctx));
+   // A wait that cannot take a value any more goes; delivered and duplicate stay until their task ends.
+   if (outcome === "closed" || outcome === "not_found")
+    await self.tx(async (tx) => tx.delete(table, { session, task, signal, key }), ctx);
+   return outcome;
+  },
+  put: async (record, ctx) => {
+   const { session, task, signal, key, answer } = record;
+   const row = { session, task, signal, key, answerer: answer.kind, match: answer.kind === "service" ? answer.match : "", record };
+   await self.tx(async (tx) => tx.put(table, row), ctx);
+   return null;
+  },
+  removeTasks: async ({ session, tasks }, ctx) => {
+   await self.tx(async (tx) => tx.deleteWhere(table, (t) => and(eq(t.session, session), inArray(t.task, tasks))), ctx);
+   return null;
+  },
+ };
 });
 
 host.serve(WaitReports, (_params, principal, self) => {
-	if (!isWorker(principal)) throw forbidden("only session workers report waits");
-	const index = self.get(WaitIndex, {});
-	const session = principal.session;
-	return {
-		variant: "worker",
-		members: {
-			open: async (wait, ctx) => index.put({ ...wait, session, opened: Date.now() }, ctx),
-			ended: async ({ tasks }, ctx) => index.removeTasks({ session, tasks }, ctx),
-		},
-	};
+ if (!isWorker(principal)) throw forbidden("only session workers report waits");
+ const index = self.get(WaitIndex, {});
+ const session = principal.session;
+ return {
+  variant: "worker",
+  members: {
+   open: async (wait, ctx) => index.put({ ...wait, session, opened: Date.now() }, ctx),
+   ended: async ({ tasks }, ctx) => index.removeTasks({ session, tasks }, ctx),
+  },
+ };
 });
 ```
 
@@ -399,51 +399,51 @@ answered by a person, then calls `WaitIndex.deliver`.
 // plugins/waits/worker.ts
 /** The tasks this worker opened records for and has not reported ended: persisted, so a restart still closes them. */
 const Opened = defineDocument("waits.opened", {
-	schema: obj({ tasks: arr(int()) }),
-	version: 1,
-	initial: () => ({ tasks: [] }),
-	persist: true,
-	checkpointWhen: () => true,
+ schema: obj({ tasks: arr(int()) }),
+ version: 1,
+ initial: () => ({ tasks: [] }),
+ persist: true,
+ checkpointWhen: () => true,
 });
 
 host.serve(Waits, (_params, self) => {
-	const harness = harnessOf(self);
-	const reports = self.get(WaitReports, {});
-	const opened = self.document(Opened);
-	const graph = self.follow((observer, ctx) => harness().durable.observeTaskGraph(observer, ctx));
-	// A task in the list that is no longer live has ended: its records go (one call per change that ended any).
-	self.on(graph, async ({ value }, ctx) => {
-		const live = (value as TaskGraph).tasks;
-		const ended = opened.value.tasks.filter((task) => live[String(task)] === undefined);
-		if (ended.length === 0) return;
-		await expectVariant(reports, "worker").ended({ tasks: ended }, ctx);
-		await opened.change((draft) => { draft.tasks = draft.tasks.filter((task) => !ended.includes(task)); }, ctx);
-	});
-	return {
-		open: async (wait, ctx) => {
-			if (!opened.value.tasks.includes(wait.task)) await opened.change((draft) => { draft.tasks.push(wait.task); }, ctx);
-			await expectVariant(reports, "worker").open(wait, ctx);
-			return null;
-		},
-	};
+ const harness = harnessOf(self);
+ const reports = self.get(WaitReports, {});
+ const opened = self.document(Opened);
+ const graph = self.follow((observer, ctx) => harness().durable.observeTaskGraph(observer, ctx));
+ // A task in the list that is no longer live has ended: its records go (one call per change that ended any).
+ self.on(graph, async ({ value }, ctx) => {
+  const live = (value as TaskGraph).tasks;
+  const ended = opened.value.tasks.filter((task) => live[String(task)] === undefined);
+  if (ended.length === 0) return;
+  await expectVariant(reports, "worker").ended({ tasks: ended }, ctx);
+  await opened.change((draft) => { draft.tasks = draft.tasks.filter((task) => !ended.includes(task)); }, ctx);
+ });
+ return {
+  open: async (wait, ctx) => {
+   if (!opened.value.tasks.includes(wait.task)) await opened.change((draft) => { draft.tasks.push(wait.task); }, ctx);
+   await expectVariant(reports, "worker").open(wait, ctx);
+   return null;
+  },
+ };
 });
 
 host.serve(WaitDelivery, (_params, principal, self) => {
-	if (principal?.kind !== "server") throw forbidden("only the server delivers signals");
-	const harness = harnessOf(self);
-	const signals = self.registry(Signals);
-	return {
-		variant: "server",
-		members: {
-			deliver: async ({ task, signal, key, value }, ctx) => {
-				const token = signals.value.get(signal);
-				// A plugin removed while its task waits: nothing can read the value; the record shows it.
-				if (token === undefined) return "closed";
-				// The token's schema checks the value (S§3.2): a wrong one answers `invalid`.
-				return harness().durable.signal(task as TaskId, token, key, value, ctx);
-			},
-		},
-	};
+ if (principal?.kind !== "server") throw forbidden("only the server delivers signals");
+ const harness = harnessOf(self);
+ const signals = self.registry(Signals);
+ return {
+  variant: "server",
+  members: {
+   deliver: async ({ task, signal, key, value }, ctx) => {
+    const token = signals.value.get(signal);
+    // A plugin removed while its task waits: nothing can read the value; the record shows it.
+    if (token === undefined) return "closed";
+    // The token's schema checks the value (S§3.2): a wrong one answers `invalid`.
+    return harness().durable.signal(task as TaskId, token, key, value, ctx);
+   },
+  },
+ };
 });
 ```
 
@@ -469,12 +469,12 @@ export const WaitRenderers = keyedRegistry<WaitRenderer>("waits.renderers");   /
 
 // plugins/approvals/web.tsx
 self.contribute(WaitRenderers, {
-	[Approval.name]: ({ wait, answer }) => (
-		<Card title={wait.answer.kind === "person" ? wait.answer.title : ""}>
-			<Button onClick={() => answer({ allow: true })}>Allow</Button>
-			<Button onClick={() => answer({ allow: false })}>Deny</Button>
-		</Card>
-	),
+ [Approval.name]: ({ wait, answer }) => (
+  <Card title={wait.answer.kind === "person" ? wait.answer.title : ""}>
+   <Button onClick={() => answer({ allow: true })}>Allow</Button>
+   <Button onClick={() => answer({ allow: false })}>Deny</Button>
+  </Card>
+ ),
 });
 ```
 
@@ -490,17 +490,17 @@ The plugin that talks to the service owns its route and checks the service's sig
 ```ts
 // plugins/ci/server.ts
 self.contribute(Routes, {
-	"POST /ci/webhook": async (request, response, _access, ctx) => {
-		const body = await readVerified(request, ciSecret);   // the plugin's own check of the service's signature
-		if (body === undefined) return sendJson(response, 401, { error: "bad signature" });
-		const index = await ctx.get(WaitIndex, {});
-		const [wait] = await index.byMatch({ match: body.correlationId }, ctx);
-		if (wait === undefined) return sendJson(response, 404, { error: "no such run" });
-		const outcome = await index.deliver({ ...wait, value: { status: body.status, logUrl: body.logUrl } }, ctx);
-		// Final answers stop the service's retries: duplicate is a success, closed is gone.
-		const status = { delivered: 200, duplicate: 200, invalid: 400, closed: 410, not_found: 404 }[outcome];
-		sendJson(response, status, { outcome });
-	},
+ "POST /ci/webhook": async (request, response, _access, ctx) => {
+  const body = await readVerified(request, ciSecret);   // the plugin's own check of the service's signature
+  if (body === undefined) return sendJson(response, 401, { error: "bad signature" });
+  const index = await ctx.get(WaitIndex, {});
+  const [wait] = await index.byMatch({ match: body.correlationId }, ctx);
+  if (wait === undefined) return sendJson(response, 404, { error: "no such run" });
+  const outcome = await index.deliver({ ...wait, value: { status: body.status, logUrl: body.logUrl } }, ctx);
+  // Final answers stop the service's retries: duplicate is a success, closed is gone.
+  const status = { delivered: 200, duplicate: 200, invalid: 400, closed: 410, not_found: 404 }[outcome];
+  sendJson(response, status, { outcome });
+ },
 });
 ```
 
@@ -528,10 +528,10 @@ const wake = self.writable<Wake>({ active: true });   // until the first onWake:
 let timer: ReturnType<typeof setTimeout> | undefined;
 // in DurableHarness.open's options:
 onWake: (next) => {
-	wake.set(next);
-	clearTimeout(timer);
-	// While the process lives, it resumes due sleeps itself; unref: an idle worker may still exit.
-	if (next.at !== undefined) timer = setTimeout(() => reader?.resume(), Math.max(0, next.at - Date.now())).unref();
+ wake.set(next);
+ clearTimeout(timer);
+ // While the process lives, it resumes due sleeps itself; unref: an idle worker may still exit.
+ if (next.at !== undefined) timer = setTimeout(() => reader?.resume(), Math.max(0, next.at - Date.now())).unref();
 },
 ```
 
@@ -541,11 +541,11 @@ the newest `at` is not acknowledged by the server). A routine pushes each value:
 ```ts
 // plugins/status/worker.ts
 self.on(wake, async ({ value: next }, ctx) => {
-	worker().liveness.setDurableActive(next.active);
-	worker().liveness.setWakeHandoff(true);
-	// Answers once the server committed it; a throw is retried by Chord with backoff, the handoff count stays 1.
-	await expectVariant(wakes, "worker").due({ at: next.at ?? null }, ctx);
-	worker().liveness.setWakeHandoff(false);
+ worker().liveness.setDurableActive(next.active);
+ worker().liveness.setWakeHandoff(true);
+ // Answers once the server committed it; a throw is retried by Chord with backoff, the handoff count stays 1.
+ await expectVariant(wakes, "worker").due({ at: next.at ?? null }, ctx);
+ worker().liveness.setWakeHandoff(false);
 });
 ```
 
@@ -559,18 +559,18 @@ worker's object and starts it (section 2.4).
 // plugins/status/contract.ts
 /** Each session's next deadline, kept durably by the server; a worker reports its own (its principal names it). */
 export const WakeReports = remote("p2.wake-reports", {
-	version: 1, params: {}, hostAddress: serverHost,
-	variants: { worker: { methods: { due: method(obj({ at: union([num(), nul()]) })) } } },
+ version: 1, params: {}, hostAddress: serverHost,
+ variants: { worker: { methods: { due: method(obj({ at: union([num(), nul()]) })) } } },
 });
 /** Starts a session's worker for a due deadline; only the server holds it. */
 export const SessionWake = remote("p2.session-wake", {
-	version: 1, params: { session: param.str() }, hostAddress: sessionHost,
-	variants: { server: { methods: { wake: method() } } },
+ version: 1, params: { session: param.str() }, hostAddress: sessionHost,
+ variants: { server: { methods: { wake: method() } } },
 });
 /** The server's table of deadlines and the loop that starts due workers (host lifetime). */
 export const WakeAlarm = local("p2.wake-alarm", {
-	version: 1, params: {},
-	members: { due: method(obj({ session: str(), at: union([num(), nul()]) })) },
+ version: 1, params: {},
+ members: { due: method(obj({ session: str(), at: union([num(), nul()]) })) },
 });
 ```
 
@@ -579,36 +579,36 @@ export const WakeAlarm = local("p2.wake-alarm", {
 ```ts
 // plugins/status/server.ts
 const Wakes = defineDocument("p2.status-wakes", {   // Chord's defineDocument: persisted (p2's defineTypedDocument is in memory only)
-	schema: obj({ at: record(num()) }), version: 1, initial: () => ({ at: {} }), persist: true, checkpointWhen: () => true,
+ schema: obj({ at: record(num()) }), version: 1, initial: () => ({ at: {} }), persist: true, checkpointWhen: () => true,
 });
 
 host.serve(WakeAlarm, (_params, self) => {   // local, host lifetime; serves WakeReports' `due` through its method
-	const wakes = self.document(Wakes);
-	const hosts = self.get(Hosts, {});
-	const server = serverOf(self);
-	self.onLive(async (ctx) => {
-		for (;;) {
-			const seen = wakes.value;
-			const now = Date.now();
-			for (const [session, at] of Object.entries(seen.at)) {
-				// A running worker resumes its own sleeps (section 3.2).
-				if (at > now || hosts.workers.value[session]?.running) continue;
-				await server().root(async (root) => expectVariant(await root.get(SessionWake, { session }), "server").wake(root), ctx);
-			}
-			const next = Math.min(...Object.values(seen.at).filter((at) => at > now));
-			// Until the earliest deadline, or until a report changes the table, whichever is first.
-			const limit = Number.isFinite(next) ? AbortSignal.timeout(next - now) : undefined;
-			// The timeout's rejection is the deadline arriving: the loop checks the table again.
-			await until(wakes, (value) => value !== seen, limit ? withAbortSignal(limit, ctx) : ctx).catch(() => {});
-			if (ctx.abortSignal?.aborted) return;
-		}
-	});
-	return {
-		due: async ({ session, at }, ctx) => {
-			await wakes.change((draft) => { if (at === null) delete draft.at[session]; else draft.at[session] = at; }, ctx);
-			return null;
-		},
-	};
+ const wakes = self.document(Wakes);
+ const hosts = self.get(Hosts, {});
+ const server = serverOf(self);
+ self.onLive(async (ctx) => {
+  for (;;) {
+   const seen = wakes.value;
+   const now = Date.now();
+   for (const [session, at] of Object.entries(seen.at)) {
+    // A running worker resumes its own sleeps (section 3.2).
+    if (at > now || hosts.workers.value[session]?.running) continue;
+    await server().root(async (root) => expectVariant(await root.get(SessionWake, { session }), "server").wake(root), ctx);
+   }
+   const next = Math.min(...Object.values(seen.at).filter((at) => at > now));
+   // Until the earliest deadline, or until a report changes the table, whichever is first.
+   const limit = Number.isFinite(next) ? AbortSignal.timeout(next - now) : undefined;
+   // The timeout's rejection is the deadline arriving: the loop checks the table again.
+   await until(wakes, (value) => value !== seen, limit ? withAbortSignal(limit, ctx) : ctx).catch(() => {});
+   if (ctx.abortSignal?.aborted) return;
+  }
+ });
+ return {
+  due: async ({ session, at }, ctx) => {
+   await wakes.change((draft) => { if (at === null) delete draft.at[session]; else draft.at[session] = at; }, ctx);
+   return null;
+  },
+ };
 });
 ```
 
@@ -625,21 +625,21 @@ of the working dot:
 // plugins/status/worker.ts
 /** Whether a task waits for the outside world: sleeping, or waiting only on tasks that are themselves parked. */
 function parked(graph: TaskGraph, node: TaskGraphNode, seen = new Set<TaskId>()): boolean {
-	if (node.state.status === "sleeping") return true;
-	if (node.state.status !== "waiting" || seen.has(node.id)) return false;
-	seen.add(node.id);
-	return node.state.on.every((id) => { const child = graph.tasks[String(id)]; return child === undefined || parked(graph, child, seen); });
+ if (node.state.status === "sleeping") return true;
+ if (node.state.status !== "waiting" || seen.has(node.id)) return false;
+ seen.add(node.id);
+ return node.state.on.every((id) => { const child = graph.tasks[String(id)]; return child === undefined || parked(graph, child, seen); });
 }
 
 function summarize(graph: TaskGraph): { tasks: number; busy: number[]; waiting: number[] } {
-	const foreground = Object.values(graph.tasks).filter((node) => !node.background);
-	const conversations = [...new Set(foreground.map((node) => node.conversationId))].sort((a, b) => a - b);
-	const allParked = (c: number) => foreground.filter((node) => node.conversationId === c).every((node) => parked(graph, node));
-	return {
-		tasks: Object.keys(graph.tasks).length,
-		busy: conversations.filter((c) => !allParked(c)),
-		waiting: conversations.filter(allParked),
-	};
+ const foreground = Object.values(graph.tasks).filter((node) => !node.background);
+ const conversations = [...new Set(foreground.map((node) => node.conversationId))].sort((a, b) => a - b);
+ const allParked = (c: number) => foreground.filter((node) => node.conversationId === c).every((node) => parked(graph, node));
+ return {
+  tasks: Object.keys(graph.tasks).length,
+  busy: conversations.filter((c) => !allParked(c)),
+  waiting: conversations.filter(allParked),
+ };
 }
 ```
 

@@ -50,15 +50,15 @@ state** in its own store, and the worker **follows** it:
 
 ```ts
 export const PendingEdits = remote("p2.session-pending-edits", {
-	version: 1, params: {}, hostAddress: () => Server(),
-	state: { edits: arr(PendingEditSchema) },
+ version: 1, params: {}, hostAddress: () => Server(),
+ state: { edits: arr(PendingEditSchema) },
 });
 
 // worker
 self.on(pending.edits, async ({ value: edits }, ctx) => {
-	if (edits.length === 0) return;
-	const state = await applyEdits(harness().durable, edits, ctx);
-	await sessions.describeSelf({ ...state, applied: edits.at(-1)!.revision }, ctx);
+ if (edits.length === 0) return;
+ const state = await applyEdits(harness().durable, edits, ctx);
+ await sessions.describeSelf({ ...state, applied: edits.at(-1)!.revision }, ctx);
 });
 ```
 

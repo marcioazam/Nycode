@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-
 import { completeAntigravityArguments } from "../../src/extensions/antigravity-acp/command-completions.ts";
 import {
 	isPermissionMode,
 	isRuntimeUpdateMode,
 	isToolActivityMode,
 } from "../../src/extensions/antigravity-acp/config.ts";
+import { must } from "./must.ts";
 
 describe("Antigravity command argument completion", () => {
 	it("suggests canonical commands with descriptions, not redundant aliases", () => {
-		const items = completeAntigravityArguments("")!;
+		const items = must(completeAntigravityArguments(""), "completions");
 		expect(items.map(({ value }) => value)).toEqual([
 			"setup",
 			"doctor",
@@ -48,8 +48,8 @@ describe("Antigravity command argument completion", () => {
 			["updates", isRuntimeUpdateMode],
 			["tool-activity", isToolActivityMode],
 		] as const) {
-			for (const { value } of completeAntigravityArguments(`${command} `)!) {
-				expect(validate(value.split(" ")[1]!)).toBe(true);
+			for (const { value } of must(completeAntigravityArguments(`${command} `), "completions")) {
+				expect(validate(must(value.split(" ")[1], "argument"))).toBe(true);
 			}
 		}
 	});

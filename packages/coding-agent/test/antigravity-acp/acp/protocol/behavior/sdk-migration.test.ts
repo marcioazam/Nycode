@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import {
 	AntigravityAcpConnection,
 	type AntigravityConnectionHandlers,
@@ -11,6 +10,7 @@ import {
 import { ACP_PROTOCOL_VERSION, ACP_SDK_VERSION } from "../../../../../src/extensions/antigravity-acp/constants.ts";
 import { quotaFromPrompt } from "../../../../../src/extensions/antigravity-acp/runtime/status.ts";
 import { usageFromPrompt } from "../../../../../src/extensions/antigravity-acp/stream/usage.ts";
+import { must } from "./must.ts";
 
 const fakeAgent = fileURLToPath(new URL("../../../fixtures/fake-agent.mjs", import.meta.url));
 const fixtures: Array<{ connection: AntigravityAcpConnection; root: string }> = [];
@@ -89,7 +89,7 @@ describe("SDK 2 app migration over ACP v1", () => {
 		connection.setHandlers({
 			onUpdate,
 			onPermission: async (permission) => ({
-				outcome: { outcome: "selected", optionId: permission.options[0]!.optionId },
+				outcome: { outcome: "selected", optionId: must(permission.options[0], "permission option").optionId },
 			}),
 		});
 		await connection.prompt(request);

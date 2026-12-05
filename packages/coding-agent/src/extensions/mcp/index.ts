@@ -37,6 +37,7 @@ import type { McpTransportFactory } from "./runtime/runtime.ts";
 import { registerMcpCommand } from "./session/commands.ts";
 import { createMcpConnectionController } from "./session/connections.ts";
 import { createMcpManagerUi } from "./session/manager-ui.ts";
+import { registerMcpSeams } from "./session/seams.ts";
 import {
 	codeUnitCompare,
 	hasDirectTools,
@@ -231,6 +232,16 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			ensureDiscoveryActive: (ctx) => toolRegistry.ensureDiscoveryActive(ctx),
 			manage: managerUi.manage,
 			signInWithUi: managerUi.signInWithUi,
+		});
+
+		// Claude `type: "mcp_tool"` hooks and the RPC `mcp_*` control commands reach the live
+		// connections through these seams; the closures read the per-session `servers`, so one
+		// registration per extension instance covers every session replacement.
+		registerMcpSeams({
+			getServers: () => servers,
+			findServer,
+			reconnect: controller.reconnect,
+			setEnabled: controller.setEnabled,
 		});
 
 		nycode.on("session_start", (_event, ctx) => {
