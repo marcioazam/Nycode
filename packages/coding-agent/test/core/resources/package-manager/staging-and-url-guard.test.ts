@@ -9,7 +9,7 @@ import { npmOps } from "../../../../src/core/resources/package-manager/npm-opera
 import { assertSafeGitUrlUserinfo } from "../../../../src/core/resources/package-manager/source-parsing.ts";
 import { DefaultPackageManager } from "../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
-import { pruneManagedReleases } from "../../../../src/package-manager-cli.ts";
+import { pruneManagedReleases } from "../../../../src/self-update/managed-install.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
 
 function git(args: string[], cwd: string): string {

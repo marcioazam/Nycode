@@ -126,7 +126,8 @@ import {
 	parseJsonSchemaInput,
 	preflightJsonSchema,
 } from "./modes/structured-output.ts";
-import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { cleanupManagedInstall } from "./self-update/managed-install.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./self-update/windows-self-update.ts";
 
 const EXTENSION_LOAD_FAILURE_HINT = `Hint: Start without extensions using "${APP_NAME} -ne".`;
