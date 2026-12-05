@@ -359,6 +359,7 @@
 - Stopping a `run` shell on Windows kills the process tree with `taskkill /F /T /PID` by absolute path; before, `process.kill` of a process group threw and the stop did nothing, leaving the process running. A detected run on macOS now signals the descendants collected with `ps` instead of only the root process (W2 OS command tuning, G2)
 - `nycode.exec`, the LSP client and the DAP client spawn through cross-spawn on Windows, so the `.cmd` shims of npm-installed language servers, debug adapters and extension commands start instead of failing with EINVAL (CVE-2024-27980); LSP termination kills the process tree there because cross-spawn wraps `.cmd` in cmd.exe, and the LSP/DAP spawns use `windowsHide` (W2 OS command tuning, G3, G7)
 - `/goal --verify` runs through the platform shell of `getShellConfig` instead of a fixed `sh` (which does not exist on Windows), is no longer detached there, spawns with `windowsHide`, and the timeout/abort kill goes through `killProcessTree` (`taskkill /F /T` on Windows, where killing a process group throws) (W2 OS command tuning, G6)
+- Diagnostics reads concise Anthropic provider errors (`429 rate_limit_error: ... (request_id: ...)`) as provider failures with their title, correction and request id; auto-resume still recognizes the account-limit form (L-010)
 
 ## [2.0.3] - 2026-11-26
 

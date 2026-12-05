@@ -498,7 +498,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 		} catch (error) {
 			streamEnded.abort();
 			output.stopReason = options?.signal?.aborted ? "aborted" : "error";
-			output.errorMessage = error instanceof Error ? withCauseDetail(error) : JSON.stringify(error);
+			output.errorMessage = error instanceof Error ? formatAnthropicProviderError(error) : JSON.stringify(error);
 			stream.push({ type: "error", reason: output.stopReason, error: output });
 			stream.end();
 		}
@@ -506,6 +506,92 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 
 	return stream;
 };
+
+interface AnthropicErrorDetail {
+	type?: string | undefined;
+	message?: string | undefined;
+	requestId?: string | undefined;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+/** Read Anthropic's `{type: "error", error: {type, message}, request_id}` body without trusting the wire shape. */
+function anthropicErrorDetail(body: unknown): AnthropicErrorDetail | undefined {
+	if (typeof body !== "object" || body === null) return undefined;
+	const outer = body as Record<string, unknown>;
+	const inner =
+		typeof outer.error === "object" && outer.error !== null ? (outer.error as Record<string, unknown>) : outer;
+	const detail = {
+		type: nonEmptyString(inner.type),
+		message: nonEmptyString(inner.message),
+		requestId: nonEmptyString(outer.request_id),
+	};
+	return detail.type || detail.message || detail.requestId ? detail : undefined;
+}
+
+function formatAnthropicErrorDetail(status: number | undefined, detail: AnthropicErrorDetail): string {
+	const label = [status === undefined ? undefined : String(status), detail.type]
+		.filter((part) => part !== undefined)
+		.join(" ");
+	const formatted = label && detail.message ? `${label}: ${detail.message}` : (detail.message ?? label);
+	if (!detail.requestId) return formatted;
+	return formatted ? `${formatted} (request_id: ${detail.requestId})` : `request_id: ${detail.requestId}`;
+}
+
+function parseAnthropicErrorText(message: string): AnthropicErrorDetail | undefined {
+	if (!message.trimStart().startsWith("{")) return undefined;
+	try {
+		return anthropicErrorDetail(JSON.parse(message));
+	} catch {
+		return undefined;
+	}
+}
+
+interface AnthropicApiFailure {
+	error: Error;
+	status?: number | undefined;
+	detail: AnthropicErrorDetail;
+}
+
+/** Find an Anthropic SDK HTTP error in the cause chain structurally: test doubles and bundled SDK copies count too. */
+function findAnthropicApiFailure(error: Error): AnthropicApiFailure | undefined {
+	let current: unknown = error;
+	for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
+		const shape = current as Error & { error?: unknown; status?: unknown; requestID?: unknown };
+		const wireDetail = anthropicErrorDetail(shape.error);
+		if (wireDetail) {
+			const requestId = wireDetail.requestId ?? nonEmptyString(shape.requestID);
+			return {
+				error: current,
+				...(typeof shape.status === "number" ? { status: shape.status } : {}),
+				detail: { ...wireDetail, ...(requestId !== undefined ? { requestId } : {}) },
+			};
+		}
+		current = current.cause;
+	}
+	return undefined;
+}
+
+/**
+ * Anthropic SDK errors stringify the whole response body (`429 {"type":"error",...}`). Keep the status,
+ * machine type, provider message and request id, drop the JSON noise, and preserve connection causes.
+ */
+function formatAnthropicProviderError(error: Error): string {
+	const apiFailure = findAnthropicApiFailure(error);
+	if (apiFailure) {
+		const concise = formatAnthropicErrorDetail(apiFailure.status, apiFailure.detail);
+		if (apiFailure.error === error) return concise;
+		const message = withCauseDetail(error);
+		return apiFailure.error.message && message.includes(apiFailure.error.message)
+			? message.replace(apiFailure.error.message, concise)
+			: `${message}: ${concise}`;
+	}
+	const streamDetail = parseAnthropicErrorText(error.message);
+	if (streamDetail) return formatAnthropicErrorDetail(undefined, streamDetail);
+	return withCauseDetail(error);
+}
 
 /**
  * Map ThinkingLevel to Anthropic effort levels for adaptive thinking.

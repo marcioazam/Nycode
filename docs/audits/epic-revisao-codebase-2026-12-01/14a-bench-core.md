@@ -121,8 +121,28 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
   `1 failed, 616 passed in 58.70s`. A falha é `bench/tests/test_rounds.py::test_coverage_map_suggestions_ac8`: outra
   lane renomeou `extensions/hooks` para `extensions/claude-hooks` e reescreveu `docs/bench/coverage-map.json` (mudança
   não commitada, não minha); o teste ainda usa o caminho antigo como dado de entrada.
+- Depois (2026-12-03, focado nos caminhos próprios: test_cli, test_rounds, test_runners, test_stats, tests/arms,
+  tests/api, tests/runners, tests/parity, tests/gate): `238 passed in 13.84s` — a falha do AC8 não existe mais
+  (o orquestrador atualizou o dado para `extensions/claude-hooks`). `test_pi_budget.py` e `test_timeout_cleanup.py`
+  (U14A-007) passam dentro dos 238. Verificações do fechamento: `ruff check` e `ruff format --check` limpos nos 41
+  arquivos .py próprios; mypy --strict por arquivo (como `scripts/ci/run-static.sh:139`): 0 erros nos arquivos que
+  não são de teste; nos de teste só o `Cannot find implementation or library stub for module named "pytest"` e os
+  `untyped-decorator` decorrentes — artefato de ambiente confirmado: o mypy da máquina é binário standalone
+  (`~/.local/bin/mypy` 2.4.1) cujo venv não vê o pytest 9.0.2 (tipado, com py.typed) do python3 do sistema.
 
 ## Achados herdados
+
+| id | marca no plano | veredito | evidência |
+| --- | --- | --- | --- |
+| S09-S1 | FIXED `2c32a6fa0` | corrigido de fato | `bench/gate.py:88` roda a extensão com `check=True`; `tests/gate/test_flow.py:115` e `:128` (`test_look2_extension_failure_never_emits_pass`, `test_single_round_extension_failure_never_emits_pass`) cobrem os dois caminhos |
+| s09-001 | FIXED `2c32a6fa0` | corrigido de fato | `bench/runners.py:468-487` (`_replace_hidden`: remove dir/arquivo/symlink plantado, copia limpa, compara `_tree_entries` e falha fechado); testes `test_runners.py:736` (conftest plantado) e `:754` (symlink) |
+| S09-S2 | FIXED `bd84331d0` | corrigido de fato | `bench/runners.py:441` passa `--max-budget-usd` ao braço cc e `:505-571` (`_run_in_pgrp` com `budget_usd`) impõe o teto no harness para pi/nycode; `tests/runners/test_pi_budget.py` é declarado regressão de S09-S2 e passa |
+| s09-002 | FIXED `f3e3432f9` | corrigido de fato | `_run_in_pgrp` (`runners.py:500`) usa `start_new_session=True` e `_kill_pgrp` no timeout; `tests/runners/test_timeout_cleanup.py` prova descendente morto (com `_pid_alive` que ignora zumbi) |
+| s09-003 | FIXED `9b3008773` | corrigido de fato | `bench/arms/nycode:24,45`: build do stage sob `flock 9` em `"$stage.lock"` |
+| T09R0-1 | FIXED `a1f0edad2` | corrigido de fato | `test_runners.py:288-301`: `test_run_harbor_sliding_window_order_and_sink` usa arquivo de gate (`gates={"a": release_a}`, `_sleepy_make` com espera ativa por arquivo), não mais ordem por sleeps reais |
+| T09R0-2 | FIXED `9b93bc2d6` | corrigido de fato | `test_cli.py:544` (`test_execute_parallel_stops_new_batches_when_shared_budget_exhausted`), `:595` (`...propagates_suite_error_and_stops_other_suite_batches`) e `:648` (`...exact_budget_boundary_is_consistent`) cobrem budget compartilhado e erro concorrente |
+
+Nenhum achado herdado `ainda presente` nos caminhos próprios.
 
 ## Decisões para o dono
 
@@ -132,12 +152,22 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
 
 ## Ripples fora do escopo
 
+Nenhum: nenhum arquivo foi movido e nenhuma correção exigiu editar caminho fora da lane.
+
 ## Candidatos a teste de propriedade
+
+Nenhum: a regra do contrato vale para `fast-check` (TypeScript); bench é Python e não existe mecanismo equivalente
+já resolvível no repositório. Se um dia houver (hypothesis), os candidatos naturais são `bench/events/parse.py`
+(parser de stream-json) e o BCa de `bench/stats.py` (invariante: limites dentro do range das réplicas).
 
 ## O que não foi feito e por quê
 
 - `bench/audit/**` e `bench/faults/**`: pertencem à lane L14B, não foram lidos nem alterados aqui.
-- Nenhum teste, mypy ou cobertura rodados (regra do dono); o orquestrador roda tudo no fim.
+- Nenhum benchmark que gasta tokens ou chama provedor rodado; só pytest de unidade. Cobertura não medida: os arquivos
+  de produção não mudaram nesta retomada (U14A-007 foi só de teste); as correções U14A-001/003/004/005/006 já foram
+  cobertas pela verificação do orquestrador nos commits anteriores.
+- 2026-12-03 (fechamento): pytest focado, ruff e mypy rodados nesta retomada por instrução expressa do brief
+  (sobrepõe a regra do dono de não rodar), resultados na seção Testes.
 
 ## Diário
 
@@ -161,3 +191,8 @@ Nenhum arquivo movido (regra do brief: nada sob bench/ é movido ou renomeado ne
   (D6e); S08 falsificada (custo 0 = sem preço). Sem suspeita aberta. Próximo da lane: ler tests/arms, tests/api e
   tests/runners por inteiro (suspeitas novas viram S10+), preencher a coluna "lido" do inventário e as seções finais.
 - 2026-12-03 (lane L14A retomada): lidos tests/api, tests/arms, tests/runners por inteiro; inventário preenchido; U14A-007 corrigido (test_pi_budget reusa o `_pid_alive` que ignora zumbi). `bench/audit/**` e `bench/faults/**` são da lane L14B (fora desta unidade): não lidos aqui. Nenhum teste rodado (regra do dono); ruff check/format limpos em test_pi_budget.py.
+- 2026-12-03 (fechamento): revalidados os 7 achados herdados que nomeiam arquivos próprios (todos `corrigido de fato`,
+  tabela preenchida); nenhuma suspeita aberta (S01-S09 encerradas; S04 registrada como decisão do dono); seções finais
+  preenchidas (herdados, ripples=0, candidatos, testes com 238 passed focado). ruff limpo nos 41 arquivos; mypy só com
+  o artefato de ambiente do pytest. Nenhum arquivo de código tocado nesta retomada — a lane já estava com correções
+  commitadas; o que faltava era verificação e papelada final.

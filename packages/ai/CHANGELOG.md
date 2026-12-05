@@ -96,6 +96,7 @@
 - `NYCODE_OFFLINE=true` or `yes` now also turns off retries and WebSocket prewarming (only `1` did); `isOfflineEnvValue` in `utils/provider-env` is the one reading of the variable
 - A lazily loaded provider stream that ends without a done or error event (and without a result) ends with an error message instead of leaving `result()` pending forever
 - Anthropic (`anthropic-messages`) now calls `onResponse` with HTTP status and headers on HTTP errors (such as 429), and the `"Server requested Ns retry delay"` error keeps the provider error as `cause`
+- Anthropic provider errors are reported as `<status> <type>: <message>` with the request id when present, instead of echoing the raw error JSON (L-010)
 
 ## [2.0.3] - 2026-11-26
 

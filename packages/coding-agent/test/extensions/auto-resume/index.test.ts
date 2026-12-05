@@ -183,6 +183,9 @@ describe("auto-resume", () => {
 		assert.equal(markLimit(m), undefined, "idempotente");
 		assert.equal(markLimit("429 Too Many Requests"), undefined, "throttle curto continua com o retry do Nycode");
 		assert.equal(markLimit("503 overloaded"), undefined);
+		const conciso =
+			"429 rate_limit_error: This request would exceed your account's rate limit. Please try again later.";
+		assert.match(expectMarked(conciso), /quota exceeded/, "formato conciso da Anthropic continua limite de conta");
 	});
 
 	it("limitReset: headers do 429, depois retry-after, depois o cache do HUD; só horários futuros", () => {

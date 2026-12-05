@@ -225,6 +225,31 @@ test("humano: cada linha da tabela de provedor, pelo tipo e pelo status", () => 
 	});
 });
 
+test("humano: formato conciso da Anthropic mantém tipo, mensagem, status e request_id", () => {
+	const h = hm("429 rate_limit_error: texto do provedor (request_id: req_1)");
+	assert.deepEqual(h, {
+		titulo: "Limite de requisições (429)",
+		tipo: "rate_limit_error",
+		corpo: "texto do provedor",
+		correcao: "aguarde a renovação ou troque de modelo com /model",
+		requestId: "req_1",
+	});
+	const sobrecarga = hm("529 overloaded_error: Overloaded");
+	assert.deepEqual(
+		[sobrecarga.titulo, sobrecarga.tipo, sobrecarga.corpo, sobrecarga.correcao],
+		["Provedor sobrecarregado (529)", "overloaded_error", "Overloaded", "tente de novo em instantes"],
+	);
+	const semStatus = hm("overloaded_error: Overloaded");
+	assert.equal(semStatus.titulo, "Provedor sobrecarregado (529)");
+	const envelopado = hm(
+		"Server requested 3600s retry delay: 429 rate_limit_error: texto do provedor (request_id: req_2)",
+	);
+	assert.deepEqual(
+		[envelopado.titulo, envelopado.tipo, envelopado.corpo, envelopado.requestId],
+		["Limite de requisições (429)", "rate_limit_error", "texto do provedor", "req_2"],
+	);
+});
+
 test("humano: cota vence o 429; vale para texto sem JSON só em entradas de modelo", () => {
 	const COTA = "aguarde a renovação do limite; a retomada automática espera por ela";
 	const a = hm(`429 ${erroJson("rate_limit_error", "Quota exceeded for this account")}`);

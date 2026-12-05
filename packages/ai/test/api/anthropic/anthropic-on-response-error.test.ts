@@ -27,6 +27,7 @@ function rateLimitResponse(headers: Record<string, string>): Response {
 		{
 			type: "error",
 			error: { type: "rate_limit_error", message: "Rate limit exceeded" },
+			request_id: "req_test",
 		},
 		{ status: 429, headers },
 	);
@@ -51,6 +52,8 @@ describe("Anthropic onResponse on HTTP errors", () => {
 
 		expect(result.stopReason).toBe("error");
 		expect(result.errorMessage).toContain("Server requested 3600s retry delay");
+		expect(result.errorMessage).toContain("429 rate_limit_error: Rate limit exceeded (request_id: req_test)");
+		expect(result.errorMessage).not.toContain('{"type"');
 		expect(onResponse).toHaveBeenCalledTimes(1);
 		expect(onResponse).toHaveBeenCalledWith(
 			{
@@ -83,6 +86,8 @@ describe("Anthropic onResponse on HTTP errors", () => {
 		}).result();
 
 		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe("429 rate_limit_error: Rate limit exceeded (request_id: req_test)");
+		expect(result.errorMessage).not.toContain('{"type"');
 		expect(onResponse).toHaveBeenCalledTimes(1);
 		expect(onResponse).toHaveBeenCalledWith(
 			{

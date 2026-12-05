@@ -307,10 +307,49 @@ const REGRAS: Array<{
 	{ tipo: "api_error", status: (s) => s >= 500 && s < 600, titulo: (s) => `Erro do provedor (${s})` },
 ];
 
-/** `<status> {json}` ou `prefixo: <status> {json}`; JSON cortado é lido por regex. */
+const STATUS_POR_TIPO: Record<string, number> = {
+	rate_limit_error: 429,
+	overloaded_error: 529,
+	authentication_error: 401,
+	permission_error: 403,
+	invalid_request_error: 400,
+	api_error: 500,
+	not_found_error: 404,
+};
+const ERRO_CONCISO =
+	/(?:^|[:\s])(?:([1-5]\d\d)\s+)?((?:rate_limit_error|overloaded_error|authentication_error|permission_error|invalid_request_error|api_error|not_found_error))(?::\s*([\s\S]*))?$/;
+
+/** Separa o sufixo `(request_id: x)` sem regex ambígua sobre a mensagem (logs podem ser longos). */
+function separarRequestId(texto: string): { texto: string; requestId?: string } {
+	const fim = texto.trimEnd();
+	const marca = " (request_id: ";
+	if (!fim.endsWith(")")) return { texto: fim };
+	const inicio = fim.lastIndexOf(marca);
+	if (inicio < 0) return { texto: fim };
+	const requestId = fim.slice(inicio + marca.length, -1);
+	if (!requestId || /\s/.test(requestId)) return { texto: fim };
+	return { texto: fim.slice(0, inicio), requestId };
+}
+
+/** `<status> {json}`, `<status> <tipo>_error: mensagem` ou `<tipo>_error: mensagem`; JSON cortado é lido por regex. */
 function erroDeProvedor(
 	texto: string,
 ): { status: number; tipo?: string; mensagem?: string; requestId?: string } | undefined {
+	const semRequest = separarRequestId(texto);
+	const conciso = ERRO_CONCISO.exec(semRequest.texto);
+	if (conciso) {
+		const tipo = conciso[2];
+		const status =
+			conciso[1] !== undefined ? Number(conciso[1]) : tipo === undefined ? undefined : STATUS_POR_TIPO[tipo];
+		if (status !== undefined && tipo !== undefined) {
+			return {
+				status,
+				tipo,
+				...(conciso[3]?.trim() ? { mensagem: conciso[3].trim() } : {}),
+				...(semRequest.requestId !== undefined ? { requestId: semRequest.requestId } : {}),
+			};
+		}
+	}
 	const m = /(?:^|[:\s])([1-5]\d\d)\s+(\{[\s\S]*)$/.exec(texto);
 	const statusRaw = m?.[1];
 	const json = m?.[2];

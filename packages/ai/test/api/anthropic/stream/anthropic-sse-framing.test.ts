@@ -87,7 +87,8 @@ describe("Anthropic SSE reader lifecycle", () => {
 			client: fakeClient(sseResponse(bodyFromChunks(chunks, { stayOpen: true, onCancel }))),
 		}).result();
 		expect(result.stopReason).toBe("error");
-		expect(result.errorMessage).toMatch(/Overloaded/);
+		expect(result.errorMessage).toBe("overloaded_error: Overloaded");
+		expect(result.errorMessage).not.toContain('{"type"');
 		await vi.waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
 	});
 
