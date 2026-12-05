@@ -40,7 +40,7 @@ export const RetireArgs = obj({ thing: str(), kind: str(), ...CHAINED });
 export type RetireArgs = Static<typeof RetireArgs>;
 
 /** A removed thing's retirement, one run per thing (see the file's head). */
-export const Retire = defineJob("things.retire", {
+const Retire = defineJob("things.retire", {
 	version: 1,
 	args: RetireArgs,
 	result: obj({}),
@@ -49,7 +49,7 @@ export const Retire = defineJob("things.retire", {
 });
 
 /** A kind's `deleted` hook, as its registration offers it now. */
-export type Deleted = NonNullable<ServerHooks<unknown>["deleted"]>;
+type Deleted = NonNullable<ServerHooks<unknown>["deleted"]>;
 
 /**
  * What clears a removed thing now: its kind's `deleted` hook, none (it declares no hook), or a wait (no plugin

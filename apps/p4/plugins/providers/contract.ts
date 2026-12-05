@@ -38,7 +38,7 @@ export const SignInMethod = oneOf("api_key", "oauth");
 export type SignInMethod = Static<typeof SignInMethod>;
 
 /** A model's prices per million tokens: input, output, cache reads and writes. */
-export const ModelCost = obj({ input: num(), output: num(), cacheRead: num(), cacheWrite: num() });
+const ModelCost = obj({ input: num(), output: num(), cacheRead: num(), cacheWrite: num() });
 
 /** A model's summary, as pickers, `models_list` and the Settings part show it (one model's definition: `definition`). */
 export const ModelInfo = obj({

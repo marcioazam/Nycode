@@ -36,11 +36,11 @@ function TimelineRoot({ className, ...props }: ComponentPropsWithRef<"ol">) {
 	);
 }
 
-export type TimelineItemStatus = "running" | "done" | "error";
+type TimelineItemStatus = "running" | "done" | "error";
 
 const STATUS_LABELS: Record<TimelineItemStatus, string> = { running: "Running", done: "Done", error: "Failed" };
 
-export interface TimelineItemProps extends Omit<ComponentPropsWithRef<"li">, "title" | "onClick" | "children"> {
+interface TimelineItemProps extends Omit<ComponentPropsWithRef<"li">, "title" | "onClick" | "children"> {
 	/** The step's state: `running` breathes, `error` is negative. Default `done`. */
 	status?: TimelineItemStatus | undefined;
 	/** The marker's accessible name; by default "Running", "Done" or "Failed", by status. */

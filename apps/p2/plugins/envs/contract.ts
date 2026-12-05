@@ -17,7 +17,7 @@ import { EnvConfigSchema, GondolinEnvConfigSchema, SshEnvConfigSchema } from "./
  * Whether an SSH env can host sandboxes (`detail` says why or how). `docker` is no longer reported (launchers before
  * Docker was dropped); it stays in the schema so open pages keep binding.
  */
-export const SandboxSupportSchema = obj({
+const SandboxSupportSchema = obj({
 	runtime: union([literal("native"), literal("docker"), literal("none")]),
 	detail: str(),
 });
@@ -62,9 +62,9 @@ export const EnvTestSchema = union([
 ]);
 export type EnvTest = Static<typeof EnvTestSchema>;
 /** A session using an environment (working there, or with a subagent whose own location is there). */
-export const EnvUserSchema = obj({ id: str(), title: str(), main: num(), archived: bool() });
+const EnvUserSchema = obj({ id: str(), title: str(), main: num(), archived: bool() });
 export type EnvUser = Static<typeof EnvUserSchema>;
-export const EnvSummarySchema = obj({
+const EnvSummarySchema = obj({
 	name: str(),
 	config: EnvConfigSchema,
 	sessions: num(),
@@ -73,10 +73,10 @@ export const EnvSummarySchema = obj({
 	test: opt(EnvTestSchema),
 });
 export type EnvSummary = Static<typeof EnvSummarySchema>;
-export { type DirectoryListing, DirectoryListingSchema } from "@p2/app/v1";
+export type { DirectoryListing } from "@p2/app/v1";
 
 /** One of the owner's machines at Radius (a server of kind `env`, running `nycode-env agent`), as Radius lists it. */
-export const RadiusMachineSchema = obj({
+const RadiusMachineSchema = obj({
 	server: str(),
 	name: opt(str()),
 	status: union([literal("online"), literal("offline"), literal("unknown")]),
@@ -89,7 +89,7 @@ export type RadiusMachine = Static<typeof RadiusMachineSchema>;
  * `reading` before the first listing, `signedOut` while this p2 is not signed in to Radius, `failed` with why the last
  * listing failed.
  */
-export const MachineListingSchema = union([
+const MachineListingSchema = union([
 	obj({ kind: literal("reading") }),
 	obj({ kind: literal("signedOut") }),
 	obj({ kind: literal("listed"), machines: arr(RadiusMachineSchema) }),
@@ -169,7 +169,7 @@ const EnvsV4 = remote("p2.envs", {
 });
 
 /** A one-time code that enrolls a machine with Radius (an hour), and the commands that install `nycode-env agent` with it. */
-export const EnrollmentSchema = obj({
+const EnrollmentSchema = obj({
 	code: str(),
 	expiresAt: str(),
 	gateway: str(),
@@ -182,7 +182,7 @@ export type Enrollment = Static<typeof EnrollmentSchema>;
  * it again after a reboot or logout), whether it outlives the user's logout (`linger`: systemd's lingering; null where
  * that does not apply) and what the installer told the user to do (`notes`).
  */
-export const InstalledSchema = obj({
+const InstalledSchema = obj({
 	server: str(),
 	service: str(),
 	linger: union([bool(), nul()]),
@@ -229,7 +229,7 @@ export function environmentPath(env: string | null | undefined, cwd: string): st
 }
 
 /** A sandbox secret as the owner sees it: its name, hosts, preset and when its value was set; never the value. */
-export const SecretInfoSchema = obj({ name: str(), hosts: arr(str()), preset: opt(str()), setAt: num() });
+const SecretInfoSchema = obj({ name: str(), hosts: arr(str()), preset: opt(str()), setAt: num() });
 export type SecretInfoView = Static<typeof SecretInfoSchema>;
 
 /**

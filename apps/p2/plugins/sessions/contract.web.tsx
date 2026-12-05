@@ -11,10 +11,9 @@ export {
 	openPanelIn,
 	useCommandSession,
 	useOpenFromMenu,
-	useSessions,
 } from "./command-session.tsx";
 export { IconMarker, NycodeDots, UnreadMark } from "./sidebar/marks.tsx";
-export type { SidebarRow } from "./sidebar/model.ts";
+
 export { NavRow } from "./sidebar/NavRow.tsx";
 
 export type DrawerRows = {

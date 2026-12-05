@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
-	type AuthPrompt,
 	and,
 	arr,
 	type Ctx,
@@ -290,9 +289,4 @@ export function signInLabels(provider: Provider): SignInLabels {
 		...(oauth === undefined ? {} : { oauth: oauth.loginLabel ?? oauth.name }),
 		...(apiKey?.login === undefined ? {} : { apiKey: apiKey.name }),
 	};
-}
-
-/** Answers every prompt of a nycode-ai login with `answer` (for flows run outside an attempt). */
-export function answering(answer: string) {
-	return async (_prompt: AuthPrompt) => answer;
 }

@@ -53,7 +53,7 @@ export function parsePiece<R>(shape: RouteShape<R> | undefined, piece: readonly 
 }
 
 /** `piece`, or the array of the last render when it holds the same segments (so memos keyed on it stay). */
-export function useSamePiece(piece: readonly string[]): readonly string[] {
+function useSamePiece(piece: readonly string[]): readonly string[] {
 	const last = useRef(piece);
 	if (!sameSegments(last.current, piece)) last.current = piece;
 	return last.current;

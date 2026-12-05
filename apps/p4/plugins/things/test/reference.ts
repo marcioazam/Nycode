@@ -370,13 +370,7 @@ function makesFrom(
 }
 
 /** The rules for one thing: an answer only with at least one tick (decision 146). */
-export function answerFrom(
-	all: Everything,
-	kinds: KindTicks,
-	workspace: string,
-	thing: string,
-	caller: Caller,
-): Answer {
+function answerFrom(all: Everything, kinds: KindTicks, workspace: string, thing: string, caller: Caller): Answer {
 	if (wayTo(all, workspace) === undefined) return undefined;
 	const state = walk(all, kinds, workspace, thing);
 	if (state.kind === undefined) return undefined;

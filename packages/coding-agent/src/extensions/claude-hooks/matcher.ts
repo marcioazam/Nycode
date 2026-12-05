@@ -46,23 +46,9 @@ function exactTokens(matcher: string): Set<string> {
 const compiledMatchers = new Map<string, CompiledMatcher>();
 const COMPILED_MATCHER_BOUND = 1000;
 
-let matcherCompiles = 0;
-
-/** Test seam: matcher compilations performed, for asserting memoization. */
-export function matcherCompileCount(): number {
-	return matcherCompiles;
-}
-
-/** Test seam: drop compiled matchers so a test observes fresh compiles. */
-export function resetMatcherCache(): void {
-	compiledMatchers.clear();
-	matcherCompiles = 0;
-}
-
 function compileMatcher(matcher: string): CompiledMatcher {
 	const cached = compiledMatchers.get(matcher);
 	if (cached !== undefined) return cached;
-	matcherCompiles += 1;
 	let compiled: CompiledMatcher;
 	if (EXACT_MATCHER.test(matcher)) {
 		compiled = { kind: "tokens", tokens: exactTokens(matcher) };

@@ -3,7 +3,7 @@ import { int, obj, type Static, str, union } from "@nycode/p3/v1";
 import { literal } from "./schema.ts";
 
 /** One version of an artifact: the artifact tool's result details and the artifacts plugin's index entries. */
-export const ArtifactInfoSchema = obj({
+const ArtifactInfoSchema = obj({
 	name: str({ pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" }),
 	title: str(),
 	type: union([literal("html"), literal("svg"), literal("markdown"), literal("text")]),

@@ -57,8 +57,8 @@ export const CHAINED = { crashedIn: opt(str()) };
 export type Chained = { readonly crashedIn?: string };
 
 /** The things store's backoff for work tried again: the delay after a first failure; it doubles up to `LONGEST`. */
-export const FIRST_DELAY = 1_000;
-export const LONGEST = 60_000;
+const FIRST_DELAY = 1_000;
+const LONGEST = 60_000;
 
 /** This host's incarnation (Chord mints one per process): a run's or the store's own `ctx`'s. */
 export function incarnationOf(ctx: Ctx<P4Principal>): string {

@@ -5,7 +5,7 @@
 // ============================================================================
 
 /** Tiers ordered from outermost (highest authority) to innermost. */
-export const EXTENSION_TIERS = ["prepend", "user", "append", "builtin", "core"] as const;
+const EXTENSION_TIERS = ["prepend", "user", "append", "builtin", "core"] as const;
 
 export type ExtensionTier = (typeof EXTENSION_TIERS)[number];
 

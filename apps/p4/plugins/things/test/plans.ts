@@ -112,7 +112,7 @@ export function pages<A>(query: Paged<A>, args: A): Read[] {
 }
 
 /** `text` with every regular expression character escaped. */
-export function escaped(text: string): string {
+function escaped(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 

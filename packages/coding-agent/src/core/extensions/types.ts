@@ -120,14 +120,13 @@ export {
 	type WriteToolCallEvent,
 } from "./types/events/tool-call-and-result.ts";
 export type { ExtensionEvent } from "./types/events/union.ts";
-export {
-	EXTENSION_TIERS,
-	type ExtensionMiddlewareControl,
-	type ExtensionOrigin,
-	type ExtensionOriginSource,
-	type ExtensionTier,
-	type ManagedExtensionPolicy,
-	type MarketplaceMatcher,
+export type {
+	ExtensionMiddlewareControl,
+	ExtensionOrigin,
+	ExtensionOriginSource,
+	ExtensionTier,
+	ManagedExtensionPolicy,
+	MarketplaceMatcher,
 } from "./types/origin-and-policy.ts";
 export type {
 	ExtensionVirtualModel,

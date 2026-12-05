@@ -32,7 +32,7 @@ import { NavRow } from "./NavRow.tsx";
 import { failureWords, runState, subagentTitle } from "./run-state.ts";
 
 /** A failure that wants the owner: a warning sign and `label`, in the error colour; `title` says what failed. */
-export function FailedMark({ label, title }: { label: string; title: string }) {
+function FailedMark({ label, title }: { label: string; title: string }) {
 	return (
 		<span className="failed-mark" title={title}>
 			<NavWarningIcon size={14} aria-hidden="true" />
@@ -168,7 +168,7 @@ export type ItemStatus =
 	| { readonly kind: "idle" };
 
 /** An item's one action, in place of its detail on hover or keyboard focus: stopping its run, or archiving it. */
-export type ItemAction = { readonly kind: "cancel" | "archive"; readonly title: string; readonly run: () => void };
+type ItemAction = { readonly kind: "cancel" | "archive"; readonly title: string; readonly run: () => void };
 
 function StatusMark({ status }: { status: ItemStatus }) {
 	switch (status.kind) {

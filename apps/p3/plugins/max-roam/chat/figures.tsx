@@ -27,7 +27,7 @@ import styles from "./chat.module.css";
 type Part = { readonly key: string; readonly label: string; readonly value: number; readonly shown: string };
 
 /** A number of tokens, short: "980", "3.1K", "128K", "1.05M". */
-export function tokens(value: number): string {
+function tokens(value: number): string {
 	const short = (number: number, digits: number) => String(Number(number.toFixed(digits)));
 	if (value < 1000) return String(Math.round(value));
 	if (value < 99_950) return `${short(value / 1000, 1)}K`;

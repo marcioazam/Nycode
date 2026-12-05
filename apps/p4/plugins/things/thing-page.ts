@@ -289,7 +289,7 @@ function holdingSettings<K extends AnyKind>(
 }
 
 /** The route of a part with no piece of its own: no value, nothing follows, nothing to change. */
-export const NO_ROUTE: ViewRoute<undefined> = { value: undefined, inner: [], go: () => {}, replace: () => {} };
+const NO_ROUTE: ViewRoute<undefined> = { value: undefined, inner: [], go: () => {}, replace: () => {} };
 
 /** The params of a thing's object of kind `K`. */
 function paramsOf<K extends AnyKind>(workspace: string, thing: string): ParamsOf<K["contract"]> {

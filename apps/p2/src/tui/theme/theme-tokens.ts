@@ -1,5 +1,5 @@
 // Copied unchanged from coding-agent src/modes/interactive/theme/theme-tokens.ts (p2-tui-port.md section 5.3).
-export interface ThemeTokenDescriptor {
+interface ThemeTokenDescriptor {
 	slot: "foreground" | "background";
 	description: string;
 	fallback?: string;

@@ -8,7 +8,7 @@ import { PLACE_MARK, placeProblem } from "./tui-projects.ts";
 import { age, type Row, where } from "./tui-rows.ts";
 import type { SessionsSurface } from "./tui-surface.ts";
 
-export function surfaceHeader(surface: SessionsSurface, width: number): string[] {
+function surfaceHeader(surface: SessionsSurface, width: number): string[] {
 	const theme = surface.runtime.theme.current;
 	// The grouped list has no scope: every session shows.
 	const grouped = surface.grouped;
@@ -83,7 +83,7 @@ export function surfaceHeader(surface: SessionsSurface, width: number): string[]
  * A row's activity marker, two columns wide on every row so titles do not shift: working (accent dot), a failed
  * worker (error), an unread answer (muted ring), else blank. A subagent row is working when its conversation is.
  */
-export function surfaceMarker(surface: SessionsSurface, row: Row): string {
+function surfaceMarker(surface: SessionsSurface, row: Row): string {
 	const theme = surface.runtime.theme.current;
 	if (row.kind !== "session" && row.kind !== "child") return "  ";
 	const id = row.session.id;
@@ -96,7 +96,7 @@ export function surfaceMarker(surface: SessionsSurface, row: Row): string {
 	return "  ";
 }
 
-export function surfaceRowLine(surface: SessionsSurface, row: Row, selected: boolean, width: number): string {
+function surfaceRowLine(surface: SessionsSurface, row: Row, selected: boolean, width: number): string {
 	const theme = surface.runtime.theme.current;
 	const cursor = selected ? theme.fg("accent", "› ") : "  ";
 	let left: string;

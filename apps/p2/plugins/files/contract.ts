@@ -1,7 +1,7 @@
 import { arr, bytes, int, lit, nul, num, obj, opt, type Static, str, union } from "@nycode/schema";
 import { AttachmentSchema, local, MAX_ATTACHMENTS, method, param, remote, sessionHost } from "@p2/app/v1";
 
-export { type Attachment, AttachmentSchema, MAX_ATTACHMENTS } from "@p2/app/v1";
+export { type Attachment, MAX_ATTACHMENTS } from "@p2/app/v1";
 
 /** Upload IDs to the session's uploads, materialized for a conversation (worker, host-internal). */
 export const Attachments = local("p2.attachments", {
@@ -28,7 +28,7 @@ export const DownloadInfoSchema = obj({ id: str(), name: str(), size: num() });
 export type DownloadInfo = Static<typeof DownloadInfoSchema>;
 
 /** What `POST /upload` answers (and `SessionFiles.finish`): the file's ID (a UUID), its name, size and image type. */
-export const UploadedSchema = obj({ id: str(), name: str(), size: num(), mimeType: opt(str()) });
+const UploadedSchema = obj({ id: str(), name: str(), size: num(), mimeType: opt(str()) });
 export type Uploaded = Static<typeof UploadedSchema>;
 
 /**

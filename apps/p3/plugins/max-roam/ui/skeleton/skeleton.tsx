@@ -8,7 +8,7 @@ import { classes } from "../utils/class-names.ts";
 import styles from "./skeleton.module.css";
 import { loadingDelay, useLoading } from "./use-loading.ts";
 
-export type SkeletonFit = "box" | "text";
+type SkeletonFit = "box" | "text";
 
 export interface SkeletonProps extends ElanorSkeletonProps {
 	/**

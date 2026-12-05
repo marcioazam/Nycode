@@ -25,7 +25,7 @@ import { TrustedUi, visibleText } from "./tui-trusted-ui.ts";
 /** How long after the launcher saw a selection gesture nycode-tui's copy request is accepted. */
 const GESTURE_WINDOW_MS = 2000;
 /** The server no longer admits this sign-in (401/403): a revoked or reset share, an archived session, a logout. */
-export class TuiAccessEnded extends Error {
+class TuiAccessEnded extends Error {
 	constructor() {
 		super("Access to this server ended");
 	}

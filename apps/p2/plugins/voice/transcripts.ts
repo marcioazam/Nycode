@@ -51,7 +51,7 @@ export function voiceMessage(
 }
 
 /** A failure of the link rather than of the message: worth another attempt. */
-export function isTransient(error: unknown): boolean {
+function isTransient(error: unknown): boolean {
 	if (!isChordError(error)) return true;
 	return ["unavailable", "gone", "released", "not_ready", "superseded", "aborted"].includes(error.code);
 }

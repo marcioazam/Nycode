@@ -115,7 +115,7 @@ function letter(status: string): string {
 }
 
 /** Changed paths as a directory tree; single-child directory chains merge into one row (`src/web`). */
-export function changeTree(changes: readonly WorkspaceChange[]): ChangeNode[] {
+function changeTree(changes: readonly WorkspaceChange[]): ChangeNode[] {
 	const root: ChangeNode = { name: "", path: "", children: [] };
 	for (const change of changes) {
 		let node = root;

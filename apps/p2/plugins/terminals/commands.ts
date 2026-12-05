@@ -24,7 +24,7 @@ export const COMMANDS = ["new-window", "list-windows", "send-keys", "read", "cap
 export type CommandName = (typeof COMMANDS)[number];
 
 /** Longest timeout a wait may ask for, in seconds. */
-export const MAX_TIMEOUT_S = 120;
+const MAX_TIMEOUT_S = 120;
 
 /** A command line tmux would refuse: the message says why, tmux-style (`usage: …`). */
 export class CommandError extends Error {}

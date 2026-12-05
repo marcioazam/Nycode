@@ -38,11 +38,6 @@ export function setAgentRunner(fn: AgentRunner | undefined): void {
 	slot.set(fn);
 }
 
-/** Test seam: whether a runner is registered. */
-export function hasAgentRunner(): boolean {
-	return slot.get() !== undefined;
-}
-
 /** Run a subagent for an agent hook. Rejects when no runner is registered. */
 export function runAgent(request: AgentRunRequest): Promise<string> {
 	const runner = slot.get();

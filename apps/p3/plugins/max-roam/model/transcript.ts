@@ -20,7 +20,7 @@ import type { ArtifactInfo } from "./support/schemas.ts";
 
 type ConversationPeer = { id: string; title: string };
 
-import { type AssistantCost, cacheHitRate } from "./support/conversation-stats.ts";
+import { cacheHitRate } from "./support/conversation-stats.ts";
 import { type MessageData, messageData } from "./support/input.ts";
 import type { Author } from "./support/sender.ts";
 import { SHELL_ENTRY, shellData } from "./support/shell.ts";
@@ -28,7 +28,7 @@ import { isInterruptedError } from "./support/tool-calls.ts";
 
 // Pure display model of a Durable view: tool calls are joined with their live
 // slot and result entry, so one card follows a call from request to result.
-export type ToolStatus = "pending" | "running" | "done" | "error" | "interrupted";
+type ToolStatus = "pending" | "running" | "done" | "error" | "interrupted";
 export type ToolView = {
 	id: string;
 	name: string;
@@ -63,7 +63,7 @@ export type NestedCall = {
 	error?: string;
 };
 /** Who wrote a person's message: p2's author (named in its entry), or a p3 person by id (the page names them). */
-export type MessageAuthor = Author | { readonly kind: "person"; readonly id: string };
+type MessageAuthor = Author | { readonly kind: "person"; readonly id: string };
 
 export type Item =
 	| {
@@ -112,7 +112,7 @@ export type Item =
 	| { type: "tool"; key: string; tool: ToolView }
 	/** Entries between two loaded ones are missing (`TranscriptStore.fillGap`); `loading` while they load. */
 	| { type: "gap"; key: string; gap: Gap; loading: boolean };
-export { type AssistantCost, cacheHitRate };
+export { cacheHitRate };
 
 type Gap = Extract<TranscriptItem, { kind: "gap" }>;
 
@@ -315,7 +315,7 @@ function cachedItems(entry: EntryRecord, inputs: readonly unknown[], build: () =
 }
 
 /** A reply's quoted line: whose message it answers and the start of that message. */
-export type ReplyQuote = { entryId: number; name: string; excerpt: string };
+type ReplyQuote = { entryId: number; name: string; excerpt: string };
 
 /** What a plugin adds to its entry kind's messages (see `TranscriptEntries` in plugins/chat/contract.ts). */
 export type EntryDisplayOf = (kind: string, data: unknown) => { replyTo?: ReplyQuote; note?: string } | undefined;

@@ -344,7 +344,7 @@ const NONE: Restoring = { kind: "none" };
  * workspace right below `parent` whose makes have run `made`, or one archived already right below it (nothing to do: a
  * repeat).
  */
-export function archiveRefusal(c: Reads, { parent, thing }: ArchiveArgs, found: Archiving): void {
+function archiveRefusal(c: Reads, { parent, thing }: ArchiveArgs, found: Archiving): void {
 	if (found.kind === "archived" && found.parent === parent) return;
 	const line = c.workspaces.get({ workspace: thing });
 	if (found.kind !== "archive" || line === undefined || line.parent !== parent || parent === "") {
@@ -360,7 +360,7 @@ export function archiveRefusal(c: Reads, { parent, thing }: ArchiveArgs, found: 
  * `thing` archived below it with every workspace between archived (`parent` the nearest live one above it), or
  * `thing` live below it (nothing to do: a repeat).
  */
-export function restoreRefusal(c: Reads, { parent, thing }: ArchiveArgs, found: Restoring): void {
+function restoreRefusal(c: Reads, { parent, thing }: ArchiveArgs, found: Restoring): void {
 	if (found.kind === "live" && found.path.slice(0, -1).includes(parent)) return;
 	if (found.kind === "live") throw notWorkspaceBelow(thing, parent);
 	if (found.kind === "none" || c.workspaces.get({ workspace: parent }) === undefined)

@@ -73,7 +73,7 @@ export type InstanceSpec = {
 };
 
 /** One lease placed: the instance of each server it uses, by server name, and why entries of its project were refused. */
-export type PlacedLease = {
+type PlacedLease = {
 	readonly lease: Lease;
 	readonly servers: ReadonlyMap<string, string>;
 	readonly errors: readonly string[];

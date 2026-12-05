@@ -21,7 +21,7 @@ import { WORKSPACE_ITEM } from "./workspace.ts";
  * split's targets, none for a removed one; a name absent was no tick then), or `undefined` for a version its kind's
  * history lacks (a code downgrade, a new base, a version no registration recorded), which fails closed.
  */
-export type TickReading = "current" | ReadonlyMap<string, readonly string[]> | undefined;
+type TickReading = "current" | ReadonlyMap<string, readonly string[]> | undefined;
 
 /** The kinds as the store reads them: the rules' lookup, and each kind's data. */
 export type Kinds = KindsLookup & {
@@ -33,7 +33,7 @@ export type Kinds = KindsLookup & {
 };
 
 /** A kind's recorded ticks by name (`undefined`: none recorded, or a kind registered now). */
-export type RecordedKinds = (kind: string) => RecordedTicks | undefined;
+type RecordedKinds = (kind: string) => RecordedTicks | undefined;
 
 /**
  * One kind's ticks as the rules read them: all, those for people (sorted: an owner's answer), whom each is for, and

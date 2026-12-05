@@ -119,7 +119,7 @@ export function migrationOf(declared: SummaryDeclaration, old: unknown, from: nu
  * number, a class instance, an accessor), or its schema refuses it. The one check of every summary written or read
  * migrated; its size is its kind's to keep small (`summary.ts`).
  */
-export function refusal(declared: SummaryDeclaration, summary: unknown): string | undefined {
+function refusal(declared: SummaryDeclaration, summary: unknown): string | undefined {
 	// Strict JSON first: its walk reads only data properties, so no accessor of a value refused here ever runs.
 	if (!isJsonValue(summary)) return "not strict JSON (finite numbers, plain objects and arrays, no cycles)";
 	return checkValue(declared.schema, summary);

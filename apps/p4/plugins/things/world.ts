@@ -178,7 +178,7 @@ export type WorldSources = {
 export type ChildrenSource = { readonly workspace: string; readonly viewer: ChildrenViewer };
 
 /** Whose eyes a children list sees with (see `ChildrenSource`). */
-export type ChildrenViewer = PathAsker | { readonly kind: "server" };
+type ChildrenViewer = PathAsker | { readonly kind: "server" };
 
 /**
  * Which descendants list one screen asks for (`DescendantsList`): below which workspace, as which person, of which

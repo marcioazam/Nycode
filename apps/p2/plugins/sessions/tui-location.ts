@@ -18,7 +18,7 @@ import type { TuiContext } from "@p2/app/v1/tui";
 import { lineText } from "@p2/app/v1/tui";
 import { Envs } from "../envs/contract.ts";
 
-export { isRooted, joinPath, LOCAL, parseLocation } from "@p2/app/v1";
+export { joinPath, parseLocation } from "@p2/app/v1";
 
 export type Location = TypedLocation;
 

@@ -195,7 +195,7 @@ function madeWith(kinds: KindTicks, tick: string): string[] {
  * Rule 5 on workspace `workspace`'s own thing (item 88): its grants written at itself, its presence; anyone counted is
  * let in; Make ticks become `makes` within each kind's makers (114); the workspaces above the caller is present in.
  */
-export function ownFrom(all: Everything, kinds: KindTicks, workspace: string, caller: Caller): Answer {
+function ownFrom(all: Everything, kinds: KindTicks, workspace: string, caller: Caller): Answer {
 	const way = wayTo(all, workspace);
 	if (way === undefined) return undefined;
 	const kind = all.workspaceKinds.get(workspace)!;
@@ -270,13 +270,7 @@ export function ownFrom(all: Everything, kinds: KindTicks, workspace: string, ca
 }
 
 /** Rule 5 for one thing. */
-export function answerFrom(
-	all: Everything,
-	kinds: KindTicks,
-	workspace: string,
-	thing: string,
-	caller: Caller,
-): Answer {
+function answerFrom(all: Everything, kinds: KindTicks, workspace: string, thing: string, caller: Caller): Answer {
 	if (wayTo(all, workspace) === undefined) return undefined;
 	const state = walk(all, kinds, workspace, thing);
 	if (state.kind === undefined) return undefined;

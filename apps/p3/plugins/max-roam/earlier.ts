@@ -7,10 +7,10 @@ import type { ConversationView, EntryRecord } from "@nycode/p3/v1/web";
 import { useEffect, useState } from "react";
 
 /** What `Transcript`'s `entries` answers: a page of entries, newest last, and whether more lie before it. */
-export type EntriesPage = { readonly items: readonly EntryRecord[]; readonly more: boolean };
+type EntriesPage = { readonly items: readonly EntryRecord[]; readonly more: boolean };
 
 /** The query `entries` takes (the transcript contract's `EntriesQuery`). */
-export type EntriesQuery = { readonly minEntryId?: number; readonly maxEntryId?: number; readonly limit: number };
+type EntriesQuery = { readonly minEntryId?: number; readonly maxEntryId?: number; readonly limit: number };
 
 /** A reader of the transcript's older entries. */
 export type EntriesReader = (query: EntriesQuery, context: Context) => Promise<EntriesPage>;

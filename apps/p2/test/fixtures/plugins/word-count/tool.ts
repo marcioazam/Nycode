@@ -6,7 +6,7 @@ import { obj, str } from "@nycode/schema";
 /** What a call's result keeps for the UI, beside the text the model reads: the counts. */
 export type WordCountDetails = { words: number; lines: number };
 
-export function countWords(text: string): WordCountDetails {
+function countWords(text: string): WordCountDetails {
 	return { words: text.split(/\s+/).filter(Boolean).length, lines: text.split("\n").length };
 }
 

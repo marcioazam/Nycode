@@ -75,7 +75,7 @@ const WORDS = "the quick brown fox jumps over a lazy dog while the compiler chec
 );
 
 /** About `bytes` of text. */
-export function words(bytes: number): string {
+function words(bytes: number): string {
 	let out = "";
 	for (let i = 0; out.length < bytes; i++) out += `${WORDS[i % WORDS.length]}${i % 17 === 16 ? ".\n" : " "}`;
 	return out;

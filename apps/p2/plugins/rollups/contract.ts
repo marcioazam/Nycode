@@ -8,7 +8,7 @@ import { literal, local, method, remote, serverHost } from "@p2/app/v1";
  * A session a rollup collected: its ID, or its ID with `at`, the time its window compares and its list sorts by
  * (default the session's last activity), and `keep`, shown whatever its time (as a pinned session).
  */
-export const MemberSchema = union([
+const MemberSchema = union([
 	str({ minLength: 1, maxLength: 200 }),
 	obj({ id: str({ minLength: 1, maxLength: 200 }), at: opt(num()), keep: opt(bool()) }),
 ]);
@@ -17,14 +17,14 @@ export type Member = Static<typeof MemberSchema>;
 const Members = arr(MemberSchema, { maxItems: 5000 });
 
 /** Where a group's "+" starts a session: in a folder (env null: this device), or in a project by its name. */
-export const RollupTargetSchema = union([
+const RollupTargetSchema = union([
 	obj({ kind: literal("folder"), env: union([str(), nul()]), cwd: str({ minLength: 1 }) }),
 	obj({ kind: literal("project"), project: str({ minLength: 1 }) }),
 ]);
 export type RollupTarget = Static<typeof RollupTargetSchema>;
 
 /** A group a rollup returned; `keep`: shown even without a session in its window. */
-export const RollupGroupSchema = obj({
+const RollupGroupSchema = obj({
 	key: str({ minLength: 1, maxLength: 200 }),
 	name: str({ minLength: 1, maxLength: 120 }),
 	title: opt(str({ maxLength: 500 })),
@@ -68,10 +68,10 @@ export const RefreshSchema = union([
 export type Refresh = Static<typeof RefreshSchema>;
 
 /** A rollup key: lowercase, digits and dashes; its sidebar key is `rollup:<key>`. */
-export const RollupKeySchema = str({ pattern: "^[a-z0-9][a-z0-9-]{0,39}$" });
+const RollupKeySchema = str({ pattern: "^[a-z0-9][a-z0-9-]{0,39}$" });
 
 /** A rollup as saved: its key, its name in the sidebar, its window, when it refreshes, and its script. */
-export const RollupDefinitionSchema = obj({
+const RollupDefinitionSchema = obj({
 	key: RollupKeySchema,
 	name: str({ minLength: 1, maxLength: 60 }),
 	window: RollupWindowSchema,
@@ -97,7 +97,7 @@ export const RollupEntrySchema = obj({
 export type RollupEntry = Static<typeof RollupEntrySchema>;
 
 /** A trial run of a script against the sessions now: its output and what it read, or why it failed. */
-export const PreviewSchema = union([
+const PreviewSchema = union([
 	obj({ ok: literal(true), output: RollupOutputSchema, reads: arr(str()) }),
 	obj({ ok: literal(false), error: str() }),
 ]);

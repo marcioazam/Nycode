@@ -21,7 +21,7 @@ import { defineP2Tool, isTopLevel, type P2Tool } from "@p2/app/v1/worker";
 import { InheritedLocation, resolveChoice, Subagents } from "../subagents/contract.worker.ts";
 import { ownLocation } from "../subagents/tools.ts";
 
-export const AGENT_TOOL = "agent";
+const AGENT_TOOL = "agent";
 const ATTEMPTS = 3;
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));

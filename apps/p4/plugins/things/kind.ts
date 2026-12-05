@@ -68,7 +68,7 @@ import { checkNextSummary, type SummaryDeclaration } from "./summary.ts";
  * A tick as a kind declares it: its label (required here, optional in Chord), whom it is for (`all` when left out),
  * and the members and ticks it gives (none: a tick that gives no member, granted by its own name).
  */
-export type TickDeclaration = {
+type TickDeclaration = {
 	readonly label: MessageData;
 	readonly for?: TickFor;
 	readonly gives?: readonly string[];
@@ -78,13 +78,13 @@ export type TickDeclaration = {
 export type Makers = "anyone" | "people" | "plugin";
 
 /** In how many workspaces a thing of a kind may be linked. */
-export type Workspaces = "one" | "many";
+type Workspaces = "one" | "many";
 
 /** How several things of a kind reaching one workspace combine (decision 75): all apply, or only the nearest. */
 export type Stacking = "all" | "nearest";
 
 /** A kind's one thing (target §3): made in Nycode when the kind registers, made again if deleted. */
-export type OneThingDeclaration<I = unknown> = {
+type OneThingDeclaration<I = unknown> = {
 	readonly name: string;
 	readonly input: I;
 };
@@ -136,7 +136,7 @@ export type KindVersion = {
  * typed by the next version's own tick names `T` (an interface's come with the interface, refused at declaration too),
  * a new make input `I` (its type the next kind's).
  */
-export type KindData<T extends string = string, I extends Schema = Schema> = {
+type KindData<T extends string = string, I extends Schema = Schema> = {
 	readonly for?: { readonly [K in T]?: TickFor };
 	readonly defaultTicks?: DefaultTicks<T>;
 	readonly makers?: Makers;
@@ -384,7 +384,7 @@ type RemoteInput<
 > = Parameters<typeof remote<N, typeof THING_PARAMS, V, WithName<S>, M, E, T, typeof ThingAdmission>>[1];
 
 /** The contract `defineThing` makes. */
-export type ThingContract<
+type ThingContract<
 	N extends string,
 	V extends number,
 	S extends States,
@@ -812,7 +812,7 @@ function forOf(
  * ticks' labels, names and audiences (`checkTicks`), and a party's default ticks are ticks for that party
  * (`everyone` and `guests`: people; `agents`: agents).
  */
-export function checkKind(info: KindInfo): void {
+function checkKind(info: KindInfo): void {
 	checkTicks(info.name, ticksOf(info.contract), (tick) => tickFor(info, tick));
 	checkDefaults(info.name, info.defaultTicks, (tick) => tickFor(info, tick));
 }

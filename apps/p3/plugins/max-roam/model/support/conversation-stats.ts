@@ -2,17 +2,6 @@
 // response's cost record type and the cache-hit rate of a usage).
 import type { Usage } from "@nycode/ai";
 
-export type AssistantCost = {
-	entryId: string;
-	timestamp: number;
-	cost: number;
-	/** Undefined when the response reported no prompt tokens. */
-	cacheHit: number | undefined;
-	provider: string;
-	model: string;
-	stopReason: string;
-};
-
 /** Share of prompt tokens served from the provider cache, or undefined without prompt tokens. */
 export function cacheHitRate(usage: Usage): number | undefined {
 	const prompt = usage.input + usage.cacheRead + usage.cacheWrite;

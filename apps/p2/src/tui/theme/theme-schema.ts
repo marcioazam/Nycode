@@ -30,7 +30,7 @@ function colorValue(description?: string) {
 	);
 }
 
-export const ColorValueSchema = colorValue();
+const ColorValueSchema = colorValue();
 
 export type ThemeColorValue = Static<typeof ColorValueSchema>;
 
@@ -50,7 +50,7 @@ const ThemeColorsSchema = unsafe<ThemeColorValues<ThemeColorValue>>(
 	}),
 );
 
-export const ThemeJsonSchema = obj(
+const ThemeJsonSchema = obj(
 	{
 		$schema: opt(str({ description: "JSON schema reference" })),
 		name: str({

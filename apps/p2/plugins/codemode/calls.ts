@@ -10,7 +10,7 @@ import {
 import type { Context } from "@p2/app/v1";
 
 /** What a call removed mid-script reports, as its output, before Durable settles it aborted. */
-export const REMOVED_MESSAGE = "Code mode was removed while this script ran.";
+const REMOVED_MESSAGE = "Code mode was removed while this script ran.";
 /** How long to wait for that output to be committed to the call's slot before aborting anyway. */
 const REPORT_MS = 2000;
 

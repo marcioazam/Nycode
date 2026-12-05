@@ -2,13 +2,13 @@ import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@ny
 import { keyedRegistry, literal, local, method, param, record, remote, serverHost } from "@p2/app/v1";
 import { MAX_INVITE_SECONDS } from "./durations.ts";
 
-export const ModeSchema = union([literal("view"), literal("full")]);
+const ModeSchema = union([literal("view"), literal("full")]);
 export type ShareMode = Static<typeof ModeSchema>;
 
 /** How long an invite opens, in seconds (see `Shares`): at most what Radius allows. */
 const ValidForSchema = int({ minimum: 60, maximum: MAX_INVITE_SECONDS });
 
-export const LinkSchema = obj({
+const LinkSchema = obj({
 	id: str(),
 	session: str(),
 	mode: ModeSchema,
@@ -17,7 +17,7 @@ export const LinkSchema = obj({
 export type ShareLink = Static<typeof LinkSchema>;
 
 /** A guest's current principal: the sessions shared with it now (see `GuestPrincipal`). */
-export const GuestGrantSchema = obj({
+const GuestGrantSchema = obj({
 	kind: literal("guest"),
 	id: str(),
 	name: str(),
@@ -27,9 +27,9 @@ export const GuestGrantSchema = obj({
 	revision: num(),
 });
 
-export const PersonSchema = obj({ id: str(), name: str(), session: str(), mode: ModeSchema });
+const PersonSchema = obj({ id: str(), name: str(), session: str(), mode: ModeSchema });
 
-export const ConnectedSchema = obj({
+const ConnectedSchema = obj({
 	id: str(),
 	name: str(),
 	sessions: record(ModeSchema),

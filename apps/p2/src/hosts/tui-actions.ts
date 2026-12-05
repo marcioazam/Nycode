@@ -32,8 +32,8 @@ import { applyPrefsPatch, prefsDiff, readPrefsFile, validatePrefsPatch, writePre
 import { cookieTransport, type TuiRequestInit, type TuiTransport } from "./tui-transport.ts";
 import type { ConsentRequest } from "./tui-trusted-ui.ts";
 
-export const MAX_COPY = 1024 * 1024;
-export const MAX_DOWNLOAD = 25 * 1024 * 1024;
+const MAX_COPY = 1024 * 1024;
+const MAX_DOWNLOAD = 25 * 1024 * 1024;
 const MAX_EDITOR = 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ARTIFACT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -81,8 +81,8 @@ function firstLine(text: string): string {
 }
 
 /** Splits an editor command into argv without a shell (quotes group words; nothing is expanded). */
-export const MAX_UPLOAD = 25 * 1024 * 1024;
-export type UploadedFile = { id: string; name: string; size: number; mimeType?: string };
+const MAX_UPLOAD = 25 * 1024 * 1024;
+type UploadedFile = { id: string; name: string; size: number; mimeType?: string };
 const IMAGE_EXTENSIONS: Record<string, string> = {
 	png: "image/png",
 	jpg: "image/jpeg",

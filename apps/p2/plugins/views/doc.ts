@@ -108,7 +108,7 @@ export function viewName(views: readonly View[], id: string): string {
 }
 
 /** Text quoted on one line, shortened to `max` characters. */
-export function quoted(text: string, max = 600): string {
+function quoted(text: string, max = 600): string {
 	const line = text.replace(/\s+/g, " ").trim();
 	return `«${line.length > max ? `${line.slice(0, max)}…` : line}»`;
 }
@@ -156,7 +156,7 @@ export type Carried = {
 };
 
 /** An item shown in the transcript, as `inline` selections are keyed: its kind and ID. */
-export const inlineKey = (selection: { readonly kind: string; readonly item: string }): string =>
+const inlineKey = (selection: { readonly kind: string; readonly item: string }): string =>
 	`${selection.kind}:${selection.item}`;
 
 /**

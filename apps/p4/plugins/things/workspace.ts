@@ -232,7 +232,7 @@ const INTERNAL_TICKS: ReadonlySet<string> = new Set(["present", "make"]);
 type InternalTick = "present" | "make";
 
 /** A workspace tick (decisions 80, 148, 163): `Workspace`'s stored ticks, each for people and agents alike. */
-export type WorkspaceTick = Exclude<TickName<typeof Workspace>, InternalTick>;
+type WorkspaceTick = Exclude<TickName<typeof Workspace>, InternalTick>;
 
 /** The management ticks: given only to named parties (decision 164), never by default to the agents. */
 type ManagementTick = "managePeople" | "manageTicks";
@@ -249,7 +249,7 @@ export function isManagementTick(tick: string): boolean {
  * A workspace kind's default ticks: workspace ticks and Make ticks, the agents' never a management tick (decision
  * 164).
  */
-export type WorkspaceDefaultTicks = {
+type WorkspaceDefaultTicks = {
 	readonly everyone?: readonly (WorkspaceTick | MakeTick)[];
 	readonly agents?: readonly (Exclude<WorkspaceTick, ManagementTick> | MakeTick)[];
 	readonly guests?: readonly (WorkspaceTick | MakeTick)[];

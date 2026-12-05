@@ -149,7 +149,7 @@ export function childPromptBody(agent: AgentConfig, skillRoots: string[], memory
 }
 
 /** The parent's MCP tool aliases, published by the mcp extension on the shared bus;
- * the module-level seam matches setMcpToolCaller's. Children read the same MCP config
+ * the module-level seam matches callMcpTool's slot. Children read the same MCP config
  * files, so the parent's roster is the translation table for server-level patterns. */
 let knownMcpAliases: ReadonlyArray<{ nycode: string; claude: string }> = [];
 
@@ -341,25 +341,11 @@ const PROMPT_FILE_THRESHOLD_BYTES = 32 * 1024;
 /** Hard safety cap on prompt-file briefs (4 MiB). */
 const PROMPT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Keep exported for legacy callers; taskWithStartContext still honors Linux's argv cap. */
-const TASK_ARGV_MAX_BYTES = 96 * 1024;
-
 /** Assemble task text with optional SubagentStart hook contexts ahead of it. */
 function assembleTaskText(task: string, contexts: string[], raw = false): string {
 	const context = contexts.filter(Boolean).join("\n");
 	if (raw) return context ? `${context}\n\n${task}` : task;
 	return context ? `${context}\n\nTask: ${task}` : `Task: ${task}`;
-}
-
-/** The task argument with any SubagentStart hook context ahead of it, per Claude:
- * "added to the subagent's context at the start of its conversation, before its
- * first prompt". Capped as one combined string, since either the context or the
- * task alone can already be oversized. */
-export function taskWithStartContext(task: string, contexts: string[]): string {
-	const assembled = assembleTaskText(task, contexts);
-	if (Buffer.byteLength(assembled, "utf-8") <= TASK_ARGV_MAX_BYTES) return assembled;
-	const kept = sliceBytes(assembled, TASK_ARGV_MAX_BYTES);
-	return `${kept}\n\n[truncated: too long for the child process to receive]`;
 }
 
 export interface PreparedTaskArg {

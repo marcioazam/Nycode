@@ -591,10 +591,10 @@ export type Unlinked = { readonly kind: "removed" | "deleted" };
 const REMOVED: Unlinked = { kind: "removed" };
 
 /** An unlink that deleted the thing with its last link, or removed a workspace right below. */
-export const DELETED: Unlinked = { kind: "deleted" };
+const DELETED: Unlinked = { kind: "deleted" };
 
 /** The refusal of a Remove a person confirmed on what has become the thing's last link (target §8, `last_link`). */
-export function lastLink(thing: string) {
+function lastLink(thing: string) {
 	return invalid("args", `things: last_link: ${thing} has no other link now`, {
 		message: messages.message("lastLink"),
 	});

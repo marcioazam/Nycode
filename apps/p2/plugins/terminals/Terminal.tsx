@@ -74,7 +74,7 @@ const LONG_PRESS_MS = 350;
 const SELECTION_HOLD_MS = 15_000;
 const PLACEMENT = "p2-terminal-position";
 
-export function terminalPlacement(): TerminalPlacement {
+function terminalPlacement(): TerminalPlacement {
 	try {
 		return localStorage.getItem(PLACEMENT) === "bottom" ? "bottom" : "side";
 	} catch {

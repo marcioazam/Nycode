@@ -105,7 +105,7 @@ export function substituteArgs(content: string, args: string[]): string {
 }
 
 /** Nycode's skill block: the skill's body with its name and location, then the user's arguments. */
-export function skillBlock(skill: SkillFile, fileContent: string, args: string): string {
+function skillBlock(skill: SkillFile, fileContent: string, args: string): string {
 	const body = parseFrontmatter(fileContent).body.trim();
 	const block = `<skill name="${skill.name}" location="${skill.path}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
 	return args ? `${block}\n\n${args}` : block;

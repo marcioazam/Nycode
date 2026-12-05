@@ -7,13 +7,13 @@
 import type { HostEvent, HostSend } from "./reference-host.ts";
 
 /** How a side takes a message: as `Reading`'s kinds (`bridge.ts`). */
-export type Expect = "take" | "ignore" | "report" | "foreign";
+type Expect = "take" | "ignore" | "report" | "foreign";
 
 /** A message one side sends and how the other takes it. */
 export type MessageCase = { readonly name: string; readonly message: unknown; readonly expect: Expect };
 
 /** One step of a trace: an event, then whether the page is covered and what the host sent for it. */
-export type TraceStep = {
+type TraceStep = {
 	readonly event: HostEvent;
 	readonly covered: boolean;
 	readonly sends: readonly HostSend[];

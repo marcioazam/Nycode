@@ -12,7 +12,7 @@ const path = require("node:path");
 const { VISIBLE_CONTENT, PATH_FORBIDDEN_CHARACTER, WINDOWS_RESERVED_COMPONENT, UNSAFE_DIAGNOSTIC_CHARACTER, escapeUnsafeDiagnosticCharacters, hasVisibleProse } = require("./shared/safe-text.cjs");
 const { LIMITS } = require("./findings/limits.cjs");
 const { collect, collectSchemaErrors } = require("./findings/schema.cjs");
-const { collectFindingSemanticErrors, isSafeRelativeSourcePath } = require("./findings/semantics.cjs");
+const { isSafeRelativeSourcePath } = require("./findings/semantics.cjs");
 const { validateDocument, loadSchema } = require("./findings/document.cjs");
 const { enforceJsonTextLimits } = require("./findings/json-text.cjs");
 const { JsonStructureError, SafeInputError, readFileWithinLimit: readSafeInput } = require("./shared/safe-input.cjs");
@@ -81,7 +81,6 @@ module.exports = {
   VISIBLE_CONTENT,
   WINDOWS_RESERVED_COMPONENT,
   collect,
-  collectFindingSemanticErrors,
   collectSchemaErrors,
   hasVisibleProse,
   isSafeRelativeSourcePath,

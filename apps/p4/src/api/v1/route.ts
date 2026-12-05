@@ -83,7 +83,7 @@ export type OnPiece = (piece: readonly string[], how: "push" | "replace") => voi
 export const VIEW_ID = new RegExp(VIEW_ID_PATTERN);
 
 /** The segment after which the piece of what draws the main area starts. */
-export const PIECE = "-";
+const PIECE = "-";
 
 /** The segments the base reads after a path's ids; no id is one of them. */
 export const RESERVED_SEGMENTS: ReadonlySet<string> = new Set(["t", "p", "g", "settings", PIECE]);

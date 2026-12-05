@@ -27,5 +27,5 @@ export const ChildRows = evolveTable(ChildRowsV1, (t) =>
 		jsonColumn(arr(ChildSchema), { version: 2, migrate: (old) => old as Child[] }),
 	),
 );
-export type ChildTable = TableOf<typeof ChildRows>;
+type ChildTable = TableOf<typeof ChildRows>;
 export type ChildRow = ChildTable extends Table<infer C, readonly string[]> ? RowOf<C> : never;

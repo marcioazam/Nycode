@@ -196,7 +196,7 @@ export function modelText(ref: ModelRef): string {
 }
 
 /** The reference `text` names, if it has the form `provider/modelId`. */
-export function modelRef(text: string): ModelRef | undefined {
+function modelRef(text: string): ModelRef | undefined {
 	const slash = text.indexOf("/");
 	return slash > 0 ? { provider: text.slice(0, slash), modelId: text.slice(slash + 1) } : undefined;
 }

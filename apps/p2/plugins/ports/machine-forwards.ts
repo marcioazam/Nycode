@@ -55,7 +55,7 @@ export async function listMachineForwards(request: AgentRequest): Promise<Machin
  * Opens or updates a forward: by `id`, else the forward of `port` with `tag` (the agent's idempotent open). `public`
  * absent keeps it private on a new forward.
  */
-export async function setMachineForward(
+async function setMachineForward(
 	request: AgentRequest,
 	forward: { id?: string; port: number; name?: string; public?: boolean; tag?: unknown },
 ): Promise<AgentForward> {

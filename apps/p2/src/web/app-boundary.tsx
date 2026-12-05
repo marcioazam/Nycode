@@ -49,7 +49,7 @@ const sessionOfPage = (): string | undefined => /^\/s\/([0-9a-f-]+)/.exec(locati
  * the tab's navigation and draft) and the service worker's kept page, so the next load starts from the server's state
  * with the current code.
  */
-export async function resetSessionState(session: string): Promise<void> {
+async function resetSessionState(session: string): Promise<void> {
 	try {
 		for (const key of Object.keys(localStorage)) if (key.includes(session)) localStorage.removeItem(key);
 		const panels: unknown = JSON.parse(localStorage.getItem("p2-session-panels") ?? "[]");

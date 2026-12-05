@@ -23,7 +23,7 @@ import { linkAnswer, linkPage } from "./link-page.ts";
 import { messages } from "./messages.ts";
 
 /** The invite provider's name, and so its routes' prefix (`INVITE_PATH`). */
-export const INVITE = "invite";
+const INVITE = "invite";
 
 /** Serves the invite provider on `host`. */
 export function serveInvite(host: FacetHost<P4Principal>): void {

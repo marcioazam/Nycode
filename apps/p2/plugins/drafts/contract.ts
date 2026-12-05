@@ -1,13 +1,13 @@
 import { arr, num, obj, type Static, str, union } from "@nycode/schema";
 import { literal, local, method, param, record, remote, sessionHost } from "@p2/app/v1";
 
-export const AuthorSchema = obj({
+const AuthorSchema = obj({
 	kind: union([literal("owner"), literal("guest")]),
 	id: str(),
 	name: str(),
 });
 
-export const DraftSchema = obj({ id: num(), text: str() });
+const DraftSchema = obj({ id: num(), text: str() });
 export type Draft = Static<typeof DraftSchema>;
 
 /** Restored drafts by `<conversation>:<author id>`, oldest first. */

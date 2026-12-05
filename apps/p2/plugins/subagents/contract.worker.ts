@@ -22,7 +22,7 @@ import type { P2Tool } from "@p2/app/v1/worker";
 import { modelRefOf } from "./contract.ts";
 import { closeModels } from "./model-list.ts";
 
-export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const TEAM_TOOL = "team";
 
 export type Subagent = {
@@ -51,7 +51,7 @@ export type Subagent = {
 	archived?: true;
 };
 /** A code mode script's one-shot agent (plugins/agent), listed for inspection from the script's tool card. */
-export type OneShot = {
+type OneShot = {
 	conversationId: ConversationId;
 	label: string;
 	model: string;

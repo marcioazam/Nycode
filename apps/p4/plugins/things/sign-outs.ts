@@ -21,13 +21,13 @@ import type { SignOut } from "./contract.server.ts";
 import { CHAINED, chainOnRestartLimit, passCrashGate, RetryState, retrying } from "./jobs.ts";
 
 /** The persons a commit removed, whose sign-ins end. */
-export const SignOutArgs = obj({ persons: arr(str()), ...CHAINED });
+const SignOutArgs = obj({ persons: arr(str()), ...CHAINED });
 
 /** What a `things.sign-out` run ends (see `SignOutArgs`). */
-export type SignOutArgs = Static<typeof SignOutArgs>;
+type SignOutArgs = Static<typeof SignOutArgs>;
 
 /** The sign-ins of removed persons ended (see the file's head). */
-export const SignOutJob = defineJob("things.sign-out", {
+const SignOutJob = defineJob("things.sign-out", {
 	version: 1,
 	args: SignOutArgs,
 	result: obj({}),

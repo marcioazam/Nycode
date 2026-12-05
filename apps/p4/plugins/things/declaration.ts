@@ -181,7 +181,7 @@ type Loose<T, N> = { readonly [K in keyof T as K extends N ? never : K]: T[K] } 
 };
 
 /** The last step of contract `C`'s history. */
-export type LastStep<C extends Contract> = NonNullable<C["~shape"]>["history"] extends readonly [...unknown[], infer L]
+type LastStep<C extends Contract> = NonNullable<C["~shape"]>["history"] extends readonly [...unknown[], infer L]
 	? L
 	: never;
 

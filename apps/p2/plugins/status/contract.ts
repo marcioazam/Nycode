@@ -6,7 +6,7 @@ import { literal, local, method, param, record, remote, serverHost, unsafe } fro
  * What a busy conversation does now: the model answers (`thinking`), tools of its current round run (their names, in
  * call order, at least one), it compacts its context, or other work runs (`working`: hooks, waiting for its own tasks).
  */
-export const WorkStepSchema = union([
+const WorkStepSchema = union([
 	obj({ kind: literal("thinking") }),
 	obj({ kind: literal("tools"), names: arr(str(), { minItems: 1 }) }),
 	obj({ kind: literal("compacting") }),
@@ -15,17 +15,17 @@ export const WorkStepSchema = union([
 export type WorkStep = Static<typeof WorkStepSchema>;
 
 /** A busy conversation's work: since when it is busy (the worker's clock, ms), its tool rounds so far and its step. */
-export const WorkSchema = obj({ since: num(), rounds: num(), step: WorkStepSchema });
+const WorkSchema = obj({ since: num(), rounds: num(), step: WorkStepSchema });
 export type Work = Static<typeof WorkSchema>;
 
 /**
  * Why a conversation's last run ended without an answer: Durable's run failure reason (e.g. `model_error`, `aborted`)
  * and its detail (an error's text; owners only).
  */
-export const RunFailureSchema = obj({ reason: str(), detail: opt(str()) });
+const RunFailureSchema = obj({ reason: str(), detail: opt(str()) });
 export type RunFailure = Static<typeof RunFailureSchema>;
 
-export const StatusSchema = obj({
+const StatusSchema = obj({
 	/** A worker process runs for the session. */
 	running: bool(),
 	error: opt(str()),
@@ -40,7 +40,7 @@ export const StatusSchema = obj({
 	failure: opt(RunFailureSchema),
 });
 export type Status = Static<typeof StatusSchema>;
-export const StatusesSchema = record(StatusSchema);
+const StatusesSchema = record(StatusSchema);
 
 /**
  * What a worker reports of its work: its live tasks, its busy conversations and what they do, its main conversation's

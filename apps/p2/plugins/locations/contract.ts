@@ -5,7 +5,7 @@ import { arr, nul, num, obj, opt, type Static, str, union } from "@nycode/schema
 import { DirectoryListingSchema, literal, method, remote, serverHost } from "@p2/app/v1";
 
 /** One environment as an agent sees it: never keys or identity files. */
-export const EnvInfoSchema = obj({
+const EnvInfoSchema = obj({
 	name: str(),
 	/**
 	 * `gondolin`: a sandbox, `host` naming the SSH environment it runs on; conversations working there cannot leave it.

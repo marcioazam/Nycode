@@ -17,7 +17,7 @@ import "./activity.css";
 type Face = { key: string; label: string; content: ReactNode; failed?: boolean };
 
 /** How long the run has taken: counting while the agent works, the total once it is done. */
-export function Elapsed({
+function Elapsed({
 	startedAt,
 	endedAt,
 	working,

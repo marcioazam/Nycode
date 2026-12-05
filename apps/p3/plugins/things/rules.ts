@@ -480,7 +480,7 @@ function madeWith(tick: string, kinds: KindsLookup): readonly string[] {
  * workspace of a registered kind holds workspaces (decision 13: a leaf never). Answers, WhoMay's cells and the store's
  * writes use this one ceiling.
  */
-export function makeable(kind: string, workspace: string, maker: Maker, kinds: KindsLookup): boolean {
+function makeable(kind: string, workspace: string, maker: Maker, kinds: KindsLookup): boolean {
 	// Only a plain workspace of a registered kind holds workspaces (a leaf never; one whose kind is gone may be one).
 	if (kinds.sortOf(kind) !== "no" && kinds.sortOf(workspace) !== "plain") return false;
 	const makers = kinds.makersOf(kind);

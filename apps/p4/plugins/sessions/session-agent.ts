@@ -15,7 +15,7 @@ import { AgentStore } from "./store.ts";
  * Session `session`'s agent thing for the server's own code: its id while `session` is a session with one (`""`:
  * none: no workspace of the session kind, or no agent thing yet). One per session, shared by its callers' answers.
  */
-export const SessionOf = local("sessions.session-of", {
+const SessionOf = local("sessions.session-of", {
 	version: 1,
 	params: { session: str() },
 	members: { agent: str() },

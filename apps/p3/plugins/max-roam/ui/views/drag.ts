@@ -18,7 +18,7 @@ const EDGE_SHARE = 0.2;
  * Near two edges at once (a corner), the nearer one by share of the size, so a corner of a wide group splits it
  * sideways.
  */
-export function sideAt(x: number, y: number, rect: DOMRect): ViewGridSide | undefined {
+function sideAt(x: number, y: number, rect: DOMRect): ViewGridSide | undefined {
 	const left = x - rect.left;
 	const top = y - rect.top;
 	const bandX = Math.min(Math.max(EDGE, rect.width * EDGE_SHARE), rect.width / 3);

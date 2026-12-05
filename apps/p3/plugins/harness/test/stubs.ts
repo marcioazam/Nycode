@@ -106,7 +106,7 @@ const LoginKind = defineThing("test.login", {
 });
 
 /** A request a scripted login received: its provider, the last message's text, the tools offered, the system prompt. */
-export type Request = {
+type Request = {
 	provider: string;
 	last: string;
 	tools: string[];

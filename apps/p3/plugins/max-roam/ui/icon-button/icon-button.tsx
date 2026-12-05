@@ -12,10 +12,10 @@ import { pressScale } from "../utils/press.ts";
 import styles from "./icon-button.module.css";
 
 /** A tap shows as pressed for this long (ms) at least: as long as its feedback takes (Elanor's `transition.feedback`). */
-export const pressedAtLeast = (): number => tokenTime("--semantic-transition-feedback-duration", undefined, 150);
+const pressedAtLeast = (): number => tokenTime("--semantic-transition-feedback-duration", undefined, 150);
 
-export type IconButtonSize = "small" | "medium";
-export type IconButtonHierarchy = "primary" | "secondary" | "tertiary" | "quiet";
+type IconButtonSize = "small" | "medium";
+type IconButtonHierarchy = "primary" | "secondary" | "tertiary" | "quiet";
 
 export interface IconButtonProps extends Omit<ElanorIconButtonProps, "hierarchy" | "density"> {
 	/**

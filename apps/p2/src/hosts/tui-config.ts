@@ -6,8 +6,8 @@ import { ownerLinkToken, ownerOrigin } from "../runtime/owner-link.ts";
 
 export type TuiCredentials = { cookie?: string | undefined };
 /** A share-link guest of one origin (section 4.1): its own cookie, separate from an owner cookie. */
-export type TuiGuest = { cookie: string; session?: string | undefined };
-export type TuiConnection = TuiCredentials & { guest?: TuiGuest };
+type TuiGuest = { cookie: string; session?: string | undefined };
+type TuiConnection = TuiCredentials & { guest?: TuiGuest };
 export type TuiConfig = { connections: Record<string, TuiConnection> };
 /**
  * Who the launcher signed in as. Only `cookie` is ever sent, and only by the launcher. `local`: signed in with the data
@@ -81,7 +81,7 @@ const isLoopback = (url: URL): boolean =>
 	["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) && url.protocol === "http:";
 
 /** A share link `<origin>/join/<token>` (plugins/sharing). Its origin must be the TUI's. */
-export function joinLinkToken(value: string, origin: URL): string {
+function joinLinkToken(value: string, origin: URL): string {
 	let link: URL;
 	try {
 		link = new URL(value.trim());
@@ -94,7 +94,7 @@ export function joinLinkToken(value: string, origin: URL): string {
 	return token;
 }
 /** The origin of a share link, for `--join` without a URL argument. */
-export function joinLinkOrigin(value: string): URL {
+function joinLinkOrigin(value: string): URL {
 	let link: URL;
 	try {
 		link = new URL(value.trim());
@@ -105,7 +105,7 @@ export function joinLinkOrigin(value: string): URL {
 }
 
 /** A display name as the join page accepts it: one line, at most 40 characters, not verified by anyone. */
-export function guestName(value: string): string {
+function guestName(value: string): string {
 	const name = value
 		// biome-ignore lint/suspicious/noControlCharactersInRegex: names never carry terminal controls.
 		.replace(/[\x00-\x1f\x7f-\x9f]/g, "")
@@ -116,7 +116,7 @@ export function guestName(value: string): string {
 }
 
 /** Redeems a share link (POST /join): exact Origin, no redirects, bounded body; keeps an existing guest identity. */
-export async function redeemJoin(url: URL, token: string, name: string, guest?: TuiGuest): Promise<TuiGuest> {
+async function redeemJoin(url: URL, token: string, name: string, guest?: TuiGuest): Promise<TuiGuest> {
 	const response = await fetch(new URL("/join", url), {
 		method: "POST",
 		headers: { ...connectionHeaders(url, { cookie: guest?.cookie }), "Content-Type": "application/json" },
@@ -168,7 +168,7 @@ async function readLimited(response: Response, limit: number): Promise<string> {
 }
 
 /** Whether a guest cookie is still admitted: `/__p2_tui` serves admitted guests only (401/403 when it ended). */
-export async function checkGuest(url: URL, guest: TuiGuest): Promise<boolean> {
+async function checkGuest(url: URL, guest: TuiGuest): Promise<boolean> {
 	const response = await fetch(new URL("/__p2_tui", url), {
 		method: "HEAD",
 		headers: connectionHeaders(url, guest),

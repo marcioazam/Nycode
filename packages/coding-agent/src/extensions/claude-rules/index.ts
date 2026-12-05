@@ -428,15 +428,6 @@ export function rulesLoadedMessage(
 	return `${fg("accent", rulesGlyph(env))}${glyphGap(env)}${fg("text", bold("regras"))}  ${fg("muted", globalPart)} ${fg("dim", "·")} ${fg("muted", projectPart)} ${fg("dim", `· ${mode}`)}`;
 }
 
-// Module level because the working list lives in each extension instance's closure.
-let pendingScopedRules = 0;
-
-/** Test seam: scoped rules still awaiting attachment in the current session, for
- * asserting that a fully attached rule leaves the per-tool-result working list. */
-export function pendingScopedRuleCount(): number {
-	return pendingScopedRules;
-}
-
 export default function claudeRulesExtension(nycode: ExtensionAPI) {
 	// ex-no-context-files (02 §3.2): `-nc` and `omitClaudeMd` agents arm the switch both this extension and
 	// context-imports read at session_start/before_agent_start; this one loads first.
@@ -496,7 +487,6 @@ export default function claudeRulesExtension(nycode: ExtensionAPI) {
 			})),
 		];
 		scopedTargets = attachTargets;
-		pendingScopedRules = attachTargets.length;
 		// Relative to cwd, which the read tool resolves: an ancestor dir yields a
 		// `../…/.claude/rules` the model can follow, where a bare '.claude/rules'
 		// would point at a nonexistent path under the subdirectory.
@@ -539,7 +529,6 @@ export default function claudeRulesExtension(nycode: ExtensionAPI) {
 	// Claude reads files they apply to", so every rule is armed again.
 	const rearm = (): void => {
 		attachTargets = scopedTargets;
-		pendingScopedRules = attachTargets.length;
 	};
 	nycode.on("session_compact", rearm);
 	nycode.on("session_tree", rearm);
@@ -587,7 +576,6 @@ export default function claudeRulesExtension(nycode: ExtensionAPI) {
 			});
 		}
 		attachTargets = remaining;
-		pendingScopedRules = attachTargets.length;
 		if (bodies.length === 0) return;
 		return { content: [...event.content, ...bodies.map((text) => ({ type: "text" as const, text }))] };
 	});

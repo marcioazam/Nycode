@@ -21,7 +21,7 @@ export const SkillText = obj({ text: str(), files: arr(str()) });
 export type SkillText = Static<typeof SkillText>;
 
 /** What Use gives: the members an agent with Use is granted. */
-export const SKILLS_USES = ["read"] as const;
+const SKILLS_USES = ["read"] as const;
 
 /** A set of skills: the list and the folder, plain; Use gives `read`. */
 export const SkillsKind = defineThing("prompt.skills", {

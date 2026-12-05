@@ -35,13 +35,13 @@ import {
  * A workspace being removed, with its path text and its workspace kind (its line is cut in the removal's commit, so its
  * kind is kept here for its delete hook): what is under it is cleared in background commits.
  */
-export const RemoveArgs = obj({ workspace: str(), pathText: str(), kind: str(), ...CHAINED });
+const RemoveArgs = obj({ workspace: str(), pathText: str(), kind: str(), ...CHAINED });
 
 /** What a `things.remove` run clears (see `RemoveArgs`). */
-export type RemoveArgs = Static<typeof RemoveArgs>;
+type RemoveArgs = Static<typeof RemoveArgs>;
 
 /** A workspace's removal: its subtree cleared, then itself (see the file's head). */
-export const Remove = defineJob("things.remove", {
+const Remove = defineJob("things.remove", {
 	version: 1,
 	args: RemoveArgs,
 	result: obj({}),
@@ -50,13 +50,13 @@ export const Remove = defineJob("things.remove", {
 });
 
 /** A workspace gone (cleared) whose kinds are told. */
-export const GoneArgs = obj({ workspace: str(), ...CHAINED });
+const GoneArgs = obj({ workspace: str(), ...CHAINED });
 
 /** What a `things.gone` run tells (see `GoneArgs`). */
-export type GoneArgs = Static<typeof GoneArgs>;
+type GoneArgs = Static<typeof GoneArgs>;
 
 /** Every kind's `workspaceGone` for one gone workspace (see the file's head). */
-export const Gone = defineJob("things.gone", {
+const Gone = defineJob("things.gone", {
 	version: 1,
 	args: GoneArgs,
 	result: obj({}),

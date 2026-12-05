@@ -113,7 +113,7 @@ const withNested = new WeakMap<ToolActivityTable, WeakMap<ToolView, ToolView>>()
  * A call with its own calls as its tool's contribution reads them (`ToolActivity.nestedCalls`: a script's final list
  * from its result), else as Durable showed them (`tool.calls`).
  */
-export function resolveNested(tool: ToolView, tools: ToolActivityTable): ToolView {
+function resolveNested(tool: ToolView, tools: ToolActivityTable): ToolView {
 	const own = tools.get(tool.name)?.nestedCalls;
 	if (!own) return tool;
 	const resolved = withNested.get(tools) ?? new WeakMap<ToolView, ToolView>();
@@ -680,7 +680,7 @@ function withResults(tool: ToolView): ToolView[] {
 }
 
 /** Where a call's result for the person shows, if it made one. */
-export const placement = (tool: ToolView, tools: ToolActivityTable): ResultPlacement | false =>
+const placement = (tool: ToolView, tools: ToolActivityTable): ResultPlacement | false =>
 	tools.get(tool.name)?.hasResult?.(tool) || false;
 
 /** A duration as a reader says it: 12s, 1m 05s, 1h 02m. */

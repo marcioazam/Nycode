@@ -51,7 +51,7 @@ const PAGE_API = [
 ].join("\n");
 
 /** The namespace of the artifact tools in code mode. */
-export const ARTIFACT_NAMESPACE: ToolNamespace = {
+const ARTIFACT_NAMESPACE: ToolNamespace = {
 	name: "artifact",
 	description: "Artifacts (html, md) of this session: write, edit, show inline or beside the chat.",
 	instructions: [
@@ -66,7 +66,7 @@ export const ARTIFACT_NAMESPACE: ToolNamespace = {
 };
 
 /** The tools' result details: the artifact a call acted on (`artifact_show`'s inline card reads them). */
-export type ArtifactDetails = { kind?: "html" | "md"; id?: string; version?: number };
+type ArtifactDetails = { kind?: "html" | "md"; id?: string; version?: number };
 
 /** A tool of the set: code mode only, its outcome a structured value and one line of text. */
 function artifactTool<A extends object>(tool: {

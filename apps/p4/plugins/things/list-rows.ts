@@ -91,12 +91,7 @@ const NOTHING: Computed<never> = { rows: [], rowOf: () => undefined };
  * answer; for a Hide holder there also those hidden there (switched off) they would be let in on if shown. A thing's
  * row by key over the same `here`.
  */
-export function thingsList(
-	r: ListReads,
-	workspace: string,
-	asker: Asker,
-	filter: ThingsFilter,
-): Computed<ThingListRow> {
+function thingsList(r: ListReads, workspace: string, asker: Asker, filter: ThingsFilter): Computed<ThingListRow> {
 	const here = hereOf(r, workspace, asker);
 	if (here === undefined) return NOTHING;
 	const rowOf = (at: ThingAt | undefined) => (at?.answer === undefined ? undefined : thingRow(r, here, at, true));
@@ -114,7 +109,7 @@ export function thingsList(
  * Hide holder) with `onlyHere` for a Link holder; for anyone else present `thingsList`'s rows. A thing's row by key
  * over the same `here`.
  */
-export function managedList(r: ListReads, workspace: string, asker: Asker, filter: ThingsFilter): Computed<ManagedRow> {
+function managedList(r: ListReads, workspace: string, asker: Asker, filter: ThingsFilter): Computed<ManagedRow> {
 	const here = hereOf(r, workspace, asker);
 	if (here === undefined) return NOTHING;
 	const rows: ManagedRow[] = [];
@@ -147,7 +142,7 @@ export function managedRow(r: ListReads, here: Here, at: ThingAt): ManagedRow | 
  * workspace above where they have Link and are let in on the thing (not hidden on the way: available here), not fixed
  * there (target §8). A thing's row by key over the same `here` and Link answers.
  */
-export function linkableList(r: ListReads, workspace: string, asker: Asker, of: string): Computed<ThingListRow> {
+function linkableList(r: ListReads, workspace: string, asker: Asker, of: string): Computed<ThingListRow> {
 	const here = hereOf(r, workspace, asker);
 	if (here === undefined || !here.own.ticks.includes("link")) return NOTHING;
 	// Link at each workspace things come down from, asked once per workspace.
@@ -311,7 +306,7 @@ function fromOf(here: Here, at: string): string | null {
  * hidden there (`hidden: true`). A caller who sees no people there (`seesPeople`: a guest) gets their own row only. A
  * party's row by key over the same `here` and people rule.
  */
-export function peopleList(r: ListReads, workspace: string, asker: Asker): Computed<PartyRow> {
+function peopleList(r: ListReads, workspace: string, asker: Asker): Computed<PartyRow> {
 	const here = hereOf(r, workspace, asker);
 	if (here === undefined) return NOTHING;
 	const people = peopleOf(r, here);

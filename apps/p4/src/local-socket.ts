@@ -27,7 +27,7 @@ import { type Context, withAbortSignal } from "@nycode/chord/context";
 import { processLock } from "@nycode/chord/workers/child";
 
 /** A held socket: `release` closes it and removes its file (the process's exit does too). */
-export type HeldSocket = { release(): Promise<void> };
+type HeldSocket = { release(): Promise<void> };
 
 /** What a held socket answers a request with: one JSON value each way. */
 export type Answer = (request: unknown) => Promise<unknown>;
@@ -118,7 +118,7 @@ export async function takeSocket(path: string, context: Context, answer?: Answer
 }
 
 /** How long a take waits for its guard, which is held only for a look and a rename. */
-export const GUARD_MS = 10_000;
+const GUARD_MS = 10_000;
 
 /** How long a holder gets to answer by default. */
 export const ASK_MS = 5000;

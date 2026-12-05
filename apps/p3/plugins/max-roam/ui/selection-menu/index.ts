@@ -5,19 +5,7 @@
 import { ContextMenu } from "../context-menu/index.ts";
 
 export type { SelectedPart } from "./selection.ts";
-export type {
-	SelectionMenuBarProps,
-	SelectionMenuItemProps,
-	SelectionMenuItems,
-	SelectionMenuPopupProps,
-	SelectionMenuPositionerProps,
-	SelectionMenuRootProps,
-	SelectionMenuSelection,
-	SelectionMenuTriggerProps,
-} from "./selection-menu.tsx";
+export type { SelectionMenuSelection } from "./selection-menu.tsx";
 export { Bar, copy, Item, Popup, Positioner, Root, Trigger } from "./selection-menu.tsx";
 
 export const Portal = ContextMenu.Portal;
-export const Group = ContextMenu.Group;
-export const GroupLabel = ContextMenu.GroupLabel;
-export const Separator = ContextMenu.Separator;

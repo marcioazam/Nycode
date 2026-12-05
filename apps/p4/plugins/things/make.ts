@@ -83,7 +83,7 @@ export type MakeRequest = {
 };
 
 /** The kind a make is of, as the make path resolves it: a thing kind's data or a workspace kind's, and its plugin. */
-export type MakeTarget =
+type MakeTarget =
 	| { readonly of: "thing"; readonly info: KindInfo; readonly plugin: string }
 	| { readonly of: "workspace"; readonly info: WorkspaceKindInfo; readonly plugin: string };
 

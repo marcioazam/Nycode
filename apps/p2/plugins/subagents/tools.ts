@@ -298,7 +298,7 @@ export async function ownLocation(
 }
 
 /** Where the conversation calling a tool works (the session's, or its own), for a spawned subagent's own location. */
-export type Locate = (conversationId: ConversationId, read: DocumentReader, context: Context) => Promise<Location>;
+type Locate = (conversationId: ConversationId, read: DocumentReader, context: Context) => Promise<Location>;
 
 /** What the subagent tool needs to place subagents: locating conversations and resolving directories. */
 export type SubagentLocator = {
@@ -635,7 +635,7 @@ export function createSubagentExtension(
  * script-only ones are named too; the worker adds ones installed later, see `enableScriptTools`), and the deferred ones
  * it is offered from the start.
  */
-export const agentTools = (choice: ToolChoice) => ({ tools: choice.tools, modelTools: { add: choice.loaded } });
+const agentTools = (choice: ToolChoice) => ({ tools: choice.tools, modelTools: { add: choice.loaded } });
 
 /**
  * Adds the tools behind code mode installed now (`names`) to every subagent with code mode, by name: MCP tools come and

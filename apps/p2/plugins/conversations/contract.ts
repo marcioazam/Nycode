@@ -5,7 +5,7 @@ import { ProjectSchema } from "../projects/contract.ts";
 /** A session ID as the tool takes it (`to`). */
 const To = str({ minLength: 1, maxLength: 200 });
 
-export const QuerySchema = union([
+const QuerySchema = union([
 	obj({ action: literal("list") }),
 	obj({
 		action: literal("send"),
@@ -33,7 +33,7 @@ export const QuerySchema = union([
 	obj({ action: literal("restore"), to: To }),
 ]);
 export type Query = Static<typeof QuerySchema>;
-export const AnswerSchema = obj({
+const AnswerSchema = obj({
 	text: opt(str()),
 	busy: bool(),
 	truncated: bool(),

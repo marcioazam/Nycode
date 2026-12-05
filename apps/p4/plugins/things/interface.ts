@@ -55,7 +55,7 @@ import {
 export type InterfaceIdentity = { readonly name: string; readonly version: number; readonly fingerprint: string };
 
 /** A tick of an interface version as kinds merge it: its label, whom it is for, and what it gives. */
-export type InterfaceTick = { readonly label: MessageData; readonly for: TickFor; readonly gives: readonly string[] };
+type InterfaceTick = { readonly label: MessageData; readonly for: TickFor; readonly gives: readonly string[] };
 
 /**
  * An interface version's declaration as data, what a kind born on that version merges into its own declaration: its
@@ -127,7 +127,7 @@ export type StepChanges = ReadonlySet<string>;
  * The step from an interface's previous version: that version, the step's recorded edits, what they changed, and its
  * mappings.
  */
-export type InterfaceStep = {
+type InterfaceStep = {
 	readonly previous: ThingInterface;
 	readonly ops: readonly EditOp[];
 	readonly changes: StepChanges;
@@ -150,7 +150,7 @@ export type ThingInterface<C extends Contract = Contract> = {
 };
 
 /** An interface's tick as declared: its label, whom it is for (`all` when left out), and what it gives. */
-export type InterfaceTickDeclaration = {
+type InterfaceTickDeclaration = {
 	readonly label: MessageData;
 	readonly for?: TickFor;
 	readonly gives?: readonly string[];

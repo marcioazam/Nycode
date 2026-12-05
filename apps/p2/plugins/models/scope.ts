@@ -5,7 +5,7 @@ import type { ModelInfo } from "./contract.ts";
 
 const LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
-export type ScopedModel = { provider: string; modelId: string; thinkingLevel?: string };
+type ScopedModel = { provider: string; modelId: string; thinkingLevel?: string };
 export type ScopeResult = { models: ScopedModel[]; unmatched: string[] };
 
 function glob(pattern: string): RegExp {

@@ -385,7 +385,7 @@ function oklabLightness(color: RgbColor): number {
 }
 
 /** WCAG 2 relative luminance. */
-export function relativeLuminance({ r, g, b }: RgbColor): number {
+function relativeLuminance({ r, g, b }: RgbColor): number {
 	const linear = (channel: number) => {
 		const value = channel / 255;
 		return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

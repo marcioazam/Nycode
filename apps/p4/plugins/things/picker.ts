@@ -48,7 +48,7 @@ export function offers(
 }
 
 /** Whether `workspace` manages group `group` (one of its own groups, its Guests group among them). */
-export function managesGroup(reads: Reads, workspace: string, group: string): boolean {
+function managesGroup(reads: Reads, workspace: string, group: string): boolean {
 	return reads.groups.get({ group })?.managedByKey === managedByKey({ kind: "workspace", workspace });
 }
 
@@ -125,7 +125,7 @@ export function inviteGroupRows(r: ListReads, workspace: string, asker: Asker): 
 }
 
 /** A group's picker row. */
-export function groupRow(group: string, name: string): PickerRow {
+function groupRow(group: string, name: string): PickerRow {
 	const party = { kind: "group", group } as const;
 	return { id: partyKey(party), party, name, unnamed: false, rank: 0 };
 }

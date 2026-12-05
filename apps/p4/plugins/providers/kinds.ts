@@ -68,6 +68,3 @@ export const BUILT_IN_PROVIDERS = [
 	{ id: "zai", name: "Z.AI", apiKey: "Z.AI API key" },
 	{ id: "zai-coding-cn", name: "Z.AI Coding CN", apiKey: "Z.AI Coding CN API key" },
 ] as const satisfies readonly BuiltInProvider[];
-
-/** A built-in provider's id. */
-export type BuiltInProviderId = (typeof BUILT_IN_PROVIDERS)[number]["id"];

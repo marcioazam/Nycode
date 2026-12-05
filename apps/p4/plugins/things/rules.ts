@@ -330,7 +330,7 @@ function linkedHere(kind: string, at: string, grants: readonly TickEntry[], kind
 }
 
 /** Whether a tick for `forWhom` counts for a party of `audience` (an unknown tick counts for nobody). */
-export function isFor(forWhom: TickFor | undefined, audience: Audience): boolean {
+function isFor(forWhom: TickFor | undefined, audience: Audience): boolean {
 	return forWhom === "all" || forWhom === audience;
 }
 

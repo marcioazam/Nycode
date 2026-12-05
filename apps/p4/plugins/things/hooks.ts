@@ -28,7 +28,7 @@ export type Making<I> = {
 export type WorkspaceMaking<I> = Making<I> & { readonly parent: string };
 
 /** What `making` may answer: the thing's own default view (its Opens with, written in the make's commit; target §4). */
-export type MakingAnswer = { readonly view?: string } | undefined;
+type MakingAnswer = { readonly view?: string } | undefined;
 
 /**
  * A thing a workspace kind's `making` names (target §8, "Things a workspace is made with"): made in the workspace's own

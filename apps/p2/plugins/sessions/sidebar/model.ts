@@ -113,7 +113,7 @@ export function keyPart(text: string): string {
 const live = (rows: readonly SidebarRow[]) => rows.filter((row) => !row.archivedAt);
 
 /** The live project `row` belongs to: the one the owner put it in (none for an archived project's). */
-export const projectOf = (row: SidebarRow, { projects, memberships }: RollupContext): Project | undefined => {
+const projectOf = (row: SidebarRow, { projects, memberships }: RollupContext): Project | undefined => {
 	const name = memberships[row.id];
 	return name === undefined ? undefined : projects.find((project) => project.name === name);
 };
@@ -432,7 +432,7 @@ export function sectionsOf(
 export type ListEntry = { readonly row: SidebarRow; readonly aged: boolean };
 
 /** A group of a list page: its sessions, and where its "+" starts a new one. */
-export type ListGroup = Omit<Group, "members"> & { readonly entries: readonly ListEntry[] };
+type ListGroup = Omit<Group, "members"> & { readonly entries: readonly ListEntry[] };
 
 /** A list page: a flat list of sessions, or groups with theirs, of one rollup or one of its groups. */
 export type ListPageData = {

@@ -14,7 +14,7 @@ import { skillsRoot } from "../folder.ts";
 import promptServer from "../server.ts";
 
 /** The prompt plugin's root. */
-export const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /** A kind of the prompt plugin on a test server, and the Nycode's skills root there. */
 export type PromptServer<C extends Contract> = KindServer<C> & { readonly root: string };

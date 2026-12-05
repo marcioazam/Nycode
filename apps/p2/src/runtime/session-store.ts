@@ -7,7 +7,7 @@ import { StoreStorage } from "@nycode/durable/storage/store";
 import { openHostStore, sessionDirectory } from "./host-dirs.ts";
 
 /** The owner name of a session's Durable records in its store: its tables and document namespaces are claimed under it. */
-export const DURABLE_OWNER = "p2.durable";
+const DURABLE_OWNER = "p2.durable";
 
 /** Durable's storage in the session store `store`. */
 export function durableStorage(store: Store, context: Context): Promise<StoreStorage> {

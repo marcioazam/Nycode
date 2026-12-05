@@ -24,7 +24,7 @@ export const RADIUS_SERVER_ID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
  * server `server`: reached through Radius, never over SSH. `loginShell` is kept for an entry made from an SSH env; the
  * agent starts programs with its user's login environment either way.
  */
-export const RadiusEnvConfigSchema = obj({
+const RadiusEnvConfigSchema = obj({
 	type: literal("radius"),
 	server: str({ pattern: RADIUS_SERVER_ID }),
 	shellPath: opt(str({ minLength: 1, maxLength: 4096 })),
@@ -33,7 +33,7 @@ export const RadiusEnvConfigSchema = obj({
 });
 
 /** A folder of the host shared with a sandbox at `guest`; `host` is absolute or starts with `~` (the host user's home). */
-export const SandboxMountSchema = obj({
+const SandboxMountSchema = obj({
 	host: str({ minLength: 1, maxLength: 4096 }),
 	guest: str({ minLength: 2, maxLength: 4096 }),
 	readonly: opt(bool()),

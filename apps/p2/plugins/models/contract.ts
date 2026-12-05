@@ -5,7 +5,7 @@ import type { ResourceSnapshot, Resources } from "./resources.ts";
 
 export type { ResourceSnapshot, Resources } from "./resources.ts";
 
-export const ModelInfoSchema = obj({
+const ModelInfoSchema = obj({
 	provider: str(),
 	modelId: str(),
 	name: str(),
@@ -14,19 +14,19 @@ export const ModelInfoSchema = obj({
 });
 export type ModelInfo = Static<typeof ModelInfoSchema>;
 
-export const ModelChoiceSchema = obj({
+const ModelChoiceSchema = obj({
 	provider: str({ minLength: 1 }),
 	modelId: str({ minLength: 1 }),
 	thinkingLevel: str({ minLength: 1 }),
 });
 export type ModelChoice = Static<typeof ModelChoiceSchema>;
 
-export const ScopedModelSchema = obj({
+const ScopedModelSchema = obj({
 	provider: str(),
 	modelId: str(),
 	thinkingLevel: opt(str()),
 });
-export const EnabledModelsSchema = arr(str({ minLength: 1, maxLength: 300 }), { maxItems: 500 });
+const EnabledModelsSchema = arr(str({ minLength: 1, maxLength: 300 }), { maxItems: 500 });
 
 /** Provider models for the picker and the default for new sessions (owner only). */
 export const Models = remote("p2.models", {
@@ -55,7 +55,7 @@ export const Models = remote("p2.models", {
 	},
 });
 
-export const ModelSummarySchema = obj({
+const ModelSummarySchema = obj({
 	models: arr(ModelInfoSchema),
 	defaultModel: union([ModelChoiceSchema, nul()]),
 	errors: arr(str()),

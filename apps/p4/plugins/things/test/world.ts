@@ -199,7 +199,7 @@ export function storedRows(path: string, table: string): Record<string, SQLOutpu
 }
 
 /** The unsettled runs of the things store's job `job` in the store at `path` (see `World.runs`). */
-export function storedRuns(path: string, job: string): number {
+function storedRuns(path: string, job: string): number {
 	const database = new DatabaseSync(path, { readOnly: true });
 	try {
 		const row = database

@@ -259,7 +259,7 @@ function checkContent(content: string): void {
  * `edits` applied to `text`: each `old` must occur exactly once in the text as it is, and no two may overlap; all or
  * nothing.
  */
-export function applyEdits(text: string, edits: readonly { readonly old: string; readonly new: string }[]): string {
+function applyEdits(text: string, edits: readonly { readonly old: string; readonly new: string }[]): string {
 	const ranges = edits.map((edit, index) => {
 		const at = text.indexOf(edit.old);
 		if (at < 0) throw new Error(`edits[${index}]: old text not found`);

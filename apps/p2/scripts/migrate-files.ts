@@ -54,7 +54,7 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 /** The files of session `id` in the old layout of `dataDir`, artifacts by name and version. */
-export function oldFiles(dataDir: string, id: string): OldFile[] {
+function oldFiles(dataDir: string, id: string): OldFile[] {
 	const files: OldFile[] = [];
 	const artifacts = join(dataDir, "artifacts", id);
 	for (const name of names(artifacts)) {

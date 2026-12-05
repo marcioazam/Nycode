@@ -3,7 +3,7 @@
 // the layout is what is saved. Views are named by ID; what a view is, is the application's.
 
 /** Views side by side (`row`), or one above the other (`column`). */
-export type ViewGridDirection = "row" | "column";
+type ViewGridDirection = "row" | "column";
 
 /** A group of views: one shows (`active`), the others are tabs. */
 export interface ViewGridGroup {
@@ -39,15 +39,13 @@ export type ViewGridPlace =
 	| { readonly group: string; readonly index?: number | undefined }
 	| { readonly group: string; readonly side: ViewGridSide; readonly share?: number | undefined };
 
-export const EMPTY_LAYOUT: ViewGridLayout = { root: null, focus: undefined };
-
 let counter = 0;
 /** A new node's ID: unique within a page, and across pages for the time a layout is kept. */
 export const newId = (prefix: string): string =>
 	`${prefix}-${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** A layout of one group with `views`, the first showing. */
-export function singleGroup(views: readonly string[], id: string = newId("g")): ViewGridLayout {
+function singleGroup(views: readonly string[], id: string = newId("g")): ViewGridLayout {
 	return { root: { kind: "group", id, views, active: views[0] }, focus: id };
 }
 
@@ -65,7 +63,7 @@ export function groupsOf(layout: ViewGridLayout): ViewGridGroup[] {
 /** Every view, in reading order. */
 export const viewsOf = (layout: ViewGridLayout): string[] => groupsOf(layout).flatMap((group) => group.views);
 
-export const findGroup = (layout: ViewGridLayout, id: string): ViewGridGroup | undefined =>
+const findGroup = (layout: ViewGridLayout, id: string): ViewGridGroup | undefined =>
 	groupsOf(layout).find((group) => group.id === id);
 
 /** The group a view is in. */

@@ -43,7 +43,7 @@ import { shellFrame } from "./shell-bridge.ts";
 export type ThemePreference = "system" | "light" | "dark";
 
 /** A resolved theme. */
-export type ThemeScheme = "light" | "dark";
+type ThemeScheme = "light" | "dark";
 
 /** The Radius shell's theme as its `hello` and `theme` messages give it. */
 export type ShellTheme = { readonly preference: ThemePreference; readonly scheme: ThemeScheme };

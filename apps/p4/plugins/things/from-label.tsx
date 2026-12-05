@@ -19,7 +19,7 @@ export function FromLabel({ from }: { readonly from: string | null }) {
 }
 
 /** Where something comes from, in words (for a component that places the text itself). */
-export function useFromText(from: string | null): string {
+function useFromText(from: string | null): string {
 	const { t } = useMessages(page);
 	// Nothing held for here.
 	const held = useThingHold(Workspace, from === null ? undefined : { workspace: from });

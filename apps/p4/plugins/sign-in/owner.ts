@@ -16,7 +16,7 @@ import { messages } from "./messages.ts";
 const OWNER_LINK_MS = 10 * 60_000;
 
 /** The owner provider's name, and so its routes' prefix. */
-export const OWNER = "owner";
+const OWNER = "owner";
 
 /** The owner link's page and post. */
 export const OWNER_PATH = `${SIGN_IN_PREFIX}${OWNER}/`;

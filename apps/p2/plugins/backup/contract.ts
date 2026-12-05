@@ -33,7 +33,7 @@ const StatusCommon = { syncedHead: opt(int()), at: num() };
  * Where one store's backup stands, by what the owner has to do: nothing (`synced`, `uploading`, `paused`), nothing yet
  * (`retrying`), or act (`stopped`). The cause is a tagged `reason`.
  */
-export const BackupStatusSchema = union([
+const BackupStatusSchema = union([
 	/** Everything committed is uploaded, as far as the last upload saw. */
 	obj({ state: literal("synced"), ...StatusCommon }),
 	obj({ state: literal("uploading"), ...StatusCommon }),
@@ -97,7 +97,7 @@ export const Backup = local("p2.backup", {
 });
 
 /** `begin`'s answer, as `BackupUploads` gives it. */
-export type Begun =
+type Begun =
 	| { readonly kind: "upload"; readonly upload: string }
 	| { readonly kind: "result"; readonly result: PutBatchResult };
 

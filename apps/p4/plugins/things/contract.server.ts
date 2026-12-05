@@ -103,7 +103,7 @@ export const ThingRow = obj({
  * (`""`: none), its two defaults, and its path from the root (itself last), also as text (`pathText`: each id followed
  * by `/`), for prefix reads of a subtree.
  */
-export const WorkspaceRow = obj({
+const WorkspaceRow = obj({
 	workspace: str(),
 	kind: str(),
 	name: str(),
@@ -117,14 +117,11 @@ export const WorkspaceRow = obj({
 	archivedAt: int(),
 });
 
-/** A workspace (see `WorkspaceRow`). */
-export type WorkspaceRow = Static<typeof WorkspaceRow>;
-
 /**
  * A thing linked into a workspace, with its kind (the link's own), and its facts that decide no access: its name and
  * link count.
  */
-export const LinkRow = obj({
+const LinkRow = obj({
 	workspace: str(),
 	thing: str(),
 	kind: str(),
@@ -133,16 +130,16 @@ export const LinkRow = obj({
 });
 
 /** A party put into a workspace, and who put it there. */
-export const WorkspaceMemberRow = obj({ workspace: str(), party: Party, source: Source });
+const WorkspaceMemberRow = obj({ workspace: str(), party: Party, source: Source });
 
 /** A thing or party from above, shown or hidden in a workspace by hand. */
-export const SwitchRow = obj({ workspace: str(), item: Item, shown: bool() });
+const SwitchRow = obj({ workspace: str(), item: Item, shown: bool() });
 
 /**
  * A tick row (item 112): one source's tick on a thing for a party, written in a workspace, given or withheld,
  * with the thing's kind and the version of the kind's contract it was written at.
  */
-export const TickRow = obj({
+const TickRow = obj({
 	workspace: str(),
 	thing: str(),
 	kind: str(),
@@ -169,22 +166,19 @@ export const TickInput = obj({
 export type TickInput = Static<typeof TickInput>;
 
 /** A person: their id, name, whether they have the owner flag, and who made them. */
-export const PersonRow = obj({ person: str(), name: str(), owner: bool(), madeBy: Source });
+const PersonRow = obj({ person: str(), name: str(), owner: bool(), madeBy: Source });
 
 /** A person's id and name: what other plugins read (`People`). */
-export const PersonName = obj({ person: str(), name: str() });
-
-/** A person's id and name (see `PersonName`). */
-export type PersonName = Static<typeof PersonName>;
+const PersonName = obj({ person: str(), name: str() });
 
 /** A group: its id, name, who changes its members, and whether it is outside. */
-export const GroupRow = obj({ group: str(), name: str(), managedBy: ManagedBy, outside: bool() });
+const GroupRow = obj({ group: str(), name: str(), managedBy: ManagedBy, outside: bool() });
 
 /** A member of a group with their name, as one source put them there (`Group.members`' row: the person's id `id`). */
 const GroupMemberNamed = obj({ id: str(), name: str(), source: Source });
 
 /** A person in a group, as one source put them there, with whether the group is outside. */
-export const GroupMemberRow = obj({ group: str(), person: str(), source: Source, outside: bool() });
+const GroupMemberRow = obj({ group: str(), person: str(), source: Source, outside: bool() });
 
 /**
  * What a caller gets for one thing they are let in on: its kind, its ticks (sorted), the version of the kind's contract
@@ -215,16 +209,16 @@ const MAKE_FIELDS = {
 };
 
 /** What a make hands over (target §8, server code): see `ThingsStore.make`. */
-export const MakeArgs = obj(MAKE_FIELDS);
+const MakeArgs = obj(MAKE_FIELDS);
 
 /** A committed make whose `made` has not succeeded yet: its thing, how often its hooks failed, the last error. */
 export const MadePending = obj({ thing: str(), attempts: int(), error: opt(str()) });
 
 /** The install's default app, its one row (`DefaultApp`). */
-export const HomeRow = obj({ app: str() });
+const HomeRow = obj({ app: str() });
 
 /** A secret associated with the ordinary Thing controlling its lifecycle, one vault and one encrypted-value row. */
-export const ThingSecretRow = obj({
+const ThingSecretRow = obj({
 	tokenHash: str(),
 	thing: str(),
 	vault: str(),
@@ -821,7 +815,7 @@ export async function attachToWorld<A>(
  * A version of a kind the server binds (target §7): its contract's version and fingerprint, and the interface version
  * it implemented (none for a kind implementing none). A holder through an interface binds one of these (`thing-as.ts`).
  */
-export type BindingIdentity = {
+type BindingIdentity = {
 	readonly version: number;
 	readonly fingerprint: string;
 	readonly implements: InterfaceIdentity | undefined;

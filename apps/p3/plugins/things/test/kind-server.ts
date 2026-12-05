@@ -43,7 +43,7 @@ export const BY: Source = { kind: "plugin", plugin: "test" };
 export type KindPlugin = { readonly name: string; readonly root: string; readonly server: Facet<P3Principal> };
 
 /** Several callers holding one thing at once, until `release`. */
-export type Holders<C extends Contract> = {
+type Holders<C extends Contract> = {
 	readonly held: readonly { readonly ref: Reference<C>; readonly ctx: Ctx<P3Principal> }[];
 	release(): Promise<void>;
 };

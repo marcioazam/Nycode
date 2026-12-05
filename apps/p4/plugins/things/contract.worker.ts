@@ -128,8 +128,6 @@ export type HarnessEffects = Pick<Harness, "commit" | "snapshot" | "inspect"> & 
 	agent(id: ConversationId, context: Context): Promise<Agent | undefined>;
 };
 
-export type { PromptSection };
-
 /** What the things of one kind give the agent together (target §6, every field optional). */
 export type HarnessPart = {
 	/** The part's code-mode namespace, listed while the part is installed, also before it has tools. */

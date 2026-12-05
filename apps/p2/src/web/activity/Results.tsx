@@ -6,7 +6,7 @@ import { ToolActivityContext } from "../chat-context.ts";
 import type { ToolView } from "../transcript.ts";
 
 /** One call's result, by its tool's contribution; `inline`: in the chat, where an inline artifact shows itself too. */
-export function Result({ tool, inline = false }: { tool: ToolView; inline?: boolean }) {
+function Result({ tool, inline = false }: { tool: ToolView; inline?: boolean }) {
 	const View = useContext(ToolActivityContext).get(tool.name)?.Result;
 	return View ? <View tool={tool} inline={inline} /> : null;
 }

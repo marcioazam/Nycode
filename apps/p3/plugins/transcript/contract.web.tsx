@@ -85,9 +85,7 @@ export const REFUSED_WITH_NOTICE = "transcript.composer.refused-with-notice";
 /** The composer (see `ComposerProps`); offered by the transcript plugin's web facet. */
 export const Composer = defineComponent<ComposerProps>("transcript.composer");
 
-export { useMessageLabels } from "./message-labels.ts";
-export type { MessageImage, MessagePicturesProps } from "./message-pictures.tsx";
-export { useMessageTime } from "./message-time.ts";
+export type { MessagePicturesProps } from "./message-pictures.tsx";
 export { type PersonNameOf, usePersonNames } from "./person-names.ts";
 
 /**

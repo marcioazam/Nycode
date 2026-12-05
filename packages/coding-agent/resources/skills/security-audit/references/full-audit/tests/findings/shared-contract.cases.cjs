@@ -1,25 +1,43 @@
 const { assert, path, test, source, LIMITS } = require("./fixtures.cjs");
 
 test("keeps shared helpers aligned with the coverage-ledger validator", () => {
-  const findingsModule = require("../../validate-findings.cjs");
-  const ledgerModule = require("../../validate-coverage-ledger.cjs");
+  // Destructured statically (not `module[name]`) so the re-exported helpers stay
+  // traceable as used; the point of this test is that both validators expose them.
+  const {
+    LIMITS: findingsLimits,
+    VISIBLE_CONTENT: findingsVisibleContent,
+    PATH_FORBIDDEN_CHARACTER: findingsPathForbidden,
+    WINDOWS_RESERVED_COMPONENT: findingsWindowsReserved,
+    UNSAFE_DIAGNOSTIC_CHARACTER: findingsUnsafeDiagnostic,
+    isSafeRelativeSourcePath,
+    hasVisibleProse: findingsHasVisibleProse,
+  } = require("../../validate-findings.cjs");
+  const {
+    LIMITS: ledgerLimits,
+    VISIBLE_CONTENT: ledgerVisibleContent,
+    PATH_FORBIDDEN_CHARACTER: ledgerPathForbidden,
+    WINDOWS_RESERVED_COMPONENT: ledgerWindowsReserved,
+    UNSAFE_DIAGNOSTIC_CHARACTER: ledgerUnsafeDiagnostic,
+    isSafeRelativePath,
+    hasVisibleProse: ledgerHasVisibleProse,
+  } = require("../../validate-coverage-ledger.cjs");
 
-  for (const name of [
-    "VISIBLE_CONTENT",
-    "PATH_FORBIDDEN_CHARACTER",
-    "WINDOWS_RESERVED_COMPONENT",
-    "UNSAFE_DIAGNOSTIC_CHARACTER",
+  for (const [findingsRe, ledgerRe, name] of [
+    [findingsVisibleContent, ledgerVisibleContent, "VISIBLE_CONTENT"],
+    [findingsPathForbidden, ledgerPathForbidden, "PATH_FORBIDDEN_CHARACTER"],
+    [findingsWindowsReserved, ledgerWindowsReserved, "WINDOWS_RESERVED_COMPONENT"],
+    [findingsUnsafeDiagnostic, ledgerUnsafeDiagnostic, "UNSAFE_DIAGNOSTIC_CHARACTER"],
   ]) {
-    assert.equal(findingsModule[name].source, ledgerModule[name].source, `${name} source`);
-    assert.equal(findingsModule[name].flags, ledgerModule[name].flags, `${name} flags`);
+    assert.equal(findingsRe.source, ledgerRe.source, `${name} source`);
+    assert.equal(findingsRe.flags, ledgerRe.flags, `${name} flags`);
   }
 
-  const sharedLimitKeys = Object.keys(findingsModule.LIMITS)
-    .filter((key) => Object.prototype.hasOwnProperty.call(ledgerModule.LIMITS, key))
+  const sharedLimitKeys = Object.keys(findingsLimits)
+    .filter((key) => Object.prototype.hasOwnProperty.call(ledgerLimits, key))
     .sort();
   assert.deepEqual(sharedLimitKeys, ["inputBytes", "nestingDepth", "validationErrors"]);
   for (const key of sharedLimitKeys) {
-    assert.equal(findingsModule.LIMITS[key], ledgerModule.LIMITS[key], `LIMITS.${key}`);
+    assert.equal(findingsLimits[key], ledgerLimits[key], `LIMITS.${key}`);
   }
 
   const pathCorpus = [
@@ -51,13 +69,13 @@ test("keeps shared helpers aligned with the coverage-ledger validator", () => {
   ];
   for (const value of pathCorpus) {
     assert.equal(
-      findingsModule.isSafeRelativeSourcePath(value),
-      ledgerModule.isSafeRelativePath(value),
+      isSafeRelativeSourcePath(value),
+      isSafeRelativePath(value),
       `path verdict diverges for ${JSON.stringify(value)}`,
     );
   }
-  assert.equal(findingsModule.isSafeRelativeSourcePath("src/cloc\u212a$.txt"), false);
-  assert.equal(ledgerModule.isSafeRelativePath("src/cloc\u212a$.txt"), false);
+  assert.equal(isSafeRelativeSourcePath("src/cloc\u212a$.txt"), false);
+  assert.equal(isSafeRelativePath("src/cloc\u212a$.txt"), false);
 
   const proseCorpus = [
     "Valid prose.",
@@ -73,8 +91,8 @@ test("keeps shared helpers aligned with the coverage-ledger validator", () => {
   ];
   for (const value of proseCorpus) {
     assert.equal(
-      findingsModule.hasVisibleProse(value),
-      ledgerModule.hasVisibleProse(value),
+      findingsHasVisibleProse(value),
+      ledgerHasVisibleProse(value),
       `prose verdict diverges for ${JSON.stringify(value)}`,
     );
   }

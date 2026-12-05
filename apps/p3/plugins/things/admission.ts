@@ -24,7 +24,7 @@ import { messages } from "./messages.ts";
 import type { Answer } from "./rules.ts";
 
 /** What a thing's object is admitted with: who calls, and its kind's ticks granted (Chord adds what they give). */
-export type ThingAdmitted = { readonly granted: string[]; readonly caller: Caller };
+type ThingAdmitted = { readonly granted: string[]; readonly caller: Caller };
 
 /** One decision of the admission: `allow` of an admitted value, or a denial. */
 type Decision = Admission<ThingAdmitted>;

@@ -6,7 +6,7 @@ import { arr, bool, int, nul, num, obj, oneOf, opt, type Static, str, union } fr
 import { literal, method, record, remote, serverHost } from "@p2/app/v1";
 
 /** The most traces one search returns. */
-export const MAX_TRACES = 50;
+const MAX_TRACES = 50;
 /** The most spans of one trace returned (the earliest; `truncated` says when there were more). */
 export const MAX_SPANS = 2000;
 /** The most metric rows one search returns. */
@@ -23,7 +23,7 @@ const AttributesSchema = record(AttributeValueSchema);
 const FilterValueSchema = union([str(), num(), bool()]);
 
 /** A settled span as the store keeps it (nycode-telemetry's `StoredSpan`): times in milliseconds, events relative. */
-export const SpanSchema = obj({
+const SpanSchema = obj({
 	id: str(),
 	traceId: str(),
 	parentId: opt(str()),
@@ -58,7 +58,7 @@ export const TraceQuerySchema = obj({
 export type TraceQuery = Static<typeof TraceQuerySchema>;
 
 /** One trace found: its earliest span's name, its start and length, how many spans and failures, the hosts it spans. */
-export const TraceSummarySchema = obj({
+const TraceSummarySchema = obj({
 	traceId: str(),
 	name: str(),
 	startedMs: num(),
@@ -87,7 +87,7 @@ export const MetricQuerySchema = obj({
 export type MetricQuery = Static<typeof MetricQuerySchema>;
 
 /** One series' aggregate over one 10 s interval. */
-export const MetricSchema = obj({
+const MetricSchema = obj({
 	intervalMs: num(),
 	name: str(),
 	kind: oneOf(["counter", "upDownCounter", "histogram"] as const),
@@ -98,8 +98,6 @@ export const MetricSchema = obj({
 	min: num(),
 	max: num(),
 });
-export type Metric = Static<typeof MetricSchema>;
-
 /** Metric rows found (at most `MAX_METRICS`), and whether some were left out. */
 export const FoundMetricsSchema = obj({ metrics: arr(MetricSchema), truncated: bool() });
 export type FoundMetrics = Static<typeof FoundMetricsSchema>;

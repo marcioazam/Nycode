@@ -65,7 +65,7 @@ export type SwitcherGroup =
 	  };
 
 /** Nycode's entry: its name and its own address. */
-export type NycodeEntry = { readonly name: string; readonly path: string };
+type NycodeEntry = { readonly name: string; readonly path: string };
 
 /**
  * The switcher of `page`: its trigger's text, Nycode's entry (none for a reader not present at Nycode), its groups, and an

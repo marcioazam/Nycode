@@ -69,7 +69,7 @@ function wav(pcm: Buffer, rate: number): Buffer {
 }
 
 /** A binary room frame: kind, the ID's length, the ID, a pad byte to an even offset, then PCM. */
-export function roomFrame(kind: number, id: string, pcm: Buffer): Buffer {
+function roomFrame(kind: number, id: string, pcm: Buffer): Buffer {
 	const pad = (2 + id.length) & 1;
 	return Buffer.concat([Buffer.from([kind, id.length]), Buffer.from(id, "ascii"), Buffer.alloc(pad), pcm]);
 }

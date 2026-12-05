@@ -15,13 +15,11 @@ export {
 	DEFAULT_DISK_GB,
 	ENV_NAME,
 	type EnvConfig,
-	EnvConfigSchema,
 	type EnvsConfig,
 	type GondolinEnvConfig,
 	isSandbox,
 	machineEnvName,
 	type RadiusEnvConfig,
-	type SandboxMount,
 	type SshEnvConfig,
 } from "./schema.ts";
 

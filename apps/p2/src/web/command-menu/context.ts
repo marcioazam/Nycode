@@ -2,7 +2,7 @@
 import { createContext, type RefObject, use } from "react";
 import type { CommandTarget } from "../../runtime/web-core.ts";
 
-export type CommandMenuState = {
+type CommandMenuState = {
 	/** The target captured when the menu opened; gone once the reader removed it. */
 	readonly target: CommandTarget | undefined;
 	/** The names of the pages open on top of the root, the open one last (see `OpenMenu`). */

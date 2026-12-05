@@ -3,7 +3,7 @@
 
 import type { FrameHandle } from "./contract.web.ts";
 
-export { type PaneProps, ViewKinds } from "@p2/app/v1/web";
+export { ViewKinds } from "@p2/app/v1/web";
 
 /** The frame handles of the panes on screen, by view ID. */
 export const frameHandles = new Map<string, FrameHandle>();

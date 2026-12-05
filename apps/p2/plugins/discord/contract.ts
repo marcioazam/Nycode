@@ -19,7 +19,7 @@ import {
 export const DISCORD_BATCH = "discord.batch";
 
 /** Who may wake Nycode in a channel: anyone, or the listed Discord user and role IDs. */
-export const WakeSchema = obj({
+const WakeSchema = obj({
 	anyone: bool(),
 	users: arr(str({ maxLength: 32 }), { maxItems: 100 }),
 	roles: arr(str({ maxLength: 32 }), { maxItems: 100 }),
@@ -27,7 +27,7 @@ export const WakeSchema = obj({
 export type Wake = Static<typeof WakeSchema>;
 
 /** A Discord thread of a linked channel: its subagent conversation and its own cursor. */
-export const ThreadBindingSchema = obj({
+const ThreadBindingSchema = obj({
 	conversation: int({ minimum: 1 }),
 	name: str(),
 	cursor: union([str(), nul()]),
@@ -64,11 +64,10 @@ export const PendingSchema = obj({
 export type Pending = Static<typeof PendingSchema>;
 
 /** A Discord server (guild). */
-export const GuildSchema = obj({ id: str(), name: str() });
-export type Guild = Static<typeof GuildSchema>;
+const GuildSchema = obj({ id: str(), name: str() });
 
 /** A bot's connection as the owner sees it. */
-export const BotStatusSchema = union([
+const BotStatusSchema = union([
 	obj({ state: literal("connecting") }),
 	obj({ state: literal("error"), error: str() }),
 	obj({
@@ -83,11 +82,11 @@ export const BotStatusSchema = union([
 export type BotStatus = Static<typeof BotStatusSchema>;
 
 /** One configured bot: its ID (stable, p2's own) and its connection. */
-export const BotSchema = obj({ id: str(), status: BotStatusSchema });
+const BotSchema = obj({ id: str(), status: BotStatusSchema });
 export type BotView = Static<typeof BotSchema>;
 
 /** A Discord server's text channels and roles, as the link form picks them. */
-export const ServerDetailsSchema = obj({
+const ServerDetailsSchema = obj({
 	channels: arr(obj({ id: str(), name: str() })),
 	roles: arr(obj({ id: str(), name: str() })),
 });
@@ -97,7 +96,7 @@ export type ServerDetails = Static<typeof ServerDetailsSchema>;
  * Linking a session to a channel: the bot and channel, who may wake Nycode, the sandbox the session moves into (where it
  * works from then on), and its lock (the resources it may use).
  */
-export const LinkSchema = obj({
+const LinkSchema = obj({
 	session: str(),
 	bot: str(),
 	guild: str(),
@@ -106,10 +105,9 @@ export const LinkSchema = obj({
 	sandbox: str(),
 	lock: SessionLockSchema,
 });
-export type Link = Static<typeof LinkSchema>;
 
 /** What a link's owner may change in place: who may wake Nycode, and what the session may use (applied at once). */
-export const LinkUpdateSchema = obj({ session: str(), wake: WakeSchema, lock: SessionLockSchema });
+const LinkUpdateSchema = obj({ session: str(), wake: WakeSchema, lock: SessionLockSchema });
 
 const Token = str({ minLength: 10, maxLength: 200 });
 
@@ -153,7 +151,7 @@ export type Command = (typeof COMMANDS)[number];
 const CommandSchema = union(COMMANDS.map((command) => literal(command)));
 
 /** A file the agent offered in a turn (`send_file`): the session's download, to attach to the Discord reply. */
-export const OfferedFileSchema = obj({ id: str(), name: str(), size: num() });
+const OfferedFileSchema = obj({ id: str(), name: str(), size: num() });
 export type OfferedFile = Static<typeof OfferedFileSchema>;
 
 /**
@@ -169,7 +167,7 @@ export const Discord = remote("p2.discord", {
 });
 
 /** A Discord attachment to download into the session's uploads (at most 25 MiB; larger ones are links). */
-export const DiscordFileSchema = obj({ url: str(), name: str(), size: num(), key: str(), ref: str() });
+const DiscordFileSchema = obj({ url: str(), name: str(), size: num(), key: str(), ref: str() });
 
 /** What the server hands a session's worker (server only): batches, finished turns, threads. */
 export const DiscordIngress = remote("p2.discord-ingress", {

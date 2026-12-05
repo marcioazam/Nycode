@@ -1,9 +1,10 @@
 import { arr, bool, num, obj, opt, type Static, str, union } from "@nycode/schema";
 import { literal } from "@p2/app/v1";
+
 // Voice mode's wire shapes, shared by the server routes and the browser.
 
 /** The longest text one speech request synthesizes: the browser sends a sentence or two at a time. */
-export const MAX_SPEAK_TEXT = 2000;
+const MAX_SPEAK_TEXT = 2000;
 
 const Id = str({ pattern: "^[A-Za-z0-9_-]{1,64}$" });
 
@@ -11,7 +12,7 @@ const Id = str({ pattern: "^[A-Za-z0-9_-]{1,64}$" });
 /** A language: the service's lowercase ISO 639-1 code ("en", "de"); a BCP 47 tag is accepted too ("pt-BR"). */
 export const LanguageSchema = str({ pattern: "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$" });
 
-export const TtsEngineSchema = obj({
+const TtsEngineSchema = obj({
 	id: Id,
 	name: str(),
 	/** It sends audio as it is synthesized (rather than a sentence at a time). */

@@ -90,13 +90,13 @@ export type StatePort = {
 };
 
 /** Messages one history request asks for (Discord's maximum). */
-export const PAGE = 100;
+const PAGE = 100;
 /** Messages one batch puts into the input at most: the newest; the header counts the earlier ones left out. */
-export const BATCH_CAP = 200;
+const BATCH_CAP = 200;
 /** Discord's limit for one message's text. */
-export const MESSAGE_LIMIT = 2000;
+const MESSAGE_LIMIT = 2000;
 /** Attachments up to this size are downloaded into the session; larger ones are listed as links. */
-export const MAX_ATTACHMENT = 25 * 1024 * 1024;
+const MAX_ATTACHMENT = 25 * 1024 * 1024;
 const MAX_FILES = 20;
 
 /** A pending reply older than this is dropped with a notice: its turn is not going to end on its own. */
@@ -609,7 +609,7 @@ async function* history(
  * The channel command `text` is, if it is one: with the bot's mentions removed, exactly a command (any case, an
  * optional leading slash).
  */
-export function commandOf(text: string, botId: string): Command | undefined {
+function commandOf(text: string, botId: string): Command | undefined {
 	const rest = text
 		.replaceAll(`<@${botId}>`, "")
 		.replaceAll(`<@!${botId}>`, "")
@@ -620,17 +620,17 @@ export function commandOf(text: string, botId: string): Command | undefined {
 }
 
 /** Turns bots may start in a row in one channel or thread before a person writes there. */
-export const MAX_BOT_TURNS = 3;
+const MAX_BOT_TURNS = 3;
 /** Answers kept in mind as posted, to post a run's answer once however its inputs settle. */
 const REMEMBERED_ANSWERS = 200;
 
 /** Bytes one read of an offered file asks for. */
 const READ_CHUNK = 4 * 1024 * 1024;
 /** Attachments one Discord message carries at most. */
-export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
+const MAX_ATTACHMENTS_PER_MESSAGE = 10;
 
 /** `files` (each within `limit`) in order, in groups of at most 10 whose sizes add up to at most `limit`. */
-export function attachmentGroups<T extends { size: number }>(files: readonly T[], limit: number): T[][] {
+function attachmentGroups<T extends { size: number }>(files: readonly T[], limit: number): T[][] {
 	const groups: T[][] = [];
 	let bytes = 0;
 	for (const file of files) {
@@ -651,7 +651,7 @@ function megabytes(size: number): string {
 }
 
 /** Whether the author of a message may wake Nycode in its binding. */
-export function mayWake(wake: Wake, author: string, roles: readonly string[]): boolean {
+function mayWake(wake: Wake, author: string, roles: readonly string[]): boolean {
 	return wake.anyone || wake.users.includes(author) || roles.some((role) => wake.roles.includes(role));
 }
 

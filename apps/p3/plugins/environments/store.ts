@@ -19,7 +19,7 @@ import {
 } from "@nycode/p3/v1";
 
 /** A machine's type (a `MachineTypes` entry's name), its settings (that type's) and their revision. */
-export const MachineRow = obj({ machine: str(), type: str(), settings: unknown(), revision: int() });
+const MachineRow = obj({ machine: str(), type: str(), settings: unknown(), revision: int() });
 
 /** The machines' types and settings, once per server. */
 export const MachinesStore = local("environments.machines", {

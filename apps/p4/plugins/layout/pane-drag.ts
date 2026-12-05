@@ -111,7 +111,7 @@ function targetOn(group: HTMLElement, element: Element, x: number, y: number): D
 }
 
 /** How far (px) a pointer moves before it drags. */
-export const DRAG_START = 6;
+const DRAG_START = 6;
 
 /**
  * Follows a pointer drag begun by `event` (its button pressed): `moved` with each position once it passed `DRAG_START`,

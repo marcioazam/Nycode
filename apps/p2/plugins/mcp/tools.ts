@@ -134,7 +134,7 @@ const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * A tool's descriptor: a hash of what the model reads of it and what checks its arguments and results (title,
  * description, input and output schemas). Two instances whose tool has the same name and descriptor offer one variant.
  */
-export function toolDescriptor(tool: McpTool): string {
+function toolDescriptor(tool: McpTool): string {
 	const described = [
 		tool.title ?? null,
 		tool.annotations?.title ?? null,

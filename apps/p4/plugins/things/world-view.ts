@@ -121,13 +121,13 @@ export type Befores = {
 const NOTHING: Resolved = { lineKinds: new Set(), thingKinds: new Set(), marks: new Map(), texts: new Set() };
 
 /** No changes: the befores outside a commit's `apply`. */
-export const NO_BEFORES: Befores = { lines: new Map(), links: new Map(), things: new Map(), marks: new Map() };
+const NO_BEFORES: Befores = { lines: new Map(), links: new Map(), things: new Map(), marks: new Map() };
 
 /** What joins the names of a place's path: below every character a name holds. */
-export const PATH_SEPARATOR = "\u0001";
+const PATH_SEPARATOR = "\u0001";
 
 /** A link's id as a page shows it (`<thing>@<workspace>`). */
-export function linkKey(thing: string, workspace: string): string {
+function linkKey(thing: string, workspace: string): string {
 	return `${thing}@${workspace}`;
 }
 
@@ -983,7 +983,7 @@ export function join(head: string, tail: string): string {
  * The texts `a`, `b`, `c` joined by `PATH_SEPARATOR` (an empty one left out with its separator) against `other`, code
  * unit by code unit as comparing the joined text would, without building it.
  */
-export function compareJoined(a: string, b: string, c: string, other: string): number {
+function compareJoined(a: string, b: string, c: string, other: string): number {
 	let at = 0;
 	let first = true;
 	for (let part = 0; part < 3; part++) {

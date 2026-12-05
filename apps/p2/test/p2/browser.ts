@@ -8,7 +8,7 @@ import { buildBrowserScript } from "../../src/hosts/bundles.ts";
 import { poll } from "./helpers.ts";
 import { jsLiteral } from "./js-literal.ts";
 
-export const chromium =
+const chromium =
 	process.env.CHROMIUM_BIN ?? (process.env.PREFIX ? `${process.env.PREFIX}/lib/chromium/chrome` : "/usr/bin/chromium");
 /**
  * Whether the Chromium UI tests run. Off on Android unless `P2_BROWSER_TESTS=1`: Chromium's processes plus the test's p2

@@ -671,7 +671,10 @@ function mergeCompatProperties<const PropertyGroups extends readonly Properties[
 	return { ...merged, ...overrides } as MergedCompatProperties<PropertyGroups, Overrides>;
 }
 
-/** Compatibility schema for each API whose models accept compat. Mirrors the compat type of Model. */
+/** Compatibility schema for each API whose models accept compat. Mirrors the compat type of Model.
+ * @public used through the `@nycode/ai/providers/compat-schema` subpath export
+ * (packages/coding-agent/scripts/generate-references.ts), which knip does not resolve across workspaces
+ */
 export const CompatSchemasByApi = {
 	"openai-completions": OpenAICompletionsCompatSchema,
 	"openai-responses": OpenAIResponsesCompatSchema,

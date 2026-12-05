@@ -90,15 +90,12 @@ export type Sort = Static<typeof Sort>;
  * Whose eyes: a person, or a group (as one who is in it alone); for the lists the things layer builds itself (a
  * workspace's children) also a session's agent, or the server (present wherever a workspace exists).
  */
-export const Viewer = union([
+const Viewer = union([
 	obj({ kind: lit("person"), person: str() }),
 	obj({ kind: lit("group"), group: str() }),
 	obj({ kind: lit("agent"), session: str() }),
 	obj({ kind: lit("server") }),
 ]);
-
-/** Whose eyes (see `Viewer`). */
-export type Viewer = Static<typeof Viewer>;
 
 /** What `Of` may say: these kinds (thing and workspace kinds), the kinds implementing an interface, or all. */
 const OF = [
@@ -108,10 +105,10 @@ const OF = [
 ] as const;
 
 /** Which rows a registered Selection selects (see `OF`). */
-export const Of = union([...OF]);
+const Of = union([...OF]);
 
 /** Which rows a registered Selection selects (see `Of`). */
-export type Of = Static<typeof Of>;
+type Of = Static<typeof Of>;
 
 /**
  * Which rows a view selects: `Of`, or every workspace line, of a registered kind or not (a children list's level, which

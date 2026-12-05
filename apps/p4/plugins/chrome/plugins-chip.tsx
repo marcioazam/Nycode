@@ -18,7 +18,7 @@ import { type ChipState, chipState } from "./chip-state.ts";
 import { messages } from "./messages.ts";
 
 /** The owner's `control.plugins`, the page's one reference; `undefined` for anyone else and while it loads. */
-export function useOwnerPlugins(): Reference<typeof ControlPlugins> | undefined {
+function useOwnerPlugins(): Reference<typeof ControlPlugins> | undefined {
 	const me = useMe();
 	const owner = me?.kind === "person" && me.owner;
 	// Only an owner asks: the object admits nobody else, and a refused hold would be one more round trip per page.

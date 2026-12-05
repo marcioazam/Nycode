@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { afterEach, type TestContext } from "node:test";
 
 /** The Chromium binary the tests use, or `undefined`. */
-export const CHROMIUM = process.env.CHROMIUM_BIN;
+const CHROMIUM = process.env.CHROMIUM_BIN;
 
 /** Why the browser tests are skipped, or `false` when they were asked for and have a Chromium. */
 export const BROWSER_SKIP: string | false =

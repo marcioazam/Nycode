@@ -26,7 +26,7 @@ import { InstructionsSettings, InstructionsText, Language } from "./instructions
 export const UNSET_INSTRUCTIONS: InstructionsSettings = { language: "en", text: "" };
 
 /** A set of skills' settings: its folder, relative to the Nycode's skills root (`""`: none, no skills). */
-export const SkillsSettings = obj({ folder: str() });
+const SkillsSettings = obj({ folder: str() });
 
 /** The prompt plugin's settings, once per server: each kind's as a named query, and the writes. */
 export const PromptStore = local("prompt.store", {

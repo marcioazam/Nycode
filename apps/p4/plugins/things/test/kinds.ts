@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/p4/v1";
 import type { WorkspaceMade, WorkspaceThing } from "../hooks.ts";
 import { defineThing, type ThingKind } from "../kind.ts";
-import { catalogOf, MAKE_ANY } from "../makes.ts";
+import { MAKE_ANY } from "../makes.ts";
 import type { Requirement } from "../requires.ts";
 import { thingServer, workspaceServer } from "../thing-server.ts";
 import { defineWorkspace } from "../workspace.ts";
@@ -112,10 +112,7 @@ export function boardFacetOf(kind: ThingKind) {
 }
 
 /** The board's plugin as a host loads it. */
-export const BOARD_FACET: PluginFacet<P4Principal> = { name: BOARD_PLUGIN, facet: boardFacet };
-
-/** The board's plugin as a host loads it (the name the tests import). */
-export const BOARD = BOARD_FACET;
+export const BOARD: PluginFacet<P4Principal> = { name: BOARD_PLUGIN, facet: boardFacet };
 
 /** What the leaf workspace kind's hooks were called with. */
 export const LEAF = { made: [] as string[], gone: [] as string[], goneFails: 0 };
@@ -271,9 +268,6 @@ export const spacesFacet = spacesFacetOf({ session: true });
 /** The workspace tests' kinds' plugin as a host loads it. */
 export const SPACES: PluginFacet<P4Principal> = { name: SPACES_PLUGIN, facet: spacesFacet };
 
-/** No kinds and no workspace kinds: the make catalog of an index tested without kinds' data (`makes` empty). */
-export const NO_CATALOG = () => catalogOf(new Map(), new Map(), new Map());
-
 /**
  * What the fixed things' fixtures record and how a test steers them (`FIXED_FACET`): each hook's calls (`making` and
  * `deleted` by id, `made` as `<thing> <workspace>`), what the room's `making` and the fixture's wait for, the room's
@@ -357,7 +351,7 @@ export const TestStudio = defineWorkspace("test.studio", {
 export const FIXED_PLUGIN = "p4-test-fixed";
 
 /** The fixed things' fixtures served: the room, the crew, the studio, the fixture with hooks that record, the badge. */
-export const fixedFacet = defineFacet((host) => {
+const fixedFacet = defineFacet((host) => {
 	workspaceServer(host, TestRoom, {
 		making: async ({ workspace, input }) => {
 			FIXED.making.push(workspace);

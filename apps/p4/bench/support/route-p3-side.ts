@@ -23,7 +23,7 @@ type Route =
 	| { readonly kind: "unknown" };
 
 /** `at` (a path and its query) as a route. */
-export function routeOf(at: string): Route {
+function routeOf(at: string): Route {
 	const url = new URL(at, "http://page");
 	const segments = url.pathname
 		.split("/")
@@ -42,7 +42,7 @@ export function routeOf(at: string): Route {
 }
 
 /** The link of `target`: in `view` (`?view=`), as its Settings view, or with the view's own `rest` after it. */
-export function targetPath(
+function targetPath(
 	target: Target,
 	options: {
 		readonly view?: string | undefined;

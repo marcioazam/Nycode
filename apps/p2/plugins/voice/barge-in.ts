@@ -17,7 +17,7 @@
 export type BargeInPhase = "inactive" | "listening" | "hearing" | "thinking" | "tool" | "speaking" | "error";
 
 /** A frame's RMS must reach this many times the noise floor to count as speech. */
-export const MARGIN = 3.5;
+const MARGIN = 3.5;
 /** The lowest RMS that ever counts as speech, however quiet the floor. */
 export const MIN_LEVEL = 0.003;
 /** The highest level ever required: pibot's fixed one. */

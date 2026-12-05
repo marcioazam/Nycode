@@ -11,7 +11,7 @@ import { guard, open } from "./schema.ts";
 /** Entry kind of a finished user shell command. */
 export const SHELL_ENTRY = "p2.shell";
 
-export const ShellDataSchema = open(
+const ShellDataSchema = open(
 	obj({
 		author: AuthorSchema,
 		command: str(),

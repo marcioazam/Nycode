@@ -216,7 +216,7 @@ export function StepDetail({ step }: { step: Step }) {
  * One entry of a call's own calls: its input (as its tool shows another call's call of it, else JSON), then its result,
  * or the runs of a repeated call.
  */
-export function GroupDetail({ group }: { group: CallGroup }) {
+function GroupDetail({ group }: { group: CallGroup }) {
 	const tools = useContext(ToolActivityContext);
 	const first = group.calls[0];
 	if (!first) return null;

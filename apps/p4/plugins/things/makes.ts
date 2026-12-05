@@ -60,7 +60,7 @@ export function mayMake(makes: Makes, Kind: { readonly name: string }): boolean 
 export type Maker = "person" | "agent";
 
 /** A workspace kind's data the make rules read. */
-export type CatalogWorkspaceKind = {
+type CatalogWorkspaceKind = {
 	readonly leaf: boolean;
 	/** Whether its named agent party is put in at its make: its workspaces are sessions (the agents' picker's). */
 	readonly agent: boolean;

@@ -3,10 +3,10 @@
 import { APPLE } from "../input-hints.ts";
 
 /** A key pressed with the platform's primary modifier (Cmd on macOS, Ctrl elsewhere) and no other modifier. */
-export type KeyChord = { readonly key: string };
+type KeyChord = { readonly key: string };
 
 /** The default bindings by id. */
-export const DEFAULT_KEYS = {
+const DEFAULT_KEYS = {
 	"p2.commands.open": [{ key: "k" }],
 	/** Switches the scope prompt's pointing mode (plugins/scope-prompt) on or off. */
 	"p2.scope-prompt.toggle": [{ key: "." }],

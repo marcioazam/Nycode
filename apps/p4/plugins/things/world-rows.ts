@@ -21,7 +21,7 @@ import {
 import type { Asker } from "./callers.ts";
 
 /** What a computed source is about: where and for whom. */
-export type SourceSpec = { readonly workspace: string; readonly asker: Asker };
+type SourceSpec = { readonly workspace: string; readonly asker: Asker };
 
 /** What a source's rows are keyed by, when a patch names them: things (by id), or parties (by party key). */
 export type Shows = "things" | "parties";

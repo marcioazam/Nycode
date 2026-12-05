@@ -52,7 +52,7 @@ export const Board = defineThing("test.board", {
 export const BOARD_PLUGIN = "p3-test-board";
 
 /** The test kind's plugin: `Board` served, its members answering their names. */
-export const boardFacet = defineFacet((host) => {
+const boardFacet = defineFacet((host) => {
 	serveThing(host, Board, {
 		implement: ({ thing }, { caller }) => {
 			BUILDS.push(caller.kind === "person" ? caller.person : caller.kind === "agent" ? caller.session : "server");
@@ -126,7 +126,7 @@ export const Defaults = defineThing("test.defaults", {
 export const SPACES_PLUGIN = "p3-test-spaces";
 
 /** The workspace tests' kinds served: the session kind with hooks that record, the login, the defaults. */
-export const spacesFacet = defineFacet((host) => {
+const spacesFacet = defineFacet((host) => {
 	serveThing(host, TestSession, {
 		implement: ({ thing }) => ({ title: constant(thing) }),
 		create: async ({ thing, workspace, by }) => {

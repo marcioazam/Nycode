@@ -19,7 +19,7 @@ import { describeAnnotation, freeViewId, openView, readViews, removeView, ViewsD
 import { arrangementError } from "./layout.ts";
 
 /** The namespace of the view tools in code mode. */
-export const VIEW_NAMESPACE: ToolNamespace = {
+const VIEW_NAMESPACE: ToolNamespace = {
 	name: "view",
 	description:
 		"Views: panes beside the transcript every viewer of the session sees (markdown files, the changes, artifacts, plugins' panes): list, open, close, arrange, resolve annotations.",

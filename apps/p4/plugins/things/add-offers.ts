@@ -19,7 +19,7 @@ export type Offer = {
 };
 
 /** A plugin's offers in a group: a heading over them, or (one offer) a plain row. */
-export type PluginOffers = { readonly plugin: string; readonly heading: boolean; readonly offers: readonly Offer[] };
+type PluginOffers = { readonly plugin: string; readonly heading: boolean; readonly offers: readonly Offer[] };
 
 /** The offers grouped: an interface's group of plugins, or a plugin of kinds implementing none. */
 export type OfferGroup =

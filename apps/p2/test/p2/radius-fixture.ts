@@ -39,7 +39,7 @@ type Frame = { id: string; type: number; payload: Buffer };
  * `refuse` answers every upload with that status instead (403: the `session_sync` feature off).
  */
 type SyncSlot = { readonly after: number; readonly to: number; readonly device: string; readonly archive?: true };
-export type FakeSync = {
+type FakeSync = {
 	readonly stores: Map<string, { slots: SyncSlot[]; bodies: Map<number, Buffer> }>;
 	refuse?: number;
 	readonly tokens: string[];

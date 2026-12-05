@@ -29,7 +29,7 @@ import {
 } from "./contract.ts";
 
 /** Chord's upload pieces, from the facet's own API: `/v1/worker` on a session's worker, `/v1/server` on the server. */
-export type SyncKit = {
+type SyncKit = {
 	readonly uploadSession: typeof uploadSession;
 	readonly FlushScheduler: typeof FlushScheduler;
 	readonly FileSyncStateStore: typeof FileSyncStateStore;

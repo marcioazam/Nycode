@@ -43,7 +43,7 @@ import { messages } from "./messages.ts";
 import { type AgentLine, Agents, type Choice, Conversations, type SettingLine, Settings } from "./tables.ts";
 
 /** An agent thing's row as the store's queries answer it: its session, desired values, fence and observed state. */
-export const AgentRow = obj({
+const AgentRow = obj({
 	agent: str(),
 	session: str(),
 	createdAt: int(),
@@ -59,7 +59,7 @@ export const AgentRow = obj({
 });
 
 /** An agent thing's row (see `AgentRow`). */
-export type AgentRow = Static<typeof AgentRow>;
+type AgentRow = Static<typeof AgentRow>;
 
 /** The agent thing's store: its rows as named queries (each a key or index search), and every write. */
 export const AgentStore = local("sessions.store", {

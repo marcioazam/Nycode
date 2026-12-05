@@ -56,7 +56,7 @@ export function useThingAs<I extends ThingInterface>(Interface: I, workspace: st
 }
 
 /** Every kind's data the server advertises (`ThingKindsView`), held while the component is mounted. */
-export function useKindsView(): Advertised | undefined {
+function useKindsView(): Advertised | undefined {
 	const ref = useHeld(ThingKindsView, {});
 	const kinds = useWatch(ref?.kinds);
 	const interfaces = useWatch(ref?.interfaces);

@@ -18,14 +18,14 @@ import {
 } from "./contract.ts";
 
 /** At most this many chat messages go into one mention; older ones are counted, not quoted. */
-export const MAX_DIGEST_MESSAGES = 100;
+const MAX_DIGEST_MESSAGES = 100;
 /** At most this many of their attachments are listed (the newest). */
-export const MAX_DIGEST_FILES = 20;
+const MAX_DIGEST_FILES = 20;
 /** Inline at most this many images per mention, the newest; the rest are listed by path. */
 export const MAX_DIGEST_IMAGES = 4;
 
 /** At most this many characters of a replied-to message are quoted, whitespace collapsed. */
-export const EXCERPT_LENGTH = 60;
+const EXCERPT_LENGTH = 60;
 
 const isReplyTo = compile(ReplyToSchema).check;
 
@@ -39,7 +39,7 @@ function speaker(author: Author, replyTo?: ReplyTo): string {
 }
 
 /** The start of a message: whitespace collapsed, cut at EXCERPT_LENGTH characters with an ellipsis. */
-export function excerpt(text: string): string {
+function excerpt(text: string): string {
 	const flat = text.replace(/\s+/g, " ").trim();
 	return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…` : flat;
 }

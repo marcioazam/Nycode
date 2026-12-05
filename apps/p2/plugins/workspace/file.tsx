@@ -66,7 +66,7 @@ export function reviewMessage(comments: readonly ReviewComment[]): string {
 }
 
 /** Whether a comment's line no longer reads as it did when written. */
-export function outdated(comment: ReviewComment, lines: readonly CodeLine[] | undefined): boolean {
+function outdated(comment: ReviewComment, lines: readonly CodeLine[] | undefined): boolean {
 	if (!lines) return false;
 	for (let index = lines.length - 1; index >= 0; index--) {
 		const line = lines[index];

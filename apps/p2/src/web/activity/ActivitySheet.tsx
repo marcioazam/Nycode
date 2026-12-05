@@ -27,7 +27,7 @@ type Activity = Extract<ChatItem, { type: "activity" }>;
 type Place = NonNullable<Route["activity"]>;
 
 /** Opens a block in the panel, optionally expanding the step selected on its wheel. */
-export function openActivity(row: string, step?: string): void {
+function openActivity(row: string, step?: string): void {
 	showInSidePanel({ activity: { row, ...(step ? { step } : {}) } });
 }
 

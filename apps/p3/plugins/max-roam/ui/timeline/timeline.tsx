@@ -17,7 +17,7 @@ export function Root({ className, ...props }: TimelineRootProps) {
 	return <Accordion.Root {...props} multiple className={mergeClassName(styles.root, className)} />;
 }
 
-export type TimelineStatus = "done" | "running" | "failed";
+type TimelineStatus = "done" | "running" | "failed";
 
 export interface TimelineItemProps extends Accordion.Item.Props {
 	/** `running`: the step is under way (its icon breathes); `failed`: it went wrong (its icon in the negative colour). */

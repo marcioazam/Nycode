@@ -403,6 +403,7 @@ export type NestedToolCall = {
 /**
  * The arguments type of a tool with parameter schema `TParameters`: nycode-schema's `Static<TParameters>` (the builders'
  * type, TypeBox's for the common TypeBox kinds, else `unknown`), and `any` for `ToolRegistration<any>`.
+ * @public intentional public API of the tool surface, documented in docs/suspendable/book.md
  */
 export type ToolArgs<TParameters> = IsAny<TParameters> extends true ? any : Static<TParameters>;
 

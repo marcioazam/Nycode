@@ -711,7 +711,7 @@ function Panel({ id, shown }: { id: string; shown: boolean }) {
  * way (`position`, in tabs from the first: 1.4 is four tenths of the way from the second tab to the third), or back
  * to the tab in use (`undefined`).
  */
-export type TabSteer = (position: number | undefined, animate: boolean) => void;
+type TabSteer = (position: number | undefined, animate: boolean) => void;
 
 function Tabs({
 	group,

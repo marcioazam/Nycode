@@ -32,7 +32,7 @@ import {
 export const BY: Source = { kind: "plugin", plugin: "test" };
 
 /** One of the page's long timers as the test's scheduler keeps it: its delay, and whether armed, cleared or fired. */
-export type LongTimer = { readonly id: number; readonly ms: number; readonly state: "armed" | "cleared" | "fired" };
+type LongTimer = { readonly id: number; readonly ms: number; readonly state: "armed" | "cleared" | "fired" };
 
 /** A hooks test's world. */
 export type HooksWorld = {

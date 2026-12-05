@@ -41,7 +41,7 @@ export type SessionWorkersOptions = {
 	readonly values: (session: string, context: Context) => Promise<WorkerInit["values"]>;
 };
 
-export const SESSION_PREFIX = "session:";
+const SESSION_PREFIX = "session:";
 
 /** How many crash restarts of a session's worker p2 makes within `CRASH_WINDOW_MS`; the next crash waits for Retry. */
 const CRASH_RESTARTS = 5;

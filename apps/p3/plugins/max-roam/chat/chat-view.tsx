@@ -3,16 +3,7 @@
 // the whole view takes files dropped on it, for the composer's draft (`useFileDrop`).
 
 import { UploadFileIcon } from "@nycode/p3/v1/web";
-import {
-	type CSSProperties,
-	createContext,
-	type ReactNode,
-	use,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type CSSProperties, createContext, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import styles from "./chat.module.css";
 import { useNarrowView } from "./media.ts";
 
@@ -21,22 +12,6 @@ type TakeFiles = (files: File[], folders: string[]) => void;
 
 /** Where the composer of the view says it takes dropped files (`useFileDrop`); `undefined` outside a view. */
 const FileDrop = createContext<((take: TakeFiles | undefined) => void) | undefined>(undefined);
-
-/**
- * Makes the conversation's view around take files dropped anywhere on it, for `take` (the composer's draft);
- * `undefined` while nothing takes them (a conversation that is only read).
- */
-export function useFileDrop(take: TakeFiles | undefined): void {
-	const register = use(FileDrop);
-	const latest = useRef(take);
-	latest.current = take;
-	const takes = take !== undefined;
-	useEffect(() => {
-		if (!register || !takes) return;
-		register((files, folders) => latest.current?.(files, folders));
-		return () => register(undefined);
-	}, [register, takes]);
-}
 
 /**
  * The `.chat` element, with `data-narrow` while it is narrow. While files are dragged over it and its composer takes

@@ -91,7 +91,7 @@ export type Look = {
 };
 
 /** How a probe's computation loads what it reads: a workspace with its ancestors, a person. */
-export type Load = {
+type Load = {
 	workspace(id: string): Promise<void>;
 	person(id: string): Promise<void>;
 	/** Notes that the value shows these things' names (a rename asks the probe again). */

@@ -4,7 +4,7 @@
 import { arr, method, num, obj, remote, Session, str } from "@earendil-works/p4/v1";
 
 /** What a worker's V8 holds, in bytes (`process.memoryUsage()`, `v8.getHeapStatistics()`). */
-export const HeapUse = obj({
+const HeapUse = obj({
 	/** The heap's live objects. */
 	used: num(),
 	/** The heap's pages in memory (what of its reservation is resident). */
@@ -16,7 +16,7 @@ export const HeapUse = obj({
 });
 
 /** An image's size in pixels. */
-export const ImageSize = obj({ width: num(), height: num() });
+const ImageSize = obj({ width: num(), height: num() });
 
 /** The bench on a session's worker. */
 export const HBench = remote("hbench.bench", {

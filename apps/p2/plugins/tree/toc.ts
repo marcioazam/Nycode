@@ -8,7 +8,7 @@ import type { Tree, TreeNode } from "./contract.ts";
 export type Tip = { readonly conversation: number; readonly label: string | null; readonly main: boolean };
 
 /** A turn's messages: a user message and its final answer (none yet), or an answer alone. */
-export type TurnMessages =
+type TurnMessages =
 	| { readonly kind: "exchange"; readonly user: TreeNode; readonly answer: TreeNode | null }
 	| { readonly kind: "answer"; readonly answer: TreeNode };
 
@@ -25,7 +25,7 @@ export type Turn = {
 };
 
 /** A branch's turns from where it left another: its first message's entry (a key), its conversation, its turns. */
-export type Chain = { readonly start: number; readonly conversation: number; readonly turns: readonly Turn[] };
+type Chain = { readonly start: number; readonly conversation: number; readonly turns: readonly Turn[] };
 
 /** The current branch's turns, and the branches started before the first message (their own first messages). */
 export type Toc = { readonly turns: readonly Turn[]; readonly detached: readonly Chain[] };

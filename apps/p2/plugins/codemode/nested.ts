@@ -17,7 +17,7 @@ const SETTLED: Readonly<Record<string, ToolStatus>> = {
  * "cancelled", durationMs?, error? }] }`. Only the script's own calls are listed, so every row is at depth 0.
  * Undefined without a list; null for a malformed one.
  */
-export function settledCalls(callId: string, details: unknown): readonly NestedCall[] | null | undefined {
+function settledCalls(callId: string, details: unknown): readonly NestedCall[] | null | undefined {
 	if (!details || typeof details !== "object" || !("calls" in details) || !Array.isArray(details.calls)) return;
 	const calls: NestedCall[] = [];
 	for (const call of details.calls as unknown[]) {

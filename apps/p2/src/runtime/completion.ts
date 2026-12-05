@@ -87,7 +87,7 @@ export function parsePathPrefix(prefix: string): { rawPrefix: string; isAtPrefix
 	return { rawPrefix: prefix, isAtPrefix: false, isQuotedPrefix: false };
 }
 
-export function buildCompletionValue(
+function buildCompletionValue(
 	path: string,
 	options: { isDirectory: boolean; isAtPrefix: boolean; isQuotedPrefix: boolean },
 ): string {

@@ -25,7 +25,7 @@ export function thingInterface(host: FacetHost<P4Principal>, face: ThingInterfac
 }
 
 /** A kind's registration at odds with its interface's owner (see `interfaceReports`): what to tell, and its parties. */
-export type InterfaceReport = {
+type InterfaceReport = {
 	readonly kind: RegisteredKind;
 	readonly owner: InterfaceEntry;
 	readonly message: string;
@@ -42,7 +42,7 @@ export type InterfaceReport = {
  * implementing an installed interface, that its owner declares its implemented version otherwise, or that it
  * implements only an older version than the owner's newest.
  */
-export function interfaceReports(
+function interfaceReports(
 	kinds: ReadonlyMap<string, TableItem<RegisteredKind>>,
 	owners: ReadonlyMap<string, TableItem<InterfaceEntry>>,
 ): InterfaceReport[] {

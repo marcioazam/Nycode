@@ -17,7 +17,7 @@ import {
 import type { ModelInfo } from "./contract.ts";
 
 /** A model provider's account (`ModelProviderAccount`'s `account`, when it has a row). */
-export type Account = {
+type Account = {
 	readonly provider: string;
 	readonly providerName: string;
 	/** nycode-ai's definitions of its account's models, plain JSON. */

@@ -58,7 +58,7 @@ export function choicePath(menu: ViewMenuChoices, choice: ViewChoice): string {
 const SETTINGS = { kind: "settings" } as const;
 
 /** Navigates to the menu's target in `choice`: a history entry. */
-export function choose(menu: ViewMenuChoices, choice: ViewChoice): void {
+function choose(menu: ViewMenuChoices, choice: ViewChoice): void {
 	navigate(choicePath(menu, choice));
 }
 

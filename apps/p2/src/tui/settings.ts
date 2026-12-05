@@ -359,7 +359,7 @@ export function openSettings(ctx: TuiContext, pluginFields: ReadonlyMap<string, 
 }
 
 /** Waits for one key and turns it into Nycode's key id (`ctrl+k`, `alt+enter`); Esc cancels. */
-export class KeyCapture implements Component, Focusable {
+class KeyCapture implements Component, Focusable {
 	focused = false;
 	private readonly ctx: TuiContext;
 	private readonly title: string;

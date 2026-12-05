@@ -536,7 +536,7 @@ function pageHtml(nonce: string, assets: PageAssets): string {
 }
 
 /** The stylesheets every page of p3 links before its own: Elanor's fonts and the `nycode` brand's tokens. */
-export const ELANOR_STYLESHEETS = ["/fonts/elanor/mallos-serif.css", "/fonts/elanor/commit-mono.css", "/tokens.css"];
+const ELANOR_STYLESHEETS = ["/fonts/elanor/mallos-serif.css", "/fonts/elanor/commit-mono.css", "/tokens.css"];
 
 /** The content types of Elanor's files the server serves. */
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -551,7 +551,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  * and the `nycode` brand's tokens at `/tokens.css`, read from the installed packages once at the start: stable
  * URLs every page links, the owner link's too, public (fonts and colors are no secret).
  */
-export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
+async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
 	const require = createRequire(import.meta.url);
 	const fontRoot = dirname(require.resolve("@earendil-works/elanor-fonts/mallos-serif.css"));
 	const files = ["mallos-serif.css", "commit-mono.css"];

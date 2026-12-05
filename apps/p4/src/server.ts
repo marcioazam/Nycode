@@ -646,7 +646,7 @@ function pageHtml(nonce: string, assets: PageAssets): string {
 }
 
 /** The stylesheets every page of p4 links before its own: the fonts (Elanor's, Inter) and the `nycode` brand's tokens. */
-export const PAGE_STYLESHEETS = [
+const PAGE_STYLESHEETS = [
 	"/fonts/elanor/mallos-serif.css",
 	"/fonts/elanor/commit-mono.css",
 	"/fonts/inter/index.css",
@@ -668,7 +668,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  * each unchanged so their relative URLs hold, and the `nycode` brand's tokens at `/tokens.css`: stable URLs every page
  * links, the owner link's too, public (fonts and colors are no secret).
  */
-export async function pageAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
+async function pageAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
 	const require = createRequire(import.meta.url);
 	const assets = new Map<string, { readonly mime: string; readonly bytes: Buffer }>();
 	const serve = async (path: string, file: string, mime = MIME_TYPES[extname(file)] ?? "application/octet-stream") =>

@@ -1,4 +1,4 @@
-export type PrProvider = "github" | "gitlab" | "bitbucket";
+type PrProvider = "github" | "gitlab" | "bitbucket";
 
 export interface PrRef {
 	provider: PrProvider;

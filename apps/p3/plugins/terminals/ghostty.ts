@@ -70,7 +70,7 @@ export const UNDERLINE = 8;
 export const STRIKETHROUGH = 16;
 export const INVERSE = 32;
 export const INVISIBLE = 64;
-export const BLINK = 128;
+const BLINK = 128;
 export const OVERLINE = 256;
 
 /** One cell of a rendered row; colors are 0xRRGGBB, or -1 for the terminal's default. */

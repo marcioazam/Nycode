@@ -5,12 +5,10 @@
 // objects were built for is recorded, and what the hooks ran.
 
 import {
-	BACKGROUND_CONTEXT,
 	constant,
 	defineFacet,
 	defineTable,
 	eq,
-	type Facet,
 	local,
 	method,
 	obj,
@@ -20,14 +18,11 @@ import {
 	queries,
 	query,
 	str,
-	until,
 } from "@earendil-works/p4/v1";
-import { KindHooks } from "../contract.server.ts";
 import { defineInterface } from "../interface.ts";
 import { defineThing } from "../kind.ts";
 import { thingInterface } from "../thing-interface.ts";
 import { thingServer } from "../thing-server.ts";
-import type { World } from "./world.ts";
 
 const label = (key: string) => ({ namespace: "test", key, params: [] });
 
@@ -159,24 +154,3 @@ export const REMOTE: PluginFacet<P4Principal> = {
 
 /** The remote device's plugin uninstalled: a facet contributing nothing. */
 export const NO_REMOTE = defineFacet(() => {});
-
-/** A plugin slot of a world with nothing in it yet: a plugin a test loads into it later (`reloadKind`). */
-export const EMPTY = defineFacet(() => {});
-
-/**
- * Reloads plugin `plugin` of world `w` with `facet` and waits until the server's hooks registry shows the new code's
- * kind `kind` (or its absence): a kind's hooks are its contributor's, in the registry once that object is live again,
- * just after the reload.
- */
-export async function reloadKind(
-	w: World,
-	plugin: string,
-	facet: Facet<P4Principal>,
-	kind = Remote.name,
-): Promise<void> {
-	const hooks = await w.host.registry(KindHooks, BACKGROUND_CONTEXT);
-	const entry = () => hooks.value.get(kind)?.value;
-	const before = entry();
-	await w.reload(plugin, BACKGROUND_CONTEXT, facet);
-	await until(hooks, () => entry() !== before, BACKGROUND_CONTEXT);
-}

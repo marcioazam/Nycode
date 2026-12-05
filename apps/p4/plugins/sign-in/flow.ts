@@ -13,7 +13,7 @@ import { SignInFlow, SignIns } from "./contract.server.ts";
  * One row per identity: the provider, the subject it proved, the person it is. One whose person a removal took counts
  * as unknown at its next completion (its row replaced).
  */
-export const Identities = defineTable("sign-in.identities", {
+const Identities = defineTable("sign-in.identities", {
 	version: 1,
 	columns: { provider: str(), subject: str(), person: str() },
 	key: ["provider", "subject"],

@@ -213,6 +213,4 @@ export type MemberLine = NonNullable<ReturnType<Caches["members"]["get"]>>;
 export type SwitchLine = NonNullable<ReturnType<Caches["switches"]["get"]>>;
 export type TickLine = NonNullable<ReturnType<Caches["ticks"]["get"]>>;
 export type GroupLine = NonNullable<ReturnType<Caches["groups"]["get"]>>;
-export type PersonLine = NonNullable<ReturnType<Caches["persons"]["get"]>>;
-export type GroupMemberLine = NonNullable<ReturnType<Caches["groupMembers"]["get"]>>;
 export type MarkLine = NonNullable<ReturnType<Caches["marks"]["get"]>>;

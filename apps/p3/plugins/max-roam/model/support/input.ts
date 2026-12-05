@@ -6,9 +6,6 @@
 import { arr, obj, type Static, str, union } from "@nycode/p3/v1";
 import { guard, literal, open } from "./schema.ts";
 
-/** Entry kind of a person's ordinary input. */
-export const INPUT_ENTRY = "p2.input";
-
 export const AuthorSchema = open(
 	obj({
 		kind: union([literal("owner"), literal("guest")]),
@@ -18,7 +15,7 @@ export const AuthorSchema = open(
 );
 
 /** Who wrote a message, what they typed, and their attachments (upload IDs with file names). Kinds may add fields. */
-export const MessageDataSchema = open(
+const MessageDataSchema = open(
 	obj({
 		author: AuthorSchema,
 		text: str(),

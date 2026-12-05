@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { Message } from "./chips.tsx";
 
 /** A draft as the composer shows it. */
-export type Draft = {
+type Draft = {
 	readonly value: Message;
 	/** The last write to localStorage failed (full or refused): the draft lasts only as long as the page. */
 	readonly unsaved: boolean;

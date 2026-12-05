@@ -39,16 +39,13 @@ import { Attempt, ModelInfo, ProviderRows, RequestAuth, SignInMethod } from "./c
  * A model provider as its many holders read it: its thing, its provider, how it signed in, whether its last refresh
  * worked, and the ids of its account's models (`null`: all of its provider's). Never the credential.
  */
-export const ModelProviderRow = obj({
+const ModelProviderRow = obj({
 	thing: str(),
 	provider: str(),
 	method: SignInMethod,
 	status: oneOf("signedIn", "signInAgain"),
 	models: union([arr(str()), nul()]),
 });
-
-/** A model provider as its many holders read it (see `ModelProviderRow`). */
-export type ModelProviderRow = Static<typeof ModelProviderRow>;
 
 /** Provider metadata that may be updated while the row remains at the Secrets revision the writer read. */
 export const ProviderChange = obj({
@@ -132,7 +129,7 @@ export const ModelDefinitions = defineRegistry<
 >("providers.model-definitions", { version: 1 });
 
 /** What a flow asks and tells the person while it runs (nycode-ai's login interaction). */
-export type CredentialInteraction = {
+type CredentialInteraction = {
 	readonly signal: AbortSignal;
 	prompt(prompt: AuthPrompt): Promise<string>;
 	notify(event: AuthEvent): void;
@@ -162,7 +159,7 @@ export const CredentialFlows = defineRegistry<
 >("providers.credential-flows", { version: 1 });
 
 /** A finished sign-in, adopted: its flow and its credential. */
-export const Adopted = obj({ flow: str(), credential: unknown() });
+const Adopted = obj({ flow: str(), credential: unknown() });
 
 /**
  * Person `person`'s sign-ins (`person`: their id), in memory: the one running (`attempt`) and the credentials of

@@ -153,20 +153,12 @@ export function additionalDirContextFiles(
 /** Path label given to the managed claudeMd settings-key block; not a file Nycode loaded. */
 export const MANAGED_CLAUDE_MD_PATH = "managed-settings.json (claudeMd)";
 
-let managedClaudeMdPathOverride: string | undefined;
-
-/** Test seam mirroring setManagedSettingsPath: point the managed CLAUDE.md file
- * readers consult at a writable directory. */
-export function setManagedClaudeMdPath(file?: string): void {
-	managedClaudeMdPathOverride = file;
-}
-
 /** The managed CLAUDE.md file path: alongside managed-settings.json, in the same OS
  * directory IT deploys the enterprise policy to (managed-settings.ts owns that
  * directory per platform). Organizations ship a CLAUDE.md there to load before user
- * and project context. Overridable for tests. */
+ * and project context. */
 export function managedClaudeMdPath(): string {
-	return managedClaudeMdPathOverride ?? path.join(path.dirname(managedSettingsPath()), "CLAUDE.md");
+	return path.join(path.dirname(managedSettingsPath()), "CLAUDE.md");
 }
 
 /** The managed CLAUDE.md file body, or '' when absent or unreadable. */

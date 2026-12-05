@@ -140,7 +140,7 @@ export const SignOuts = defineTable("things.sign-outs", {
  * before the people plugin went the owner it handed over (the bridge of ERNDL-1144's push A; its `placeholder` row is
  * read no more).
  */
-export const OwnerMarks = defineTable("things.owner-adopted", {
+const OwnerMarks = defineTable("things.owner-adopted", {
 	version: 1,
 	columns: { bridge: str(), person: str() },
 	key: ["bridge"],

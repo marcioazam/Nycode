@@ -7,7 +7,7 @@ import type { FileItem } from "@p2/app/v1";
 const basename = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 /** Nycode's `scoreEntry`: exact name 100, name prefix 80, name substring 50, path substring 30; directories +10. */
-export function scoreEntry(path: string, query: string, dir: boolean): number {
+function scoreEntry(path: string, query: string, dir: boolean): number {
 	const name = basename(path).toLowerCase();
 	const lower = query.toLowerCase();
 	let score = 0;

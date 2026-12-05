@@ -13,7 +13,7 @@ export const INVITE_PATH = "/_p3/invite";
 const PersonId = str({ min: 1 });
 
 /** A sign-in as `SignIns` shows it: never its token or hash. */
-export const SignInRow = obj({
+const SignInRow = obj({
 	id: str(),
 	label: str(),
 	kind: oneOf("browser", "device"),

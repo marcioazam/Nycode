@@ -180,7 +180,7 @@ function isSeq(value: unknown): value is Seq {
  * A request Radius answered with an error: its HTTP status and Radius's error code, so a caller tells a refusal from a
  * passing failure.
  */
-export class RadiusSyncError extends Error {
+class RadiusSyncError extends Error {
 	readonly status: number;
 	readonly code: string | undefined;
 	constructor(message: string, status: number, code?: string) {

@@ -62,7 +62,7 @@ function ShownArtifact({ tool }: { tool: ToolView; inline: boolean }) {
  * last had (`inlineHeights`) while the pane is away and while a remounted pane settles, until the pane reports its real
  * height or `SETTLE_MS` pass, so scrolling back never collapses it under the reader.
  */
-export function InlineArtifact({ session, id }: { session: string; id: string }) {
+function InlineArtifact({ session, id }: { session: string; id: string }) {
 	const box = useRef<HTMLDivElement>(null);
 	const host = useHost();
 	const heights = inlineHeights(host);

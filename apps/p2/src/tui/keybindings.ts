@@ -7,7 +7,7 @@ export type KeyPlatform = { platform: string; windowsKeys: boolean };
 export const DEFAULT_KEY_PLATFORM: KeyPlatform = { platform: "linux", windowsKeys: false };
 
 /** Nycode's `app.*` table for one guest platform (coding-agent `APP_KEYBINDINGS`). */
-export function appKeybindings({ platform, windowsKeys }: KeyPlatform) {
+function appKeybindings({ platform, windowsKeys }: KeyPlatform) {
 	return {
 		"app.interrupt": { defaultKeys: "escape", description: "Cancel or abort" },
 		"app.clear": { defaultKeys: "ctrl+c", description: "Clear editor" },
@@ -74,7 +74,7 @@ export function appKeybindings({ platform, windowsKeys }: KeyPlatform) {
 		"p2.attach": { defaultKeys: [], description: "Attach a local file (launcher)" },
 	} as const satisfies KeybindingDefinitions;
 }
-export type AppKeybinding = keyof ReturnType<typeof appKeybindings>;
+type AppKeybinding = keyof ReturnType<typeof appKeybindings>;
 type AppBindings = { [K in AppKeybinding]: true };
 declare module "@nycode/tui" {
 	interface Keybindings extends AppBindings {}

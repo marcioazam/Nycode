@@ -16,7 +16,7 @@ const changed = () => {
 };
 
 /** Session `session`'s layout on this device (the transcript alone at first). */
-export function layoutOf(session: string): Layout {
+function layoutOf(session: string): Layout {
 	let layout = layouts.get(session);
 	if (!layout) {
 		try {

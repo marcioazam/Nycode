@@ -178,7 +178,7 @@ const preferredImage = (types: string[]): string | undefined => {
 	return undefined;
 };
 /** Copied from coding-agent fs/mime.ts `detectSupportedImageMimeType` (the formats p2 accepts). */
-export function sniffImage(bytes: Uint8Array): string | undefined {
+function sniffImage(bytes: Uint8Array): string | undefined {
 	const ascii = (offset: number, text: string) =>
 		[...text].every((char, index) => bytes[offset + index] === char.charCodeAt(0));
 	if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";

@@ -96,9 +96,6 @@ export async function holdFrames(browser: Browser, when = "true"): Promise<void>
 	})()`);
 }
 
-/** Resolves once the page has painted its next frame. */
-export const PAINTED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))";
-
 /** What the chrome says when signing out failed, and when the server refused to end the sign-in. */
 export const SIGN_OUT_FAILED = "Signing out didn't work. Check the connection and try again.";
 export const SIGN_OUT_REFUSED = "This sign-in can't be ended here: another sign-in provider made it.";

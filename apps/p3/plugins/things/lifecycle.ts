@@ -27,7 +27,7 @@ export const Pending = defineTable("things.pending", {
 });
 
 /** A row of `Pending`. */
-export type PendingRow = { readonly thing: string; readonly kind: string };
+type PendingRow = { readonly thing: string; readonly kind: string };
 
 /** What the lifecycle needs of the store: its writes (one commit each, the index following) and its reads. */
 export type LifecycleStore = {

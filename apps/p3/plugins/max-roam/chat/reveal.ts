@@ -62,19 +62,6 @@ function shownWhole(key: string): void {
  */
 const fresh = new Set<string>();
 
-/**
- * Marks the items of `keys` after the last of `before` (the transcript as it was shown) as new to the page. Rows
- * loaded before the first are not new; nor is anything when there was nothing before (the transcript opened).
- */
-export function markNew(before: readonly string[] | undefined, keys: readonly string[]): void {
-	if (!before?.length) return;
-	const last = keys.lastIndexOf(before.at(-1) as string);
-	const known = new Set(before);
-	for (const key of last < 0 ? keys : keys.slice(last + 1)) if (!known.has(key)) fresh.add(key);
-	// Bounded: the newest only.
-	while (fresh.size > WHOLE) fresh.delete(fresh.values().next().value as string);
-}
-
 /** The texts still coming in on screen, by key, and who wants to know whether any are. */
 const coming = new Set<string>();
 const listeners = new Set<() => void>();

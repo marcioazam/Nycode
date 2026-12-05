@@ -45,7 +45,7 @@ export type TickFor = Static<typeof TickFor>;
  * A tick as a kind declares it: its label, whom it is for, and the members and flag ticks it gives; without `gives` it
  * is a flag tick, a right of its own (decision 97). The label and `gives` are the contract's tick (Chord D149).
  */
-export type TickDeclaration<G extends string> = {
+type TickDeclaration<G extends string> = {
 	readonly label: MessageData;
 	readonly for?: TickFor;
 	readonly gives?: readonly G[];

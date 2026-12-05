@@ -87,7 +87,7 @@ export const GroupMembers = defineTable("things.group-members", {
 });
 
 /** The machine's owner (row `owner`): the person the store made at its first start, whom the owner link signs in as. */
-export const OwnerMark = defineTable("things.owner", {
+const OwnerMark = defineTable("things.owner", {
 	version: 1,
 	columns: { mark: str(), person: str() },
 	key: ["mark"],

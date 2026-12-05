@@ -9,8 +9,6 @@ import {
 	AutorenewIcon,
 	CompressIcon,
 	EditIcon,
-	EditSquareIcon,
-	MenuIcon,
 	MoveUpIcon,
 	ReplyIcon,
 	RestartAltIcon,
@@ -77,7 +75,7 @@ export type Quoting = {
  */
 const HEADING_LEVELS = [2, 3, 4, 5, 6, 6] as const;
 const HEADING_SIZES = [4, 5, 6, 6, 6, 6] as const;
-export const messageMarkdown: Partial<MarkdownComponents> = {
+const messageMarkdown: Partial<MarkdownComponents> = {
 	heading: ({ depth, children }) => (
 		<Heading level={HEADING_LEVELS[depth - 1] ?? 6} size={HEADING_SIZES[depth - 1] ?? 6}>
 			{children}
@@ -87,15 +85,10 @@ export const messageMarkdown: Partial<MarkdownComponents> = {
 
 export type GapItem = Extract<ChatItem, { type: "gap" }>;
 
-/**
- * Whether the web page shows a transcript item: not shell commands a person ran from the terminal interface (`!cmd`),
- * for now (owner): the web page does not run them, and a bare `$ command` without its output said little.
- */
-export const inWebTranscript = (item: Item): boolean => !(item.type === "marker" && item.kind === "shell");
 type AnswerItem = Extract<ChatItem, { type: "answer" }>;
 
 /** What an icon button below a message does, in a tooltip over it: the same for each of them. */
-export function ActionTip({ label, children }: { label: string; children: ReactElement }) {
+function ActionTip({ label, children }: { label: string; children: ReactElement }) {
 	// On a touch screen no tooltip: it came at the tap and stayed after it.
 	if (useTouchOnly()) return children;
 	return (
@@ -115,16 +108,16 @@ export function ActionTip({ label, children }: { label: string; children: ReactE
  * up, which a copy closed), and the button does not keep it, nor look pressed after it. Both the pointer's press and
  * the mouse's: iOS moves the focus at the mouse event it makes after a tap, which a pointer's leaves alone.
  */
-export const keepFocus = (event: { preventDefault(): void }): void => event.preventDefault();
+const keepFocus = (event: { preventDefault(): void }): void => event.preventDefault();
 
 /** The icon of each point from which a conversation is different (a marker). */
-export const MARKER_ICONS = { compaction: CompressIcon, reset: RestartAltIcon } as const;
+const MARKER_ICONS = { compaction: CompressIcon, reset: RestartAltIcon } as const;
 
 /** What a subagent's message is, beside its name: nothing for its report, which is what one expects of it. */
-export const AGENT_INTENTS = { answered: "", failed: "failed", question: "question", note: "note" } as const;
+const AGENT_INTENTS = { answered: "", failed: "failed", question: "question", note: "note" } as const;
 
 /** Who a message said to the model is from, as its item says: a person, another agent, or neither (a tool's input). */
-export type Sender = {
+type Sender = {
 	readonly key: string;
 	readonly author?: Extract<Item, { type: "user" }>["author"];
 	readonly agent?: Extract<Item, { type: "user" }>["agent"];
@@ -137,7 +130,7 @@ export type Sender = {
  * `reader`: the reader's person id; while not known, every person's message is the reader's. A message sent from
  * this page (`outgoing-…`) is always the reader's.
  */
-export function sideOf(sender: Sender, reader: string | undefined): "user" | "other" | "agent" {
+function sideOf(sender: Sender, reader: string | undefined): "user" | "other" | "agent" {
 	if (sender.key.startsWith("outgoing-")) return "user";
 	if (sender.agent || sender.peer || !sender.author) return "agent";
 	// p2's `owner` and `guest` authors reach p3 only as `EARLIER_INPUT`, an input placed before authors were recorded:
@@ -152,7 +145,7 @@ const NO_NAMES: PersonNameOf = () => undefined;
 const PersonNames = createContext<PersonNameOf>(NO_NAMES);
 
 /** Whose a message that is not the reader's is, above it: an agent after a robot as small as the letters. */
-export function SenderLine({ sender, side, after }: { sender: Sender; side: "other" | "agent"; after?: string }) {
+function SenderLine({ sender, side, after }: { sender: Sender; side: "other" | "agent"; after?: string }) {
 	const names = useContext(PersonNames);
 	const author = sender.author;
 	const name =
@@ -170,7 +163,7 @@ export function SenderLine({ sender, side, after }: { sender: Sender; side: "oth
 	);
 }
 
-export const itemKey = (item: ChatItem): string => item.key;
+const itemKey = (item: ChatItem): string => item.key;
 /**
  * How long (ms) the button back to the end stays after it was pressed: until its press has played out (Elanor's
  * `movement.press` and `movement.release`).
@@ -178,7 +171,6 @@ export const itemKey = (item: ChatItem): string => item.key;
 const toEndHold = (): number =>
 	tokenTime("--semantic-transition-movement-press-duration") +
 	tokenTime("--semantic-transition-movement-release-duration");
-export const NO_ITEMS: readonly ChatItem[] = [];
 
 /** One item of the chat: a person's message, a run of the agent's work (a wheel), its notes and its answer. */
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -190,7 +182,7 @@ const dayInYear = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "s
  * When a message was sent, as the transcript shows it: the time of day; before today also the day ("Yesterday", a
  * weekday within the week, else the date, with the year when it is another).
  */
-export function sentAt(at: number | undefined): { label: string; dateTime: string } | undefined {
+function sentAt(at: number | undefined): { label: string; dateTime: string } | undefined {
 	if (at === undefined || !Number.isFinite(at) || at <= 0) return undefined;
 	const date = new Date(at);
 	const time = clock.format(date);
@@ -215,7 +207,7 @@ export function sentAt(at: number | undefined): { label: string; dateTime: strin
  * it, and it grows past that as it is written, so nothing below moves when one replaces the other. Arriving while it
  * is written, the answer fades in over the wheel fading out, instead of the one being swapped for the other.
  */
-export function AnswerView({
+function AnswerView({
 	item,
 	tools,
 	onRetry,
@@ -476,7 +468,7 @@ const WAITING: Extract<ChatItem, { type: "activity" }> = {
 	working: true,
 };
 
-export const ItemView = memo(function ItemView({
+const ItemView = memo(function ItemView({
 	item,
 	tools,
 	reader,
@@ -594,39 +586,6 @@ export const ItemView = memo(function ItemView({
 	}
 });
 
-export type UserItem = Extract<Item, { type: "user" }>;
-
-/** Messages as they show while the page has no connection to send them over, by the message: the same object again. */
-const held = new WeakMap<UserItem, UserItem>();
-
-export function heldItem(item: UserItem): UserItem {
-	let made = held.get(item);
-	if (!made) {
-		made = { ...item, note: "Not sent yet: waiting for the connection" };
-		held.set(item, made);
-	}
-	return made;
-}
-
-/** Messages as they show while their files upload, by the message and how many: the same object again. */
-const uploadingItems = new WeakMap<UserItem, { count: number; item: UserItem }>();
-
-export function uploadingItem(item: UserItem, count: number): UserItem {
-	const made = uploadingItems.get(item);
-	if (made?.count === count) return made.item;
-	const next = { ...item, note: `Uploading ${count === 1 ? "1 file" : `${count} files`}…` };
-	uploadingItems.set(item, { count, item: next });
-	return next;
-}
-
-/**
- * How long a disclosure takes to open or close (Elanor's movement token, in ms; 0 where the reader asked for less
- * motion, as the token is then): what a folding queued message waits for before it goes.
- */
-export function disclosureTime(): number {
-	return tokenTime("--semantic-transition-movement-disclosure-duration");
-}
-
 /** A message waiting for its turn while the agent works: the server's queued input, or one on its way there. */
 export type Queued = Sender & { readonly mode: string; readonly text: string };
 
@@ -651,7 +610,7 @@ const LOADING_ROWS: readonly LoadingRow[] = [
  * The transcript while it loads: the shapes of a conversation (bubbles at the end side, a few lines of answer
  * between them), filling the room above the composer from its lower end, as the loaded transcript will.
  */
-export const TranscriptSkeleton = memo(function TranscriptSkeleton({ ref }: { ref?: Ref<HTMLOutputElement> }) {
+const TranscriptSkeleton = memo(function TranscriptSkeleton({ ref }: { ref?: Ref<HTMLOutputElement> }) {
 	return (
 		<output ref={ref} className={styles.loading} aria-label="Loading the conversation">
 			{LOADING_ROWS.map((row, index) => (
@@ -688,16 +647,6 @@ type Place =
 
 /** How long the skeleton stays to fade out (ms): a little longer than its fade (`fade.content`, chat.module.css's `leaving`). */
 const leaveTime = (): number => tokenTime("--semantic-transition-fade-content-duration", undefined, 300) + 100;
-
-/**
- * A conversation that opens waits this long (ms) for the server's word on whether the device's copy of it is current,
- * and, when it is behind, this long for its worker's transcript, before it shows the device's copy after all.
- */
-export const ASK_AT_MOST = 1500;
-export const WAIT_AT_MOST = 3000;
-
-/** How long (ms) a sent message's wheel waits for the run it starts to show (see `startingRun`). */
-export const RUN_WAIT = 5000;
 
 /** The open conversation: its title, and its transcript in a scroll area of its own. */
 export const ConversationPane = memo(function ConversationPane({
@@ -1015,40 +964,5 @@ function QuoteDock({
 				)}
 			</SelectionMenu.Bar>
 		</div>
-	);
-}
-
-/**
- * On a phone, above the views' tabs: the sessions list (menu), the session's title in the middle, cut short when long,
- * and a new session. The list is also a swipe away; this says where it is, and the title which session this is.
- */
-// PORT: in the source this read the route itself (`useRoute`) and navigated (`navigate`); here the wiring layer says
-// where the buttons go (`onSessions`, `onNewSession`; the latter absent on the new-session screen, where none shows).
-export function PhoneHeader({
-	title,
-	onSessions,
-	onNewSession,
-}: {
-	title: string;
-	onSessions: () => void;
-	onNewSession?: (() => void) | undefined;
-}) {
-	return (
-		<header className={styles.phoneHeader}>
-			<IconButton size="medium" aria-label="Sessions" onClick={onSessions}>
-				<MenuIcon />
-			</IconButton>
-			<Heading level={1} size={6} className={styles.phoneTitle}>
-				{title}
-			</Heading>
-			{/* None on the new-session screen: it is the one to write in. */}
-			{onNewSession === undefined ? (
-				<span aria-hidden="true" />
-			) : (
-				<IconButton size="medium" aria-label="New session" onClick={onNewSession}>
-					<EditSquareIcon />
-				</IconButton>
-			)}
-		</header>
 	);
 }

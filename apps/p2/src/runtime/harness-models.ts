@@ -10,7 +10,7 @@ import type { Models } from "@nycode/ai/models";
 import { type AssistantMessageEventStream, createAssistantMessageEventStream } from "@nycode/ai/utils/event-stream";
 
 /** How long a model call waits for a withdrawn configuration before it fails: 2 minutes. */
-export const CONFIGURATION_WAIT_MS = 120_000;
+const CONFIGURATION_WAIT_MS = 120_000;
 
 /** Where the Harness's models come from. */
 export type ModelSource = {

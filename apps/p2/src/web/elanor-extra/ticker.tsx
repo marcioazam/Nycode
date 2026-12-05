@@ -28,7 +28,7 @@ const FADE = 0.55;
 
 const ItemContext = createContext({ distance: 0, current: true, newest: true, settled: false });
 
-export interface TickerRootProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
+interface TickerRootProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
 	readonly ref?: Ref<HTMLElement> | undefined;
 	/** Makes the newest item breathe while it faces the reader, to show that work is going on. */
 	active?: boolean | undefined;
@@ -48,7 +48,7 @@ export interface TickerRootProps extends Omit<HTMLAttributes<HTMLElement>, "chil
 	children?: ReactNode;
 }
 
-export interface TickerItemProps {
+interface TickerItemProps {
 	/** The item as plain text: the ticker's accessible name while it faces the reader, and its live announcement. */
 	label: string;
 	/** Colors the item and its icons negative, such as a failure. */

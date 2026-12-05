@@ -1,14 +1,13 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { CloseIcon, ExpandMoreIcon } from "@nycode/p3/v1/web";
-import { IconButton, type IconButtonProps } from "../icon-button/icon-button.tsx";
+import { ExpandMoreIcon } from "@nycode/p3/v1/web";
 import { mergeClassName } from "../utils/class-names.ts";
 import styles from "./notice.module.css";
 
-export type NoticeSemantic = "neutral" | "warning" | "negative";
+type NoticeSemantic = "neutral" | "warning" | "negative";
 
-export type NoticeVariant = "callout" | "line";
+type NoticeVariant = "callout" | "line";
 
 export interface NoticeRootProps extends Collapsible.Root.Props {
 	/** What kind of thing it tells: something to know (`neutral`), to mind (`warning`), or that went wrong. */
@@ -103,23 +102,4 @@ export function Actions({ ref, render, ...props }: NoticeActionsProps) {
 		ref,
 		props: mergeProps<"div">({ className: styles.actions }, props),
 	});
-}
-
-export interface NoticeCloseProps extends Omit<IconButtonProps, "children" | "aria-label"> {
-	/** Its accessible name: "Dismiss" unless said otherwise. */
-	readonly "aria-label"?: string | undefined;
-}
-
-/**
- * A button that closes the notice, inside `Notice.Actions`, last: for a notice about something that happened (files
- * left out, an upload that failed), which the reader may put away. A notice about a state that lasts (no model) has
- * none: it goes when the state does. A cross in the notice's text colour; under the pointer, the notice's own fill a
- * step deeper. The application removes the notice in `onClick`.
- */
-export function Close({ className, "aria-label": label = "Dismiss", ...props }: NoticeCloseProps) {
-	return (
-		<IconButton {...props} aria-label={label} className={mergeClassName(styles.close, className)}>
-			<CloseIcon />
-		</IconButton>
-	);
 }
