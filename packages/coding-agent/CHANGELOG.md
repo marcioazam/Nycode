@@ -362,6 +362,8 @@
 - `/goal --verify` runs through the platform shell of `getShellConfig` instead of a fixed `sh` (which does not exist on Windows), is no longer detached there, spawns with `windowsHide`, and the timeout/abort kill goes through `killProcessTree` (`taskkill /F /T` on Windows, where killing a process group throws) (W2 OS command tuning, G6)
 - Diagnostics reads concise Anthropic provider errors (`429 rate_limit_error: ... (request_id: ...)`) as provider failures with their title, correction and request id; auto-resume still recognizes the account-limit form (L-010)
 - Stopping a `run` shell on Windows now kills the whole process tree at the first (SIGINT) stop stage: `process.kill(pid, "SIGINT")` is TerminateProcess there, so the root died before the later `taskkill /F /T` stages, which can no longer walk the tree from a dead root and left grandchildren running
+- External editor commands and `/memory edit` no longer use a shell on Windows: `.cmd` editors start through cross-spawn, quoted editor paths stay one argument, file paths with spaces are passed directly, and Node's DEP0190 shell-argument warning is gone (W2 OS command tuning, G9)
+- `experimental.searchV2` grep cursor pages use a deterministic ripgrep path order, so paging cannot repeat or skip matches because parallel ripgrep returned them in a different order (W2 OS command tuning, G5)
 
 ## [2.0.3] - 2026-11-26
 

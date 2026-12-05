@@ -279,6 +279,9 @@ export function createGrepToolDefinition(
 						// --no-config: the tool contract (literal, glob, limit, ...) must not depend on
 						// ambient user config like RIPGREP_CONFIG_PATH. Always exclude .git/ metadata.
 						const args: string[] = ["--no-config", "--color=never", "--hidden", "--glob", "!.git/"];
+						// searchV2 pages by offset, so every scan of one query must use the same total order;
+						// rg's parallel order is not stable. Sorting costs its parallelism (measured in the W2 doc).
+						if (v2) args.push("--sort=path");
 						if (mode === "files_with_matches") {
 							args.push("--files-with-matches");
 						} else if (mode === "count") {

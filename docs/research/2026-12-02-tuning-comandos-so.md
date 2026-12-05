@@ -288,3 +288,59 @@ verde; regra do dono de não rodar testes não se aplicou). Testes rodados com
   `test/extensions/dap`, `test/core/exec`, `test/core/goal` → `Tests 114 passed | 2 skipped`;
   `test/extensions/lsp` → `Tests 82 passed (82)`; `test/core/lsp` + `test/extensions/goal` → `Tests 60 passed (60)`.
 - Checagens da lane: biome limpo nos 10 arquivos; `npx tsc --noEmit -p tsconfig.json` na raiz exit 0.
+
+#### U7-U11 (lane final, mesmo dia)
+
+- **U7 (G9) implementada.** `modes/interactive/external-editor.ts` e `extensions/memory/index.ts` agora usam
+  `spawnProcess` (cross-spawn no win32) sem `shell`; o arquivo é passado como argv cru, sem aspas manuais. A remoção do
+  shell tornou necessário preservar o agrupamento de aspas do próprio comando do editor: antes os fragmentos eram
+  reemendados pelo shell. O editor interativo POSIX continua em `shlexSplit` e `/memory edit` preserva seu split
+  simples fora do Windows; no Windows ambos usam `editorCommandWords`, cujo parser de whitespace honra aspas duplas
+  sem tratar backslash como escape, porque POSIX shlex comeria as barras invertidas de um caminho não quoted
+  (`C:\Tools\code.cmd`). `/memory edit` reusa o export de `modes/interactive/external-editor.ts` para não duplicar a
+  regra nem estourar 800 linhas; `extensions/_shared` seria o dono arquitetural ideal, mas ficou fora do escopo.
+  `editorFileArgument` saiu porque só existia para o shell. Contrato velho → novo do teste removido:
+  "Windows recebe o caminho entre aspas para o shell redividir" → "Windows recebe o caminho como um único argv, sem shell".
+  Testes novos: `test/modes/interactive/external-editor-windows-spawn.test.ts` (argv com espaço inteiro, sem `shell`,
+  executável quoted continua uma palavra e backslashes não quoted sobrevivem) e
+  `test/extensions/memory/memory-edit-windows-spawn.test.ts` (`/memory edit` passa `<agentDir com espaço>/AGENTS.md`
+  inteiro por cross-spawn e preserva `C:\Tools\code.cmd`).
+- Vermelho U7 (antes): no lote `Tests 4 failed (4)` — cross-spawn chamado 0 vezes por `/memory edit`; o editor externo
+  falhou com `Failed to launch external editor` e o comando quoted virou `["\"C:\\Apps\\Visual", "Studio", ...]`.
+  Depois da primeira correção, um vermelho de regressão intencional mostrou `C:Toolscode.cmd` no lugar de
+  `C:\Tools\code.cmd` com shlex POSIX, o que motivou o parser Windows. Verde U7: `Tests 3 passed (3)` no lote novo;
+  regressões `external-editor`, memória nova e `search-v2`: `Tests 36 passed (36)`.
+- **U8 (G8) implementada.** `packages/mcp/src/transports/stdio.ts` monta o taskkill com
+  `win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe")` e mantém `windowsHide: true`.
+  Teste novo: `packages/mcp/test/transports/stdio-taskkill-windows.test.ts`, com `SystemRoot` controlado e plataforma
+  injetada. Vermelho: `expected 'taskkill' to be 'D:\WinRoot\System32\taskkill.exe'`. Verde: o arquivo novo e a
+  regressão `stdio.test.ts` deram `Tests 5 passed (5)`.
+- **U9 (G10) rejeitada nesta wave.** A especificação exige que o shutdown aguarde a leitura assíncrona do marcador e
+  compare o resultado. Isso obriga `killTrackedDetachedChildren` a virar assíncrono e todos os pontos de shutdown a
+  aguardá-lo (`modes/print-mode.ts`, `modes/interactive/mode-actions/lifecycle.ts`, `modes/rpc/rpc-mode.ts`), fora dos
+  arquivos da unidade e proibidos pelo brief. Trocar o retorno sem editar esses chamadores deixaria o shutdown sem
+  await e enfraqueceria a limpeza de processos. Custo/benefício: o ganho é tirar um `spawnSync ps` de até 1 s de
+  timeout do event loop por comando somente no macOS; o custo correto é um redesenho cross-cutting da sequência de
+  shutdown. Fica registrado como trabalho futuro com os chamadores incluídos no escopo.
+- **U10 (G5) implementada.** Medição exigida antes da decisão, comando próximo ao da ferramenta (`rg --no-config
+  --color=never --hidden --glob '!.git/' --json --line-number -- 'export function' .`, saída em `/dev/null`):
+  no worktree nycode, 7 rodadas alternadas depois de aquecer cache, mediana 22,5 ms sem ordenação contra 119,1 ms com
+  `--sort=path` (5,3×); na floresta `~/source`, primeira série de 5 rodadas, mediana 599,7 ms contra 3.451,0 ms (5,8×;
+  série não alternada, então serve como ordem de grandeza). Apesar do custo, a alternativa registrada na pesquisa
+  (cursor por chave) também exige ordem total; sem ordenação não há paginação correta. Por isso `--sort=path` entra
+  em toda busca `searchV2`, escopo experimental onde o cursor existe; v1 não muda. Teste novo:
+  `test/core/tools/search/grep-v2-pagination-order.test.ts`, com rg falso que alterna a ordem a cada varredura quando
+  `--sort=path` falta, nos três modos (`content`, `files_with_matches`, `count`). Vermelho pretendido: esperado
+  `[a,b,c,d,e]`, recebido `[e,d,c,d,a]` (d duplicado, b/e perdidos); ao estender o mesmo teste para os modos não
+  JSON antes da correção final eles repetiram a falha, porque a primeira versão ordenava só `content`. Verde:
+  `Tests 36 passed (36)` no lote de regressões de grep/searchV2.
+- **U11 (G11) rejeitada.** A própria tabela condiciona a mudança a aprovação explícita do dono porque
+  `POWERSHELL_TELEMETRY_OPTOUT=1` altera a telemetria do PowerShell do usuário; essa aprovação não consta do brief.
+  O benefício (~22 ms por partida) é autodeclarado em PowerShell/PowerShell#28373 e só vale no Windows; custo/risco de
+  decidir uma preferência de telemetria sem consentimento não se justifica nesta lane.
+- Checagens da lane: biome limpo nos arquivos tocados; `node_modules/.bin/tsc --noEmit -p
+  tsconfig.json` na raiz sem erros. A varredura estrita (`noUncheckedIndexedAccess`,
+  `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`) terminou sem erros nos caminhos da
+  lane; duas violações preexistentes de indexação em `extensions/memory/index.ts` receberam narrowing sem mudança de
+  comportamento (`match[1] ?? ""` e leitura de `lines[0]` por variável) para chegar a zero. Não houve execução em
+  Windows/macOS.

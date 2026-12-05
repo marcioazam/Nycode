@@ -25,6 +25,7 @@
 - `OAuthCallbackServer` answers a request target that is not a URL (`//`) with 400; before, the throw escaped the HTTP listener and ended the process
 - OAuth token, registration and metadata responses are read up to 1 MiB, and error messages quote at most 500 characters of an error body; before, any size was buffered and quoted whole
 - OAuth token request errors redact the code, PKCE verifier, refresh token and client credentials the request sent when the authorization server echoes them in its error body or `error_description`
+- Stdio transport shutdown on Windows uses the absolute System32 `taskkill.exe` path instead of a bare `taskkill` searched in the current directory and PATH
 
 ## [2.0.3] - 2026-11-26
 
