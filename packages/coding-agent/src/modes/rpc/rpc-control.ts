@@ -53,7 +53,11 @@ export interface RpcMcpControl {
 	toggle(serverName: string, enabled: boolean): Promise<RpcMcpToggleResult>;
 }
 
-const rpcMcpControlSlot = sharedSlot<RpcMcpControl>("rpc-mcp-control");
+/**
+ * @public Test seam: `test/modes/rpc/rpc-client/bidirectional-protocol.test.ts` imports it from a generated harness
+ * file (a string import knip cannot follow). Nothing in src registers it yet (H-065).
+ */
+export const rpcMcpControlSlot = sharedSlot<RpcMcpControl>("rpc-mcp-control");
 
 interface ActiveToolCallState {
 	readonly toolName: string;
