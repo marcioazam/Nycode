@@ -27,37 +27,41 @@ const BARRULE = /^[━─]{20,}\s*$/;
 /** Clicks the tab name on the bar row and waits until it is the open one. */
 async function openByClick(s: S, name: RegExp, label: string) {
 	s.click(s.row(BAR), tabCol(s.pane(), name));
-	return s.waitFor(`${label} open`, (t) => openTab(t) !== undefined && name.test(openTab(t)!));
+	return s.waitFor(`${label} open`, (t) => {
+		const tab = openTab(t);
+		return tab !== undefined && name.test(tab);
+	});
 }
 /** Shared checks of the bar frame (blank line, one bar, rule below it) and, when Status is open, its model row and second row. */
-function assertBar(t: string, label: string, names: RegExp[]) {
+function assertBar(t: string, label: string, names: readonly string[]) {
 	const i = barRow(t);
+	const rows = lines(t);
 	assert.ok(i >= 1, `${label}: no tab bar\n${t}`);
 	assert.equal(barCount(t), 1, `${label}: exactly one bar (no duplicate)\n${t}`);
-	assert.equal(lines(t)[i - 1].trim(), "", `${label}: blank line before the bar\n${t}`);
-	assert.ok(BARRULE.test(lines(t)[i + 1]), `${label}: rule right below the bar\n${t}`);
+	assert.equal((rows[i - 1] ?? "").trim(), "", `${label}: blank line before the bar\n${t}`);
+	assert.ok(BARRULE.test(rows[i + 1] ?? ""), `${label}: rule right below the bar\n${t}`);
 	assert.deepEqual(
 		tabNames(t).map((n) => n.replace(/ .*/, "")),
-		names.map((n) => n.source),
+		[...names],
 		`${label}: tabs in the fixed order\n${t}`,
 	);
 }
 function assertStatusRows(t: string, label: string) {
 	const i = barRow(t);
+	const rows = lines(t);
 	// Only the main model's outer brackets go; the clock is one ◷ with a single-cell gap; other sources keep their brackets.
-	assert.equal(lines(t)[i + 2].trimEnd(), "Fixture Model ◐ medium ◷ 1h10m", `${label}\n${t}`);
-	assert.ok(lines(t)[i + 3].startsWith("[keep] Context test"), `${label}: non-model brackets must stay\n${t}`);
+	assert.equal((rows[i + 2] ?? "").trimEnd(), "Fixture Model ◐ medium ◷ 1h10m", `${label}\n${t}`);
+	assert.ok((rows[i + 3] ?? "").startsWith("[keep] Context test"), `${label}: non-model brackets must stay\n${t}`);
 	assert.ok(!t.includes("[Fixture Model") && !t.includes("⏱"), `${label}\n${t}`);
 }
 const agentRows = /gate-runner \[fake[\s\S]*swarm-worker \[fake/;
-const NAMES = (...n: string[]) => n.map((x) => ({ source: x }) as RegExp);
 
 test("native nycode: one tab bar with a rule below, only the open tab has a body, Status → Agentes → Plan, conditional tabs, 0 model calls", async () => {
 	let baseline = -1;
 	await scenario("empty", { plan: false, agents: false }, async (s) => {
 		const t = s.pane();
 		baseline = ruleCount(t); // the editor's own borders
-		assertBar(t, "empty", NAMES("Status"));
+		assertBar(t, "empty", ["Status"]);
 		assert.equal(openTab(t), "Status", `Status is the default open tab\n${t}`);
 		assert.ok(!/Agentes|Plan \d|Todo \d|Run \d/.test(tabLine(t)), `no Agentes/Plan tabs without content\n${t}`);
 		assertStatusRows(t, "empty");
@@ -65,7 +69,7 @@ test("native nycode: one tab bar with a rule below, only the open tab has a body
 
 	await scenario("agents", { plan: false, agents: true }, async (s) => {
 		const t = s.pane();
-		assertBar(t, "agents", NAMES("Status", "Agentes"));
+		assertBar(t, "agents", ["Status", "Agentes"]);
 		assert.deepEqual(tabNames(t), ["Status", "Agentes 2"], t);
 		assert.equal(openTab(t), "Status", `a tab that appears does not open by itself\n${t}`);
 		assert.ok(!/gate-runner/.test(t), `Agentes body hidden while Status is open\n${t}`);
@@ -77,12 +81,12 @@ test("native nycode: one tab bar with a rule below, only the open tab has a body
 		assert.ok(!/Context test/.test(o), `Status body hidden once Agentes is open\n${o}`);
 		assert.match(tabLine(o), /Agentes 2 {2}.*0\/2/, `Sub Agents summary on the bar line\n${o}`);
 		assert.ok(!/^(?:❯ | )[▾▸] SUB AGENTS/m.test(o), `no chip title\n${o}`);
-		assert.equal(lines(o)[barRow(o) + 1].replace(/[━─]/g, "").length, 0, o);
+		assert.equal((lines(o)[barRow(o) + 1] ?? "").replace(/[━─]/g, "").length, 0, o);
 	});
 
 	await scenario("plan", { plan: true, agents: false }, async (s) => {
 		const t = s.pane();
-		assertBar(t, "plan", NAMES("Status", "Plan"));
+		assertBar(t, "plan", ["Status", "Plan"]);
 		assert.deepEqual(tabNames(t), ["Status", "Plan 3/20"], t);
 		assert.ok(!/TASK-01/.test(t), `Plan body hidden while Status is open\n${t}`);
 		assertStatusRows(t, "plan");
@@ -91,11 +95,13 @@ test("native nycode: one tab bar with a rule below, only the open tab has a body
 		const bar = barRow(o);
 		assert.ok(!/Context test/.test(o), `Status body hidden once Plan is open\n${o}`);
 		// Plan detail (time, window) sits on the footer line under the table (was the bar); the count stays in the label only.
-		assert.match(lines(o)[bar], /^Status {3}Plan 3\/20\s*$/, o);
-		assert.match(lines(o)[bar + 9], /^\d\d:\d\d · \d\/6 na tela/, o);
-		assert.equal(lines(o)[bar].split("3/20").length - 1, 1, `count not repeated\n${o}`);
+		const barLine = lines(o)[bar] ?? "";
+		const footerLine = lines(o)[bar + 9] ?? "";
+		assert.match(barLine, /^Status {3}Plan 3\/20\s*$/, o);
+		assert.match(footerLine, /^\d\d:\d\d · \d\/6 na tela/, o);
+		assert.equal(barLine.split("3/20").length - 1, 1, `count not repeated\n${o}`);
 		assert.ok(
-			find(o, /TASK-06/) === bar + 8 && !isRule(lines(o)[bar + 9]),
+			find(o, /TASK-06/) === bar + 8 && !isRule(footerLine),
 			`table header and six body rows right under the bar, no closing rule\n${o}`,
 		);
 	});
@@ -106,7 +112,7 @@ test("native nycode: one tab bar with a rule below, only the open tab has a body
 			{ plan: true, agents: true },
 			async (s) => {
 				const t = s.pane();
-				assertBar(t, `both-${rows}`, NAMES("Status", "Agentes", "Plan"));
+				assertBar(t, `both-${rows}`, ["Status", "Agentes", "Plan"]);
 				assert.deepEqual(tabNames(t), ["Status", "Agentes 2", "Plan 3/20"], t);
 				assert.ok(!/gate-runner/.test(t) && !/TASK-01/.test(t), `only the Status body shows\n${t}`);
 				assertStatusRows(t, `both-${rows}`);

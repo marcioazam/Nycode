@@ -67,7 +67,9 @@ export async function launch(name: string, cfg: Cfg, rows = 40) {
 		res.end(`${chunk({ role: "assistant", content: "ok" }, null) + chunk({}, "stop")}data: [DONE]\n\n`);
 	});
 	await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-	const port = (server.address() as { port: number }).port;
+	const addr = server.address();
+	assert.ok(addr && typeof addr === "object", "expected TCP address from fake server");
+	const port = addr.port;
 	const marker = join(dir, "stop-marker");
 	const tracePath = join(dir, "trace.log");
 	const models = {

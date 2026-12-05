@@ -1,7 +1,8 @@
 // Testes de falha e do relógio do modo time (vitest port)
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import fc from "fast-check";
 import { afterAll, test, vi } from "vitest";
 import * as store from "../../../../src/extensions/subagent/fleet/store.ts";
 import * as palette from "../../../../src/extensions/subagent/fleet-ui/style/palette.ts";
@@ -151,4 +152,31 @@ test("the tool runs against a real fleet dir; the 1 s tick delivers the lead inb
 		teamIndex.stopTeamTimer();
 		vi.useRealTimers();
 	}
+});
+
+test("selfOf and spendSend reject traversal/malformed sender ids without writing outside team/", async () => {
+	const dir = store.ensureFleetDir();
+	assert.ok(dir !== undefined);
+	try {
+		await withEnv({ NYCODE_SUBAGENT_DEPTH: "1", NYCODE_FLEET_RUN_ID: "../escaped" }, () => {
+			assert.deepEqual(teamStore.selfOf(dir), { id: "main", agent: "lead", depth: 0 });
+		});
+		const err = teamStore.spendSend(dir, "../escaped");
+		assert.match(err ?? "", /invalid sender id/);
+		assert.equal(existsSync(join(dir, "sends..escaped")), false);
+		assert.equal(existsSync(join(dir, "escaped")), false);
+	} finally {
+		store.removeFleetDir();
+	}
+});
+
+test("property: normalizeOwnedPath never throws, strips backslashes, and strips non-root trailing slashes", () => {
+	fc.assert(
+		fc.property(fc.string(), (raw) => {
+			const norm = tasks.normalizeOwnedPath(raw);
+			assert.equal(norm.includes("\\"), false);
+			if (norm.length > 1) assert.equal(norm.endsWith("/"), false);
+		}),
+		{ numRuns: 150 },
+	);
 });

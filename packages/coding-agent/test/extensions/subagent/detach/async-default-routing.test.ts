@@ -3,9 +3,21 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as modes from "../../../../src/extensions/subagent/core/modes.ts";
 import * as detach from "../../../../src/extensions/subagent/fleet/detach.ts";
+import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 
-const agents = [{ name: "plain" }, { name: "bg", background: true }] as never;
-const want = (p: any, root: boolean) => modes.wantsBackground(p, agents, root);
+const makeAgent = (name: string, background?: boolean): AgentConfig => ({
+	name,
+	description: name,
+	systemPrompt: "",
+	source: "user",
+	filePath: "",
+	...(background !== undefined ? { background } : {}),
+});
+const agents: AgentConfig[] = [makeAgent("plain"), makeAgent("bg", true)];
+const want = (
+	p: { agent?: string; task?: string; tasks?: unknown[]; chain?: unknown[]; background?: boolean },
+	root: boolean,
+) => modes.wantsBackground(p, agents, root);
 
 test("raiz interativa: single, parallel e chain sem flag vão para background", () => {
 	assert.equal(want({ agent: "plain", task: "t" }, true), true);
@@ -20,7 +32,7 @@ test("background:false explícito mantém foreground (detachável) mesmo na raiz
 
 test("aninhado ou headless (interactiveRoot=false): padrão segue foreground", () => {
 	assert.equal(want({ agent: "plain", task: "t" }, false), false);
-	assert.equal(modes.wantsBackground({ agent: "plain", task: "t" } as any, agents), false); // 3º arg ausente = false
+	assert.equal(modes.wantsBackground({ agent: "plain" }, agents), false); // 3º arg ausente = false
 });
 
 test("inalterado: background:true e frontmatter background:true seguem background em qualquer contexto", () => {
@@ -46,12 +58,12 @@ test("abort do turno principal NÃO mata filho já detached (Ctrl+B/async)", asy
 	});
 	assert.equal(detach.detachAll(), 1);
 	const r = await racing;
-	assert.ok("detached" in r);
+	assert.equal(r.kind, "detached");
 	outer.abort(); // send-now aborta o turno
 	await new Promise((s) => setImmediate(s));
 	assert.equal(childAborted, false);
 	release();
-	assert.equal(await r.detached, "ok");
+	if (r.kind === "detached") assert.equal(await r.detached, "ok");
 });
 
 test("abort do turno ANTES do detach cancela o filho em foreground e o tira do conjunto detachável", async () => {
@@ -92,12 +104,12 @@ test("autoDetach=true: a chamada sai do foreground na hora e o filho segue; abor
 		},
 		true,
 	);
-	assert.ok("detached" in r);
+	assert.equal(r.kind, "detached");
 	outer.abort();
 	await new Promise((s) => setImmediate(s));
 	assert.equal(childAborted, false);
 	release();
-	assert.equal(await r.detached, "ok");
+	if (r.kind === "detached") assert.equal(await r.detached, "ok");
 });
 
 test("autoDetach de uma chamada nunca move a irmã que espera explicitamente", async () => {
@@ -110,7 +122,7 @@ test("autoDetach de uma chamada nunca move a irmã que espera explicitamente", a
 		return "espera";
 	});
 	const auto = await detach.raceDetach(undefined, async () => "auto", true);
-	assert.ok("detached" in auto || "done" in auto);
+	assert.ok(auto.kind === "detached" || auto.kind === "done");
 	let settled = false;
 	void waiting.then(() => {
 		settled = true;
@@ -118,7 +130,7 @@ test("autoDetach de uma chamada nunca move a irmã que espera explicitamente", a
 	await new Promise((s) => setImmediate(s));
 	assert.equal(settled, false, "a irmã continua em foreground");
 	releaseWait();
-	assert.deepEqual(await waiting, { done: "espera" });
+	assert.deepEqual(await waiting, { kind: "done", done: "espera" });
 });
 
 test("sinal já abortado: autoDetach não revive a chamada", async () => {

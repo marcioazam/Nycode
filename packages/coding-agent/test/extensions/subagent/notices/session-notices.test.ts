@@ -9,7 +9,7 @@ import { cancelAllBackgroundRuns, startBackgroundRun } from "../../../../src/ext
 import * as store from "../../../../src/extensions/subagent/fleet/store.ts";
 import { registerSessionNotices } from "../../../../src/extensions/subagent/session-notices.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
-import { baseRecord } from "../fleet-fixtures/fleet-records.ts";
+import { baseRecord, must } from "../fleet-fixtures/fleet-records.ts";
 
 const { tmp } = fleetTestEnv("session-notices-");
 const idleChild = join(tmp, "idle-child.mjs");
@@ -71,7 +71,7 @@ describe("activeRuns", () => {
 
 describe("activeRuns lanes", () => {
 	it("includes a depth-1 lane of this process outside the registry, but not another process's or a finished one", () => {
-		const dir = store.ensureFleetDir() as string;
+		const dir = must(store.ensureFleetDir());
 		store.writeRecord(dir, baseRecord("fg-00000001", { agent: "lane", task: "lane job" }));
 		store.writeRecord(dir, baseRecord("fg-00000002", { ownerPid: process.pid + 1 }));
 		store.writeRecord(dir, baseRecord("fg-00000003", { state: "done" }));

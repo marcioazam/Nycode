@@ -22,7 +22,7 @@ interface ChatRequest {
 }
 
 /** One scripted reply of the mock model: a tool call with raw JSON arguments, or a final text. */
-type Reply = { toolCall: string; args: string } | { text: string };
+type Reply = { kind: "toolCall"; toolCall: string; args: string } | { kind: "text"; text: string };
 
 function sse(chunk: unknown): string {
 	return `data: ${JSON.stringify(chunk)}\n\n`;
@@ -31,7 +31,7 @@ function sse(chunk: unknown): string {
 function streamReply(reply: Reply, turn: number): string {
 	const base = { id: `chatcmpl-${turn}`, object: "chat.completion.chunk", created: 0, model: "m" };
 	const delta =
-		"text" in reply
+		reply.kind === "text"
 			? { role: "assistant", content: reply.text }
 			: {
 					role: "assistant",
@@ -46,7 +46,10 @@ function streamReply(reply: Reply, turn: number): string {
 				};
 	return [
 		sse({ ...base, choices: [{ index: 0, delta, finish_reason: null }] }),
-		sse({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "text" in reply ? "stop" : "tool_calls" }] }),
+		sse({
+			...base,
+			choices: [{ index: 0, delta: {}, finish_reason: reply.kind === "text" ? "stop" : "tool_calls" }],
+		}),
 		sse({ ...base, choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }),
 		"data: [DONE]\n\n",
 	].join("");
@@ -64,7 +67,8 @@ async function startMockModel(replies: Reply[]): Promise<{ server: Server; url: 
 	const server = createServer(async (req, res) => {
 		const body = JSON.parse(await readBody(req)) as ChatRequest;
 		requests.push(body);
-		const reply = replies[Math.min(requests.length - 1, replies.length - 1)]!;
+		const reply = replies[Math.min(requests.length - 1, replies.length - 1)];
+		if (!reply) throw new Error("mock model requires at least one scripted reply");
 		res.writeHead(200, { "content-type": "text/event-stream" });
 		res.end(streamReply(reply, requests.length));
 	});
@@ -84,10 +88,11 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-	process.argv[1] = savedArgv1!;
+	if (savedArgv1 !== undefined) process.argv[1] = savedArgv1;
 	if (savedAgentDir === undefined) delete process.env[ENV_AGENT_DIR];
 	else process.env[ENV_AGENT_DIR] = savedAgentDir;
-	if (mock) await new Promise<void>((resolve) => mock!.server.close(() => resolve()));
+	const currentMock = mock;
+	if (currentMock) await new Promise<void>((resolve) => currentMock.server.close(() => resolve()));
 	mock = undefined;
 	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -146,9 +151,9 @@ const textOf = (content: unknown): string => (typeof content === "string" ? cont
 describe("subagent delegation with a real child process", () => {
 	it("forkContext hands the parent's completed turns to the child; outputSchema returns validated JSON", async () => {
 		mock = await startMockModel([
-			{ toolCall: "structured_output", args: '{"answer":"forty-two"}' },
-			{ toolCall: "structured_output", args: '{"answer":42}' },
-			{ text: "done" },
+			{ kind: "toolCall", toolCall: "structured_output", args: '{"answer":"forty-two"}' },
+			{ kind: "toolCall", toolCall: "structured_output", args: '{"answer":42}' },
+			{ kind: "text", text: "done" },
 		]);
 		useMockChild(mock.url);
 		const cwd = temp("nycode-deleg-cwd-");
@@ -167,7 +172,9 @@ describe("subagent delegation with a real child process", () => {
 		expect(mock.requests.length).toBeGreaterThanOrEqual(3);
 
 		// The child's first request starts with the forked turns (the trailing user message is dropped) and the task.
-		const first = mock.requests[0]!;
+		const first = mock.requests[0];
+		expect(first).toBeDefined();
+		if (!first) return;
 		const firstText = first.messages.map((m) => textOf(m.content)).join("\n");
 		expect(firstText).toContain("The secret number is 42.");
 		expect(firstText).toContain("Noted.");
@@ -176,7 +183,7 @@ describe("subagent delegation with a real child process", () => {
 		expect(first.tools?.map((t) => t.function.name)).toEqual(expect.arrayContaining(["read", "structured_output"]));
 
 		// The schema-invalid call is rejected in-turn and the child retries.
-		const retry = mock.requests[1]!.messages.find((m) => m.role === "tool");
+		const retry = mock.requests[1]?.messages.find((m) => m.role === "tool");
 		expect(textOf(retry?.content)).toMatch(/answer/);
 
 		const finalText = result.messages
@@ -188,7 +195,7 @@ describe("subagent delegation with a real child process", () => {
 	}, 60_000);
 
 	it("fails the run when the child ends without calling structured_output", async () => {
-		mock = await startMockModel([{ text: "I will not call the tool." }]);
+		mock = await startMockModel([{ kind: "text", text: "I will not call the tool." }]);
 		useMockChild(mock.url);
 		const cwd = temp("nycode-deleg-none-");
 

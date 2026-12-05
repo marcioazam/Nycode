@@ -33,7 +33,7 @@ import {
 	type SpawnRequest,
 } from "../routing/apply.ts";
 import { activeAutoBatchSlots } from "./detach.ts";
-import { currentFleetDir, fleetChildEnv, stopOrigin } from "./store.ts";
+import { currentFleetDir, fleetChildEnv, stopOrigin, validRunId } from "./store.ts";
 import { configuredRuntime, startTracking, stopNote } from "./tracker.ts";
 import type { BackgroundRun, BackgroundSpawn, ResumeBackgroundOptions } from "./types.ts";
 
@@ -102,9 +102,12 @@ function isParentSend(name: string, args: Record<string, unknown> | undefined): 
  * long run's JSONL stdout never accumulates whole in the parent's memory. The tail
  * feeds the partial note of a maxTurns-capped run, matching the foreground path.
  * `onProgress` hears each line that is real progress (message_end, tool_execution_start). */
+const MAX_STDOUT_LINE_BYTES = 1024 * 1024;
+
 export function createJsonlOutputParser(
 	onTurn?: (turns: number, stopReason?: string) => void,
 	onProgress?: () => void,
+	onLine?: (line: string) => void,
 ): {
 	push: (chunk: string) => void;
 	flush: () => {
@@ -126,7 +129,8 @@ export function createJsonlOutputParser(
 	const tail: Array<{ order: number; name: string; args: string }> = [];
 	let lastToolWasParentSend = false;
 	const takeLine = (raw: string): void => {
-		if (!raw.trim()) return;
+		if (!raw.trim() || raw.length > MAX_STDOUT_LINE_BYTES) return;
+		onLine?.(raw);
 		let event: {
 			type?: string;
 			message?: {
@@ -157,7 +161,10 @@ export function createJsonlOutputParser(
 		// The complete text of the last assistant message, matching getFinalOutput on the
 		// foreground path so a multi-part message reads the same in both.
 		const content = event.message.content ?? [];
-		const parts = content.filter((p) => p.type === "text" && p.text).map((p) => p.text as string);
+		const parts: string[] = [];
+		for (const part of content) {
+			if (part.type === "text" && part.text) parts.push(part.text);
+		}
 		if (parts.length > 0) text = parts.join("\n");
 		for (const part of content) {
 			order++;
@@ -184,7 +191,7 @@ export function createJsonlOutputParser(
 			// The stream is line-delimited JSON of the child's own capped output: a line past
 			// 1 MiB is a wedged child, and without the cap it would grow the parent's memory
 			// for as long as the child withholds the newline. Drop it up to its newline.
-			if (buffer.length > 1024 * 1024) {
+			if (buffer.length > MAX_STDOUT_LINE_BYTES) {
 				droppingLine = true;
 				buffer = "";
 			}
@@ -192,7 +199,7 @@ export function createJsonlOutputParser(
 		flush() {
 			if (!droppingLine) takeLine(buffer);
 			buffer = "";
-			const lastActionOrder = tail.length > 0 ? tail[tail.length - 1].order : -1;
+			const lastActionOrder = tail.at(-1)?.order ?? -1;
 			return {
 				text,
 				turns,
@@ -231,7 +238,7 @@ export function cancelBackgroundRun(id: string): "cancelled" | "not-running" | "
 	if (run.state !== "running" || !run.kill) return "not-running";
 	run.state = "cancelled";
 	run.kill();
-	run.kill = undefined;
+	delete run.kill;
 	return "cancelled";
 }
 
@@ -314,9 +321,11 @@ function rebuildManagedResumeSpawn(
 	preparedTaskArgs: string[],
 	options: ResumeBackgroundOptions | undefined,
 ): BackgroundSpawn {
+	const isolation = run.spawn.agentConfig?.isolation ?? rawAgent.isolation;
+	const maxTurns = run.spawn.agentConfig?.maxTurns ?? rawAgent.maxTurns;
 	const mergedAgent = applyCallOverrides(rawAgent, {
-		isolation: run.spawn.agentConfig?.isolation ?? rawAgent.isolation,
-		maxTurns: run.spawn.agentConfig?.maxTurns ?? rawAgent.maxTurns,
+		...(isolation !== undefined ? { isolation } : {}),
+		...(maxTurns !== undefined ? { maxTurns } : {}),
 	});
 	const routed = resolveSpawn(mergedAgent, options?.request, task);
 	if (routed.note !== undefined) options?.onRouteNote?.(routed.note);
@@ -384,6 +393,7 @@ function rebuildRawResumeSpawn(
 	const nextBase: string[] = [];
 	for (let i = 0; i < baseArgs.length; i++) {
 		const arg = baseArgs[i];
+		if (arg === undefined) continue;
 		if (arg === "--model" || arg === "--thinking") {
 			i++;
 			continue;
@@ -423,7 +433,7 @@ export function resumeBackgroundRun(
 	if (!fs.existsSync(run.spawn.cwd)) return "cwd-gone";
 	if (run.resumeTaskDir) {
 		fs.rmSync(run.resumeTaskDir, { recursive: true, force: true });
-		run.resumeTaskDir = undefined;
+		delete run.resumeTaskDir;
 	}
 	const preparedTask = prepareTaskArg(task, []);
 	if (preparedTask.tmpFile) run.resumeTaskDir = preparedTask.tmpFile.dir;
@@ -433,7 +443,10 @@ export function resumeBackgroundRun(
 		nextSpawn = rebuildManagedResumeSpawn(run, rawAgent, task, preparedTask.args, options);
 	} else {
 		const rebuilt = withRebuiltPrompt(run.spawn, run.agent);
-		if (rebuilt.dir) run.rebuiltPromptDir = rebuilt.dir;
+		if (rebuilt.dir) {
+			if (run.rebuiltPromptDir) fs.rmSync(run.rebuiltPromptDir, { recursive: true, force: true });
+			run.rebuiltPromptDir = rebuilt.dir;
+		}
 		const baseArgs =
 			rebuilt.args.length >= 2 && rebuilt.args[rebuilt.args.length - 2] === "--prompt-file"
 				? rebuilt.args.slice(0, -2)
@@ -449,14 +462,14 @@ export function resumeBackgroundRun(
 	run.spawn = nextSpawn;
 	run.state = "running";
 	run.task = task;
-	run.output = undefined;
-	run.exitCode = undefined;
-	run.stderr = undefined;
-	run.finishedAt = undefined;
+	delete run.output;
+	delete run.exitCode;
+	delete run.stderr;
+	delete run.finishedAt;
 	run.turns = 0;
-	run.partial = undefined;
-	run.partialSummary = undefined;
-	run.reportedToParent = undefined;
+	delete run.partial;
+	delete run.partialSummary;
+	delete run.reportedToParent;
 	driveRun(run, nextSpawn, onComplete);
 	return "resumed";
 }
@@ -485,15 +498,25 @@ function withRebuiltPrompt(spawnSpec: BackgroundSpawn, agent: string): { args: s
  * cleaned up: the parent only gets a bounded summary, so the copy is what a later
  * diagnosis reads. Never throws — the run's notice matters more than its transcript. */
 function copySessionTranscript(run: BackgroundRun): string | undefined {
+	if (!run.sessionDir || !validRunId(run.id)) return undefined;
+	let dir: string | undefined;
 	try {
-		if (!run.sessionDir) return undefined;
 		const file = fs.readdirSync(run.sessionDir).find((name) => name.endsWith(".jsonl"));
 		if (!file) return undefined;
-		const dest = path.join(os.tmpdir(), `nycode-subagent-capped-${run.id}.jsonl`);
-		fs.copyFileSync(path.join(run.sessionDir, file), dest);
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-subagent-capped-"));
+		fs.chmodSync(dir, 0o700);
+		const dest = path.join(dir, `${run.id}.jsonl`);
+		fs.copyFileSync(path.join(run.sessionDir, file), dest, fs.constants.COPYFILE_EXCL);
 		fs.chmodSync(dest, 0o600);
 		return dest;
 	} catch {
+		if (dir) {
+			try {
+				fs.rmSync(dir, { recursive: true, force: true });
+			} catch {
+				/* best effort */
+			}
+		}
 		return undefined;
 	}
 }
@@ -504,9 +527,9 @@ function removeRunFiles(run: BackgroundRun): void {
 	for (const dir of [run.rebuiltPromptDir, run.sessionDir, run.resumeTaskDir]) {
 		if (dir) fs.rmSync(dir, { recursive: true, force: true });
 	}
-	run.rebuiltPromptDir = undefined;
-	run.sessionDir = undefined;
-	run.resumeTaskDir = undefined;
+	delete run.rebuiltPromptDir;
+	delete run.sessionDir;
+	delete run.resumeTaskDir;
 }
 
 function settleRun(run: BackgroundRun, onComplete: (run: BackgroundRun) => void, deferNotice = false): void {
@@ -681,19 +704,13 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		() => {
 			run.progressAt = Date.now();
 		},
+		tracker ? (line) => tracker.onLine(line) : undefined,
 	);
 	let stderrTail = "";
 	const decodeStdout = utf8Chunks();
 	const decodeStderr = utf8Chunks();
-	// A second, independent line splitter feeds the fleet tracker; the parser stays untouched.
-	let trackerBuffer = "";
 	proc.stdout.on("data", (data) => {
-		const text = decodeStdout(data);
-		parser.push(text);
-		if (!tracker) return;
-		const lines = (trackerBuffer + text).split("\n");
-		trackerBuffer = lines.pop() ?? "";
-		for (const line of lines) tracker.onLine(line);
+		parser.push(decodeStdout(data));
 	});
 	// An 'error' on a stream with no listener is rethrown by EventEmitter, and this one
 	// belongs to a detached child, so a pipe read failure would exit Nycode the same way an
@@ -708,11 +725,11 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		// do not overwrite the error handler's exitCode and stderr diagnostic.
 		if (completed) return;
 		const { text, turns, cost, actions, lastTextBeforeActions, reportedToParent } = parser.flush();
-		run.kill = undefined;
+		delete run.kill;
 		run.live = false;
 		if (run.resumeTaskDir) {
 			removeTmpPrompt({ dir: run.resumeTaskDir, filePath: path.join(run.resumeTaskDir, "prompt.txt") });
-			run.resumeTaskDir = undefined;
+			delete run.resumeTaskDir;
 		}
 		if (cost > 0) {
 			run.cost = (run.cost ?? 0) + cost;
@@ -735,27 +752,30 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 			});
 		}
 		run.output = text;
-		run.reportedToParent = reportedToParent || undefined;
+		if (reportedToParent) run.reportedToParent = true;
+		else delete run.reportedToParent;
 		run.turns = turns;
-		run.stderr = stderrTail.trim() || undefined;
+		const trimmedStderr = stderrTail.trim();
+		if (trimmedStderr) run.stderr = trimmedStderr;
+		else delete run.stderr;
 		// The fleet's stop marker: how a parent process learns its child was stopped, and by whom.
 		const stopBy = stopOrigin(currentFleetDir(), run.id);
 		if (stopBy) {
 			run.state = "cancelled";
 			run.output = `${run.output ?? ""}\n[${stopNote(stopBy)}]`.trim();
 		}
-		if (trackerBuffer.trim()) tracker?.onLine(trackerBuffer);
+		const closeError = run.state === "failed" && run.stderr ? run.stderr.slice(-300) : undefined;
 		tracker?.finish({
 			exitCode: run.exitCode,
 			cancelled: run.state === "cancelled",
 			partial: run.partial === true && run.state === "done",
-			error: run.state === "failed" && run.stderr ? run.stderr.slice(-300) : undefined,
+			...(closeError !== undefined ? { error: closeError } : {}),
 		});
 		complete();
 	});
 	proc.on("error", (error) => {
 		if (completed) return;
-		run.kill = undefined;
+		delete run.kill;
 		run.live = false;
 		run.state = "failed";
 		run.exitCode = 1;
@@ -764,7 +784,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 			exitCode: run.exitCode,
 			cancelled: false,
 			partial: false,
-			error: run.stderr ? run.stderr.slice(-300) : undefined,
+			...(run.stderr ? { error: run.stderr.slice(-300) } : {}),
 		});
 		complete();
 	});

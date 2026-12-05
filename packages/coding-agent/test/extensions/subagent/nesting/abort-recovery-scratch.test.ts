@@ -17,7 +17,7 @@ import {
 	processStartToken,
 	sweepScratch,
 } from "../../../../src/core/subagent/scratch.ts";
-import { shouldRespawn } from "../../../../src/extensions/subagent/respawn/index.ts";
+import { type RespawnInput, shouldRespawn } from "../../../../src/extensions/subagent/respawn/index.ts";
 
 const aborted = (content: unknown[]): PlannedMessage & { stopReason: string } => ({
 	role: "assistant",
@@ -61,11 +61,11 @@ describe("planAbortRecovery", () => {
 });
 
 describe("shouldRespawn on an aborted last turn", () => {
-	const input = (messages: unknown[], extra: Record<string, unknown> = {}) => ({
+	const input = (messages: RespawnInput["messages"], extra: Partial<RespawnInput> = {}): RespawnInput => ({
 		wasAborted: false,
 		attempts: 0,
 		exitCode: 0,
-		messages: messages as never[],
+		messages,
 		env: {},
 		...extra,
 	});

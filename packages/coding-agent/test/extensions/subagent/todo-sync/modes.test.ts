@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { runBackgroundMode } from "../../../../src/extensions/subagent/core/modes.ts";
+import type * as BackgroundMod from "../../../../src/extensions/subagent/fleet/background.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 import todoExtension from "../../../../src/extensions/todo/index.ts";
 import { fakeCtx, fakeNycode, type Loose } from "../../plan-mode/fake-nycode-api.ts";
 
 const captured: { onComplete?: (run: Loose) => void } = {};
 vi.mock("../../../../src/extensions/subagent/fleet/background.ts", async (importOriginal) => ({
-	...(await importOriginal<typeof import("../../../../src/extensions/subagent/fleet/background.ts")>()),
+	...(await importOriginal<typeof BackgroundMod>()),
 	startBackgroundRun: (
 		_agent: string,
 		_task: string,
@@ -42,7 +43,7 @@ async function start() {
 	const fake = fakeNycode();
 	todoExtension(fake.nycode);
 	const ctx = fakeCtx({ cwd: process.cwd() });
-	for (const h of fake.handlers.session_start) h({ reason: "startup" }, ctx);
+	for (const h of fake.handlers.session_start ?? []) h({ reason: "startup" }, ctx);
 	const sent: Loose[] = [];
 	const result = await runBackgroundMode(
 		{ agent: "worker", task: "do it", cwd: "/tmp" } as Loose,
@@ -67,12 +68,14 @@ describe("runBackgroundMode todo.sync", () => {
 		const b = await start();
 		const todos = await b.todos();
 		assert.equal(todos.length, 1);
-		assert.match(todos[0].linkId, /^subagent:bg-/);
-		assert.match(todos[0].text, /aguardando subagent worker bg-/);
-		const id = todos[0].linkId.slice("subagent:".length);
+		const firstTodo = todos[0];
+		assert.ok(firstTodo);
+		assert.match(firstTodo.linkId, /^subagent:bg-/);
+		assert.match(firstTodo.text, /aguardando subagent worker bg-/);
+		const id = firstTodo.linkId.slice("subagent:".length);
 		captured.onComplete?.({ id, agent: "worker", state: "done", turns: 1, output: "ok" });
 		assert.equal(b.sent.length, 1);
-		assert.match(b.sent[0].content, /todo complete id=1/);
+		assert.match(b.sent[0]?.content ?? "", /todo complete id=1/);
 	});
 	test("off: no item and the completion message is the plain one", async () => {
 		process.env.NYCODE_TODO_SYNC_V2 = "0";
@@ -80,6 +83,6 @@ describe("runBackgroundMode todo.sync", () => {
 		assert.equal((await b.todos()).length, 0);
 		captured.onComplete?.({ id: "bg-x", agent: "worker", state: "done", turns: 1, output: "ok" });
 		assert.equal(b.sent.length, 1);
-		assert.doesNotMatch(b.sent[0].content, /system-reminder/);
+		assert.doesNotMatch(b.sent[0]?.content ?? "", /system-reminder/);
 	});
 });

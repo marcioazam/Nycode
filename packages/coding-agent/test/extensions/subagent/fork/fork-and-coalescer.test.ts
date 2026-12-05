@@ -79,16 +79,18 @@ describe("Finding 24: fork snapshot & Pitfall 1 synthetic toolResult", () => {
 
 		const synthetic = buildSyntheticToolResultEntries(branch, "tc-subagent", 1000);
 		expect(synthetic).toHaveLength(2);
-		expect(synthetic[0].parentId).toBe("m2");
-		expect(synthetic[0].message.role).toBe("toolResult");
-		if (synthetic[0].message.role === "toolResult") {
-			expect(synthetic[0].message.toolCallId).toBe("tc-subagent");
-			expect(synthetic[0].message.content[0]).toEqual({ type: "text", text: "[Forked subagent spawned]" });
+		const [first, second] = synthetic;
+		if (!first || !second) throw new Error("expected two synthetic toolResult entries");
+		expect(first.parentId).toBe("m2");
+		expect(first.message.role).toBe("toolResult");
+		if (first.message.role === "toolResult") {
+			expect(first.message.toolCallId).toBe("tc-subagent");
+			expect(first.message.content[0]).toEqual({ type: "text", text: "[Forked subagent spawned]" });
 		}
-		expect(synthetic[1].parentId).toBe(synthetic[0].id);
-		if (synthetic[1].message.role === "toolResult") {
-			expect(synthetic[1].message.toolCallId).toBe("tc-read");
-			expect(synthetic[1].message.content[0]).toEqual({
+		expect(second.parentId).toBe(first.id);
+		if (second.message.role === "toolResult") {
+			expect(second.message.toolCallId).toBe("tc-read");
+			expect(second.message.content[0]).toEqual({
 				type: "text",
 				text: "[Sibling tool call pending in parent]",
 			});
@@ -192,7 +194,7 @@ describe("Finding 24: NotificationCoalescer", () => {
 		expect(batches).toHaveLength(0);
 		vi.advanceTimersByTime(500);
 		expect(batches).toHaveLength(1);
-		expect(batches[0].map((i) => i.id)).toEqual(["bg-1", "bg-2", "bg-3"]);
+		expect(batches[0]?.map((i) => i.id)).toEqual(["bg-1", "bg-2", "bg-3"]);
 
 		const formatted = formatCoalescedNotifications([
 			{ id: "bg-1", agent: "a", state: "done", content: "one", triggerTurn: true },
@@ -275,17 +277,19 @@ describe("Finding 24: background cost accounting, --prompt-file, and call overri
 
 		const largeBody = "A".repeat(150 * 1024);
 		const large = prepareTaskArg(largeBody, ["hook context"]);
+		const promptFile = large.args[1];
+		if (!promptFile) throw new Error("expected --prompt-file path argument");
 		try {
 			expect(large.args[0]).toBe("--prompt-file");
 			expect(large.tmpFile).toBeDefined();
-			const content = fs.readFileSync(large.args[1], "utf-8");
+			const content = fs.readFileSync(promptFile, "utf-8");
 			expect(content).toBe(`hook context\n\nTask: ${largeBody}`);
-			const mode = fs.statSync(large.args[1]).mode & 0o777;
+			const mode = fs.statSync(promptFile).mode & 0o777;
 			expect(mode).toBe(0o600);
 		} finally {
 			removeTmpPrompt(large.tmpFile);
 		}
-		expect(fs.existsSync(large.args[1])).toBe(false);
+		expect(fs.existsSync(promptFile)).toBe(false);
 	});
 
 	it("applies per-call isolation and maxTurns overrides", () => {
@@ -301,9 +305,8 @@ describe("Finding 24: background cost accounting, --prompt-file, and call overri
 		const cleared = applyCallOverrides(base, { isolation: "none", maxTurns: 25 });
 		expect(cleared.isolation).toBeUndefined();
 		expect(cleared.maxTurns).toBe(25);
-		expect(
-			applyCallOverrides({ ...base, isolation: undefined }, { isolation: "worktree", maxTurns: 999 }),
-		).toMatchObject({
+		const { isolation: _iso, ...baseNoIsolation } = base;
+		expect(applyCallOverrides(baseNoIsolation, { isolation: "worktree", maxTurns: 999 })).toMatchObject({
 			isolation: "worktree",
 			maxTurns: 200,
 		});
@@ -345,8 +348,8 @@ describe("Finding 24: Pitfall 2 headless-lean & prefix-cache-1h fork preservatio
 		};
 		const mutated = handlers.get("before_provider_request")?.({ payload }, ctx) as typeof payload;
 		// splitCwd ran, but <docs> was NOT stripped!
-		expect(mutated.system[0].text).toContain("<docs>");
-		expect(mutated.system[1].text).toBe("<cwd>\n/proj\n</cwd>");
+		expect(mutated.system[0]?.text).toContain("<docs>");
+		expect(mutated.system[1]?.text).toBe("<cwd>\n/proj\n</cwd>");
 	});
 
 	it("enables 1h prefix cache in forked child when NYCODE_FORK_PREFIX_1H=1 despite NYCODE_SUBAGENT=1", () => {

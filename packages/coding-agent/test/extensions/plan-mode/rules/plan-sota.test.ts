@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, test } from "vitest";
 import { lintPlan } from "../../../../src/extensions/plan-mode/actions/plan-lint.ts";
-import * as utils from "../../../../src/extensions/plan-mode/utils.ts";
+import { planToTodos } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
+import { isSafeCommand } from "../../../../src/extensions/plan-mode/policy/bash-allowlist.ts";
+import { isPlanModeToolAllowed, type PlanToolPolicy } from "../../../../src/extensions/plan-mode/policy/tool-policy.ts";
 import { bindPlanModeChannel, planReadOnlyEnv } from "../../../../src/extensions/subagent/core/child.ts";
 import { fakeCtx, fakeNycode, type Loose } from "../fake-nycode-api.ts";
 
@@ -31,14 +33,14 @@ const agent = (name: string, tools?: string[]) => ({
 	source: "user" as const,
 	filePath: "",
 });
-const policy = (over: Partial<utils.PlanToolPolicy> = {}): utils.PlanToolPolicy => ({
+const policy = (over: Partial<PlanToolPolicy> = {}): PlanToolPolicy => ({
 	tools: [],
 	userReadOnly: [],
 	agents: [],
 	...over,
 });
-const allowed = (tool: string, input: Loose = {}, p: utils.PlanToolPolicy = policy()) =>
-	utils.isPlanModeToolAllowed(tool, input, plans, p);
+const allowed = (tool: string, input: Loose = {}, p: PlanToolPolicy = policy()) =>
+	isPlanModeToolAllowed(tool, input, plans, p);
 
 function setup() {
 	const fake = fakeNycode({ active: ["read", "bash", "edit", "write", "plan_mode_complete"] });
@@ -343,15 +345,15 @@ test("AC7: o modelo do plano gera exatamente 3 tarefas", () => {
 ## Checklist
 - [ ] AC1 coberto
 `;
-	assert.equal(utils.planToTodos(tpl).length, 3);
+	assert.equal(planToTodos(tpl).length, 3);
 });
 
 test("bash: fdfind", () => {
-	assert.equal(utils.isSafeCommand("fdfind foo"), true);
-	assert.equal(utils.isSafeCommand("fdfind -x rm"), false);
-	assert.equal(utils.isSafeCommand("fdfind --exec-batch rm"), false);
-	assert.equal(utils.isSafeCommand("python3 ~/.nycode/agent/skills/obsidian-cli/scripts/kb.py search x"), false);
-	assert.equal(utils.isSafeCommand("python3 evil.py"), false);
+	assert.equal(isSafeCommand("fdfind foo"), true);
+	assert.equal(isSafeCommand("fdfind -x rm"), false);
+	assert.equal(isSafeCommand("fdfind --exec-batch rm"), false);
+	assert.equal(isSafeCommand("python3 ~/.nycode/agent/skills/obsidian-cli/scripts/kb.py search x"), false);
+	assert.equal(isSafeCommand("python3 evil.py"), false);
 });
 
 const T2 = `## Resumo

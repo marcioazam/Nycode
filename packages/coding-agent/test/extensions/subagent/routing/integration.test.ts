@@ -74,6 +74,7 @@ function boot(opts: { hasUI?: boolean; custom?: (factory: OverlayFactory) => Pro
 	const commands = new Map<string, { handler: Handler }>();
 	const handlers = new Map<string, Handler[]>();
 	const notes: string[] = [];
+	const noteLevels: Array<string | undefined> = [];
 	const nycode = {
 		on: (event: string, h: Handler) => void handlers.set(event, [...(handlers.get(event) ?? []), h]),
 		registerTool: (def: ToolDef) => void tools.push(def),
@@ -88,7 +89,10 @@ function boot(opts: { hasUI?: boolean; custom?: (factory: OverlayFactory) => Pro
 		hasUI: opts.hasUI ?? false,
 		model: { provider: "a", id: "opus" },
 		ui: {
-			notify: (m: string) => void notes.push(m),
+			notify: (m: string, level?: string) => {
+				notes.push(m);
+				noteLevels.push(level);
+			},
 			custom: opts.custom ?? (async () => undefined),
 			setWidget: () => {},
 			onTerminalInput: () => () => {},
@@ -115,6 +119,7 @@ function boot(opts: { hasUI?: boolean; custom?: (factory: OverlayFactory) => Pro
 		tool,
 		commands,
 		notes,
+		noteLevels,
 		ctx,
 		run,
 		info,
@@ -498,14 +503,19 @@ test("projeto confiável: .nycode/subagent-routing.json substitui o global no to
 		await h.fire("session_start");
 		assert.ok(!h.tool().description.includes("Allowed model"), "sem confiança o arquivo do projeto não vale");
 		await cmd.handler("project", ctx);
-		assert.match(h.notes.at(-1)!, /needs a trusted project/);
+		assert.match(h.notes.at(-1) ?? "", /needs a trusted project/);
+		assert.equal(
+			h.noteLevels.at(-1),
+			"warning",
+			"L-006: untrusted project refusal must notify as warning, not error",
+		);
 		ctx.isProjectTrusted = () => true;
 		await h.fire("session_start");
 		assert.match(h.tool().description, /Allowed model\[efforts\]: a\/haiku\[low\]/);
 		const r = await h.info({ agent: "worker", task: "x" });
 		assert.equal(r.args[r.args.indexOf("--model") + 1], "a/haiku:low");
 		await cmd.handler("show", ctx);
-		assert.ok(h.notes.at(-1)!.includes(`on (${projectFile})`), h.notes.at(-1));
+		assert.ok((h.notes.at(-1) ?? "").includes(`on (${projectFile})`), h.notes.at(-1));
 		await cmd.handler("project", ctx);
 		assert.deepEqual(JSON.parse(readFileSync(projectFile, "utf8")).models, { "a/opus": ["high"] });
 		assert.match(h.tool().description, /a\/opus\[high\]/);

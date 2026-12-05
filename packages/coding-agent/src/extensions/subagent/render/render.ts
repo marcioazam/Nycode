@@ -23,8 +23,8 @@ export function formatUsageStats(
 		cacheRead: number;
 		cacheWrite: number;
 		cost: number;
-		contextTokens?: number;
-		turns?: number;
+		contextTokens?: number | undefined;
+		turns?: number | undefined;
 	},
 	model?: string,
 ): string {
@@ -66,8 +66,8 @@ function formatBashCall(args: Record<string, unknown>, themeFg: Theme["fg"]): st
 
 function formatReadCall(args: Record<string, unknown>, themeFg: Theme["fg"]): string {
 	const filePath = shortenPath(cleanArg(args.file_path || args.path, "..."));
-	const offset = typeof args.offset === "number" ? args.offset : undefined;
-	const limit = typeof args.limit === "number" ? args.limit : undefined;
+	const offset = typeof args.offset === "number" && Number.isFinite(args.offset) ? args.offset : undefined;
+	const limit = typeof args.limit === "number" && Number.isFinite(args.limit) ? args.limit : undefined;
 	let text = themeFg("accent", filePath);
 	if (offset !== undefined || limit !== undefined) {
 		const startLine = offset ?? 1;
@@ -119,11 +119,19 @@ const TOOL_CALL_FORMATTERS = new Map<string, ToolCallFormatter>([
 	["grep", formatGrepCall],
 ]);
 
+function safeStringifyArgs(args: Record<string, unknown>): string {
+	try {
+		return sanitizeInline(JSON.stringify(args) ?? "{}");
+	} catch {
+		return "{}";
+	}
+}
+
 export function formatToolCall(toolName: string, args: Record<string, unknown>, themeFg: Theme["fg"]): string {
 	const formatter = TOOL_CALL_FORMATTERS.get(toolName);
 	if (formatter) return formatter(args, themeFg);
 	const cleanName = sanitizeInline(toolName) || "...";
-	const argsStr = sanitizeInline(JSON.stringify(args) ?? "{}");
+	const argsStr = safeStringifyArgs(args);
 	const preview = argsStr.length > 50 ? `${argsStr.slice(0, 50)}...` : argsStr;
 	return themeFg("accent", cleanName) + themeFg("dim", ` ${preview}`);
 }
@@ -131,7 +139,7 @@ export function formatToolCall(toolName: string, args: Record<string, unknown>, 
 export function getFinalOutput(messages: Message[]): string {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i];
-		if (msg.role === "assistant") {
+		if (msg?.role === "assistant") {
 			// The complete text of the last assistant message: a message can carry more than one
 			// text part, and taking only the first diverged from the background parser.
 			const parts = msg.content.filter((part) => part.type === "text").map((part) => part.text);
@@ -173,12 +181,7 @@ const PARTIAL_SUMMARY_CHARS = 2048;
 /** The call's arguments as a single line of JSON, pre-capped so a streaming consumer
  * (the background parser) can retain the tail without holding whole tool calls. */
 export function compactArgsLine(args: Record<string, unknown>): string {
-	let json = "{}";
-	try {
-		json = sanitizeInline(JSON.stringify(args) ?? "{}");
-	} catch {
-		// unstringifiable input renders as {}
-	}
+	const json = safeStringifyArgs(args);
 	return json.length > PARTIAL_ARGS_CHARS ? `${json.slice(0, PARTIAL_ARGS_CHARS)}...` : json;
 }
 
@@ -201,7 +204,7 @@ export function tailCappedActions(
 		}
 	});
 	return {
-		actions: calls.slice(-limit),
+		actions: limit > 0 ? calls.slice(-limit) : [],
 		lastTextBeforeActions: lastText !== -1 && lastCall !== -1 && lastText < lastCall,
 	};
 }
@@ -210,7 +213,7 @@ export function tailCappedActions(
  * parent model (no theme colors), bounded at ~2 KB. Empty when the run made no tool calls. */
 export function buildCappedRunSummary(
 	actions: ReadonlyArray<CappedAction>,
-	opts: { lastTextBeforeActions: boolean; transcriptPath?: string },
+	opts: { lastTextBeforeActions: boolean; transcriptPath?: string | undefined },
 ): string {
 	const lines: string[] = [];
 	if (actions.length > 0) {

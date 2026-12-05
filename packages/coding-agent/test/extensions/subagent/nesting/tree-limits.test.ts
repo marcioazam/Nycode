@@ -99,7 +99,14 @@ describe("tool ceiling", () => {
 	});
 
 	it("resolveSpawn applies it under the flag, and an inherited ceiling binds even without it", () => {
-		const agent = { name: "w", tools: ["read", "write", "bash"] } as AgentConfig;
+		const agent: AgentConfig = {
+			name: "w",
+			description: "",
+			systemPrompt: "",
+			source: "user",
+			filePath: "/w.md",
+			tools: ["read", "write", "bash"],
+		};
 		const brief = "Do it.\n## Allowed edit surfaces\n- src/a/**\n- `docs/x.md`\n## Other\n- not a glob";
 		const env = { NYCODE_SUBAGENT_ROUTING_FILE: "/nonexistent/policy.json" };
 		expect(resolveSpawn(agent, undefined, brief, env).env[TOOL_CEILING_ENV]).toBeUndefined();

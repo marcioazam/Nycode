@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { test } from "vitest";
 import * as sl from "../../../../src/extensions/status-line/rows.ts";
+import type { FleetSource, RunRecord } from "../../../../src/extensions/subagent/fleet/types.ts";
 import * as panel from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
 import * as chrome from "../../../../src/extensions/subagent/fleet-ui/style/chrome.ts";
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
@@ -20,30 +21,35 @@ const strip = (s: string): string =>
 		.replace(/\x1b\[[0-9;]*m/g, "")
 		.split(/<\/?[a-zA-Z]+>/g)
 		.join("");
-const rec = (over: Record<string, unknown> = {}) =>
-	({
-		v: 1,
-		id: "a",
-		parentId: null,
-		depth: 1,
-		agent: "gate-runner",
-		task: "run the gate",
-		background: false,
-		state: "running",
-		startedAt: NOW - 60_000,
-		updatedAt: NOW,
-		turns: 1,
-		toolCalls: 1,
-		tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, context: 114_400 },
-		cost: 1.234,
-		ownerPid: 1,
-		activity: "Reading files",
-		...over,
-	}) as any;
-const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5", effort: "medium", modelSeen: true, effortSeen: true };
-const rowsOf = (records: any[], panelMode = true) =>
+const rec = (over: Partial<RunRecord> = {}): RunRecord => ({
+	v: 1,
+	id: "a",
+	parentId: null,
+	depth: 1,
+	agent: "gate-runner",
+	task: "run the gate",
+	background: false,
+	state: "running",
+	startedAt: NOW - 60_000,
+	updatedAt: NOW,
+	turns: 1,
+	toolCalls: 1,
+	tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, context: 114_400 },
+	cost: 1.234,
+	ownerPid: 1,
+	activity: "Reading files",
+	...over,
+});
+const HAIKU: Partial<RunRecord> = {
+	provider: "anthropic",
+	model: "claude-haiku-5-5",
+	effort: "medium",
+	modelSeen: true,
+	effortSeen: true,
+};
+const rowsOf = (records: RunRecord[], panelMode = true) =>
 	vm.buildRows(records, { now: NOW, panel: panelMode, mainRoot: true });
-const viewOf = (rows: any[]) => ({
+const viewOf = (rows: vm.FleetRow[]): panel.PanelView => ({
 	rows,
 	focused: false,
 	selectedId: null,
@@ -51,8 +57,18 @@ const viewOf = (rows: any[]) => ({
 	hintColor: "muted",
 	running: rows.length,
 	finished: 0,
+	counts: { running: rows.length, quiet: 0, failed: 0, done: 0 },
 });
-const MAIN = { state: "idle", elapsedMs: 5_000, contextTokens: 5_000, cost: 0.5 };
+const MAIN: panel.MainStats = { state: "idle", elapsedMs: 5_000, contextTokens: 5_000, cost: 0.5 };
+const makeSource = (records: RunRecord[]): FleetSource => ({
+	list: () => records,
+	readTranscript: () => ({ items: [], next: 0 }),
+	stop: () => "stopping",
+	send: () => "queued",
+	hasForeground: () => false,
+	detachForeground: () => 0,
+	onChange: () => () => {},
+});
 
 test("conditional: blank spacing line, Sub Agents chip and rule right below it only with child rows; nothing orphaned without them", () => {
 	assert.deepEqual(chrome.frameSubAgents([], false, plain, 80), []);
@@ -63,7 +79,7 @@ test("conditional: blank spacing line, Sub Agents chip and rule right below it o
 	);
 	const rows = rowsOf([rec({ ...HAIKU })]);
 	const lines = chrome.frameSubAgents(
-		panel.renderPanel({ ...viewOf(rows), main: MAIN } as any, plain, 100),
+		panel.renderPanel({ ...viewOf(rows), main: MAIN }, plain, 100),
 		true,
 		plain,
 		100,
@@ -197,17 +213,9 @@ test("model styling does not change the text: full id stays in the row (wide) an
 	assert.ok(
 		strip(panel.renderRow(row, false, tagged, 600)).includes("gate-runner [anthropic/claude-haiku-5-5 · medium]"),
 	);
-	const src = {
-		list: () => [rec({ ...HAIKU })],
-		readTranscript: () => ({ items: [], next: 0 }),
-		stop: () => "stopping",
-		send: () => "queued",
-		hasForeground: () => false,
-		detachForeground: () => 0,
-		onChange: () => () => {},
-	};
+	const src = makeSource([rec({ ...HAIKU })]);
 	const lines = new viewer.ViewerComponent({
-		source: src as any,
+		source: src,
 		theme: plain,
 		id: "a",
 		done() {},
@@ -257,7 +265,7 @@ test("snapshots at 80 / 120 / 200 columns: width, ANSI correctness, ANSI-strippe
 	};
 	for (const width of [80, 120, 200]) {
 		const lines = chrome.frameSubAgents(
-			panel.renderPanel({ ...viewOf(rows), main: MAIN } as any, ansi, width),
+			panel.renderPanel({ ...viewOf(rows), main: MAIN }, ansi, width),
 			true,
 			ansi,
 			width,
@@ -292,7 +300,7 @@ test("snapshots at 80 / 120 / 200 columns: width, ANSI correctness, ANSI-strippe
 
 test("panel keys and actions still work with the framed output (controller untouched)", () => {
 	const c = new panel.PanelController({
-		getSource: () => ({ list: () => [rec({ ...HAIKU })], hasForeground: () => false }) as any,
+		getSource: () => makeSource([rec({ ...HAIKU })]),
 		now: () => NOW,
 	});
 	const env = { editorText: "", editorFocused: true, overlayOpen: false };
@@ -445,12 +453,15 @@ const tree = () => [
 
 test('quiet: a running run silent for 2 min shows ◌ and "quiet 2m 30s", warning colored; finished or recent runs do not', () => {
 	const rows = vm.buildRows(tree(), { now: NOW, panel: true, mainRoot: true });
-	const g: any = rows.find((r: any) => r.id === "g");
+	const g = rows.find((r) => r.id === "g");
+	assert.ok(g);
 	assert.equal(g.quietMs, 150_000);
-	assert.equal((rows.find((r: any) => r.id === "p") as any).quietMs, 0);
+	assert.equal(rows.find((r) => r.id === "p")?.quietMs, 0);
 	const out = panel.renderRow(g, false, tagged, 600);
 	assert.ok(out.includes("<warning>◌</warning>") && out.includes("<warning>quiet 2m 30s</warning>"), out);
-	const calm = panel.renderRow(rows.find((r: any) => r.id === "c") as any, false, tagged, 600);
+	const c = rows.find((r) => r.id === "c");
+	assert.ok(c);
+	const calm = panel.renderRow(c, false, tagged, 600);
 	assert.ok(!calm.includes("◌") && !calm.includes("quiet"), calm);
 	assert.equal(panel.isQuiet({ state: "failed", quietMs: 999_999 }), false);
 	assert.equal(panel.isQuiet({ state: "running", quietMs: 119_999 }), false);
@@ -481,7 +492,7 @@ test("chip row summary: x/y (ended/total), cyan while running, red on a failure,
 test("keys: the hint lists only what works for the selected row; x again names the descendants under a parent", () => {
 	assert.equal(panel.focusHint(undefined), "↑↓ select · →← fold · esc back");
 	const rows = vm.buildRows(tree(), { now: NOW, panel: true, mainRoot: true });
-	const byId = (id: string) => rows.find((r: any) => r.id === id);
+	const byId = (id: string) => rows.find((r) => r.id === id);
 	assert.equal(panel.focusHint(byId("p")), "↑↓ select · enter open · →← fold · x stop · esc back");
 	assert.equal(panel.focusHint(byId("g")), "↑↓ select · enter open · x stop · esc back", "a leaf has nothing to fold");
 	assert.equal(

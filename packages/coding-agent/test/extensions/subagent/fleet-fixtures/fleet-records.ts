@@ -49,7 +49,7 @@ export const baseRecord = (rid: string, over: Partial<RunRecord> = {}): RunRecor
 	...over,
 });
 
-export const deadPid = (): number => spawnSync(process.execPath, ["-e", "0"]).pid as number;
+export const deadPid = (): number => must(spawnSync(process.execPath, ["-e", "0"]).pid);
 
 export function sleeper(env: Record<string, string | undefined>) {
 	const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30_000)"], {
@@ -70,7 +70,7 @@ export function sleeper(env: Record<string, string | undefined>) {
 		child.on("exit", () => resolve(true));
 		setTimeout(() => resolve(false), 2000).unref();
 	});
-	return { pid: child.pid as number, exited };
+	return { pid: must(child.pid), exited };
 }
 
 function readEnviron(pid: number): string {

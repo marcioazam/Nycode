@@ -50,7 +50,11 @@ describe("checkTypedOutput", () => {
 	it("replaces the final answer by the JSON on success", () => {
 		const checked = checkTypedOutput(result('```json\n{"files":["x"],"ok":true}\n```'), schema);
 		expect(checked.exitCode).toBe(0);
-		expect(JSON.parse((checked.messages[0] as { content: { text: string }[] }).content[0].text)).toEqual({
+		const firstMsg = checked.messages[0];
+		expect(firstMsg?.role).toBe("assistant");
+		const firstBlock = firstMsg && firstMsg.role === "assistant" ? firstMsg.content[0] : undefined;
+		expect(firstBlock?.type).toBe("text");
+		expect(JSON.parse(firstBlock && firstBlock.type === "text" ? firstBlock.text : "")).toEqual({
 			files: ["x"],
 			ok: true,
 		});
@@ -65,7 +69,10 @@ describe("checkTypedOutput", () => {
 
 describe("isolation and contract", () => {
 	it("isolates only the named agent", () => {
-		const agents = [{ name: "a" }, { name: "b" }] as AgentConfig[];
+		const agents: AgentConfig[] = [
+			{ name: "a", description: "", systemPrompt: "", source: "user", filePath: "/a.md" },
+			{ name: "b", description: "", systemPrompt: "", source: "user", filePath: "/b.md" },
+		];
 		expect(withIsolation(agents, "a").map((agent) => agent.isolation)).toEqual(["worktree", undefined]);
 	});
 

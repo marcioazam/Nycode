@@ -41,9 +41,9 @@ test("não respawna erro não retentável do provedor (mensagem ou stderr)", () 
 	assert.equal(r.shouldRespawn({ ...base, messages: [], stderr: "Error: invalid_api_key" }), undefined);
 });
 
-// Medido com um provedor falso (2026-11-24): o filho sem credencial sai em 0,14 s com "No API key found", e o pai esperava
-// 20 s + 60 s por dois respawns que falham igual. Modelo inexistente é o mesmo caso. O texto vem no começo do stderr, antes
-// da ajuda de /login com caminhos longos, então a checagem lê o stderr inteiro, não só a cauda de 300 caracteres.
+// Measured with a fake provider (2026-11-24): a child without credentials exits in 0.14 s with "No API key found",
+// and the parent used to wait 20 s + 60 s for two identical failing respawns. Unknown models hit the same case.
+// The text appears at the start of stderr before the long /login help, so the check scans all of stderr, not just a 300-char tail.
 test("não respawna falta de credencial nem modelo inexistente, mesmo com a ajuda longa depois", () => {
 	const ajuda = `\n\nUse /login to log into a provider via OAuth or API key. See:\n  ${"/x".repeat(200)}/providers.md\n`;
 	for (const stderr of [
@@ -102,7 +102,8 @@ test("falha segura: exceção na decisão = sem respawn; motivo limitado a 200 c
 		}),
 		undefined,
 	);
-	assert.ok((r.shouldRespawn({ ...base, stderr: "x".repeat(1000) }) as string).length <= 200);
+	const reason = r.shouldRespawn({ ...base, stderr: "x".repeat(1000) });
+	assert.ok(reason !== undefined && reason.length <= 200);
 });
 
 test("espera: 20s e 60s; NYCODE_SUBAGENT_RESPAWN_DELAY_MS substitui", () => {
@@ -138,8 +139,9 @@ test("args: --no-session vira sessão persistida; respawn só troca a tarefa", (
 
 test("sessão: diretório temporário criado; espera abortável", async () => {
 	const d = r.makeSessionDir();
-	assert.match(d ?? "", /nycode-fg-session-/);
-	rmSync(d as string, { recursive: true });
+	assert.ok(d !== undefined);
+	assert.match(d, /nycode-fg-session-/);
+	rmSync(d, { recursive: true });
 	assert.equal(await r.sleepAbortable(5), false);
 	const ac = new AbortController();
 	setTimeout(() => ac.abort(), 10);

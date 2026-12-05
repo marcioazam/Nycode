@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import fc from "fast-check";
 import { test } from "vitest";
 import type { RoutingPolicy } from "../../../../src/extensions/subagent/routing/policy.ts";
 import * as policyMod from "../../../../src/extensions/subagent/routing/policy.ts";
@@ -216,4 +217,27 @@ test("descrição do tool: lista a allowlist, ≤600 caracteres mesmo com muitos
 		policy(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`provider/model-${i}`, ALL]))),
 	);
 	assert.ok(many.length <= ROUTING_NOTE_MAX && many.includes("…"));
+});
+
+test("property: parsePolicy never throws, rejects prototype keys, and normalizes efforts in ladder order", () => {
+	fc.assert(
+		fc.property(fc.jsonValue(), (raw) => {
+			const parsed = policyMod.parsePolicy(raw);
+			if (typeof parsed === "string") return;
+			assert.equal(parsed.version, 1);
+			const keys = Object.keys(parsed.models);
+			assert.ok(keys.length > 0);
+			for (const [k, efforts] of Object.entries(parsed.models)) {
+				assert.ok(k !== "__proto__" && k !== "constructor" && k !== "prototype");
+				assert.ok(efforts.length > 0);
+				for (let i = 1; i < efforts.length; i++) {
+					const prev = efforts[i - 1];
+					const curr = efforts[i];
+					assert.ok(prev !== undefined && curr !== undefined);
+					assert.ok(policyMod.effortRank(prev) < policyMod.effortRank(curr));
+				}
+			}
+		}),
+		{ numRuns: 150 },
+	);
 });

@@ -1,6 +1,6 @@
 // Regression tests for S02B0-007: plan-mode bash allowlist must block tree write flags (-R, -o, --output).
 import { describe, expect, it } from "vitest";
-import { isSafeCommand } from "../../../../src/extensions/plan-mode/utils.ts";
+import { isSafeCommand } from "../../../../src/extensions/plan-mode/policy/bash-allowlist.ts";
 
 describe("S02B0-007: plan-mode tree write flag blocking", () => {
 	it.each([

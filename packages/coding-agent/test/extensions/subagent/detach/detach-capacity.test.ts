@@ -25,9 +25,16 @@ test("8 reservas passam, a 9ª é recusada de forma síncrona e não deixa slot 
 });
 
 test("release libera exatamente um slot e é idempotente (duas chamadas não liberam dois)", () => {
-	const rs = Array.from({ length: 8 }, () => take()!);
-	rs[0]();
-	rs[0]();
+	const rs: Array<() => void> = [];
+	for (let i = 0; i < 8; i++) {
+		const release = take();
+		assert.ok(release, `reserva ${i + 1}`);
+		rs.push(release);
+	}
+	const first = rs[0];
+	assert.ok(first);
+	first();
+	first();
 	assert.equal(d.activeAutoBatchSlots(), 7);
 	assert.equal(typeof take(), "function");
 	assert.equal(take(), undefined, "só uma vaga reaberta, não duas");
@@ -50,12 +57,12 @@ test("o estado vive em símbolo global: outra cópia/import do módulo enxerga o
 
 test("raceDetach com autoDetach não impõe teto sozinho: a admissão é de quem reserva", async () => {
 	const gates: Array<() => void> = [];
-	const calls: Array<Promise<unknown>> = [];
+	const calls: Array<Promise<d.DetachRaceResult<string>>> = [];
 	for (let i = 0; i < 9; i++) {
 		calls.push(d.raceDetach(undefined, () => new Promise<string>((r) => gates.push(() => r("ok"))), true));
 	}
 	const out = await Promise.all(calls);
-	assert.equal(out.filter((o: any) => "detached" in o).length, 9);
+	assert.equal(out.filter((o) => o.kind === "detached").length, 9);
 	for (const g of gates) g();
-	await Promise.all(out.map((o: any) => o.detached));
+	await Promise.all(out.map((o) => (o.kind === "detached" ? o.detached : Promise.resolve(o.done))));
 });

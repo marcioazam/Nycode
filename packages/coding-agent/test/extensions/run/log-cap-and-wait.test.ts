@@ -29,7 +29,8 @@ afterEach(() => {
 	else process.env.NYCODE_RUNS_DIR = prevRunsDir;
 	while (tempDirs.length > 0) {
 		try {
-			rmSync(tempDirs.pop()!, { recursive: true, force: true });
+			const dir = tempDirs.pop();
+			if (dir) rmSync(dir, { recursive: true, force: true });
 		} catch {}
 	}
 });
@@ -63,7 +64,8 @@ describe("Finding 11: Run log cap, event-driven waitFor, and adoptRunningProcess
 		});
 		try {
 			// Simulate log overflow past 4096 bytes.
-			writeFileSync(rec.logPath!, "x".repeat(5000));
+			if (!rec.logPath) throw new Error("expected logPath");
+			writeFileSync(rec.logPath, "x".repeat(5000));
 			readNew(reg, rec);
 			expect(rec.stopRequested).toBe(true);
 			expect(rec.stopReason).toContain("NYCODE_RUN_MAX_LOG_BYTES");
@@ -92,7 +94,8 @@ describe("Finding 11: Run log cap, event-driven waitFor, and adoptRunningProcess
 		expect(finished?.exitCode).toBe(0);
 		expect(finished?.tail).toContain("before-adopt");
 		expect(finished?.tail).toContain("after-adopt");
-		const persisted = readFileSync(rec.logPath!, "utf8");
+		if (!rec.logPath) throw new Error("expected logPath");
+		const persisted = readFileSync(rec.logPath, "utf8");
 		expect(persisted).toContain("before-adopt");
 		expect(persisted).toContain("after-adopt");
 	});

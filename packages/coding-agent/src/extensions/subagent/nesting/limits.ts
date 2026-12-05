@@ -9,7 +9,7 @@ import { appendInbox, currentFleetDir } from "../fleet/store.ts";
 
 /** What a call under experimental.subagentV2 carries to each of its runs. */
 export interface TreeLimits {
-	timeoutMs?: number;
+	timeoutMs?: number | undefined;
 }
 
 export interface RunWatch {

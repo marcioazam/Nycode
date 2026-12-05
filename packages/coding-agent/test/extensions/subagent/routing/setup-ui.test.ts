@@ -30,7 +30,7 @@ function open(current?: RoutingPolicy, list: unknown[] = models, rows?: number) 
 		current,
 		done: (p: unknown) => results.push(p),
 		requestRender: () => void renders++,
-		rows: rows === undefined ? undefined : () => rows,
+		...(rows === undefined ? {} : { rows: () => rows }),
 	});
 	const press = (...keys: string[]) =>
 		keys.forEach((k) => {

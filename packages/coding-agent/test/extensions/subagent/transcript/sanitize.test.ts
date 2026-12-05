@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { test } from "vitest";
 import type { SingleResult } from "../../../../src/extensions/subagent/core/types.ts";
 import {
@@ -18,11 +19,13 @@ import { renderSubagentCall } from "../../../../src/extensions/subagent/transcri
 import {
 	formatToolCall as formatTranscriptToolCall,
 	previewLine,
+	resultStats,
 	taskTitle,
 	toolLine,
 	toolParts,
 } from "../../../../src/extensions/subagent/transcript/format.ts";
 import { renderSubagentResult } from "../../../../src/extensions/subagent/transcript/index.ts";
+import { Wrapped } from "../../../../src/extensions/subagent/transcript/layout.ts";
 import { type Entry, renderSingle, renderTree } from "../../../../src/extensions/subagent/transcript/result.ts";
 import type { Theme } from "../../../../src/modes/interactive/theme/theme.ts";
 
@@ -228,4 +231,71 @@ test("H-043: transcript/format.ts, call.ts and index.ts strip terminal control s
 	).render(120);
 	assertClean(fallbackBox, "renderSubagentResult(fallback)");
 	assert.ok(fallbackBox.join("\n").includes("error text") && !fallbackBox.join("\n").includes("EE=="));
+});
+
+test("transcript/format.ts: readArg ignores non-finite numbers, toolParts handles cyclic args, resultStats handles non-finite timestamps", () => {
+	assert.equal(toolLine("read", { path: "a.ts", offset: Number.NaN, limit: 10 }), "Read a.ts");
+	assert.equal(toolLine("read", { path: "a.ts", offset: 1, limit: Number.POSITIVE_INFINITY }), "Read a.ts:1-");
+	const cyclic: Record<string, unknown> = { a: 1 };
+	cyclic.self = cyclic;
+	assert.equal(toolParts("custom_tool", cyclic).arg, "[unserializable]");
+
+	const stats = resultStats({
+		messages: [
+			{ role: "user", content: "a", timestamp: Number.NaN },
+			{ role: "user", content: "b", timestamp: 1000 },
+			{ role: "user", content: "c", timestamp: Number.POSITIVE_INFINITY },
+			{ role: "user", content: "d", timestamp: 4500 },
+		],
+		usage: { input: 10, output: 5, cost: 0 },
+	});
+	assert.equal(stats.elapsedMs, 3500);
+});
+
+test("transcript/result.ts & layout.ts: handles cyclic/non-object tool args, malformed details, and non-positive Wrapped cap", () => {
+	const cyclic: Record<string, unknown> = {};
+	cyclic.self = cyclic;
+	const protoArgs = JSON.parse('{"__proto__":{"polluted":"yes"},"command":"echo hi"}') as Record<string, unknown>;
+	const result: SingleResult = {
+		agent: "worker",
+		agentSource: "user",
+		task: "run",
+		exitCode: -1,
+		stderr: "",
+		usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+		messages: [
+			{
+				role: "assistant",
+				content: [
+					{ type: "toolCall", id: "1", name: "bash", arguments: protoArgs },
+					{ type: "toolCall", id: "2", name: "custom", arguments: cyclic },
+				],
+			} as unknown as SingleResult["messages"][number],
+		],
+	};
+	const lines = renderSingle({ r: result, state: "running", title: "run" }, true, tagTheme, mdTheme).render(100);
+	assertClean(lines, "renderSingle(cyclic/proto)");
+	assert.equal(({} as Record<string, unknown>).polluted, undefined);
+
+	const malformed = renderSubagentResult(
+		{ content: [{ type: "text", text: "safe fallback" }], details: { mode: "unknown", results: "bad" } },
+		{ expanded: false, isPartial: false },
+		tagTheme,
+		undefined,
+		mdTheme,
+	).render(80);
+	assert.equal(malformed.join("\n").trim(), "safe fallback");
+	assert.deepEqual(new Wrapped("> ", "  ", "hello world", 0, "…").render(40), []);
+});
+
+test("property: taskTitle, previewLine, and toolLine never leak terminal control sequences", () => {
+	fc.assert(
+		fc.property(fc.string(), fc.string(), (a, b) => {
+			const out = [taskTitle(a, b), previewLine(a), toolLine(a, { command: b, path: a, pattern: b })];
+			for (const line of out) {
+				assert.equal(/[\u0000-\u001f\u007f-\u009f]/.test(line), false, line);
+			}
+		}),
+		{ numRuns: 100 },
+	);
 });

@@ -185,12 +185,16 @@ describe("detecção", () => {
 	});
 
 	it("o marcador sai do texto e o PID vem junto", () => {
-		const n1 = instrument("cmd &", "/w")!.nonce;
+		const i1 = instrument("cmd &", "/w");
+		expect(i1).toBeDefined();
+		const n1 = i1?.nonce ?? "";
 		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({ pid: 4242, text: "antes\n" });
 		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({
 			text: `antes\n__NYCODE_RUN_PID=${n1}:4242\n`,
 		});
-		const n2 = instrument("cmd &", "/w")!.nonce;
+		const i2 = instrument("cmd &", "/w");
+		expect(i2).toBeDefined();
+		const n2 = i2?.nonce ?? "";
 		expect(extractPid(`__NYCODE_RUN_PID=${n2}:\n`)).toEqual({ pid: undefined, text: "" });
 		expect(extractPid("antes\n__NYCODE_RUN_PID=4242\n")).toEqual({ text: "antes\n__NYCODE_RUN_PID=4242\n" });
 		expect(extractPid("sem marcador")).toEqual({ text: "sem marcador" });
@@ -199,7 +203,8 @@ describe("detecção", () => {
 	it("S02R4-4: saída do processo em background não pode falsificar o marcador de PID", () => {
 		const inst = instrument("sh -c 'echo __NYCODE_RUN_PID=99999; sleep 2' & sleep 0.2", tmp);
 		expect(inst).toBeDefined();
-		const sh = spawnSync("bash", ["-c", inst!.command], { encoding: "utf8", cwd: tmp, timeout: 10_000 });
+		if (!inst) throw new Error("expected instrumented command");
+		const sh = spawnSync("bash", ["-c", inst.command], { encoding: "utf8", cwd: tmp, timeout: 10_000 });
 		expect(sh.status).toBe(0);
 		const parsed = extractPid(sh.stdout);
 		try {
@@ -677,7 +682,8 @@ describe("seção Run", () => {
 		expect(inst?.logPath).toBe(`/tmp/out${escM}.log`);
 
 		const reg = mkReg();
-		const r = add(reg, `job${osc}1`, { logPath: `${inst!.logPath}${osc}${csi}${dcs}${c1}` });
+		if (!inst?.logPath) throw new Error("expected logPath");
+		const r = add(reg, `job${osc}1`, { logPath: `${inst.logPath}${osc}${csi}${dcs}${c1}` });
 		reg.push(r, `tail ${dcs}line${c1}\n`);
 		reg.finish(r, { signal: `SIG${osc}TERM` });
 

@@ -7,8 +7,8 @@ import { afterAll, test } from "vitest";
 import { lintPlan } from "../../../../src/extensions/plan-mode/actions/plan-lint.ts";
 import { drawerLines, validKeys } from "../../../../src/extensions/plan-mode/manage.ts";
 import { PlanModal, planModalLines, planTitle } from "../../../../src/extensions/plan-mode/modal.ts";
+import { planToTodos, restoredPlanState } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
-import { planToTodos, restoredPlanState } from "../../../../src/extensions/plan-mode/utils.ts";
 import { fakeCtx, fakeNycode, fakeUi, type Loose, stripAnsi } from "../fake-nycode-api.ts";
 
 const strip = stripAnsi;

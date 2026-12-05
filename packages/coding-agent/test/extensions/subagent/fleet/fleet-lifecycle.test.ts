@@ -115,7 +115,7 @@ test("raceDetach: done, detach-then-abort keeps running, rejection propagates", 
 	const w = pendingWork();
 	const out = detach.raceDetach(turn.signal, w.work);
 	w.resolve("r1");
-	assert.deepEqual(await out, { done: "r1" });
+	assert.deepEqual(await out, { kind: "done", done: "r1" });
 	assert.equal(detach.hasForeground(), false);
 
 	// detached: the turn's later abort (Esc on the next turn) does not reach the moved call
@@ -123,11 +123,11 @@ test("raceDetach: done, detach-then-abort keeps running, rejection propagates", 
 	const out2 = detach.raceDetach(turn.signal, w2.work);
 	assert.equal(detach.detachAll(), 1);
 	const moved = await out2;
-	assert.equal("detached" in moved, true);
+	assert.equal(moved.kind, "detached");
 	turn.abort();
 	assert.equal(w2.signal()?.aborted, false);
 	w2.resolve("late");
-	assert.equal(await (moved as { detached: Promise<string> }).detached, "late");
+	if (moved.kind === "detached") assert.equal(await moved.detached, "late");
 	assert.equal(detach.hasForeground(), false);
 
 	// no outer signal, work fails before any detach: the error reaches the caller

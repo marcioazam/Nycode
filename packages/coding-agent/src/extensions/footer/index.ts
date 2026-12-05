@@ -70,7 +70,7 @@ function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void 
 		ativo = false,
 		nosso = false;
 	wb[EMBRULHO] = true;
-	// Editor mais perto das abas: as abas do Nycode (fleet-ui/chrome.ts) abrem com uma linha vazia; ela sai.
+	// Editor mais perto das abas: as abas do Nycode (fleet-ui/style/chrome.ts) abrem com uma linha vazia; ela sai.
 	const semVazia = (ls: string[]): string[] => (ls[0] === "" ? ls.slice(1) : ls);
 	wb.render = (w: number): string[] =>
 		semVazia(orig(w)).map((l: string) => {

@@ -47,17 +47,32 @@ async function waitFor<T>(what: string, probe: () => T | undefined | false): Pro
 	}
 }
 
+interface ToolResultLike {
+	content: Array<{ text: string }>;
+}
+interface ToolDefLike {
+	name: string;
+	execute: (
+		id: string,
+		params: object,
+		signal: AbortSignal | undefined,
+		onUpdate: unknown,
+		ctx: unknown,
+	) => Promise<ToolResultLike>;
+}
+type EventHandler = (payload: unknown, ctx: unknown) => unknown;
+
 function boot(ctxExtra: Record<string, unknown>) {
-	const handlers = new Map<string, Array<(...a: any[]) => any>>();
-	const tools: any[] = [];
+	const handlers = new Map<string, EventHandler[]>();
+	const tools: ToolDefLike[] = [];
 	const sent: Array<{ content: string; customType: string }> = [];
 	const nycode = {
-		on: (e: string, h: (...a: any[]) => any) => void handlers.set(e, [...(handlers.get(e) ?? []), h]),
-		registerTool: (d: any) => void tools.push(d),
+		on: (e: string, h: EventHandler) => void handlers.set(e, [...(handlers.get(e) ?? []), h]),
+		registerTool: (d: ToolDefLike) => void tools.push(d),
 		registerCommand: () => {},
 		events: { emit: () => {}, on: () => () => {} },
 		getActiveTools: () => ["subagent"],
-		sendMessage: (m: any) => void sent.push(m),
+		sendMessage: (m: { content: string; customType: string }) => void sent.push(m),
 		sendUserMessage: () => {},
 	};
 	const ctx = {
@@ -81,7 +96,8 @@ function boot(ctxExtra: Record<string, unknown>) {
 		for (const h of handlers.get(e) ?? []) await h(p, ctx);
 	};
 	const tool = tools.find((t) => t.name === "subagent");
-	const run = (params: object, signal?: AbortSignal): Promise<any> =>
+	if (!tool) throw new Error("subagent tool not registered");
+	const run = (params: object, signal?: AbortSignal): Promise<ToolResultLike> =>
 		tool.execute("c", params, signal, undefined, ctx);
 	const gone = (pid: number) => {
 		try {
@@ -124,7 +140,7 @@ function boot(ctxExtra: Record<string, unknown>) {
 		}
 		assert.equal(leak, "", leak);
 	};
-	const text = (r: any): string => r.content[0].text;
+	const text = (r: ToolResultLike): string => r.content[0]?.text ?? "";
 	const delivered = (needle: string) => () => sent.find((s) => s.content.includes(needle));
 	return {
 		fire,
@@ -133,7 +149,10 @@ function boot(ctxExtra: Record<string, unknown>) {
 		text,
 		sent,
 		delivered,
-		records: () => (store.currentFleetDir() ? store.readRecords(store.currentFleetDir() as string) : []) as any[],
+		records: () => {
+			const dir = store.currentFleetDir();
+			return dir ? store.readRecords(dir) : [];
+		},
 	};
 }
 
@@ -257,7 +276,9 @@ test("abort do turno depois do auto-detach não mata o filho: a conclusão ainda
 		const rec = await waitFor("child", () => h.records().find((r) => r.state === "running" && r.pid));
 		ctl.abort();
 		await new Promise((r) => setTimeout(r, 100));
-		assert.doesNotThrow(() => process.kill(rec.pid, 0), "filho segue vivo");
+		const pid = rec.pid;
+		assert.ok(pid !== undefined);
+		assert.doesNotThrow(() => process.kill(pid, 0), "filho segue vivo");
 		release("surv");
 		await waitFor("completion", h.delivered("feito:surv"));
 	} finally {

@@ -240,7 +240,7 @@ export function formatAgentRoster(
 	contextWindowTokens?: number,
 ): string {
 	const budget =
-		contextWindowTokens !== undefined && contextWindowTokens > 0
+		contextWindowTokens !== undefined && Number.isFinite(contextWindowTokens) && contextWindowTokens > 0
 			? Math.floor(contextWindowTokens * ROSTER_BUDGET_FRACTION * ROSTER_CHARS_PER_TOKEN)
 			: ROSTER_DEFAULT_BUDGET_CHARS;
 	const render = (cap: number): string =>

@@ -1,6 +1,6 @@
 /**
  * One-line formatters for the transcript rendering of subagent calls: task titles, Claude-style
- * tool lines, output previews and run stats. Pure strings; the pristine ../render.ts keeps the
+ * tool lines, output previews and run stats. Pure strings; ../render/render.ts keeps the
  * usage, final-output and display-item helpers that the dispatch code shares.
  */
 
@@ -82,8 +82,8 @@ const pathOf = (a: Record<string, unknown>, fallback: string): string =>
 
 /** A range only when Nycode was asked for one: both offset and limit, or an open-ended offset. */
 function readArg(a: Record<string, unknown>): string {
-	const offset = typeof a.offset === "number" ? a.offset : undefined;
-	const limit = typeof a.limit === "number" && a.limit > 0 ? a.limit : undefined;
+	const offset = typeof a.offset === "number" && Number.isFinite(a.offset) ? a.offset : undefined;
+	const limit = typeof a.limit === "number" && Number.isFinite(a.limit) && a.limit > 0 ? a.limit : undefined;
 	const path = pathOf(a, ELLIPSIS);
 	if (offset === undefined) return path;
 	return `${path}:${offset}-${limit === undefined ? "" : offset + limit - 1}`;
@@ -111,10 +111,18 @@ const TOOLS = new Map<string, [verb: string, arg: (a: Record<string, unknown>) =
 	],
 ]);
 
+function safeStringify(args: Record<string, unknown>): string {
+	try {
+		return JSON.stringify(args) ?? "{}";
+	} catch {
+		return "[unserializable]";
+	}
+}
+
 export function toolParts(name: string, args: Record<string, unknown>): { verb: string; arg: string } {
 	const tool = TOOLS.get(name);
 	if (tool) return { verb: tool[0], arg: tool[1](args) };
-	return { verb: sanitizeInline(name) || ELLIPSIS, arg: clip(sanitizeInline(JSON.stringify(args) ?? "{}"), 50) };
+	return { verb: sanitizeInline(name) || ELLIPSIS, arg: clip(sanitizeInline(safeStringify(args)), 50) };
 }
 
 export const toolLine = (name: string, args: Record<string, unknown>, max = LINE_MAX): string => {
@@ -139,10 +147,17 @@ export function resultStats(r: {
 	messages: Message[];
 	usage: { input: number; output: number; cost: number; contextTokens?: number };
 }): RunStats {
-	const stamps = r.messages
-		.map((m) => (m as { timestamp?: unknown }).timestamp)
-		.filter((t): t is number => typeof t === "number");
-	const span = stamps.length > 1 ? Math.max(...stamps) - Math.min(...stamps) : 0;
+	let minStamp = Number.POSITIVE_INFINITY;
+	let maxStamp = Number.NEGATIVE_INFINITY;
+	let count = 0;
+	for (const m of r.messages) {
+		if (Number.isFinite(m.timestamp)) {
+			if (m.timestamp < minStamp) minStamp = m.timestamp;
+			if (m.timestamp > maxStamp) maxStamp = m.timestamp;
+			count++;
+		}
+	}
+	const span = count > 1 ? maxStamp - minStamp : 0;
 	return {
 		tools: getDisplayItems(r.messages).filter((i) => i.type === "toolCall").length,
 		tokens: r.usage.contextTokens || r.usage.input + r.usage.output,

@@ -41,12 +41,12 @@ test("filho herda marcador, profundidade+1 e a mesma árvore", () => {
 		NYCODE_SUBAGENT_TREE: "abc-1",
 		NYCODE_CACHE_RETENTION: "short",
 	});
-	// cada filho da sessão principal abre uma árvore (lane) nova
+	// Each child of the main session starts a fresh tree (lane)
 	const root = n.childNestingEnv({});
 	assert.equal(root.NYCODE_SUBAGENT_DEPTH, "1");
 	assert.match(root.NYCODE_SUBAGENT_TREE, /^\d+-[0-9a-f]{8}$/);
 	assert.notEqual(n.childNestingEnv({}).NYCODE_SUBAGENT_TREE, root.NYCODE_SUBAGENT_TREE);
-	// id de árvore com caractere de caminho é ignorado (não escapa do diretório temporário)
+	// Tree ids with path characters are ignored (cannot escape the temp directory)
 	assert.doesNotMatch(
 		n.childNestingEnv({ NYCODE_SUBAGENT_DEPTH: "1", NYCODE_SUBAGENT_TREE: "../x" }).NYCODE_SUBAGENT_TREE,
 		/\./,
@@ -89,14 +89,14 @@ test("orçamento de custo por lane: soma custos de filhos terminados; padrão 64
 	n.recordSpawnCost(7.5, env, root);
 	assert.match(n.claimSpawns(1, env, root) ?? "", /20\.00 of 20 USD/);
 	assert.equal(n.claimSpawns(1, { ...env, NYCODE_SUBAGENT_COST_BUDGET: "0" }, root), undefined);
-	n.recordSpawnCost(5, {}, root); // sessão principal não registra custo
+	n.recordSpawnCost(5, {}, root); // Main session does not record tree cost
 	assert.equal(readdirSync(root).length, 1);
 	const env2 = { NYCODE_SUBAGENT_DEPTH: "1", NYCODE_SUBAGENT_TREE: "c2" };
 	assert.equal(n.claimSpawns(64, env2, root), undefined);
 	assert.match(n.claimSpawns(1, env2, root) ?? "", /64 of 64 runs/);
 });
 
-// Achado 06 (A-02): a child writes the 5-minute cache even under a parent with NYCODE_CACHE_RETENTION=long.
+// Finding 06 (A-02): a child writes the 5-minute cache even under a parent with NYCODE_CACHE_RETENTION=long.
 test("filho usa cache curto, salvo NYCODE_SUBAGENT_CACHE_RETENTION=long", () => {
 	assert.equal(n.childNestingEnv({ NYCODE_CACHE_RETENTION: "long" }).NYCODE_CACHE_RETENTION, "short");
 	assert.equal(n.childNestingEnv({ NYCODE_SUBAGENT_CACHE_RETENTION: "long" }).NYCODE_CACHE_RETENTION, "long");

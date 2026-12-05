@@ -296,6 +296,6 @@ test("D11 wiring: execute roda dentro do toolCallScope, o canal plan-state é li
 	assert.match(index, /toolCallScope\.run\(toolCallId,/);
 	assert.match(index, /nycode\.events\?\.on\(PLAN_STATE_CHANNEL/);
 	assert.match(index, /\.\.\.laneCorrelation\(\),\s*\.\.\.\(phase === "stop" \? laneOutcome\(agentId\)/);
-	assert.match(readFileSync(join(SRC, "core/modes.ts"), "utf8"), /\.\.\.laneOutcome\(run\.id\)/);
+	assert.match(readFileSync(join(SRC, "core/modes/background.ts"), "utf8"), /\.\.\.laneOutcome\(run\.id\)/);
 	assert.match(readFileSync(join(SRC, "../_shared/events/subagent-events.ts"), "utf8"), /nycode:plan-state/);
 });

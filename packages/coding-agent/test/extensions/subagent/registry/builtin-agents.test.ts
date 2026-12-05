@@ -82,7 +82,9 @@ describe("discoverAgents", () => {
 			const agents = discoverAgents(join(tmp, "project-marker"), "both").agents;
 			const mine = agents.find((agent) => agent.name === "mine");
 			expect(mine?.systemPrompt).not.toContain(RESOURCES_MARKER);
-			expect(fs.existsSync(mine!.systemPrompt.match(/Read (\S+) in full/)![1]!)).toBe(true);
+			const matchedPath = mine?.systemPrompt.match(/Read (\S+) in full/)?.[1];
+			expect(matchedPath).toBeDefined();
+			expect(matchedPath !== undefined && fs.existsSync(matchedPath)).toBe(true);
 			expect(agents.find((agent) => agent.name === "theirs")?.systemPrompt).toContain(RESOURCES_MARKER);
 		} finally {
 			if (previous === undefined) delete process.env[ENV_AGENT_DIR];

@@ -6,9 +6,14 @@ import { join } from "node:path";
 import { afterAll } from "vitest";
 
 export function fleetTestEnv(prefix: string): { tmp: string } {
+	const savedTmpdir = process.env.TMPDIR;
 	const tmp = mkdtempSync(join(tmpdir(), prefix));
 	process.env.TMPDIR = join(tmp, "os-tmp");
 	mkdirSync(process.env.TMPDIR);
-	afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+	afterAll(() => {
+		if (savedTmpdir === undefined) delete process.env.TMPDIR;
+		else process.env.TMPDIR = savedTmpdir;
+		rmSync(tmp, { recursive: true, force: true });
+	});
 	return { tmp };
 }

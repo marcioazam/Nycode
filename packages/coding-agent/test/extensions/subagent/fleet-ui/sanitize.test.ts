@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { visibleWidth } from "@nycode/tui";
+import fc from "fast-check";
 import { test } from "vitest";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import * as store from "../../../../src/extensions/subagent/fleet/store.ts";
 import * as trackerMod from "../../../../src/extensions/subagent/fleet/tracker.ts";
 import type { FleetSource, RunRecord, TranscriptItem } from "../../../../src/extensions/subagent/fleet/types.ts";
+import { registerFleetUi } from "../../../../src/extensions/subagent/fleet-ui/index.ts";
 import * as panel from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
+import { editorOwnsFocus } from "../../../../src/extensions/subagent/fleet-ui/section.ts";
+import * as palette from "../../../../src/extensions/subagent/fleet-ui/style/palette.ts";
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
@@ -198,4 +204,149 @@ test("S02R2-12: buildRows and renderPanel strip terminal control sequences from 
 		poll: false,
 	});
 	assertClean(tasksComp.render(120), "TasksComponent.render");
+});
+
+// U02-EXT34-003: descendantCount must terminate without stack overflow on self-parent or cyclic parent chains.
+test("U02-EXT34-003: panel.descendantCount handles self-parent and mutual parent cycles safely", () => {
+	const selfLoop = [rec("a", "a", 1)];
+	assert.equal(panel.descendantCount(selfLoop, "a"), 0);
+
+	const twoCycle = [rec("a", "b", 1), rec("b", "a", 1)];
+	assert.equal(panel.descendantCount(twoCycle, "a"), 1);
+	assert.equal(panel.descendantCount(twoCycle, "b"), 1);
+
+	const threeCycle = [rec("a", "c", 1), rec("b", "a", 2), rec("c", "b", 3)];
+	assert.equal(panel.descendantCount(threeCycle, "a"), 2);
+});
+
+// U02-EXT34-008: editorOwnsFocus (shared from section.ts) and session_shutdown clearing stale main.ctx.
+test("U02-EXT34-008: editorOwnsFocus identifies editor vs non-editor focus and session_shutdown drops stale main context", () => {
+	assert.equal(editorOwnsFocus(undefined), true);
+	assert.equal(editorOwnsFocus({ focusedComponent: null }), true);
+	assert.equal(editorOwnsFocus({ focusedComponent: { getText: () => "", setText: () => {} } }), true);
+	assert.equal(editorOwnsFocus({ focusedComponent: { render: () => [] } }), false);
+
+	const handlers = new Map<string, Array<(e: unknown, c: unknown) => void>>();
+	const api = {
+		on: (name: string, fn: (e: unknown, c: unknown) => void) => {
+			handlers.set(name, [...(handlers.get(name) ?? []), fn]);
+		},
+		events: { on: () => () => {} },
+		registerCommand: () => {},
+		registerShortcut: () => {},
+	};
+	const savedSubagent = process.env.NYCODE_SUBAGENT;
+	delete process.env.NYCODE_SUBAGENT;
+	let usageCalls = 0;
+	let widgetRender: ((w: number) => string[]) | undefined;
+	const ctx = {
+		hasUI: true,
+		ui: {
+			theme: plainTheme,
+			setWidget: (
+				_key: string,
+				factory:
+					| ((tui: { requestRender(): void }, th: typeof plainTheme) => { render(w: number): string[] })
+					| undefined,
+			) => {
+				if (factory) widgetRender = factory({ requestRender() {} }, plainTheme).render;
+			},
+			notify: () => {},
+			onTerminalInput: () => () => {},
+			getEditorText: () => "",
+		},
+		sessionManager: { getBranch: () => [] },
+		getContextUsage: () => {
+			usageCalls++;
+			return { tokens: 1234 };
+		},
+	};
+	try {
+		registerFleetUi(api as unknown as ExtensionAPI, () => fakeSource([rec("r1", null, 1)]));
+		for (const fn of handlers.get("session_start") ?? []) fn({}, ctx);
+		assert.ok(widgetRender, "session_start should register the fleet widget");
+		widgetRender(100);
+		const beforeShutdown = usageCalls;
+		assert.ok(beforeShutdown >= 1);
+		for (const fn of handlers.get("session_shutdown") ?? []) fn({}, ctx);
+		for (const fn of handlers.get("message_end") ?? []) fn({}, ctx);
+		widgetRender(100);
+		assert.equal(usageCalls, beforeShutdown, "after session_shutdown, stale ctx.getContextUsage must not be called");
+	} finally {
+		if (savedSubagent === undefined) delete process.env.NYCODE_SUBAGENT;
+		else process.env.NYCODE_SUBAGENT = savedSubagent;
+	}
+});
+
+// Property test: palette.parseColors never throws and only returns valid [0..255] RGB triples.
+test("property: palette.parseColors handles arbitrary input and yields valid RGB triples", () => {
+	fc.assert(
+		fc.property(fc.string({ maxLength: 120 }), (raw) => {
+			const colors = palette.parseColors(raw);
+			for (const triple of Object.values(colors)) {
+				assert.equal(triple.length, 3);
+				for (const channel of triple) {
+					assert.ok(Number.isInteger(channel) && channel >= 0 && channel <= 255);
+				}
+			}
+		}),
+		{ numRuns: 80 },
+	);
+	const hexByte = fc.integer({ min: 0, max: 255 }).map((n) => n.toString(16).padStart(2, "0"));
+	const hexColor = fc.tuple(hexByte, hexByte, hexByte).map(([r, g, b]) => `#${r}${g}${b}`);
+	fc.assert(
+		fc.property(fc.dictionary(fc.string({ minLength: 1, maxLength: 12 }), hexColor, { maxKeys: 6 }), (map) => {
+			const parsed = palette.parseColors(JSON.stringify({ colors: map }));
+			assert.equal(Object.keys(parsed).length, Object.keys(map).length);
+		}),
+		{ numRuns: 50 },
+	);
+});
+
+// Property test: panel.descendantCount always terminates in [0, records.length - 1] on arbitrary graphs including cycles.
+test("property: panel.descendantCount terminates within [0, n - 1] for any parent graph", () => {
+	fc.assert(
+		fc.property(
+			fc.integer({ min: 1, max: 8 }).chain((n) => {
+				const ids = Array.from({ length: n }, (_, i) => `r${i}`);
+				const parentArb = fc.constantFrom<string | null>(null, ...ids);
+				return fc.tuple(fc.constant(ids), fc.array(parentArb, { minLength: n, maxLength: n }));
+			}),
+			([ids, parents]) => {
+				const records = ids.map((id, i) => rec(id, parents[i] ?? null, 1));
+				for (const id of ids) {
+					const count = panel.descendantCount(records, id);
+					assert.ok(count >= 0 && count <= records.length - 1, `unexpected count ${count} for ${id}`);
+				}
+			},
+		),
+		{ numRuns: 80 },
+	);
+});
+
+// Property test: view-model + renderRow never emit raw control bytes and never exceed width.
+test("property: vm.buildRows + panel.renderRow stay within width and emit no raw control bytes", () => {
+	fc.assert(
+		fc.property(
+			fc.string({ maxLength: 40 }),
+			fc.string({ maxLength: 80 }),
+			fc.integer({ min: 30, max: 140 }),
+			(agent, activity, width) => {
+				const records = [
+					rec("r1", null, 1, {
+						agent: `${agent}\x1b[31m`,
+						activity: `${activity}\x1b]52;c;AA==\x07`,
+					}),
+				];
+				const rows = vm.buildRows(records, { now: NOW, panel: true, mainRoot: true });
+				assert.equal(rows.length, 1);
+				const first = rows[0];
+				assert.ok(first);
+				const rendered = panel.renderRow(first, false, plainTheme, width);
+				assert.equal(HAS_CONTROL.test(rendered), false);
+				assert.ok(visibleWidth(rendered) <= width, `visibleWidth=${visibleWidth(rendered)} > ${width}`);
+			},
+		),
+		{ numRuns: 60 },
+	);
 });

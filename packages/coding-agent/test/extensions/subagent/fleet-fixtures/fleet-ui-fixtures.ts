@@ -4,7 +4,7 @@ import type { FleetSource, RunRecord, TranscriptItem } from "../../../../src/ext
 
 export const NOW = 1_000_000;
 export const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s };
-// Tema que marca a cor, para checar estilo por grau.
+// Theme that tags colour names to assert styling by level.
 export const tagTheme = { fg: (c: string, s: string) => `<${c}>${s}</${c}>`, bold: (s: string) => `*${s}*` };
 
 export function rec(id: string, parentId: string | null, depth: number, over: Record<string, unknown> = {}): RunRecord {
@@ -71,7 +71,8 @@ export function fakeSource(records: RunRecord[], transcripts: Record<string, Tra
 		onChange: (l: () => void) => {
 			listeners.push(l);
 			return () => {
-				listeners.splice(listeners.indexOf(l), 1);
+				const idx = listeners.indexOf(l);
+				if (idx >= 0) listeners.splice(idx, 1);
 			};
 		},
 	};
@@ -113,7 +114,7 @@ export interface FakeComp {
 
 export function fakeCtx(results: Array<(comp: FakeComp) => void>) {
 	const calls: unknown[] = [];
-	const notes: Array<[string, string?]> = [];
+	const notes: Array<[string, string | undefined]> = [];
 	const comps: FakeComp[] = [];
 	const ctx = {
 		hasUI: true,

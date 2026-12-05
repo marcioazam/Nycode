@@ -4,11 +4,17 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { prepareTaskArg } from "../../../../src/extensions/subagent/core/child.ts";
+import { mapWithConcurrencyLimit } from "../../../../src/extensions/subagent/core/concurrency.ts";
 import { runParallelMode } from "../../../../src/extensions/subagent/core/modes.ts";
 import type { MakeDetails } from "../../../../src/extensions/subagent/core/params.ts";
+import { parseEventLine, writePromptToTempFile } from "../../../../src/extensions/subagent/core/runner/process.ts";
 import type { SingleResult } from "../../../../src/extensions/subagent/core/types.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
+
+// ESM namespaces are not configurable: a plain copy lets vi.spyOn replace the sync fs calls child.ts makes.
+vi.mock("node:fs", async (importOriginal) => ({ ...(await importOriginal<typeof fs>()) }));
 
 const { tmp } = fleetTestEnv("parallel-lane-isolation-");
 
@@ -122,5 +128,45 @@ describe("runParallelMode lane failure isolation (S02G2R1-001)", () => {
 				projectApproved: false,
 			}),
 		).rejects.toThrow("Subagent was aborted");
+	});
+
+	it("cleans up temp directories when writePromptToTempFile or prepareTaskArg fails to write", async () => {
+		const createdDirs: string[] = [];
+		const realMkdtemp = fs.promises.mkdtemp.bind(fs.promises);
+		vi.spyOn(fs.promises, "mkdtemp").mockImplementation(async (prefix) => {
+			const dir = await realMkdtemp(prefix);
+			createdDirs.push(dir);
+			return dir;
+		});
+		vi.spyOn(fs.promises, "writeFile").mockRejectedValueOnce(new Error("ENOSPC"));
+		await expect(writePromptToTempFile("worker", "hello")).rejects.toThrow("ENOSPC");
+		expect(createdDirs).toHaveLength(1);
+		expect(fs.existsSync(createdDirs[0] ?? "")).toBe(false);
+
+		const syncDirs: string[] = [];
+		const realMkdtempSync = fs.mkdtempSync.bind(fs);
+		vi.spyOn(fs, "mkdtempSync").mockImplementation((prefix) => {
+			const dir = realMkdtempSync(prefix);
+			syncDirs.push(dir);
+			return dir;
+		});
+		vi.spyOn(fs, "writeFileSync").mockImplementationOnce(() => {
+			throw new Error("ENOSPC");
+		});
+		expect(() => prepareTaskArg("x".repeat(40 * 1024), [])).toThrow("ENOSPC");
+		expect(syncDirs).toHaveLength(1);
+		expect(fs.existsSync(syncDirs[0] ?? "")).toBe(false);
+	});
+
+	it("parseEventLine ignores JSON null/primitives and mapWithConcurrencyLimit preserves undefined items", async () => {
+		expect(parseEventLine("null")).toBeUndefined();
+		expect(parseEventLine("42")).toBeUndefined();
+		expect(parseEventLine('"str"')).toBeUndefined();
+		const out = await mapWithConcurrencyLimit(
+			[undefined, "a", undefined],
+			2,
+			async (item, i) => `${i}:${String(item)}`,
+		);
+		expect(out).toEqual(["0:undefined", "1:a", "2:undefined"]);
 	});
 });

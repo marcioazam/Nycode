@@ -7,7 +7,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { visibleWidth } from "@nycode/tui";
 import { afterAll as after, test, vi } from "vitest";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import statusLine from "../../../../src/extensions/status-line/index.ts";
+import type { FleetSource, RunRecord } from "../../../../src/extensions/subagent/fleet/types.ts";
 import { registerFleetUi } from "../../../../src/extensions/subagent/fleet-ui/index.ts";
 import { nav } from "../../../../src/extensions/subagent/section-nav/nav.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
@@ -30,41 +32,43 @@ const theme = {
 	fg: (c: string, s: string) => `\x1b[3${c.length % 8}m${s}\x1b[39m`,
 	bold: (s: string) => `\x1b[1m${s}\x1b[22m`,
 };
-const rec = (over: Record<string, unknown> = {}) =>
-	({
-		v: 1,
-		id: "a",
-		parentId: null,
-		depth: 1,
-		agent: "gate-runner",
-		task: "run the gate",
-		background: false,
-		state: "running",
-		provider: "anthropic",
-		model: "claude-haiku-5-5",
-		effort: "medium",
-		modelSeen: true,
-		effortSeen: true,
-		startedAt: NOW - 60_000,
-		updatedAt: NOW,
-		turns: 1,
-		toolCalls: 1,
-		tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, context: 114_400 },
-		cost: 1.2,
-		ownerPid: process.pid,
-		activity: "Reading files",
-		...over,
-	}) as any;
+const rec = (over: Partial<RunRecord> = {}): RunRecord => ({
+	v: 1,
+	id: "a",
+	parentId: null,
+	depth: 1,
+	agent: "gate-runner",
+	task: "run the gate",
+	background: false,
+	state: "running",
+	provider: "anthropic",
+	model: "claude-haiku-5-5",
+	effort: "medium",
+	modelSeen: true,
+	effortSeen: true,
+	startedAt: NOW - 60_000,
+	updatedAt: NOW,
+	turns: 1,
+	toolCalls: 1,
+	tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, context: 114_400 },
+	cost: 1.2,
+	ownerPid: process.pid,
+	activity: "Reading files",
+	...over,
+});
+
+type EventHandler = (e: unknown, c: unknown) => void;
+type WidgetFactory = (tui: { requestRender(): void }, th: typeof theme) => { render(w: number): string[] };
 
 /** Boots both extensions in registration order (fleet, then status line) on a fake host. */
-async function boot(command: string | undefined, records: any[]) {
+async function boot(command: string | undefined, records: RunRecord[]) {
 	writeFileSync(
 		join(agentDir, "settings.json"),
 		JSON.stringify(command ? { statusLine: { type: "command", command } } : {}),
 	);
-	const handlers = new Map<string, Array<(e: any, c: any) => void>>();
+	const handlers = new Map<string, EventHandler[]>();
 	const nycode = {
-		on: (n: string, h: any) => handlers.set(n, [...(handlers.get(n) ?? []), h]),
+		on: (n: string, h: EventHandler) => handlers.set(n, [...(handlers.get(n) ?? []), h]),
 		events: { on: () => () => {} },
 		registerCommand() {},
 		getSettings: () => (command === undefined ? { statusLine: { type: "command", command: "" } } : {}),
@@ -80,7 +84,7 @@ async function boot(command: string | undefined, records: any[]) {
 		ui: {
 			theme,
 			setStatus: (k: string, v: string) => void statuses.set(k, v),
-			setWidget(key: string, content: any, options?: { placement?: string }) {
+			setWidget(key: string, content: WidgetFactory | undefined, options?: { placement?: string }) {
 				below.delete(key); // nycode: removeExisting() on both maps, then set: a re-set moves the widget last
 				if (content === undefined) return;
 				assert.equal(options?.placement, "belowEditor");
@@ -99,9 +103,17 @@ async function boot(command: string | undefined, records: any[]) {
 		getContextUsage: () => undefined,
 		isProjectTrusted: () => false,
 	};
-	const source = { list: () => records, onChange: () => () => {}, hasForeground: () => false };
-	registerFleetUi(nycode as any, () => source as any);
-	statusLine(nycode as any);
+	const source: FleetSource = {
+		list: () => records,
+		readTranscript: () => ({ items: [], next: 0 }),
+		stop: () => "unknown",
+		send: () => "unknown",
+		hasForeground: () => false,
+		detachForeground: () => 0,
+		onChange: () => () => {},
+	};
+	registerFleetUi(nycode as unknown as ExtensionAPI, () => source);
+	statusLine(nycode as unknown as ExtensionAPI);
 	for (const h of handlers.get("session_start") ?? []) h({}, ctx);
 	for (
 		let i = 0;

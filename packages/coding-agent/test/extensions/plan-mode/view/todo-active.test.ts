@@ -1,8 +1,8 @@
 // Port of the todo-active patch tests (Nycode 1.7.0) to vitest against the embedded source.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { todosToItems } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
 import { activeStep, PlanTimes } from "../../../../src/extensions/plan-mode/table.ts";
-import { todosToItems } from "../../../../src/extensions/plan-mode/utils.ts";
 
 const asItems = (todos: Array<{ id: number; status: string }>) =>
 	todosToItems(todos.map((t) => ({ ...t, text: `t${t.id}` })));

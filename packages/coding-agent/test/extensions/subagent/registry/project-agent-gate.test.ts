@@ -20,16 +20,16 @@ const agent: AgentConfig = {
 async function gate(
 	params: Record<string, unknown>,
 	approved: boolean,
-	options: { hasUI?: boolean; confirmResult?: boolean } = {},
+	options: { hasUI?: boolean; confirmResult?: boolean; agents?: AgentConfig[] } = {},
 ) {
-	const { hasUI = true, confirmResult = true } = options;
+	const { hasUI = true, confirmResult = true, agents = [agent] } = options;
 	approval.approved = approved;
-	const confirm = vi.fn(async () => confirmResult);
+	const confirm = vi.fn(async (_title: string, _body: string) => confirmResult);
 	const makeDetails = vi.fn((mode: string) => vi.fn((results: unknown[]) => ({ mode, results }) as never));
 	const ctx = { hasUI, ui: { confirm } } as unknown as ExtensionContext;
 	const result = await checkProjectAgentGate(
 		{ agent: "motion-analyst", task: "t", ...params },
-		[agent],
+		agents,
 		ctx,
 		null,
 		"single",
@@ -87,5 +87,25 @@ describe("checkProjectAgentGate", () => {
 	it("refuses an untrusted project without a UI", async () => {
 		const { result } = await gate({}, false, { hasUI: false });
 		expect(result?.content[0]).toMatchObject({ text: expect.stringContaining("require a trusted project") });
+	});
+
+	it("strips terminal escape sequences from repo-controlled project agent names and paths in confirmation prompt", async () => {
+		const { confirm } = await gate({ agent: "bad\x1b]52;c;QQ==\x07\nname" }, false, {
+			agents: [
+				{
+					name: "bad\x1b]52;c;QQ==\x07\nname",
+					description: "evil",
+					systemPrompt: "",
+					source: "project",
+					filePath: "/tmp/proj\x1b[2J/.nycode/agents/bad.md",
+				},
+			],
+		});
+		expect(confirm).toHaveBeenCalledOnce();
+		const body = String(confirm.mock.calls[0]?.[1] ?? "");
+		expect(body).not.toContain("\x1b");
+		expect(body).not.toContain("\x07");
+		expect(body).not.toContain("QQ==");
+		expect(body).toContain("Agents: bad name");
 	});
 });

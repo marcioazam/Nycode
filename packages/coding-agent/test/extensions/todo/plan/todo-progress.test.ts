@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { stripVTControlCharacters } from "node:util";
 import { test, vi } from "vitest";
+import { todoRowsProgress, todosToItems } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
-import { todoRowsProgress, todosToItems } from "../../../../src/extensions/plan-mode/utils.ts";
 import todoExtension from "../../../../src/extensions/todo/index.ts";
 import { todoProgress } from "../../../../src/extensions/todo/status.ts";
 import { todoLinha } from "../../../../src/extensions/transcript-rendering/motion/chrome.ts";
