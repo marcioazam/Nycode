@@ -9,6 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
 import { subagentDepth } from "../nesting/index.ts";
+import { categorizeStop } from "../respawn/index.ts";
 import {
 	FLEET_ENV,
 	type InboxAck,
@@ -115,8 +116,23 @@ export function removeFleetDir(): void {
 	}
 }
 
+const RE_TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/;
+
+/** W3C trace id of this process's trace (mirrors span-trail's strict parsing; zero ids are invalid). */
+function envTraceId(): string | undefined {
+	const traceId = RE_TRACEPARENT.exec(process.env.TRACEPARENT ?? "")?.[1];
+	return traceId !== undefined && !/^0+$/.test(traceId) ? traceId : undefined;
+}
+
 export function writeRecord(dir: string, rec: RunRecord): void {
 	if (!validRunId(rec.id)) return;
+	// G6: the record is the fleet's funnel, so the enrichment lives here and covers foreground,
+	// background and resumed runs alike. Stamped once: a rewrite never reclassifies or re-traces.
+	if (rec.stopCategory === undefined && rec.state !== "running") rec.stopCategory = categorizeStop(rec);
+	if (rec.traceId === undefined) {
+		const traceId = envTraceId();
+		if (traceId !== undefined) rec.traceId = traceId;
+	}
 	const final = path.join(dir, `${rec.id}.json`);
 	const tmp = `${final}.tmp-${process.pid}`;
 	try {

@@ -8,6 +8,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { atomicWriteFile } from "../../extensions/_shared/util/atomic-write.ts";
+import { getShellConfig, killProcessTree, SHELL_COMMAND_ENV_VAR } from "../../process/shell.ts";
 import { decide } from "../permissions/guard/decide.ts";
 
 export type VerifyOutcome =
@@ -75,7 +76,38 @@ export async function runVerifyCommand(
 	if (options.signal?.aborted) return { kind: "failed", exitCode: null, timedOut: false, outputExcerpt: "" };
 	const started = Date.now();
 	return new Promise((resolve) => {
-		const child = spawn("sh", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+		// The platform shell of the bash tool: a fixed `sh` does not exist on Windows, `detached` there
+		// would give the child its own console window, and killing a process group throws (S9/S12).
+		const shellConfig = (() => {
+			try {
+				return getShellConfig();
+			} catch (error) {
+				resolve({
+					kind: "failed",
+					exitCode: null,
+					timedOut: false,
+					outputExcerpt: error instanceof Error ? error.message : String(error),
+				});
+				return undefined;
+			}
+		})();
+		if (!shellConfig) return;
+		const transport = shellConfig.commandTransport ?? "argv";
+		const commandFromStdin = transport === "stdin";
+		const args = transport === "argv" ? [...shellConfig.args, command] : shellConfig.args;
+		const child = spawn(shellConfig.shell, args, {
+			cwd,
+			detached: process.platform !== "win32",
+			windowsHide: true,
+			stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+			...(transport === "env" ? { env: { ...process.env, [SHELL_COMMAND_ENV_VAR]: command } } : {}),
+		});
+		if (commandFromStdin) {
+			child.stdin?.on("error", () => {
+				// broken pipe when the shell exits before consuming stdin
+			});
+			child.stdin?.end(`${command}\n`);
+		}
 		let output = "";
 		let timedOut = false;
 		const keep = (chunk: Buffer) => {
@@ -84,11 +116,8 @@ export async function runVerifyCommand(
 		child.stdout?.on("data", keep);
 		child.stderr?.on("data", keep);
 		const killGroup = () => {
-			try {
-				if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
-			} catch {
-				// already gone
-			}
+			// killProcessTree is the group SIGKILL off Windows and taskkill /F /T there.
+			if (child.pid !== undefined) killProcessTree(child.pid);
 		};
 		const timer = setTimeout(() => {
 			timedOut = true;

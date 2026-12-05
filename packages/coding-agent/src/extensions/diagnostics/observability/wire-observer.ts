@@ -9,7 +9,14 @@ import type { Attrs, criarTrilha } from "./span-trail.ts";
 
 type Trilha = ReturnType<typeof criarTrilha>;
 type ModeloLike = { provider?: string; id?: string };
-type OpcoesLike = { reasoning?: unknown };
+type OpcoesLike = { reasoning?: unknown; onRetry?: unknown };
+type RetryDecisionLike = { readonly kind: string };
+type RetryInfoLike = {
+	readonly attempt: number;
+	readonly delayMs: number;
+	readonly decision: RetryDecisionLike;
+	readonly statusCode?: number;
+};
 type CostLike = { total?: unknown };
 type UsoLike = {
 	input?: unknown;
@@ -24,10 +31,12 @@ type MensagemLike = {
 	stopReason?: unknown;
 	errorMessage?: unknown;
 	responseModel?: unknown;
+	responseId?: unknown;
 	content?: unknown;
 };
 type Fim = (msg?: MensagemLike, err?: unknown) => void;
-type Holder = { obs?: (nome: string, model: ModeloLike | undefined, options: OpcoesLike | undefined) => Fim };
+type Observacao = { fim: Fim; retry: (info: RetryInfoLike) => void };
+type Holder = { obs?: (nome: string, model: ModeloLike | undefined, options: OpcoesLike | undefined) => Observacao };
 type FioFn = ((this: unknown, ...args: unknown[]) => unknown) & { [MARCA_FIO]?: Holder; original?: FioFn };
 type Runtime = Partial<Record<"streamSimple" | "stream", FioFn>>;
 type Resultado = { result?: () => unknown; then?: unknown };
@@ -53,6 +62,25 @@ export function criarFio(d: DepsFio): Fio {
 	const subagent = d.filho === true;
 	let holders: Holder[] = [];
 
+	const comRetry = (options: unknown, observer: (info: RetryInfoLike) => void): Record<string, unknown> => {
+		const base = options && typeof options === "object" ? { ...(options as Record<string, unknown>) } : {};
+		const original =
+			options && typeof options === "object" && typeof (options as OpcoesLike).onRetry === "function"
+				? ((options as OpcoesLike).onRetry as (info: RetryInfoLike) => void)
+				: undefined;
+		return {
+			...base,
+			onRetry: (info: RetryInfoLike) => {
+				try {
+					observer(info);
+				} catch {
+					// Observability never breaks a provider retry.
+				}
+				original?.(info);
+			},
+		};
+	};
+
 	d.nycode?.on(
 		"model_fallback",
 		seguro((e) => {
@@ -69,8 +97,12 @@ export function criarFio(d: DepsFio): Fio {
 		}),
 	);
 
-	/** Abre o span `chat` de uma chamada de modelo; devolve o fechamento (idempotente). Só nomes, tamanhos e ids. */
-	const observarChamada = (nome: string, model: ModeloLike | undefined, options: OpcoesLike | undefined): Fim => {
+	/** Abre o span `chat` de uma chamada de modelo; devolve fechamento idempotente e observador de retries. Só nomes, tamanhos e ids. */
+	const observarChamada = (
+		nome: string,
+		model: ModeloLike | undefined,
+		options: OpcoesLike | undefined,
+	): Observacao => {
 		const provider = String(model?.provider ?? "desconhecido");
 		const modelId = String(model?.id ?? "desconhecido");
 		const esforco =
@@ -85,7 +117,7 @@ export function criarFio(d: DepsFio): Fio {
 		const id = trilha.abrir(`chat ${eventoModelo(model)}`, attrs, pai());
 		spansChat.add(id);
 		let fechado = false;
-		return (msg, err) => {
+		const fim: Fim = (msg, err) => {
 			if (fechado) return;
 			fechado = true;
 			spansChat.delete(id);
@@ -104,11 +136,12 @@ export function criarFio(d: DepsFio): Fio {
 			if (inputTokens !== undefined) a["gen_ai.usage.input_tokens"] = inputTokens;
 			if (outputTokens !== undefined) a["gen_ai.usage.output_tokens"] = outputTokens;
 			if (cacheRead !== undefined) a["gen_ai.usage.cache_read.input_tokens"] = cacheRead;
-			if (cacheWrite !== undefined) a["gen_ai.usage.cache_creation.input_tokens"] = cacheWrite;
+			if (cacheWrite !== undefined) a["gen_ai.usage.cache_write.input_tokens"] = cacheWrite;
 			if (cacheWrite1h !== undefined) a["nycode.usage.cache_creation_1h.input_tokens"] = cacheWrite1h;
 			if (cacheWrite5m !== undefined) a["nycode.usage.cache_creation_5m.input_tokens"] = cacheWrite5m;
 			if (costUsd !== undefined) a["nycode.usage.cost_usd"] = costUsd;
 			if (typeof msg?.stopReason === "string") a["gen_ai.response.finish_reasons"] = msg.stopReason;
+			if (typeof msg?.responseId === "string" && msg.responseId) a["gen_ai.response.id"] = msg.responseId;
 			if (typeof msg?.responseModel === "string" && msg.responseModel) {
 				a["gen_ai.response.model"] = msg.responseModel;
 				if (model?.id && msg.responseModel !== model.id) a["nycode.fallback.server_side"] = true;
@@ -202,6 +235,16 @@ export function criarFio(d: DepsFio): Fio {
 
 			if (bruto !== undefined) reportarModelo("fio", bruto, "chamada", id);
 		};
+		const retry = (info: RetryInfoLike) => {
+			const attrs: Attrs = {
+				"retry.attempt": info.attempt,
+				"retry.delay_ms": info.delayMs,
+				"retry.decision": info.decision.kind,
+			};
+			if (info.statusCode !== undefined) attrs["http.response.status_code"] = info.statusCode;
+			trilha.evento("nycode.retry", attrs, undefined, id);
+		};
+		return { fim, retry };
 	};
 
 	/** `.result()` do stream é uma promessa compartilhada (nunca consome o stream): chamar de novo é seguro. */
@@ -234,14 +277,23 @@ export function criarFio(d: DepsFio): Fio {
 					holder = h;
 					const f: FioFn = function (this: unknown, ...args: unknown[]) {
 						let fim: Fim | undefined;
+						let retry: ((info: RetryInfoLike) => void) | undefined;
 						try {
-							fim = h.obs?.(nome, args[0] as ModeloLike | undefined, args[2] as OpcoesLike | undefined);
+							const observacao = h.obs?.(
+								nome,
+								args[0] as ModeloLike | undefined,
+								args[2] as OpcoesLike | undefined,
+							);
+							fim = observacao?.fim;
+							retry = observacao?.retry;
 						} catch {
 							// An observer that throws leaves the call untraced instead of failing it.
 						}
 						let ret: unknown;
 						try {
-							ret = orig.apply(this, args);
+							const argsChamada =
+								retry === undefined ? args : [...args.slice(0, 2), comRetry(args[2], retry), ...args.slice(3)];
+							ret = orig.apply(this, argsChamada);
 						} catch (e) {
 							seguro(() => fim?.(undefined, e))();
 							throw e;

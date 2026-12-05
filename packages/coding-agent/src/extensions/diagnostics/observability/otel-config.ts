@@ -6,8 +6,8 @@ import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 import { readManagedSettings } from "../../_shared/settings/managed-settings.ts";
 import { eventoModelo, MAX_LINHA, type SubagenteEvento, seguro } from "../base.ts";
 import { type Entrada, redigir } from "../issue-log.ts";
-import { criarExportador } from "./otlp-export.ts";
-import type { Attrs, criarTrilha } from "./span-trail.ts";
+import { criarExportador, lerTetoTrilhaBytes } from "./otlp-export.ts";
+import { type Attrs, type criarTrilha, lerLimites } from "./span-trail.ts";
 
 export interface GlobalOtelSettings {
 	readonly otelHeadersHelper?: string;
@@ -263,6 +263,7 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 		signalHeaders: resolved.headers,
 		...(headersProvider !== undefined ? { headersProvider } : {}),
 		recurso: resolved.resource,
+		maxBytes: lerTetoTrilhaBytes(input.env),
 		...(input.fetch !== undefined ? { fetch: input.fetch } : {}),
 		...(input.coletarMetricas !== undefined ? { coletarMetricas: input.coletarMetricas } : {}),
 		filtro: (s) => {
@@ -277,13 +278,26 @@ type Trilha = ReturnType<typeof criarTrilha>;
 
 /** Hook de comando (patch do Nycode, via sink) vira evento da trilha; stderr só no arquivo local e no painel. */
 export function registrarHookNaTrilha(trilha: Trilha, e: Entrada, d: Record<string, unknown>): void {
+	const evento = typeof d.evento === "string" ? d.evento : "hook";
+	const hookLentoMs = lerLimites(process.env).hookLentoMs;
+	if (
+		evento === "Status" &&
+		e.quieto === true &&
+		e.sev < 13 &&
+		typeof d.durMs === "number" &&
+		d.durMs >= 0 &&
+		(hookLentoMs === 0 || d.durMs < hookLentoMs)
+	) {
+		trilha.contar("nycode.hook.status.quiet");
+		return;
+	}
 	const a: Attrs = {};
 	if (typeof d.comando === "string") a["nycode.hook.command"] = redigir(d.comando).slice(0, 500);
 	if (typeof d.code === "number") a["nycode.hook.exit_code"] = d.code;
 	if (typeof d.durMs === "number") a["nycode.hook.duration_ms"] = d.durMs;
 	if (typeof d.timedOut === "boolean") a["nycode.hook.timed_out"] = d.timedOut;
 	if (e.detalhe) a["nycode.hook.stderr"] = redigir(e.detalhe).slice(0, MAX_LINHA);
-	const nome = `nycode.hook ${typeof d.evento === "string" ? d.evento : "hook"}`;
+	const nome = `nycode.hook ${evento}`;
 	const erro = e.sev >= 13 ? redigir(e.msg).slice(0, 300) : undefined;
 	e.spanId = (
 		typeof d.durMs === "number" && d.durMs >= 0 ? trilha.medido(nome, d.durMs, a, erro) : trilha.evento(nome, a, erro)
@@ -322,10 +336,17 @@ export function registrarEventosTrilha(nycode: ExtensionAPI, trilha: Trilha): vo
 	nycode.on(
 		"session_compact",
 		seguro((e) => {
-			trilha.evento("session_compact", {
+			const attrs: Attrs = {
 				"nycode.compact.reason": String(e?.reason ?? ""),
 				"nycode.compact.will_retry": e?.willRetry === true,
-			});
+			};
+			if (typeof e?.compactionEntry?.tokensBefore === "number") {
+				attrs["nycode.compact.tokens_before"] = e.compactionEntry.tokensBefore;
+			}
+			if (typeof e?.compactionEntry?.summary === "string") {
+				attrs["nycode.compact.summary_chars"] = e.compactionEntry.summary.length;
+			}
+			trilha.evento("session_compact", attrs);
 		}),
 	);
 	nycode.events?.on(

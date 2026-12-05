@@ -86,7 +86,7 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 	if (popplerAvailable.get(cmd) === false) return Promise.resolve({ ok: false, notFound: true, message: "missing" });
 	if (signal?.aborted) return Promise.reject(new Error("Operation aborted"));
 	return new Promise<SpawnResult>((resolve, reject) => {
-		const child = spawn(cmd, args, { shell: false, stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(cmd, args, { shell: false, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 		const chunks: Buffer[] = [];
 		let stderr = "";
 		let settled = false;

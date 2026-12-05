@@ -261,8 +261,15 @@ test("fio: passa os mesmos argumentos, this e retorno; fecha com usage e motivo 
 	const r = t.rt.streamSimple(model, ctxArg, opts);
 	assert.equal(r, ret);
 	assert.equal(t.rt.vistos[0]?.self, t.rt);
-	assert.deepEqual(t.rt.vistos[0]?.a, [model, ctxArg, opts]);
-	assert.equal(t.rt.vistos[0]?.a[1], ctxArg);
+	const repassados = t.rt.vistos[0]?.a;
+	assert.equal(repassados?.[0], model);
+	assert.equal(repassados?.[1], ctxArg);
+	assert.deepEqual(
+		{ ...(repassados?.[2] as Record<string, unknown>), onRetry: undefined },
+		{ ...opts, onRetry: undefined },
+	);
+	assert.equal(typeof (repassados?.[2] as Record<string, unknown>).onRetry, "function");
+	assert.equal((opts as Record<string, unknown>).onRetry, undefined);
 	await tick();
 	await t.fim();
 	const s = porNome(t.traces(), "chat anthropic/opus");
@@ -576,7 +583,7 @@ test("filho sem hooks: nome do agente vem do registro do fleet do Nycode", () =>
 	assert.match(readFileSync(inbox2, "utf8"), /^13\tsub\ttool:bash\t/);
 });
 
-test("L7: span chat registra cache_creation (total e 1h)", async () => {
+test("L7: span chat registra cache_write (total) e cache_creation_1h interno", async () => {
 	const t = cria();
 	t.start();
 	t.rt.proximo = () => ({
@@ -590,7 +597,8 @@ test("L7: span chat registra cache_creation (total e 1h)", async () => {
 	await tick();
 	await t.fim();
 	const s = porNome(t.traces(), "chat anthropic/opus");
-	assert.equal(attr(s, "gen_ai.usage.cache_creation.input_tokens"), 40);
+	assert.equal(attr(s, "gen_ai.usage.cache_write.input_tokens"), 40);
+	assert.equal(attr(s, "gen_ai.usage.cache_creation.input_tokens"), undefined);
 	assert.equal(attr(s, "nycode.usage.cache_creation_1h.input_tokens"), 15);
 });
 
@@ -601,11 +609,11 @@ test("L6: span nycode.hook mede a duração real do hook (início recuado, fim a
 		sev: 9,
 		fonte: "hook",
 		tipo: "hook",
-		msg: "Status · s.sh · ok · 250 ms",
+		msg: "Status · s.sh · ok · 2500 ms",
 		quieto: true,
-		dados: { evento: "Status", comando: "/x/s.sh", code: 0, durMs: 250, timedOut: false },
+		dados: { evento: "Status", comando: "/x/s.sh", code: 0, durMs: 2500, timedOut: false },
 	});
 	await t.fim();
 	const s = porNome(t.traces(), "nycode.hook Status");
-	assert.equal(Number(BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano)) / 1e6, 250);
+	assert.equal(Number(BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano)) / 1e6, 2500);
 });

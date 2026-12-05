@@ -11,10 +11,10 @@ import { runSubagentStartHooks } from "../../../_shared/events/subagent-hooks.ts
 import { cliSettings } from "../../../_shared/settings/cli-settings.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../../../_shared/util/sanitize-output.ts";
 import { announceExternalFinish, announceExternalStart } from "../../../todo/external.ts";
-import { childRunEnv, turnKillLimit } from "../../env/child-env.ts";
+import { childRunEnv, traceparentEnv, turnKillLimit } from "../../env/child-env.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../../fleet/background.ts";
 import { activeAutoBatchSlots } from "../../fleet/detach.ts";
-import { laneCorrelation, laneOutcome } from "../../fleet/tracker.ts";
+import { laneCorrelation, laneOutcome, toolCallScope } from "../../fleet/tracker.ts";
 import type { NotificationCoalescer } from "../../fork/coalescer.ts";
 import { type TreeLimits, watchRun } from "../../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../../registry/agents.ts";
@@ -205,6 +205,8 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 		const baseEnv: Record<string, string> = {
 			...agentHooksEnv(agent, presetId),
 			...childRunEnv(agent),
+			// G2: same trace nesting as the foreground path (run.ts).
+			...traceparentEnv(toolCallScope.getStore()),
 			...worktreeIsolationEnv(worktree?.dir, runCwd),
 			...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),
 		};

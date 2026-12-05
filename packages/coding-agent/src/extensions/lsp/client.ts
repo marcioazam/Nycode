@@ -1,5 +1,5 @@
 // The LSP client: one language server process per server and root, its documents, and the requests the tools send.
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import path from "node:path";
 import type { MessageConnection } from "vscode-jsonrpc";
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node.js";
@@ -19,6 +19,7 @@ import {
 	ReferencesRequest,
 	type ServerCapabilities,
 } from "vscode-languageserver-protocol";
+import { spawnProcess } from "../../process/child-process.ts";
 import { filePathToUri } from "./_shared/paths.ts";
 import { isExecutableAvailable } from "./_shared/runner.ts";
 import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
@@ -189,11 +190,14 @@ export class LspClient {
 		}
 
 		try {
-			const child = spawn(this.command.bin, this.command.args, {
+			// spawnProcess is cross-spawn on Windows: npm-installed servers are .cmd shims, which libuv
+			// cannot start (EINVAL without a shell since CVE-2024-27980).
+			const child = spawnProcess(this.command.bin, this.command.args, {
 				cwd: this.command.cwd,
 				env: this.command.env ? { ...process.env, ...this.command.env } : process.env,
 				shell: false,
 				stdio: ["pipe", "pipe", "pipe"],
+				windowsHide: true,
 			});
 
 			this.process = child;

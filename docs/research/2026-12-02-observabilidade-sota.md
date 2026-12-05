@@ -294,3 +294,66 @@ Não mexer: estes pontos já batem com a evidência.
 - 2026-12-02 14:05 feito: revisão final (sem `(pendente)`, colunas das tabelas conferidas por script, estado no topo
   = concluído). Relatório completo; nenhum arquivo fora deste foi editado. Próximo (do orquestrador): abrir as fontes
   de risco de autoaprimoramento antes de U10 e reconferir linhas de `packages/ai` e `packages/agent` antes de U2-U4.
+
+## Implementação (2026-12-05)
+
+### U4, U5 e U7 (lane W3-implementation, 2026-12-05)
+
+**U4 — hierarquia de trace pai→filho→neto (G2).** `diagnostics/index.ts` publica em
+`Symbol.for("nycode:diag-traceparent")` uma função `(toolCallId) => traceparent | undefined` do span da tool em curso
+(o filho, que roda a mesma `montar` em modo reduzido, republica o seu para os netos). `subagent/env/child-env.ts` ganha
+`traceparentEnv(toolCallId)`, que lê o lookup sem lançar exceção; sem lookup (diagnóstico desligado ou id desconhecido)
+o filho herda o env como antes. Aplicado nos dois caminhos de spawn: `core/run.ts` (primeiro plano, com o
+`parentToolUseId` do `toolCallScope`) e `core/modes/background.ts` (background, mesmo escopo). Os caminhos do documento
+haviam mudado: o spawn mora em `core/run.ts` (o antigo `child.ts` foi dividido) e o background em `core/modes/background.ts`.
+TDD: red `esperava lookup publicado: undefined` → green `1 passed` em
+`test/extensions/diagnostics/observability/hierarquia.test.ts` (dois `montar` encadeados por env, mais o neto: raiz do
+filho com `parentSpanId` = span `execute_tool subagent` do pai, raiz do neto sob o span da tool do filho, mesmo trace id).
+
+**U5 — `RunRecord` com `stopCategory` e `traceId` (G6).** `fleet/types.ts` ganha `StopCategory`
+(`usage_limit | rate_limit | auth | crash | aborted | ok`) e os campos opcionais `stopCategory` e `traceId`; o `v` do
+registro **não** subiu (decisão): campos opcionais aditivos não quebram leitores antigos e a frota compartilha o tmpdir
+entre versões. `respawn/index.ts` decompõe o `NON_RETRYABLE` nos regexes por categoria (mesma alternância, comportamento
+de respawn idêntico) e exporta `categorizeStop`. O carimbo fica em `fleet/store.ts` `writeRecord` — o funil único de
+gravação, cobrindo primeiro plano, background e resumes sem tocar `tracker.ts` (fora dos arquivos da unidade): categoria
+só quando o estado é final, uma vez só; `traceId` do `TRACEPARENT` do processo (a árvore inteira compartilha um trace,
+então o do filho é o mesmo). TDD: red `categorizeStop is not a function` + falha do teste de `writeRecord` → green
+`30 passed` em `respawn.test.ts`/`fleet.test.ts` (inclui: 429 simples continua retentável; `usage limit` vira
+`usage_limit` sem respawn). Suítes adjacentes verdes: `subagent/fleet/`, `env/`, `nesting/`, `diagnostics/` (3 falhas
+em `trilha-util.test.ts` e no teste U2 de `trace-correlation.test.ts` são o red de TDD da lane U1/U2, fora dos meus
+arquivos), `subagent/core/`, `register`, `delegation-unit` — 41 passed.
+
+**U7 — minerador de trajetórias só-leitura (G8).** `scripts/harness/trajetorias.py` (+ `test_trajetorias.py`, únicos
+arquivos meus em `scripts/harness/`): lê as sessões JSONL (sem escrever nada), pareia call/resultado por `toolCallId`
+e conta repetição exata (mesma tool+entrada+resultado 3+ vezes seguidas, a definição de E10) e oscilação A-B-A-B
+(4+ alternadas); polling (mesma entrada, resultado mutante) é relatado à parte e nunca conta; laço após compactação da
+sessão é marcado `pos_compactacao`. TDD: red `FileNotFoundError` na coleta → green `5 passed`; o aceite conta exatamente
+os 3 laços das fixtures e não conta o polling. ruff check/format limpos, `mypy --strict` sem achados. Prova real sobre
+`~/.nycode/agent/sessions` (só leitura): 654 sessões, 85 522 chamadas, 16 laços (12 pós-compactação), 180 corridas de
+polling — a prevalência existe e a correlação com compactação de E10 se confirma no uso real.
+
+Checagens da lane: `tsc --noEmit` na raiz sem erros nos meus arquivos (erros restantes são de lanes de `core/exec`,
+`extensions/lsp` e `extensions/dap` em voo); biome limpo nos 10 arquivos tocados.
+
+### U1 e U2 (lane W3-implementation, 2026-12-05)
+
+**U1 — retenção e utilidade da trilha (G1/G3).** `otlp-export.ts` ganha `lerTetoTrilhaBytes(env)`:
+`NYCODE_DIAG_TRACES_MAX_MB` é o orçamento total de MiB para o arquivo atual mais `.1` e `.2`; o teto por arquivo é
+um terço desse total. O padrão é 72 MiB totais (24 MiB por arquivo), cobrindo mais de 24 h ao ritmo medido depois da
+supressão. Hooks `Status` quietos e bem-sucedidos abaixo de `hookLentoMs` não viram mais um span cada: são contados na
+raiz como `nycode.hook.status.quiet.count` quando ela fecha; hooks lentos continuam spans medidos. `session_compact`
+registra `nycode.compact.tokens_before` e `nycode.compact.summary_chars`. Decisão: o limiar usa `process.env` porque
+`diagnostics/index.ts` pertence a outra lane e não pôde receber repasse do `deps.env`. TDD: red no replay
+(`16072/16072 bytes`) e `lerTetoTrilhaBytes is not a function` → green; replay de 30 hooks quietos caiu de 16 206 para
+1 494 bytes (9,2%, abaixo do aceite de 75%) e manteve o contador 30.
+
+**U2 — atributos de modelo/tool (G4/G5).** O span `chat` usa `gen_ai.usage.cache_write.input_tokens` (o nome antigo
+`cache_creation` sai), copia `gen_ai.response.id` da resposta e passa a observar `StreamOptions.onRetry` sem mutar as
+opções do chamador: cada retry vira evento filho `nycode.retry` do span `chat` com `retry.attempt`, `retry.delay_ms`,
+`retry.decision` e, quando presente, `http.response.status_code`; um `onRetry` original continua encadeado. Spans
+`execute_tool` ganham `nycode.tool.prepare_ms = duração_total - nycode.tool.duration_ms`. Provedores reais ainda não
+emitem esses eventos até U3 repassar `onRetry`; o teste usa o faux provider chamando a opção injetada. TDD: red
+`gen_ai.response.id undefined` → green.
+
+Checagens da lane U1/U2: vitest focado `3 passed`/`33 passed`; toda `test/extensions/diagnostics` `14 passed`/`192
+passed`; biome sem correções nos 7 arquivos; `tsc --noEmit -p tsconfig.json` na raiz exit 0.

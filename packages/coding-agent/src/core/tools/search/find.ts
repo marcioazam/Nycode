@@ -353,6 +353,7 @@ export function createFindToolDefinition(
 						const runFd = (singleThreaded: boolean): void => {
 							const child = spawn(fdPath, singleThreaded ? ["-j", "1", ...args] : args, {
 								stdio: ["ignore", "pipe", "pipe"],
+								windowsHide: true,
 							});
 							const rl = createInterface({ input: child.stdout });
 							let stderr = "";

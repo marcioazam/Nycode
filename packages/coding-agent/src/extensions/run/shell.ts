@@ -3,7 +3,7 @@
  * incremental reader into the ring buffer, staged stop (SIGINT → SIGTERM → SIGKILL) and liveness polling of
  * detected processes. One process per run, no wrapper, so the shell can outlive nycode.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import {
 	appendFileSync,
 	closeSync,
@@ -23,7 +23,13 @@ import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
 import { NON_INTERACTIVE_SHELL_ENV } from "../../core/settings/settings-defaults.ts";
 import { wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
-import { getPowerShellConfig, getShellConfig, getShellEnv, type ShellConfig } from "../../process/shell.ts";
+import {
+	getPowerShellConfig,
+	getShellConfig,
+	getShellEnv,
+	killProcessTree,
+	type ShellConfig,
+} from "../../process/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
 
@@ -135,6 +141,44 @@ export function tree(pid: number): number[] {
 	return out;
 }
 
+/** Descendants of `pid` (inclusive) parsed from `ps -A -o pid=,ppid=` output; macOS has no /proc for tree(). */
+export function treeFromPsOutput(pid: number, psOutput: string): number[] {
+	const kids = new Map<number, number[]>();
+	for (const line of psOutput.split("\n")) {
+		const parts = line.trim().split(/\s+/);
+		if (parts.length < 2) continue;
+		const child = Number(parts[0]);
+		const parent = Number(parts[1]);
+		if (!Number.isInteger(child) || !Number.isInteger(parent)) continue;
+		const list = kids.get(parent);
+		if (list) list.push(child);
+		else kids.set(parent, [child]);
+	}
+	const out = [pid];
+	const seen = new Set<number>([pid]);
+	for (let i = 0; i < out.length && out.length < 4096; i++) {
+		const current = out[i];
+		if (current === undefined) break;
+		for (const child of kids.get(current) ?? []) {
+			if (!seen.has(child)) {
+				seen.add(child);
+				out.push(child);
+				if (out.length >= 4096) break;
+			}
+		}
+	}
+	return out;
+}
+
+/** tree() reads /proc, which does not exist on macOS; scan descendants with ps instead. */
+function scanDarwinTree(pid: number): Promise<number[]> {
+	return new Promise((resolve) => {
+		execFile("ps", ["-A", "-o", "pid=,ppid="], { timeout: 2000 }, (error, stdout) => {
+			resolve(error ? [pid] : treeFromPsOutput(pid, stdout));
+		});
+	});
+}
+
 /** `known`: descendants seen at stop time; they are signalled again even after their parent died and orphaned them. */
 function signal(rec: RunRecord, sig: NodeJS.Signals, known: Set<number> = new Set()): void {
 	const send = (pid: number, target = pid): void => {
@@ -144,6 +188,16 @@ function signal(rec: RunRecord, sig: NodeJS.Signals, known: Set<number> = new Se
 			// already gone
 		}
 	};
+	if (process.platform === "win32") {
+		// process.kill of a process group throws on Windows, and every signal there is TerminateProcess:
+		// the SIGTERM/SIGKILL stages kill the tree with taskkill /F /T (by absolute path, in killProcessTree).
+		const pids = rec.pgid && !rec.detected ? [rec.pgid] : rec.pid ? [...new Set([...known, ...tree(rec.pid)])] : [];
+		for (const pid of pids) {
+			if (sig === "SIGTERM" || sig === "SIGKILL") killProcessTree(pid);
+			else send(pid);
+		}
+		return;
+	}
 	if (rec.pgid && !rec.detected) {
 		send(rec.pgid, -rec.pgid);
 		return;
@@ -167,6 +221,12 @@ export function stopRun(reg: RunRegistry, rec: RunRecord, timings: StopTimings =
 	rec.stopRequested = true;
 	const known = new Set<number>();
 	if (rec.detected && rec.pid) for (const p of tree(rec.pid)) known.add(p);
+	if (rec.detected && rec.pid && process.platform === "darwin") {
+		// tree() is empty off Linux: collect the descendants with ps before the staged timers fire.
+		void scanDarwinTree(rec.pid).then((pids) => {
+			for (const p of pids) known.add(p);
+		});
+	}
 	signal(rec, "SIGINT", known);
 	const timers: Array<ReturnType<typeof setTimeout>> = [];
 	const stage = (ms: number, sig: NodeJS.Signals): void => {

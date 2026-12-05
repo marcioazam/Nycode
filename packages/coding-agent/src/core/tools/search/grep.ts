@@ -318,6 +318,7 @@ export function createGrepToolDefinition(
 							const child = spawn(rgPath, singleThreaded ? ["-j", "1", ...args] : args, {
 								cwd: isDirectory ? searchPath : undefined,
 								stdio: ["ignore", "pipe", "pipe"],
+								windowsHide: true,
 							});
 							const rl = createInterface({ input: child.stdout });
 							let stderr = "";
@@ -505,6 +506,10 @@ export function createGrepToolDefinition(
 								cleanup();
 								settle(() => reject(new Error(`Failed to run ripgrep: ${error.message}`)));
 							});
+							// rg exits 2 on any error, even after printing valid matches (an unreadable file in an
+							// otherwise searchable tree). With matches in hand the result stands, with a warning;
+							// without them the error is all there is (an invalid regex never searched anything).
+							let partialSearchWarning: string | undefined;
 							child.on("close", async (code) => {
 								cleanup();
 								if (aborted) {
@@ -512,18 +517,28 @@ export function createGrepToolDefinition(
 									return;
 								}
 								if (!killedDueToLimit && !timedOut && code !== 0 && code !== 1) {
-									if (!singleThreaded && matchCount === 0 && isThreadSpawnEagain(stderr)) {
-										if (Date.now() >= deadline) {
-											const text = `No matches found before ${timeoutNotice}`;
-											settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+									if (code === 2 && matchCount > 0) {
+										const firstLine = stderr
+											.split("\n")
+											.map((line) => line.trim())
+											.find((line) => line.length > 0);
+										partialSearchWarning = firstLine
+											? `Some paths could not be searched: ${firstLine}`
+											: "Some paths could not be searched";
+									} else {
+										if (!singleThreaded && matchCount === 0 && isThreadSpawnEagain(stderr)) {
+											if (Date.now() >= deadline) {
+												const text = `No matches found before ${timeoutNotice}`;
+												settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+												return;
+											}
+											runRg(true);
 											return;
 										}
-										runRg(true);
+										const errorMsg = stderr.trim() || `ripgrep exited with code ${code}`;
+										settle(() => reject(new Error(errorMsg)));
 										return;
 									}
-									const errorMsg = stderr.trim() || `ripgrep exited with code ${code}`;
-									settle(() => reject(new Error(errorMsg)));
-									return;
 								}
 								if (matchCount === 0) {
 									const fallback =
@@ -590,6 +605,7 @@ export function createGrepToolDefinition(
 								const details: GrepToolDetails = {};
 								// Build actionable notices for truncation and match limits.
 								const notices: string[] = [];
+								if (partialSearchWarning) notices.push(partialSearchWarning);
 								if (timedOut) notices.push(`Partial results: ${timeoutNotice}`);
 								if (matchLimitReached && v2) {
 									const next = encodeSearchCursor({

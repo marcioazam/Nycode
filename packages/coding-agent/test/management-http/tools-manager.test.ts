@@ -4,17 +4,19 @@ import type * as Fs from "node:fs";
 import type * as Os from "node:os";
 import { spawnSync } from "child_process";
 import { createHash, type Hash } from "crypto";
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "fs";
 import { arch, platform, tmpdir } from "os";
 import { basename, join } from "path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as Config from "../../src/config.ts";
 import {
 	ensureTool,
 	getLatestVersion,
 	getToolPath,
+	gitCommand,
 	MAX_TOOL_DOWNLOAD_BYTES,
 	PINNED_TOOL_SHA256,
+	resetResolvedBinaryCache,
 	type ToolStatus,
 } from "../../src/management-http/tools-manager.ts";
 
@@ -63,6 +65,7 @@ vi.mock("child_process", async (importOriginal) => {
 afterEach(() => {
 	if (originalOffline === undefined) delete process.env.NYCODE_OFFLINE;
 	else process.env.NYCODE_OFFLINE = originalOffline;
+	resetResolvedBinaryCache();
 	vi.unstubAllGlobals();
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
@@ -75,6 +78,21 @@ afterEach(() => {
 
 afterAll(() => {
 	if (binDirState.path) rmSync(binDirState.path, { recursive: true, force: true });
+});
+
+// The machine's real rg/fd/git must not leak into resolution: download tests expect them missing.
+// Tests that exercise PATH resolution set their own PATH with withPath().
+let savedPath: string | undefined;
+let emptyPathDir: string;
+beforeAll(() => {
+	savedPath = process.env.PATH;
+	emptyPathDir = mkdtempSync(join(tmpdir(), "nycode-no-tools-path-"));
+	process.env.PATH = emptyPathDir;
+});
+afterAll(() => {
+	if (savedPath === undefined) delete process.env.PATH;
+	else process.env.PATH = savedPath;
+	if (emptyPathDir) rmSync(emptyPathDir, { recursive: true, force: true });
 });
 
 function redirectResponse(location: string): Response {
@@ -148,22 +166,98 @@ describe("getLatestVersion", () => {
 	});
 });
 
+// U2/G4 (W2 OS command tuning): getToolPath resolves absolute PATH executables in Node, skipping entries
+// inside the cwd so a repository cannot plant rg/fd, memoized per process, without any spawnSync probe.
+function makeExecutable(dir: string, name: string): string {
+	mkdirSync(dir, { recursive: true });
+	const binary = join(dir, name);
+	writeFileSync(binary, "#!/bin/sh\n");
+	chmodSync(binary, 0o755);
+	return binary;
+}
+
+function withPath<T>(pathValue: string, fn: () => T): T {
+	const savedPath = process.env.PATH;
+	process.env.PATH = pathValue;
+	try {
+		return fn();
+	} finally {
+		if (savedPath === undefined) delete process.env.PATH;
+		else process.env.PATH = savedPath;
+	}
+}
+
 describe("getToolPath", () => {
-	it("probes a system command with a bounded timeout and treats a timed-out probe as missing", () => {
-		const timedOut = Object.assign(new Error("spawnSync rg ETIMEDOUT"), { code: "ETIMEDOUT" });
-		vi.mocked(spawnSync).mockReturnValue({ error: timedOut } as never);
-
-		expect(getToolPath("rg")).toBeNull();
-
-		const options = vi.mocked(spawnSync).mock.calls[0]?.[2];
-		expect(options?.timeout).toBeGreaterThan(0);
-		expect(options?.timeout).toBeLessThanOrEqual(30_000);
-		expect(options?.killSignal).toBe("SIGKILL");
+	it("returns null when the tool is not on PATH, without probing with spawnSync", () => {
+		const empty = mkdtempSync(join(tmpdir(), "nycode-empty-path-"));
+		withPath(empty, () => {
+			expect(getToolPath("rg")).toBeNull();
+		});
+		expect(spawnSync).not.toHaveBeenCalled();
 	});
 
-	it("returns the command name when the probe succeeds", () => {
-		vi.mocked(spawnSync).mockReturnValue({ status: 0 } as never);
-		expect(getToolPath("rg")).toBe("rg");
+	it("resolves a system binary to its absolute path and never spawns a probe, not even on repeat calls", () => {
+		const bin = mkdtempSync(join(tmpdir(), "nycode-toolbin-"));
+		const binary = makeExecutable(bin, "rg");
+		withPath(bin, () => {
+			expect(getToolPath("rg")).toBe(binary);
+			expect(getToolPath("rg")).toBe(binary);
+		});
+		expect(spawnSync).not.toHaveBeenCalled();
+	});
+
+	it("ignores a binary planted in a PATH entry inside the process cwd", () => {
+		const work = mkdtempSync(join(tmpdir(), "nycode-cwdplant-"));
+		const innerBin = join(work, "bin");
+		makeExecutable(innerBin, "rg");
+		const outerBin = mkdtempSync(join(tmpdir(), "nycode-outerbin-"));
+		const outerBinary = makeExecutable(outerBin, "rg");
+		const savedCwd = process.cwd();
+		process.chdir(work);
+		try {
+			// Only the inside-cwd entry: nothing may resolve.
+			withPath(innerBin, () => {
+				expect(getToolPath("rg")).toBeNull();
+			});
+			resetResolvedBinaryCache();
+			// A trustworthy entry outside the cwd still resolves.
+			withPath(`${innerBin}:${outerBin}`, () => {
+				expect(getToolPath("rg")).toBe(outerBinary);
+			});
+		} finally {
+			process.chdir(savedCwd);
+		}
+	});
+
+	it("re-resolves when the memoized binary disappears (ENOENT invalidates the cache)", () => {
+		const binA = mkdtempSync(join(tmpdir(), "nycode-bina-"));
+		const binaryA = makeExecutable(binA, "rg");
+		const binB = mkdtempSync(join(tmpdir(), "nycode-binb-"));
+		const binaryB = makeExecutable(binB, "rg");
+		withPath(binA, () => {
+			expect(getToolPath("rg")).toBe(binaryA);
+		});
+		rmSync(binaryA);
+		withPath(binB, () => {
+			expect(getToolPath("rg")).toBe(binaryB);
+		});
+	});
+});
+
+describe("gitCommand", () => {
+	it("resolves git to an absolute path outside the cwd", () => {
+		const bin = mkdtempSync(join(tmpdir(), "nycode-gitbin-"));
+		const binary = makeExecutable(bin, "git");
+		withPath(bin, () => {
+			expect(gitCommand()).toBe(binary);
+		});
+	});
+
+	it("falls back to the bare name when git is not on PATH (callers fail open)", () => {
+		const empty = mkdtempSync(join(tmpdir(), "nycode-empty-path-"));
+		withPath(empty, () => {
+			expect(gitCommand()).toBe("git");
+		});
 	});
 });
 

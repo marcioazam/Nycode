@@ -102,6 +102,12 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let spanAgente: string | undefined;
 	let spanTurno: string | undefined;
 	const spansTool = new Map<string, string>();
+	// G2: o traceparent do span de uma tool em curso, por toolCallId, para o subagente passar ao filho
+	// (o filho aninha sob `execute_tool subagent`, não sob a raiz). O filho também publica o seu: netos aninham igual.
+	(globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag-traceparent")] = (toolCallId: string) => {
+		const spanId = spansTool.get(toolCallId);
+		return spanId ? trilha.traceparent(spanId) : undefined;
+	};
 	const spansChat = new Set<string>();
 	const pai = () => spanTurno ?? spanAgente;
 	/** Span ativo para a correlação: tool em curso, senão chamada de modelo, senão turno, senão a raiz. */

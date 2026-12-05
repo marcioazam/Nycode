@@ -1,18 +1,28 @@
 import { type SpawnSyncReturns, spawnSync } from "child_process";
 import { createHash } from "crypto";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "fs";
+import {
+	accessSync,
+	chmodSync,
+	constants,
+	createWriteStream,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+} from "fs";
 import { arch, platform } from "os";
 import { join } from "path";
 import { pipeline } from "stream/promises";
 import { getBinDir, VERSION } from "../config.ts";
+import { findExecutableOnPath } from "../process/shell.ts";
 import { fetchWithRetry } from "./fetch-with-retry.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
 import { isOfflineModeEnabled } from "./offline-mode.ts";
 
 const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-// A hung `<tool> --version` must not block startup: a healthy tool answers in milliseconds.
-const COMMAND_PROBE_TIMEOUT_MS = 5_000;
 // Extracting a few-MiB archive takes well under a second; a hung tar, unzip or PowerShell must not block startup.
 const EXTRACTION_TIMEOUT_MS = 60_000;
 /**
@@ -103,19 +113,43 @@ const TOOLS: Record<string, ToolConfig> = {
 	},
 };
 
-// Check if a command exists in PATH by trying to run it
-function commandExists(cmd: string): boolean {
-	try {
-		const result = spawnSync(cmd, ["--version"], {
-			stdio: "pipe",
-			timeout: COMMAND_PROBE_TIMEOUT_MS,
-			killSignal: "SIGKILL",
-		});
-		// ENOENT (not found) and ETIMEDOUT (hung probe) both mean the command is unusable.
-		return result.error === undefined || result.error === null;
-	} catch {
-		return false;
+// Resolution of system binaries is memoized per process: PATH does not change mid-process, and the
+// lookup itself (one access per PATH entry) is what every grep/find call would otherwise pay.
+const resolvedBinaryCache = new Map<string, string | null>();
+
+/** Drop the memoized binary resolutions. For tests; PATH is fixed for the life of a real process. */
+export function resetResolvedBinaryCache(): void {
+	resolvedBinaryCache.clear();
+}
+
+/**
+ * Resolve a binary name to an absolute executable on PATH, memoized per process. The lookup skips
+ * empty, relative and inside-cwd PATH entries (findExecutableOnPath), so a binary planted in the
+ * repository cannot hijack it — on Windows the bare name would otherwise win over PATH (libuv
+ * searches the cwd first). A memoized path that no longer exists is re-resolved (ENOENT invalidates).
+ */
+function resolveSystemBinary(name: string): string | null {
+	const cached = resolvedBinaryCache.get(name);
+	if (cached !== undefined) {
+		if (cached === null) return null;
+		try {
+			accessSync(cached, constants.X_OK);
+			return cached;
+		} catch {
+			resolvedBinaryCache.delete(name);
+		}
 	}
+	const found = findExecutableOnPath(name);
+	resolvedBinaryCache.set(name, found);
+	return found;
+}
+
+/**
+ * The git executable for internal read-only queries: absolute and outside the cwd when resolvable,
+ * the bare name otherwise (every caller fails open when git is missing, as before).
+ */
+export function gitCommand(): string {
+	return resolveSystemBinary("git") ?? "git";
 }
 
 // Get the path to a tool (system-wide or in our tools dir).
@@ -131,11 +165,14 @@ export function getToolPath(tool: "fd" | "rg"): string | null {
 		return localPath;
 	}
 
-	// Check system PATH - if found, just return the command name (it's in PATH)
+	// Resolve system binaries to absolute paths instead of returning the bare name: a bare name
+	// is re-searched per spawn, and on Windows the cwd wins over PATH, so a repository could plant
+	// rg.exe/fd.exe where the search runs.
 	const systemBinaryNames = config.systemBinaryNames ?? [config.binaryName];
 	for (const systemBinaryName of systemBinaryNames) {
-		if (commandExists(systemBinaryName)) {
-			return systemBinaryName;
+		const resolved = resolveSystemBinary(systemBinaryName);
+		if (resolved) {
+			return resolved;
 		}
 	}
 

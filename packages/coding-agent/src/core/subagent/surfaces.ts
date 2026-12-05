@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { Minimatch } from "minimatch";
 import { readOnlyGitEnv } from "../../git/hardened-git.ts";
+import { gitCommand } from "../../management-http/tools-manager.ts";
 
 export const EDIT_SURFACES_ENV = "NYCODE_SUBAGENT_EDIT_SURFACES";
 const EDIT_TOOLS = new Set(["edit", "write", "edit_lines"]);
@@ -65,12 +66,13 @@ export function surfaceRefusal(
 /** Files git reports changed under `cwd` (empty outside a repository): the before/after snapshot of a run. */
 export function changedFiles(cwd: string): Set<string> {
 	try {
-		const out = execFileSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], {
+		const out = execFileSync(gitCommand(), ["status", "--porcelain", "-z", "--untracked-files=all"], {
 			cwd,
 			env: readOnlyGitEnv(process.env),
 			encoding: "utf8",
 			timeout: 5000,
 			stdio: ["ignore", "pipe", "ignore"],
+			windowsHide: true,
 		});
 		const records = out.split("\0");
 		const files = new Set<string>();

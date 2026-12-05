@@ -184,3 +184,107 @@ não tocar `process/shell.ts`, que pertence a U9. Ordem sugerida: U1, U2, U3, U4
 - 2026-12-02 (run 2) feito: seção 1 escrita (1.1 shell, 1.2 busca, 1.3 auxiliares). Reprodução refeita: `rg --no-config -n needle .` com `b.txt` em modo 000 imprime `./a.txt:1:needle` e sai com 2, com e sem `--no-messages` (ripgrep 15.1.0); `grep.ts:505-517` rejeita nesse caso. Achados novos por leitura: `extensions/run/shell.ts:113-125` sem ramo Windows; `lsp/client.ts:177` sem cross-spawn; `core/goal/verify.ts:77` com `sh` fixo; `external-editor.ts:48` com `shell: win32` e argumentos; `mcp/src/transports/stdio.ts:24` com `taskkill` por nome nu. Próximo: reabrir fontes primárias (seção 2).
 - 2026-12-02 (run 2) feito: seção 2 com S1-S18, citações copiadas dos arquivos baixados por `curl` (cópias temporárias em /tmp/w2src). Próximo: uma onda web curta (Codex/Claude Code/opencode: como rodam shell e busca; custo de partida do pwsh), depois seções 3-5.
 - 2026-12-02 (run 2) feito: onda web em paralelo (Perplexity ask, Octen, Brave LLM context); confirmados por `gh api`/`curl` Codex exec.rs, codex#15868, opencode#60738, PowerShell#28373/#28372, libuv `search_path` + `NeedCurrentDirectoryForExePathW` (S19-S23). Achado novo de segurança: nome nu + `cwd` no projeto no Windows (G4). Medição mínima local: `spawnSync rg --version` 1,84 ms vs `access()` 0,096 ms. Seções 3 (G1-G11), 4 (U1-U11), 5 e 6 escritas. Próximo: nenhum; handback ao líder.
+
+## Implementação (2026-12-05)
+
+### U1, U2, U5 (lane de grep/find/tools-manager)
+
+Worktree `~/source/nycode-epic-codebase-review`. TDD executado de fato nesta lane (o brief manda observar vermelho e
+verde; regra do dono de não rodar testes não se aplicou). Testes rodados com
+`node ../../node_modules/vitest/dist/cli.js --run <arquivos>` em `packages/coding-agent`.
+
+#### U1 (G1 + windowsHide do grep)
+
+- Mudança: `core/tools/search/grep.ts` — no `close` do rg, código 2 com `matchCount > 0` devolve os matches com o aviso
+  `Some paths could not be searched: <1ª linha não vazia do stderr>` no bloco de notices; com 0 matches mantém o erro
+  (regex inválida). Código ≠ 2 com matches continua erro. `windowsHide: true` no spawn do rg.
+- Testes novos: `test/core/tools/search/grep-partial-errors.test.ts` (4 testes): fake-rg com match + stderr + exit 2;
+  regressão exit 2 sem match (regex inválida) continua erro; regressão exit 3 com matches continua erro; fixture real
+  `chmod 000` com rg real (pula como root/sem rg).
+- Vermelho (antes da correção): `Tests 2 failed | 2 passed (4)` — os dois testes positivos falhavam com
+  `Error: b.txt: Permission denied (os error 13)` rejeitado em `grep.ts:525`, exatamente a asserção esperada; os dois
+  de regressão já passavam.
+- Verde (depois): `Tests 4 passed (4)`.
+
+#### U2 (G4 + windowsHide de format.ts, surfaces.ts, footer)
+
+- Mudança: `management-http/tools-manager.ts` — `commandExists` (sonda `spawnSync(<tool> --version)`) removida;
+  `getToolPath` resolve nomes do sistema com `findExecutableOnPath` (`process/shell.ts`, que já pulava entradas vazias,
+  relativas e dentro do cwd), devolve caminho absoluto e memoiza por processo; a entrada memoizada é revalidada com
+  `accessSync(X_OK)` e re-resolvida quando some (ENOENT invalida). Novo `gitCommand()` exportado (mesmo resolvedor;
+  cai para o nome nu `"git"` quando não acha — os chamadores já falham aberto) e `resetResolvedBinaryCache()` para
+  testes. `core/tools/search/format.ts` (2× `execFileSync git`), `core/subagent/surfaces.ts` (`execFileSync git`) e
+  `core/footer-data-provider.ts` (`spawnSync` + `execFile` git) passam a usar `gitCommand()` e ganham
+  `windowsHide: true`.
+- Contrato velho → novo (testes reescritos): antes "sonda com timeout devolve o nome nu quando a sonda passa"; agora
+  "nunca há sonda com spawnSync; o caminho absoluto resolvido no PATH é devolvido e memoizado". Os dois testes de
+  sonda em `test/management-http/tools-manager.test.ts` foram substituídos por 6 testes do contrato novo.
+- Testes: `test/management-http/tools-manager.test.ts` — não acha fora do PATH e `spawnSync` nunca é chamado; resolve
+  caminho absoluto e memoiza (0 spawns na 2ª chamada); **segurança**: `rg` falso executável em `<cwd>/bin` com PATH só
+  com essa entrada → ignorado (`null`); com PATH `<cwd>/bin:<dir externo>` → resolve o externo; ENOENT invalida o
+  cache e re-resolve; `gitCommand` absoluto e fallback `"git"`. PATH do arquivo de teste isolada num diretório vazio
+  (o rg/fd reais da máquina vazavam nos testes de download). `test/core/footer-data-provider.test.ts`: asserção do
+  spawn agora espera `gitCommand()` em vez de `"git"` (mudança de contrato intencional).
+- Vermelho (antes da correção): `Tests 18 failed (18)` — o arquivo inteiro falhava porque `gitCommand` e
+  `resetResolvedBinaryCache` não existiam (imports), e os testes novos falhariam também pela asserção (`getToolPath`
+  devolvia o nome nu `"rg"` e sondava com spawnSync).
+- Verde (depois): `Tests 18 passed (18)`; footer `Tests 9 passed (9)`.
+
+#### U5 (G7 restante)
+
+- Mudança: `windowsHide: true` no spawn do fd (`core/tools/search/find.ts`) e no spawn do poppler
+  (`core/tools/read/read-pdf.ts`). Aceite conferido: `rg -n "spawn\("` nos dois arquivos só mostra chamadas com
+  `windowsHide`. Sem testes novos (opção sem efeito fora do Windows); os testes existentes de find e read-pdf rodaram.
+- Verde: lote final `test/core/tools/search/`, `pdf-and-binary`, `footer-data-provider`, `subagent/hardening`,
+  `tools-manager`, `grep-secrets`: `Test Files 11 passed (11)`, `Tests 103 passed (103)`; lote extra
+  (`tree-limits`, regressões de find, `grep-find-and-ls`, `cwd-switch`): `Test Files 9 passed (9)`,
+  `Tests 105 passed | 1 skipped`.
+
+#### Checagens da lane
+
+- biome nos 10 arquivos tocados: limpo, sem correções.
+- `npx tsc --noEmit -p tsconfig.json` na raiz: 0 erros nos caminhos desta lane (os 2 erros restantes são de
+  `test/extensions/diagnostics/`, de outra lane em voo).
+
+#### U3/U4/U6 (outra lane, mesmo dia)
+
+- **U3 (G2)** `extensions/run/shell.ts`: ramo win32 em `signal()` — os estágios SIGTERM/SIGKILL chamam
+  `killProcessTree(pid)` (taskkill `/F /T /PID` por caminho absoluto de System32) em vez de `process.kill(-pgid)`,
+  que lança erro no Windows e fazia a parada não matar nada; o estágio SIGINT sinaliza o pid direto. macOS:
+  `stopRun` de um processo detectado coleta os descendentes com `ps -A -o pid=,ppid=` assíncrono
+  (`scanDarwinTree`/`treeFromPsOutput`, novos) porque `tree()` lê `/proc`, que não existe lá — antes só a raiz
+  era sinalizada. Testes: `test/extensions/run/shell-stop-platform.test.ts` (5 casos: win32 taskkill absoluto e
+  sem pid negativo, SIGINT sem grupo, linux grupo negativo, darwin descendentes do ps no SIGTERM, parser
+  `treeFromPsOutput` transitivo).
+- **U4 (G3+G7)** `core/exec/exec.ts`, `extensions/lsp/client.ts`, `extensions/dap/client.ts`: os três passam a
+  iniciar por `spawnProcess` de `process/child-process.ts` (cross-spawn no win32, então shims `.cmd` de servidores
+  npm iniciam; EINVAL sem shell desde CVE-2024-27980), com `windowsHide: true` no LSP e no DAP (o exec já tinha).
+  `extensions/lsp/process.ts`: `terminateChild` no win32 mata a árvore com `killProcessTree` porque o cross-spawn
+  passa por cmd.exe e matar só o shim deixaria o servidor vivo; fora do Windows o SIGTERM→SIGKILL ficou igual.
+  `process/child-process.ts` (arquivo fora da lista de donos, sem outra lane): uma sobrecarga de `spawnProcess`
+  para o trio stdio pipe/pipe/pipe, exigida pela tipagem dos clientes LSP/DAP. Testes:
+  `test/process/windows-spawn-platform.test.ts` (5 casos: execCommand win32 usa cross-spawn/linux usa node spawn,
+  DapClient e LspClient com cross-spawn + windowsHide — o LSP completa o handshake initialize num filho falso,
+  terminateChild chama taskkill no win32 e mantém SIGTERM→SIGKILL no linux).
+- **U6 (G6)** `core/goal/verify.ts`: o verify usa `getShellConfig()` (argv/stdin/env transport) em vez de `sh`
+  fixo, `detached` só fora do win32, `windowsHide: true`, e o kill de timeout/abort é `killProcessTree` (SIGKILL
+  de grupo fora do Windows, como antes; taskkill `/F /T` no Windows). Falha de resolução do shell vira outcome
+  `failed` em vez de exceção. Testes: `test/core/goal/verify-shell-platform.test.ts` (4 casos: win32 shell do
+  getShellConfig não-detached com windowsHide e comando no transporte env; win32 timeout chama taskkill
+  `/F /T /PID` sem grupo; linux comando confiado passa no shell real; linux timeout mata o grupo e o neto não
+  escreve o marcador).
+- Vermelho (antes da correção, os 3 arquivos de teste): `Tests 10 failed | 4 passed (14)` — falhas pretendidas:
+  "expected [ [ -4321, 'SIGINT' ] ] to deeply equal [ [ 4321, 'SIGINT' ] ]" (win32 sinalizava grupo),
+  "expected [ 100, 100, 100 ] to include 200" (darwin sem descendentes), "treeFromPsOutput is not a function",
+  cross-spawn nunca chamado por execCommand/DapClient/LspClient, taskkill nunca chamado por terminateChild,
+  verify com `sh` fixo/detached (spawn chamado 0 vezes com o shell do win32). Os 4 que já passavam são os
+  guardas de regressão linux (comportamento já correto fora do Windows). Dois ajustes de teste depois do primeiro
+  vermelho, ambos artefatos da injeção de plataforma em Linux e não enfraquecimento: a regex do caminho do
+  taskkill aceita `/` porque `path.join` em Linux mistura separadores (em Windows real são `\`), e o bash falso
+  do win32 passou a ser escrito no caminho literal com `\` que `getShellConfig` monta (`<pf>\Git\bin\bash.exe` é
+  um único componente de nome em Linux); os imports errados de `../../../src` em test/process (um nível a menos)
+  viraram `../../src` quando o tsc apontou — o vitest resolvia mesmo assim.
+- Verde (depois): `Tests 14 passed (14)` nos 3 arquivos. Regressões: `test/extensions/run`,
+  `test/extensions/dap`, `test/core/exec`, `test/core/goal` → `Tests 114 passed | 2 skipped`;
+  `test/extensions/lsp` → `Tests 82 passed (82)`; `test/core/lsp` + `test/extensions/goal` → `Tests 60 passed (60)`.
+- Checagens da lane: biome limpo nos 10 arquivos; `npx tsc --noEmit -p tsconfig.json` na raiz exit 0.

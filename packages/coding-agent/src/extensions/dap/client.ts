@@ -1,7 +1,8 @@
 // Debug Adapter Protocol client over a child process's stdio (audit finding 23): Content-Length
 // framing, request/response correlation and an event waiter. Node only (no Bun.listen).
 
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawnProcess } from "../../process/child-process.ts";
 
 /** A DAP event, response, or reverse request decoded from wire JSON. */
 export type DapMessage = { type: string; seq: number; [key: string]: unknown };
@@ -92,7 +93,8 @@ export class DapClient {
 	stderr = "";
 
 	constructor(command: string, args: string[], cwd: string) {
-		this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+		// spawnProcess is cross-spawn on Windows, where npm-installed adapters are .cmd shims.
+		this.child = spawnProcess(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 		this.child.stdout.on("data", (chunk: Buffer) => this.onData(chunk));
 		this.child.stderr.on("data", (chunk: Buffer) => {
 			this.stderr = (this.stderr + chunk.toString("utf8")).slice(-4096);

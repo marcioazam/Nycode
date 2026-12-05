@@ -30,6 +30,9 @@ export const FLEET_ENV = {
 
 export type RunState = "running" | "done" | "failed" | "cancelled";
 
+/** Why a finished run stopped, classified from its error text (respawn/index.ts owns the patterns). */
+export type StopCategory = "usage_limit" | "rate_limit" | "auth" | "crash" | "aborted" | "ok";
+
 export interface RunTokens {
 	input: number;
 	output: number;
@@ -88,6 +91,10 @@ export interface RunRecord {
 	error?: string;
 	/** Who stopped the run: the user (panel `x x`) or the parent agent (`subagent {cancel}`, registry or fleet path). */
 	stoppedBy?: StopOrigin;
+	/** Structured stop reason of a finished run, stamped by writeRecord once the state is final (G6). */
+	stopCategory?: StopCategory;
+	/** W3C trace id the child ran under (the whole tree shares one trace), so spans join back to this run. */
+	traceId?: string;
 }
 
 export type TranscriptKind = "user" | "assistant" | "tool_call" | "tool_result" | "note";

@@ -46,6 +46,22 @@ export function turnKillLimit(agent: AgentConfig): number | undefined {
 	return summarizesOnMaxTurns(agent) ? agent.maxTurns + 1 : agent.maxTurns;
 }
 
+const TRACEPARENT_LOOKUP = Symbol.for("nycode:diag-traceparent");
+
+/** TRACEPARENT of the `subagent` tool span in flight, so the child's spans nest under it (G2): the diagnostics
+ * extension publishes a per-toolCallId lookup; absent (diagnostics off, unknown id) the child keeps what it inherits. */
+export function traceparentEnv(toolCallId: string | undefined): Record<string, string> {
+	if (!toolCallId) return {};
+	try {
+		const lookup = (globalThis as Record<symbol, unknown>)[TRACEPARENT_LOOKUP];
+		if (typeof lookup !== "function") return {};
+		const tp = (lookup as (id: string) => unknown)(toolCallId);
+		return typeof tp === "string" && tp !== "" ? { TRACEPARENT: tp } : {};
+	} catch {
+		return {};
+	}
+}
+
 /** Child env for one agent run; empty when the agent and the flags ask for nothing. */
 export function childRunEnv(agent: AgentConfig): Record<string, string> {
 	const env: Record<string, string> = {};

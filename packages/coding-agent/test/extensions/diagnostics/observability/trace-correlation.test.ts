@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	fauxAssistantMessage,
+	fauxProvider,
+	type Model,
+	normalizeContext,
+	type SimpleStreamOptions,
+	type TranscriptContext,
+} from "@nycode/ai";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import * as __d_index from "../../../../src/extensions/diagnostics/index.ts";
@@ -573,6 +581,74 @@ test("D11: o filho leva NYCODE_FLEET_RUN_ID como nycode.run.id no recurso OTel; 
 	assert.equal(await recurso({ NYCODE_SUBAGENT: "1", NYCODE_FLEET_RUN_ID: "fg-1" }), "fg-1");
 	assert.equal(await recurso({ NYCODE_FLEET_RUN_ID: "fg-1" }), undefined);
 	assert.equal(await recurso({ NYCODE_SUBAGENT: "1", NYCODE_FLEET_RUN_ID: "../x" }), undefined);
+});
+
+test("U2: chat leva cache_write e response id, retry vira evento filho e tool leva prepare_ms", async () => {
+	type RetryInfo = {
+		attempt: number;
+		delayMs: number;
+		decision: { kind: string; delayMs?: number; reason?: string; guidance?: string };
+		statusCode?: number;
+	};
+	type OptionsComRetry = SimpleStreamOptions & { onRetry?: (info: RetryInfo) => void };
+	const t = cria();
+	const faux = fauxProvider({ provider: "fauxretry" });
+	faux.setResponses([
+		(_context, options) => {
+			(options as OptionsComRetry | undefined)?.onRetry?.({
+				attempt: 1,
+				delayMs: 250,
+				decision: { kind: "backoff", delayMs: 250 },
+				statusCode: 429,
+			});
+			return fauxAssistantMessage("ok", { responseId: "resp-1" });
+		},
+	]);
+	t.rt.streamSimple = (...a: unknown[]) =>
+		faux.provider.streamSimple(a[0] as Model<string>, a[1] as TranscriptContext, a[2] as SimpleStreamOptions);
+	t.start();
+	const model = faux.getModel();
+	let retriesOriginais = 0;
+	const ret = t.rt.streamSimple(
+		model,
+		normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: 0 }] }),
+		{
+			sessionId: "sessao-cache",
+			onRetry: () => {
+				retriesOriginais++;
+			},
+		},
+	);
+	await ret.result();
+	await tick();
+	t.h("tool_execution_start", { toolCallId: "tool-u2", toolName: "bash" });
+	t.avanca(50);
+	t.h("tool_execution_end", {
+		toolCallId: "tool-u2",
+		toolName: "bash",
+		isError: false,
+		durationMs: 20,
+		result: { content: [] },
+	});
+	await t.fim();
+	const sp = t.traces();
+	const chat = sp.find((s) => s.name === `chat ${model.provider}/${model.id}`);
+	assert.ok(chat);
+	assert.equal(attr(chat, "gen_ai.response.id")?.stringValue, "resp-1");
+	assert.ok(Number(attr(chat, "gen_ai.usage.cache_write.input_tokens")?.intValue) > 0);
+	assert.equal(attr(chat, "gen_ai.usage.cache_creation.input_tokens"), undefined);
+	const retry = sp.find((s) => s.name === "nycode.retry");
+	assert.ok(retry);
+	assert.equal(retry.parentSpanId, chat.spanId);
+	assert.equal(attr(retry, "retry.attempt")?.intValue, "1");
+	assert.equal(attr(retry, "retry.delay_ms")?.intValue, "250");
+	assert.equal(attr(retry, "retry.decision")?.stringValue, "backoff");
+	assert.equal(attr(retry, "http.response.status_code")?.intValue, "429");
+	assert.equal(retriesOriginais, 1, "o onRetry do chamador continua encadeado");
+	const tool = sp.find((s) => s.name === "execute_tool bash");
+	assert.ok(tool);
+	assert.equal(attr(tool, "nycode.tool.duration_ms")?.intValue, "20");
+	assert.equal(attr(tool, "nycode.tool.prepare_ms")?.intValue, "30");
 });
 
 test("L9: tool_call idêntica depois do limiar é bloqueada com mensagem ao modelo e registrada; 0 desliga", () => {

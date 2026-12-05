@@ -28,7 +28,7 @@ import {
 	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
-import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
+import { childRunEnv, traceparentEnv, turnKillLimit } from "../env/child-env.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
@@ -385,6 +385,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...(worktree ? { NYCODE_SUBAGENT_ISOLATED: "1", NYCODE_SUBAGENT_WORKTREE: worktree.dir } : {}),
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...childRunEnv(agent),
+						// G2: the child's root span nests under this `execute_tool subagent` span, not the process root.
+						...traceparentEnv(parentToolUseId),
 						...routed.env,
 						...worktreeIsolationEnv(worktree?.dir, runCwd),
 						...(agent.maxTurns ? { NYCODE_SUBAGENT_MAX_TURNS: String(agent.maxTurns) } : {}),

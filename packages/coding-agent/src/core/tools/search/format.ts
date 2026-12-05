@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { readOnlyGitEnv } from "../../../git/hardened-git.ts";
+import { gitCommand } from "../../../management-http/tools-manager.ts";
 
 export type GrepPatternCheck = { kind: "valid" } | { kind: "rejected_wildcard"; message: string };
 
@@ -90,19 +91,21 @@ export function gitModifiedFiles(cwd: string, now: number = Date.now()): Set<str
 	if (hit && now - hit.at < GIT_CACHE_MS) return hit.files;
 	let files = new Set<string>();
 	try {
-		const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+		const root = execFileSync(gitCommand(), ["rev-parse", "--show-toplevel"], {
 			cwd,
 			env: readOnlyGitEnv(process.env),
 			timeout: GIT_TIMEOUT_MS,
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],
+			windowsHide: true,
 		}).trim();
-		const out = execFileSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], {
+		const out = execFileSync(gitCommand(), ["status", "--porcelain", "-z", "--untracked-files=all"], {
 			cwd,
 			env: readOnlyGitEnv(process.env),
 			timeout: GIT_TIMEOUT_MS,
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],
+			windowsHide: true,
 		});
 		// each record is "XY path", a rename adds the old path as its own record
 		files = new Set(

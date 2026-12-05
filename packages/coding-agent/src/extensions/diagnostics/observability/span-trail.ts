@@ -43,6 +43,7 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 	const recebido = lerTraceparent(o.traceparent);
 	const traceId = recebido?.traceId ?? id(16);
 	const emAberto = new Map<string, Span>(); // ordem de inserção = do mais antigo ao mais novo
+	const contadores = new Map<string, number>();
 	let anel: Span[] = [];
 
 	const novo = (nome: string, attrs: Attrs | undefined, parentId: string | undefined, spanId: string): Span => ({
@@ -89,12 +90,23 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 			s.fim = agora();
 			s.durMs = s.fim - s.inicio;
 			Object.assign(s.attrs, attrs);
+			const duracaoTool = s.attrs["nycode.tool.duration_ms"];
+			if (s.nome.startsWith("execute_tool ") && typeof duracaoTool === "number") {
+				s.attrs["nycode.tool.prepare_ms"] = s.durMs - duracaoTool;
+			}
+			if (spanId === raizId) {
+				for (const [chave, n] of contadores) s.attrs[`${chave}.count`] = n;
+			}
 			if (erro !== undefined) s.erro = erro;
 			guardar(s);
 			return s;
 		},
-		evento(nome: string, attrs?: Attrs, erro?: string): Span {
-			const s = novo(nome, attrs, raizId, id(8));
+		/** Contador agregado persistido como `<chave>.count` no span raiz quando ele fecha. */
+		contar(chave: string): void {
+			contadores.set(chave, (contadores.get(chave) ?? 0) + 1);
+		},
+		evento(nome: string, attrs?: Attrs, erro?: string, parentId?: string): Span {
+			const s = novo(nome, attrs, parentId ?? raizId, id(8));
 			s.tipo = "evento";
 			s.fim = s.inicio;
 			s.durMs = 0;
@@ -157,7 +169,7 @@ function cacheDosSpans(spans: readonly Span[]): Record<string, number> {
 			model: String(s.attrs["gen_ai.request.model"]),
 			input: num(s.attrs["gen_ai.usage.input_tokens"]),
 			cacheRead: num(s.attrs["gen_ai.usage.cache_read.input_tokens"]),
-			cacheWrite: num(s.attrs["gen_ai.usage.cache_creation.input_tokens"]),
+			cacheWrite: num(s.attrs["gen_ai.usage.cache_write.input_tokens"]),
 			longTtl: num(s.attrs["nycode.usage.cache_creation_1h.input_tokens"]) > 0,
 		});
 	}

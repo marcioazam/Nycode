@@ -553,3 +553,31 @@ test.skipIf(process.platform === "win32")(
 		}
 	},
 );
+
+test("writeRecord carimba stopCategory no estado final e traceId do TRACEPARENT (G6)", () => {
+	const dir = tempDir();
+	const rid = id(9);
+	// running: ainda sem categoria
+	store.writeRecord(dir, baseRecord(rid, { state: "running" }));
+	assert.equal(store.readRecord(dir, rid)?.stopCategory, undefined);
+	// final falho por cota: usage_limit
+	store.writeRecord(dir, baseRecord(rid, { state: "failed", error: "usage limit reached" }));
+	assert.equal(store.readRecord(dir, rid)?.stopCategory, "usage_limit");
+	// o primeiro carimbo não é reclassificado em reescritas
+	store.writeRecord(dir, baseRecord(rid, { state: "failed", error: "outra coisa", stopCategory: "rate_limit" }));
+	assert.equal(store.readRecord(dir, rid)?.stopCategory, "rate_limit");
+	// traceId vem do TRACEPARENT do processo (o filho herda o mesmo trace pela árvore)
+	withEnv({ TRACEPARENT: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" }, () => {
+		const rid2 = id(10);
+		store.writeRecord(dir, baseRecord(rid2, { state: "done" }));
+		assert.equal(store.readRecord(dir, rid2)?.traceId, "4bf92f3577b34da6a3ce929d0e0e4736");
+		assert.equal(store.readRecord(dir, rid2)?.stopCategory, "ok");
+	});
+	withEnv({ TRACEPARENT: undefined }, () => {
+		const rid3 = id(11);
+		store.writeRecord(dir, baseRecord(rid3, { state: "cancelled" }));
+		assert.equal(store.readRecord(dir, rid3)?.traceId, undefined);
+		assert.equal(store.readRecord(dir, rid3)?.stopCategory, "aborted");
+	});
+	rmSync(dir, { recursive: true });
+});

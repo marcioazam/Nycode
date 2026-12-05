@@ -39,6 +39,7 @@ vi.mock("child_process", () => ({
 
 import { FooterDataProvider } from "../../src/core/footer-data-provider.ts";
 import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../src/git/hardened-git.ts";
+import { gitCommand } from "../../src/management-http/tools-manager.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;
@@ -136,7 +137,7 @@ describe("FooterDataProvider reftable branch detection", () => {
 		try {
 			expect(provider.getGitBranch()).toBe("main");
 			expect(vi.mocked(spawnSync)).toHaveBeenCalledWith(
-				"git",
+				gitCommand(),
 				[...SAFE_INTERNAL_GIT_CONFIG_ARGS, "--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),

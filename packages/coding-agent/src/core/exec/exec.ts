@@ -3,10 +3,9 @@
  */
 
 import { constants as bufferConstants } from "node:buffer";
-import { spawn } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { StringDecoder } from "node:string_decoder";
-import { waitForChildProcess } from "../../process/child-process.ts";
+import { spawnProcess, waitForChildProcess } from "../../process/child-process.ts";
 import { killProcessTree, trackDetachedChildPid, untrackDetachedChildPid } from "../../process/shell.ts";
 
 const DEFAULT_EXEC_MAX_BUFFER = Math.min(256 * 1024 * 1024, bufferConstants.MAX_STRING_LENGTH);
@@ -60,7 +59,9 @@ export async function execCommand(
 		throw new RangeError(`maxBuffer must be an integer between 0 and ${bufferConstants.MAX_STRING_LENGTH} bytes`);
 	}
 
-	const proc = spawn(command, args, {
+	// spawnProcess is cross-spawn on Windows: libuv only ever starts .com/.exe, so the .cmd shims of
+	// npm-installed commands would fail with EINVAL there (CVE-2024-27980) without it.
+	const proc = spawnProcess(command, args, {
 		cwd,
 		...(options?.env !== undefined ? { env: options.env } : {}),
 		detached: process.platform !== "win32",

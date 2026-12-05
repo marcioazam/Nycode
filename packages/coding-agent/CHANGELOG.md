@@ -109,6 +109,10 @@
 - Permission prompt choice `Permitir nesta sessão`: keeps the narrow saved rule in memory for the current session only (never on disk), below every deny and ask rule (ADR-0025)
 - The project trust prompt lists what trusting would activate: MCP servers, hooks, skills and context files (ADR-0025)
 - Built-in `accounts` extension and `/accounts` command (`list`, `add`, `remove`, `rename`, `enable`, `disable`, `pool on|off <provider> --aceito-tos`): extra `<provider><n>` accounts for Core login providers in `<agentDir>/multi-accounts.json` (v1 keys plus optional `$meta`) with isolated `auth.json` credentials, opt-in `<provider>-pool` providers with session pinning, pre-content failover on 429/401/403/quota/credential errors and header-based cooldowns (`multi-accounts-state.json`), and `readAccounts`/`accountsConfigPath` exports
+- Subagent runs nest their spans under the parent's `execute_tool subagent` span instead of the process root (the spawner passes the tool span's `TRACEPARENT`, and a child republishes its own for grandchildren), so backend traces rebuild the full parent→child→grandchild tree
+- Fleet `RunRecord`s of finished subagent runs carry a structured `stopCategory` (`usage_limit`, `rate_limit`, `auth`, `crash`, `aborted`, `ok`) and the run's `traceId`, so the panel, handbacks and the trajectory miner can tell a quota death from a crash without parsing free text
+- The local diagnostics trail defaults to a 72 MiB rotation budget (`NYCODE_DIAG_TRACES_MAX_MB` changes the total). Successful quiet `Status` hooks below the slow-hook threshold are counted on the root span instead of becoming one span each, while slow hooks stay in the trail and compaction events carry `nycode.compact.tokens_before` and `nycode.compact.summary_chars`
+- Diagnostics model spans use the current `gen_ai.usage.cache_write.input_tokens` attribute and carry `gen_ai.response.id`; provider retries become `nycode.retry` events under the `chat` span, and tool spans carry `nycode.tool.prepare_ms` (queue, hooks and permission time before execution)
 
 ### Changed
 
@@ -144,6 +148,7 @@
 - The session file is fsynced at the end of a run
 - `PrintModeOptions` accepts `undefined` for its optional fields
 - Split `extensions/codemode/execute.ts` by responsibility into `execute/{worker-pool,store,output,discovery-globals,model-globals}.ts`, preserving all public exports
+- Internal `rg`/`fd`/`git` resolution returns absolute PATH executables memoized per process, skipping empty, relative and inside-cwd PATH entries so a binary planted in a repository cannot hijack a search or a git query on Windows; the per-call synchronous `<tool> --version` probe is gone, and cache entries are re-resolved when the binary disappears (W2 OS command tuning, G4)
 
 ### Fixed
 
@@ -349,6 +354,11 @@
 - `dap` bounds Content-Length header and event queue buffering, attaches an `stdin` error handler, clears request timers on settle/fail, cleans up timed-out or aborted `waitForEvent` waiters with `AbortSignal` support, isolates `DEFAULT_ADAPTERS` per load with safe JSON fallback and prototype-key filtering, preserves configured `adapter.launch.program` when `params.program` is omitted, and validates finite `threadId` and wire JSON payloads without unsafe casts (U02-EXT31-001..U02-EXT31-003)
 - `run` scopes live-process pollers per registry, makes `stopRun` idempotent and checks stop-race state before spawning after async sandbox wrapping, handles already-exited processes and flushes `StringDecoder` in `adoptRunningProcess` with existing log-byte accounting, fixes `|&` and escaped quotes in `detect.ts`, binds and releases PID-marker nonces on `tool_result` and `session_shutdown`, and validates finite numeric parameters and non-empty `task_id` in the `run` tool (U02-EXT31-004..U02-EXT31-008)
 - `plan-mode` splits `utils.ts` into `plan-tasks.ts`, `policy/bash-allowlist.ts`, and `policy/tool-policy.ts`, sanitizes terminal control sequences across `drawerLines` and `PlanSection`, unifies post-plan clear-context dispatch in `promptPlanNextAction`, fixes mixed code fences and reversed AC ranges in `lintPlan`, guards `spendSince` against invalid timestamps and `tableRow` waiting state against corrupting task text, validates persisted marks and plan snapshots strictly, and fixes root-directory `canonicalTarget` resolution and stale `todo-sync.ts` references (U02-EXT31-009..U02-EXT31-015)
+- `grep` no longer fails the whole search when ripgrep exits 2 after printing valid matches (one unreadable file in the tree): the matches are returned with a "Some paths could not be searched" warning; with zero matches the error still fails the call (W2 OS command tuning, G1)
+- `grep`, `find`, the PDF reader (poppler) and the internal `git status`/branch queries spawn with `windowsHide`, so background sessions no longer flash console windows on Windows (W2 OS command tuning, G7)
+- Stopping a `run` shell on Windows kills the process tree with `taskkill /F /T /PID` by absolute path; before, `process.kill` of a process group threw and the stop did nothing, leaving the process running. A detected run on macOS now signals the descendants collected with `ps` instead of only the root process (W2 OS command tuning, G2)
+- `nycode.exec`, the LSP client and the DAP client spawn through cross-spawn on Windows, so the `.cmd` shims of npm-installed language servers, debug adapters and extension commands start instead of failing with EINVAL (CVE-2024-27980); LSP termination kills the process tree there because cross-spawn wraps `.cmd` in cmd.exe, and the LSP/DAP spawns use `windowsHide` (W2 OS command tuning, G3, G7)
+- `/goal --verify` runs through the platform shell of `getShellConfig` instead of a fixed `sh` (which does not exist on Windows), is no longer detached there, spawns with `windowsHide`, and the timeout/abort kill goes through `killProcessTree` (`taskkill /F /T` on Windows, where killing a process group throws) (W2 OS command tuning, G6)
 
 ## [2.0.3] - 2026-11-26
 

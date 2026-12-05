@@ -148,3 +148,24 @@ test("sessão: diretório temporário criado; espera abortável", async () => {
 	assert.equal(await r.sleepAbortable(60_000, ac.signal), true);
 	assert.equal(await r.sleepAbortable(60_000, AbortSignal.abort()), true);
 });
+
+test("categorizeStop (G6): usage_limit, rate_limit, auth, crash, aborted, ok", () => {
+	assert.equal(r.categorizeStop({ state: "failed", error: "usage limit reached" }), "usage_limit");
+	assert.equal(r.categorizeStop({ state: "failed", error: "Error: quota exceeded" }), "usage_limit");
+	assert.equal(r.categorizeStop({ state: "failed", error: "insufficient_quota" }), "usage_limit");
+	assert.equal(r.categorizeStop({ state: "failed", error: "429 too many requests" }), "rate_limit");
+	assert.equal(r.categorizeStop({ state: "failed", error: "rate limit exceeded, retry later" }), "rate_limit");
+	assert.equal(r.categorizeStop({ state: "failed", error: "invalid_api_key" }), "auth");
+	assert.equal(r.categorizeStop({ state: "failed", error: "No API key found for anthropic." }), "auth");
+	assert.equal(r.categorizeStop({ state: "failed", error: "authentication_error" }), "auth");
+	assert.equal(r.categorizeStop({ state: "failed", error: "boom" }), "crash");
+	assert.equal(r.categorizeStop({ state: "failed" }), "crash");
+	assert.equal(r.categorizeStop({ state: "cancelled" }), "aborted");
+	assert.equal(r.categorizeStop({ state: "done" }), "ok");
+	assert.equal(r.categorizeStop({ state: "done", stoppedBy: "user" }), "aborted");
+});
+
+test("429 simples continua retentável (respawn como hoje); usage limit não", () => {
+	assert.match(r.shouldRespawn({ ...base, messages: [err("429 too many requests")] }) ?? "", /429/);
+	assert.equal(r.shouldRespawn({ ...base, messages: [err("usage limit reached")] }), undefined);
+});

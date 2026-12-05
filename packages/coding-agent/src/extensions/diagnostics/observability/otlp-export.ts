@@ -20,6 +20,18 @@ const SCOPE = { name: "nycode.diagnostico" } as const;
 /** Limite máximo de bytes por requisição HTTP OTLP exportada (4 MiB). */
 export const MAX_OTLP_PAYLOAD_BYTES = 4 * 1024 * 1024;
 
+/** Padrão: 72 MiB no total (arquivo atual + .1 + .2), ≥ 24 h ao volume medido sem Status quieto. */
+const TETO_TRILHA_PADRAO_TOTAL_BYTES = 72 * 1024 * 1024;
+const ARQUIVOS_TRILHA = 3;
+
+/** `NYCODE_DIAG_TRACES_MAX_MB` é o teto total em MiB; o valor devolvido é o teto por arquivo da rotação. Inválido = padrão. */
+export function lerTetoTrilhaBytes(env: Record<string, string | undefined>): number {
+	const bruto = env.NYCODE_DIAG_TRACES_MAX_MB?.trim();
+	const mb = bruto !== undefined && /^\d+(?:\.\d+)?$/.test(bruto) ? Number(bruto) : Number.NaN;
+	const total = Number.isFinite(mb) && mb > 0 ? mb * 1024 * 1024 : TETO_TRILHA_PADRAO_TOTAL_BYTES;
+	return Math.max(1024, Math.ceil(total / ARQUIVOS_TRILHA));
+}
+
 export type RedatorTelemetria = (texto: string) => string;
 
 const PADROES_SEGREDO_PADRAO: readonly [RegExp, string][] = [
@@ -139,7 +151,7 @@ function validarEndpoint(raw: string | undefined, falhar: (msg: string) => void)
 export function criarExportador(o: OpcoesExportador) {
 	const lote = Math.max(1, o.lote ?? 100);
 	const limite = o.fila ?? 1000;
-	const maxBytes = o.maxBytes ?? 5 * 1024 * 1024;
+	const maxBytes = o.maxBytes ?? lerTetoTrilhaBytes({});
 	const maxPayloadBytes = Math.max(1024, o.maxPayloadBytes ?? MAX_OTLP_PAYLOAD_BYTES);
 	const redatores: RedatorTelemetria[] = [...(o.redatores ?? [])];
 	const dito = new Set<string>();
