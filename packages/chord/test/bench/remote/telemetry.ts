@@ -68,7 +68,7 @@ async function linked(telemetry: InMemoryTelemetryContext | undefined) {
 	const server = createHost<P>({
 		address: Server(),
 		principal: { kind: "server" },
-		telemetry,
+		...(telemetry === undefined ? {} : { telemetry }),
 		onError: (error) => console.log("server", error.kind),
 	});
 	await server.load(
@@ -94,7 +94,10 @@ async function linked(telemetry: InMemoryTelemetryContext | undefined) {
 		],
 		BACKGROUND_CONTEXT,
 	);
-	const client = createHost<P>({ telemetry, onError: (error) => console.log("client", error.kind) });
+	const client = createHost<P>({
+		...(telemetry === undefined ? {} : { telemetry }),
+		onError: (error) => console.log("client", error.kind),
+	});
 	await client.load([], BACKGROUND_CONTEXT);
 	const [a, b] = memoryLinkPair();
 	server.accept(a, { principal: { kind: "owner" } }, BACKGROUND_CONTEXT);

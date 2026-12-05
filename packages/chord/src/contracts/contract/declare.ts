@@ -43,7 +43,7 @@ type EventDeclarations = { readonly [member: string]: Schema };
  */
 export type TickDeclaration<G extends string = string> = {
 	readonly label?: MessageData;
-	readonly gives?: readonly G[];
+	readonly gives?: readonly G[] | undefined;
 };
 
 type TickDeclarations = { readonly [tick: string]: TickDeclaration };

@@ -1,5 +1,5 @@
 // Benchmark of what a list keeps and what a commit costs it (the hot-path pass, 2026-11-26; ERNDL-1177, D61, D70): a
-// session's subagents by last touch (two columns read; `test/bench/slice-14.ts`'s list), `first` 50, each list loaded
+// session's subagents by last touch (two columns read; `test/bench/store/person-screens.ts`'s list), `first` 50, each list loaded
 // to `loaded` rows by `more` and watched by a listener that takes every frame. The heap one list object adds, measured
 // over `lists - 5` lists after a warm-up of 5; then the time of a message that moves the middle loaded child to the
 // top with all `lists` lists open (the write's own time: the store refreshes every list before the commit returns):

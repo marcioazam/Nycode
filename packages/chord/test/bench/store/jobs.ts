@@ -64,7 +64,7 @@ async function served(persisted: boolean) {
 	const parked: Parked[] = [];
 	const waiting: ((parked: Parked) => void)[] = [];
 	let jobs: JobHandle<{ path: string }, { count: number }, Progress> | undefined;
-	const host = createHost({ store, onError: () => {} });
+	const host = createHost({ ...(store === undefined ? {} : { store }), onError: () => {} });
 	const facet = defineFacet((h) =>
 		h.serve(Worker, (_, self) => {
 			jobs = self.job(persisted ? PersistedImport : InMemoryImport, {

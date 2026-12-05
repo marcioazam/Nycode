@@ -121,7 +121,7 @@ describe("granted members and indexes", () => {
 	});
 
 	it("keep no granted set, and are collected with their contract", async () => {
-		const held: { contract?: object } = {};
+		const held: { contract?: object | undefined } = {};
 		const { sets, kept } = (() => {
 			const contract = remote("gc.granted", {
 				version: 1,
@@ -410,7 +410,8 @@ describe("granted members of combinations nothing grants any more", () => {
 			vi.unstubAllGlobals();
 		}
 		expect(tables.size).toBe(1);
-		const [table] = tables;
+		// One table, asserted above.
+		const table = [...tables][0]!;
 		expect(table.size).toBe(15);
 		await expectCollected(...made);
 		expect(pending).toHaveLength(15);

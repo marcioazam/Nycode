@@ -232,7 +232,7 @@ function chordTransactions(options: {
 			? await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context, { outbox: options.outbox })
 			: undefined;
 		let note: SingletonHandle<typeof VALUE> | undefined;
-		const host = createHost({ store, onError: () => {} });
+		const host = createHost({ ...(store === undefined ? {} : { store }), onError: () => {} });
 		const facet = defineFacet((h) =>
 			h.serve(Counter, (_, self) => {
 				note = self.document(options.persist ? PersistedNote : InMemoryNote);

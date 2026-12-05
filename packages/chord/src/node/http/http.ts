@@ -48,7 +48,7 @@ import { type LinkOptions, Upgrades } from "./upgrades.ts";
 /** What `createHttp` takes: the app's settings, fixed for the component's life (changing one is a restart). */
 export type HttpOptions = {
 	/** Where Chord's own listener listens; none: no listener (an app mounting `fetch`). Port 0 picks one. */
-	readonly listen?: ListenAddress;
+	readonly listen?: ListenAddress | undefined;
 	/** The links endpoint: its path, and each socket's options, a value or per request and principal. */
 	readonly links?: LinksOptions;
 	/** How long `close` waits for running requests and closing sockets: 30 s by default. */
@@ -621,6 +621,7 @@ class Thrown extends Error {
 function chainOf(match: RouteMatch, ctx: Ctx): (request: HttpRequest) => Promise<HttpResponse> {
 	let next: (request: HttpRequest) => Promise<HttpResponse> = tagged(match.handler, match.plugin, ctx);
 	for (let index = match.wraps.length - 1; index >= 0; index--) {
+		// `!`: the loop bounds the index.
 		const { wrap, plugin } = match.wraps[index]!;
 		const inner = next;
 		next = async (request) => {

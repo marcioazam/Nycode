@@ -136,7 +136,7 @@ async function setup(name: string, entries: Entry[], codec: Codec, metered = tru
 	const server = createHost<P>({
 		address: Server(),
 		principal: { kind: "server" },
-		telemetry: metered ? telemetry : undefined,
+		...(metered ? { telemetry } : {}),
 		onError: console.error,
 	});
 	await server.load([{ name: "@bench/app", facet }], context);

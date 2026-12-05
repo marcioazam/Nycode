@@ -393,7 +393,7 @@ export const NO_GRANTS: ReadonlySet<string> = new Set();
 /**
  * The members of `version` a binding granted `granted` has: its plain members and the granted ones. Shared per version
  * and set of granted members while anything has them: found by the set itself first (granted sets are shared,
- * `grantedSet` in `host/admission.ts`, so a bind makes no key), else by the granted members' names, whose entry holds
+ * `grantedSet` in `host/admission/admission.ts`, so a bind makes no key), else by the granted members' names, whose entry holds
  * its members weakly and goes with them (no ever-growing table of the combinations a version saw).
  */
 export function grantedMembers(version: VersionData, granted: ReadonlySet<string>): MembersData {

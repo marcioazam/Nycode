@@ -480,7 +480,8 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			}
 			if (req.url === "/_chord/tui/start") {
 				// Push bytes onto v1's socket right as restart fetches v2.
-				if (generation === 2 && sockets[0]?.readyState === sockets[0]?.OPEN) sockets[0].send("STALE-BYTES");
+				const first = sockets[0];
+				if (generation === 2 && first !== undefined && first.readyState === first.OPEN) first.send("STALE-BYTES");
 				res.writeHead(200, { "content-type": "application/json" });
 				res.end(
 					JSON.stringify({

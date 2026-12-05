@@ -119,11 +119,14 @@ async function linked(server: Compression | undefined, client: Compression | und
 	const serverHost = createHost<P>({
 		address: Server(),
 		principal: { kind: "server" },
-		compression: server,
+		...(server === undefined ? {} : { compression: server }),
 		onError: console.error,
 	});
 	await serverHost.load([{ name: "@bench/app", facet }], context);
-	const clientHost = createHost<P>({ compression: client, onError: console.error });
+	const clientHost = createHost<P>({
+		...(client === undefined ? {} : { compression: client }),
+		onError: console.error,
+	});
 	await clientHost.load([], context);
 	const [a, b] = memoryLinkPair();
 	const bytes = { received: 0 };

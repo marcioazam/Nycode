@@ -52,7 +52,12 @@ async function provider(
 	telemetry: InMemoryTelemetryContext | undefined,
 ) {
 	const sources: EventSource<{ peer: string; t: number; y: number; v?: number }>[] = [];
-	const host = createHost<P>({ address, principal: { kind: "server" }, telemetry, onError: () => {} });
+	const host = createHost<P>({
+		address,
+		principal: { kind: "server" },
+		...(telemetry === undefined ? {} : { telemetry }),
+		onError: () => {},
+	});
 	const facet = defineFacet<P>((h) => {
 		h.serve(
 			MatchV2,
