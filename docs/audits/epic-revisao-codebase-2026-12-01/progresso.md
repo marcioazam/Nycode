@@ -144,7 +144,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `7624ec52b` | revisões EXT41 e EXT44 pelo orquestrador (varredura dirigida; sem achados) | só docs |
 | `4da323e5d` | revisão EXT42 pelo orquestrador (varredura dirigida; sem achados) | só docs |
 | `0639038e6` | revisões EXT47, EXT48 e EXT49 pelo orquestrador; U02-EXT48-001 corrigido (`agent-session-prompt.test.ts` 819 linhas dividido em dois); 2 achados baixos de tempo de parede registrados | os dois arquivos: 24 passed |
-| (este) | limite de 800 linhas no diff do épico: `tools.test.ts` (801, os testes da EXT37 vão para `tools-sanitize.test.ts`) e `settings-manager.test.ts` (816, as configurações de tela e shell vão para `settings-display.test.ts`, com diretório temporário próprio para rodar em paralelo). `structure_changed.py` sobre o diff do épico: 85 problemas (54 arquivos, 31 diretórios), fila em `progresso.md` | os dois diretórios: 28 e 144 passed |
+| `5a244d94f` | limite de 800 linhas no diff do épico: `tools.test.ts` (801, os testes da EXT37 vão para `tools-sanitize.test.ts`) e `settings-manager.test.ts` (816, as configurações de tela e shell vão para `settings-display.test.ts`, com diretório temporário próprio para rodar em paralelo). `structure_changed.py` sobre o diff do épico: 85 problemas (54 arquivos, 31 diretórios), fila na seção "Fila de estrutura do diff do épico" | os dois diretórios: 28 e 144 passed |
+| (este) | chord, limite de 800 linhas: `ordered-window.test.ts` (as projeções vão para `ordered-projected.test.ts`, mesmo conceito ERNDL-1381), `declare.test.ts` (ticks D149 para `ticks.test.ts`), `read-index.test.ts` (as chaves de janela D61 para `read-index-window.test.ts`), `list-model.test.ts` (o mundo do teste diferencial para `fixtures/sessions-world.ts`) | os arquivos tocados: 93, 71 e 28 passed, mesma contagem de `it`; `tsc` 0 |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 
@@ -158,6 +159,97 @@ Estrutura (sem saída de build): 327 (base) -> 275 -> 257 em `ab68d66dd` -> 236 
 Acima de 800 linhas: `coding-agent` 47, `chord` 41, `durable` 33, `apps/p2` 27, `ai` 17, `tui` 14, `apps/p3` 13,
 `scripts` 1. Depois do merge em `0ed4c70f8`: 236, igual (`ai/test` com 227 arquivos diretos, `coding-agent/test`
 com 362).
+
+
+## Fila de estrutura do diff do épico
+
+`structure_changed.py` sobre `merge-base(origin/main)..HEAD` em 2026-12-05, depois das divisões acima: 48 arquivos acima de 800 linhas e 32 diretórios acima de 7 arquivos de código. O gate só olha arquivos tocados pelo PR, então todos bloqueiam o PR do épico. Os `.html` de `packages/chord/docs` e `apps/p3/docs` entram na conta porque `structure.py` lista `.html` como código.
+
+Arquivos:
+
+- `apps/p2/plugins/sessions/tui.ts`: 1223
+- `apps/p3/docs/archive/coding-flow/index.html`: 2444
+- `apps/p3/docs/archive/people/index.html`: 801
+- `apps/p3/docs/archive/rundown/index.html`: 1925
+- `apps/p3/docs/slices/01-base-and-sessions/walkthrough/index.html`: 2761
+- `apps/p3/docs/slices/26-release/walkthrough/index.html`: 2992
+- `packages/chord/docs/dependencies/index.html`: 2641
+- `packages/chord/docs/guide-plugins-hosts/index.html`: 964
+- `packages/chord/docs/tutorial/index.html`: 2122
+- `packages/chord/src/jobs/runs/records.ts`: 947
+- `packages/chord/src/link/codecs/binary.ts`: 1040
+- `packages/chord/src/node/app/app.ts`: 1000
+- `packages/chord/src/node/plugins/sources/watcher.ts`: 1237
+- `packages/chord/src/node/workers/workers.ts`: 1219
+- `packages/chord/src/remote/consumer/remote-object.ts`: 1119
+- `packages/chord/src/remote/provider/hold.ts`: 1114
+- `packages/chord/src/remote/provider/provider.ts`: 864
+- `packages/chord/src/store/cache.ts`: 1060
+- `packages/chord/src/store/reads/read-plan.ts`: 1103
+- `packages/chord/src/store/store.ts`: 881
+- `packages/chord/test/host/admission/route-admission.test.ts`: 1109
+- `packages/chord/test/host/cached-table.test.ts`: 1035
+- `packages/chord/test/host/grantable-model/runner.ts`: 915
+- `packages/chord/test/host/object/follow.test.ts`: 2464
+- `packages/chord/test/host/ordered-list.test.ts`: 1761
+- `packages/chord/test/host/ordered-source.test.ts`: 1688
+- `packages/chord/test/host/queries/list.test.ts`: 3494
+- `packages/chord/test/host/queries/query-reader.test.ts`: 980
+- `packages/chord/test/host/reference/reference.test.ts`: 1336
+- `packages/chord/test/host/routing/route.test.ts`: 1429
+- `packages/chord/test/link/protocol/message.test.ts`: 1166
+- `packages/chord/test/node/plugins/sources/watcher.test.ts`: 2110
+- `packages/chord/test/store/reads/read-plan.test.ts`: 1338
+- `packages/coding-agent/examples/extensions/agent-workflows/subagent/index.ts`: 1336
+- `packages/coding-agent/examples/extensions/games/tic-tac-toe.ts`: 1063
+- `packages/coding-agent/examples/extensions/overlays/overlay-qa-tests.ts`: 1456
+- `packages/coding-agent/src/main.ts`: 1687
+- `packages/coding-agent/src/package-manager-cli.ts`: 1258
+- `packages/durable/src/codemode/codemode.ts`: 1149
+- `packages/durable/src/env/node.ts`: 1318
+- `packages/durable/src/harness/types.ts`: 1240
+- `packages/durable/src/storage/jsonl/storage.ts`: 829
+- `packages/durable/src/testing/storage/storage-conformance.ts`: 2065
+- `packages/durable/src/types.ts`: 1495
+- `packages/env/daemon/src/sys/unix.rs`: 813
+- `packages/env/test/agent.test.ts`: 977
+- `packages/mcp/test/client/client.test.ts`: 984
+- `packages/mcp/test/transports/http/streamable-http.test.ts`: 1001
+
+Diretórios:
+
+- `apps/p2/plugins/models/`: 14
+- `apps/p2/plugins/prompt/`: 8
+- `apps/p2/plugins/sessions/`: 20
+- `apps/p2/src/hosts/`: 32
+- `apps/p2/src/runtime/`: 70
+- `apps/p2/src/tui/`: 9
+- `apps/p2/src/tui/components/`: 16
+- `apps/p2/test/p2/`: 292
+- `apps/p3/test/`: 20
+- `packages/ai/src/`: 21
+- `packages/ai/src/api/`: 15
+- `packages/ai/src/providers/`: 96
+- `packages/ai/src/utils/`: 9
+- `packages/ai/test/`: 17
+- `packages/chord/src/contracts/`: 13
+- `packages/chord/src/host/`: 23
+- `packages/chord/src/store/`: 22
+- `packages/chord/test/`: 8
+- `packages/chord/test/bench/`: 16
+- `packages/chord/test/contracts/`: 9
+- `packages/chord/test/host/`: 19
+- `packages/chord/test/host/fixtures/`: 8
+- `packages/chord/test/state/`: 8
+- `packages/chord/test/store/`: 25
+- `packages/coding-agent/src/modes/interactive/`: 8
+- `packages/coding-agent/src/modes/rpc/`: 9
+- `packages/coding-agent/test/`: 31
+- `packages/durable/src/images/`: 9
+- `packages/durable/test/`: 12
+- `packages/durable/test/benchmarks/harness/`: 8
+- `scripts/`: 75
+- `scripts/fork/`: 8
 
 ## Drenagem 4 (2026-12-02 à noite)
 
