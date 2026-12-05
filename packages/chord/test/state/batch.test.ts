@@ -1,3 +1,4 @@
+// Tests of the batch (`state/batch.ts`) through a host: reentrancy refused in computes, a throwing delivery reported, flushes at the commit's end.
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { int, local, method, obj } from "../../src/contracts/index.ts";

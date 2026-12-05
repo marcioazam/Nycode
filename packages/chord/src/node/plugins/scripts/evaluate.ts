@@ -116,6 +116,8 @@ function refusedAtRun(built: BuiltScript, version: string | undefined, specifier
 	const { api } = built;
 	if (api === undefined || specifier === PLUGINS_SPECIFIER) return undefined;
 	if (packageName(specifier) === "@nycode/chord") return "plugins import Chord through the app's API";
+	// The bare name names no version: refused as the build refuses it, before any version is latched.
+	if (specifier === api.name) return "import a version of the app's API";
 	const required = versionOf(built, specifier);
 	if (required === undefined || version === undefined || required === version) return undefined;
 	return `this script uses ${api.name}/${version}: one facet uses one version of the API`;
@@ -124,8 +126,10 @@ function refusedAtRun(built: BuiltScript, version: string | undefined, specifier
 /** The API version `specifier` names (`v3` of `@acme/app/v3/web`), when the script was built against an API. */
 function versionOf(built: BuiltScript, specifier: string): string | undefined {
 	const { api } = built;
-	if (api === undefined || (specifier !== api.name && !specifier.startsWith(`${api.name}/`))) return undefined;
-	return specifier.slice(api.name.length + 1).split("/")[0];
+	if (api === undefined || !specifier.startsWith(`${api.name}/`)) return undefined;
+	// An empty segment (`@acme/app//web`) is no version: nothing is latched for it.
+	const version = specifier.slice(api.name.length + 1).split("/")[0]!;
+	return version === "" ? undefined : version;
 }
 
 /** The package a bare specifier names: `@scope/name` or `name`, without a subpath. */

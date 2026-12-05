@@ -1,6 +1,7 @@
 // Tests of the control channel's crossings (slice 10 §3): errors cross as `{ message, code?, reason? }` and back, a
 // reload report with its errors and parked causes.
 
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ChordError, isChordError } from "../../../../src/data/index.ts";
 import {
@@ -51,5 +52,45 @@ describe("envelopes", () => {
 		expect(controlOf(envelope({ kind: "started" }))).toEqual({ kind: "started" });
 		expect(controlOf(new Uint8Array(1))).toBeUndefined();
 		expect(controlOf({ kind: "started" })).toBeUndefined();
+	});
+});
+
+describe("crossing properties", () => {
+	it("a ChordError round-trips with its code, reason and message, whatever the message", () => {
+		fc.assert(
+			fc.property(fc.string(), (message) => {
+				const error = new ChordError({ code: "released", reason: "closed", message });
+				const back = uncrossed(crossed(error));
+				return isChordError(back, "released") && back.reason === "closed" && back.message === message;
+			}),
+		);
+	});
+
+	it("uncrossed never throws for any crossed shape: an unknown code or reason comes back a plain Error", () => {
+		fc.assert(
+			fc.property(
+				fc.string(),
+				fc.option(fc.string(), { nil: undefined }),
+				fc.option(fc.string(), { nil: undefined }),
+				(message, code, reason) => {
+					const back = uncrossed({
+						message,
+						...(code === undefined ? {} : { code }),
+						...(reason === undefined ? {} : { reason }),
+					});
+					return back instanceof Error && back.message === message;
+				},
+			),
+		);
+	});
+
+	it("crossed never carries a stack or a cause, whatever the error", () => {
+		fc.assert(
+			fc.property(fc.string(), fc.string(), (message, inner) => {
+				const error = new Error(message, { cause: new Error(inner) });
+				// A plain error crosses as its message alone: no code or reason key, so no room for a stack or a cause.
+				return Object.keys(crossed(error)).length === 1 && crossed(error).message === message;
+			}),
+		);
 	});
 });

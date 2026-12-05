@@ -472,7 +472,7 @@ host.route(Session, {
     a failure, an admission's change, a relay's `rebind` re-hold) and the first values of members followed later (fresh
     starts, §22); waiting ops fold in the pending queues, waiting rebindings share one `bound`, and rebindings and
     waiting state take turns when both wait.
-  - **Invariants**, each pinned by a test (`test/remote/provider.test.ts` unless named):
+  - **Invariants**, each pinned by a test (`test/remote/provider/provider/` unless named):
     1. **Order.** Nothing that goes past the window overtakes the waiting state: a first `bound` and a call's answer go
        after the origin's waiting state, at the provider and at each relay that forwards them, so an answer never shows
        a commit whose ops for another hold of the consumer still wait. Messages under the window keep their turns (a

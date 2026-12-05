@@ -1,3 +1,4 @@
+// Tests of native sources (`state/sources/native-source.ts`): derive sources, watches of a failing source, observers.
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, method, str } from "../../../src/contracts/index.ts";

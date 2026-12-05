@@ -62,6 +62,27 @@ describe("installDependencies", () => {
 		setTimeout(() => cancel(new Error("stop")), 50);
 		expect(await rejection(running)).toMatchObject({ name: "AbortError" });
 	});
+
+	// U07-CH15-002: the output of a failing command accumulated unbounded in memory.
+	it("bounds the output a failure's error keeps to its tail", async () => {
+		const tools = await tempRoot();
+		await writeFiles(tools, {
+			"loud-npm.mjs": [
+				'import { writeSync } from "node:fs";',
+				'for (let line = 0; line < 20_000; line++) writeSync(2, "noise " + line + "xxxxxxxxxxxxxxxxxxxxxxxxxx\\n");',
+				'console.error("the real failure");',
+				"process.exit(1);",
+			].join("\n"),
+		});
+		const root = await tempRoot();
+		await writePlugin(root, "deps", "@test/deps", {});
+		const { plugins } = await discoverPlugins([root], { kinds: KINDS }, context);
+		const error = await rejection(
+			installDependencies(plugins[0]!, context, { npmCommand: [process.execPath, join(tools, "loud-npm.mjs")] }),
+		);
+		expect(error).toMatchObject({ message: expect.stringContaining("the real failure") });
+		expect((error as Error).message.length).toBeLessThan(70 * 1024);
+	});
 });
 
 /** The worker facet of plugin `name` under `root`, built for Node with Chord as the host package. */

@@ -179,7 +179,8 @@ the two without parsing payloads (decision "Relay flow control per origin").
   its hold, every `result` and `error` by its call is checked against the relay's table: the hold (the call's hold)
   must be relayed over the link the answer came from; otherwise it is dropped (Q1: also an answer crossing a release).
   A `bound` or `state` left with some entries is forwarded with those; left with none, it is acknowledged to that link
-  at once (its window would otherwise lose the slot). A message for an origin from a link the origin relayed nothing
+  at once, or right after the ack of the last earlier message of that link still in flight downstream (acks answer
+  in order; its window would otherwise lose the slot). A message for an origin from a link the origin relayed nothing
   to is ignored whole. Cost: one table lookup per entry, a copy of the entry list only when one is dropped.
 - **Upstream drop:** the relay sends `loading { hold }` downstream for every relayed hold on the dropped link, fails
   their relayed calls in flight with `unavailable` (never resent), re-resolves (section 2) and holds again upstream

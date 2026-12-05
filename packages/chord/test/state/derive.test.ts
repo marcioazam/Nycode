@@ -1,3 +1,4 @@
+// Tests of derives (`state/derive.ts`): the pull model, one frame per batch diffed from what the watches had, failures and healing, `mapShared`.
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { arr, int, local, method, obj, str } from "../../src/contracts/index.ts";

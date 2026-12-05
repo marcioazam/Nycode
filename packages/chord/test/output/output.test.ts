@@ -1,3 +1,5 @@
+// Tests of bounded output (`output.ts`): sanitizing, head and tail windows, the streaming buffer, adaptive progress.
+import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boundOutput, OutputBuffer, type OutputLimits, Progress, sanitizeOutput } from "../../src/output.ts";
 
@@ -364,5 +366,41 @@ describe("Progress", () => {
 		expect(pending).toHaveLength(1);
 		pending[0]!.resolve();
 		await second;
+	});
+});
+
+describe("output properties", () => {
+	it("sanitizeOutput leaves no escape byte or control character but tabs and newlines, and is idempotent (`fast-check`)", () => {
+		fc.assert(
+			fc.property(fc.string(), (input) => {
+				const once = sanitizeOutput(input);
+				expect(once).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f\ufff9-\ufffb]/u);
+				expect(once).not.toContain("\x1b");
+				expect(sanitizeOutput(once)).toBe(once);
+			}),
+		);
+	});
+
+	it("boundOutput keeps an exact slice: bytes and lines add up, within the limits (`fast-check`)", () => {
+		const limits = fc.record({
+			maxBytes: fc.integer({ min: 0, max: 300 }),
+			maxLines: fc.integer({ min: 0, max: 20 }),
+		});
+		fc.assert(
+			fc.property(fc.string(), limits, fc.constantFrom("head", "tail"), (input, limits, retain) => {
+				const slice = boundOutput(input, { ...limits, retain });
+				const totalBytes = Buffer.byteLength(input, "utf8");
+				expect(slice.droppedBytes).toBe(totalBytes - slice.bytes);
+				expect(slice.bytes).toBeLessThanOrEqual(Math.min(limits.maxBytes, totalBytes));
+				// An exact slice of the input: the kept text is a prefix (head) or suffix (tail) of it on a character
+				// boundary (input normalized first: encoding turns a lone surrogate into U+FFFD).
+				if (slice.bytes === totalBytes) expect(slice.text).toBe(input);
+				else {
+					const normalized = Buffer.from(input, "utf8").toString("utf8");
+					if (retain === "head") expect(normalized.startsWith(slice.text)).toBe(true);
+					else expect(normalized.endsWith(slice.text)).toBe(true);
+				}
+			}),
+		);
 	});
 });

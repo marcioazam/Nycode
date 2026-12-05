@@ -1,3 +1,4 @@
+// Tests of transactional overlay drafts (delta's `track`): copies only changed branches, strict JSON enforced, no aliasing.
 import { describe, expect, it } from "vitest";
 import { applyImmutable, type Draft, type JsonValue, track } from "../../../src/delta/index.ts";
 
@@ -20,7 +21,10 @@ describe("transactional overlay drafts", () => {
 	});
 
 	it("supports frozen bases, deletion, and native array mutators", () => {
-		const tracker = track({ optional: "remove" as string | undefined, values: [3, 1, 2] });
+		const tracker = track<{ optional?: string | undefined; values: number[] }>({
+			optional: "remove",
+			values: [3, 1, 2],
+		});
 		const change = tracker.beginChange();
 		delete change.state.optional;
 		change.state.values.push(4);

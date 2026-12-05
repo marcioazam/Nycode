@@ -285,7 +285,7 @@ directory in place and the old one aside. After (4) succeeded, `server.archive` 
 - `contracts/host-kind.test.ts`: `addressOfKey` round trip (str, int, bool, oneOf, escaped `|` and `\`, no params,
   another kind refused); `keyOfAddress` refuses strings, another kind, missing, extra or mistyped fields, and recomputes
   a forged `.key`.
-- `contracts/declare.test.ts`, `contracts/versions/accepts.test.ts`: host-keyed keyed members (kind in the data and the
+- `test/contracts/contract/declare.test.ts`, `contracts/versions/accepts.test.ts`: host-keyed keyed members (kind in the data and the
   fingerprint, an undeclared kind refused; a changed key kind only refused).
 - `documents/definition.test.ts`: `keyed: Session` sets `host`; types; an undeclared kind refused.
 - `documents/handles.test.ts`: a host-keyed handle's `change`/`get`/`keys`/`watch`/`at`/`retire` with addresses (in

@@ -1,3 +1,4 @@
+// Tests of writables (`state/writable.ts`): identity-compared values set by their attempt, reentrancy refused, the attempt's end.
 import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../src/context/index.ts";

@@ -66,8 +66,10 @@ workerMain(async ({ address, start, parent, plugins, onClose }, ctx) => {
   specifier stays an import Node resolves at run time, against the module's source file (its
   `import.meta.url`): outside the snapshot, so base code that must be in it imports with a literal specifier. ES modules
   minified (whitespace and syntax; names kept, so `name` is what unbundled code sees: every worker holds the base's
-  text), with inline source maps, forked with `--enable-source-maps` ahead of the app's `execArgv` (stack traces name the
-  source files). The bundle stays in memory until the first fork, which writes its files into one private directory:
+  text), their source maps beside them (`<name>.mjs.map`, linked from each file's last line). Workers are forked
+  without `--enable-source-maps` (Node would parse the base's whole map at the first stack made text and keep it for
+  the worker's life): stacks name the bundle's files and functions, and an app passes the flag in `execArgv` to have
+  Node map them to the sources, at that cost. The bundle stays in memory until the first fork, which writes its files into one private directory:
   `baseDir` when given (the component's own while it is open: emptied first; the kit's
   `<dataDir>/cache/workers/<kind>/`), else a new temporary one; written again when a cleaner removed one of them
   (checked at each fork, into a new temporary directory or `baseDir` again; a chunk removed while a worker runs fails
@@ -86,7 +88,7 @@ workerMain(async ({ address, start, parent, plugins, onClose }, ctx) => {
   another. A start waits until the previous child's exit was published and rejects with a crash recorded meanwhile; a stop records its
   intent before `shutdown`, so the exit it causes is no crash.
 - **A start:** the app's `start(address, ctx)` (aborted by `close`), then the fork (`serialization: "advanced"`, a
-  detached process group, the worker base's file with `--enable-source-maps` and `execArgv`, the server's environment
+  detached process group, the worker base's file with `execArgv`, the server's environment
   with `env` over it: a worker inherits every variable the server has, secrets included, unless the app starts the
   server with a trimmed one; stdout and stderr piped: the stderr tail kept, both mirrored to this process's own
   without `onOutput`), its IPC link made at once, the start message `{ address, start, scripts, lock }` (`scripts`:
@@ -181,7 +183,9 @@ is tagged with the incarnation).
 ## Inside the directory
 
 `base.ts` (the worker base: the entry bundled once), `child.ts` (the worker's side as its own entry point),
-`control.ts` (control messages and errors as they cross),
-`lock.ts` (process locks), `process.ts` (one forked worker as the server sees it), `runs.ts` (what a worker runs
-compared with a rollout's set), `workers.ts` (the component: the route, per-address records, idle stops, the rollout
-step, the state), `main.ts` (`workerMain`).
+`index.ts` (the package's entry: the child entry and the component), `main.ts` (`workerMain`), `process.ts` (one
+forked worker as the server sees it), `runs.ts` (what a worker runs compared with a rollout's set), `workers.ts`
+(`createWorkers` and the component's public types), `coordination/control.ts` (control messages and errors as they
+cross), `coordination/lock.ts` (process locks), `component/component.ts` (the workers component itself),
+`component/records.ts` (its per-address and per-child records), `component/rollout.ts` (the rollout step),
+`component/state.ts` (the state watchable).

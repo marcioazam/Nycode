@@ -37,7 +37,7 @@ describe("stop", () => {
 		expect(stateOf(workers.state.value, "S1")).toBeUndefined();
 		notes.release();
 		await new Promise((resolve) => setTimeout(resolve, 20));
-		behaviours.set("S1", { log: undefined });
+		behaviours.set("S1", {});
 		const again = await server.get(Notes, { id: "S1" }, context);
 		const stopping = workers.stop(Session({ id: "S1" }), context);
 		again.release();

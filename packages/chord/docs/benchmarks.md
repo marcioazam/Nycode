@@ -1201,7 +1201,7 @@ demanded; after, only the session's read is a candidate (its probe limit counts 
 queries, 2,000 references to one object: none read 6.35 KiB before, 1.30 KiB after; one read 6.26 KiB before, 1.31
 KiB after.
 
-**slice-14** (the screens' mix, `test/bench/slice-14.ts`): a touch of a club session, 194 open reads: 9 runs as
+**slice-14** (the screens' mix, `test/bench/store/person-screens.ts`): a touch of a club session, 194 open reads: 9 runs as
 before; keyed probes 101 → 79, reads skip-tested 185 → 144 (41 reads whose bucket the touched row is not in are no
 candidates); the commit 3.70 → 3.61 ms. Ten times the mix (1,940 reads): 81 runs, probes 1,010 → 790, 31.7 → 31.2 ms.
 A touch of a session nobody shows: 109 → 65 probes. The bench's expected counts are updated to the index's. Every
@@ -1371,7 +1371,7 @@ share their plan's shape. A list still keeps the backend's rows, in its pages (`
 message got cheaper because a row a page hands back unchanged is not compared with itself. The commit index's first
 commits after 10,000 reads opened are slower (more code runs cold), its steady state is not.
 
-**The link** (`test/bench/links.ts`, binary codec; `events.ts`; `shared-holds.ts`; `state-binding.ts`; `calls.ts`):
+**The link** (`test/bench/remote/links.ts`, binary codec; `events.ts`; `shared-holds.ts`; `state-binding.ts`; `calls.ts`):
 
 | Bench | Case | before | after |
 | --- | --- | --- | --- |
@@ -1408,12 +1408,12 @@ ending +31, −35 and −9 KiB; a round's work peaks at 11 MiB). Every cache of 
 | --- | --- | --- | --- |
 | granted members (`contracts/contract/contract.ts`) | the contract version, then the granted set; and the names' text | the members a binding granted those names has | with the set; the names' entry once nothing has its members; all with the version |
 | grant indexes (`contracts/contract/contract.ts`) | the version, then the granted set | the indexes of the set's names | with the set or the version |
-| a version's grant table (`host/admission.ts`) | the version's grants | each grant's index; the granted sets by a hash, weakly | a set with the last decision that granted it; the table with the version |
-| a granted set's names (`host/admission.ts`) | the granted set | its sorted names | with the set |
-| member positions (`host/members.ts`) | a version's map of members | each name's position | with the version |
-| a consumer's granted sets (`remote/remote-object.ts`) | the version, then the grants' bits | the set, weakly | with the last binding that has it |
-| a plan's shape (`store/read-plan.ts`) | the named query | its last shape, weakly | with the last read that has it |
-| the encoder's buffer (`link/binary.ts`) | one per process | bytes of the last message up to 16 KiB, no value | never: at most 16 KiB; a larger message gets a buffer of its own, which is the message's |
+| a version's grant table (`host/admission/admission.ts`) | the version's grants | each grant's index; the granted sets by a hash, weakly | a set with the last decision that granted it; the table with the version |
+| a granted set's names (`host/admission/admission.ts`) | the granted set | its sorted names | with the set |
+| member positions (`host/members/members.ts`) | a version's map of members | each name's position | with the version |
+| a consumer's granted sets (`remote/consumer/remote-object.ts`) | the version, then the grants' bits | the set, weakly | with the last binding that has it |
+| a plan's shape (`store/reads/read-plan.ts`) | the named query | its last shape, weakly | with the last read that has it |
+| the encoder's buffer (`link/codecs/binary.ts`) | one per process | bytes of the last message up to 16 KiB, no value | never: at most 16 KiB; a larger message gets a buffer of its own, which is the message's |
 | the id buffers (`host/uuid.ts`) | one per process | 16 bytes and 36 character codes, reused for every id | never: fixed size |
 
 **Differences a plain application can observe:**
@@ -1575,7 +1575,7 @@ and the group views are maps of their own where a page kept a key set).
 No run on B (A: 100), one keyed lookup per list. A checklist holder keeps about 12 B more per loaded row: the window's
 rows by key are a map (key to row) where the pages kept a set of keys.
 
-**`test/bench/slice-14.ts`** (B, all of §9's budgets met): a touch of a club session at the mix: 1 run and 87 keyed
+**`test/bench/store/person-screens.ts`** (B, all of §9's budgets met): a touch of a club session at the mix: 1 run and 87 keyed
 probes (A: 9 runs, 79 probes: the eight lists ran their pages, now each follows the row by one keyed lookup); a probe
 0.005 ms (A 0.004); a message to a child with 20 pages loaded 0.056 ms, no run (A 0.376 ms, 2 runs); the list stays
 one read after 10,000 touches (A: 26 pages).
@@ -1621,15 +1621,15 @@ too), whatever the rows it reads. The two controls stay within their rounds' spr
 69.9 on A).
 
 **Through the read paths** (Node 24.4.1):
-- `test/bench/live-query.ts`: a commit that runs a live query of 100 rows, 77.1 → 72.1 µs median watched, 72.6 → 68.2
+- `test/bench/store/live-query.ts`: a commit that runs a live query of 100 rows, 77.1 → 72.1 µs median watched, 72.6 → 68.2
   unwatched; a commit of another table 8.3 → 8.4. A commit of no query, 9.7 → 12.3 (B's rounds 10.0 to 14.4), runs no
   read, so this change cannot slow it (round 1 of this bench: 9.7 → 9.7).
-- `test/bench/slice-14.ts`: §9's first reads of a list (one run each), a sidebar's active list 0.214 → 0.163 ms, its
+- `test/bench/store/person-screens.ts`: §9's first reads of a list (one run each), a sidebar's active list 0.214 → 0.163 ms, its
   recent list 0.228 → 0.171, the guest's 0.105 → 0.080, a sparse guest's 0.051 → 0.029, the team page of 300 0.397 →
   0.309; a touch at the mix 1.28 → 1.21 ms (one run, 87 probes); a probe 0.005 → 0.005 ms and a touch of a session
   nobody shows 0.353 → 0.358 ms median (65 probes, which had their limit in the text already); an archive's 21 runs
   are counts, single-shot (5.65 → 5.57 ms).
-- `test/bench/store.ts` (each figure taken once per round): a table handle's page of 100 rows in an index's order
+- `test/bench/store/store.ts` (each figure taken once per round): a table handle's page of 100 rows in an index's order
   134 → 131 µs (A's rounds 133 to 181, B's 121 to 169: the first round of each side is the slow one), a migration of
   10,000 rows 55 → 51 ms with each 100-row chunk's commit 0.22 → 0.22 ms median (a chunk's read is one statement of
   its about 0.2 ms).
@@ -1689,7 +1689,7 @@ observer), A keeps them through the first view, 28 MB for 1,000 readers.
 
 ## Shared entries across plugin roots (2026-11-29; ERNDL-1292, D5, D72, D98)
 
-**`test/bench/plugins.ts`**, one `heavy.sh bench` run (CPUs 0-7, peak 1-minute load 13.66), three alternating rounds:
+**`test/bench/node/plugins.ts`**, one `heavy.sh bench` run (CPUs 0-7, peak 1-minute load 13.66), three alternating rounds:
 A is origin/main `4a5b4a0f0`'s Chord source with the kind imported by relative path within one root (the only way
 there), B the branch (`8b547b4cf`) with the kind imported by package name from another root, and B with the relative
 import. Each shared case: the first run apart, then the median (min-max) of 20. Node 24.4.1.
@@ -1710,7 +1710,7 @@ plugin's top and handed to esbuild as a path, while a relative specifier goes th
 (`builder.resolve`) first, as before this change; (c) is two such builds plus the rollout. The relative path's cost is
 unchanged from main (A against B relative).
 
-Shared entries were removed again (2026-11-29; ERNDL-1305, D149, D152): `test/bench/plugins.ts` is back to its cases
+Shared entries were removed again (2026-11-29; ERNDL-1305, D149, D152): `test/bench/node/plugins.ts` is back to its cases
 before ERNDL-1292 (the 20-plugin set, a rebuild, a reload, the heap after 100 reloads), and the numbers above are a
 record. A kind other plugins use is now a contract of the app's API (a host package, never bundled) or a pinned
 dependency (case (a)'s path, a bare import from the plugin's `node_modules`); the removal adds no work to any build.
@@ -2279,8 +2279,8 @@ Each page of a paged read binds its condition's `inArray` lists again: SQLite pa
 sorts its `IN` list at every run of the statement. `rows()` now reads pages of `max(100, listed)` rows (design §10), so
 a list of n values is bound at most ⌈rows / n⌉ times: at most n + rows values (a bound on binding, not on a page's
 time: a page prefetches up to `max(100, n) + 1` rows). Counted with a SQLite facade that adds up the elements of every
-JSON array bound to a `json_each(?)` placeholder (`test/sqlite/helpers.ts`' `listCounting`; the tests in
-`test/store/table-handle.test.ts` and `test/documents/transaction.test.ts`), `inArray` over the table's leading key
+JSON array bound to a `json_each(?)` placeholder (`test/sqlite/fake-durable-object-storage.ts`' `listCounting`; the tests in
+`test/store/tables/table-handle.test.ts` and `test/documents/transactions/transaction.test.ts`), `inArray` over the table's leading key
 column, 3 rows a key:
 
 | Read | Pages before → after | Values bound before (n × p) → after |
@@ -2291,7 +2291,7 @@ column, 3 rows a key:
 | 1,500 keys of one row each, `tx.rows` | 15 → 1 | 22,500 → 1,500 |
 | 10 keys of 30 rows (a short list: pages of 100, unchanged) | 3 → 3 | 30 → 30 |
 
-**`test/bench/store.ts`**, (e) other costs: a list of 10,000 keys of 3 rows each read through `rows()` (3 pages, 30,000
+**`test/bench/store/store.ts`**, (e) other costs: a list of 10,000 keys of 3 rows each read through `rows()` (3 pages, 30,000
 values bound) against the same read in pages of 100 (300 pages, 3 million values bound); its times come from the first
 daily run on main.
 
@@ -2306,8 +2306,8 @@ A page's cursor and a window's end are row values over the order's leading colum
 three cases, re-reading every row of the key before the cursor on every page: an order column fixed by the condition,
 a range of the condition on the bound's column, and a list on it. Design §10 says how the statements are written now.
 Counted with a SQLite facade that calls a counting function first in the `WHERE` of each own-table select, for every
-row its loop reaches (`test/sqlite/helpers.ts`' `visitCounting`; the tests in `test/store/read-plan.test.ts`,
-`test/store/table-handle.test.ts` and `test/store/windows/window.test.ts`). "Before" is main's statement (cdb4803db) for the
+row its loop reaches (`test/sqlite/fake-durable-object-storage.ts`' `visitCounting`; the tests in `test/store/reads/read-plan.test.ts`,
+`test/store/tables/table-handle.test.ts` and `test/store/windows/window.test.ts`). "Before" is main's statement (cdb4803db) for the
 same rows and pages (100 rows a page, 101 fetched), counted the same way (`/tmp/rework/1406/main-shapes-probe.ts`,
 `main-list-probe.ts`, `through-probe.ts`):
 
@@ -2324,9 +2324,9 @@ again: about two a page. A cursor from another `where` lying before the conditio
 once (4,900 rows before a `prefix` range of 51 in the test).
 
 The arms bind each list once a statement, in materialized CTEs, one per list term: two lists (2 keys and 13 values)
-over 400 rows in pages of 100 bind 60 values, 15 a page (`test/store/table-handle.test.ts`), as ERNDL-1403 counts.
+over 400 rows in pages of 100 bind 60 values, 15 a page (`test/store/tables/table-handle.test.ts`), as ERNDL-1403 counts.
 
-**`test/bench/store.ts`**, (e) other costs: one key of 10,000 rows through `rows()` (100 pages), and a window's run
+**`test/bench/store/store.ts`**, (e) other costs: one key of 10,000 rows through `rows()` (100 pages), and a window's run
 through the key's 50th row; its times come from the first daily run on main.
 
 ## A list read whole (2026-12-02; ERNDL-1411)
@@ -2352,7 +2352,7 @@ changes is round trips, not work: no timing bench was run for it (benches run on
 
 **Round trips spent waiting for an `ack`**, counted from the frame timelines of perf-open (2026-12-03: p4's page opens
 recorded on main 74d028fd6 at a 100 ms round trip; every wait is the third message of a wave arriving one round trip
-after the first two) and from the tests that send no ack (`test/remote/provider.test.ts`, "a hold's first bound past the
+after the first two) and from the tests that send no ack (`test/remote/provider/provider/`, "a hold's first bound past the
 window"; `hold.test.ts`, "fresh starts and the window"; `relay.test.ts`, "answers through a relay"). The follows' first
 rows still wait under the window when the page sends its follows after the binding; with ERNDL-1476's follow sets in the
 `hold` they ride the first `bound`:

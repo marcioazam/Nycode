@@ -1,3 +1,4 @@
+// Tests of JSON watchables (`state/sources/watchable.ts`): watches, constants, subscribers, a watch of a source nothing followed.
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
 import { int, local, method, obj } from "../../../src/contracts/index.ts";

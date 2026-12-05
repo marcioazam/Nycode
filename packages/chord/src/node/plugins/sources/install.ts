@@ -211,6 +211,14 @@ function npmCommandOf(options: InstallOptions): readonly [string, ...string[]] {
 	return [command, ...prefix];
 }
 
+/** How much of a command's output the failure error keeps: the tail is what names the failure. */
+const OUTPUT_KEPT = 64 * 1024;
+
+/** The end of `text`, bounded: a command's output is unbounded (a failing npm may stream forever), its error is not. */
+function tail(text: string): string {
+	return text.length <= OUTPUT_KEPT ? text : text.slice(text.length - OUTPUT_KEPT);
+}
+
 /** Runs `command` in `cwd`; rejects naming `what` with its output when it fails, and when `context` aborts. */
 async function run(
 	command: string,
@@ -230,11 +238,11 @@ async function run(
 	let output = "";
 	let stdout = "";
 	child.stdout.on("data", (chunk: Buffer) => {
-		output += chunk.toString();
+		output = tail(output + chunk.toString());
 		stdout += chunk.toString();
 	});
 	child.stderr.on("data", (chunk: Buffer) => {
-		output += chunk.toString();
+		output = tail(output + chunk.toString());
 	});
 	const code = await new Promise<number | null>((resolve, reject) => {
 		child.on("error", reject);

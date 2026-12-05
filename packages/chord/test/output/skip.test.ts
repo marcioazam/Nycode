@@ -1,3 +1,4 @@
+// Tests of `OutputBuffer` skips (`output.ts`): omitted output counted on the decoded text, agreeing with the full feed (random cases).
 import { describe, expect, it } from "vitest";
 import { OutputBuffer, type OutputLimits, type OutputSkip } from "../../src/output.ts";
 

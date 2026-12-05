@@ -237,6 +237,26 @@ describe("a computed require refuses what the build refuses (slice 12 fix round 
 			'"node:path": a single-file plugin requires only host packages',
 		);
 	});
+
+	// U07-CH15-001: a computed require of the bare API name latched version "" (never a real one), so a later require
+	// of a listed version was refused as a second version; and the bare name was not refused as the build refuses it.
+	it("refuses the bare API name without latching a version: a listed version still answers after it", async () => {
+		const root = await tempRoot();
+		const api = { name: "@acme/app", versions: ["v3", "v2"] };
+		const modules = { "@acme/app/v3": { value: 3 } };
+		const join = (...parts: string[]) => `[${parts.map((part) => jsLiteral(part))}].join("/")`;
+		await writePlugin(root, "bare", "@test/bare", {
+			"worker.ts": `export default { setup: () => {}, bare: () => require(${join("@acme/app")}), after: () => require(${join("@acme/app", "v3")}).value };`,
+		});
+		const { plugins } = await discoverPlugins([root], { kinds: KINDS }, context);
+		const plugin = plugins.find((each) => each.name === "@test/bare")!;
+		const options = { hostPackages: Object.keys(modules), platform: "node", api, kinds: KINDS, plugins } as const;
+		const built = await buildFacet(plugin, "worker", options, context);
+		if (built.kind === "failed") throw new Error(built.errors.join("\n"));
+		const probe = evaluateFacet(built, { hostPackages: modules, plugin }) as unknown as Probe;
+		expect(() => (probe.bare as () => unknown)()).toThrow("import a version of the app's API");
+		expect((probe.after as () => number)()).toBe(3);
+	});
 });
 
 describe("ESM host packages' wrappers", () => {

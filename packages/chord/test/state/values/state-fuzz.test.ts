@@ -1,3 +1,4 @@
+// A seeded fuzz of delta's `track`: randomized prepared revisions replay to the same value, alias-free.
 import { expect, it } from "vitest";
 import { applyImmutable, type Draft, type Op, track } from "../../../src/delta/index.ts";
 

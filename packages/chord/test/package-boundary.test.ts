@@ -1,3 +1,4 @@
+// The package boundary: Chord depends on no Nycode package but nycode-telemetry and nycode-schema, and on no file outside it.
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

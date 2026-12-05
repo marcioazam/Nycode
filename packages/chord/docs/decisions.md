@@ -3918,7 +3918,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   no `ANALYZE`). That is the comparison D83 asked for, not a replay of the bare `LIMIT ?`: SQLite looks at a bound
   limit when it compiles, but a bare `?` bound a JS number (a REAL) does not plan as the integer literal does (Astra,
   review round 1); the store binds numbers.
-  Guarded per read kind by a test counting compiles (`test/sqlite/helpers.ts`' `compileCounting`, where node:sqlite
+  Guarded per read kind by a test counting compiles (`test/sqlite/fake-durable-object-storage.ts`' `compileCounting`, where node:sqlite
   has `setAuthorizer`).
 - **The commit index files only the keys that come or go (owner, 2026-11-26; ERNDL-1176 step 4 and its review by Opus,
   Astra and Fable):** a read's run is filed by walking only its key sets that changed (a set kept again, the same
@@ -4031,14 +4031,14 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   takes the attachment apart and keeps `detach` alone, called on its own (also at a plain follow's end, which called it
   as a method of its state); `FollowAttachment.detach` is `readonly detach: (this: void) => void`, so "called without
   a receiver" is part of its type for functions and object literals (every known runtime passes an arrow: Durable's
-  observations, p3's things and transcript, the follow over a changing source, `node/app/folder-views.ts`, p2's
+  observations, p3's things and transcript, the follow over a changing source, `node/app/files/folder-views.ts`, p2's
   runtime; a class method reading `this` would still type-check, so a runtime binds it). The runtime must not keep it
   either: Durable's `observeConversation()` and `observeTaskGraph()` kept each observer's first revision because
   `observe()` held it in a local its `create` callback set, and every closure made in that scope (the guard's error
   report, and `create`, which the release closure's scope kept) kept the scope for the observer's life. `attach` now
   hands the first revision back, so no scope holds it; the mounts always kept only each observer's latest revision.
   The release is also built in a method of its own, so an observer no longer keeps the attachment's context and
-  `create` either. GC tests fail on each old closure (`test/host/follow.test.ts` "GC"; Durable's
+  `create` either. GC tests fail on each old closure (`test/host/object/follow/follow.test.ts` "GC"; Durable's
   `harness-observers.test.ts`, values and contexts; p3's transcript worker test). Review round 1 (Astra) also fixed,
   at the same handover: a reader that reused a mount while its window was read put it back after its last observer let
   it go, missing the publications since (the mount is now looked up after the read), and the transcript follower kept

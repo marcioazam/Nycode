@@ -1,3 +1,4 @@
+// Tests of Chord's telemetry (`telemetry.ts`): the schema, spans open until an event ends them, carriers, and instruments made once per adapter.
 import {
 	InMemoryTelemetryContext,
 	NOOP_TELEMETRY_CONTEXT,

@@ -152,7 +152,7 @@ type Reference<C> = PlainMembers<C> & { readonly [M in Grantable]?: Member<M> } 
 ## 3. The commit index for live reads
 
 **The problem.** After a commit, Chord tests every open read of every written table against every written row
-(`store/reads.ts`, `#refresh`). Bench round 1: 0.3 µs per (read, row), a commit of 3,549 rows with 4,020 reads blocked
+(`store/reads/reads.ts`, `#refresh`). Bench round 1: 0.3 µs per (read, row), a commit of 3,549 rows with 4,020 reads blocked
 4 s; a session state change skip-tested about 20,000 reads of other sessions.
 
 **The rule.** A pure speedup: a commit tests a read only if a written row could be in its result before or after the

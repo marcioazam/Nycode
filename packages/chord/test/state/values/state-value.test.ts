@@ -1,3 +1,4 @@
+// Tests of immutable revision ownership (delta's `track`): no freezing, unchanged branches shared, placements independent.
 import { describe, expect, it } from "vitest";
 import { track } from "../../../src/delta/index.ts";
 
