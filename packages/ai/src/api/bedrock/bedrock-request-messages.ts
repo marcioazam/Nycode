@@ -15,7 +15,7 @@ import {
 	ToolResultStatus,
 } from "@aws-sdk/client-bedrock-runtime";
 import type { DocumentType } from "@smithy/types";
-import type { CacheRetention } from "../../providers/model-schema.ts";
+import type { CacheRetention } from "../../providers/models/model-schema.ts";
 import type { JsonValue } from "../../types/json.ts";
 import type {
 	ImageContent,

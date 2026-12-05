@@ -5,7 +5,7 @@ import {
 	type HttpOptions,
 	type ThinkingConfig,
 } from "@google/genai";
-import { clampThinkingLevel } from "../../models.ts";
+import { clampThinkingLevel } from "../../models/models.ts";
 import type { AssistantMessage } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type {

@@ -11,7 +11,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, str } from "../../../src/contracts/index.ts";
 import { DurableObjectSqliteDatabase } from "../../../src/sqlite/cloudflare.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { openStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

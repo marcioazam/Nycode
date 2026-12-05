@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../../../../src/api/anthropic/anthropic-messages.ts";
-import { createModels } from "../../../../src/models.ts";
-import { anthropicProvider } from "../../../../src/providers/anthropic.ts";
+import { createModels } from "../../../../src/models/models.ts";
+import { anthropicProvider } from "../../../../src/providers/labs/anthropic.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 

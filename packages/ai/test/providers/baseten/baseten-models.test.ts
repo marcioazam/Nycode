@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { findEnvKeys, getEnvApiKey } from "../../../src/compat/env-api-keys.ts";
 import { getModel, getModels, streamSimple } from "../../../src/compat.ts";
-import { findEnvKeys, getEnvApiKey } from "../../../src/env-api-keys.ts";
 
 const originalBasetenApiKey = process.env.BASETEN_API_KEY;
 

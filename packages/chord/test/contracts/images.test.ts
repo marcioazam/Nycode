@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { composeImages, imagesAt, sameTicks } from "../../src/contracts/images.ts";
 import { type Contract, evolve, hostKind, method, remote, str, tickMapping } from "../../src/contracts/index.ts";
 import { contractData } from "../../src/contracts/internal.ts";
+import { composeImages, imagesAt, sameTicks } from "../../src/contracts/ticks/images.ts";
 import { expectCollected } from "../support/observation.ts";
 
 const Server = hostKind("server");

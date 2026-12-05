@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../src/auth/credential-store.ts";
 import { recoverProviderAuthOnUnauthorized } from "../../src/auth/resolve.ts";
 import type { AuthContext, OAuthCredential, ProviderAuth } from "../../src/auth/types.ts";
-import { computeModelsStoreIdentityHash, createModelsStoreIdentityHint } from "../../src/models-store.ts";
+import { computeModelsStoreIdentityHash, createModelsStoreIdentityHint } from "../../src/models/models-store.ts";
 import { fauxAssistantMessage } from "../../src/providers/faux.ts";
 import { detectCloudflareHtmlError } from "../../src/utils/errors/error-body.ts";
 import { isContextOverflow } from "../../src/utils/errors/overflow.ts";

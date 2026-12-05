@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../src/auth/credential-store.ts";
 import { isTerminalOAuthRefreshError, recoverProviderAuthOnUnauthorized } from "../../src/auth/resolve.ts";
 import type { AuthContext, OAuthCredential, ProviderAuth } from "../../src/auth/types.ts";
-import { createModels, type Provider } from "../../src/models.ts";
+import { createModels, type Provider } from "../../src/models/models.ts";
 import {
 	computeModelsStoreIdentityHash,
 	createModelsStoreIdentityHint,
 	InMemoryModelsStore,
-} from "../../src/models-store.ts";
+} from "../../src/models/models-store.ts";
 import type { Api, Model } from "../../src/types/model-types.ts";
 import {
 	detectCloudflareHtmlError,

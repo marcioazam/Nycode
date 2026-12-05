@@ -192,7 +192,7 @@ their calls into it fail.
 
 - `ctx.get` checks the call's abort signal first (an ended handler creates nothing).
 - **Names** (decision "Restricted names instead of assigned table names"): object type names and host kind names use
-  `[a-z0-9@/._~-]+`, lowercase, checked at declaration (`contracts/declare.ts`, `host-kind.ts`); `hostKind("client")`
+  `[a-z0-9@/._~-]+`, lowercase, checked at declaration (`contracts/contract/declare.ts`, `host-kind.ts`); `hostKind("client")`
   is refused.
 - **Errors:** a new `HostError` kinds `storage_failed { error }` and `object_failed { object, cause }`; a new reason
   `unavailable/storage_failed` in the protocol's reason list (the test pinning the list changes; `PROTOCOL_VERSION`

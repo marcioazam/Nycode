@@ -49,7 +49,7 @@ import type { LatestNycodeRelease } from "../../../management-http/version-check
 import type { StatusIndicator } from "../components/input-area/status-indicator.ts";
 import type { LoginDialogComponent } from "../components/login/login-dialog.ts";
 import type { AuthSelectorProvider } from "../components/login/oauth-selector.ts";
-import type { BlockedStatus } from "../program-status-reporter.ts";
+import type { BlockedStatus } from "../terminal-reporters/program-status-reporter.ts";
 import type { Theme } from "../theme/theme.ts";
 import type { ExtensionDialogComponent } from "./extension-dialogs.ts";
 import type { ExtensionChangelogUpdate } from "./startup-info.ts";

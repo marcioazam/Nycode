@@ -12,13 +12,13 @@ import type {
 	StringSchema,
 } from "../../contracts/index.ts";
 import type { SqliteValue } from "../../sqlite/index.ts";
-import type { CachedNames, WhereColumn } from "../cache.ts";
-import type { CachedRow } from "../cache-index.ts";
-import type { OrderedFormOf } from "../cache-ordered.ts";
 import type { Column, Columns, IndexColumn, RowOf } from "../columns/columns.ts";
 import { checkScalar, toSqlite } from "../columns/rows.ts";
 import type { WhereNode } from "../expression/expression.ts";
 import type { KeyOf, TableDefinition } from "../tables/table.ts";
+import type { CachedNames, WhereColumn } from "./cache.ts";
+import type { CachedRow } from "./cache-index.ts";
+import type { OrderedFormOf } from "./cache-ordered.ts";
 import type { CachedTable, ValuesOf } from "./handle.ts";
 
 /** The text columns `intern` may name: `str()` ones, `opt(...)` or not (never a `json(...)` or `host(...)` one). */

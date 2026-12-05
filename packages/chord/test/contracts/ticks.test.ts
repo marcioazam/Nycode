@@ -1,7 +1,7 @@
 // Ticks: how a contract declares them (D149, moved from `declare.test.ts` for the 800-line limit), their mapping
 // across versions and their labels.
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { AmbiguousTicks, GivesAsLiteral } from "../../src/contracts/declare.ts";
+import type { AmbiguousTicks, GivesAsLiteral } from "../../src/contracts/contract/declare.ts";
 import {
 	type AdmittedOf,
 	arr,
@@ -23,7 +23,7 @@ import {
 	ticksOf,
 } from "../../src/contracts/index.ts";
 import { contractData, currentMembers, currentVersion, type MembersData } from "../../src/contracts/internal.ts";
-import { type DeclaredTick, versionTicks } from "../../src/contracts/ticks.ts";
+import { type DeclaredTick, versionTicks } from "../../src/contracts/ticks/ticks.ts";
 import type { MessageData } from "../../src/data/index.ts";
 import type { Reference } from "../../src/host/index.ts";
 import { defineMessages } from "../../src/surfaces/index.ts";

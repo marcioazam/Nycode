@@ -11,7 +11,7 @@ import {
 	type ConverseStreamCommandOutput,
 	type ConverseStreamMetadataEvent,
 } from "@aws-sdk/client-bedrock-runtime";
-import { calculateCost } from "../../models.ts";
+import { calculateCost } from "../../models/models.ts";
 import type { AssistantMessage, StopReason } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";

@@ -6,10 +6,10 @@
 import type { Context } from "../../context/index.ts";
 import type { SqliteExecutor } from "../../sqlite/index.ts";
 import { type ChordMetrics, chordMetrics } from "../../telemetry.ts";
-import { Ranged, type ReadResult } from "../ranged.ts";
-import type { KeyView } from "../read-index.ts";
-import type { Step } from "../step.ts";
-import { Window, type WindowKind, type WindowRun } from "../window.ts";
+import type { Step } from "../commit-step/step.ts";
+import { Ranged, type ReadResult } from "../live-reads/ranged.ts";
+import type { KeyView } from "../live-reads/read-index.ts";
+import { Window, type WindowKind, type WindowRun } from "../windows/window.ts";
 import type { Range, ReadPlan } from "./read-plan.ts";
 import type { Change } from "./skip.ts";
 

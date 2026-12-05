@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RpcClientEvent } from "../../../../src/modes/rpc/client/client-types.ts";
-import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
+import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 import type { RpcExtensionUIRequest } from "../../../../src/modes/rpc/rpc-types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

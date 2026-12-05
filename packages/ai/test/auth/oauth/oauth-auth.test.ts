@@ -7,11 +7,11 @@ import { githubCopilotOAuth } from "../../../src/auth/oauth/device-code/github-c
 import { kimiCodingOAuth } from "../../../src/auth/oauth/device-code/kimi-coding.ts";
 import { xaiOAuth } from "../../../src/auth/oauth/device-code/xai.ts";
 import { openaiCodexOAuth } from "../../../src/auth/oauth/openai-codex.ts";
-import { createModels } from "../../../src/models.ts";
+import { createModels } from "../../../src/models/models.ts";
 import * as extensionOAuthCompatibility from "../../../src/oauth.ts";
-import { anthropicProvider } from "../../../src/providers/anthropic.ts";
-import { githubCopilotProvider } from "../../../src/providers/github-copilot.ts";
-import { openaiProvider } from "../../../src/providers/openai.ts";
+import { githubCopilotProvider } from "../../../src/providers/gateways/github-copilot.ts";
+import { anthropicProvider } from "../../../src/providers/labs/anthropic.ts";
+import { openaiProvider } from "../../../src/providers/openai/openai.ts";
 
 const neverAbortedSignal = new AbortController().signal;
 

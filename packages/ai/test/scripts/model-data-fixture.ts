@@ -27,13 +27,15 @@ export function createFixture(): {
 	const providersDir = join(packageRoot, "src", "providers");
 	const dataDir = join(providersDir, "data");
 	mkdirSync(dataDir, { recursive: true });
+	const shardsDir = join(providersDir, "models", "test-family");
+	mkdirSync(shardsDir, { recursive: true });
 	writeFileSync(
 		join(packageRoot, "src", "models.generated.ts"),
-		'import { TEST_PROVIDER_CLASSIFIER_MODELS, TEST_PROVIDER_IMAGE_MODELS, TEST_PROVIDER_MODELS } from "./providers/test-provider.models.ts";\n',
+		'import { TEST_PROVIDER_CLASSIFIER_MODELS, TEST_PROVIDER_IMAGE_MODELS, TEST_PROVIDER_MODELS } from "./providers/models/test-family/test-provider.models.ts";\n',
 	);
 	writeFileSync(
-		join(providersDir, "test-provider.models.ts"),
-		'import values from "./data/test-provider.json" with { type: "json" };\n',
+		join(shardsDir, "test-provider.models.ts"),
+		'import values from "../../data/test-provider.json" with { type: "json" };\n',
 	);
 
 	const structure: ModelDataStructure = {

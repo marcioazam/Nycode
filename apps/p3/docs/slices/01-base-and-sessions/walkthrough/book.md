@@ -1278,7 +1278,7 @@ export function forward<
   pin that (`npm run check` fails on an unused one).
 
 `memberNames` is the one thing `forward` needed from Chord, which had no public way to read a contract's members.
-`packages/chord/src/contracts/contract.ts`:
+`packages/chord/src/contracts/contract/contract.ts`:
 
 ```ts
 /** The member names of one variant of a contract, by kind. */

@@ -7,9 +7,9 @@ import { arr, int, listOf, local, method, obj, opt, queries, str } from "../../.
 import { applyImmutable } from "../../../src/delta/index.ts";
 import { createHost, defineFacet, type Host } from "../../../src/host/index.ts";
 import { defineColumns } from "../../../src/store/columns/column-set.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { eq } from "../../../src/store/expression/expression.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { memoryStore } from "../../support/stores.ts";

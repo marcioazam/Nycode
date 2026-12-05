@@ -9,6 +9,7 @@ import { bool, hostKind, int, num, str } from "../../../src/contracts/index.ts";
 import { BOUND_LIMIT } from "../../../src/sqlite/index.ts";
 import { defineColumns } from "../../../src/store/columns/column-set.ts";
 import { host } from "../../../src/store/columns/host-column.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import {
 	and,
 	checkNode,
@@ -24,7 +25,6 @@ import {
 } from "../../../src/store/expression/expression.ts";
 import { type Query, query } from "../../../src/store/queries/query.ts";
 import { PAIRED_ROWS, type Range, ReadPlan, type StoredRead } from "../../../src/store/reads/read-plan.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
 import { memoryStore, tableIn } from "../../support/stores.ts";

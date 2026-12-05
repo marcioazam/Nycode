@@ -18,7 +18,7 @@ import { NO_ITEMS } from "../../lists.ts";
 import type { Registry, RegistryProvider } from "../../registries/index.ts";
 import { checkProvider, type RegistryValueSource } from "../../registries/internal.ts";
 import type { DeclaredSpec } from "../../store/cache/spec.ts";
-import { CommitFeed } from "../../store/cache-commit.ts";
+import { CommitFeed } from "../../store/cache-commits/cache-commit.ts";
 import { checkExposedOnce } from "../../store/columns/column-set.ts";
 import { tableSqlName } from "../../store/expression/sql.ts";
 import { checkLiveQuery } from "../../store/queries/live-query.ts";
@@ -27,17 +27,17 @@ import type { ChordStore } from "../../store/store.ts";
 import type { TableDefinition } from "../../store/tables/table.ts";
 import type { Watchable } from "../../watch.ts";
 import { type AdmitSelf, type AdmittedValue, refuseAdmittedJob } from "../admission/admission.ts";
-import { checkCached } from "../cached-member.ts";
-import { AttemptCaches } from "../cached-table.ts";
+import { checkCached } from "../cached/cached-member.ts";
+import { AttemptCaches } from "../cached/cached-table.ts";
+import { checkListRule, followedMemberNode, listNode, type ReadNode } from "../demand/member-reads.ts";
 import { type Facet, type FacetContribution, type ServedEntry, setUp } from "../facet.ts";
-import { followedOver } from "../follow-over.ts";
-import { checkListRule, followedMemberNode, listNode, type ReadNode } from "../member-reads.ts";
 import { grantedImplementation, notOwnOrdered, reexposedOrdered } from "../members/members.ts";
 import type { StoreSelf } from "../object/attempt/self.ts";
+import { followedOver } from "../object/follow/follow-over.ts";
 import type { LocalContract, RemoteContract, Served, ServedAdmission } from "../object/object/served.ts";
 import type { ChordObject } from "../object/object.ts";
 import { retrySource } from "../object/retry-on.ts";
-import { notWritable } from "../ordered-source.ts";
+import { notWritable } from "../ordered/ordered-source.ts";
 import {
 	firstOf,
 	listName,

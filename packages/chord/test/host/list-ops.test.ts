@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { applyImmutable, type Op } from "../../src/delta/index.ts";
-import { type ListSplice, type SpliceKeys, spliceOps } from "../../src/host/list-ops.ts";
+import { type ListSplice, type SpliceKeys, spliceOps } from "../../src/host/lists/list-ops.ts";
 import type { JsonValue } from "../../src/json.ts";
 
 type Item = { readonly id: string; readonly text: string };

@@ -14,7 +14,7 @@ import {
 	type ReadSubscriber,
 	type SharedRead,
 	sharedRead,
-} from "../shared-read.ts";
+} from "../live-reads/shared-read.ts";
 import type { TableDefinition } from "../tables/table.ts";
 import type { ReadSite } from "./open-query.ts";
 import type { Query } from "./query.ts";

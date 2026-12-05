@@ -33,9 +33,9 @@ import {
 	type RegistryRecord,
 } from "../../registries/internal.ts";
 import { type Derive, type DeriveInput, type DeriveSource, NativeSource } from "../../state/internal.ts";
-import { type CachedCaches, checkCached, type OwnCaches } from "../cached-member.ts";
-import { ReferenceOrdered } from "../ordered-member.ts";
-import { OrderedSource } from "../ordered-source.ts";
+import { type CachedCaches, checkCached, type OwnCaches } from "../cached/cached-member.ts";
+import { ReferenceOrdered } from "../ordered/ordered-member.ts";
+import { OrderedSource } from "../ordered/ordered-source.ts";
 import { type OwnQuery, type QueriesImplementation, resolveQueries } from "../queries/named-query.ts";
 import { resolveKeyed, resolveWatchable } from "../reference/reference/member-handles.ts";
 import type { Binding } from "../reference/reference.ts";

@@ -16,21 +16,20 @@ import type { Contribution, Registry, RegistryValue } from "../../../registries/
 import type { Writable } from "../../../state/index.ts";
 import { Derive, WritableSource } from "../../../state/internal.ts";
 import type { DeclaredSpec } from "../../../store/cache/spec.ts";
-import type { CommitChanges } from "../../../store/cache-commit.ts";
+import type { CommitChanges } from "../../../store/cache-commits/cache-commit.ts";
 import { checkExposedOnce } from "../../../store/columns/column-set.ts";
 import type { Columns, RowOf } from "../../../store/columns/columns.ts";
 import { tableSqlName } from "../../../store/expression/sql.ts";
+import type { LiveTarget } from "../../../store/live-reads/shared-read.ts";
 import { checkLiveQuery, LiveQuery } from "../../../store/queries/live-query.ts";
 import type { Query } from "../../../store/queries/query.ts";
-import type { LiveTarget } from "../../../store/shared-read.ts";
 import type { TableDefinition } from "../../../store/tables/table.ts";
 import { type Table, TableHandle } from "../../../store/tables/table-handle.ts";
 import type { NativeWatchable, Watchable, WatchEnd } from "../../../watch.ts";
 import { refuseAdmittedJob } from "../../admission/admission.ts";
-import { AttemptCaches } from "../../cached-table.ts";
-import { type FollowOverAttach, followedOver, followOver } from "../../follow-over.ts";
+import { AttemptCaches } from "../../cached/cached-table.ts";
 import type { HostError } from "../../host-types.ts";
-import type { ListOptions } from "../../list-lifecycle.ts";
+import type { ListOptions } from "../../lists/list-lifecycle.ts";
 import { OwnEventSource } from "../../members/events.ts";
 import {
 	type OrderedAttaching,
@@ -39,9 +38,9 @@ import {
 	type OrderedValueAttach,
 	type OrderedValueOverAttach,
 	orderedOver,
-} from "../../ordered-source.ts";
-import { OwnLiveQuery } from "../../own-query.ts";
+} from "../../ordered/ordered-source.ts";
 import { NamedQueryHandle, OwnQuery, type QueriesOptions } from "../../queries/named-query.ts";
+import { OwnLiveQuery } from "../../queries/own-query.ts";
 import {
 	listName,
 	listReader,
@@ -59,7 +58,8 @@ import {
 } from "../../queries/read-declarations.ts";
 import type { Reference } from "../../reference/reference/shapes.ts";
 import { type OnLiveHandler, Routines } from "../../routines/routines.ts";
-import { type FollowAttach, FollowSource } from "../follow.ts";
+import { type FollowAttach, FollowSource } from "../follow/follow.ts";
+import { type FollowOverAttach, followedOver, followOver } from "../follow/follow-over.ts";
 import { type Native, type NativeCloseReason, NativeHandle, type NativeOptions } from "../native.ts";
 import { retrySource } from "../retry-on.ts";
 import { followEnded } from "./lifecycle.ts";

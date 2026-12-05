@@ -150,7 +150,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Opções: (a) manter o slug e aceitar a colisão; (b) acrescentar o prefixo de 12 hex do SHA-256 do cwd resolvido
   (`--<slug>-<hash>--`), com leitura também do nome antigo.
 - Decisão: (b). `encodeSessionDirName` (`core/cwd-switch/finders.ts`) é a única codificação; `SessionManager` e `migrations.ts`
-  a reutilizam; `scripts/cost.ts` mantém cópia própria que lê as duas codificações.
+  a reutilizam; `scripts/session-core/cost.ts` mantém cópia própria que lê as duas codificações.
 - Compatibilidade: a pasta legada `--<slug>--` continua lida. `scanForCwd` trata a pasta legada do cwd como "home" (sessões
   sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
   `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.
@@ -222,7 +222,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   - `compaction.maxContextTokens` vale também entre os turnos de uma execução, como diz a documentação da chave, e
     a compactação em pausa mede contra esse teto (`core/agent-session/agent-session.ts`);
   - a chance de continuação do aquecedor de cache em pausa é 0,30 e 0,20 nos dois primeiros refrescos, medida em
-    0,33 e 0,21 (`packages/ai/src/cache-warming.ts`);
+    0,33 e 0,21 (`packages/ai/src/models/cache-warming.ts`);
   - o índice de subagentes do prompt tem orçamento (`extensions/subagent/registry/registry-text.ts`).
 - Rodada A/B na `s10` (2026-12-01, `k = 3`, 135 execuções, braços intercalados, US$ 32): o resumo sobre o prefixo
   em cache (`NYCODE_COMPACT_CACHE_REUSE`) passou 26 de 27 contra 21 de 27 sem ele e 22 de 27 com a compactação do
@@ -237,7 +237,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   estender o limite de 30 minutos do aquecedor, porque depois de 18 minutos a chance medida de continuação é ~0,08.
 - Consequências: uma execução longa em modelo de 1M passa a compactar a 250 mil tokens em vez de ~984 mil; quem quer
   o comportamento antigo sobe o teto. As mudanças de padrão são funcionais e pedem `bench-pr`. Ligar qualquer flag
-  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
+  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/session-reports/context-cost-stats.ts --all-cwds`; o registro por ação está em
   `audits/economia-contexto-2026-12-01/implementacao.md`.
 
 ## ADR-0016: trava de conclusão lê evidência e texto externo não forja lembrete (2026-12-01, aceita)
@@ -318,7 +318,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   se o agente está ocioso; o teto é `min(timeoutMs ?? 60000, 60000)` com `{ timedOut: true }`, para que um cliente
   nunca fique preso numa resposta sem fim e a conexão não pareça morta.
 - Consequências: mudança aditiva (campos e comando novos, nada removido). O contrato de tipos de `rpc-types.ts` ganha
-  um snapshot (`test/rpc-golden/`): mudar nome de tipo ou de campo falha o teste, e atualizar o snapshot exige entrada
+  um snapshot (`test/modes/rpc/wire-contract/rpc-golden/`): mudar nome de tipo ou de campo falha o teste, e atualizar o snapshot exige entrada
   no `CHANGELOG.md`. `agent_end` não é `agent_settled`: retentativas e compactação podem seguir após o `wait`.
 
 ## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
@@ -580,7 +580,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   não declara e que só resolvem pelo içamento do npm: `@nycode/mcp` e `@nycode/codemode` nos exemplos de
   `packages/agent`, `@smithy/types` em `packages/ai/src/api/bedrock/bedrock-converse-stream.ts`, `miniflare` num
   benchmark de `packages/chord/test/bench`, `@earendil-works/gondolin` nos testes do exemplo `gondolin` do
-  `coding-agent` e `chalk` em `scripts/session-transcripts.ts`.
+  `coding-agent` e `chalk` em `scripts/session-core/session-transcripts.ts`.
 - Decisão: declarar cada um, fixo na versão que o lockfile já resolvia: `devDependencies` de `agent` (os dois pacotes
   da workspace, que não dependem de `agent`, então sem ciclo), de `chord` (`miniflare` 5.20261123.0-beta), do
   `coding-agent` (`@earendil-works/gondolin` 0.14.0, a versão do exemplo) e da raiz (`chalk` 6.0.1, o mesmo do

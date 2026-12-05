@@ -184,8 +184,8 @@ D-15, D-16, D-17 e D-22, `npm view`, SHA da etiqueta. **Reversão:** F0 não alt
    | `biome.json:25-40`, `files.includes` | Não (lista branca) | Acrescentar `"!!import"` junto de `"!!apps"` |
    | `tsconfig.json`, `include` | Não | Acrescentar `"import/**"` a `exclude` |
    | `packages/coding-agent/package.json:23-30`, `files` | Não | Nenhuma |
-   | `scripts/check-pinned-deps.mjs:5,28` | **Sim**, varre `"."` | `"import"` em `ignoredDirectories` |
-   | `scripts/check-ts-relative-imports.mjs:16,49` | **Sim**, varre `"."` | `"import"` em `ignoredDirectories` |
+   | `scripts/dependencies/check-pinned-deps.mjs:5,28` | **Sim**, varre `"."` | `"import"` em `ignoredDirectories` |
+   | `scripts/checks/check-ts-relative-imports.mjs:16,49` | **Sim**, varre `"."` | `"import"` em `ignoredDirectories` |
 
    As duas últimas linhas fariam o `npm run check` ler `import/origem/npm/package.json` e todo `.ts` importado. Commit
    próprio no mesmo PR: `docs: keep import/ out of the root gates` ([02](02-arquitetura-alvo.md) §2).

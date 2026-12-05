@@ -1,6 +1,6 @@
 // DeepSeek V4 models on OpenAI-compatible hosts.
 
-import type { OpenAICompletionsCompat } from "../../src/providers/compat-schema.ts";
+import type { OpenAICompletionsCompat } from "../../src/providers/models/compat-schema.ts";
 import type { Model } from "../../src/types/model-types.ts";
 import { type ChatModel, mergeCompat, mergeThinking } from "../define.ts";
 

@@ -6,12 +6,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { byEq, str } from "../../src/contracts/index.ts";
-import { TableCache } from "../../src/store/cache.ts";
-import { CommitFeed } from "../../src/store/cache-commit.ts";
-import { OrderedIndex } from "../../src/store/cache-ordered.ts";
+import { TableCache } from "../../src/store/cache/cache.ts";
+import { OrderedIndex } from "../../src/store/cache/cache-ordered.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
+import { CommitFeed } from "../../src/store/cache-commits/cache-commit.ts";
+import type { StagedWrite } from "../../src/store/commit-step/step.ts";
 import { eq } from "../../src/store/expression/expression.ts";
-import { Interner } from "../../src/store/interner.ts";
-import type { StagedWrite } from "../../src/store/step.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 import { TableChanges } from "../../src/store/tables/table-changes.ts";
 import { metered } from "../support/observation.ts";

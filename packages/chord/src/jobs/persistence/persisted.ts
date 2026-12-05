@@ -6,8 +6,8 @@
 import type { Context } from "../../context/index.ts";
 import type { JsonObject } from "../../documents/index.ts";
 import type { Persistence, Stored } from "../../documents/internal.ts";
+import type { StagedWrite } from "../../store/commit-step/step.ts";
 import { changeDocument, createDocument, retireDocument } from "../../store/engine.ts";
-import type { StagedWrite } from "../../store/step.ts";
 import { RUN_RECORD, recordOf, type StoredRun } from "./stored.ts";
 
 /** A run record as a load found it: its run id, the record and what is stored of it. */

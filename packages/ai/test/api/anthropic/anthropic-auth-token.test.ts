@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-messages.ts";
-import { ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_OAUTH_TOKEN_ENV } from "../../../src/env-api-keys.ts";
-import { createModels } from "../../../src/models.ts";
-import { anthropicProvider } from "../../../src/providers/anthropic.ts";
+import { ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_OAUTH_TOKEN_ENV } from "../../../src/compat/env-api-keys.ts";
+import { createModels } from "../../../src/models/models.ts";
+import { anthropicProvider } from "../../../src/providers/labs/anthropic.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import { formatUserAgent } from "../../../src/utils/identity.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";

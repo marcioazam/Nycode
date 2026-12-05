@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { applyImmutable, type Op } from "../../src/delta/index.ts";
 import type { FollowAttach, FollowObserver } from "../../src/host/index.ts";
-import { ascendingSplices, type OrderedOwner, OrderedSource } from "../../src/host/ordered-source.ts";
+import { ascendingSplices, type OrderedOwner, OrderedSource } from "../../src/host/ordered/ordered-source.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { Batch } from "../../src/state/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";

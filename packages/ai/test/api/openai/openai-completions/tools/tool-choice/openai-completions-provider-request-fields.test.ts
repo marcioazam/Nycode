@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getModel, streamSimple } from "../../../../../../src/compat.ts";
-import { getSupportedThinkingLevels } from "../../../../../../src/models.ts";
+import { getSupportedThinkingLevels } from "../../../../../../src/models/models.ts";
 import type { Model } from "../../../../../../src/types/model-types.ts";
 import type { SimpleStreamOptions } from "../../../../../../src/types/request-options.ts";
 import { localOpenAICompletionsModel } from "./tool-choice-support.ts";

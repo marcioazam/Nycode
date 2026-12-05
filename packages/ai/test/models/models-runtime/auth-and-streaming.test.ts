@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../../src/auth/credential-store.ts";
 import type { ApiKeyAuth, CredentialStore } from "../../../src/auth/types.ts";
-import { createModels } from "../../../src/models.ts";
+import { createModels } from "../../../src/models/models.ts";
 import {
 	context,
 	envKeyAuth,

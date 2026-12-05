@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import { azureProvider } from "../../../src/providers/azure.ts";
+import { azureProvider } from "../../../src/providers/openai/azure.ts";
 import type { AssistantMessage } from "../../../src/types/messages.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
 

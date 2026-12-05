@@ -1,4 +1,4 @@
-import { calculateCost } from "../models.ts";
+import { calculateCost } from "../models/models.ts";
 import type { Usage } from "../types/messages.ts";
 import type { AnyModel } from "../types/model-types.ts";
 import type { ProviderRequestOptions } from "../types/request-options.ts";

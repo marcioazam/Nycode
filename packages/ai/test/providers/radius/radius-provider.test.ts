@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../../src/auth/credential-store.ts";
-import { createModels } from "../../../src/models.ts";
-import { InMemoryModelsStore } from "../../../src/models-store.ts";
-import { radiusProvider } from "../../../src/providers/radius.ts";
+import { createModels } from "../../../src/models/models.ts";
+import { InMemoryModelsStore } from "../../../src/models/models-store.ts";
+import { radiusProvider } from "../../../src/providers/radius/radius.ts";
 import {
 	getRadiusAllModelsFromConfig,
 	getRadiusModelsFromConfig,
 	type RadiusGatewayConfig,
-} from "../../../src/providers/radius-config.ts";
+} from "../../../src/providers/radius/radius-config.ts";
 
 const GATEWAY = "https://radius.example";
 

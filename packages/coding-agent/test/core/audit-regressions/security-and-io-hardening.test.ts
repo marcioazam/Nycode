@@ -53,8 +53,8 @@ import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../../../src/fs/
 import { buildSafeGitArgs, cleanGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../../../src/git/hardened-git.ts";
 import { normalizeToolResultImages } from "../../../src/image/tool-result-images.ts";
 import { verifyArchiveSha256 } from "../../../src/management-http/tools-manager.ts";
+import { RpcClient } from "../../../src/modes/rpc/client/rpc-client.ts";
 import { attachJsonlLineReader } from "../../../src/modes/rpc/jsonl.ts";
-import { RpcClient } from "../../../src/modes/rpc/rpc-client.ts";
 import { findExecutableOnPath } from "../../../src/process/shell.ts";
 
 const tempRoots: string[] = [];

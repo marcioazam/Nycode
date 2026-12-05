@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getModels, streamSimple } from "../../../src/compat.ts";
-import { getSupportedThinkingLevels } from "../../../src/models.ts";
-import type { ThinkingLevel } from "../../../src/providers/model-schema.ts";
+import { getSupportedThinkingLevels } from "../../../src/models/models.ts";
+import type { ThinkingLevel } from "../../../src/providers/models/model-schema.ts";
 
 const XIAOMI_PROVIDERS = ["xiaomi", "xiaomi-token-plan-cn", "xiaomi-token-plan-ams", "xiaomi-token-plan-sgp"] as const;
 const DEPRECATED_MODEL_IDS = ["mimo-v2-flash", "mimo-v2-omni", "mimo-v2-pro"] as const;

@@ -1680,7 +1680,7 @@ Every `PROPOSED · this rundown` block uses only these, checked in `packages/cho
 
 | Call | Where it is defined |
 | --- | --- |
-| `local`, `remote`, `method`, `keyed` | `contracts/declare.ts`, `contracts/schema/constructors.ts` |
+| `local`, `remote`, `method`, `keyed` | `contracts/contract/declare.ts`, `contracts/schema/constructors.ts` |
 | `defineState(name, { keyed: true, persist: true, checkpointWhen })` | `documents/definition.ts` |
 | `host.serve(Type, factory)`, `Factory`, `FacetHost` | `host/facet.ts`, `host/object/attempt.ts` |
 | `self.state`, `self.get`, `self.derive`, `self.registry`, `self.writable`, `self.onLive` | `host/object/attempt.ts` (`Self`), `host/routines/routines.ts` |

@@ -1,6 +1,6 @@
 // Evolution: `evolve(previous, (e) => e...)` appends the next version of a history with structured edits.
 
-import type { CachedData } from "../cached.ts";
+import type { CachedData } from "../cached/cached.ts";
 import {
 	type AdmissionData,
 	type Contract,
@@ -18,7 +18,7 @@ import {
 	type NameKind,
 	type QueriesData,
 	type ShapeOf,
-} from "../contract.ts";
+} from "../contract/contract.ts";
 import {
 	type AmbiguousTicks,
 	admissionData,
@@ -37,16 +37,16 @@ import {
 	readTick,
 	type TickDeclaration,
 	type TicksOf,
-} from "../declare.ts";
+} from "../contract/declare.ts";
 import type { HostKind, KindShape } from "../host-kind.ts";
-import { sameTicks } from "../images.ts";
 import type { MessageData } from "../message.ts";
 import type { OrderedData } from "../ordered.ts";
 import type { Params } from "../params.ts";
 import { Followed, Method, type Schema } from "../schema/constructors.ts";
 import { materialize } from "../schema/fingerprint.ts";
 import { type Snapshot, snapshotArguments, snapshotSchema } from "../schema/snapshot.ts";
-import { type DeclaredTick, recordGiven, type VersionTicks, versionTicks } from "../ticks.ts";
+import { sameTicks } from "../ticks/images.ts";
+import { type DeclaredTick, recordGiven, type VersionTicks, versionTicks } from "../ticks/ticks.ts";
 import type { Change, CurrentStep, Increment, MembersShape, TicksShape } from "./history.ts";
 
 /** The names of a version's state members, methods and event members: what a tick may give besides ticks. */

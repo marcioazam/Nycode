@@ -8,8 +8,8 @@ import { defineDocument, type KeyedHandle, type SingletonHandle } from "../../..
 import type { ChangedDocument, KeyedSlot } from "../../../../src/documents/keyed/keyed-slot.ts";
 import { RETENTION_MS } from "../../../../src/documents/keyed/residency.ts";
 import type { StoreSelf } from "../../../../src/host/index.ts";
+import type { StagedWrite } from "../../../../src/store/commit-step/step.ts";
 import { createDocument, findDocument, retireDocument } from "../../../../src/store/engine.ts";
-import type { StagedWrite } from "../../../../src/store/step.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
 import type { Watchable } from "../../../../src/watch.ts";
 import { failLive, loaded, storeRestartable } from "../../../support/hosts.ts";

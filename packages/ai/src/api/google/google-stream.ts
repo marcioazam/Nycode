@@ -1,5 +1,5 @@
 import type { GenerateContentResponse } from "@google/genai";
-import { calculateCost } from "../../models.ts";
+import { calculateCost } from "../../models/models.ts";
 import type { JsonObject } from "../../types/json.ts";
 import type { AssistantMessage, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";

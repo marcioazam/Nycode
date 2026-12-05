@@ -1,7 +1,7 @@
 // Report listeners and a quiet owner shared by the `ordered-source` tests (split for the 800-line limit).
 
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
-import type { OrderedOwner, RowsListener, SourceSplice } from "../../src/host/ordered-source.ts";
+import type { OrderedOwner, RowsListener, SourceSplice } from "../../src/host/ordered/ordered-source.ts";
 import type { Batch } from "../../src/state/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";
 import { idsOf } from "./fixtures/ordered.ts";

@@ -9,7 +9,7 @@ import { defineRegistry } from "../../../src/registries/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { constant } from "../../../src/state/index.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { type ChordStore, openStore } from "../../../src/store/store.ts";
 import { Session, type TestPrincipal } from "../../support/hosts.ts";
 import { PlacedNotes, relayed, serveNotes, statesOf, transported } from "../../support/links.ts";

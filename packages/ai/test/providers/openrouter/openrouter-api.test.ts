@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openRouterCost } from "../../../src/providers/openrouter-api.ts";
+import { openRouterCost } from "../../../src/providers/models/openrouter-api.ts";
 
 describe("openRouterCost", () => {
 	it("converts $/token to $/1M tokens", () => {

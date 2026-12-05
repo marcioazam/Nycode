@@ -2,7 +2,7 @@
 // that a released one never gives again, and a value released with its last holder.
 
 import { describe, expect, it } from "vitest";
-import { Interner } from "../../src/store/interner.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
 
 describe("interning", () => {
 	it("gives every holder of a value the first string it was given", () => {

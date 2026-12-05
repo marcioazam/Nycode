@@ -3815,7 +3815,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   against 1.5 ms for one shared object. The rule: readers of the same provider instance's named query (its `OwnQuery`,
   which goes with the provider's attempt and keeps its `SharedReads`) with the same arguments (their canonical JSON,
   made once per read) and shape (`rows <first>` or `count`; the key text is made per read) share one live read
-  (`store/shared-read.ts`), reference-counted by its subscribers: one `OpenQuery`, one `Read` in the index and commit
+  (`store/live-reads/shared-read.ts`), reference-counted by its subscribers: one `OpenQuery`, one `Read` in the index and commit
   index, one run, one decode and one value per write. The first reader makes it and starts its first run; a later
   one takes its current value at once (and waits for nothing once there is one); the last one to leave closes it, and
   a run adopted after that is decoded for nobody. What a shared read keeps (round 1): nothing of the reader that made
@@ -3849,7 +3849,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   what it wrote. (D3, built with ERNDL-1242) A list nobody follows has no window; followed again it opens a first
   page. (D4, built with ERNDL-1242) The marker is ERNDL-1180's option C, named `whileFollowed(schema)` by decision 141
   (`listOf(Row)` implies it); a reader only followed members read does not run at activation. (D5) A UI binding keeps
-  its watch while its component is mounted, hidden or not. (D6) Built now: one window per list (`store/window.ts`) following each commit
+  its watch while its component is mounted, hidden or not. (D6) Built now: one window per list (`store/windows/window.ts`) following each commit
   by key (the query's statement restricted to what a written row pairs with; a write it cannot follow runs it through
   its end); other arguments open a first page; a restart with the same arguments, order and table opens through the kept
   end, exactly. Next, with ERNDL-1176: one window per target shared by readers' ends. Measured
@@ -3868,16 +3868,16 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   joined text or a shared declaration's mutated name); the kept end and the requests it served are one checkpoint taken
   once the rows are shown; a `more` asked of a pending window is its first run's; a `more` on a failed list with an end
   still asks; refused arguments reject waiting calls; a closed window's queued `more` keeps nothing. Round 6: a request
-  belongs to the read it was asked of (`host/list-requests.ts`): a window of the same read takes it over, a window of
+  belongs to the read it was asked of (`host/lists/list-requests.ts`): a window of the same read takes it over, a window of
   another read drops it, one asked while the provider restarts is the successor's; refused arguments keep it for the
   same read; a window that shows everything takes it when it shows its rows. Round 7 (main session for the owner, D61
   and D70, 2026-11-28; the rule "no O(n) walk where an index or a keyed read exists"): a followed commit touches only
-  the rows it changed (`store/window-rows.ts`). The window keeps its rows by order, key and pair; a commit's change is
+  the rows it changed (`store/windows/window-rows.ts`). The window keeps its rows by order, key and pair; a commit's change is
   splices found by key and placed by binary search; the splices alone change the adopted rows, the commit index's keys,
   the decoded rows and the frame (splice ops; a row replaced where it stands as its own diff). The one O(n) term: one
   flat copy of the run's row array and of the value's rows per list and committed batch (the value is a JSON array
   readers keep; removing it would change the API). A commit group's later steps read the group's changes laid over the
-  rows before it, kept by the backend transaction (no undo). The window's progress is its own class (`store/window.ts`)
+  rows before it, kept by the backend transaction (no undo). The window's progress is its own class (`store/windows/window.ts`)
   beside `Read`. A window's keyed lookup has its limit in the statement's text and no order (a bound `LIMIT ?` made
   SQLite compile it at every run, about 10 µs more a lookup; see "A bound limit is `LIMIT +?`"). Round 8 (review round 7): the keys an adopted splice took out are unfiled by
   delta unless a view still kept has them (a group's later whole step had left them filed under a closed read); a host
@@ -4018,7 +4018,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   of the over form goes through that cleanup, also a superseded attachment's that settles late and the current one's
   at the attempt's end. The runtime's `detach` runs outside any batch. Attachments are counted
   (`chord.follow.attaches`, by reason `value` or `retry`). (Review rounds 1 to 7: Opus, Astra, Fable.)
-  **Built as an attach of its own** (`host/follow-over.ts`; main session, 2026-11-27, decision 140, reversible, from
+  **Built as an attach of its own** (`host/object/follow/follow-over.ts`; main session, 2026-11-27, decision 140, reversible, from
   Fable's review): to `FollowSource` the form over a changing source is one attachment, so a plain follow pays nothing for
   it; its one new rule: a `failed` call fails the member until the next value, which replaces it whole (Durable
   never sends one: it ends its observer). `self.follow(attach)` keeps R4 otherwise.

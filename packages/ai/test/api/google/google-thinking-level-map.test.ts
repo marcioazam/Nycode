@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { streamSimple as streamSimpleGoogle } from "../../../src/api/google/google-generative-ai.ts";
 import { resolveGoogleThinkingLevel } from "../../../src/api/google/google-shared.ts";
 import { streamSimple as streamSimpleVertex } from "../../../src/api/google/google-vertex.ts";
-import type { ThinkingLevel, ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
+import type { ThinkingLevel, ThinkingLevelMap } from "../../../src/providers/models/model-schema.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import type { ThinkingBudgets } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";

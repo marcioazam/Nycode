@@ -8,15 +8,15 @@
 import type { Context } from "../../context/index.ts";
 import type { Op } from "../../delta/index.ts";
 import type { FramedOwner } from "../../state/internal.ts";
-import { DecodedRows } from "../../store/decoded-rows.ts";
+import { DecodedRows } from "../../store/live-reads/decoded-rows.ts";
 import type { ReadSite } from "../../store/queries/open-query.ts";
 import type { StoredRead } from "../../store/reads/read-plan.ts";
-import type { WindowChange } from "../../store/window.ts";
-import { spliced } from "../../store/window-rows.ts";
-import { type ListKeeping, ListLifecycle, type ListValue } from "../list-lifecycle.ts";
-import { spliceOps } from "../list-ops.ts";
-import { readKeyOf } from "../list-requests.ts";
-import { ListWindow } from "../list-window.ts";
+import type { WindowChange } from "../../store/windows/window.ts";
+import { spliced } from "../../store/windows/window-rows.ts";
+import { type ListKeeping, ListLifecycle, type ListValue } from "../lists/list-lifecycle.ts";
+import { spliceOps } from "../lists/list-ops.ts";
+import { readKeyOf } from "../lists/list-requests.ts";
+import { ListWindow } from "../lists/list-window.ts";
 import type { NamedQueryHandle, NamedTarget } from "./named-query.ts";
 import type { Reading } from "./query-reader.ts";
 

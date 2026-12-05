@@ -8,6 +8,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -30,6 +31,32 @@ import { loadCatalogSources } from "./sources/index.ts";
 type CatalogEntry = AnyModel & { type: ModelType };
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Provider id -> catalog family directory (the subdirectory of `catalog/providers/` that defines it). */
+function readProviderFamilies(packageRoot: string): Map<string, string> {
+	const catalogProvidersDir = join(packageRoot, "catalog/providers");
+	const families = new Map<string, string>();
+	for (const entry of readdirSync(catalogProvidersDir)) {
+		const entryPath = join(catalogProvidersDir, entry);
+		if (!statSync(entryPath).isDirectory()) continue;
+		for (const file of readdirSync(entryPath)) {
+			if (file.endsWith(".ts")) families.set(file.slice(0, -".ts".length), entry);
+		}
+	}
+	return families;
+}
+
+/** Generated shard files one family directory below `src/providers/models/`. */
+function listShardFiles(shardsDir: string): string[] {
+	if (!existsSync(shardsDir)) return [];
+	return readdirSync(shardsDir).flatMap((entry) => {
+		const entryPath = join(shardsDir, entry);
+		if (!statSync(entryPath).isDirectory()) return [];
+		return readdirSync(entryPath)
+			.filter((file) => file.endsWith(".models.ts"))
+			.map((file) => `${entry}/${file}`);
+	});
+}
 
 interface GeneratorOptions {
 	strict: boolean;
@@ -164,19 +191,19 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 			validateModelDataDirectory(modelDataStructure, stagedDataDir);
 
 			if (!generatorOptions.dataOnly) {
+				const shardsDir = join(providersDir, "models");
 				const previousShardContents = new Map(
-					readdirSync(providersDir)
-						.filter((entry) => entry.endsWith(".models.ts"))
-						.map((entry) => [entry, readFileSync(join(providersDir, entry), "utf8")] as const),
+					listShardFiles(shardsDir).map((entry) => [entry, readFileSync(join(shardsDir, entry), "utf8")] as const),
 				);
 				const aggregatorPath = join(packageRoot, "src/models.generated.ts");
 				const previousAggregator = readFileSync(aggregatorPath, "utf8");
 				restoreGeneratedCatalog = () => {
-					for (const entry of readdirSync(providersDir)) {
-						if (entry.endsWith(".models.ts")) rmSync(join(providersDir, entry));
+					for (const entry of listShardFiles(shardsDir)) {
+						rmSync(join(shardsDir, entry));
 					}
 					for (const [entry, content] of previousShardContents) {
-						writeFileSync(join(providersDir, entry), content);
+						mkdirSync(dirname(join(shardsDir, entry)), { recursive: true });
+						writeFileSync(join(shardsDir, entry), content);
 					}
 					writeFileSync(aggregatorPath, previousAggregator);
 				};
@@ -192,9 +219,12 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 				const classifierCatalogConstName = (providerId: string) =>
 					`${providerId.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_CLASSIFIER_MODELS`;
 				const generatedShardFiles = new Set<string>();
+				const providerFamilies = readProviderFamilies(packageRoot);
 				for (const providerId of sortedProviderIds) {
+					const family = providerFamilies.get(providerId);
+					if (family === undefined) throw new Error(`No catalog family found for provider ${providerId}`);
 					let output = generatedHeader;
-					output += `import values from "./data/${providerId}.json" with { type: "json" };\n`;
+					output += `import values from "../../data/${providerId}.json" with { type: "json" };\n`;
 					output += `import { flattenChatModelCatalog, flattenClassifierModelCatalog, flattenImageModelCatalog, type ChatModelCatalog, type ClassifierModelCatalog, type ImageModelCatalog } from "../model-catalog.ts";\n\n`;
 					output += `export const ${catalogConstName(providerId)}: ChatModelCatalog<typeof values, ${JSON.stringify(providerId)}> =\n`;
 					output += `\tflattenChatModelCatalog(${JSON.stringify(providerId)}, values);\n\n`;
@@ -202,17 +232,20 @@ async function generateModels(generatorOptions: GeneratorOptions): Promise<void>
 					output += `\tflattenImageModelCatalog(${JSON.stringify(providerId)}, values);\n\n`;
 					output += `export const ${classifierCatalogConstName(providerId)}: ClassifierModelCatalog<typeof values, ${JSON.stringify(providerId)}> =\n`;
 					output += `\tflattenClassifierModelCatalog(${JSON.stringify(providerId)}, values);\n`;
-					const filename = `${providerId}.models.ts`;
+					const filename = `${family}/${providerId}.models.ts`;
 					generatedShardFiles.add(filename);
-					writeFileSync(join(providersDir, filename), output);
+					mkdirSync(join(shardsDir, family), { recursive: true });
+					writeFileSync(join(shardsDir, filename), output);
 				}
-				for (const entry of readdirSync(providersDir)) {
-					if (entry.endsWith(".models.ts") && !generatedShardFiles.has(entry)) rmSync(join(providersDir, entry));
+				for (const entry of listShardFiles(shardsDir)) {
+					if (!generatedShardFiles.has(entry)) rmSync(join(shardsDir, entry));
 				}
 
 				let output = generatedHeader;
 				for (const providerId of sortedProviderIds) {
-					output += `import { ${classifierCatalogConstName(providerId)}, ${imageCatalogConstName(providerId)}, ${catalogConstName(providerId)} } from "./providers/${providerId}.models.ts";\n`;
+					const family = providerFamilies.get(providerId);
+					if (family === undefined) throw new Error(`No catalog family found for provider ${providerId}`);
+					output += `import { ${classifierCatalogConstName(providerId)}, ${imageCatalogConstName(providerId)}, ${catalogConstName(providerId)} } from "./providers/models/${family}/${providerId}.models.ts";\n`;
 				}
 				output += `\nexport const MODELS: {\n`;
 				for (const providerId of sortedProviderIds) {

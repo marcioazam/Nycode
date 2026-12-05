@@ -1,4 +1,4 @@
-import type { OpenAICompletionsCompat } from "../../../providers/compat-schema.ts";
+import type { OpenAICompletionsCompat } from "../../../providers/models/compat-schema.ts";
 import type { Model } from "../../../types/model-types.ts";
 import { baseUrlHostHasLabelPrefix, baseUrlHostIs } from "../../../utils/http/host.ts";
 

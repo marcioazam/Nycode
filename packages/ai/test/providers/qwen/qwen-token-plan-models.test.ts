@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { findEnvKeys, getEnvApiKey } from "../../../src/compat/env-api-keys.ts";
 import { getModels, streamSimple } from "../../../src/compat.ts";
-import { findEnvKeys, getEnvApiKey } from "../../../src/env-api-keys.ts";
-import { createModels } from "../../../src/models.ts";
-import { qwenTokenPlanProvider } from "../../../src/providers/qwen-token-plan.ts";
-import { qwenTokenPlanCnProvider } from "../../../src/providers/qwen-token-plan-cn.ts";
-import { qwenTokenPlanIndividualProvider } from "../../../src/providers/qwen-token-plan-individual.ts";
-import { qwenTokenPlanIndividualCnProvider } from "../../../src/providers/qwen-token-plan-individual-cn.ts";
+import { createModels } from "../../../src/models/models.ts";
+import { qwenTokenPlanProvider } from "../../../src/providers/qwen/qwen-token-plan.ts";
+import { qwenTokenPlanCnProvider } from "../../../src/providers/qwen/qwen-token-plan-cn.ts";
+import { qwenTokenPlanIndividualProvider } from "../../../src/providers/qwen/qwen-token-plan-individual.ts";
+import { qwenTokenPlanIndividualCnProvider } from "../../../src/providers/qwen/qwen-token-plan-individual-cn.ts";
 
 vi.mock("openai", () => {
 	class FakeOpenAI {

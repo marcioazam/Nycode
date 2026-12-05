@@ -29,9 +29,9 @@
  * an `anthropic` entry for the control. Each test makes three paid requests.
  */
 import { describe, expect, it } from "vitest";
+import { getEnvApiKey } from "../../../src/compat/env-api-keys.ts";
 import { completeSimple, getModel } from "../../../src/compat.ts";
-import { getEnvApiKey } from "../../../src/env-api-keys.ts";
-import { getRadiusModelsFromConfig } from "../../../src/providers/radius-config.ts";
+import { getRadiusModelsFromConfig } from "../../../src/providers/radius/radius-config.ts";
 import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Context, Tool } from "../../../src/types/tools-and-context.ts";

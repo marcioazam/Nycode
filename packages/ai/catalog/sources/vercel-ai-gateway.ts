@@ -1,4 +1,4 @@
-import type { ModelCost, ModelCostRates, ModelCostTier } from "../../src/providers/model-schema.ts";
+import type { ModelCost, ModelCostRates, ModelCostTier } from "../../src/providers/models/model-schema.ts";
 import type { ClassifierModel, Model } from "../../src/types/model-types.ts";
 import { fetchJson } from "./fetch-json.ts";
 

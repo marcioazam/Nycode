@@ -7,11 +7,11 @@ import { arr, int, listOf, local, method, obj, opt, queries, str } from "../../.
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
 import type { AnyHost } from "../../../../src/host/internal.ts";
 import { defineColumns } from "../../../../src/store/columns/column-set.ts";
+import type { StagedWrite } from "../../../../src/store/commit-step/step.ts";
 import { exists } from "../../../../src/store/expression/expression.ts";
 import { query } from "../../../../src/store/queries/query.ts";
 import { Read } from "../../../../src/store/reads/read.ts";
 import { ReadRefresh } from "../../../../src/store/reads/reads.ts";
-import type { StagedWrite } from "../../../../src/store/step.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
 import { flushed, following } from "../../../support/observation.ts";
 import { holdNextCommit, memoryStore } from "../../../support/stores.ts";

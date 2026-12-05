@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SpareRpcPool, startupRpcClient, WarmRpcClient } from "../../../src/modes/rpc/warm-client.ts";
+import { SpareRpcPool, startupRpcClient, WarmRpcClient } from "../../../src/modes/rpc/client/warm-client.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcRoot = join(__dirname, "..", "..", "..", "src");

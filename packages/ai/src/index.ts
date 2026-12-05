@@ -52,12 +52,16 @@ export type { GoogleVertexOptions } from "./api/google/google-vertex.ts";
 export * from "./api/lazy.ts";
 export type { MistralOptions } from "./api/mistral/mistral-conversations.ts";
 export type {
+	NycodeDecisionOptions,
+	NycodeDecisionRequest,
+	NycodeDecisionResponse,
+} from "./api/nycode/nycode-decision.ts";
+export type { NycodeImageOptions, NycodeImageRequest, NycodeImageResponse } from "./api/nycode/nycode-image.ts";
+export type {
 	NycodeMessagesEvent,
 	NycodeMessagesOptions,
 	NycodeMessagesRewriteImpact,
 } from "./api/nycode/nycode-messages.ts";
-export type { NycodeDecisionOptions, NycodeDecisionRequest, NycodeDecisionResponse } from "./api/nycode-decision.ts";
-export type { NycodeImageOptions, NycodeImageRequest, NycodeImageResponse } from "./api/nycode-image.ts";
 export type { OpenAICompletionsOptions } from "./api/openai/completions/options.ts";
 export type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 export type {
@@ -80,7 +84,6 @@ export * from "./auth/helpers.ts";
 export type { UnauthorizedRecoveryOptions } from "./auth/resolve.ts";
 export { isTerminalOAuthRefreshError, recoverProviderAuthOnUnauthorized } from "./auth/resolve.ts";
 export * from "./auth/types.ts";
-export * from "./cache-warming.ts";
 export type {
 	OAuthAuthInfo,
 	OAuthDeviceCodeInfo,
@@ -89,9 +92,11 @@ export type {
 	OAuthSelectOption,
 	OAuthSelectPrompt,
 } from "./compat/extension-oauth-types.ts";
-export * from "./leak-heal-stream.ts";
-export * from "./models.ts";
-export * from "./models-store.ts";
+export * from "./models/cache-warming.ts";
+export * from "./models/leak-heal-stream.ts";
+export * from "./models/models.ts";
+export * from "./models/models-store.ts";
+export * from "./providers/faux.ts";
 export type {
 	AnthropicAllowedFallbackModel,
 	AnthropicMessagesCompat,
@@ -106,8 +111,7 @@ export type {
 	SystemOneCompat,
 	ThinkingTokenBudgetField,
 	VercelGatewayRouting,
-} from "./providers/compat-schema.ts";
-export * from "./providers/faux.ts";
+} from "./providers/models/compat-schema.ts";
 export type {
 	CacheRetention,
 	ModelCost,
@@ -121,7 +125,7 @@ export type {
 	ModelThinkingLevel,
 	ThinkingLevel,
 	ThinkingLevelMap,
-} from "./providers/model-schema.ts";
+} from "./providers/models/model-schema.ts";
 export * from "./session-resources.ts";
 export type {
 	AnthropicContextManagementAppliedEdit,

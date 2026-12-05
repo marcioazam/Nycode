@@ -1,4 +1,4 @@
-// Tests of decoded rows (`src/store/decoded-rows.ts`): a row whose stored columns are all the same in the next run is
+// Tests of decoded rows (`src/store/live-reads/decoded-rows.ts`): a row whose stored columns are all the same in the next run is
 // the same object, from a run of one row or of several, keeping the stored values or the stored rows; a list's row
 // handed again is not compared with itself; a composite key's rows are keyed by the identities the run made; a list's
 // splices decode only the rows they put in (D61).
@@ -6,10 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { int, str } from "../../src/contracts/index.ts";
-import { DecodedRows } from "../../src/store/decoded-rows.ts";
+import { DecodedRows } from "../../src/store/live-reads/decoded-rows.ts";
+import type { LiveTarget } from "../../src/store/live-reads/shared-read.ts";
 import { query } from "../../src/store/queries/query.ts";
 import type { StoredRead } from "../../src/store/reads/read-plan.ts";
-import type { LiveTarget } from "../../src/store/shared-read.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 
 describe("decoded rows", () => {

@@ -13,6 +13,7 @@ export {
 export { importStore } from "./archive/import.ts";
 export { decodeJsonl, encodeJsonl } from "./archive/jsonl.ts";
 export { type Backend, sqliteBackend } from "./backend.ts";
+export type { CachedRow, RowKey } from "./cache/cache-index.ts";
 export type { CachedChange, CachedIndex, CachedOrdered, CachedRead, CachedTable } from "./cache/handle.ts";
 export type {
 	CachedRowOf,
@@ -23,9 +24,8 @@ export type {
 	MappedSpec,
 	MappedTableOf,
 } from "./cache/spec.ts";
-export type { CheckRead, CheckResult, FactRead } from "./cache-check.ts";
-export type { CommitChanges } from "./cache-commit.ts";
-export type { CachedRow, RowKey } from "./cache-index.ts";
+export type { CheckRead, CheckResult, FactRead } from "./cache-commits/cache-check.ts";
+export type { CommitChanges } from "./cache-commits/cache-commit.ts";
 export { type ColumnSet, type ColumnSetOptions, defineColumns } from "./columns/column-set.ts";
 export type { Columns, PutRowOf, RowOf } from "./columns/columns.ts";
 export { type HostColumnSchema, host } from "./columns/host-column.ts";

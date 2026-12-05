@@ -12,6 +12,8 @@ export * from "./registries/index.ts";
 export * from "./state/index.ts";
 /** @internal */
 export type { EncodedRow } from "./store/columns/rows.ts";
+/** @internal */
+export type { StagedWrite, Step } from "./store/commit-step/step.ts";
 /** @internal The sync layer's batch apply (slice 6b §1.6). */
 export { applyBatch } from "./store/commits/apply-batch.ts";
 /** @internal */
@@ -44,8 +46,6 @@ export * from "./store/index.ts";
 export { type DecodedRow, OwnerTable, StoreOwnerTables } from "./store/owners/adapter.ts";
 /** @internal */
 export type { Claimant } from "./store/owners/claims.ts";
-/** @internal */
-export type { StagedWrite, Step } from "./store/step.ts";
 /** @internal */
 export type { ChordStore, SeriesCommit, SeriesResult } from "./store/store.ts";
 export * from "./surfaces/index.ts";

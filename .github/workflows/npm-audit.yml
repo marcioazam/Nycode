@@ -32,7 +32,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Audit production vulnerabilities
-        run: node scripts/npm-audit.mjs
+        run: node scripts/dependencies/npm-audit.mjs
 
       - name: Verify registry signatures
         run: npm audit signatures --omit=dev

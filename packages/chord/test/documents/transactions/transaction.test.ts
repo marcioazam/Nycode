@@ -6,9 +6,9 @@ import { defineDocument, type KeyedHandle, type SingletonHandle, type Tx } from 
 import type { Staged, Transaction } from "../../../src/documents/internal.ts";
 import type { Self } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
+import type { StagedWrite as StoreStaged } from "../../../src/store/commit-step/step.ts";
 import { inArray } from "../../../src/store/expression/expression.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import type { StagedWrite as StoreStaged } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import type { TableOf } from "../../../src/store/tables/table-handle.ts";

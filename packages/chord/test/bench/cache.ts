@@ -43,7 +43,7 @@ import { BACKGROUND_CONTEXT as context, withTelemetry } from "../../src/context/
 import { bool, byEq, byPrefix, int, local, method, obj, opt, str } from "../../src/contracts/index.ts";
 import { createHost, defineFacet } from "../../src/host/index.ts";
 import { openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
-import type { TableCache } from "../../src/store/cache.ts";
+import type { TableCache } from "../../src/store/cache/cache.ts";
 import {
 	type CacheSpec,
 	type Store as ChordStore,

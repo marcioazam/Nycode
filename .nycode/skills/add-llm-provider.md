@@ -28,14 +28,14 @@ Most providers reuse an existing API such as `openai-completions`; skip this ste
 
 - Add a provider definition with `defineProvider()` and register it in `catalog/providers/index.ts`. Read `packages/ai/catalog/README.md` first.
 - For a models.dev provider, use `modelsDevModels()`; set compat defaults per API in `compat` and provider-specific behavior in `finalize`.
-- Regenerate with `npm run generate-models` in `packages/ai`. This writes the stable catalog wrapper `src/providers/<id>.models.ts` (exporting `<ID>_MODELS`) that the provider factory imports, and updates `src/models.generated.ts`.
+- Regenerate with `npm run generate-models` in `packages/ai`. This writes the stable catalog wrapper `src/providers/models/<family>/<id>.models.ts` (exporting `<ID>_MODELS`, `<family>` is the catalog group directory) that the provider factory imports, and updates `src/models.generated.ts`.
 
-## 4. Provider Factory and Auth (`packages/ai/src/providers/`)
+## 4. Provider Factory and Auth (`packages/ai/src/providers/<family>/`)
 
-- Create `src/providers/<id>.ts` exporting `<id>Provider()`, which calls `createProvider({ id, name, baseUrl, auth, models, api })`. `name` is the display name shown by `/login` and related UI. See `deepseek.ts` for a minimal example.
+- Create `src/providers/<family>/<id>.ts` (same `<family>` as the catalog group) exporting `<id>Provider()`, which calls `createProvider({ id, name, baseUrl, auth, models, api })`. `name` is the display name shown by `/login` and related UI. See `deepseek.ts` for a minimal example.
 - Auth: `envApiKeyAuth()` for standard API keys, a custom `ApiKeyAuth` for ambient credentials (AWS profiles, ADC), `lazyOAuth()` where an OAuth flow exists.
 - Pass the lazy API wrapper (e.g. `openAICompletionsApi()`) as `api`; do not statically import API implementation modules.
-- Register the factory in `src/providers/all.ts`.
+- Register the factory in `src/providers/all.ts`. Add explicit `./providers/<id>` and `./providers/<id>.models` keys in `package.json` `exports` (the moved files are no longer covered by the `./providers/*` wildcard target layout).
 - Add the env var to `src/env-api-keys.ts` so the compat `getEnvApiKey()` finds it.
 
 ## 5. Tests (`packages/ai/test/`)

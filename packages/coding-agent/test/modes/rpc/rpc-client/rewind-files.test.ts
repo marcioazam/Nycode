@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
+import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

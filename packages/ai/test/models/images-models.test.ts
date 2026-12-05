@@ -9,8 +9,8 @@ import {
 	hasApi,
 	isModelType,
 	type Provider,
-} from "../../src/models.ts";
-import { InMemoryModelsStore } from "../../src/models-store.ts";
+} from "../../src/models/models.ts";
+import { InMemoryModelsStore } from "../../src/models/models-store.ts";
 import {
 	builtinModels,
 	getAllBuiltinModels,

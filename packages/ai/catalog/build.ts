@@ -1,4 +1,4 @@
-import type { OpenAICompletionsCompat } from "../src/providers/compat-schema.ts";
+import type { OpenAICompletionsCompat } from "../src/providers/models/compat-schema.ts";
 import type {
 	AnyModel,
 	Api,

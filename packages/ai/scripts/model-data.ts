@@ -15,7 +15,7 @@ export interface ModelDataManifest {
 }
 
 const MODEL_DATA_IMPORT_PATTERN =
-	/^import \{ [A-Z][A-Z0-9_]*_CLASSIFIER_MODELS, [A-Z][A-Z0-9_]*_IMAGE_MODELS, [A-Z][A-Z0-9_]*_MODELS \} from "\.\/providers\/([^"/]+)\.models\.ts";$/gm;
+	/^import \{ [A-Z][A-Z0-9_]*_CLASSIFIER_MODELS, [A-Z][A-Z0-9_]*_IMAGE_MODELS, [A-Z][A-Z0-9_]*_MODELS \} from "\.\/providers\/models\/[^"/]+\/([^"/]+)\.models\.ts";$/gm;
 
 function sha256(value: string): string {
 	return createHash("sha256").update(value).digest("hex");
@@ -98,7 +98,13 @@ export function readModelDataStructure(packageRoot: string): ModelDataStructure 
 	const dataDir = join(providersDir, "data");
 	const providerIds = readModelDataProviderIds(packageRoot);
 	const expectedShards = providerIds.map((providerId) => `${providerId}.models.ts`).sort();
-	const actualShards = readdirSync(providersDir)
+	// Generated shards live one family directory below `providers/models/`.
+	const shardsDir = join(providersDir, "models");
+	const actualShards = readdirSync(shardsDir)
+		.flatMap((entry) => {
+			const entryPath = join(shardsDir, entry);
+			return statSync(entryPath).isDirectory() ? readdirSync(entryPath) : [];
+		})
 		.filter((entry) => entry.endsWith(".models.ts"))
 		.sort();
 	if (!sameStrings(expectedShards, actualShards)) {

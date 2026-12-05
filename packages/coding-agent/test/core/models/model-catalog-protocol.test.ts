@@ -9,13 +9,13 @@ import {
 	parseModelCatalogIndex,
 	parseModelCatalogRequest,
 	selectModelCatalog,
-} from "../../../../../scripts/model-catalog-protocol.ts";
+} from "../../../../../scripts/model-catalog/model-catalog-protocol.ts";
 import { VERSION } from "../../../src/config.ts";
 import { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { allowNetwork } from "../../vitest-environment/allow-network.ts";
 
 // Runs the current client against the catalog selection a catalog server performs, using
-// the shared protocol in scripts/model-catalog-protocol.ts. Regression test for #9099.
+// the shared protocol in scripts/model-catalog/model-catalog-protocol.ts. Regression test for #9099.
 
 const legacyRevision = `sha256-${"a".repeat(64)}`;
 const mixedApiRevision = `sha256-${"b".repeat(64)}`;

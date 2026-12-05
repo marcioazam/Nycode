@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
+import { getEnvApiKey } from "../../../src/compat/env-api-keys.ts";
 import { completeSimple, getModel } from "../../../src/compat.ts";
-import { getEnvApiKey } from "../../../src/env-api-keys.ts";
 import type { StopReason, ToolCall, ToolResultMessage } from "../../../src/types/messages.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Context, Tool } from "../../../src/types/tools-and-context.ts";

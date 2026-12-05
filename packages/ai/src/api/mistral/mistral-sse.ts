@@ -1,7 +1,7 @@
 // Mistral server-sent event reading: bounded buffering, shared SSE decoding and event parsing.
 
 import { truncateErrorText } from "../../utils/errors/error-body.ts";
-import { SseDecoder } from "../../utils/sse.ts";
+import { SseDecoder } from "../../utils/stream/sse.ts";
 import { isMistralRecord, MAX_MISTRAL_ERROR_BODY_CHARS, type MistralCompletionEvent } from "./mistral-wire.ts";
 
 const MISTRAL_STREAM_DONE = Symbol("mistral-stream-done");

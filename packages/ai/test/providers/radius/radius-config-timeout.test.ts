@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadRadiusGatewayConfig } from "../../../src/providers/radius-config.ts";
+import { loadRadiusGatewayConfig } from "../../../src/providers/radius/radius-config.ts";
 
 afterEach(() => {
 	vi.restoreAllMocks();

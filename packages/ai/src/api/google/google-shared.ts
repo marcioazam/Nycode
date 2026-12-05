@@ -11,8 +11,8 @@ import {
 	type Part,
 	type ThinkingConfig,
 } from "@google/genai";
-import { clampThinkingLevel } from "../../models.ts";
-import type { ThinkingLevel } from "../../providers/model-schema.ts";
+import { clampThinkingLevel } from "../../models/models.ts";
+import type { ThinkingLevel } from "../../providers/models/model-schema.ts";
 import type { ImageContent, StopReason, TextContent, ThinkingContent } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type { StreamOptions, ThinkingBudgets } from "../../types/request-options.ts";

@@ -4,7 +4,7 @@ import {
 	stream as streamCompletions,
 	streamSimple as streamSimpleCompletions,
 } from "../../src/api/openai/openai-completions.ts";
-import { createModels, createProvider } from "../../src/models.ts";
+import { createModels, createProvider } from "../../src/models/models.ts";
 import type { Model } from "../../src/types/model-types.ts";
 import type { FetchFunction, ProviderHeaders } from "../../src/types/request-options.ts";
 import {

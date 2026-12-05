@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, str } from "../../../src/contracts/index.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { applyBatch } from "../../../src/store/commits/apply-batch.ts";
 import type { OutboxCommit } from "../../../src/store/commits/outbox.ts";
 import {
@@ -19,7 +20,6 @@ import {
 	writeContent,
 } from "../../../src/store/engine.ts";
 import { add, type ColumnRef, lt, prefix } from "../../../src/store/expression/expression.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

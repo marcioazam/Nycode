@@ -9,8 +9,8 @@ import { NodeSqliteDatabase, openNodeSqliteDatabase } from "../../src/sqlite/nod
 import type { ArchivePart } from "../../src/store/archive/archive.ts";
 import { sqliteBackend } from "../../src/store/backend.ts";
 import { json } from "../../src/store/columns/json-column.ts";
+import type { StagedWrite } from "../../src/store/commit-step/step.ts";
 import { changeDocument, createDocument, retireDocument } from "../../src/store/engine.ts";
-import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../src/store/tables/table.ts";
 import { TableChanges } from "../../src/store/tables/table-changes.ts";

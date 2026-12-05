@@ -8,10 +8,10 @@ import { ChordError } from "../../data/index.ts";
 import type { SqliteDatabase } from "../../sqlite/index.ts";
 import { chordMetrics } from "../../telemetry.ts";
 import type { TableRecord } from "../catalog.ts";
-import type { StagedWrite, Step } from "../step.ts";
 import type { CommitFence, QueuedCommit, SeriesResult } from "../store.ts";
 import type { CommitAnnouncer } from "./commit-announcer.ts";
 import type { CommitWriter, GroupWritten, SeriesCommit, Written } from "./commit-writes.ts";
+import type { StagedWrite, Step } from "./step.ts";
 
 /** What the steps need of the store: its usability check, its stop after an unknown outcome, its stopped error. */
 export type StepStore = {

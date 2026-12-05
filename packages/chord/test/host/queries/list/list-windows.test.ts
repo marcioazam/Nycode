@@ -6,7 +6,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { arr, int, listOf, local, method, obj, queries, str } from "../../../../src/contracts/index.ts";
 import { applyImmutable } from "../../../../src/delta/index.ts";
 import { createHost, defineFacet } from "../../../../src/host/index.ts";
-import { ListWindow } from "../../../../src/host/list-window.ts";
+import { ListWindow } from "../../../../src/host/lists/list-window.ts";
 import { resolveWatchable } from "../../../../src/host/reference/reference/member-handles.ts";
 import type { JsonValue } from "../../../../src/json.ts";
 import type { Source, Subscriber } from "../../../../src/state/internal.ts";

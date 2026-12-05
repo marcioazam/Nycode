@@ -21,12 +21,12 @@ import { defineDocument, type SingletonHandle } from "../../../src/documents/ind
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { sqliteBackend } from "../../../src/store/backend.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { changeDocument, createDocument } from "../../../src/store/engine.ts";
 import { eq, inArray, lt } from "../../../src/store/expression/expression.ts";
 import { TableSql, tableSqlName } from "../../../src/store/expression/sql.ts";
 import { query } from "../../../src/store/queries/query.ts";
 import { ReadPlan } from "../../../src/store/reads/read-plan.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import { openStore } from "../../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

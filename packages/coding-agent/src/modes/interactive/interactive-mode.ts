@@ -51,8 +51,8 @@ import { getProgramResumeCommand } from "./mode-ui/command-text/resume-command.t
 import type { InteractiveModeOptions } from "./mode-ui/interactive-mode-options.ts";
 import type { CompactionQueuedMessage } from "./mode-ui/transcript-items/compaction-types.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
-import { ProgramResumeReporter } from "./program-resume-reporter.ts";
-import { type BlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
+import { ProgramResumeReporter } from "./terminal-reporters/program-resume-reporter.ts";
+import { type BlockedStatus, ProgramStatusReporter } from "./terminal-reporters/program-status-reporter.ts";
 import { theme } from "./theme/instance/theme-instance.ts";
 import { initialThemeSetting } from "./theme/nycode-themes.ts";
 import { getEditorTheme, onThemeChange, setRegisteredThemes } from "./theme/theme.ts";

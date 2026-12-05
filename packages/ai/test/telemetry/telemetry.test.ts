@@ -2,7 +2,7 @@ import { getHeapStatistics } from "node:v8";
 import { InMemoryTelemetryContext, type TelemetrySpan } from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { lazyStream } from "../../src/api/lazy.ts";
-import { AI_TELEMETRY_SCHEMA, createModels, createProvider } from "../../src/models.ts";
+import { AI_TELEMETRY_SCHEMA, createModels, createProvider } from "../../src/models/models.ts";
 import { observeModelRequest } from "../../src/telemetry.ts";
 import type { AssistantMessage, AssistantMessageEvent, DeferredHandle } from "../../src/types/messages.ts";
 import type { Model } from "../../src/types/model-types.ts";

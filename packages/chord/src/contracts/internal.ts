@@ -1,7 +1,7 @@
 // Contracts for Chord's layers: accepted versions, the data behind a contract handle, and the types L4 dispatches on.
 
-export { formNormal, orderedNormal, whereNormal } from "./cache-forms.ts";
-export type { CachedData, FactData } from "./cached.ts";
+export { formNormal, orderedNormal, whereNormal } from "./cached/cache-forms.ts";
+export type { CachedData, FactData } from "./cached/cached.ts";
 export {
 	type ContractShape,
 	type CurrentMembers,
@@ -26,8 +26,8 @@ export {
 	takesNoArgs,
 	type VersionData,
 	versionAt,
-} from "./contract.ts";
-export { queryArguments } from "./declare.ts";
+} from "./contract/contract.ts";
+export { queryArguments } from "./contract/declare.ts";
 export { addressOfKey, keyOfAddress, kindOfKey, kindParams } from "./host-kind.ts";
 export { isMessageData } from "./message.ts";
 export { checkName } from "./names.ts";

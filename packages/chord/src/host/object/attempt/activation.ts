@@ -20,7 +20,7 @@ import {
 	grantedImplementation,
 	type Members,
 } from "../../members/members.ts";
-import { QueryFacade } from "../../query-facade.ts";
+import { QueryFacade } from "../../queries/query-facade.ts";
 import { ReexposedEvents } from "../../reference/reference-events.ts";
 import { Deadline } from "../deadline.ts";
 import { checkDependencies, type Dependency, type ParkedLong, type Parking } from "../dependencies.ts";

@@ -8,13 +8,13 @@ import {
 	ANTHROPIC_ORGANIZATION_ID_ENV,
 	ANTHROPIC_SERVICE_ACCOUNT_ID_ENV,
 	ANTHROPIC_WORKSPACE_ID_ENV,
-} from "../../env-api-keys.ts";
+} from "../../compat/env-api-keys.ts";
 import type { Model } from "../../types/model-types.ts";
 import type { ProviderEnv, ProviderHeaders } from "../../types/request-options.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
 import { parseJsonWithRepair } from "../../utils/json/json-parse.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
-import { type ServerSentEvent, SseDecoder } from "../../utils/sse.ts";
+import { type ServerSentEvent, SseDecoder } from "../../utils/stream/sse.ts";
 import { getAnthropicCompat } from "./anthropic-request-params.ts";
 
 // Stealth mode: Mimic Claude Code's tool naming exactly

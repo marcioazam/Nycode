@@ -21,10 +21,10 @@ import {
 	tableOwner,
 	tablesToMigrate,
 } from "../store/archive/host-data.ts";
-import { CacheRefresh } from "../store/cache-step.ts";
+import { CacheRefresh } from "../store/cache-commits/cache-step.ts";
 import { storedText } from "../store/columns/text.ts";
+import type { StagedWrite } from "../store/commit-step/step.ts";
 import type { Read, ReadRun } from "../store/reads/read.ts";
-import type { StagedWrite } from "../store/step.ts";
 import type { ChordStore } from "../store/store.ts";
 import type { TableDefinition } from "../store/tables/table.ts";
 

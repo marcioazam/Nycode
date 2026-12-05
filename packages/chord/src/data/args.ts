@@ -2,7 +2,7 @@
 
 import type { Validator } from "@nycode/schema";
 import type { Context } from "../context/index.ts";
-import { type Contract, type CurrentMembers, contractData, type VersionData } from "../contracts/contract.ts";
+import { type Contract, type CurrentMembers, contractData, type VersionData } from "../contracts/contract/contract.ts";
 import type { Static } from "../contracts/schema/constructors.ts";
 import type { Snapshot } from "../contracts/schema/snapshot.ts";
 import { type AcceptedVersion, type AcceptsTable, checkAccepts } from "../contracts/versions/accepts.ts";

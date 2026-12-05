@@ -9,8 +9,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
+import { Step } from "../../src/store/commit-step/step.ts";
 import { add, concat, eq, gt, lt, prefix, replacePrefix } from "../../src/store/expression/expression.ts";
-import { Step } from "../../src/store/step.ts";
 import type { TableChanges } from "../../src/store/tables/table-changes.ts";
 import { COUNTS_COMPILES } from "../sqlite/fake-durable-object-storage.ts";
 import { expectCollected, metered, rejection } from "../support/observation.ts";

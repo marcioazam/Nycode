@@ -1,5 +1,5 @@
 import type { ChatCompletionChunk } from "openai/resources/chat/completions.js";
-import { calculateCost } from "../../../models.ts";
+import { calculateCost } from "../../../models/models.ts";
 import type { AssistantMessage, StopReason } from "../../../types/messages.ts";
 import type { Model } from "../../../types/model-types.ts";
 import {

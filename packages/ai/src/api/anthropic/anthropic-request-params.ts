@@ -6,8 +6,8 @@ import type {
 	BetaCacheControlEphemeral as CacheControlEphemeral,
 	MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages.js";
-import { ANTHROPIC_MODELS } from "../../providers/anthropic.models.ts";
-import type { CacheRetention } from "../../providers/model-schema.ts";
+import { ANTHROPIC_MODELS } from "../../providers/models/labs/anthropic.models.ts";
+import type { CacheRetention } from "../../providers/models/model-schema.ts";
 import type { AnthropicContextManagementConfig } from "../../types/anthropic-context-management.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type { ProviderEnv, StreamOptions } from "../../types/request-options.ts";

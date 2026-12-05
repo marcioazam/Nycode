@@ -9,7 +9,7 @@ import type { FailureCause } from "../../../data/index.ts";
 import { NO_ITEMS } from "../../../lists.ts";
 import { type Dependent, type DeriveSource, Source } from "../../../state/internal.ts";
 import { capped, MAX_MESSAGE, OpenSpan, spanFailed, untraced } from "../../../telemetry.ts";
-import { attemptNodes, checkListRule, followedReads, getsFollowed } from "../../member-reads.ts";
+import { attemptNodes, checkListRule, followedReads, getsFollowed } from "../../demand/member-reads.ts";
 import type { Reader } from "../../queries/query-reader.ts";
 import { openReaders } from "../../queries/read-declarations.ts";
 import type { RefState } from "../../reference/ref-state.ts";

@@ -433,11 +433,11 @@ server.accept(webSocketLink(ws), { principal, limits: { part: 16 * MiB, decoded:
   reads again, D125) is no failure: the reader waits for the next move; a failed provider or reference on the path
   and a builder's own error fail it, and a failure ends the gap.
 - Lists (slice 14, decision "A list is its query's rows through one end"; `list.ts`, `list-window.ts`,
-  `store/window.ts`): `self.list(name, [[namedQuery, args]], { first })` returns `{ value, more }` for a state
+  `store/windows/window.ts`): `self.list(name, [[namedQuery, args]], { first })` returns `{ value, more }` for a state
   member of `{ rows, moreAfter }` and a method. A list is the query's rows from the start of its order through one
   end position (all of them while it has none; `moreAfter` is "it has an end"): one read of the store, a window,
   which follows each commit by the rows it wrote (the query's statement restricted to what a written row pairs
-  with) and changes only those rows, as splices its frame sends as ops (`store/window-rows.ts`, D61), or runs through
+  with) and changes only those rows, as splices its frame sends as ops (`store/windows/window-rows.ts`, D61), or runs through
   its end for a write it cannot follow. `more` moves the end `first` rows on. The object keeps
   a list's end by its name across attempts (`ChordObject.listMemory`): the same query, order and arguments open
   through it, other arguments a first page. One source for now. The ops of a splice (rows of a key put back sending

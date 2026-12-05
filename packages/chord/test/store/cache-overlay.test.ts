@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { SqliteExecutor } from "../../src/sqlite/index.ts";
-import type { CachedRow } from "../../src/store/cache-index.ts";
-import { CacheView, Overlay } from "../../src/store/cache-overlay.ts";
+import type { CachedRow } from "../../src/store/cache/cache-index.ts";
+import { CacheView, Overlay } from "../../src/store/cache-commits/cache-overlay.ts";
 import { cacheWorld, link } from "./cache-world.ts";
 
 /** A backend transaction as an overlay knows it: its identity. */

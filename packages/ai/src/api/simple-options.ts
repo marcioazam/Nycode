@@ -1,5 +1,5 @@
-import { clampThinkingLevel } from "../models.ts";
-import type { ModelThinkingLevel, ThinkingLevel } from "../providers/model-schema.ts";
+import { clampThinkingLevel } from "../models/models.ts";
+import type { ModelThinkingLevel, ThinkingLevel } from "../providers/models/model-schema.ts";
 import type { Api, Model } from "../types/model-types.ts";
 import type { SamplingParams, SimpleStreamOptions, StreamOptions, ThinkingBudgets } from "../types/request-options.ts";
 import type { TranscriptContext } from "../types/tools-and-context.ts";

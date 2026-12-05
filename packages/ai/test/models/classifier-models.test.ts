@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../src/auth/credential-store.ts";
-import { createModels, createProvider, getModelType } from "../../src/models.ts";
+import { createModels, createProvider, getModelType } from "../../src/models/models.ts";
 import {
 	builtinModels,
 	getAllBuiltinModels,

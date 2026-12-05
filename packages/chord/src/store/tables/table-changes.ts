@@ -5,12 +5,12 @@
 import type { Context } from "../../context/index.ts";
 import { invalid } from "../../data/internal.ts";
 import type { SqliteValue } from "../../sqlite/index.ts";
-import type { TableCache } from "../cache.ts";
-import { stageChangedKeys } from "../cache-step.ts";
+import type { TableCache } from "../cache/cache.ts";
+import { stageChangedKeys } from "../cache-commits/cache-step.ts";
+import type { StagedWrite } from "../commit-step/step.ts";
 import { applySet, type EvaluatedRow } from "../expression/evaluate.ts";
 import { compileSet, compileWhere, type SetNode } from "../expression/expression.ts";
 import type { Change } from "../reads/skip.ts";
-import type { StagedWrite } from "../step.ts";
 import type { TableHandle } from "./table-handle.ts";
 import {
 	jsonVersions,

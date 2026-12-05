@@ -1,4 +1,4 @@
-import type { OpenAICompletionsCompat, OpenAIResponsesCompat } from "../../../src/providers/compat-schema.ts";
+import type { OpenAICompletionsCompat, OpenAIResponsesCompat } from "../../../src/providers/models/compat-schema.ts";
 import type { Api, ClassifierModel, Model } from "../../../src/types/model-types.ts";
 import {
 	type ChatModel,

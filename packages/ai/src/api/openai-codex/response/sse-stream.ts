@@ -3,8 +3,8 @@
 import type { AssistantMessage } from "../../../types/messages.ts";
 import type { Model } from "../../../types/model-types.ts";
 import { formatThrownValue } from "../../../utils/errors/diagnostics.ts";
-import { SseDecoder } from "../../../utils/sse.ts";
 import type { AssistantMessageEventStream } from "../../../utils/stream/event-stream.ts";
+import { SseDecoder } from "../../../utils/stream/sse.ts";
 import { withEnvStreamIdleTimeout } from "../../../utils/stream/stream-idle.ts";
 import { processResponsesStream } from "../../openai/responses/process-stream.ts";
 import { CodexProtocolError } from "../codex-errors.ts";

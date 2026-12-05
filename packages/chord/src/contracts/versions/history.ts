@@ -1,6 +1,6 @@
 // The type-level history of a contract: every version's members and the changes that produced it.
 
-import type { CachedMember } from "../cached.ts";
+import type { CachedMember } from "../cached/cached.ts";
 import type { OrderedMember } from "../ordered.ts";
 import type { Followed, Method, QueriesMember, Schema } from "../schema/constructors.ts";
 

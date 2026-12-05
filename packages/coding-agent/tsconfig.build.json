@@ -34,7 +34,28 @@
 				"../ai/dist/api/openai-codex/*.d.ts",
 				"../ai/dist/api/system-one/*.d.ts"
 			],
-			"@nycode/ai/*": ["../ai/dist/*.d.ts", "../ai/dist/providers/*.d.ts"],
+			"@nycode/ai/providers/*": [
+				"../ai/dist/providers/*.d.ts",
+				"../ai/dist/providers/labs/*.d.ts",
+				"../ai/dist/providers/labs-cn/*.d.ts",
+				"../ai/dist/providers/openai/*.d.ts",
+				"../ai/dist/providers/clouds/*.d.ts",
+				"../ai/dist/providers/gateways/*.d.ts",
+				"../ai/dist/providers/open-model-hosts/*.d.ts",
+				"../ai/dist/providers/moonshot/*.d.ts",
+				"../ai/dist/providers/qwen/*.d.ts",
+				"../ai/dist/providers/xiaomi/*.d.ts",
+				"../ai/dist/providers/radius/*.d.ts",
+				"../ai/dist/providers/models/*.d.ts"
+			],
+			"@nycode/ai/*": [
+				"../ai/dist/*.d.ts",
+				"../ai/dist/models/*.d.ts",
+				"../ai/dist/images/*.d.ts",
+				"../ai/dist/bedrock/*.d.ts",
+				"../ai/dist/auth/*.d.ts",
+				"../ai/dist/compat/*.d.ts"
+			],
 			"@nycode/tui": ["../tui/dist/index.d.ts"],
 			"@nycode/tui/*": ["../tui/dist/*.d.ts", "../tui/dist/components/*.d.ts"]
 		},

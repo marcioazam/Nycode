@@ -4,11 +4,11 @@
  * service that drops the image cannot pass by chance.
  */
 import { describe, expect, it } from "vitest";
-import { createModels, type ModelsClassifierOptions } from "../../../src/models.ts";
-import { cloudflareWorkersAIProvider } from "../../../src/providers/cloudflare-workers-ai.ts";
-import { opencodeProvider } from "../../../src/providers/opencode.ts";
-import { openrouterProvider } from "../../../src/providers/openrouter.ts";
-import { typesafeProvider } from "../../../src/providers/typesafe.ts";
+import { createModels, type ModelsClassifierOptions } from "../../../src/models/models.ts";
+import { cloudflareWorkersAIProvider } from "../../../src/providers/clouds/cloudflare-workers-ai.ts";
+import { opencodeProvider } from "../../../src/providers/gateways/opencode.ts";
+import { openrouterProvider } from "../../../src/providers/gateways/openrouter.ts";
+import { typesafeProvider } from "../../../src/providers/labs/typesafe.ts";
 import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
 import { hasCloudflareWorkersAICredentials } from "../../live-credentials/cloudflare.ts";
 

@@ -9,7 +9,7 @@
  * It is only intended for CLI use, not browser environments.
  */
 
-import { normalizeRadiusGatewayUrl } from "../../providers/radius-config.ts";
+import { normalizeRadiusGatewayUrl } from "../../providers/radius/radius-config.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { startOAuthCallbackServer } from "./authorization-code/callback-server.ts";
 import { generatePKCE } from "./authorization-code/pkce.ts";

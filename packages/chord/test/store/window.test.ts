@@ -6,17 +6,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { int, str } from "../../src/contracts/index.ts";
+import type { StagedWrite, Step } from "../../src/store/commit-step/step.ts";
 import { eq } from "../../src/store/expression/expression.ts";
 import { query } from "../../src/store/queries/query.ts";
 import { BETWEEN } from "../../src/store/reads/read.ts";
 import { ReadPlan, type StoredRead } from "../../src/store/reads/read-plan.ts";
 import type { Change } from "../../src/store/reads/skip.ts";
-import type { StagedWrite, Step } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 import { TableChanges } from "../../src/store/tables/table-changes.ts";
-import { Window, type WindowState } from "../../src/store/window.ts";
-import { WindowRows } from "../../src/store/window-rows.ts";
+import { Window, type WindowState } from "../../src/store/windows/window.ts";
+import { WindowRows } from "../../src/store/windows/window-rows.ts";
 import { chordMetrics } from "../../src/telemetry.ts";
 import { memoryStore, tableIn, visitCountingStore } from "../support/stores.ts";
 

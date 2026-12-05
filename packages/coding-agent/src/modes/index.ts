@@ -14,7 +14,14 @@ export type {
 	RpcEventListener,
 	RpcUIHandler,
 } from "./rpc/client/client-types.ts";
-export { RpcClient } from "./rpc/rpc-client.ts";
+export { RpcClient } from "./rpc/client/rpc-client.ts";
+export {
+	type SpareClaimOptions,
+	SpareRpcPool,
+	type SpareRpcPoolOptions,
+	startupRpcClient,
+	WarmRpcClient,
+} from "./rpc/client/warm-client.ts";
 export {
 	collectSlashCommands,
 	RpcControlPlane,
@@ -47,10 +54,3 @@ export type {
 	RpcSlashCommand,
 	RpcStopTaskResult,
 } from "./rpc/rpc-types.ts";
-export {
-	type SpareClaimOptions,
-	SpareRpcPool,
-	type SpareRpcPoolOptions,
-	startupRpcClient,
-	WarmRpcClient,
-} from "./rpc/warm-client.ts";

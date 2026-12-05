@@ -10,10 +10,10 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { byEq, byPrefix } from "../../src/contracts/index.ts";
-import { TableCache } from "../../src/store/cache.ts";
-import { CommitFeed } from "../../src/store/cache-commit.ts";
-import { mirroredIndex, OneRow, prefixesOf } from "../../src/store/cache-index.ts";
-import { Interner } from "../../src/store/interner.ts";
+import { TableCache } from "../../src/store/cache/cache.ts";
+import { mirroredIndex, OneRow, prefixesOf } from "../../src/store/cache/cache-index.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
+import { CommitFeed } from "../../src/store/cache-commits/cache-commit.ts";
 import { cacheWorld, commit, expectExact, heapPerRow, Links, link, MAPPED, SHOWN, SPEC } from "./cache-world.ts";
 
 describe("forms", () => {

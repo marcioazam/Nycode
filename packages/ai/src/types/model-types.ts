@@ -6,14 +6,14 @@ import type {
 	OpenAICompletionsCompat,
 	OpenAIResponsesCompat,
 	SystemOneCompat,
-} from "../providers/compat-schema.ts";
+} from "../providers/models/compat-schema.ts";
 import type {
 	ModelCost,
 	ModelInputLimits,
 	ModelInputModality,
 	ModelPromptCache,
 	ThinkingLevelMap,
-} from "../providers/model-schema.ts";
+} from "../providers/models/model-schema.ts";
 import type { SamplingParams, SamplingParamsByThinkingLevel } from "./request-options.ts";
 
 export type KnownApi =

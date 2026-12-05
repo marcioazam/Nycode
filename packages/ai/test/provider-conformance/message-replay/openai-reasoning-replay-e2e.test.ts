@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { getModel, completeSimple as runSimple } from "../../../src/compat.ts";
-import type { ThinkingLevel } from "../../../src/providers/model-schema.ts";
+import type { ThinkingLevel } from "../../../src/providers/models/model-schema.ts";
 import type { AssistantMessage, Message } from "../../../src/types/messages.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { SimpleStreamOptions } from "../../../src/types/request-options.ts";

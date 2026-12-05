@@ -6,8 +6,8 @@
 import type { Context } from "../../context/index.ts";
 import type { SqliteValue } from "../../sqlite/index.ts";
 import { chordMetrics } from "../../telemetry.ts";
-import type { KeptRows, Ranged } from "../ranged.ts";
-import type { Step } from "../step.ts";
+import type { Step } from "../commit-step/step.ts";
+import type { KeptRows, Ranged } from "../live-reads/ranged.ts";
 import { identity, type Range, type Use } from "./read-plan.ts";
 
 /**

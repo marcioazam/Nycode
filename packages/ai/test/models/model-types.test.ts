@@ -8,8 +8,8 @@ import {
 	isModelType,
 	modelsAreEqual,
 	type Provider,
-} from "../../src/models.ts";
-import { InMemoryModelsStore, type ModelsStoreEntry } from "../../src/models-store.ts";
+} from "../../src/models/models.ts";
+import { InMemoryModelsStore, type ModelsStoreEntry } from "../../src/models/models-store.ts";
 import { getBuiltinModel } from "../../src/providers/all.ts";
 import { fauxAssistantMessage, fauxProvider } from "../../src/providers/faux.ts";
 import type { Api, ImageApi, ImageModel, Model } from "../../src/types/model-types.ts";

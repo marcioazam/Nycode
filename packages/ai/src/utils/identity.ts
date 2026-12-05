@@ -1,4 +1,4 @@
-import type { Models, MutableModels } from "../models.ts";
+import type { Models, MutableModels } from "../models/models.ts";
 import { NYCODE_AI_VERSION } from "./version.ts";
 
 /**

@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
-import { clampThinkingLevel } from "../../models.ts";
-import type { OpenAIResponsesCompat } from "../../providers/compat-schema.ts";
-import type { CacheRetention } from "../../providers/model-schema.ts";
+import { clampThinkingLevel } from "../../models/models.ts";
+import type { OpenAIResponsesCompat } from "../../providers/models/compat-schema.ts";
+import type { CacheRetention } from "../../providers/models/model-schema.ts";
 import type { AssistantMessage, Usage } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type {

@@ -7,7 +7,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import { ChordError } from "../../../../src/data/index.ts";
 import type { FollowAttach, FollowAttachment, FollowObserver } from "../../../../src/host/index.ts";
-import { FollowSource } from "../../../../src/host/object/follow.ts";
+import { FollowSource } from "../../../../src/host/object/follow/follow.ts";
 import { Batch } from "../../../../src/state/batch.ts";
 import { constant } from "../../../../src/state/index.ts";
 import type { Watchable } from "../../../../src/watch.ts";

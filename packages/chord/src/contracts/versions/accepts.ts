@@ -1,7 +1,7 @@
 // Accepted versions: the older versions a provider still serves, with the direct mappings their edits require.
 
 import type { Context } from "../../context/index.ts";
-import type { GivenIn } from "../contract.ts";
+import type { GivenIn } from "../contract/contract.ts";
 import {
 	type Contract,
 	type ContractData,
@@ -10,8 +10,8 @@ import {
 	type Kind,
 	type MembersImplementation,
 	type ShapeOf,
-} from "../contract.ts";
-import { checkKeys, entriesOf } from "../declare.ts";
+} from "../contract/contract.ts";
+import { checkKeys, entriesOf } from "../contract/declare.ts";
 import type { Method, StateSchemaOf, Static } from "../schema/constructors.ts";
 import type { Change, ChangesAfter, CurrentStep, MembersShape, OlderVersions, StepAt } from "./history.ts";
 

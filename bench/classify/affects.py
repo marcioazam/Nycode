@@ -58,6 +58,7 @@ REPO = (
     ".githooks/*",
     "scripts/ci/*",
     "scripts/check-*",
+    "scripts/*/check-*",
     "bench/*",
     ".pre-commit-config.yaml",
     ".gitignore",

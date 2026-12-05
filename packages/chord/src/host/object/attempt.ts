@@ -16,21 +16,20 @@ import type { Contribution, Registry, RegistryValue } from "../../registries/ind
 import type { RegistryContribution, RegistryWaiter } from "../../registries/internal.ts";
 import type { Writable } from "../../state/index.ts";
 import type { DeriveSource } from "../../state/internal.ts";
-import type { CommitChanges } from "../../store/cache-commit.ts";
+import type { CommitChanges } from "../../store/cache-commits/cache-commit.ts";
 import type { Columns, RowOf } from "../../store/columns/columns.ts";
 import type { Query } from "../../store/queries/query.ts";
 import type { TableDefinition } from "../../store/tables/table.ts";
 import type { Table } from "../../store/tables/table-handle.ts";
 import type { NativeWatchable, Watchable } from "../../watch.ts";
 import type { Allowed } from "../admission/admission.ts";
-import type { ResolvedCached } from "../cached-member.ts";
+import type { ResolvedCached } from "../cached/cached-member.ts";
 import type { Caller } from "../call-context/ctx.ts";
-import type { FollowOverAttach } from "../follow-over.ts";
-import type { ListOptions } from "../list-lifecycle.ts";
+import type { ListOptions } from "../lists/list-lifecycle.ts";
 import type { EventNode } from "../members/events.ts";
 import type { KeyedBinding } from "../members/members.ts";
-import type { ResolvedOrdered } from "../ordered-member.ts";
-import type { OrderedOverAttach, OrderedValueAttach, OrderedValueOverAttach } from "../ordered-source.ts";
+import type { ResolvedOrdered } from "../ordered/ordered-member.ts";
+import type { OrderedOverAttach, OrderedValueAttach, OrderedValueOverAttach } from "../ordered/ordered-source.ts";
 import type { QueriesOptions, ResolvedQuery } from "../queries/named-query.ts";
 import type { Reference } from "../reference/reference/shapes.ts";
 import type { RetryWalk } from "../reference/reference/target.ts";
@@ -95,7 +94,8 @@ import type {
 	WholeList,
 } from "./attempt/self.ts";
 import { type Activated, type Activation, AttemptState, type AttemptTrace, type NotLive } from "./attempt/state.ts";
-import type { FollowAttach } from "./follow.ts";
+import type { FollowAttach } from "./follow/follow.ts";
+import type { FollowOverAttach } from "./follow/follow-over.ts";
 import type { CloseFailed, Native, NativeCloseReason, NativeOptions } from "./native.ts";
 import type { Served } from "./object/served.ts";
 import type { ChordObject } from "./object.ts";

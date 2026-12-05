@@ -9,11 +9,11 @@ import { Session } from "node:inspector/promises";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { int, str } from "../../src/contracts/index.ts";
 import type { SqliteExecutor } from "../../src/sqlite/index.ts";
-import { TableCache } from "../../src/store/cache.ts";
-import { CommitFeed } from "../../src/store/cache-commit.ts";
-import type { CachedRow } from "../../src/store/cache-index.ts";
-import { CacheView, Overlay } from "../../src/store/cache-overlay.ts";
-import { Interner } from "../../src/store/interner.ts";
+import { TableCache } from "../../src/store/cache/cache.ts";
+import type { CachedRow } from "../../src/store/cache/cache-index.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
+import { CommitFeed } from "../../src/store/cache-commits/cache-commit.ts";
+import { CacheView, Overlay } from "../../src/store/cache-commits/cache-overlay.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 
 const Rows = defineTable("rows", { version: 1, columns: { id: str(), n: int() }, key: ["id"] });

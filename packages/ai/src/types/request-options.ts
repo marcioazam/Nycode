@@ -9,7 +9,7 @@ import type { NycodeMessagesOptions } from "../api/nycode/nycode-messages.ts";
 import type { OpenAICompletionsOptions } from "../api/openai/completions/options.ts";
 import type { OpenAIResponsesOptions } from "../api/openai/openai-responses.ts";
 import type { OpenAICodexResponsesOptions } from "../api/openai-codex/openai-codex-responses.ts";
-import type { CacheRetention, ModelThinkingLevel, ThinkingLevel } from "../providers/model-schema.ts";
+import type { CacheRetention, ModelThinkingLevel, ThinkingLevel } from "../providers/models/model-schema.ts";
 import type { ClientIdentity } from "../utils/identity.ts";
 import type { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
 import type { AnthropicContextManagementConfig } from "./anthropic-context-management.ts";

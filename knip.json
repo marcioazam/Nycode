@@ -14,17 +14,17 @@
 		".": {
 			"entry": [
 				// `node --test` of the root "test:scripts" script
-				"scripts/*.test.{mjs,ts}",
+				"scripts/*/*.test.{mjs,ts}",
 				// project extensions nycode loads from this directory
 				".nycode/extensions/*.ts",
-				// esbuild entryPoints of scripts/check-browser-smoke.mjs
-				"scripts/{agent-treeshake-smoke-entry,browser-smoke-entry,durable-browser-smoke-entry}.ts",
-				// spawned by path: scripts/fork/all.sh, scripts/diff-model-catalog.mjs, scripts/preview-packages.test.mjs
+				// esbuild entryPoints of scripts/browser-smoke/check-browser-smoke.mjs
+				"scripts/browser-smoke/{agent-treeshake-smoke-entry,browser-smoke-entry,durable-browser-smoke-entry}.ts",
+				// spawned by path: scripts/fork/all.sh, scripts/model-catalog/diff-model-catalog.mjs, scripts/preview-packages.test.mjs
 				"scripts/fork/update-lock.mjs",
-				"scripts/generate-thinking-capabilities.mjs",
+				"scripts/model-catalog/generate-thinking-capabilities.mjs",
 				"scripts/preview-packages.mjs",
-				// command line tool that scripts/pack-packages.mjs tells the user to run
-				"scripts/use-local-packages.mjs"
+				// command line tool that scripts/package-artifacts/pack-packages.mjs tells the user to run
+				"scripts/package-install/use-local-packages.mjs"
 			],
 			"project": ["scripts/**/*.{js,mjs,cjs,ts}", ".nycode/**/*.ts", "vitest.base.ts"],
 			"ignoreDependencies": [

@@ -2,8 +2,8 @@
 // Run from packages/ai: node test/models/models-api-live-demo.ts
 // Requires ANTHROPIC_API_KEY.
 
-import { createModels } from "../../src/models.ts";
-import { anthropicProvider } from "../../src/providers/anthropic.ts";
+import { createModels } from "../../src/models/models.ts";
+import { anthropicProvider } from "../../src/providers/labs/anthropic.ts";
 import type { Context } from "../../src/types/tools-and-context.ts";
 
 // ---------------------------------------------------------------------------

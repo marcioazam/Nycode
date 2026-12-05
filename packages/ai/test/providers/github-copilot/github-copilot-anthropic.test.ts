@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../../../src/compat.ts";
-import { getSupportedThinkingLevels } from "../../../src/models.ts";
+import { getSupportedThinkingLevels } from "../../../src/models/models.ts";
 
 const mockState = vi.hoisted(() => ({
 	constructorOpts: undefined as Record<string, unknown> | undefined,

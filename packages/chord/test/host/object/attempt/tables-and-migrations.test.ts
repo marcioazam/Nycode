@@ -5,7 +5,7 @@ import { type Context, BACKGROUND_CONTEXT as context } from "../../../../src/con
 import { int, local, opt, str } from "../../../../src/contracts/index.ts";
 import type { StoreSelf } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import type { StagedWrite } from "../../../../src/store/step.ts";
+import type { StagedWrite } from "../../../../src/store/commit-step/step.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
 import { defineTable } from "../../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../../src/store/tables/table-changes.ts";

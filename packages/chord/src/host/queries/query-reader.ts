@@ -19,7 +19,7 @@ import {
 	Source,
 	valueless,
 } from "../../state/internal.ts";
-import { FollowSource } from "../object/follow.ts";
+import { FollowSource } from "../object/follow/follow.ts";
 import type { NamedQueryHandle, NamedTarget, OwnQuery, QueriesChange, QueryFollower } from "./named-query.ts";
 
 /** The arguments a factory gave a reader: a value, or a watchable the arguments follow. */

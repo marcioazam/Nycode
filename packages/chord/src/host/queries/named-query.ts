@@ -15,11 +15,11 @@ import type { ColumnSet } from "../../store/columns/column-set.ts";
 import type { ScalarColumn } from "../../store/columns/columns.ts";
 import { decodeScalar, versionColumn } from "../../store/columns/rows.ts";
 import { partnerName } from "../../store/expression/expression.ts";
+import { type LiveTarget, SharedReads, type Sharing } from "../../store/live-reads/shared-read.ts";
 import type { QuerySpec } from "../../store/queries/open-query.ts";
 import { readPage } from "../../store/queries/page.ts";
 import { Query } from "../../store/queries/query.ts";
 import { type Projection, ReadPlan, type ShapeSlot, type StoredRead } from "../../store/reads/read-plan.ts";
-import { type LiveTarget, SharedReads, type Sharing } from "../../store/shared-read.ts";
 import type { TableHandle } from "../../store/tables/table-handle.ts";
 import type { Binding } from "../reference/reference.ts";
 

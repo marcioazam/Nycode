@@ -20,8 +20,8 @@ import {
 	type StoredChange,
 	storedAfter,
 } from "../../documents/internal.ts";
+import type { StagedWrite } from "../../store/commit-step/step.ts";
 import { changeDocument, createDocument } from "../../store/engine.ts";
-import type { StagedWrite } from "../../store/step.ts";
 
 /**
  * A held state's ops, folded as they come (`PendingOps`: repeated writes of one leaf keep one op; past its bound only

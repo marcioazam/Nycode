@@ -220,7 +220,7 @@ export abstract class FramedSource extends Source {
 
 	/**
 	 * The ops from `before` to `after`: the ones a frame of this commit made already for these two values when there
-	 * are some (the sources a shared read feeds, `store/shared-read.ts`, all go from the same value to the same next
+	 * are some (the sources a shared read feeds, `store/live-reads/shared-read.ts`, all go from the same value to the same next
 	 * one in one batch, which is diffed once).
 	 */
 	#diff(before: JsonValue, after: JsonValue): readonly Op[] {

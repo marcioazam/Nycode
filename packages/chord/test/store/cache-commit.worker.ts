@@ -5,9 +5,9 @@
 
 import { Session } from "node:inspector/promises";
 import { str } from "../../src/contracts/index.ts";
-import { TableCache } from "../../src/store/cache.ts";
-import { type CacheChanges, CommitFeed, tellOwners } from "../../src/store/cache-commit.ts";
-import { Interner } from "../../src/store/interner.ts";
+import { TableCache } from "../../src/store/cache/cache.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
+import { type CacheChanges, CommitFeed, tellOwners } from "../../src/store/cache-commits/cache-commit.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 
 const Rows = defineTable("rows", { version: 1, columns: { id: str() }, key: ["id"] });

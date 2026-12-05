@@ -5,7 +5,7 @@
 // reason rather than collapsing to an opaque status-only message.
 
 import { describe, expect, it, vi } from "vitest";
-import { generateImages } from "../../src/images.ts";
+import { generateImages } from "../../src/images/images.ts";
 import type { ImagesContext } from "../../src/types/images-and-classifiers.ts";
 import type { ImageModel } from "../../src/types/model-types.ts";
 

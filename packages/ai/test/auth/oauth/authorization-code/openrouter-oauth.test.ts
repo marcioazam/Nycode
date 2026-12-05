@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../../../../src/auth/credential-store.ts";
 import { openRouterOAuth } from "../../../../src/auth/oauth/authorization-code/openrouter.ts";
-import { createModels } from "../../../../src/models.ts";
-import { openrouterProvider } from "../../../../src/providers/openrouter.ts";
+import { createModels } from "../../../../src/models/models.ts";
+import { openrouterProvider } from "../../../../src/providers/gateways/openrouter.ts";
 
 const TOKEN_URL = "https://openrouter.ai/api/v1/auth/keys";
 const nativeFetch = globalThis.fetch;

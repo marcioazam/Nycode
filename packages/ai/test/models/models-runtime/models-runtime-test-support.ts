@@ -1,7 +1,7 @@
 // Providers, stores and credentials shared by the models runtime tests of this directory.
 
 import type { ApiKeyAuth, OAuthAuth, ProviderAuth } from "../../../src/auth/types.ts";
-import type { Provider } from "../../../src/models.ts";
+import type { Provider } from "../../../src/models/models.ts";
 import type { AssistantMessage } from "../../../src/types/messages.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { SimpleStreamOptions, StreamOptions } from "../../../src/types/request-options.ts";

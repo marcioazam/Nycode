@@ -6,7 +6,7 @@ import { int, local, obj, str } from "../../../../src/contracts/index.ts";
 import type { Op } from "../../../../src/delta/index.ts";
 import type { ChordHost } from "../../../../src/host/host.ts";
 import { defineFacet, type FollowAttach, type FollowObserver } from "../../../../src/host/index.ts";
-import { FollowSource } from "../../../../src/host/object/follow.ts";
+import { FollowSource } from "../../../../src/host/object/follow/follow.ts";
 import { defineRegistry } from "../../../../src/registries/index.ts";
 import type { Watchable, WatchEnd } from "../../../../src/watch.ts";
 import { loaded } from "../../../support/hosts.ts";

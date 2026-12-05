@@ -24,7 +24,7 @@ import {
 	InMemoryModelsStore,
 	type ModelsStore,
 	type ModelsStoreIdentityInput,
-} from "../models-store.ts";
+} from "../models/models-store.ts";
 import { observeModelRequest } from "../telemetry.ts";
 import type {
 	AssistantImages,

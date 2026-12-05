@@ -7,9 +7,9 @@ import { arr, bool, int, local, method, obj, queries, str, whileFollowed } from 
 import { ChordError } from "../../../src/data/index.ts";
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import type { Source } from "../../../src/state/internal.ts";
+import { SharedRead } from "../../../src/store/live-reads/shared-read.ts";
 import { query } from "../../../src/store/queries/query.ts";
 import { Read } from "../../../src/store/reads/read.ts";
-import { SharedRead } from "../../../src/store/shared-read.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import type { TestPrincipal } from "../../support/hosts.ts";
 import { flushed, instancesOf } from "../../support/observation.ts";

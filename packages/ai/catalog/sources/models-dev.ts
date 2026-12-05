@@ -1,4 +1,4 @@
-import type { ModelCost } from "../../src/providers/model-schema.ts";
+import type { ModelCost } from "../../src/providers/models/model-schema.ts";
 
 // models.dev v2 catalog. The schema is published as experimental, so everything
 // the catalog reads goes through `normalizeModelsDevModel()` below.

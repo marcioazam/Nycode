@@ -13,7 +13,7 @@ import {
 	type HostError,
 	type OrderedValueObserver,
 } from "../../src/host/index.ts";
-import { ListRequests, type OrderedRead } from "../../src/host/list-requests.ts";
+import { ListRequests, type OrderedRead } from "../../src/host/lists/list-requests.ts";
 import { expectCollected, fakeTimers, flushed, following, metered } from "../support/observation.ts";
 import {
 	idsOf,

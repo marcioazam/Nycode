@@ -4,9 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { ChordError } from "../../src/data/index.ts";
-import { TableCache } from "../../src/store/cache.ts";
-import { CommitFeed } from "../../src/store/cache-commit.ts";
-import { Interner } from "../../src/store/interner.ts";
+import { TableCache } from "../../src/store/cache/cache.ts";
+import { Interner } from "../../src/store/cache/interner.ts";
+import { CommitFeed } from "../../src/store/cache-commits/cache-commit.ts";
 import { cacheWorld, Links, SPEC, unreported } from "./cache-world.ts";
 
 const ENDED = new ChordError({ code: "released", reason: "ended", message: "ended" });

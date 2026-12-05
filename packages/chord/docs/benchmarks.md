@@ -1406,8 +1406,8 @@ ending +31, −35 and −9 KiB; a round's work peaks at 11 MiB). Every cache of 
 
 | Cache | Key | Holds | An entry goes |
 | --- | --- | --- | --- |
-| granted members (`contracts/contract.ts`) | the contract version, then the granted set; and the names' text | the members a binding granted those names has | with the set; the names' entry once nothing has its members; all with the version |
-| grant indexes (`contracts/contract.ts`) | the version, then the granted set | the indexes of the set's names | with the set or the version |
+| granted members (`contracts/contract/contract.ts`) | the contract version, then the granted set; and the names' text | the members a binding granted those names has | with the set; the names' entry once nothing has its members; all with the version |
+| grant indexes (`contracts/contract/contract.ts`) | the version, then the granted set | the indexes of the set's names | with the set or the version |
 | a version's grant table (`host/admission.ts`) | the version's grants | each grant's index; the granted sets by a hash, weakly | a set with the last decision that granted it; the table with the version |
 | a granted set's names (`host/admission.ts`) | the granted set | its sorted names | with the set |
 | member positions (`host/members.ts`) | a version's map of members | each name's position | with the version |

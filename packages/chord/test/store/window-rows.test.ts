@@ -11,7 +11,7 @@ import { query } from "../../src/store/queries/query.ts";
 import { ReadPlan, type StoredRead } from "../../src/store/reads/read-plan.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
-import { GroupRows, spliced, splicesOf, WindowRows, type WindowSplice } from "../../src/store/window-rows.ts";
+import { GroupRows, spliced, splicesOf, WindowRows, type WindowSplice } from "../../src/store/windows/window-rows.ts";
 import { memoryStore, tableIn } from "../support/stores.ts";
 
 const Rows = defineTable("rows", {

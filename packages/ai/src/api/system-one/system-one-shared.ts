@@ -1,4 +1,4 @@
-import type { SystemOneCompat } from "../../providers/compat-schema.ts";
+import type { SystemOneCompat } from "../../providers/models/compat-schema.ts";
 import type { ClassifierAnswer, ClassifierContext, ClassifierResult } from "../../types/images-and-classifiers.ts";
 import type { ImageContent } from "../../types/messages.ts";
 import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";

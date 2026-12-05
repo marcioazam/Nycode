@@ -5,9 +5,9 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT } from "../../../src/context/index.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { eq } from "../../../src/store/expression/expression.ts";
 import { ReadRefresh } from "../../../src/store/reads/reads.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import type { TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
 import { metered } from "../../support/observation.ts";

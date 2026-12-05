@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { createHost, defineFacet, type Host } from "../../src/host/index.ts";
-import { GivenOrdered, ReferenceOrdered } from "../../src/host/ordered-member.ts";
-import { OrderedSource } from "../../src/host/ordered-source.ts";
+import { GivenOrdered, ReferenceOrdered } from "../../src/host/ordered/ordered-member.ts";
+import { OrderedSource } from "../../src/host/ordered/ordered-source.ts";
 import { flushed } from "../support/observation.ts";
 import { type Row, Rows, Runtime, rowsOf, Source } from "./fixtures/ordered.ts";
 

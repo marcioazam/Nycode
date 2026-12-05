@@ -56,7 +56,7 @@ export const workspaceSourcePaths = {
 	mcpTesting: fileURLToPath(new URL("./packages/mcp/src/testing/index.ts", import.meta.url)),
 	aiIndex: fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
 	aiCompat: fileURLToPath(new URL("./packages/ai/src/compat.ts", import.meta.url)),
-	aiModels: fileURLToPath(new URL("./packages/ai/src/models.ts", import.meta.url)),
+	aiModels: fileURLToPath(new URL("./packages/ai/src/models/models.ts", import.meta.url)),
 	aiOAuth: fileURLToPath(new URL("./packages/ai/src/oauth.ts", import.meta.url)),
 	aiApi: fileURLToPath(new URL("./packages/ai/src/api", import.meta.url)),
 	aiProviders: fileURLToPath(new URL("./packages/ai/src/providers", import.meta.url)),
@@ -77,7 +77,7 @@ const aiManifest: { exports: Record<string, { import: string }> } = JSON.parse(
 	readFileSync(new URL("./packages/ai/package.json", import.meta.url), "utf8"),
 );
 const aiGroupedSubpathAliases = Object.entries(aiManifest.exports)
-	.filter(([subpath]) => /^\.\/(?:api|utils)\/[^*]+$/.test(subpath))
+	.filter(([subpath]) => /^\.\/(?:api|utils|providers)\/[^*]+$/.test(subpath) || /^\.\/[^*/]+$/.test(subpath))
 	.map(([subpath, target]) => ({
 		find: `@nycode/ai/${subpath.slice(2)}`,
 		replacement: fileURLToPath(

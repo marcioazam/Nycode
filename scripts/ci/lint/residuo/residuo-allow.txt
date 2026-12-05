@@ -30,7 +30,7 @@ packages/coding-agent/test/extensions/headless-lean/index.test.ts | # Working co
 packages/coding-agent/src/extensions/headless-lean/index.ts | \(pi\)|\(\?:pi|nycode\) | compat | the headless-lean extension still accepts the origin contract title
 packages/coding-agent/test/core/prompts/builtin-instructions.test.ts | \(pi\) | compat | same title, tested
 packages/coding-agent/src/self-update/changelog.ts | earendil-works\)\\/pi-mono | upstream | legacy repository the changelog links are normalized from
-scripts/release-notes.mjs | earendil-works\)\\/pi-mono | upstream | legacy repository the release-note links are normalized from
+scripts/release/release-notes.mjs | earendil-works\)\\/pi-mono | upstream | legacy repository the release-note links are normalized from
 
 # references to the records the migration keeps.
 packages/coding-agent/* | (claude-home/)?docs/pi-[\w.-]+\.md | migracao | pointers to records written about the origin harness
@@ -65,9 +65,9 @@ packages/coding-agent/examples/* | pi-doom|PI MASCOT | terceiros | names of exam
 apps/* | \bPI\b | falso-positivo | Math.PI, fixtures, diagram nodes and constants named PI
 packages/* | Math\.PI | falso-positivo | the constant
 packages/* | (npm:|/)?pi-(tools|formatter|markdown-preview|interactive-subagents|observational-memory|demo-extension|mcp-adapter|tools-filter) | terceiros | names of third-party extension packages used as fixtures and examples
-scripts/sync-versions.test.mjs | @mariozechner/pi-ai | compat | fixture of a manifest that still holds the legacy name
-scripts/coding-agent-smoke.test.mjs | @earendil-works\\/undeclared | terceiros | scope of an undeclared package used as a fixture
-scripts/check-runtime-deps.test.mjs | @earendil-works\\/pi-server | terceiros | scope of an undeclared package used as a fixture
+scripts/release/sync-versions.test.mjs | @mariozechner/pi-ai | compat | fixture of a manifest that still holds the legacy name
+scripts/package-install/coding-agent-smoke.test.mjs | @earendil-works\\/undeclared | terceiros | scope of an undeclared package used as a fixture
+scripts/dependencies/check-runtime-deps.test.mjs | @earendil-works\\/pi-server | terceiros | scope of an undeclared package used as a fixture
 packages/coding-agent/docs/extensions.md | @mariozechner/\*`, `@earendil-works/nycode-\* | compat | states that the legacy module names are no longer resolved
 packages/coding-agent/test/core/extensions/discovery.test.ts | @mariozechner/\* | compat | proves the legacy module name is not resolved
 apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p2 packages

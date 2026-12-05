@@ -21,14 +21,14 @@ def verdict(*files: str, files_changes: dict[str, list[str]] | None = None) -> b
         ("docs/a.md", "docs/specs/x.txt", "README.md", "AGENTS.md", "CHANGELOG.md"),
         ("packages/coding-agent/docs/usage.md", "packages/tui/README.md"),
         (".github/workflows/ci.yml", ".husky/pre-commit", "scripts/ci/run-static.sh"),
-        ("scripts/check-leaks.sh", "scripts/check-pinned-deps.mjs"),
+        ("scripts/check-leaks.sh", "scripts/dependencies/check-pinned-deps.mjs"),
         ("bench/run.py", "bench/tests/test_x.py", "bench/arms/nycode"),
         ("LICENSE", "NOTICE", ".gitignore", ".gitattributes", ".editorconfig"),
         (".gitleaks.toml", ".leak-allow", ".gitleaksignore", ".pre-commit-config.yaml"),
         (
             "packages/ai/test/provider-conformance/stream-lifecycle/stream.test.ts",
             "packages/coding-agent/test/suite/x.ts",
-            "scripts/check-runtime-deps.test.mjs",
+            "scripts/dependencies/check-runtime-deps.test.mjs",
             "bench/tests/test_y.py",
             "tools/test_z.py",
         ),
@@ -87,7 +87,7 @@ def test_non_functional(files: tuple[str, ...]) -> None:
         ("package.json",),
         ("packages/ai/package.json",),
         ("package-lock.json",),
-        ("scripts/build-coding-agent-bundle.mjs",),
+        ("scripts/build/build-coding-agent-bundle.mjs",),
         ("something/unknown.bin",),
         (),  # empty diff: nothing proven
     ],
@@ -126,7 +126,7 @@ def test_developer_tooling_is_non_functional(path: str) -> None:
         "packages/coding-agent/src/core/schemas/tool.ts",  # `*` does not cross a segment
         "packages/coding-agent/src/examples/a.ts",
         "packages/env/src/index.ts",
-        "scripts/build-coding-agent-bundle.mjs",
+        "scripts/build/build-coding-agent-bundle.mjs",
         "tsconfig.base.json",
     ],
 )

@@ -11,7 +11,7 @@ import type {
 	LoginOptions,
 	ProviderAuth,
 } from "../auth/types.ts";
-import type { ModelsStore, ModelsStoreEntry } from "../models-store.ts";
+import type { ModelsStore, ModelsStoreEntry } from "../models/models-store.ts";
 import type {
 	AssistantImages,
 	ClassifierContext,

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
+import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 
 const tempDirs: string[] = [];
 

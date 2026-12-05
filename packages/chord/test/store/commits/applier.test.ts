@@ -4,10 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
+import { Step } from "../../../src/store/commit-step/step.ts";
 import { IdAllocator } from "../../../src/store/commits/allocator.ts";
 import { applyWrite } from "../../../src/store/commits/applier.ts";
 import type { StoreWrite } from "../../../src/store/commits/writes.ts";
-import { Step } from "../../../src/store/step.ts";
 import { rejection } from "../../support/observation.ts";
 
 const TABLE = "app.store:edits";

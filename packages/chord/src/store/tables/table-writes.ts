@@ -6,9 +6,9 @@ import type { TableRecord } from "../catalog.ts";
 import type { ColumnRecord } from "../columns/columns.ts";
 import type { EncodedRow, Scalar, StoredRow } from "../columns/rows.ts";
 import { versionColumn } from "../columns/rows.ts";
+import type { StagedWrite, Step } from "../commit-step/step.ts";
 import type { SetNode, WhereNode } from "../expression/expression.ts";
 import { columnSql, createIndexSql, createTableSql, dropIndexSql, quote, type Statement } from "../expression/sql.ts";
-import type { StagedWrite, Step } from "../step.ts";
 import type { TableDefinition } from "./table.ts";
 import type { AlterEdit, TableEdit } from "./table-history.ts";
 

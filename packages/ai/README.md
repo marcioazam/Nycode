@@ -2000,7 +2000,7 @@ The separate `ImagesModels`/`ImagesProvider` collection that existed briefly (`c
 
 ### Adding a New Provider
 
-Adding a new LLM provider requires changes across multiple files. The layered layout: API implementations live in `src/api/`, provider factories in `src/providers/`, stable generated catalog wrappers live in `src/providers/<id>.models.ts`, and `src/models.generated.ts` registers them. This checklist covers all necessary steps:
+Adding a new LLM provider requires changes across multiple files. The layered layout: API implementations live in `src/api/<group>/`, provider factories in `src/providers/<family>/`, stable generated catalog wrappers live in `src/providers/models/<family>/<id>.models.ts`, and `src/models.generated.ts` registers them. This checklist covers all necessary steps:
 
 #### 1. Core Types (`src/types/model-types.ts`, `src/types/request-options.ts`)
 
@@ -2022,15 +2022,15 @@ Add a lazy wrapper `src/api/<group>/<api-id>.lazy.ts` (`<name>Api()` via `lazyAp
 #### 3. Model Catalog (`catalog/providers/<group>/<id>.ts`)
 
 - Add a provider definition and register it in `catalog/providers/index.ts`; see `catalog/README.md` for the build order and helpers
-- Map chat/tool-capable provider data to `Model`, image-generation data to `ImageModel`, and models.dev `type: "decision"` entries to `ClassifierModel`; hydration groups the ignored `src/providers/data/<id>.json` values by API while stable `src/providers/<id>.models.ts` wrappers derive exact model/API types directly from those JSON keys
+- Map chat/tool-capable provider data to `Model`, image-generation data to `ImageModel`, and models.dev `type: "decision"` entries to `ClassifierModel`; hydration groups the ignored `src/providers/data/<id>.json` values by API while stable `src/providers/models/<family>/<id>.models.ts` wrappers derive exact model/API types directly from those JSON keys
 - Keep model ids unique within each provider and model type; emit separate entries when an upstream model supports multiple operations
 - Handle provider-specific quirks (pricing format, capability flags, model ID transformations) in the provider definition
 
-#### 4. Provider Factory (`src/providers/<id>.ts`)
+#### 4. Provider Factory (`src/providers/<family>/<id>.ts`)
 
 - `createProvider()` wiring catalog + auth + the lazy API wrapper
 - Auth: `envApiKeyAuth` for standard key providers, a custom `ApiKeyAuth` for ambient auth (AWS profiles, ADC), `lazyOAuth` where an OAuth flow exists
-- Register the factory in `src/providers/all.ts`
+- Register the factory in `src/providers/all.ts`; add explicit `./providers/<id>` and `./providers/<id>.models` keys to `exports` in `package.json`
 - If it is a new API: register it in the builtin list in `src/compat.ts` and add explicit `./api/<api-id>` and `./api/<api-id>.lazy` keys to `exports` in `package.json` (the `./api/*` subpath export covers only the files directly in `src/api/`)
 
 #### 5. Tests (`test/`)

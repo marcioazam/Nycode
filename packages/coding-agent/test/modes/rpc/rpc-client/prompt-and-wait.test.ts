@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JsonAgentSessionEvent } from "../../../../src/modes/json-event.ts";
-import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
+import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 
 type RpcClientTestAccess = {
 	send: (command: { type: string }) => Promise<unknown>;

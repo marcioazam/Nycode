@@ -1,5 +1,5 @@
-import type { OpenAICompletionsCompat } from "../../../src/providers/compat-schema.ts";
-import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
+import type { OpenAICompletionsCompat } from "../../../src/providers/models/compat-schema.ts";
+import type { ThinkingLevelMap } from "../../../src/providers/models/model-schema.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import { addMissing, defineProvider, modelsDevClassifiers, modelsDevModels } from "../../define.ts";
 import { getEffortThinkingLevelMap } from "../../reasoning.ts";

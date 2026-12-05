@@ -3,7 +3,7 @@
 `node catalog/generate.ts` (`npm run generate-models`) fetches upstream catalogs and writes the built-in model catalog:
 
 - `src/providers/data/<provider>.json`: model values, grouped by API (gitignored)
-- `src/providers/<provider>.models.ts` and `src/models.generated.ts`: typed wrappers (committed)
+- `src/providers/models/<family>/<provider>.models.ts` and `src/models.generated.ts`: typed wrappers (committed)
 - with `--json-output <dir>`: the public catalog JSON for a configured catalog server. It replaces `models.json`, `models.all.json`, `providers.json` and the `providers/*.json` files and leaves everything else in `<dir>` alone
 
 ## Layout
@@ -44,7 +44,7 @@ export default defineProvider({
 
 ## Released clients
 
-A configured catalog server serves each published catalog to every released Nycode at or above `MINIMUM_PI_VERSION` (`scripts/model-catalog-minimum-version.mjs` in the repository root). Released clients use it within hours, without updating Nycode, and combine it with their own code's defaults, such as `detectCompat()` in `src/api/openai/openai-completions.ts`.
+A configured catalog server serves each published catalog to every released Nycode at or above `MINIMUM_PI_VERSION` (`scripts/model-catalog/model-catalog-minimum-version.mjs` in the repository root). Released clients use it within hours, without updating Nycode, and combine it with their own code's defaults, such as `detectCompat()` in `src/api/openai/openai-completions.ts`.
 
 A catalog change must therefore work with the latest release's code, not only with the code in the same commit. Example: a new code default makes `supportsDeveloperRole: false` redundant for a provider, so the line is removed from the catalog. Released clients still default to `true` and start sending the `developer` role, which the provider rejects.
 

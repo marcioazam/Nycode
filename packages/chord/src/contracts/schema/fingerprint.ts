@@ -2,9 +2,9 @@
 // documents and an app's own stored shapes keep). Not a security boundary.
 
 import type { JsonValue } from "../../json.ts";
-import type { Kind, MembersData, TickData, VersionData } from "../contract.ts";
+import type { Kind, MembersData, TickData, VersionData } from "../contract/contract.ts";
 import type { ParamsData } from "../params.ts";
-import type { VersionTicks } from "../ticks.ts";
+import type { VersionTicks } from "../ticks/ticks.ts";
 import type { Change } from "../versions/history.ts";
 import type { Schema } from "./constructors.ts";
 import { snapshotSchema } from "./snapshot.ts";

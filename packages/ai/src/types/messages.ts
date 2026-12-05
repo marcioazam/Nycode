@@ -1,4 +1,4 @@
-import type { ModelThinkingLevel } from "../providers/model-schema.ts";
+import type { ModelThinkingLevel } from "../providers/models/model-schema.ts";
 import type { AssistantDiagnostic } from "./anthropic-context-management.ts";
 import type { IsJsonCompatible, JsonObject, JsonRepresentation, JsonValue } from "./json.ts";
 import type { Api, ProviderId } from "./model-types.ts";

@@ -1,4 +1,4 @@
-// Tests of shared live reads (`src/store/shared-read.ts`; decision "Identical live reads share one source"): readers of
+// Tests of shared live reads (`src/store/live-reads/shared-read.ts`; decision "Identical live reads share one source"): readers of
 // the same provider instance's named query with the same arguments and shape share one read: one entry in the store's
 // index, one run, one decode and one value per write. Arguments that change move a reader between reads, the
 // provider's restart moves every reader to one read of its successor, a shared run is counted once, a failure reaches
@@ -11,9 +11,9 @@ import { createHost, defineFacet, type FacetHost, type Host } from "../../src/ho
 import { Attempt } from "../../src/host/object/attempt.ts";
 import { OwnQuery } from "../../src/host/queries/named-query.ts";
 import { eq } from "../../src/store/expression/expression.ts";
+import { type ReadSubscriber, SharedRead } from "../../src/store/live-reads/shared-read.ts";
 import { query } from "../../src/store/queries/query.ts";
 import { Read } from "../../src/store/reads/read.ts";
-import { type ReadSubscriber, SharedRead } from "../../src/store/shared-read.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 import { changesOf, delivered, expectCollected, flushed, instancesOf, metered } from "../support/observation.ts";
 import { memoryStore } from "../support/stores.ts";

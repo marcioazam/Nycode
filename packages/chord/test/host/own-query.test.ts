@@ -1,10 +1,10 @@
 // Tests of an attempt's own live queries in a version with followed members (ERNDL-1242): a first load let go of.
 
 import { describe, expect, it } from "vitest";
-import { OwnLiveQuery } from "../../src/host/own-query.ts";
+import { OwnLiveQuery } from "../../src/host/queries/own-query.ts";
 import type { FramedOwner } from "../../src/state/internal.ts";
+import type { LiveTarget } from "../../src/store/live-reads/shared-read.ts";
 import type { LiveQuery } from "../../src/store/queries/live-query.ts";
-import type { LiveTarget } from "../../src/store/shared-read.ts";
 
 describe("an own query's first load let go of (ERNDL-1242)", () => {
 	it("reports a failure it still meets: nobody awaits it to report it", async () => {

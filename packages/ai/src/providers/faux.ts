@@ -1,4 +1,4 @@
-import { createProvider, type Provider } from "../models.ts";
+import { createProvider, type Provider } from "../models/models.ts";
 import type {
 	AssistantMessage,
 	DeferredHandle,

@@ -20,12 +20,12 @@ export * from "./api/nycode/nycode-messages.lazy.ts";
 export * from "./api/openai/openai-completions.lazy.ts";
 export * from "./api/openai/openai-responses.lazy.ts";
 export * from "./api/openai-codex/openai-codex-responses.lazy.ts";
-export * from "./env-api-keys.ts";
-export * from "./image-models.ts";
-export * from "./images.ts";
-export * from "./images-api-registry.ts";
+export * from "./compat/env-api-keys.ts";
+export * from "./compat/legacy-api-aliases.ts";
+export * from "./images/image-models.ts";
+export * from "./images/images.ts";
+export * from "./images/images-api-registry.ts";
 export * from "./index.ts";
-export * from "./legacy-api-aliases.ts";
 export * from "./providers/images/register-builtins.ts";
 
 import { anthropicMessagesApi } from "./api/anthropic/anthropic-messages.lazy.ts";
@@ -38,8 +38,8 @@ import { nycodeMessagesApi } from "./api/nycode/nycode-messages.lazy.ts";
 import { openAICompletionsApi } from "./api/openai/openai-completions.lazy.ts";
 import { openAIResponsesApi } from "./api/openai/openai-responses.lazy.ts";
 import { openAICodexResponsesApi } from "./api/openai-codex/openai-codex-responses.lazy.ts";
-import { getEnvApiKey } from "./env-api-keys.ts";
-import type { ModelsApiStreamOptions } from "./models.ts";
+import { getEnvApiKey } from "./compat/env-api-keys.ts";
+import type { ModelsApiStreamOptions } from "./models/models.ts";
 import { builtinModels, getBuiltinModel, getBuiltinModels, getBuiltinProviders } from "./providers/all.ts";
 
 export type { BuiltinProvider } from "./providers/all.ts";

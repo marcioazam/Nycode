@@ -13,8 +13,8 @@ import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { listOf, local, method, ordered, str } from "../../src/contracts/index.ts";
 import { applyImmutable, type Op } from "../../src/delta/index.ts";
 import { createHost, defineFacet, type Host } from "../../src/host/index.ts";
-import { OrderedList } from "../../src/host/ordered-list.ts";
-import type { ReferenceOrdered } from "../../src/host/ordered-member.ts";
+import { OrderedList } from "../../src/host/ordered/ordered-list.ts";
+import type { ReferenceOrdered } from "../../src/host/ordered/ordered-member.ts";
 import { Batch } from "../../src/state/internal.ts";
 import { delivered, fakeTimers, flushed, following, metered } from "../support/observation.ts";
 import {

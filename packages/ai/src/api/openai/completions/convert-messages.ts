@@ -30,7 +30,7 @@ import {
 	type CompletionsThinkingSignature,
 	decodeLegacyToolCallReasoningDetail,
 	decodeThinkingSignature,
-} from "./reasoning-details.ts";
+} from "./reasoning/reasoning-details.ts";
 
 /**
  * Check if conversation messages contain tool calls or tool results.

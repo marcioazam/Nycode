@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
-import { ListWindow } from "../../../../src/host/list-window.ts";
+import { ListWindow } from "../../../../src/host/lists/list-window.ts";
 import { Read } from "../../../../src/store/reads/read.ts";
 import { expectCollected, flushed, following, instancesOf } from "../../../support/observation.ts";
 import { hosted, ids, Screen, storePlugin } from "./list-fixtures.ts";

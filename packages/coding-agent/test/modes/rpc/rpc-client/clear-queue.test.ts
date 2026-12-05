@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RpcClient } from "../../../../src/modes/rpc/rpc-client.ts";
+import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 
 type RpcClientPrivate = {
 	send: (command: { type: string }) => Promise<unknown>;

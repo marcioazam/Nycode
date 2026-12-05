@@ -156,7 +156,7 @@ type Reference<C> = PlainMembers<C> & { readonly [M in Grantable]?: Member<M> } 
 4 s; a session state change skip-tested about 20,000 reads of other sessions.
 
 **The rule.** A pure speedup: a commit tests a read only if a written row could be in its result before or after the
-write; every candidate still goes through `skips()` as today. Per table, an index (`store/read-index.ts`, used only by
+write; every candidate still goes through `skips()` as today. Per table, an index (`store/live-reads/read-index.ts`, used only by
 `reads.ts`) keeps:
 
 1. **Equality buckets:** a read whose bound plan has, on this table, `column = value` conditions on a set of columns

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
-const sourceEntry = new URL("../../src/models.ts", import.meta.url).href;
+const sourceEntry = new URL("../../src/models/models.ts", import.meta.url).href;
 
 // Install before linking the static imports, so unused barrel re-exports are checked too.
 const preload = `data:text/javascript,${encodeURIComponent(`

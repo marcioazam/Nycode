@@ -28,9 +28,9 @@ features in this area and what p3 does with each:
 | data migrations (`migrate-*.ts`) | none: p3 starts empty |
 
 **coding-agent** is the model for packaging (read for this brief: `packages/coding-agent/package.json`,
-`scripts/build-coding-agent-bundle.mjs`, `scripts/package-files.mjs`, `scripts/local-release.mjs` with
+`scripts/build/build-coding-agent-bundle.mjs`, `scripts/package-files.mjs`, `scripts/release/local-release.mjs` with
 `package-artifacts.mjs`, `local-package-install.mjs` and `npm-command.mjs`, `.nycode/skills/release.md`,
-`scripts/generate-coding-agent-install-lock.mjs`). What p3 takes from it, and what not:
+`scripts/package-artifacts/generate-coding-agent-install-lock.mjs`). What p3 takes from it, and what not:
 
 | coding-agent | p3 |
 | --- | --- |
@@ -432,7 +432,7 @@ workers component takes `dist/worker.js` as its entry.
   exists is resolved through links, so a link to the repository's parent is refused too). It writes a marker file,
   `.p3-release`, into its output; a directory that is not empty and has no marker is never touched, and `--force`
   removes only what a run makes there (`.p3-release`, `tarballs/`, `install/`, `p3`); without `--force` a previous
-  release is refused. This is stricter than `scripts/package-artifacts.mjs` (which removes the whole directory with
+  release is refused. This is stricter than `scripts/package-artifacts/package-artifacts.mjs` (which removes the whole directory with
   `--force` and allows `.artifacts/` inside the repository): p3's release must be outside the repository, and nothing
   the script did not make is removed. `test/release-local.test.ts`, 4 tests, with the reviewers' paths.
 - **The launcher's warning filter (Sol, Astra).** It no longer replaces Node's printer: it wraps

@@ -3,9 +3,9 @@ import type { AddressInfo } from "node:net";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import { stream as streamAnthropic } from "../../../src/api/anthropic/anthropic-messages.ts";
+import { findEnvKeys, getEnvApiKey } from "../../../src/compat/env-api-keys.ts";
 import { getModel, normalizeContext, streamSimple } from "../../../src/compat.ts";
-import { findEnvKeys, getEnvApiKey } from "../../../src/env-api-keys.ts";
-import { getSupportedThinkingLevels } from "../../../src/models.ts";
+import { getSupportedThinkingLevels } from "../../../src/models/models.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 

@@ -10,12 +10,12 @@ import { arr, int, local, method, obj, opt, str } from "../../../src/contracts/i
 import type { ChordError } from "../../../src/data/index.ts";
 import { createHost, defineFacet, type FacetHost, type HostError, type StoreSelf } from "../../../src/host/index.ts";
 import { json } from "../../../src/store/columns/json-column.ts";
+import type { Step } from "../../../src/store/commit-step/step.ts";
 import { eq } from "../../../src/store/expression/expression.ts";
 import { LiveQuery } from "../../../src/store/queries/live-query.ts";
 import { query } from "../../../src/store/queries/query.ts";
 import { Read } from "../../../src/store/reads/read.ts";
 import { ReadRefresh, Reads } from "../../../src/store/reads/reads.ts";
-import type { Step } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { COUNTS_COMPILES } from "../../sqlite/fake-durable-object-storage.ts";

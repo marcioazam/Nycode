@@ -1,4 +1,4 @@
-// What a range's or a count's read keeps (`store/ranged.ts`): the keys and bound of its last adopted run and of a
+// What a range's or a count's read keeps (`store/live-reads/ranged.ts`): the keys and bound of its last adopted run and of a
 // commit group's run not adopted yet, by transaction; the rows of a range (one past its limit), the number of a count;
 // a commit's refresh skip-tested. Run from packages/chord:
 //   node ../../node_modules/vitest/dist/cli.js --run test/store/ranged.test.ts
@@ -6,12 +6,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { int, str } from "../../src/contracts/index.ts";
+import type { Step } from "../../src/store/commit-step/step.ts";
 import { eq } from "../../src/store/expression/expression.ts";
+import { Ranged } from "../../src/store/live-reads/ranged.ts";
 import { query } from "../../src/store/queries/query.ts";
-import { Ranged } from "../../src/store/ranged.ts";
 import type { ReadKind, ReadRun } from "../../src/store/reads/read.ts";
 import { ReadPlan, type StoredRead } from "../../src/store/reads/read-plan.ts";
-import type { Step } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 import { chordMetrics } from "../../src/telemetry.ts";

@@ -1,7 +1,7 @@
 // Audit finding 21: shrinking an RPC event to the client's frame cap.
 import { describe, expect, it, vi } from "vitest";
+import { RpcClient } from "../../../src/modes/rpc/client/rpc-client.ts";
 import { serializeLimited } from "../../../src/modes/rpc/frame-limit.ts";
-import { RpcClient } from "../../../src/modes/rpc/rpc-client.ts";
 
 describe("serializeLimited", () => {
 	it("returns small events unchanged", () => {

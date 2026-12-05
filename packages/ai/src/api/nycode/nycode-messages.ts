@@ -9,7 +9,7 @@
  * models.json custom provider with `"api": "nycode-messages"`.
  */
 
-import type { CacheRetention, ThinkingLevel } from "../../providers/model-schema.ts";
+import type { CacheRetention, ThinkingLevel } from "../../providers/models/model-schema.ts";
 import type { JsonObject, JsonValue } from "../../types/json.ts";
 import type { AssistantMessage, AssistantMessageEvent, ToolCall } from "../../types/messages.ts";
 import type { Model } from "../../types/model-types.ts";
@@ -21,8 +21,8 @@ import { headersToRecord, providerHeadersToRecord } from "../../utils/http/heade
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
-import { SseDecoder } from "../../utils/sse.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
+import { SseDecoder } from "../../utils/stream/sse.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { ownedSlice } from "../../utils/text/text.ts";
 

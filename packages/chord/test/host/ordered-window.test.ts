@@ -18,8 +18,8 @@ import {
 	type OrderedStart,
 	type RowsListener,
 	type SourceSplice,
-} from "../../src/host/ordered-source.ts";
-import { type OrderedChange, type OrderedFrom, OrderedWindow } from "../../src/host/ordered-window.ts";
+} from "../../src/host/ordered/ordered-source.ts";
+import { type OrderedChange, type OrderedFrom, OrderedWindow } from "../../src/host/ordered/ordered-window.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { Batch } from "../../src/state/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";

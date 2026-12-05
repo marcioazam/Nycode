@@ -1,7 +1,7 @@
 // A cache as reads and its owner hold it (ERNDL-1354): synchronous reads as of the last adopted commit — a row by key, index entries, ordered entries, every row — the change a commit makes to one row, and the owner's change feed.
 
 import type { CachedRowsOf, IndexValues } from "../../contracts/index.ts";
-import type { CachedRow, RowKey } from "../cache-index.ts";
+import type { CachedRow, RowKey } from "./cache-index.ts";
 
 /** Values an index read takes, by index name. */
 export type ValuesByName = { readonly [name: string]: readonly unknown[] };

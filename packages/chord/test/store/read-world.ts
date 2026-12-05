@@ -9,6 +9,7 @@ import { BACKGROUND_CONTEXT } from "../../src/context/index.ts";
 import { bool, int, opt, str } from "../../src/contracts/index.ts";
 import { Batch } from "../../src/state/internal.ts";
 import { defineColumns } from "../../src/store/columns/column-set.ts";
+import type { StagedWrite } from "../../src/store/commit-step/step.ts";
 import {
 	and,
 	compile,
@@ -25,7 +26,6 @@ import { OpenQuery, type OpenRead } from "../../src/store/queries/open-query.ts"
 import { type Query, query } from "../../src/store/queries/query.ts";
 import { BETWEEN, type ReadKind, type ReadRun } from "../../src/store/reads/read.ts";
 import { ReadRefresh } from "../../src/store/reads/reads.ts";
-import type { StagedWrite } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../src/store/tables/table.ts";
 import { TableChanges } from "../../src/store/tables/table-changes.ts";

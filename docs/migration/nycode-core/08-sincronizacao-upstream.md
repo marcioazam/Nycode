@@ -314,7 +314,7 @@ Mudança de regra: o #195 (`f76fb03b9`) renomeou o repositório para `marcioazam
 `post2.sh` passaram a emitir esse nome em vez de `marcioazam/nycode-cli`, neste PR de squash, antes de qualquer fusão
 (seção "Quando o script de renome muda").
 
-Teste: `scripts/fork/test_reproduction.sh` aplica `P` a `073b0bae8` (lado upstream da base) e compara com a árvore de
+Teste: `scripts/fork/tests/test_reproduction.sh` aplica `P` a `073b0bae8` (lado upstream da base) e compara com a árvore de
 `f523ebd25`. Única normalização: `marcioazam/nycode-cli` vira `marcioazam/Nycode` no lado de `f523ebd25` (98 linhas), com
 o `biome` reformatando as linhas que encurtam; nenhum caminho é excluído, locks inclusos. Medido em 2026-11-21, 13 a 19 s:
 
@@ -444,7 +444,7 @@ Ordem de resolução quando há conflito (regra de cada arquivo, nesta ordem):
 1. **Lockfiles** (`package-lock.json`, `packages/coding-agent/install-lock/`): não resolver à mão. Pegar o lado
    do Nycode e regenerar:
    `git checkout --ours -- package-lock.json packages/coding-agent/install-lock/package-lock.json`, depois
-   `npm install --package-lock-only --ignore-scripts` e `node scripts/generate-coding-agent-install-lock.mjs`.
+   `npm install --package-lock-only --ignore-scripts` e `node scripts/package-artifacts/generate-coding-agent-install-lock.mjs`.
    O hook de pre-commit bloqueia lockfile sem `NYCODE_ALLOW_LOCKFILE_CHANGE=1` (documento: `AGENTS.md` do fork).
 2. **`packages/ai/src/models.generated.ts`**: nunca editar à mão (`AGENTS.md`). Aceitar o lado do upstream e
    regenerar com `npm run generate:models` (`package.json:29`, `packages/ai/package.json:72`); a fonte é

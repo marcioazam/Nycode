@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type Context, BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import type { FollowAttach, FollowAttachment, FollowObserver } from "../../src/host/index.ts";
-import { type OrderedOwner, OrderedSource } from "../../src/host/ordered-source.ts";
+import { type OrderedOwner, OrderedSource } from "../../src/host/ordered/ordered-source.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { Batch, WritableSource } from "../../src/state/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";

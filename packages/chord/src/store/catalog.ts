@@ -4,8 +4,8 @@
 
 import type { SqliteExecutor } from "../sqlite/index.ts";
 import type { ColumnRecord } from "./columns/columns.ts";
+import type { Step } from "./commit-step/step.ts";
 import { TABLES } from "./schema.ts";
-import type { Step } from "./step.ts";
 
 /** A table as the store records it, by its SQL name. */
 export type TableRecord = {

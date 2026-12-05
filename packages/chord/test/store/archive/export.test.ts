@@ -8,10 +8,10 @@ import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/
 import { int, str } from "../../../src/contracts/index.ts";
 import { ARCHIVE_FORMAT, type ArchivePart } from "../../../src/store/archive/archive.ts";
 import { EXPORT_PAGE, StoreExport } from "../../../src/store/archive/export.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { applyWrite } from "../../../src/store/commits/applier.ts";
 import { createDocument, insertDocument, insertRevision } from "../../../src/store/engine.ts";
 import { STORE_SCHEMA } from "../../../src/store/schema.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

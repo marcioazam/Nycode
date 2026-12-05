@@ -17,7 +17,7 @@ import { ExtensionSelectorComponent } from "../components/extension-dialogs/exte
 import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import * as notices from "../notices/index.ts";
-import { type BlockedStatus, dialogBlockedStatus } from "../program-status-reporter.ts";
+import { type BlockedStatus, dialogBlockedStatus } from "../terminal-reporters/program-status-reporter.ts";
 import { theme } from "../theme/instance/theme-instance.ts";
 import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme } from "../theme/theme.ts";
 import { sanitizeDisplayLine, sanitizeDisplayLines } from "./display-text/sanitize-display-text.ts";

@@ -1,4 +1,4 @@
-import type { ModelInputLimits, ThinkingLevelMap } from "../src/providers/model-schema.ts";
+import type { ModelInputLimits, ThinkingLevelMap } from "../src/providers/models/model-schema.ts";
 import type {
 	Api,
 	ClassifierApi,

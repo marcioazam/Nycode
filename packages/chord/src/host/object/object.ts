@@ -32,13 +32,13 @@ import type { DeriveSource } from "../../state/internal.ts";
 import type { TableDefinition } from "../../store/tables/table.ts";
 import { chordMetrics } from "../../telemetry.ts";
 import type { Allowed, Verdict } from "../admission/admission.ts";
-import type { ResolvedCached } from "../cached-member.ts";
+import type { ResolvedCached } from "../cached/cached-member.ts";
 import type { Caller } from "../call-context/ctx.ts";
+import type { MemberDemand } from "../demand/member-demand.ts";
 import type { AnyHost } from "../host.ts";
-import type { ListMemory } from "../list-lifecycle.ts";
-import type { MemberDemand } from "../member-demand.ts";
+import type { ListMemory } from "../lists/list-lifecycle.ts";
 import { refusal } from "../members/adapted.ts";
-import type { ResolvedOrdered } from "../ordered-member.ts";
+import type { ResolvedOrdered } from "../ordered/ordered-member.ts";
 import type { MembersChange, ResolvedQuery } from "../queries/named-query.ts";
 import { LIVE, LOADING, type RefState } from "../reference/ref-state.ts";
 import {

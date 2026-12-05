@@ -1,6 +1,6 @@
+import type { generateImages as generateChatImagesOpenRouterFunction } from "../../api/images/openrouter-chat-images.ts";
 import type { generateImages as generateImagesOpenRouterFunction } from "../../api/images/openrouter-images.ts";
-import type { generateImages as generateChatImagesOpenRouterFunction } from "../../api/openrouter-chat-images.ts";
-import { registerImagesApiProvider } from "../../images-api-registry.ts";
+import { registerImagesApiProvider } from "../../images/images-api-registry.ts";
 import type { AssistantImages, ImagesContext } from "../../types/images-and-classifiers.ts";
 import type { ImageApi, ImageModel } from "../../types/model-types.ts";
 import type { ImagesFunction, ImagesOptions } from "../../types/request-options.ts";
@@ -29,7 +29,7 @@ function createLazyLoadErrorImages(model: ImageModel<ImageApi>, error: unknown):
 }
 
 function loadOpenRouterChatImagesProviderModule(): Promise<OpenRouterChatImagesProviderModule> {
-	openRouterChatImagesProviderModulePromise ||= import("../../api/openrouter-chat-images.ts").then(
+	openRouterChatImagesProviderModulePromise ||= import("../../api/images/openrouter-chat-images.ts").then(
 		(module) => module as OpenRouterChatImagesProviderModule,
 	);
 	return openRouterChatImagesProviderModulePromise;

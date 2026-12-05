@@ -5,7 +5,7 @@
 // cache per name.
 
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Implementation } from "../../src/contracts/contract.ts";
+import type { Implementation } from "../../src/contracts/contract/contract.ts";
 import {
 	bool,
 	byEq,

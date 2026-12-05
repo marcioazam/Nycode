@@ -1,4 +1,4 @@
-import { calculateCost } from "../../models.ts";
+import { calculateCost } from "../../models/models.ts";
 import type { Usage } from "../../types/messages.ts";
 import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
 import type { ClassifierOptions } from "../../types/request-options.ts";

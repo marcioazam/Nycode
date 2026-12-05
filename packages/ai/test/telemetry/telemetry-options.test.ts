@@ -1,9 +1,9 @@
 import { NOOP_TELEMETRY_CONTEXT, type TelemetrySpan } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { buildBaseOptions } from "../../src/api/simple-options.ts";
-import { generateImages } from "../../src/images.ts";
-import { registerImagesApiProvider } from "../../src/images-api-registry.ts";
-import { createModels, createProvider } from "../../src/models.ts";
+import { generateImages } from "../../src/images/images.ts";
+import { registerImagesApiProvider } from "../../src/images/images-api-registry.ts";
+import { createModels, createProvider } from "../../src/models/models.ts";
 import type { ImagesContext } from "../../src/types/images-and-classifiers.ts";
 import type { DeferredHandle } from "../../src/types/messages.ts";
 import type { ImageModel, Model } from "../../src/types/model-types.ts";

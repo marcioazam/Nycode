@@ -1498,7 +1498,7 @@ that the view does not list (<code>sessions</code>, the queries) stays out, beca
 pin that (<code>npm run check</code> fails on an unused one).</li>
 </ul>
 <p><code>memberNames</code> is the one thing <code>forward</code> needed from Chord, which had no public way to read a contract&#39;s members.
-<code>packages/chord/src/contracts/contract.ts</code>:</p>
+<code>packages/chord/src/contracts/contract/contract.ts</code>:</p>
 <pre><code><span class="tk-c">/** The member names of one variant of a contract, by kind. */</span>
 <span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">MemberNames</span> = {
 	<span class="tk-k">readonly</span> state: <span class="tk-k">readonly</span> string[];

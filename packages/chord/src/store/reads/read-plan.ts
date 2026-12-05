@@ -88,7 +88,7 @@ export type Range = { readonly after?: Position; readonly through?: Position; re
 export type Bounds = Pick<Range, "after" | "through">;
 
 /**
- * How many rows `paired` returns at most: one more than a list's window takes from one written row (`store/window.ts`)
+ * How many rows `paired` returns at most: one more than a list's window takes from one written row (`store/windows/window.ts`)
  * before it runs instead. A constant of the statement, so in its text (as the probe's `LIMIT 1`).
  */
 export const PAIRED_ROWS = 9;

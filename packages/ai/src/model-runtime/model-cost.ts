@@ -1,4 +1,4 @@
-import type { ModelCostRates } from "../providers/model-schema.ts";
+import type { ModelCostRates } from "../providers/models/model-schema.ts";
 import type { Usage } from "../types/messages.ts";
 import type { AnyModel } from "../types/model-types.ts";
 

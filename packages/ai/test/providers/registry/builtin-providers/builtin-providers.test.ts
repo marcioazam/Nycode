@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { AuthEvent } from "../../../../src/auth/types.ts";
 import { getModel as getCompatModel, getModels as getCompatModels } from "../../../../src/compat.ts";
-import { createModels, getSupportedThinkingLevels } from "../../../../src/models.ts";
+import { createModels, getSupportedThinkingLevels } from "../../../../src/models/models.ts";
 import {
 	builtinModels,
 	builtinProviders,
@@ -16,11 +16,11 @@ import {
 	getBuiltinModels,
 	getBuiltinProviders,
 } from "../../../../src/providers/all.ts";
-import { amazonBedrockProvider } from "../../../../src/providers/amazon-bedrock.ts";
-import { anthropicProvider } from "../../../../src/providers/anthropic.ts";
-import { cloudflareAIGatewayProvider } from "../../../../src/providers/cloudflare-ai-gateway.ts";
-import { cloudflareWorkersAIProvider } from "../../../../src/providers/cloudflare-workers-ai.ts";
-import { googleVertexProvider } from "../../../../src/providers/google-vertex.ts";
+import { amazonBedrockProvider } from "../../../../src/providers/clouds/amazon-bedrock.ts";
+import { cloudflareWorkersAIProvider } from "../../../../src/providers/clouds/cloudflare-workers-ai.ts";
+import { googleVertexProvider } from "../../../../src/providers/clouds/google-vertex.ts";
+import { cloudflareAIGatewayProvider } from "../../../../src/providers/gateways/cloudflare-ai-gateway.ts";
+import { anthropicProvider } from "../../../../src/providers/labs/anthropic.ts";
 import { DEFAULT_IMAGE_RESIZE, fakeAuthContext, neverAbortedSignal } from "./builtin-providers-test-support.ts";
 
 describe("builtin providers", () => {

@@ -6,7 +6,7 @@ import {
 	OpenAICompletionsCompatSchema,
 	OpenAIResponsesCompatSchema,
 	ProviderCompatSchema,
-} from "../../src/providers/compat-schema.ts";
+} from "../../src/providers/models/compat-schema.ts";
 
 type ProviderCompat = Static<typeof ProviderCompatSchema>;
 

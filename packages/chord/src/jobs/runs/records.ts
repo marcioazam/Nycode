@@ -16,7 +16,7 @@ import { type Documents, Persistence, type Transaction } from "../../documents/i
 import type { AnyHost } from "../../host/internal.ts";
 import { uuidv7 } from "../../host/internal.ts";
 import type { JsonValue } from "../../json.ts";
-import type { StagedWrite } from "../../store/step.ts";
+import type { StagedWrite } from "../../store/commit-step/step.ts";
 import type { ChordStore } from "../../store/store.ts";
 import { carrierOf } from "../../telemetry.ts";
 import type { JobDefinition, JobError } from "../definition.ts";

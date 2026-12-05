@@ -17,9 +17,9 @@ import { resolveWatchable } from "../../../../src/host/reference/reference/membe
 import type { JsonValue } from "../../../../src/json.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import type { Source, Subscriber } from "../../../../src/state/internal.ts";
+import type { StagedWrite } from "../../../../src/store/commit-step/step.ts";
 import { Read } from "../../../../src/store/reads/read.ts";
 import { ReadPlan } from "../../../../src/store/reads/read-plan.ts";
-import type { StagedWrite } from "../../../../src/store/step.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
 import type { WatchCall } from "../../../../src/watch.ts";
 import { transported } from "../../../support/links.ts";

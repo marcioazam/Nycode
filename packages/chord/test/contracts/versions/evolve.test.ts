@@ -1,6 +1,11 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Context } from "../../../src/context/index.ts";
-import { type Contract, type CurrentTicks, contractData, type ShapeOf } from "../../../src/contracts/contract.ts";
+import {
+	type Contract,
+	type CurrentTicks,
+	contractData,
+	type ShapeOf,
+} from "../../../src/contracts/contract/contract.ts";
 import {
 	arr,
 	bool,

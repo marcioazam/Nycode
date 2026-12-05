@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { clampThinkingLevel } from "../../models.ts";
+import { clampThinkingLevel } from "../../models/models.ts";
 import type { AssistantMessage, TextContent, ThinkingContent, ToolCall } from "../../types/messages.ts";
 import type { Model } from "../../types/model-types.ts";
 import type { ProviderHeaders, SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
@@ -7,13 +7,13 @@ import { formatProviderError, normalizeProviderError } from "../../utils/errors/
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { type ClientIdentity, getIdentityHeaders } from "../../utils/identity.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
+import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
+import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import {
 	applyOpenRouterNativeFinishReason,
 	flagOpenRouterEmptyStop,
 	readOpenRouterNativeFinishReason,
-} from "../../utils/openrouter-finish-reason.ts";
-import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
-import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
+} from "../../utils/stream/openrouter-finish-reason.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { getDeclaredTools, resolveTranscript, type TranscriptContext } from "../../utils/transcript.ts";
 import { isOpenRouterModel } from "../../utils/usage/openrouter-cost.ts";
@@ -36,7 +36,7 @@ import {
 	type OpenAICompletionsReasoningField,
 	type OpenAIReasoningDetail,
 	parseOpenAIReasoningDetail,
-} from "./completions/reasoning-details.ts";
+} from "./completions/reasoning/reasoning-details.ts";
 import { buildRetryOptions, getClientApiKey, resolveCacheRetention } from "./request/openai-request-options.ts";
 
 // Public entry point (package.json exports "./api/openai-completions"): these names stay exported here; code inside

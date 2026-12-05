@@ -6,7 +6,7 @@ import type {
 	ResponseReasoningItem,
 	ResponseStreamEvent,
 } from "openai/resources/responses/responses.js";
-import { calculateCost } from "../../../models.ts";
+import { calculateCost } from "../../../models/models.ts";
 import type {
 	AssistantMessage,
 	StopReason,

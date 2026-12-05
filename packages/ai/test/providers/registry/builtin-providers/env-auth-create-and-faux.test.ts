@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { lazyApi } from "../../../../src/api/lazy.ts";
 import { envApiKeyAuth } from "../../../../src/auth/helpers.ts";
-import { createModels, createProvider } from "../../../../src/models.ts";
-import { InMemoryModelsStore } from "../../../../src/models-store.ts";
+import { createModels, createProvider } from "../../../../src/models/models.ts";
+import { InMemoryModelsStore } from "../../../../src/models/models-store.ts";
 import { fauxAssistantMessage, fauxProvider } from "../../../../src/providers/faux.ts";
 import type { DeferredHandle } from "../../../../src/types/messages.ts";
 import type { Api, Model } from "../../../../src/types/model-types.ts";

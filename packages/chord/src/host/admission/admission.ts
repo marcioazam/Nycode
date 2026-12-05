@@ -20,8 +20,8 @@ import { type Dependent, Derive, type DeriveSource, Source } from "../../state/i
 import { chordMetrics } from "../../telemetry.ts";
 import type { NativeWatchable, Watchable } from "../../watch.ts";
 import type { Caller } from "../call-context/ctx.ts";
+import { getsFollowed } from "../demand/member-reads.ts";
 import type { AnyHost } from "../host.ts";
-import { getsFollowed } from "../member-reads.ts";
 import { attachDerives } from "../members/members.ts";
 import type { Self } from "../object/attempt/self.ts";
 import {

@@ -12,11 +12,11 @@ import type { SqliteDatabase, SqliteExecutor } from "../../sqlite/index.ts";
 import type { Backend } from "../backend.ts";
 import { readCatalog, writeCatalog } from "../catalog.ts";
 import { storedText } from "../columns/text.ts";
+import { Step } from "../commit-step/step.ts";
 import { IdAllocator } from "../commits/allocator.ts";
 import { applyWrite } from "../commits/applier.ts";
 import type { DocumentRecord } from "../engine.ts";
 import { applyStoreSchema, type MetaRow, STORE_SCHEMA, TABLES } from "../schema.ts";
-import { Step } from "../step.ts";
 import { ChordStore, type StoreOptions } from "../store.ts";
 import { ARCHIVE_FORMAT, type ArchiveManifest, type ArchivePart, checkPart } from "./archive.ts";
 

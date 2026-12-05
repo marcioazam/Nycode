@@ -4,13 +4,13 @@
 // allocator's value, the catalog) is the store's: these functions only describe it in what they return.
 
 import type { SqliteExecutor } from "../../sqlite/index.ts";
-import type { Caches } from "../caches.ts";
+import type { Caches } from "../cache-commits/caches.ts";
 import { type TableRecord, writeCatalog } from "../catalog.ts";
 import type { IdAllocator } from "../commits/allocator.ts";
 import { OUTBOX_FORMAT } from "../commits/outbox.ts";
 import type { StoreWrite } from "../commits/writes.ts";
 import { TABLES } from "../schema.ts";
-import { type StagedWrite, Step, type WriteOrder } from "../step.ts";
+import { type StagedWrite, Step, type WriteOrder } from "./step.ts";
 
 /**
  * One commit of a series (`ChordStore.commitSeries`): its own checks, which write nothing, and its writes. The checks

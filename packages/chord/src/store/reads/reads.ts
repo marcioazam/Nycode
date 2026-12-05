@@ -5,11 +5,11 @@
 
 import type { Context } from "../../context/index.ts";
 import { chordMetrics } from "../../telemetry.ts";
+import type { StagedWrite, Step } from "../commit-step/step.ts";
 import type { StoreWrite } from "../commits/writes.ts";
 import { existsIn, type WhereNode } from "../expression/expression.ts";
+import { ReadIndex } from "../live-reads/read-index.ts";
 import type { Query } from "../queries/query.ts";
-import { ReadIndex } from "../read-index.ts";
-import type { StagedWrite, Step } from "../step.ts";
 import type { Read, ReadRun } from "./read.ts";
 import type { Bindings, Bound } from "./read-plan.ts";
 import type { Change, KeyedChange } from "./skip.ts";

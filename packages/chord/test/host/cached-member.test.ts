@@ -11,7 +11,7 @@ import { bool, byEq, byPrefix, cached, cachedFacts, int, local, method, obj, str
 import { ChordError } from "../../src/data/index.ts";
 import { createHost, defineFacet, type FacetHost, type Reference, type StoreSelf } from "../../src/host/index.ts";
 import { ChordObject } from "../../src/host/object/object.ts";
-import type { CheckRead } from "../../src/store/cache-check.ts";
+import type { CheckRead } from "../../src/store/cache-commits/cache-check.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/tables/table.ts";
 import { failLive, loaded } from "../support/hosts.ts";

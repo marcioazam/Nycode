@@ -81,7 +81,28 @@
 				"./packages/ai/src/api/openai-codex/*.ts",
 				"./packages/ai/src/api/system-one/*.ts"
 			],
-			"@nycode/ai/*": ["./packages/ai/src/*.ts", "./packages/ai/src/providers/*.ts"],
+			"@nycode/ai/providers/*": [
+				"./packages/ai/src/providers/*.ts",
+				"./packages/ai/src/providers/labs/*.ts",
+				"./packages/ai/src/providers/labs-cn/*.ts",
+				"./packages/ai/src/providers/openai/*.ts",
+				"./packages/ai/src/providers/clouds/*.ts",
+				"./packages/ai/src/providers/gateways/*.ts",
+				"./packages/ai/src/providers/open-model-hosts/*.ts",
+				"./packages/ai/src/providers/moonshot/*.ts",
+				"./packages/ai/src/providers/qwen/*.ts",
+				"./packages/ai/src/providers/xiaomi/*.ts",
+				"./packages/ai/src/providers/radius/*.ts",
+				"./packages/ai/src/providers/models/*.ts"
+			],
+			"@nycode/ai/*": [
+				"./packages/ai/src/*.ts",
+				"./packages/ai/src/models/*.ts",
+				"./packages/ai/src/images/*.ts",
+				"./packages/ai/src/bedrock/*.ts",
+				"./packages/ai/src/auth/*.ts",
+				"./packages/ai/src/compat/*.ts"
+			],
 			"@nycode/ai/dist/*": ["./packages/ai/src/*"],
 			"@nycode/durable": ["./packages/durable/src/index.ts"],
 			"@nycode/durable/testing": ["./packages/durable/src/testing/index.ts"],
@@ -103,6 +124,6 @@
 			"@earendil-works/pi-agent-old/*": ["./packages/agent-old/src/*"]
 		}
 	},
-	"include": ["scripts/model-catalog-protocol.ts", "scripts/model-catalog-protocol.test.ts", "packages/*/src/**/*", "packages/*/test/**/*", "packages/ai/catalog/**/*", "packages/durable/test-workers/**/*", "packages/coding-agent/examples/**/*", "packages/agent/examples/**/*"],
+	"include": ["scripts/model-catalog/model-catalog-protocol.ts", "scripts/model-catalog/model-catalog-protocol.test.ts", "packages/*/src/**/*", "packages/*/test/**/*", "packages/ai/catalog/**/*", "packages/durable/test-workers/**/*", "packages/coding-agent/examples/**/*", "packages/agent/examples/**/*"],
 	"exclude": ["**/dist/**", "import/**", "packages/coding-agent/examples/extensions/**", "packages/coding-agent/test/suite/regressions/extensions/runtime-events/8261-subagent-project-trust.test.ts", "packages/coding-agent/test/examples/extensions/agent-workflows/subagent.test.ts"]
 }

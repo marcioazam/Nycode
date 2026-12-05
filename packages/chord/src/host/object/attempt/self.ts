@@ -20,6 +20,7 @@ import type { JsonValue } from "../../../json.ts";
 import type { Contribution, Registry, RegistryValue } from "../../../registries/index.ts";
 import type { Writable } from "../../../state/index.ts";
 import type { DeriveSource } from "../../../state/internal.ts";
+import type { OrderedFormOf } from "../../../store/cache/cache-ordered.ts";
 import type {
 	CachedTableOf,
 	CacheSpec,
@@ -29,8 +30,7 @@ import type {
 	MappedTableOf,
 	ScalarNames,
 } from "../../../store/cache/spec.ts";
-import type { CommitChanges } from "../../../store/cache-commit.ts";
-import type { OrderedFormOf } from "../../../store/cache-ordered.ts";
+import type { CommitChanges } from "../../../store/cache-commits/cache-commit.ts";
 import type { Columns, RowOf } from "../../../store/columns/columns.ts";
 import type { Order } from "../../../store/expression/sql.ts";
 import type { Query } from "../../../store/queries/query.ts";
@@ -38,13 +38,13 @@ import type { KeyOf, TableDefinition } from "../../../store/tables/table.ts";
 import type { Table } from "../../../store/tables/table-handle.ts";
 import type { NativeWatchable, Watchable } from "../../../watch.ts";
 import type { Ctx } from "../../call-context/ctx.ts";
-import type { FollowOverAttach } from "../../follow-over.ts";
-import type { ListOptions } from "../../list-lifecycle.ts";
-import type { OrderedOverAttach, OrderedValueAttach, OrderedValueOverAttach } from "../../ordered-source.ts";
+import type { ListOptions } from "../../lists/list-lifecycle.ts";
+import type { OrderedOverAttach, OrderedValueAttach, OrderedValueOverAttach } from "../../ordered/ordered-source.ts";
 import type { QueriesOptions } from "../../queries/named-query.ts";
 import type { Reference } from "../../reference/reference/shapes.ts";
 import type { RoutineDeclarations } from "../../routines/routines.ts";
-import type { FollowAttach } from "../follow.ts";
+import type { FollowAttach } from "../follow/follow.ts";
+import type { FollowOverAttach } from "../follow/follow-over.ts";
 import type { Native, NativeCloseReason, NativeOptions } from "../native.ts";
 
 /**

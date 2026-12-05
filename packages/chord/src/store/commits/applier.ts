@@ -9,6 +9,7 @@ import type { SqliteValue } from "../../sqlite/index.ts";
 import type { TableRecord } from "../catalog.ts";
 import { COLUMN_NAME, type ColumnRecord } from "../columns/columns.ts";
 import { checkScalar, ROW_VERSION, toSqlite, versionColumn } from "../columns/rows.ts";
+import type { Step } from "../commit-step/step.ts";
 import {
 	type DocumentContent,
 	type DocumentRecord,
@@ -22,7 +23,6 @@ import {
 } from "../engine.ts";
 import type { ExprNode, SetNode, WhereNode } from "../expression/expression.ts";
 import { recordedPut, TableSql } from "../expression/sql.ts";
-import type { Step } from "../step.ts";
 import { INDEX_NAME } from "../tables/table.ts";
 import {
 	applyAlter,

@@ -1,4 +1,4 @@
-import type { ModelsStoreEntry } from "../models-store.ts";
+import type { ModelsStoreEntry } from "../models/models-store.ts";
 import type { AnyModel, Api, Model, ModelType } from "../types/model-types.ts";
 import { getModelType, isModelType } from "../utils/model-operations.ts";
 

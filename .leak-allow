@@ -60,6 +60,7 @@ packages/coding-agent/test/extensions/hook-message-view/index.test.ts:/home/(u|f
 scripts/ci/lint/residuo/residuo-allow.txt:/home/(u|fulano|me2?|badlogic)/?
 scripts/fork/rename.py:marcioazam
 scripts/fork/tests/test_rename.py:marcioazam
+scripts/fork/tests/test_reproduction.sh:marcioazam
 # 2026-11-24 core/harness/personal split: public GitHub handle (fork slugs, schema $id, upstream benchmark links) and
 # fake home fixtures of the native guard and local-env tests; verified benign, not personal data.
 packages/coding-agent/docs/optional-packages.md:marcioazam
@@ -271,10 +272,10 @@ packages/coding-agent/src/modes/interactive/theme/nycode-claro.json:marcio
 packages/coding-agent/src/modes/interactive/theme/nycode-escuro.json:marcio
 packages/coding-agent/src/modes/interactive/theme/nycode-noite.json:marcio
 packages/coding-agent/src/modes/interactive/theme/tokyo-night.json:marcio
-packages/coding-agent/test/program-resume-reporter.test.ts:/home/u
+packages/coding-agent/test/modes/interactive/terminal-reporters/program-resume-reporter.test.ts:/home/u
 packages/mcp/README.md:marcio
 packages/tui/test/program-resume.test.ts:/home/u
-scripts/model-catalog-protocol.ts:marcio
+scripts/model-catalog/model-catalog-protocol.ts:marcio
 # Epic lines of the same merge: public handle in repository URLs and a TODO owner, fake home in a Chord test.
 docs/audits/epic-revisao-codebase-2026-12-01/06c-ai-f2-c.md:marcio
 docs/audits/epic-revisao-codebase-2026-12-01/merge-2026-12-04/M3-ai.md:marcio

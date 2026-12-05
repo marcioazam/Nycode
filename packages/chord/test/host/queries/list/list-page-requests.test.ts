@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts";
 import type { Host } from "../../../../src/host/index.ts";
 import type { AnyHost } from "../../../../src/host/internal.ts";
-import { ListWindow } from "../../../../src/host/list-window.ts";
+import { ListWindow } from "../../../../src/host/lists/list-window.ts";
 import type { SqliteValue } from "../../../../src/sqlite/index.ts";
+import type { StagedWrite } from "../../../../src/store/commit-step/step.ts";
 import { Read } from "../../../../src/store/reads/read.ts";
 import { ReadRefresh } from "../../../../src/store/reads/reads.ts";
 import type { KeyedChange } from "../../../../src/store/reads/skip.ts";
-import type { StagedWrite } from "../../../../src/store/step.ts";
 import type { ChordStore } from "../../../../src/store/store.ts";
 import {
 	changesOf,

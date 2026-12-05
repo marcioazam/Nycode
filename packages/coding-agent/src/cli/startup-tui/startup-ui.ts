@@ -20,7 +20,10 @@ import {
 	FirstTimeSetupComponent,
 	type FirstTimeSetupResult,
 } from "../../modes/interactive/components/startup-dialogs/first-time-setup.ts";
-import { type BlockedStatus, dialogBlockedStatus } from "../../modes/interactive/program-status-reporter.ts";
+import {
+	type BlockedStatus,
+	dialogBlockedStatus,
+} from "../../modes/interactive/terminal-reporters/program-status-reporter.ts";
 import { SYSTEM_THEME_NAME } from "../../modes/interactive/theme/system-theme.ts";
 import {
 	getTerminalTheme,

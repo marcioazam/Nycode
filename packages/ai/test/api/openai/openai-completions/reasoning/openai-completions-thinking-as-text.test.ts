@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { convertMessages } from "../../../../../src/api/openai/completions/convert-messages.ts";
 import { stream as streamOpenAICompletions } from "../../../../../src/api/openai/openai-completions.ts";
-import type { OpenAICompletionsCompat } from "../../../../../src/providers/compat-schema.ts";
+import type { OpenAICompletionsCompat } from "../../../../../src/providers/models/compat-schema.ts";
 import type { AssistantMessage, AssistantMessageEvent, Usage } from "../../../../../src/types/messages.ts";
 import type { Model } from "../../../../../src/types/model-types.ts";
 import type { Context } from "../../../../../src/types/tools-and-context.ts";

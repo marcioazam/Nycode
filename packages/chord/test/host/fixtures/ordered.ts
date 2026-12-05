@@ -14,7 +14,7 @@ import {
 	type HostError,
 	sortedSplices,
 } from "../../../src/host/index.ts";
-import type { OrderedAttaching } from "../../../src/host/ordered-source.ts";
+import type { OrderedAttaching } from "../../../src/host/ordered/ordered-source.ts";
 import { following } from "../../support/observation.ts";
 
 export const Row = obj({ id: str(), name: str(), hidden: bool() });

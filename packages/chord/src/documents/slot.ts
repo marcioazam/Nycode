@@ -6,7 +6,7 @@
 import type { Context } from "../context/index.ts";
 import { ChordError } from "../data/index.ts";
 import { type Prepared, type Tracker, track } from "../delta/index.ts";
-import type { StagedWrite } from "../store/step.ts";
+import type { StagedWrite } from "../store/commit-step/step.ts";
 import type { CommitPersistence, DocumentDefinition, JsonObject, KeyedBy } from "./definition.ts";
 import type { Documents } from "./documents.ts";
 import { AddressSource } from "./keyed/address-source.ts";

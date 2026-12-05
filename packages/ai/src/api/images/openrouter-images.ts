@@ -9,7 +9,7 @@ import {
 	parseDataUrl,
 	parseOpenRouterError,
 	parseOpenRouterImageUsage,
-} from "../openrouter-images-shared.ts";
+} from "./openrouter-images-shared.ts";
 
 /** Image generation over OpenRouter's `POST /api/v1/images` endpoint. */
 export const generateImages: ImagesFunction<ImagesOptions> = async (

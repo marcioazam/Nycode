@@ -2,7 +2,7 @@
  * GitHub Copilot OAuth flow
  */
 
-import { GITHUB_COPILOT_MODELS } from "../../../providers/github-copilot.models.ts";
+import { GITHUB_COPILOT_MODELS } from "../../../providers/models/gateways/github-copilot.models.ts";
 import { sleep } from "../../../utils/abort/sleep.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,

@@ -6,6 +6,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, str } from "../../../src/contracts/index.ts";
 import { Batch } from "../../../src/state/internal.ts";
 import { defineColumns } from "../../../src/store/columns/column-set.ts";
+import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import {
 	and,
 	compile,
@@ -23,7 +24,6 @@ import { type Query, query } from "../../../src/store/queries/query.ts";
 import type { ReadRun } from "../../../src/store/reads/read.ts";
 import { ReadPlan, type ShapeSlot, type StoredRead } from "../../../src/store/reads/read-plan.ts";
 import { ReadRefresh } from "../../../src/store/reads/reads.ts";
-import type { StagedWrite } from "../../../src/store/step.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
 import type { TableHandle } from "../../../src/store/tables/table-handle.ts";

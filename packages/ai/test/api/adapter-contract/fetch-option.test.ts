@@ -3,13 +3,13 @@ import { streamSimple as streamAnthropic } from "../../../src/api/anthropic/anth
 import { streamSimple as streamAzureOpenAIResponses } from "../../../src/api/azure/azure-openai-responses.ts";
 import { streamSimple as streamGoogleGenerativeAI } from "../../../src/api/google/google-generative-ai.ts";
 import { streamSimple as streamGoogleVertex } from "../../../src/api/google/google-vertex.ts";
+import { generateImages as generateOpenRouterChatImages } from "../../../src/api/images/openrouter-chat-images.ts";
 import { generateImages as generateOpenRouterImages } from "../../../src/api/images/openrouter-images.ts";
 import { streamSimple as streamMistral } from "../../../src/api/mistral/mistral-conversations.ts";
 import { streamSimple as streamNycodeMessages } from "../../../src/api/nycode/nycode-messages.ts";
 import { streamSimple as streamOpenAICompletions } from "../../../src/api/openai/openai-completions.ts";
 import { streamSimple as streamOpenAIResponses } from "../../../src/api/openai/openai-responses.ts";
 import { streamSimple as streamOpenAICodexResponses } from "../../../src/api/openai-codex/openai-codex-responses.ts";
-import { generateImages as generateOpenRouterChatImages } from "../../../src/api/openrouter-chat-images.ts";
 import type { Api, ImageModel, Model } from "../../../src/types/model-types.ts";
 import type { FetchFunction } from "../../../src/types/request-options.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";

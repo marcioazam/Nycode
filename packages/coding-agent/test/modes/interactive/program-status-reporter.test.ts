@@ -2,7 +2,7 @@ import type { AssistantMessage } from "@nycode/ai";
 import type { ProgramStatus, Terminal } from "@nycode/tui";
 import { describe, expect, it } from "vitest";
 import type { AgentSessionEvent } from "../../../src/core/agent-session/agent-session-types.ts";
-import { ProgramStatusReporter } from "../../../src/modes/interactive/program-status-reporter.ts";
+import { ProgramStatusReporter } from "../../../src/modes/interactive/terminal-reporters/program-status-reporter.ts";
 
 function setup(sessionName?: string) {
 	const reports: ProgramStatus[] = [];

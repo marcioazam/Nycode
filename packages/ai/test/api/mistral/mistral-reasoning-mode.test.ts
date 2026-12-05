@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { streamSimple } from "../../../src/api/mistral/mistral-conversations.ts";
-import type { ThinkingLevelMap } from "../../../src/providers/model-schema.ts";
+import type { ThinkingLevelMap } from "../../../src/providers/models/model-schema.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import type { SimpleStreamOptions } from "../../../src/types/request-options.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";

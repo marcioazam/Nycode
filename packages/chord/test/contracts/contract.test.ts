@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT, type Context } from "../../src/context/index.ts";
-import { type Contract, contractData } from "../../src/contracts/contract.ts";
+import { type Contract, contractData } from "../../src/contracts/contract/contract.ts";
 import {
 	arr,
 	bytes,
