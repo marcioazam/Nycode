@@ -29,7 +29,7 @@ const directories = new Set<string>();
 const killed = new Set<Storage>();
 
 afterEach(async () => {
-	for (const storage of killed) await storage.close(context).catch(() => {});
+	for (const storage of killed) await storage.close(context);
 	killed.clear();
 	for (const directory of directories) await rm(directory, { recursive: true, force: true });
 	directories.clear();

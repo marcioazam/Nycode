@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { type AssistantMessage, createModels, fauxAssistantMessage, type Message } from "@nycode/ai";
-import { AssistantEntry, type Harness, LiveDoc, type TaskId } from "@nycode/durable";
+import { AssistantEntry, type Harness, LiveDoc, ROOT_CONVERSATION_ID, type TaskId } from "@nycode/durable";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import {
@@ -37,7 +37,7 @@ async function open(path: string, setup: ChatSetup) {
 }
 
 async function runTaskId(harness: Harness): Promise<TaskId> {
-	const live = await harness.snapshot(LiveDoc, 1 as never, context);
+	const live = await harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context);
 	return live!.run!.taskId;
 }
 

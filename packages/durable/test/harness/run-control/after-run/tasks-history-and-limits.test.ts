@@ -389,7 +389,7 @@ describe("afterRun", () => {
 		const generation = (await opened.harness.snapshot(LiveDoc, opened.root.id, context))!.run!.taskId;
 		// The task is cut off, and the waiting generation is not: the scheduler faults the task, and the run ends.
 		opened.kill();
-		state.gate = undefined;
+		delete state.gate;
 		opened = await openKillable(path, setup);
 		await opened.root.waitForIdle(context);
 		expect((await opened.harness.getTask(generation, context))?.state).toMatchObject({
@@ -434,7 +434,7 @@ describe("afterRun", () => {
 		opened = await openKillable(path, setup);
 		expect((await opened.harness.waitForTask(id, context)).state.outcome.status).toBe("completed");
 		expect(setup.infos.filter((info) => info.kind === "task_interrupted")).toEqual([]);
-		setup.settings.restartLimit = undefined;
+		delete setup.settings.restartLimit;
 		await opened.harness.close(context);
 	});
 

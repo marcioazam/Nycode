@@ -610,7 +610,9 @@ describe("nested tool calls across a restart", () => {
 				// Key 1 was made with other arguments: the rerun throws instead of reusing a different call's result.
 				expect(runs).toEqual(["a", "named"]);
 				expect(result!.isError).toBe(true);
-				expect(JSON.stringify(result!.content)).toContain("Nested call c1/1 was already made with another tool");
+				expect(result!.content.map((item) => (item.type === "text" ? item.text : "")).join("\n")).toContain(
+					"Nested call c1/1 was already made with another tool",
+				);
 			}
 			await opened.harness.close(context);
 		}

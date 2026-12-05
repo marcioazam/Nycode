@@ -15,6 +15,7 @@ import {
 	GenerationTask,
 	type Harness,
 	LiveDoc,
+	ROOT_CONVERSATION_ID,
 	type TaskId,
 	type ToolRegistration,
 	ToolResultEntry,
@@ -75,7 +76,7 @@ function text(message: ToolResultMessage | undefined): string {
 async function toolTaskId(harness: Harness): Promise<TaskId> {
 	let id: TaskId | undefined;
 	await waitFor(async () => {
-		id = (await harness.snapshot(LiveDoc, 1 as never, context))?.tools?.[0]?.taskId;
+		id = (await harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context))?.tools?.[0]?.taskId;
 		return id !== undefined;
 	});
 	return id!;
@@ -153,7 +154,7 @@ describe("tool recovery", () => {
 							started.resolve();
 							await aborted(callContext.abortSignal!);
 						}
-						const slots = (await reopened!.snapshot(LiveDoc, 1 as never, callContext))?.tools ?? [];
+						const slots = (await reopened!.snapshot(LiveDoc, ROOT_CONVERSATION_ID, callContext))?.tools ?? [];
 						seen.push(slots.find((slot) => slot.taskId === api.taskId)?.status);
 						return {};
 					},

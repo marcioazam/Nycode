@@ -7,14 +7,11 @@ import {
 	type AssistantMessage,
 	type FauxResponseStep,
 	fauxAssistantMessage,
-	fauxText,
-	fauxToolCall,
 	type Context as ModelContext,
 } from "@nycode/ai";
 import {
 	type Conversation,
 	ConversationBusy,
-	defineTool,
 	type EntryRecord,
 	type Harness,
 	InboxDoc,
@@ -23,48 +20,14 @@ import {
 	MemoryStorage,
 	type SubmissionDraft,
 } from "@nycode/durable";
-import { obj } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
-import { allEntries, type ChatSetup, chatSetup, openChat, textOf, waitFor } from "../../support/chat-support.ts";
-import { addSection, addTool } from "../../support/harness-support.ts";
+import { allEntries, chatSetup, openChat, textOf } from "../../support/chat-support.ts";
+import { addSection } from "../../support/harness-support.ts";
 import { viewHistory } from "../../support/live-support.ts";
 import { context } from "../../support/session-support.ts";
-import { aborted, type Deferred, deferred } from "../../support/task-support.ts";
-
-function answer(text: string): AssistantMessage {
-	return fauxAssistantMessage([fauxText(text)]);
-}
-
-/** A faux response held until `release` or cancellation; `reached` resolves when the request is sent. */
-function gated(message: AssistantMessage): { step: FauxResponseStep; reached: Promise<void>; release: () => void } {
-	const reached = deferred();
-	const gate = deferred();
-	const step: FauxResponseStep = async (_request, options) => {
-		reached.resolve();
-		await Promise.race([gate.promise, aborted(options!.signal!)]);
-		return message;
-	};
-	return { step, reached: reached.promise, release: () => gate.resolve() };
-}
-
-/** Register a `hold` tool whose calls wait for `gate`. */
-function holdTool(setup: ChatSetup, gate: Deferred): void {
-	addTool(
-		setup.registry,
-		defineTool({
-			name: "hold",
-			description: "Waits for the test",
-			parameters: obj({}),
-			execute: async () => {
-				await gate.promise;
-				return { output: [{ type: "text", text: "held" }] };
-			},
-		}),
-	);
-}
-
-const HOLD = fauxAssistantMessage([fauxToolCall("hold", {}, { id: "c1" })], { stopReason: "toolUse" });
+import { deferred } from "../../support/task-support.ts";
+import { answer, gated, HOLD, holdTool, toolRunning } from "./inbox/inbox-test-support.ts";
 
 /** Role and text of each request message, as the provider receives them. */
 function requestLog(requests: string[][], reply: AssistantMessage): FauxResponseStep {
@@ -88,10 +51,6 @@ function transcript(entries: readonly EntryRecord[]): unknown[][] {
 
 async function inboxItems(harness: Harness, root: Conversation) {
 	return (await harness.snapshot(InboxDoc, root.id, context))!.items;
-}
-
-async function toolRunning(harness: Harness, root: Conversation): Promise<void> {
-	await waitFor(async () => (await harness.snapshot(LiveDoc, root.id, context))?.tools?.[0]?.status === "running");
 }
 
 const mention = (text: string) => ({ kind: "chat.mention", data: { author: "ann", text } });
@@ -173,7 +132,7 @@ describe("input entries", () => {
 	it("queues busy inputs with their entries in the inbox and places them as those entries at boundaries", async () => {
 		const setup = chatSetup();
 		const gate = deferred();
-		holdTool(setup, gate);
+		holdTool(setup, gate, { output: [{ type: "text", text: "held" }] });
 		setup.faux.setResponses([HOLD, answer("after tools"), answer("follow-up")]);
 		const { harness, root } = await openChat(new MemoryStorage(), setup);
 		const input = await root.submit({ type: "input", content: "a" }, context);
@@ -300,7 +259,7 @@ describe("data-only writes", () => {
 	it("appends a data-only write mid-run in time order, leaving the model's messages unchanged", async () => {
 		const setup = chatSetup();
 		const gate = deferred();
-		holdTool(setup, gate);
+		holdTool(setup, gate, { output: [{ type: "text", text: "held" }] });
 		const requests: string[][] = [];
 		setup.faux.setResponses([requestLog(requests, HOLD), requestLog(requests, answer("done"))]);
 		const { harness, root } = await openChat(new MemoryStorage(), setup);

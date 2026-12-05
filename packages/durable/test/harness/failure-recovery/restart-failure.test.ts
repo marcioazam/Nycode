@@ -41,7 +41,7 @@ import {
 	waitFor,
 } from "../../support/chat-support.ts";
 import { addSection, addTool } from "../../support/harness-support.ts";
-import { context, followCommits } from "../../support/session-support.ts";
+import { context, documentValues, followCommits } from "../../support/session-support.ts";
 import { aborted, deferred } from "../../support/task-support.ts";
 
 const directories = new Set<string>();
@@ -49,7 +49,7 @@ const directories = new Set<string>();
 const killed = new Set<Storage>();
 
 afterEach(async () => {
-	for (const storage of killed) await storage.close(context).catch(() => {});
+	for (const storage of killed) await storage.close(context);
 	killed.clear();
 	for (const directory of directories) await rm(directory, { recursive: true, force: true });
 	directories.clear();
@@ -91,18 +91,10 @@ async function live(harness: Harness): Promise<Readonly<LiveState>> {
 function liveValues(harness: Harness): LiveState[] {
 	const values: LiveState[] = [];
 	followCommits(harness, (publication) => {
-		for (const change of publication.changes) {
-			if (change.type === "document" && change.record.kind === "nycode.live" && change.kind === "change") {
-				values.push(change.value as LiveState);
-			}
-		}
+		for (const change of documentValues(publication))
+			if (change.record.kind === "nycode.live") values.push(change.value as LiveState);
 	});
 	return values;
-}
-
-/** Let deferred progress commits (`persistWithinMs: 0`) reach Storage before a crash. */
-function stored(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 /** A setup whose model streams a long answer slowly; partials are stored as soon as they are committed. */
@@ -113,14 +105,27 @@ function streaming(): ChatSetup {
 	return setup;
 }
 
+/** Every `nycode.live` value Storage commits from now on; never detached, as a killed harness publishes nothing more. */
+function storedLiveValues(harness: Harness): LiveState[] {
+	const values: LiveState[] = [];
+	harness.observeCommits({
+		advance: (publication) => {
+			for (const change of documentValues(publication))
+				if (change.record.kind === "nycode.live") values.push(change.value as LiveState);
+		},
+		end: () => {},
+	});
+	return values;
+}
+
 /** Submit an input to a fresh chat at `path` and crash once its streamed partial is stored. */
 async function crashWhileStreaming(path: string, setup: ChatSetup) {
 	const opened = await open(path, setup);
+	const storedLive = storedLiveValues(opened.harness);
 	opened.harness.resume();
 	const id = (await opened.root.submit({ type: "input", content: "hi" }, context)).id;
-	await waitFor(async () => (await live(opened.harness)).generation?.message !== undefined);
+	await waitFor(() => storedLive.some((value) => value.generation?.message !== undefined));
 	const taskId = (await live(opened.harness)).run!.taskId;
-	await stored();
 	opened.kill();
 	return { id, taskId };
 }
@@ -128,6 +133,7 @@ async function crashWhileStreaming(path: string, setup: ChatSetup) {
 /** Reopen after a crash in the middle of a request, with another streaming answer, and crash again. */
 async function crashAgain(path: string, setup: ChatSetup, taskId: TaskId) {
 	const opened = await open(path, setup);
+	const storedLive = storedLiveValues(opened.harness);
 	opened.harness.resume();
 	// The first attempt was charged; the second one streams.
 	await waitFor(async () => {
@@ -136,8 +142,7 @@ async function crashAgain(path: string, setup: ChatSetup, taskId: TaskId) {
 		const checkpoint = state.checkpoint as GenerationCheckpoint;
 		return checkpoint.phase === "request" && checkpoint.attempt === 2;
 	});
-	await waitFor(async () => (await live(opened.harness)).generation?.message !== undefined);
-	await stored();
+	await waitFor(() => storedLive.some((value) => value.generation?.message !== undefined));
 	opened.kill();
 }
 
@@ -403,14 +408,20 @@ describe("other tasks cut off restartLimit times in a row (#11139)", () => {
 		];
 		setup.faux.setResponses(answers);
 		let opened = await open(path, setup);
+		let storedLive = storedLiveValues(opened.harness);
 		opened.harness.resume();
 		const id = (await opened.root.submit({ type: "input", content: "go" }, context)).id;
 		for (let crash = 1; crash <= 2; crash++) {
 			await running.current.promise;
 			running.current = deferred();
-			await stored();
+			await waitFor(() =>
+				storedLive.some((value) =>
+					value.tools?.some((slot) => slot.name === "heavy" && slot.output?.includes("partial")),
+				),
+			);
 			opened.kill();
 			opened = await open(path, setup);
+			storedLive = storedLiveValues(opened.harness);
 			opened.harness.resume();
 		}
 		expect((await settled(opened.harness, id)).status).toBe("done");

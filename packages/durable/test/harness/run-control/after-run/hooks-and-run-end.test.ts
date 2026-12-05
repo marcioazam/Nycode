@@ -295,14 +295,14 @@ describe("afterRun", () => {
 		await (await opened.root.submit({ type: "input", content: "go" }, context)).wait(context);
 		await eventually(() => state.asked.length === 1);
 		opened.kill(); // a crash while the hook runs, in `finish`
-		state.hookGate = undefined;
+		delete state.hookGate;
 		state.gate = deferred();
 		opened = await openKillable(path, setup);
 		opened.harness.resume();
 		await eventually(() => state.runs.length === 1);
 		expect(state.asked).toHaveLength(2);
 		opened.kill(); // a crash while the task runs, in `drain`
-		state.gate = undefined;
+		delete state.gate;
 		opened = await openKillable(path, setup);
 		await opened.root.waitForIdle(context);
 		// The task ran again; the hook was not asked again, and only one task exists.
@@ -324,7 +324,7 @@ describe("afterRun", () => {
 		await (await reopened.root.submit({ type: "input", content: "go" }, context)).wait(context);
 		await eventually(() => other.runs.length === 1);
 		await reopened.harness.close(context);
-		other.gate = undefined;
+		delete other.gate;
 		reopened = await openKillable(closing, setup2);
 		await reopened.root.waitForIdle(context);
 		expect(other.asked).toHaveLength(1);

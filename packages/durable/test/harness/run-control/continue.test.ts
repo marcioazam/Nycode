@@ -21,6 +21,7 @@ import {
 	Harness,
 	InboxDoc,
 	LiveDoc,
+	type LiveState,
 	MemoryStorage,
 	type SettledSubmissionRecord,
 	type Storage,
@@ -40,7 +41,7 @@ import {
 	waitFor,
 } from "../../support/chat-support.ts";
 import { addTool } from "../../support/harness-support.ts";
-import { context } from "../../support/session-support.ts";
+import { context, documentValues } from "../../support/session-support.ts";
 import { aborted, deferred } from "../../support/task-support.ts";
 
 const directories = new Set<string>();
@@ -48,7 +49,7 @@ const directories = new Set<string>();
 const killed = new Set<Storage>();
 
 afterEach(async () => {
-	for (const storage of killed) await storage.close(context).catch(() => {});
+	for (const storage of killed) await storage.close(context);
 	killed.clear();
 	for (const directory of directories) await rm(directory, { recursive: true, force: true });
 	directories.clear();
@@ -244,12 +245,22 @@ describe("continue", () => {
 		first.faux.setResponses([fauxAssistantMessage("z".repeat(400))]);
 		first.settings.progress = { persistWithinMs: 0 };
 		let opened = await open(path, first);
+		const storedLive: LiveState[] = [];
+		const observation = opened.harness.observeCommits({
+			advance: (publication) => {
+				for (const change of documentValues(publication)) {
+					if (change.record.kind === "nycode.live") storedLive.push(change.value as LiveState);
+				}
+			},
+			end: () => {},
+		});
 		const id = (await opened.root.submit({ type: "input", content: "hi" }, context)).id;
 		await waitFor(
 			async () =>
 				(await opened.harness.snapshot(LiveDoc, opened.root.id, context))?.generation?.message !== undefined,
 		);
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await waitFor(() => storedLive.some((value) => value.generation?.message !== undefined));
+		observation.detach();
 		opened.kill();
 
 		const setup = chatSetup();
@@ -388,14 +399,10 @@ describe("continue", () => {
 		expect(submit).toMatchObject({ parentId: null, attributes: { result: "placed" } });
 		expect(submit.links).toEqual([{ context: caller.context, attributes: {} }]);
 		expect((await (await harness.submission(id, context))!.status(context)).trace).toEqual(submit.context);
-		expect(
-			spans.some(
-				(span) =>
-					span.name === "nycode.durable.phase" &&
-					span.attributes.phase === "prepare" &&
-					JSON.stringify(span.parentContext) === JSON.stringify(submit.context),
-			),
-		).toBe(true);
+		const prepareParents = spans
+			.filter((span) => span.name === "nycode.durable.phase" && span.attributes.phase === "prepare")
+			.map((span) => span.parentContext);
+		expect(prepareParents).toContainEqual(submit.context);
 		await harness.close(context);
 	});
 
