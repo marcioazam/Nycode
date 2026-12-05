@@ -14,7 +14,7 @@ import { terminou } from "../transcript-rendering/motion/tool-live-state.ts";
 const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Theme = Parameters<typeof estadoBg>[1] & { bold?: (s: string) => string };
-type Resumo = { alvo: string; quando: string; detalhe: string[]; previa?: string };
+type Resumo = { alvo: string; quando: string; detalhe: string[]; previa?: string | undefined };
 // completion-gate (extensions/completion-gate.ts) no mesmo visual, com rótulo `gate` (variante A).
 // subagent-background (aviso de subagente em segundo plano do Nycode) no mesmo visual, com rótulo `subagente` e ícone ⇄.
 // run-finished (aviso do `run start … await` do Nycode) no padrão do run em transcript-rendering/tools.ts (variante B).

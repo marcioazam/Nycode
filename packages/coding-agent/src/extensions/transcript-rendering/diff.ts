@@ -20,9 +20,9 @@ export type DiffOptions = {
 	fitLine: (text: string, w: number) => string;
 	visibleWidth: (text: string) => number;
 	/** Realça uma linha de código (ANSI); ausente ou com erro, o texto sai na cor do tema. */
-	highlight?: (line: string) => string;
+	highlight?: ((line: string) => string) | undefined;
 	/** Fundo (nome do tema) das linhas de contexto, número e ⋯: o da caixa que envolve o diff. Ausente: sem fundo. */
-	base?: string;
+	base?: string | undefined;
 };
 
 type Kind = "add" | "del" | "ctx" | "sep" | "bad";
@@ -42,9 +42,13 @@ const parse = (line: string): Entry => {
 	const safe = sanitizarTextoPlano(line);
 	const m = PARSE.exec(safe);
 	if (!m) return { kind: "bad", num: "", text: detab(safe) };
-	const num = m[2].trim();
-	if (m[1] === " " && num === "" && m[3].trim() === "...") return { kind: "sep", num: "", text: "" };
-	return { kind: m[1] === "+" ? "add" : m[1] === "-" ? "del" : "ctx", num, text: detab(m[3]) };
+	const g1 = m[1],
+		g2 = m[2],
+		g3 = m[3];
+	if (g1 === undefined || g2 === undefined || g3 === undefined) return { kind: "bad", num: "", text: detab(safe) };
+	const num = g2.trim();
+	if (g1 === " " && num === "" && g3.trim() === "...") return { kind: "sep", num: "", text: "" };
+	return { kind: g1 === "+" ? "add" : g1 === "-" ? "del" : "ctx", num, text: detab(g3) };
 };
 
 /** Código ANSI que abre o fundo `name` no tema ('' sem cor ou se o tema falhar). */
@@ -74,7 +78,10 @@ const changedTokens = (a: string[], b: string[]): [boolean[], boolean[]] | null 
 	const dp = new Uint32Array((n + 1) * w);
 	for (let i = n - 1; i >= 0; i--)
 		for (let j = m - 1; j >= 0; j--)
-			dp[i * w + j] = a[i] === b[j] ? dp[(i + 1) * w + j + 1] + 1 : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+			dp[i * w + j] =
+				a[i] === b[j]
+					? (dp[(i + 1) * w + j + 1] ?? 0) + 1
+					: Math.max(dp[(i + 1) * w + j] ?? 0, dp[i * w + j + 1] ?? 0);
 	const ca = a.map(() => true);
 	const cb = b.map(() => true);
 	let i = 0;
@@ -82,7 +89,7 @@ const changedTokens = (a: string[], b: string[]): [boolean[], boolean[]] | null 
 	while (i < n && j < m) {
 		if (a[i] === b[j]) {
 			ca[i++] = cb[j++] = false;
-		} else if (dp[(i + 1) * w + j] > dp[i * w + j + 1]) i++;
+		} else if ((dp[(i + 1) * w + j] ?? 0) > (dp[i * w + j + 1] ?? 0)) i++;
 		else j++;
 	}
 	return [ca, cb];
@@ -119,12 +126,14 @@ const toSpans = (toks: string[], changed: boolean[]): Span[] => {
 const emphasize = (rem: Entry[], add: Entry[]): void => {
 	if (rem.length !== add.length) return; // pares por índice só com N removidas e N adicionadas
 	rem.forEach((r, k) => {
+		const ae = add[k];
+		if (ae === undefined) return; // rem.length === add.length: nunca falta; o guarda só satisfaz o strict
 		const ta = tokens(r.text);
-		const tb = tokens(add[k].text);
+		const tb = tokens(ae.text);
 		const c = changedTokens(ta, tb);
 		if (!c || (!c[0].includes(true) && !c[1].includes(true))) return;
 		r.spans = toSpans(ta, c[0]);
-		add[k].spans = toSpans(tb, c[1]);
+		ae.spans = toSpans(tb, c[1]);
 	});
 };
 
@@ -132,7 +141,7 @@ const emphasize = (rem: Entry[], add: Entry[]): void => {
 
 /** `ratio` da frente sobre o fundo, por canal, arredondado. */
 export const mixRgb = (fg: number[], bg: number[], ratio: number): number[] =>
-	fg.map((f, k) => Math.round(Math.round((bg[k] * (1 - ratio) + f * ratio) * 1e6) / 1e6)); // 1e6: absorve o ruído de ponto flutuante em x.5
+	fg.map((f, k) => Math.round(Math.round(((bg[k] ?? 0) * (1 - ratio) + f * ratio) * 1e6) / 1e6)); // 1e6: absorve o ruído de ponto flutuante em x.5
 
 const RGB_SGR = { 38: /38;2;(\d+);(\d+);(\d+)/, 48: /48;2;(\d+);(\d+);(\d+)/ } as const;
 
@@ -180,7 +189,8 @@ const walk = (s: string, spans: Span[], wrapSpan: (t: string) => string, outside
 		}
 		const cp = String.fromCodePoint(s.codePointAt(p) as number);
 		p += cp.length;
-		if (!open && si < spans.length && idx === spans[si][0]) {
+		const span = spans[si];
+		if (!open && span !== undefined && idx === span[0]) {
 			flush();
 			open = true;
 			buf = "";
@@ -188,7 +198,7 @@ const walk = (s: string, spans: Span[], wrapSpan: (t: string) => string, outside
 		if (open) buf += cp;
 		else run += cp;
 		idx++;
-		if (open && idx === spans[si][1]) {
+		if (open && span !== undefined && idx === span[1]) {
 			out += wrapSpan(buf) + lastFg;
 			open = false;
 			si++;
@@ -212,17 +222,20 @@ export function prepareDiff(diff: string): Entry[] {
 	const hit = PREPARED.get(diff);
 	if (hit) return hit;
 	const entries = diff.split("\n").map(parse);
-	while (entries.length && entries[entries.length - 1].kind === "bad" && entries[entries.length - 1].text === "")
+	while (entries.length) {
+		const last = entries[entries.length - 1];
+		if (last === undefined || last.kind !== "bad" || last.text !== "") break;
 		entries.pop();
+	}
 	for (let i = 0; i < entries.length; ) {
-		if (entries[i].kind !== "del") {
+		if (entries[i]?.kind !== "del") {
 			i++;
 			continue;
 		}
 		let j = i;
-		while (j < entries.length && entries[j].kind === "del") j++;
+		while (j < entries.length && entries[j]?.kind === "del") j++;
 		let k = j;
-		while (k < entries.length && entries[k].kind === "add") k++;
+		while (k < entries.length && entries[k]?.kind === "add") k++;
 		emphasize(entries.slice(i, j), entries.slice(j, k));
 		i = Math.max(k, i + 1);
 	}

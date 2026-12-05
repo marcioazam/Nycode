@@ -88,8 +88,8 @@ const attempt = <T>(f: () => T): T | undefined => {
 
 export interface PainelContext {
 	hasUI: boolean;
-	cwd?: string;
-	model?: { name?: string; id?: string; contextWindow?: number };
+	cwd?: string | undefined;
+	model?: { name?: string | undefined; id?: string | undefined; contextWindow?: number | undefined } | undefined;
 	getContextUsage?: () => { tokens?: number | null; contextWindow?: number; percent?: number | null } | undefined;
 	isProjectTrusted?: () => boolean;
 	ui: {

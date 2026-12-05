@@ -52,7 +52,7 @@ export const hooks = { argv: (): string[] => process.argv.slice(2) };
 const approves = (argv: string[]) => argv.some((a) => a === "--approve" || a === "-a");
 
 interface Pre {
-	needs?: boolean;
+	needs?: boolean | undefined;
 	policy: boolean;
 	refuse?: string;
 }

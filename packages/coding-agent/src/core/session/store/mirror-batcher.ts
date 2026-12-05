@@ -75,7 +75,7 @@ export class TranscriptMirrorBatcher {
 	private readonly maxAttempts: number;
 	private readonly retryDelaysMs: readonly number[];
 	private readonly attemptTimeoutMs: number;
-	private readonly onWritesLost?: (event: SessionWritesLostEvent) => void;
+	private readonly onWritesLost: ((event: SessionWritesLostEvent) => void) | undefined;
 	private readonly sleep: (ms: number) => Promise<void>;
 	private readonly now: () => number;
 	private readonly queues = new Map<string, KeyQueueState>();

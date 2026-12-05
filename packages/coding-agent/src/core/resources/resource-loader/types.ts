@@ -38,44 +38,52 @@ export interface ResourceLoader {
 export interface DefaultResourceLoaderOptions {
 	cwd: string;
 	agentDir: string;
-	settingsManager?: SettingsManager;
-	eventBus?: EventBus;
+	settingsManager?: SettingsManager | undefined;
+	eventBus?: EventBus | undefined;
 	/** Where git and npm output goes when packages are installed or refreshed. Default `inherit`. */
-	packageCommandOutput?: PackageCommandOutput;
+	packageCommandOutput?: PackageCommandOutput | undefined;
 	/** Called when packages are installed or refreshed, e.g. to show `Installing npm:foo...`. */
-	onPackageProgress?: ProgressCallback;
-	additionalExtensionPaths?: string[];
-	additionalSkillPaths?: string[];
-	additionalPromptTemplatePaths?: string[];
-	additionalThemePaths?: string[];
-	extensionFactories?: InlineExtension[];
-	noExtensions?: boolean;
+	onPackageProgress?: ProgressCallback | undefined;
+	additionalExtensionPaths?: string[] | undefined;
+	additionalSkillPaths?: string[] | undefined;
+	additionalPromptTemplatePaths?: string[] | undefined;
+	additionalThemePaths?: string[] | undefined;
+	extensionFactories?: InlineExtension[] | undefined;
+	noExtensions?: boolean | undefined;
 	/** Built-in extensions not to load, by name (such as `mcp`), even when settings or `-e` enable them. */
-	disabledBuiltinExtensions?: string[];
-	noSkills?: boolean;
-	noPromptTemplates?: boolean;
-	noThemes?: boolean;
-	noContextFiles?: boolean;
-	systemPrompt?: string;
-	appendSystemPrompt?: string[];
-	extensionsOverride?: (base: LoadExtensionsResult) => LoadExtensionsResult;
-	skillsOverride?: (base: { skills: Skill[]; diagnostics: ResourceDiagnostic[] }) => {
-		skills: Skill[];
-		diagnostics: ResourceDiagnostic[];
-	};
-	promptsOverride?: (base: { prompts: PromptTemplate[]; diagnostics: ResourceDiagnostic[] }) => {
-		prompts: PromptTemplate[];
-		diagnostics: ResourceDiagnostic[];
-	};
-	themesOverride?: (base: { themes: Theme[]; diagnostics: ResourceDiagnostic[] }) => {
-		themes: Theme[];
-		diagnostics: ResourceDiagnostic[];
-	};
-	agentsFilesOverride?: (base: { agentsFiles: Array<{ path: string; content: string }> }) => {
-		agentsFiles: Array<{ path: string; content: string }>;
-	};
-	systemPromptOverride?: (base: string | undefined) => string | undefined;
-	appendSystemPromptOverride?: (base: string[]) => string[];
+	disabledBuiltinExtensions?: string[] | undefined;
+	noSkills?: boolean | undefined;
+	noPromptTemplates?: boolean | undefined;
+	noThemes?: boolean | undefined;
+	noContextFiles?: boolean | undefined;
+	systemPrompt?: string | undefined;
+	appendSystemPrompt?: string[] | undefined;
+	extensionsOverride?: ((base: LoadExtensionsResult) => LoadExtensionsResult) | undefined;
+	skillsOverride?:
+		| ((base: { skills: Skill[]; diagnostics: ResourceDiagnostic[] }) => {
+				skills: Skill[];
+				diagnostics: ResourceDiagnostic[];
+		  })
+		| undefined;
+	promptsOverride?:
+		| ((base: { prompts: PromptTemplate[]; diagnostics: ResourceDiagnostic[] }) => {
+				prompts: PromptTemplate[];
+				diagnostics: ResourceDiagnostic[];
+		  })
+		| undefined;
+	themesOverride?:
+		| ((base: { themes: Theme[]; diagnostics: ResourceDiagnostic[] }) => {
+				themes: Theme[];
+				diagnostics: ResourceDiagnostic[];
+		  })
+		| undefined;
+	agentsFilesOverride?:
+		| ((base: { agentsFiles: Array<{ path: string; content: string }> }) => {
+				agentsFiles: Array<{ path: string; content: string }>;
+		  })
+		| undefined;
+	systemPromptOverride?: ((base: string | undefined) => string | undefined) | undefined;
+	appendSystemPromptOverride?: ((base: string[]) => string[]) | undefined;
 }
 
 export interface ResourceLoaderState {

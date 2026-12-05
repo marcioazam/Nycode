@@ -157,12 +157,14 @@ export class ToolCallHooks {
 		}
 
 		// The hook result already dropped structured content that replaced content no longer matches.
+		const structuredContent = hookResult ? hookResult.structuredContent : result.structuredContent;
+		const usage = hookResult?.usage;
 		return {
 			content: normalizedContent,
 			details: hookResult?.details,
-			structuredContent: hookResult ? hookResult.structuredContent : result.structuredContent,
+			...(structuredContent === undefined ? {} : { structuredContent }),
 			isError: effectiveIsError,
-			usage: hookResult?.usage,
+			...(usage === undefined ? {} : { usage }),
 		};
 	}
 
@@ -194,8 +196,8 @@ export class ToolCallHooks {
 					context: { messages: this.#s.agent.state.messages, tools: this.#s.agent.state.tools },
 					beforeToolCall: (context) => this.beforeToolCall(context, parentId),
 					afterToolCall: (context) => this.afterToolCall(context, parentId),
-					signal,
-					onUpdate,
+					...(signal === undefined ? {} : { signal }),
+					...(onUpdate === undefined ? {} : { onUpdate }),
 				});
 			},
 			emit: async (event) => {

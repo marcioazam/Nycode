@@ -60,7 +60,11 @@ function saveToggle(ctx: ExtensionCommandContext, list: SettingsList, item: Sett
 		return;
 	}
 	const fresh = pluginStates().find((state) => state.qualified === item.id);
-	if (fresh) item.description = settingItem(fresh).description;
+	if (fresh) {
+		const description = settingItem(fresh).description;
+		if (description === undefined) delete item.description;
+		else item.description = description;
+	}
 }
 
 export function registerPluginsCommand(nycode: ExtensionAPI): void {

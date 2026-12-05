@@ -35,7 +35,7 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // Mesmas opções de overlay do /subagents-setup (subagent/fleet-ui/viewer.ts).
 const OVERLAY = { anchor: "bottom-center", width: "100%", maxHeight: "85%", margin: 0 } as const;
 
-type Opcoes = { reasoning?: Effort } | undefined;
+type Opcoes = { reasoning?: Effort | undefined } | undefined;
 type Chamada = (this: unknown, model: Model<Api>, context: Context, options?: Opcoes) => unknown;
 type Embrulho = Chamada & { [MARCA]?: object; original?: Chamada };
 type Nome = "stream" | "streamSimple";
@@ -336,10 +336,11 @@ function inspectEnvCommand(
 	startIndex: number,
 	ansiCEscape: boolean,
 	depth: number,
-): { evades: boolean; nextIndex?: number } {
+): { evades: boolean; nextIndex?: number | undefined } {
 	if (ansiCEscape) return { evades: true };
 	for (let i = startIndex; i < words.length; i++) {
 		const arg = words[i];
+		if (arg === undefined) continue;
 		if (arg === "--") return { evades: false, nextIndex: i + 1 < words.length ? i + 1 : undefined };
 		if (arg === "-" || arg === "--ignore-environment") return { evades: true };
 		if (arg.startsWith("--unset=")) {
@@ -400,6 +401,7 @@ function unsetCommandEvadesLock(words: string[], startIndex: number, ansiCEscape
 	let parsingFlags = true;
 	for (let i = startIndex; i < words.length; i++) {
 		const arg = words[i];
+		if (arg === undefined) continue;
 		if (parsingFlags) {
 			if (arg === "--") {
 				parsingFlags = false;
@@ -415,11 +417,16 @@ function unsetCommandEvadesLock(words: string[], startIndex: number, ansiCEscape
 
 function segmentWordsEvadeLock(words: string[], start: number, ansiCEscape: boolean, depth: number): boolean {
 	let idx = start;
-	while (idx < words.length && (ENV_ASSIGNMENT.test(words[idx]) || SHELL_WRAPPERS.has(words[idx]))) {
+	while (idx < words.length) {
+		const word = words[idx];
+		if (word === undefined) break;
+		if (!ENV_ASSIGNMENT.test(word) && !SHELL_WRAPPERS.has(word)) break;
 		idx++;
 	}
 	if (idx >= words.length) return false;
-	const cmd = commandBasename(words[idx]);
+	const cmdWord = words[idx];
+	if (cmdWord === undefined) return false;
+	const cmd = commandBasename(cmdWord);
 	if (cmd === "env") {
 		const result = inspectEnvCommand(words, idx + 1, ansiCEscape, depth);
 		if (result.evades) return true;
@@ -430,9 +437,12 @@ function segmentWordsEvadeLock(words: string[], start: number, ansiCEscape: bool
 	if (SHELL_BINARIES.has(cmd)) {
 		for (let j = idx + 1; j < words.length; j++) {
 			const arg = words[j];
+			if (arg === undefined) continue;
 			if (arg === "--" || !arg.startsWith("-")) break;
 			if (arg.includes("c") && j + 1 < words.length) {
-				return shellCommandEvadesLock(words[j + 1], depth + 1);
+				const inner = words[j + 1];
+				if (inner === undefined) break;
+				return shellCommandEvadesLock(inner, depth + 1);
 			}
 		}
 	}

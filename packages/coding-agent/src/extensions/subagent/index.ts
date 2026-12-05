@@ -399,7 +399,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		if (agents.length === 0) return;
 		const roster = formatAgentRoster(agents, ctx.model?.contextWindow);
 		const text = `Delegate isolated tasks with the subagent tool ({agent, task}). Available agents:\n${roster}`;
-		if (addPromptSection(event, "subagents", text)) return;
+		const promptEvent = {
+			get systemPrompt() {
+				return event.systemPrompt;
+			},
+			...(event.systemPromptOptions?.sections === undefined
+				? {}
+				: { systemPromptOptions: { sections: event.systemPromptOptions.sections } }),
+		};
+		if (addPromptSection(promptEvent, "subagents", text)) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n## Subagents\n\n${text}` };
 	});
 

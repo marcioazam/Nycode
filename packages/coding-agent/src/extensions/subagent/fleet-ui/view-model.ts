@@ -54,7 +54,7 @@ export interface RowOptions {
 	/** /tasks lists the newest root first. */
 	newestRootFirst?: boolean;
 	/** Team mode: messages received per run id (the ✉n badge). */
-	unread?: ReadonlyMap<string, number>;
+	unread?: ReadonlyMap<string, number> | undefined;
 	/** Panel mode: `main` is rendered as the tree root, so depth-1 rows also carry tree guides (├─ / └─). */
 	mainRoot?: boolean;
 }

@@ -230,7 +230,15 @@ export function registerTeam(nycode: ExtensionAPI): void {
 
 	nycode.on("before_agent_start", (event) => {
 		if (!teamEnabled() || !nycode.getActiveTools().includes("team")) return;
-		if (addPromptSection(event, "team", GUIDE)) return;
+		const promptEvent = {
+			get systemPrompt() {
+				return event.systemPrompt;
+			},
+			...(event.systemPromptOptions?.sections === undefined
+				? {}
+				: { systemPromptOptions: { sections: event.systemPromptOptions.sections } }),
+		};
+		if (addPromptSection(promptEvent, "team", GUIDE)) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n## Team\n\n${GUIDE}` };
 	});
 	nycode.on("session_shutdown", () => stopTeamTimer());

@@ -23,20 +23,26 @@ type Theme = {
 };
 type Rgb = [number, number, number];
 type Component = { render: (width: number) => string[]; invalidate: () => void };
-export type SaidaShell = { linhas: string[]; total: number; log?: string; estado?: string; avisos: number };
+export type SaidaShell = {
+	linhas: string[];
+	total: number;
+	log?: string | undefined;
+	estado?: string | undefined;
+	avisos: number;
+};
 export type CtxShell = {
-	args?: Record<string, unknown>;
-	isError?: boolean;
-	isPartial?: boolean;
-	executionStarted?: boolean;
-	toolCallId?: string;
-	invalidate?: () => void;
-	state?: { uiShell?: SaidaShell; uiChegada?: number[] };
+	args?: Record<string, unknown> | undefined;
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+	executionStarted?: boolean | undefined;
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	state?: { uiShell?: SaidaShell | undefined; uiChegada?: number[] | undefined } | undefined;
 };
 /** comando: pronto (args completos); parcial: o que o modelo já escreveu do comando enquanto prepara. */
 export type OpcoesShell = {
-	comando?: string;
-	parcial?: string;
+	comando?: string | undefined;
+	parcial?: string | undefined;
 	hora: string;
 	tecla: string;
 	expandido: boolean;

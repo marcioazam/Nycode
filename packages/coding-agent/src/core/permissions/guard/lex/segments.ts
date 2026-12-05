@@ -1,5 +1,6 @@
 // Command segments: the tokens cut at the separators, with the shell syntax that is not a command (`( { then do`, `case`
 // patterns, `name()`) taken out. Port of `_structure` and `segments` of permissions/parse.py.
+import { at } from "../index-at.ts";
 export const SEPARATORS = new Set([";", "&&", "||", "|", "&", "|&", "\n", ";;", ";&", ";;&"]);
 const CASE_SEPARATORS = new Set([";;", ";&", ";;&"]);
 const START_DROP = new Set([
@@ -8,13 +9,6 @@ const START_DROP = new Set([
 
 /** A token made only of the character `ch` (Python `set(t) == {ch}`). */
 const parenOnly = (t: string, ch: string): boolean => t !== "" && [...t].every((c) => c === ch);
-
-/** Index proved by the surrounding length check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("permission segment index out of bounds");
-	return value;
-}
 
 function structure(input: string[], casePattern: boolean): [string[][], boolean] {
 	let cur = input;

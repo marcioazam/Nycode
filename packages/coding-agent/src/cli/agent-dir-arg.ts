@@ -29,6 +29,7 @@ function takeAgentDirArg(args: string[]): AgentDirArg {
 	let agentDir: string | undefined;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) continue;
 		if (arg === "--") {
 			rest.push(...args.slice(i));
 			break;

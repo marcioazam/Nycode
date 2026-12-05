@@ -58,7 +58,7 @@ const PLANO = "\ueb9d",
 const PLANO_TEMA: Tema = { fg: (_c, s) => s, bold: (s) => s };
 
 /** Estado exibido e progresso; `undefined` quando falta dado para desenhar sem inventar (a exibição original assume). */
-function modelo(s: EstadoBloco): { e: E; feitas: number; atual?: string } | undefined {
+function modelo(s: EstadoBloco): { e: E; feitas: number; atual?: string | undefined } | undefined {
 	const titulo = (n: number) => s.steps.find((x) => x.step === n)?.text;
 	if (s.kind === "progresso") {
 		const ultima = Math.max(0, ...s.nums);

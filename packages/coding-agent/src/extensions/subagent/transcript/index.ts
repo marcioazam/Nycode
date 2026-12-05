@@ -100,7 +100,7 @@ const plainMarkdown = (md: ReturnType<typeof getMarkdownTheme>): ReturnType<type
 		italic: id,
 		strikethrough: id,
 		underline: id,
-		codeBlockIndent: md.codeBlockIndent,
+		...(md.codeBlockIndent !== undefined ? { codeBlockIndent: md.codeBlockIndent } : {}),
 	};
 };
 

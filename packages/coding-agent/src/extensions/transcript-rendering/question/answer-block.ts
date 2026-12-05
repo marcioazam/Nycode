@@ -22,7 +22,7 @@ type Tema = {
 	getFgAnsi?: (c: string) => string;
 	getBgAnsi?: (c: string) => string;
 };
-type Ctx = { toolCallId?: string; invalidate?: () => void };
+type Ctx = { toolCallId?: string | undefined; invalidate?: (() => void) | undefined };
 export type Pergunta = {
 	question?: string;
 	header?: string;

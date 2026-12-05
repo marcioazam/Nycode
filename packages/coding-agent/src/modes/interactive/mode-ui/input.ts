@@ -202,9 +202,10 @@ export const autocompleteMethods = {
 			for (const skill of this.session.resourceLoader.getSkills().skills) {
 				const commandName = `skill:${skill.name}`;
 				this.skillCommands.set(commandName, skill.filePath);
+				const description = this.prefixAutocompleteDescription(skill.description, skill.sourceInfo);
 				skillCommandList.push({
 					name: commandName,
-					description: this.prefixAutocompleteDescription(skill.description, skill.sourceInfo),
+					...(description !== undefined ? { description } : {}),
 				});
 			}
 		}
@@ -335,8 +336,8 @@ export const autocompleteMethods = {
 			fullscreenWheelScrollLines: this.settingsManager.getFullscreenWheelScrollLines(),
 		});
 		nextUi.setClearOnShrink(clearOnShrink);
-		nextUi.onDebug = onDebug;
-		nextUi.onRenderOverflow = onRenderOverflow;
+		if (onDebug !== undefined) nextUi.onDebug = onDebug;
+		if (onRenderOverflow !== undefined) nextUi.onRenderOverflow = onRenderOverflow;
 		nextUi.setSuspendSignalHandler(() => this.handleCtrlZ());
 		if (nextUi instanceof TuiMainScreen && this.mainScreenRenderState) {
 			nextUi.restoreRenderState(this.mainScreenRenderState);

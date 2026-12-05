@@ -38,11 +38,11 @@ export function backgroundCompletionText(
 		agent: string;
 		state: string;
 		turns: number;
-		output?: string;
-		stderr?: string;
-		partial?: boolean;
-		partialSummary?: string;
-		reportedToParent?: boolean;
+		output?: string | undefined;
+		stderr?: string | undefined;
+		partial?: boolean | undefined;
+		partialSummary?: string | undefined;
+		reportedToParent?: boolean | undefined;
 	},
 	userResume?: string,
 ): string {
@@ -99,8 +99,8 @@ export function resumeResultText(
 		agent: string;
 		state: string;
 		turns: number;
-		output?: string;
-		stderr?: string;
+		output?: string | undefined;
+		stderr?: string | undefined;
 	}) => void,
 	onResumed?: (run: { id: string; agent: string }) => void,
 	options?: ResumeBackgroundOptions,

@@ -430,11 +430,12 @@ export const resourcesMethods = {
 	/** Persist a crash (or lost terminal) so the next start can tell the user. Returns false when nothing was written. */
 	recordCrash(this: InteractiveMode, kind: CrashRecord["kind"], error: unknown): boolean {
 		try {
+			const sessionFile = this.session.sessionFile;
 			return (
 				recordCrash({
 					kind,
 					error,
-					sessionFile: this.session.sessionFile,
+					...(sessionFile !== undefined ? { sessionFile } : {}),
 					cwd: this.session.sessionManager.getCwd(),
 				}) !== undefined
 			);

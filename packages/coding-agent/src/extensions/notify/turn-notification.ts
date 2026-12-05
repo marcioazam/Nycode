@@ -23,10 +23,10 @@ export function sanitizar(texto: string, semPontoEVirgula = false): string {
 }
 
 export interface Info {
-	duracao?: string;
-	rotulo?: string;
-	resultado?: string;
-	pergunta?: string;
+	duracao?: string | undefined;
+	rotulo?: string | undefined;
+	resultado?: string | undefined;
+	pergunta?: string | undefined;
 }
 
 export function corpo(tipo: Tipo, info: Info = {}): string {

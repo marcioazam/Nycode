@@ -61,7 +61,12 @@ export class TreeNavigation {
 			label?: string;
 			reason?: "retract";
 		} = {},
-	): Promise<{ editorText?: string; cancelled: boolean; aborted?: boolean; summaryEntry?: BranchSummaryEntry }> {
+	): Promise<{
+		editorText?: string | undefined;
+		cancelled: boolean;
+		aborted?: boolean;
+		summaryEntry?: BranchSummaryEntry | undefined;
+	}> {
 		if (this.#s.session.isStreaming || this.#s.promptPreflightCount > 0) {
 			throw new Error("Wait for the current response to finish before navigating the session tree.");
 		}

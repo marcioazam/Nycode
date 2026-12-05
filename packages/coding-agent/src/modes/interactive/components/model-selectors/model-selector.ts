@@ -26,7 +26,7 @@ interface ModelItem {
 
 interface ScopedModelItem {
 	model: Model<Api>;
-	thinkingLevel?: string;
+	thinkingLevel?: string | undefined;
 }
 
 interface DefaultModelReference {

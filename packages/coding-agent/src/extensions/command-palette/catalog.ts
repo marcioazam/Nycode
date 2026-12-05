@@ -230,7 +230,7 @@ export const EXT_ACTIONS: ExtAction[] = [
 // Alt intencional = o que a paridade Claude Code grava (fonte única: claude-compat/shortcuts.ts).
 export const PARIDADE_ALT: Record<string, string[]> = Object.fromEntries(
 	Object.entries(CLAUDE_KEYBINDINGS)
-		.map(([id, v]) => [id, [v].flat().filter((k) => /(^|\+)alt(\+|$)/.test(k))])
+		.map(([id, v]) => [id, [v].flat().filter((k) => /(^|\+)alt(\+|$)/.test(k))] as const)
 		.filter(([, ks]) => ks.length),
 );
 

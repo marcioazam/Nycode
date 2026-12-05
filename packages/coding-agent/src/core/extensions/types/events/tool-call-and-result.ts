@@ -109,10 +109,10 @@ interface ToolResultEventBase {
 	 * Machine-readable result for tools that declare an `outputSchema`. Handlers that redact
 	 * `content` should also replace this; replacing `content` alone drops it.
 	 */
-	structuredContent?: JsonValue;
+	structuredContent?: JsonValue | undefined;
 	isError: boolean;
 	/** Usage from the tool execution itself, if available. */
-	usage?: Usage;
+	usage?: Usage | undefined;
 }
 
 export interface BashToolResultEvent extends ToolResultEventBase {

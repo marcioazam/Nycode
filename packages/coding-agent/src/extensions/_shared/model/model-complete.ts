@@ -106,7 +106,7 @@ const ASCENDING_LEVELS: readonly ThinkingLevel[] = ["minimal", "low", "medium", 
  * "length"): /goal's "unreadable verdict: " with an empty verdict.
  */
 export function minimalReasoning(
-	model: Pick<Model<Api>, "reasoning"> & { thinkingLevelMap?: Partial<Record<string, string | null>> },
+	model: Pick<Model<Api>, "reasoning"> & { thinkingLevelMap?: Partial<Record<string, string | null>> | undefined },
 ): ThinkingLevel | undefined {
 	const map = model.thinkingLevelMap;
 	if (!model.reasoning || map?.off !== null) return undefined;
@@ -135,7 +135,9 @@ export interface AnswerTool {
  * `{type: "tool"}` is rejected while thinking is on, so only a model whose thinking
  * can be off qualifies. */
 export function canForceTool(
-	model: Pick<Model<Api>, "api" | "reasoning"> & { thinkingLevelMap?: Partial<Record<string, string | null>> },
+	model: Pick<Model<Api>, "api" | "reasoning"> & {
+		thinkingLevelMap?: Partial<Record<string, string | null>> | undefined;
+	},
 ): boolean {
 	return model.api === "anthropic-messages" && minimalReasoning(model) === undefined;
 }

@@ -258,17 +258,19 @@ export async function createSessionManager(
 		for (const s of [...localSessions, ...allSessions]) {
 			if (seenPaths.has(s.path)) continue;
 			seenPaths.add(s.path);
+			const prRef = extractSessionPrRef(s as { name?: string; allMessagesText?: string; prRef?: PrRef });
 			candidates.push({
 				id: s.id,
 				path: s.path,
-				name: s.name,
+				...(s.name !== undefined ? { name: s.name } : {}),
 				cwd: s.cwd,
-				prRef: extractSessionPrRef(s as { name?: string; allMessagesText?: string; prRef?: PrRef }),
+				...(prRef !== undefined ? { prRef } : {}),
 			});
 		}
+		const fromPrValue = typeof parsed.fromPr === "string" ? parsed.fromPr : undefined;
 		const resolved = await resolveFromPr({
 			cwd,
-			value: typeof parsed.fromPr === "string" ? parsed.fromPr : undefined,
+			...(fromPrValue !== undefined ? { value: fromPrValue } : {}),
 			sessions: candidates,
 		});
 		if (resolved.kind === "matched") {

@@ -45,7 +45,7 @@ export function categorizeStop(rec: {
 
 type Env = Record<string, string | undefined>;
 interface Msg {
-	role?: string | undefined;
+	role?: string;
 	stopReason?: string | undefined;
 	errorMessage?: string | undefined;
 	content?: unknown;

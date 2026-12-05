@@ -87,7 +87,7 @@ export function withForkModel(args: string[], model: string): string[] {
 }
 
 /** A tools allowlist replaces the child's whole selection, so it has to name the tool the child must call. */
-export const withStructuredOutputTool = <T extends { tools?: string[] }>(agent: T): T =>
+export const withStructuredOutputTool = <T extends { tools?: string[] | undefined }>(agent: T): T =>
 	agent.tools && agent.tools.length > 0 && !agent.tools.includes(STRUCTURED_OUTPUT_TOOL)
 		? { ...agent, tools: [...agent.tools, STRUCTURED_OUTPUT_TOOL] }
 		: agent;
@@ -157,7 +157,15 @@ export function registerStructuredOutput(nycode: ExtensionAPI, env: NodeJS.Proce
 		},
 	});
 	nycode.on("before_agent_start", (event) => {
-		if (addPromptSection(event, "structured-output", INSTRUCTION)) return;
+		const promptEvent = {
+			get systemPrompt() {
+				return event.systemPrompt;
+			},
+			...(event.systemPromptOptions?.sections === undefined
+				? {}
+				: { systemPromptOptions: { sections: event.systemPromptOptions.sections } }),
+		};
+		if (addPromptSection(promptEvent, "structured-output", INSTRUCTION)) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n## Structured output\n\n${INSTRUCTION}` };
 	});
 }

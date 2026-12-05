@@ -1,4 +1,5 @@
 // Heredoc masking and the fork bomb: the body of a heredoc is text unless a shell reads it. Port of permissions/parse.py.
+import { at } from "../index-at.ts";
 import { stripSpaceTab } from "./tokens.ts";
 
 const HEREDOC_HEAD_RE = /<<[-~]?[ \t]*(['"]?)([\p{L}\p{N}_]+)\1/uy;
@@ -13,13 +14,6 @@ const BACKGROUND_AMP_RE = /(?<![&>|])&(?![&>])/;
 const BOMB_WINDOW = 256;
 const WORD_START = " \t\n;&|(";
 
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("heredoc index out of bounds");
-	return value;
-}
-
 export const commentStart = (cmd: string, i: number): boolean => i === 0 || WORD_START.includes(cmd.charAt(i - 1));
 
 /** Where each line's text (stripped of spaces and tabs) appears, so a heredoc terminator is found by bisection. */
@@ -33,8 +27,8 @@ export class LineIndex {
 			this.offsets.push(at(this.offsets, this.offsets.length - 1) + at(lines, idx).length + 1);
 			const s = stripSpaceTab(at(lines, idx));
 			if (s) {
-				const at = this.where.get(s);
-				if (at) at.push(idx);
+				const linesAt = this.where.get(s);
+				if (linesAt) linesAt.push(idx);
 				else this.where.set(s, [idx]);
 			}
 		}

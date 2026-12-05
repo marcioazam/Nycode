@@ -11,7 +11,7 @@ const NASCIDAS_MAX = 300;
 export function progressoNasce(
 	nascidas: Map<string, number>,
 	chave: string,
-	ctx: { toolCallId?: string; invalidate?: () => void },
+	ctx: { toolCallId?: string | undefined; invalidate?: (() => void) | undefined },
 	agora: number,
 ): number {
 	const idade = nascidas.has(chave) ? undefined : idadeFim(ctx, NASCE_MS, agora);

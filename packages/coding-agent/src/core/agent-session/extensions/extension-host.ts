@@ -81,7 +81,7 @@ export class ExtensionHost {
 
 	buildExtensionResourcePaths(entries: Array<{ path: string; extensionPath: string }>): Array<{
 		path: string;
-		metadata: { source: string; scope: "temporary"; origin: "top-level"; baseDir?: string };
+		metadata: { source: string; scope: "temporary"; origin: "top-level"; baseDir?: string | undefined };
 	}> {
 		return entries.map((entry) => {
 			const source = this.getExtensionSourceLabel(entry.extensionPath);
@@ -280,9 +280,9 @@ export class ExtensionHost {
 	}
 
 	buildRuntime(options: {
-		activeToolNames?: string[];
-		flagValues?: Map<string, boolean | string>;
-		includeAllExtensionTools?: boolean;
+		activeToolNames?: string[] | undefined;
+		flagValues?: Map<string, boolean | string> | undefined;
+		includeAllExtensionTools?: boolean | undefined;
 	}): void {
 		const autoResizeImages = this.#s.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.#s.settingsManager.getShellCommandPrefix();

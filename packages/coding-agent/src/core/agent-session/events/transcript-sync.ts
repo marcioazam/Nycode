@@ -86,7 +86,7 @@ export class TranscriptSync {
 		const messages = this.#s.agent.state.messages;
 		for (let i = messages.length - 1; i >= 0; i--) {
 			const msg = messages[i];
-			if (msg.role === "assistant") {
+			if (msg?.role === "assistant") {
 				return msg as AssistantMessage;
 			}
 		}

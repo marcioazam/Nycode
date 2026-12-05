@@ -1,5 +1,6 @@
 // Wrappers and download detection: `env`, `nice`, `timeout`... and sudo are peeled off a segment, and a segment that
 // downloads or decodes data is tagged. Port of the last part of permissions/parse.py.
+import { at } from "../index-at.ts";
 import { basename } from "../py-path.ts";
 import { maskHeredocs } from "./heredoc.ts";
 import { segments } from "./segments.ts";
@@ -29,13 +30,6 @@ const INTERP_RE = /^(python[\p{Nd}.]*|perl|ruby|node)$/u;
 const FETCH_HINT_RE = /\b(curl|wget)\b|base64\s+-\w*[dD]|--decode|xxd\s+-\w*r|openssl\s+enc/;
 
 type Positional = "" | "duration" | "one" | "mask";
-
-/** Index proved by the surrounding loop bound; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("wrapper argv index out of bounds");
-	return value;
-}
 
 const WRAPPERS = new Map<string, [Set<string>, Positional]>([
 	["env", [new Set(["-u", "-C", "-S", "--unset", "--chdir", "--split-string"]), ""]],

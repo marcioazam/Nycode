@@ -84,7 +84,8 @@ function lowerBound(a: number[], x: number): number {
 		hi = a.length;
 	while (lo < hi) {
 		const m = (lo + hi) >> 1;
-		if (a[m] < x) lo = m + 1;
+		const v = a[m];
+		if (v !== undefined && v < x) lo = m + 1;
 		else hi = m;
 	}
 	return lo;
@@ -112,8 +113,10 @@ export function findSticky(
 	let result: Sticky | undefined;
 	for (let i = lowerBound(starts, Math.min(scrollTop, len)) - 1; i >= 0; i--) {
 		const row = starts[i];
+		if (row === undefined) continue;
 		const e = lowerBound(ends, row);
-		const stop = e < ends.length ? ends[e] : len - 1;
+		const endRow = e < ends.length ? ends[e] : undefined;
+		const stop = endRow ?? len - 1;
 		// The streaming reply is the zone right above the window: reading it whole was 21% of the bytes allocated per
 		// second while streaming (perf 2026-11-24). A prefix matcher reads only its prefix; a match reads the whole zone.
 		const head = zoneText(lines, row, stop, strip, isUser.prefixChars);

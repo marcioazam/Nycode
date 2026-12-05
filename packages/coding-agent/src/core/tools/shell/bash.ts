@@ -308,8 +308,8 @@ export function createLocalShellOperations(
  * standard local shell behavior while wrapping or rewriting commands.
  */
 export function createLocalBashOperations(options?: {
-	shellPath?: string;
-	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined);
+	shellPath?: string | undefined;
+	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined) | undefined;
 }): BashOperations {
 	const sandbox = options?.sandbox;
 	const resolveSandbox: () => OsSandboxSettings | undefined = typeof sandbox === "function" ? sandbox : () => sandbox;
@@ -358,26 +358,26 @@ function resolveSpawnContext(
 
 export interface BashToolOptions {
 	/** Custom operations for command execution. Default: local shell */
-	operations?: BashOperations;
+	operations?: BashOperations | undefined;
 	/** Command prefix prepended to every command (for example shell setup commands) */
-	commandPrefix?: string;
+	commandPrefix?: string | undefined;
 	/** Optional explicit shell path from settings */
-	shellPath?: string;
+	shellPath?: string | undefined;
 	/** Expose current Nycode session metadata as NYCODE_* environment variables. Default: true */
-	exposeSessionEnvironment?: boolean;
+	exposeSessionEnvironment?: boolean | undefined;
 	/** Hook to adjust command, cwd, or env before execution */
-	spawnHook?: BashSpawnHook;
+	spawnHook?: BashSpawnHook | undefined;
 	/** Keep a command that hits its timeout running in the background (`tools.bash.backgroundOnTimeout`). Default: false */
-	backgroundOnTimeout?: boolean;
+	backgroundOnTimeout?: boolean | undefined;
 	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
-	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined);
+	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined) | undefined;
 	/**
 	 * Report exit code 1 of a final grep, rg, git grep, diff, git diff, test or `[` as a result, not an error
 	 * (ZCode audit finding 24). Bash only. Default: `NYCODE_BASH_SEMANTIC_EXIT=1`, off until evaluated.
 	 */
-	semanticExitCodes?: boolean;
+	semanticExitCodes?: boolean | undefined;
 	/** Timeout in ms of a call that sets none (`tools.timeouts.bash`). Default: 600 s */
-	defaultTimeoutMs?: number;
+	defaultTimeoutMs?: number | undefined;
 }
 
 export type BashRenderState = {

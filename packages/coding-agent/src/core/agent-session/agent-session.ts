@@ -157,7 +157,7 @@ export class AgentSession {
 	}
 
 	/** Under a virtual selection, the physical model and thinking level of the latest successful response. */
-	get routedModel(): { model: Model<any>; thinkingLevel?: ThinkingLevel } | undefined {
+	get routedModel(): { model: Model<any>; thinkingLevel?: ThinkingLevel | undefined } | undefined {
 		if (!this.model || !isVirtualModel(this.model)) return undefined;
 		const latest = findLatestResponse(this.agent.state.messages);
 		const model = latest && this.#s.modelRuntime.getPhysicalModel(latest.provider, latest.model);
@@ -224,12 +224,12 @@ export class AgentSession {
 	}
 
 	/** Scoped models for cycling (from --models flag) */
-	get scopedModels(): ReadonlyArray<{ model: Model<any>; thinkingLevel?: ThinkingLevel }> {
+	get scopedModels(): ReadonlyArray<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> {
 		return this.#s.scopedModels;
 	}
 
 	/** Update scoped models for cycling */
-	setScopedModels(scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>): void {
+	setScopedModels(scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }>): void {
 		this.#s.scopedModels = scopedModels;
 	}
 
@@ -494,7 +494,7 @@ export class AgentSession {
 	}
 
 	/** Execute a bash command. */
-	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string } | undefined> {
+	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string | undefined } | undefined> {
 		return this.#s.bash.gateUserBashCall(command);
 	}
 
@@ -526,7 +526,12 @@ export class AgentSession {
 			label?: string;
 			reason?: "retract";
 		} = {},
-	): Promise<{ editorText?: string; cancelled: boolean; aborted?: boolean; summaryEntry?: BranchSummaryEntry }> {
+	): Promise<{
+		editorText?: string | undefined;
+		cancelled: boolean;
+		aborted?: boolean;
+		summaryEntry?: BranchSummaryEntry | undefined;
+	}> {
 		return this.#s.tree.navigateTree(targetId, options);
 	}
 

@@ -2,6 +2,7 @@
 // Port of the body of `check_segment` of the former Python guard, without the indirections (those live in rules.ts).
 
 import * as os from "node:os";
+import { at } from "../index-at.ts";
 import { type Finding, longOpt, shortFlags } from "../lex/tokens.ts";
 import { SHELLS } from "../lex/wrappers.ts";
 import { globPaths } from "../modes/glob.ts";
@@ -48,13 +49,6 @@ const CATASTROPHIC_ROOTS = new Set([
 const HOME_BRACE = "${HOME}";
 const HOME_VAR_MOD_RE = /^\$\{HOME[:%+?=#/-][^}]*\}(?=\/|$)/;
 const hasAny = (flags: Set<string>, ...names: string[]): boolean => names.some((n) => flags.has(n));
-
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("command argv index out of bounds");
-	return value;
-}
 
 /** Python `os.path.normpath` for an absolute path with the leading `//` collapsed; other paths stay. */
 export function normPath(p: string): string {

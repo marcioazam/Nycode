@@ -14,23 +14,23 @@ export type DisplayOption = OptionWithDesc & { isOther?: boolean; isChat?: boole
 
 export interface QuestionDetails {
 	question: string;
-	header?: string;
+	header?: string | undefined;
 	options: string[];
 	answer: string | null;
-	wasCustom?: boolean;
-	multiSelect?: boolean;
+	wasCustom?: boolean | undefined;
+	multiSelect?: boolean | undefined;
 	/** Auto-continued on askUserQuestionTimeout rather than answered or cancelled. */
-	timedOut?: boolean;
+	timedOut?: boolean | undefined;
 	/** Nav patch: skipped (↷), delegated to the agent, a note on the choice, left unasked, dismissed by Esc/discard. */
-	skipped?: boolean;
-	delegated?: boolean;
-	note?: string;
-	pending?: boolean;
-	dismissed?: boolean;
+	skipped?: boolean | undefined;
+	delegated?: boolean | undefined;
+	note?: string | undefined;
+	pending?: boolean | undefined;
+	dismissed?: boolean | undefined;
 	/** The user chose "Chat about this". */
-	chat?: boolean;
+	chat?: boolean | undefined;
 	/** 0-based indices selected in multi-select mode, avoiding ambiguity when labels contain ", ". */
-	selectedIndices?: number[];
+	selectedIndices?: number[] | undefined;
 }
 
 // Options with labels and optional descriptions

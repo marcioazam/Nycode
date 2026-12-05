@@ -3,6 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { checkBash } from "./bash/rules.ts";
+import { at } from "./index-at.ts";
 import { segments } from "./lex/segments.ts";
 import { type Finding, type GuardRuleId, joinContinuations, tokenize } from "./lex/tokens.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
@@ -10,7 +11,6 @@ import { checkPowerShell } from "./powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkDirListing, checkGrep, checkRead, readDenied } from "./rules/read.ts";
-
 /** What the guard decides: let the call run, ask the user, or block it; `ruleIds` names the rules that fired (when they have ids). */
 export type GuardVerdict =
 	| { kind: "allow" }
@@ -81,13 +81,6 @@ function text(value: unknown): string {
 
 const unique = (reasons: string[]): string => [...new Set(reasons)].join("; ");
 type Found = ReturnType<typeof checkBash>;
-
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("guard decision argv index out of bounds");
-	return value;
-}
 
 /** The ids of `found` at `level`, or nothing when none of those rules has an id (the field stays off the verdict). */
 function ids(found: readonly Finding[], level: "ask" | "deny"): { ruleIds?: readonly GuardRuleId[] } {

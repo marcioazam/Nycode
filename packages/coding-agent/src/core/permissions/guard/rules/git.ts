@@ -3,7 +3,9 @@
 // denied: hooks are a gate the agent may not skip). Port of `check_git` of permissions/rules.py, plus the rules that
 // lose work without a trace (stash drop/clear, restore, switch --discard-changes, worktree remove --force, reflog
 // delete/expire) and `git show REV:<secret>`, which reads a secret past the Read guard.
+
 import * as fs from "node:fs";
+import { at } from "../index-at.ts";
 import { type Finding, longOpt, shortFlags } from "../lex/tokens.ts";
 import { abspath, dirname, expanduser, isabs, join, pyStrip } from "../py-path.ts";
 import { checkRead } from "./read.ts";
@@ -11,13 +13,6 @@ import { checkRead } from "./read.ts";
 export const PROTECTED_BRANCHES = new Set(["main", "master"]);
 const HEADS_PREFIX = "ref: refs/heads/";
 const FIRST_CHUNK = 8192; // Python's text reader decodes this much before readline returns
-
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("git argv index out of bounds");
-	return value;
-}
 
 const stripRef = (ref: string): string => (ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : ref);
 

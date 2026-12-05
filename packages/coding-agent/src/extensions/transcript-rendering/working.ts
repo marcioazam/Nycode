@@ -40,9 +40,12 @@ export function phaseText(state: PhaseState): string {
 	const { tools } = state;
 	let phase: string = state.phase;
 	if (tools.length === 1) {
-		const name = limparLinha(tools[0].name);
-		const target = limparLinha(tools[0].target);
-		phase = target ? `${name} · ${target}` : name;
+		const tool = tools[0];
+		if (tool) {
+			const name = limparLinha(tool.name);
+			const target = limparLinha(tool.target);
+			phase = target ? `${name} · ${target}` : name;
+		}
 	} else if (tools.length > 1) phase = `${tools.length} ferramentas`;
 	return `${phase} · ${formatElapsed(state.elapsedMs)} · esc interrompe`;
 }

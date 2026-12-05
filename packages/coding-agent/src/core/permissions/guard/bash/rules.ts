@@ -3,6 +3,7 @@
 // Port of `check_bash`, `check_segment` and `check_indirection` of the former Python guard.
 
 import { expandAnsiCQuotes } from "../ansi-c.ts";
+import { at } from "../index-at.ts";
 import { forkBomb, maskHeredocs } from "../lex/heredoc.ts";
 import { SEPARATORS, segments } from "../lex/segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitutions.ts";
@@ -88,13 +89,6 @@ const SSH_AGENT_EVAL_RE = /(?:^|[;&|]\s*)eval\s+"?(?:\$\(ssh-agent(?: -s)?\)|`ss
 /** Stand-in cwd once a `cd` target cannot be resolved: nothing real lives there, and rules look for it by name. */
 export const UNKNOWN_CWD = "/nycode-unknown-cwd";
 const deepAsk: Finding = ["ask", `shell aninhado além de ${MAX_DEPTH} níveis`];
-
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("bash-rule argv index out of bounds");
-	return value;
-}
 
 /** The text a shell executes: the argument of `-c` (`-lc` too) or the here-string (`<<< text`). */
 function shellScript(args: string[]): string | undefined {

@@ -61,5 +61,5 @@ export interface ExtensionError {
 	extensionPath: string;
 	event: string;
 	error: string;
-	stack?: string;
+	stack?: string | undefined;
 }

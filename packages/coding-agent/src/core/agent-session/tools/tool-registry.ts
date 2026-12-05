@@ -253,7 +253,7 @@ export class ToolRegistry {
 		this.setActiveTools(names);
 	}
 
-	refreshToolRegistry(options?: { activeToolNames?: string[]; includeAllExtensionTools?: boolean }): void {
+	refreshToolRegistry(options?: { activeToolNames?: string[]; includeAllExtensionTools?: boolean | undefined }): void {
 		// Tools that were already activated on registration. A tool whose exposure changes to
 		// `direct` or `model-only` (for example from `hidden`) is activated like a new tool.
 		const previousActivatedOnRegistration = new Set(

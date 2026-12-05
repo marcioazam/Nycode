@@ -18,9 +18,15 @@ import { idadeFim, tocar } from "../motion/tool-live-state.ts";
 const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Tema = { fg: (c: string, t: string) => string; bold: (t: string) => string; getFgAnsi?: (c: string) => string };
-type Ctx = { toolCallId?: string; invalidate?: () => void; isError?: boolean; isPartial?: boolean; expanded?: boolean };
+type Ctx = {
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+	expanded?: boolean | undefined;
+};
 type Bloco = { type?: string; text?: string };
-export type Pronto = { ok: boolean; rotulo: string; arquivo?: string; problemas: string[] };
+export type Pronto = { ok: boolean; rotulo: string; arquivo?: string | undefined; problemas: string[] };
 export type ProntoEstado = { uiPronto?: Pronto };
 
 export const CASCATA_ATRASO_MS = 80;

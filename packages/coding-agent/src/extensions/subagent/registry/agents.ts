@@ -478,36 +478,36 @@ export type AgentScope = "user" | "project" | "both";
 export interface AgentConfig {
 	name: string;
 	description: string;
-	tools?: string[];
-	disallowedTools?: string[];
-	model?: string;
-	effort?: string;
+	tools?: string[] | undefined;
+	disallowedTools?: string[] | undefined;
+	model?: string | undefined;
+	effort?: string | undefined;
 	/** Claude tier alias (`sonnet`/`opus`/`haiku`) when the file named one. */
-	modelAlias?: string;
+	modelAlias?: string | undefined;
 	/** Skill names to inline into the child's prompt, per Claude's `skills` field. */
-	skills?: string[];
+	skills?: string[] | undefined;
 	/** Agents this one may spawn (frontmatter `agents:`); absent = all, `[]` = none. */
-	agents?: string[];
+	agents?: string[] | undefined;
 	/** Persistent per-agent memory scope, per Claude's `memory:` field. */
-	memory?: AgentMemoryScope;
+	memory?: AgentMemoryScope | undefined;
 	/** Cap on the child's agentic turns, enforced by killing at the turn boundary. */
-	maxTurns?: number;
+	maxTurns?: number | undefined;
 	/** Nycode's `summarizeOnMaxTurns: true`: one extra tool-less turn at the cap writes a summary. */
-	summarizeOnMaxTurns?: true;
+	summarizeOnMaxTurns?: true | undefined;
 	/** Nycode's `permissions:` for the child: `mode` only narrows and never grants bypass; the rule lists carry the trust of the agent file's origin (settings-like). Ignored for plugin agents. */
-	permissions?: AgentPermissions;
+	permissions?: AgentPermissions | undefined;
 	/** Claude's `isolation: worktree`: run the child in a temporary git worktree. */
-	isolation?: "worktree";
+	isolation?: "worktree" | undefined;
 	/** Claude's frontmatter `hooks`, scoped to this subagent: passed to the child
 	 * via env, with Stop converted to SubagentStop (see agentHooksEnv). */
-	hooks?: Record<string, unknown>;
+	hooks?: Record<string, unknown> | undefined;
 	/** Claude's `background: true`: keep this agent in the background even when
 	 * asked to run it in the foreground. */
-	background?: boolean;
+	background?: boolean | undefined;
 	/** Skip loading project/user CLAUDE.md/AGENTS.md context files in this subagent. */
-	omitClaudeMd?: boolean;
+	omitClaudeMd?: boolean | undefined;
 	/** `override: true`: this file intentionally replaces a built-in agent of the same name (no warning). */
-	override?: true;
+	override?: true | undefined;
 	systemPrompt: string;
 	source: AgentSource;
 	filePath: string;

@@ -21,11 +21,11 @@ type Tema = {
 	getBgAnsi?: (c: string) => string;
 };
 type Ctx = {
-	isError?: boolean;
-	isPartial?: boolean;
-	toolCallId?: string;
-	invalidate?: () => void;
-	state?: { uiLeitura?: Leitura };
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	state?: { uiLeitura?: Leitura | undefined } | undefined;
 };
 
 export const TRANSICAO_MS = 300;

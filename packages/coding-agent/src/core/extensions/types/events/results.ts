@@ -54,9 +54,9 @@ export type UserBashEventResult =
 export interface ToolResultEventResult {
 	content?: (TextContent | ImageContent)[];
 	details?: unknown;
-	structuredContent?: JsonValue;
+	structuredContent?: JsonValue | undefined;
 	isError?: boolean;
-	usage?: Usage;
+	usage?: Usage | undefined;
 }
 
 export interface MessageEndEventResult {

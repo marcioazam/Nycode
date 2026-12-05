@@ -586,8 +586,8 @@ export class ModelRuntime implements Models {
 		options: {
 			reason: ModelRouteReason;
 			thinkingLevel: ModelThinkingLevel;
-			signal?: AbortSignal;
-			failed?: AssistantMessage;
+			signal?: AbortSignal | undefined;
+			failed?: AssistantMessage | undefined;
 			state?: unknown;
 		},
 	): Promise<ModelRoute> {

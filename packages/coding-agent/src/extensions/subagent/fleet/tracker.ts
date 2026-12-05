@@ -65,12 +65,12 @@ export function laneOutcome(id: string): {
 }
 
 export interface FinishOptions {
-	exitCode?: number;
-	error?: string;
-	aborted?: boolean;
-	cancelled?: boolean;
+	exitCode?: number | undefined;
+	error?: string | undefined;
+	aborted?: boolean | undefined;
+	cancelled?: boolean | undefined;
 	/** Cut at maxTurns: the record gets `partial` (state stays `done`). */
-	partial?: boolean;
+	partial?: boolean | undefined;
 }
 
 /** A maxTurns cap ends with our own SIGTERM (exit 143): that is a clean finish, as run.ts resolves it. */

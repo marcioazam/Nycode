@@ -6,7 +6,7 @@
  */
 
 export interface PromptOptions {
-	customPrompt?: string;
+	customPrompt?: string | undefined;
 	sections?: Record<string, string>;
 }
 

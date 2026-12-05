@@ -57,19 +57,19 @@ setDefaultStreamFn(streamSimple);
 
 export interface CreateAgentSessionOptions {
 	/** Working directory for project-local discovery. Default: process.cwd() */
-	cwd?: string;
+	cwd?: string | undefined;
 	/** Global config directory. Default: ~/.nycode/agent */
-	agentDir?: string;
+	agentDir?: string | undefined;
 
 	/** Canonical model/auth runtime. Defaults to a runtime using agentDir/auth.json and models.json. */
-	modelRuntime?: ModelRuntime;
+	modelRuntime?: ModelRuntime | undefined;
 
 	/** Model to use. Default: from settings, else first available */
-	model?: Model<any>;
+	model?: Model<any> | undefined;
 	/** Thinking level. Default: from settings, else 'medium' (clamped to model capabilities) */
-	thinkingLevel?: ThinkingLevel;
+	thinkingLevel?: ThinkingLevel | undefined;
 	/** Models available for cycling (Ctrl+P in interactive mode) */
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
+	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
 
 	/**
 	 * Optional default tool suppression mode when no explicit allowlist is provided.
@@ -78,7 +78,7 @@ export interface CreateAgentSessionOptions {
 	 * - "builtin": disable the default built-in tools (read, bash, edit, write)
 	 *   but keep extension/custom tools enabled
 	 */
-	noTools?: "all" | "builtin";
+	noTools?: "all" | "builtin" | undefined;
 	/**
 	 * Optional allowlist of tool names or patterns, where `*` matches any characters.
 	 *
@@ -94,39 +94,39 @@ export interface CreateAgentSessionOptions {
 	 * to or removes them from the default selection, like the `defaultTools` setting.
 	 * These entries take exact names. Mixing them with plain entries throws.
 	 */
-	tools?: string[];
+	tools?: string[] | undefined;
 	/**
 	 * Optional denylist of tool names or patterns to disable. Applies after `tools` when both are
 	 * provided, MCP tools included.
 	 */
-	excludeTools?: string[];
+	excludeTools?: string[] | undefined;
 	/** Custom tools to register (in addition to built-in tools). */
-	customTools?: ToolDefinition[];
+	customTools?: ToolDefinition[] | undefined;
 
 	/** Resource loader. When omitted, DefaultResourceLoader is used. */
-	resourceLoader?: ResourceLoader;
+	resourceLoader?: ResourceLoader | undefined;
 
 	/** Session manager. Default: SessionManager.create(cwd) */
-	sessionManager?: SessionManager;
+	sessionManager?: SessionManager | undefined;
 	/** Optional external SessionStore for mirroring transcript entries asynchronously. */
-	sessionStore?: SessionStore;
+	sessionStore?: SessionStore | undefined;
 	/** Flush policy for mirrored writes to `sessionStore` ("batched" | "eager"). Default: "batched". */
-	sessionStoreFlush?: SessionStoreFlushMode;
+	sessionStoreFlush?: SessionStoreFlushMode | undefined;
 
 	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
-	settingsManager?: SettingsManager;
+	settingsManager?: SettingsManager | undefined;
 	/** Session start event metadata for extension runtime startup. */
-	sessionStartEvent?: SessionStartEvent;
+	sessionStartEvent?: SessionStartEvent | undefined;
 	/** Maximum cumulative session spend in USD before aborting further turns. */
-	maxBudgetUsd?: number;
+	maxBudgetUsd?: number | undefined;
 	/** Maximum number of assistant turns per prompt run. */
-	maxTurns?: number;
+	maxTurns?: number | undefined;
 	/** Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery. */
-	fallbackModel?: string;
+	fallbackModel?: string | undefined;
 	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
-	excludeDynamicSystemPromptSections?: boolean;
+	excludeDynamicSystemPromptSections?: boolean | undefined;
 	/** JSON Schema sent with every session request so the final answer follows it (`--output-schema`). */
-	outputSchema?: Record<string, unknown>;
+	outputSchema?: Record<string, unknown> | undefined;
 }
 
 /** Result from createAgentSession */
@@ -136,7 +136,7 @@ export interface CreateAgentSessionResult {
 	/** Extensions result (for UI context setup in interactive mode) */
 	extensionsResult: LoadExtensionsResult;
 	/** Warning if session was restored with a different model than saved */
-	modelFallbackMessage?: string;
+	modelFallbackMessage?: string | undefined;
 }
 
 // Re-exports
@@ -374,17 +374,16 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 							.map((c) =>
 								c.type === "image" ? { type: "text" as const, text: "Image reading is disabled." } : c,
 							)
-							.filter(
-								(c, i, arr) =>
-									// Dedupe consecutive "Image reading is disabled." texts
-									!(
-										c.type === "text" &&
-										c.text === "Image reading is disabled." &&
-										i > 0 &&
-										arr[i - 1].type === "text" &&
-										(arr[i - 1] as { type: "text"; text: string }).text === "Image reading is disabled."
-									),
-							);
+							.filter((c, i, arr) => {
+								// Dedupe consecutive "Image reading is disabled." texts
+								const previous = i > 0 ? arr[i - 1] : undefined;
+								return !(
+									c.type === "text" &&
+									c.text === "Image reading is disabled." &&
+									previous?.type === "text" &&
+									previous.text === "Image reading is disabled."
+								);
+							});
 						return { ...msg, content: filteredContent };
 					}
 				}
@@ -425,13 +424,17 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 						contextManagement: compactionSettings?.contextManagement,
 						env: process.env,
 					}));
+		const websocketConnectTimeoutMs =
+			options.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs();
+		const maxRetries = options.maxRetries ?? providerRetrySettings.maxRetries;
+		const maxRetryDelayMs = options.maxRetryDelayMs ?? providerRetrySettings.maxRetryDelayMs;
 		return {
 			...options,
 			...(contextManagement ? { contextManagement } : {}),
 			timeoutMs: options.timeoutMs ?? providerRetrySettings.timeoutMs ?? effectiveTimeoutMs,
-			websocketConnectTimeoutMs: options.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs(),
-			maxRetries: options.maxRetries ?? providerRetrySettings.maxRetries,
-			maxRetryDelayMs: options.maxRetryDelayMs ?? providerRetrySettings.maxRetryDelayMs,
+			...(websocketConnectTimeoutMs === undefined ? {} : { websocketConnectTimeoutMs }),
+			...(maxRetries === undefined ? {} : { maxRetries }),
+			...(maxRetryDelayMs === undefined ? {} : { maxRetryDelayMs }),
 			// Replaces the agent loop's default identity.
 			identity: getClientIdentity(),
 			// experimental.openaiLowVerbosity: absent unless on, so the request is unchanged otherwise.
@@ -491,10 +494,15 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	};
 
 	const sessionFallbackModel = options.fallbackModel;
+	const steeringMode = settingsManager.getSteeringMode();
+	const followUpMode = settingsManager.getFollowUpMode();
+	const transport = settingsManager.getTransport();
+	const thinkingBudgets = settingsManager.getThinkingBudgets();
+	const maxRetryDelayMs = settingsManager.getProviderRetrySettings().maxRetryDelayMs;
 	const agent = new Agent({
 		initialState: {
 			systemPrompt: "",
-			model,
+			...(model === undefined ? {} : { model }),
 			thinkingLevel,
 			tools: [],
 			messages: existingSession.messages,
@@ -541,11 +549,11 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			if (!runner) return messages;
 			return runner.emitContext(messages);
 		},
-		steeringMode: settingsManager.getSteeringMode(),
-		followUpMode: settingsManager.getFollowUpMode(),
-		transport: settingsManager.getTransport(),
-		thinkingBudgets: settingsManager.getThinkingBudgets(),
-		maxRetryDelayMs: settingsManager.getProviderRetrySettings().maxRetryDelayMs,
+		...(steeringMode === undefined ? {} : { steeringMode }),
+		...(followUpMode === undefined ? {} : { followUpMode }),
+		...(transport === undefined ? {} : { transport }),
+		...(thinkingBudgets === undefined ? {} : { thinkingBudgets }),
+		...(maxRetryDelayMs === undefined ? {} : { maxRetryDelayMs }),
 	});
 	// This stream resolves auth through modelRuntime, so summaries must not pre-resolve it (#11520).
 	markRuntimeStreamFunction(agent.streamFunction, modelRuntime);
@@ -605,18 +613,18 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 export interface CreateAgentSessionFromServicesOptions {
 	services: AgentSessionServices;
 	sessionManager: SessionManager;
-	sessionStartEvent?: SessionStartEvent;
-	model?: Model<any>;
-	thinkingLevel?: ThinkingLevel;
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
-	tools?: string[];
+	sessionStartEvent?: SessionStartEvent | undefined;
+	model?: Model<any> | undefined;
+	thinkingLevel?: ThinkingLevel | undefined;
+	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
+	tools?: string[] | undefined;
 	excludeTools?: CreateAgentSessionOptions["excludeTools"];
 	noTools?: CreateAgentSessionOptions["noTools"];
-	customTools?: ToolDefinition[];
-	maxBudgetUsd?: number;
-	maxTurns?: number;
-	fallbackModel?: string;
-	excludeDynamicSystemPromptSections?: boolean;
+	customTools?: ToolDefinition[] | undefined;
+	maxBudgetUsd?: number | undefined;
+	maxTurns?: number | undefined;
+	fallbackModel?: string | undefined;
+	excludeDynamicSystemPromptSections?: boolean | undefined;
 	outputSchema?: CreateAgentSessionOptions["outputSchema"];
 }
 

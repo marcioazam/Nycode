@@ -84,18 +84,18 @@ export interface PrepareSpawnOptions {
 
 export interface SandboxRuntimeOptions {
 	cwd: string;
-	home?: string;
-	env?: NodeJS.ProcessEnv;
-	shellPath?: string;
-	additionalDirectories?: readonly string[];
-	includeProject?: boolean;
-	layers?: readonly SandboxLayerInput[];
-	configOverride?: ResolvedSandboxConfig;
-	platform?: NodeJS.Platform;
+	home?: string | undefined;
+	env?: NodeJS.ProcessEnv | undefined;
+	shellPath?: string | undefined;
+	additionalDirectories?: readonly string[] | undefined;
+	includeProject?: boolean | undefined;
+	layers?: readonly SandboxLayerInput[] | undefined;
+	configOverride?: ResolvedSandboxConfig | undefined;
+	platform?: NodeJS.Platform | undefined;
 	/** Explicit CA bundle for upstream TLS verification (for loopback tests; `rejectUnauthorized` remains `true`). */
-	upstreamCaPem?: string | string[];
+	upstreamCaPem?: string | string[] | undefined;
 	/** Optional DNS resolver override for deterministic tests. */
-	dnsLookup?: (host: string) => Promise<LookupAddress[]>;
+	dnsLookup?: ((host: string) => Promise<LookupAddress[]>) | undefined;
 }
 
 const sandboxRuntimeSlot = sharedSlot<SandboxRuntime>("sandbox-runtime");

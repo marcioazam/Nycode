@@ -15,11 +15,12 @@ export function extractCodeBlocks(text: string): CodeBlock[] {
 	for (const line of text.split("\n")) {
 		if (!open) {
 			const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line);
-			if (m) open = { ch: m[1][0], len: m[1].length, lang: m[2], lines: [] };
+			const fence = m?.[1];
+			if (m && fence !== undefined) open = { ch: fence.charAt(0), len: fence.length, lang: m[2] ?? "", lines: [] };
 			continue;
 		}
 		const c = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
-		if (c && c[1][0] === open.ch && c[1].length >= open.len) {
+		if (c && c[1]?.charAt(0) === open.ch && (c[1]?.length ?? 0) >= open.len) {
 			blocks.push({ lang: open.lang, code: open.lines.join("\n") });
 			open = undefined;
 		} else open.lines.push(line);
@@ -34,7 +35,7 @@ const lineCount = (b: CodeBlock): string => {
 };
 
 export function describeBlock(b: CodeBlock, i: number): string {
-	const first = b.code.split("\n")[0].slice(0, 40);
+	const first = (b.code.split("\n")[0] ?? "").slice(0, 40);
 	return `${i + 1} · ${b.lang || "texto"} · ${first}… (${lineCount(b)})`;
 }
 
@@ -79,6 +80,7 @@ export async function copyCode(
 		n = labels.indexOf(pick) + 1;
 	}
 	const block = blocks[n - 1];
+	if (block === undefined) return; // unreachable: n foi validado contra blocks.length
 	try {
 		await copy(block.code);
 	} catch (e) {

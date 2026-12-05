@@ -118,7 +118,7 @@ function reescrever(r: Sugestoes, vazio: boolean, o: Opcoes): Sugestoes {
 /** Provider que embrulha `current` (contrato de ctx.ui.addAutocompleteProvider). */
 export function criarProvider(current: AutocompleteProvider, o: Opcoes): AutocompleteProvider {
 	return {
-		triggerCharacters: current.triggerCharacters,
+		...(current.triggerCharacters !== undefined ? { triggerCharacters: current.triggerCharacters } : {}),
 		async getSuggestions(lines, l, c, opts) {
 			const antes = (lines[l] ?? "").slice(0, c);
 			const r = await current.getSuggestions(lines, l, c, opts);

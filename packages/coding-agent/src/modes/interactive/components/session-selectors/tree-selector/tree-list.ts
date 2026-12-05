@@ -236,8 +236,10 @@ export class TreeList implements Component {
 	updateNodeLabel(entryId: string, label: string | undefined, labelTimestamp?: string): void {
 		for (const flatNode of this.flatNodes) {
 			if (flatNode.node.entry.id === entryId) {
-				flatNode.node.label = label;
-				flatNode.node.labelTimestamp = label ? (labelTimestamp ?? new Date().toISOString()) : undefined;
+				// Widened write view: SessionTreeNode lives in core and clearing a label writes undefined.
+				const node: { label?: string | undefined; labelTimestamp?: string | undefined } = flatNode.node;
+				node.label = label;
+				node.labelTimestamp = label ? (labelTimestamp ?? new Date().toISOString()) : undefined;
 				break;
 			}
 		}

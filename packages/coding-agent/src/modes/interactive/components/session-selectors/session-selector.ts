@@ -45,7 +45,7 @@ export class SessionSelectorComponent extends Container implements Focusable {
 	private currentSessionsLoader: SessionsLoader;
 	private allSessionsLoader: SessionsLoader;
 	private requestRender: () => void;
-	private renameSession?: (sessionPath: string, currentName: string | undefined) => Promise<void>;
+	private renameSession?: ((sessionPath: string, currentName: string | undefined) => Promise<void>) | undefined;
 	private currentLoad: AbortController | null = null;
 	private allLoad: AbortController | null = null;
 

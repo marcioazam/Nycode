@@ -35,7 +35,7 @@ export interface SetupDeps {
 	home?: string;
 	rename?: (from: string, to: string) => void;
 	hex?: () => string;
-	toml?: TomlParse;
+	toml?: TomlParse | undefined;
 }
 export type SetupResult = "installed" | "present" | "native" | "unavailable" | "declined" | "refused" | "failed";
 

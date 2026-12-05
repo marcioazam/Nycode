@@ -35,7 +35,7 @@ export function parseTokens(arg: string): number | null {
 
 /** A previous summary above `max` characters becomes a message to condense; returns true when it changed anything. */
 export function condensePrevious(
-	prep: { previousSummary?: string; messagesToSummarize: unknown[] },
+	prep: { previousSummary?: string | undefined; messagesToSummarize: unknown[] },
 	max = envPositive(process.env.NYCODE_COMPACT_SUMMARY_MAX, 40_000),
 ): boolean {
 	const prev = prep.previousSummary;

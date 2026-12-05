@@ -17,6 +17,7 @@ export function findConflicts(text: string): ConflictRegion[] {
 	let current: { start: number; ours: string[]; base?: string[]; theirs?: string[] } | undefined;
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
+		if (line === undefined) continue;
 		if (line.startsWith("<<<<<<<")) current = { start: i + 1, ours: [] };
 		else if (!current) continue;
 		else if (line.startsWith("|||||||") && !current.theirs) current.base = [];

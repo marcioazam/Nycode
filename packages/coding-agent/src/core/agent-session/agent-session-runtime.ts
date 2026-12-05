@@ -36,8 +36,8 @@ export type CreateAgentSessionRuntimeFactory = (options: {
 	cwd: string;
 	agentDir: string;
 	sessionManager: SessionManager;
-	sessionStartEvent?: SessionStartEvent;
-	projectTrustContext?: ProjectTrustContext;
+	sessionStartEvent?: SessionStartEvent | undefined;
+	projectTrustContext?: ProjectTrustContext | undefined;
 }) => Promise<CreateAgentSessionRuntimeResult>;
 
 /**
@@ -72,13 +72,13 @@ function extractUserMessageText(content: string | Array<{ type: string; text?: s
  * caller. The caller is responsible for user-facing error handling.
  */
 export class AgentSessionRuntime {
-	private rebindSession?: (session: AgentSession) => Promise<void>;
-	private beforeSessionInvalidate?: () => void;
+	private rebindSession: ((session: AgentSession) => Promise<void>) | undefined;
+	private beforeSessionInvalidate: (() => void) | undefined;
 	private _session: AgentSession;
 	private _services: AgentSessionServices;
 	private readonly createRuntime: CreateAgentSessionRuntimeFactory;
 	private _diagnostics: AgentSessionRuntimeDiagnostic[];
-	private _modelFallbackMessage?: string;
+	private _modelFallbackMessage: string | undefined;
 	/** `type\0message` of every diagnostic takeUnreportedDiagnostics() returned so far. */
 	private readonly reportedDiagnosticKeys = new Set<string>();
 
@@ -348,14 +348,14 @@ export class AgentSessionRuntime {
 	async fork(
 		entryId: string,
 		options?: { position?: "before" | "at"; withSession?: (ctx: ReplacedSessionContext) => Promise<void> },
-	): Promise<{ cancelled: boolean; selectedText?: string }> {
+	): Promise<{ cancelled: boolean; selectedText?: string | undefined }> {
 		return this.enqueueReplacement(() => this.forkInner(entryId, options));
 	}
 
 	private async forkInner(
 		entryId: string,
 		options?: { position?: "before" | "at"; withSession?: (ctx: ReplacedSessionContext) => Promise<void> },
-	): Promise<{ cancelled: boolean; selectedText?: string }> {
+	): Promise<{ cancelled: boolean; selectedText?: string | undefined }> {
 		const position = options?.position ?? "before";
 		const beforeResult = await this.emitBeforeFork(entryId, { position });
 		if (beforeResult.cancelled) {
@@ -540,7 +540,7 @@ export async function createAgentSessionRuntime(
 		cwd: string;
 		agentDir: string;
 		sessionManager: SessionManager;
-		sessionStartEvent?: SessionStartEvent;
+		sessionStartEvent?: SessionStartEvent | undefined;
 	},
 ): Promise<AgentSessionRuntime> {
 	assertSessionCwdExists(options.sessionManager, options.cwd);

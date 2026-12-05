@@ -37,7 +37,7 @@ export class SessionList implements Component, Focusable {
 	private selectedIndex: number = 0;
 	private selectionTouched = false;
 	// Session to select once it appears, while a progressive reload has not yet delivered it
-	private pendingSelectedPath?: string;
+	private pendingSelectedPath?: string | undefined;
 	private searchInput: Input;
 	private showCwd = false;
 	private sortMode: SortMode = "threaded";
@@ -45,7 +45,7 @@ export class SessionList implements Component, Focusable {
 	private keybindings: KeybindingsManager;
 	private showPath = false;
 	private confirmingDeletePath: string | null = null;
-	private currentSessionPathKey?: string;
+	private currentSessionPathKey?: string | undefined;
 	public onSelect?: (sessionPath: string) => void;
 	public onCancel?: () => void;
 	public onExit: () => void = () => {};

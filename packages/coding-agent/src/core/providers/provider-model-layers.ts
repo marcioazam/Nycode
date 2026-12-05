@@ -247,15 +247,55 @@ function extensionModelFromDefinition(
 	const baseUrl = definition.baseUrl ?? config.baseUrl ?? defaults?.baseUrl;
 	if (!baseUrl) throw new Error(`Provider ${providerId}: "baseUrl" is required when defining custom models.`);
 	if (definition.type === "image") {
-		const { headers: _rawHeaders, ...rest } = definition;
-		return { ...rest, api: api as ImageApi, provider: providerId, baseUrl };
+		return {
+			id: definition.id,
+			name: definition.name,
+			input: definition.input,
+			...(definition.inputLimits === undefined ? {} : { inputLimits: definition.inputLimits }),
+			cost: definition.cost,
+			type: "image",
+			output: definition.output,
+			api: api as ImageApi,
+			provider: providerId,
+			baseUrl,
+		};
 	}
 	if (definition.type === "classifier") {
-		const { headers: _rawHeaders, ...rest } = definition;
-		return { ...rest, api: api as ClassifierApi, provider: providerId, baseUrl };
+		return {
+			id: definition.id,
+			name: definition.name,
+			input: definition.input,
+			...(definition.inputLimits === undefined ? {} : { inputLimits: definition.inputLimits }),
+			cost: definition.cost,
+			type: "classifier",
+			contextWindow: definition.contextWindow,
+			...(definition.compat === undefined ? {} : { compat: definition.compat }),
+			api: api as ClassifierApi,
+			provider: providerId,
+			baseUrl,
+		};
 	}
-	const { headers: _rawHeaders, ...rest } = definition;
-	return { ...rest, api: api as Api, provider: providerId, baseUrl };
+	return {
+		id: definition.id,
+		name: definition.name,
+		input: definition.input,
+		...(definition.inputLimits === undefined ? {} : { inputLimits: definition.inputLimits }),
+		cost: definition.cost,
+		...(definition.type === undefined ? {} : { type: definition.type }),
+		reasoning: definition.reasoning,
+		...(definition.thinkingLevelMap === undefined ? {} : { thinkingLevelMap: definition.thinkingLevelMap }),
+		...(definition.promptCache === undefined ? {} : { promptCache: definition.promptCache }),
+		contextWindow: definition.contextWindow,
+		maxTokens: definition.maxTokens,
+		...(definition.samplingParams === undefined ? {} : { samplingParams: definition.samplingParams }),
+		...(definition.samplingParamsByThinkingLevel === undefined
+			? {}
+			: { samplingParamsByThinkingLevel: definition.samplingParamsByThinkingLevel }),
+		...(definition.compat === undefined ? {} : { compat: definition.compat }),
+		api: api as Api,
+		provider: providerId,
+		baseUrl,
+	};
 }
 
 export function applyModelsJson(

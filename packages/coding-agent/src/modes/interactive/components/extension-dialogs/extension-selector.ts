@@ -98,10 +98,12 @@ export class ExtensionSelectorComponent extends Container {
 		const endIndex = Math.min(startIndex + maxVisible, this.options.length);
 
 		for (let i = startIndex; i < endIndex; i++) {
+			const option = this.options[i];
+			if (option === undefined) continue;
 			const isSelected = i === this.selectedIndex;
 			const text = isSelected
-				? theme.fg("accent", "→ ") + theme.fg("accent", this.options[i])
-				: `  ${theme.fg("text", this.options[i])}`;
+				? theme.fg("accent", "→ ") + theme.fg("accent", option)
+				: `  ${theme.fg("text", option)}`;
 			this.listContainer.addChild(new Text(text, 1, 0));
 		}
 

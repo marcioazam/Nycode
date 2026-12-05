@@ -77,7 +77,7 @@ export class InteractiveThemeController {
 			getSettingsManager: () => SettingsManager;
 			showError: (message: string) => void;
 			onChanged: () => void;
-			initialThemeSetting?: string;
+			initialThemeSetting?: string | undefined;
 		},
 	) {
 		this.ui = ui;

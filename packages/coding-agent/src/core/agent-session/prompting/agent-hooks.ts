@@ -143,15 +143,16 @@ export class AgentHooks {
 			// Keep session.systemPrompt and ctx.getSystemPrompt() in step with what the provider sees.
 			this.#s.runSystemPromptOptions = options;
 
+			const messages = updateMessage
+				? [...(previousSnapshot?.messages ?? []), updateMessage]
+				: previousSnapshot?.messages;
 			return {
 				...previousSnapshot,
 				context: {
 					...nextContext,
 					tools: this.#s.agent.state.tools.slice(),
 				},
-				messages: updateMessage
-					? [...(previousSnapshot?.messages ?? []), updateMessage]
-					: previousSnapshot?.messages,
+				...(messages === undefined ? {} : { messages }),
 				model: this.#s.agent.state.model,
 				thinkingLevel: this.#s.agent.state.thinkingLevel,
 			};

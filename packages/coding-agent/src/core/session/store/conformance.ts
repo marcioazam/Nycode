@@ -377,6 +377,7 @@ const CONTRACTS: readonly ContractCase[] = [
 			const summaries = await store.listSessionSummaries!("proj-14");
 			assert(summaries.length === 1, `contract 14: expected 1 summary, got ${summaries.length}`);
 			const record = summaries[0];
+			assert(record !== undefined, "contract 14: summary missing after length check");
 			const expectedFolded = foldSessionSummary(undefined, key, [...batch1, ...batch2], record.mtime);
 
 			assert(record.sessionId === "s1", "contract 14: sessionId mismatch");

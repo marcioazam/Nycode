@@ -117,7 +117,7 @@ export function parsePorcelain(output: string): Map<string, string> {
 	const fields = output.split("\0");
 	for (let i = 0; i < fields.length; i++) {
 		const field = fields[i];
-		if (field.length < 4) continue;
+		if (field === undefined || field.length < 4) continue;
 		const code = field.slice(0, 2);
 		files.set(field.slice(3), code);
 		// A rename or copy is followed by its source path, which is not a separate change.

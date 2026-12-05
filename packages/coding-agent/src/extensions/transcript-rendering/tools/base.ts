@@ -14,32 +14,34 @@ export type Theme = {
 export type Component = { render: (width: number) => string[]; invalidate: () => void };
 // Contexto/resultado do renderizador (core/extensions/types.ts ToolRenderContext); só o que lemos.
 export type Ctx = {
-	args?: Record<string, unknown>;
-	cwd?: string;
-	argsComplete?: boolean;
+	args?: Record<string, unknown> | undefined;
+	cwd?: string | undefined;
+	argsComplete?: boolean | undefined;
 	/** Posto pelo Nycode em tool_execution_start: daí em diante os args estão completos (o Nycode só marca argsComplete no fim do streaming). */
-	executionStarted?: boolean;
-	expanded?: boolean;
-	isError?: boolean;
-	isPartial?: boolean;
-	durationMs?: number;
-	toolCallId?: string;
-	invalidate?: () => void;
+	executionStarted?: boolean | undefined;
+	expanded?: boolean | undefined;
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+	durationMs?: number | undefined;
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
 	/** Compartilhado entre renderCall e renderResult da mesma chamada: o resultado deixa aqui o resumo da linha. */
 	/** uiStatus: nome do estado vindo do resultado; uiShell: saída do bash para o cartão do shell (motion/shell.ts); uiDica: verbo do atalho ao lado do comando (`abre`/`fecha`). */
-	state?: {
-		uiRight?: string;
-		uiNative?: Component;
-		uiCall?: Component;
-		uiStatus?: string;
-		uiDica?: string;
-		uiLinha?: number;
-		uiShell?: SaidaShell;
-		uiLeitura?: Leitura;
-		uiMoldura?: boolean;
-	}; // prefixo ui: o edit nativo guarda chaves próprias aqui
-	outputPad?: number;
-	lastComponent?: Component;
+	state?:
+		| {
+				uiRight?: string | undefined;
+				uiNative?: Component | undefined;
+				uiCall?: Component | undefined;
+				uiStatus?: string | undefined;
+				uiDica?: string | undefined;
+				uiLinha?: number | undefined;
+				uiShell?: SaidaShell | undefined;
+				uiLeitura?: Leitura | undefined;
+				uiMoldura?: boolean | undefined;
+		  }
+		| undefined; // prefixo ui: o edit nativo guarda chaves próprias aqui
+	outputPad?: number | undefined;
+	lastComponent?: Component | undefined;
 };
 type Block = { type: string; text?: string };
 // `sintaxe`: posto por extensions/syntax-check no resultado de edit/write (Onda 10, P12).

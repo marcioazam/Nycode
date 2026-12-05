@@ -200,7 +200,7 @@ export class AutoCompaction {
 				const usageMsg = messages[estimate.lastUsageIndex];
 				if (
 					compactionEntry &&
-					usageMsg.role === "assistant" &&
+					usageMsg?.role === "assistant" &&
 					(usageMsg as AssistantMessage).timestamp <= new Date(compactionEntry.timestamp).getTime()
 				) {
 					return false;

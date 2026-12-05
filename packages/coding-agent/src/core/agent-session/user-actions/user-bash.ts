@@ -30,7 +30,7 @@ export class UserBash {
 	 * Evaluate user-initiated `!command` / RPC `bash` calls against declarative and native deny rules
 	 * before extension hooks run (Achado 20 Breach 3).
 	 */
-	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string } | undefined> {
+	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string | undefined } | undefined> {
 		const result = await gateUserBash(command, { runner: this.#s.extensionRunner }, this.#s.sessionManager.getCwd());
 		if (result?.block) {
 			return { block: true, reason: result.reason };

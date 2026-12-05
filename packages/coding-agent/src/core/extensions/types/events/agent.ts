@@ -93,7 +93,7 @@ export interface BeforeAgentStartUserEvent extends BeforeAgentStartEventBase {
 	/** The raw user prompt text (after expansion). */
 	prompt: string;
 	/** Images attached to the user prompt, if any. */
-	images?: ImageContent[];
+	images?: ImageContent[] | undefined;
 }
 
 /** A run started by `nycode.sendMessage(..., { triggerTurn: true })` while idle. */

@@ -16,7 +16,10 @@ import { inicioDe, tocar } from "../motion/tool-live-state.ts";
 
 export type McpE = "run" | "ok" | "err" | "aviso";
 export type McpVisto = { res: string; aviso: boolean };
-export type McpEstado = { uiMcp?: McpVisto; uiMcpVisto?: { e: McpE; fim?: number } };
+export type McpEstado = {
+	uiMcp?: McpVisto | undefined;
+	uiMcpVisto?: { e: McpE; fim?: number | undefined } | undefined;
+};
 type Tema = {
 	fg: (c: string, t: string) => string;
 	bold: (t: string) => string;
@@ -24,11 +27,11 @@ type Tema = {
 	getBgAnsi?: (c: string) => string;
 };
 type Ctx = {
-	toolCallId?: string;
-	invalidate?: () => void;
-	isError?: boolean;
-	isPartial?: boolean;
-	durationMs?: number;
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+	durationMs?: number | undefined;
 };
 type Bloco = { type?: string; text?: string };
 

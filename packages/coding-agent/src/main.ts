@@ -326,21 +326,24 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		}
 	};
 	// The CLI's resource flags; ACP sessions (`--mode acp`) get them too.
+	const cliSystemPrompt = forkSnapshot ? forkSnapshot.systemPrompt : parsed.systemPrompt;
 	const cliResourceLoaderOptions = {
 		packageCommandOutput,
 		onPackageProgress,
-		additionalExtensionPaths: resolvedExtensionPaths,
-		additionalSkillPaths: resolvedSkillPaths,
-		additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
-		additionalThemePaths: resolvedThemePaths,
-		noExtensions: parsed.noExtensions,
-		disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
+		...(resolvedExtensionPaths !== undefined ? { additionalExtensionPaths: resolvedExtensionPaths } : {}),
+		...(resolvedSkillPaths !== undefined ? { additionalSkillPaths: resolvedSkillPaths } : {}),
+		...(resolvedPromptTemplatePaths !== undefined
+			? { additionalPromptTemplatePaths: resolvedPromptTemplatePaths }
+			: {}),
+		...(resolvedThemePaths !== undefined ? { additionalThemePaths: resolvedThemePaths } : {}),
+		...(parsed.noExtensions !== undefined ? { noExtensions: parsed.noExtensions } : {}),
+		...(parsed.noMcp ? { disabledBuiltinExtensions: ["mcp"] } : {}),
 		noSkills: parsed.noSkills || bareMode,
 		noPromptTemplates: parsed.noPromptTemplates || bareMode,
 		noThemes: parsed.noThemes || bareMode,
 		noContextFiles: parsed.noContextFiles || bareMode,
-		systemPrompt: forkSnapshot ? forkSnapshot.systemPrompt : parsed.systemPrompt,
-		appendSystemPrompt: parsed.appendSystemPrompt,
+		...(cliSystemPrompt !== undefined ? { systemPrompt: cliSystemPrompt } : {}),
+		...(parsed.appendSystemPrompt !== undefined ? { appendSystemPrompt: parsed.appendSystemPrompt } : {}),
 		extensionFactories,
 	} satisfies CreateAgentSessionServicesOptions["resourceLoaderOptions"];
 	const createRuntime: CreateAgentSessionRuntimeFactory = async ({
@@ -374,30 +377,32 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			...(bareModelRuntime ? { modelRuntime: bareModelRuntime } : {}),
 			modelRuntimeSignal: AbortSignal.timeout(15_000),
 			extensionFlagValues: parsed.unknownFlags,
-			resourceLoaderReloadOptions: shouldResolveProjectTrust
+			...(shouldResolveProjectTrust
 				? {
-						resolveProjectTrust: async ({ extensionsResult }) => {
-							const trusted = await resolveProjectTrusted({
-								cwd,
-								trustStore,
-								trustOverride: parsed.projectTrustOverride,
-								defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust(),
-								extensionsResult,
-								projectTrustContext:
-									projectTrustContext ??
-									createProjectTrustContext({
-										cwd,
-										mode: isInitialRuntime ? trustPromptMode : appMode,
-										settingsManager: startupSettingsManager,
-										hasUI: isInitialRuntime && trustPromptMode === "interactive",
-									}),
-								onExtensionError: (message) => projectTrustDiagnostics.push({ type: "warning", message }),
-							});
-							projectTrustByCwd.set(cwd, trusted);
-							return trusted;
+						resourceLoaderReloadOptions: {
+							resolveProjectTrust: async ({ extensionsResult }) => {
+								const trusted = await resolveProjectTrusted({
+									cwd,
+									trustStore,
+									trustOverride: parsed.projectTrustOverride,
+									defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust(),
+									extensionsResult,
+									projectTrustContext:
+										projectTrustContext ??
+										createProjectTrustContext({
+											cwd,
+											mode: isInitialRuntime ? trustPromptMode : appMode,
+											settingsManager: startupSettingsManager,
+											hasUI: isInitialRuntime && trustPromptMode === "interactive",
+										}),
+									onExtensionError: (message) => projectTrustDiagnostics.push({ type: "warning", message }),
+								});
+								projectTrustByCwd.set(cwd, trusted);
+								return trusted;
+							},
 						},
 					}
-				: undefined,
+				: {}),
 			resourceLoaderOptions: cliResourceLoaderOptions,
 		});
 		const { settingsManager, modelRuntime, resourceLoader } = services;
@@ -472,19 +477,21 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		const created = await createAgentSessionFromServices({
 			services,
 			sessionManager,
-			sessionStartEvent,
-			model: sessionOptions.model,
-			thinkingLevel: sessionOptions.thinkingLevel,
-			scopedModels: sessionOptions.scopedModels,
-			tools: sessionOptions.tools,
-			excludeTools: sessionOptions.excludeTools,
-			noTools: sessionOptions.noTools,
-			customTools: sessionOptions.customTools,
-			maxBudgetUsd: sessionOptions.maxBudgetUsd,
-			maxTurns: sessionOptions.maxTurns,
-			fallbackModel: sessionOptions.fallbackModel,
-			excludeDynamicSystemPromptSections: sessionOptions.excludeDynamicSystemPromptSections,
-			outputSchema,
+			...(sessionStartEvent !== undefined ? { sessionStartEvent } : {}),
+			...(sessionOptions.model !== undefined ? { model: sessionOptions.model } : {}),
+			...(sessionOptions.thinkingLevel !== undefined ? { thinkingLevel: sessionOptions.thinkingLevel } : {}),
+			...(sessionOptions.scopedModels !== undefined ? { scopedModels: sessionOptions.scopedModels } : {}),
+			...(sessionOptions.tools !== undefined ? { tools: sessionOptions.tools } : {}),
+			...(sessionOptions.excludeTools !== undefined ? { excludeTools: sessionOptions.excludeTools } : {}),
+			...(sessionOptions.noTools !== undefined ? { noTools: sessionOptions.noTools } : {}),
+			...(sessionOptions.customTools !== undefined ? { customTools: sessionOptions.customTools } : {}),
+			...(sessionOptions.maxBudgetUsd !== undefined ? { maxBudgetUsd: sessionOptions.maxBudgetUsd } : {}),
+			...(sessionOptions.maxTurns !== undefined ? { maxTurns: sessionOptions.maxTurns } : {}),
+			...(sessionOptions.fallbackModel !== undefined ? { fallbackModel: sessionOptions.fallbackModel } : {}),
+			...(sessionOptions.excludeDynamicSystemPromptSections !== undefined
+				? { excludeDynamicSystemPromptSections: sessionOptions.excludeDynamicSystemPromptSections }
+				: {}),
+			...(outputSchema !== undefined ? { outputSchema } : {}),
 		});
 		const cliThinkingOverride =
 			parsed.thinking !== undefined ||
@@ -612,15 +619,17 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	let bgDaemon: BgDaemonServer | undefined;
 	const bgSessionFile = sessionManager.getSessionFile();
 	if (process.env.NYCODE_BG_DAEMON === "1" && bgSessionFile) {
+		const bgId = process.env.NYCODE_BG_ID || undefined;
+		const bgWorktree = parseBgWorktreeEnv(process.env.NYCODE_BG_WORKTREE);
 		bgDaemon = new BgDaemonServer({
 			agentDir,
-			id: process.env.NYCODE_BG_ID || undefined,
-			name: parsed.name,
+			...(bgId !== undefined ? { id: bgId } : {}),
+			...(parsed.name !== undefined ? { name: parsed.name } : {}),
 			sessionId: sessionManager.getSessionId(),
 			sessionFile: bgSessionFile,
 			cwd: sessionManager.getCwd(),
 			version: VERSION,
-			worktree: parseBgWorktreeEnv(process.env.NYCODE_BG_WORKTREE),
+			...(bgWorktree !== undefined ? { worktree: bgWorktree } : {}),
 		});
 		await bgDaemon.start();
 	}

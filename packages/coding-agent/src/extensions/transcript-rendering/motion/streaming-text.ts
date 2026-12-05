@@ -30,7 +30,7 @@ export type Estado = {
 	t: number;
 	tinta: number;
 	marcos: Marco[];
-	alvo?: Rgb;
+	alvo?: Rgb | undefined;
 	pensa: Map<number, { t0: number; t1?: number }>;
 	vivo: boolean;
 	falta: boolean;
@@ -108,7 +108,7 @@ export function tinta(lines: string[], e: Estado, now: number, c: Cores): string
 	let m = 0;
 	for (let li = out.length - 1; li >= 0 && m < idades.length; li--) {
 		// Para frente: guarda a cor de frente em vigor em cada letra (alvo do degradê).
-		const itens: Array<{ s: string; letra: boolean; fg?: Rgb }> = [];
+		const itens: Array<{ s: string; letra: boolean; fg?: Rgb | undefined }> = [];
 		let fg: Rgb | undefined;
 		for (const t of out[li]!.matchAll(TOKEN)) {
 			if (t[1] !== undefined) {
@@ -147,7 +147,7 @@ type Tema = { fg: (c: string, t: string) => string; italic: (t: string) => strin
 /** Rótulo do raciocínio recolhido. `ativo`: o modelo ainda está pensando neste trecho. */
 export function rotulo(
 	tema: Tema,
-	o: { ativo: boolean; ms?: number; palavras: number; tecla: string; now: number; cor?: Rgb },
+	o: { ativo: boolean; ms?: number | undefined; palavras: number; tecla: string; now: number; cor?: Rgb | undefined },
 ): string {
 	const n = `${o.palavras} ${o.palavras === 1 ? "palavra" : "palavras"}`;
 	const cabeca = tema.fg("thinkingText", `${icon("think")}${iconGap()}`);

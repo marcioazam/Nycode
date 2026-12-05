@@ -1,6 +1,8 @@
 // Scope, protected and critical paths of the permission modes. Port of permissions/paths.py; symlinks go through realpath.
+
 import * as fs from "node:fs";
 import { matchesPathRules } from "../../rules/path-rules.ts";
+import { at } from "../index-at.ts";
 import { dirname, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const PROTECTED_DIR_NAMES = new Set([
@@ -62,13 +64,6 @@ const PROTECTED_FILES = new Set([
 	...[".devcontainer.json", ".ripgreprc", "pyrightconfig.json", ".mcp.json", ".claude.json"],
 ]);
 const WALK_LIMIT = 5000;
-
-/** Index proved by the surrounding length check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("mode path index out of bounds");
-	return value;
-}
 
 /** The lexical and the real path of an argument, or undefined for a form the modes do not trust. */
 export function resolve(input: unknown, cwd: string): [string, string] | undefined {

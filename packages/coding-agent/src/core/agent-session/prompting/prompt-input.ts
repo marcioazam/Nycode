@@ -147,7 +147,10 @@ export class PromptInput {
 
 		const hasConfiguredAuth =
 			this.#s.modelRuntime.hasConfiguredAuth(this.#s.session.model.provider) ||
-			(await this.#s.modelRuntime.checkAuth(this.#s.session.model.provider, { signal })) !== undefined;
+			(await this.#s.modelRuntime.checkAuth(
+				this.#s.session.model.provider,
+				signal === undefined ? {} : { signal },
+			)) !== undefined;
 		if (signal?.aborted) return;
 		if (!hasConfiguredAuth) {
 			const isOAuth = this.#s.modelRuntime.isUsingOAuth(this.#s.session.model.provider);
@@ -371,9 +374,10 @@ export class PromptInput {
 		const normalizedImages: ImageContent[] = [];
 		const hints: string[] = [];
 		for (const image of images) {
+			const resizeOptions = this.#s.models.limitsModel()?.inputLimits?.images?.resize;
 			const processed = await processImage(Buffer.from(image.data, "base64"), image.mimeType, {
 				autoResizeImages: this.#s.settingsManager.getImageAutoResize(),
-				resizeOptions: this.#s.models.limitsModel()?.inputLimits?.images?.resize,
+				...(resizeOptions === undefined ? {} : { resizeOptions }),
 			});
 			if (!processed.ok) {
 				hints.push(processed.message);

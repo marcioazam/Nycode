@@ -73,8 +73,8 @@ export interface RequestExecutionDeps {
 		options: {
 			reason: ModelRouteReason;
 			thinkingLevel: ModelThinkingLevel;
-			signal?: AbortSignal;
-			failed?: AssistantMessage;
+			signal?: AbortSignal | undefined;
+			failed?: AssistantMessage | undefined;
 			state?: unknown;
 		},
 	): Promise<ModelRoute>;
@@ -362,8 +362,8 @@ export async function resolveVirtualModelRoute(
 	options: {
 		reason: ModelRouteReason;
 		thinkingLevel: ModelThinkingLevel;
-		signal?: AbortSignal;
-		failed?: AssistantMessage;
+		signal?: AbortSignal | undefined;
+		failed?: AssistantMessage | undefined;
 		state?: unknown;
 	},
 ): Promise<ModelRoute> {

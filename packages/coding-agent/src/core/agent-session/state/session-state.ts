@@ -92,7 +92,7 @@ export class SessionState {
 	readonly sessionApprovals = new SessionApprovals();
 	readonly precomputeHost: ReturnType<typeof createPrecomputeHost>;
 
-	scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
+	scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }>;
 	// Event subscription state
 	unsubscribeAgent?: (() => void) | undefined;
 	unsubscribeWritesLost?: (() => void) | undefined;
@@ -174,7 +174,7 @@ export class SessionState {
 	customTools: ToolDefinition[];
 	baseToolDefinitions: Map<string, ToolDefinition> = new Map();
 	cwd: string;
-	extensionRunnerRef?: { current?: ExtensionRunner } | undefined;
+	extensionRunnerRef?: { current?: ExtensionRunner | undefined } | undefined;
 	initialActiveToolNames?: string[] | undefined;
 	/**
 	 * Tools of the restored or reloaded loadout that are not registered yet, such as tools of MCP

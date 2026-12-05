@@ -208,7 +208,7 @@ const callComponent = (name: ToolName, theme: Theme, ctx: Ctx): Component => {
 		const live =
 			(card || name === "write") && !ctx.isError && ctx.isPartial !== false && rodando(ctx.toolCallId) && anima();
 		const now = live ? tocar(ctx) : 0;
-		const marker = live ? "▏▎▍▌▋▊▉"[Math.floor(now / 160) % 7] : icon(name);
+		const marker = live ? "▏▎▍▌▋▊▉".charAt(Math.floor(now / 160) % 7) : icon(name);
 		const titulo = `${card ? "" : LEAD}${theme.fg(live ? "accent" : "muted", marker)}${iconGap()}${theme.fg("toolTitle", theme.bold(name))}`;
 		const token = ctx.isError ? "toolErrorBg" : "customMessageBg";
 		// Read em chips com varredura e transição de estado (tool-headers/read-chips.ts); sem cores no tema, a linha de texto de antes.

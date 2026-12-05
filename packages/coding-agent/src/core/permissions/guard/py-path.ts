@@ -1,7 +1,9 @@
 // Python path and string helpers the guard rules depend on, ported by behavior: the native engine keeps the verdicts of
 // the former Python guard on every input, and Node's `path` and `String` differ from Python's at the edges.
+
 import * as fs from "node:fs";
 import * as os from "node:os";
+import { at } from "./index-at.ts";
 
 /** The inside of a character class for Python's `\s` (`str.isspace`): JS `\s` differs at \x1c-\x1f, \x85 and \ufeff. */
 export const PY_SPACE =
@@ -11,13 +13,6 @@ export const PY_WORD = "\\p{L}\\p{N}_";
 
 const STRIP_RE = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu");
 const SPLIT_RE = new RegExp(`[${PY_SPACE}]+`, "u");
-
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("path helper index out of bounds");
-	return value;
-}
 
 /** Python `str.strip()`. */
 export function pyStrip(text: string): string {

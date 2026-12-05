@@ -131,10 +131,10 @@ export function resolveMicrocompactConfig(
 
 /** Build Anthropic wire `contextManagement` request config when enabled for Anthropic API models. */
 export function buildAnthropicContextManagementConfig(options: {
-	api?: string;
-	microcompact?: MicrocompactSettings;
-	contextManagement?: ContextManagementSettings;
-	env?: NodeJS.ProcessEnv;
+	api?: string | undefined;
+	microcompact?: MicrocompactSettings | undefined;
+	contextManagement?: ContextManagementSettings | undefined;
+	env?: NodeJS.ProcessEnv | undefined;
 }): AnthropicContextManagementConfig | undefined {
 	if (options.api !== "anthropic-messages") return undefined;
 	const env = options.env ?? process.env;

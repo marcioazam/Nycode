@@ -72,8 +72,8 @@ const childCanWrite = (argv: readonly string[]): boolean => {
  * and an unparseable name or a bad regex keeps it. Without it, the agent keeps the level when its tools include
  * `edit` or `write`, or when it has no tools restriction. */
 export function childMode(options: {
-	parentMode?: string;
-	matcher?: string;
+	parentMode?: string | undefined;
+	matcher?: string | undefined;
 	argv: readonly string[];
 	fallback: PonytailMode;
 }): PonytailMode {

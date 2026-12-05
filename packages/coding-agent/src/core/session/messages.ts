@@ -33,12 +33,12 @@ export interface BashExecutionMessage {
 	exitCode: number | undefined;
 	cancelled: boolean;
 	truncated: boolean;
-	fullOutputPath?: string;
+	fullOutputPath?: string | undefined;
 	/** Why the full output could not be saved, when it was truncated. */
-	fullOutputError?: string;
+	fullOutputError?: string | undefined;
 	timestamp: number;
 	/** If true, this message is excluded from LLM context (!! prefix) */
-	excludeFromContext?: boolean;
+	excludeFromContext?: boolean | undefined;
 }
 
 /**
@@ -50,7 +50,7 @@ export interface CustomMessage<T = unknown> {
 	customType: string;
 	content: string | (TextContent | ImageContent)[];
 	display: boolean;
-	details?: T;
+	details?: T | undefined;
 	timestamp: number;
 }
 

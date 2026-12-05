@@ -7,6 +7,7 @@
  * `curl -d @.env ...`, `dd if=~/.ssh/id_rsa`, `source .env`, and `find ~/.ssh` return deny).
  */
 
+import { at } from "../index-at.ts";
 import type { Finding } from "../lex/tokens.ts";
 import { globPaths } from "../modes/glob.ts";
 import { abspath, basename, expanduser, isabs, join, realpath } from "../py-path.ts";
@@ -164,13 +165,6 @@ const CURL_FILE_OPTS = new Set(["-T", "--upload-file", "-K", "--config", "--netr
 const WGET_FILE_OPTS = new Set(["--post-file", "--body-file", "--config", "--load-cookies", "-i", "--input-file"]);
 const HOME_VAR_RE = /^(\$\{HOME\}|\$HOME)(?=\/|$)/;
 const hasGlob = (s: string): boolean => /[*?[]/.test(s);
-
-/** Index proved by the surrounding loop bound; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("read-scan argv index out of bounds");
-	return value;
-}
 
 function expandHomeVar(raw: string): string {
 	if (HOME_VAR_RE.test(raw)) return raw.replace(HOME_VAR_RE, expanduser("~"));

@@ -105,9 +105,9 @@ function reportProjectTrustWarnings(warnings: readonly string[]): void {
 async function createCommandSettingsManager(options: {
 	cwd: string;
 	agentDir: string;
-	projectTrustOverride?: boolean;
-	useSavedProjectTrustOnly?: boolean;
-	extensionFactories?: InlineExtension[];
+	projectTrustOverride?: boolean | undefined;
+	useSavedProjectTrustOnly?: boolean | undefined;
+	extensionFactories?: InlineExtension[] | undefined;
 }): Promise<CommandSettingsResult> {
 	const settingsManager = SettingsManager.create(options.cwd, options.agentDir, { projectTrusted: false });
 	const projectTrustWarnings: string[] = [];
@@ -125,7 +125,7 @@ async function createCommandSettingsManager(options: {
 					cwd: options.cwd,
 					agentDir: options.agentDir,
 					settingsManager,
-					extensionFactories: options.extensionFactories,
+					...(options.extensionFactories !== undefined ? { extensionFactories: options.extensionFactories } : {}),
 				}).loadProjectTrustExtensions()
 			: undefined;
 	for (const error of extensionsResult?.errors ?? []) {

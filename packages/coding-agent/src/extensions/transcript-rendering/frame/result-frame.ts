@@ -21,10 +21,10 @@ type Tema = {
 };
 type Comp = { render: (w: number) => string[]; invalidate: () => void };
 type Ctx = {
-	toolCallId?: string;
-	invalidate?: () => void;
-	isError?: boolean;
-	state?: { uiLeitura?: { img: boolean }; uiMoldura?: boolean };
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	isError?: boolean | undefined;
+	state?: { uiLeitura?: { img: boolean } | undefined; uiMoldura?: boolean | undefined } | undefined;
 };
 export const LARG_MIN = 24;
 export const molduraOk = (t: Tema, w = LARG_MIN): boolean =>
@@ -72,8 +72,8 @@ type Entrada = {
 	expanded: boolean;
 	ctx: Ctx;
 	theme: Tema;
-	erro?: string;
-	sintaxe?: string;
+	erro?: string | undefined;
+	sintaxe?: string | undefined;
 	nativo: () => Comp;
 	agora?: () => number;
 };

@@ -40,12 +40,12 @@ const NotebookEditParams = Type.Object({
 export type NotebookEditInput = Static<typeof NotebookEditParams>;
 
 interface NotebookCell {
-	id?: string;
+	id?: string | undefined;
 	cell_type: string;
 	metadata: Record<string, unknown>;
 	source: string | string[];
-	outputs?: unknown[];
-	execution_count?: number | null;
+	outputs?: unknown[] | undefined;
+	execution_count?: number | null | undefined;
 	[key: string]: unknown;
 }
 
@@ -61,6 +61,7 @@ function detectJsonIndent(raw: string): string | number {
 	const match = /^\s*\{\r?\n([ \t]+)"/m.exec(raw);
 	if (!match) return 1;
 	const indent = match[1];
+	if (indent === undefined) return 1;
 	return indent === "\t" ? "\t" : indent.length;
 }
 
@@ -171,6 +172,7 @@ export async function applyNotebookEdit(
 			doc.cells.splice(index, 0, newCell);
 		} else {
 			const existing = doc.cells[index];
+			if (existing === undefined) throw new Error(`Cell at index ${index} not found in notebook.`);
 			const cellType = params.cell_type ?? (existing.cell_type === "markdown" ? "markdown" : "code");
 			const cellUsesArray = Array.isArray(existing.source)
 				? true

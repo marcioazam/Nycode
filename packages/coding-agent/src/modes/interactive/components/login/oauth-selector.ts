@@ -21,7 +21,7 @@ import { getProviderBrandStyle, type ProviderBrandStyle, startBrandAnimation } f
  * for example a failing `!command`.
  */
 export type AuthSelectorStatus =
-	| { kind: "configured"; type: AuthCheck["type"]; source?: string }
+	| { kind: "configured"; type: AuthCheck["type"]; source?: string | undefined }
 	| { kind: "unresolved" };
 
 export type AuthSelectorProvider = {

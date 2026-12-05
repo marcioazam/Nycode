@@ -38,15 +38,15 @@ type OutroState = NonNullable<Ctx["state"]> &
 	McpEstado &
 	MemEstado &
 	ProntoEstado & {
-		uiEstado?: Estado;
-		uiCorpo?: boolean;
-		uiTodo?: TodoDetalhes;
-		uiRun?: RunVisto;
-		uiSub?: string;
-		uiDir?: string;
-		uiSegue?: boolean;
-		uiSemTopo?: boolean;
-		uiNeutro?: boolean;
+		uiEstado?: Estado | undefined;
+		uiCorpo?: boolean | undefined;
+		uiTodo?: TodoDetalhes | undefined;
+		uiRun?: RunVisto | undefined;
+		uiSub?: string | undefined;
+		uiDir?: string | undefined;
+		uiSegue?: boolean | undefined;
+		uiSemTopo?: boolean | undefined;
+		uiNeutro?: boolean | undefined;
 	};
 
 /** Tool sem renderCall próprio (ex.: run): `nome  ação alvo · resto · 300s`, em uma linha; o estado, o ícone e a hora entram por fora. */

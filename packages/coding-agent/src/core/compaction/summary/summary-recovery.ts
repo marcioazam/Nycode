@@ -60,9 +60,9 @@ export function isCompactPtlRetryEnabled(env: NodeJS.ProcessEnv = process.env): 
 /** Provider request settings for a cache-reuse summary: the session's own auth, thinking level and session ID. */
 export interface CacheReuseRequest {
 	model: Model<Api>;
-	apiKey?: string;
-	headers?: Record<string, string>;
-	env?: Record<string, string>;
+	apiKey?: string | undefined;
+	headers?: Record<string, string> | undefined;
+	env?: Record<string, string> | undefined;
 	thinkingLevel: ThinkingLevel;
 	sessionId?: string | undefined;
 }

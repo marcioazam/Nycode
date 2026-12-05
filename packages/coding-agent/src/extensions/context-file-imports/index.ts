@@ -367,7 +367,7 @@ export default function contextFileImportsExtension(nycode: ExtensionAPI) {
 	 * dispatcher; before_agent_start's own excluded() check covers Nycode's native files,
 	 * which this cannot reach since Nycode loads those itself. */
 	async function loadSessionMemory(ctx: ExtensionContext): Promise<{
-		userContext?: { path: string; content: string };
+		userContext?: { path: string; content: string } | undefined;
 		localContexts: Array<{ path: string; content: string }>;
 		projectDotClaude?: { path: string; content: string };
 	}> {
@@ -390,7 +390,7 @@ export default function contextFileImportsExtension(nycode: ExtensionAPI) {
 		const nativeLoadsIt = ![...AGENTS_FILE_NAMES].some((name) => fs.existsSync(path.join(userConfigDir(), name)));
 		const userContent = nativeLoadsIt ? undefined : readContextFile(userClaudeMd);
 		const memory: {
-			userContext?: { path: string; content: string };
+			userContext?: { path: string; content: string } | undefined;
 			localContexts: Array<{ path: string; content: string }>;
 			projectDotClaude?: { path: string; content: string };
 		} = {

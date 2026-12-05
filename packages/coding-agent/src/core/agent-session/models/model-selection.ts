@@ -175,6 +175,7 @@ export class ModelSelection {
 		const nextIndex = getNextCycleIndex(currentIndex, scopedModels.length, direction);
 		if (nextIndex === undefined) return undefined;
 		const next = scopedModels[nextIndex];
+		if (next === undefined) throw new Error("scoped model cycle index out of bounds");
 		const thinkingLevel = this.getThinkingLevelForModelSwitch(next.model, next.thinkingLevel);
 
 		// Apply model
@@ -207,6 +208,7 @@ export class ModelSelection {
 		const nextIndex = getNextCycleIndex(currentIndex, availableModels.length, direction);
 		if (nextIndex === undefined) return undefined;
 		const nextModel = availableModels[nextIndex];
+		if (nextModel === undefined) throw new Error("available model cycle index out of bounds");
 
 		const thinkingLevel = this.getThinkingLevelForModelSwitch(nextModel);
 		this.#s.agent.state.model = nextModel;
@@ -267,6 +269,7 @@ export class ModelSelection {
 		const currentIndex = levels.indexOf(this.#s.session.thinkingLevel);
 		const nextIndex = (currentIndex + 1) % levels.length;
 		const nextLevel = levels[nextIndex];
+		if (nextLevel === undefined) throw new Error("thinking level cycle index out of bounds");
 
 		this.#s.session.setThinkingLevel(nextLevel, options);
 		return nextLevel;
@@ -364,8 +367,12 @@ export class ModelSelection {
 		// If invoked while a tool call is in flight, drop any trailing unfulfilled toolCall turn
 		// from this ephemeral copy so providers never reject a user message after an unpaired tool_use.
 		while (llmMessages.length > 0) {
-			const last = llmMessages[llmMessages.length - 1];
-			if (last.role === "assistant" && last.content.some((block) => block.type === "toolCall")) {
+			const last = llmMessages.at(-1);
+			if (
+				last?.role === "assistant" &&
+				Array.isArray(last.content) &&
+				last.content.some((block) => block.type === "toolCall")
+			) {
 				llmMessages.pop();
 			} else {
 				break;
@@ -401,10 +408,11 @@ export class ModelSelection {
 
 		const reasoning = this.#s.session.thinkingLevel === "off" ? undefined : this.#s.session.thinkingLevel;
 		// Never pass toolChoice: "none" when thinking is enabled (Anthropic rejects thinking + tool_choice=none).
+		const thinkingBudgets = this.#s.settingsManager.getThinkingBudgets();
 		const requestOptions: ModelsSimpleStreamOptions = {
-			signal: options?.signal,
-			reasoning,
-			thinkingBudgets: this.#s.settingsManager.getThinkingBudgets(),
+			...(options?.signal === undefined ? {} : { signal: options.signal }),
+			...(reasoning === undefined ? {} : { reasoning }),
+			...(thinkingBudgets === undefined ? {} : { thinkingBudgets }),
 			sessionId: this.#s.requestSessionId,
 			disableContinuation: true,
 			transport: this.#s.settingsManager.getTransport(),

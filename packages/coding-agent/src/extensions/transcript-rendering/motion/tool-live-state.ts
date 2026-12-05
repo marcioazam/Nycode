@@ -6,8 +6,8 @@
 import { movimento } from "../../_shared/ui/a11y.ts";
 import { assinarQuadro, intervaloContinuo } from "./motion.ts";
 
-type Chamada = { toolCallId?: string; invalidate?: () => void };
-type Vivo = { inv: () => void; seen: number; until?: number };
+type Chamada = { toolCallId?: string | undefined; invalidate?: (() => void) | undefined };
+type Vivo = { inv: () => void; seen: number; until?: number | undefined };
 
 const ativas = new Map<string, Vivo>();
 const inicio = new Map<string, number>(); // performance.now() de tool_execution_start; só as que estão rodando

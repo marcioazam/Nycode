@@ -259,7 +259,11 @@ export class OutputAccumulator {
 		let bytes = Buffer.from(this.getRetainedText(), "utf-8");
 		if (bytes.length > maxBytes) {
 			let start = bytes.length - maxBytes;
-			while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
+			while (start < bytes.length) {
+				const byte = bytes[start];
+				if (byte === undefined || (byte & 0xc0) !== 0x80) break;
+				start++;
+			}
 			bytes = bytes.subarray(start);
 		}
 		const tail = bytes.toString("utf-8");

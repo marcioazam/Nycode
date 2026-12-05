@@ -10,18 +10,18 @@ type UpdateTarget = { type: "all" } | { type: "self" } | { type: "extensions"; s
 
 interface PackageCommandOptions {
 	command: PackageCommand;
-	source?: string;
-	updateTarget?: UpdateTarget;
+	source?: string | undefined;
+	updateTarget?: UpdateTarget | undefined;
 	showExtensionsSkippedNote: boolean;
 	local: boolean;
 	allowScripts: boolean;
 	force: boolean;
-	projectTrustOverride?: boolean;
+	projectTrustOverride?: boolean | undefined;
 	help: boolean;
-	invalidOption?: string;
-	invalidArgument?: string;
-	missingOptionValue?: string;
-	conflictingOptions?: string;
+	invalidOption?: string | undefined;
+	invalidArgument?: string | undefined;
+	missingOptionValue?: string | undefined;
+	conflictingOptions?: string | undefined;
 }
 
 export function reportSettingsErrors(settingsManager: SettingsManager, context: string): void {
@@ -175,6 +175,7 @@ export function parsePackageCommand(args: string[]): PackageCommandOptions | und
 
 	for (let index = 0; index < rest.length; index++) {
 		const arg = rest[index];
+		if (arg === undefined) continue;
 		if (arg === "-h" || arg === "--help") {
 			help = true;
 			continue;

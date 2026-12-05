@@ -42,7 +42,9 @@ export const compactRender = (children: Child[], width: number, memo?: { last?: 
 		return { lines: last.out.lines.slice(), layout: last.out.layout };
 	let afterTool = false;
 	for (const [i, child] of children.entries()) {
-		let rows = all[i];
+		const rendered = all[i];
+		if (rendered === undefined) continue; // índice do próprio map: nunca falta; o guarda só satisfaz o strict
+		let rows = rendered;
 		let component: Layout["component"] = child;
 		const tool = rows.length > 0 && isSelfTool(child);
 		if (tool && afterTool && rows[0] === "") {

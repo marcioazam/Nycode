@@ -319,7 +319,7 @@ interface GateTheme {
 }
 
 export function gateComponent(
-	message: { content?: unknown; timestamp?: number; details?: { blocks?: number } },
+	message: { content?: unknown; timestamp?: number; details?: { blocks?: number } | undefined },
 	options: MessageRenderOptions,
 	theme: GateTheme,
 ): Component & { handleMouse(e: { type: string; button: string }): { handled: boolean } | undefined } {

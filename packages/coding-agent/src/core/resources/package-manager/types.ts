@@ -15,7 +15,7 @@ export interface PathMetadata {
 	source: string;
 	scope: SourceScope;
 	origin: "package" | "top-level";
-	baseDir?: string;
+	baseDir?: string | undefined;
 	changelogPath?: string;
 	packageRoot?: string;
 }

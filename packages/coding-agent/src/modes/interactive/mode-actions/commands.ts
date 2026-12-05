@@ -145,7 +145,7 @@ export const commandMethods = {
 				this.showStatus(`Session exported to: ${filePath}`);
 			} else {
 				const filePath = await this.session.exportToHtml(outputPath, {
-					themeName: theme.name,
+					...(theme.name !== undefined ? { themeName: theme.name } : {}),
 				});
 				this.showStatus(`Session exported to: ${filePath}`);
 			}

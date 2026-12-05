@@ -25,7 +25,7 @@ export const MAX_SESSION_BYTES = 512 * 1024 * 1024;
 /** The slice of SessionManager the transaction touches (private fields read structurally). */
 export interface CwdSessionManager {
 	cwd: string;
-	fileEntries: Array<{ type?: string; id?: string; cwd?: string }>;
+	fileEntries: Array<{ type?: string; id?: string; cwd?: string | undefined }>;
 	isPersisted(): boolean;
 	getSessionFile(): string | undefined;
 }
@@ -47,7 +47,7 @@ function memoryShape(mgr: CwdSessionManager) {
 		fail("formato interno do SessionManager desconhecido; /cd recusado");
 	const header = mgr.fileEntries.find((e) => e?.type === "session");
 	if (!header || typeof header.id !== "string") fail("sessão sem cabeçalho em memória; /cd recusado");
-	return header as { id: string; cwd?: string };
+	return header as { id: string; cwd?: string | undefined };
 }
 
 function readExact(file: string) {

@@ -322,7 +322,12 @@ const OITAVOS = " ▏▎▍▌▋▊▉";
 export function barraOitavos(
 	frac: number,
 	cells: number,
-	o: { ok: (s: string) => string; resto: (s: string) => string; trilho?: Rgb; ascii?: boolean },
+	o: {
+		ok: (s: string) => string;
+		resto: (s: string) => string;
+		trilho?: Rgb | undefined;
+		ascii?: boolean | undefined;
+	},
 ): string {
 	const f = Math.max(0, Math.min(1, Number.isFinite(frac) ? frac : 0));
 	if (o.ascii) {

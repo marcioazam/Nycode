@@ -249,7 +249,9 @@ function notifyPermissionDenied(toolName: string, toolInput: unknown, reason?: s
 	const runner = permissionDeniedHookSlot.get();
 	if (!runner) return;
 	try {
-		void Promise.resolve(runner({ toolName, toolInput, reason })).catch(() => {});
+		void Promise.resolve(runner({ toolName, toolInput, ...(reason === undefined ? {} : { reason }) })).catch(
+			() => {},
+		);
 	} catch {
 		// Fire-and-forget: hook notification must never alter or fail the permission verdict.
 	}

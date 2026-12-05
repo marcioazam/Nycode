@@ -15,6 +15,7 @@ function stripWorktreeAndTmuxArgs(args: readonly string[]): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) continue;
 		if (arg === "--") {
 			out.push(...args.slice(i));
 			break;
@@ -63,12 +64,13 @@ export async function enterWorktreeOrStartBackground(
 	if (parsed.worktree !== undefined && !parsed.help && parsed.listModels === undefined) {
 		const projectTrusted = parsed.projectTrustOverride === true || new ProjectTrustStore(agentDir).get(cwd) === true;
 		const wtSettings = SettingsManager.create(cwd, agentDir, { projectTrusted }).getSettings().worktree;
+		const wtName = typeof parsed.worktree === "string" ? parsed.worktree : undefined;
 		const wtResult = await createWorktree({
 			repoCwd: cwd,
-			name: typeof parsed.worktree === "string" ? parsed.worktree : undefined,
-			baseRef: wtSettings?.baseRef,
-			sparsePaths: wtSettings?.sparsePaths,
-			symlinkDirectories: wtSettings?.symlinkDirectories,
+			...(wtName !== undefined ? { name: wtName } : {}),
+			...(wtSettings?.baseRef !== undefined ? { baseRef: wtSettings.baseRef } : {}),
+			...(wtSettings?.sparsePaths !== undefined ? { sparsePaths: wtSettings.sparsePaths } : {}),
+			...(wtSettings?.symlinkDirectories !== undefined ? { symlinkDirectories: wtSettings.symlinkDirectories } : {}),
 			projectTrusted,
 		});
 		if (wtResult.kind === "error") {

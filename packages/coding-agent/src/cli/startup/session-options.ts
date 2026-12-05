@@ -39,9 +39,9 @@ export function buildSessionOptions(
 	}
 	if (parsed.model) {
 		const resolved = resolveCliModel({
-			cliProvider: parsed.provider,
+			...(parsed.provider !== undefined ? { cliProvider: parsed.provider } : {}),
 			cliModel: parsed.model,
-			cliThinking: parsed.thinking,
+			...(parsed.thinking !== undefined ? { cliThinking: parsed.thinking } : {}),
 			inlineApiKey: Boolean(parsed.apiKey),
 			modelRuntime,
 		});
@@ -76,10 +76,13 @@ export function buildSessionOptions(
 				options.thinkingLevel = savedInScope.thinkingLevel;
 			}
 		} else {
-			options.model = scopedModels[0].model;
-			// Use thinking level from first scoped model if explicitly set
-			if (!parsed.thinking && scopedModels[0].thinkingLevel) {
-				options.thinkingLevel = scopedModels[0].thinkingLevel;
+			const firstScoped = scopedModels[0];
+			if (firstScoped) {
+				options.model = firstScoped.model;
+				// Use thinking level from first scoped model if explicitly set
+				if (!parsed.thinking && firstScoped.thinkingLevel) {
+					options.thinkingLevel = firstScoped.thinkingLevel;
+				}
 			}
 		}
 	}
@@ -112,7 +115,7 @@ export function buildSessionOptions(
 	if (scopedModels.length > 0) {
 		options.scopedModels = scopedModels.map((sm) => ({
 			model: sm.model,
-			thinkingLevel: sm.thinkingLevel,
+			...(sm.thinkingLevel !== undefined ? { thinkingLevel: sm.thinkingLevel } : {}),
 		}));
 	}
 

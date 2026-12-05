@@ -36,7 +36,7 @@ export interface RetryEvent {
 }
 export interface RetryEndEvent {
 	attempt: number;
-	finalError?: string;
+	finalError?: string | undefined;
 }
 
 const WINDOW_MS = 2000; // retryStart/retryEnd follow the message_end that drew the error; older is another round

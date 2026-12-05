@@ -47,7 +47,7 @@ export interface ImportedFile {
 	path: string;
 	body: string;
 	/** The file whose `@path` pulled this one in, for InstructionsLoaded's parent_file_path. */
-	parent?: string;
+	parent?: string | undefined;
 }
 
 /** Appended to the last body the byte budget could only partly pay for. */
@@ -90,7 +90,8 @@ function importTargets(content: string): string[] {
 		const withoutSpans = line.replace(/(`+)[^`]*?\1/g, "");
 		// Allow backslash-escaped spaces in @path targets (e.g. `@Design\ Docs/api\ spec.md`).
 		for (const match of withoutSpans.matchAll(/(^|\s)@((?:\\ |\S)+)/g)) {
-			targets.push(match[2].replace(/\\ /g, " "));
+			const target = match[2];
+			if (target !== undefined) targets.push(target.replace(/\\ /g, " "));
 		}
 	}
 	return targets;
@@ -174,7 +175,7 @@ function readImport(
 export interface CollectImportsOptions {
 	budget?: ImportBudget;
 	importer?: string;
-	isExcluded?: (realPath: string) => boolean;
+	isExcluded?: ((realPath: string) => boolean) | undefined;
 }
 
 /** The parts of a collection run that stay fixed across the recursion: resolution
@@ -185,7 +186,7 @@ interface ImportScan {
 	allowedRoots: string[];
 	seen: Set<string>;
 	budget: ImportBudget;
-	isExcluded?: (realPath: string) => boolean;
+	isExcluded?: ((realPath: string) => boolean) | undefined;
 }
 
 /** One recursion level: read the imports named in `content`, then recurse into each. */

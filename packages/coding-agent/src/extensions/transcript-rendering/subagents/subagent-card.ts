@@ -21,12 +21,12 @@ export type SubE = "run" | "ok" | "err" | "stop";
 export type AgenteVisto = {
 	nome: string;
 	e: SubE;
-	turnos?: number;
-	tokens?: number;
-	custo?: number;
-	durMs?: number;
+	turnos?: number | undefined;
+	tokens?: number | undefined;
+	custo?: number | undefined;
+	durMs?: number | undefined;
 	linha: string;
-	k?: number;
+	k?: number | undefined;
 };
 type Tema = {
 	fg: (c: string, t: string) => string;
@@ -35,7 +35,12 @@ type Tema = {
 	getFgAnsi?: (c: string) => string;
 	getBgAnsi?: (c: string) => string;
 };
-type Ctx = { toolCallId?: string; invalidate?: () => void; durationMs?: number; isError?: boolean };
+type Ctx = {
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	durationMs?: number | undefined;
+	isError?: boolean | undefined;
+};
 export type SubRes = {
 	agent?: string;
 	task?: string;
@@ -124,7 +129,7 @@ export function cabecalho(
 	left: string,
 	w: number,
 	t: Tema,
-	o: { dica?: string; tecla: string; hora?: string; extra?: string },
+	o: { dica?: string | undefined; tecla: string; hora?: string | undefined; extra?: string | undefined },
 ): string {
 	const hora = o.hora ? ` · ${o.hora}` : "";
 	if (o.extra) {
@@ -158,7 +163,7 @@ export function cabecalhoFaixa(
 	left: string,
 	w: number,
 	t: Tema,
-	o: { dica?: string; tecla: string; hora?: string; extra?: string },
+	o: { dica?: string | undefined; tecla: string; hora?: string | undefined; extra?: string | undefined },
 ): string {
 	const row = cabecalho(left, w, t, o);
 	const open = bgOpen(t, "customMessageBg");
@@ -175,7 +180,7 @@ export function cartaoSub(
 	ags: AgenteVisto[],
 	t: Tema,
 	w: number,
-	o: { now: number; anim: boolean; dica?: string; tecla: string; hora?: string },
+	o: { now: number; anim: boolean; dica?: string | undefined; tecla: string; hora?: string | undefined },
 ): string[] {
 	const um = ags.length === 1 ? ags[0]! : undefined;
 	const estreito = w < 60;
@@ -330,7 +335,10 @@ export function agentesDe(
 	}));
 }
 
-export type SubEstadoTool = { uiCartao?: { rs: SubRes[]; abortou: boolean }; uiSubVisto?: SubVisto[] };
+export type SubEstadoTool = {
+	uiCartao?: { rs: SubRes[]; abortou: boolean } | undefined;
+	uiSubVisto?: SubVisto[] | undefined;
+};
 /**
  * Card do subagente para a linha da chamada (a largura `w` já é a útil). Guarda em `st.uiSubVisto` o estado anterior de cada
  * agente: quem estava rodando e assentou ganha `fim` e anima TRANSICAO_MS; o histórico (nunca visto rodando) já nasce assentado.
@@ -342,7 +350,7 @@ export function cartaoDaChamada(
 	t: Tema,
 	ctx: Ctx,
 	w: number,
-	o: { dica?: string; tecla: string; hora?: string; agora?: () => number },
+	o: { dica?: string | undefined; tecla: string; hora?: string | undefined; agora?: (() => number) | undefined },
 ): string[] | undefined {
 	const t0 = inicioDe(ctx.toolCallId);
 	const clk = o.agora ?? (() => performance.now());
@@ -406,7 +414,7 @@ function desfecho(acao: string, texto: string, erro: boolean): { s: string; tok:
 	if (acao === "resume") return /^Resumed background run/.test(l) ? { s: "retomado", tok: "success" } : undefined;
 	return undefined;
 }
-type EstAcao = { uiSub?: string; uiDir?: string };
+type EstAcao = { uiSub?: string | undefined; uiDir?: string | undefined };
 /**
  * Corpo de texto puro (send, status, cancel, resume, list, erro sem detalhes): `│` em dim e o texto na coluna da
  * nome `Subagent` do cabeçalho (colSub()), cortado com … na largura; antes o texto nativo na margem esquerda. Também grava no

@@ -70,7 +70,7 @@ export interface SelectState {
 	expanded: boolean;
 	mode: "select" | "help" | "exit";
 	exit: number;
-	edit?: EditKind;
+	edit?: EditKind | undefined;
 }
 export type Effect = { kind: "done"; done: Answer } | { kind: "edit"; edit: EditKind } | { kind: "redraw" } | undefined;
 

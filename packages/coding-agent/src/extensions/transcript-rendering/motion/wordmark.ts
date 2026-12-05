@@ -81,7 +81,7 @@ const quique = (t: number) => {
 				: n * (x - 2.625 / d) ** 2 + 0.984375;
 };
 
-export type CoresMarca = { claro: boolean; destaque?: Rgb };
+export type CoresMarca = { claro: boolean; destaque?: Rgb | undefined };
 
 /**
  * Cor do ponto (x, y) com a abertura em `t` ms (Infinity = assentada; negativo = à espera do laço calmo, só o cursor);

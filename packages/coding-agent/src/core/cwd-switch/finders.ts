@@ -130,7 +130,7 @@ export interface ScannedSession {
  * followed (not even the root). Budget (`scanLimits`), deadline, abort or I/O error throws SESSION_SCAN_INCOMPLETE/abort:
  * never a partial result. Only a missing `sessions/` (new profile) returns [].
  */
-export function scanForCwd(cwd: string, { signal }: { signal?: AbortSignal } = {}): ScannedSession[] {
+export function scanForCwd(cwd: string, { signal }: { signal?: AbortSignal | undefined } = {}): ScannedSession[] {
 	const want = resolve(cwd);
 	const home = defaultDirOf(want);
 	const legacyHome = legacyDirOf(want);

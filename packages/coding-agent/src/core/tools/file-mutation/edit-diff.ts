@@ -303,6 +303,7 @@ function getOccurrenceLineNumbers(content: string, offsets: readonly number[]): 
 	const limit = Math.min(offsets.length, MAX_DUPLICATE_LINES_SHOWN);
 	for (let i = 0; i < limit; i++) {
 		const idx = offsets[i];
+		if (idx === undefined) throw new Error("edit occurrence index out of bounds");
 		lineNum += countLineFeeds(content, lastOffset, idx);
 		lastOffset = idx;
 		lines.push(lineNum);

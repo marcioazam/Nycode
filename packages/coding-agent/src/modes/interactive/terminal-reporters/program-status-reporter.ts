@@ -6,7 +6,8 @@ export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message:
 
 /** Blocked status for a dialog. Its message is the first line of the title; later lines hold details such as paths. */
 export function dialogBlockedStatus(kind: BlockedStatus["kind"], title: string): BlockedStatus {
-	return { kind, message: title.split(/\r?\n/, 1)[0] };
+	const first = title.split(/\r?\n/, 1)[0];
+	return { kind, message: first ?? "" };
 }
 
 function firstLine(text: string | undefined): string {
@@ -110,7 +111,10 @@ export class ProgramStatusReporter {
 		if (blocked) return { state: "blocked", ...blocked };
 		if (this.compacting) return { state: "working", message: "Compacting context" };
 		const status = this.runActive ? { state: "working" as const } : this.restingStatus;
-		if (status.state === "working" || status.state === "done") return { ...status, message: this.getSessionName() };
+		if (status.state === "working" || status.state === "done") {
+			const message = this.getSessionName();
+			return { ...status, ...(message !== undefined ? { message } : {}) };
+		}
 		return status;
 	}
 }

@@ -17,11 +17,11 @@ export type RunVisto = {
 	nome: string;
 	estado: "run" | "ok" | "err" | "warn";
 	rotulo: string;
-	id?: string;
-	tempo?: string;
-	linhas?: number;
-	agente?: boolean;
-	cmd?: string;
+	id?: string | undefined;
+	tempo?: string | undefined;
+	linhas?: number | undefined;
+	agente?: boolean | undefined;
+	cmd?: string | undefined;
 };
 /** Texto do modelo numa linha só, sem sequências de terminal (U02-EXT36-001). */
 const plano = (s: string): string => sanitizarTextoPlano(s).replace(/\s+/g, " ");
@@ -55,9 +55,9 @@ const relogio = (ms: number): string => {
 export function bandaRun(
 	v: RunVisto,
 	theme: Tema,
-	ctx: { toolCallId?: string; invalidate?: () => void },
+	ctx: { toolCallId?: string | undefined; invalidate?: (() => void) | undefined },
 	w: number,
-	o: { hora: string; dica?: string; tecla: string; agora?: () => number },
+	o: { hora: string; dica?: string | undefined; tecla: string; agora?: (() => number) | undefined },
 ): string {
 	const reg = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode.run.registry")] as Registro | undefined;
 	const rec = v.estado === "run" && v.id ? reg?.get?.(v.id) : undefined;

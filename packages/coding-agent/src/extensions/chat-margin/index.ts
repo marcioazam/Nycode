@@ -42,8 +42,8 @@ type Alvo = {
 	hasRendererDefinition?: () => boolean;
 };
 type Proto = {
-	render?: (this: Alvo, width: number) => string[];
-	handleMouse?: (this: Alvo, event: MouseLike) => unknown;
+	render?: ((this: Alvo, width: number) => string[]) | undefined;
+	handleMouse?: ((this: Alvo, event: MouseLike) => unknown) | undefined;
 };
 type Orig = {
 	proto: Proto;

@@ -152,7 +152,7 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	/** Optional one-line snippet for the Available tools section in the default system prompt. Custom tools are omitted from that section when this is not provided. */
 	promptSnippet?: string;
 	/** Optional guideline bullets appended to the default system prompt Guidelines section when this tool is active. */
-	promptGuidelines?: string[];
+	promptGuidelines?: string[] | undefined;
 	/** Parameter schema (TypeBox) */
 	parameters: TParams;
 	/** Optional provider-side constrained sampling request for this tool. Set false to explicitly disable it, equivalent to leaving it undefined. */

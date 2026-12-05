@@ -28,7 +28,7 @@ export class BashExecutionComponent extends Container {
 	private loader: Loader;
 	private truncationResult: TruncationResult | undefined;
 	private fullOutputPath: string | undefined;
-	private fullOutputError?: string;
+	private fullOutputError?: string | undefined;
 	private expanded = false;
 	private contentContainer: Container;
 	/** `dim` marks `!!` commands, whose output is excluded from the model context. */
@@ -90,9 +90,14 @@ export class BashExecutionComponent extends Container {
 
 		// Append to output lines
 		const newLines = clean.split("\n");
-		if (this.outputLines.length > 0 && newLines.length > 0) {
+		const firstLine = newLines[0];
+		if (this.outputLines.length > 0 && firstLine !== undefined) {
 			// Append first chunk to last line (incomplete line continuation)
-			this.outputLines[this.outputLines.length - 1] += newLines[0];
+			const lastIndex = this.outputLines.length - 1;
+			const lastLine = this.outputLines[lastIndex];
+			if (lastLine !== undefined) {
+				this.outputLines[lastIndex] = lastLine + firstLine;
+			}
 			this.outputLines.push(...newLines.slice(1));
 		} else {
 			this.outputLines.push(...newLines);
@@ -202,7 +207,10 @@ export class BashExecutionComponent extends Container {
 				statusParts.push(
 					theme.fg(
 						"warning",
-						bashTruncationNote({ fullOutputPath: this.fullOutputPath, fullOutputError: this.fullOutputError }),
+						bashTruncationNote({
+							...(this.fullOutputPath !== undefined ? { fullOutputPath: this.fullOutputPath } : {}),
+							...(this.fullOutputError !== undefined ? { fullOutputError: this.fullOutputError } : {}),
+						}),
 					),
 				);
 			}

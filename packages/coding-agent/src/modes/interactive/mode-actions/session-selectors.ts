@@ -331,7 +331,8 @@ export const sessionSelectorMethods = {
 						if (showingSummaryIndicator) {
 							this.clearStatusIndicator("branchSummary");
 						}
-						this.defaultEditor.onEscape = originalOnEscape;
+						if (originalOnEscape === undefined) delete this.defaultEditor.onEscape;
+						else this.defaultEditor.onEscape = originalOnEscape;
 					}
 				},
 				() => {

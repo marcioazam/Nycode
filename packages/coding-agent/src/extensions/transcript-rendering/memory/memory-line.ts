@@ -25,7 +25,12 @@ type Tema = {
 	getFgAnsi?: (c: string) => string;
 	getBgAnsi?: (c: string) => string;
 };
-type Ctx = { toolCallId?: string; invalidate?: () => void; isError?: boolean; isPartial?: boolean };
+type Ctx = {
+	toolCallId?: string | undefined;
+	invalidate?: (() => void) | undefined;
+	isError?: boolean | undefined;
+	isPartial?: boolean | undefined;
+};
 type Bloco = { type?: string; text?: string };
 
 const COR: Record<Acao | "erro", string> = {

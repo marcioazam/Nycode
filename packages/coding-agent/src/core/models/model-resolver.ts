@@ -109,7 +109,7 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 export interface ScopedModel {
 	model: Model<Api>;
 	/** Thinking level if explicitly specified in pattern (e.g., "model:high"), undefined otherwise */
-	thinkingLevel?: ThinkingLevel;
+	thinkingLevel?: ThinkingLevel | undefined;
 }
 
 /*
@@ -648,10 +648,10 @@ export interface InitialModelResult {
 export async function findInitialModel(options: {
 	scopedModels: ScopedModel[];
 	isContinuing: boolean;
-	defaultProvider?: string;
-	defaultModelId?: string;
-	defaultThinkingLevel?: ThinkingLevel;
-	modelThinkingLevels?: Record<string, ThinkingLevel>;
+	defaultProvider?: string | undefined;
+	defaultModelId?: string | undefined;
+	defaultThinkingLevel?: ThinkingLevel | undefined;
+	modelThinkingLevels?: Record<string, ThinkingLevel> | undefined;
 	modelRuntime: ModelRuntime;
 }): Promise<InitialModelResult> {
 	const {

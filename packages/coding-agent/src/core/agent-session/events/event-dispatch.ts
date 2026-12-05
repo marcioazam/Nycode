@@ -274,7 +274,7 @@ export class EventDispatch {
 		let lastAssistant: AssistantMessage | undefined;
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
-			if (message.role === "assistant") {
+			if (message?.role === "assistant") {
 				lastAssistant = message as AssistantMessage;
 				break;
 			}

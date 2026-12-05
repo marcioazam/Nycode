@@ -84,13 +84,13 @@ export class Summarization {
 		signal?: AbortSignal,
 	): Promise<{
 		model: Model<any>;
-		apiKey?: string;
-		headers?: Record<string, string>;
-		env?: Record<string, string>;
+		apiKey?: string | undefined;
+		headers?: Record<string, string> | undefined;
+		env?: Record<string, string> | undefined;
 	}> {
 		let result: AuthResult | undefined;
 		try {
-			result = await this.#s.modelRuntime.getAuth(model, { signal });
+			result = await this.#s.modelRuntime.getAuth(model, signal === undefined ? {} : { signal });
 		} catch (error) {
 			const cause = error instanceof Error ? error.cause : undefined;
 			if (cause instanceof Error && cause.message === "authHeader requires a resolved API key") {
@@ -124,9 +124,9 @@ export class Summarization {
 		signal?: AbortSignal,
 	): Promise<{
 		model: Model<any>;
-		apiKey?: string;
-		headers?: Record<string, string>;
-		env?: Record<string, string>;
+		apiKey?: string | undefined;
+		headers?: Record<string, string> | undefined;
+		env?: Record<string, string> | undefined;
 		thinkingLevel: ThinkingLevel;
 	}> {
 		// Route a virtual model first: summaries size their input and output from the model they get.
@@ -145,7 +145,7 @@ export class Summarization {
 		}
 
 		try {
-			const result = await this.#s.modelRuntime.getAuth(model, { signal });
+			const result = await this.#s.modelRuntime.getAuth(model, signal === undefined ? {} : { signal });
 			if (!result) return { model, thinkingLevel };
 			const requestModel = result.auth.baseUrl ? { ...model, baseUrl: result.auth.baseUrl } : model;
 			return {
@@ -266,8 +266,7 @@ export class Summarization {
 	/** Append a hidden post-compaction context attachment with recent files, active skills, and active todos. */
 	appendPostCompactionAttachment(entriesBeforeCompact: readonly SessionEntry[]): void {
 		const activeSkills: PostCompactSkillInput[] = [];
-		for (let i = 0; i < entriesBeforeCompact.length; i++) {
-			const entry = entriesBeforeCompact[i];
+		for (const [i, entry] of entriesBeforeCompact.entries()) {
 			if (entry.type !== "message" || entry.message.role !== "user") continue;
 			const parsed = parseSkillBlock(contentText(entry.message.content, ""));
 			if (parsed) {

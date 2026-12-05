@@ -263,6 +263,10 @@ export class UiEditor extends CustomEditor {
 		});
 		// O motor edita só pela API pública do editor; as setas/delete nativos vão por super (sem passar pelo Vim).
 		const actions = this as unknown as Partial<EditorActions>;
+		// The API either exists on the class or not at all: presence never changes after construction,
+		// so binding once here matches the lazy getters' behavior.
+		const runEditorAction = actions.runEditorAction?.bind(actions);
+		const withUndoGroup = actions.withUndoGroup?.bind(actions);
 		this.engine = new VimEngine(
 			new EditorHost(
 				{
@@ -272,12 +276,8 @@ export class UiEditor extends CustomEditor {
 					setText: (t) => this.setText(t),
 					insertTextAtCursor: (t) => this.insertTextAtCursor(t),
 					key: (k) => super.handleInput(k),
-					get runEditorAction() {
-						return actions.runEditorAction?.bind(actions);
-					},
-					get withUndoGroup() {
-						return actions.withUndoGroup?.bind(actions);
-					},
+					...(runEditorAction !== undefined ? { runEditorAction } : {}),
+					...(withUndoGroup !== undefined ? { withUndoGroup } : {}),
 				},
 				() => this.openHistory?.(),
 				(m) => this.compat.notify?.(m, "warning"),

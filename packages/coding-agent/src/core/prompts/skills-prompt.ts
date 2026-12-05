@@ -112,9 +112,10 @@ export function formatSkillsForPrompt(
 
 		// Degrade descriptions from the tail to name+location first so every skill remains discoverable.
 		for (let i = entries.length - 1; i >= 0 && rendered.length > budget; i--) {
-			if (entries[i].nameOnly) continue;
-			entries[i].nameOnly = true;
-			entries[i].rendered = renderSkillEntry(entries[i].skill, undefined, includeLocation);
+			const entry = entries[i];
+			if (entry === undefined || entry.nameOnly) continue;
+			entry.nameOnly = true;
+			entry.rendered = renderSkillEntry(entry.skill, undefined, includeLocation);
 			rendered = joinAll(entries.map((e) => e.rendered));
 		}
 

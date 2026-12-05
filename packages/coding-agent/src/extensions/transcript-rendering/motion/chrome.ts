@@ -47,7 +47,13 @@ export const comTopoDireita = (
 	row: string,
 	w: number,
 	theme: ChromeTheme,
-	opts: { verbo?: string; tecla?: string; hora?: string; extraLeft?: string; bgName?: string } = {},
+	opts: {
+		verbo?: string | undefined;
+		tecla?: string | undefined;
+		hora?: string | undefined;
+		extraLeft?: string | undefined;
+		bgName?: string | undefined;
+	} = {},
 ): string => {
 	const boxRgb = opts.bgName ? safeAnsi(() => (theme as AnsiProbeTheme).getBgAnsi?.(opts.bgName!)) : undefined;
 	const dica = opts.verbo ? pillChip(dicaTecla(theme, opts.tecla || "ctrl+o", opts.verbo), boxRgb) : "";

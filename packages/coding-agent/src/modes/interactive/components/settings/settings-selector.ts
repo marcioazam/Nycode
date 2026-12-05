@@ -46,7 +46,7 @@ const DEFAULT_PROJECT_TRUST_OPTIONS = DEFAULT_PROJECT_TRUSTS.map((value) => ({
 export interface SettingsConfig {
 	autoCompact: boolean;
 	defaultModel: string;
-	currentModel?: Model<Api>;
+	currentModel?: Model<Api> | undefined;
 	availableDefaultModels: readonly Model<Api>[];
 	showImages: boolean;
 	imageWidthCells: number;

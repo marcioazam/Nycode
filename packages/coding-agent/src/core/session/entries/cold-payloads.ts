@@ -9,15 +9,16 @@ export function evictEntryPayload(entry: SessionEntry): SessionEntry | null {
 		case "message": {
 			const message = entry.message;
 			switch (message.role) {
-				case "toolResult":
+				case "toolResult": {
+					const { details: _details, ...withoutDetails } = message;
 					return {
 						...entry,
 						message: {
-							...message,
+							...withoutDetails,
 							content: [{ type: "text", text: EVICTED_PAYLOAD_MARKER }],
-							details: undefined,
 						},
 					};
+				}
 				case "user":
 					return {
 						...entry,
@@ -51,17 +52,21 @@ export function evictEntryPayload(entry: SessionEntry): SessionEntry | null {
 							details: undefined,
 						},
 					};
-				case "system":
+				case "system": {
+					const {
+						sections: _sections,
+						toolsAdded: _toolsAdded,
+						toolsRemoved: _toolsRemoved,
+						...withoutLoadout
+					} = message;
 					return {
 						...entry,
 						message: {
-							...message,
+							...withoutLoadout,
 							content: "",
-							sections: undefined,
-							toolsAdded: undefined,
-							toolsRemoved: undefined,
 						},
 					};
+				}
 				case "branchSummary":
 				case "compactionSummary":
 					return {

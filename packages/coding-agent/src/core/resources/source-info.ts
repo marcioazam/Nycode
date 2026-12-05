@@ -9,7 +9,7 @@ export interface SourceInfo {
 	source: string;
 	scope: SourceScope;
 	origin: SourceOrigin;
-	baseDir?: string;
+	baseDir?: string | undefined;
 	changelogPath?: string;
 }
 

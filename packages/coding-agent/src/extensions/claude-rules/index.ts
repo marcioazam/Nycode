@@ -240,7 +240,7 @@ interface ContextFile {
 interface PromptOptions {
 	contextFiles?: ContextFile[];
 	appendSystemPrompt?: string;
-	forceSystemPrompt?: string;
+	forceSystemPrompt?: string | undefined;
 }
 
 const EMPTY_RULES: RuleSet = { inline: [], scoped: [] };

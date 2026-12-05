@@ -15,7 +15,7 @@ const cleanText = (s: string): string => sanitizarTextoPlano(s).replace(/\t/g, "
 export interface PlanModalOpts {
 	title: string;
 	/** Plan file, shown under the steps. */
-	file?: string;
+	file?: string | undefined;
 }
 
 /** First markdown heading of the plan text, else `Plan`. */

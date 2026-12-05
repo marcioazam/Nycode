@@ -77,7 +77,7 @@ export interface CliMcpConfig {
 export interface CliFlags {
 	settings?: unknown;
 	settingSources?: unknown;
-	mcpConfig?: readonly string[];
+	mcpConfig?: readonly string[] | undefined;
 	strictMcpConfig?: unknown;
 }
 

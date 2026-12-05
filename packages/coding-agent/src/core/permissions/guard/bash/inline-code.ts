@@ -2,6 +2,7 @@
 // splits, so its string literals are judged here. A literal naming a secret denies like Read; when the code hands text
 // to a shell (os.system, subprocess, child_process, backticks) each literal, and all of them joined, is judged as Bash;
 // a call that deletes files asks. Harmless one-liners (`python -c "print(1+1)"`) stay allowed.
+import { at } from "../index-at.ts";
 import type { Finding } from "../lex/tokens.ts";
 import { secretReadFinding } from "./commands.ts";
 
@@ -21,12 +22,6 @@ const VALUE_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 ]);
 const FAMILY_RE = /^(python|node|ruby|perl)/;
 
-/** Index proved by the surrounding loop bound; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("inline-code argv index out of bounds");
-	return value;
-}
 // One unambiguous quantifier per alternative keeps the scan linear on hostile text.
 const LITERAL_RE = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
 const SHELL_EXEC_RE =

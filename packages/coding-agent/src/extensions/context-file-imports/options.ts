@@ -12,9 +12,9 @@ interface ContextFile {
 /** The prompt options this extension edits. Nycode sets `forceSystemPrompt` from 0.86, where
  * a handler that returned a prompt forced it for the run. */
 interface PromptOptions {
-	contextFiles?: ContextFile[];
-	appendSystemPrompt?: string;
-	forceSystemPrompt?: string;
+	contextFiles?: ContextFile[] | undefined;
+	appendSystemPrompt?: string | undefined;
+	forceSystemPrompt?: string | undefined;
 }
 
 /** A file's rank among its directory's context files, in the order Claude loads them. */

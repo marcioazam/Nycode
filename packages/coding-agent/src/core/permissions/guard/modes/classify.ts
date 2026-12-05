@@ -1,6 +1,8 @@
 // Conservative classification of a Bash command for the modes: "readonly", "edit" or undefined (not proven, so ask).
 // Never executes the command. Port of permissions/shell.py.
+
 import * as fs from "node:fs";
+import { at } from "../index-at.ts";
 import { dirname, expanduser, isabs, join } from "../py-path.ts";
 import { QUOTED_PUNCT, ShlexError, shlexSplit } from "../shlex.ts";
 import { globPaths } from "./glob.ts";
@@ -8,12 +10,6 @@ import { isCritical, noProtectedBelow, resolve, scopedTarget } from "./paths.ts"
 
 type ReadDenied = (path: string) => boolean;
 
-/** Index proved by the surrounding bounds check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("mode classification index out of bounds");
-	return value;
-}
 export type Kind = "readonly" | "edit";
 
 const FORBIDDEN_CHARS = new Set("`$<>\n\r\\{}!()");

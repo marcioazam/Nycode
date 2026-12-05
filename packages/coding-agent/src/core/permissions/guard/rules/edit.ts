@@ -8,6 +8,7 @@ import {
 	managedSettingsFile,
 } from "../../../../extensions/_shared/settings/managed-settings.ts";
 import { matchesPathRules } from "../../rules/path-rules.ts";
+import { at } from "../index-at.ts";
 import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, realpath, tempDir } from "../py-path.ts";
 import { inside } from "./read.ts";
@@ -19,13 +20,6 @@ export interface FileCheckOptions {
 	workingDirectoriesExclude?: string[] | undefined;
 	/** An isolated subagent's worktree root: any write whose path or real path leaves it is denied (also under bypass). */
 	isolatedWorktreeRoot?: string | undefined;
-}
-
-/** Index proved by the surrounding length check; fail closed if that invariant is ever broken. */
-function at<T>(values: readonly T[], index: number): T {
-	const value = values[index];
-	if (value === undefined) throw new Error("edit-rule index out of bounds");
-	return value;
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
