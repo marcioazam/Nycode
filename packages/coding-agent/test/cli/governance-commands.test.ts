@@ -13,6 +13,7 @@ import {
 	runDoctorCommand,
 	runPurgeCommand,
 } from "../../src/cli/governance-commands.ts";
+import { createSessionManager } from "../../src/cli/startup/session-selection.ts";
 import { AgentSession } from "../../src/core/agent-session/agent-session.ts";
 import { ModelRuntime } from "../../src/core/models/model-runtime.ts";
 import { DefaultResourceLoader } from "../../src/core/resources/resource-loader.ts";
@@ -22,7 +23,6 @@ import { setManagedSettingsPath } from "../../src/extensions/_shared/settings/ma
 import { loadMcpConfig } from "../../src/extensions/mcp/config.ts";
 import { autoMemoryEnabled } from "../../src/extensions/memory/index.ts";
 import { childNestingEnv, claimSpawns } from "../../src/extensions/subagent/nesting/index.ts";
-import { createSessionManager } from "../../src/main.ts";
 
 const tempDirs: string[] = [];
 function makeTmp(prefix: string): string {
