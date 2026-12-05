@@ -7,7 +7,9 @@
  * `Agent(...)`, `Skill(...)`) and `Tool(param:value)` in `deny`/`ask` lists.
  */
 
+import { resolve } from "node:path";
 import { escapeRegExp } from "../../../extensions/_shared/util/values.ts";
+import { realpath } from "../guard/py-path.ts";
 import { matchesBashActionRule, matchesBashRules } from "./bash-rules.ts";
 import { CLAUDE_TOOL_MAP, foldToolName, isMcpToolName } from "./claude-tool-names.ts";
 import { matchesPathRules, type PathAnchors } from "./path-rules.ts";
@@ -65,8 +67,8 @@ export type RuleMatch =
 
 export interface RuleCall {
 	nycodeName: string;
-	claudeName?: string;
-	mcpAlias?: string;
+	claudeName?: string | undefined;
+	mcpAlias?: string | undefined;
 	input: Record<string, unknown>;
 	anchors: PathAnchors;
 }
@@ -199,7 +201,9 @@ function compileList(
 			warnOnce(`ignoring malformed permission rule "${raw}"`, diagnostics);
 			continue;
 		}
-		const tool = compileToolMatcher(match[1]);
+		const toolName = match[1];
+		if (toolName === undefined) throw new Error("permission rule match without tool name");
+		const tool = compileToolMatcher(toolName);
 		const specifier = compileSpecifier(raw, action, tool, match[2], diagnostics);
 		compiled.push({ raw, action, tool, specifier });
 	}
@@ -276,7 +280,15 @@ function specifierMatchesCall(rule: CompiledRule, call: RuleCall): boolean {
 		}
 		case "path": {
 			const named = str(call.input.file_path) || str(call.input.path);
-			return named.length > 0 && matchesPathRules(asNycodeReadsIt(named), [specifier.pattern], call.anchors);
+			if (named.length === 0) return false;
+			const target = asNycodeReadsIt(named);
+			if (matchesPathRules(target, [specifier.pattern], call.anchors)) return true;
+			// A deny or ask rule also judges where a symlink leads, or a link would walk around it. An allow rule stays
+			// lexical: requiring the real path to match too would break a symlinked temp or home directory.
+			return (
+				rule.action !== "allow" &&
+				matchesPathRules(realpath(resolve(call.anchors.cwd, target)), [specifier.pattern], call.anchors)
+			);
 		}
 		case "domain":
 			return matchesDomainRules(str(call.input.url), [specifier.pattern]);
@@ -309,7 +321,7 @@ function matchList(rules: readonly CompiledRule[], call: RuleCall): string | und
 /** Whether a `deny` rule with no specifier names this tool, so no call to it can ever pass (`Bash(rm *)` does not). */
 export function isToolFullyDenied(
 	compiled: CompiledPermissionRules,
-	tool: { nycodeName: string; claudeName?: string },
+	tool: { nycodeName: string; claudeName?: string | undefined },
 ): boolean {
 	return compiled.deny.some((rule) => rule.specifier.kind === "any" && toolMatchesCall(rule.tool, tool));
 }

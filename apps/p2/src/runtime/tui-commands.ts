@@ -29,18 +29,20 @@ type Awaitable<T> = T | Promise<T>;
 export type TuiCommand = {
 	title: string;
 	/** Groups /hotkeys and the palette ("Session", "View", ...). */
-	category?: string;
+	category?: string | undefined;
 	/** Default keys for plugin ids. Ids from Nycode's built-in table (`app.*`) always use Nycode's defaults. */
-	keys?: KeyId | KeyId[];
+	keys?: KeyId | KeyId[] | undefined;
 	/** Boolean context expression, e.g. "chat && editorEmpty && !overlay". More terms = more specific. */
-	when?: string;
-	slash?: {
-		name: string;
-		argumentHint?: string;
-		complete?(prefix: string, ctx: TuiContext): Awaitable<AutocompleteItem[] | null>;
-		/** Arguments complete on Tab only, never while typing (paths: Enter must submit what was typed). */
-		tabOnly?: boolean;
-	};
+	when?: string | undefined;
+	slash?:
+		| {
+				name: string;
+				argumentHint?: string | undefined;
+				complete?(prefix: string, ctx: TuiContext): Awaitable<AutocompleteItem[] | null>;
+				/** Arguments complete on Tab only, never while typing (paths: Enter must submit what was typed). */
+				tabOnly?: boolean | undefined;
+		  }
+		| undefined;
 	/** Hidden from the palette (still in /hotkeys). */
 	palette?: false;
 	run(ctx: TuiContext, args?: string): void | Promise<void>;
@@ -375,7 +377,9 @@ export class TuiCommandDispatcher {
 	}
 
 	/** Commands applicable in `active`, for the palette, slash completion and /hotkeys. */
-	list(active?: ReadonlySet<string>): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string }[] {
+	list(
+		active?: ReadonlySet<string>,
+	): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string | undefined }[] {
 		return [...this.entries]
 			.sort((a, b) => a.order - b.order)
 			.filter((entry) => !active || evaluateWhen(entry.when.expr, active))

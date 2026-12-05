@@ -19,7 +19,7 @@ export function extractSubstitutions(cmd: string, isFetch: (inner: string) => bo
 	let quote = "";
 	let i = 0;
 	while (i < n) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote === "'") {
 			out.push(c);
 			if (c === "'") quote = "";
@@ -45,7 +45,7 @@ export function extractSubstitutions(cmd: string, isFetch: (inner: string) => bo
 			i = j < 0 ? n : j;
 		} else if (c === "`") {
 			let j = i + 1;
-			while (j < n && cmd[j] !== "`") j += cmd[j] === "\\" ? 2 : 1;
+			while (j < n && cmd.charAt(j) !== "`") j += cmd.charAt(j) === "\\" ? 2 : 1;
 			const inner = cmd.slice(i + 1, j);
 			inners.push(inner);
 			out.push(isFetch(inner) ? FETCH_SUBST : PLAIN_SUBST);

@@ -25,7 +25,7 @@ export interface TuiKeys {
 	getKeys(id: string): KeyId[];
 }
 
-/** Copy of coding-agent components/keybinding-hints.ts over the instance keymap and theme. */
+/** Copy of coding-agent components/widgets/keybinding-hints.ts over the instance keymap and theme. */
 export interface TuiHints {
 	/** "ctrl+o" style key text of a binding ("" when unbound). */
 	keyText(id: string): string;
@@ -81,7 +81,7 @@ export interface TuiCommandRunner {
 	palette(): void;
 	hotkeys(): void;
 	/** Registered commands (registration order), filtered to those applicable in `active` when given. */
-	list(active?: ReadonlySet<string>): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string }[];
+	list(active?: ReadonlySet<string>): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string | undefined }[];
 	/** The active context set right now. */
 	contexts(): ReadonlySet<string>;
 	/** Conflicts, launcher-owned keys and preference problems for /hotkeys. */

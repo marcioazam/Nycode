@@ -1,3 +1,5 @@
+// Two-sided links, principals on holds, call windows by trust, part compression and limits, and origins only from relays.
+
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../src/context/index.ts";
 import { int, local, method, remote, str } from "../../src/contracts/index.ts";
@@ -6,14 +8,11 @@ import { type Compression, memoryLinkPair, type PartLimits } from "../../src/lin
 import { jsonPart, type Message } from "../../src/link/internal.ts";
 import { nodeCompression } from "../../src/node/compression.ts";
 import { constant } from "../../src/state/index.ts";
+import { SERVER_ADDRESS, Server, Session, type TestPrincipal } from "../support/hosts.ts";
 import {
-	addNote,
 	assertGranted,
-	countInflated,
-	delivered,
 	EDITOR,
 	forEachCodec,
-	framesOf,
 	grantOf,
 	incarnationOf,
 	NOTES_EDITS,
@@ -25,17 +24,13 @@ import {
 	RawPeer,
 	rawLinked,
 	rawWorkers,
-	rejection,
 	relayed,
-	SERVER_ADDRESS,
-	Server,
-	Session,
 	serveNotes,
-	settledHeap,
-	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/links.ts";
+import { countInflated, delivered, framesOf, rejection, settledHeap } from "../support/observation.ts";
+import { addNote } from "../support/test-contracts.ts";
 
 /** A server type that tells who holds it, and echoes as whom it is called. */
 const ServerWho = remote("app.server-who", {
@@ -400,9 +395,9 @@ const LARGE = "lorem ipsum ".repeat(2000);
  * asynchronously), its parent link's limits `limits`.
  */
 async function compressing(options: {
-	readonly server?: Compression;
-	readonly client?: Compression;
-	readonly limits?: PartLimits;
+	readonly server?: Compression | undefined;
+	readonly client?: Compression | undefined;
+	readonly limits?: PartLimits | undefined;
 }) {
 	const errors: HostError[] = [];
 	const server = createHost<TestPrincipal>({
@@ -494,6 +489,8 @@ forEachCodec(() => {
 });
 
 describe("origins only from relays (decision, slice 10 security audit K1/K2)", () => {
+	const waitMethod = EDITOR.methods.wait;
+	if (waitMethod === undefined) throw new Error("EDITOR.methods.wait missing");
 	const { name: type, version, fingerprint } = Notes;
 	const hold = {
 		kind: "hold",
@@ -506,7 +503,7 @@ describe("origins only from relays (decision, slice 10 security audit K1/K2)", (
 	};
 	const withOrigin: Record<string, Message> = {
 		hold: { ...hold, origin: 1 } as Message,
-		call: { kind: "call", origin: 1, call: 0, hold: 0, method: EDITOR.methods.wait },
+		call: { kind: "call", origin: 1, call: 0, hold: 0, method: waitMethod },
 		release: { kind: "release", origin: 1, hold: 0 },
 		abort: { kind: "abort", origin: 1, call: 0 },
 		retry: { kind: "retry", origin: 1, hold: 0, hops: 1 } as Message,
@@ -537,7 +534,7 @@ describe("origins only from relays (decision, slice 10 security audit K1/K2)", (
 		peer.send({ ...hold, origin: 1 } as Message);
 		peer.send({ ...hold, origin: 2 } as Message);
 		await transported();
-		for (const origin of [1, 2]) peer.send({ kind: "call", origin, call: 0, hold: 0, method: EDITOR.methods.wait });
+		for (const origin of [1, 2]) peer.send({ kind: "call", origin, call: 0, hold: 0, method: waitMethod });
 		await transported();
 		expect([peer.closed, probe.waits.length]).toEqual([false, 2]);
 	});

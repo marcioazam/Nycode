@@ -16,7 +16,7 @@ export type ModelPickerProps = {
 	readonly models: readonly ProviderRows[] | undefined;
 	readonly value: ModelChoice | null;
 	/** Without it the picker is a plain chip of text. */
-	readonly onChange?: (choice: ModelChoice) => void;
+	readonly onChange?: ((choice: ModelChoice) => void) | undefined;
 };
 
 /** The model picker (`model-picker.tsx`): a chip that opens a searchable list of the models, grouped by provider. */

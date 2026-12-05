@@ -39,17 +39,17 @@ export type ToolView = {
 	args: Record<string, unknown>;
 	status: ToolStatus;
 	output: string;
-	details?: JsonValue;
+	details?: JsonValue | undefined;
 	images: ShownImage[];
 	/**
 	 * Calls this call made to other tools, in creation order: Durable's live nested slots, or the last ones this browser
 	 * saw (see `nestedCalls`). The tool's contribution may give its own list from the result (`ToolActivity.nestedCalls`).
 	 */
-	calls?: readonly NestedCall[];
+	calls?: readonly NestedCall[] | undefined;
 	/** The result's recorded execution time. */
-	durationMs?: number;
+	durationMs?: number | undefined;
 	/** When the call started, in ms: its result's time less its duration; absent until it has a result. */
-	at?: number;
+	at?: number | undefined;
 };
 /** One call a running tool made to another tool, as a status row. */
 export type NestedCall = {
@@ -62,7 +62,7 @@ export type NestedCall = {
 	depth: number;
 	/** Running output, while running. */
 	output?: string;
-	durationMs?: number;
+	durationMs?: number | undefined;
 	error?: string;
 };
 export type Item =
@@ -81,7 +81,7 @@ export type Item =
 			/** The entry this item shows; absent for queued items. */
 			entryId?: number;
 			/** When it was sent (its model message's time), in ms; absent for display-only entries. */
-			at?: number;
+			at?: number | undefined;
 			/** A display-only entry shown as a person's message (it never reached the model). */
 			chat?: boolean;
 			/** The message this one answers: shown as a quoted line that leads to it. */

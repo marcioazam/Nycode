@@ -21,7 +21,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { sanitizeSessionTitle } from "../../core/session-manager.ts";
+import { sanitizeSessionTitle } from "../../core/session/session-manager.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
 import { contentText } from "../_shared/util/values.ts";
@@ -56,8 +56,8 @@ const TRAILING_PUNCTUATION = ".,;:!?";
 function trimBothEnds(value: string, chars: string): string {
 	let start = 0;
 	let end = value.length;
-	while (start < end && chars.includes(value[start])) start++;
-	while (end > start && chars.includes(value[end - 1])) end--;
+	while (start < end && chars.includes(value.charAt(start))) start++;
+	while (end > start && chars.includes(value.charAt(end - 1))) end--;
 	return value.slice(start, end);
 }
 
@@ -65,7 +65,7 @@ function trimBothEnds(value: string, chars: string): string {
  * /[chars]+$/g backtracks super-linearly on a long trailing run (S8786). */
 function trimTrailing(value: string, chars: string): string {
 	let end = value.length;
-	while (end > 0 && chars.includes(value[end - 1])) end--;
+	while (end > 0 && chars.includes(value.charAt(end - 1))) end--;
 	return value.slice(0, end);
 }
 

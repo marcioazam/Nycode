@@ -51,9 +51,9 @@ export type Made = {
 	/** Its own default view, from `making`'s answer (`""`: none). */
 	readonly view: string;
 	/** A workspace's: whether things from above show at first, from `making`'s answer (its kind's when left out). */
-	readonly showsThings?: boolean;
+	readonly showsThings?: boolean | undefined;
 	/** A workspace's: whether people from above show at first, from `making`'s answer (its kind's when left out). */
-	readonly showsPeople?: boolean;
+	readonly showsPeople?: boolean | undefined;
 	/**
 	 * A thing's: whether it is a fixed thing of the workspace it is made in (target §8, "Things a workspace is made
 	 * with").

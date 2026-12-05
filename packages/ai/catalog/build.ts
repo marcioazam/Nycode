@@ -1,3 +1,4 @@
+import type { OpenAICompletionsCompat } from "../src/providers/models/compat-schema.ts";
 import type {
 	AnyModel,
 	Api,
@@ -7,8 +8,7 @@ import type {
 	ImageModel,
 	KnownApi,
 	Model,
-	OpenAICompletionsCompat,
-} from "../src/types.ts";
+} from "../src/types/model-types.ts";
 import type { ApiCompatDefaults, ChatModel, ProviderContext, ProviderDefinition } from "./define.ts";
 import { mergeThinking } from "./define.ts";
 import { applyClaudeFamilyRules } from "./families/anthropic.ts";
@@ -45,7 +45,8 @@ function applyCompatDefaults(model: ChatModel, defaults: ApiCompatDefaults | und
 		| undefined;
 	if (!entry) return;
 	const compat = typeof entry === "function" ? entry(model) : entry;
-	model.compat = { ...compat, ...model.compat } as Model<Api>["compat"];
+	// A spread always produces a defined object; the indexed compat type only carries undefined because the property is optional.
+	model.compat = { ...compat, ...model.compat } as NonNullable<Model<Api>["compat"]>;
 }
 
 /** Whether the model's API sends models.dev effort values to the host as-is. */
@@ -86,7 +87,12 @@ export function buildCatalog(
 	sources: CatalogSources,
 	strict: boolean,
 ): Record<string, ProviderCatalog> {
-	const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]));
+	const definitionsById = new Map<string, ProviderDefinition>();
+	for (const definition of definitions) {
+		// A second definition would silently replace the first one's catalog.
+		if (definitionsById.has(definition.id)) throw new Error(`Duplicate provider id: ${definition.id}`);
+		definitionsById.set(definition.id, definition);
+	}
 	const modelsDevSources = new Map<string, ModelsDevModel>();
 	const stageOne = new Map<string, ChatModel[]>();
 	const building = new Set<string>();

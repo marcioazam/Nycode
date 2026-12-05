@@ -35,8 +35,15 @@ function mcpConfigValues(nycodeValue: unknown, argv: readonly string[]): string[
 	const values: string[] = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
+		if (arg === undefined) continue;
 		if (arg.startsWith(`${MCP_CONFIG}=`)) values.push(arg.slice(MCP_CONFIG.length + 1));
-		else if (arg === MCP_CONFIG && argv[i + 1] !== undefined && !/^[-@]/.test(argv[i + 1])) values.push(argv[++i]);
+		else if (arg === MCP_CONFIG) {
+			const next = argv[i + 1];
+			if (next !== undefined && !/^[-@]/.test(next)) {
+				values.push(next);
+				i++;
+			}
+		}
 	}
 	return values.at(-1) === nycodeValue ? values : [nycodeValue];
 }

@@ -9,17 +9,22 @@ import {
 import { panelsFor, rememberPanels } from "./session-panels.ts";
 // Adapted from Nycode Mobile: independent browser-only navigation, no app imports.
 // Plugins own named modal locators; the runtime owns the stack and Back behavior.
-export type Layer = { kind: "drawer" } | { kind: "sheet" | "viewer"; name: string; locator?: string };
+export type Layer = { kind: "drawer" } | { kind: "sheet" | "viewer"; name: string; locator?: string | undefined };
 export type WorkspaceTab = "files" | "changes" | "search" | "comments" | "terminal";
-export type WorkspaceFileRoute = { path: string; view: "changes" | "file" | "preview"; line?: number; commit?: string };
+export type WorkspaceFileRoute = {
+	path: string;
+	view: "changes" | "file" | "preview";
+	line?: number | undefined;
+	commit?: string | undefined;
+};
 export type WorkspaceRoute = {
 	tab: WorkspaceTab;
 	directory: string;
-	file?: WorkspaceFileRoute;
-	commit?: string;
-	search?: { text: string; include?: string; exclude?: string };
-	terminal?: string;
-	startTerminal?: boolean;
+	file?: WorkspaceFileRoute | undefined;
+	commit?: string | undefined;
+	search?: { text: string; include?: string | undefined; exclude?: string | undefined } | undefined;
+	terminal?: string | undefined;
+	startTerminal?: boolean | undefined;
 };
 export type WorkspaceLocation = WorkspaceRoute;
 /**
@@ -37,13 +42,13 @@ export type Route = {
 	newSession?: true;
 	conversation: number;
 	layers: Layer[];
-	workspace?: WorkspaceLocation;
+	workspace?: WorkspaceLocation | undefined;
 	/** The transcript block shown in the side panel (SidePanel.tsx); never together with `panel`. */
-	activity?: { row: string; step?: string };
+	activity?: { row: string; step?: string | undefined } | undefined;
 	/** A plugin's panel shown in the side panel, by its name; never together with `activity`. */
-	panel?: string;
-	terminal?: string;
-	startTerminal?: boolean;
+	panel?: string | undefined;
+	terminal?: string | undefined;
+	startTerminal?: boolean | undefined;
 };
 
 export const HOME: Route = { conversation: 1, layers: [] };
@@ -402,8 +407,8 @@ export class Navigation {
 	private readonly listeners = new Set<() => void>();
 	/** Operations run one at a time: a step back must land before the next one is added. */
 	private queue: Promise<void> = Promise.resolve();
-	private arrived?: () => void;
-	private watcher?: CloseWatcher;
+	private arrived?: (() => void) | undefined;
+	private watcher?: CloseWatcher | undefined;
 
 	constructor(mode = navigationMode()) {
 		this.mode = mode;

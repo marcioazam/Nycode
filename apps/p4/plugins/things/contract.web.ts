@@ -141,7 +141,9 @@ export type SettingsTarget =
 export const Settings = defineComponent<{ readonly target: SettingsTarget }>("things.settings");
 
 /** Things here and from above, with their switches and the workspace's default; `of` narrows them to a kind. */
-export const WhatIsHere = defineComponent<{ readonly workspace: string; readonly of?: ListOf }>("things.what-is-here");
+export const WhatIsHere = defineComponent<{ readonly workspace: string; readonly of?: ListOf | undefined }>(
+	"things.what-is-here",
+);
 
 /** People here and from above, with their switches, Take out, Invite, Make group and Add. */
 export const WhoIsHere = defineComponent<{ readonly workspace: string }>("things.who-is-here");
@@ -149,7 +151,7 @@ export const WhoIsHere = defineComponent<{ readonly workspace: string }>("things
 /** The add dialog: make what `makes` offers, or link what may be linked; `of` narrows both to a kind or interface. */
 export const AddThing = defineComponent<{
 	readonly workspace: string;
-	readonly of?: ListOf;
+	readonly of?: ListOf | undefined;
 	readonly onAdded: (thing: string) => void;
 	readonly onClose: () => void;
 }>("things.add-thing");
@@ -164,9 +166,9 @@ export type PartyKind = Party["kind"];
 export const ShareAndTicks = defineComponent<{
 	readonly workspace: string;
 	readonly thing: string;
-	readonly layout?: "table" | "cards";
-	readonly ticks?: readonly string[];
-	readonly parties?: readonly PartyKind[];
+	readonly layout?: "table" | "cards" | undefined;
+	readonly ticks?: readonly string[] | undefined;
+	readonly parties?: readonly PartyKind[] | undefined;
 }>("things.share-and-ticks");
 
 /** What is here, or the Share dialog of one thing (its Who may), in a sheet. */

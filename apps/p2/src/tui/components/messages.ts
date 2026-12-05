@@ -10,6 +10,13 @@ import type { Item } from "../../web/transcript.ts";
 import { lineText, type RenderContext, safeText } from "../render-context.ts";
 import { parseSkillBlock, SkillInvocationComponent } from "./skill-invocation.ts";
 
+/** Markdown options omitting `transform` when undefined (exactOptionalPropertyTypes; MarkdownOptions lives in packages/tui). */
+function withTransform(transform: ((markdown: string, availableWidth: number) => string) | undefined): {
+	transform?: (markdown: string, availableWidth: number) => string;
+} {
+	return transform === undefined ? {} : { transform };
+}
+
 const OSC133_ZONE_START = "\x1b]133;A\x07";
 const OSC133_ZONE_END = "\x1b]133;B\x07";
 const OSC133_ZONE_FINAL = "\x1b]133;C\x07";
@@ -103,7 +110,7 @@ export class UserMessageComponent extends Themed {
 				{
 					preserveOrderedListMarkers: true,
 					preserveBackslashEscapes: true,
-					transform: createMarkdownTransform("user", false, this.ctx.markdownTransformers, this.ctx),
+					...withTransform(createMarkdownTransform("user", false, this.ctx.markdownTransformers, this.ctx)),
 				},
 			);
 		const head: string[] = [];
@@ -193,11 +200,8 @@ export class AssistantMessageComponent extends Themed {
 			if (content.type === "text" && content.text.trim()) {
 				this.contentContainer.addChild(
 					new Markdown(safeText(content.text.trim()), pad, 0, this.ctx.theme.markdown, undefined, {
-						transform: createMarkdownTransform(
-							"assistant",
-							this.isStreaming,
-							this.ctx.markdownTransformers,
-							this.ctx,
+						...withTransform(
+							createMarkdownTransform("assistant", this.isStreaming, this.ctx.markdownTransformers, this.ctx),
 						),
 					}),
 				);
@@ -225,11 +229,13 @@ export class AssistantMessageComponent extends Themed {
 							this.ctx.theme.markdown,
 							{ color: (text: string) => theme.fg("thinkingText", text), italic: true },
 							{
-								transform: createMarkdownTransform(
-									"assistant-thinking",
-									this.isStreaming,
-									this.ctx.markdownTransformers,
-									this.ctx,
+								...withTransform(
+									createMarkdownTransform(
+										"assistant-thinking",
+										this.isStreaming,
+										this.ctx.markdownTransformers,
+										this.ctx,
+									),
 								),
 							},
 						);

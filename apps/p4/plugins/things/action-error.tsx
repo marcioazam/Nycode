@@ -7,7 +7,7 @@ import { page } from "./page-messages.ts";
 import styles from "./page-parts.module.css";
 
 /** The failure line of `text` (a call's), else of `failure` (a list's); nothing for neither. */
-export function ActionError({ text, failure }: { readonly text?: string; readonly failure?: unknown }) {
+export function ActionError({ text, failure }: { readonly text?: string | undefined; readonly failure?: unknown }) {
 	const { t } = useMessages(page);
 	const errorText = useErrorText();
 	const said = text ?? (failure === undefined ? undefined : errorText(failure));

@@ -47,7 +47,7 @@ export type Metric = {
 	readonly cold?: number;
 	readonly threshold: Threshold;
 	/** A ceiling no value of the head may pass, whatever the base measured (a worker's 55 MiB, `performance.md`). */
-	readonly budget?: number;
+	readonly budget?: number | undefined;
 };
 
 /** What one run of a bench writes: what ran where and when, and its metrics. */

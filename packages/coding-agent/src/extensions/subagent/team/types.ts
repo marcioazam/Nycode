@@ -26,7 +26,7 @@ export const LEAD_ID = "main";
 export const teamEnabled = (): boolean => process.env.NYCODE_TEAMS === "1";
 
 /** Team mode: a tools allowlist must not hide the team tool (it grants messaging, not write access). No allowlist = all tools. */
-export const withTeamTool = <T extends { tools?: string[] }>(agent: T): T =>
+export const withTeamTool = <T extends { tools?: string[] | undefined }>(agent: T): T =>
 	teamEnabled() && agent.tools && agent.tools.length > 0 ? { ...agent, tools: [...agent.tools, "team"] } : agent;
 
 export interface Self {

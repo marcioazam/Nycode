@@ -76,7 +76,7 @@ function browser(options: {
 		},
 	};
 	/** Each view transition started: its types, and its DOM change until `runFades` runs it. */
-	const fades: { types: unknown; update?: () => void }[] = [];
+	const fades: { types: unknown; update?: (() => void) | undefined }[] = [];
 	const transitions =
 		options.fades === undefined
 			? {}

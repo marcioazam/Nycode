@@ -149,12 +149,13 @@ export class SignIns {
 			await listening.callback?.close().catch(() => {});
 			throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
 		}
+		const challenge = this.#challenges.get(keyOf(server));
 		const options: McpSignInOptions = {
 			serverUrl: server.url,
 			store,
 			settings,
 			redirectUrl: listening.redirectUrl,
-			challenge: this.#challenges.get(keyOf(server)),
+			...(challenge !== undefined ? { challenge } : {}),
 			clientName: this.#clientName,
 			signal: controller.signal,
 		};
@@ -359,16 +360,17 @@ export class SignIns {
 /** The settings of an `oauth` entry: `${NAME}` in the client secret from the p2 host's environment. */
 function settingsOf(config: McpOAuthConfig | undefined): McpOAuthSettings {
 	if (config === undefined) return {};
-	return {
-		clientId: config.clientId,
-		clientSecret: config.clientSecret === undefined ? undefined : expandHostVariables(config.clientSecret),
-		callbackPort: config.callbackPort,
-		callbackUrl: config.callbackUrl,
-		scope: config.scope,
-		clientName: config.clientName,
-		clientRegistration: config.clientRegistration,
-		authServerMetadataUrl: config.authServerMetadataUrl ? new URL(config.authServerMetadataUrl) : undefined,
-	};
+	const settings: McpOAuthSettings = {};
+	if (config.clientId !== undefined) settings.clientId = config.clientId;
+	if (config.clientSecret !== undefined) settings.clientSecret = expandHostVariables(config.clientSecret);
+	if (config.callbackPort !== undefined) settings.callbackPort = config.callbackPort;
+	if (config.callbackUrl !== undefined) settings.callbackUrl = config.callbackUrl;
+	if (config.scope !== undefined) settings.scope = config.scope;
+	if (config.clientName !== undefined) settings.clientName = config.clientName;
+	if (config.clientRegistration !== undefined) settings.clientRegistration = config.clientRegistration;
+	if (config.authServerMetadataUrl !== undefined)
+		settings.authServerMetadataUrl = new URL(config.authServerMetadataUrl);
+	return settings;
 }
 
 /** A server's key for its challenges: its name and URL, as its credentials'. */

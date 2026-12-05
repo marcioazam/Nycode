@@ -186,13 +186,13 @@ export function HtmlPane({ session, item, inline, view, editable, select, annota
 	/** The JSON the frame last saved: coming back from the server, it is not sent to the frame again. */
 	const own = useRef<string | undefined>(undefined);
 	const ready = useRef(false);
-	const pending = useRef<{ timer?: ReturnType<typeof setTimeout>; value?: JsonValue }>({});
+	const pending = useRef<{ timer?: ReturnType<typeof setTimeout> | undefined; value?: JsonValue | undefined }>({});
 	const regions = useRef(new Map<string, (text: string) => void>());
 	const lastSelection = useRef("");
 	const reported = useRef<{
 		errors: string[];
 		logs: { level: string; text: string }[];
-		timer?: ReturnType<typeof setTimeout>;
+		timer?: ReturnType<typeof setTimeout> | undefined;
 	}>({ errors: [], logs: [] });
 	const paneKey = view?.id ?? `inline:${id}`;
 

@@ -90,7 +90,18 @@ async function agentsWork(s: Seeded, gives: false | undefined): Promise<void> {
 	const store = await s.w.host.get(ThingsStore, {}, context);
 	const nycode = (await store.workspaces.children.page({ parent: "" }, 1, context)).items[0]!.workspace;
 	await store.setTicks(
-		{ source: BY, ticks: [{ workspace: nycode, thing: s.device, party: AGENTS, tick: "work", gives }] },
+		{
+			source: BY,
+			ticks: [
+				{
+					workspace: nycode,
+					thing: s.device,
+					party: AGENTS,
+					tick: "work",
+					...(gives === undefined ? {} : { gives }),
+				},
+			],
+		},
 		context,
 	);
 }

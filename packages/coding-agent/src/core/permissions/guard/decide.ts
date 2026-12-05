@@ -3,6 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { checkBash } from "./bash/rules.ts";
+import { at } from "./index-at.ts";
 import { segments } from "./lex/segments.ts";
 import { type Finding, type GuardRuleId, joinContinuations, tokenize } from "./lex/tokens.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
@@ -10,7 +11,6 @@ import { checkPowerShell } from "./powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkDirListing, checkGrep, checkRead, readDenied } from "./rules/read.ts";
-
 /** What the guard decides: let the call run, ask the user, or block it; `ruleIds` names the rules that fired (when they have ids). */
 export type GuardVerdict =
 	| { kind: "allow" }
@@ -33,18 +33,18 @@ export interface GuardCall {
 	/** Bypass Permissions: asks become allow (hard denies and working-dir locks stay). */
 	bypass: boolean;
 	/** NYCODE_PERMISSION_MODE as set (undefined or empty: legacy guard without modes). */
-	mode?: string;
-	additionalDirectories?: string[];
-	blockWritesOutsideWorkingDirectories?: boolean;
-	workingDirectoriesExclude?: string[];
+	mode?: string | undefined;
+	additionalDirectories?: string[] | undefined;
+	blockWritesOutsideWorkingDirectories?: boolean | undefined;
+	workingDirectoriesExclude?: string[] | undefined;
 	/** For MCP tools: true when the tool carries readOnlyHint: true. */
-	mcpReadOnly?: boolean;
+	mcpReadOnly?: boolean | undefined;
 	/** The call comes from a subagent child (NYCODE_SUBAGENT=1): bypass does not waive CHILD_NON_WAIVABLE rules. */
-	child?: boolean;
+	child?: boolean | undefined;
 	/** The child runs in its own isolated git worktree (NYCODE_SUBAGENT_ISOLATED=1): nothing shared is at risk, so bypass waives CHILD_NON_WAIVABLE. */
-	isolated?: boolean;
+	isolated?: boolean | undefined;
 	/** The isolated child's worktree root (NYCODE_SUBAGENT_WORKTREE): Edit/Write outside it are denied. */
-	isolatedWorktreeRoot?: string;
+	isolatedWorktreeRoot?: string | undefined;
 }
 
 /**
@@ -198,7 +198,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 		const argv: string[] = [];
 		// 1. Inspect output redirections anywhere in the segment and strip them from argv.
 		for (let i = 0; i < rawArgv.length; i++) {
-			const tok = rawArgv[i];
+			const tok = at(rawArgv, i);
 			if (REDIRECT_OUT_TOKENS.has(tok)) {
 				const target = rawArgv[i + 1];
 				if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
@@ -207,7 +207,9 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			}
 			const attached = ATTACHED_REDIRECT_OUT.exec(tok);
 			if (attached && !tok.includes("=")) {
-				if (escapesToMain(attached[1], curCwd, mainRoot, worktreeRoot)) return true;
+				const attachedTarget = attached[1];
+				if (attachedTarget === undefined) throw new Error("redirect match without target");
+				if (escapesToMain(attachedTarget, curCwd, mainRoot, worktreeRoot)) return true;
 				continue;
 			}
 			argv.push(tok);
@@ -216,10 +218,10 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 		// 2. Inspect leading env assignments (`GIT_DIR=...`, `GIT_WORK_TREE=...`) and `env` wrapper.
 		let idx = 0;
 		while (idx < argv.length) {
-			const tok = argv[idx];
+			const tok = at(argv, idx);
 			if (tok === "env" || tok === "command" || tok === "sudo") {
 				idx++;
-				while (idx < argv.length && argv[idx].startsWith("-")) idx++;
+				while (idx < argv.length && at(argv, idx).startsWith("-")) idx++;
 				continue;
 			}
 			const eq = tok.indexOf("=");
@@ -234,14 +236,14 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 		}
 		if (idx >= argv.length) continue;
 
-		const cmdName = path.basename(argv[idx]).toLowerCase();
+		const cmdName = path.basename(at(argv, idx)).toLowerCase();
 		const args = argv.slice(idx + 1);
 
 		// 3. Directory changes (`cd`, `pushd`, PowerShell `Set-Location`).
 		if (CHDIR_CMDS.has(cmdName)) {
 			let target: string | undefined;
 			for (let i = 0; i < args.length; i++) {
-				const a = args[i];
+				const a = at(args, i);
 				if (a === "--") {
 					target = args[i + 1];
 					break;
@@ -264,7 +266,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 		// 4. `git` directory overrides anywhere in args (`-C <dir>`, `-C<dir>`, `--git-dir`, `--work-tree`).
 		if (cmdName === "git") {
 			for (let i = 0; i < args.length; i++) {
-				const a = args[i];
+				const a = at(args, i);
 				if (a === "-C" || a === "--git-dir" || a === "--work-tree") {
 					const target = args[++i];
 					if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
@@ -290,7 +292,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			const positionals: string[] = [];
 			let afterDoubleDash = false;
 			for (let i = 0; i < args.length; i++) {
-				const a = args[i];
+				const a = at(args, i);
 				if (!afterDoubleDash && a === "--") {
 					afterDoubleDash = true;
 					continue;

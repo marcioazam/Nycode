@@ -1,5 +1,6 @@
 // Command segments: the tokens cut at the separators, with the shell syntax that is not a command (`( { then do`, `case`
 // patterns, `name()`) taken out. Port of `_structure` and `segments` of permissions/parse.py.
+import { at } from "../index-at.ts";
 export const SEPARATORS = new Set([";", "&&", "||", "|", "&", "|&", "\n", ";;", ";&", ";;&"]);
 const CASE_SEPARATORS = new Set([";;", ";&", ";;&"]);
 const START_DROP = new Set([
@@ -15,8 +16,8 @@ function structure(input: string[], casePattern: boolean): [string[][], boolean]
 	const extra: string[][] = [];
 	if (casePattern && cur.includes(")")) cur = cur.slice(cur.indexOf(")") + 1);
 	while (cur.length > 0) {
-		const t = cur[0];
-		if (t === "$" && cur.length > 1 && parenOnly(cur[1], "(")) {
+		const t = at(cur, 0);
+		if (t === "$" && cur.length > 1 && parenOnly(at(cur, 1), "(")) {
 			cur = cur.slice(2);
 		} else if (START_DROP.has(t) || parenOnly(t, "(") || parenOnly(t, ")")) {
 			cur = cur.slice(1);
@@ -34,18 +35,18 @@ function structure(input: string[], casePattern: boolean): [string[][], boolean]
 			return [[], false];
 		} else if (t === "function") {
 			cur = cur.slice(2);
-			if (cur.length > 0 && cur[0] === "()") cur = cur.slice(1);
-		} else if (cur.length >= 2 && cur[1] === "()") {
+			if (cur.length > 0 && at(cur, 0) === "()") cur = cur.slice(1);
+		} else if (cur.length >= 2 && at(cur, 1) === "()") {
 			extra.push(cur);
 			cur = cur.slice(2);
-		} else if (cur.length >= 3 && cur[1] === "(" && cur[2] === ")") {
+		} else if (cur.length >= 3 && at(cur, 1) === "(" && at(cur, 2) === ")") {
 			extra.push(cur);
 			cur = cur.slice(3);
 		} else {
 			break;
 		}
 	}
-	while (cur.length > 0 && (cur[cur.length - 1] === "}" || parenOnly(cur[cur.length - 1], ")")))
+	while (cur.length > 0 && (at(cur, cur.length - 1) === "}" || parenOnly(at(cur, cur.length - 1), ")")))
 		cur = cur.slice(0, -1);
 	return [[...(cur.length > 0 ? [cur] : []), ...extra], openedCase];
 }
@@ -85,10 +86,11 @@ export function segments(tokens: string[]): Array<[string[], boolean, SegmentSco
 	let pendingOpens = "";
 	const joined: string[] = [];
 	for (let k = 0; k < tokens.length; k++) {
-		const t = tokens[k];
-		if (t === "(" && k > 0 && tokens[k - 1] === "$") joined[joined.length - 1] = ";";
-		else if (t === "(" && k > 0 && !SEPARATORS.has(tokens[k - 1]) && (tokens[k + 1] ?? "") !== ")") joined.push(";");
-		else if (t === ")" && k > 0 && tokens[k - 1] !== "(") joined.push(CLOSE_MARK, ";");
+		const t = at(tokens, k);
+		if (t === "(" && k > 0 && at(tokens, k - 1) === "$") joined[joined.length - 1] = ";";
+		else if (t === "(" && k > 0 && !SEPARATORS.has(at(tokens, k - 1)) && (tokens[k + 1] ?? "") !== ")")
+			joined.push(";");
+		else if (t === ")" && k > 0 && at(tokens, k - 1) !== "(") joined.push(CLOSE_MARK, ";");
 		else joined.push(t);
 	}
 	let cur: string[] = [];
@@ -98,13 +100,13 @@ export function segments(tokens: string[]): Array<[string[], boolean, SegmentSco
 	let inCase = 0;
 	const flush = (): void => {
 		if (cur.length === 0) return;
-		const isCase = cur[0] === "case";
-		if (cur[0] === "esac") inCase = Math.max(0, inCase - 1);
+		const isCase = at(cur, 0) === "case";
+		if (at(cur, 0) === "esac") inCase = Math.max(0, inCase - 1);
 		const [argvs, opened] = structure([...cur], patternNext && inCase > 0);
 		if (isCase) inCase++;
 		patternNext = opened;
 		const head = headScope(cur);
-		if (out.length > 0) out[out.length - 1][2].closes += head.closes;
+		if (out.length > 0) at(out, out.length - 1)[2].closes += head.closes;
 		pendingOpens += head.opens;
 		for (const argv of argvs) {
 			out.push([argv, piped, { opens: pendingOpens, closes: 0, detached: false, closeDetached: false }]);
@@ -115,15 +117,15 @@ export function segments(tokens: string[]): Array<[string[], boolean, SegmentSco
 		if (t === CLOSE_MARK) {
 			flush();
 			cur = [];
-			if (out.length > 0) out[out.length - 1][2].closes++;
+			if (out.length > 0) at(out, out.length - 1)[2].closes++;
 			continue;
 		}
 		if (SEPARATORS.has(t)) {
 			const before = out.length;
 			flush();
 			const detaches = t === "|" || t === "|&" || t === "&";
-			for (let k = before; detaches && k < out.length; k++) out[k][2].detached = true;
-			if (detaches && out.length > 0 && headScope(cur).closes > 0) out[out.length - 1][2].closeDetached = true;
+			for (let k = before; detaches && k < out.length; k++) at(out, k)[2].detached = true;
+			if (detaches && out.length > 0 && headScope(cur).closes > 0) at(out, out.length - 1)[2].closeDetached = true;
 			patternNext = patternNext || (CASE_SEPARATORS.has(t) && inCase > 0);
 			cur = [];
 			piped = false;

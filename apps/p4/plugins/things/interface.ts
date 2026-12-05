@@ -220,9 +220,13 @@ export function defineInterface<
 		hostAddress: () => Server(),
 		admission: ThingAdmission,
 		// `S` and `name` spread into one object: TypeScript can't check a spread against `remote`'s mapped input type.
-		state: { ...declaration.state, name: str() } as InterfaceInput<N, V, S & NameState, M, E, T>["state"],
-		methods: declaration.methods,
-		events: declaration.events,
+		// The object is never `undefined`; the indexed access holds it only because `state` is optional in the input.
+		state: { ...declaration.state, name: str() } as NonNullable<
+			InterfaceInput<N, V, S & NameState, M, E, T>["state"]
+		>,
+		// `methods`/`events` absent rather than present-but-undefined (the same to `remote`): exact optional types.
+		...(declaration.methods === undefined ? {} : { methods: declaration.methods }),
+		...(declaration.events === undefined ? {} : { events: declaration.events }),
 		// The declared ticks without `for`, as `remote` checked them in the declaration's type.
 		ticks: chordTicks(ticks) as NonNullable<InterfaceInput<N, V, S & NameState, M, E, T>["ticks"]>,
 	});

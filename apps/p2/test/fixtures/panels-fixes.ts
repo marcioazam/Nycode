@@ -109,7 +109,8 @@ if (mode === "envs") {
 	function EnvsHarness() {
 		const route = useRoute();
 		const sheet = route.layers.findLast((layer) => layer.kind === "sheet" && layer.name === "envs");
-		return createElement(EnvsPanel, { env: sheet?.kind === "sheet" ? sheet.locator : undefined, onClose: () => {} });
+		const env = sheet?.kind === "sheet" ? sheet.locator : undefined;
+		return createElement(EnvsPanel, { ...(env === undefined ? {} : { env }), onClose: () => {} });
 	}
 
 	createRoot(root).render(createElement(HostContext.Provider, { value: host }, createElement(EnvsHarness)));

@@ -120,7 +120,12 @@ export class WsPeer {
 			const payload = Buffer.from(this.#buffer.subarray(total - length, total));
 			if (masked) {
 				const mask = this.#buffer.subarray(offset, offset + 4);
-				for (let index = 0; index < payload.length; index++) payload[index]! ^= mask[index % 4];
+				for (let index = 0; index < payload.length; index++) {
+					const byte = payload.at(index);
+					const maskByte = mask.at(index % 4);
+					if (byte === undefined || maskByte === undefined) throw new Error("malformed masked WebSocket frame");
+					payload[index] = byte ^ maskByte;
+				}
 			}
 			this.#buffer = this.#buffer.subarray(total);
 			this.#handle(first & 0x0f, (first & 0x80) !== 0, payload);

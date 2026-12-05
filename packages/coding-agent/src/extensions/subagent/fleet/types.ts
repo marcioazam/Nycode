@@ -16,6 +16,9 @@
  *                           reports the run as stopped by the user, not as a crash
  */
 
+import type { AgentConfig } from "../registry/agents.ts";
+import type { SpawnRequest } from "../routing/apply.ts";
+
 /** Environment a spawned child inherits (set by the spawner, read by the child). */
 export const FLEET_ENV = {
 	/** The main session's fleet dir; created once at depth 0, inherited unchanged below. */
@@ -26,6 +29,9 @@ export const FLEET_ENV = {
 } as const;
 
 export type RunState = "running" | "done" | "failed" | "cancelled";
+
+/** Why a finished run stopped, classified from its error text (respawn/index.ts owns the patterns). */
+export type StopCategory = "usage_limit" | "rate_limit" | "auth" | "crash" | "aborted" | "ok";
 
 export interface RunTokens {
 	input: number;
@@ -48,43 +54,47 @@ export interface RunRecord {
 	/** First 300 characters of the task, whitespace collapsed to single spaces. */
 	task: string;
 	/** Model of the run: the argv-resolved one until the child reports, then the physical id it used. */
-	model?: string;
+	model?: string | undefined;
 	/** Physical provider, once the child's assistant messages report it. */
-	provider?: string;
+	provider?: string | undefined;
 	/** Thinking level: configured (argv) until observed; absent = unknown (never guessed). */
-	effort?: string;
+	effort?: string | undefined;
 	/** The child confirmed the model / the effort (assistant message or thinking_level_changed). */
-	modelSeen?: true;
-	effortSeen?: true;
+	modelSeen?: true | undefined;
+	effortSeen?: true | undefined;
 	/** Started with background: true, or moved to the background by the user (Ctrl+B). */
 	background: boolean;
 	state: RunState;
 	startedAt: number;
 	updatedAt: number;
-	endedAt?: number;
+	endedAt?: number | undefined;
 	/** Plain text, no ANSI, at most 120 characters: the tool call in flight, else the
 	 * latest assistant text line. */
-	activity?: string;
+	activity?: string | undefined;
 	turns: number;
 	toolCalls: number;
 	tokens: RunTokens;
 	/** USD spent by this run itself, descendants excluded. */
 	cost: number;
 	/** The `subagent` tool call that started this run (the same id as the diagnostics' `gen_ai.tool.call.id`). */
-	toolCallId?: string;
+	toolCallId?: string | undefined;
 	/** First open plan step when the run started (channel `nycode:plan-state`). Heuristic: with steps worked in parallel it can name the neighbour. Absent without a running plan. */
-	planStep?: number;
+	planStep?: number | undefined;
 	/** The child's pid; it leads its own process group (spawned detached). */
-	pid?: number;
+	pid?: number | undefined;
 	/** The process that spawned the run and is the only writer of its files. */
 	ownerPid: number;
-	exitCode?: number;
+	exitCode?: number | undefined;
 	/** Cut at its maxTurns limit (SIGTERM by the parent): finished as `done`, but the output is incomplete. */
-	partial?: true;
+	partial?: true | undefined;
 	/** At most 300 characters. */
-	error?: string;
+	error?: string | undefined;
 	/** Who stopped the run: the user (panel `x x`) or the parent agent (`subagent {cancel}`, registry or fleet path). */
-	stoppedBy?: StopOrigin;
+	stoppedBy?: StopOrigin | undefined;
+	/** Structured stop reason of a finished run, stamped by writeRecord once the state is final (G6). */
+	stopCategory?: StopCategory | undefined;
+	/** W3C trace id the child ran under (the whole tree shares one trace), so spans join back to this run. */
+	traceId?: string | undefined;
 }
 
 export type TranscriptKind = "user" | "assistant" | "tool_call" | "tool_result" | "note";
@@ -96,8 +106,8 @@ export interface TranscriptItem {
 	/** Plain text, no ANSI. assistant: up to 20,000 chars; tool_call: a one-line
 	 * `tool args` preview up to 300; tool_result: up to 2,000; user and note: up to 4,000. */
 	text: string;
-	tool?: string;
-	isError?: boolean;
+	tool?: string | undefined;
+	isError?: boolean | undefined;
 }
 
 export interface InboxMessage {
@@ -153,3 +163,73 @@ export interface FleetSource {
 }
 
 export type StopOrigin = "user" | "agent";
+
+export interface BackgroundRun {
+	id: string;
+	agent: string;
+	task: string;
+	state: RunState;
+	exitCode?: number | undefined;
+	output?: string | undefined;
+	turns: number;
+	/** Accumulated USD cost across this run (and any resumes), charged against NYCODE_SUBAGENT_COST_BUDGET. */
+	cost?: number | undefined;
+	/** Temp dir holding a prompt-file brief created for a resume; removed on close or eviction. */
+	resumeTaskDir?: string | undefined;
+	/** Last stderr bytes of a failed child; the only diagnostics a boot failure leaves. */
+	stderr?: string | undefined;
+	/** Claude's partial marker: the run stopped at its maxTurns limit. */
+	partial?: boolean | undefined;
+	/** Temp dir holding a prompt file rebuilt for a resume; removed with the run. */
+	rebuiltPromptDir?: string | undefined;
+	/** Temp dir the child persists its session in, apart from the project's session dir; removed with the run. */
+	sessionDir?: string | undefined;
+	/** Set while running so the run can be cancelled; cleared on completion. */
+	kill?: (() => void) | undefined;
+	/** True until the child process actually closes: a cancelled child that ignores SIGTERM keeps holding its slot. */
+	live?: boolean | undefined;
+	/** The "last actions" block of a maxTurns-capped run, built at close for the completion notice. */
+	partialSummary?: string | undefined;
+	/** The run's last tool call was a team message to its parent or the lead, and only closing text followed. */
+	reportedToParent?: boolean | undefined;
+	/** Last real progress of the child (message_end, tool_execution_start), or its spawn time. */
+	progressAt: number;
+	/** Monotonic finish order, stamped when the run completes. */
+	finishedAt?: number | undefined;
+	/** Nycode session the child ran under, so a follow-up can continue its context. */
+	sessionId: string;
+	/** How the child was spawned, so a follow-up can repeat it with a new task. */
+	spawn: BackgroundSpawn;
+}
+
+export interface BackgroundSpawn {
+	command: string;
+	args: string[];
+	cwd: string;
+	/** Extra child environment (agent-frontmatter hooks and routing ride here). */
+	env?: Record<string, string> | undefined;
+	/** Non-routing child environment, kept so a resume can re-apply fresh routing env cleanly. */
+	baseEnv?: Record<string, string> | undefined;
+	/** Executable and bootstrap prefix args preceding agent CLI flags. */
+	launcher?: { command: string; prefixArgs: string[] } | undefined;
+	/** Pre-routing agent config so a resume re-evaluates model/effort overrides and active policy. */
+	agentConfig?: AgentConfig | undefined;
+	/** Pre-computed agent memory prompt section from initial spawn. */
+	memorySection?: string | undefined;
+	/** Session skill roots used when building the child prompt body. */
+	skillRoots?: string[] | undefined;
+	/** Session available models used to resolve tier aliases. */
+	availableModels?: ReadonlyArray<{ id: string }> | undefined;
+	/** The --system-prompt body, kept so a resume can rebuild the file the completing run deleted. */
+	promptBody?: string | undefined;
+	/** Claude's maxTurns: kill the child once it has produced this many turns. */
+	maxTurns?: number | undefined;
+}
+
+export interface ResumeBackgroundOptions {
+	request?: SpawnRequest | undefined;
+	agent?: AgentConfig | undefined;
+	availableModels?: ReadonlyArray<{ id: string }> | undefined;
+	skillRoots?: string[] | undefined;
+	onRouteNote?: ((note: string) => void) | undefined;
+}

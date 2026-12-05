@@ -73,7 +73,7 @@ export type ListFrom = "here" | "above";
  * page-wide caller names a fixed one (`"p4.page"`), so its list is the page's and one hold serves it across
  * navigations.
  */
-export type ListScreen = { readonly screen?: string };
+export type ListScreen = { readonly screen?: string | undefined };
 
 /**
  * Things linked in `workspace` or coming down to it, that the caller is let in on (`ThingsList`), whole, nearest last
@@ -82,7 +82,7 @@ export type ListScreen = { readonly screen?: string };
  */
 export function useThings(
 	workspace: string,
-	filter: { readonly of?: ListOf; readonly from?: ListFrom } = {},
+	filter: { readonly of?: ListOf | undefined; readonly from?: ListFrom | undefined } = {},
 ): WholeHold<ThingListRow> {
 	return useWhole<ThingListRow, typeof ThingsList>(ThingsList, {
 		workspace,
@@ -97,7 +97,7 @@ export function useThings(
  */
 export function useManagedThings(
 	workspace: string,
-	filter: { readonly of?: ListOf; readonly from?: ListFrom } = {},
+	filter: { readonly of?: ListOf | undefined; readonly from?: ListFrom | undefined } = {},
 ): WholeHold<ManagedRow> {
 	return useWhole<ManagedRow, typeof ManagedThingsList>(ManagedThingsList, {
 		workspace,
@@ -107,7 +107,10 @@ export function useManagedThings(
 }
 
 /** Things the caller may link into `workspace` (`LinkableList`), whole: the page filters them by words. */
-export function useLinkable(workspace: string, filter: { readonly of?: ListOf } = {}): WholeHold<ThingListRow> {
+export function useLinkable(
+	workspace: string,
+	filter: { readonly of?: ListOf | undefined } = {},
+): WholeHold<ThingListRow> {
 	return useWhole<ThingListRow, typeof LinkableList>(LinkableList, { workspace, of: filter.of?.name ?? "" });
 }
 
@@ -175,7 +178,7 @@ export function useArchived(workspace: string, options: ListScreen = {}): PagedH
  */
 export function useSelection(
 	selection: Pick<Selection, "name">,
-	options: { readonly under: string; readonly since?: number } & ListScreen,
+	options: { readonly under: string; readonly since?: number | undefined } & ListScreen,
 ): PagedHold<SelectionRow> {
 	const view = useView(options);
 	const hold = useThingHold<typeof SelectionList>(SelectionList, {

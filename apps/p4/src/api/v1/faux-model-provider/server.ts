@@ -85,7 +85,10 @@ export default defineFacet((host, self) => {
 			};
 		},
 		making: async ({ thing, input }, ctx) => {
-			await (await ctx.get(ScriptStore, {})).put({ thing, script: input.script }, ctx);
+			await (await ctx.get(ScriptStore, {})).put(
+				{ thing, ...(input.script === undefined ? {} : { script: input.script }) },
+				ctx,
+			);
 		},
 		deleted: async (thing, ctx) => {
 			await (await ctx.get(ScriptStore, {})).remove({ thing }, ctx);

@@ -300,13 +300,13 @@ function drawRow(element: HTMLElement, cells: readonly Cell[], cellWidth: number
 
 type ViewState = {
 	terminals: TerminalInfo[];
-	current?: TerminalInfo;
+	current?: TerminalInfo | undefined;
 	connected: boolean;
-	error?: string;
+	error?: string | undefined;
 	/** The host runs older code than the server; restarting it ends `running` terminals. */
-	outdated?: { running?: number };
+	outdated?: { running?: number | undefined } | undefined;
 	/** Closing the shown terminal waits for confirmation: its shell runs `program`. */
-	busy?: { terminalId: string; program?: string };
+	busy?: { terminalId: string; program?: string | undefined } | undefined;
 };
 
 /** One connection to /terminal and the terminal it shows. */
@@ -323,10 +323,10 @@ class TerminalSession {
 	readonly #cursor: HTMLElement;
 	/** Where the shown rows are in the scrollback, while scrolled up. */
 	readonly #scrollbar: HTMLElement;
-	#preferred?: string;
+	#preferred: string | undefined;
 	#state: ViewState = { terminals: [], connected: false };
-	#socket?: WebSocket;
-	#vt?: VtTerminal;
+	#socket: WebSocket | undefined;
+	#vt: VtTerminal | undefined;
 	#snapshot = false;
 	/**
 	 * Output bytes processed but not yet acknowledged to the host, which stops streaming to viewers too far behind and
@@ -345,7 +345,7 @@ class TerminalSession {
 	/** The terminal for the current `attached` exists; output before it waits. */
 	#ready = false;
 	#frame = 0;
-	#connection?: { stop(): void };
+	#connection: { stop(): void } | undefined;
 	#stopped = false;
 	/** Serializes control events in arrival order even when `attached` awaits WASM loading. */
 	#events: Promise<void> = Promise.resolve();
@@ -354,7 +354,7 @@ class TerminalSession {
 	/** Incremented on each attach, matching close, channel end, and `stop()` so stale attaches do not commit. */
 	#attachGeneration = 0;
 	/** Terminal ID whose `attached` is awaiting WASM loading, so a matching `closed` cancels it. */
-	#pendingAttachId?: string;
+	#pendingAttachId: string | undefined;
 	/**
 	 * What the next listing does: attach the preferred or newest terminal, opening one if there is none (`start`, the
 	 * first listing only), or open a new one (`openNew` before it). Later reconnects only reattach.
@@ -368,26 +368,28 @@ class TerminalSession {
 	#themeObserver: MutationObserver;
 	#scrolled = 0;
 	/** The mouse button held down in the program (reported presses). */
-	#pressed?: MouseInput["button"];
+	#pressed: MouseInput["button"] | undefined;
 	/**
 	 * The finger on the screen: where it went down, whether it moved (a scroll, not a tap), its last position and speed
 	 * (pixels per millisecond, positive while moving up) for the fling.
 	 */
-	#touch?: {
-		id: number;
-		start: { x: number; y: number };
-		moved: boolean;
-		longPressed: boolean;
-		x: number;
-		y: number;
-		time: number;
-		velocity: number;
-	};
+	#touch:
+		| {
+				id: number;
+				start: { x: number; y: number };
+				moved: boolean;
+				longPressed: boolean;
+				x: number;
+				y: number;
+				time: number;
+				velocity: number;
+		  }
+		| undefined;
 	#fling = 0;
-	#longPress?: ReturnType<typeof setTimeout>;
+	#longPress: ReturnType<typeof setTimeout> | undefined;
 	/** Rows are not redrawn while output is selected (`#holdForSelection`), until `#holdTimer` or `#release`. */
 	#held = false;
-	#holdTimer?: ReturnType<typeof setTimeout>;
+	#holdTimer: ReturnType<typeof setTimeout> | undefined;
 	/** The next frame redraws every row (after a resize, a snapshot or a theme change). */
 	#full = false;
 	/** The textarea's text the terminal got, with its cursor after it (see the top of this file). */
@@ -403,7 +405,7 @@ class TerminalSession {
 		control: Ref<typeof Terminals>;
 		/** The viewed conversation: new terminals open where it works. */
 		conversation: () => number;
-		terminalId?: string;
+		terminalId?: string | undefined;
 		start: boolean;
 		screen: HTMLElement;
 		input: HTMLTextAreaElement;
@@ -958,7 +960,7 @@ class TerminalSession {
 		cancelAnimationFrame(this.#fling);
 		this.#vt?.scroll("bottom");
 		this.#schedule();
-		this.#socket.send(bytes);
+		this.#socket.send(new Uint8Array(bytes));
 	}
 
 	/**
@@ -1331,11 +1333,11 @@ export function TerminalView({
 	onMove,
 	onHide,
 }: {
-	control?: Ref<typeof Terminals>;
+	control?: Ref<typeof Terminals> | undefined;
 	/** The viewed conversation: new terminals open where it works (a subagent's own location, else the session's). */
 	conversation?: number;
 	/** The terminal the route names; it may be gone. */
-	terminalId?: string;
+	terminalId?: string | undefined;
 	/** Start a terminal if the session has none: the user just opened this view. */
 	start?: boolean;
 	/** A new terminal asked for from outside the view (the command menu): the view opens one, then calls `taken`. */

@@ -13,6 +13,7 @@ import {
 	backgroundStatusText,
 	cancelBackgroundRun,
 	MAX_BACKGROUND_RUNS,
+	type ResumeBackgroundOptions,
 	resumeBackgroundRun,
 } from "../fleet/background.ts";
 import { fleetStatusLines, sendEnabled, stopOwnRun } from "../fleet/source.ts";
@@ -37,11 +38,11 @@ export function backgroundCompletionText(
 		agent: string;
 		state: string;
 		turns: number;
-		output?: string;
-		stderr?: string;
-		partial?: boolean;
-		partialSummary?: string;
-		reportedToParent?: boolean;
+		output?: string | undefined;
+		stderr?: string | undefined;
+		partial?: boolean | undefined;
+		partialSummary?: string | undefined;
+		reportedToParent?: boolean | undefined;
 	},
 	userResume?: string,
 ): string {
@@ -98,17 +99,25 @@ export function resumeResultText(
 		agent: string;
 		state: string;
 		turns: number;
-		output?: string;
-		stderr?: string;
+		output?: string | undefined;
+		stderr?: string | undefined;
 	}) => void,
 	onResumed?: (run: { id: string; agent: string }) => void,
+	options?: ResumeBackgroundOptions,
 ): string {
 	if (!task) return "Pass task with resume: the follow-up needs an instruction.";
-	const outcome = resumeBackgroundRun(id, task, onComplete);
+	let routeNote: string | undefined;
+	const outcome = resumeBackgroundRun(id, task, onComplete, {
+		...options,
+		onRouteNote: (note) => {
+			routeNote = note;
+			options?.onRouteNote?.(note);
+		},
+	});
 	if (outcome === "resumed") {
 		const run = backgroundRun(id);
 		if (run) onResumed?.({ id: run.id, agent: run.agent });
-		return `Resumed background run ${id} with the follow-up task; a notification will arrive on completion.`;
+		return `Resumed background run ${id} with the follow-up task; a notification will arrive on completion.${routeNote ? `\n${routeNote}` : ""}`;
 	}
 	if (outcome === "still-running") return `Background run ${id} is still running; wait for it or cancel it first.`;
 	if (outcome === "at-capacity")
@@ -231,7 +240,7 @@ export function formatAgentRoster(
 	contextWindowTokens?: number,
 ): string {
 	const budget =
-		contextWindowTokens !== undefined && contextWindowTokens > 0
+		contextWindowTokens !== undefined && Number.isFinite(contextWindowTokens) && contextWindowTokens > 0
 			? Math.floor(contextWindowTokens * ROSTER_BUDGET_FRACTION * ROSTER_CHARS_PER_TOKEN)
 			: ROSTER_DEFAULT_BUDGET_CHARS;
 	const render = (cap: number): string =>

@@ -29,13 +29,13 @@ export type LocalPreferenceSources = {
 	/** p2's launcher directory (`P2_TUI_CONFIG_DIR` or `~/.nycode/p2-tui`), holding `prefs.json`. */
 	configDir: string;
 	/** `--theme`: this run's theme setting. */
-	theme?: string;
+	theme?: string | undefined;
 	/** `--no-themes`: skip custom theme files. */
-	noThemes?: boolean;
+	noThemes?: boolean | undefined;
 };
 
 export function localPreferenceSources(
-	options: { theme?: string; noThemes?: boolean } = {},
+	options: { theme?: string | undefined; noThemes?: boolean } = {},
 	env: NodeJS.ProcessEnv = process.env,
 ): LocalPreferenceSources {
 	const configured = env.NYCODE_CODING_AGENT_DIR;

@@ -68,7 +68,12 @@ function applyPort(forwards: ForwardView[], guess: PortGuess): ForwardView[] {
 	if (guess.kind === "add")
 		return [
 			...forwards,
-			{ id: guess.key, port: guess.port, ...(guess.name ? { name: guess.name } : {}), public: guess.public },
+			{
+				id: guess.key,
+				port: guess.port,
+				...(guess.name ? { name: guess.name } : {}),
+				...(guess.public !== undefined ? { public: guess.public } : {}),
+			},
 		];
 	if (guess.kind === "remove") return forwards.filter((forward) => forward.id !== guess.id);
 	return forwards.map((forward) => (forward.id === guess.id ? { ...forward, public: guess.open } : forward));

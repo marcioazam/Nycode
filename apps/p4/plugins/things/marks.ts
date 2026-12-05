@@ -29,8 +29,10 @@ const MARK_NAME = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
  */
 export function defineMark<S extends Schema<MarkValue>>(name: string, schema: S, fallback: Static<S>): Mark<Static<S>> {
 	if (!MARK_NAME.test(name)) throw new Error(`defineMark: "${name}" is no <plugin>.<mark>`);
-	// `S` is a schema of `MarkValue`s; its static type is what the mark holds.
-	return { name, schema: schema as Schema<Static<S>>, fallback };
+	// `S` is a schema of `MarkValue`s; its static type is what the mark holds. Schema's STATIC brand is type-level
+	// only and optional (`@nycode/schema`'s builders), so the schema object is one of exactly the values it validates.
+	const object: { readonly [keyword: string]: unknown } = schema;
+	return { name, schema: object, fallback };
 }
 
 /**

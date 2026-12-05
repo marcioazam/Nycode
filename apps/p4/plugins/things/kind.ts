@@ -322,11 +322,11 @@ export type ThingKind<C extends Contract = Contract, I = unknown, F = unknown, W
 	readonly contract: C;
 	readonly info: KindInfo;
 	/** The input's type (type only: absent at runtime). */
-	readonly "~input"?: I;
+	readonly "~input"?: I | undefined;
 	/** The interface it implements (type only: `info.interface` at runtime). */
-	readonly "~interface"?: F;
+	readonly "~interface"?: F | undefined;
 	/** Its view ids, in order (type only: `info.views` at runtime), which type its `thingPage` and `ThingPart`. */
-	readonly "~views"?: W;
+	readonly "~views"?: W | undefined;
 	/**
 	 * The kind's next version: its contract `evolve(contract, edit)` (member and tick edits; `name` kept, its interface's
 	 * part untouched), its things data carried over and overridden by `data` (typed by the next version's ticks; a new
@@ -583,7 +583,7 @@ function checkOwnTickData(
 	data: InterfaceData,
 	{ defaultTicks, for: forOf }: { readonly defaultTicks?: DefaultTicks; readonly for?: object },
 ): void {
-	for (const tick of Object.values(defaultTicks ?? {}).flat()) {
+	for (const tick of Object.values(defaultTicks ?? {}).flatMap((named) => named ?? [])) {
 		if (Object.hasOwn(data.ticks, tick)) {
 			throw new Error(`${name}.defaultTicks: "${tick}" is its interface's tick: its default ticks come with it`);
 		}

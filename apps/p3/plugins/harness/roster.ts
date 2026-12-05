@@ -206,7 +206,7 @@ export function levelOf(agent: Pick<Subagent, "model" | "thinkingLevel">, models
 	const ref = modelRef(agent.model);
 	const model = ref === undefined ? undefined : models.getModel(ref.provider, ref.modelId);
 	const thinkingLevel = model === undefined ? agent.thinkingLevel : clampThinkingLevel(model, agent.thinkingLevel);
-	return { model: ref, thinkingLevel };
+	return { ...(ref === undefined ? {} : { model: ref }), thinkingLevel };
 }
 
 /** A message's request id: its reporter and the generation it was sent in (`subagent:<reporter>:<generation>`). */

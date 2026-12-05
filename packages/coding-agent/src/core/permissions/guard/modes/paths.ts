@@ -1,6 +1,8 @@
 // Scope, protected and critical paths of the permission modes. Port of permissions/paths.py; symlinks go through realpath.
+
 import * as fs from "node:fs";
 import { matchesPathRules } from "../../rules/path-rules.ts";
+import { at } from "../index-at.ts";
 import { dirname, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const PROTECTED_DIR_NAMES = new Set([
@@ -114,7 +116,7 @@ export function isProtected(path: string): boolean {
 		}
 		if (p === ".config" && parts[i + 1] === "git") return true;
 	}
-	return parts.length > 0 && PROTECTED_FILES.has(parts[parts.length - 1]);
+	return parts.length > 0 && PROTECTED_FILES.has(at(parts, parts.length - 1));
 }
 
 /** Targets rm and rmdir never get an automatic approval for: the root, its children, home, the scope and its ancestors. */
@@ -150,7 +152,8 @@ export function noProtectedBelow(real: string): boolean {
 	let seen = 0;
 	const stack = [real];
 	while (stack.length > 0) {
-		const dir = stack.pop() as string;
+		const dir = stack.pop();
+		if (dir === undefined) throw new Error("protected-path walk stack invariant failed");
 		let entries: fs.Dirent[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });

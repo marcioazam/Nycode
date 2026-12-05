@@ -36,7 +36,7 @@ export type PermissionDefaultMode = "default" | "acceptEdits" | "plan" | "dontAs
 /** What the agent layer (`NYCODE_AGENT_PERMISSIONS`) does beyond its rules: it can only narrow the session. */
 export interface AgentRestriction {
 	/** Overrides the session mode and switches bypass off for this process. */
-	mode?: "dontAsk" | "plan";
+	mode?: "dontAsk" | "plan" | undefined;
 	/** The value was unreadable: allow rules are ignored so that only reads and read-only commands pass. */
 	failClosed: boolean;
 	/**
@@ -50,7 +50,7 @@ export interface EffectivePermissionPolicy {
 	engine: string;
 	rules: CompiledPermissionRules;
 	agent: AgentRestriction;
-	defaultMode?: PermissionDefaultMode;
+	defaultMode?: PermissionDefaultMode | undefined;
 	additionalDirectories: string[];
 	blockWritesOutsideWorkingDirectories: boolean;
 	workingDirectoriesExclude: string[];
@@ -70,12 +70,12 @@ interface ParsedLayer {
 	allow: string[];
 	ask: string[];
 	deny: string[];
-	defaultMode?: PermissionDefaultMode;
+	defaultMode?: PermissionDefaultMode | undefined;
 	additionalDirectories: string[];
-	blockWritesOutsideWorkingDirectories?: boolean;
+	blockWritesOutsideWorkingDirectories?: boolean | undefined;
 	workingDirectoriesExclude: string[];
-	allowManagedPermissionRulesOnly?: boolean;
-	disableBypassPermissionsMode?: boolean;
+	allowManagedPermissionRulesOnly?: boolean | undefined;
+	disableBypassPermissionsMode?: boolean | undefined;
 }
 
 const VALID_DEFAULT_MODES: ReadonlySet<string> = new Set([

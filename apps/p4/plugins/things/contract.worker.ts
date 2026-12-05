@@ -136,7 +136,7 @@ export type HarnessPart = {
 	readonly namespace?: Extension["namespace"];
 	readonly tools?: readonly HarnessTool[];
 	/** Prompt sections, rendered at each request. */
-	readonly prompt?: PromptSection | readonly PromptSection[];
+	readonly prompt?: PromptSection | readonly PromptSection[] | undefined;
 	/** Durable task definitions, always installed (stored work survives a withhold). */
 	readonly tasks?: Extension["tasks"];
 	/** Runs once after install, before work resumes and before the part's new tasks are installed. */

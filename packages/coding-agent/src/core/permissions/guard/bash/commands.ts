@@ -2,6 +2,7 @@
 // Port of the body of `check_segment` of the former Python guard, without the indirections (those live in rules.ts).
 
 import * as os from "node:os";
+import { at } from "../index-at.ts";
 import { type Finding, longOpt, shortFlags } from "../lex/tokens.ts";
 import { SHELLS } from "../lex/wrappers.ts";
 import { globPaths } from "../modes/glob.ts";
@@ -59,7 +60,7 @@ export function targetDirs(args: string[]): string[] {
 	const out: string[] = [];
 	for (const [i, a] of args.entries()) {
 		if (a.startsWith("--target-directory=")) out.push(a.slice(a.indexOf("=") + 1));
-		else if ((a === "-t" || a === "--target-directory") && i + 1 < args.length) out.push(args[i + 1]);
+		else if ((a === "-t" || a === "--target-directory") && i + 1 < args.length) out.push(at(args, i + 1));
 	}
 	return out;
 }
@@ -68,8 +69,8 @@ export function targetDirs(args: string[]): string[] {
 function stripTrailingSlashes(t: string): string {
 	let end = t.length;
 	for (;;) {
-		if (end >= 1 && t[end - 1] === "/") end -= 1;
-		else if (end >= 2 && t[end - 1] === "*" && t[end - 2] === "/") end -= 2;
+		if (end >= 1 && t.charAt(end - 1) === "/") end -= 1;
+		else if (end >= 2 && t.charAt(end - 1) === "*" && t.charAt(end - 2) === "/") end -= 2;
 		else break;
 	}
 	return t.slice(0, end);
@@ -99,7 +100,7 @@ function staysStrictlyInsideAnchor(rest: string): boolean {
 			comps.push(comp);
 		}
 	}
-	while (comps.length > 0 && comps[comps.length - 1] === "*") comps.pop();
+	while (comps.length > 0 && at(comps, comps.length - 1) === "*") comps.pop();
 	return comps.length > 0;
 }
 
@@ -125,13 +126,13 @@ function isCatastrophicAbsolute(path: string, normHome: string | undefined, extr
 }
 
 function isCatastrophicRmTarget(input: string, cwd?: string): boolean {
-	if (input === "" || !"/~$".includes(input[0])) return false;
+	if (input === "" || !"/~$".includes(input.charAt(0))) return false;
 	const rawHome = expanduser("~");
 	const normHome = rawHome.startsWith("/") ? normalizeAbsolute(rawHome) : undefined;
 
-	if (input[0] === "/") return isCatastrophicAbsolute(input, normHome);
+	if (input.charAt(0) === "/") return isCatastrophicAbsolute(input, normHome);
 
-	if (input[0] === "~") {
+	if (input.charAt(0) === "~") {
 		const slash = input.indexOf("/", 1);
 		const end = slash < 0 ? input.length : slash;
 		const tag = input.slice(1, end);
@@ -455,9 +456,9 @@ export function secretReadFinding(raw: string, cwd: string): Finding | undefined
 export function stripRedirects(args: string[]): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
-		const token = args[i];
+		const token = at(args, i);
 		if (REDIRECT_OPS.has(token)) {
-			if (FD_REDIRECT_OPS.has(token) && out.length > 0 && DIGITS_RE.test(out[out.length - 1])) out.pop();
+			if (FD_REDIRECT_OPS.has(token) && out.length > 0 && DIGITS_RE.test(at(out, out.length - 1))) out.pop();
 			i++;
 			continue;
 		}
@@ -474,7 +475,7 @@ function patternCmdOperands(args: string[], spec: PatternCmdSpec): string[] {
 	let skippedSubcommand = false;
 
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) {
 			if (!dd && !hasScript && !skippedSubcommand && positionals.length === 0 && spec.subcommands?.has(a)) {
 				skippedSubcommand = true;
@@ -498,14 +499,14 @@ function patternCmdOperands(args: string[], spec: PatternCmdSpec): string[] {
 				if (val === undefined && i + 1 < args.length) i++;
 			} else if (spec.scriptFileLong.has(key)) {
 				hasScript = true;
-				const f = val ?? (i + 1 < args.length ? args[++i] : undefined);
+				const f = val ?? (i + 1 < args.length ? at(args, ++i) : undefined);
 				if (f !== undefined) files.push(f);
 			} else if (spec.extraFileLong?.has(key)) {
-				const f = val ?? (i + 1 < args.length ? args[++i] : undefined);
+				const f = val ?? (i + 1 < args.length ? at(args, ++i) : undefined);
 				if (f !== undefined) files.push(f);
 			} else if (spec.twoArgFileLong?.has(key)) {
 				if (val === undefined && i + 1 < args.length) i++;
-				if (i + 1 < args.length) files.push(args[++i]);
+				if (i + 1 < args.length) files.push(at(args, ++i));
 			} else if (spec.twoArgValueLong?.has(key)) {
 				if (val === undefined && i + 1 < args.length) i++;
 				if (i + 1 < args.length) i++;
@@ -516,7 +517,7 @@ function patternCmdOperands(args: string[], spec: PatternCmdSpec): string[] {
 		}
 		const chars = a.slice(1);
 		for (let j = 0; j < chars.length; j++) {
-			const c = chars[j];
+			const c = chars.charAt(j);
 			const rest = chars.slice(j + 1);
 			if (spec.scriptShort.includes(c)) {
 				hasScript = true;
@@ -526,12 +527,12 @@ function patternCmdOperands(args: string[], spec: PatternCmdSpec): string[] {
 			if (spec.scriptFileShort.includes(c)) {
 				hasScript = true;
 				if (rest !== "") files.push(rest);
-				else if (i + 1 < args.length) files.push(args[++i]);
+				else if (i + 1 < args.length) files.push(at(args, ++i));
 				break;
 			}
 			if (spec.extraFileShort?.includes(c)) {
 				if (rest !== "") files.push(rest);
-				else if (i + 1 < args.length) files.push(args[++i]);
+				else if (i + 1 < args.length) files.push(at(args, ++i));
 				break;
 			}
 			if (spec.valueShort.includes(c)) {
@@ -549,7 +550,7 @@ function directReadOperands(name: string, args: string[]): string[] {
 	const positionals: string[] = [];
 	let dd = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) {
 			positionals.push(a);
 			continue;
@@ -563,7 +564,7 @@ function directReadOperands(name: string, args: string[]): string[] {
 			continue;
 		}
 		if (a === "--files0-from" && i + 1 < args.length) {
-			files.push(args[++i]);
+			files.push(at(args, ++i));
 			continue;
 		}
 		if (name === "diff" && a.startsWith("--exclude-from=")) {
@@ -571,7 +572,7 @@ function directReadOperands(name: string, args: string[]): string[] {
 			continue;
 		}
 		if (name === "diff" && a === "--exclude-from" && i + 1 < args.length) {
-			files.push(args[++i]);
+			files.push(at(args, ++i));
 			continue;
 		}
 		if (valueOpts?.has(a) && i + 1 < args.length) i++;
@@ -588,7 +589,7 @@ function copyReadOperands(name: string, args: string[]): string[] {
 	let hasTargetDir = false;
 	let dd = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (dd || a === "-" || !a.startsWith("-")) {
 			positionals.push(a);
 			continue;
@@ -613,7 +614,7 @@ function copyReadOperands(name: string, args: string[]): string[] {
 			const eqAt = a.indexOf("=");
 			const key = eqAt < 0 ? a : a.slice(0, eqAt);
 			if (RSYNC_FILE_OPTS.has(key)) {
-				const f = eqAt >= 0 ? a.slice(eqAt + 1) : i + 1 < args.length ? args[++i] : undefined;
+				const f = eqAt >= 0 ? a.slice(eqAt + 1) : i + 1 < args.length ? at(args, ++i) : undefined;
 				if (f !== undefined) files.push(f);
 				continue;
 			}
@@ -628,8 +629,8 @@ function shellScriptFileOperands(rawArgs: string[]): string[] {
 	if (rawArgs.includes("<<<")) return [];
 	const args = stripRedirects(rawArgs);
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
-		if (a === "--") return i + 1 < args.length ? [args[i + 1]] : [];
+		const a = at(args, i);
+		if (a === "--") return i + 1 < args.length ? [at(args, i + 1)] : [];
 		if (SHELL_C_OPT_RE.test(a)) return [];
 		if ((a === "-o" || a === "+o") && i + 1 < args.length) {
 			i++;
@@ -656,9 +657,9 @@ function readFileOperands(name: string, rawArgs: string[]): string[] {
 /** Targets of `kill` without the signal spec (-9, -KILL, -s X, -n X, --). */
 function killTargets(args: string[]): Set<string> {
 	let i = 0;
-	if (args.length > 0 && ["-s", "-n", "--signal"].includes(args[0])) i = 2;
-	else if (args.length > 0 && args[0].startsWith("-") && args[0] !== "--") i = 1;
-	if (i < args.length && args[i] === "--") i++;
+	if (args.length > 0 && ["-s", "-n", "--signal"].includes(at(args, 0))) i = 2;
+	else if (args.length > 0 && at(args, 0).startsWith("-") && at(args, 0) !== "--") i = 1;
+	if (i < args.length && at(args, i) === "--") i++;
 	return new Set(args.slice(i));
 }
 
@@ -676,13 +677,14 @@ export function commandFindings(name: string, args: string[], top: string, cwd: 
 			found.push(["deny", "rm recursivo em diretório raiz, home ou sistema"]);
 	} else if (name.startsWith("mkfs")) {
 		found.push(["deny", "formatação de sistema de arquivos"]);
-	} else if (name === "dd" && args.some((a) => a.startsWith("of=") && devBlocked(a.slice(3)))) {
+	} else if (name === "dd" && args.some((a) => a.startsWith("of=") && devBlocked(a.slice(3), cwd))) {
 		found.push(["deny", "dd escrevendo em dispositivo"]);
-	} else if (name === "tee" && positional.some(devBlocked)) {
+	} else if (name === "tee" && positional.some((target) => devBlocked(target, cwd))) {
 		found.push(["deny", "tee escrevendo em dispositivo de bloco"]);
 	} else if (
 		(name === "cp" || name === "mv") &&
-		((positional.length > 0 && devBlocked(positional[positional.length - 1])) || targetDirs(args).some(devBlocked))
+		((positional.length > 0 && devBlocked(at(positional, positional.length - 1), cwd)) ||
+			targetDirs(args).some((dir) => devBlocked(dir, cwd)))
 	) {
 		found.push(["deny", `${name} escrevendo em dispositivo de bloco`]);
 	} else if (name === "wipefs" && hasAny(flags, "-a", "--all", "-o", "--offset")) {

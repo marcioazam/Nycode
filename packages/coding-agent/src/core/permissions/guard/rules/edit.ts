@@ -8,17 +8,18 @@ import {
 	managedSettingsFile,
 } from "../../../../extensions/_shared/settings/managed-settings.ts";
 import { matchesPathRules } from "../../rules/path-rules.ts";
+import { at } from "../index-at.ts";
 import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, realpath, tempDir } from "../py-path.ts";
 import { inside } from "./read.ts";
 
 export interface FileCheckOptions {
-	bypass?: boolean;
-	additionalDirectories?: string[];
-	blockWritesOutsideWorkingDirectories?: boolean;
-	workingDirectoriesExclude?: string[];
+	bypass?: boolean | undefined;
+	additionalDirectories?: string[] | undefined;
+	blockWritesOutsideWorkingDirectories?: boolean | undefined;
+	workingDirectoriesExclude?: string[] | undefined;
 	/** An isolated subagent's worktree root: any write whose path or real path leaves it is denied (also under bypass). */
-	isolatedWorktreeRoot?: string;
+	isolatedWorktreeRoot?: string | undefined;
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
@@ -107,26 +108,23 @@ function isClaudeCredentialsFile(p: string, hs: string[]): boolean {
 		const prefix = `${h.replace(/\/+$/, "")}/`;
 		if (!p.startsWith(prefix)) continue;
 		const rest = p.slice(prefix.length).split("/");
-		if (rest.length === 2 && CLAUDE_CREDS_SEGMENT_RE.test(rest[0])) return true;
+		if (rest.length === 2 && CLAUDE_CREDS_SEGMENT_RE.test(at(rest, 0))) return true;
 	}
 	return false;
 }
 
-function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
-	const hs = homes();
-	const base = basename(path);
-
-	// 1. Hard deny (immune to bypass): agent control/auth files, managed policy, secrets, private keys.
+/** Hard deny: the managed policy files and the agent's own control and auth files. */
+function controlFileFinding(path: string): Finding | undefined {
 	if (isManagedControlPath(path)) return ["deny", `arquivo de política administrada protegido: ${path}`];
 	if (agentDirs().some((dir) => AGENT_DENY_FILES.some((f) => join(dir, f) === path))) {
 		return ["deny", `arquivo crítico do agente protegido: ${path}`];
 	}
-	if (base === "auth.json" || base === ".credentials.json") {
-		return ["deny", `arquivo de credenciais protegido: ${path}`];
-	}
-	if (KEY_FILE_SUFFIXES.some((s) => base.endsWith(s)) || KEY_NAME_RE.test(base)) {
-		return ["deny", `chave/certificado protegido: ${base}`];
-	}
+	return undefined;
+}
+
+/** Hard deny: credential files and folders at fixed places (the home's `.ssh`, `.aws`, ...). */
+function credentialPlaceFinding(path: string): Finding | undefined {
+	const hs = homes();
 	if (
 		isClaudeCredentialsFile(path, hs) ||
 		hs.some((h) => HARD_DENY_HOME_FILES.some((n) => join(h, n) === path)) ||
@@ -134,6 +132,33 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 	) {
 		return ["deny", `arquivo de credenciais/segredos protegido: ${path}`];
 	}
+	return undefined;
+}
+
+/**
+ * The hard denies that name a fixed place (managed policy, agent control files, credential folders). A Bash command
+ * that writes there is denied as the Edit tool is; the by-name rules (`*.key`, `.env`) are left out because they
+ * would catch ordinary project files written by a shell redirect.
+ */
+export function protectedPlaceFinding(path: string): Finding | undefined {
+	return controlFileFinding(path) ?? credentialPlaceFinding(path);
+}
+
+function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
+	const hs = homes();
+	const base = basename(path);
+
+	// 1. Hard deny (immune to bypass): agent control/auth files, managed policy, secrets, private keys.
+	const control = controlFileFinding(path);
+	if (control) return control;
+	if (base === "auth.json" || base === ".credentials.json") {
+		return ["deny", `arquivo de credenciais protegido: ${path}`];
+	}
+	if (KEY_FILE_SUFFIXES.some((s) => base.endsWith(s)) || KEY_NAME_RE.test(base)) {
+		return ["deny", `chave/certificado protegido: ${base}`];
+	}
+	const credential = credentialPlaceFinding(path);
+	if (credential) return credential;
 
 	// 2. Project `.env` / `.env.*` (non-example): denied under bypass, interactive ask otherwise.
 	if ((base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
@@ -212,7 +237,7 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 	const hits = candidates
 		.flatMap((c) => [gitMetadataFinding(c), standingFinding(c), sensitiveFile(c, bypass)])
 		.filter((hit): hit is Finding => hit !== undefined);
-	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
+	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? at(hits, 0)];
 
 	// Only edit/write tools are bounded: a bash command that writes elsewhere cannot be proven, so it is out of scope here.
 	const worktreeRoot = options.isolatedWorktreeRoot;

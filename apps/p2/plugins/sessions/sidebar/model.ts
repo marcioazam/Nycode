@@ -21,12 +21,12 @@ export type SidebarRow = Session & {
 	worker: {
 		busy: number[];
 		work: Readonly<Record<string, Work>>;
-		error?: string;
-		failure?: RunFailure;
-		unread?: boolean;
+		error?: string | undefined;
+		failure?: RunFailure | undefined;
+		unread?: boolean | undefined;
 	};
 	/** A lifecycle operation of the session: running (`label` only), or failed with its error and a Dismiss. */
-	operation?: { readonly label: string; readonly error?: string; readonly dismiss?: () => void };
+	operation?: { readonly label: string; readonly error?: string; readonly dismiss?: () => void } | undefined;
 };
 
 /**
@@ -490,7 +490,7 @@ export function listPageOf(
 		group && {
 			...base,
 			name: group.name,
-			target: group.target,
+			...(group.target === undefined ? {} : { target: group.target }),
 			content: { layout: "sessions", entries: entries(group.members) },
 		}
 	);

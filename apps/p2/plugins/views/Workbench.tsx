@@ -35,7 +35,13 @@ const TABS = 36;
 /** How far a pressed tab moves before it drags. */
 const DRAG_START = 6;
 
-type Drag = { view: string; x: number; y: number; moved: boolean; target?: { area: string; zone: Zone; rect: Rect } };
+type Drag = {
+	view: string;
+	x: number;
+	y: number;
+	moved: boolean;
+	target?: { area: string; zone: Zone; rect: Rect } | undefined;
+};
 
 /** The `workbench` slot: `children` is the chat (the `main` slot), shown as the transcript's pane. */
 export function Workbench({ children }: { children?: ReactNode }) {

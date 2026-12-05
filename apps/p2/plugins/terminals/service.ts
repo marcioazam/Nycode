@@ -36,10 +36,10 @@ export class TerminalView {
 	/** The current attachment; a new one is made by the next `ready` after it ended. */
 	#attachment: TerminalAttachment | undefined;
 	readonly #version: string;
-	#socket?: WebSocket;
+	#socket: WebSocket | undefined;
 	#queue: (TerminalEvent | Uint8Array)[] = [];
 	#queued = 0;
-	#list?: ReturnType<typeof Promise.withResolvers<TerminalInfo[]>>;
+	#list: ReturnType<typeof Promise.withResolvers<TerminalInfo[]>> | undefined;
 	#serial: Promise<unknown> = Promise.resolve();
 	#closed = false;
 

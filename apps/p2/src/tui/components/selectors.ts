@@ -51,10 +51,10 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	private scope: "all" | "scoped";
 	private scopeText?: Text;
 	private ctx: SelectorContext;
-	private current?: ModelRef;
-	private defaultModel?: ModelRef;
+	private current?: ModelRef | undefined;
+	private defaultModel?: ModelRef | undefined;
 	private onSelectCallback: (model: SelectorModel) => void;
-	private onSelectAsDefaultCallback?: (model: SelectorModel) => void;
+	private onSelectAsDefaultCallback?: ((model: SelectorModel) => void) | undefined;
 	private onCancelCallback: () => void;
 	private _focused = false;
 	get focused(): boolean {
@@ -70,12 +70,12 @@ export class ModelSelectorComponent extends Container implements Focusable {
 		options: {
 			models: readonly SelectorModel[];
 			scoped: readonly SelectorModel[];
-			current?: ModelRef;
-			defaultModel?: ModelRef;
-			initialSearch?: string;
-			title?: string;
+			current?: ModelRef | undefined;
+			defaultModel?: ModelRef | undefined;
+			initialSearch?: string | undefined;
+			title?: string | undefined;
 			onSelect: (model: SelectorModel) => void;
-			onSelectAsDefault?: (model: SelectorModel) => void;
+			onSelectAsDefault?: ((model: SelectorModel) => void) | undefined;
 			onCancel: () => void;
 		},
 	) {
@@ -259,7 +259,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 	private ctx: SelectorContext;
 	private onSelect: (level: string) => void;
 	private onCancel: () => void;
-	private onSelectAsDefault?: (level: string) => void;
+	private onSelectAsDefault?: ((level: string) => void) | undefined;
 	private _focused = false;
 	get focused(): boolean {
 		return this._focused;
@@ -277,7 +277,7 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 			defaultLevel?: string;
 			onSelect: (level: string) => void;
 			onCancel: () => void;
-			onSelectAsDefault?: (level: string) => void;
+			onSelectAsDefault?: ((level: string) => void) | undefined;
 		},
 	) {
 		super();

@@ -6,7 +6,7 @@
 export type CrossSessionInboundPolicy = "accept" | "hold" | "refuse";
 
 export interface CrossSessionSettings {
-	enabled?: boolean;
+	enabled?: boolean | undefined;
 	crossSessionInbound?: CrossSessionInboundPolicy;
 }
 

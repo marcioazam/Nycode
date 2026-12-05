@@ -22,11 +22,12 @@ function applyPort(forwards: Forward[] | undefined, guess: PortGuess): Forward[]
 	if (guess.kind === "add")
 		return [...forwards, { id: guess.key, port: guess.port, ...(guess.name ? { name: guess.name } : {}) }];
 	if (guess.kind === "remove") return forwards.filter((forward) => forward.id !== guess.id);
-	return forwards.map((forward) =>
-		forward.id === guess.id
-			? { ...forward, public: guess.open, ...(guess.open ? {} : { publicUrl: undefined }) }
-			: forward,
-	);
+	return forwards.map((forward) => {
+		if (forward.id !== guess.id) return forward;
+		const updated: Forward = { ...forward, public: guess.open };
+		if (!guess.open) delete updated.publicUrl;
+		return updated;
+	});
 }
 
 /**

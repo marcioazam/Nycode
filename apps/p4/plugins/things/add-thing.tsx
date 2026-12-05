@@ -63,7 +63,7 @@ export function AddThing({
 	onClose,
 }: {
 	readonly workspace: string;
-	readonly of?: ListOf;
+	readonly of?: ListOf | undefined;
 	readonly onAdded: (thing: string) => void;
 	readonly onClose: () => void;
 }) {
@@ -356,11 +356,12 @@ function MakeStep({
 					onClick={() =>
 						action.run(async (ctx) => {
 							if (make === undefined) return;
+							const without = withoutOf(unticked);
 							const args = {
 								kind: offer.kind,
 								name: name.trim(),
 								input: input ?? {},
-								without: withoutOf(unticked),
+								...(without === undefined ? {} : { without }),
 							};
 							onAdded(
 								offer.of === "workspace"
@@ -411,7 +412,8 @@ function LinkStep({
 					onClick={() =>
 						action.run(async (ctx) => {
 							if (link === undefined) return;
-							await link.linkThing({ thing: row.id, without: withoutOf(unticked) }, ctx);
+							const without = withoutOf(unticked);
+							await link.linkThing({ thing: row.id, ...(without === undefined ? {} : { without }) }, ctx);
 							onAdded(row.id);
 						})
 					}

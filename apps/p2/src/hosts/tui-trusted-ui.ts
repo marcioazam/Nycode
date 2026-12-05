@@ -59,7 +59,7 @@ export class TrustedUi {
 				entries: { name: string; directory: boolean }[];
 				filter: string;
 				selected: number;
-				error?: string;
+				error?: string | undefined;
 				resolve(path: string | undefined): void;
 		  }
 		| undefined;

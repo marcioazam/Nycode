@@ -123,7 +123,7 @@ export default defineFacet((host) => {
 						value,
 						context,
 					);
-					await values.replace({ row, expectedRevision }, context);
+					await values.replace({ row, ...(expectedRevision === undefined ? {} : { expectedRevision }) }, context);
 					return revision;
 				},
 				remove: async ({ thing, token }, context) => {

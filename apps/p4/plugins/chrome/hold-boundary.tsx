@@ -26,11 +26,11 @@ export class HoldBoundary extends Component<HoldProps, HoldState> {
 	}
 
 	/** Reported once per failure, naming its plugin. */
-	componentDidCatch(error: unknown): void {
+	override componentDidCatch(error: unknown): void {
 		reportError(`chrome: a page hold of ${this.props.plugin} failed`, error, BACKGROUND_CONTEXT);
 	}
 
-	render(): ReactNode {
+	override render(): ReactNode {
 		const { Hold } = this.props;
 		return this.state.failed ? null : <Hold />;
 	}

@@ -10,12 +10,12 @@
  */
 
 import type { Api, Model } from "@nycode/ai";
+import { chave, deEnv } from "./model-lock-policy.ts";
 import { findModel } from "./model-lookup.ts";
-import { chave, deEnv } from "./trava.ts";
 
 export interface FastModelContext {
-	model?: Model<Api>;
-	modelRegistry?: { getAvailable?: () => ReadonlyArray<Model<Api>> };
+	model?: Model<Api> | undefined;
+	modelRegistry?: { getAvailable?: () => ReadonlyArray<Model<Api>> } | undefined;
 }
 
 const ANTHROPIC_TIERS: readonly RegExp[] = [/claude-haiku-4-5/i, /haiku/i];

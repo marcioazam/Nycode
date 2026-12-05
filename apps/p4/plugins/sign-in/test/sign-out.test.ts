@@ -249,7 +249,7 @@ describe("signing out on p4's server", () => {
 				fetch(`http://127.0.0.1:${server.port}${SIGN_OUT_PATH}`, {
 					method: "POST",
 					headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
-					signal: context.abortSignal,
+					...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
 				});
 			const answered = await out(laptop.token);
 			assert.equal(answered.status, 204);

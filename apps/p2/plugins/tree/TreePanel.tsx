@@ -59,7 +59,7 @@ export function TreePanel({ session }: { session: string }) {
 	return (
 		<SidePanel
 			title="Tree"
-			meta={branches > 1 ? `${branches} branches` : undefined}
+			{...(branches > 1 ? { meta: `${branches} branches` } : {})}
 			onClose={closePanel}
 			className="tree-panel"
 			testId="tree-panel"

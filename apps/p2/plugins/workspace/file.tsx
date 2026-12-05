@@ -107,19 +107,19 @@ export function WorkspaceFile({
 	path: string;
 	view: FileView;
 	views: FileView[];
-	diff?: Diff;
-	file?: File;
-	error?: string;
+	diff?: Diff | undefined;
+	file?: File | undefined;
+	error?: string | undefined;
 	/** Working-tree file URL for previews and download; absent for a commit's version. */
-	url?: string;
+	url?: string | undefined;
 	/** Viewing the file as of this commit. */
-	commit?: string;
+	commit?: string | undefined;
 	wrap: boolean;
 	comments: ReviewComment[];
-	editor?: CommentEditor;
+	editor?: CommentEditor | undefined;
 	onEditor: (editor: CommentEditor | undefined) => void;
 	/** Scroll to and mark this line (from search results or tool cards). */
-	line?: number;
+	line?: number | undefined;
 	/** Unchanged lines shown around changes in the Changes view. */
 	contextLines: number;
 	onContext: (lines: number) => void;
@@ -127,10 +127,10 @@ export function WorkspaceFile({
 	onWrap: () => void;
 	onBack: () => void;
 	/** Shown beside the list it was opened from: leaving closes the file (×) rather than going back to the list. */
-	closable?: boolean;
+	closable?: boolean | undefined;
 	onComments: (comments: ReviewComment[]) => void;
 	/** Send one comment on its own; absent when the viewer cannot send. */
-	onSendOne?: (comment: ReviewComment) => void;
+	onSendOne?: ((comment: ReviewComment) => void) | undefined;
 }) {
 	const pointer = usePointerKind();
 	const slash = path.lastIndexOf("/");
@@ -329,16 +329,14 @@ export function WorkspaceFile({
 				<LinesBlock
 					lines={lines}
 					language={name}
-					marked={target}
-					onHunk={
-						view === "changes" && contextLines < 1000
-							? () => onContext(contextLines < 10 ? 10 : contextLines < 25 ? 25 : 1000)
-							: undefined
-					}
+					{...(target === undefined ? {} : { marked: target })}
+					{...(view === "changes" && contextLines < 1000
+						? { onHunk: () => onContext(contextLines < 10 ? 10 : contextLines < 25 ? 25 : 1000) }
+						: {})}
 					selected={(index) =>
 						open !== undefined && !open.id && numbered(index) === open.line && rowOf(open.line) === index
 					}
-					onLine={commentable ? pick : undefined}
+					{...(commentable ? { onLine: pick } : {})}
 					after={after}
 				/>
 				{view === "changes" && diff?.truncated && <p className="notice workspace-note">Diff truncated.</p>}

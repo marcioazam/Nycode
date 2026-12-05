@@ -255,7 +255,7 @@ export class TickWrites {
 			thing: string;
 			info: KindInfo;
 			by: Source;
-			only?: ReadonlySet<string>;
+			only?: ReadonlySet<string> | undefined;
 		},
 	): void {
 		const maker = makerParty(by);

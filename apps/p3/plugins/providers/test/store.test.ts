@@ -789,7 +789,7 @@ describe("a failed refresh", () => {
 	it("is forgotten when a request succeeds again without a refresh (Astra)", async (t) => {
 		let resolves = false;
 		const base = fauxProvider({ provider: "keyed", api: "keyed", models: [{ id: "m" }] }).provider;
-		const resolve = async ({ credential }: { credential?: Credential }) =>
+		const resolve = async ({ credential }: { credential?: Extract<Credential, { type: "api_key" }> | undefined }) =>
 			resolves && credential?.type === "api_key" ? { auth: { apiKey: credential.key } } : undefined;
 		const keyed = {
 			name: "keyed",

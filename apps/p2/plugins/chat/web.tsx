@@ -737,8 +737,8 @@ function TopBar({
 	moving = false,
 	onAgentOptions,
 }: {
-	session?: Session;
-	child?: Child;
+	session?: Session | undefined;
+	child?: Child | undefined;
 	owner?: boolean;
 	/** The session is being moved (a relocation job runs). */
 	moving?: boolean;
@@ -1390,7 +1390,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 				const attachments = await Promise.all(
 					message.files.map(async (file) => {
 						if (file.session !== session) {
-							file.uploaded = undefined;
+							delete file.uploaded;
 							file.session = session;
 						}
 						file.uploaded ??= await upload(session, file.file);
@@ -1809,7 +1809,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 																					),
 																				)
 																			}
-																			earlier={earlier}
+																			{...(earlier !== undefined ? { earlier } : {})}
 																			onEarlier={() => void loadEarlier()}
 																		/>
 																	</FillGap.Provider>

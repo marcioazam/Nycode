@@ -95,7 +95,7 @@ export class Forwards {
 		port: number,
 		name: string | undefined,
 		reserved: readonly number[],
-		options: { public?: boolean; session?: string } = {},
+		options: { public?: boolean | undefined; session?: string | undefined } = {},
 	): Promise<Forward> {
 		validateForwardPort(port);
 		if (reserved.includes(port)) throw new Error("This is Nycode's own port; it is already reachable through Radius");

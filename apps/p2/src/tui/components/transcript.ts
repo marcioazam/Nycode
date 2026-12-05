@@ -338,7 +338,7 @@ export class TranscriptView implements Component {
 	private state: ViewState;
 	private scroll: ScrollView | undefined;
 	/** Items of the last render with their first line, in order. */
-	private rendered: { key: string; start: number; entryId?: number; item: ViewItem }[] = [];
+	private rendered: { key: string; start: number; entryId?: number | undefined; item: ViewItem }[] = [];
 	/** Line count of the last render. */
 	private renderedHeight = 0;
 	private pendingAnchor: TranscriptAnchor | undefined;
@@ -447,7 +447,7 @@ export class TranscriptView implements Component {
 			this.pendingAnchor ?? (scroll && !scroll.isFollowingEnd ? this.anchorAt(scroll.scrollTop) : undefined);
 		const lines: string[] = this.header ? [...this.header.render(width)] : [];
 		const starts = new Map<string, number>();
-		const rendered: { key: string; start: number; entryId?: number; item: ViewItem }[] = [];
+		const rendered: { key: string; start: number; entryId?: number | undefined; item: ViewItem }[] = [];
 		// The callbacks below may sync synchronously (store change -> runtime.changed()) and replace `this.order`:
 		// everything after this point works on the views that were actually rendered.
 		const order = this.order;

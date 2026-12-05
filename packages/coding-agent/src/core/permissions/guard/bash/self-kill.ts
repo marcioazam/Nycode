@@ -75,7 +75,9 @@ export function checkSelfKill(cmd: string, top: string): Finding[] {
 	const masked = maskText(cmd);
 	for (const m of masked.matchAll(PGREP_KILL_RE)) {
 		const end = m.index + m[0].length;
-		const start = end - m[1].length;
+		const pgrepArgs = m[1];
+		if (pgrepArgs === undefined) throw new Error("pgrep match without argument capture");
+		const start = end - pgrepArgs.length;
 		const before = masked.slice(0, m.index);
 		const after = masked.slice(end);
 		if (!XARGS_KILL_RE.test(after) && !KILL_SUBSTITUTION_RE.test(before)) continue;

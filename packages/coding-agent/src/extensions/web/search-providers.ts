@@ -6,6 +6,7 @@
  */
 
 import type { LookupFunction } from "node:net";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { removeTags } from "../_shared/web/html-markdown.ts";
 import { httpFetch, type TransportOptions } from "../_shared/web/web-transport.ts";
@@ -22,7 +23,7 @@ export interface WebSearchSettings {
 export interface ResolvedSearchProvider {
 	name: SearchProviderName;
 	apiKey?: string;
-	endpoint?: string;
+	endpoint?: string | undefined;
 }
 
 export interface SearchResult {
@@ -41,7 +42,7 @@ export interface WebSearchParams {
 export type SearchTransport = (url: URL, opts: TransportOptions) => Promise<Response>;
 
 export interface WebSearchExecuteOptions {
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 	userAgent: string;
 	timeoutMs: number;
 	maxBytes?: number;
@@ -78,8 +79,10 @@ export function stripTags(html: string): string {
 export function resolveResultUrl(href: string): string {
 	const match = /[?&]uddg=([^&]+)/.exec(href);
 	if (match) {
+		const encoded = match[1];
+		if (encoded === undefined) return href;
 		try {
-			return decodeURIComponent(match[1]);
+			return decodeURIComponent(encoded);
 		} catch {
 			return href;
 		}
@@ -118,12 +121,17 @@ export function parseSearchResults(html: string, limit: number): SearchResult[] 
 	const anchors = [...html.matchAll(anchorPattern)];
 	for (let i = 0; i < anchors.length && results.length < limit; i++) {
 		const match = anchors[i];
-		const url = resolveResultUrl(match[1]);
-		const title = stripTags(match[2]);
+		if (match === undefined) continue;
+		const capturedUrl = match[1];
+		const capturedTitle = match[2];
+		if (capturedUrl === undefined || capturedTitle === undefined) continue;
+		const url = resolveResultUrl(capturedUrl);
+		const title = stripTags(capturedTitle);
 		if (!title || url.includes("duckduckgo.com/y.js")) continue;
 		const block = html.slice((match.index ?? 0) + match[0].length, anchors[i + 1]?.index ?? html.length);
 		const snippet = snippetPattern.exec(block);
-		results.push({ title, url, snippet: snippet ? stripTags(snippet[1]) : "" });
+		const capturedSnippet = snippet?.[1];
+		results.push({ title, url, snippet: capturedSnippet !== undefined ? stripTags(capturedSnippet) : "" });
 	}
 	return results;
 }
@@ -144,7 +152,7 @@ export function resolveSearchProvider(
 	settings?: WebSearchSettings,
 	env: Readonly<Record<string, string | undefined>> = process.env,
 ): ResolvedSearchProvider | undefined {
-	if (env.NYCODE_OFFLINE === "1") return undefined;
+	if (isOfflineModeEnabled(env)) return undefined;
 
 	const envKey = (defaultVar: string): string | undefined => {
 		const name = settings?.apiKeyEnv?.trim() || defaultVar;
@@ -231,9 +239,9 @@ async function requestSearch(
 	const response = await transport(url, {
 		method: opts.method,
 		headers: opts.headers,
-		body: opts.body,
+		...(opts.body !== undefined ? { body: opts.body } : {}),
 		signal: combinedSignal(exec.signal, exec.timeoutMs),
-		lookup,
+		...(lookup !== undefined ? { lookup } : {}),
 		userAgent: exec.userAgent,
 		allowPrivateEndpoint: allowPrivate,
 		skipHttpsUpgrade: allowPrivate,

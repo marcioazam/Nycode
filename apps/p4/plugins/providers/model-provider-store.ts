@@ -178,7 +178,10 @@ export function serveModelProviderStore(host: FacetHost<P4Principal>): void {
 				// A refresh can read a new sign-in's revision before its metadata write. Reconcile the model cut,
 				// but leave the current lease and cooling state alone.
 				const { method, models } = change;
-				const metadata = kind === "signIn" ? change : { method, ...(models === undefined ? {} : { models }) };
+				const metadata =
+					kind === "signIn"
+						? change
+						: { ...(method === undefined ? {} : { method }), ...(models === undefined ? {} : { models }) };
 				for (;;) {
 					const row = await read(thing, ctx);
 					if (row === undefined || row.revision === revision) break;

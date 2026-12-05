@@ -35,7 +35,7 @@ export type ToolView = {
 	args: Record<string, unknown>;
 	status: ToolStatus;
 	output: string;
-	details?: JsonValue;
+	details?: JsonValue | undefined;
 	images: ImageContent[];
 	/**
 	 * Calls this call made to other tools, in creation order: Durable's live nested slots, or the last ones this browser

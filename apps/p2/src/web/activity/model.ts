@@ -547,9 +547,15 @@ export type Kind =
 	| "handoff"
 	| "tool";
 /** A step's words: a verb and what it acted on, styled by what that is (a file, a command, the agent's words). */
-export type Label = { kind: Kind; verb?: string; object?: string; style?: "file" | "code" | "words"; extra?: string };
+export type Label = {
+	kind: Kind;
+	verb?: string | undefined;
+	object?: string | undefined;
+	style?: "file" | "code" | "words" | undefined;
+	extra?: string | undefined;
+};
 /** A step for the sheet: its label in the past tense and, if there is more to say, a description. */
-export type Described = { label: Label; description?: string; mono?: boolean };
+export type Described = { label: Label; description?: string | undefined; mono?: boolean | undefined };
 
 /**
  * How a tool's calls show in the chat, contributed by the plugin that owns the tool (`ToolActivities`, keyed by tool
@@ -750,8 +756,8 @@ export type CallGroup = {
 	key: string;
 	calls: NestedCall[];
 	label: Label;
-	description?: string;
-	mono?: boolean;
+	description?: string | undefined;
+	mono?: boolean | undefined;
 	status: StepStatus;
 };
 

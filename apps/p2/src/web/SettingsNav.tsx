@@ -51,7 +51,10 @@ function settingsLayers(section: SettingsSectionChoice | undefined): Layer[] {
 }
 
 /** The section the Settings window shows: a plugin's sheet layer name, its own section's locator, or none (the list). */
-export function useSettingsSection(): { kind: "plugin"; name: string } | { kind: "own"; locator?: string } | undefined {
+export function useSettingsSection():
+	| { kind: "plugin"; name: string }
+	| { kind: "own"; locator?: string | undefined }
+	| undefined {
 	const route = useRoute();
 	const at = settingsIndex(route);
 	if (at < 0) return undefined;

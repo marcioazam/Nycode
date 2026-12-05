@@ -532,10 +532,19 @@ function localMachine(): Machine {
 		// No daemon for this system.
 	}
 	if (daemon === undefined || !existsSync(daemon))
-		return { at: (cwd) => new NodeExecutionEnv({ cwd, shellPath: process.env.SHELL }), close: () => {} };
+		return {
+			at: (cwd) =>
+				new NodeExecutionEnv({ cwd, ...(process.env.SHELL === undefined ? {} : { shellPath: process.env.SHELL }) }),
+			close: () => {},
+		};
 	const connection = new Connection({ command: [daemon] });
 	return {
-		at: (cwd) => new LocalExecutionEnv({ cwd, shellPath: process.env.SHELL, connection }),
+		at: (cwd) =>
+			new LocalExecutionEnv({
+				cwd,
+				...(process.env.SHELL === undefined ? {} : { shellPath: process.env.SHELL }),
+				connection,
+			}),
 		close: () => connection.close(),
 	};
 }

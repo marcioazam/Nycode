@@ -20,7 +20,7 @@ export function MermaidBlock({ code, fallback }: { code: string; fallback: React
 	const scheme = useScheme();
 	const key = `${scheme}\n${code}`;
 	// A text drawn before (a new version re-rendering the block) shows at once: the reader's place holds.
-	const [shown, setShown] = useState<{ readonly key: string; readonly drawn?: Drawn }>(() => ({
+	const [shown, setShown] = useState<{ readonly key: string; readonly drawn?: Drawn | undefined }>(() => ({
 		key,
 		...(drawings.has(key) ? { drawn: drawings.get(key) } : {}),
 	}));

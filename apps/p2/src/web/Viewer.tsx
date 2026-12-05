@@ -53,8 +53,8 @@ export function FileCard({
 	meta: string;
 	href: string;
 	download: string;
-	thumbnail?: string;
-	openHref?: string;
+	thumbnail?: string | undefined;
+	openHref?: string | undefined;
 	onOpen: () => void;
 }) {
 	const media = thumbnail === undefined ? undefined : filePreview(download)?.kind;
@@ -99,9 +99,9 @@ function FileOpener({
 	children,
 }: {
 	className: string;
-	openHref?: string;
+	openHref?: string | undefined;
 	onOpen: () => void;
-	label?: string;
+	label?: string | undefined;
 	children: ReactNode;
 }) {
 	const extra = label === undefined ? { tabIndex: -1, "aria-hidden": true } : { "aria-label": label };

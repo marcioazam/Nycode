@@ -18,7 +18,7 @@ export function devControl<T>(options: {
 	readonly plugins: Plugins;
 	readonly reload: (plugins: readonly string[]) => Promise<{ plugins: readonly string[]; value: T }>;
 	readonly runtimeDirectory: string;
-	readonly loadedModules?: LoadedModules;
+	readonly loadedModules?: LoadedModules | undefined;
 	/** The plugins added or removed since the last reload: what a changed plugin set (`state.set`) names. */
 	readonly setChanges: () => readonly string[];
 }) {

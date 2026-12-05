@@ -1,6 +1,9 @@
 // Port of Python's `shlex.shlex(text, posix=True, punctuation_chars=...)` with `whitespace_split` on and no comment
 // characters, which is how the former Python guard tokenized (`tokenize`) and how `shlex.split` reads a pgrep line. Same state machine,
-// with one deliberate difference: a quoted or escaped word made only of punctuation is marked (QUOTED_PUNCT).
+// with two deliberate differences: a quoted or escaped word made only of punctuation is marked (QUOTED_PUNCT), and
+// bash's `$'..'` / `$".."` quoting is read as bash builds the word (Python would keep the `$`).
+
+import { readAnsiCQuoted } from "./ansi-c.ts";
 
 const PUNCTUATION = "();<>|&";
 const WHITESPACE = " \t\r\n";
@@ -24,13 +27,26 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 	let state: string | null = " ";
 	let token = "";
 
+	// `$'..'` (ANSI-C quoting) is decoded and `$".."` loses its `$`, as bash builds the word; `ch` is the `$` just read.
+	const dollarQuote = (ch: string): "ansi-c" | "double" | undefined => {
+		if (ch !== "$") return undefined;
+		if (text.charAt(pos) === '"') return "double";
+		if (text.charAt(pos) !== "'") return undefined;
+		const ansi = readAnsiCQuoted(text, pos + 1);
+		if (ansi === undefined) throw new ShlexError("No closing quotation");
+		token += ansi.value;
+		pos = ansi.end;
+		return "ansi-c";
+	};
+
 	const readToken = (): string | null => {
 		let quoted = false;
 		// Quoted or escaped somewhere in the word: what makes a punctuation-only word literal (QUOTED_PUNCT).
 		let literal = false;
 		let escapedState = " ";
 		for (;;) {
-			const ch = pushback.length > 0 ? (pushback.pop() as string) : pos < text.length ? text[pos++] : "";
+			const pushed = pushback.length > 0 ? pushback.pop() : undefined;
+			const ch = pushed !== undefined ? pushed : pos < text.length ? text.charAt(pos++) : "";
 			if (state === null) {
 				token = "";
 				break;
@@ -40,7 +56,14 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 					state = null;
 					break;
 				}
-				if (WHITESPACE.includes(ch)) {
+				const dollar = WHITESPACE.includes(ch) ? undefined : dollarQuote(ch);
+				if (dollar === "ansi-c") {
+					quoted = true;
+					literal = true;
+					state = "a";
+				} else if (dollar === "double") {
+					// The `$` is dropped; the quote that follows is read next.
+				} else if (WHITESPACE.includes(ch)) {
 					if (token !== "" || quoted) break;
 				} else if (ch === "\\") {
 					escapedState = "a";
@@ -89,6 +112,11 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 						state = " ";
 						break;
 					}
+				} else if (ch === "$" && text.charAt(pos) === '"') {
+					// `$"..."` is a double-quoted word: drop the `$`.
+				} else if (ch === "$" && dollarQuote(ch) === "ansi-c") {
+					quoted = true;
+					literal = true;
 				} else if (ch === "'" || ch === '"') {
 					state = ch;
 					literal = true;

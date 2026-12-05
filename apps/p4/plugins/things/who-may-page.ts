@@ -43,7 +43,10 @@ export type WhoMayParties = readonly Party["kind"][];
 export function useWhoMay(
 	workspace: string,
 	thing: string,
-	options: { readonly ticks?: readonly string[]; readonly parties?: WhoMayParties } & ListScreen = {},
+	options: {
+		readonly ticks?: readonly string[] | undefined;
+		readonly parties?: WhoMayParties | undefined;
+	} & ListScreen = {},
 ): WhoMayHold {
 	const view = useView(options);
 	const { parties, ticks } = options;

@@ -7,12 +7,12 @@ import { managedSettingsFile, readManagedSettings } from "../../../extensions/_s
 import { isRecord } from "../../../extensions/_shared/util/values.ts";
 
 export interface AutoModeSettings {
-	environment?: string[];
-	allow?: string[];
-	soft_deny?: string[];
-	hard_deny?: string[];
-	classifyAllShell?: boolean;
-	model?: string;
+	environment?: string[] | undefined;
+	allow?: string[] | undefined;
+	soft_deny?: string[] | undefined;
+	hard_deny?: string[] | undefined;
+	classifyAllShell?: boolean | undefined;
+	model?: string | undefined;
 }
 
 export interface ResolvedAutoModePolicy {
@@ -22,7 +22,7 @@ export interface ResolvedAutoModePolicy {
 	softDeny: string[];
 	hardDeny: string[];
 	classifyAllShell: boolean;
-	model?: string;
+	model?: string | undefined;
 }
 
 export interface ResolveAutoModePolicyOptions {

@@ -344,9 +344,10 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 				: undefined;
 
 			try {
+				const guestEnv = filterGuestEnv(env);
 				const proc = vm.exec(["/bin/sh", "-c", GUEST_EXEC_WRAPPER, "_", pgidFile, timeoutArg, shellPath, command], {
 					cwd: guestCwd,
-					env: filterGuestEnv(env),
+					...(guestEnv === undefined ? {} : { env: guestEnv }),
 					signal: controller.signal,
 					stdout: "pipe",
 					stderr: "pipe",
@@ -535,7 +536,10 @@ export default function (nycode: ExtensionAPI) {
 			});
 			return tool.execute(
 				id,
-				{ command: params.command, timeout: params.timeout },
+				{
+					command: params.command,
+					...(params.timeout === undefined ? {} : { timeout: params.timeout }),
+				},
 				signal,
 				onUpdate,
 				toGuestContext(ctx),

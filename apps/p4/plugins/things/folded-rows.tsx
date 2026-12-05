@@ -27,8 +27,8 @@ export function FoldedRows<R>({
 	marker,
 }: {
 	readonly hold: WholeHold<R>;
-	readonly order?: (a: R, b: R) => number;
-	readonly more?: MoreRows;
+	readonly order?: ((a: R, b: R) => number) | undefined;
+	readonly more?: MoreRows | undefined;
 	readonly hidden: (row: R) => boolean;
 	readonly render: (row: R) => ReactNode;
 	readonly empty: string | undefined;

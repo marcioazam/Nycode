@@ -84,10 +84,14 @@ export type ThingPageParts<K extends AnyKind, Rs extends readonly unknown[] = re
 };
 
 /** A kind's view ids as its declaration typed them (any ids for a kind typed loosely, as `AnyKind`). */
-export type ViewIdsOf<K> = K extends { readonly "~views"?: infer W extends readonly string[] } ? W : readonly string[];
+export type ViewIdsOf<K> = K extends { readonly "~views"?: infer W }
+	? Exclude<W, undefined> extends readonly string[]
+		? Exclude<W, undefined>
+		: readonly string[]
+	: readonly string[];
 
 /** The make input's type of kind `K`. */
-type InputOf<K> = K extends { readonly "~input"?: infer I } ? I : never;
+type InputOf<K> = K extends { readonly "~input"?: infer I } ? Exclude<I, undefined> : never;
 
 /** Where a thing shows on the page, without its reference: what the page's views host renders. */
 export type ThingTarget = { readonly workspace: string; readonly thing: string };

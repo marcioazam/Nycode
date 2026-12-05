@@ -89,7 +89,9 @@ export function storeWrites(
 	return {
 		store,
 		thing: (name, { kind = NotesKind.name, workspace = here, without } = {}) =>
-			store((s, ctx) => s.make({ kind, name, workspace, input: {}, by: BY, without }, ctx)),
+			store((s, ctx) =>
+				s.make({ kind, name, workspace, input: {}, by: BY, ...(without === undefined ? {} : { without }) }, ctx),
+			),
 		person: (name, workspace = here) =>
 			store(async (s, ctx) => {
 				const person = await s.createPerson({ name, madeBy: BY }, ctx);
@@ -401,7 +403,12 @@ export function onEveryPage(
 		for (const { viewport, colorScheme } of LOOKS) {
 			const look = `${viewport.phone ? "phone" : "desktop"}, ${colorScheme}`;
 			it(`${component} as the ${role} (${look})`, async () => {
-				const w = await pageWorld({ role, viewport, colorScheme, ticks: options.ticks });
+				const w = await pageWorld({
+					role,
+					viewport,
+					colorScheme,
+					...(options.ticks === undefined ? {} : { ticks: options.ticks }),
+				});
 				try {
 					await check(w, role);
 					await w.page.browser.screenshot(join(SHOTS, `${component}-${role}-${look.replace(", ", "-")}.png`));

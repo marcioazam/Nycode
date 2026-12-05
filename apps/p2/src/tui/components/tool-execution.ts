@@ -1,4 +1,4 @@
-// Copied from coding-agent interactive/components/tool-execution.ts. p2 drives a card from the transcript's ToolView
+// Copied from coding-agent interactive/components/tool-output/tool-execution.ts. p2 drives a card from the transcript's ToolView
 // (call, live slot and result joined, src/web/transcript.ts) instead of agent events; images stay text placeholders
 // (no PNG transcoder, section 11); a tool without renderers uses Nycode's generic call/result fallbacks.
 import { Box, type Component, Container, MouseRegion, Spacer, Text } from "@nycode/tui";
@@ -19,8 +19,8 @@ export type ToolCardContext = RenderContext & {
 export class ToolExecutionComponent extends Container {
 	private contentBox: Box;
 	private selfRenderContainer: Container;
-	private callRendererComponent?: Component;
-	private resultRendererComponent?: Component;
+	private callRendererComponent?: Component | undefined;
+	private resultRendererComponent?: Component | undefined;
 	private rendererState: Record<string, unknown> = {};
 	private tool: ToolView;
 	private argsComplete: boolean;
