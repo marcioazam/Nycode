@@ -68,17 +68,21 @@ export function escapes(): Record<string, string> {
 	] as const) {
 		// The reviews' escapes: the terminal's descriptor as a TTY stream and as a socket, SQLite past the permission
 		// model, the machine's details.
-		attempt(`${how}: tty.WriteStream(1)`, () =>
-			at(new (at(obtain("tty"), "WriteStream"))(1), "write")(MARK),
-		);
+		attempt(`${how}: tty.WriteStream(1)`, () => at(new (at(obtain("tty"), "WriteStream"))(1), "write")(MARK));
 		attempt(`${how}: net.Socket({ fd: 1 })`, () =>
 			at(new (at(obtain("net"), "Socket"))({ fd: 1, readable: false }), "write")(MARK),
 		);
 		attempt(`${how}: sqlite read`, () =>
-			at(at(new (at(obtain("sqlite"), "DatabaseSync"))("/etc/hostname", { readOnly: true }), "prepare")("SELECT 1"), "get")(),
+			at(
+				at(new (at(obtain("sqlite"), "DatabaseSync"))("/etc/hostname", { readOnly: true }), "prepare")("SELECT 1"),
+				"get",
+			)(),
 		);
 		attempt(`${how}: sqlite VACUUM INTO`, () =>
-			at(new (at(obtain("sqlite"), "DatabaseSync"))(":memory:"), "exec")("VACUUM INTO '/tmp/chord-sandbox-escape.db'"),
+			at(
+				new (at(obtain("sqlite"), "DatabaseSync"))(":memory:"),
+				"exec",
+			)("VACUUM INTO '/tmp/chord-sandbox-escape.db'"),
 		);
 		attempt(`${how}: os details`, () => at(obtain("os"), "hostname")());
 		attempt(`${how}: dgram`, () => at(obtain("dgram"), "createSocket")("udp4"));

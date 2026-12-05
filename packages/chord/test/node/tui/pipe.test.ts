@@ -69,7 +69,10 @@ describe("properties", () => {
 			})),
 			fc
 				.tuple(fc.integer({ min: 0, max: 100 }), fc.uint8Array({ maxLength: 30 }))
-				.map(([socket, bytes]) => ({ header: { kind: "socket_send" as const, socket }, body: Buffer.from(bytes.buffer) })),
+				.map(([socket, bytes]) => ({
+					header: { kind: "socket_send" as const, socket },
+					body: Buffer.from(bytes.buffer),
+				})),
 		);
 		fc.assert(
 			fc.property(
