@@ -198,30 +198,31 @@ describe("Generate E2E Tests", () => {
 describe("Generate E2E Tests", () => {
 	describe("OpenAI Codex Provider (gpt-6.1-sol via WebSocket)", () => {
 		const llm = getModel("openai-codex", "gpt-6.1-sol");
-		const wsOptions = { apiKey: must(openaiCodexToken, "openaiCodexToken"), transport: "websocket" as const };
+		// Lazy: the token is read inside each test, so collection without it does not throw.
+		const wsOptions = () => ({ apiKey: must(openaiCodexToken, "openaiCodexToken"), transport: "websocket" as const });
 
 		it.skipIf(!openaiCodexToken)("should complete basic text generation", { retry: 3 }, async () => {
-			await basicTextGeneration(llm, wsOptions);
+			await basicTextGeneration(llm, wsOptions());
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle tool calling", { retry: 3 }, async () => {
-			await handleToolCall(llm, wsOptions);
+			await handleToolCall(llm, wsOptions());
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle streaming", { retry: 3 }, async () => {
-			await handleStreaming(llm, wsOptions);
+			await handleStreaming(llm, wsOptions());
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle thinking with reasoningEffort xhigh", { retry: 3 }, async () => {
-			await handleThinking(llm, { ...wsOptions, reasoningEffort: "xhigh" });
+			await handleThinking(llm, { ...wsOptions(), reasoningEffort: "xhigh" });
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle multi-turn with thinking and tools", { retry: 3 }, async () => {
-			await multiTurn(llm, { ...wsOptions, reasoningEffort: "xhigh" });
+			await multiTurn(llm, { ...wsOptions(), reasoningEffort: "xhigh" });
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle image input", { retry: 3 }, async () => {
-			await handleImage(llm, wsOptions);
+			await handleImage(llm, wsOptions());
 		});
 	});
 });
