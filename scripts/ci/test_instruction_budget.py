@@ -25,6 +25,11 @@ def make_root(d: Path) -> None:
 
 class T(unittest.TestCase):
     def setUp(self) -> None:
+        # The gate exports BASE_SHA (a commit absent from these temp repos); tests that need it set it themselves.
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("BASE_SHA", None)
         self._t = tempfile.TemporaryDirectory()
         self.root = Path(self._t.name)
         make_root(self.root)
