@@ -31,6 +31,8 @@ import {
 	createInitialState,
 	type GameState,
 	type GameStatus,
+	getBoardRow,
+	getCell,
 	parseBoardDetails,
 	TicTacToeError,
 } from "./game.ts";
@@ -234,7 +236,7 @@ Decide the target cell first, then dump every action for the turn in one go.
 						done(undefined);
 					},
 					(row, col) => {
-						gameState.board[row][col] = gameState.userMark;
+						getBoardRow(gameState.board, row)[col] = gameState.userMark;
 						gameState.status = checkWin(gameState.board);
 						if (gameState.status === "playing") {
 							gameState.currentTurn = gameState.agentMark;
@@ -341,16 +343,17 @@ Decide the target cell first, then dump every action for the turn in one go.
 					}
 					const r = gameState.agentCursorRow;
 					const c = gameState.agentCursorCol;
-					if (gameState.board[r][c] !== " ") {
+					const boardRow = getBoardRow(gameState.board, r);
+					if (getCell(gameState.board, r, c) !== " ") {
 						// Do NOT reset the cursor on failure. The agent can retry
 						// from the cursor's current position.
 						component?.updateState(gameState);
 						nycode.appendEntry(SAVE_TYPE, getBoardDetails());
 						throw new TicTacToeError(
-							`Cell (${r},${c}) is already ${gameState.board[r][c]}. Your cursor is still at (${r},${c}). Move to an empty cell and retry play.`,
+							`Cell (${r},${c}) is already ${getCell(gameState.board, r, c)}. Your cursor is still at (${r},${c}). Move to an empty cell and retry play.`,
 						);
 					}
-					gameState.board[r][c] = gameState.agentMark;
+					boardRow[c] = gameState.agentMark;
 					gameState.status = checkWin(gameState.board);
 					// Reset agent cursor to home ONLY on successful play.
 					gameState.agentCursorRow = AGENT_CURSOR_HOME_ROW;

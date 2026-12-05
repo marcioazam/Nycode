@@ -60,8 +60,8 @@ class TodoListComponent {
 	private todos: Todo[];
 	private theme: Theme;
 	private onClose: () => void;
-	private cachedWidth?: number;
-	private cachedLines?: string[];
+	private cachedWidth: number | undefined;
+	private cachedLines: string[] | undefined;
 
 	constructor(todos: Todo[], theme: Theme, onClose: () => void) {
 		this.todos = todos;
@@ -212,7 +212,10 @@ export default function (nycode: ExtensionAPI) {
 							} as TodoDetails,
 						};
 					}
-					const toggled: Todo = { ...todos[todoIndex], done: !todos[todoIndex].done };
+					const current = todos[todoIndex];
+					if (current === undefined)
+						throw new Error(`todo invariant violated: missing todo at index ${todoIndex}`);
+					const toggled: Todo = { ...current, done: !current.done };
 					todos[todoIndex] = toggled;
 					return {
 						content: [
@@ -287,6 +290,7 @@ export default function (nycode: ExtensionAPI) {
 
 				case "add": {
 					const added = todoList[todoList.length - 1];
+					if (added === undefined) return new Text(theme.fg("success", "✓ Added"), 0, 0);
 					return new Text(
 						theme.fg("success", "✓ Added ") +
 							theme.fg("accent", `#${sanitizeInline(String(added.id))}`) +

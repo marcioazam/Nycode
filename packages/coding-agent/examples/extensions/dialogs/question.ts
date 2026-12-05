@@ -141,6 +141,7 @@ export default function question(nycode: ExtensionAPI) {
 
 						if (matchesKey(data, Key.enter)) {
 							const selected = allOptions[optionIndex];
+							if (selected === undefined) return;
 							if (selected.isOther) {
 								editMode = true;
 								refresh();
@@ -184,6 +185,7 @@ export default function question(nycode: ExtensionAPI) {
 
 						for (let i = 0; i < allOptions.length; i++) {
 							const opt = allOptions[i];
+							if (opt === undefined) continue;
 							const selected = i === optionIndex;
 							const isOther = opt.isOther === true;
 							const prefix = selected ? theme.fg("accent", "> ") : "  ";

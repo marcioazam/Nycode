@@ -15,6 +15,19 @@ export class TicTacToeError extends Error {
 
 export type Cell = " " | "X" | "O";
 
+// The game rules keep a 3x3 board; parsed boards are validated before they reach these helpers.
+export function getBoardRow(board: Cell[][], row: number): Cell[] {
+	const cells = board[row];
+	if (cells === undefined) throw new Error("tic-tac-toe invariant violated: missing board row");
+	return cells;
+}
+
+export function getCell(board: Cell[][], row: number, col: number): Cell {
+	const cell = getBoardRow(board, row)[col];
+	if (cell === undefined) throw new Error("tic-tac-toe invariant violated: missing board cell");
+	return cell;
+}
+
 export type GameStatus = "playing" | "win_X" | "win_O" | "draw";
 
 export interface GameState {
@@ -75,7 +88,7 @@ export function createInitialState(): GameState {
 }
 
 export function getWinLine(board: Cell[][]): [number, number][] | null {
-	const lines: [number, number][][] = [
+	const lines: [[number, number], [number, number], [number, number]][] = [
 		[
 			[0, 0],
 			[0, 1],
@@ -118,8 +131,11 @@ export function getWinLine(board: Cell[][]): [number, number][] | null {
 		],
 	];
 	for (const line of lines) {
-		const vals = line.map(([r, c]) => board[r][c]);
-		if (vals[0] !== " " && vals[0] === vals[1] && vals[1] === vals[2]) {
+		const [a, b, c] = line;
+		const first = getCell(board, a[0], a[1]);
+		const second = getCell(board, b[0], b[1]);
+		const third = getCell(board, c[0], c[1]);
+		if (first !== " " && first === second && second === third) {
 			return line;
 		}
 	}
@@ -129,8 +145,10 @@ export function getWinLine(board: Cell[][]): [number, number][] | null {
 export function checkWin(board: Cell[][]): GameStatus {
 	const winLine = getWinLine(board);
 	if (winLine) {
-		const [r, c] = winLine[0];
-		return board[r][c] === "X" ? "win_X" : "win_O";
+		const first = winLine[0];
+		if (first === undefined) throw new Error("tic-tac-toe invariant violated: empty win line");
+		const [r, c] = first;
+		return getCell(board, r, c) === "X" ? "win_X" : "win_O";
 	}
 	if (board.every((row) => row.every((c) => c !== " "))) {
 		return "draw";

@@ -81,6 +81,20 @@ function detailsOf(result: AgentToolResult<unknown>): TestSubagentDetails {
 	return result.details as TestSubagentDetails;
 }
 
+function firstOf<T>(items: readonly T[], label: string): T {
+	const first = items[0];
+	if (first === undefined) throw new Error(`test invariant violated: missing first ${label}`);
+	return first;
+}
+
+function restoreProcessArgv1(script: string | undefined): void {
+	if (script === undefined) {
+		process.argv.splice(1, 1);
+	} else {
+		process.argv[1] = script;
+	}
+}
+
 function resultText(result: AgentToolResult<unknown>): string {
 	return result.content
 		.filter((part): part is { type: "text"; text: string } => part.type === "text")
@@ -92,7 +106,7 @@ function finalAssistantText(result: AgentToolResult<unknown>, resultIndex = 0): 
 	const messages = detailsOf(result).results[resultIndex]?.messages ?? [];
 	for (let index = messages.length - 1; index >= 0; index--) {
 		const message = messages[index];
-		if (message.role !== "assistant") continue;
+		if (message === undefined || message.role !== "assistant") continue;
 		return message.content
 			.filter((part): part is { type: "text"; text: string } => part.type === "text")
 			.map((part) => part.text)
@@ -150,7 +164,7 @@ async function withFixtureInvocation<T>(run: () => Promise<T>): Promise<T> {
 	try {
 		return await run();
 	} finally {
-		process.argv[1] = originalScript;
+		restoreProcessArgv1(originalScript);
 	}
 }
 
@@ -263,13 +277,14 @@ describe("subagent example extension", () => {
 			});
 
 			await firstUpdate;
-			const streamingStatus = detailsOf(updates[0]).results[0].status;
-			const streamingRender = renderText(tool, updates[0]);
+			const firstUpdateResult = firstOf(updates, "subagent update");
+			const streamingStatus = firstOf(detailsOf(firstUpdateResult).results, "subagent result").status;
+			const streamingRender = renderText(tool, firstUpdateResult);
 			const result = await execution;
 
 			expect(streamingStatus).toBe("running");
 			expect(streamingRender).toContain("running");
-			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(firstOf(detailsOf(result).results, "subagent result").status).toBe("completed");
 		});
 
 		it("distinguishes pending tasks from four active workers", async () => {
@@ -299,7 +314,7 @@ describe("subagent example extension", () => {
 		it("treats signal termination as a failed child with a diagnostic", async () => {
 			const result = await executeSubagent(singleTask(fixtureScenario.signal));
 
-			const child = detailsOf(result).results[0];
+			const child = firstOf(detailsOf(result).results, "subagent result");
 			expect(child.status).toBe("failed");
 			expect(child.terminationSignal).toBe("SIGTERM");
 			expect(resultText(result)).toContain("SIGTERM");
@@ -311,7 +326,7 @@ describe("subagent example extension", () => {
 				singleTask("spawn-error", { cwd: join(tempDir, "missing-working-directory") }),
 			);
 
-			expect(detailsOf(result).results[0].status).toBe("failed");
+			expect(firstOf(detailsOf(result).results, "subagent result").status).toBe("failed");
 			expect(resultText(result)).toMatch(/ENOENT|no such file or directory/i);
 		});
 
@@ -323,7 +338,7 @@ describe("subagent example extension", () => {
 				executeSubagent(singleTask(fixtureScenario.ignoreSigterm(pidFile)), {
 					signal: controller.signal,
 					onUpdate: (update) => {
-						if (detailsOf(update).results[0].messages.length > 0) partialObserved = true;
+						if (firstOf(detailsOf(update).results, "subagent result").messages.length > 0) partialObserved = true;
 					},
 				}),
 			);
@@ -342,7 +357,7 @@ describe("subagent example extension", () => {
 			expect(exitedAfterEscalation).toBe(true);
 			expect(settled.status).toBe("fulfilled");
 			if (settled.status === "fulfilled") {
-				const child = detailsOf(settled.result).results[0];
+				const child = firstOf(detailsOf(settled.result).results, "subagent result");
 				expect(child.status).toBe("aborted");
 				expect(child.messages).toHaveLength(1);
 			}
@@ -422,7 +437,7 @@ describe("subagent example extension", () => {
 
 				expect(race.kind).toBe("settled");
 				if (race.kind === "settled") {
-					expect(detailsOf(race.result).results[0].status).toBe("completed");
+					expect(firstOf(detailsOf(race.result).results, "subagent result").status).toBe("completed");
 					expect(finalAssistantText(race.result)).toBe("survived-inherited-stdio");
 				}
 			} finally {
@@ -457,7 +472,7 @@ describe("subagent example extension", () => {
 
 				expect(race.kind).toBe("settled");
 				if (race.kind === "settled") {
-					expect(detailsOf(race.result).results[0].status).toBe("aborted");
+					expect(firstOf(detailsOf(race.result).results, "subagent result").status).toBe("aborted");
 					expect(finalAssistantText(race.result)).toBe("partial-before-exit");
 				}
 			} finally {
@@ -498,9 +513,9 @@ describe("subagent example extension", () => {
 			expect(toolResult?.role).toBe("toolResult");
 			if (toolResult?.role === "toolResult") {
 				expect(toolResult.isError).toBe(true);
-				expect((toolResult.details as unknown as TestSubagentDetails).results[0].errorMessage).toBe(
-					"provider evidence",
-				);
+				expect(
+					firstOf((toolResult.details as unknown as TestSubagentDetails).results, "subagent result").errorMessage,
+				).toBe("provider evidence");
 			}
 		});
 
@@ -555,7 +570,7 @@ describe("subagent example extension", () => {
 				await tool.execute("test", singleTask(fixtureScenario.recordArgv(argvFile)), undefined, undefined, ctx);
 			} finally {
 				process.chdir(originalCwd);
-				process.argv[1] = originalScript;
+				restoreProcessArgv1(originalScript);
 				process.env.PATH = originalPath;
 			}
 
@@ -639,7 +654,7 @@ describe("subagent example extension", () => {
 				"Run project-local agents?",
 				expect.stringContaining(join(externalCwd, CONFIG_DIR_NAME, "agents")),
 			);
-			expect(String(confirm.mock.calls[0][1])).not.toContain(join(sessionCwd, CONFIG_DIR_NAME, "agents"));
+			expect(String(confirm.mock.calls[0]?.[1])).not.toContain(join(sessionCwd, CONFIG_DIR_NAME, "agents"));
 		});
 
 		it("resolves and confirms each project-agent source for parallel task cwd values", async () => {
@@ -767,7 +782,7 @@ describe("subagent example extension", () => {
 
 		it("preserves provider errors, stderr, and assistant output as distinct evidence", async () => {
 			const result = await runFailedChain();
-			const child = detailsOf(result).results[0];
+			const child = firstOf(detailsOf(result).results, "subagent result");
 			expect.soft(child.errorMessage).toBe("provider evidence");
 			expect.soft(child.stderr).toContain("stderr evidence");
 			expect.soft(finalAssistantText(result)).toContain("assistant evidence");

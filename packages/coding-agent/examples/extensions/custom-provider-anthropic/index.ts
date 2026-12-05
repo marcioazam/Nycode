@@ -231,6 +231,7 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 
 	for (let i = 0; i < messages.length; i++) {
 		const msg = messages[i];
+		if (msg === undefined) continue;
 
 		if (msg.role === "user") {
 			if (typeof msg.content === "string") {
@@ -287,7 +288,7 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 			});
 
 			let j = i + 1;
-			while (j < messages.length && messages[j].role === "toolResult") {
+			while (j < messages.length && messages[j]?.role === "toolResult") {
 				const nextMsg = messages[j] as ToolResultMessage;
 				toolResults.push({
 					type: "tool_result",

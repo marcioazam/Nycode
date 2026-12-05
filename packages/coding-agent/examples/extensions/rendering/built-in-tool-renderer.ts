@@ -133,7 +133,8 @@ export default function (nycode: ExtensionAPI) {
 			const output = content?.type === "text" ? sanitizePlainText(content.text) : "";
 
 			const exitMatch = output.match(/exit code: (\d+)/);
-			const exitCode = exitMatch ? parseInt(exitMatch[1], 10) : null;
+			const exitCodeText = exitMatch?.[1];
+			const exitCode = exitCodeText === undefined ? null : parseInt(exitCodeText, 10);
 			const allLines = output.split("\n");
 			const lineCount = allLines.filter((l) => l.trim()).length;
 

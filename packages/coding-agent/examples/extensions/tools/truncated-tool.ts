@@ -119,8 +119,8 @@ export default function (nycode: ExtensionAPI) {
 
 			const details: RgDetails = {
 				pattern,
-				path: searchPath,
-				glob,
+				...(searchPath === undefined ? {} : { path: searchPath }),
+				...(glob === undefined ? {} : { glob }),
 				matchCount,
 			};
 

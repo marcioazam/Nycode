@@ -1,7 +1,7 @@
 // ANSI rendering of the tic-tac-toe board: glyphs, colored borders, cursor overlay.
 
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
-import { type Cell, type GameState, getWinLine } from "./game.ts";
+import { type Cell, type GameState, getCell, getWinLine } from "./game.ts";
 
 const CELL_WIDTH = 7;
 
@@ -71,7 +71,7 @@ interface BoardRenderOpts {
 	maxWidth: number;
 	// Optional cursor overlay. Omit to render a static snapshot (used in tool
 	// results, move messages, and the game-over banner).
-	cursor?: { row: number; col: number; owner: "user" | "agent" };
+	cursor?: { row: number; col: number; owner: "user" | "agent" } | undefined;
 }
 
 function renderBoard(opts: BoardRenderOpts): string[] {
@@ -85,7 +85,7 @@ function renderBoard(opts: BoardRenderOpts): string[] {
 
 	const winLine = getWinLine(board);
 	const winCells = new Set((winLine ?? []).map(([r, c]) => `${r},${c}`));
-	const cellAt = (r: number, c: number) => ({ cell: board[r][c], isWin: winCells.has(`${r},${c}`) });
+	const cellAt = (r: number, c: number) => ({ cell: getCell(board, r, c), isWin: winCells.has(`${r},${c}`) });
 
 	const isCursorCorner = (gridR: number, gridC: number): boolean =>
 		showCursor && (gridR === cr || gridR === cr + 1) && (gridC === cc || gridC === cc + 1);
@@ -119,7 +119,7 @@ function renderBoard(opts: BoardRenderOpts): string[] {
 			[-1, 0],
 			[0, -1],
 			[0, 0],
-		]) {
+		] as const) {
 			const r = gridR + dr;
 			const c = gridC + dc;
 			if (r >= 0 && r < 3 && c >= 0 && c < 3) out.push(cellAt(r, c));
@@ -156,7 +156,7 @@ function renderBoard(opts: BoardRenderOpts): string[] {
 				const vColor = borderFgCode(adj);
 				contentRow += paintBorder("\u2502", isCursorVBorder(gridR, gridC), vColor);
 				if (gridC < 3) {
-					contentRow += buildCellContent(board[gridR][gridC], lineIdx, winCells.has(`${gridR},${gridC}`));
+					contentRow += buildCellContent(getCell(board, gridR, gridC), lineIdx, winCells.has(`${gridR},${gridC}`));
 				}
 			}
 			lines.push(centerPad(contentRow, maxWidth));

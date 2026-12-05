@@ -8,6 +8,7 @@ import {
 	getSupportedThinkingLevels,
 	InMemoryModelsStore,
 	type Model,
+	type SimpleStreamOptions,
 } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createAgentSession } from "../../../src/core/agent-session/sdk.ts";
@@ -238,7 +239,7 @@ describe("ModelRuntime virtual models", () => {
 		const { runtime, faux, definition, virtual } = await createRuntime();
 		// Test capture bag: undefined means absent.
 		const seen: { apiKey?: string | undefined; headers?: Record<string, string | null> | undefined }[] = [];
-		const respond = (_context: unknown, options?: { apiKey?: string; headers?: Record<string, string | null> }) => {
+		const respond = (_context: unknown, options: SimpleStreamOptions | undefined) => {
 			seen.push({ apiKey: options?.apiKey, headers: options?.headers });
 			return fauxAssistantMessage("hello");
 		};

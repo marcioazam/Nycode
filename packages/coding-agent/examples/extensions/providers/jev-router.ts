@@ -41,7 +41,11 @@ type JevRequest = ModelRouteRequest<JevState>;
 function routeTo(request: JevRequest, ctx: ExtensionContext, id: string, state?: JevState): ModelRoute<JevState> {
 	const model = ctx.modelRegistry.find(PROVIDER, id);
 	if (!model) throw new Error(`Model ${PROVIDER}/${id} is not in the catalog`);
-	return { model, thinkingLevel: request.thinkingLevel, state };
+	return {
+		model,
+		thinkingLevel: request.thinkingLevel,
+		...(state === undefined ? {} : { state }),
+	};
 }
 
 function lastUserText(messages: readonly Message[]): string {
@@ -81,7 +85,7 @@ async function choosePlanningModel(request: JevRequest, ctx: ExtensionContext): 
 				},
 			},
 		},
-		{ signal: request.signal },
+		{ ...(request.signal === undefined ? {} : { signal: request.signal }) },
 	);
 	const answer = result.stopReason === "stop" ? result.answers.complexity : undefined;
 	return answer?.type === "choice" && (answer.probabilities.complex ?? 0) >= 0.5 ? SOL : TERRA;

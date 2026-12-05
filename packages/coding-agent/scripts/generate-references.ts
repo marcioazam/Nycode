@@ -90,7 +90,9 @@ const referenceArtifacts: readonly ReferenceArtifact[] = [
 			},
 			...[...compatSchemaApis].map(([schema, [api, ...aliases]]) => ({
 				heading: `### \`${api}\``,
-				intro: aliases.length > 0 ? `Also applies to ${formatList(aliases.map((alias) => `\`${alias}\``))}.` : undefined,
+				...(aliases.length > 0
+					? { intro: `Also applies to ${formatList(aliases.map((alias) => `\`${alias}\``))}.` }
+					: {}),
 				schema,
 				collapsed: ["openRouterRouting", "vercelGatewayRouting"],
 			})),

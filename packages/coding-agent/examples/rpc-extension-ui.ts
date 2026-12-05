@@ -216,11 +216,13 @@ export class InputDialog implements Component {
 	}
 
 	set onSubmit(fn: ((value: string) => void) | undefined) {
-		this.dialogInput.onSubmit = fn;
+		if (fn === undefined) delete this.dialogInput.onSubmit;
+		else this.dialogInput.onSubmit = fn;
 	}
 
 	set onEscape(fn: (() => void) | undefined) {
-		this.dialogInput.onEscape = fn;
+		if (fn === undefined) delete this.dialogInput.onEscape;
+		else this.dialogInput.onEscape = fn;
 	}
 
 	get inputComponent(): Input {
@@ -614,7 +616,8 @@ async function main() {
 				const parts = delta.split("\n");
 				for (let i = 0; i < parts.length; i++) {
 					if (i > 0) outputLog.append("");
-					if (parts[i]) outputLog.appendRaw(parts[i]);
+					const part = parts[i];
+					if (part) outputLog.appendRaw(part);
 				}
 				tui.requestRender();
 			}

@@ -347,6 +347,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		// Build select items with descriptions
 		const items: SelectItem[] = presetNames.map((name) => {
 			const preset = presets[name];
+			if (preset === undefined) throw new Error(`preset invariant violated: missing preset ${name}`);
 			const isActive = name === activePresetName;
 			const safeName = sanitizeInline(name);
 			return {
@@ -447,6 +448,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		const currentIndex = cycleList.indexOf(currentName);
 		const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % cycleList.length;
 		const nextName = cycleList[nextIndex];
+		if (nextName === undefined) return;
 
 		if (nextName === "(none)") {
 			await clearPreset(ctx);

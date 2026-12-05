@@ -376,6 +376,7 @@ After completing a step, include a [DONE:n] tag in your response.`;
 			const messages: AssistantMessage[] = [];
 			for (let i = executeIndex + 1; i < entries.length; i++) {
 				const entry = entries[i];
+				if (entry === undefined) continue;
 				if (entry.type === "message" && "message" in entry && isAssistantMessage(entry.message as AgentMessage)) {
 					messages.push(entry.message as AssistantMessage);
 				}

@@ -54,7 +54,7 @@ function spawnFood(snake: Point[]): Point | null {
 		}
 	}
 	if (freeCells.length === 0) return null;
-	return freeCells[Math.floor(Math.random() * freeCells.length)];
+	return freeCells[Math.floor(Math.random() * freeCells.length)] ?? null;
 }
 
 class SnakeComponent {
@@ -109,6 +109,7 @@ class SnakeComponent {
 
 		// Calculate new head position
 		const head = this.state.snake[0];
+		if (head === undefined) throw new Error("snake invariant violated: empty snake");
 		let newHead: Point;
 
 		switch (this.state.direction) {
@@ -266,10 +267,12 @@ class SnakeComponent {
 		lines.push(this.padLine(dim(` ├${"─".repeat(boxWidth)}┤`), safeWidth));
 
 		// Game grid
+		const head = this.state.snake[0];
+		if (head === undefined) throw new Error("snake invariant violated: empty snake");
 		for (let y = 0; y < effectiveHeight; y++) {
 			let row = "";
 			for (let x = 0; x < effectiveWidth; x++) {
-				const isHead = this.state.snake[0].x === x && this.state.snake[0].y === y;
+				const isHead = head.x === x && head.y === y;
 				const isBody = this.state.snake.slice(1).some((s) => s.x === x && s.y === y);
 				const isFood = this.state.food !== null && this.state.food.x === x && this.state.food.y === y;
 
@@ -347,7 +350,7 @@ export default function (nycode: ExtensionAPI) {
 			let savedState: GameState | undefined;
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
-				if (entry.type === "custom" && entry.customType === SNAKE_SAVE_TYPE) {
+				if (entry?.type === "custom" && entry.customType === SNAKE_SAVE_TYPE) {
 					savedState = entry.data as GameState;
 					break;
 				}

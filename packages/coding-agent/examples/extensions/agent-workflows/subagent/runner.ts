@@ -21,12 +21,10 @@ export async function mapWithConcurrencyLimit<TIn, TOut>(
 	if (items.length === 0) return [];
 	const limit = Math.max(1, Math.min(concurrency, items.length));
 	const results: TOut[] = new Array(items.length);
-	let nextIndex = 0;
+	const indexed = items.entries();
 	const workers = new Array(limit).fill(null).map(async () => {
-		while (true) {
-			const current = nextIndex++;
-			if (current >= items.length) return;
-			results[current] = await fn(items[current], current);
+		for (const [current, item] of indexed) {
+			results[current] = await fn(item, current);
 		}
 	});
 	await Promise.all(workers);
@@ -66,8 +64,8 @@ function getNycodeInvocation(args: string[]): { command: string; args: string[] 
 export type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;
 
 export interface DispatchDefaults {
-	model?: string;
-	thinkingLevel?: ThinkingLevel;
+	model?: string | undefined;
+	thinkingLevel?: ThinkingLevel | undefined;
 }
 
 interface ProcessOutcome {
@@ -77,7 +75,7 @@ interface ProcessOutcome {
 }
 
 export interface ResolvedAgent {
-	agent?: AgentConfig;
+	agent?: AgentConfig | undefined;
 	available: AgentConfig[];
 	cwd: string;
 }

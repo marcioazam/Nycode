@@ -19,7 +19,7 @@ export default function (nycode: ExtensionAPI) {
 			const entries = ctx.sessionManager.getEntries();
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
-				if (entry.type === "message" && entry.message.role === "assistant") {
+				if (entry?.type === "message" && entry.message.role === "assistant") {
 					nycode.setLabel(entry.id, label);
 					ctx.ui.notify(`Bookmarked as: ${label}`, "info");
 					return;
@@ -37,6 +37,7 @@ export default function (nycode: ExtensionAPI) {
 			const entries = ctx.sessionManager.getEntries();
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
+				if (entry === undefined) continue;
 				const label = ctx.sessionManager.getLabel(entry.id);
 				if (label) {
 					nycode.setLabel(entry.id, undefined);

@@ -24,11 +24,11 @@ export interface SingleResult {
 	messages: Message[];
 	stderr: string;
 	usage: UsageStats;
-	model?: string;
-	stopReason?: string;
-	errorMessage?: string;
-	terminationSignal?: NodeJS.Signals;
-	step?: number;
+	model?: string | undefined;
+	stopReason?: string | undefined;
+	errorMessage?: string | undefined;
+	terminationSignal?: NodeJS.Signals | undefined;
+	step?: number | undefined;
 }
 
 export interface SubagentDetails {

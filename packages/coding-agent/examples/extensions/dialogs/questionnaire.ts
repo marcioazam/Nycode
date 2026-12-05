@@ -198,7 +198,13 @@ export default function questionnaire(nycode: ExtensionAPI) {
 				}
 
 				function saveAnswer(questionId: string, value: string, label: string, wasCustom: boolean, index?: number) {
-					answers.set(questionId, { id: questionId, value, label, wasCustom, index });
+					answers.set(questionId, {
+						id: questionId,
+						value,
+						label,
+						wasCustom,
+						...(index === undefined ? {} : { index }),
+					});
 				}
 
 				// Editor submit callback
@@ -271,6 +277,7 @@ export default function questionnaire(nycode: ExtensionAPI) {
 					// Select option
 					if (matchesKey(data, Key.enter) && q) {
 						const opt = opts[optionIndex];
+						if (opt === undefined) return;
 						if (opt.isOther) {
 							inputMode = true;
 							inputQuestionId = q.id;
@@ -320,9 +327,11 @@ export default function questionnaire(nycode: ExtensionAPI) {
 					if (isMulti) {
 						const tabs: string[] = ["← "];
 						for (let i = 0; i < questions.length; i++) {
+							const question = questions[i];
+							if (question === undefined) continue;
 							const isActive = i === currentTab;
-							const isAnswered = answers.has(questions[i].id);
-							const lbl = sanitizeInline(questions[i].label);
+							const isAnswered = answers.has(question.id);
+							const lbl = sanitizeInline(question.label);
 							const box = isAnswered ? "■" : "□";
 							const color = isAnswered ? "success" : "muted";
 							const text = ` ${box} ${lbl} `;
@@ -344,6 +353,7 @@ export default function questionnaire(nycode: ExtensionAPI) {
 					function renderOptions() {
 						for (let i = 0; i < opts.length; i++) {
 							const opt = opts[i];
+							if (opt === undefined) continue;
 							const selected = i === optionIndex;
 							const isOther = opt.isOther === true;
 							const prefix = selected ? theme.fg("accent", "> ") : "  ";

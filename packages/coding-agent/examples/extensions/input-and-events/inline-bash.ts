@@ -44,7 +44,8 @@ export default function (nycode: ExtensionAPI) {
 		const matches: Array<{ full: string; command: string }> = [];
 		let match = PATTERN.exec(text);
 		while (match) {
-			matches.push({ full: match[0], command: match[1] });
+			const command = match[1];
+			if (command !== undefined) matches.push({ full: match[0], command });
 			match = PATTERN.exec(text);
 		}
 
@@ -89,6 +90,10 @@ export default function (nycode: ExtensionAPI) {
 			ctx.ui.notify(`Expanded ${expansions.length} inline command(s):\n${summary}`, "info");
 		}
 
-		return { action: "transform", text: result, images: event.images };
+		return {
+			action: "transform",
+			text: result,
+			...(event.images === undefined ? {} : { images: event.images }),
+		};
 	});
 }

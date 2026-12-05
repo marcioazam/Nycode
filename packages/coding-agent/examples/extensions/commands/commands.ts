@@ -58,7 +58,9 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 
 			// If user selected a command (not a header), offer to show its path
 			if (selected && !selected.startsWith("---")) {
-				const cmdName = selected.split(" - ")[0].slice(1); // Remove leading /
+				const firstPart = selected.split(" - ")[0];
+				if (firstPart === undefined) return;
+				const cmdName = firstPart.slice(1); // Remove leading /
 				const cmd = commands.find((c) => c.name === cmdName);
 				if (cmd?.sourceInfo.path) {
 					const showPath = await ctx.ui.confirm(cmd.name, `View source path?\n${cmd.sourceInfo.path}`);

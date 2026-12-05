@@ -66,7 +66,7 @@ class OverlayTestComponent implements Focusable {
 		const current = this.items[this.selected]!;
 
 		if (matchesKey(data, "return")) {
-			this.done({ action: current.label, query: current.hasInput ? current.text : undefined });
+			this.done({ action: current.label, ...(current.hasInput ? { query: current.text } : {}) });
 			return;
 		}
 
@@ -139,7 +139,7 @@ class OverlayTestComponent implements Focusable {
 				let inputDisplay = item.text;
 				if (isSelected) {
 					const before = inputDisplay.slice(0, item.cursor);
-					const cursorChar = item.cursor < inputDisplay.length ? inputDisplay[item.cursor] : " ";
+					const cursorChar = item.cursor < inputDisplay.length ? inputDisplay.charAt(item.cursor) : " ";
 					const after = inputDisplay.slice(item.cursor + 1);
 					// Emit hardware cursor marker for IME support when focused
 					const marker = this.focused ? CURSOR_MARKER : "";

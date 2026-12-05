@@ -30,6 +30,12 @@ const PASTEL_RAINBOW = [
 	"\x1b[38;2;218;186;255m",
 ];
 const RESET_FG = "\x1b[39m";
+
+function pastelColor(index: number): string {
+	const color = PASTEL_RAINBOW[index % PASTEL_RAINBOW.length];
+	if (color === undefined) throw new Error("working indicator invariant violated: missing color");
+	return color;
+}
 const HIDDEN_INDICATOR: WorkingIndicatorOptions = {
 	frames: [],
 };
@@ -42,25 +48,23 @@ function getIndicator(mode: WorkingIndicatorMode): WorkingIndicatorOptions | und
 	switch (mode) {
 		case "dot":
 			return {
-				frames: [colorize("●", PASTEL_RAINBOW[0])],
+				frames: [colorize("●", pastelColor(0))],
 			};
 		case "none":
 			return HIDDEN_INDICATOR;
 		case "pulse":
 			return {
 				frames: [
-					colorize("·", PASTEL_RAINBOW[0]),
-					colorize("•", PASTEL_RAINBOW[2]),
-					colorize("●", PASTEL_RAINBOW[4]),
-					colorize("•", PASTEL_RAINBOW[5]),
+					colorize("·", pastelColor(0)),
+					colorize("•", pastelColor(2)),
+					colorize("●", pastelColor(4)),
+					colorize("•", pastelColor(5)),
 				],
 				intervalMs: 120,
 			};
 		case "spinner":
 			return {
-				frames: SPINNER_FRAMES.map((frame, index) =>
-					colorize(frame, PASTEL_RAINBOW[index % PASTEL_RAINBOW.length]!),
-				),
+				frames: SPINNER_FRAMES.map((frame, index) => colorize(frame, pastelColor(index))),
 				intervalMs: 80,
 			};
 		case "default":

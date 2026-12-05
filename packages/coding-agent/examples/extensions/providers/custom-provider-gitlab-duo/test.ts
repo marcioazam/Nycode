@@ -66,7 +66,7 @@ async function main() {
 	const stream = streamSimple(model, context, {
 		apiKey: gitlabCred.access,
 		maxTokens: 100,
-		reasoning: useThinking ? "low" : undefined,
+		...(useThinking ? { reasoning: "low" as const } : {}),
 	});
 
 	for await (const event of stream) {

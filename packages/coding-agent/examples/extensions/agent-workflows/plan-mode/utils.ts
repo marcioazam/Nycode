@@ -185,10 +185,11 @@ function shellWords(segment: string): string[] {
 			const step = stepInQuote(segment, i, quote);
 			if (step.taken === 2) {
 				const next = segment[i + 1];
+				if (next === undefined) throw new Error("plan-mode parser error: missing escaped character");
 				const decoded = quote === '"' && !DOUBLE_QUOTE_ESCAPABLE.has(next) ? `\\${next}` : next;
 				word = `${word ?? ""}${decoded}`;
 			} else if (!step.closes) {
-				word = `${word ?? ""}${segment[i]}`;
+				word = `${word ?? ""}${segment.charAt(i)}`;
 			}
 			if (step.closes) quote = undefined;
 			i += step.taken;
@@ -201,14 +202,14 @@ function shellWords(segment: string): string[] {
 			i += opened.length;
 			continue;
 		}
-		if (/\s/.test(segment[i])) {
+		if (/\s/.test(segment.charAt(i))) {
 			if (word !== undefined) words.push(word);
 			word = undefined;
 			i += 1;
 			continue;
 		}
 		const taken = unquotedStep(segment, i);
-		word = `${word ?? ""}${taken === 2 ? segment[i + 1] : segment[i]}`;
+		word = `${word ?? ""}${taken === 2 ? segment.charAt(i + 1) : segment.charAt(i)}`;
 		i += taken;
 	}
 	if (word !== undefined) words.push(word);
@@ -272,6 +273,7 @@ const READONLY_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 function isUnsafeCurlArgs(args: string[]): boolean {
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) throw new Error("plan-mode parser error: missing curl argument");
 		if (arg === "--") break;
 		if (arg === "-X" || arg === "--request") {
 			const method = args[i + 1]?.toUpperCase();
@@ -285,7 +287,7 @@ function isUnsafeCurlArgs(args: string[]): boolean {
 			continue;
 		}
 		if (arg.startsWith("--")) {
-			const flag = arg.split("=")[0];
+			const flag = arg.split("=")[0] ?? "";
 			if (CURL_UNSAFE_LONG_FLAGS.has(flag)) return true;
 			continue;
 		}
@@ -316,14 +318,20 @@ function isUnsafeAwkArgs(args: string[]): boolean {
 	let seenPositionalProgram = false;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) throw new Error("plan-mode parser error: missing awk argument");
 		if (arg === "--") {
-			if (!seenPositionalProgram && i + 1 < args.length) {
-				programs.push(args[i + 1]);
+			const program = args[i + 1];
+			if (!seenPositionalProgram && program !== undefined) {
+				programs.push(program);
 			}
 			break;
 		}
 		if (arg === "-e" || arg === "--source") {
-			if (i + 1 < args.length) programs.push(args[++i]);
+			const program = args[i + 1];
+			if (program !== undefined) {
+				programs.push(program);
+				i += 1;
+			}
 			continue;
 		}
 		if (arg.startsWith("--source=")) {
@@ -335,7 +343,7 @@ function isUnsafeAwkArgs(args: string[]): boolean {
 			continue;
 		}
 		if (arg.startsWith("--")) {
-			const flag = arg.split("=")[0];
+			const flag = arg.split("=")[0] ?? "";
 			if (flag === "--file" || flag === "--include" || flag === "--load" || flag === "--inplace") return true;
 			continue;
 		}
@@ -355,18 +363,18 @@ function sedScriptWritesOrExecs(script: string): boolean {
 	let i = 0;
 	const n = script.length;
 	while (i < n) {
-		while (i < n && /[\s;{}]/.test(script[i])) i++;
+		while (i < n && /[\s;{}]/.test(script.charAt(i))) i++;
 		if (i >= n) break;
 		// Skip address prefix (line numbers, $, ranges, /regex/, !).
 		while (i < n) {
-			if (/[\s0-9$,~+!]/.test(script[i])) {
+			if (/[\s0-9$,~+!]/.test(script.charAt(i))) {
 				i++;
 				continue;
 			}
-			if (script[i] === "/") {
+			if (script.charAt(i) === "/") {
 				i++;
-				while (i < n && script[i] !== "/") {
-					if (script[i] === "\\") i++;
+				while (i < n && script.charAt(i) !== "/") {
+					if (script.charAt(i) === "\\") i++;
 					i++;
 				}
 				if (i < n) i++;
@@ -375,34 +383,34 @@ function sedScriptWritesOrExecs(script: string): boolean {
 			break;
 		}
 		if (i >= n) break;
-		const cmd = script[i];
+		const cmd = script.charAt(i);
 		if (cmd === "#") {
-			while (i < n && script[i] !== "\n") i++;
+			while (i < n && script.charAt(i) !== "\n") i++;
 			continue;
 		}
 		if (cmd === "e" || cmd === "w" || cmd === "W") return true;
 		if (cmd === "s" || cmd === "y") {
 			i++;
 			if (i >= n) break;
-			const delim = script[i++];
+			const delim = script.charAt(i++);
 			for (let part = 0; part < 2; part++) {
-				while (i < n && script[i] !== delim) {
-					if (script[i] === "\\") i++;
+				while (i < n && script.charAt(i) !== delim) {
+					if (script.charAt(i) === "\\") i++;
 					i++;
 				}
 				if (i < n) i++;
 			}
 			let flags = "";
-			while (i < n && /[a-zA-Z0-9]/.test(script[i])) {
-				flags += script[i++];
+			while (i < n && /[a-zA-Z0-9]/.test(script.charAt(i))) {
+				flags += script.charAt(i++);
 			}
 			if (cmd === "s" && /[ewW]/.test(flags)) return true;
-			while (i < n && script[i] !== ";" && script[i] !== "\n" && script[i] !== "}") i++;
+			while (i < n && script.charAt(i) !== ";" && script.charAt(i) !== "\n" && script.charAt(i) !== "}") i++;
 			continue;
 		}
 		// Advance past remaining characters of the current command.
 		i++;
-		while (i < n && script[i] !== ";" && script[i] !== "\n" && script[i] !== "}") i++;
+		while (i < n && script.charAt(i) !== ";" && script.charAt(i) !== "\n" && script.charAt(i) !== "}") i++;
 	}
 	return false;
 }
@@ -412,13 +420,19 @@ function isUnsafeSedArgs(args: string[]): boolean {
 	let explicitExpression = false;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
+		if (arg === undefined) throw new Error("plan-mode parser error: missing sed argument");
 		if (arg === "--") {
-			if (!explicitExpression && i + 1 < args.length) scripts.push(args[i + 1]);
+			const script = args[i + 1];
+			if (!explicitExpression && script !== undefined) scripts.push(script);
 			break;
 		}
 		if (arg === "-e" || arg === "--expression") {
 			explicitExpression = true;
-			if (i + 1 < args.length) scripts.push(args[++i]);
+			const script = args[i + 1];
+			if (script !== undefined) {
+				scripts.push(script);
+				i += 1;
+			}
 			continue;
 		}
 		if (arg.startsWith("--expression=")) {
@@ -427,7 +441,7 @@ function isUnsafeSedArgs(args: string[]): boolean {
 			continue;
 		}
 		if (arg.startsWith("--")) {
-			const flag = arg.split("=")[0];
+			const flag = arg.split("=")[0] ?? "";
 			if (flag === "--in-place" || flag === "--file") return true;
 			continue;
 		}
@@ -494,14 +508,17 @@ function hasUnsafeCommandArgs(words: string[]): boolean {
 	if (cmd === "uniq") {
 		let operands = 0;
 		for (let i = 0; i < args.length; i++) {
-			if (["-f", "-s", "-w"].includes(args[i])) i++;
-			else if (!args[i].startsWith("-")) operands++;
+			const arg = args[i];
+			if (arg === undefined) throw new Error("plan-mode parser error: missing uniq argument");
+			if (["-f", "-s", "-w"].includes(arg)) i++;
+			else if (!arg.startsWith("-")) operands++;
 		}
 		return operands >= 2;
 	}
 	if (cmd === "wget") {
 		for (let i = 0; i < args.length; i++) {
 			const arg = args[i];
+			if (arg === undefined) throw new Error("plan-mode parser error: missing wget argument");
 			if (arg === "-O" || arg === "--output-document") {
 				if (args[i + 1] !== "-") return true;
 				i += 1;
@@ -522,7 +539,7 @@ function hasUnsafeCommandArgs(words: string[]): boolean {
 			if (
 				rest.some((arg) =>
 					arg.startsWith("--")
-						? BRANCH_WRITE_LONG_FLAGS.has(arg.split("=")[0])
+						? BRANCH_WRITE_LONG_FLAGS.has(arg.split("=")[0] ?? "")
 						: arg.startsWith("-") && /[dDmMcCuft]/.test(arg),
 				)
 			) {
@@ -585,14 +602,17 @@ export function extractTodoItems(message: string): TodoItem[] {
 	// block — the text block comes last in content order.
 	const headers = [...message.matchAll(/\*{0,2}Plan:\*{0,2}\s*\n/gi)];
 	if (headers.length === 0) return items;
-	const lastHeader = headers[headers.length - 1];
-	const planSection = message.slice((lastHeader.index ?? 0) + lastHeader[0].length);
+	const lastHeader = headers.at(-1);
+	if (!lastHeader) return items;
+	const planSection = message.slice(lastHeader.index + lastHeader[0].length);
 	// Full-line capture: step titles may contain bold/italic/backticks ("1. **Step** \`x\` …").
 	// cleanStepText strips the markdown; / and - items are still skipped below.
 	const numberedPattern = /^\s*(\d+)[.)]\s+(.+)$/gm;
 
 	for (const match of planSection.matchAll(numberedPattern)) {
-		const text = match[2]
+		const captured = match[2];
+		if (captured === undefined) continue;
+		const text = captured
 			.trim()
 			.replace(/\*{1,2}$/, "")
 			.trim();

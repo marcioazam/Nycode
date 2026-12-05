@@ -94,6 +94,7 @@ export default function (nycode: ExtensionAPI) {
 
 			ref = upstream.trim();
 			const remote = ref.split("/")[0];
+			if (!remote) return;
 			ctx.ui.notify(`git-merge-and-resolve: fetching ${remote}, merging ${ref}`, "info");
 
 			const { code: fetchCode, stderr: fetchErr } = await nycode.exec("git", ["fetch", remote]);

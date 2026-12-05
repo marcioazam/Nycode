@@ -109,7 +109,7 @@ export function formatToolCall(
 export function getFinalOutput(messages: Message[]): string {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i];
-		if (msg.role === "assistant") {
+		if (msg?.role === "assistant") {
 			for (const part of msg.content) {
 				if (part.type === "text") return part.text;
 			}

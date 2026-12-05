@@ -47,7 +47,7 @@ export default function (nycode: ExtensionAPI) {
 
 			for (let i = branch.length - 1; i >= 0; i--) {
 				const entry = branch[i];
-				if (entry.type === "message") {
+				if (entry?.type === "message") {
 					const msg = entry.message;
 					if ("role" in msg && msg.role === "assistant") {
 						if (msg.stopReason !== "stop") {

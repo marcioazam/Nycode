@@ -3,7 +3,7 @@
 import type { Theme } from "@nycode/coding-agent";
 import { type Component, matchesKey, visibleWidth } from "@nycode/tui";
 import { centerPad, renderBoardSnapshot, renderVisualBoard } from "./board-render.ts";
-import type { BoardDetails, GameState, GameStatus } from "./game.ts";
+import { type BoardDetails, type GameState, type GameStatus, getCell } from "./game.ts";
 
 export class TicTacToeComponent implements Component {
 	private state: GameState;
@@ -65,7 +65,7 @@ export class TicTacToeComponent implements Component {
 			this.tui.requestRender();
 		} else if (matchesKey(data, "return") || data === " ") {
 			const { userCursorRow, userCursorCol } = this.state;
-			if (this.state.board[userCursorRow][userCursorCol] === " ") {
+			if (getCell(this.state.board, userCursorRow, userCursorCol) === " ") {
 				this.onUserPlay(userCursorRow, userCursorCol);
 			}
 		}

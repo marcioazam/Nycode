@@ -190,16 +190,22 @@ export default function (nycode: ExtensionAPI) {
 		const arg = nycode.getFlag("ssh") as string | undefined;
 		if (arg) {
 			if (arg.includes(":")) {
-				const [remote, path] = arg.split(":");
-				resolvedSsh = { remote, remoteCwd: path };
+				const [remote, remotePath] = arg.split(":");
+				if (remote === undefined || remotePath === undefined) {
+					throw new Error("Invalid --ssh value; expected user@host or user@host:/path");
+				}
+				resolvedSsh = { remote, remoteCwd: remotePath };
 			} else {
 				// No path given, evaluate pwd on remote
 				const remote = arg;
 				const pwd = (await sshExec(remote, "pwd")).toString().trim();
 				resolvedSsh = { remote, remoteCwd: pwd };
 			}
-			ctx.ui.setStatus("ssh", ctx.ui.theme.fg("accent", `SSH: ${resolvedSsh.remote}:${resolvedSsh.remoteCwd}`));
-			ctx.ui.notify(`SSH mode: ${resolvedSsh.remote}:${resolvedSsh.remoteCwd}`, "info");
+			const ssh = resolvedSsh;
+			if (ssh) {
+				ctx.ui.setStatus("ssh", ctx.ui.theme.fg("accent", `SSH: ${ssh.remote}:${ssh.remoteCwd}`));
+				ctx.ui.notify(`SSH mode: ${ssh.remote}:${ssh.remoteCwd}`, "info");
+			}
 		}
 	});
 

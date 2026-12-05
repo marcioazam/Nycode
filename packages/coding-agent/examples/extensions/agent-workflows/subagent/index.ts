@@ -181,6 +181,7 @@ export default function (nycode: ExtensionAPI) {
 
 				for (let i = 0; i < params.chain.length; i++) {
 					const step = params.chain[i];
+					if (step === undefined) throw new Error(`subagent invariant violated: missing chain step ${i}`);
 					const taskWithContext = step.task.replace(/\{previous\}/g, previousOutput);
 
 					// Create update callback that includes all previous results
@@ -198,9 +199,12 @@ export default function (nycode: ExtensionAPI) {
 							}
 						: undefined;
 
+					const resolved = resolvedChain[i];
+					if (resolved === undefined)
+						throw new Error(`subagent invariant violated: missing resolved chain step ${i}`);
 					const result = await runSingleAgent(
 						dispatchDefaults,
-						resolvedChain[i],
+						resolved,
 						step.agent,
 						taskWithContext,
 						i + 1,
@@ -225,11 +229,14 @@ export default function (nycode: ExtensionAPI) {
 					}
 					previousOutput = getFinalOutput(result.messages);
 				}
+				const lastResult = results.at(-1);
 				return {
 					content: [
 						{
 							type: "text",
-							text: truncateModelOutput(getFinalOutput(results[results.length - 1].messages) || "(no output)"),
+							text: truncateModelOutput(
+								(lastResult ? getFinalOutput(lastResult.messages) : "") || "(no output)",
+							),
 						},
 					],
 					details: makeDetails("chain")(results),
@@ -252,11 +259,11 @@ export default function (nycode: ExtensionAPI) {
 				const allResults: SingleResult[] = new Array(params.tasks.length);
 
 				// Initialize placeholder results
-				for (let i = 0; i < params.tasks.length; i++) {
+				for (const [i, task] of params.tasks.entries()) {
 					allResults[i] = {
-						agent: params.tasks[i].agent,
+						agent: task.agent,
 						agentSource: "unknown",
-						task: params.tasks[i].task,
+						task: task.task,
 						status: "pending",
 						exitCode: null,
 						messages: [],
@@ -283,17 +290,21 @@ export default function (nycode: ExtensionAPI) {
 				};
 
 				const results = await mapWithConcurrencyLimit(params.tasks, MAX_CONCURRENCY, async (t, index) => {
+					const resolved = resolvedTasks[index];
+					if (resolved === undefined)
+						throw new Error(`subagent invariant violated: missing resolved task ${index}`);
 					const result = await runSingleAgent(
 						dispatchDefaults,
-						resolvedTasks[index],
+						resolved,
 						t.agent,
 						t.task,
 						undefined,
 						signal,
 						// Per-task update callback
 						(partial) => {
-							if (partial.details?.results[0]) {
-								allResults[index] = partial.details.results[0];
+							const currentResult = partial.details?.results[0];
+							if (currentResult) {
+								allResults[index] = currentResult;
 								emitParallelUpdate();
 							}
 						},
@@ -375,6 +386,7 @@ export default function (nycode: ExtensionAPI) {
 					theme.fg("muted", ` [${scope}]`);
 				for (let i = 0; i < Math.min(args.chain.length, 3); i++) {
 					const step = args.chain[i];
+					if (step === undefined) continue;
 					// Clean up {previous} placeholder for display
 					const cleanTask = step.task.replace(/\{previous\}/g, "").trim();
 					const preview = cleanTask.length > 40 ? `${cleanTask.slice(0, 40)}...` : cleanTask;
@@ -445,6 +457,7 @@ export default function (nycode: ExtensionAPI) {
 
 			if (details.mode === "single" && details.results.length === 1) {
 				const r = details.results[0];
+				if (r === undefined) return new Text("(no output)", 0, 0);
 				const isError = isFailedResult(r);
 				const isRunning = r.status === "pending" || r.status === "running";
 				const icon = resultIcon(r);

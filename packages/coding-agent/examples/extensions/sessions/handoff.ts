@@ -57,7 +57,7 @@ function entryToMessage(entry: SessionEntry): AgentMessage | undefined {
 function getHandoffMessages(branch: SessionEntry[]): AgentMessage[] {
 	let compactionIndex = -1;
 	for (let i = branch.length - 1; i >= 0; i--) {
-		if (branch[i].type === "compaction") {
+		if (branch[i]?.type === "compaction") {
 			compactionIndex = i;
 			break;
 		}
@@ -67,6 +67,7 @@ function getHandoffMessages(branch: SessionEntry[]): AgentMessage[] {
 	}
 
 	const compaction = branch[compactionIndex];
+	if (compaction === undefined) return branch.map(entryToMessage).filter((message) => message !== undefined);
 	const firstKeptIndex =
 		compaction.type === "compaction" ? branch.findIndex((entry) => entry.id === compaction.firstKeptEntryId) : -1;
 	const compactedBranch = [
@@ -212,7 +213,7 @@ export default function (nycode: ExtensionAPI) {
 			// context for post-switch UI work; the original ctx is stale after a
 			// successful session replacement.
 			const newSessionResult = await ctx.newSession({
-				parentSession: currentSessionFile,
+				...(currentSessionFile === undefined ? {} : { parentSession: currentSessionFile }),
 				withSession: async (replacementCtx) => {
 					replacementCtx.ui.setEditorText(editedPrompt);
 					replacementCtx.ui.notify("Handoff ready. Submit when ready.", "info");

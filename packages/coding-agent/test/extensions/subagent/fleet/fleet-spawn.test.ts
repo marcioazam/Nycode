@@ -571,7 +571,7 @@ test("background: retomar (resume) reexecuta a sessão; unknown, still-running, 
 			registryText.resumeResultText("bg-nope", "x", () => {}),
 			/^Unknown background run: bg-nope\.\n\n/,
 		);
-		assert.equal(store.readRecords(dir).filter((r: Rec) => r.id === first.id).length, 1);
+		assert.equal(store.readRecords(dir).filter((r) => r.id === first.id).length, 1);
 	});
 });
 

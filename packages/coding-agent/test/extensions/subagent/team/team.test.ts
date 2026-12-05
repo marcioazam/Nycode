@@ -502,7 +502,7 @@ test("panel and viewer read the conversation: ✉ counts per recipient, incremen
 			);
 			const conv = ui.conversationItems(rid(1), 0);
 			assert.deepEqual(
-				conv.items.map((i: { text: string; tool?: string }) => [i.tool, i.text]),
+				conv.items.map((i) => [i.tool, i.text]),
 				[["team", `✉ ${rid(1)} → ${rid(2)} [info]: a`]],
 			);
 			assert.equal(ui.conversationItems(rid(1), conv.next).items.length, 0);

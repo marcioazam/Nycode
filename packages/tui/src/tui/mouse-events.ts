@@ -20,7 +20,7 @@ export interface TuiMouseEvent {
 	alt: boolean;
 	ctrl: boolean;
 	/** Logical lines. Negative values scroll up. */
-	wheelDelta?: number;
+	wheelDelta?: number | undefined;
 	/** Consecutive click count when type is click. */
 	clickCount?: number;
 }
