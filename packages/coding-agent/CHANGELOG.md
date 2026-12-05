@@ -367,6 +367,7 @@
 - `experimental.searchV2` grep cursor pages use a deterministic ripgrep path order, so paging cannot repeat or skip matches because parallel ripgrep returned them in a different order (W2 OS command tuning, G5)
 - A stalled `git` of the file-checkpoint shadow repository no longer pins a session's startup or turns: every call now carries a 30 s timeout, and a git killed by it turns checkpointing off for the rest of the session with a single warning instead of hanging (gap G3 of `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md`)
 - A malformed `{"type":"message"}` session line without a usable message object no longer crashes session loading or usage totals: the entry is skipped when the session file is parsed (H-049)
+- Subagent `skills:` preloads find project `.nycode/skills` skills, nearest first, in trusted projects only, before the `.claude/skills` roots (H-027)
 
 ## [2.0.3] - 2026-11-26
 

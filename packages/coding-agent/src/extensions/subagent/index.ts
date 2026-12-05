@@ -75,7 +75,7 @@ import { laneCorrelation, laneOutcome, setPlanStep, toolCallScope } from "./flee
 import { registerFleetUi } from "./fleet-ui/index.ts";
 import { formatCoalescedNotifications, NotificationCoalescer, resolveCoalesceDebounceMs } from "./fork/coalescer.ts";
 import { canSpawnSubagents, claimSpawns, maxSubagentDepth, subagentDepth } from "./nesting/index.ts";
-import { type AgentConfig, type AgentScope, discoverAgents } from "./registry/agents.ts";
+import { type AgentConfig, type AgentScope, discoverAgents, subagentSkillRoots } from "./registry/agents.ts";
 import {
 	agentsListText,
 	backgroundCompletionText,
@@ -260,7 +260,11 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 
 	const syncSession = (ctx: ExtensionContext) => {
 		const projectApproved = isProjectApprovedSilently(ctx);
-		const skillRoots = skillDirs(ctx.cwd, os.homedir(), projectApproved);
+		const skillRoots = subagentSkillRoots(
+			ctx.cwd,
+			skillDirs(ctx.cwd, os.homedir(), projectApproved),
+			projectApproved,
+		);
 		let availableModels: ReturnType<ExtensionContext["modelRegistry"]["getAvailable"]> = [];
 		try {
 			availableModels = ctx.modelRegistry?.getAvailable?.() ?? [];

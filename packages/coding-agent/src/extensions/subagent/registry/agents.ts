@@ -131,6 +131,17 @@ function parseSkillsField(raw: unknown): string[] | undefined {
 	return cleaned.length > 0 ? cleaned : undefined;
 }
 
+/** The skill roots a child's `skills:` preload searches: the claude-skills roots plus the
+ * project `.nycode/skills` ancestors, nearest first, ahead of the base list — project skills
+ * are the most specific scope, and Nycode's own loader already gives `.nycode/skills`
+ * precedence over the claude bridge in the parent session (shadowingSkillPaths). The trust
+ * gate is the one the project `.claude/skills` entries of the base list carry: untrusted,
+ * the repository contributes nothing. */
+export function subagentSkillRoots(cwd: string, claudeRoots: string[], trusted: boolean): string[] {
+	if (!trusted) return claudeRoots;
+	return [...ancestorDirs(cwd, path.join(CONFIG_DIR_NAME, "skills")), ...claudeRoots];
+}
+
 /** Inline the named skills into an agent's prompt. Claude preloads a subagent's
  * `skills` at startup rather than letting it discover them, and a child Nycode process
  * does not inherit the parent's skill discovery, so the bodies travel in the prompt.
