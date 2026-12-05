@@ -245,9 +245,11 @@ export class OwnEventSource extends EventNode implements EventSource<JsonValue> 
 				this.tap(tap);
 			},
 			(subscription) => {
-				const tap = this.#subscriptions?.get(subscription);
+				const subscriptions = this.#subscriptions;
+				if (subscriptions === undefined) return;
+				const tap = subscriptions.get(subscription);
 				if (tap === undefined) return;
-				this.#subscriptions!.delete(subscription);
+				subscriptions.delete(subscription);
 				this.untap(tap);
 			},
 		);

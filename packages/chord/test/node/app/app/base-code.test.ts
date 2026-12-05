@@ -593,7 +593,8 @@ describe('restart needed (decision "A base change answers restart needed")', () 
 			await app.baseWatched;
 			expect(app.plugins.state.value.base).toEqual([join(dir, "main.ts")]);
 			await writeFile(join(dir, "main.ts"), "export const fixed = 1;\n");
-			await new Promise((resolve) => setTimeout(resolve, 200));
+			// No wait for the watcher: the apply's own sweep compares the file before answering (as the Astra
+			// must-1 test proves), so a clearing regression would show here deterministically.
 			const result = await app.applyChanges(context);
 			expect(result.restartNeeded).toEqual([join(dir, "main.ts")]);
 			expect(app.plugins.state.value.base).toEqual([join(dir, "main.ts")]);

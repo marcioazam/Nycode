@@ -133,9 +133,10 @@ export function checkImplementation(
 	caches: OwnCaches | undefined,
 	granted: ReadonlySet<string>,
 ): Members {
-	// The member check establishes the shape.
+	// The member check establishes the shape. Plugin code: a factory that returned nothing is an object with no
+	// member (every declared member is missing), never a TypeError out of `Object.hasOwn`.
 	const members = grantedMembers(currentVersion(contract), granted);
-	return checkMembers(members, implementation as Implementation, sources, ordered, caches);
+	return checkMembers(members, (implementation ?? {}) as Implementation, sources, ordered, caches);
 }
 
 type Implementation = { readonly [member: string]: unknown };
@@ -375,10 +376,12 @@ class MemberValues<V> implements ReadonlyMap<string, V> {
 	}
 
 	forEach(callback: (value: V, member: string, map: ReadonlyMap<string, V>) => void, thisArg?: unknown): void {
+		// Every position of the indexes map has its value: they are the positions of one iteration.
 		for (const [member, index] of this.#indexes) callback.call(thisArg, this.#values[index]!, member, this);
 	}
 
 	*entries(): MapIterator<[string, V]> {
+		// As in forEach.
 		for (const [member, index] of this.#indexes) yield [member, this.#values[index]!];
 	}
 

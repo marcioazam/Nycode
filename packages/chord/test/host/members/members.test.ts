@@ -30,6 +30,13 @@ describe("the member check (Q14)", () => {
 		);
 	});
 
+	it("fails broken naming the member for a factory that returned nothing, never a raw TypeError", async () => {
+		const Empty = local("app.empty-return", { version: 1, params: {}, members: { go: method() } });
+		const { host } = await loaded((h) => h.serve(Empty, () => undefined as never));
+		await expect(host.get(Empty, {}, context)).rejects.toThrow("app.empty-return: go: a method is a function");
+		await host.close(context);
+	});
+
 	it("names a derive in errors by its member when exposed, else by its position", async () => {
 		const Named = local("app.named", { version: 1, params: { n: int() }, members: { label: int() } });
 		const bad = { value: 1 };
