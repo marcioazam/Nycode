@@ -26,7 +26,7 @@ export const git = (cwd: string, ...args: string[]) =>
 	execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" });
 let seq = 0;
 
-type Fail = (args: string[]) => { code: number; stderr?: string } | undefined;
+type Fail = (args: string[]) => { code: number; stderr?: string; killed?: boolean } | undefined;
 interface Opts {
 	gitRepo?: boolean;
 	session?: string | null;
@@ -34,6 +34,7 @@ interface Opts {
 	cwd?: string;
 	stored?: object[];
 	settings?: Record<string, unknown>;
+	hasUI?: boolean;
 }
 
 type EventHandler = (event: unknown, ctx: RealContext) => unknown;
@@ -94,7 +95,7 @@ export async function real(opts: Opts = {}) {
 					code: injected.code,
 					stdout: "",
 					stderr: injected.stderr ?? "injected failure",
-					killed: false,
+					killed: injected.killed ?? false,
 					truncated: false,
 				});
 			return new Promise((resolve) => {
@@ -140,7 +141,7 @@ export async function real(opts: Opts = {}) {
 	};
 	const ctx: RealContext = {
 		cwd: work,
-		hasUI: true,
+		hasUI: opts.hasUI ?? true,
 		ui,
 		hasPendingMessages: () => false,
 		sessionManager: {

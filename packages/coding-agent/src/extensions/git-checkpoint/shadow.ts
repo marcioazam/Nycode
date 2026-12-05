@@ -28,10 +28,26 @@ import {
 	sessionSlug,
 } from "./checkpoints.ts";
 
+/** Claude Code 2.1.333 continues after 30 s when a git call stalls; the checkpoint git gets the same bound. */
+export const GIT_TIMEOUT_MS = 30_000;
+
+const DISABLED_RESULT = {
+	stdout: "",
+	stderr: "checkpoints disabled after a git timeout",
+	code: 1,
+	killed: false,
+	truncated: false,
+};
+
 export class ShadowRepo {
 	readonly nycode: Pick<ExtensionAPI, "exec">;
 	shadowDir: string | undefined;
 	workTree: string | undefined;
+	// Latched when a git process is killed on the timeout: checkpoints stay off for the rest of the
+	// session rather than letting one stalled git stall every later turn. Reset at session_start.
+	disabled = false;
+	/** Fired once, when the timeout latch flips; the extension turns it into the session's one warning. */
+	onDisabled: (() => void) | undefined;
 	// Set in ensureShadow: whether the live session has no session file (--no-session),
 	// whose shadow repo session_shutdown then knows is safe to remove on a real quit.
 	ephemeral = false;
@@ -47,9 +63,21 @@ export class ShadowRepo {
 		this.nycode = nycode;
 	}
 
-	/** git with the repository's hooks and fsmonitor off and inherited `GIT_*` redirections dropped. */
-	git(args: string[], cwd: string, extraEnv?: NodeJS.ProcessEnv): ReturnType<ExtensionAPI["exec"]> {
-		return this.nycode.exec("git", buildSafeGitArgs(args), { cwd, env: { ...cleanGitEnv(), ...extraEnv } });
+	/** git with the repository's hooks and fsmonitor off and inherited `GIT_*` redirections dropped.
+	 * Every call carries GIT_TIMEOUT_MS: a stalled git (an NFS mount, a credential prompt) used to
+	 * pin the session's startup or turn. A kill flips the session's disabled latch. */
+	async git(args: string[], cwd: string, extraEnv?: NodeJS.ProcessEnv): ReturnType<ExtensionAPI["exec"]> {
+		if (this.disabled) return DISABLED_RESULT;
+		const result = await this.nycode.exec("git", buildSafeGitArgs(args), {
+			cwd,
+			env: { ...cleanGitEnv(), ...extraEnv },
+			timeout: GIT_TIMEOUT_MS,
+		});
+		if (result.killed && !this.disabled) {
+			this.disabled = true;
+			this.onDisabled?.();
+		}
+		return result;
 	}
 
 	/** `extraEnv` is for a side index (`GIT_INDEX_FILE`), never for redirecting the repository. */
@@ -93,6 +121,7 @@ export class ShadowRepo {
 		}
 		pruneCheckpointRepos(checkpointsRoot, checkpointRetentionDays(), this.shadowDir);
 		const check = await this.git(["--git-dir", this.shadowDir, "rev-parse", "--git-dir"], ctx.cwd);
+		if (this.disabled) return; // the timeout warning already fired; do not retry init against a stalled git
 		if (check.code !== 0) {
 			const init = await this.git(["init", "--bare", "-b", "main", this.shadowDir], ctx.cwd);
 			if (init.code !== 0) {

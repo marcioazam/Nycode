@@ -66,6 +66,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	// code question a second time (the rewind mode already answered it).
 	let rewinding = false;
 	let sessionTrusted = false;
+	// The current session's ui, refreshed at every session_start, for the one warning a git
+	// timeout raises. Capturing the ui object (not the ctx) is safe across replacements.
+	let sessionUI: ExtensionContext["ui"] | undefined;
+	shadow.onDisabled = () =>
+		sessionUI?.notify("Checkpoints desligados nesta sessão: o git não respondeu dentro de 30 segundos", "warning");
 
 	function shellChangesEnabled(): boolean {
 		return experimentalEnabled(nycode.getSettings?.() ?? {}, process.env, "checkpointShellChanges");
@@ -97,9 +102,9 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		};
 	}
 
-	function checkpointingEnabled(cwd: string, trusted = sessionTrusted): boolean {
+	function checkpointingEnabled(cwd: string, trusted = sessionTrusted, hasUI = true): boolean {
 		const fallback = nycode.getSettings?.() as Record<string, unknown> | undefined;
-		return isFileCheckpointingEnabled(cwd, os.homedir(), trusted, fallback);
+		return isFileCheckpointingEnabled(cwd, os.homedir(), trusted, fallback, process.env, hasUI);
 	}
 
 	const rewindFiles: RewindFilesFn = async (
@@ -188,11 +193,13 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		shadow.runRef = undefined;
 		shell.reset();
 		sessionTrusted = isProjectApprovedSilently(ctx);
+		sessionUI = ctx.ui;
 		shadow.workTree = ctx.cwd;
 		setRewindFilesHandler(rewindFiles);
 		checkpoints.clear();
 		shadow.touched.clear();
-		if (!checkpointingEnabled(ctx.cwd, sessionTrusted)) {
+		shadow.disabled = false;
+		if (!checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI)) {
 			shadow.shadowDir = undefined;
 			return;
 		}
@@ -274,7 +281,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		// Claude: "Set to 1 to disable file checkpointing. The /rewind command will not be
 		// able to restore code changes." No snapshot means turn_end's `if (!snap) return`
 		// always fires, so no checkpoint is ever recorded.
-		if (!checkpointingEnabled(ctx.cwd)) return;
+		if (!checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI)) return;
 		const continued = prompted ? undefined : continuedCheckpoint(ctx);
 		if (continued) {
 			shadow.runRef = continued.ref;
@@ -288,7 +295,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	nycode.on("message_start", async (event, ctx) => {
 		if (event.message.role !== "user") return;
 		if (turnSnapshotted || pending) return;
-		if (!checkpointingEnabled(ctx.cwd)) return;
+		if (!checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI)) return;
 		turnSnapshotted = true;
 		pending = await shadow.snapshot();
 	});
@@ -298,11 +305,12 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	// tool has run the pre-edit content is gone.
 	nycode.on("tool_call", async (event, ctx) => {
 		if (event.toolName === "bash") {
-			if (shellChangesEnabled() && checkpointingEnabled(ctx.cwd)) await shell.before(event.toolCallId, ctx.cwd);
+			if (shellChangesEnabled() && checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI))
+				await shell.before(event.toolCallId, ctx.cwd);
 			return;
 		}
 		const targets = event.toolName === "apply_patch" ? patchTargets(event.input) : editTargets(event);
-		if (targets.length === 0 || !checkpointingEnabled(ctx.cwd)) return;
+		if (targets.length === 0 || !checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI)) return;
 		for (const target of targets) await trackTarget(target, ctx); // NOSONAR typescript:S9382 - git index lock forbids parallel index writes
 	});
 
@@ -407,7 +415,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 
 	// The run ended: snapshot again, so the files changed before the next run's start are the user's own edits.
 	nycode.on("agent_end", async (_event, ctx) => {
-		if (!checkpointingEnabled(ctx.cwd)) return;
+		if (!checkpointingEnabled(ctx.cwd, sessionTrusted, ctx.hasUI)) return;
 		const target = findLastUserMessage(ctx);
 		const recorded = target ? checkpoints.get(target.entryId) : undefined;
 		if (!recorded?.ref) return;

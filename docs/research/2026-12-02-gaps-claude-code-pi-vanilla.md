@@ -196,6 +196,25 @@ U1 depende de uma rodada da main para fechar; U2–U4 e U6 são testáveis offli
 U4 em todas de S4/S5 (mais visível em `plan-ask-contradiction`, 1 turno, e `multi-collkit`, `multi-textkit`); U1 também em
 `hard-tz-schedule`, `hard-report-pipeline`, `hard-test-triage`.
 
+### 4.1 Implementação
+
+- **U2 (G2) — feito (2026-12-05, closure wave 2).** `isFileCheckpointingEnabled` ganhou o parâmetro `hasUI`
+  (`checkpoints.ts`): sem UI e sem nada declarado, devolve `false` a menos que
+  `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1`; `fileCheckpointingEnabled` declarado (true ou false) em qualquer camada
+  continua valendo nos dois modos, e o interativo não mudou. Todos os pontos de decisão do `index.ts`
+  (`session_start`, `turn_start`, `message_start`, `tool_call`, `agent_end`) passam `ctx.hasUI`. Red citado:
+  `U2: a session without UI spawns no git at startup` — "AssertionError: no git at session_start, 6 !== 0". Green:
+  8/8 em `test/extensions/git-checkpoint/rewind/git-checkpoint-headless.test.ts` (partida sem UI sem nenhum `git`,
+  opt-in por env e por setting ligam, false explícito vence o env) e 111/111 na suíte de git-checkpoint.
+- **U3 (G3) — feito (2026-12-05, closure wave 2).** `shadow.ts` exporta `GIT_TIMEOUT_MS = 30_000` e todo `git` do
+  sombra passa `timeout` ao `nycode.exec`; um processo morto pelo timeout trava `shadow.disabled` pelo resto da
+  sessão (rearmado em cada `session_start`), chamadas posteriores cortam sem spawnar `git` e um único aviso
+  ("Checkpoints desligados nesta sessão: o git não respondeu dentro de 30 segundos") sai pelo `onDisabled`. Red
+  citado: `U3: every shadow git exec carries the 30 s timeout` — "expected undefined to be 30000"; `U3: a session
+  whose git hangs...` — "5 !== 3" (git ainda spawnado depois do kill). Green: os 3 testes U3 do mesmo arquivo com
+  exec falso morto por timeout (sem espera real de 30 s). Falta a medida de aceitação contra as referências
+  guardadas (rodada da main), como nas outras unidades.
+
 ## 5. O que já está bom
 
 - Acerto: à frente do pi na base (0,978 contra 0,940, P=0,975) e na s8 (35/36 contra 32/36); empate com o CC.

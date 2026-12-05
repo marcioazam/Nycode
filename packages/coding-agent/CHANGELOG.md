@@ -150,6 +150,7 @@
 - `PrintModeOptions` accepts `undefined` for its optional fields
 - Split `extensions/codemode/execute.ts` by responsibility into `execute/{worker-pool,store,output,discovery-globals,model-globals}.ts`, preserving all public exports
 - Internal `rg`/`fd`/`git` resolution returns absolute PATH executables memoized per process, skipping empty, relative and inside-cwd PATH entries so a binary planted in a repository cannot hijack a search or a git query on Windows; the per-call synchronous `<tool> --version` probe is gone, and cache entries are re-resolved when the binary disappears (W2 OS command tuning, G4)
+- File checkpointing stays off in sessions without UI (`-p` print/json/rpc), where `/rewind` cannot be used: no shadow repository is created and no `git` process is spawned unless the session opts in with `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1` or a declared `fileCheckpointingEnabled: true`; interactive defaults are unchanged (gap G2 of `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md`)
 
 ### Fixed
 
@@ -364,6 +365,7 @@
 - Stopping a `run` shell on Windows now kills the whole process tree at the first (SIGINT) stop stage: `process.kill(pid, "SIGINT")` is TerminateProcess there, so the root died before the later `taskkill /F /T` stages, which can no longer walk the tree from a dead root and left grandchildren running
 - External editor commands and `/memory edit` no longer use a shell on Windows: `.cmd` editors start through cross-spawn, quoted editor paths stay one argument, file paths with spaces are passed directly, and Node's DEP0190 shell-argument warning is gone (W2 OS command tuning, G9)
 - `experimental.searchV2` grep cursor pages use a deterministic ripgrep path order, so paging cannot repeat or skip matches because parallel ripgrep returned them in a different order (W2 OS command tuning, G5)
+- A stalled `git` of the file-checkpoint shadow repository no longer pins a session's startup or turns: every call now carries a 30 s timeout, and a git killed by it turns checkpointing off for the rest of the session with a single warning instead of hanging (gap G3 of `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md`)
 
 ## [2.0.3] - 2026-11-26
 

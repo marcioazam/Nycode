@@ -392,7 +392,10 @@ export async function restoreConversation(
  * 1. Explicit disable env vars (`CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1` or `NYCODE_DISABLE_FILE_CHECKPOINTING=1`)
  * 2. Managed settings (`managed-settings.json` / `managed-settings.d`)
  * 3. Settings chain (user -> project/local when trusted -> `--settings` flag)
- * 4. In-memory fallback settings, defaulting to `true`.
+ * 4. In-memory fallback settings.
+ * Without any declaration the default is `true` with a UI. In a session without UI (print/json/rpc
+ * `-p`), where /rewind cannot be used, checkpointing stays off unless explicitly opted in: a declared
+ * `fileCheckpointingEnabled: true` in any layer above, or `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1`.
  */
 export function isFileCheckpointingEnabled(
 	cwd: string,
@@ -400,6 +403,7 @@ export function isFileCheckpointingEnabled(
 	trusted = false,
 	fallbackSettings?: Record<string, unknown>,
 	env: NodeJS.ProcessEnv = process.env,
+	hasUI = true,
 ): boolean {
 	if (env.CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING === "1" || env.NYCODE_DISABLE_FILE_CHECKPOINTING === "1") {
 		return false;
@@ -432,6 +436,7 @@ export function isFileCheckpointingEnabled(
 	if (typeof fallbackSettings?.fileCheckpointingEnabled === "boolean") {
 		return fallbackSettings.fileCheckpointingEnabled;
 	}
+	if (!hasUI && env.NYCODE_ENABLE_SDK_FILE_CHECKPOINTING !== "1") return false;
 	return true;
 }
 
