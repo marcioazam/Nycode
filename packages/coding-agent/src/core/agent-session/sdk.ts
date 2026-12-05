@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@nycode/agent-core";
 import type { ModelsSimpleStreamOptions } from "@nycode/ai";
 import { isContextManagementDisabledForSession } from "@nycode/ai/api/anthropic-messages";
-import { clampThinkingLevel, type Message, type Model, streamSimple } from "@nycode/ai/compat";
+import { type Api, clampThinkingLevel, type Message, type Model, streamSimple } from "@nycode/ai/compat";
 import { getAgentDir } from "../../config.ts";
 import { resolvePath } from "../../fs/paths.ts";
 import { formatNoModelsAvailableMessage } from "../auth/auth-guidance.ts";
@@ -64,11 +64,11 @@ export interface CreateAgentSessionOptions {
 	modelRuntime?: ModelRuntime | undefined;
 
 	/** Model to use. Default: from settings, else first available */
-	model?: Model<any> | undefined;
+	model?: Model<Api> | undefined;
 	/** Thinking level. Default: from settings, else 'medium' (clamped to model capabilities) */
 	thinkingLevel?: ThinkingLevel | undefined;
 	/** Models available for cycling (Ctrl+P in interactive mode) */
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
+	scopedModels?: Array<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
 
 	/**
 	 * Optional default tool suppression mode when no explicit allowlist is provided.
@@ -395,7 +395,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const cacheAffinityKey = process.env.NYCODE_CACHE_AFFINITY_KEY || undefined;
 	const requestSessionId = () => cacheAffinityKey ?? sessionManager.getSessionId();
 	const buildRequestOptions = (
-		model: Model<any>,
+		model: Model<Api>,
 		options: ModelsSimpleStreamOptions = {},
 	): ModelsSimpleStreamOptions => {
 		const providerRetrySettings = settingsManager.getProviderRetrySettings();
@@ -440,7 +440,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	};
 	// Warm only requests for the selected model. Requests a virtual selection routed, or that an
 	// extension redirected, may not be repeated by the next request, so warming them could be wasted.
-	const cacheContextIsCurrent = (requestModel: Model<any>) => {
+	const cacheContextIsCurrent = (requestModel: Model<Api>) => {
 		const messages = agent.state.messages;
 		return () => {
 			const currentModel = agent.state.model;
@@ -604,9 +604,9 @@ export interface CreateAgentSessionFromServicesOptions {
 	services: AgentSessionServices;
 	sessionManager: SessionManager;
 	sessionStartEvent?: SessionStartEvent | undefined;
-	model?: Model<any> | undefined;
+	model?: Model<Api> | undefined;
 	thinkingLevel?: ThinkingLevel | undefined;
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
+	scopedModels?: Array<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
 	tools?: string[] | undefined;
 	excludeTools?: CreateAgentSessionOptions["excludeTools"];
 	noTools?: CreateAgentSessionOptions["noTools"];

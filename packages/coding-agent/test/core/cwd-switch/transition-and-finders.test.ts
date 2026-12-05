@@ -10,6 +10,7 @@ import {
 	openSync,
 	readdirSync,
 	readFileSync,
+	type readSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -48,14 +49,15 @@ vi.mock("../../../src/core/trust/trust-manager.ts", () => ({
 
 // The tests drive private shapes of the session manager structurally.
 const SessionManager: any = RealSessionManager;
-const setCwdTransaction = (mgr: any, cwd: string): any => realSetCwd(mgr, cwd);
+const setCwdTransaction = realSetCwd;
+// loose wrapper: the tests pass structural fakes of TransitionHost
 const sessionCwdTransition = (h: any, f: string, o: any): Promise<any> => realTransition(h, f, o);
 const roots: string[] = [];
 afterAll(() => {
 	for (const r of roots) rmSync(r, { recursive: true, force: true });
 });
 
-const assistant = (t: any) => ({
+const assistant = (t: string) => ({
 	role: "assistant",
 	content: [{ type: "text", text: t }],
 	api: "x",
@@ -88,11 +90,13 @@ function fx({ flushed = true } = {}) {
 	}
 	return { root, a, b, dir, sm, file: sm.getSessionFile() };
 }
-const utimes = (f: any, sec: any) => utimesSync(f, sec, sec);
-const lines = (f: any) => readFileSync(f, "utf8").split("\n");
+type Fx = ReturnType<typeof fx>;
+const utimes = (f: string, sec: number) => utimesSync(f, sec, sec);
+const lines = (f: string) => readFileSync(f, "utf8").split("\n");
 // A live SessionManager holds `<file>.lock` (session write lock); only other files are leftovers.
-const stray = (dir: any) => readdirSync(dir).filter((n) => !n.endsWith(".jsonl") && !n.endsWith(".jsonl.lock"));
+const stray = (dir: string) => readdirSync(dir).filter((n) => !n.endsWith(".jsonl") && !n.endsWith(".jsonl.lock"));
 
+// the marker is published on globalThis through a Symbol.for key, an untyped internal shape
 test("marca de presença publicada", () => assert.ok((globalThis as any)[MARK]?.version === 1));
 
 test("sucesso: mesmo id, entradas intactas, cabeçalho novo, open/list/modo, sem sobras", async () => {
@@ -112,7 +116,7 @@ test("sucesso: mesmo id, entradas intactas, cabeçalho novo, open/list/modo, sem
 	assert.equal(statSync(f.file).mode & 0o777, 0o640);
 	assert.deepEqual(stray(f.dir), []);
 	assert.deepEqual(
-		(await SessionManager.list(f.b, f.dir)).map((s: any) => s.id),
+		(await SessionManager.list(f.b, f.dir)).map((s: { id: string }) => s.id),
 		[id],
 	);
 	assert.deepEqual(await SessionManager.list(f.a, f.dir), []);
@@ -163,20 +167,20 @@ test("acréscimo de outro processo ANTES do /cd sobrevive (a transação lê o d
 for (const [name, mutate, re] of [
 	[
 		"cabeçalho corrompido",
-		(f: any) => writeFileSync(f.file, `{not json\n${lines(f.file).slice(1).join("\n")}`),
+		(f: Fx) => writeFileSync(f.file, `{not json\n${lines(f.file).slice(1).join("\n")}`),
 		/não é JSON/,
 	],
 	[
 		"1ª linha não é cabeçalho",
-		(f: any) => writeFileSync(f.file, `${lines(f.file).slice(1).join("\n")}`),
+		(f: Fx) => writeFileSync(f.file, `${lines(f.file).slice(1).join("\n")}`),
 		/não é um cabeçalho/,
 	],
 	[
 		"id divergente",
-		(f: any) => writeFileSync(f.file, readFileSync(f.file, "utf8").replace(f.sm.getSessionId(), "outro-id")),
+		(f: Fx) => writeFileSync(f.file, readFileSync(f.file, "utf8").replace(f.sm.getSessionId(), "outro-id")),
 		/difere da sessão aberta/,
 	],
-] as [string, (f: any) => void, RegExp][]) {
+] as [string, (f: Fx) => void, RegExp][]) {
 	test(`aborta sem gravar: ${name}`, () => {
 		const f = fx();
 		mutate(f);
@@ -217,19 +221,26 @@ test("sessão em memória: só memória", () => {
 	assert.equal(sm.getCwd(), "/tmp");
 });
 
-function host(f: any, switchImpl: any, extra = {}) {
+// shape of the cwd-transition info objects the tests capture
+type CwdInfoShape = { ok: boolean; cwd?: string; trusted?: boolean; policy?: boolean; reason?: string };
+
+type SwitchImpl = (n: number, p: string) => Promise<{ cancelled: boolean }>;
+
+function host(f: Fx, switchImpl: SwitchImpl, extra = {}) {
+	// mixed record of fake-host invocations: heterogeneous tags and payloads
 	const calls: any[] = [];
 	const h = {
 		sessionManager: f.sm,
 		clearStatusIndicator() {},
-		createProjectTrustContext: (c: any) => ({ cwd: c }),
-		handleFatalRuntimeError: async (p: any, e: any) => {
+		createProjectTrustContext: (c: string) => ({ cwd: c }),
+		handleFatalRuntimeError: async (p: string, e: Error) => {
 			calls.push(["fatal", p, e.message]);
 			return { cancelled: true, fatal: true };
 		},
 		runtimeHost: {
 			cwd: f.b,
 			services: { agentDir: f.root, settingsManager: { projectTrusted: true } },
+			// structural fake of the runtime host switchSession options
 			switchSession: async (p: any, o: any) => {
 				calls.push(["switch", SessionManager.open(p).getCwd(), typeof o.projectTrustContextFactory]);
 				return switchImpl(calls.length, p);
@@ -265,7 +276,7 @@ test("cancelamento por extensão: cwd antigo, bytes originais", async () => {
 test("falha ao criar o runtime: desfaz o cabeçalho e religa no cwd antigo", async () => {
 	const f = fx();
 	const orig = readFileSync(f.file);
-	const { h, calls } = host(f, async (n: any) => {
+	const { h, calls } = host(f, async (n) => {
 		if (n === 1) throw new Error("boom");
 		return { cancelled: false };
 	});
@@ -331,11 +342,11 @@ test("--approve não vaza para cwd novo com recursos que exigem confiança e sem
 
 test("withSession recebe (ctx, info): sucesso e recuperação após falha", async () => {
 	const f = fx();
-	const seen: any[] = [];
-	const withSession = async (_c: any, info: any) => {
+	const seen: CwdInfoShape[] = [];
+	const withSession = async (_c: unknown, info: CwdInfoShape) => {
 		seen.push(info);
 	};
-	const ok = host(f, async (_n: any, _p: any) => ({ cancelled: false }));
+	const ok = host(f, async (_n, _p) => ({ cancelled: false }));
 	ok.h.runtimeHost.switchSession = async (_p, o) => {
 		await o.withSession({});
 		return { cancelled: false };
@@ -350,7 +361,7 @@ test("withSession recebe (ctx, info): sucesso e recuperação após falha", asyn
 		return { cancelled: false };
 	};
 	await sessionCwdTransition(bad.h, f.file, { piSessionCwd: { cwd: f.a === f.b ? f.root : f.b }, withSession });
-	assert.equal(seen.pop().ok, false);
+	assert.equal(must(seen.pop(), "last info").ok, false);
 });
 
 // ---- D12: cauda concorrente também no undo -----------------------------------------------------------------------
@@ -376,12 +387,13 @@ async function trustCase({
 	saved = null as boolean | null,
 	trustedAfter = false,
 	dflt = undefined as string | undefined,
-	withSession = undefined as any,
-} = {}): Promise<any> {
+	withSession = undefined as ((ctx: unknown, info: CwdInfoShape) => unknown) | undefined,
+} = {}) {
 	const f = fx();
 	const orig = readFileSync(f.file);
 	const ctx = { trusted: true };
 	const { h, calls } = host(f, async () => ({ cancelled: false }));
+	// structural fake: the test adds methods the literal type lacks
 	const sm: any = h.runtimeHost.services.settingsManager;
 	if (dflt) sm.getDefaultProjectTrust = () => dflt;
 	h.runtimeHost.switchSession = async (p, o) => {
@@ -402,9 +414,9 @@ async function trustCase({
 		Object.assign(hooks, savedHooks);
 	}
 }
-const rolledBack = ({ f, calls, orig }: any) => {
+const rolledBack = ({ f, calls, orig }: Awaited<ReturnType<typeof trustCase>>) => {
 	assert.deepEqual(
-		calls.map((c: any) => c[1]),
+		calls.map((c) => c[1]),
 		[f.b, f.a],
 	); // religou no cwd antigo, confiável
 	assert.equal(calls[1][2], true);
@@ -429,12 +441,12 @@ for (const [name, opts] of [
 	["--no-approve", { argv: ["--no-approve"] }],
 	["-na", { argv: ["-na"] }],
 	["defaultProjectTrust never", { dflt: "never" }],
-] as [string, any][]) {
+] as [string, Parameters<typeof trustCase>[0]][]) {
 	test(`política (${name}): /cd conclui sem fingir carga (policy:true, trusted:false)`, async () => {
 		const c = await trustCase(opts);
 		assert.deepEqual(c.r, { cancelled: false, piSessionCwd: { ok: true, cwd: c.f.b, trusted: false, policy: true } });
 		assert.deepEqual(
-			c.calls.map((x: any) => x[1]),
+			c.calls.map((x) => x[1]),
 			[c.f.b],
 		);
 		assert.equal(JSON.parse(must(lines(c.f.file)[0], "header line")).cwd, c.f.b);
@@ -442,19 +454,19 @@ for (const [name, opts] of [
 }
 
 test("política: o info do withSession já traz policy:true e é igual ao resultado final", async () => {
-	const seen: any[] = [];
+	const seen: CwdInfoShape[] = [];
 	const c = await trustCase({
 		argv: ["--no-approve"],
-		withSession: async (_c: any, info: any) => {
+		withSession: async (_c: unknown, info: CwdInfoShape) => {
 			seen.push(info);
 		},
 	});
 	assert.equal(seen.length, 1);
-	assert.equal(seen[0].policy, true);
+	assert.equal(must(seen[0], "first info").policy, true);
 	assert.deepEqual(seen[0], c.r.piSessionCwd);
 	const ok = await trustCase({
 		trustedAfter: true,
-		withSession: async (_c: any, info: any) => {
+		withSession: async (_c: unknown, info: CwdInfoShape) => {
 			seen.push(info);
 		},
 	});
@@ -467,7 +479,7 @@ test("cwd sem recursos que exigem confiança: nenhum consentimento, nenhuma reve
 	assert.equal(c.r.piSessionCwd.ok, true);
 	assert.equal(c.r.piSessionCwd.trusted, true);
 	assert.deepEqual(
-		c.calls.map((x: any) => x[1]),
+		c.calls.map((x) => x[1]),
 		[c.f.b],
 	);
 	const d = await trustCase({ needs: false, trustedAfter: false }); // decisão salva negada em pasta sem recursos: nada a recusar
@@ -539,16 +551,19 @@ test("D11: sessão movida (cabeçalho novo, pasta antiga): padrão do cwd novo a
 		assert.equal(rb.getCwd(), b);
 		const ra = SessionManager.continueRecent(a);
 		assert.notEqual(ra.getSessionId(), id); // sessão nova para o cwd antigo
-		assert.deepEqual((await SessionManager.list(b)).map((s: any) => s.id).sort(), [id, stay.getSessionId()].sort());
 		assert.deepEqual(
-			(await SessionManager.list(a)).map((s: any) => s.id),
+			(await SessionManager.list(b)).map((s: { id: string }) => s.id).sort(),
+			[id, stay.getSessionId()].sort(),
+		);
+		assert.deepEqual(
+			(await SessionManager.list(a)).map((s: { id: string }) => s.id),
 			[],
 		);
-		assert.equal((await SessionManager.list(b)).filter((s: any) => s.id === id).length, 1); // sem contagem dupla
+		assert.equal((await SessionManager.list(b)).filter((s: { id: string }) => s.id === id).length, 1); // sem contagem dupla
 		assert.equal(SessionManager.open(file).getCwd(), b);
 		// diretório explícito segue nativo
 		assert.deepEqual(
-			(await SessionManager.list(b, join(agent, "sessions", "..", "nada"))).map((s: any) => s.id),
+			(await SessionManager.list(b, join(agent, "sessions", "..", "nada"))).map((s: { id: string }) => s.id),
 			[],
 		);
 	} finally {
@@ -588,7 +603,10 @@ test("D11: mais recente entre as duas origens, id repetido conta uma vez, corrom
 		writeFileSync(copy, readFileSync(native.getSessionFile()));
 		utimes(copy, t + 90);
 		assert.equal(SessionManager.findById(b, native.getSessionId()), copy);
-		assert.equal((await SessionManager.list(b)).filter((s: any) => s.id === native.getSessionId()).length, 1);
+		assert.equal(
+			(await SessionManager.list(b)).filter((s: { id: string }) => s.id === native.getSessionId()).length,
+			1,
+		);
 		// corrompido ou não-sessão: ignorados
 		writeFileSync(join(dup, "ruim.jsonl"), "{nao json\n");
 		writeFileSync(join(dup, "vazio.jsonl"), "");
@@ -605,9 +623,9 @@ test("D11: mais recente entre as duas origens, id repetido conta uma vez, corrom
 });
 
 // ---- fix-cwd-review: F1–F4 (docs/specs/claude-code-parity/fix-cwd-review.md) --------------------------------------
-const hdr = (id: any, cwd: any) =>
+const hdr = (id: string, cwd?: string) =>
 	`${JSON.stringify({ type: "session", version: 3, id, timestamp: "x", ...(cwd ? { cwd } : {}) })}\n`;
-function withAgent(fn: any) {
+function withAgent(fn: (agent: string, root: string) => Promise<void>) {
 	return async () => {
 		const agent = mkdtempSync(join(tmpdir(), "session-cwd-scan-"));
 		roots.push(agent);
@@ -623,17 +641,18 @@ function withAgent(fn: any) {
 		}
 	};
 }
+// structural fake: installCwdFinders expects the real SessionManager shape
 const fakeSM = (): any => ({
 	list: async () => ["native-list"],
 	continueRecent: () => "native-recent",
 	findById: () => "native-find",
 	create: () => "created",
-	open: (p: any) => ({ opened: p }),
+	open: (p: string) => ({ opened: p }),
 });
 
 test(
 	"F1: varredura além do orçamento (20001 arquivos) falha explicitamente, não devolve parcial",
-	withAgent(async (agent: any, root: any) => {
+	withAgent(async (agent, root) => {
 		const want = join(agent, "want");
 		mkdirSync(want);
 		const d = join(root, "zz");
@@ -651,7 +670,7 @@ test(
 
 test(
 	"F1/F2: limites de entradas, diretórios e prazo também falham fechado (limites injetados)",
-	withAgent(async (agent: any, root: any) => {
+	withAgent(async (agent, root) => {
 		assert.ok(scanLimits, "scanLimits exportado");
 		const want = join(agent, "want");
 		mkdirSync(want);
@@ -681,7 +700,7 @@ test(
 
 test(
 	"F2: links simbólicos (pasta ou arquivo) para fora do perfil não são seguidos; raiz inexistente = vazio; raiz link = erro",
-	withAgent(async (agent: any, root: any) => {
+	withAgent(async (agent, root) => {
 		const want = join(agent, "want");
 		mkdirSync(want);
 		const outside = mkdtempSync(join(tmpdir(), "session-cwd-out-"));
@@ -693,7 +712,7 @@ test(
 		symlinkSync(join(outside, "alheio.jsonl"), join(root, "real", "link-file.jsonl"));
 		writeFileSync(join(root, "real", "meu.jsonl"), hdr("meu", want));
 		assert.deepEqual(
-			scanForCwd(want).map((s) => s.id),
+			scanForCwd(want).map((s: { id: string }) => s.id),
 			["meu"],
 		);
 		rmSync(root, { recursive: true, force: true });
@@ -704,7 +723,7 @@ test(
 
 test(
 	"F2: list honra o AbortSignal",
-	withAgent(async (agent: any, root: any) => {
+	withAgent(async (agent, root) => {
 		mkdirSync(join(root, "a"), { recursive: true });
 		writeFileSync(join(root, "a", "x.jsonl"), hdr("x", agent));
 		const SM = fakeSM();
@@ -713,15 +732,15 @@ test(
 	}),
 );
 
-function bakOf(f: any) {
+function bakOf(f: Fx) {
 	return join(f.dir, readdirSync(f.dir).find((n) => n.includes("cwd-bak")) as string);
 }
 
 test("F3: cauda do backup truncada abaixo do ponto lido ou com NUL/linha incompleta: finish falha e o backup fica", () => {
 	for (const mutate of [
-		(bak: any, size: any) => truncateSync(bak, size - 5),
-		(bak: any) => appendFileSync(bak, "x\u0000"),
-		(bak: any) => appendFileSync(bak, '{"type":"message"'),
+		(bak: string, size: number) => truncateSync(bak, size - 5),
+		(bak: string) => appendFileSync(bak, "x\u0000"),
+		(bak: string) => appendFileSync(bak, '{"type":"message"'),
 	]) {
 		const f = fx();
 		const tx = setCwdTransaction(f.sm, f.b);
@@ -735,13 +754,13 @@ test("F3: cauda do backup truncada abaixo do ponto lido ou com NUL/linha incompl
 });
 
 test("F3: readFully repete leituras curtas, falha em EOF curto e recusa tamanho acima do limite", () => {
-	const fake =
-		(steps: any): any =>
-		(_fd: any, buf: any, off: any, _len: any, _pos: any) => {
-			const n = steps.shift();
+	// readSync is overloaded; the fake implements only the positional (fd, buf, offset, length, position) form readFully calls
+	const fake = (steps: number[]) =>
+		((_fd: number, buf: Buffer, off: number) => {
+			const n = must(steps.shift(), "fake read step");
 			buf.fill(7, off, off + n);
 			return n;
-		};
+		}) as unknown as typeof readSync;
 	const buf = Buffer.alloc(10);
 	readFully(0, buf, 0, 10, 0, fake([3, 4, 3]));
 	assert.ok(buf.every((b) => b === 7));
@@ -771,11 +790,13 @@ test("F4: reconciliação final que falha NÃO vira sucesso: erro fatal nativo c
 
 test("K23: handleResumeSession diverts to the cwd transition when options.piSessionCwd exists", async () => {
 	const f = fx();
+	// structural fake of InteractiveMode: only the members handleResumeSession touches
 	const self: any = {
 		sessionManager: f.sm,
 		clearStatusIndicator() {},
 		runtimeHost: { switchSession: async () => assert.fail("a plain resume must not run") },
 	};
+	// private-member access: the test drives handleResumeSession directly
 	const r = await (InteractiveMode.prototype as any).handleResumeSession.call(self, "/outra/sessao.jsonl", {
 		piSessionCwd: { cwd: f.b },
 	});
@@ -784,5 +805,6 @@ test("K23: handleResumeSession diverts to the cwd transition when options.piSess
 });
 
 test("K23: SessionManager has the cwd-aware finders installed at load", () => {
+	// internal install marker behind a Symbol.for key
 	assert.equal((SessionManager as any)[Symbol.for("nycode.session-cwd.finders")], true);
 });

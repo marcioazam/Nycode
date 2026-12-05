@@ -15,7 +15,7 @@ import { execSync } from "child_process";
 import { describe, expect, it } from "vitest";
 import { complete, getModel, getModels } from "../../../src/compat.ts";
 import type { AssistantMessage, Usage } from "../../../src/types/messages.ts";
-import type { Model } from "../../../src/types/model-types.ts";
+import type { Api, Model } from "../../../src/types/model-types.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
 import { isContextOverflow } from "../../../src/utils/errors/overflow.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
@@ -53,7 +53,7 @@ interface OverflowResult {
 	response: AssistantMessage;
 }
 
-async function testContextOverflow(model: Model<any>, apiKey: string): Promise<OverflowResult> {
+async function testContextOverflow(model: Model<Api>, apiKey: string): Promise<OverflowResult> {
 	const overflowContent = generateOverflowContent(model.contextWindow);
 
 	const context: Context = {
@@ -167,8 +167,8 @@ describe("Context overflow error handling", () => {
 
 	describe.skipIf(!process.env.OPENAI_API_KEY)("OpenAI Completions", () => {
 		it("gpt-4o-mini - should detect overflow via isContextOverflow", async () => {
-			const model = { ...getModel("openai", "gpt-4o-mini") };
-			model.api = "openai-completions" as any;
+			const model: Model<Api> = { ...getModel("openai", "gpt-4o-mini") };
+			model.api = "openai-completions";
 			const result = await testContextOverflow(model, process.env.OPENAI_API_KEY!);
 			logResult(result);
 

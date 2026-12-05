@@ -16,7 +16,9 @@ afterEach(() => {
 
 // The source tests drive the modules with partial fakes, without types.
 const __a_avisos_notificar: any = __typed_avisos_notificar;
+// partial fakes: the tests drive the modules with implementations of only the members they use
 const __a_avisos_turno: any = __typed_avisos_turno;
+// partial fakes: the tests drive the modules with implementations of only the members they use
 const __a_ui_terminal: any = __typed_ui_terminal;
 
 const n = __a_avisos_notificar;

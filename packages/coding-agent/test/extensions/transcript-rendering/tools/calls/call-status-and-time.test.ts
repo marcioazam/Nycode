@@ -11,7 +11,10 @@ import {
 	icon,
 	mod,
 	nativeComponent,
+	type Ouvinte,
+	type Ouvintes,
 	plain,
+	type ResolverTeste,
 	reguaRun,
 	semRespiro,
 	tg,
@@ -38,18 +41,18 @@ const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
 // Tema ANSI: a hora é alinhada pela largura visível real (as marcas <cor> do tema de teste contariam como colunas).
 const ansiTheme = { fg: (_c: string, t: string) => `\x1b[2m${t}\x1b[22m`, bold: (t: string) => `\x1b[1m${t}\x1b[22m` };
 const comHora = (branch: unknown[] = []) => {
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
 	on.session_start?.({}, { sessionManager: { getBranch: () => branch } });
-	return { on, resolver };
+	return { on, resolver: cap.resolver as ResolverTeste };
 };
 
 // 2026-11-14: a hora à direita é a do TÉRMINO da execução; enquanto roda não há hora.
@@ -63,7 +66,7 @@ test("hora: tool ao vivo mostra a hora do término à direita, alinhada à largu
 	const titulo = (c: Record<string, unknown>, largura = 80) =>
 		w.renderCall({ command: "ls" }, ansiTheme, ctx({ args: { command: "ls" }, ...c })).render(largura);
 	// Respiro: antes o título era a 1ª linha; agora vem depois da linha de respiro.
-	const rodando = plain(titulo({ toolCallId: "vivo-1", isPartial: true })[1]).trimEnd();
+	const rodando = plain(titulo({ toolCallId: "vivo-1", isPartial: true })[1] as string).trimEnd();
 	assert.doesNotMatch(rodando, /\d\d:\d\d$/);
 	on.tool_execution_end({ toolCallId: "vivo-1", toolName: "bash" });
 	const linha = semRespiro(titulo({ toolCallId: "vivo-1" }))[0];
@@ -87,13 +90,13 @@ test("hora: histórico usa o horário do resultado (término); tool em andamento
 		{ type: "message", message: { role: "user", timestamp: 1 } },
 		{ type: "message", message: { role: "toolResult", toolCallId: "hist-1", timestamp: T } },
 	];
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
@@ -108,9 +111,10 @@ test("hora: histórico usa o horário do resultado (término); tool em andamento
 			},
 		},
 	);
+	const resolver = cap.resolver as ResolverTeste;
 	const w = resolver("read", base);
 	const c = ctx({ args: { path: "/work/proj/a.ts" }, toolCallId: "hist-1", durationMs: 120_000 });
-	assert.ok(ficha(w.renderCall({}, ansiTheme, c).render(90)[0]).endsWith("  09:41"));
+	assert.ok(ficha(w.renderCall({}, ansiTheme, c).render(90)[0] as string).endsWith("  09:41"));
 	w.renderCall({}, ansiTheme, c).render(90);
 	assert.equal(leituras, 1, "o histórico é lido uma vez por chamada");
 	w.renderCall({}, ansiTheme, ctx({ args: { path: "a" }, toolCallId: "andando", isPartial: true })).render(90);
@@ -122,10 +126,10 @@ test("hora: demais ferramentas (ícone) também ganham a hora na 1ª linha quand
 	on.tool_execution_end({ toolCallId: "mcp-1", toolName: "mcp__x" });
 	const w = resolver("mcp__x", base);
 	const rows = w.renderCall({}, ansiTheme, { state: {}, toolCallId: "mcp-1" }).render(60).map(plain);
-	assert.equal(visibleWidth(rows[0]), 58);
-	assert.match(rows[0], /native-call +\d\d:\d\d$/);
+	assert.equal(visibleWidth(rows[0] as string), 58);
+	assert.match(rows[0] as string, /native-call +\d\d:\d\d$/);
 	const curta = w.renderCall({}, ansiTheme, { state: {}, toolCallId: "mcp-1" }).render(14).map(plain);
-	assert.doesNotMatch(curta[0], /\d\d:\d\d$/);
+	assert.doesNotMatch(curta[0] as string, /\d\d:\d\d$/);
 });
 
 // Antigo (2026-11-14): bolinha pulsando, com um timer pedindo redesenho. Novo: sem ícone de estado no chat;
@@ -189,13 +193,17 @@ test("tool sem renderCall (run): linha com ícone, nome, argumentos resumidos e 
 	const { on, resolver } = comHora();
 	const w = resolver("run", () => ({}));
 	const args = { action: "wait", id: "rhwep1", timeout_s: 300 };
-	const vivo = plain(w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1", isPartial: true })).render(70)[0]);
+	const vivo = plain(
+		w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1", isPartial: true })).render(70)[0] as string,
+	);
 	assert.equal(vivo, `  ${icon(toolIcon("run"))} run · wait rhwep1 · 300s`);
 	on.tool_execution_end({ toolCallId: "run-1", toolName: "run" });
-	const feito = plain(w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1" })).render(70)[0]);
+	const feito = plain(w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1" })).render(70)[0] as string);
 	assert.match(feito, /^ {2}. run · wait rhwep1 · 300s +\d\d:\d\d$/);
 	assert.equal(visibleWidth(feito), 66); // caixa própria: 70 menos outputPad (1 de cada lado) e o recuo direito (2)
-	const erro = plain(w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1", isError: true })).render(70)[0]);
+	const erro = plain(
+		w.renderCall(args, ansiTheme, ctx({ args, toolCallId: "run-1", isError: true })).render(70)[0] as string,
+	);
 	assert.ok(erro.startsWith(`  ${icon(toolIcon("run"))} run · erro · `), erro);
 	const longo = { action: "start", command: "x".repeat(200), await: true };
 	assert.ok(
@@ -219,7 +227,7 @@ test("Task: verbo como título, id apagado, barra e contagem sem percentual; res
 	const args = { action: "start", id: 1, activeForm: "Ajustando fundos" };
 	const c = ctx({ args, toolCallId: "todo-1", state });
 	assert.equal(
-		plain(w.renderCall(args, ansiTheme, { ...c, isPartial: true }).render(80)[0]),
+		plain(w.renderCall(args, ansiTheme, { ...c, isPartial: true }).render(80)[0] as string),
 		`  ${icon(toolIcon("todo"))} Iniciar #1`,
 	);
 	on.tool_execution_end({ toolCallId: "todo-1", toolName: "todo" });
@@ -235,7 +243,7 @@ test("Task: verbo como título, id apagado, barra e contagem sem percentual; res
 		c,
 	);
 	assert.deepEqual(res.render(80), []);
-	const linha = plain(w.renderCall(args, ansiTheme, c).render(80)[0]);
+	const linha = plain(w.renderCall(args, ansiTheme, c).render(80)[0] as string);
 	assert.match(linha, /^ {2}. Iniciada #1 {2}Tema: fundo verde +██╌╌╌╌ 1\/3 {2}\d\d:\d\d$/);
 	assert.equal(tuiWidth(linha), 78);
 	// add: o número vem do resultado (a tarefa nova é a de maior id)
@@ -248,7 +256,9 @@ test("Task: verbo como título, id apagado, barra e contagem sem percentual; res
 		ctx({ args: a2, state: s2 }),
 	);
 	assert.ok(
-		plain(w.renderCall(a2, ansiTheme, ctx({ args: a2, state: s2 })).render(80)[0]).includes("Adicionada #3  Hora"),
+		plain(w.renderCall(a2, ansiTheme, ctx({ args: a2, state: s2 })).render(80)[0] as string).includes(
+			"Adicionada #3  Hora",
+		),
 	);
 	// lista e erro: o desenho nativo continua embaixo
 	const s3 = {};
@@ -301,7 +311,7 @@ test("memory: sem fundo e sem corpo cru; a frase traz a hora e o erro aparece co
 		call.every((r: string) => !r.includes("[customMessageBg]") && !r.includes("[tool")),
 		call.join("|"),
 	);
-	assert.match(plain(call[0]), /Memory · failed · x · não encontrada +\d\d:\d\d$/);
+	assert.match(plain(call[0] as string), /Memory · failed · x · não encontrada +\d\d:\d\d$/);
 });
 
 // Run com cabeçalho curto (verbo + nome do run) e linha de fatos (estado em cor,
@@ -471,11 +481,11 @@ test("run vivo: tempo corrente e barra enquanto o registro diz running; terminad
 		);
 		r.render(120);
 		// Largura folgada: as tags <cor> do tema de teste contam como colunas.
-		const vivo = w.renderCall(c.args, cor, c).render(400)[0];
+		const vivo = w.renderCall(c.args, cor, c).render(400)[0] as string;
 		assert.match(plain(vivo).replace(/\[[a-zA-Z]+\]/g, ""), /^ ▸ suite8 {2}[━─]{10} rodando · 1:1\d · shell {2,}rv1/);
 		assert.ok(vivo.includes("<accent>━</c>"), "barra acesa");
 		rec.state = "done";
-		const fim = plain(w.renderCall(c.args, cor, c).render(400)[0]).replace(/\[[a-zA-Z]+\]/g, "");
+		const fim = plain(w.renderCall(c.args, cor, c).render(400)[0] as string).replace(/\[[a-zA-Z]+\]/g, "");
 		assert.match(fim, /^ ▸ suite8 {2}rodando · shell {2,}rv1/, "sem barra e sem tempo corrente");
 	} finally {
 		if (salvo === undefined) delete g[KEY];

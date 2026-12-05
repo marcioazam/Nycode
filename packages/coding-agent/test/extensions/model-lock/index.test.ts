@@ -7,37 +7,54 @@ const A = { provider: "p", id: "a" };
 const B = { provider: "o", id: "x/y" };
 const C = { provider: "q", id: "c" };
 const TODOS = [A, B, C];
-afterEach(() => delete (globalThis as any)[SINK]);
 
-function cria(env: Record<string, string | undefined> = {}, modeloAtual: any = A, nivel = "high") {
-	const handlers = new Map<string, any>();
-	const comandos = new Map<string, any>();
+interface Modelo {
+	provider: string;
+	id: string;
+}
+
+// heterogeneous fake bus: handlers of every event type share one registry, any is their only common type
+type AnyHandler = (...a: any[]) => any;
+
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
+afterEach(() => Reflect.deleteProperty(globalThis, SINK));
+
+function cria(env: Record<string, string | undefined> = {}, modeloAtual: Modelo = A, nivel = "high") {
+	const handlers = new Map<string, AnyHandler>();
+	const comandos = new Map<string, { handler: (args: string, ctx: unknown) => unknown }>();
 	const estado = { modelo: modeloAtual, nivel };
-	const chamadas: any[] = [];
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
-		registerCommand: (n: string, c: any) => comandos.set(n, c),
+	const chamadas: Array<[string, string]> = [];
+	const nycode = {
+		on: (n: string, h: AnyHandler) => handlers.set(n, h),
+		registerCommand: (n: string, c: { handler: (args: string, ctx: unknown) => unknown }) => comandos.set(n, c),
 		getThinkingLevel: () => estado.nivel,
 		setThinkingLevel: (l: string) => {
 			chamadas.push(["nivel", l]);
 			estado.nivel = l;
 		},
-		setModel: async (mo: any) => {
+		setModel: async (mo: Modelo) => {
 			chamadas.push(["modelo", `${mo.provider}/${mo.id}`]);
 			estado.modelo = mo;
 			return true;
 		},
 	};
+	// fake provider runtime: records the positional arguments of every call shape untyped
 	const rt: any = { calls: [] as any[] };
+	// the wrapper forwards whatever arguments the caller passes
 	rt.streamSimple = (...a: any[]) => {
 		rt.calls.push(["ss", ...a]);
 		return "ss";
 	};
+	// the wrapper forwards whatever arguments the caller passes
 	rt.stream = (...a: any[]) => {
 		rt.calls.push(["s", ...a]);
 		return "s";
 	};
-	const status: any[] = [];
+	const status: Array<string | undefined> = [];
 	const avisos: Array<[string, string]> = [];
 	const ui = {
 		notify: (t: string, k: string) => avisos.push([t, k]),
@@ -49,7 +66,7 @@ function cria(env: Record<string, string | undefined> = {}, modeloAtual: any = A
 		find: (p: string, id: string) => TODOS.find((x) => x.provider === p && x.id === id),
 		getAvailable: () => TODOS,
 	};
-	const ctx: any = {
+	const ctx = {
 		hasUI: true,
 		ui,
 		modelRegistry: registry,
@@ -57,8 +74,8 @@ function cria(env: Record<string, string | undefined> = {}, modeloAtual: any = A
 			return estado.modelo;
 		},
 	};
-	montar(nycode, { env });
-	const h = (n: string, ...a: any[]) => handlers.get(n)(...a);
+	montar(nycode as never, { env });
+	const h = (n: string, ...a: unknown[]) => must(handlers.get(n), n)(...a);
 	return {
 		nycode,
 		rt,
@@ -72,10 +89,10 @@ function cria(env: Record<string, string | undefined> = {}, modeloAtual: any = A
 		comandos,
 		h,
 		start: (c = ctx) => h("session_start", {}, c),
-		cmd: (a: string, c = ctx) => comandos.get("travar-modelos").handler(a, c),
+		cmd: (a: string, c = ctx) => must(comandos.get("travar-modelos"), "travar-modelos").handler(a, c),
 	};
 }
-const LOCK = (models: any) => JSON.stringify({ version: 1, models });
+const LOCK = (models: Record<string, string[]>) => JSON.stringify({ version: 1, models });
 
 test("sem trava: repassa com os mesmos argumentos", () => {
 	const t = cria();
@@ -91,8 +108,8 @@ test("sem trava: repassa com os mesmos argumentos", () => {
 });
 
 test("trava do ambiente (filho sem UI): troca o proibido e deixa o permitido", () => {
-	const recebidos: any[] = [];
-	(globalThis as any)[SINK] = (x: any) => recebidos.push(x);
+	const recebidos: unknown[] = [];
+	Reflect.set(globalThis, SINK, (x: unknown) => recebidos.push(x));
 	const t = cria({ NYCODE_SUBAGENT: "1", NYCODE_MODEL_LOCK: LOCK({ "p/a": ["low"], "q/c": ["medium", "high"] }) });
 	const semUi = { ...t.ctx, hasUI: false };
 	t.start(semUi);
@@ -211,7 +228,7 @@ test("model_select para modelo proibido é desfeito com aviso, sem recursão", a
 	t.start();
 	// simula o nycode: setModel dispara model_select
 	const setOrig = t.nycode.setModel;
-	t.nycode.setModel = async (mo: any) => {
+	t.nycode.setModel = async (mo: Modelo) => {
 		const r = await setOrig(mo);
 		await t.h("model_select", { model: mo, previousModel: B, source: "set" }, t.ctx);
 		return r;
@@ -293,10 +310,10 @@ test("reload: a instância nova troca o embrulho da antiga, sem empilhar", () =>
 			throw new Error("ctx is stale");
 		},
 	});
-	const handlers = new Map<string, any>();
+	const handlers = new Map<string, AnyHandler>();
 	montar(
 		{
-			on: (n: string, h: any) => handlers.set(n, h),
+			on: (n: string, h: AnyHandler) => handlers.set(n, h),
 			registerCommand: () => {},
 			getThinkingLevel: () => "low",
 			setThinkingLevel: () => {},
@@ -308,7 +325,7 @@ test("reload: a instância nova troca o embrulho da antiga, sem empilhar", () =>
 		runtime: velho.rt,
 		find: (p: string, id: string) => TODOS.find((x) => x.provider === p && x.id === id),
 	};
-	handlers.get("session_start")({}, { hasUI: false, modelRegistry: registry, model: A });
+	must(handlers.get("session_start"), "session_start")({}, { hasUI: false, modelRegistry: registry, model: A });
 	assert.notEqual(velho.rt.streamSimple, antigo);
 	assert.equal(velho.rt.streamSimple.original, antigo.original);
 	assert.equal(velho.rt.streamSimple(B, {}, { reasoning: "high" }), "ss"); // avaliador do /goal logo após o reload

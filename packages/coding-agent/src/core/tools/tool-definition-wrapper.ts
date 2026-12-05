@@ -59,6 +59,7 @@ export function wrapToolDefinition<TDetails = unknown>(
  * This keeps AgentSession's internal registry definition-first even when a caller
  * provides plain AgentTool overrides that do not include prompt metadata or renderers.
  */
+// `any`: tools of every parameter type pass through here; the synthesized definition carries no schema type.
 export function createToolDefinitionFromAgentTool(tool: AgentTool<any>): ToolDefinition<any, unknown> {
 	return {
 		name: tool.name,

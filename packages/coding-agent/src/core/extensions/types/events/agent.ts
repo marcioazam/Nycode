@@ -258,6 +258,7 @@ export interface ToolExecutionUpdateEvent {
 	toolName: string;
 	// `any`: the tool's own arguments and results; the event carries them through unchanged.
 	args: any;
+	// `any`: as above; the tool's own partial result.
 	partialResult: any;
 	/** Set when another tool (for example a codemode script) made this call. */
 	parentToolCallId?: string;
@@ -287,8 +288,8 @@ export type ModelSelectSource = "set" | "cycle" | "restore";
 export interface ModelSelectEvent {
 	type: "model_select";
 	// `any`: the API type of a model is chosen by the provider; extensions accept every model.
-	model: Model<any>;
-	previousModel: Model<any> | undefined;
+	model: Model<Api>;
+	previousModel: Model<Api> | undefined;
 	source: ModelSelectSource;
 }
 

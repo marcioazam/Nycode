@@ -3,7 +3,7 @@
  */
 
 import type { ThinkingLevel } from "@nycode/agent-core";
-import type { Model } from "@nycode/ai/compat";
+import type { Api, Model } from "@nycode/ai/compat";
 import { type Component, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME } from "../../../config.ts";
 import type { PromptDisposition } from "../../../core/agent-session/agent-session-types.ts";
@@ -29,7 +29,7 @@ import { SYSTEM_THEME_NAME } from "../theme/system-theme.ts";
 import { getAvailableThemes } from "../theme/theme.ts";
 
 /** Suffix for the model-switch status line: what the switch costs in uncached prompt tokens, or nothing. */
-export function cacheLossNotice(mode: InteractiveMode, model: Model<any>): string {
+export function cacheLossNotice(mode: InteractiveMode, model: Model<Api>): string {
 	const loss = modelSwitchCacheLoss(
 		mode.sessionManager.getBranch(),
 		`${model.provider}/${model.id}`,
@@ -514,7 +514,7 @@ export const selectorMethods = {
 		this.showModelSelector(searchTerm);
 	},
 
-	async findExactModelMatch(this: InteractiveMode, searchTerm: string): Promise<Model<any> | undefined> {
+	async findExactModelMatch(this: InteractiveMode, searchTerm: string): Promise<Model<Api> | undefined> {
 		const cachedModels =
 			this.session.scopedModels.length > 0
 				? this.session.scopedModels.map((scoped) => scoped.model)
@@ -560,7 +560,7 @@ export const selectorMethods = {
 
 	async maybeWarnAboutAnthropicSubscriptionAuth(
 		this: InteractiveMode,
-		model: Model<any> | undefined = this.session.model,
+		model: Model<Api> | undefined = this.session.model,
 	): Promise<void> {
 		if (this.settingsManager.getWarnings().anthropicExtraUsage === false) {
 			return;
@@ -657,7 +657,7 @@ export const selectorMethods = {
 
 	showModelSelector(this: InteractiveMode, initialSearchInput?: string): void {
 		this.showSelector((done) => {
-			const selectModel = async (model: Model<any>, persist: boolean) => {
+			const selectModel = async (model: Model<Api>, persist: boolean) => {
 				try {
 					await this.session.setModel(model, { persist });
 					this.updateAvailableProviderCount();

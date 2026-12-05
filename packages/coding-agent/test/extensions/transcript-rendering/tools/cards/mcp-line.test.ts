@@ -1,9 +1,10 @@
 // Ferramentas MCP em uma linha: ver mcp/mcp-line.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { McpEstado } from "../../../../../src/extensions/transcript-rendering/mcp/mcp-line.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/mcp/mcp-line.ts";
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
-import { ctx, mod, nativeComponent, plain as plain0 } from "../tool-render-fixtures.ts";
+import { ctx, mod, nativeComponent, plain as plain0, type ResolverTeste } from "../tool-render-fixtures.ts";
 
 const { linhaMcp } = __m1;
 const { iniciou, terminou } = __m2;
@@ -43,7 +44,7 @@ const amb = (f: () => void, env: Record<string, string> = {}) => {
 };
 const NOME = "mcp__computer_use_linux__screenshot";
 const ARGS = { wm_class: "Nybot", max_width: 900 };
-const desenha = (st: any, c: Record<string, unknown>, agora: number, w = 200) =>
+const desenha = (st: McpEstado, c: Record<string, unknown>, agora: number, w = 200) =>
 	linhaMcp(NOME, ARGS, st, th, ctx({ toolCallId: "mcp-t", ...c }), w, { agora: () => agora }) as string[];
 
 test('executando: uma linha com a chave respirando, só o tempo vivo à direita e a barra fina; sem "aguardando"', () =>
@@ -99,7 +100,7 @@ test("erro e aviso: resumo na cor do estado, chave vermelha ou âmbar, uma linha
 
 test("flash na troca: ao assentar a linha sobe do fundo em 500 ms, uma vez; histórico e movimento reduzido já nascem assentados", () =>
 	amb(() => {
-		const st: any = {};
+		const st: McpEstado = {};
 		desenha(st, { isPartial: true }, 1000);
 		st.uiMcp = { res: "imagem", aviso: false };
 		const k0 = desenha(st, { isPartial: false, durationMs: 900 }, 1100)[0]!;
@@ -119,7 +120,7 @@ test("flash na troca: ao assentar a linha sobe do fundo em 500 ms, uma vez; hist
 test("movimento reduzido: sem flash e sem respiração", () =>
 	amb(
 		() => {
-			const r: any = {};
+			const r: McpEstado = {};
 			desenha(r, { isPartial: true }, 1000);
 			r.uiMcp = { res: "imagem", aviso: false };
 			assert.ok(!desenha(r, { isPartial: false, durationMs: 900 }, 1100)[0]!.includes("\x1b[38;2;"));
@@ -130,18 +131,14 @@ test("movimento reduzido: sem flash e sem respiração", () =>
 
 test("integração: mcp__ vira uma linha sem caixa; expandido mostra o corpo; demais tools não mudam; imagem segue no resultado", () =>
 	amb(() => {
-		const w =
-			(mod as any).default &&
-			(() => {
-				let r: any;
-				mod.default({
-					registerToolRenderer: (x: unknown) => {
-						r = x;
-					},
-					on: () => {},
-				} as never);
-				return r;
-			})();
+		const cap: { r?: ResolverTeste } = {};
+		mod.default({
+			registerToolRenderer: (x: unknown) => {
+				cap.r = x as ResolverTeste;
+			},
+			on: () => {},
+		} as never);
+		const w = cap.r as ResolverTeste;
 		const r = w(NOME, () => ({
 			renderCall: () => nativeComponent("nativo-call"),
 			renderResult: () => nativeComponent("nativo-result"),
@@ -153,7 +150,7 @@ test("integração: mcp__ vira uma linha sem caixa; expandido mostra o corpo; de
 		assert.deepEqual(corpo, [], "fechado: só a linha");
 		const l = r.renderCall(ARGS, th, c).render(200).map(plain);
 		assert.equal(l.length, 1);
-		assert.match(l[0], /computer_use_linux › screenshot.* imagem {2}1,2 s/);
+		assert.match(l[0] as string, /computer_use_linux › screenshot.* imagem {2}1,2 s/);
 		const aberto = r.renderResult(result, { expanded: true, isPartial: false }, th, c).render(120).map(plain);
 		assert.deepEqual(aberto, ["  nativo-result"]);
 		const outro = w("mcp_nao", () => ({

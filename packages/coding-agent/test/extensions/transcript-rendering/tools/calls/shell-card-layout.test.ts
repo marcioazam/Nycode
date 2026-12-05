@@ -6,13 +6,17 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import * as __m4 from "../../../../../src/extensions/transcript-rendering/icons.ts";
 import * as __m3 from "../../../../../src/extensions/transcript-rendering/motion/shell.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
+import type { Theme } from "../../../../../src/extensions/transcript-rendering/tools/base.ts";
 import { must } from "../../must.ts";
 import {
 	ansiPlain,
 	ctx,
 	icon,
 	mod,
+	type Ouvinte,
+	type Ouvintes,
 	plain,
+	type ResolverTeste,
 	reguaRun,
 	result,
 	semRespiro,
@@ -45,7 +49,7 @@ let n = 0;
 const id = () => `sh-${n++}`;
 const txt = (rows: string[]) => rows.map((l) => plain(l).trimEnd());
 // Chamada + resultado com o mesmo contexto (como o Nycode faz): o cartão lê a saída de context.state no desenho.
-const draw = (args: Args, texto?: string, c: Record<string, unknown> = {}, th: any = ansiPlain, w = 80) => {
+const draw = (args: Args, texto?: string, c: Record<string, unknown> = {}, th: Theme = ansiPlain, w = 80) => {
 	const w0 = wrapped("bash");
 	const shared = ctx({ args, ...c });
 	const call = w0.renderCall(args, th, shared);
@@ -84,22 +88,23 @@ test("título: `Bash · OK · comando` (1ª linha; … se multilinha); `…` sem
 	// args ainda não prontos (streaming): `Run ─ …` com o … em muted
 	const streaming = draw({ command: "ls" }, undefined, { argsComplete: false, isPartial: true });
 	assert.equal(txt(semRespiro(streaming.rows))[0], regua("…", "", 80, "executando"));
-	assert.ok(streaming.rows[1].includes("\x1b[2m…"));
+	assert.ok((streaming.rows[1] as string).includes("\x1b[2m…"));
 });
 
 test("hora: à direita do título só depois do fim", () => {
 	const branch = [{ type: "message", message: { role: "toolResult", toolCallId: "sh-hora", timestamp: T } }];
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
 	on.session_start({}, { sessionManager: { getBranch: () => branch } });
+	const resolver = cap.resolver as ResolverTeste;
 	const w = resolver("bash", () => ({}));
 	const t = (c: Record<string, unknown>) =>
 		txt(
@@ -157,19 +162,20 @@ test("título: sem `─`, estado após o Bash na cor do token e separadores `·`
 
 test("título: hora dim na mesma coluna de antes (w - 1) e sem régua; estreito corta o comando, nunca o estado", () => {
 	const branch = [{ type: "message", message: { role: "toolResult", toolCallId: "sh-tit", timestamp: T } }];
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
 	on.session_start({}, { sessionManager: { getBranch: () => branch } });
+	const resolver = cap.resolver as ResolverTeste;
 	const w0 = resolver("bash", () => ({}));
-	const tit = (cmd: string, w: number, th: any = ansiPlain) =>
+	const tit = (cmd: string, w: number, th: Theme = ansiPlain) =>
 		semRespiro(
 			w0.renderCall({ command: cmd }, th, ctx({ args: { command: cmd }, toolCallId: "sh-tit" })).render(w),
 			w,

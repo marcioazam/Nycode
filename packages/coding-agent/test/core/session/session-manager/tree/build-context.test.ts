@@ -1,3 +1,4 @@
+import type { AgentMessage } from "@nycode/agent-core";
 import { describe, expect, it } from "vitest";
 import {
 	type BranchSummaryEntry,
@@ -12,6 +13,26 @@ import {
 } from "../../../../../src/core/session/session-manager.ts";
 
 import { must } from "../must.ts";
+
+// The context messages asserted here are built by this file's own fixtures, so their shapes are known.
+function summaryText(message: AgentMessage | undefined): string {
+	if (message?.role !== "branchSummary" && message?.role !== "compactionSummary") {
+		throw new Error("expected summary message");
+	}
+	return message.summary;
+}
+
+function userText(message: AgentMessage | undefined): string {
+	if (message?.role !== "user" || typeof message.content !== "string") throw new Error("expected user text message");
+	return message.content;
+}
+
+function assistantText(message: AgentMessage | undefined, blockIndex = 0): string {
+	if (message?.role !== "assistant") throw new Error("expected assistant message");
+	const block = message.content[blockIndex];
+	if (block?.type !== "text") throw new Error("expected text block");
+	return block.text;
+}
 
 function msg(id: string, parentId: string | null, role: "user" | "assistant", text: string): SessionMessageEntry {
 	const base = { type: "message" as const, id, parentId, timestamp: "2025-01-01T00:00:00Z" };
@@ -140,11 +161,11 @@ describe("buildSessionContext", () => {
 
 			// Should have: summary + kept (3,4) + after (6,7) = 5 messages
 			expect(ctx.messages).toHaveLength(5);
-			expect((ctx.messages[0] as any).summary).toContain("Summary of first two turns");
-			expect((ctx.messages[1] as any).content).toBe("second");
-			expect((ctx.messages[2] as any).content[0].text).toBe("response2");
-			expect((ctx.messages[3] as any).content).toBe("third");
-			expect((ctx.messages[4] as any).content[0].text).toBe("response3");
+			expect(summaryText(ctx.messages[0])).toContain("Summary of first two turns");
+			expect(userText(ctx.messages[1])).toBe("second");
+			expect(assistantText(ctx.messages[2])).toBe("response2");
+			expect(userText(ctx.messages[3])).toBe("third");
+			expect(assistantText(ctx.messages[4])).toBe("response3");
 		});
 
 		it("handles compaction keeping from first message", () => {
@@ -158,7 +179,7 @@ describe("buildSessionContext", () => {
 
 			// Summary + all messages (1,2,4)
 			expect(ctx.messages).toHaveLength(4);
-			expect((ctx.messages[0] as any).summary).toContain("Empty summary");
+			expect(summaryText(ctx.messages[0])).toContain("Empty summary");
 		});
 
 		it("multiple compactions uses latest", () => {
@@ -175,7 +196,7 @@ describe("buildSessionContext", () => {
 
 			// Should use second summary, keep from 4
 			expect(ctx.messages).toHaveLength(4);
-			expect((ctx.messages[0] as any).summary).toContain("Second summary");
+			expect(summaryText(ctx.messages[0])).toContain("Second summary");
 		});
 
 		it("buildContextEntries returns compaction-aware entries including custom entries", () => {
@@ -238,11 +259,11 @@ describe("buildSessionContext", () => {
 
 			const ctxA = buildSessionContext(entries, "3");
 			expect(ctxA.messages).toHaveLength(3);
-			expect((ctxA.messages[2] as any).content).toBe("branch A");
+			expect(userText(ctxA.messages[2])).toBe("branch A");
 
 			const ctxB = buildSessionContext(entries, "4");
 			expect(ctxB.messages).toHaveLength(3);
-			expect((ctxB.messages[2] as any).content).toBe("branch B");
+			expect(userText(ctxB.messages[2])).toBe("branch B");
 		});
 
 		it("includes branch summary in path", () => {
@@ -256,8 +277,8 @@ describe("buildSessionContext", () => {
 			const ctx = buildSessionContext(entries, "5");
 
 			expect(ctx.messages).toHaveLength(4);
-			expect((ctx.messages[2] as any).summary).toContain("Summary of abandoned work");
-			expect((ctx.messages[3] as any).content).toBe("new direction");
+			expect(summaryText(ctx.messages[2])).toContain("Summary of abandoned work");
+			expect(userText(ctx.messages[3])).toBe("new direction");
 		});
 
 		it("complex tree with multiple branches and compaction", () => {
@@ -284,20 +305,20 @@ describe("buildSessionContext", () => {
 			// Main path to 7: summary + kept(3,4) + after(6,7)
 			const ctxMain = buildSessionContext(entries, "7");
 			expect(ctxMain.messages).toHaveLength(5);
-			expect((ctxMain.messages[0] as any).summary).toContain("Compacted history");
-			expect((ctxMain.messages[1] as any).content).toBe("q2");
-			expect((ctxMain.messages[2] as any).content[0].text).toBe("r2");
-			expect((ctxMain.messages[3] as any).content).toBe("q3");
-			expect((ctxMain.messages[4] as any).content[0].text).toBe("r3");
+			expect(summaryText(ctxMain.messages[0])).toContain("Compacted history");
+			expect(userText(ctxMain.messages[1])).toBe("q2");
+			expect(assistantText(ctxMain.messages[2])).toBe("r2");
+			expect(userText(ctxMain.messages[3])).toBe("q3");
+			expect(assistantText(ctxMain.messages[4])).toBe("r3");
 
 			// Branch path to 11: 1,2,3 + branch_summary + 11
 			const ctxBranch = buildSessionContext(entries, "11");
 			expect(ctxBranch.messages).toHaveLength(5);
-			expect((ctxBranch.messages[0] as any).content).toBe("start");
-			expect((ctxBranch.messages[1] as any).content[0].text).toBe("r1");
-			expect((ctxBranch.messages[2] as any).content).toBe("q2");
-			expect((ctxBranch.messages[3] as any).summary).toContain("Tried wrong approach");
-			expect((ctxBranch.messages[4] as any).content).toBe("better approach");
+			expect(userText(ctxBranch.messages[0])).toBe("start");
+			expect(assistantText(ctxBranch.messages[1])).toBe("r1");
+			expect(userText(ctxBranch.messages[2])).toBe("q2");
+			expect(summaryText(ctxBranch.messages[3])).toContain("Tried wrong approach");
+			expect(userText(ctxBranch.messages[4])).toBe("better approach");
 		});
 	});
 

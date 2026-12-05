@@ -26,7 +26,9 @@ export const items = (n: number, done = 0) =>
 	Array.from({ length: n }, (_, i) => ({ step: i + 1, text: `item ${i + 1} ${"x".repeat(30)}`, completed: i < done }));
 
 /** Fake TUI with Nycode's focus semantics: setFocus flips `focused` on both components. */
+// dynamic fake: the TUI focus protocol flips `focused` on arbitrary component shapes
 function fakeTui(editor: any, rows = 24) {
+	// dynamic fake: the TUI double mirrors whatever components the test plugs in
 	const tui: any = {
 		focusedComponent: editor,
 		terminal: { rows },
@@ -34,6 +36,7 @@ function fakeTui(editor: any, rows = 24) {
 		requestRender() {
 			tui.renders++;
 		},
+		// dynamic fake: any component shape can take focus
 		setFocus(c: any) {
 			if (tui.focusedComponent && tui.focusedComponent !== c) tui.focusedComponent.focused = false;
 			tui.focusedComponent = c;
@@ -43,6 +46,7 @@ function fakeTui(editor: any, rows = 24) {
 	return tui;
 }
 export function fakeEditor() {
+	// dynamic fake: the editor double grows the members each test plugs in
 	const e: any = {
 		text: "draft in progress",
 		got: [] as string[],
@@ -73,6 +77,7 @@ export function sgr(data: string, top: number, width: number, height: number) {
 		alt: false,
 		ctrl: false,
 		...(wheel ? { wheelDelta: (b & 1) === 1 ? 3 : -3 } : {}),
+		// the exact TuiMouseEvent wire shape, cast past the structural spread
 	} as any;
 }
 export const CLICK = (x: number, y: number) => `\x1b[<0;${x};${y}M`;
@@ -80,15 +85,19 @@ export const WHEEL_DOWN = (x: number, y: number) => `\x1b[<65;${x};${y}M`;
 export const WHEEL_UP = (x: number, y: number) => `\x1b[<64;${x};${y}M`;
 
 /** Widget host copying Nycode's setExtensionWidget/renderWidgetContainer (delete then set; insertion order). */
+// dynamic fake: the editor double of fakeEditor
 export function host(editor: any, rows = 24) {
 	nav.resetTabs(); // the tab state is shared by the whole process: every test starts with Status open
 	const transcriptKeys: string[] = [];
 	const tui = fakeTui(editor, rows);
+	// widget doubles of every shape, keyed by extension id
 	const below = new Map<string, any>();
+	// widget factory doubles of every shape, keyed by extension id
 	const factories = new Map<string, any>();
 	const statuses = new Map<string, string | undefined>();
 	const inputs = new Set<(d: string) => { consume?: boolean } | undefined>();
 	let editorText = editor.text;
+	// partial fake: the host ctx implements only the members the sections read
 	const ctx: any = {
 		cwd: tmp,
 		hasUI: true,
@@ -97,6 +106,7 @@ export function host(editor: any, rows = 24) {
 		ui: {
 			theme,
 			setStatus: (k: string, v: string | undefined) => void statuses.set(k, v),
+			// widget factory doubles of every shape
 			setWidget(key: string, content: any, o?: any) {
 				below.delete(key);
 				factories.delete(key);
@@ -106,6 +116,7 @@ export function host(editor: any, rows = 24) {
 				below.set(key, content(tui, theme));
 			},
 			notify() {},
+			// listener doubles of every shape
 			onTerminalInput: (l: any) => {
 				inputs.add(l);
 				return () => void inputs.delete(l);
@@ -193,7 +204,9 @@ export const rec = () =>
 		cost: 0,
 		ownerPid: process.pid,
 		activity: "x",
+		// the record literal double of a fleet lane, cast past the full wire type
 	}) as any;
+// fleet lane record doubles
 export async function boot(command: string | undefined, records: any[]) {
 	writeFileSync(
 		join(agentDir, "settings.json"),
@@ -201,9 +214,10 @@ export async function boot(command: string | undefined, records: any[]) {
 	);
 	const editor = fakeEditor();
 	const h = host(editor);
+	// heterogeneous fake bus: handlers of every event type share one registry
 	const handlers = new Map<string, Array<(e: any, c: any) => void>>();
 	const nycode = {
-		on: (n: string, f: any) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+		on: (n: string, f: (e: any, c: any) => void) => handlers.set(n, [...(handlers.get(n) ?? []), f]), // heterogeneous fake bus
 		events: { on: () => () => {} },
 		registerCommand() {},
 		// "built-in" is the segment with no script: Nycode's own empty statusLine command turns the default launcher off.
@@ -213,7 +227,9 @@ export async function boot(command: string | undefined, records: any[]) {
 		registerShortcut() {},
 	};
 	const source = { list: () => records, onChange: () => () => {}, hasForeground: () => false };
+	// partial fakes: only the members the extensions read
 	registerFleetUi(nycode as any, () => source as any);
+	// partial fake: only the members the extension reads
 	statusLine(nycode as any);
 	const plan = new PlanSection();
 	for (const f of handlers.get("session_start") ?? []) f({}, h.ctx);

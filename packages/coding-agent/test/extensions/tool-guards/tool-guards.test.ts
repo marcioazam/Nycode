@@ -3,10 +3,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { hasGeneratedHeader, isGeneratedFile } from "../../../src/extensions/tool-guards/generated-guard.ts";
 import toolGuards from "../../../src/extensions/tool-guards/index.ts";
 import { findImpossibleOldText } from "../../../src/extensions/tool-guards/stream-edit-guard.ts";
 
+// heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
 type Handler = (event: any, ctx: any) => any;
 
 function must<T>(value: T | undefined, what: string): T {
@@ -23,7 +25,8 @@ function load(env: Record<string, string>) {
 				handlers[name] = handler;
 			},
 			sendMessage: (message: unknown, options: unknown) => sent.push({ message, options }),
-		} as any,
+			// partial fake: only `on` and `sendMessage` are used by the extension
+		} as unknown as ExtensionAPI,
 		env,
 	);
 	return { handlers, sent };

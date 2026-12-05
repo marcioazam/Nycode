@@ -49,6 +49,7 @@ describe("message JSON types", () => {
 	});
 
 	it("rejects non-JSON detail types", () => {
+		// deliberately `any`-valued: the test asserts non-JSON detail types are rejected
 		type OptionalAny = { value?: any };
 		expectTypeOf<ToolResultMessage<OptionalAny>>().toEqualTypeOf<never>();
 		expectTypeOf<ToolResultMessage<undefined[]>>().toEqualTypeOf<never>();

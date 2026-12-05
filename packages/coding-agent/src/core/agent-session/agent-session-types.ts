@@ -1,7 +1,7 @@
 /** Public types of `AgentSession`: its events, construction config and the option and result shapes of its methods. */
 
 import type { Agent, AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@nycode/agent-core";
-import type { ImageContent, Model } from "@nycode/ai/compat";
+import type { Api, ImageContent, Model } from "@nycode/ai/compat";
 import type { CompactionResult } from "../compaction/index.ts";
 import type {
 	ContextUsage,
@@ -95,7 +95,7 @@ export interface AgentSessionConfig {
 	settingsManager: SettingsManager;
 	cwd: string;
 	/** Models to cycle through with Ctrl+P (from --models flag) */
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
+	scopedModels?: Array<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }> | undefined;
 	/** Resource loader for extensions, skills, prompts, themes, context files, and system prompt */
 	resourceLoader: ResourceLoader;
 	/** SDK custom tools registered outside extensions */
@@ -186,7 +186,7 @@ export interface ModelMutationOptions {
 
 /** Result from cycleModel() */
 export interface ModelCycleResult {
-	model: Model<any>;
+	model: Model<Api>;
 	thinkingLevel: ThinkingLevel;
 	/** Whether cycling through scoped models (--models flag) or all available */
 	isScoped: boolean;

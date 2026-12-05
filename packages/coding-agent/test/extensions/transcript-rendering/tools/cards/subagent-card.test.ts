@@ -5,9 +5,13 @@ import { test } from "vitest";
 import * as __m3 from "../../../../../src/extensions/transcript-rendering/icons.ts";
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
 import { linhasStatus, statusDe } from "../../../../../src/extensions/transcript-rendering/subagents/status.ts";
+import type {
+	SubEstadoTool,
+	SubRes,
+} from "../../../../../src/extensions/transcript-rendering/subagents/subagent-card.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/subagents/subagent-card.ts";
 import * as __m4 from "../../../../../src/extensions/transcript-rendering/subagents/subagent-card.ts";
-import { ctx, mod, plain as plain0, visibleWidth } from "../tool-render-fixtures.ts";
+import { ctx, mod, plain as plain0, type ResolverTeste, visibleWidth } from "../tool-render-fixtures.ts";
 
 // o cabeçalho agora leva a faixa neutra (`[customMessageBg]` até o fim); antes sem fundo. `plain` a tira e apara a direita.
 const plain = (s: string) => plain0(s.replace("[customMessageBg]", "")).replace(/ {2,}/g, " ").trimEnd();
@@ -67,7 +71,7 @@ const feito = (extra: Record<string, unknown> = {}) => ({
 	...extra,
 });
 const card = (
-	st: any,
+	st: SubEstadoTool,
 	rs: unknown[],
 	agora: number,
 	extra: Record<string, unknown> = {},
@@ -75,7 +79,8 @@ const card = (
 	o: Record<string, unknown> = {},
 	w = 400,
 ) => {
-	st.uiCartao = { rs, abortou: false };
+	// os rs de teste são objetos parciais de run (só os campos que o cartão lê)
+	st.uiCartao = { rs: rs as SubRes[], abortou: false };
 	return cartaoDaChamada(args, st, th, ctx({ toolCallId: "sub-t", ...extra }), w, {
 		tecla: "ctrl+o",
 		agora: () => agora,
@@ -147,14 +152,14 @@ test('interrompido: stopReason aborted e a chamada que lançou "Subagent was abo
 		assert.doesNotMatch(a.join("\n"), /\berro\b/);
 		// pelo renderizador: erro sem detalhes + texto do Nycode
 		const resolver = (() => {
-			let r: any;
+			const cap: { r?: ResolverTeste } = {};
 			mod.default({
 				registerToolRenderer: (x: unknown) => {
-					r = x;
+					cap.r = x as ResolverTeste;
 				},
 				on: () => {},
 			} as never);
-			return r;
+			return cap.r as ResolverTeste;
 		})();
 		const r = resolver("subagent", () => ({
 			renderCall: () => ({ render: () => ["nativo"], invalidate() {} }),
@@ -169,15 +174,15 @@ test('interrompido: stopReason aborted e a chamada que lançou "Subagent was abo
 			c,
 		).render(80);
 		const linhas = r.renderCall(args, th, c).render(400).map(plain);
-		assert.match(linhas[0], /plan-reviewer · interrompido/); // antes na linha └
+		assert.match(linhas[0] as string, /plan-reviewer · interrompido/); // antes na linha └
 		assert.doesNotMatch(linhas.join("\n"), /\berro\b|Subagent was aborted/);
-		assert.match(linhas[1], /└ interrompido antes de terminar/);
+		assert.match(linhas[1] as string, /└ interrompido antes de terminar/);
 	}));
 
 // um agente tem nome, estado e tempo no cabeçalho (linha [0]); antes na linha └ ([1]).
 test("transição: ao assentar, concluído sai do dim para o verde em 600 ms e erro pulsa duas vezes; depois assenta", () =>
 	comMovimento(() => {
-		const ok: any = {};
+		const ok: SubEstadoTool = {};
 		card(ok, [run()], 1000);
 		const k0 = card(ok, [feito()], 1100)[0]!;
 		assert.ok(k0.includes(`${sgr(RGB.dim!)}concluído`), "k=0: ainda dim");
@@ -189,7 +194,7 @@ test("transição: ao assentar, concluído sai do dim para o verde em 600 ms e e
 		const [, r, g] = /\x1b\[38;2;(\d+);(\d+);(\d+)mconcluído/.exec(k5)!.map(Number);
 		assert.ok(r! < 90 && g! > 90 && g! < 200, `${r},${g}`);
 		assert.ok(card(ok, [feito()], 1800)[0]!.includes("<success>concluído</c>"), "passou de 600 ms: assentado");
-		const er: any = {};
+		const er: SubEstadoTool = {};
 		card(er, [run()], 1000);
 		card(er, [feito({ exitCode: 1 })], 1100); // 1º desenho assentado: fim = 1100
 		const e1 = card(er, [feito({ exitCode: 1 })], 1100 + 150)[0]!; // k = 0.25: pico do 1º pulso
@@ -275,11 +280,18 @@ test("cabeçalho: faixa neutra de ponta a ponta (rodando, concluído e paralelo)
 			bg: (_c: string, t: string) => `${BG}${t}\x1b[49m`,
 		};
 		const cartao = (rs: unknown[], args: Record<string, unknown>, w: number) =>
-			cartaoDaChamada(args, { uiCartao: { rs, abortou: false } } as any, th2, ctx({ toolCallId: "sub-t" }), w, {
-				tecla: "ctrl+o",
-				agora: () => 0,
-				hora: "10:41",
-			}) as string[];
+			cartaoDaChamada(
+				args,
+				{ uiCartao: { rs: rs as SubRes[], abortou: false } },
+				th2,
+				ctx({ toolCallId: "sub-t" }),
+				w,
+				{
+					tecla: "ctrl+o",
+					agora: () => 0,
+					hora: "10:41",
+				},
+			) as string[];
 		for (const [rs, args] of [
 			[[run()], undefined],
 			[[feito()], undefined],
@@ -303,12 +315,14 @@ test("cabeçalho: faixa neutra de ponta a ponta (rodando, concluído e paralelo)
 		const sem = card({}, [run()], 0, {}, undefined, {}, 80);
 		assert.ok(sem[0]!.includes("executando"));
 		const t0 = th.bg;
+		// simula um tema sem bg/getBgAnsi: mesma referência, campos postos como undefined
+		const tmut = th as { bg?: typeof th.bg | undefined; getBgAnsi?: typeof th.getBgAnsi | undefined };
 		try {
-			(th as any).bg = undefined;
-			(th as any).getBgAnsi = undefined;
+			tmut.bg = undefined;
+			tmut.getBgAnsi = undefined;
 			assert.doesNotMatch(card({}, [feito()], 0)[0]!, /\[customMessageBg\]|\x1b\[48/);
 		} finally {
-			(th as any).bg = t0;
+			tmut.bg = t0;
 		}
 	}));
 

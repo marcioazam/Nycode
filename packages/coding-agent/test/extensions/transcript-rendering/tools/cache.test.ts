@@ -1,23 +1,32 @@
 // Perf (docs/perf-sota.md, D2/tarefa 5): hora memoizada por chamada e linha terminada em cache até algo que ela lê mudar.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ansiPlain, base, ctx, ficha, mod } from "./tool-render-fixtures.ts";
+import {
+	ansiPlain,
+	base,
+	ctx,
+	ficha,
+	mod,
+	type Ouvinte,
+	type Ouvintes,
+	type ResolverTeste,
+} from "./tool-render-fixtures.ts";
 
 const T = new Date(2026, 10, 14, 9, 41, 30).getTime();
 const sessao = (ids: string[]) => {
 	const branch = ids.map((id) => ({ type: "message", message: { role: "toolResult", toolCallId: id, timestamp: T } }));
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
 	on.session_start({}, { sessionManager: { getBranch: () => branch } });
-	return resolver;
+	return cap.resolver as ResolverTeste;
 };
 // Tema que conta as chamadas de fg: uma linha vinda do cache não chama o tema.
 const contado = () => {
@@ -41,14 +50,14 @@ const espiaFormat = () => {
 			const f = d.get!.call(this);
 			return (...a: unknown[]) => {
 				o.n++;
-				return (f as any)(...a);
+				return f(...a);
 			};
 		},
 	});
 	return { o, volta: () => Object.defineProperty(Intl.DateTimeFormat.prototype, "format", d) };
 };
 const args = { path: "/work/proj/a.ts" };
-const nova = (id: string, c: Record<string, unknown> = {}, th: any = contado()) => {
+const nova = (id: string, c: Record<string, unknown> = {}, th: ReturnType<typeof contado> = contado()) => {
 	const resolver = sessao([id]);
 	const call = resolver("read", base).renderCall(args, th, ctx({ args, toolCallId: id, durationMs: 120_000, ...c }));
 	return { call, th };
@@ -57,7 +66,7 @@ const nova = (id: string, c: Record<string, unknown> = {}, th: any = contado()) 
 test("cache: mesma saída com e sem cache, com a hora do histórico", () => {
 	const { call } = nova("c-1");
 	const a = call.render(90);
-	assert.ok(ficha(a[0]).endsWith("  09:41"), ficha(a[0]));
+	assert.ok(ficha(a[0] as string).endsWith("  09:41"), ficha(a[0] as string));
 	assert.deepEqual(call.render(90), a);
 	call.invalidate();
 	assert.deepEqual(call.render(90), a, "recalculado após invalidate dá o mesmo");
@@ -97,7 +106,7 @@ test("cache: largura, estado, erro, tema e invalidate recalculam", () => {
 	(c.state as Record<string, unknown>).uiRight = "9 linhas";
 	const depois = comp.render(90);
 	assert.ok(tema.chamadas > n, "mudar o resumo recalcula");
-	assert.match(ficha(depois[0]), /9 linhas/);
+	assert.match(ficha(depois[0] as string), /9 linhas/);
 	assert.notDeepEqual(depois, antes);
 	n = tema.chamadas;
 	c.isError = true;
@@ -108,7 +117,11 @@ test("cache: largura, estado, erro, tema e invalidate recalculam", () => {
 	comp.render(90);
 	assert.ok(tema.chamadas > n, "invalidate recalcula");
 	// tema trocado sob o mesmo objeto (token de fundo diferente) também recalcula
-	const mut: any = contado();
+	const mut: ReturnType<typeof contado> & {
+		bg?: (c: string, x: string) => string;
+		getBgAnsi?: () => string;
+		getFgAnsi?: () => string;
+	} = contado();
 	mut.bg = (_c: string, x: string) => x;
 	mut.getBgAnsi = () => "A";
 	mut.getFgAnsi = () => "F";

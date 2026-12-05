@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { test } from "vitest";
+import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
 import * as mod from "../../../src/extensions/plan-mode/index.ts";
 import * as manage from "../../../src/extensions/plan-mode/manage.ts";
+import type { TodoItem } from "../../../src/extensions/plan-mode/plan-tasks.ts";
 import { PlanSection } from "../../../src/extensions/plan-mode/section.ts";
 import * as t from "../../../src/extensions/plan-mode/table.ts";
 import { nav } from "../../../src/extensions/subagent/section-nav/nav.ts";
@@ -21,7 +23,7 @@ const tagged = {
 /** The tab state is process-wide: every PlanSection test starts with the section as the first (so open) tab. */
 const freshNav = (): void => nav.resetTabs();
 const strip = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
-const item = (step: number, completed = false, extra: Record<string, unknown> = {}) => ({
+const item = (step: number, completed = false, extra: Partial<TodoItem> = {}) => ({
 	step,
 	text: `step ${step}`,
 	completed,
@@ -132,10 +134,12 @@ test("section: the counter runs with the clock, one timer while a step runs, non
 	freshNav();
 	const now = 10_000;
 	const ui = { setWidget: () => {}, onTerminalInput: () => () => {}, getEditorText: () => "", theme: plain };
-	const ctx = { hasUI: true, ui } as any;
+	// partial fake: only the members the section reads
+	const ctx = { hasUI: true, ui } as unknown as ExtensionContext;
 	const p = new PlanSection();
 	p.now = () => now;
 	p.update(ctx, [item(1), item(2)]);
+	// private-member access: the test inspects the section's internal timer
 	assert.ok((p as any).timer, "a step is running: one tick per second");
 	nav.register({
 		id: "run",
@@ -146,38 +150,52 @@ test("section: the counter runs with the clock, one timer while a step runs, non
 		enter: () => false,
 	});
 	nav.open("run"); // another tab opens: Plan is closed and the tab change itself stops the timer
+	// private-member access: the test inspects the section's internal timer
 	assert.equal((p as any).timer, undefined, "closed: no timer");
 	nav.open("plan");
+	// private-member access: the test inspects the section's internal timer
 	assert.ok((p as any).timer, "open again: the tick is back");
 	nav.unregister("run");
 	p.update(ctx, [item(1, true), item(2, true)]);
+	// private-member access: the test inspects the section's internal timer
 	assert.equal((p as any).timer, undefined, "nothing left to run");
 	p.update(ctx, [item(1), item(2)]);
 	p.shutdown(ctx);
+	// private-member access: the test inspects the section's internal timer
 	assert.equal((p as any).timer, undefined, "shutdown clears it");
 });
 
 test("todos from the todo tool reach the Plan section through the nycode:todos event (never the chat)", async () => {
 	freshNav();
 	// Every handler of an event runs, as in nycode: plan-mode/index.ts has two session_start handlers since permission-control (permission-control).
-	const handlers = new Map<string, Array<(...a: any[]) => any>>();
-	const bus = new Map<string, (d: any) => void>();
+	// heterogeneous fake bus: handlers of every event type share one registry, any is their only common type
+	type AnyHandler = (...a: any[]) => any;
+	const handlers = new Map<string, AnyHandler[]>();
+	const bus = new Map<string, (d: unknown) => void>();
+	// dynamic proxy fake: every member the extension asks for falls back to a no-op function
 	const nycode: any = new Proxy(
 		{
-			on: (n: string, h: any) => handlers.set(n, [...(handlers.get(n) ?? []), h]),
-			events: { on: (c: string, h: any) => bus.set(c, h), emit() {} },
+			on: (n: string, h: AnyHandler) => handlers.set(n, [...(handlers.get(n) ?? []), h]),
+			events: { on: (c: string, h: (d: unknown) => void) => bus.set(c, h), emit() {} },
 			getFlag: () => false,
 		},
+		// dynamic proxy fake: the trap indexes the target by an arbitrary key
 		{ get: (t: any, k) => t[k] ?? (() => {}) },
 	);
 	mod.default(nycode);
-	const widgets: any[] = [];
-	const ctx: any = {
+	const widgets: Array<{
+		k: string;
+		f: ((tui: unknown, theme: unknown) => { render: (w: number) => string[] }) | undefined;
+	}> = [];
+	const ctx = {
 		hasUI: true,
 		ui: {
 			theme: plain,
 			setStatus() {},
-			setWidget: (k: string, f: any) => widgets.push({ k, f }),
+			setWidget: (
+				k: string,
+				f: ((tui: unknown, theme: unknown) => { render: (w: number) => string[] }) | undefined,
+			) => widgets.push({ k, f }),
 			getEditorText: () => "",
 			notify() {},
 		},
@@ -192,15 +210,14 @@ test("todos from the todo tool reach the Plan section through the nycode:todos e
 	]);
 	const w = widgets.filter((x) => x.f).at(-1);
 	assert.ok(w, "the Plan widget registers");
-	const body = w
-		.f({ requestRender() {}, terminal: { rows: 40 } }, plain)
+	const body = must(w.f, "widget factory")({ requestRender() {}, terminal: { rows: 40 } }, plain)
 		.render(100)
 		.map(strip)
 		.join("\n");
 	assert.match(body, /Doing two/);
 	assert.match(body, /^Todo 1\/2/m, "a todo list is the Todo tab");
 	listener([]);
-	assert.equal(widgets.at(-1).f, undefined, "an empty list removes the widget");
+	assert.equal(must(widgets.at(-1), "widget").f, undefined, "an empty list removes the widget");
 });
 
 test("the plan clock freezes when every step is done and resumes if a step is added", () => {
@@ -225,7 +242,7 @@ test("management variant 1: note detail line under the row, aligned to the task 
 	];
 	const W = 100;
 	const c = t.columns(W);
-	const detail = strip(t.tableDetail(items[1] as any, plain, W, 3) as string);
+	const detail = strip(t.tableDetail(must(items[1], "item 1"), plain, W, 3) as string);
 	assert.equal(detail.indexOf("↳"), c.num + c.state, "the arrow sits at the task column");
 	assert.equal(
 		strip(t.tableRow(must(items[1], "item 1"), plain, W, new t.PlanTimes(), 0, false, 3)).indexOf("Executar") === -1,
@@ -246,9 +263,12 @@ test("management variant 1: note detail line under the row, aligned to the task 
 		);
 	}
 	freshNav();
-	const ctx = { sessionManager: { getBranch: () => [] } } as any;
+	// partial fake: only the members the section reads
+	const ctx = { sessionManager: { getBranch: () => [] } } as unknown as ExtensionContext;
 	const section = new PlanSection();
+	// private-member injection: the test drives the section without a real TUI
 	(section as any).theme = tagged;
+	// private-member injection: the test drives the section without a real TUI
 	(section as any).tui = { requestRender() {}, terminal: { rows: 40 } };
 	section.now = () => 0;
 	section.update(ctx, items); // registers the Plan tab
@@ -293,12 +313,17 @@ test("spend in the Plan title: tokens and dollars of the assistant messages sinc
 	assert.equal(t.formatSpend({ tokens: 900, cost: 0.004 }), "900 tok · <$0.01");
 	assert.equal(t.formatSpend({ tokens: 2_300_000, cost: 12 }), "2.3M tok · $12.00");
 	const section = new PlanSection();
+	// private-member injection: the test drives the section without a real TUI
 	(section as any).theme = plain;
+	// private-member injection: the test drives the section without a real TUI
 	(section as any).tui = { requestRender() {}, terminal: { rows: 40 } };
+	// private-member injection: the test drives the section without a real session
 	(section as any).ctx = { sessionManager: { getBranch: () => entries } };
 	section.now = () => since;
+	// private-member injection: the test seeds the section's clocks
 	(section as any).times.observe([item(1)], since);
 	freshNav();
+	// private-member access: the section's own ctx seeded above
 	section.update((section as any).ctx, [item(1)]);
 	assert.match(strip(section.render(100).at(-1)!), /^00:00 · 42k tok · \$0\.63/); // footer line (was the bar)
 });
@@ -307,6 +332,7 @@ test("spend in the Plan title: tokens and dollars of the assistant messages sinc
 const DOWN = "\x1b[B";
 function managed(items: unknown[], host: Record<string, unknown> = {}) {
 	freshNav();
+	// private-member access: the test drives the section's internals (theme, tui, ctx, host, clocks)
 	const s = new PlanSection() as any;
 	const log: string[] = [];
 	s.theme = plain;
@@ -443,12 +469,12 @@ test("S02R2-5: tableRow e tableDetail removem sequências de controle de item.te
 		status: "blocked",
 		note: "nota\x1b]0;pwn\x07\x1b[2J\x1bPq#0\x1b\\ limpa\r\nlinha2",
 	});
-	const row = t.tableRow(evil as any, plain, 100, times, 0, false, 1);
+	const row = t.tableRow(evil, plain, 100, times, 0, false, 1);
 	assert.ok(!row.includes("\x1b") && !row.includes("\x07") && !row.includes("\r"), JSON.stringify(row));
 	assert.ok(!row.includes("52;c;QQ=="));
 	assert.ok(row.includes("tarefa ação"), JSON.stringify(row));
 
-	const detail = t.tableDetail(evil as any, plain, 100, 1);
+	const detail = t.tableDetail(evil, plain, 100, 1);
 	assert.ok(detail !== null);
 	assert.ok(!detail.includes("\x1b") && !detail.includes("\x07") && !detail.includes("\r"), JSON.stringify(detail));
 	assert.ok(!detail.includes("pwn"));

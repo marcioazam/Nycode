@@ -1,9 +1,9 @@
-import type { Model } from "@nycode/ai/compat";
+import type { Api, Model } from "@nycode/ai/compat";
 import { defaultModelPerProvider } from "../../../../core/models/model-resolver.ts";
 
 export const RADIUS_LOGIN_INTRO = "Radius is a service crafted for Nycode by the builders of Nycode, Earendil Works";
 
-export function isUnknownModel(model: Model<any> | undefined): boolean {
+export function isUnknownModel(model: Model<Api> | undefined): boolean {
 	return !!model && model.provider === "unknown" && model.id === "unknown" && model.api === "unknown";
 }
 

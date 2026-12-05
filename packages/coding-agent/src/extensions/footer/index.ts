@@ -62,6 +62,7 @@ const arcoIris = (texto: string, fase: number, semCor = false): string =>
 
 /** Embrulha o render dos widgets abaixo do editor (tui.children[5]): tira a linha vazia do topo e, enquanto houver `(max)` na
  * tela, o relógio único redesenha. */
+// `any[]`: positional reach into the TUI's internal widget tree to monkeypatch a render method; no exported type
 function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void {
 	const wb = tui?.children?.[5];
 	if (!wb || typeof wb.render !== "function" || wb[EMBRULHO]) return;

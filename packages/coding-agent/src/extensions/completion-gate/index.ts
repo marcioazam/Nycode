@@ -20,15 +20,11 @@
 
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 
 type Entry = Record<string, any>;
-export interface CompletionDecision {
-	action: "none" | "block";
-	files?: string[];
-	message?: string;
-}
+export type CompletionDecision = { action: "none" } | { action: "block"; files: string[]; message: string };
 
 const CODE =
 	/\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|scala|rb|php|c|h|cc|cpp|hpp|cs|swift|dart|lua|sh|bash|zsh|sql|tf|proto|vue|svelte|astro|zig|ex|exs|erl|hs|ml|r|jl|nim)$/i;
@@ -277,7 +273,7 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 
 export default function completionGateExtension(nycode: ExtensionAPI): void {
 	if (process.env.NYCODE_SUBAGENT === "1") return; // workers: the orchestrator verifies
-	nycode.on("agent_before_settle", async (event: any, ctx: any) => {
+	nycode.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
 		try {
 			if (!resolveNycodeSettings(nycode.getSettings(), process.env).harness.completionGate) return;
 			const decision = decideCompletionGate(ctx.sessionManager.getBranch() as Entry[], ctx.cwd);

@@ -3,7 +3,7 @@
  */
 
 import * as fs from "node:fs";
-import type { Model } from "@nycode/ai/compat";
+import type { Api, Model } from "@nycode/ai/compat";
 import { Spacer } from "@nycode/tui";
 import { copyToClipboard } from "../../../clipboard/clipboard.ts";
 import { resolveTreeNavigationTarget } from "../../../core/agent-session/user-actions/tree-navigation.ts";
@@ -35,7 +35,7 @@ export const sessionSelectorMethods = {
 		let availableModelIds = new Set(availableModels.map((model) => `${model.provider}/${model.id}`));
 		const configuredPatterns = this.settingsManager.getEnabledModels();
 		const sessionScopedModels = this.session.scopedModels;
-		const configuredEnabledIds = (models: readonly Model<any>[]): string[] | null => {
+		const configuredEnabledIds = (models: readonly Model<Api>[]): string[] | null => {
 			if (!configuredPatterns?.length) return null;
 			const resolved = resolveModelScopeFromModels(configuredPatterns, models);
 			const ids = resolved.scopedModels.map((scoped) => `${scoped.model.provider}/${scoped.model.id}`);

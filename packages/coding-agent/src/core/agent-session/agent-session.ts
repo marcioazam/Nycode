@@ -22,7 +22,7 @@ import {
 	DEFAULT_OUTPUT_CONTINUATIONS,
 	type ThinkingLevel,
 } from "@nycode/agent-core";
-import type { AssistantMessage, ImageContent, Model, TextContent } from "@nycode/ai/compat";
+import type { Api, AssistantMessage, ImageContent, Model, TextContent } from "@nycode/ai/compat";
 import type { RpcContextUsageBreakdown } from "../../modes/rpc/rpc-types.ts";
 import type { CompactionResult, IdleCompactionController } from "../compaction/index.ts";
 import type { CompactionPrecompute } from "../compaction/triggers/precompute.ts";
@@ -141,7 +141,7 @@ export class AgentSession {
 	}
 
 	/** Current model (may be undefined if not yet selected) */
-	get model(): Model<any> | undefined {
+	get model(): Model<Api> | undefined {
 		const model = this.agent.state.model;
 		// The agent keeps a placeholder model ("unknown") when no model was resolved, e.g. a resumed session whose
 		// model is gone; callers and the send guards treat that as no model.
@@ -155,7 +155,7 @@ export class AgentSession {
 	}
 
 	/** Under a virtual selection, the physical model and thinking level of the latest successful response. */
-	get routedModel(): { model: Model<any>; thinkingLevel?: ThinkingLevel | undefined } | undefined {
+	get routedModel(): { model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined } | undefined {
 		if (!this.model || !isVirtualModel(this.model)) return undefined;
 		const latest = findLatestResponse(this.agent.state.messages);
 		const model = latest && this.#s.modelRuntime.getPhysicalModel(latest.provider, latest.model);
@@ -222,12 +222,12 @@ export class AgentSession {
 	}
 
 	/** Scoped models for cycling (from --models flag) */
-	get scopedModels(): ReadonlyArray<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }> {
+	get scopedModels(): ReadonlyArray<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }> {
 		return this.#s.scopedModels;
 	}
 
 	/** Update scoped models for cycling */
-	setScopedModels(scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }>): void {
+	setScopedModels(scopedModels: Array<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }>): void {
 		this.#s.scopedModels = scopedModels;
 	}
 
@@ -416,7 +416,7 @@ export class AgentSession {
 	}
 
 	/** Set model directly. */
-	async setModel(model: Model<any>, options: ModelMutationOptions = {}): Promise<void> {
+	async setModel(model: Model<Api>, options: ModelMutationOptions = {}): Promise<void> {
 		return this.#s.models.setModel(model, options);
 	}
 

@@ -24,10 +24,11 @@ function setup(hasUI: boolean, env: Record<string, string>) {
 	const saved = keys.map((k) => process.env[k]);
 	for (const k of keys) delete process.env[k];
 	Object.assign(process.env, env);
-	let handler: any;
-	const calls: any[] = [];
+	let handler: (e: unknown, c: unknown) => void = () => {};
+	const calls: unknown[] = [];
+	// partial fake: só `on` e `getThinkingLevel` são usados pela extensão
 	header({
-		on: (_n: string, h: unknown) => {
+		on: (_n: string, h: (e: unknown, c: unknown) => void) => {
 			handler = h;
 		},
 		getThinkingLevel: () => "medium",
@@ -35,7 +36,7 @@ function setup(hasUI: boolean, env: Record<string, string>) {
 	const ctx = {
 		hasUI,
 		cwd: "/tmp",
-		model: { id: "m1", reasoning: true, contextWindow: 200000 } as any,
+		model: { id: "m1", reasoning: true, contextWindow: 200000 },
 		ui: { setHeader: (f: unknown) => calls.push(f) },
 	};
 	handler({}, ctx);

@@ -1,3 +1,4 @@
+import type { AgentMessage } from "@nycode/agent-core";
 import { existsSync, mkdirSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -6,6 +7,19 @@ import { type CustomEntry, SessionManager } from "../../../../../src/core/sessio
 import { assistantMsg, readSessionFileRoles, userMsg } from "../../../../session-builders/session-builders.ts";
 
 import { must } from "../must.ts";
+
+// The context messages asserted here are built by this file's own fixtures, so their shapes are known.
+function userText(message: AgentMessage | undefined): string {
+	if (message?.role !== "user" || typeof message.content !== "string") throw new Error("expected user text message");
+	return message.content;
+}
+
+function assistantText(message: AgentMessage | undefined, blockIndex = 0): string {
+	if (message?.role !== "assistant") throw new Error("expected assistant message");
+	const block = message.content[blockIndex];
+	if (block?.type !== "text") throw new Error("expected text block");
+	return block.text;
+}
 
 describe("SessionManager append and tree traversal", () => {
 	describe("append operations", () => {
@@ -401,7 +415,7 @@ describe("SessionManager append and tree traversal", () => {
 			const entry2 = session.getEntry(id2);
 			expect(entry2).toBeDefined();
 			if (entry2?.type === "message" && entry2.message.role === "assistant") {
-				expect((entry2.message.content as any)[0].text).toBe("second");
+				expect(assistantText(entry2.message)).toBe("second");
 			}
 		});
 	});
@@ -422,9 +436,9 @@ describe("SessionManager append and tree traversal", () => {
 			const ctx = session.buildSessionContext();
 			expect(ctx.messages).toHaveLength(3); // msg1, msg2, msg4-branch (not msg3)
 
-			expect((ctx.messages[0] as any).content).toBe("msg1");
-			expect((ctx.messages[1] as any).content[0].text).toBe("msg2");
-			expect((ctx.messages[2] as any).content[0].text).toBe("msg4-branch");
+			expect(userText(ctx.messages[0])).toBe("msg1");
+			expect(assistantText(ctx.messages[1])).toBe("msg2");
+			expect(assistantText(ctx.messages[2])).toBe("msg4-branch");
 		});
 	});
 });

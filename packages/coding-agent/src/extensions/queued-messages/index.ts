@@ -115,6 +115,7 @@ const WRAPPED = Symbol.for("nycode.queue-view");
 
 /** Embrulha o render do contêiner de pendências (2º filho do TUI no Nycode 1.5.2); sem ele, não faz nada. */
 export function attachQueueView(
+	// `any`: positional reach into the TUI's internal widget tree (children[1]) to monkeypatch render; no exported type
 	tui: any,
 	style: () => QueueStyle,
 	relogio: () => number = () => performance.now(),

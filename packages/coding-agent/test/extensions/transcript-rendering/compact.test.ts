@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { hookContainer } from "../../../src/extensions/chat-margin/inset.ts";
 import compact, { attach, compactRender, findChat } from "../../../src/extensions/transcript-rendering/compact.ts";
+
+type Child = Parameters<typeof compactRender>[0][number];
+type StartCtx = { hasUI: boolean; ui: { setWidget: (name: string, factory: unknown) => void } };
+type StartHandler = (event: unknown, ctx: StartCtx) => void;
+type WidgetFactory = (tui: unknown) => { render: (width: number) => string[] };
 
 // Mesma forma do ToolExecutionComponent do Nycode 1.5.2 com renderShell 'self': '' + linhas; a linha 0 ignora cliques.
 import { must } from "./must.ts";
@@ -20,7 +26,7 @@ const tool = (rows: string[], shell = "self") => {
 	};
 };
 const text = (rows: string[]) => ({ render: () => rows });
-const lines = (children: any[]) => compactRender(children, 80).lines;
+const lines = (children: Child[]) => compactRender(children, 80).lines;
 
 test("tools consecutivas ficam coladas; a primeira do grupo mantém o respiro", () => {
 	assert.deepEqual(lines([text(["oi"]), tool(["a"]), tool(["b"]), tool(["c", "  │ x"]), text(["", "fim"])]), [
@@ -67,8 +73,8 @@ test("layout: alturas batem com as linhas e o clique na linha colada chega à to
 
 test("findChat acha o contêiner com tools; attach embrulha uma vez e respeita render alheio", () => {
 	class Container {
-		children: any[] = [];
-		mouseLayout: any;
+		children: Child[] = [];
+		mouseLayout = { width: 0, children: [] as { height: number }[] };
 		render(_w: number): string[] {
 			return ["nativo"];
 		}
@@ -81,19 +87,19 @@ test("findChat acha o contêiner com tools; attach embrulha uma vez e respeita r
 	assert.equal(findChat(tui), chat);
 	assert.equal(findChat({ children: [new Container()] }), undefined);
 	assert.equal(findChat(undefined), undefined);
-	assert.equal(attach(chat as any), true);
+	assert.equal(attach(chat), true);
 	assert.deepEqual(chat.render(80), ["oi", "", "a", "b"]);
 	assert.deepEqual(
-		chat.mouseLayout.children.map((c: any) => c.height),
+		chat.mouseLayout.children.map((c) => c.height),
 		[1, 2, 1],
 	);
 	assert.equal(chat.mouseLayout.width, 80);
 	const wrapped = chat.render;
-	assert.equal(attach(chat as any), true);
+	assert.equal(attach(chat), true);
 	assert.equal(chat.render, wrapped);
 	const foreign = new Container();
 	foreign.render = () => ["outro"];
-	assert.equal(attach(foreign as any), false);
+	assert.equal(attach(foreign), false);
 	assert.deepEqual(foreign.render(80), ["outro"]);
 });
 
@@ -102,20 +108,21 @@ test("extensão: widget sem linhas que embrulha o chat quando a primeira tool ap
 	delete process.env.NYCODE_SUBAGENT;
 	try {
 		class Container {
-			children: any[] = [];
+			children: Child[] = [];
 			render(_w: number): string[] {
 				return ["nativo"];
 			}
 		}
 		const chat = new Container();
 		const tui = { children: [chat] };
-		let start: any;
+		let start: StartHandler = () => {};
+		// partial fake: só `on` é usado pela extensão
 		compact({
-			on: (_n: string, h: unknown) => {
+			on: (_n: string, h: StartHandler) => {
 				start = h;
 			},
-		} as any);
-		let factory: any;
+		} as unknown as ExtensionAPI);
+		let factory: WidgetFactory = () => ({ render: () => [] });
 		start({}, { hasUI: false, ui: { setWidget: () => assert.fail("sem UI não registra") } });
 		start(
 			{},
@@ -123,7 +130,7 @@ test("extensão: widget sem linhas que embrulha o chat quando a primeira tool ap
 				hasUI: true,
 				ui: {
 					setWidget: (_n: string, f: unknown) => {
-						factory = f;
+						factory = f as WidgetFactory;
 					},
 				},
 			},
@@ -136,7 +143,8 @@ test("extensão: widget sem linhas que embrulha o chat quando a primeira tool ap
 		assert.deepEqual(chat.render(80), ["", "a", "b"]);
 		process.env.NYCODE_SUBAGENT = "1";
 		const events: string[] = [];
-		compact({ on: (n: string) => events.push(n) } as any);
+		// partial fake: só `on` é usado pela extensão
+		compact({ on: (n: string) => events.push(n) } as unknown as ExtensionAPI);
 		assert.deepEqual(events, []);
 	} finally {
 		if (saved === undefined) delete process.env.NYCODE_SUBAGENT;
@@ -146,8 +154,8 @@ test("extensão: widget sem linhas que embrulha o chat quando a primeira tool ap
 
 // U6: com o chat-margin e a compactação no mesmo contêiner, a ordem de instalação não pode perder nenhum dos dois.
 class Cont {
-	children: any[] = [];
-	mouseLayout: any;
+	children: Child[] = [];
+	mouseLayout = { width: 0, children: [] as { height: number }[] };
 	render(w: number): string[] {
 		return this.children.flatMap((c) => c.render(w));
 	}
@@ -156,19 +164,21 @@ const widgetDe = (chat: Cont) => {
 	const saved = process.env.NYCODE_SUBAGENT;
 	delete process.env.NYCODE_SUBAGENT;
 	try {
-		let start: any, factory: any;
+		let start: StartHandler = () => {},
+			factory: WidgetFactory = () => ({ render: () => [] });
+		// partial fake: só `on` é usado pela extensão
 		compact({
-			on: (_n: string, h: unknown) => {
+			on: (_n: string, h: StartHandler) => {
 				start = h;
 			},
-		} as any);
+		} as unknown as ExtensionAPI);
 		start(
 			{},
 			{
 				hasUI: true,
 				ui: {
 					setWidget: (_n: string, f: unknown) => {
-						factory = f;
+						factory = f as WidgetFactory;
 					},
 				},
 			},
@@ -182,7 +192,7 @@ const widgetDe = (chat: Cont) => {
 
 test("U6: chat-margin instalado antes: a compactação ainda instala e o filtro dos filhos continua rodando", () => {
 	const chat = new Cont();
-	const vistos: any[] = [];
+	const vistos: unknown[] = [];
 	hookContainer(chat, (c) => vistos.push(c));
 	chat.children = [tool(["a"]), tool(["b"])];
 	const widget = widgetDe(chat);
@@ -199,7 +209,7 @@ test("U6: attach recusado não encerra a busca: o widget tenta de novo no quadro
 	const widget = widgetDe(chat);
 	widget.render(80);
 	assert.equal(chat.render, alheio);
-	delete (chat as any).render;
+	delete (chat as Partial<Cont>).render;
 	widget.render(80);
 	assert.deepEqual(chat.render(80), ["", "a", "b"]);
 });
@@ -207,8 +217,8 @@ test("U6: attach recusado não encerra a busca: o widget tenta de novo no quadro
 test("U6: compactação instalada antes: o chat-margin encadeia e não a sobrescreve", () => {
 	const chat = new Cont();
 	chat.children = [tool(["a"]), tool(["b"])];
-	assert.equal(attach(chat as any), true);
-	const vistos: any[] = [];
+	assert.equal(attach(chat), true);
+	const vistos: unknown[] = [];
 	const undo = hookContainer(chat, (c) => vistos.push(c));
 	assert.deepEqual(chat.render(80), ["", "a", "b"]);
 	assert.equal(vistos.length, 2);
@@ -224,7 +234,7 @@ test("U8: mesmas referências e largura reaproveitam o layout; saída igual à r
 	const a = { ...tool([]), render: () => rowsA },
 		b = { ...tool([]), render: () => rowsB };
 	chat.children = [a, b];
-	attach(chat as any);
+	attach(chat);
 	const out1 = chat.render(80);
 	const layout1 = chat.mouseLayout.children;
 	const out2 = chat.render(80);

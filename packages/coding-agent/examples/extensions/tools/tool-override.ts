@@ -116,9 +116,9 @@ export default function (nycode: ExtensionAPI) {
 					content: [{ type: "text", text }] as TextContent[],
 					details: { lines: lines.length },
 				};
-			} catch (error: any) {
+			} catch (error: unknown) {
 				return {
-					content: [{ type: "text", text: `Error reading file: ${error.message}` }] as TextContent[],
+					content: [{ type: "text", text: `Error reading file: ${(error as Error).message}` }] as TextContent[],
 					details: { error: true },
 				};
 			}

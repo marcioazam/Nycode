@@ -61,6 +61,7 @@ describe("Documentation example", () => {
 	});
 
 	it("custom compaction example dispatches through modelRegistry.complete", async () => {
+		// loose handler type: the test invokes it with partial fakes of the event and context
 		let handler: ((event: any, ctx: any) => Promise<any>) | undefined;
 		customCompactionExtension({
 			on(event, fn) {

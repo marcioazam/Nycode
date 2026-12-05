@@ -16,6 +16,7 @@ import {
 	tintaAlfa,
 	trechos,
 } from "../../../../src/extensions/transcript-rendering/motion/streaming-text.ts";
+import { must } from "../must.ts";
 
 process.env.TERM = "xterm-256color";
 delete process.env.NO_COLOR;
@@ -180,14 +181,15 @@ class MouseRegion {
 		this.child = c;
 	}
 }
+type MsgT = Parameters<typeof trechos>[0];
 const fabrica = () => {
 	class Assistant {
-		lastMessage: any;
+		lastMessage: MsgT | undefined;
 		isStreaming = false;
 		hideThinkingBlock = true;
 		contentContainer = { children: [] as object[] };
-		vistos: any[] = [];
-		updateContent(message: any, isStreaming = this.isStreaming) {
+		vistos: MsgT[] = [];
+		updateContent(message: MsgT, isStreaming = this.isStreaming) {
 			this.lastMessage = message;
 			this.isStreaming = isStreaming;
 			this.vistos.push(message);
@@ -234,7 +236,11 @@ test("componente: rótulo vivo enquanto pensa, duração medida ao terminar, his
 	rel.t = 9000;
 	c.updateContent({ content: [...pensa.content, { type: "text", text: "Pronto." }] }, false);
 	assert.match(rot(c), /raciocinou 3 s · 4 palavras/, "a duração não cresce depois do fim");
-	assert.equal(c.lastMessage.content[1].text, "Pronto.", "no fim a mensagem inteira");
+	assert.equal(
+		must(must(c.lastMessage, "lastMessage").content[1], "bloco").text,
+		"Pronto.",
+		"no fim a mensagem inteira",
+	);
 	const hist = new A();
 	hist.updateContent(pensa, false);
 	assert.match(rot(hist), /raciocínio · 4 palavras · alt\+t abre$/);
@@ -251,11 +257,15 @@ test("componente: em streaming o texto entra aos poucos e o relógio completa se
 	const c = new A();
 	const m = txt("x".repeat(60));
 	c.updateContent(m, true);
-	assert.equal(c.vistos.at(-1)!.content[0].text, "", "começa vazio");
+	assert.equal(must(must(c.vistos.at(-1), "visto").content[0], "bloco").text, "", "começa vazio");
 	assert.equal(c.lastMessage, m, "lastMessage guarda a mensagem real (o invalidate nativo redesenha por ela)");
 	rel.t = 100;
 	tique(100);
-	assert.equal(c.vistos.at(-1)!.content[0].text.length, Math.floor(CPS / 10), "o quadro do relógio avança o texto");
+	assert.equal(
+		must(must(must(c.vistos.at(-1), "visto").content[0], "bloco").text, "text").length,
+		Math.floor(CPS / 10),
+		"o quadro do relógio avança o texto",
+	);
 	assert.ok(redesenhos() > 0);
 	assert.ok(c.render(80)[0]!.includes("\x1b[38;2;"), "tinta secando nas letras novas");
 	rel.t = 1000;
@@ -324,7 +334,7 @@ test("U24 texto longo: o tique do suavizador refaz o conteúdo no máximo a cada
 	rel.t = 240;
 	tique(240);
 	assert.equal(longo.vistos.length - l0, 1, "passado o intervalo, um refazer com o texto mais adiantado");
-	assert.ok(longo.vistos.at(-1)!.content[0].text.length > 0);
+	assert.ok(must(must(must(longo.vistos.at(-1), "visto").content[0], "bloco").text, "text").length > 0);
 	rel.t = 5000;
 	tique(5000);
 	rel.t = 9000;
@@ -344,9 +354,9 @@ test("barraAlfa (cursor do comando chegando): aceso com letras chegando, respira
 test("componente: resposta e raciocínio em streaming sem cursor ▏, nem parados; o relógio para quando nada muda", () => {
 	const A = fabrica(),
 		rel = { t: 0 };
-	const proto = A.prototype as any;
+	const proto = A.prototype;
 	const nativo = proto.render;
-	proto.render = function (w: number) {
+	proto.render = function (this: InstanceType<ReturnType<typeof fabrica>>, w: number) {
 		return nativo.call(this, w).map((l: string) => l.padEnd(w));
 	}; // como o Markdown do Nycode
 	const redesenhos = instalar(A, rel, {

@@ -34,6 +34,7 @@ const AUDIT_EVAL_SPECS: readonly AuditEvalSpec[] = [
 
 const RELATIVE_JS_IMPORT_RE = /from\s+["']\.\.?\/[^"']+\.js["']/;
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/;
+// regex matching explicit-`any` syntax in audited sources; not a type annotation
 const EXPLICIT_ANY_RE = /:\s*any\b|\bas\s+any\b|<any>/;
 const NON_ERASABLE_TS_RE = /^\s*(?:export\s+)?(?:const\s+)?(?:enum|namespace)\s+/m;
 const EMOJI_RE = /\p{Extended_Pictographic}/u;

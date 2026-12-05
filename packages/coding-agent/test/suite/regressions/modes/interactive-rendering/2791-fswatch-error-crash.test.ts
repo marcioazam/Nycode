@@ -60,6 +60,7 @@ setTheme("custom-test", true);
 
 // Find the FSWatcher among active handles
 const handles = (process as any)._getActiveHandles();
+// _getActiveHandles() is an untyped Node-internal API
 const fsWatcher = handles.find((h: any) => h.constructor?.name === "FSWatcher");
 
 if (!fsWatcher) {

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { matchesKey } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import register, {
 	attachQueueView,
 	dequeueKeyLabel,
@@ -36,28 +37,29 @@ test("dequeueKeyLabel: formata a tecla ativa do Nycode e cai em shift+←", () =
 });
 
 test("extensão não intercepta o teclado (↑ continua sendo histórico) e embrulha o contêiner da fila", () => {
-	let onStart: any,
+	let onStart: ((event: unknown, ctx: unknown) => void) | undefined,
 		terminalListeners = 0,
-		widget: any;
+		widget: unknown;
 	const ctx = (hasUI: boolean) => ({
 		hasUI,
 		ui: {
 			onTerminalInput: () => {
 				terminalListeners++;
 			},
-			setWidget: (_k: string, f: any) => {
+			setWidget: (_k: string, f: unknown) => {
 				widget = f;
 			},
 		},
 	});
 	register({
-		on: (_e: string, fn: any) => {
+		on: (_e: string, fn: (event: unknown, ctx: unknown) => void) => {
 			onStart = fn;
 		},
-	} as any);
-	onStart({}, ctx(false));
+		// partial fake: only `on` is used by the extension
+	} as unknown as ExtensionAPI);
+	must(onStart, "onStart")({}, ctx(false));
 	assert.equal(widget, undefined);
-	onStart({}, ctx(true));
+	must(onStart, "onStart")({}, ctx(true));
 	assert.equal(terminalListeners, 0, "nenhum onTerminalInput: ↑ não é mais desviado");
 	const box = { children: [], render: (_w?: number) => [" \x1b[2mSteering: oi\x1b[0m"] };
 	const w = (widget as unknown as (...a: unknown[]) => { render(): unknown[]; invalidate(): void })(

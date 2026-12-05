@@ -38,7 +38,7 @@ const montar = (
 	r: unknown,
 	opts = OK,
 	c: Record<string, unknown> = {},
-	tema: any = th,
+	tema: typeof th = th,
 ) => {
 	const w0 = wrapped(name),
 		shared = ctx({ args, toolCallId: `mo-${n++}`, ...c });
@@ -169,7 +169,7 @@ test("estreito (< 24 colunas) não dobra o cabeçalho", () => {
 	const w0 = wrapped("read"),
 		c = ctx({ args: { path: "a.ts" }, toolCallId: "mo-est", isError: true });
 	w0.renderResult(erro("x"), OK, th, c);
-	assert.doesNotMatch(plain(w0.renderCall({ path: "a.ts" }, th, c).render(20)[0]), /╮/);
+	assert.doesNotMatch(plain(w0.renderCall({ path: "a.ts" }, th, c).render(20)[0] as string), /╮/);
 });
 
 test("nasce do fundo: o corpo chegou agora sobe em 450 ms; histórico e movimento reduzido já assentados", () => {

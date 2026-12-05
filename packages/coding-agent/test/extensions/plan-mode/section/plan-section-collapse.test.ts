@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { test } from "vitest";
+import type { ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
 import * as panelMod from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
 import * as chrome from "../../../../src/extensions/subagent/fleet-ui/style/chrome.ts";
@@ -83,7 +84,7 @@ test("Sub Agents tab: click on a closed name opens it, on the open one does noth
 });
 
 /** Registers the Sub Agents tab the way fleet-ui does, for a controller used without the widget (the fold state lives in nav). */
-function panelTab(c: any) {
+function panelTab(c: panelMod.PanelController) {
 	nav.resetTabs();
 	nav.register({
 		id: "subagents",
@@ -97,6 +98,7 @@ function panelTab(c: any) {
 
 test("PanelController: ← → Space never fold the tab (on main they do nothing); rows keep → ← x enter as before", () => {
 	const c = new panelMod.PanelController({
+		// partial fake: only the members the controller reads
 		getSource: () => ({ list: () => [rec()], hasForeground: () => false }) as any,
 		now: () => NOW,
 	});
@@ -114,6 +116,7 @@ test("PanelController: ← → Space never fold the tab (on main they do nothing
 		assert.equal(c.view().collapsed, false);
 		assert.equal(nav.shown(), "subagents");
 	}
+	// dynamic-member probe: the group toggle must not exist any more
 	assert.equal((c as any).toggleSection, undefined, "no group toggle left");
 	c.enterBody();
 	assert.equal(c.selectedId, "a");
@@ -123,6 +126,7 @@ test("PanelController: ← → Space never fold the tab (on main they do nothing
 // ---- collapsed safety, heights, offset ----
 test("closed tab: x and Enter act on nothing (no hidden agent is stopped or opened); ↓ lands on the title; one Esc returns to the editor; Ctrl+B still detaches", () => {
 	const calls: string[] = [];
+	// dynamic fake: the fleet source double grows the members each test plugs in
 	const source: any = {
 		list: () => [rec()],
 		hasForeground: () => true,
@@ -198,9 +202,9 @@ test("Plan offset survives ordinary progress updates and clamps when the list sh
 });
 
 // ---- keyboard focus chain on the real extensions (regular mode: no mouse) ----
-const chipLine = (h: any, key: string) => h.below.get(key).render(100).map(strip)[1] as string;
-const _statusFocused = (h: any) => /esc back/.test(chipLine(h, "nycode-statusline"));
-const _fleetFocused = (h: any) =>
+const chipLine = (h: ReturnType<typeof host>, key: string) => h.below.get(key).render(100).map(strip)[1] as string;
+const _statusFocused = (h: ReturnType<typeof host>) => /esc back/.test(chipLine(h, "nycode-statusline"));
+const _fleetFocused = (h: ReturnType<typeof host>) =>
 	h.below
 		.get("nycode-fleet")
 		.render(100)
@@ -269,16 +273,18 @@ test("Plan tab keys: ← → Space in the body never fold the tab; the label kee
 
 test("ui without TUI hooks (print/rpc): no listener, no throw; with hasUI false nothing is registered; later a full ui works", () => {
 	const calls: string[] = [];
-	const bare: any = {
+	// partial fake: only the members the section reads
+	const bare = {
 		cwd: tmp,
 		hasUI: true,
 		ui: { setWidget: (k: string, c: unknown) => void calls.push(`${k}:${c === undefined ? "off" : "on"}`) },
-	};
+	} as unknown as ExtensionContext;
 	const p = new PlanSection();
 	assert.doesNotThrow(() => p.update(bare, items(3, 1)));
 	assert.deepEqual(calls, ["plan-section:on"]);
 	assert.doesNotThrow(() => p.shutdown(bare));
-	const headless: any = {
+	// partial fake: only the members the section reads
+	const headless = {
 		cwd: tmp,
 		hasUI: false,
 		ui: {
@@ -288,7 +294,7 @@ test("ui without TUI hooks (print/rpc): no listener, no throw; with hasUI false 
 				return () => {};
 			},
 		},
-	};
+	} as unknown as ExtensionContext;
 	const q = new PlanSection();
 	assert.doesNotThrow(() => q.update(headless, items(3, 1)));
 	assert.equal(calls.includes("headless") || calls.includes("listener"), false);

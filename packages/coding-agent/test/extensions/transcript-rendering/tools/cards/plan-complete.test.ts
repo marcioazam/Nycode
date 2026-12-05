@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
+import type { ProntoEstado } from "../../../../../src/extensions/transcript-rendering/plan/plan-complete.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/plan/plan-complete.ts";
 import { must } from "../../must.ts";
 import { ctx, plain as plain0, resolverOf } from "../tool-render-fixtures.ts";
@@ -45,8 +46,13 @@ const txt = (text: string) => ({ content: [{ type: "text", text }] });
 const PLANO = "Tier: T2 (sinais: vários módulos)\n\n## Fases\n1. Mapear tokens\n2. Criar o conjunto\n3. Rodar o gate";
 const ARQ = `${process.env.HOME}/.nycode/agent/plans/2026-11-20-01a1f5d2.md`;
 const OK = txt(`Plan submitted and saved to ${ARQ}. The user will now review it.`);
-const desenha = (r: unknown, c: Record<string, unknown> = {}, agora = 5000, args: any = { plan: PLANO }) => {
-	const st: any = { uiPronto: r === undefined ? undefined : resumoPronto(r, c.isError === true) };
+const desenha = (
+	r: unknown,
+	c: Record<string, unknown> = {},
+	agora = 5000,
+	args: Record<string, unknown> = { plan: PLANO },
+) => {
+	const st: ProntoEstado = r === undefined ? {} : { uiPronto: resumoPronto(r, c.isError === true) };
 	return linhasPronto(
 		args,
 		st,
@@ -171,7 +177,7 @@ test("integração: plan_mode_complete sem cartão, sem corpo cru e com a dica d
 		const c = ctx({ toolCallId: "pp-int", args: { plan: PLANO }, expanded: true, keyText: () => "alt+o" });
 		assert.deepEqual(w.renderResult(OK, { expanded: true, isPartial: false }, th, c).render(400), []);
 		const call = w.renderCall(c.args, th, c).render(400);
-		assert.match(plain(call[0]), /Plano · plano enviado para revisão/);
+		assert.match(plain(call[0] as string), /Plano · plano enviado para revisão/);
 		assert.ok(!call.join("").includes("plan_mode_complete"));
 	}));
 

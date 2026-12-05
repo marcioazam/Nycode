@@ -82,7 +82,7 @@ test("contador: ao terminar a contagem sobe de 0 ao total em 400 ms; depois fica
 	vivo.terminou(id);
 	const { w0, shared } = desenha({ path: "a.ts" }, result(texto), { toolCallId: id });
 	const conta = () =>
-		Number(/(\d+) linhas?/.exec(plain(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]))?.[1]);
+		Number(/(\d+) linhas?/.exec(plain(must(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0])))?.[1]);
 	const cedo = conta();
 	assert.ok(cedo < 200, `logo após o fim ainda subindo: ${cedo}`);
 	vi.advanceTimersByTime(450);
@@ -94,7 +94,10 @@ test("sem cores no tema: a linha de texto corrido de antes", () => {
 	const w0 = wrapped("read"),
 		c = ctx({ args: { path: "a.ts" } });
 	w0.renderResult(result("a"), { expanded: false, isPartial: false }, sem, c);
-	assert.match(plain(w0.renderCall({ path: "a.ts" }, sem, c).render(80)[0]).trimEnd(), / read · a\.ts · 1 linha$/);
+	assert.match(
+		plain(must(w0.renderCall({ path: "a.ts" }, sem, c).render(80)[0])).trimEnd(),
+		/ read · a\.ts · 1 linha$/,
+	);
 });
 
 // Varredura + transição de estado (/refino read 2): antes a pílula trocava de cor de uma vez e não havia
@@ -110,7 +113,7 @@ test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles 
 		isPartial: true,
 		executionStarted: true,
 	});
-	const q = () => new Set(verboCores(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0])).size;
+	const q = () => new Set(verboCores(must(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]))).size;
 	// O pico de luz pinta letra a letra: num quadro o verbo tem um degradê (várias cores de letra).
 	let maior = 0;
 	for (let i = 0; i < 12; i++) {
@@ -119,7 +122,7 @@ test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles 
 	}
 	assert.ok(maior >= 4, `degradê da varredura no verbo: ${maior} cores`);
 	assert.deepEqual(
-		fundos(antesDoAlvo(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0])),
+		fundos(antesDoAlvo(must(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]))),
 		[],
 		"lendo também sem fundo",
 	);
@@ -134,7 +137,7 @@ test("transição: o desfecho funde do ciano à cor dele e assenta (verde; âmba
 	] as const) {
 		vivo.terminou(id);
 		const { w0, shared } = desenha({ path: "a.ts" }, r, { toolCallId: id });
-		const q = () => verboCores(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]);
+		const q = () => verboCores(must(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]));
 		assert.ok(!q().includes(alvo), `${id}: logo após o fim ainda em transição: ${q()}`);
 		// Pulso no aviso: antes assentava em 450 ms; o truncado pulsa até TRANSICAO_MS + PULSO_MS.
 		vi.advanceTimersByTime(id === "rd-av" ? 1650 : 450);

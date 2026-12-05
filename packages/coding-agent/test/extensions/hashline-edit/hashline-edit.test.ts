@@ -7,6 +7,7 @@ import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/
 import { applyLineEdit, lineTag } from "../../../src/extensions/hashline-edit/hashline.ts";
 import hashlineEdit from "../../../src/extensions/hashline-edit/index.ts";
 
+// heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
 type Handler = (event: any, ctx: any) => any;
 
 function must<T>(value: T | undefined, what: string): T {

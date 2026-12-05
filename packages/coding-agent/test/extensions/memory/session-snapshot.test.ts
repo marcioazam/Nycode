@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../src/core/extensions/types.ts";
 import memoryExtension, { INDEX_FILE, memoryDir } from "../../../src/extensions/memory/index.ts";
 
 describe("memory extension session-frozen prompt snapshot", () => {
@@ -24,14 +24,16 @@ describe("memory extension session-frozen prompt snapshot", () => {
 		tempDirs.push(agentDir, projectDir);
 		process.env.NYCODE_CODING_AGENT_DIR = agentDir;
 
-		const handlers = new Map<string, (event: any, ctx: any) => any>();
-		let tool: ToolDefinition<any> | undefined;
+		// heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
+		type AnyHandler = (event: any, ctx: any) => any;
+		const handlers = new Map<string, AnyHandler>();
+		let tool: ToolDefinition | undefined;
 		const api = {
-			on: (event: string, fn: (event: any, ctx: any) => any) => {
+			on: (event: string, fn: AnyHandler) => {
 				handlers.set(event, fn);
 				return () => {};
 			},
-			registerTool: (def: ToolDefinition<any>) => {
+			registerTool: (def: ToolDefinition) => {
 				tool = def;
 			},
 			registerCommand: () => {},
@@ -72,7 +74,8 @@ describe("memory extension session-frozen prompt snapshot", () => {
 			},
 			undefined,
 			undefined,
-			ctx as any,
+			// partial fake: only the fields the memory tool reads
+			ctx as unknown as ExtensionToolContext,
 		);
 
 		// Same session: prompt section stays frozen so the 1h prefix cache is preserved.
@@ -102,7 +105,8 @@ describe("memory extension session-frozen prompt snapshot", () => {
 			},
 			undefined,
 			undefined,
-			ctx as any,
+			// partial fake: only the fields the memory tool reads
+			ctx as unknown as ExtensionToolContext,
 		);
 
 		expect(handlers.get("before_agent_start")?.({ systemPrompt: "base" }, ctx)).toBeUndefined();

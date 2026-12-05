@@ -262,7 +262,8 @@ test("keyboard: ↓ on an empty editor focuses Plan natively; PageUp/PageDown/Ho
 	h.setEditorText("typed");
 	assert.equal(h.key("\x1b[B"), false, "a draft keeps ↓ for the editor");
 	h.setEditorText("");
-	assert.equal((p as any).focusByKeyboard(), true); // what Enter on the Plan title does (section-nav)
+	// private-member access: what Enter on the Plan title calls (section-nav)
+	assert.equal((p as any).focusByKeyboard(), true);
 	assert.equal(h.tui.focusedComponent, h.below.get("plan-section"), "real native focus, editor blurred");
 	assert.equal(p.focusedVisible(), true);
 	assert.equal(h.key("\x1b[B"), true);
@@ -280,6 +281,7 @@ test("keyboard: ↓ on an empty editor focuses Plan natively; PageUp/PageDown/Ho
 	h.key("\x1b[6~");
 	assert.deepEqual(h.transcriptKeys, ["\x1b[6~"], "unfocused: the transcript keeps PageDown");
 	assert.equal(editor.text, "draft in progress");
+	// private-member access: what Enter on the Plan title calls (section-nav)
 	(p as any).focusByKeyboard();
 	h.key("\x15");
 	assert.deepEqual(editor.got, ["\x15"], "Ctrl+U goes back to the editor, once");
@@ -382,7 +384,7 @@ test("Plan set before the status widget still ends below it (reassert after the 
 	plan.update(h.ctx, items(3));
 	h.ctx.ui.setWidget(
 		"nycode-statusline",
-		(_t: any, _th: any) => ({ render: () => ["Status Line", "x"], invalidate() {} }),
+		(_t: unknown, _th: unknown) => ({ render: () => ["Status Line", "x"], invalidate() {} }),
 		{ placement: "belowEditor" },
 	);
 	sec.bridge.reassertPlan();

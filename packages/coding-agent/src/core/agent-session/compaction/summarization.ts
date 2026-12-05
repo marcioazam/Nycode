@@ -6,6 +6,7 @@
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import { contentText } from "@nycode/ai";
 import {
+	type Api,
 	type AuthResult,
 	type Model,
 	type ProviderHeaders,
@@ -80,10 +81,10 @@ export class Summarization {
 	}
 
 	async getRequiredRequestAuth(
-		model: Model<any>,
+		model: Model<Api>,
 		signal?: AbortSignal,
 	): Promise<{
-		model: Model<any>;
+		model: Model<Api>;
 		apiKey?: string | undefined;
 		headers?: Record<string, string> | undefined;
 		env?: Record<string, string> | undefined;
@@ -120,10 +121,10 @@ export class Summarization {
 	}
 
 	async getSummarizationRequestAuth(
-		selectedModel: Model<any>,
+		selectedModel: Model<Api>,
 		signal?: AbortSignal,
 	): Promise<{
-		model: Model<any>;
+		model: Model<Api>;
 		apiKey?: string | undefined;
 		headers?: Record<string, string> | undefined;
 		env?: Record<string, string> | undefined;
@@ -164,7 +165,7 @@ export class Summarization {
 	/** Generate Nycode's built-in compaction summary for manual and automatic compaction. */
 	async runDefaultCompaction(
 		preparation: CompactionPreparation,
-		model: Model<any>,
+		model: Model<Api>,
 		customInstructions: string | undefined,
 		signal: AbortSignal,
 		reason: "manual" | "threshold" | "overflow",
@@ -184,7 +185,7 @@ export class Summarization {
 	/** The summary of a compaction, from the cached prefix when that is on and possible, else as text. */
 	async summarizeForCompaction(
 		preparation: CompactionPreparation,
-		model: Model<any>,
+		model: Model<Api>,
 		customInstructions: string | undefined,
 		signal: AbortSignal,
 		reason: "manual" | "threshold" | "overflow",

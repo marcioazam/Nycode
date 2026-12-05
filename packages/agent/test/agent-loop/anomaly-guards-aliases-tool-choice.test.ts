@@ -232,6 +232,7 @@ describe("Achado 23 — mixed-batch grouping, identical tool-call streak warning
 type Scripted = { reason: "stop" | "length" | "toolUse"; content: AssistantMessage["content"] };
 
 /** Runs the loop against scripted responses; returns the events, the options of each request and the request count. */
+// `any`: scripted tools of different parameter types share one list, as in the public Agent type
 async function runScripted(script: Scripted[], tools: AgentTool<any>[], config: Partial<AgentLoopConfig> = {}) {
 	const context: AgentContext = { messages: [], tools };
 	const options: Array<{ toolChoice: ToolChoice | undefined }> = [];
@@ -372,6 +373,7 @@ describe("tool name aliases (achado 01)", () => {
 });
 
 describe("output token limit (achado 09)", () => {
+	// `any`: as above; heterogeneous tools share one list
 	const none: AgentTool<any>[] = [];
 
 	it("tells the model to split large payloads when a tool call was cut by the limit", async () => {
@@ -430,6 +432,7 @@ describe("output token limit (achado 09)", () => {
 	});
 
 	it("counts only consecutive length stops: a tool-use turn in between resets the count", async () => {
+		// `any`: the echo double's params shape is irrelevant to what the test asserts
 		const echo: AgentTool<any> = {
 			name: "echo",
 			label: "Echo",
@@ -476,6 +479,7 @@ describe("output token limit (achado 09)", () => {
 });
 
 describe("prepareRequest toolChoice (achado 10)", () => {
+	// `any`: the echo double's params shape is irrelevant to what the test asserts
 	const echo: AgentTool<any> = {
 		name: "echo",
 		label: "Echo",

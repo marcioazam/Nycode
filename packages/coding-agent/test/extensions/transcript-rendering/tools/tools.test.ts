@@ -29,6 +29,13 @@ import {
 } from "./tool-render-fixtures.ts";
 
 const { iconGap } = __m1;
+// Componente de texto do renderer nativo: o Nycode devolve ao nativo o próprio componente anterior (lastComponent).
+type NativeText = {
+	rows: string[];
+	setText: (t: string) => void;
+	render: () => string[];
+	invalidate: () => void;
+};
 // Régua Run: antes `$ comando` e hora à direita; agora `<ícone> Run ─ comando ───── hora` e corpo/rodapé recuados até o `Run`.
 // Prefixos de icon('bash') e iconGap() da cópia tmp (tool-render-fixtures.ts fixa o terminal): independem de TERM.
 const G = iconGap();
@@ -114,7 +121,7 @@ test("cabeçalho por ferramenta: ícone, nome, estado por nome, alvo; ícone por
 	// Variante 04: antes o ícone do bash abria o cartão (coluna 3, em muted); agora é o trilho `▎` na cor do estado.
 	const trilho = wrapped("bash")
 		.renderCall({ command: "x" }, theme, ctx({ args: { command: "x" } }))
-		.render(80)[0];
+		.render(80)[0] as string;
 	assert.equal(plain(trilho).slice(0, 2), "▎ ", "trilho na coluna 0, alinhado ao texto");
 	assert.ok(trilho.includes("<success>▎</c>"));
 });
@@ -230,12 +237,12 @@ test("largura: nenhuma linha passa de w; o cartão da chamada ocupa a largura in
 				.renderCall(args, ansiPlain, ctx({ args, durationMs: 65_000 }))
 				.render(w);
 			assert.equal(line.length, 1);
-			if (name !== "edit") assert.equal(visibleWidth(plain(line[0])), w, `${name} w=${w}`);
+			if (name !== "edit") assert.equal(visibleWidth(plain(line[0] as string)), w, `${name} w=${w}`);
 			assert.ok(
 				line.every((l: string) => visibleWidth(plain(l)) <= w),
 				`${name} w=${w}`,
 			);
-			assert.ok(plain(line[0]).includes("1m 05s"), `${name} w=${w}: ${plain(line[0])}`);
+			assert.ok(plain(line[0] as string).includes("1m 05s"), `${name} w=${w}: ${plain(line[0] as string)}`);
 		}
 		// Variante 04: antes o bash entrava neste laço (1 linha, 1m 05s no título) e o resultado era medido aqui;
 		// agora a largura do cartão do shell é testada em shell.test.ts.
@@ -246,7 +253,7 @@ test("largura: nenhuma linha passa de w; o cartão da chamada ocupa a largura in
 		const shared = ctx({ args });
 		const call = wrapped(name).renderCall(args, ansi, shared);
 		wrapped(name).renderResult(result(text), { expanded: false, isPartial: false }, ansi, shared);
-		return ficha(call.render(w)[0]);
+		return ficha(call.render(w)[0] as string);
 	};
 	assert.equal(aligned("read", { path: "a" }, "x\ny", 200), `  ${icon("read")} read · a · 2 linhas`);
 	assert.equal(aligned("read", { path: "a" }, "x\ny", 60), `  ${icon("read")} read · a · 2 linhas`);
@@ -269,7 +276,7 @@ test("expandido e bash parcial delegam ao nativo, recuados sob o verbo; demais p
 	assert.deepEqual(body("bash", result("a"), {}, { expanded: true }), []);
 	assert.deepEqual(body("grep", result("a"), {}, { isPartial: true }), []);
 	// Antigo (até 2026-11): edit com diff delegava ao nativo (['    native-result']). Novo: renderer inline próprio (diff.ts).
-	assert.equal(body("edit", result("a", { diff: "+1 a" }))[0].trimEnd(), "  1 +  a");
+	assert.equal((body("edit", result("a", { diff: "+1 a" }))[0] as string).trimEnd(), "  1 +  a");
 	// O nativo recebe a largura já descontada do recuo esquerdo (indent) e do recuo direito (RECUO = 2).
 	const seen: number[] = [];
 	const b = {
@@ -295,7 +302,7 @@ test("expandido e bash parcial delegam ao nativo, recuados sob o verbo; demais p
 test("nativo recebe o próprio componente anterior como lastComponent, nunca o nosso", () => {
 	const made: unknown[] = [];
 	const seen: unknown[] = [];
-	const nativeLike = (_r: unknown, o: { expanded?: boolean }, _t: unknown, c: { lastComponent?: any }) => {
+	const nativeLike = (_r: unknown, o: { expanded?: boolean }, _t: unknown, c: { lastComponent?: NativeText }) => {
 		seen.push(c.lastComponent);
 		const text = c.lastComponent ?? {
 			rows: [] as string[],
@@ -358,7 +365,7 @@ test("resumos: uma linha por chamada, resumo colado ao alvo após ·", () => {
 	const one = (name: string, args: Record<string, unknown>, r: unknown) => {
 		const lines = row(name, args, r);
 		assert.equal(lines.length, 1, name);
-		return lines[0];
+		return lines[0] as string;
 	};
 	assert.ok(one("read", { path: "a" }, result("a\nb\nc\n")).endsWith(" · 3 linhas"));
 	assert.ok(one("read", { path: "a" }, result("a")).endsWith(" · 1 linha"));
@@ -416,9 +423,9 @@ test("edit (Variante 2): arquivo protagonista + placar + barra proporcional à e
 		["  1    a", "  2 −  b", "  2 +  c", "  3 +  d"],
 	);
 	// Edit no estilo do Read: antes `  ● a  ·  +2 −1  ━━━ … concluído`; agora `· ` entre as partes, régua e sem `concluído`.
-	assert.match(plain(call.render(200)[0]), /^● Edit · a · \+2 −1 {2}━━━ ─+$/);
+	assert.match(plain(call.render(200)[0] as string), /^● Edit · a · \+2 −1 {2}━━━ ─+$/);
 	const native = row("edit", { path: "a" }, result("ok", { diff: "-1 a\n+1 b" }));
-	assert.match(native[0], /^● Edit · a · \+1 −1 {2}━━ ─+$/);
+	assert.match(native[0] as string, /^● Edit · a · \+1 −1 {2}━━ ─+$/);
 	assert.deepEqual(
 		native.slice(1).map((l: string) => l.trimEnd()),
 		["  1 −  a", "  1 +  b"],
@@ -503,7 +510,7 @@ test("fundo do Box sobrevive ao corte do cabeçalho (…, duração)", () => {
 	const head = (w: number) =>
 		wrapped("grep")
 			.renderCall(args, ansi, ctx({ args, durationMs: 65_000 }))
-			.render(w)[0];
+			.render(w)[0] as string;
 	for (const w of [30, 60, 100]) {
 		const row = head(w);
 		assert.ok(plain(row).includes("…"), `corta w=${w}`);
@@ -516,7 +523,7 @@ test("fundo do Box sobrevive ao corte do cabeçalho (…, duração)", () => {
 	// e seu corte estão em shell.test.ts.
 	const short = wrapped("read")
 		.renderCall({ path: "a" }, ansi, ctx({ args: { path: "a" }, durationMs: 400 }))
-		.render(200)[0];
+		.render(200)[0] as string;
 	assert.equal(unpainted(box(short)), "");
 	assert.ok(!short.includes("\x1b[0m") && short.includes("\x1b[38;5;111m") && short.includes("\x1b[1m"));
 });
@@ -535,7 +542,7 @@ test("fundo sobrevive ao corte das linhas de resultado; corte não vaza negrito/
 // entra após o nome da tool ou, se a linha nativa não começa por ele, abre a linha.
 test("outras ferramentas: ícone muted na 1ª linha; lastComponent da base guardado em state.uiCall", () => {
 	const seen: unknown[] = [];
-	const nativeCall = (_a: unknown, _t: unknown, c: { lastComponent?: any }) => {
+	const nativeCall = (_a: unknown, _t: unknown, c: { lastComponent?: NativeText }) => {
 		seen.push(c.lastComponent);
 		const t = c.lastComponent ?? {
 			rows: [] as string[],
@@ -650,14 +657,14 @@ test("edit: cabeçalho com o fundo e o recuo da caixa, em execução e terminado
 	for (const isPartial of [true, false]) {
 		const { call } = editBox(undefined, { isPartial });
 		assert.equal(call.length, 1, "só o cabeçalho");
-		assert.equal(visibleWidth(plain(call[0])), 20);
-		assert.equal(plain(call[0])[0], " ", "recuo outputPad 1");
-		assert.notEqual(plain(call[0])[1], " ", "texto logo depois do recuo");
+		assert.equal(visibleWidth(plain(call[0] as string)), 20);
+		assert.equal(plain(call[0] as string)[0], " ", "recuo outputPad 1");
+		assert.notEqual(plain(call[0] as string)[1], " ", "texto logo depois do recuo");
 		const fundo = isPartial ? BGC.toolPendingBg : BGC.customMessageBg; // o da caixa (boxName): pendente enquanto executa
-		assert.ok(fundo && bgPerChar(call[0]).every((b) => b === fundo), "fundo da caixa de ponta a ponta");
+		assert.ok(fundo && bgPerChar(call[0] as string).every((b) => b === fundo), "fundo da caixa de ponta a ponta");
 	}
 	const { call: wide, res } = editBox(undefined, { outputPad: 3 });
-	assert.equal(plain(wide[0]).slice(0, 3), "   ", "outputPad recua o cabeçalho como a caixa");
+	assert.equal(plain(wide[0] as string).slice(0, 3), "   ", "outputPad recua o cabeçalho como a caixa");
 	assert.ok(
 		res.every((l: string) => bgPerChar(l).every((b) => b === BGC.customMessageBg)),
 		"resultado na caixa neutra",
@@ -669,7 +676,7 @@ test("edit: com resultado o rodapé em branco é do resultado; erro também", ()
 	assert.equal(editBox(undefined, { isPartial: true }).call.length, 1);
 	const { call: done, res } = editBox(undefined, { isPartial: false });
 	assert.equal(done.length, 1);
-	assert.equal(plain(res[res.length - 1]).trim(), "");
+	assert.equal(plain(res[res.length - 1] as string).trim(), "");
 	assert.equal(editBox(undefined, { isPartial: true, isError: true }).call.length, 1);
 });
 
@@ -677,7 +684,7 @@ test("edit: com resultado o rodapé em branco é do resultado; erro também", ()
 test("edit: erro usa toolErrorBg na mensagem e no cabeçalho, dentro da caixa", () => {
 	const { call, res } = editBox(undefined, { isError: true }, {});
 	assert.ok(
-		bgPerChar(call[0]).every((b) => b === BGC.toolErrorBg),
+		bgPerChar(call[0] as string).every((b) => b === BGC.toolErrorBg),
 		"cabeçalho com o fundo do erro",
 	);
 	for (const l of res)
@@ -686,7 +693,7 @@ test("edit: erro usa toolErrorBg na mensagem e no cabeçalho, dentro da caixa", 
 			JSON.stringify(l),
 		);
 	assert.ok(res.some((l: string) => plain(l).includes("│ ok")));
-	assert.equal(plain(res[res.length - 1]).trim(), "", "rodapé em branco");
+	assert.equal(plain(res[res.length - 1] as string).trim(), "", "rodapé em branco");
 });
 
 test("edit (Variante 2): diff dentro da caixa com régua divisória ─, mudadas tintas, contexto/número/⋯ neutros e rodapé em branco", () => {
@@ -694,18 +701,18 @@ test("edit (Variante 2): diff dentro da caixa com régua divisória ─, mudadas
 	assert.equal(res.length, 6, "régua ─ + 4 linhas do diff + rodapé");
 	const p = res.map(plain);
 	assert.ok(p.every((l: string) => visibleWidth(l) === 20));
-	assert.match(p[0], /^ {3}─+ {3}$/);
-	assert.equal(p[5].trim(), "");
-	const k = (i: number) => new Set(bgPerChar(res[i]));
+	assert.match(p[0] as string, /^ {3}─+ {3}$/);
+	assert.equal((p[5] as string).trim(), "");
+	const k = (i: number) => new Set(bgPerChar(res[i] as string));
 	assert.deepEqual([...k(0)], [BGC.customMessageBg]);
 	assert.deepEqual([...k(1)], [BGC.customMessageBg]);
 	assert.deepEqual([...k(3)], [BGC.customMessageBg]);
 	assert.deepEqual([...k(5)], [BGC.customMessageBg]);
 	// Linhas mudadas: tinta no miolo, neutra só nos recuos laterais.
-	assert.equal(bgPerChar(res[2])[0], BGC.customMessageBg);
-	assert.equal(bgPerChar(res[2])[19], BGC.customMessageBg);
-	assert.equal(bgPerChar(res[2])[5], BGC.toolSuccessBg);
-	assert.equal(bgPerChar(res[4])[5], BGC.toolErrorBg);
+	assert.equal(bgPerChar(res[2] as string)[0], BGC.customMessageBg);
+	assert.equal(bgPerChar(res[2] as string)[19], BGC.customMessageBg);
+	assert.equal(bgPerChar(res[2] as string)[5], BGC.toolSuccessBg);
+	assert.equal(bgPerChar(res[4] as string)[5], BGC.toolErrorBg);
 });
 
 test("edit: sem cor no tema, sem fundos nem linhas extras (layout anterior)", () => {
@@ -727,10 +734,10 @@ test("edit: sem cor no tema, sem fundos nem linhas extras (layout anterior)", ()
 // Toda tool mostra no chat, à direita, a hora em que foi executada (como a linha "recarregado").
 
 test("ls: entradas entre colchetes contam como resultados, mas o aviso final após linha em branco não conta", () => {
-	assert.ok(row("ls", {}, result("[a]"))[0].endsWith(" · 1 resultado"));
-	assert.ok(row("ls", {}, result("[a]\n[b]\nreal.txt"))[0].endsWith(" · 3 resultados"));
+	assert.ok((row("ls", {}, result("[a]"))[0] as string).endsWith(" · 1 resultado"));
+	assert.ok((row("ls", {}, result("[a]\n[b]\nreal.txt"))[0] as string).endsWith(" · 3 resultados"));
 	assert.ok(
-		row("ls", {}, result("[a]\n[b]\n\n[500 entries limit reached. Use limit=1000 for more]"))[0].endsWith(
+		must(row("ls", {}, result("[a]\n[b]\n\n[500 entries limit reached. Use limit=1000 for more]"))[0]).endsWith(
 			" · 2 resultados",
 		),
 	);
@@ -739,28 +746,30 @@ test("ls: entradas entre colchetes contam como resultados, mas o aviso final ap�
 test("read: aviso final de truncamento ou limite não infla a contagem de linhas", () => {
 	const hundred = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join("\n");
 	assert.ok(
-		row(
-			"read",
-			{ path: "a" },
-			result(`${hundred}\n\n[Showing lines 1-100 of 500. Use offset=101 to continue.]`, {
-				truncation: { truncated: true },
-			}),
-		)[0].endsWith(" · 100 linhas · truncado"),
+		must(
+			row(
+				"read",
+				{ path: "a" },
+				result(`${hundred}\n\n[Showing lines 1-100 of 500. Use offset=101 to continue.]`, {
+					truncation: { truncated: true },
+				}),
+			)[0],
+		).endsWith(" · 100 linhas · truncado"),
 	);
 	assert.ok(
-		row(
-			"read",
-			{ path: "a" },
-			result("l1\nl2\nl3\n\n[497 more lines in file. Use offset=4 to continue.]"),
-		)[0].endsWith(" · 3 linhas"),
+		must(
+			row("read", { path: "a" }, result("l1\nl2\nl3\n\n[497 more lines in file. Use offset=4 to continue.]"))[0],
+		).endsWith(" · 3 linhas"),
 	);
 	assert.ok(
-		row(
-			"read",
-			{ path: "a" },
-			result("[Line 1 is 60KB, exceeds 50KB limit. Use bash: sed -n '1p' 'a' | head -c 51200]", {
-				truncation: { truncated: true, outputLines: 0 },
-			}),
-		)[0].endsWith(" · 0 linhas · truncado"),
+		must(
+			row(
+				"read",
+				{ path: "a" },
+				result("[Line 1 is 60KB, exceeds 50KB limit. Use bash: sed -n '1p' 'a' | head -c 51200]", {
+					truncation: { truncated: true, outputLines: 0 },
+				}),
+			)[0],
+		).endsWith(" · 0 linhas · truncado"),
 	);
 });

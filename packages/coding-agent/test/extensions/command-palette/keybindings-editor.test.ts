@@ -3,9 +3,19 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import * as __r1 from "../../../src/extensions/claude-compat/shortcuts.ts";
-import * as __typed_teclas from "../../../src/extensions/command-palette/keybindings.ts";
-import * as __typed_atalhos from "../../../src/extensions/command-palette/keybindings-editor.ts";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
+import * as compat from "../../../src/extensions/claude-compat/shortcuts.ts";
+import {
+	fmtTecla,
+	gravarMudancas,
+	type Linha,
+	montarLinhas,
+} from "../../../src/extensions/command-palette/keybindings.ts";
+import {
+	Atalhos,
+	type Resultado,
+	registrarAtalhos,
+} from "../../../src/extensions/command-palette/keybindings-editor.ts";
 import { gerente, tema, USUARIO } from "./keybinding-fixtures.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -16,22 +26,27 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-// The source tests exercise the modules with partial fakes, without types.
-const __c_atalhos: any = __typed_atalhos;
-const __c_teclas: any = __typed_teclas;
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
 
-const t = __c_teclas;
-const a = __c_atalhos;
-const compat = __r1;
+const rows = async (user: Record<string, unknown>) => montarLinhas(await gerente(user));
+const marca = (rs: Linha[], id: string) => rs.find((r) => r.id === id)?.marca;
+const linha = (rs: Linha[], id: string) =>
+	must(
+		rs.find((r) => r.id === id),
+		id,
+	);
 
-const rows = async (user: Record<string, unknown>) => t.montarLinhas(await gerente(user));
-const marca = (rs: any[], id: string) => rs.find((r) => r.id === id)?.marca;
+// private-member access: entradas() is private in Atalhos; the tests inspect the menu ordering
+const entradas = (c: Atalhos) => (c as unknown as { entradas(): { id?: string }[] }).entradas();
 
 test("Ctrl+S: conflito real antes da U5 (app.thinking.save × rascunho), ausente depois", async () => {
 	assert.equal(marca(await rows(USUARIO), "app.thinking.save"), "conflito");
 	assert.equal(marca(await rows(USUARIO), "ext.stash"), "conflito");
 	const depois = await rows({ ...USUARIO, ...compat.CLAUDE_KEYBINDINGS });
-	assert.deepEqual(depois.find((r: any) => r.id === "app.thinking.save").teclas, []);
+	assert.deepEqual(linha(depois, "app.thinking.save").teclas, []);
 	assert.equal(marca(depois, "ext.stash"), undefined);
 	assert.deepEqual([...(compat.CLAUDE_KEYBINDINGS["app.thinking.save"] as string[])], []);
 });
@@ -44,14 +59,14 @@ test("conflito = mesmo contexto + mesma tecla efetiva; intencionais marcados; ou
 	// Ctrl+N: sessões (filtro nomeadas) e editor (↓) são contextos distintos
 	assert.equal(marca(rs, "app.session.toggleNamedFilter"), undefined);
 	assert.equal(marca(rs, "ext.down"), undefined); // Ctrl+N no editor é só ↓
-	const reais = rs.filter((r: any) => r.marca === "conflito").map((r: any) => r.id);
+	const reais = rs.filter((r) => r.marca === "conflito").map((r) => r.id);
 	assert.ok(!reais.includes("app.thinking.save"));
 	assert.ok(!reais.includes("app.model.select"));
 });
 
 test("Ctrl+B do fleet só vale com o painel de subagentes: não conflita com cursorLeft", async () => {
 	const rs = await rows({ ...USUARIO, ...compat.CLAUDE_KEYBINDINGS });
-	assert.equal(rs.find((r: any) => r.id === "ext.fleet").contexto, "subagentes");
+	assert.equal(linha(rs, "ext.fleet").contexto, "subagentes");
 	assert.equal(marca(rs, "tui.editor.cursorLeft"), undefined);
 	assert.equal(marca(rs, "ext.fleet"), undefined);
 });
@@ -60,34 +75,34 @@ test("colisão nova no mesmo contexto aparece como conflito; Alt marcado", async
 	const rs = await rows({ ...USUARIO, ...compat.CLAUDE_KEYBINDINGS, "app.tools.expand": "ctrl+g" });
 	assert.equal(marca(rs, "app.tools.expand"), "conflito");
 	assert.equal(marca(rs, "app.editor.external"), "conflito");
-	const alt = rs.find((r: any) => r.id === "app.model.select");
+	const alt = linha(rs, "app.model.select");
 	assert.equal(alt.alt, true);
 	assert.equal(alt.origem, "seu");
-	assert.equal(rs.find((r: any) => r.id === "app.interrupt").origem, "padrão");
-	assert.equal(rs.find((r: any) => r.id === "app.clipboard.pasteImage").origem, "padrão"); // override idêntico ao padrão
+	assert.equal(linha(rs, "app.interrupt").origem, "padrão");
+	assert.equal(linha(rs, "app.clipboard.pasteImage").origem, "padrão"); // override idêntico ao padrão
 });
 
 test("formatação de teclas", () => {
-	assert.equal(t.fmtTecla("ctrl+shift+p"), "Ctrl+Shift+P");
-	assert.equal(t.fmtTecla("shift+ctrl+p"), "Ctrl+Shift+P");
-	assert.equal(t.fmtTecla("alt+enter"), "Alt+Enter");
-	assert.equal(t.fmtTecla("ctrl+shift+up"), "Ctrl+Shift+↑");
-	assert.equal(t.fmtTecla("?"), "?");
+	assert.equal(fmtTecla("ctrl+shift+p"), "Ctrl+Shift+P");
+	assert.equal(fmtTecla("shift+ctrl+p"), "Ctrl+Shift+P");
+	assert.equal(fmtTecla("alt+enter"), "Alt+Enter");
+	assert.equal(fmtTecla("ctrl+shift+up"), "Ctrl+Shift+↑");
+	assert.equal(fmtTecla("?"), "?");
 });
 
 const KEY = { enter: "\r", esc: "\x1b", down: "\x1b[B", ctrlG: "\x07", ctrlP: "\x10" };
 async function abrir(user: Record<string, unknown> = { ...USUARIO, ...compat.CLAUDE_KEYBINDINGS }) {
-	const feitos: any[] = [];
+	const feitos: Resultado[] = [];
 	const lista = await rows(user);
-	const c = new a.Atalhos(
+	const c = new Atalhos(
 		tema,
 		lista,
-		(v?: any) => feitos.push(v),
+		(v?: Resultado) => feitos.push(v),
 		() => {},
 	);
 	return { c, feitos, lista };
 }
-const texto = (c: any) => c.render(100).join("\n");
+const texto = (c: Atalhos) => c.render(100).join("\n");
 
 test("lista: contextos separados, marcas em texto, último item “Editar JSON”", async () => {
 	const { c } = await abrir();
@@ -194,11 +209,11 @@ test("gravar: mescla, valida, cria .bak, preserva chaves; inválido não grava",
 	const dir = mkdtempSync(join(tmpdir(), "kb-"));
 	const f = join(dir, "keybindings.json");
 	writeFileSync(f, '{\n  "app.exit": "ctrl+d",\n  "x": 1\n}\n');
-	const ruim = t.gravarMudancas(f, { "app.interrupt": "escape" });
+	const ruim = gravarMudancas(f, { "app.interrupt": "escape" });
 	assert.deepEqual(ruim.erros.length, 1); // "x": 1 é inválido no arquivo existente → nada é gravado
 	assert.equal(existsSync(`${f}.bak`), false);
 	writeFileSync(f, '{\n  "app.exit": "ctrl+d"\n}\n');
-	const ok = t.gravarMudancas(f, { "app.editor.external": "ctrl+shift+g", "app.tools.expand": [] });
+	const ok = gravarMudancas(f, { "app.editor.external": "ctrl+shift+g", "app.tools.expand": [] });
 	assert.deepEqual(ok.erros, []);
 	assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), {
 		"app.exit": "ctrl+d",
@@ -207,21 +222,24 @@ test("gravar: mescla, valida, cria .bak, preserva chaves; inválido não grava",
 	});
 	assert.equal(readFileSync(`${f}.bak`, "utf8"), '{\n  "app.exit": "ctrl+d"\n}\n');
 	const novo = join(dir, "novo.json");
-	assert.deepEqual(t.gravarMudancas(novo, { "app.exit": "ctrl+d" }).erros, []);
+	assert.deepEqual(gravarMudancas(novo, { "app.exit": "ctrl+d" }).erros, []);
 	assert.equal(existsSync(`${novo}.bak`), false);
 });
 
 test("/atalhos: sem UI não abre; mudança grava e recarrega; json chama o editor do /keybindings", async () => {
-	let cmd: any;
+	type Cmd = { n: string; handler: (args: string, ctx: unknown) => unknown };
+	let cmd: Cmd | undefined;
 	const ger = await gerente(USUARIO);
 	const dir = mkdtempSync(join(tmpdir(), "kb2-"));
 	const f = join(dir, "keybindings.json");
-	a.registrarAtalhos(
+	const feito: string[] = [];
+	registrarAtalhos(
+		// partial fake: só registerCommand é usado por registrarAtalhos
 		{
-			registerCommand: (n: string, o: any) => {
+			registerCommand: (n: string, o: { handler: Cmd["handler"] }) => {
 				cmd = { n, ...o };
 			},
-		},
+		} as unknown as ExtensionAPI,
 		{
 			arquivo: () => f,
 			editarJson: async () => {
@@ -229,15 +247,22 @@ test("/atalhos: sem UI não abre; mudança grava e recarrega; json chama o edito
 			},
 		},
 	);
-	const feito: string[] = [];
-	assert.equal(cmd.n, "atalhos");
+	assert.equal(must(cmd, "cmd").n, "atalhos");
+	const handler = must(cmd, "cmd").handler;
 	let abriu = 0;
-	await cmd.handler("", { hasUI: false, ui: { custom: () => abriu++ } });
+	await handler("", { hasUI: false, ui: { custom: () => abriu++ } });
 	assert.equal(abriu, 0);
-	const ctx = (res: any) => ({
+	const ctx = (res: Resultado) => ({
 		hasUI: true,
 		ui: {
-			custom: async (fab: any) => {
+			custom: async (
+				fab: (
+					tui: { requestRender(): void },
+					theme: unknown,
+					kb: unknown,
+					done: (v?: Resultado) => void,
+				) => unknown,
+			) => {
 				fab({ requestRender() {} }, tema, ger, () => {});
 				return res;
 			},
@@ -245,17 +270,17 @@ test("/atalhos: sem UI não abre; mudança grava e recarrega; json chama o edito
 		},
 		reload: async () => void feito.push("reload"),
 	});
-	await cmd.handler("", ctx({ mudancas: { "app.editor.external": "ctrl+shift+g" } }));
+	await handler("", ctx({ mudancas: { "app.editor.external": "ctrl+shift+g" } }));
 	assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { "app.editor.external": "ctrl+shift+g" });
 	assert.equal(feito.at(-1), "reload");
-	await cmd.handler("", ctx({ json: true }));
+	await handler("", ctx({ json: true }));
 	assert.equal(feito.at(-1), "json");
-	await cmd.handler("", ctx(undefined));
+	await handler("", ctx(undefined));
 	assert.equal(feito.at(-1), "json");
 });
 
 test("catálogo: ext.redraw/ext.tasks/ext.up só existem quando o Nycode não usa a tecla", async () => {
-	const ids = (rs: any[]) => rs.map((r) => r.id);
+	const ids = (rs: Linha[]) => rs.map((r) => r.id);
 	const com = await rows({ ...compat.CLAUDE_KEYBINDINGS });
 	for (const id of ["ext.redraw", "ext.tasks", "ext.up"]) assert.ok(ids(com).includes(id), id);
 	const sem = await rows({});
@@ -267,7 +292,7 @@ test("catálogo: ext.redraw/ext.tasks/ext.up só existem quando o Nycode não us
 
 test("ordem: atenção, ações do app, harness, editor por último; seções próprias depois; resumo na régua", async () => {
 	const { c } = await abrir();
-	const ids = c.entradas().map((e: any) => e.id);
+	const ids = entradas(c).map((e) => e.id);
 	const ix = (id: string) => ids.indexOf(id);
 	const ord = [
 		"app.model.select",
@@ -292,19 +317,20 @@ test("ordem: atenção, ações do app, harness, editor por último; seções pr
 		String(ps),
 	);
 	const conf = await abrir({ ...USUARIO, ...compat.CLAUDE_KEYBINDINGS, "app.tools.expand": "ctrl+g" });
-	assert.match(conf.c.render(110)[1], /Atenção/);
-	assert.ok(["app.tools.expand", "app.editor.external"].includes(conf.c.entradas()[0].id));
-	assert.match(c.render(110)[0], /\d+ ações · \d+ conflitos · \d+ com Alt/);
-	assert.match(c.render(110).at(-2), /digite para filtrar/);
+	assert.match(must(conf.c.render(110)[1], "linha 1"), /Atenção/);
+	const primeiro = entradas(conf.c)[0];
+	assert.ok(primeiro !== undefined && ["app.tools.expand", "app.editor.external"].includes(primeiro.id ?? ""));
+	assert.match(must(c.render(110)[0], "linha 0"), /\d+ ações · \d+ conflitos · \d+ com Alt/);
+	assert.match(must(c.render(110).at(-2), "rodapé"), /digite para filtrar/);
 });
 
 test("resumo conta conflitos e Alt; Alt de paridade Claude é intencional, não !", async () => {
 	const user = { ...USUARIO, ...compat.CLAUDE_KEYBINDINGS, "app.tools.expand": "alt+x" };
 	const { c, lista } = await abrir(user);
-	const conf = lista.filter((l: any) => l.marca === "conflito").length;
-	const alt = lista.filter((l: any) => l.alt).length;
+	const conf = lista.filter((l) => l.marca === "conflito").length;
+	const alt = lista.filter((l) => l.alt).length;
 	assert.ok(alt >= 3);
-	assert.ok(c.render(110)[0].includes(`${lista.length} ações · ${conf} conflitos · ${alt} com Alt`));
+	assert.ok(must(c.render(110)[0], "linha 0").includes(`${lista.length} ações · ${conf} conflitos · ${alt} com Alt`));
 	for (const ch of "alt+p") c.handleInput(ch);
 	assert.match(texto(c), /Alt\+P.*⌥ usa Alt · intencional/);
 	c.handleInput("\x1b"); // limpa filtro

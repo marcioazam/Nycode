@@ -36,6 +36,7 @@ function formatValidationPath(pointer: string): string {
  * (`@nycode/agent`, `@nycode/durable`) type the arguments themselves
  * @throws Error if tool is not found or validation fails
  */
+// Return typed `any` on purpose: a tool's parameter schema is known only at run time; callers type the arguments themselves.
 export function validateToolCall(tools: Tool[], toolCall: ToolCall): any {
 	const tool = tools.find((t) => t.name === toolCall.name);
 	if (!tool) {
@@ -53,6 +54,7 @@ export function validateToolCall(tools: Tool[], toolCall: ToolCall): any {
  * @returns The validated (and potentially coerced) arguments, typed `any` for the reason given on `validateToolCall`
  * @throws Error with formatted message if validation fails
  */
+// Return typed `any` on purpose, as on `validateToolCall` above.
 export function validateToolArguments(tool: Tool, toolCall: ToolCall): any {
 	if (toolCall.argumentsError) {
 		throw new Error(`Invalid arguments for tool "${toolCall.name}": ${toolCall.argumentsError}`);

@@ -1,6 +1,7 @@
 // memory em uma frase: ver memory/memory-line.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { MemEstado } from "../../../../../src/extensions/transcript-rendering/memory/memory-line.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/memory/memory-line.ts";
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
 import { ctx, plain as plain0, resolverOf } from "../tool-render-fixtures.ts";
@@ -45,14 +46,14 @@ const txt = (text: string) => ({ content: [{ type: "text", text }] });
 const INDEX =
 	"# Memory index\n- [tema-nycode-noite](tema-nycode-noite.md): paleta\n- [a](a.md): x\n- [b](b.md): y\n- [c](c.md): z\n";
 const desenha = (
-	args: any,
+	args: Record<string, unknown> | undefined,
 	result: unknown,
 	c: Record<string, unknown> = {},
 	w = 200,
 	hora = "00:54",
 	agora = 5000,
 ) => {
-	const st: any = { uiMem: result === undefined ? undefined : resumoMemoria(result, args, c.isError === true) };
+	const st: MemEstado = result === undefined ? {} : { uiMem: resumoMemoria(result, args, c.isError === true) };
 	return linhaMemoria(args, st, th, ctx({ toolCallId: "mem-t", isPartial: false, ...c }), w, hora, {
 		agora: () => agora,
 	}) as string[];
@@ -163,7 +164,7 @@ test("integração: memory sem caixa nem fundo, o resultado cru não aparece for
 		const out = w.renderResult(txt("Saved memory x."), { expanded: false, isPartial: false }, th, c).render(200);
 		assert.deepEqual(out, []);
 		const call = w.renderCall(c.args, th, c).render(200);
-		assert.match(plain(call[0]), /Memory · saved · x/);
+		assert.match(plain(call[0] as string), /Memory · saved · x/);
 		assert.ok(!call.join("").includes("customMessageBg") && !call.join("").includes("x]"));
 	}));
 

@@ -39,8 +39,14 @@ function describeBlock(b: CodeBlock, i: number): string {
 	return `${i + 1} · ${b.lang || "texto"} · ${first}… (${lineCount(b)})`;
 }
 
+/** Entrada de um ramo de sessão como `lastAssistantText` a lê: só estes campos são usados. */
+export interface AssistantBranchEntry {
+	type?: string;
+	message?: { role?: string; content?: string | Array<{ type?: string; text?: string }> | undefined };
+}
+
 /** Texto da última mensagem do assistente no ramo atual, ou undefined. */
-export function lastAssistantText(branch: any[]): string | undefined {
+export function lastAssistantText(branch: readonly AssistantBranchEntry[]): string | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const e = branch[i];
 		if (e?.type !== "message" || e.message?.role !== "assistant") continue;
@@ -48,8 +54,8 @@ export function lastAssistantText(branch: any[]): string | undefined {
 		if (typeof c === "string") return c;
 		return Array.isArray(c)
 			? c
-					.filter((p: any) => p?.type === "text")
-					.map((p: any) => p.text ?? "")
+					.filter((p) => p?.type === "text")
+					.map((p) => p.text ?? "")
 					.join("\n")
 			: "";
 	}

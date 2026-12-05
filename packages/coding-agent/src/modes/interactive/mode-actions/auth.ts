@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import type { AuthEvent, AuthPrompt } from "@nycode/ai";
-import type { Model } from "@nycode/ai/compat";
+import type { Api, Model } from "@nycode/ai/compat";
 import { APP_NAME, getAgentDir, getAuthPath, getDocsPath } from "../../../config.ts";
 import { defaultModelPerProvider } from "../../../core/models/model-resolver.ts";
 import { CredentialSynchronizationError } from "../../../core/models/model-runtime.ts";
@@ -317,7 +317,7 @@ export const authMethods = {
 		providerId: string,
 		providerName: string,
 		authType: "oauth" | "api_key",
-		previousModel: Model<any> | undefined,
+		previousModel: Model<Api> | undefined,
 	): Promise<void> {
 		const actionLabel = authType === "oauth" ? `Logged in to ${providerName}` : `Saved API key for ${providerName}`;
 
@@ -333,7 +333,7 @@ export const authMethods = {
 						.getAvailableSnapshot()
 						.some((model) => model.provider === providerId && model.id === defaultModelPerProvider[providerId])));
 		const finishAuthentication = async () => {
-			let selectedModel: Model<any> | undefined;
+			let selectedModel: Model<Api> | undefined;
 			let selectionStatus: string | undefined;
 			let selectionError: string | undefined;
 			if (isUnknownModel(previousModel)) {

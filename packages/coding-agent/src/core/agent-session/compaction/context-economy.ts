@@ -7,7 +7,7 @@
 import type { AgentContext } from "@nycode/agent-core";
 import { getPromptCacheTtlMs } from "@nycode/ai";
 import { isContextManagementDisabledForSession } from "@nycode/ai/api/anthropic-messages";
-import type { Model } from "@nycode/ai/compat";
+import type { Api, Model } from "@nycode/ai/compat";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import {
 	applyMicrocompaction,
@@ -62,7 +62,7 @@ export class ContextEconomy {
 	}
 
 	/** Whether `projection`, the current session projection, exceeds the compaction threshold of `model`. */
-	exceedsCompactionThreshold(model: Model<any>, projection: SessionProjection): boolean {
+	exceedsCompactionThreshold(model: Model<Api>, projection: SessionProjection): boolean {
 		if (model.contextWindow <= 0) return false;
 		const settings = this.#s.settingsManager.getCompactionSettings(this.#s.session.model);
 		return shouldCompact(
@@ -76,7 +76,7 @@ export class ContextEconomy {
 	}
 
 	/** K12: remember the token count of a request the provider rejected below the model's declared window. */
-	recordObservedCeiling(model: Model<any>, projection: SessionProjection): void {
+	recordObservedCeiling(model: Model<Api>, projection: SessionProjection): void {
 		const branch = this.#s.sessionManager.getBranch();
 		const data = planObservedCeiling(branch, model, estimateProjectedContextTokens(projection, branch).tokens);
 		if (!data) return;
@@ -194,7 +194,7 @@ export class ContextEconomy {
 	 * Finding 08: clear old tool results through context edits when the prompt cache is cold or the
 	 * context is just below the compaction threshold. Runs before the request projection is built.
 	 */
-	microcompact(model: Model<any>): void {
+	microcompact(model: Model<Api>): void {
 		if (isVirtualModel(model) || model.contextWindow <= 0) return;
 		const branch = this.#s.sessionManager.getBranch();
 		const projection = this.#s.sessionManager.buildSessionProjection();
@@ -262,7 +262,7 @@ export class ContextEconomy {
 	 * Spill old large tool results to output files and point to them (audit finding 10). Returns
 	 * true when the context is back under the compaction threshold, so no summary is needed.
 	 */
-	async shakeLargeToolResults(model: Model<any>, settings: CompactionSettings): Promise<boolean> {
+	async shakeLargeToolResults(model: Model<Api>, settings: CompactionSettings): Promise<boolean> {
 		const targets = findShakeTargets(this.#s.agent.state.messages, settings.keepRecentTokens);
 		let edited = false;
 		for (const message of targets) {
@@ -321,7 +321,7 @@ export class ContextEconomy {
 	 * Replace old large tool results with their head and tail (context edits). Returns true when the
 	 * context is under the compaction threshold afterwards, so no summary is needed.
 	 */
-	pruneOldToolResults(model: Model<any>): boolean {
+	pruneOldToolResults(model: Model<Api>): boolean {
 		const settings = this.#s.settingsManager.getCompactionSettings(model);
 		const edits = planToolResultPrune(this.#s.sessionManager.buildSessionProjection(), settings.keepRecentTokens);
 		if (edits.length === 0) return false;

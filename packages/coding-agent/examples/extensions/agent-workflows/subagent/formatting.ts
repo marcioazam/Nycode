@@ -2,7 +2,13 @@
 
 import * as os from "node:os";
 import type { Message } from "@nycode/ai";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatReadLineRange, truncateHead } from "@nycode/coding-agent";
+import {
+	DEFAULT_MAX_BYTES,
+	DEFAULT_MAX_LINES,
+	formatReadLineRange,
+	type Theme,
+	truncateHead,
+} from "@nycode/coding-agent";
 
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 
@@ -41,11 +47,7 @@ export function formatUsageStats(
 	return parts.join(" ");
 }
 
-export function formatToolCall(
-	toolName: string,
-	args: Record<string, unknown>,
-	themeFg: (color: any, text: string) => string,
-): string {
+export function formatToolCall(toolName: string, args: Record<string, unknown>, themeFg: Theme["fg"]): string {
 	const shortenPath = (p: string) => {
 		const home = os.homedir();
 		return p.startsWith(home) ? `~${p.slice(home.length)}` : p;

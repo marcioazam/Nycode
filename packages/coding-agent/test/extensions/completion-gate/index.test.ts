@@ -328,8 +328,14 @@ describe("completion-gate", () => {
 
 	const ctxFor = (entries: Entry[]) => ({ cwd: "/home/u/repo", sessionManager: { getBranch: () => entries } });
 
-	function load(settings: unknown): (event: unknown, ctx: unknown) => Promise<any> {
-		let handler: ((event: unknown, ctx: unknown) => Promise<any>) | undefined;
+	// Minimal shape of the gate result the tests poke (the handler may also return undefined).
+	interface GateOutcome {
+		continue?: boolean;
+		entries?: Array<{ customType?: string; type?: string }>;
+	}
+
+	function load(settings: unknown): (event: unknown, ctx: unknown) => Promise<GateOutcome | undefined> {
+		let handler: ((event: unknown, ctx: unknown) => Promise<GateOutcome | undefined>) | undefined;
 		completionGateExtension({
 			getSettings: () => settings,
 			on: (_event: string, fn: typeof handler) => {
@@ -349,9 +355,9 @@ describe("completion-gate", () => {
 
 		it("blocks and continues with the gate entries when code was edited without a check", async () => {
 			const out = await load({})({ entries: [] }, ctxFor(turn()));
-			assert.equal(out.continue, true);
-			assert.equal(out.entries[0].customType, "completion-gate");
-			assert.equal(out.entries[1].type, "custom_message");
+			assert.equal(out?.continue, true);
+			assert.equal(out?.entries?.[0]?.customType, "completion-gate");
+			assert.equal(out?.entries?.[1]?.type, "custom_message");
 		});
 
 		it("harness.completionGate=false and NYCODE_COMPLETION_GATE=0 turn it off; the variable wins over the setting", async () => {
@@ -360,7 +366,7 @@ describe("completion-gate", () => {
 			assert.equal(await load({})({ entries: [] }, ctxFor(turn())), undefined);
 			process.env.NYCODE_COMPLETION_GATE = "1";
 			assert.equal(
-				(await load({ harness: { completionGate: false } })({ entries: [] }, ctxFor(turn()))).continue,
+				(await load({ harness: { completionGate: false } })({ entries: [] }, ctxFor(turn())))?.continue,
 				true,
 			);
 		});

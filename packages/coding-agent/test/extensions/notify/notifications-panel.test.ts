@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { Config } from "../../../src/extensions/notify/config.ts";
 import * as __typed_avisos_config from "../../../src/extensions/notify/config.ts";
+import type { Aviso } from "../../../src/extensions/notify/notifications-panel.ts";
 import * as __typed_avisos_painel from "../../../src/extensions/notify/notifications-panel.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -13,6 +15,7 @@ afterEach(() => {
 
 // The source tests drive the modules with partial fakes, without types.
 const __a_avisos_painel: any = __typed_avisos_painel;
+// partial fakes: the tests drive the modules with implementations of only the members they use
 const __a_avisos_config: any = __typed_avisos_config;
 
 const m = __a_avisos_painel;
@@ -22,14 +25,14 @@ const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) =>
 const UP = "\x1b[A";
 const DOWN = "\x1b[B";
 
-function cria(recentes: any[] = [], config: any = cfg.PADRAO, agora = Date.now) {
-	const estado = { config, salvos: [] as any[], testes: 0, fechou: 0, redraws: 0 };
+function cria(recentes: Aviso[] = [], config: Config = cfg.PADRAO, agora = Date.now) {
+	const estado = { config, salvos: [] as Config[], testes: 0, fechou: 0, redraws: 0 };
 	const painel = new m.PainelAvisos(
 		theme,
 		{
 			recentes: () => recentes,
 			config: () => estado.config,
-			salvar: (c: any) => {
+			salvar: (c: Config) => {
 				estado.salvos.push(c);
 				estado.config = c;
 			},
@@ -72,11 +75,11 @@ test("recentes: grupos, estado por extenso e hora à direita", () => {
 });
 
 test("adicionar: mais novo primeiro e limite de 50", () => {
-	let lista: any[] = [];
+	let lista: Aviso[] = [];
 	for (let i = 0; i < 60; i++) lista = m.adicionar(lista, { hora: i, glifo: "●", texto: `a${i}` });
 	assert.equal(lista.length, 50);
-	assert.equal(lista[0].texto, "a59");
-	assert.equal(lista[49].texto, "a10");
+	assert.equal(lista[0]?.texto, "a59");
+	assert.equal(lista[49]?.texto, "a10");
 });
 
 test("ajustes: linhas, valores atuais, ❯ no item, dica", () => {
@@ -96,18 +99,18 @@ test("espaço muda a linha, grava e redesenha; ↑↓ limitam; tab volta; esc fe
 	const { painel, estado } = cria();
 	painel.handleInput("\t");
 	painel.handleInput(" "); // avisar: terminou·precisa·erro → precisa·erro
-	assert.deepEqual(estado.salvos.at(-1).avisar, ["precisa", "erro"]);
+	assert.deepEqual(estado.salvos.at(-1)?.avisar, ["precisa", "erro"]);
 	painel.handleInput(UP);
 	assert.equal(painel.index, 0);
 	painel.handleInput(DOWN);
 	painel.handleInput(" "); // canal: sistema → sino
-	assert.equal(estado.salvos.at(-1).canal, "sino");
+	assert.equal(estado.salvos.at(-1)?.canal, "sino");
 	painel.handleInput(DOWN);
 	painel.handleInput(" "); // som: precisa·erro → erro
-	assert.deepEqual(estado.salvos.at(-1).som, ["erro"]);
+	assert.deepEqual(estado.salvos.at(-1)?.som, ["erro"]);
 	painel.handleInput(DOWN);
 	painel.handleInput(" "); // progresso: liga → desliga
-	assert.equal(estado.salvos.at(-1).progresso, false);
+	assert.equal(estado.salvos.at(-1)?.progresso, false);
 	for (let i = 0; i < 5; i++) painel.handleInput(DOWN);
 	assert.equal(painel.index, 4);
 	painel.handleInput(" ");

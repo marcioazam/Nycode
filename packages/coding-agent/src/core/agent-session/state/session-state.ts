@@ -1,7 +1,7 @@
 /** State shared by the collaborators of one `AgentSession`, plus the seams that route calls back through the session. */
 
 import type { Agent, AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@nycode/agent-core";
-import type { AssistantMessage, Model } from "@nycode/ai/compat";
+import type { Api, AssistantMessage, Model } from "@nycode/ai/compat";
 import type { CompactUpToHandler } from "../../../extensions/_shared/seams/rewind-files.ts";
 import { IdleCompactionController } from "../../compaction/index.ts";
 import { AutoCompactBreaker } from "../../compaction/triggers/auto-compact-breaker.ts";
@@ -92,7 +92,7 @@ export class SessionState {
 	readonly sessionApprovals = new SessionApprovals();
 	readonly precomputeHost: ReturnType<typeof createPrecomputeHost>;
 
-	scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel | undefined }>;
+	scopedModels: Array<{ model: Model<Api>; thinkingLevel?: ThinkingLevel | undefined }>;
 	// Event subscription state
 	unsubscribeAgent?: (() => void) | undefined;
 	unsubscribeWritesLost?: (() => void) | undefined;
@@ -233,7 +233,7 @@ export class SessionState {
 	fallbackModelPattern?: string | undefined;
 	excludeDynamicSystemPromptSections: boolean;
 	fallbackUsedThisRun = false;
-	turnScopedFallbackRestore?: { model: Model<any>; thinkingLevel: ThinkingLevel } | undefined;
+	turnScopedFallbackRestore?: { model: Model<Api>; thinkingLevel: ThinkingLevel } | undefined;
 	sandboxRuntime?: SandboxRuntime | undefined;
 
 	readonly economy: ContextEconomy = new ContextEconomy(this);

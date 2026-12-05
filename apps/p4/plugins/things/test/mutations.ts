@@ -42,7 +42,7 @@ function brokenUseEvents(broken: Partial<typeof USE_EVENTS>): string {
 	return `export * from "@nycode/chord/react";
 import { useLayoutEffect as useMutantLayoutEffect, useRef as useMutantRef, useState as useMutantState } from "react";
 import { withAbortSignal as mutantSignal } from "@nycode/chord/context";
-export function useEvents(member: any, listener: any): void {
+export function useEvents(member: any, listener: any): void { // fixture: the generated mutant module compiles standalone, without Chord's type imports
 	const latest = useMutantRef(listener);
 	useMutantLayoutEffect(() => {
 		latest.current = listener;
@@ -2842,7 +2842,7 @@ const MUTATIONS: readonly Mutation[] = [
 		tests: [`${T}/test/archive.test.ts`],
 	},
 	{
-		rule: "a summary field declared as any of several texts is a text",
+		rule: "a summary field declared as any of several texts is a text", // "as any" is English prose describing the mutation, not a type
 		file: `${T}/world-views.ts`,
 		find: "\tif (members !== undefined) return members.flatMap(typesOf);\n",
 		replace: "",

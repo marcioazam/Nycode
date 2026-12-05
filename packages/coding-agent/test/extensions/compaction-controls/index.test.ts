@@ -50,6 +50,7 @@ function must<T>(value: T | undefined, what: string): T {
 	return value;
 }
 
+// heterogeneous fake bus: event handlers and command handlers with different payloads share one registry type
 type Handler = (...a: any[]) => any;
 function boot() {
 	const h: Record<string, Handler> = {};

@@ -8,6 +8,7 @@ import {
 	insetMouse,
 	lead,
 	MIN_INNER,
+	type MouseLike,
 	mesmaSaida,
 	padOf,
 	RECUO,
@@ -59,10 +60,11 @@ test("insetMouse: coordenada do bloco interno; clique na margem não é do bloco
 });
 
 test("wrapInstance: bloco solto ganha a margem, idempotente; mouse deslocado e clique na margem ignorado", () => {
-	let got: any;
-	const c: any = {
+	type MouseEv = MouseLike & { y?: number };
+	let got: unknown;
+	const c: { render: (w: number) => string[]; handleMouse: (e: MouseEv) => unknown } = {
 		render: (w: number) => ["#".repeat(w)],
-		handleMouse: (e: any) => {
+		handleMouse: (e) => {
 			got = e;
 			return { handled: true };
 		},
@@ -74,7 +76,7 @@ test("wrapInstance: bloco solto ganha a margem, idempotente; mouse deslocado e c
 	assert.deepEqual(got, { x: 2, width: 38, y: 0 });
 	assert.equal(c.handleMouse({ x: 0, width: 40, y: 0 }), undefined);
 	let pad = 1;
-	const d: any = { render: (w: number) => ["#".repeat(w)] };
+	const d: { render: (w: number) => string[] } = { render: (w: number) => ["#".repeat(w)] };
 	wrapInstance(d, () => pad);
 	pad = 0;
 	assert.deepEqual(d.render(40), ["#".repeat(40)]);
@@ -82,7 +84,7 @@ test("wrapInstance: bloco solto ganha a margem, idempotente; mouse deslocado e c
 
 test("hookContainer: filhos novos passam pelo filtro antes do render; desfazer volta ao render do protótipo", () => {
 	class Box {
-		children: any[] = [];
+		children: Array<{ render: (w: number) => string[] }> = [];
 		render(w: number) {
 			return this.children.flatMap((c) => c.render(w));
 		}
@@ -148,7 +150,7 @@ test("mesmaSaida: reaproveita a saída enquanto linhas e chave não mudam; recal
 
 test("U9: hookContainer chama onChild uma vez por filho; filho novo entra, os vistos não voltam", () => {
 	class Box {
-		children: any[] = [];
+		children: Array<{ render: (w?: number) => string[] }> = [];
 		render(w: number) {
 			return this.children.flatMap((c) => c.render(w));
 		}
@@ -156,7 +158,7 @@ test("U9: hookContainer chama onChild uma vez por filho; filho novo entra, os vi
 	const box = new Box();
 	const a = { render: () => ["a"] };
 	box.children.push(a);
-	const chamadas: any[] = [];
+	const chamadas: unknown[] = [];
 	hookContainer(box, (c) => chamadas.push(c));
 	box.render(10);
 	box.render(10);

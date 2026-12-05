@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { definirMovimento } from "../../../src/extensions/_shared/ui/a11y.ts";
 import { relogio } from "../../../src/extensions/transcript-rendering/motion/motion.ts";
 import working, {
@@ -100,8 +101,10 @@ test("mensagem de trabalho em ciano (syntaxType)", () => {
 	});
 });
 
+type Handler = (e: unknown, c: unknown) => void;
+
 function setup(hasUI = true) {
-	const handlers: Record<string, (e: any, c: any) => void> = {};
+	const handlers: Record<string, Handler> = {};
 	const calls: Array<[string, ...unknown[]]> = [];
 	const ctx = {
 		hasUI,
@@ -112,11 +115,12 @@ function setup(hasUI = true) {
 			setWorkingMessage: (t?: string) => calls.push(["message", t]),
 		},
 	};
+	// partial fake: só `on` é usado pela extensão
 	working({
-		on: (n: string, h: any) => {
+		on: (n: string, h: Handler) => {
 			handlers[n] = h;
 		},
-	} as any);
+	} as unknown as ExtensionAPI);
 	return { handlers, calls, ctx };
 }
 
@@ -316,13 +320,15 @@ test("P01 desligado: texto fixo, sem relógio; /dicas desliga e grava", async ()
 			[["message", "<syntaxType>trabalhando… · esc interrompe"]],
 		);
 	});
-	let cmd: any;
+	type Cmd = { handler: (args: string, ctx: { ui: { notify: (m: string) => void } }) => unknown };
+	let cmd: Cmd = { handler: () => {} };
+	// partial fake: só `on` e `registerCommand` são usados pela extensão
 	working({
 		on: () => {},
-		registerCommand: (_n: string, c: unknown) => {
+		registerCommand: (_n: string, c: Cmd) => {
 			cmd = c;
 		},
-	} as any);
+	} as unknown as ExtensionAPI);
 	const avisos: string[] = [];
 	await cmd.handler("", { ui: { notify: (m: string) => avisos.push(m) } });
 	await cmd.handler("", { ui: { notify: (m: string) => avisos.push(m) } });

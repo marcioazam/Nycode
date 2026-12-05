@@ -454,6 +454,7 @@ export interface AgentState {
 	 */
 	// `any`: tools of different parameter and details types share one list (public type).
 	set tools(tools: AgentTool<any>[]);
+	// `any`: as above; tools of different parameter and details types share one list (public type).
 	get tools(): AgentTool<any>[];
 	/**
 	 * Conversation transcript. Assigning a new array copies the top-level array.
@@ -609,11 +610,13 @@ export type AgentEvent =
 	// Tool execution lifecycle. `any`: arguments and results of every tool; hosts read fields without narrowing
 	// (public event type).
 	| { type: "tool_execution_start"; toolCallId: string; toolName: string; args: any }
+	// `any`: as above; arguments and partial results of every tool (public event type).
 	| { type: "tool_execution_update"; toolCallId: string; toolName: string; args: any; partialResult: any }
 	| {
 			type: "tool_execution_end";
 			toolCallId: string;
 			toolName: string;
+			// `any`: as above; the result of whichever tool ran (public event type).
 			result: any;
 			isError: boolean;
 			/** Milliseconds `execute()` took, measured with a monotonic clock; absent when the tool did not run. */

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import type { AgentTool } from "@nycode/agent-core";
 import { Agent } from "@nycode/agent-core";
 import type {
+	Api,
 	AssistantMessage,
 	AssistantMessageEvent,
 	AssistantMessageEventStream,
@@ -293,7 +294,7 @@ export interface FauxStreamFnState {
  */
 export function createFauxStreamFn(responses: FauxResponseInput[]): {
 	streamFn: (
-		model: Model<any>,
+		model: Model<Api>,
 		context: TranscriptContext,
 		options?: SimpleStreamOptions,
 	) => AssistantMessageEventStream;
@@ -305,7 +306,7 @@ export function createFauxStreamFn(responses: FauxResponseInput[]): {
 
 	const state: FauxStreamFnState = { callCount: 0, contexts: [] };
 
-	const streamFn = (_model: Model<any>, context: TranscriptContext, options?: SimpleStreamOptions) => {
+	const streamFn = (_model: Model<Api>, context: TranscriptContext, options?: SimpleStreamOptions) => {
 		const index = state.callCount % responses.length;
 		state.callCount++;
 		state.contexts.push(context);
@@ -377,7 +378,7 @@ export interface HarnessOptions {
 	/** Response sequence for the faux provider. Default: single "ok" response. */
 	responses?: FauxResponseInput[];
 	/** Model to use. Default: fauxModel. */
-	model?: Model<any>;
+	model?: Model<Api>;
 	/** Context window override (applied to the model). */
 	contextWindow?: number;
 	/** Settings overrides (retry, compaction, etc.). */
@@ -423,7 +424,7 @@ async function createHarnessWithResourceLoader(
 	tempDir: string,
 ): Promise<Harness> {
 	const baseModel = options.model ?? fauxModel;
-	const model: Model<any> = options.contextWindow ? { ...baseModel, contextWindow: options.contextWindow } : baseModel;
+	const model: Model<Api> = options.contextWindow ? { ...baseModel, contextWindow: options.contextWindow } : baseModel;
 
 	const { streamFn, state: fauxState } = createFauxStreamFn(options.responses ?? ["ok"]);
 

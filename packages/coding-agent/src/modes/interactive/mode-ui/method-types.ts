@@ -6,7 +6,7 @@
 
 import type { AgentMessage, ThinkingLevel } from "@nycode/agent-core";
 import type { AuthEvent, AuthPrompt } from "@nycode/ai";
-import type { AssistantMessage, Message, Model } from "@nycode/ai/compat";
+import type { Api, AssistantMessage, Message, Model } from "@nycode/ai/compat";
 import type {
 	AutocompleteProvider,
 	Component,
@@ -291,9 +291,9 @@ declare module "../interactive-mode.ts" {
 		selectThinkingLevel(level: ThinkingLevel, persist: boolean): void;
 		showThinkingSelector(): void;
 		handleModelCommand(searchTerm?: string): Promise<void>;
-		findExactModelMatch(searchTerm: string): Promise<Model<any> | undefined>;
+		findExactModelMatch(searchTerm: string): Promise<Model<Api> | undefined>;
 		updateAvailableProviderCount(): void;
-		maybeWarnAboutAnthropicSubscriptionAuth(model?: Model<any> | undefined): Promise<void>;
+		maybeWarnAboutAnthropicSubscriptionAuth(model?: Model<Api> | undefined): Promise<void>;
 		maybeSaveImplicitProjectTrustAfterReload(): boolean;
 		showTrustSelector(): void;
 		showModelSelector(initialSearchInput?: string): void;
@@ -322,7 +322,7 @@ declare module "../interactive-mode.ts" {
 			providerId: string,
 			providerName: string,
 			authType: "oauth" | "api_key",
-			previousModel: Model<any> | undefined,
+			previousModel: Model<Api> | undefined,
 		): Promise<void>;
 		showAmbientAuthDialog(providerOption: AuthSelectorProvider, onBack?: () => void): void;
 		showApiKeyLoginDialog(providerId: string, providerName: string, onBack?: () => void): Promise<void>;

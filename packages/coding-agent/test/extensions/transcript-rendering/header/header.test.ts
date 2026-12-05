@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { visibleWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { VERSION } from "../../../../src/config.ts";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { marcarStatusPendente } from "../../../../src/extensions/status-line/rows.ts";
 import * as __m1 from "../../../../src/extensions/transcript-rendering/header.ts";
 import * as __m3 from "../../../../src/extensions/transcript-rendering/header.ts";
@@ -63,19 +64,22 @@ function setup(hasUI: boolean, env: Record<string, string>) {
 	const saved = keys.map((k) => process.env[k]);
 	for (const k of keys) delete process.env[k];
 	Object.assign(process.env, env);
-	let handler: any;
-	const calls: any[] = [];
+	type HeaderComp = { render: (width: number) => string[]; invalidate: () => void };
+	type HeaderFactory = (tui: unknown, theme: unknown) => HeaderComp;
+	let handler: (e: unknown, c: unknown) => void = () => {};
+	const calls: HeaderFactory[] = [];
+	// partial fake: só `on` e `getThinkingLevel` são usados pela extensão
 	header({
-		on: (_n: string, h: unknown) => {
+		on: (_n: string, h: (e: unknown, c: unknown) => void) => {
 			handler = h;
 		},
 		getThinkingLevel: () => "medium",
-	} as any);
+	} as unknown as ExtensionAPI);
 	const ctx = {
 		hasUI,
 		cwd: "/tmp",
-		model: { id: "m1", reasoning: true, contextWindow: 200000 } as any,
-		ui: { setHeader: (f: unknown) => calls.push(f) },
+		model: { id: "m1", reasoning: true, contextWindow: 200000 },
+		ui: { setHeader: (f: HeaderFactory) => calls.push(f) },
 	};
 	handler({}, ctx);
 	keys.forEach((k, i) => {
@@ -88,7 +92,7 @@ function setup(hasUI: boolean, env: Record<string, string>) {
 test("session_start: instala o cabeçalho com a marca", () => {
 	const { calls } = setup(true, {});
 	assert.equal(calls.length, 1);
-	const comp = calls[0](undefined, theme);
+	const comp = must(calls[0])(undefined, theme);
 	const lines = comp.render(200);
 	assert.equal(lines.length, MARCA_H + 2);
 	assert.equal(lines.join("").includes("m1"), false);
@@ -196,7 +200,7 @@ test("abertura no cabeçalho: espera o laço acalmar, depois um travamento atras
 	performance.now = () => agora;
 	try {
 		const { calls } = setup(true, {});
-		const comp = calls[0]({ requestRender() {} }, theme);
+		const comp = must(calls[0])({ requestRender() {} }, theme);
 		const em = (t: number) => buildHeaderLines(VERSION, theme, 120, t);
 		agora += 5000; // instalado muito antes do 1º desenho: a abertura ainda não andou
 		assert.deepEqual(comp.render(120), em(-1), "1º desenho: só o cursor");
@@ -240,7 +244,7 @@ test("abertura: a marca existe desde o carregamento e o session_start reaproveit
 			assert.ok(antes, "marca criada no carregamento, antes de qualquer session_start");
 			h({}, ctx);
 		},
-	} as any);
+	} as unknown as ExtensionAPI);
 	assert.equal(g[__m1.ABERTURA], antes, "o aviso que guardou a marca é o que a abertura vai soltar");
 });
 
@@ -252,7 +256,7 @@ test("abertura no cabeçalho: espera a 1ª Status Line da sessão", () => {
 	performance.now = () => agora;
 	try {
 		marcarStatusPendente(true);
-		const comp = setup(true, {}).calls[0]({ requestRender() {} }, theme);
+		const comp = must(setup(true, {}).calls[0])({ requestRender() {} }, theme);
 		comp.render(120);
 		for (let i = 0; i < CALMA_QUADROS + 3; i++) {
 			agora += 16;
@@ -272,7 +276,7 @@ test("abertura no cabeçalho: laço nunca calmo começa mesmo assim em ESPERA_MA
 	let agora = 80_000;
 	performance.now = () => agora;
 	try {
-		const comp = setup(true, {}).calls[0]({ requestRender() {} }, theme);
+		const comp = must(setup(true, {}).calls[0])({ requestRender() {} }, theme);
 		comp.render(120);
 		while (agora < 80_000 + ESPERA_MAX_MS - 40) {
 			agora += 40;
@@ -289,9 +293,11 @@ test("marca: abertura sem saltos (quadro a quadro, poucos pontos mudam) e o bril
 	const c = { claro: false, destaque: [80, 160, 250] as const };
 	const cores = (t: number) =>
 		Array.from({ length: 14 * MARCA_W }, (_, i) => ponto(i % MARCA_W, Math.floor(i / MARCA_W) - 1, t, c));
-	const cur = (p: any) => p && p.join() === c.destaque.join();
-	const dist = (a: any, b: any) =>
-		!a || !b || cur(a) || cur(b) ? 255 : Math.max(...a.map((v: number, k: number) => Math.abs(v - b[k])));
+	const cur = (p: ReturnType<typeof ponto>) => p && p.join() === c.destaque.join();
+	const dist = (a: ReturnType<typeof ponto>, b: ReturnType<typeof ponto>) =>
+		!a || !b || cur(a) || cur(b)
+			? 255
+			: Math.max(...a.map((v: number, k: number) => Math.abs(v - must(b[k], "ponto"))));
 	let ant = cores(0);
 	for (let t = 16; t <= ABERTURA_MS; t += 16) {
 		const at = cores(t);

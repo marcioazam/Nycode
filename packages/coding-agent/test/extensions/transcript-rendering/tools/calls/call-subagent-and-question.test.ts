@@ -4,11 +4,15 @@ import * as __m1 from "../../../../../src/extensions/transcript-rendering/icons.
 import {
 	base,
 	ctx,
+	type Desenhos,
 	ficha,
 	icon,
 	mod,
 	nativeComponent,
+	type Ouvinte,
+	type Ouvintes,
 	plain,
+	type ResolverTeste,
 	reguaRun,
 	resolverOf,
 	toolIcon,
@@ -34,18 +38,18 @@ const _hhmm = (ms: number) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "
 // Tema ANSI: a hora é alinhada pela largura visível real (as marcas <cor> do tema de teste contariam como colunas).
 const ansiTheme = { fg: (_c: string, t: string) => `\x1b[2m${t}\x1b[22m`, bold: (t: string) => `\x1b[1m${t}\x1b[22m` };
 const comHora = (branch: unknown[] = []) => {
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
 	on.session_start?.({}, { sessionManager: { getBranch: () => branch } });
-	return { on, resolver };
+	return { on, resolver: cap.resolver as ResolverTeste };
 };
 
 // 2026-11-14: a hora à direita é a do TÉRMINO da execução; enquanto roda não há hora.
@@ -284,13 +288,13 @@ test("U14 hora do histórico: 300 chamadas leem o ramo uma vez e a hora sai igua
 		type: "message",
 		message: { role: "toolResult", toolCallId: `u14-${i}`, timestamp: T + i * 60_000 },
 	}));
-	const on: Record<string, any> = {};
-	let resolver: any;
+	const on = {} as Ouvintes;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
-			resolver = r;
+			cap.resolver = r as ResolverTeste;
 		},
-		on: (e: string, h: unknown) => {
+		on: (e: string, h: Ouvinte) => {
 			on[e] = h;
 		},
 	} as never);
@@ -305,6 +309,7 @@ test("U14 hora do histórico: 300 chamadas leem o ramo uma vez e a hora sai igua
 			},
 		},
 	);
+	const resolver = cap.resolver as ResolverTeste;
 	const w = resolver("read", base);
 	const horas = [0, 1, 299].map((i) =>
 		ficha(
@@ -314,7 +319,7 @@ test("U14 hora do histórico: 300 chamadas leem o ramo uma vez e a hora sai igua
 					ansiTheme,
 					ctx({ args: { path: "/work/proj/a.ts" }, toolCallId: `u14-${i}`, durationMs: 1000 }),
 				)
-				.render(90)[0],
+				.render(90)[0] as string,
 		).slice(-5),
 	);
 	for (let i = 0; i < 300; i++)
@@ -470,7 +475,13 @@ test("subagente: a hora fica em dim sem fundo e termina na mesma coluna da hora 
 			{ agent: "b", task: "y" },
 		],
 	};
-	const linhaDe = (r: any, a: Record<string, unknown>, id: string, res?: unknown, o: Record<string, unknown> = {}) => {
+	const linhaDe = (
+		r: Desenhos,
+		a: Record<string, unknown>,
+		id: string,
+		res?: unknown,
+		o: Record<string, unknown> = {},
+	) => {
 		const c = ctx({ args: a, state: {}, toolCallId: id, keyText: () => "ctrl+o", ...o });
 		on.tool_execution_end({ toolCallId: id, toolName: "x" });
 		if (res) r.renderResult(res, { expanded: false, isPartial: o.isPartial === true }, tema, c);
@@ -575,8 +586,8 @@ test("subagente: resultado em texto puro (send, status, cancel, resume) com `│
 			c,
 		);
 		for (const larg of [240, 60]) {
-			const cab = plain(w.renderCall(args, tema, c).render(larg)[0]);
-			const corpo = plain(res.render(larg)[0]);
+			const cab = plain(w.renderCall(args, tema, c).render(larg)[0] as string);
+			const corpo = plain(res.render(larg)[0] as string);
 			const col = cab.indexOf("Subagent");
 			assert.ok(col > 0, cab);
 			// `│` na coluna do nome Subagent e o texto 2 colunas depois; antes o texto na coluna do nome e o `│` 2 antes.
@@ -711,7 +722,7 @@ test("subagente rodando: ícone na coluna do Read, e faixa neutra de ponta a pon
 		renderCall: () => nativeComponent("n"),
 		renderResult: () => nativeComponent("n"),
 	}));
-	const ls = (r: any, a: Record<string, unknown>, id: string, res?: unknown) => {
+	const ls = (r: Desenhos, a: Record<string, unknown>, id: string, res?: unknown) => {
 		const c = ctx({ args: a, state: {}, toolCallId: id, keyText: () => "ctrl+o" });
 		on.tool_execution_end({ toolCallId: id, toolName: "x" });
 		if (res) r.renderResult(res, { expanded: false, isPartial: false }, tema, c);

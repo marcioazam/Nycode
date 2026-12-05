@@ -30,16 +30,18 @@ function cria(cfg: object | undefined, env: Record<string, string> = { VTE_VERSI
 	const dir = mkdtempSync(join(tmpdir(), "avisos-idx-"));
 	const caminho = join(dir, "avisos.json");
 	if (cfg) writeFileSync(caminho, JSON.stringify(cfg));
-	const handlers = new Map<string, (...a: any[]) => any>();
+	// heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
+	type AnyHandler = (...a: any[]) => any;
+	const handlers = new Map<string, AnyHandler>();
 	const bus = new Map<string, Array<(d: unknown) => void>>();
-	const comandos = new Map<string, any>();
+	const comandos = new Map<string, { handler: (args: string, ctx: unknown) => unknown }>();
 	const emitidos: string[] = [];
 	const out: string[] = [];
 	let agora = 1_000_000;
-	const nycode: any = {
-		on: (n: string, h: any) => handlers.set(n, h),
+	const nycode = {
+		on: (n: string, h: AnyHandler) => handlers.set(n, h),
 		events: {
-			on: (n: string, h: any) => bus.set(n, [...(bus.get(n) ?? []), h]),
+			on: (n: string, h: (d: unknown) => void) => bus.set(n, [...(bus.get(n) ?? []), h]),
 			emit: (n: string, d: unknown) => {
 				emitidos.push(n);
 				for (const h of bus.get(n) ?? []) h(d);
@@ -47,7 +49,7 @@ function cria(cfg: object | undefined, env: Record<string, string> = { VTE_VERSI
 		},
 		getSessionName: () => "refatora o parser",
 		getSettings: () => settings,
-		registerCommand: (n: string, c: any) => comandos.set(n, c),
+		registerCommand: (n: string, c: { handler: (args: string, ctx: unknown) => unknown }) => comandos.set(n, c),
 	};
 	m.montar(nycode, {
 		escrever: (s: string) => out.push(s),
@@ -221,12 +223,16 @@ test("/avisos: painel; testar dispara canal e som mesmo com foco; salvar grava a
 	const t = cria({ som: ["erro"] });
 	t.h.start();
 	t.h.foco(true);
-	let painel: any;
+	interface Painel {
+		handleInput: (input: string) => void;
+		render: (width: number) => string[];
+	}
+	let painel: Painel | undefined;
 	const ctx = {
 		...t.ctx,
 		ui: {
 			notify: () => {},
-			custom: async (f: any) => {
+			custom: async (f: (...a: unknown[]) => Painel) => {
 				painel = f(
 					{ requestRender() {} },
 					{ fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s },
@@ -236,22 +242,22 @@ test("/avisos: painel; testar dispara canal e som mesmo com foco; salvar grava a
 			},
 		},
 	};
-	await t.comandos.get("avisos").handler("", ctx);
-	painel.handleInput("\t");
-	for (let i = 0; i < 4; i++) painel.handleInput("\x1b[B");
-	painel.handleInput(" ");
+	await must(t.comandos.get("avisos"), "avisos").handler("", ctx);
+	must(painel, "painel").handleInput("\t");
+	for (let i = 0; i < 4; i++) must(painel, "painel").handleInput("\x1b[B");
+	must(painel, "painel").handleInput(" ");
 	assert.deepEqual(t.out, ["\x1b]777;notify;refatora o parser · projeto-demo;Teste · o aviso chegou\x07"]);
 	assert.equal(sons(t.emitidos), 1);
-	for (let i = 0; i < 4; i++) painel.handleInput("\x1b[A");
-	painel.handleInput(" ");
+	for (let i = 0; i < 4; i++) must(painel, "painel").handleInput("\x1b[A");
+	must(painel, "painel").handleInput(" ");
 	assert.deepEqual(JSON.parse(readFileSync(t.caminho, "utf8")).avisar, ["precisa", "erro"]);
 	// turno seguinte já usa a config nova
 	t.h.foco(false);
 	t.out.length = 0;
 	t.h.turno(msgs(), MIN);
 	assert.deepEqual(t.out, []);
-	painel.handleInput("\t");
-	assert.match(painel.render(80).join("\n"), /Terminou · 1m 0s/);
+	must(painel, "painel").handleInput("\t");
+	assert.match(must(painel, "painel").render(80).join("\n"), /Terminou · 1m 0s/);
 });
 
 test("agent_settled com aborted=true é interrompido mesmo com mensagem normal: sem aviso nem som", () => {
@@ -281,12 +287,12 @@ test("compactação automática entra nos recentes com o tamanho de antes; manua
 	t.h.compacta({ reason: "manual", compactionEntry: { tokensBefore: 100_000 } });
 	t.h.compacta({ reason: "threshold", compactionEntry: { tokensBefore: 182_400 } });
 	t.h.compacta({ reason: "overflow" });
-	let painel: any;
+	let painel: { render: (width: number) => string[] } | undefined;
 	const ctx = {
 		...t.ctx,
 		ui: {
 			notify: () => {},
-			custom: async (f: any) => {
+			custom: async (f: (...a: unknown[]) => { render: (width: number) => string[] }) => {
 				painel = f(
 					{ requestRender() {} },
 					{ fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s },
@@ -296,8 +302,8 @@ test("compactação automática entra nos recentes com o tamanho de antes; manua
 			},
 		},
 	};
-	await t.comandos.get("avisos").handler("", ctx);
-	const tela = painel.render(100).join("\n");
+	await must(t.comandos.get("avisos"), "avisos").handler("", ctx);
+	const tela = must(painel, "painel").render(100).join("\n");
 	assert.ok(tela.includes("Contexto compactado sozinho · de 182k tokens"), tela);
 	assert.equal(tela.split("Contexto compactado sozinho").length - 1, 2, "manual não registra");
 });
@@ -306,10 +312,10 @@ test("tentativas canceladas por você (marca do core) não é erro: sem aviso, s
 	const k = Symbol.for("nycode:retry-cancelado");
 	const t = cria(undefined);
 	t.h.start();
-	(globalThis as any)[k] = Date.now();
+	Reflect.set(globalThis, k, Date.now());
 	t.h.turno(msgs({ stopReason: "error", errorMessage: "429 x" }), MIN);
 	assert.deepEqual([t.out, sons(t.emitidos)], [[], 0]);
-	assert.equal((globalThis as any)[k], undefined);
+	assert.equal(Reflect.get(globalThis, k), undefined);
 	t.h.turno(msgs({ stopReason: "error", errorMessage: "429 x" }), MIN);
 	assert.equal(t.out.length, 1);
 	assert.equal(sons(t.emitidos), 1);

@@ -186,6 +186,7 @@ describe("Track 3: pathScopedModels resolution & tool timeouts / MCP session rec
 					onError() {
 						return () => {};
 					},
+					// fake transport: raw JSON-RPC wire messages, narrowed by hand below
 					async send(msg: any) {
 						if (msg.method === "initialize") {
 							queueMicrotask(() =>
@@ -337,7 +338,7 @@ describe("Track 3: ExtensionRunner fail-closed emitToolCall, ManagedTimers, and 
 		runner3.setToolCallTimeoutMs(40);
 		runner3.setUIContext(
 			{
-				...(runner3.getUIContext() as any),
+				...runner3.getUIContext(),
 				confirm: async () => {
 					await new Promise((r) => setTimeout(r, 90));
 					return true;
@@ -357,10 +358,10 @@ describe("Track 3: ExtensionRunner fail-closed emitToolCall, ManagedTimers, and 
 	it("clears all ManagedTimers automatically on session_shutdown", () => {
 		let shutdownHandler: (() => void) | undefined;
 		const timers = createManagedTimers({
-			on(event: string, handler: (...args: any[]) => any) {
+			on(event: string, handler: (...args: unknown[]) => unknown) {
 				if (event === "session_shutdown") shutdownHandler = () => handler();
 			},
-		} as any);
+		} as any); // structural fake of the overloaded ExtensionAPI.on
 
 		let fired = false;
 		timers.setTimeout(() => {
@@ -415,12 +416,14 @@ describe("Track 3: ExtensionRunner fail-closed emitToolCall, ManagedTimers, and 
 
 		// Verify installConfirm wires consumeLastPermissionSteerNote + setEditorText
 		let editorText = "";
+		// structural fake of ConfirmUI: only the members this test exercises
 		const ui: any = {
 			select: async () => "Não",
 			confirm: async () => false,
 			setEditorText: (txt: string) => {
 				editorText = txt;
 			},
+			// factory type comes from the faked UI above
 			custom: async (factory: any) => {
 				let out = false;
 				const c = factory({ requestRender() {}, terminal: { rows: 40 } }, theme, undefined, (r: boolean) => {

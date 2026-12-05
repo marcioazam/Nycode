@@ -23,7 +23,7 @@ const BG: Record<string, string> = {
 	toolPendingBg: "48;2;30;30;40",
 };
 // Tema falso: marca o que foi pedido, para ler a saída como texto.
-const theme: any = {
+const theme: __m1.DiffTheme = {
 	fg: (c: string, t: string) => `<${c}>${t}</c>`,
 	bg: (c: string, t: string) => `<bg:${c}>${t}</bg>`,
 	bold: (t: string) => `<b>${t}</b>`,
@@ -36,7 +36,7 @@ const unmark = (s: string) => s.split(/<\/?[a-zA-Z:]*>/g).join("");
 const plain = (s: string) => unmark(s).replace(/\x1b\[[0-9;]*m/g, "");
 // Medidas falsas (ignoram as marcas do tema); o teste de corte usa fitLine/visibleWidth reais.
 const base = { fitLine: (t: string) => t, visibleWidth: (s: string) => [...plain(s)].length };
-const run = (diff: string, t: any = theme, o: Record<string, unknown> = {}, width = 40) =>
+const run = (diff: string, t: __m1.DiffTheme = theme, o: Record<string, unknown> = {}, width = 40) =>
 	renderDiff(diff, t, { width, ...base, ...o });
 
 test("linha (Variante 2): número em dim (contexto) ou cor do diff (add/del), sinal +/− em negrito; contexto sem sinal nem fundo", () => {
@@ -176,7 +176,7 @@ test("largura: corta preservando o fundo (reset parcial) e nunca passa da largur
 const MIXV = 0.3;
 const CMB = [38, 39, 52];
 const seen: string[] = [];
-const tc: any = {
+const tc: __m1.DiffTheme = {
 	...theme,
 	bg: (c: string, t: string) => {
 		seen.push(c);
@@ -278,7 +278,7 @@ test("base: contexto, separador e malformada ganham o fundo base preenchido; mud
 test("base: sem cor ou sem base, nada muda", () => {
 	const mono = { ...theme, fg: (_c: string, t: string) => t, bg: (_c: string, t: string) => `[${t}]` };
 	assert.deepEqual(run(" 1 a", mono, { base: "toolPendingBg" }, 10), ["  1    a"]);
-	const noBg = { ...theme, bg: undefined };
+	const { bg: _nbg, ...noBg } = theme; // exactOptionalPropertyTypes: ausente, não undefined explícito
 	assert.equal(run(" 1 a", noBg, { base: "toolPendingBg" }, 10)[0], "  <dim>1</c>    <toolDiffContext>a</c>");
 });
 
@@ -358,7 +358,8 @@ test("sanitização: escapa controles bidi (U+202E) e remove ANSI, CR e tags inv
 
 test("S02R1-4: renderDiff remove OSC, CSI, SGR e C0/C1 do texto do diff antes do realce e em mono", () => {
 	const evil = " 1 ctx\x1b]0;pwn\x07\x1b[2J\x1b[31mred\x1b[0m\r\x07\n+2 add\x1b]52;c;QQ==\x07\x1bPq#0\x1b\\\x9b2Jval";
-	const mono = { ...theme, fg: (_c: string, t: string) => t, bg: undefined };
+	const { bg: _mbg, ...semBg } = theme; // exactOptionalPropertyTypes: ausente, não undefined explícito
+	const mono = { ...semBg, fg: (_c: string, t: string) => t };
 	const monoRows = run(evil, mono, {}, 80);
 	for (const r of monoRows) {
 		assert.ok(!r.includes("\x1b"), `mono vazou ESC: ${JSON.stringify(r)}`);

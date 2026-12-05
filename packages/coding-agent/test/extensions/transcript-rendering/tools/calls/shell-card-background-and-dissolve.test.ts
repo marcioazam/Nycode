@@ -145,7 +145,7 @@ test("fundo: customMessageBg (erro: toolErrorBg) em toda coluna do cartão, tamb
 		assert.equal(fundos(rows).size, 1, "um único fundo, sem buraco nem null");
 		assert.ok(!fundos(rows).has(null));
 	}
-	assert.ok(plain(ok[1]).includes("…"), "título cortado"); // antes ok[0]; agora ok[0] é o respiro
+	assert.ok(plain(must(ok[1])).includes("…"), "título cortado"); // antes ok[0]; agora ok[0] é o respiro
 	assert.notDeepEqual([...fundos(ok)], [...fundos(err)], "erro usa outro fundo");
 	assert.ok(ok.every((l: string) => l.includes(OPEN("customMessageBg")) || l.includes("\x1b[48;2;")));
 	// corte estreito (w = 20) e largura exata

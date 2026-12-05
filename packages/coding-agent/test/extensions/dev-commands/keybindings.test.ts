@@ -7,8 +7,8 @@ import * as mod from "../../../src/extensions/dev-commands/keybindings.ts";
 import { must } from "./must.ts";
 
 function setup(edited: string | undefined, hasUI = true) {
-	const notes: any[] = [];
-	const calls: any[] = [];
+	const notes: Array<[string, string]> = [];
+	const calls: string[] = [];
 	const ctx = {
 		hasUI,
 		ui: {
@@ -73,13 +73,13 @@ test("editKeybindings preserva formato { bindings } com $schema sem warnings", a
 	await mod.editKeybindings(s.ctx as never, p);
 	assert.equal(s.calls[0], initial);
 	assert.equal(readFileSync(p, "utf8"), updated);
-	assert.equal(s.notes[0][1], "info");
+	assert.equal(must(s.notes[0], "notes[0]")[1], "info");
 });
 
 test("sem UI: avisa o caminho", async () => {
 	const s = setup(undefined, false);
 	await mod.editKeybindings(s.ctx as never, "/x/k.json");
-	assert.match(s.notes[0][0], /\/x\/k\.json/);
+	assert.match(must(s.notes[0], "notes[0]")[0], /\/x\/k\.json/);
 	assert.equal(s.calls.length, 0);
 });
 
@@ -91,7 +91,7 @@ test("arquivo ausente: prefill {} , grava sem .bak e recarrega", async () => {
 	assert.equal(readFileSync(p, "utf8"), '{"app.exit":"ctrl+q"}');
 	assert.equal(existsSync(`${p}.bak`), false);
 	assert.deepEqual(s.calls.slice(1), ["reload"]);
-	assert.equal(s.notes[0][1], "info");
+	assert.equal(must(s.notes[0], "notes[0]")[1], "info");
 });
 
 test("arquivo existente: prefill atual, .bak com o antigo, aviso de id desconhecido", async () => {
@@ -102,7 +102,7 @@ test("arquivo existente: prefill atual, .bak com o antigo, aviso de id desconhec
 	assert.equal(s.calls[0], '{"app.exit":"a"}');
 	assert.equal(readFileSync(`${p}.bak`, "utf8"), '{"app.exit":"a"}');
 	assert.equal(readFileSync(p, "utf8"), '{"zzz":"b"}');
-	assert.equal(s.notes[0][1], "warning");
+	assert.equal(must(s.notes[0], "notes[0]")[1], "warning");
 	assert.equal(s.calls.at(-1), "reload");
 });
 
@@ -111,7 +111,7 @@ test("cancelar não grava nem recarrega", async () => {
 	const s = setup(undefined);
 	await mod.editKeybindings(s.ctx as never, p);
 	assert.equal(existsSync(p), false);
-	assert.equal(s.notes[0][1], "info");
+	assert.equal(must(s.notes[0], "notes[0]")[1], "info");
 	assert.equal(s.calls.includes("reload"), false);
 });
 
@@ -119,7 +119,7 @@ test("erro de validação: notify de erro, sem gravar nem recarregar", async () 
 	const p = file();
 	const s = setup('{"app.exit":1}');
 	await mod.editKeybindings(s.ctx as never, p);
-	assert.equal(s.notes[0][1], "error");
+	assert.equal(must(s.notes[0], "notes[0]")[1], "error");
 	assert.equal(existsSync(p), false);
 	assert.equal(s.calls.includes("reload"), false);
 });

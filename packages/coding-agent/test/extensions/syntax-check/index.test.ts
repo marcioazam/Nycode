@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import syntaxCheck, { firstError, langOf } from "../../../src/extensions/syntax-check/index.ts";
 import { must } from "./must.ts";
 
@@ -28,12 +29,15 @@ test("langOf: extensões suportadas e ignoradas", () => {
 });
 
 function harness() {
-	const h: Record<string, (e: any, c: any) => any> = {};
+	// heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
+	type AnyHandler = (e: any, c: any) => any;
+	const h: Record<string, AnyHandler> = {};
 	syntaxCheck({
-		on: (n: string, f: any) => {
+		on: (n: string, f: AnyHandler) => {
 			h[n] = f;
 		},
-	} as any);
+		// partial fake: only `on` is used by the extension
+	} as unknown as ExtensionAPI);
 	return h;
 }
 const ctx = (cwd: string) => ({ cwd });

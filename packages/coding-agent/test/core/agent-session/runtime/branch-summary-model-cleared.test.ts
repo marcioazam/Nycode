@@ -1,7 +1,7 @@
 // U01-AS-02: the branch summary reads the model again after the `session_before_tree` hook; a hook that clears it
 // must produce the same clear error as the check at the top, not a TypeError from a non-null assertion.
 
-import { fauxAssistantMessage, type Model } from "@nycode/ai";
+import { fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHarness, type Harness } from "../../../suite/harness.ts";
 
@@ -26,7 +26,8 @@ describe("navigateTree with a summary after a hook cleared the model", () => {
 		});
 		harnesses.push(harness);
 		clearModel = () => {
-			harness.session.agent.state.model = undefined as unknown as Model<any>;
+			// intentionally invalid state: the test exercises the no-model path
+			harness.session.agent.state.model = undefined as never;
 		};
 		harness.setResponses([fauxAssistantMessage("first answer"), fauxAssistantMessage("second answer")]);
 		await harness.session.prompt("first");

@@ -15,6 +15,7 @@ import {
 	createExtensionRuntime,
 	type Extension,
 	type SessionBeforeCompactEvent,
+	type SessionBeforeCompactResult,
 	type SessionCompactEvent,
 	type SessionEvent,
 } from "../../../../src/core/extensions/index.ts";
@@ -49,9 +50,10 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 	});
 
 	function createExtension(
-		onBeforeCompact?: (event: SessionBeforeCompactEvent) => { cancel?: boolean; compaction?: any } | undefined,
+		onBeforeCompact?: (event: SessionBeforeCompactEvent) => SessionBeforeCompactResult | undefined,
 		onCompact?: (event: SessionCompactEvent) => void,
 	): Extension {
+		// loosely typed: extension event dispatch is dynamic
 		const handlers = new Map<string, ((event: any, ctx: any) => Promise<any>)[]>();
 
 		handlers.set("session_before_compact", [
@@ -235,6 +237,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 			path: "throwing-extension",
 			resolvedPath: "/test/throwing-extension.ts",
 			sourceInfo: createSyntheticSourceInfo("<test:throwing-extension>", { source: "test" }),
+			// loosely typed: extension event dispatch is dynamic
 			handlers: new Map<string, ((event: any, ctx: any) => Promise<any>)[]>([
 				[
 					"session_before_compact",
@@ -284,6 +287,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 			path: "extension1",
 			resolvedPath: "/test/extension1.ts",
 			sourceInfo: createSyntheticSourceInfo("<test:extension1>", { source: "test" }),
+			// loosely typed: extension event dispatch is dynamic
 			handlers: new Map<string, ((event: any, ctx: any) => Promise<any>)[]>([
 				[
 					"session_before_compact",
@@ -315,6 +319,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 			path: "extension2",
 			resolvedPath: "/test/extension2.ts",
 			sourceInfo: createSyntheticSourceInfo("<test:extension2>", { source: "test" }),
+			// loosely typed: extension event dispatch is dynamic
 			handlers: new Map<string, ((event: any, ctx: any) => Promise<any>)[]>([
 				[
 					"session_before_compact",

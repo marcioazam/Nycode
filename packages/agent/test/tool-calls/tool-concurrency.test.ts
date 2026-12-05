@@ -32,6 +32,7 @@ function loggingTool(name: string, concurrency: ToolConcurrency | undefined, log
 }
 
 /** Run one batch of calls `[toolName, value]` and return the tool results. */
+// `any`: tools of different parameter types share one list, as in the public Agent type
 async function runBatch(tools: AgentTool<any>[], calls: Array<[string, string]>): Promise<ToolResultMessage[]> {
 	let callIndex = 0;
 	const stream = agentLoop(

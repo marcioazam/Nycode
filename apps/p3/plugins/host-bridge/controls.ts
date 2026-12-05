@@ -81,7 +81,7 @@ export class TitlebarControls {
  * review round 13).
  */
 const INTERACTIVE = [
-	":any-link",
+	":any-link", // css pseudo-class selector text, not a type
 	"button",
 	"input",
 	"textarea",

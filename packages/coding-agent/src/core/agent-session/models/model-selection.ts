@@ -6,6 +6,7 @@
 import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Context, ModelsSimpleStreamOptions, Tool } from "@nycode/ai";
 import {
+	type Api,
 	type AssistantMessage,
 	clampThinkingLevel,
 	getSupportedThinkingLevels,
@@ -46,7 +47,7 @@ export class ModelSelection {
 		this.#s = state;
 	}
 
-	getThinkingLevelForModelSwitch(targetModel?: Model<any>, explicitLevel?: ThinkingLevel): ThinkingLevel {
+	getThinkingLevelForModelSwitch(targetModel?: Model<Api>, explicitLevel?: ThinkingLevel): ThinkingLevel {
 		if (explicitLevel !== undefined) {
 			return explicitLevel;
 		}
@@ -67,8 +68,8 @@ export class ModelSelection {
 	}
 
 	async emitModelSelect(
-		nextModel: Model<any>,
-		previousModel: Model<any> | undefined,
+		nextModel: Model<Api>,
+		previousModel: Model<Api> | undefined,
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
@@ -87,7 +88,7 @@ export class ModelSelection {
 	 * Persists to global defaults only when options.persist is true.
 	 * @throws Error if no auth is configured for the model
 	 */
-	async setModel(model: Model<any>, options: ModelMutationOptions = {}): Promise<void> {
+	async setModel(model: Model<Api>, options: ModelMutationOptions = {}): Promise<void> {
 		if (!(await this.#s.modelRuntime.checkAuth(model.provider))) {
 			throw new Error(`No API key for ${model.provider}/${model.id}`);
 		}
@@ -130,7 +131,7 @@ export class ModelSelection {
 		await this.emitModelSelect(model, previousModel, "set");
 	}
 
-	addPersistedDefaultToNonEmptyScope(model: Model<any>): void {
+	addPersistedDefaultToNonEmptyScope(model: Model<Api>): void {
 		if (this.#s.scopedModels.length === 0) return;
 		if (this.#s.scopedModels.some((scoped) => modelsAreEqual(scoped.model, model))) return;
 
@@ -295,7 +296,7 @@ export class ModelSelection {
 	 * The model whose limits apply to `message`, or undefined when the message came from another
 	 * model. Under a virtual selection, that is the physical model that produced it.
 	 */
-	modelForMessage(message: AssistantMessage): Model<any> | undefined {
+	modelForMessage(message: AssistantMessage): Model<Api> | undefined {
 		const model = this.#s.session.model;
 		if (model && isVirtualModel(model)) return this.#s.modelRuntime.getPhysicalModel(message.provider, message.model);
 		return model?.provider === message.provider && model.id === message.model ? model : undefined;
@@ -345,7 +346,7 @@ export class ModelSelection {
 	}
 
 	/** The model whose limits apply to the conversation. */
-	limitsModel(): Model<any> | undefined {
+	limitsModel(): Model<Api> | undefined {
 		return this.#s.session.routedModel?.model ?? this.#s.session.model;
 	}
 

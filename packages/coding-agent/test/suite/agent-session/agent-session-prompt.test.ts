@@ -639,7 +639,8 @@ describe("AgentSession prompt characterization", () => {
 	it("throws when prompting without a model", async () => {
 		const harness = await createHarness();
 		harnesses.push(harness);
-		harness.session.agent.state.model = undefined as unknown as Model<any>;
+		// intentionally invalid state: the test exercises the no-model path
+		harness.session.agent.state.model = undefined as never;
 
 		await expect(harness.session.prompt("hi")).rejects.toThrow("No model selected.");
 	});

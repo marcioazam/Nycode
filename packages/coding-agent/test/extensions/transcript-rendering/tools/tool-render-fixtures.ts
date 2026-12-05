@@ -2,7 +2,29 @@
 import assert from "node:assert/strict";
 import { setCapabilities } from "@nycode/tui";
 import * as __m2 from "../../../../src/extensions/transcript-rendering/icons.ts";
+import type { Component, Ctx, Theme } from "../../../../src/extensions/transcript-rendering/tools/base.ts";
 import * as __m1 from "../../../../src/extensions/transcript-rendering/tools.ts";
+import { must } from "../must.ts";
+
+// Fachada de teste do resolver de tools.ts: o tipo registrado no host (ToolRendererResolver) é mais estrito;
+// aqui ficam os tipos mínimos que os renderers internos leem (tools/base.ts), com args/resultado heterogêneos de teste.
+export type Opcoes = { expanded?: boolean | undefined; isPartial?: boolean | undefined };
+export type Desenhos = {
+	renderCall: (args: unknown, theme: Theme, ctx: Ctx) => Component;
+	renderResult: (result: unknown, options: Opcoes, theme: Theme, ctx: Ctx) => Component;
+	renderShell?: "default" | "self" | undefined;
+	keep?: unknown;
+	// como o Renderers de base.ts: propriedades extras da base passam intactas pelo wrapper (ex.: tag, keep)
+	[key: string]: unknown;
+};
+export type ResolverTeste = (toolName: string, next: () => unknown) => Desenhos;
+export type Ouvinte = (event?: unknown, ctx?: unknown) => void;
+// mod.default registra os três ouvintes sincronicamente (tools.ts): a fachada os expõe como presentes
+export type Ouvintes = Record<string, Ouvinte> & {
+	session_start: Ouvinte;
+	tool_execution_end: Ouvinte;
+	tool_execution_start: Ouvinte;
+};
 
 // motion/ importa ../../_shared/ui/a11y.ts: a cópia mantém a árvore extensions/{ui,ui-visual}.
 // Ícones e links dependem do terminal (Nerd Font no kitty, OSC 8): os testes de texto fixam um terminal neutro,
@@ -49,19 +71,22 @@ export const resolverOf = (env: Record<string, string> = {}) => {
 	if ("NYCODE_SUBAGENT" in env) process.env.NYCODE_SUBAGENT = env.NYCODE_SUBAGENT;
 	else delete process.env.NYCODE_SUBAGENT;
 	const calls: string[] = [];
-	let resolver: any;
+	const cap: { resolver?: ResolverTeste } = {};
 	mod.default({
 		registerToolRenderer: (r: unknown) => {
 			calls.push("registerToolRenderer");
-			resolver = r;
+			// o host registra o resolver real; a fachada é a visão de teste dos tipos mínimos de base.ts
+			cap.resolver = r as ResolverTeste;
 		},
 		registerTool: () => calls.push("registerTool"),
 	} as never);
 	if (old === undefined) delete process.env.NYCODE_SUBAGENT;
 	else process.env.NYCODE_SUBAGENT = old;
-	return { calls, resolver };
+	// registrado em toda execução não-subagente (o caso NYCODE_SUBAGENT=1 só lê `calls`)
+	return { calls, resolver: cap.resolver as ResolverTeste };
 };
-export const wrapped = (name: string, b: any = base()) => resolverOf().resolver(name, () => b);
+// `b` é o par de renderers nativos falsos de cada teste (formas variadas, repassado intacto ao resolver)
+export const wrapped = (name: string, b: unknown = base()) => resolverOf().resolver(name, () => b);
 // Cartão 08: read/bash/grep/find/ls desenham a linha da chamada como cartão de até 58
 // colunas: margem 2 + 1 de respiro à esquerda + preenchimento até a borda. Antigo: `  ícone texto`, sem preenchimento, até a
 // largura inteira. `ficha` devolve o texto do cartão no formato antigo (recuo de 2, sem preenchimento) para as asserções de conteúdo.
@@ -75,9 +100,11 @@ const linhaDe = (name: string, s: string) => (CARD.has(name) ? ficha(s) : plain(
 export const header = (name: string, args: Record<string, unknown>, c: Record<string, unknown> = {}, w = 200) =>
 	linhaDe(
 		name,
-		wrapped(name)
-			.renderCall(args, ansiPlain, ctx({ args, ...c }))
-			.render(w)[0],
+		must(
+			wrapped(name)
+				.renderCall(args, ansiPlain, ctx({ args, ...c }))
+				.render(w)[0],
+		),
 	);
 export const result = (text: string, details?: unknown) => ({ content: [{ type: "text", text }], details });
 // Chamada + resultado com o mesmo contexto (o resumo passa de um para o outro por context.state).
