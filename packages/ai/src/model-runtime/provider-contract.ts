@@ -52,9 +52,9 @@ export interface ModelsPublication {
 
 export interface RefreshModelsContext {
 	/** Effective configured credential. OAuth credentials are refreshed before network access. */
-	credential?: Credential;
+	credential?: Credential | undefined;
 	/** Immutable provider-scoped catalog snapshot captured before this refresh phase. */
-	stored?: Readonly<ModelsStoreEntry>;
+	stored?: Readonly<ModelsStoreEntry> | undefined;
 	/**
 	 * Generation-checked publication. Persistence policy remains provider-owned;
 	 * the update runs synchronously only after the selected persistence mutation.
@@ -63,14 +63,14 @@ export interface RefreshModelsContext {
 	/** False during offline/cache-only initialization. */
 	allowNetwork: boolean;
 	/** Bypass provider freshness checks and fetch immediately when network access is allowed. */
-	force?: boolean;
+	force?: boolean | undefined;
 	/** Always present, including when the public refresh caller omits its optional signal. */
 	signal: AbortSignal;
 	/**
 	 * Base URL of the registered provider, including configuration overrides that wrappers apply
 	 * outside the provider receiving this context.
 	 */
-	baseUrl?: string;
+	baseUrl?: string | undefined;
 }
 
 export interface ModelsRefreshOptions {
@@ -117,8 +117,8 @@ export interface Provider<TApi extends Api = Api> {
 	readonly id: string;
 	readonly name: string;
 
-	readonly baseUrl?: string;
-	readonly headers?: ProviderHeaders;
+	readonly baseUrl?: string | undefined;
+	readonly headers?: ProviderHeaders | undefined;
 
 	/**
 	 * Required: at least one of `apiKey`/`oauth`. Every provider has auth

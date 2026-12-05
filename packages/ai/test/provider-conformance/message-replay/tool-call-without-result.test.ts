@@ -7,6 +7,12 @@ import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../live-credentials/azure-openai.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
@@ -334,7 +340,7 @@ describe("Tool Call Without Result Tests", () => {
 			"should filter out tool calls without corresponding tool results",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testToolCallWithoutResult(model, { apiKey: anthropicOAuthToken });
+				await testToolCallWithoutResult(model, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 	});
@@ -345,7 +351,7 @@ describe("Tool Call Without Result Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const model = getModel("github-copilot", "claude-haiku-4.5");
-				await testToolCallWithoutResult(model, { apiKey: githubCopilotToken });
+				await testToolCallWithoutResult(model, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -354,7 +360,7 @@ describe("Tool Call Without Result Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const model = getModel("github-copilot", "claude-sonnet-4.6");
-				await testToolCallWithoutResult(model, { apiKey: githubCopilotToken });
+				await testToolCallWithoutResult(model, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -365,7 +371,7 @@ describe("Tool Call Without Result Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const model = getModel("openai-codex", "gpt-6.1-sol");
-				await testToolCallWithoutResult(model, { apiKey: openaiCodexToken });
+				await testToolCallWithoutResult(model, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 	});

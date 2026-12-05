@@ -105,7 +105,7 @@ const TOUCH_MS = 60_000;
 const SIGN_IN_IDLE_MS = 400 * 24 * 60 * 60_000;
 
 /** The sign-ins' limits: how many ephemeral sign-ins live at once (1,000 by default; past it the oldest ends). */
-export type SignInLimits = { readonly maxEphemeral?: number };
+export type SignInLimits = { readonly maxEphemeral?: number | undefined };
 
 /** The kit's sign-ins: the facet for the server's core facets, and the links endpoint's `opened` hook. */
 export type KitSignIns<P extends Principal> = {

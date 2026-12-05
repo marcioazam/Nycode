@@ -12,6 +12,7 @@ import {
 	anthropicOAuthToken,
 	assertTotalTokensEqualsComponents,
 	logUsage,
+	must,
 	testTotalTokensWithCache,
 } from "./total-tokens-test-support.ts";
 
@@ -28,7 +29,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("anthropic", "claude-sonnet-4-6");
 
 				console.log(`\nAnthropic / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.ANTHROPIC_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.ANTHROPIC_API_KEY, "process.env.ANTHROPIC_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -53,7 +56,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("anthropic", "claude-sonnet-4-6");
 
 				console.log(`\nAnthropic OAuth / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: anthropicOAuthToken });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(anthropicOAuthToken, "anthropicOAuthToken"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -178,7 +183,9 @@ describe("totalTokens field", () => {
 			const llm = getModel("xai", "grok-4.3");
 
 			console.log(`\nxAI / ${llm.id}:`);
-			const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.XAI_API_KEY });
+			const { first, second } = await testTotalTokensWithCache(llm, {
+				apiKey: must(process.env.XAI_API_KEY, "process.env.XAI_API_KEY"),
+			});
 
 			logUsage("First request", first);
 			logUsage("Second request", second);
@@ -202,7 +209,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("groq", "openai/gpt-oss-120b");
 
 				console.log(`\nGroq / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.GROQ_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.GROQ_API_KEY, "process.env.GROQ_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -227,7 +236,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("cerebras", "gpt-oss-120b");
 
 				console.log(`\nCerebras / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.CEREBRAS_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.CEREBRAS_API_KEY, "process.env.CEREBRAS_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -253,7 +264,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nCloudflare Workers AI / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.CLOUDFLARE_API_KEY,
+					apiKey: must(process.env.CLOUDFLARE_API_KEY, "process.env.CLOUDFLARE_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -280,7 +291,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nCloudflare AI Gateway / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.CLOUDFLARE_API_KEY,
+					apiKey: must(process.env.CLOUDFLARE_API_KEY, "process.env.CLOUDFLARE_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -303,7 +314,9 @@ describe("totalTokens field", () => {
 			const llm = getModel("huggingface", "moonshotai/Kimi-K2.5");
 
 			console.log(`\nHugging Face / ${llm.id}:`);
-			const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.HF_TOKEN });
+			const { first, second } = await testTotalTokensWithCache(llm, {
+				apiKey: must(process.env.HF_TOKEN, "process.env.HF_TOKEN"),
+			});
 
 			logUsage("First request", first);
 			logUsage("Second request", second);
@@ -325,7 +338,7 @@ describe("totalTokens field", () => {
 
 			console.log(`\nTogether AI / ${llm.id}:`);
 			const { first, second } = await testTotalTokensWithCache(llm, {
-				apiKey: process.env.TOGETHER_API_KEY,
+				apiKey: must(process.env.TOGETHER_API_KEY, "process.env.TOGETHER_API_KEY"),
 				reasoningEffort: "high",
 			});
 
@@ -349,7 +362,7 @@ describe("totalTokens field", () => {
 
 			console.log(`\nBaseten / ${llm.id}:`);
 			const { first, second } = await testTotalTokensWithCache(llm, {
-				apiKey: process.env.BASETEN_API_KEY,
+				apiKey: must(process.env.BASETEN_API_KEY, "process.env.BASETEN_API_KEY"),
 				reasoningEffort: "high",
 			});
 
@@ -372,7 +385,9 @@ describe("totalTokens field", () => {
 			const llm = getModel("zai", "glm-5.2");
 
 			console.log(`\nz.ai / ${llm.id}:`);
-			const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.ZAI_API_KEY });
+			const { first, second } = await testTotalTokensWithCache(llm, {
+				apiKey: must(process.env.ZAI_API_KEY, "process.env.ZAI_API_KEY"),
+			});
 
 			logUsage("First request", first);
 			logUsage("Second request", second);
@@ -396,7 +411,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("mistral", "mistral-medium-latest");
 
 				console.log(`\nMistral / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.MISTRAL_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.MISTRAL_API_KEY, "process.env.MISTRAL_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -421,7 +438,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("minimax", "MiniMax-M2.7");
 
 				console.log(`\nMiniMax / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.MINIMAX_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.MINIMAX_API_KEY, "process.env.MINIMAX_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);

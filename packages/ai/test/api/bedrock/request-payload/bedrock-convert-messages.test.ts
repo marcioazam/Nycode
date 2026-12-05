@@ -61,6 +61,7 @@ import type { AssistantMessage, Message, UserMessage } from "../../../../src/typ
 import type { Model } from "../../../../src/types/model-types.ts";
 import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
+import { must } from "../../api-test-support.ts";
 
 const baseModel: Model<"bedrock-converse-stream"> = {
 	id: "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
@@ -585,7 +586,8 @@ describe("Bedrock reasoning replay", () => {
 	}
 
 	function assistantContent(payload: unknown): unknown[] {
-		return (payload as { messages: Array<{ content: unknown[] }> }).messages[1].content;
+		return must((payload as { messages: Array<{ content: unknown[] }> }).messages[1], "assistant payload message")
+			.content;
 	}
 
 	it("sends earlier reasoning back by default", async () => {

@@ -11,6 +11,7 @@ import {
 import {
 	anthropicOAuthToken,
 	githubCopilotToken,
+	must,
 	openaiCodexToken,
 	type StreamOptionsWithExtras,
 	testEmojiInToolResults,
@@ -109,14 +110,14 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 		const llm = getModel("anthropic", "claude-haiku-4-5");
 
 		it.skipIf(!anthropicOAuthToken)("should handle emoji in tool results", { retry: 3, timeout: 30000 }, async () => {
-			await testEmojiInToolResults(llm, { apiKey: anthropicOAuthToken });
+			await testEmojiInToolResults(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 		});
 
 		it.skipIf(!anthropicOAuthToken)(
 			"should handle real-world LinkedIn comment data with emoji",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testRealWorldLinkedInData(llm, { apiKey: anthropicOAuthToken });
+				await testRealWorldLinkedInData(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 
@@ -124,7 +125,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			"should handle unpaired high surrogate (0xD83D) in tool results",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testUnpairedHighSurrogate(llm, { apiKey: anthropicOAuthToken });
+				await testUnpairedHighSurrogate(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 	});
@@ -135,7 +136,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testEmojiInToolResults(llm, { apiKey: githubCopilotToken });
+				await testEmojiInToolResults(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -144,7 +145,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testRealWorldLinkedInData(llm, { apiKey: githubCopilotToken });
+				await testRealWorldLinkedInData(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -153,7 +154,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testUnpairedHighSurrogate(llm, { apiKey: githubCopilotToken });
+				await testUnpairedHighSurrogate(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -162,7 +163,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testEmojiInToolResults(llm, { apiKey: githubCopilotToken });
+				await testEmojiInToolResults(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -171,7 +172,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testRealWorldLinkedInData(llm, { apiKey: githubCopilotToken });
+				await testRealWorldLinkedInData(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -180,7 +181,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testUnpairedHighSurrogate(llm, { apiKey: githubCopilotToken });
+				await testUnpairedHighSurrogate(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -573,7 +574,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testEmojiInToolResults(llm, { apiKey: openaiCodexToken });
+				await testEmojiInToolResults(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -582,7 +583,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testRealWorldLinkedInData(llm, { apiKey: openaiCodexToken });
+				await testRealWorldLinkedInData(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -591,7 +592,7 @@ describe("AI Providers Unicode Surrogate Pair Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testUnpairedHighSurrogate(llm, { apiKey: openaiCodexToken });
+				await testUnpairedHighSurrogate(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 	});

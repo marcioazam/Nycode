@@ -156,7 +156,9 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 					commandInput = nextCommandInput as typeof commandInput;
 				}
 				try {
-					response = await client.send(new ConverseStreamCommand(commandInput), { abortSignal: options.signal });
+					response = await client.send(new ConverseStreamCommand(commandInput), {
+						...(options.signal === undefined ? {} : { abortSignal: options.signal }),
+					});
 					break;
 				} catch (error) {
 					// Bedrock checks the tool schemas before it starts the stream, so a retry never repeats streamed output.

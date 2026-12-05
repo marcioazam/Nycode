@@ -6,6 +6,12 @@ import type { Context } from "../../../src/types/tools-and-context.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../live-credentials/azure-openai.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
@@ -340,7 +346,7 @@ describe("Token Statistics on Abort", () => {
 			"should include token stats when aborted mid-stream",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testTokensOnAbort(llm, { apiKey: anthropicOAuthToken });
+				await testTokensOnAbort(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 	});
@@ -351,7 +357,7 @@ describe("Token Statistics on Abort", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testTokensOnAbort(llm, { apiKey: githubCopilotToken });
+				await testTokensOnAbort(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -360,7 +366,7 @@ describe("Token Statistics on Abort", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testTokensOnAbort(llm, { apiKey: githubCopilotToken });
+				await testTokensOnAbort(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -371,7 +377,7 @@ describe("Token Statistics on Abort", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testTokensOnAbort(llm, { apiKey: openaiCodexToken });
+				await testTokensOnAbort(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 	});

@@ -174,14 +174,16 @@ export type CompactionReason = "manual" | "threshold" | "overflow";
  */
 export type CompactionResult = { entryId?: EntryId; submissionId?: SubmissionId };
 
+type UndefinedPartial<T> = { [K in keyof T]?: T[K] | undefined };
+
 /** Harness-wide run policy. Read at every resolution and never copied; getters are fine. Synchronous: some readers run on the Session line. */
 export type HarnessSettings = {
 	/** Default extension selection; absent: every installed extension, in install order. */
-	readonly extensions?: readonly Extension[];
+	readonly extensions?: readonly Extension[] | undefined;
 	readonly stream?: ConversationStreamOptions;
 	readonly retry?: Partial<ConversationRetryPolicy>;
 	readonly compaction?: CompactionSettings;
-	readonly progress?: Partial<ProgressPolicy>;
+	readonly progress?: UndefinedPartial<ProgressPolicy>;
 	readonly toolExecution?: ToolExecutionMode;
 	readonly steeringMode?: QueueMode;
 	readonly followUpMode?: QueueMode;

@@ -63,7 +63,7 @@ export interface Store {
 /** What `openStore` takes besides the backend. */
 export type StoreOptions = {
 	/** Turns the outbox on (`true`) or off (`false`); omitted, the persisted setting stays (a new store: off). */
-	readonly outbox?: boolean;
+	readonly outbox?: boolean | undefined;
 };
 
 /**

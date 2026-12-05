@@ -323,7 +323,9 @@ describe("waiting", () => {
 			ids.top = await tx.createTask(Node, { name: "top" }, OWN_CONVERSATION);
 		}, context);
 		open("bottom");
-		expect(await outcomeOf(harness, ids.top)).toBe("completed");
+		const top = ids.top;
+		if (top === undefined) throw new Error("top task was not created");
+		expect(await outcomeOf(harness, top)).toBe("completed");
 		await harness.close(context);
 	});
 

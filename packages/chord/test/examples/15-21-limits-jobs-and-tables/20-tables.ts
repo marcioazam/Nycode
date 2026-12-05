@@ -94,7 +94,10 @@ console.log("hits of e1:", await history.hits("e1", context));
 // Pages continue from an opaque cursor.
 const first = await history.open({}, context);
 console.log("open, first page:", first.ids);
-console.log("open, next page:", (await history.open({ after: first.next }, context)).ids);
+console.log(
+	"open, next page:",
+	(await history.open(first.next === undefined ? {} : { after: first.next }, context)).ids,
+);
 console.log("finished:", await history.finished({}, context));
 
 await host.close(context);

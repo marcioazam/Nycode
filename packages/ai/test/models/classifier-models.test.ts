@@ -10,6 +10,7 @@ import {
 import type { ClassifierContext, ClassifierResult } from "../../src/types/images-and-classifiers.ts";
 import type { Api, ClassifierApi, ClassifierModel, Model } from "../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
+import { must } from "./models-test-support.ts";
 
 function classifierModel(provider: string, id: string): ClassifierModel<ClassifierApi> {
 	return {
@@ -279,12 +280,12 @@ describe("Models with classifier models", () => {
 		});
 
 		expect(requests.map((request) => request.url)).toEqual(["https://api.enterprise.githubcopilot.com/v1/systemone"]);
-		expect(requests[0].headers.get("authorization")).toBe(
+		expect(must(requests[0], "first request").headers.get("authorization")).toBe(
 			"Bearer tid=test;exp=9999999999;proxy-ep=proxy.enterprise.githubcopilot.com;",
 		);
 		// Copilot rejects requests without an editor version.
-		expect(requests[0].headers.get("editor-version")).toBeTruthy();
-		expect(requests[0].headers.get("copilot-integration-id")).toBe("vscode-chat");
+		expect(must(requests[0], "first request").headers.get("editor-version")).toBeTruthy();
+		expect(must(requests[0], "first request").headers.get("copilot-integration-id")).toBe("vscode-chat");
 		expect(result.stopReason).toBe("stop");
 		expect(result.answers.approved).toEqual({ type: "bool", probability: 0.8 });
 	});
@@ -321,10 +322,10 @@ describe("Models with classifier models", () => {
 		);
 
 		expect(requests.map((request) => request.url)).toEqual(["https://api.business.githubcopilot.com/v1/decisions"]);
-		expect(requests[0].headers.get("authorization")).toBe(
+		expect(must(requests[0], "first request").headers.get("authorization")).toBe(
 			"Bearer tid=test;exp=9999999999;proxy-ep=proxy.business.githubcopilot.com;",
 		);
-		expect(requests[0].headers.get("copilot-integration-id")).toBe("vscode-chat");
+		expect(must(requests[0], "first request").headers.get("copilot-integration-id")).toBe("vscode-chat");
 		expect(result.stopReason).toBe("stop");
 		expect(result.answers.approved).toEqual({ type: "bool", probability: 0.8 });
 	});

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { classify } from "../../../src/api/nycode/nycode-decision.ts";
 import type { ClassifierContext } from "../../../src/types/images-and-classifiers.ts";
 import type { ClassifierModel } from "../../../src/types/model-types.ts";
+import { must } from "../api-test-support.ts";
 
 const model: ClassifierModel<"nycode-decision"> = {
 	type: "classifier",
@@ -72,7 +73,7 @@ describe("Nycode Decision", () => {
 		});
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		const [url, init] = fetchMock.mock.calls[0];
+		const [url, init] = must(fetchMock.mock.calls[0], "fetch call");
 		expect(String(url)).toBe("https://radius.example/v1/decision");
 		expect(init?.method).toBe("POST");
 		expect(JSON.parse(String(init?.body))).toEqual({
@@ -149,7 +150,10 @@ describe("Nycode Decision", () => {
 
 		expect(result.stopReason).toBe("error");
 		expect(onResponse).toHaveBeenCalledTimes(1);
-		expect(onResponse.mock.calls[0][0]).toMatchObject({ status: 503, headers: { "retry-after": "7" } });
+		expect(must(onResponse.mock.calls[0], "onResponse call")[0]).toMatchObject({
+			status: 503,
+			headers: { "retry-after": "7" },
+		});
 	});
 
 	it("rejects out-of-range probabilities and unknown choices", async () => {
@@ -262,7 +266,7 @@ describe("Nycode Decision", () => {
 		const okResult = await classify(imageModel, { ...context, images }, { apiKey: "radius-key", fetch: fetchMock });
 		expect(okResult.stopReason).toBe("stop");
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+		expect(JSON.parse(String(must(fetchMock.mock.calls[0], "fetch call")[1]?.body))).toEqual({
 			model: "jev-latest",
 			context: {
 				state: context.state,

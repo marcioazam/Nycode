@@ -323,9 +323,9 @@ export type WakeReason =
 /** Creation options for a durable task. */
 export type TaskOptions = {
 	/** Omitted: inherit the creator's carrier. "root": start at the adapter root without a stored carrier. */
-	readonly trace?: TelemetryCarrier | "root";
+	readonly trace?: TelemetryCarrier | "root" | undefined;
 	/** Immutable creation-time links, attached to the spans of this task's first invocation. */
-	readonly links?: readonly TelemetryCarrier[];
+	readonly links?: readonly TelemetryCarrier[] | undefined;
 	/** Required: a task always names its owner (spec §5.5). */
 	readonly ownership: TaskOwnership;
 	/**
@@ -396,7 +396,9 @@ export type EntryRecord = {
 };
 
 /** Entry content supplied before the Session assigns identity and task attribution. */
-export type EntryDraft = Omit<EntryRecord, "id" | "conversationId" | "byTaskId" | "head"> & {
+export type EntryDraft = Omit<EntryRecord, "id" | "conversationId" | "byTaskId" | "head" | "data"> & {
+	/** JSON payload consumed by views, extensions, or bookkeeping logic; undefined is omitted. */
+	readonly data?: JsonValue | undefined;
 	/** `"self"` starts active context at the newly assigned entry ID. */
 	readonly head?: EntryId | "self";
 };

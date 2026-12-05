@@ -354,6 +354,7 @@ describe("a reference's named queries, made on first use (slice 15 §5)", () => 
 		expect(Object.getOwnPropertyNames(many.rows)).toEqual([]);
 		expect("q7" in many.rows).toBe(true);
 		const q7 = many.rows.q7;
+		if (q7 === undefined) throw new Error("rows.q7 missing");
 		expect(Object.getOwnPropertyNames(many.rows)).toEqual(["q7"]);
 		expect(many.rows.q7).toBe(q7);
 		// Read as before; its label (errors and reports) is built when asked.

@@ -66,7 +66,7 @@ export type StoreProbe = {
 	queries?: WeakRef<object>[];
 	swapped?: boolean;
 	aliased?: boolean;
-	unmapped?: number;
+	unmapped?: number | undefined;
 };
 
 export function serveStore(h: FacetHost, direction: "asc" | "desc" = "desc", probe: StoreProbe = {}): void {

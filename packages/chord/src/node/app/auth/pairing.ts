@@ -40,7 +40,7 @@ type Pairing = {
 };
 
 /** The limits of pairings under way: in all (100 by default) and per client address (10 by default). */
-export type PairingLimits = { readonly maxPending?: number; readonly perAddress?: number };
+export type PairingLimits = { readonly maxPending?: number | undefined; readonly perAddress?: number | undefined };
 
 /** The pairings under way, by code and by their poll secret's hash, with the anonymous ones counted. */
 export class Pairings {

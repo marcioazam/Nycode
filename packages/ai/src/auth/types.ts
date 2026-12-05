@@ -5,9 +5,9 @@ import type { ProviderEnv, ProviderHeaders } from "../types/request-options.ts";
  * `apiKey`, `headers`, or `baseUrl`, it is provider config, not auth.
  */
 export interface ModelAuth {
-	apiKey?: string;
-	headers?: ProviderHeaders;
-	baseUrl?: string;
+	apiKey?: string | undefined;
+	headers?: ProviderHeaders | undefined;
+	baseUrl?: string | undefined;
 }
 
 /**
@@ -16,8 +16,8 @@ export interface ModelAuth {
  */
 export interface ApiKeyCredential {
 	type: "api_key";
-	key?: string;
-	env?: ProviderEnv;
+	key?: string | undefined;
+	env?: ProviderEnv | undefined;
 }
 
 /** OAuth token data returned by extension compatibility flows. */
@@ -110,7 +110,7 @@ export interface AuthResult {
 }
 
 export interface AuthCheck {
-	source?: string;
+	source?: string | undefined;
 	type: "api_key" | "oauth";
 }
 
@@ -185,7 +185,7 @@ export interface ApiKeyAuth {
 	 */
 	check?(input: {
 		ctx: AuthContext;
-		credential?: ApiKeyCredential;
+		credential?: ApiKeyCredential | undefined;
 		signal: AbortSignal;
 	}): Promise<AuthCheck | undefined>;
 
@@ -197,7 +197,7 @@ export interface ApiKeyAuth {
 	 */
 	resolve(input: {
 		ctx: AuthContext;
-		credential?: ApiKeyCredential;
+		credential?: ApiKeyCredential | undefined;
 		signal: AbortSignal;
 	}): Promise<AuthResult | undefined>;
 }

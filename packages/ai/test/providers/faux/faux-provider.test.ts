@@ -12,6 +12,11 @@ import {
 import type { AssistantMessageEvent } from "../../../src/types/messages.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`expected ${what} to be defined`);
+	return value;
+}
+
 async function collectEvents(streamResult: ReturnType<typeof stream>): Promise<AssistantMessageEvent[]> {
 	const events: AssistantMessageEvent[] = [];
 	for await (const event of streamResult) {
@@ -187,10 +192,11 @@ describe("faux provider", () => {
 		);
 
 		expect(events).toHaveLength(1);
-		expect(events[0].type).toBe("error");
-		if (events[0].type === "error") {
-			expect(events[0].error.stopReason).toBe("error");
-			expect(events[0].error.errorMessage).toBe("boom");
+		const first = must(events[0], "first event");
+		expect(first.type).toBe("error");
+		if (first.type === "error") {
+			expect(first.error.stopReason).toBe("error");
+			expect(first.error.errorMessage).toBe("boom");
 		}
 	});
 
@@ -468,7 +474,7 @@ describe("faux provider", () => {
 		);
 
 		expect(events.map((event) => event.type)).toEqual(["start", "text_start", "text_delta", "text_end", "error"]);
-		const terminal = events[events.length - 1];
+		const terminal = must(events[events.length - 1], "terminal event");
 		expect(terminal.type).toBe("error");
 		if (terminal.type === "error") {
 			expect(terminal.reason).toBe("error");
@@ -493,7 +499,7 @@ describe("faux provider", () => {
 		);
 
 		expect(events.map((event) => event.type)).toEqual(["start", "text_start", "text_delta", "text_end", "error"]);
-		const terminal = events[events.length - 1];
+		const terminal = must(events[events.length - 1], "terminal event");
 		expect(terminal.type).toBe("error");
 		if (terminal.type === "error") {
 			expect(terminal.reason).toBe("aborted");
@@ -518,10 +524,11 @@ describe("faux provider", () => {
 		);
 
 		expect(events).toHaveLength(1);
-		expect(events[0].type).toBe("error");
-		if (events[0].type === "error") {
-			expect(events[0].reason).toBe("aborted");
-			expect(events[0].error.stopReason).toBe("aborted");
+		const first = must(events[0], "first event");
+		expect(first.type).toBe("error");
+		if (first.type === "error") {
+			expect(first.reason).toBe("aborted");
+			expect(first.error.stopReason).toBe("aborted");
 		}
 	});
 

@@ -65,8 +65,12 @@ describe("the fence after a denial", () => {
 		// What the worker sent before it saw the release, arriving now: a state, an event, the call's result.
 		const stale: Message[] = [
 			state(mine, 1),
-			{ kind: "event", origin: mine.origin, events: [{ hold: mine.hold, member: 0, at: 1, value: jsonPart(1) }] },
-			{ kind: "result", origin: mine.origin, call: 7 },
+			{
+				kind: "event",
+				...(mine.origin === undefined ? {} : { origin: mine.origin }),
+				events: [{ hold: mine.hold, member: 0, at: 1, value: jsonPart(1) }],
+			},
+			{ kind: "result", ...(mine.origin === undefined ? {} : { origin: mine.origin }), call: 7 },
 		];
 		const tabSeen = owner.received.length;
 		const acks = () => worker.received.filter((message) => message.kind === "ack").length;

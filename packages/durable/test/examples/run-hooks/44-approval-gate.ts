@@ -108,8 +108,10 @@ const root = await harness.root(context, { agent: { model: { provider: "faux", m
 const asked = async () => {
 	while (questions.size === 0) await new Promise((r) => setTimeout(r, 1));
 	await new Promise((r) => setTimeout(r, 5));
-	const [[key, question]] = [...questions];
-	return { key: key!, ...question! };
+	const first = [...questions][0];
+	if (first === undefined) throw new Error("no approval question was asked");
+	const [key, question] = first;
+	return { key, ...question };
 };
 const lastResult = async () => {
 	const page = await root.entries({}, 20, undefined, context);

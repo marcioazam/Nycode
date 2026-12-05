@@ -14,7 +14,7 @@ import type {
 	ProviderStreams,
 } from "../../../../src/types/request-options.ts";
 import { AssistantMessageEventStream } from "../../../../src/utils/stream/event-stream.ts";
-import { context, fakeAuthContext, neverAbortedSignal } from "./builtin-providers-test-support.ts";
+import { context, fakeAuthContext, must, neverAbortedSignal } from "./builtin-providers-test-support.ts";
 
 describe("envApiKeyAuth", () => {
 	it("prefers the stored credential key and falls back through env vars in order", async () => {
@@ -301,7 +301,7 @@ describe("fauxProvider", () => {
 		models.setProvider(faux.provider);
 		faux.setResponses([fauxAssistantMessage("hello from faux")]);
 
-		const model = models.getModels(faux.provider.id)[0];
+		const model = must(models.getModels(faux.provider.id)[0], "faux model");
 		const result = await models.completeSimple(model, context);
 		expect(result.stopReason).toBe("stop");
 		expect(result.content).toEqual([{ type: "text", text: "hello from faux" }]);

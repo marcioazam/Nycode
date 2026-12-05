@@ -9,7 +9,7 @@ export type Job = {
 	readonly index: number;
 	hit: boolean;
 	/** Called once its outcome settles: its commit published, or never to be (`onJobEnd()`). */
-	ends?: (() => void)[];
+	ends?: (() => void)[] | undefined;
 };
 
 /**

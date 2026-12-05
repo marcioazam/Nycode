@@ -7,6 +7,7 @@ import {
 	assertTotalTokensEqualsComponents,
 	githubCopilotToken,
 	logUsage,
+	must,
 	openaiCodexToken,
 	testTotalTokensWithCache,
 } from "./total-tokens-test-support.ts";
@@ -24,7 +25,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("xiaomi", "mimo-v2.6-pro");
 
 				console.log(`\nXiaomi MiMo / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.XIAOMI_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.XIAOMI_API_KEY, "process.env.XIAOMI_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -50,7 +53,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nXiaomi MiMo Token Plan CN / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.XIAOMI_TOKEN_PLAN_CN_API_KEY,
+					apiKey: must(process.env.XIAOMI_TOKEN_PLAN_CN_API_KEY, "process.env.XIAOMI_TOKEN_PLAN_CN_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -77,7 +80,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nXiaomi MiMo Token Plan AMS / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.XIAOMI_TOKEN_PLAN_AMS_API_KEY,
+					apiKey: must(process.env.XIAOMI_TOKEN_PLAN_AMS_API_KEY, "process.env.XIAOMI_TOKEN_PLAN_AMS_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -104,7 +107,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nXiaomi MiMo Token Plan SGP / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.XIAOMI_TOKEN_PLAN_SGP_API_KEY,
+					apiKey: must(process.env.XIAOMI_TOKEN_PLAN_SGP_API_KEY, "process.env.XIAOMI_TOKEN_PLAN_SGP_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -131,7 +134,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nQwen Token Plan / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.QWEN_TOKEN_PLAN_API_KEY,
+					apiKey: must(process.env.QWEN_TOKEN_PLAN_API_KEY, "process.env.QWEN_TOKEN_PLAN_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -158,7 +161,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nQwen Token Plan Individual / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.QWEN_TOKEN_PLAN_API_KEY,
+					apiKey: must(process.env.QWEN_TOKEN_PLAN_API_KEY, "process.env.QWEN_TOKEN_PLAN_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -185,7 +188,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nQwen Token Plan CN / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.QWEN_TOKEN_PLAN_CN_API_KEY,
+					apiKey: must(process.env.QWEN_TOKEN_PLAN_CN_API_KEY, "process.env.QWEN_TOKEN_PLAN_CN_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -208,7 +211,7 @@ describe("totalTokens field", () => {
 
 				console.log(`\nQwen Token Plan Individual CN / ${llm.id}:`);
 				const { first, second } = await testTotalTokensWithCache(llm, {
-					apiKey: process.env.QWEN_TOKEN_PLAN_CN_API_KEY,
+					apiKey: must(process.env.QWEN_TOKEN_PLAN_CN_API_KEY, "process.env.QWEN_TOKEN_PLAN_CN_API_KEY"),
 				});
 
 				logUsage("First request", first);
@@ -234,7 +237,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("kimi-coding", "kimi-for-coding");
 
 				console.log(`\nKimi For Coding / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.KIMI_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.KIMI_API_KEY, "process.env.KIMI_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -259,7 +264,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("vercel-ai-gateway", "google/gemini-2.5-flash");
 
 				console.log(`\nVercel AI Gateway / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.AI_GATEWAY_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.AI_GATEWAY_API_KEY, "process.env.AI_GATEWAY_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -284,7 +291,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openrouter", "anthropic/claude-sonnet-4.5");
 
 				console.log(`\nOpenRouter / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.OPENROUTER_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.OPENROUTER_API_KEY, "process.env.OPENROUTER_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -301,7 +310,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openrouter", "deepseek/deepseek-chat");
 
 				console.log(`\nOpenRouter / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.OPENROUTER_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.OPENROUTER_API_KEY, "process.env.OPENROUTER_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -318,7 +329,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openrouter", "mistralai/mistral-small-3.2-24b-instruct");
 
 				console.log(`\nOpenRouter / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.OPENROUTER_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.OPENROUTER_API_KEY, "process.env.OPENROUTER_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -335,7 +348,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openrouter", "google/gemini-3.8-flash");
 
 				console.log(`\nOpenRouter / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.OPENROUTER_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.OPENROUTER_API_KEY, "process.env.OPENROUTER_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -352,7 +367,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openrouter", "deepseek/deepseek-chat");
 
 				console.log(`\nOpenRouter / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: process.env.OPENROUTER_API_KEY });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(process.env.OPENROUTER_API_KEY, "process.env.OPENROUTER_API_KEY"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -377,7 +394,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
 
 				console.log(`\nGitHub Copilot / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: githubCopilotToken });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(githubCopilotToken, "githubCopilotToken"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -394,7 +413,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
 
 				console.log(`\nGitHub Copilot / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: githubCopilotToken });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(githubCopilotToken, "githubCopilotToken"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);
@@ -446,7 +467,9 @@ describe("totalTokens field", () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
 
 				console.log(`\nOpenAI Codex / ${llm.id}:`);
-				const { first, second } = await testTotalTokensWithCache(llm, { apiKey: openaiCodexToken });
+				const { first, second } = await testTotalTokensWithCache(llm, {
+					apiKey: must(openaiCodexToken, "openaiCodexToken"),
+				});
 
 				logUsage("First request", first);
 				logUsage("Second request", second);

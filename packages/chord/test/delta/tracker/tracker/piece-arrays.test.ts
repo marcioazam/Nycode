@@ -271,9 +271,10 @@ describe("delta tracker piece arrays", () => {
 	it("does not cache emission paths for nested reserved-key folds covered by an outer region", () => {
 		type Row = { flag: number; special?: { __proto__: { values: number[] } } };
 		const rows: Row[] = Array.from({ length: 400 }, () => ({ flag: 0 }));
-		rows[100]!.special = JSON.parse(
+		const special: NonNullable<Row["special"]> = JSON.parse(
 			`{"__proto__":{"values":[${Array.from({ length: 400 }, (_, value) => value).join(",")}]}}`,
-		) as Row["special"];
+		);
+		rows[100]!.special = special;
 		const tracker = track({ rows });
 		const base = clone(tracker.value);
 		const change = tracker.beginChange();

@@ -139,7 +139,7 @@ async function pathsUnder(root: string): Promise<string[]> {
 }
 
 /** What an import takes at most: unpacked bytes (4 GiB by default) and entries (100,000 by default). */
-export type ImportLimits = { readonly bytes?: number; readonly entries?: number };
+export type ImportLimits = { readonly bytes?: number | undefined; readonly entries?: number | undefined };
 
 /**
  * Unpacks the archive at `archive` into a new staging directory in `parent` (mode 0700, files 0600): its manifest

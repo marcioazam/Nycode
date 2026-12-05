@@ -769,7 +769,12 @@ export function refuseAdmittedJob(served: Served, label: string): void {
  */
 export function revoked(label: string, denial: ChordError): ChordError {
 	const { details } = denial;
-	return new ChordError({ code: "forbidden", reason: "revoked", message: `${label}: ${denial.message}`, details });
+	return new ChordError({
+		code: "forbidden",
+		reason: "revoked",
+		message: `${label}: ${denial.message}`,
+		...(details === undefined ? {} : { details }),
+	});
 }
 
 /** A decision that loads: parked `loading` on its admission (a followed member it reads has no value yet). */

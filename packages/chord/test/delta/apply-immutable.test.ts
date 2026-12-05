@@ -130,7 +130,9 @@ describe("checked immutable operation application", () => {
 			] satisfies Op[],
 		];
 
-		const intermediate = applyImmutable(base, batches[0]);
+		const first = batches[0];
+		if (first === undefined) throw new Error("batches is empty");
+		const intermediate = applyImmutable(base, first);
 		const intermediateSnapshot = clone(intermediate);
 		let sequential = intermediate;
 		for (let index = 1; index < batches.length; index++) sequential = applyImmutable(sequential, batches[index]!);

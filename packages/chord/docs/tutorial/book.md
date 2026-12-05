@@ -1737,7 +1737,11 @@ try {
 		// Complete traces, newest first; a trace's first span (its root, by start time) names it, and the app's
 		// `principalAttributes` hook named whom each span was for.
 		const attributes = values.principal === undefined ? undefined : { "chord.principal": values.principal };
-		const { traces } = await store.findTraces({ name: values.name, attributes, limit: 10 });
+		const { traces } = await store.findTraces({
+			...(values.name === undefined ? {} : { name: values.name }),
+			...(attributes === undefined ? {} : { attributes }),
+			limit: 10,
+		});
 		for (const { traceId, spans } of traces) {
 			const start = Math.min(...spans.map((span) => span.startedMs));
 			const length = Math.max(...spans.map((span) => span.endedMs)) - start;
@@ -1803,7 +1807,10 @@ read-only as a native and contributes the routes while it is live:
 					// `?principal=user:u1`: the traces with a span for that principal (`principalAttributes`).
 					const principal = request.query.get("principal");
 					const attributes = principal === null ? undefined : { "chord.principal": principal };
-					const { traces } = await telemetry.value.findTraces({ limit: RECENT, attributes });
+					const { traces } = await telemetry.value.findTraces({
+						limit: RECENT,
+						...(attributes === undefined ? {} : { attributes }),
+					});
 					return { kind: "json", value: traces.map(({ traceId, spans }) => summaryOf(traceId, spans)) };
 				},
 				"GET /api/traces/:id": async (request, ctx) => {

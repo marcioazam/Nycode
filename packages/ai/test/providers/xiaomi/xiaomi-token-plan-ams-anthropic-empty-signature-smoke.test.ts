@@ -3,6 +3,7 @@ import { completeSimple, getEnvApiKey, streamSimple } from "../../../src/compat.
 import type { AssistantMessage } from "../../../src/types/messages.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
+import { must } from "./xiaomi-test-support.ts";
 
 const provider = "xiaomi-token-plan-ams";
 const apiKey = getEnvApiKey(provider);
@@ -55,7 +56,7 @@ function getThinkingBlocks(message: AssistantMessage) {
 async function captureReplayPayload(context: Context): Promise<AnthropicPayload> {
 	let capturedPayload: AnthropicPayload | undefined;
 	const stream = streamSimple(model, context, {
-		apiKey,
+		apiKey: must(apiKey, "xiaomi api key"),
 		maxTokens: 512,
 		reasoning: "high",
 		onPayload: (payload) => {
@@ -76,7 +77,7 @@ describe.skipIf(!apiKey)("Xiaomi Token Plan AMS Anthropic empty thinking signatu
 	it("reproduces empty thinking signatures and preserves them for replay", { timeout: 60000, retry: 1 }, async () => {
 		const firstContext = makeInitialContext();
 		const first = await completeSimple(model, firstContext, {
-			apiKey,
+			apiKey: must(apiKey, "xiaomi api key"),
 			maxTokens: 512,
 			reasoning: "high",
 		});
@@ -110,7 +111,11 @@ describe.skipIf(!apiKey)("Xiaomi Token Plan AMS Anthropic empty thinking signatu
 		const replayedText = (assistantPayload!.content as Array<{ type: string; text?: string }>).filter(
 			(block) => block.type === "text",
 		);
-		expect(replayedThinking).toEqual([{ type: "thinking", thinking: thinkingBlocks[0].thinking, signature: "" }]);
-		expect(replayedText.some((block) => block.text === thinkingBlocks[0].thinking)).toBe(false);
+		expect(replayedThinking).toEqual([
+			{ type: "thinking", thinking: must(thinkingBlocks[0], "first thinking block").thinking, signature: "" },
+		]);
+		expect(
+			replayedText.some((block) => block.text === must(thinkingBlocks[0], "first thinking block").thinking),
+		).toBe(false);
 	});
 });

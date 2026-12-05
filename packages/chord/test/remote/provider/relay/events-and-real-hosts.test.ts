@@ -377,7 +377,7 @@ describe("the fence across a relay's re-hold (ERNDL-1242, Astra round 2)", () =>
 			const bind = (peer: RawPeer, held: Held, follows?: number) =>
 				peer.send({
 					kind: "bound",
-					origin: held.origin,
+					...(held.origin === undefined ? {} : { origin: held.origin }),
 					holds: [
 						{
 							hold: held.hold,
@@ -391,7 +391,7 @@ describe("the fence across a relay's re-hold (ERNDL-1242, Astra round 2)", () =>
 			const start = (peer: RawPeer, held: Held, n: number, member: number, value: number) =>
 				peer.send({
 					kind: "state",
-					origin: held.origin,
+					...(held.origin === undefined ? {} : { origin: held.origin }),
 					holds: [
 						{
 							hold: held.hold,

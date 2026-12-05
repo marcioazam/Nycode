@@ -10,6 +10,7 @@ import type { Api, Model } from "../../src/types/model-types.ts";
 import type { ProviderResponse, StreamOptions } from "../../src/types/request-options.ts";
 import type { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../src/utils/transcript.ts";
+import { must } from "./api-test-support.ts";
 
 const context = normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 0 }] });
 
@@ -97,11 +98,12 @@ describe("provider error responses", () => {
 			expect(result.stopReason).toBe("error");
 			expect(requests()).toBe(2);
 			expect(responses.map((response) => response.status)).toEqual([429, 429]);
+			const firstResponse = must(responses[0], "first response");
 			if (adapter.headers) {
-				expect(responses[0].headers["retry-after"]).toBe("0");
-				expect(responses[0].headers["x-request-id"]).toBe("req-1");
+				expect(firstResponse.headers["retry-after"]).toBe("0");
+				expect(firstResponse.headers["x-request-id"]).toBe("req-1");
 			} else {
-				expect(responses[0].headers).toEqual({});
+				expect(firstResponse.headers).toEqual({});
 			}
 		});
 	}

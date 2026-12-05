@@ -227,7 +227,14 @@ describe("telemetry at the provider (slice 9)", () => {
 		const { telemetry, peer } = await traced();
 		const carrier = await telemetry.startSpan({ name: "caller" }, (span) => telemetry.inject(span));
 		const { add: addIndex } = EDITOR.methods as { add: number };
-		peer.send({ kind: "call", call: 0, hold: 0, method: addIndex, args: jsonPart({ text: "a" }), trace: carrier });
+		peer.send({
+			kind: "call",
+			call: 0,
+			hold: 0,
+			method: addIndex,
+			args: jsonPart({ text: "a" }),
+			...(carrier === undefined ? {} : { trace: carrier }),
+		});
 		await peer.next("result");
 		call(peer, 1, 0, addIndex, { text: "b" });
 		await peer.next("result");

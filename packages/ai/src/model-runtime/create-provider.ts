@@ -125,37 +125,37 @@ export function createProvider<TApi extends Api = Api>(input: CreateProviderOpti
 		auth: input.auth,
 		getModels: () => chatModels,
 		getAllModels: () => allModels,
-		refreshModels: fetchModels
-			? async (context) => {
-					if (context.stored) {
-						const restored = context.stored.models
-							.filter((model) => model.provider === input.id)
-							.map((model) => model as ProviderModel<TApi>);
-						if (
-							!(await context.publish({
-								update: () => setDynamicModels(restored),
-							}))
-						) {
-							return;
-						}
-					}
-					if (!context.allowNetwork || context.signal.aborted) return;
-					const fetched = await fetchModels(context);
-					if (context.signal.aborted) return;
-					const refreshed = fetched.filter(hasKnownModelType);
-					await context.publish({
-						persist: { models: refreshed, checkedAt: Date.now() },
-						update: () => setDynamicModels(refreshed),
-					});
-				}
-			: undefined,
-		filterModels: input.filterModels,
-		filterAllModels: input.filterAllModels,
 		stream: (model, context, options) =>
 			dispatch(model, (streams) => streams.stream(model, context, options), options?.signal),
 		streamSimple: (model, context, options) =>
 			dispatch(model, (streams) => streams.streamSimple(model, context, options), options?.signal),
 	};
+	if (fetchModels) {
+		provider.refreshModels = async (context) => {
+			if (context.stored) {
+				const restored = context.stored.models
+					.filter((model) => model.provider === input.id)
+					.map((model) => model as ProviderModel<TApi>);
+				if (
+					!(await context.publish({
+						update: () => setDynamicModels(restored),
+					}))
+				) {
+					return;
+				}
+			}
+			if (!context.allowNetwork || context.signal.aborted) return;
+			const fetched = await fetchModels(context);
+			if (context.signal.aborted) return;
+			const refreshed = fetched.filter(hasKnownModelType);
+			await context.publish({
+				persist: { models: refreshed, checkedAt: Date.now() },
+				update: () => setDynamicModels(refreshed),
+			});
+		};
+	}
+	if (input.filterModels) provider.filterModels = input.filterModels;
+	if (input.filterAllModels) provider.filterAllModels = input.filterAllModels;
 
 	if (streams.some((entry) => entry.fetchDeferred !== undefined)) {
 		provider.fetchDeferred = (model, handle, options) =>

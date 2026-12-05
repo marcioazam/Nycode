@@ -11,6 +11,7 @@ import {
 import {
 	anthropicOAuthToken,
 	githubCopilotToken,
+	must,
 	openaiCodexToken,
 	type StreamOptionsWithExtras,
 	testEmptyAssistantMessage,
@@ -583,18 +584,18 @@ describe("AI Providers Empty Message Tests", () => {
 		const llm = getModel("anthropic", "claude-haiku-4-5");
 
 		it.skipIf(!anthropicOAuthToken)("should handle empty content array", { retry: 3, timeout: 30000 }, async () => {
-			await testEmptyMessage(llm, { apiKey: anthropicOAuthToken });
+			await testEmptyMessage(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 		});
 
 		it.skipIf(!anthropicOAuthToken)("should handle empty string content", { retry: 3, timeout: 30000 }, async () => {
-			await testEmptyStringMessage(llm, { apiKey: anthropicOAuthToken });
+			await testEmptyStringMessage(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 		});
 
 		it.skipIf(!anthropicOAuthToken)(
 			"should handle whitespace-only content",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testWhitespaceOnlyMessage(llm, { apiKey: anthropicOAuthToken });
+				await testWhitespaceOnlyMessage(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 
@@ -602,7 +603,7 @@ describe("AI Providers Empty Message Tests", () => {
 			"should handle empty assistant message in conversation",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await testEmptyAssistantMessage(llm, { apiKey: anthropicOAuthToken });
+				await testEmptyAssistantMessage(llm, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 	});
@@ -613,7 +614,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testEmptyMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -622,7 +623,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testEmptyStringMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyStringMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -631,7 +632,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testWhitespaceOnlyMessage(llm, { apiKey: githubCopilotToken });
+				await testWhitespaceOnlyMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -640,7 +641,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await testEmptyAssistantMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyAssistantMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -649,7 +650,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testEmptyMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -658,7 +659,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testEmptyStringMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyStringMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -667,7 +668,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testWhitespaceOnlyMessage(llm, { apiKey: githubCopilotToken });
+				await testWhitespaceOnlyMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -676,7 +677,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await testEmptyAssistantMessage(llm, { apiKey: githubCopilotToken });
+				await testEmptyAssistantMessage(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -687,7 +688,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testEmptyMessage(llm, { apiKey: openaiCodexToken });
+				await testEmptyMessage(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -696,7 +697,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testEmptyStringMessage(llm, { apiKey: openaiCodexToken });
+				await testEmptyStringMessage(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -705,7 +706,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testWhitespaceOnlyMessage(llm, { apiKey: openaiCodexToken });
+				await testWhitespaceOnlyMessage(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -714,7 +715,7 @@ describe("AI Providers Empty Message Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await testEmptyAssistantMessage(llm, { apiKey: openaiCodexToken });
+				await testEmptyAssistantMessage(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 	});

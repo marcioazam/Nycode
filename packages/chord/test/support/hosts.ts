@@ -99,7 +99,7 @@ async function restartableOf<C extends typeof Restartable | typeof StoreRestarta
 export async function loaded(
 	setup: (host: FacetHost, self: FacetSelf) => void,
 	options: {
-		readonly telemetry?: InMemoryTelemetryContext;
+		readonly telemetry?: InMemoryTelemetryContext | undefined;
 		readonly context?: Context;
 		readonly closeTimeout?: number;
 		readonly readyTimeout?: number;

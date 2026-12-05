@@ -26,8 +26,10 @@ describe("NativeWatch", () => {
 		expect(delivered).toEqual([]);
 		await flush();
 		expect(delivered).toHaveLength(2);
-		expect(delivered[0].value).toBe(first);
-		expect(delivered[1].value).toBe(second);
+		const [one, two] = delivered;
+		if (one === undefined || two === undefined) throw new Error("a delivery is missing");
+		expect(one.value).toBe(first);
+		expect(two.value).toBe(second);
 		expect(delivered.map((entry) => entry.frame)).toEqual(["first", "second"]);
 		expect(watch.value).toBe(second);
 	});

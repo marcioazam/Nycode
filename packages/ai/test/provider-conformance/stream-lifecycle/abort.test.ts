@@ -8,6 +8,12 @@ import { AssistantMessageEventStream } from "../../../src/utils/stream/event-str
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../live-credentials/azure-openai.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
@@ -338,12 +344,12 @@ describe("AI Providers Abort Tests", () => {
 	describe("OpenAI Codex Provider Abort", () => {
 		it.skipIf(!openaiCodexToken)("should abort mid-stream", { retry: 3 }, async () => {
 			const llm = getModel("openai-codex", "gpt-6.1-sol");
-			await testAbortSignal(llm, { apiKey: openaiCodexToken });
+			await testAbortSignal(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 		});
 
 		it.skipIf(!openaiCodexToken)("should handle immediate abort", { retry: 3 }, async () => {
 			const llm = getModel("openai-codex", "gpt-6.1-sol");
-			await testImmediateAbort(llm, { apiKey: openaiCodexToken });
+			await testImmediateAbort(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 		});
 	});
 

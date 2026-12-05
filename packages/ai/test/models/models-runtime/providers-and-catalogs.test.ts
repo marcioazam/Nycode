@@ -327,7 +327,7 @@ describe("Models runtime", () => {
 				id: "dynamic",
 				auth: { apiKey: envKeyAuth(undefined) },
 				models: [],
-				fetchModels: fetchModels ? () => fetchModels() : undefined,
+				...(fetchModels ? { fetchModels: () => fetchModels() } : {}),
 				api: {
 					stream: () => new AssistantMessageEventStream(),
 					streamSimple: () => new AssistantMessageEventStream(),

@@ -41,7 +41,7 @@ export type HostOptions<P extends Principal = Principal, R extends JsonValue = J
 	 * links) and metrics, and the carriers its links extract; NOOP by default, which records nothing and costs one call
 	 * per span site.
 	 */
-	readonly telemetry?: TelemetryContext;
+	readonly telemetry?: TelemetryContext | undefined;
 	/**
 	 * Who a span was for (decision "Who a span was for"): the attributes its method and call spans record for a
 	 * principal, in place of the default `chord.principal` (its principal key, capped at 256 characters). Called for
@@ -52,9 +52,9 @@ export type HostOptions<P extends Principal = Principal, R extends JsonValue = J
 	/** Everything that fails in the background; every app handles it. */
 	readonly onError: (error: HostError) => void;
 	/** How long a native's close, and an ending object's running calls, are waited for; 30 s by default. */
-	readonly closeTimeout?: number;
+	readonly closeTimeout?: number | undefined;
 	/** How long an activation attempt, and a `get`, may take until the object is live; 60 s by default. */
-	readonly readyTimeout?: number;
+	readonly readyTimeout?: number | undefined;
 	/**
 	 * How long a reload's restart keeps its old attempt open for old work (its calls, routed calls, its successor's
 	 * readiness) before it is sealed and anything still running is cut off (`released`); 5 s by default, at most
@@ -88,7 +88,7 @@ export type HostOptions<P extends Principal = Principal, R extends JsonValue = J
 	 * once, and deflated parts it owns inflated in place. Without one (a browser), nothing is compressed and deflated
 	 * parts are inflated asynchronously, later messages of their link waiting in order.
 	 */
-	readonly compression?: Compression;
+	readonly compression?: Compression | undefined;
 	/**
 	 * The store persisted documents and tables live in (`openStore`); the app owns it and closes it after the host.
 	 * One open host per store. A `storage_failed` of the store is reported once and closes the host.
@@ -211,7 +211,7 @@ export type LinkOptions<P extends Principal = Principal> = {
 	readonly principal: P;
 	readonly trusted?: boolean;
 	readonly codec?: Codec;
-	readonly limits?: PartLimits;
+	readonly limits?: PartLimits | undefined;
 };
 
 /** What `host.get` and `host.hold` take besides the type, the params and the context. */

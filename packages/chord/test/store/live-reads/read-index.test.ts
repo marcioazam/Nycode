@@ -607,7 +607,9 @@ describe("composite keys, compared by the base's identity (hot-path review)", ()
 		});
 		const what = { kind: "rows", range: { limit: 20 } } as const;
 		await openRead(w, { name: "teams", query: query(Teams), table: Teams, what }, BACKGROUND_CONTEXT);
-		const read = w.store.reads.on(w.handles.teams.sql.table)?.values().next().value;
+		const teams = w.handles.teams;
+		if (teams === undefined) throw new Error("handles.teams missing");
+		const read = w.store.reads.on(teams.sql.table)?.values().next().value;
 		expect([...(read?.kept()?.[0]?.keys() ?? [])].length).toBe(2);
 	});
 

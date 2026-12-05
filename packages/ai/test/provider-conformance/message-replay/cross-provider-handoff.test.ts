@@ -271,8 +271,8 @@ async function generateContext(
 			},
 			{
 				apiKey,
-				reasoning: supportsReasoning ? "high" : undefined,
-				headers,
+				...(supportsReasoning ? { reasoning: "high" as const } : {}),
+				...(headers ? { headers } : {}),
 				onPayload: (payload) => {
 					lastPayload = payload;
 				},
@@ -333,8 +333,8 @@ async function generateContext(
 			},
 			{
 				apiKey,
-				reasoning: supportsReasoning ? "high" : undefined,
-				headers,
+				...(supportsReasoning ? { reasoning: "high" as const } : {}),
+				...(headers ? { headers } : {}),
 				onPayload: (payload) => {
 					lastPayload = payload;
 				},
@@ -425,7 +425,7 @@ describe.skipIf(!hasAnyApiKey())("Cross-Provider Handoff", () => {
 
 			console.log("\n=== Testing Cross-Provider Handoffs ===\n");
 
-			const results: { target: string; success: boolean; error?: string }[] = [];
+			const results: { target: string; success: boolean; error?: string | undefined }[] = [];
 
 			for (const targetPair of availablePairs) {
 				const apiKey = await getApiKey(targetPair.provider);
@@ -486,8 +486,8 @@ describe.skipIf(!hasAnyApiKey())("Cross-Provider Handoff", () => {
 						},
 						{
 							apiKey,
-							reasoning: supportsReasoning ? "high" : undefined,
-							headers,
+							...(supportsReasoning ? { reasoning: "high" as const } : {}),
+							...(headers ? { headers } : {}),
 							onPayload: (payload) => {
 								lastPayload = payload;
 							},

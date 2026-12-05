@@ -8,6 +8,12 @@ import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../liv
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 const oauthTokens = await Promise.all([resolveApiKey("github-copilot"), resolveApiKey("openai-codex")]);
 const [githubCopilotToken, openaiCodexToken] = oauthTokens;
 
@@ -46,7 +52,7 @@ describe("responseId E2E Tests", () => {
 		});
 
 		it.skipIf(!vertexApiKey)("should expose responseId with API key", { retry: 3, timeout: 30000 }, async () => {
-			await expectResponseId(llm, { apiKey: vertexApiKey! });
+			await expectResponseId(llm, { apiKey: must(vertexApiKey, "vertexApiKey") });
 		});
 	});
 
@@ -100,7 +106,7 @@ describe("responseId E2E Tests", () => {
 	describe("GitHub Copilot Provider", () => {
 		it.skipIf(!githubCopilotToken)("OpenAI path should expose responseId", { retry: 3, timeout: 30000 }, async () => {
 			const llm = getModel("github-copilot", "gpt-5.3-codex");
-			await expectResponseId(llm, { apiKey: githubCopilotToken });
+			await expectResponseId(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 		});
 
 		it.skipIf(!githubCopilotToken)(
@@ -108,7 +114,7 @@ describe("responseId E2E Tests", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await expectResponseId(llm, { apiKey: githubCopilotToken });
+				await expectResponseId(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -116,7 +122,7 @@ describe("responseId E2E Tests", () => {
 	describe("OpenAI Codex Provider", () => {
 		it.skipIf(!openaiCodexToken)("should expose responseId", { retry: 3, timeout: 30000 }, async () => {
 			const llm = getModel("openai-codex", "gpt-6.1-sol");
-			await expectResponseId(llm, { apiKey: openaiCodexToken });
+			await expectResponseId(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 		});
 	});
 });

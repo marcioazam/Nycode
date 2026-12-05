@@ -45,7 +45,8 @@ function applyCompatDefaults(model: ChatModel, defaults: ApiCompatDefaults | und
 		| undefined;
 	if (!entry) return;
 	const compat = typeof entry === "function" ? entry(model) : entry;
-	model.compat = { ...compat, ...model.compat } as Model<Api>["compat"];
+	// A spread always produces a defined object; the indexed compat type only carries undefined because the property is optional.
+	model.compat = { ...compat, ...model.compat } as NonNullable<Model<Api>["compat"]>;
 }
 
 /** Whether the model's API sends models.dev effort values to the host as-is. */

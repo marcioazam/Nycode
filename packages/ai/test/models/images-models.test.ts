@@ -23,6 +23,7 @@ import type { AssistantImages, ImagesContext } from "../../src/types/images-and-
 import type { AnyModel, Api, ImageApi, ImageModel, Model } from "../../src/types/model-types.ts";
 import type { ImagesOptions } from "../../src/types/request-options.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
+import { must } from "./models-test-support.ts";
 
 function fakeAuthContext(env: Record<string, string>): AuthContext {
 	return {
@@ -204,10 +205,10 @@ describe("Models with image models", () => {
 
 		const result = await models.generateImages(model, context);
 		expect(result.stopReason).toBe("stop");
-		expect(calls[0].options?.apiKey).toBe("env-key");
+		expect(must(calls[0], "first call").options?.apiKey).toBe("env-key");
 
 		await models.generateImages(model, context, { apiKey: "explicit" });
-		expect(calls[1].options?.apiKey).toBe("explicit");
+		expect(must(calls[1], "second call").options?.apiKey).toBe("explicit");
 	});
 
 	it("merges provider-resolved env and applies header transforms", async () => {
@@ -244,13 +245,13 @@ describe("Models with image models", () => {
 			transformHeaders: (headers) => ({ ...headers, "x-extra": "2" }),
 		});
 
-		expect(calls[0].options?.apiKey).toBe("request-key");
-		expect(calls[0].options?.env).toEqual({
+		expect(must(calls[0], "first call").options?.apiKey).toBe("request-key");
+		expect(must(calls[0], "first call").options?.env).toEqual({
 			PROVIDER_ONLY: "provider",
 			REQUEST_ONLY: "request",
 			SHARED: "request",
 		});
-		expect(calls[0].options?.headers).toEqual({ "x-base": "1", "x-extra": "2" });
+		expect(must(calls[0], "first call").options?.headers).toEqual({ "x-base": "1", "x-extra": "2" });
 	});
 
 	it("returns error results instead of rejecting", async () => {
@@ -405,7 +406,7 @@ describe("Models with image models", () => {
 		expect(image?.api).toBe("openrouter-chat-images");
 
 		// One credential covers both.
-		expect((await models.getAuth(images[0]))?.auth.apiKey).toBe("or-key");
+		expect((await models.getAuth(must(images[0], "first image model")))?.auth.apiKey).toBe("or-key");
 		expect((await models.getAuth(chat!))?.auth.apiKey).toBe("or-key");
 		expect(provider.generateImages).toBeDefined();
 	});

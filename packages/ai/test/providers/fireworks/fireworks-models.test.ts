@@ -9,6 +9,11 @@ import { getSupportedThinkingLevels } from "../../../src/models/models.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 import type { Context, Tool } from "../../../src/types/tools-and-context.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`expected ${what} to be defined`);
+	return value;
+}
+
 const originalFireworksApiKey = process.env.FIREWORKS_API_KEY;
 
 afterEach(() => {
@@ -134,7 +139,7 @@ describe("Fireworks models", () => {
 				{ messages: [{ role: "user", content: "test", timestamp: 0 }] },
 				{
 					apiKey: "test-fireworks-key",
-					reasoning: level === "off" ? undefined : level,
+					...(level === "off" ? {} : { reasoning: level }),
 					onPayload: (value) => {
 						payload = value as Record<string, unknown>;
 						throw new Error("payload captured");
@@ -307,7 +312,7 @@ async function captureAnthropicRequest(
 		const stream = streamAnthropic(localModel, normalizeContext(context), {
 			apiKey: "test-key",
 			cacheRetention: (options?.cacheRetention as "none" | "short" | "long") ?? "short",
-			sessionId: options?.sessionId,
+			...(options?.sessionId ? { sessionId: options.sessionId } : {}),
 		});
 
 		for await (const event of stream) {
@@ -397,7 +402,7 @@ describe("Anthropic-compatible session affinity and tool compat", () => {
 		const request = await captureAnthropicRequest(model, createContext());
 
 		const tools = getTools(request.body);
-		const lastTool = tools[tools.length - 1];
+		const lastTool = must(tools[tools.length - 1], "last tool");
 		expect(lastTool.cache_control).toBeUndefined();
 	});
 
@@ -416,7 +421,7 @@ describe("Anthropic-compatible session affinity and tool compat", () => {
 		const request = await captureAnthropicRequest(model, createContext());
 
 		const tools = getTools(request.body);
-		const lastTool = tools[tools.length - 1];
+		const lastTool = must(tools[tools.length - 1], "last tool");
 		expect(lastTool.cache_control).toBeDefined();
 		expect((lastTool.cache_control as { type: string }).type).toBe("ephemeral");
 	});
@@ -426,6 +431,6 @@ describe("Anthropic-compatible session affinity and tool compat", () => {
 		const request = await captureAnthropicRequest(model, createContext());
 
 		const tools = getTools(request.body);
-		expect(tools[0].eager_input_streaming).toBe(true);
+		expect(must(tools[0], "first tool").eager_input_streaming).toBe(true);
 	});
 });

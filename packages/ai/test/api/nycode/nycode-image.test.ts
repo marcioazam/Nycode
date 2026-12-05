@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { generateImages } from "../../../src/api/nycode/nycode-image.ts";
 import type { ImagesContext } from "../../../src/types/images-and-classifiers.ts";
 import type { ImageModel } from "../../../src/types/model-types.ts";
+import { must } from "../api-test-support.ts";
 
 const model: ImageModel<"nycode-image"> = {
 	type: "image",
@@ -61,7 +62,7 @@ describe("Nycode Image", () => {
 		});
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		const [url, init] = fetchMock.mock.calls[0];
+		const [url, init] = must(fetchMock.mock.calls[0], "fetch call");
 		expect(String(url)).toBe("https://radius.example/v1/image");
 		expect(init?.method).toBe("POST");
 		expect(JSON.parse(String(init?.body))).toEqual({
@@ -171,7 +172,10 @@ describe("Nycode Image", () => {
 
 		expect(result.stopReason).toBe("error");
 		expect(onResponse).toHaveBeenCalledTimes(1);
-		expect(onResponse.mock.calls[0][0]).toMatchObject({ status: 503, headers: { "retry-after": "7" } });
+		expect(must(onResponse.mock.calls[0], "onResponse call")[0]).toMatchObject({
+			status: 503,
+			headers: { "retry-after": "7" },
+		});
 	});
 
 	it("rejects malformed output blocks", async () => {

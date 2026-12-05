@@ -241,12 +241,12 @@ describe("a named query's shape, shared (hot-path pass)", () => {
 		expect(slot.last?.deref()?.uses).toBe(second.plan().uses);
 		first.open.close();
 		const { node, query: q } = first;
-		(first as { open?: OpenQuery }).open = undefined;
+		(first as { open?: OpenQuery | undefined }).open = undefined;
 		await expectCollected(node, q);
 		expect(slot.last?.deref()?.uses).toBe(second.plan().uses);
 		second.open.close();
 		const shape = slot.last!;
-		(second as { open?: OpenQuery }).open = undefined;
+		(second as { open?: OpenQuery | undefined }).open = undefined;
 		(second as { plan?: unknown }).plan = undefined;
 		(second as { read?: unknown }).read = undefined;
 		await expectCollected(shape);

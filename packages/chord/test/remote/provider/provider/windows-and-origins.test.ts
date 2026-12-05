@@ -284,6 +284,7 @@ forEachCodec(() => {
 			hold(peer, 2, Halves, {});
 			const bounds = [await peer.next("bound"), await peer.next("bound")];
 			const [empty, halves] = [1, 2].map((id) => bounds.find(({ holds }) => holds[0]!.hold === id)!);
+			if (empty === undefined || halves === undefined) throw new Error("a bound is missing");
 			expect(empty.holds).toEqual([{ hold: 1, granted: [], members: [], failed: [] }]);
 			expect(halves.holds).toEqual([
 				{

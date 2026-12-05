@@ -17,11 +17,11 @@ import type {
 } from "./types.ts";
 
 export interface AuthResolutionOverrides {
-	apiKey?: string;
-	env?: ProviderEnv;
+	apiKey?: string | undefined;
+	env?: ProviderEnv | undefined;
 	/** Require this much remaining OAuth-token validity; defaults to five minutes. */
 	minOAuthValidityMs?: number;
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 }
 
 /**
@@ -148,11 +148,11 @@ export function isTerminalOAuthRefreshError(error: unknown): boolean {
 
 export interface UnauthorizedRecoveryOptions {
 	/** Access token or API key used on the request that returned HTTP 401. */
-	readonly failedApiKey?: string;
+	readonly failedApiKey?: string | undefined;
 	/** Authorization header value used on the request that returned HTTP 401, when `apiKey` is header-carried. */
-	readonly failedAuthorizationHeader?: string;
-	readonly env?: ProviderEnv;
-	readonly signal?: AbortSignal;
+	readonly failedAuthorizationHeader?: string | undefined;
+	readonly env?: ProviderEnv | undefined;
+	readonly signal?: AbortSignal | undefined;
 }
 
 function extractBearerToken(headerValue: string | undefined): string | undefined {

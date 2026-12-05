@@ -109,6 +109,8 @@ describe("immutable revision diff", () => {
 
 	it("emits payload-free splices for scattered removals", () => {
 		const [a, b, c, d, e] = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+		if (a === undefined || b === undefined || c === undefined || d === undefined || e === undefined)
+			throw new Error("missing entry");
 		expectDiff({ values: [a, b, c, d, e] }, { values: [a, c, e] }, [
 			["p", ["values"], 1, 1, []],
 			["p", ["values"], 2, 1, []],

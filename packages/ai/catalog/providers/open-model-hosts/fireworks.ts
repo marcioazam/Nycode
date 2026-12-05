@@ -67,9 +67,8 @@ export default defineProvider({
 			// Qwen Max currently advertises only a toggle. Prefer upstream effort
 			// metadata once available instead of replacing it with this fallback.
 			if (model.id === "accounts/fireworks/models/qwen3p8-max" && !model.thinkingLevelMap) {
-				model.thinkingLevelMap = getEffortThinkingLevelMap([
-					{ type: "effort", values: ["low", "medium", "xhigh"] },
-				]);
+				const fallbackMap = getEffortThinkingLevelMap([{ type: "effort", values: ["low", "medium", "xhigh"] }]);
+				if (fallbackMap) model.thinkingLevelMap = fallbackMap;
 			}
 			if (
 				ctx.modelsDevSource(model)?.reasoningOptions?.some((option) => option.type === "toggle") ||

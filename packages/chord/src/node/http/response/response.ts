@@ -24,9 +24,9 @@ export type HttpResponse = { readonly headers?: Readonly<Record<string, string |
 			/** `length` bytes from `offset` (fewer only at the end of a body without `size`), in the request's scope. */
 			readonly read: (offset: number, length: number, ctx: Ctx) => Promise<Uint8Array>;
 			/** The file name it is saved under. */
-			readonly download?: string;
+			readonly download?: string | undefined;
 			/** Shown in the browser instead of saved (an image, a video), with a `sandbox` CSP. */
-			readonly inline?: true;
+			readonly inline?: true | undefined;
 			/** Whether a single range is answered 206 (with `size`). */
 			readonly ranges?: boolean;
 	  }
@@ -245,7 +245,7 @@ function rangeOf(header: string | null, size: number): { start: number; length: 
  * `Content-Disposition`: `inline` or `attachment`, with the download name as an ASCII fallback and as UTF-8 (RFC 6266,
  * RFC 5987), its control and bidirectional formatting characters dropped (a name must read as it is).
  */
-function disposition(response: { readonly download?: string; readonly inline?: true }): string {
+function disposition(response: { readonly download?: string | undefined; readonly inline?: true | undefined }): string {
 	const kind = response.inline === true ? "inline" : "attachment";
 	if (response.download === undefined) return kind;
 	const name = response.download.replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");

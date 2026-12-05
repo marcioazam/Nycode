@@ -14,7 +14,7 @@ export type CookieOptions = {
 	/** `Strict` by default; `Lax` lets a top-level navigation from another site carry it. */
 	readonly sameSite?: "Strict" | "Lax";
 	/** Seconds until it expires; none: a session cookie. */
-	readonly maxAge?: number;
+	readonly maxAge?: number | undefined;
 };
 
 /**

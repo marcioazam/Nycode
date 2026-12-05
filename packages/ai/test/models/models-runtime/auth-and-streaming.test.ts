@@ -7,6 +7,7 @@ import { createModels } from "../../../src/models/models.ts";
 import {
 	context,
 	envKeyAuth,
+	must,
 	type ProviderCall,
 	testModel,
 	testOAuth,
@@ -308,9 +309,9 @@ describe("Models runtime", () => {
 
 		await models.completeSimple(model, context, { apiKey: "explicit-key", env: { ACCOUNT_ID: "acct" } });
 
-		expect(calls[0].model.baseUrl).toBe("https://example.test/acct");
-		expect(calls[0].options?.apiKey).toBe("explicit-key");
-		expect(calls[0].options?.env).toEqual({ ACCOUNT_ID: "acct" });
+		expect(must(calls[0], "first call").model.baseUrl).toBe("https://example.test/acct");
+		expect(must(calls[0], "first call").options?.apiKey).toBe("explicit-key");
+		expect(must(calls[0], "first call").options?.env).toEqual({ ACCOUNT_ID: "acct" });
 	});
 
 	it("merges resolved auth into stream options; explicit options win per field", async () => {
@@ -335,14 +336,18 @@ describe("Models runtime", () => {
 		});
 		expect(result.stopReason).toBe("stop");
 		expect(calls).toHaveLength(1);
-		expect(calls[0].options?.apiKey).toBe("explicit-key");
-		expect(calls[0].options?.headers).toEqual({ authorization: "Explicit token", "x-a": "auth", "x-b": "explicit" });
-		expect(calls[0].model.baseUrl).toBe("https://auth.test/v1");
+		expect(must(calls[0], "first call").options?.apiKey).toBe("explicit-key");
+		expect(must(calls[0], "first call").options?.headers).toEqual({
+			authorization: "Explicit token",
+			"x-a": "auth",
+			"x-b": "explicit",
+		});
+		expect(must(calls[0], "first call").model.baseUrl).toBe("https://auth.test/v1");
 
 		// without explicit options, resolved auth applies
 		const result2 = await models.completeSimple(model, context);
 		expect(result2.stopReason).toBe("stop");
-		expect(calls[1].options?.apiKey).toBe("resolved-key");
+		expect(must(calls[1], "second call").options?.apiKey).toBe("resolved-key");
 	});
 
 	it("adds model headers only for model auth and transforms assembled headers once", async () => {
@@ -366,13 +371,13 @@ describe("Models runtime", () => {
 		});
 
 		expect(transforms).toBe(1);
-		expect(calls[0].options?.headers).toEqual({
+		expect(must(calls[0], "first call").options?.headers).toEqual({
 			"x-model": "model",
 			"x-explicit": "explicit",
 			"X-Shared": "explicit",
 			"x-transformed": "yes",
 		});
-		expect(calls[0].options).not.toHaveProperty("transformHeaders");
+		expect(must(calls[0], "first call").options).not.toHaveProperty("transformHeaders");
 	});
 
 	it("produces an error stream for unknown providers instead of throwing", async () => {

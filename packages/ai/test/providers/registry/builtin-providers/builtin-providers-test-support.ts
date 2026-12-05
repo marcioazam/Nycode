@@ -20,3 +20,8 @@ export const DEFAULT_IMAGE_RESIZE = {
 	maxBytes: 4.5 * 1024 * 1024,
 	jpegQuality: 80,
 };
+
+export function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`expected ${what} to be defined`);
+	return value;
+}

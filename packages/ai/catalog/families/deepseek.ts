@@ -50,7 +50,14 @@ export function applyDeepSeekCompatRules(model: ChatModel): void {
 	mergeCompat(
 		model,
 		NATIVE_EFFORT_PROVIDERS.has(model.provider)
-			? { requiresReasoningContentOnAssistantMessages: DEEPSEEK_COMPAT.requiresReasoningContentOnAssistantMessages }
+			? {
+					...(DEEPSEEK_COMPAT.requiresReasoningContentOnAssistantMessages !== undefined
+						? {
+								requiresReasoningContentOnAssistantMessages:
+									DEEPSEEK_COMPAT.requiresReasoningContentOnAssistantMessages,
+							}
+						: {}),
+				}
 			: DEEPSEEK_COMPAT,
 	);
 }

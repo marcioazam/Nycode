@@ -174,7 +174,7 @@ type DocumentPlanFields = {
 		readonly definition?: AnyDocDefinition;
 	};
 	/** Resolved before Storage admission so adoption performs no reads. */
-	conversationId?: ConversationId;
+	conversationId?: ConversationId | undefined;
 	/**
 	 * Set when this commit also stores held changes of the incarnation (`takeHeld()`): the operations its stored change
 	 * publishes, held first, and whether it has a change of its own to show the Session's observers.

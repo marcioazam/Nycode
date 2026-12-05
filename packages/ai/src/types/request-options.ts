@@ -47,7 +47,7 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 	signal?: AbortSignal;
 	/** Explicit parent span for telemetry produced by this logical request. */
 	telemetry?: TelemetrySpan;
-	apiKey?: string;
+	apiKey?: string | undefined;
 	/**
 	 * Optional fetch implementation for provider HTTP requests.
 	 * Defaults to `globalThis.fetch`. Provider adapters that cannot inject a custom implementation may reject it.
@@ -59,7 +59,7 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 	 * provider configuration such as regional settings, endpoint placeholders, and
 	 * proxy variables.
 	 */
-	env?: ProviderEnv;
+	env?: ProviderEnv | undefined;
 	/**
 	 * Optional callback for inspecting or replacing provider payloads before sending.
 	 * Return undefined to keep the payload unchanged.

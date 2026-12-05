@@ -143,7 +143,9 @@ describe("starting and closing", () => {
 	});
 
 	it("refuses an owner that is not strict JSON or is the server's principal, before it opens anything", async () => {
-		const notJson = await rejection(userOwnerApp({ kind: "user", id: "u1", name: undefined }));
+		// `undefined` is no JSON value: what a plain-JS caller hands in, typed as the wire input it is.
+		const notJsonOwner = { kind: "user", id: "u1", name: undefined } as unknown as UserPrincipal;
+		const notJson = await rejection(userOwnerApp(notJsonOwner));
 		expect(String(notJson)).toContain("principal.owner must be strict JSON");
 		const server = await rejection(userOwnerApp({ kind: "server" }));
 		expect(String(server)).toContain("principal.owner must not be the server's principal");

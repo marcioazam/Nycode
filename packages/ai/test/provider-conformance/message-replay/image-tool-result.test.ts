@@ -8,6 +8,12 @@ import type { StreamOptions } from "../../../src/types/request-options.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../live-credentials/azure-openai.ts";
 import { hasBedrockCredentials } from "../../live-credentials/bedrock.ts";
@@ -479,7 +485,7 @@ describe("Tool Results with Images", () => {
 			"should handle tool result with only image",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await handleToolWithImageResult(model, { apiKey: anthropicOAuthToken });
+				await handleToolWithImageResult(model, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 
@@ -487,7 +493,7 @@ describe("Tool Results with Images", () => {
 			"should handle tool result with text and image",
 			{ retry: 3, timeout: 30000 },
 			async () => {
-				await handleToolWithTextAndImageResult(model, { apiKey: anthropicOAuthToken });
+				await handleToolWithTextAndImageResult(model, { apiKey: must(anthropicOAuthToken, "anthropicOAuthToken") });
 			},
 		);
 	});
@@ -498,7 +504,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await handleToolWithImageResult(llm, { apiKey: githubCopilotToken });
+				await handleToolWithImageResult(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -507,7 +513,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-haiku-4.5");
-				await handleToolWithTextAndImageResult(llm, { apiKey: githubCopilotToken });
+				await handleToolWithTextAndImageResult(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -516,7 +522,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await handleToolWithImageResult(llm, { apiKey: githubCopilotToken });
+				await handleToolWithImageResult(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 
@@ -525,7 +531,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("github-copilot", "claude-sonnet-4.6");
-				await handleToolWithTextAndImageResult(llm, { apiKey: githubCopilotToken });
+				await handleToolWithTextAndImageResult(llm, { apiKey: must(githubCopilotToken, "githubCopilotToken") });
 			},
 		);
 	});
@@ -536,7 +542,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await handleToolWithImageResult(llm, { apiKey: openaiCodexToken });
+				await handleToolWithImageResult(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 
@@ -545,7 +551,7 @@ describe("Tool Results with Images", () => {
 			{ retry: 3, timeout: 30000 },
 			async () => {
 				const llm = getModel("openai-codex", "gpt-6.1-sol");
-				await handleToolWithTextAndImageResult(llm, { apiKey: openaiCodexToken });
+				await handleToolWithTextAndImageResult(llm, { apiKey: must(openaiCodexToken, "openaiCodexToken") });
 			},
 		);
 	});

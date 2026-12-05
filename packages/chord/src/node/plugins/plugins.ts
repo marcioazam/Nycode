@@ -66,7 +66,7 @@ export type PluginsOptions = {
 	/** Where the app serves browser builds' assets: the URL prefix their imports evaluate to. */
 	readonly publicPath?: string;
 	/** How `installDependencies` runs npm. */
-	readonly install?: InstallOptions;
+	readonly install?: InstallOptions | undefined;
 	/** The watcher cannot watch (reported once), and the marks' watch listeners that threw. */
 	readonly onError: (error: PluginsError) => void;
 };

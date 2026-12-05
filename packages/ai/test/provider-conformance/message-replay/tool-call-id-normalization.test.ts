@@ -17,6 +17,12 @@ import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/
 import type { Tool } from "../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 // Resolve API keys
 const copilotToken = await resolveApiKey("github-copilot");
 const openrouterKey = getEnvApiKey("openrouter");
@@ -63,7 +69,7 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 					messages: [userMessage],
 					tools: [echoTool],
 				},
-				{ apiKey: copilotToken },
+				{ apiKey: must(copilotToken, "copilotToken") },
 			);
 
 			expect(assistantResponse.stopReason, `Copilot error: ${assistantResponse.errorMessage}`).toBe("toolUse");
@@ -101,7 +107,7 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 					],
 					tools: [echoTool],
 				},
-				{ apiKey: openrouterKey },
+				{ apiKey: must(openrouterKey, "openrouterKey") },
 			);
 
 			// Should NOT fail with "call_id too long" error
@@ -133,7 +139,7 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 					messages: [userMessage],
 					tools: [echoTool],
 				},
-				{ apiKey: copilotToken },
+				{ apiKey: must(copilotToken, "copilotToken") },
 			);
 
 			expect(assistantResponse.stopReason, `Copilot error: ${assistantResponse.errorMessage}`).toBe("toolUse");
@@ -164,7 +170,7 @@ describe("Tool Call ID Normalization - Live Handoff", () => {
 					],
 					tools: [echoTool],
 				},
-				{ apiKey: codexToken },
+				{ apiKey: must(codexToken, "codexToken") },
 			);
 
 			// Should NOT fail with ID validation error
@@ -250,7 +256,7 @@ describe("Tool Call ID Normalization - Prefilled Context", () => {
 					messages,
 					tools: [echoTool],
 				},
-				{ apiKey: openrouterKey },
+				{ apiKey: must(openrouterKey, "openrouterKey") },
 			);
 
 			// Should NOT fail with "call_id too long" error
@@ -276,7 +282,7 @@ describe("Tool Call ID Normalization - Prefilled Context", () => {
 					messages,
 					tools: [echoTool],
 				},
-				{ apiKey: codexToken },
+				{ apiKey: must(codexToken, "codexToken") },
 			);
 
 			// Should NOT fail with ID validation error

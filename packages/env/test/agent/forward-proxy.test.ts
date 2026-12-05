@@ -11,7 +11,7 @@ import { type Answer, bridge, defer, enrolledAgent, localServer, until } from ".
 describe.skipIf(process.platform === "win32")("nycode-env agent: forward proxy", () => {
 	let relay: FakeRelay;
 	let connection: Connection;
-	const forwards: Record<string, string> = {};
+	const forwards = { echo: "", public: "", nothing: "", nothingPort: "", echoPort: "" };
 	let echoRequests: string[] = [];
 
 	async function forward(port: number, isPublic = false): Promise<string> {
@@ -263,7 +263,7 @@ describe.skipIf(process.platform === "win32")("nycode-env agent: forward proxy",
 			relay.openChannel({ forward: forwards.public, request: { method: "GET", path: "/", headers: [] } });
 		// Visits of earlier tests end a moment after their channels closed.
 		const visits = [];
-		for (let index = 0; index < 8; index++) visits.push(await admittedVisit(forwards.public as string));
+		for (let index = 0; index < 8; index++) visits.push(await admittedVisit(forwards.public));
 		expect((await visit()).refused).toBe(1008);
 		const owner = await relay.openChannel({
 			principal: OWNER,
@@ -273,7 +273,7 @@ describe.skipIf(process.platform === "win32")("nycode-env agent: forward proxy",
 		expect(owner.channel).toBeDefined();
 		owner.channel?.close();
 		visits[0]?.channel?.close();
-		const next = await admittedVisit(forwards.public as string);
+		const next = await admittedVisit(forwards.public);
 		for (const result of [...visits, next]) result.channel?.close();
 	}, 30_000);
 

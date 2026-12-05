@@ -21,6 +21,7 @@ import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/
 import type { Model } from "../../../src/types/model-types.ts";
 import type { Transport } from "../../../src/types/request-options.ts";
 import type { Tool } from "../../../src/types/tools-and-context.ts";
+import { must } from "../api-test-support.ts";
 
 type ThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -161,7 +162,8 @@ function average(values: number[]): number {
 function percentile(values: number[], p: number): number {
 	if (values.length === 0) return 0;
 	const sorted = [...values].sort((a, b) => a - b);
-	return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))];
+	const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+	return must(sorted[index], "percentile value");
 }
 
 async function main(): Promise<void> {

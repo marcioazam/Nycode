@@ -13,6 +13,13 @@ import { StringEnum } from "../../../../src/utils/string-enum.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
 export type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+export function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 // Resolve OAuth tokens at module level (async, runs before tests)
 const oauthTokens = await Promise.all([
 	resolveApiKey("anthropic"),
@@ -91,8 +98,8 @@ export async function handleToolCall<TApi extends Api>(model: Model<TApi>, optio
 			hasToolStart = true;
 			const toolCall = event.partial.content[event.contentIndex];
 			index = event.contentIndex;
-			expect(toolCall.type).toBe("toolCall");
-			if (toolCall.type === "toolCall") {
+			expect(toolCall?.type).toBe("toolCall");
+			if (toolCall?.type === "toolCall") {
 				expect(toolCall.name).toBe("math_operation");
 				expect(toolCall.id).toBeTruthy();
 			}
@@ -101,8 +108,8 @@ export async function handleToolCall<TApi extends Api>(model: Model<TApi>, optio
 			hasToolDelta = true;
 			const toolCall = event.partial.content[event.contentIndex];
 			expect(event.contentIndex).toBe(index);
-			expect(toolCall.type).toBe("toolCall");
-			if (toolCall.type === "toolCall") {
+			expect(toolCall?.type).toBe("toolCall");
+			if (toolCall?.type === "toolCall") {
 				expect(toolCall.name).toBe("math_operation");
 				accumulatedToolArgs += event.delta;
 				// Check that we have a parsed arguments object during streaming
@@ -117,8 +124,8 @@ export async function handleToolCall<TApi extends Api>(model: Model<TApi>, optio
 			hasToolEnd = true;
 			const toolCall = event.partial.content[event.contentIndex];
 			expect(event.contentIndex).toBe(index);
-			expect(toolCall.type).toBe("toolCall");
-			if (toolCall.type === "toolCall") {
+			expect(toolCall?.type).toBe("toolCall");
+			if (toolCall?.type === "toolCall") {
 				expect(toolCall.name).toBe("math_operation");
 				JSON.parse(accumulatedToolArgs);
 				expect(toolCall.arguments).not.toBeUndefined();

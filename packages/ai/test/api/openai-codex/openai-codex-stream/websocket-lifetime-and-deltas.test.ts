@@ -11,6 +11,7 @@ import type { Model } from "../../../../src/types/model-types.ts";
 import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { retryAssistantCall } from "../../../../src/utils/retry/retry.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
+import { must } from "../../api-test-support.ts";
 import { buildCodexModel, buildSSEPayload, mockToken, summarizeInput } from "./openai-codex-stream-test-support.ts";
 
 describe("openai-codex streaming", () => {
@@ -130,14 +131,15 @@ describe("openai-codex streaming", () => {
 		expect(result.stopReason).toBe("stop");
 		expect(result.content).toMatchObject([{ type: "text", text: "Recovered" }]);
 		expect(attempts).toHaveLength(2);
-		expect(attempts[0].stopReason).toBe("error");
+		const firstAttempt = must(attempts[0], "first attempt");
+		expect(firstAttempt.stopReason).toBe("error");
 		if (name === "partial thinking") {
-			expect(attempts[0].content).toMatchObject([{ type: "thinking", thinking: "unfinished thinking" }]);
+			expect(firstAttempt.content).toMatchObject([{ type: "thinking", thinking: "unfinished thinking" }]);
 		}
 		expect(connections).toBe(2);
 		expect(closed).toContain(1);
 		expect(sentBodies).toHaveLength(2);
-		expect(sentBodies[1].previous_response_id).toBeUndefined();
+		expect(must(sentBodies[1], "second sent body").previous_response_id).toBeUndefined();
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 

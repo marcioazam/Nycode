@@ -247,8 +247,8 @@ class ModelsImpl implements MutableModels {
 		generation: number,
 		signal: AbortSignal,
 		identityCredentials?: {
-			readonly readCredential?: Credential;
-			readonly writeCredential?: Credential;
+			readonly readCredential?: Credential | undefined;
+			readonly writeCredential?: Credential | undefined;
 		},
 	): Promise<void> {
 		const readIdentityHint =

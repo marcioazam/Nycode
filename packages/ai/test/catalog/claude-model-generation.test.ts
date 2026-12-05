@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ModelsDevV2Catalog, ModelsDevV2Model } from "../../catalog/sources/models-dev.ts";
 import { getSupportedThinkingLevels } from "../../src/models/models.ts";
 import type { Api, Model } from "../../src/types/model-types.ts";
+import { must } from "./catalog-test-support.ts";
 import { writeUpstreamMock } from "./sources/upstream-catalog-mock.ts";
 
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -82,8 +83,10 @@ describe("Claude thinking off", () => {
 			},
 			"github-copilot",
 		);
-		expect(getSupportedThinkingLevels(models["claude-sonnet-5.5"])).not.toContain("off");
-		expect(getSupportedThinkingLevels(models["claude-haiku-5.5"])).toContain("off");
+		expect(getSupportedThinkingLevels(must(models["claude-sonnet-5.5"], "claude-sonnet-5.5 model"))).not.toContain(
+			"off",
+		);
+		expect(getSupportedThinkingLevels(must(models["claude-haiku-5.5"], "claude-haiku-5.5 model"))).toContain("off");
 	});
 
 	it("finds Anthropic's entry through canonical_id when the host id does not resemble Anthropic's", () => {
@@ -104,11 +107,17 @@ describe("Claude thinking off", () => {
 			},
 			"amazon-bedrock",
 		);
-		expect(getSupportedThinkingLevels(models["us.anthropic.claude-sonnet-5-5"])).not.toContain("off");
+		expect(
+			getSupportedThinkingLevels(
+				must(models["us.anthropic.claude-sonnet-5-5"], "us.anthropic.claude-sonnet-5-5 model"),
+			),
+		).not.toContain("off");
 	});
 
 	it("keeps thinking off unsupported on the authored Fable 5.2 when models.dev does not list it", () => {
 		const models = generateCatalog({}, "anthropic");
-		expect(getSupportedThinkingLevels(models["claude-fable-5-2"])).not.toContain("off");
+		expect(getSupportedThinkingLevels(must(models["claude-fable-5-2"], "claude-fable-5-2 model"))).not.toContain(
+			"off",
+		);
 	});
 });

@@ -4,7 +4,14 @@ import { getAiGatewayCost } from "../../../catalog/sources/vercel-ai-gateway.ts"
 
 function openRouterChatCost(pricing: OpenRouterModelListItem["pricing"]) {
 	const catalog = buildOpenRouterCatalog(
-		[{ id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", supported_parameters: ["tools"], pricing }],
+		[
+			{
+				id: "anthropic/claude-haiku-5.5",
+				name: "Claude Haiku 5.5",
+				supported_parameters: ["tools"],
+				...(pricing ? { pricing } : {}),
+			},
+		],
 		[],
 		[],
 	);

@@ -80,7 +80,7 @@ async function captureCompletionsUserAgent(headers?: Record<string, string>): Pr
 	const result = await streamOpenAICompletions(
 		customCompletionsModel,
 		normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: 1 }] }),
-		{ apiKey: "xai-test-token", headers },
+		{ apiKey: "xai-test-token", ...(headers ? { headers } : {}) },
 	).result();
 
 	expect(result.stopReason, result.errorMessage).toBe("stop");

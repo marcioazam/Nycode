@@ -103,8 +103,8 @@ export type Run = {
 	readonly pinned: { readonly ref: DynRef; memory: string | undefined } | undefined;
 	readonly plugins: {
 		world: PluginFacet<TestPrincipal>;
-		provider?: PluginFacet<TestPrincipal>;
-		keyed?: PluginFacet<TestPrincipal>;
+		provider?: PluginFacet<TestPrincipal> | undefined;
+		keyed?: PluginFacet<TestPrincipal> | undefined;
 	};
 	link: { close(): void };
 	emitted: Emitted;

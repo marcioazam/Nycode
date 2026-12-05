@@ -118,7 +118,7 @@ export class RawPeer {
 		options: {
 			readonly hello?: boolean | undefined;
 			/** The call window its `hello` announces: 256 by default, `null` for none (a trusted link's). */
-			readonly calls?: number | null;
+			readonly calls?: number | null | undefined;
 			readonly ack?: boolean | undefined;
 			readonly codec?: Codec;
 		} = {},
@@ -282,9 +282,9 @@ export async function rawLinked(
 		readonly hello?: boolean;
 		readonly readyTimeout?: number;
 		readonly limits?: PartLimits;
-		readonly compression?: Compression;
+		readonly compression?: Compression | undefined;
 		/** What the raw peer is to the host: a child (`accept`, the default) or its parent (`connect`). */
-		readonly role?: "child" | "parent";
+		readonly role?: "child" | "parent" | undefined;
 		readonly telemetry?: TelemetryContext;
 		/** Whether the host trusts the raw peer's link (its messages are not checked; `call.old` is honoured). */
 		readonly trusted?: boolean;
@@ -681,7 +681,7 @@ export async function relayed(
 export function rawWorkers(
 	peers: RawPeer[],
 	options: {
-		readonly calls?: number | null;
+		readonly calls?: number | null | undefined;
 		readonly ack?: boolean;
 		readonly trusted?: boolean;
 		readonly limits?: PartLimits;

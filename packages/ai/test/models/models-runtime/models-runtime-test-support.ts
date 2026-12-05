@@ -77,10 +77,15 @@ export function testProvider(input: {
 		name: input.id,
 		auth: input.auth ?? { apiKey: ambientAuth },
 		getModels: input.getModels ?? (() => models),
-		refreshModels: input.refreshModels,
+		...(input.refreshModels ? { refreshModels: input.refreshModels } : {}),
 		stream: (model, _context, options) => respond(model, options as StreamOptions | undefined),
 		streamSimple: (model, _context, options) => respond(model, options as SimpleStreamOptions | undefined),
 	};
+}
+
+export function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`expected ${what} to be defined`);
+	return value;
 }
 
 export const context: Context = { messages: [{ role: "user", content: "hi", timestamp: Date.now() }] };

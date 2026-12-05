@@ -8,6 +8,7 @@ import type { AssistantMessage, AssistantMessageEvent, DeferredHandle } from "..
 import type { Model } from "../../src/types/model-types.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
 import { collectGarbage } from "../gc-measurement/gc-measurement.ts";
+import { must } from "./telemetry-test-support.ts";
 
 const model: Model<"telemetry-test"> = {
 	id: "model",
@@ -49,7 +50,7 @@ function message(stopReason: AssistantMessage["stopReason"] = "stop"): Assistant
 }
 
 function events(result: AssistantMessage): AssistantMessageEvent[] {
-	const toolCall = result.content[2];
+	const toolCall = must(result.content[2], "tool call content");
 	if (toolCall.type !== "toolCall") throw new Error("Missing tool call");
 	return [
 		{ type: "start", partial: result },
@@ -114,7 +115,9 @@ describe("AI telemetry", () => {
 			expect(await stream.result()).toBe(result);
 		});
 		await settled(telemetry);
-		const [parent, span] = telemetry.getSpans();
+		const spans = telemetry.getSpans();
+		const parent = must(spans[0], "parent span");
+		const span = must(spans[1], "request span");
 		expect(span.name).toBe(method === "streamDeferred" ? "nycode.ai.poll" : "nycode.ai.request");
 		expect(span.parentId).toBe(parent.id);
 		expect(span.attributes).toEqual({
@@ -166,7 +169,7 @@ describe("AI telemetry", () => {
 			),
 		).toBe(result);
 		await settled(telemetry);
-		const [, span] = telemetry.getSpans();
+		const span = must(telemetry.getSpans()[1], "request span");
 		expect(span.status).toEqual(
 			reason === "error"
 				? { status: "error", error: { name: "provider_error", message: "error-secret" } }
@@ -189,7 +192,7 @@ describe("AI telemetry", () => {
 			),
 		).toBe(result);
 		await settled(telemetry);
-		const [, span] = telemetry.getSpans();
+		const span = must(telemetry.getSpans()[1], "request span");
 		expect(span.status).toEqual({
 			status: "error",
 			error: { name: "provider_error", message: missing ? "" : "x".repeat(500) },
@@ -214,8 +217,8 @@ describe("AI telemetry", () => {
 			await settled(telemetry);
 		})();
 		await collectGarbage();
-		const [, span] = telemetry.getSpans();
-		expect(span?.status).toEqual({ status: "error", error: { name: "provider_error", message: "x".repeat(500) } });
+		const span = must(telemetry.getSpans()[1], "request span");
+		expect(span.status).toEqual({ status: "error", error: { name: "provider_error", message: "x".repeat(500) } });
 		// A slice of the 4 MB message would keep all of it alive with the span.
 		expect(getHeapStatistics().used_heap_size - before).toBeLessThan(2_000_000);
 	});
@@ -235,7 +238,7 @@ describe("AI telemetry", () => {
 		);
 		expect(result.stopReason).toBe("error");
 		await settled(telemetry);
-		const [, span] = telemetry.getSpans();
+		const span = must(telemetry.getSpans()[1], "request span");
 		expect(span.attributes).not.toHaveProperty("reasoning");
 		expect(span.events).toEqual([{ name: "nycode.ai.first_chunk", attributes: {} }]);
 		expect(span.status).toEqual({
@@ -272,7 +275,7 @@ describe("AI telemetry", () => {
 			observer.onResult?.(result);
 		});
 		await settled(telemetry);
-		expect(telemetry.getSpans()[1].events.slice(1)).toEqual([
+		expect(must(telemetry.getSpans()[1], "request span").events.slice(1)).toEqual([
 			{ name: "nycode.ai.block", attributes: { type: "tool_call", index: 3, chars: 3, tool: "lookup" } },
 			{ name: "nycode.ai.block", attributes: { type: "tool_call", index: 2, chars: 3, tool: "lookup" } },
 			{ name: "nycode.ai.block", attributes: { type: "tool_call", index: 4, chars: 0, tool: "lookup" } },
@@ -283,7 +286,8 @@ describe("AI telemetry", () => {
 		const adapter = new InMemoryTelemetryContext();
 		const { models } = setup();
 		await adapter.startSpan({ name: "caller" }, (span) => {
-			const telemetry: TelemetrySpan = { ...span, metrics: undefined };
+			const { metrics: _metrics, ...tracingOnlySpan } = span;
+			const telemetry: TelemetrySpan = tracingOnlySpan;
 			return models.completeSimple(model, { messages: [] }, { telemetry });
 		});
 		await settled(adapter);

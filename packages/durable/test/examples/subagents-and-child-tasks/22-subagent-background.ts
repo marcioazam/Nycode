@@ -76,7 +76,7 @@ const Anchor = defineTask<null, { phase: "done" }, null>({
 // checkpoint, and after a restart the task continues from the last one. Request IDs make a repeated submission return
 // the first one, so the subagent gets the message once and the main agent gets the report once.
 type ReporterInput = { name: string; conversationId: ConversationId; message: string; followUp: boolean };
-type ReporterState = { phase: "deliver" } | { phase: "report"; report?: string };
+type ReporterState = { phase: "deliver" } | { phase: "report"; report?: string | undefined };
 const Reporter = defineTask<ReporterInput, ReporterState, null>({
 	name: "app.subagent-reporter",
 	version: 1,

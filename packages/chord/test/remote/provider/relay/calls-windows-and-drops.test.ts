@@ -188,7 +188,12 @@ forEachCodec(() => {
 			await raw.next("state");
 			raw.send({ kind: "call", call: 0, hold: 0, method: add, args: jsonPart({ text: "x" }) });
 			await worker.next("call");
-			worker.send({ kind: "result", origin: held.origin, call: 0, value: "2" });
+			worker.send({
+				kind: "result",
+				...(held.origin === undefined ? {} : { origin: held.origin }),
+				call: 0,
+				value: "2",
+			});
 			await raw.next("result");
 			expect(parses.count).toBe(before);
 		});

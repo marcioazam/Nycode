@@ -72,7 +72,9 @@ export type AddedColumn = ColumnSchema & (Optional | { readonly default: unknown
 
 /** A `rows` patch: new values of non-key columns; `undefined` clears an `opt(...)` one. */
 export type PatchOf<C extends Columns, K extends readonly string[]> = {
-	readonly [P in Exclude<keyof C & string, K[number]>]?: ValueOf<C[P]>;
+	readonly [P in Exclude<keyof C & string, K[number]>]?: C[P] extends Optional
+		? ValueOf<C[P]> | undefined
+		: ValueOf<C[P]>;
 };
 
 type Renamed<C extends Columns, F extends keyof C, T extends string> = {

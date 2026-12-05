@@ -92,7 +92,7 @@ export function bound(held: Held, count: number): Message {
 	];
 	return {
 		kind: "bound",
-		origin: held.origin,
+		...(held.origin === undefined ? {} : { origin: held.origin }),
 		holds: [{ hold: held.hold, granted: EDITOR.granted, members, failed: [] }],
 	};
 }
@@ -102,7 +102,7 @@ export function state(held: Held, count: number): Message {
 	const members = [{ member: EDITOR.state.count!, ops: jsonPart([["r", count]]) }];
 	return {
 		kind: "state",
-		origin: held.origin,
+		...(held.origin === undefined ? {} : { origin: held.origin }),
 		holds: [{ hold: held.hold, members, failed: [], retired: [], fresh: [] }],
 	};
 }

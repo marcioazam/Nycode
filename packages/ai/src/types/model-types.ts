@@ -116,7 +116,7 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 	 * Maps Nycode thinking levels to provider/model-specific values.
 	 * Missing keys use provider defaults. null marks a level as unsupported.
 	 */
-	thinkingLevelMap?: ThinkingLevelMap;
+	thinkingLevelMap?: ThinkingLevelMap | undefined;
 	/** Prompt cache lifetimes per retention tier. Unset when the provider's cache behavior is unknown. */
 	promptCache?: ModelPromptCache;
 	contextWindow: number;

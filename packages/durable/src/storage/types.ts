@@ -84,7 +84,7 @@ export type DocumentAddress = {
 	readonly kind: string;
 	readonly scope: DocumentRecord["scope"];
 	/** Absent selects the singleton; present selects one family member. */
-	readonly key?: string;
+	readonly key?: string | undefined;
 };
 
 /** Ordered scan of document incarnations alive in one exact scope at one point. */
@@ -233,7 +233,7 @@ export interface Storage {
 	 * publication marks lands together. Call `publish` exactly once, now or soon after; the Session publishes the next
 	 * commit only once it ran. Without it, the Session publishes directly.
 	 */
-	publishing?(publish: () => void, context: Context): void;
+	publishing?: ((publish: () => void, context: Context) => void) | undefined;
 
 	/**
 	 * Return a fresh branded candidate from the Session-global numeric ID namespace, greater than every ID minted since

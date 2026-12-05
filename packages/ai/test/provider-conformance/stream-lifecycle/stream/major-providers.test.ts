@@ -15,6 +15,7 @@ import {
 	handleThinking,
 	handleToolCall,
 	multiTurn,
+	must,
 	type StreamOptionsWithExtras,
 } from "./stream-test-support.ts";
 
@@ -62,7 +63,7 @@ describe("Generate E2E Tests", () => {
 		});
 
 		it.skipIf(!vertexApiKey)("should complete basic text generation with Vertex API key", { retry: 3 }, async () => {
-			await basicTextGeneration(llm, { apiKey: vertexApiKey! });
+			await basicTextGeneration(llm, { apiKey: must(vertexApiKey, "vertexApiKey") });
 		});
 
 		it.skipIf(!isVertexConfigured)("should handle tool calling", { retry: 3 }, async () => {

@@ -28,7 +28,11 @@ try {
 		// Complete traces, newest first; a trace's first span (its root, by start time) names it, and the app's
 		// `principalAttributes` hook named whom each span was for.
 		const attributes = values.principal === undefined ? undefined : { "chord.principal": values.principal };
-		const { traces } = await store.findTraces({ name: values.name, attributes, limit: 10 });
+		const { traces } = await store.findTraces({
+			...(values.name === undefined ? {} : { name: values.name }),
+			...(attributes === undefined ? {} : { attributes }),
+			limit: 10,
+		});
 		for (const { traceId, spans } of traces) {
 			const start = Math.min(...spans.map((span) => span.startedMs));
 			const length = Math.max(...spans.map((span) => span.endedMs)) - start;

@@ -57,7 +57,7 @@ export type HttpOptions = {
 	 * The telemetry adapter (the host's): each routed request is a `chord.http` root span, its scope's `ctx` under it; a
 	 * W3C `traceparent` is extracted only from a request a contributed relay verified. NOOP by default.
 	 */
-	readonly telemetry?: TelemetryContext;
+	readonly telemetry?: TelemetryContext | undefined;
 	readonly onError: (error: HttpError) => void;
 };
 

@@ -279,7 +279,9 @@ describe("Markdown component", () => {
 				for (const word of ["alpha", "delta", "one"]) {
 					const row = viewport.findIndex((line) => line.includes(word));
 					assert.notStrictEqual(row, -1, `Missing ${word}: ${JSON.stringify(viewport)}`);
-					const col = viewport[row].indexOf(word);
+					const line = viewport[row];
+					if (line === undefined) throw new Error(`Missing viewport row ${row}`);
+					const col = line.indexOf(word);
 					assert.strictEqual(getCell(terminal, row, col).getFgColor(), quoteColor, `Wrong color for ${word}`);
 				}
 			} finally {

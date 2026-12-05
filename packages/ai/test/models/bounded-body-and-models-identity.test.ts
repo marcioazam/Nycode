@@ -20,6 +20,7 @@ import {
 	readBoundedResponseText,
 } from "../../src/utils/errors/error-body.ts";
 import { AssistantMessageEventStream } from "../../src/utils/stream/event-stream.ts";
+import { must } from "./models-test-support.ts";
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -150,18 +151,27 @@ describe("ModelsStore identity invalidation (Achado 30)", () => {
 
 	it("hashes baseUrl + credential fingerprint with SHA-256 without storing raw secrets and stays backward-compatible without hint", async () => {
 		const store = new InMemoryModelsStore();
-		const hintA = createModelsStoreIdentityHint("https://gw-a.example.test/v1/", {
-			type: "api_key",
-			key: "sk-secret-alpha",
-		});
-		const hintB = createModelsStoreIdentityHint("https://gw-a.example.test/v1", {
-			type: "api_key",
-			key: "sk-secret-beta",
-		});
-		const hintGatewayB = createModelsStoreIdentityHint("https://gw-b.example.test/v1", {
-			type: "api_key",
-			key: "sk-secret-alpha",
-		});
+		const hintA = must(
+			createModelsStoreIdentityHint("https://gw-a.example.test/v1/", {
+				type: "api_key",
+				key: "sk-secret-alpha",
+			}),
+			"identity hint A",
+		);
+		const hintB = must(
+			createModelsStoreIdentityHint("https://gw-a.example.test/v1", {
+				type: "api_key",
+				key: "sk-secret-beta",
+			}),
+			"identity hint B",
+		);
+		const hintGatewayB = must(
+			createModelsStoreIdentityHint("https://gw-b.example.test/v1", {
+				type: "api_key",
+				key: "sk-secret-alpha",
+			}),
+			"identity hint gateway B",
+		);
 
 		expect(JSON.stringify(hintA)).not.toContain("sk-secret-alpha");
 		expect(computeModelsStoreIdentityHash(hintA)).toMatch(/^[0-9a-f]{64}$/);

@@ -33,7 +33,7 @@ describe("Xiaomi MiMo models", () => {
 					{ messages: [{ role: "user", content: "test", timestamp: 0 }] },
 					{
 						apiKey: "test-xiaomi-key",
-						reasoning,
+						...(reasoning ? { reasoning } : {}),
 						onPayload: (value) => {
 							payload = value as Record<string, unknown>;
 							throw new Error("payload captured");

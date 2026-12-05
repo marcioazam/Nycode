@@ -21,7 +21,7 @@ import { cloudflareWorkersAIProvider } from "../../../../src/providers/clouds/cl
 import { googleVertexProvider } from "../../../../src/providers/clouds/google-vertex.ts";
 import { cloudflareAIGatewayProvider } from "../../../../src/providers/gateways/cloudflare-ai-gateway.ts";
 import { anthropicProvider } from "../../../../src/providers/labs/anthropic.ts";
-import { DEFAULT_IMAGE_RESIZE, fakeAuthContext, neverAbortedSignal } from "./builtin-providers-test-support.ts";
+import { DEFAULT_IMAGE_RESIZE, fakeAuthContext, must, neverAbortedSignal } from "./builtin-providers-test-support.ts";
 
 describe("builtin providers", () => {
 	it("builtinModels registers every builtin provider with models", async () => {
@@ -337,7 +337,7 @@ describe("builtin providers", () => {
 	it("reports bedrock as configured from ambient AWS credentials without an api key", async () => {
 		const models = createModels({ authContext: fakeAuthContext({ AWS_PROFILE: "dev" }) });
 		models.setProvider(amazonBedrockProvider());
-		const model = models.getModels("amazon-bedrock")[0];
+		const model = must(models.getModels("amazon-bedrock")[0], "amazon-bedrock model");
 
 		const result = await models.getAuth(model.provider);
 		expect(result?.auth).toEqual({});
@@ -351,7 +351,7 @@ describe("builtin providers", () => {
 	it("requires Cloudflare Workers AI account config and returns scoped env", async () => {
 		const missingAccount = createModels({ authContext: fakeAuthContext({ CLOUDFLARE_API_KEY: "cf-key" }) });
 		missingAccount.setProvider(cloudflareWorkersAIProvider());
-		const model = missingAccount.getModels("cloudflare-workers-ai")[0];
+		const model = must(missingAccount.getModels("cloudflare-workers-ai")[0], "cloudflare-workers-ai model");
 		expect(await missingAccount.getAuth(model.provider)).toBeUndefined();
 
 		const configured = createModels({
@@ -368,7 +368,7 @@ describe("builtin providers", () => {
 			authContext: fakeAuthContext({ CLOUDFLARE_API_KEY: "cf-key", CLOUDFLARE_ACCOUNT_ID: "account-id" }),
 		});
 		missingGateway.setProvider(cloudflareAIGatewayProvider());
-		const model = missingGateway.getModels("cloudflare-ai-gateway")[0];
+		const model = must(missingGateway.getModels("cloudflare-ai-gateway")[0], "cloudflare-ai-gateway model");
 		expect(await missingGateway.getAuth(model.provider)).toBeUndefined();
 
 		const configured = createModels({
@@ -443,7 +443,7 @@ describe("builtin providers", () => {
 			authContext: fakeAuthContext({ GOOGLE_CLOUD_PROJECT: "proj", GOOGLE_CLOUD_LOCATION: "us-central1" }, [adc]),
 		});
 		configured.setProvider(googleVertexProvider());
-		const model = configured.getModels("google-vertex")[0];
+		const model = must(configured.getModels("google-vertex")[0], "google-vertex model");
 
 		const result = await configured.getAuth(model.provider);
 		expect(result?.auth).toEqual({});

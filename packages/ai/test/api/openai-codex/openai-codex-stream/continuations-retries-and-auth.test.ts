@@ -8,6 +8,7 @@ import {
 } from "../../../../src/api/openai-codex/openai-codex-responses.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
+import { must } from "../../api-test-support.ts";
 import { buildCodexModel, buildSSEPayload, mockToken } from "./openai-codex-stream-test-support.ts";
 
 describe("openai-codex streaming", () => {
@@ -208,11 +209,13 @@ describe("openai-codex streaming", () => {
 		expect(connections).toBe(2);
 		expect(sentBodies).toHaveLength(3);
 		expect(sentBodies.map((body) => body.connectionId)).toEqual([1, 1, 2]);
-		expect(sentBodies[1].previous_response_id).toBe("resp_1");
-		expect(sentBodies[1].input).toEqual([{ role: "user", content: [{ type: "input_text", text: "Now finish" }] }]);
-		expect(sentBodies[2].previous_response_id).toBeUndefined();
-		expect(sentBodies[2].input).toHaveLength(4);
-		expect(sentBodies[2].input.at(-1)).toEqual({
+		const secondBody = must(sentBodies[1], "second sent body");
+		const thirdBody = must(sentBodies[2], "third sent body");
+		expect(secondBody.previous_response_id).toBe("resp_1");
+		expect(secondBody.input).toEqual([{ role: "user", content: [{ type: "input_text", text: "Now finish" }] }]);
+		expect(thirdBody.previous_response_id).toBeUndefined();
+		expect(thirdBody.input).toHaveLength(4);
+		expect(thirdBody.input.at(-1)).toEqual({
 			role: "user",
 			content: [{ type: "input_text", text: "Now finish" }],
 		});
@@ -398,7 +401,8 @@ describe("openai-codex streaming", () => {
 		const decoded = JSON.parse(Buffer.from(zstdDecompressSync(capturedBody as Uint8Array)).toString("utf8")) as {
 			input: Array<{ content: Array<{ text: string }> }>;
 		};
-		expect(decoded.input[1].content[0].text).toBe(largeText);
+		const secondInput = must(decoded.input[1], "second decoded input");
+		expect(must(secondInput.content[0], "first decoded content").text).toBe(largeText);
 
 		capturedEncoding = null;
 		capturedBody = undefined;

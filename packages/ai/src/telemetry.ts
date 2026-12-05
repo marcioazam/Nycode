@@ -187,7 +187,7 @@ export function observeModelRequest(
 					"usage.cache_read": message.usage.cacheRead,
 					"usage.cache_write": message.usage.cacheWrite,
 					"cost.total": message.usage.cost.total,
-					"response.id": message.responseId,
+					...(message.responseId === undefined ? {} : { "response.id": message.responseId }),
 				});
 				if (message.stopReason === "error") {
 					span.setStatus({

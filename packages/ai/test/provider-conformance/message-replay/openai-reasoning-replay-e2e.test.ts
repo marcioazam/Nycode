@@ -8,6 +8,12 @@ import type { SimpleStreamOptions } from "../../../src/types/request-options.ts"
 import type { Context } from "../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../live-credentials/auth-json.ts";
 
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 const codexToken = await resolveApiKey("openai-codex");
 
 interface Target {
@@ -59,7 +65,7 @@ describe.each(targets)("$name reasoning replay conformance", (target) => {
 	async function request(context: Context, reasoning: ThinkingLevel): Promise<AssistantMessage> {
 		const result = await runSimple(target.model, context, {
 			...target.options,
-			apiKey: target.apiKey,
+			apiKey: must(target.apiKey, "target.apiKey"),
 			reasoning,
 			maxTokens: 4000,
 		});

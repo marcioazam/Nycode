@@ -405,9 +405,12 @@ describe("a facade: a gap in the path is no failure (D125)", () => {
 			params: {},
 			members: { persons: queries(Person, { ofIds: OfIds }), drain: method() },
 		});
-		const [draining, drained, middleOpening, middleOpen, outerOpening, outerOpen] = Array.from({ length: 6 }, () =>
-			Promise.withResolvers<void>(),
-		);
+		const draining = Promise.withResolvers<void>();
+		const drained = Promise.withResolvers<void>();
+		const middleOpening = Promise.withResolvers<void>();
+		const middleOpen = Promise.withResolvers<void>();
+		const outerOpening = Promise.withResolvers<void>();
+		const outerOpen = Promise.withResolvers<void>();
 		/** A native whose open waits for `open` once `opening` resolved: a successor's activation held. */
 		const held = (self: StoreSelf, opening: PromiseWithResolvers<void>, open: PromiseWithResolvers<void>) =>
 			self.open(

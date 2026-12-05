@@ -332,7 +332,14 @@ describe("metadata queries", () => {
 		expect(await files.file("missing", context)).toBeNull();
 		const page = await files.byRef({ space: "shared", ref: "msg-1", limit: 1 }, context);
 		expect(page.items).toEqual([a]);
-		expect((await files.byRef({ space: "shared", ref: "msg-1", after: page.next }, context)).items).toEqual([b]);
+		expect(
+			(
+				await files.byRef(
+					{ space: "shared", ref: "msg-1", ...(page.next === undefined ? {} : { after: page.next }) },
+					context,
+				)
+			).items,
+		).toEqual([b]);
 		expect(await files.byKey({ space: "shared", key: "k" }, context)).toEqual(b);
 		await files.close();
 	});
@@ -346,7 +353,10 @@ describe("metadata queries", () => {
 		const oldest = written.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 		let after: string | undefined;
 		for (const file of oldest) {
-			const page = await files.byRef({ space: "shared", ref: "same-time", limit: 1, after }, context);
+			const page = await files.byRef(
+				{ space: "shared", ref: "same-time", limit: 1, ...(after === undefined ? {} : { after }) },
+				context,
+			);
 			expect(page.items).toEqual([file]);
 			after = page.next;
 		}

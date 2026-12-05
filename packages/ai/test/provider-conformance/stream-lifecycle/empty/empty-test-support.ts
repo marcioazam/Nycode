@@ -9,6 +9,13 @@ import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
 export type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+
+// Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
+export function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`Missing ${what}`);
+	return value;
+}
+
 // Resolve OAuth tokens at module level (async, runs before tests)
 const oauthTokens = await Promise.all([
 	resolveApiKey("anthropic"),
