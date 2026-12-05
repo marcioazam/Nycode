@@ -40,7 +40,7 @@ async function objects(telemetry?: Awaited<ReturnType<typeof metered>>["telemetr
 				return { sum: self.derive([a, b], ([x, y]) => `${x.n}${y.s}`) };
 			});
 		},
-		{ telemetry },
+		{ ...(telemetry === undefined ? {} : { telemetry }) },
 	);
 	const reference = await host.get(Owner, { id: 1 }, context);
 	await host.get(Owner, { id: 2 }, context);
@@ -321,7 +321,7 @@ describe("tables in a transaction", () => {
 			(_, self) => {
 				handles.push({ n: self.document(N), edits: self.table(Edits) });
 			},
-			{ store, telemetry },
+			{ store, ...(telemetry === undefined ? {} : { telemetry }) },
 		);
 		return { ...object, store, handles, self: object.attempts[0]!, ...handles[0]! };
 	}
@@ -524,7 +524,7 @@ describe("persisted documents in a transaction", () => {
 			(_, self) => {
 				handles.push({ n: self.document(N), p: self.document(P), k: self.document(K) });
 			},
-			{ store, telemetry },
+			{ store, ...(telemetry === undefined ? {} : { telemetry }) },
 		);
 		return { ...object, store, self: object.attempts[0]!, ...handles[0]! };
 	}

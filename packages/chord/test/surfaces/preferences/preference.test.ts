@@ -44,7 +44,7 @@ async function setup(
 	const server = createHost<TestPrincipal>({
 		address: hostKind("server")(),
 		principal: { kind: "server" },
-		principalKey,
+		...(principalKey === undefined ? {} : { principalKey }),
 		store,
 		onError: () => {},
 	});
@@ -54,7 +54,10 @@ async function setup(
 	);
 	const clients = await Promise.all(
 		users.map(async (user) => {
-			const client = createHost<TestPrincipal>({ principalKey, onError: () => {} });
+			const client = createHost<TestPrincipal>({
+				...(principalKey === undefined ? {} : { principalKey }),
+				onError: () => {},
+			});
 			await client.load([], context);
 			const [mine, theirs] = memoryLinkPair();
 			server.accept(theirs, { principal: typeof user === "string" ? { kind: "user", id: user } : user }, context);
@@ -179,7 +182,7 @@ async function localeServer(
 	const host = createHost<Numbered>({
 		address: hostKind("server")(),
 		principal: { kind: "server" },
-		principalKey,
+		...(principalKey === undefined ? {} : { principalKey }),
 		store,
 		onError: () => {},
 	});

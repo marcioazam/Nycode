@@ -9,6 +9,7 @@ import { createHost, defineFacet, type HostError } from "../../../../src/host/in
 import { resolveWatchable } from "../../../../src/host/reference/reference/member-handles.ts";
 import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../../src/link/internal.ts";
+import { RemoteObject } from "../../../../src/remote/consumer/remote-object.ts";
 import { SERVER_ADDRESS, Server } from "../../../support/hosts.ts";
 import {
 	assertGranted,
@@ -25,9 +26,11 @@ import {
 	testCodec,
 	transported,
 } from "../../../support/links.ts";
-import { expectCollected, framesOf, metered, rejection } from "../../../support/observation.ts";
+import { expectCollected, framesOf, instancesOf, metered, rejection } from "../../../support/observation.ts";
 import { addNote } from "../../../support/test-contracts.ts";
-import { remoteObjects } from "./consumer-test-support.ts";
+
+/** Every remote object bound while this file runs, weakly. */
+const remoteObjects = instancesOf(RemoteObject, "hold");
 
 forEachCodec(() => {
 	describe("references over a link", () => {

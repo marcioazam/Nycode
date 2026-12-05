@@ -183,6 +183,26 @@ describe("the heartbeat", () => {
 		expect(closedReasons(meter)).toEqual(["heartbeat"]);
 	});
 
+	it("counts the heartbeat's pings and pongs in chord.link.bytes, as every encoded message (U07-CH05-001)", async () => {
+		const meter = await metered();
+		const { peer } = await rawLinked(() => {}, { telemetry: meter.context.telemetry });
+		const sent = () =>
+			meter.telemetry
+				.getMetrics()
+				.filter(({ name, attributes }) => name === "chord.link.bytes" && attributes.direction === "sent")
+				.reduce((sum, { value }) => sum + value, 0);
+		await transported();
+		const before = sent();
+		await elapse(16_000);
+		const pingBytes = testCodec().encode({ kind: "ping" }).byteLength;
+		const pongBytes = testCodec().encode({ kind: "pong" }).byteLength;
+		// One liveness ping went out, unanswered; nothing else did.
+		expect(sent() - before).toBe(pingBytes);
+		peer.send({ kind: "ping" });
+		await transported();
+		expect(sent() - before).toBe(pingBytes + pongBytes);
+	});
+
 	it("counts every closed link by its reason, and reports only the heartbeat's", async () => {
 		const meter = await metered();
 		const { server, peer, errors } = await rawLinked(() => {}, { telemetry: meter.context.telemetry });

@@ -3,7 +3,8 @@
 // event) or denied (an admission refused the caller: woken by the decision). The failing stage decides, never the
 // error code.
 
-import { asChordError, ChordError } from "./chord-error.ts";
+import { sameJson } from "../plain-json.ts";
+import { asChordError, ChordError, isChordError } from "./chord-error.ts";
 
 /** Why an object, or a request, is failed; the kind comes from the failing stage, never from the error code. */
 export type FailureCause =
@@ -46,7 +47,7 @@ const ROOT_LIMIT = 320;
  * label clipped first, the root only past its share. `error` is its cause.
  */
 export function waitingFor(blocker: string, error: ChordError): FailureCause {
-	let root = rootMessage(error.message);
+	let root = rootMessage(error);
 	let label = blocker;
 	const room = MESSAGE_LIMIT - PREFIX.length - SEPARATOR.length;
 	if (label.length + root.length > room) {
@@ -68,15 +69,25 @@ function clipped(text: string, length: number): string {
 	return text.length <= length ? text : `${text.slice(0, length - CLIPPED.length)}${CLIPPED}`;
 }
 
-/** The root cause in a "waiting for X: root" message: past every leading "waiting for …: ". */
-function rootMessage(message: string): string {
-	let rest = message;
-	while (rest.startsWith(PREFIX)) {
-		const end = rest.indexOf(SEPARATOR, PREFIX.length);
-		if (end < 0) break;
-		rest = rest.slice(end + SEPARATOR.length);
+/**
+ * The root cause of a chain of "waiting for X: root" errors: the message of the first error down the cause chain
+ * whose message is no wait (a label may itself hold ": ", so the text cannot be parsed back). A chain that crossed
+ * a link lost its causes (they never cross): then its text is stripped one layer, as it was built with one prefix.
+ */
+function rootMessage(error: ChordError): string {
+	let root = error;
+	while (root.message.startsWith(PREFIX)) {
+		const cause: unknown = root.cause;
+		if (!isChordError(cause)) return stripped(root.message);
+		root = cause;
 	}
-	return rest;
+	return root.message;
+}
+
+/** `message` past its leading "waiting for …: ", for a chain whose causes were lost on the wire. */
+function stripped(message: string): string {
+	const end = message.indexOf(SEPARATOR, PREFIX.length);
+	return end < 0 ? message : message.slice(end + SEPARATOR.length);
 }
 
 /**
@@ -91,8 +102,8 @@ export function sameCause(a: FailureCause, b: FailureCause): boolean {
 		left.code === right.code &&
 		left.reason === right.reason &&
 		left.message === right.message &&
-		// Details are rare and small (JSON): compared only when there are some.
-		(left.details === right.details || JSON.stringify(left.details) === JSON.stringify(right.details))
+		// Details are rare and small (JSON): compared only when there are some, by value, key order aside.
+		(left.details === right.details || sameJson(left.details, right.details))
 	);
 }
 

@@ -81,12 +81,16 @@ export async function linked(
 	const server = createHost<TestPrincipal>({
 		address: Server(),
 		principal: { kind: "server" },
-		telemetry,
-		readyTimeout,
+		...(telemetry === undefined ? {} : { telemetry }),
+		...(readyTimeout === undefined ? {} : { readyTimeout }),
 		onError: (error) => errors.server.push(error),
 	});
 	await server.load([{ name: "@test/app", facet: defineFacet<TestPrincipal>(setup) }], context);
-	const client = createHost<TestPrincipal>({ telemetry, readyTimeout, onError: (error) => errors.client.push(error) });
+	const client = createHost<TestPrincipal>({
+		...(telemetry === undefined ? {} : { telemetry }),
+		...(readyTimeout === undefined ? {} : { readyTimeout }),
+		onError: (error) => errors.client.push(error),
+	});
 	await client.load([], context);
 	const links = memoryLinkPair();
 	server.accept(links[0], { principal: options.child ?? { kind: "owner" }, codec: testCodec() }, context);
@@ -112,10 +116,10 @@ export class RawPeer {
 	constructor(
 		link: Link,
 		options: {
-			readonly hello?: boolean;
+			readonly hello?: boolean | undefined;
 			/** The call window its `hello` announces: 256 by default, `null` for none (a trusted link's). */
 			readonly calls?: number | null;
-			readonly ack?: boolean;
+			readonly ack?: boolean | undefined;
 			readonly codec?: Codec;
 		} = {},
 	) {
@@ -296,17 +300,22 @@ export async function rawLinked(
 	const server = createHost<TestPrincipal>({
 		address: Server(),
 		principal: { kind: "server" },
-		callWindow: options.callWindow,
-		eventWindow: options.eventWindow,
-		readyTimeout: options.readyTimeout,
-		compression: options.compression,
-		telemetry: options.telemetry,
+		...(options.callWindow === undefined ? {} : { callWindow: options.callWindow }),
+		...(options.eventWindow === undefined ? {} : { eventWindow: options.eventWindow }),
+		...(options.readyTimeout === undefined ? {} : { readyTimeout: options.readyTimeout }),
+		...(options.compression === undefined ? {} : { compression: options.compression }),
+		...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
 		onError: (error) => errors.push(error),
 	});
 	await server.load([{ name: "@test/app", facet: defineFacet<TestPrincipal>(setup) }], BACKGROUND_CONTEXT);
 	const [a, b] = memoryLinkPair();
 	const child = (options.child ?? { kind: "owner" }) as TestPrincipal;
-	const link = { principal: child, codec: testCodec(), limits: options.limits, trusted: options.trusted };
+	const link = {
+		principal: child,
+		codec: testCodec(),
+		...(options.limits === undefined ? {} : { limits: options.limits }),
+		...(options.trusted === undefined ? {} : { trusted: options.trusted }),
+	};
 	if (options.role === "parent") server.connect(a, link, BACKGROUND_CONTEXT);
 	else server.accept(a, link, BACKGROUND_CONTEXT);
 	return { server, peer: new RawPeer(b, { hello: options.hello, ack: options.ack }), errors };
@@ -454,9 +463,9 @@ export async function rawProvider(
 ) {
 	const errors: HostError[] = [];
 	const client = createHost<TestPrincipal>({
-		readyTimeout: options.readyTimeout,
-		compression: options.compression,
-		telemetry: options.telemetry,
+		...(options.readyTimeout === undefined ? {} : { readyTimeout: options.readyTimeout }),
+		...(options.compression === undefined ? {} : { compression: options.compression }),
+		...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
 		onError: (error) => errors.push(error),
 	});
 	await client.load([], BACKGROUND_CONTEXT);
@@ -470,7 +479,11 @@ export async function rawProvider(
  */
 export async function rawParent(host: Host<TestPrincipal>, limits?: PartLimits): Promise<RawPeer> {
 	const [a, b] = memoryLinkPair();
-	host.connect(a, { principal: { kind: "server" }, codec: testCodec(), limits }, BACKGROUND_CONTEXT);
+	host.connect(
+		a,
+		{ principal: { kind: "server" }, codec: testCodec(), ...(limits === undefined ? {} : { limits }) },
+		BACKGROUND_CONTEXT,
+	);
 	const peer = new RawPeer(b);
 	await peer.next("hello");
 	return peer;
@@ -583,12 +596,13 @@ export async function relayed(
 	const routeLinks: Link[] = [];
 	const resolves: string[] = [];
 	const { revokedBy, compression = {}, telemetry = {} } = options;
+	const serverRevokedBy = options.serverRevokedBy ?? revokedBy;
 	const server = createHost<TestPrincipal>({
 		address: Server(),
 		principal: { kind: "server" },
-		revokedBy: options.serverRevokedBy ?? revokedBy,
-		compression: compression.server,
-		telemetry: telemetry.server,
+		...(serverRevokedBy === undefined ? {} : { revokedBy: serverRevokedBy }),
+		...(compression.server === undefined ? {} : { compression: compression.server }),
+		...(telemetry.server === undefined ? {} : { telemetry: telemetry.server }),
 		onError: (error) => errors.server.push(error),
 	});
 	const codec = options.codecs?.route ?? testCodec();
@@ -599,13 +613,21 @@ export async function relayed(
 		const host = createHost<TestPrincipal>({
 			address,
 			principal,
-			revokedBy,
-			compression: compression.worker,
-			telemetry: telemetry.worker,
-			callWindow: options.workerCallWindow,
+			...(revokedBy === undefined ? {} : { revokedBy }),
+			...(compression.worker === undefined ? {} : { compression: compression.worker }),
+			...(telemetry.worker === undefined ? {} : { telemetry: telemetry.worker }),
+			...(options.workerCallWindow === undefined ? {} : { callWindow: options.workerCallWindow }),
 			onError: (error) => errors.worker.push(error),
 		});
-		host.connect(b, { principal: { kind: "server" }, trusted: options.trusted, codec }, context);
+		host.connect(
+			b,
+			{
+				principal: { kind: "server" },
+				...(options.trusted === undefined ? {} : { trusted: options.trusted }),
+				codec,
+			},
+			context,
+		);
 		const facet = defineFacet<TestPrincipal>((h) => {
 			serveNotes(h, PlacedNotes);
 			options.worker?.(h);
@@ -613,7 +635,12 @@ export async function relayed(
 		void host.load([{ name: "@test/worker", facet }], context);
 		workers.set(address.key, host);
 		routeLinks.push(a);
-		return { link: a, principal, trusted: options.trusted, codec };
+		return {
+			link: a,
+			principal,
+			...(options.trusted === undefined ? {} : { trusted: options.trusted }),
+			codec,
+		};
 	};
 	const resolve = options.resolve ?? (async (_address, made) => made());
 	const route = server.route(
@@ -630,14 +657,18 @@ export async function relayed(
 		context,
 	);
 	const tab = createHost<TestPrincipal>({
-		compression: compression.tab,
-		telemetry: telemetry.tab,
+		...(compression.tab === undefined ? {} : { compression: compression.tab }),
+		...(telemetry.tab === undefined ? {} : { telemetry: telemetry.tab }),
 		onError: (error) => errors.tab.push(error),
 	});
 	await tab.load([], context);
 	const [a, b] = memoryLinkPair();
 	const tabCodec = options.codecs?.tab ?? testCodec();
-	const accepted = { principal: options.tab ?? { kind: "owner" }, codec: tabCodec, limits: options.limits } as const;
+	const accepted = {
+		principal: options.tab ?? { kind: "owner" },
+		codec: tabCodec,
+		...(options.limits === undefined ? {} : { limits: options.limits }),
+	} as const;
 	server.accept(a, accepted, context);
 	tab.connect(b, { principal: { kind: "server" }, codec: tabCodec }, context);
 	return { tab, server, route, workers, routeLinks, tabLink: a, resolves, errors };
@@ -660,7 +691,13 @@ export function rawWorkers(
 		const [a, b] = memoryLinkPair();
 		peers.push(new RawPeer(b, options));
 		const principal = { kind: "worker", session: address.params.id } as const;
-		return { link: a, principal, codec: testCodec(), trusted: options.trusted, limits: options.limits };
+		return {
+			link: a,
+			principal,
+			codec: testCodec(),
+			...(options.trusted === undefined ? {} : { trusted: options.trusted }),
+			...(options.limits === undefined ? {} : { limits: options.limits }),
+		};
 	};
 }
 

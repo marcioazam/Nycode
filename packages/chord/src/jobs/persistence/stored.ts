@@ -41,14 +41,14 @@ export type StoredRun = {
  */
 export const RUN_RECORD = { version: 1, fingerprint: "chord.job-run.1" } as const;
 
-/** What a change sets on a run's record; the rest is the run's own. */
+/** What a change sets on a run's record; the rest is the run's own. `undefined` means absent (unset) everywhere. */
 export type StoredFields = {
 	readonly phase?: Phase;
 	readonly restarts?: number;
 	readonly finishFailures?: number;
 	readonly abortMarked?: true;
-	readonly blocked?: BlockedReason;
-	readonly outcome?: AnyOutcome;
+	readonly blocked?: BlockedReason | undefined;
+	readonly outcome?: AnyOutcome | undefined;
 };
 
 /** `run`'s record as stored with `fields` changed (its own version and fingerprint). */

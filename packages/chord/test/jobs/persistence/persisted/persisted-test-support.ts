@@ -102,7 +102,12 @@ export async function opened(
 ): Promise<Opened> {
 	const errors: HostError[] = [];
 	const finished: ImportOutcome[] = [];
-	const host = createHost({ store, telemetry, onError: (error) => errors.push(error), closeTimeout: 200 });
+	const host = createHost({
+		store,
+		...(telemetry === undefined ? {} : { telemetry }),
+		onError: (error) => errors.push(error),
+		closeTimeout: 200,
+	});
 	let found: Pick<Opened, "imports" | "abandoned" | "self"> | undefined;
 	await host.load(
 		[

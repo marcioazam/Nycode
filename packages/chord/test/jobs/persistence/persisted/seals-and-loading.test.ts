@@ -164,7 +164,7 @@ describe("the clean stop and the close writer", () => {
 
 describe("invocations after a seal (R3, review regressions)", () => {
 	/** A store object whose first invocation ignores its signal until `old` resolves, the next ones run `next`. */
-	async function sealed(next: (ctx: { readonly abortSignal?: AbortSignal }) => Promise<ImportResult>) {
+	async function sealed(next: (ctx: { readonly abortSignal?: AbortSignal | undefined }) => Promise<ImportResult>) {
 		const open = await storeFile();
 		const old = Promise.withResolvers<void>();
 		const signals: boolean[] = [];

@@ -110,7 +110,14 @@ export async function loaded(
 	const errors: HostError[] = [];
 	const { telemetry, closeTimeout, readyTimeout, reloadDrainTimeout, store } = options;
 	const onError = (error: HostError) => errors.push(error);
-	const host = createHost({ telemetry, closeTimeout, readyTimeout, reloadDrainTimeout, store, onError });
+	const host = createHost({
+		...(telemetry === undefined ? {} : { telemetry }),
+		...(closeTimeout === undefined ? {} : { closeTimeout }),
+		...(readyTimeout === undefined ? {} : { readyTimeout }),
+		...(reloadDrainTimeout === undefined ? {} : { reloadDrainTimeout }),
+		...(store === undefined ? {} : { store }),
+		onError,
+	});
 	const facets = [{ name: "@test/app", facet: defineFacet(setup) }];
 	const { failed } = await host.load(facets, options.context ?? BACKGROUND_CONTEXT);
 	return { host, errors, failed };

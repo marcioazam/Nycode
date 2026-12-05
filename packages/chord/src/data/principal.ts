@@ -167,6 +167,7 @@ function canonical(value: JsonValue[] | { readonly [key: string]: JsonValue }, p
 	parts.push("{");
 	for (const [index, key] of Object.keys(value).sort().entries()) {
 		parts.push(index > 0 ? "," : "", JSON.stringify(key), ":");
+		// The key comes from the object's own keys.
 		const field = value[key]!;
 		check.enter(field);
 		if (field !== null && typeof field === "object") {

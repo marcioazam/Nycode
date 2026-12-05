@@ -37,13 +37,21 @@ async function eventClient(
 	const errors: HostError[] = [];
 	const telemetry = new InMemoryTelemetryContext();
 	const client = createHost<TestPrincipal>({
-		compression: options.compression,
+		...(options.compression === undefined ? {} : { compression: options.compression }),
 		telemetry,
 		onError: (error) => errors.push(error),
 	});
 	await client.load([], context);
 	const [a, b] = memoryLinkPair();
-	client.connect(a, { principal: { kind: "server" }, codec: testCodec(), limits: options.limits }, context);
+	client.connect(
+		a,
+		{
+			principal: { kind: "server" },
+			codec: testCodec(),
+			...(options.limits === undefined ? {} : { limits: options.limits }),
+		},
+		context,
+	);
 	const peer = new RawPeer(b);
 	const match = client.hold(Match, { id: 1 }, context);
 	// Taken before it binds, when a reference has every member: its subscriptions are dormant while a binding lacks it.

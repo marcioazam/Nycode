@@ -205,7 +205,7 @@ forEachCodec(() => {
 
 		it("inflates nothing it gave up (Q1): a corrupt deflated result of an unknown call, an entry of a released hold (both paths)", async () => {
 			for (const compression of [nodeCompression, undefined]) {
-				const { client, peer, errors } = await rawProvider({ compression });
+				const { client, peer, errors } = await rawProvider(compression === undefined ? {} : { compression });
 				const kept = client.hold(Notes, { session: "S1" }, context);
 				const released = client.hold(Notes, { session: "S2" }, context);
 				const [a, b] = [await bindNext(peer), await bindNext(peer)];
@@ -237,7 +237,10 @@ forEachCodec(() => {
 
 		it("checks a deflated part's wire size before inflating it: corrupt data past the limit only fails its hold", async () => {
 			for (const compression of [nodeCompression, undefined]) {
-				const { client, peer, errors } = await rawProvider({ compression, limits: { part: 10 } });
+				const { client, peer, errors } = await rawProvider({
+					...(compression === undefined ? {} : { compression }),
+					limits: { part: 10 },
+				});
 				const notes = client.hold(Notes, { session: "S1" }, context);
 				const { hold } = await peer.next("hold");
 				const value = new DeflatedPart(new Uint8Array(20).fill(255));

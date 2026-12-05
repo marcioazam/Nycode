@@ -338,7 +338,14 @@ forEachCodec(() => {
 			const data = new Uint8Array(1024).fill(7);
 			const thumbs = [new Uint8Array([1, 2]), new Uint8Array([3])];
 			const { json, segments } = payloadPart({ name: "a", data, thumbs }, true);
-			const message: Message = { kind: "call", call: 0, hold: 0, method: 0, args: json, segments };
+			const message: Message = {
+				kind: "call",
+				call: 0,
+				hold: 0,
+				method: 0,
+				args: json,
+				...(segments === undefined ? {} : { segments }),
+			};
 			const bytes = codec.encode(message);
 			const decoded = codec.decode(bytes) as Extract<Message, { kind: "call" }>;
 			expect(decoded.segments).toHaveLength(3);
@@ -406,7 +413,7 @@ forEachCodec(() => {
 				hold: 0,
 				method: 0,
 				args: json,
-				segments,
+				...(segments === undefined ? {} : { segments }),
 				trace: { a: "b" },
 			};
 			const decoded = codec.decode(codec.encode(message)) as Extract<Message, { kind: "call" }>;

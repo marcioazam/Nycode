@@ -86,4 +86,48 @@ describe("a dependent's waiting cause (dependency model §3)", () => {
 		const other = new ChordError({ code: "unavailable", reason: "undeclared", message: root.message });
 		expect(sameCause({ kind: "waiting", error: root }, { kind: "waiting", error: other })).toBe(false);
 	});
+
+	it("compares details by value: key order is none (U07-CH17-001)", () => {
+		const details = (keys: readonly (readonly [string, number])[]): ChordError =>
+			new ChordError({ code: "unavailable", message: "m", details: Object.fromEntries(keys) });
+		const left = {
+			kind: "waiting",
+			error: details([
+				["a", 1],
+				["b", 2],
+			]),
+		} as const;
+		const right = {
+			kind: "waiting",
+			error: details([
+				["b", 2],
+				["a", 1],
+			]),
+		} as const;
+		expect(sameCause(left, right)).toBe(true);
+		const changed = {
+			kind: "waiting",
+			error: details([
+				["b", 2],
+				["a", 3],
+			]),
+		} as const;
+		expect(sameCause(left, changed)).toBe(false);
+	});
+
+	it("finds the root through the cause chain when a label holds the separator (U07-CH17-002)", () => {
+		const rootCause = new ChordError({ code: "unavailable", message: "root cause" });
+		const inner = waitingFor("app.a(x: y)", rootCause).error;
+		expect(inner.message).toBe("waiting for app.a(x: y): root cause");
+		const outer = waitingFor("app.b", inner);
+		expect(outer.error.message).toBe("waiting for app.b: root cause");
+		// A ring of waiting attempts with separators in its labels still reaches the fixed point.
+		let b = waitingFor("X: 1", new ChordError({ code: "unavailable", message: "gone" })).error;
+		for (let round = 0; round < 10; round++) {
+			const next = waitingFor("A: 1", waitingFor("B: 1", b).error).error;
+			if (next.message === b.message) break;
+			b = next;
+		}
+		expect(b.message).toBe("waiting for A: 1: gone");
+	});
 });

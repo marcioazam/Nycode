@@ -1,5 +1,5 @@
-// Tests of the SQLite test helpers (`helpers.ts`): the facades counting the lists statements bind (`listCounting`) and
-// the rows their own-table loops reach (`visitCounting`).
+// Tests of the SQLite test helpers (`fake-durable-object-storage.ts`): the facades counting the lists statements bind
+// (`listCounting`) and the rows their own-table loops reach (`visitCounting`).
 
 import { describe, expect, it } from "vitest";
 import { listCounting, visitCounting } from "./fake-durable-object-storage.ts";

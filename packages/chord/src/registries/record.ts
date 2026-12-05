@@ -331,6 +331,7 @@ export class RegistryRecord {
 		for (const contribution of this.#contributions) {
 			const entry = contribution.entry(version, provider);
 			if (entry === undefined) continue;
+			// `same` holds only while there is a previous table.
 			if (same && previous![table.length] !== entry) same = false;
 			table.push(entry);
 		}

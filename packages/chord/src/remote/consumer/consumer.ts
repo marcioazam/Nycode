@@ -346,11 +346,11 @@ export class ConsumerSide {
 		call.id = id;
 		this.#calls.set(id, call);
 		const { hold, method, args, segments, trace } = call;
-		// Set in place in the order the spreads gave (`trace` always, maybe `undefined`): no object per absent field.
+		// Set in place in the order the spreads gave, each present field only: no object per absent field.
 		const message: { -readonly [K in keyof CallMessage]: CallMessage[K] } = { kind: "call", call: id, hold, method };
 		if (args !== undefined) message.args = args;
 		if (segments !== undefined) message.segments = segments;
-		message.trace = trace;
+		if (trace !== undefined) message.trace = trace;
 		if (call.old) message.old = true;
 		this.#link.send(message);
 	}

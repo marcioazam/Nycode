@@ -188,7 +188,7 @@ describe("phase spans (slice 9)", () => {
 							return { exit: 0 };
 						}),
 				}),
-				{ telemetry },
+				{ ...(telemetry === undefined ? {} : { telemetry }) },
 			);
 			const run = await job.start({ command: "ls" }, context);
 			await run.outcome(context);

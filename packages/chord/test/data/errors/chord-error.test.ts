@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ChordError, type ChordErrorReason, isChordError, PluginError } from "../../../src/data/index.ts";
 import {
@@ -157,5 +158,32 @@ describe("PluginError", () => {
 		expect(error).toBeInstanceOf(Error);
 		expect(error).toMatchObject({ name: "PluginError", code: "quota", message: "too many", details: { limit: 3 } });
 		expect(new PluginError("c", "m").details).toBeUndefined();
+	});
+});
+
+describe("wire round-trip (property)", () => {
+	it("every valid envelope round-trips through JSON and chordErrorFromJson", () => {
+		const entries = Object.entries(CHORD_ERROR_REASONS) as [keyof typeof CHORD_ERROR_REASONS, readonly string[]][];
+		const envelope = fc.constantFrom(...entries).chain(([code, reasons]) =>
+			fc.record({
+				code: fc.constant(code),
+				reason:
+					code === "invalid"
+						? fc.constantFrom(...reasons)
+						: reasons.length === 0
+							? fc.constant(undefined)
+							: fc.option(fc.constantFrom(...reasons), { nil: undefined }),
+				message: fc.string(),
+				details: fc.option(fc.jsonValue(), { nil: undefined }),
+			}),
+		);
+		fc.assert(
+			fc.property(envelope, (init) => {
+				// The generator builds the pairing the constructor's type cannot express for a variable code.
+				const error = new ChordError(init as ConstructorParameters<typeof ChordError>[0]);
+				const wire = JSON.parse(JSON.stringify(error));
+				expect(chordErrorFromJson(wire).toJSON()).toEqual(error.toJSON());
+			}),
+		);
 	});
 });

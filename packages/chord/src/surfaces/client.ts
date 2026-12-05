@@ -110,18 +110,26 @@ export async function startClient<P extends Principal>(options: ClientOptions<P>
 	let made: Host<P> | undefined;
 	// Read at the first span, which starts once the host exists (in its load at the earliest).
 	const telemetry = options.telemetry?.(() => made!.incarnation);
-	const host = createHost<P>({ telemetry, onError: (error) => options.onError({ kind: "host", error }) });
+	const host = createHost<P>({
+		...(telemetry === undefined ? {} : { telemetry }),
+		onError: (error) => options.onError({ kind: "host", error }),
+	});
 	made = host;
 	const entries = options.initial.map((script) => entryOf(script, options.modules));
 	const { loaded, report } = await LoadedFacets.load(host, options.core, entries, context);
 	if (report.failed.length > 0) options.onError({ kind: "plugins", failed: report.failed });
-	const updates = new Updates(host, loaded, new Set(report.failed.map(({ plugin }) => plugin)), options);
+	// Read at the first update, which follows the loop's creation below: the loop is never undefined then.
+	let connection: { stop(): void } | undefined;
+	const updates = new Updates(host, loaded, new Set(report.failed.map(({ plugin }) => plugin)), options, () =>
+		connection?.stop(),
+	);
 	const follow = options.follow !== false;
 	// A static client asks no base: it never learns it is outdated.
 	const serverBase = follow ? options.serverBase : async () => undefined;
 	const loop = connect(host, options, serverBase, (state) => {
 		if (follow && state === "connected") updates.reconnected(context);
 	});
+	connection = loop;
 	// In the background: the scripts object is the server's, and a client starts (a page renders) without it, offline too.
 	if (follow)
 		void updates.follow(context).catch((error: unknown) => options.onError({ kind: "update_failed", error }));
@@ -246,6 +254,8 @@ class Updates<P extends Principal> {
 	 * with that script (a reconnect's snapshot) tries it again.
 	 */
 	readonly #scripts = new Map<string, RegisteredScript>();
+	/** Stops the connection loop before `outdated` is called, which promises it stopped. */
+	readonly #stopConnection: () => void;
 	readonly #abort = new AbortController();
 	#release: (() => void) | undefined;
 	/** The newest set shown: a retry applies only it. */
@@ -256,10 +266,17 @@ class Updates<P extends Principal> {
 	#retry: { cancel: () => void } | undefined;
 	#pause = 0;
 
-	constructor(host: Host<P>, loaded: LoadedFacets, left: ReadonlySet<string>, options: ClientOptions<P>) {
+	constructor(
+		host: Host<P>,
+		loaded: LoadedFacets,
+		left: ReadonlySet<string>,
+		options: ClientOptions<P>,
+		stopConnection: () => void,
+	) {
 		this.#host = host;
 		this.#loaded = loaded;
 		this.#options = options;
+		this.#stopConnection = stopConnection;
 		for (const script of options.initial) if (!left.has(script.plugin)) this.#scripts.set(script.plugin, script);
 	}
 
@@ -337,6 +354,8 @@ class Updates<P extends Principal> {
 	async #apply(set: ScriptSet, context: Context): Promise<boolean> {
 		const options = this.#options;
 		if (set.base !== options.base) {
+			// Another base never matches this client again: the loop stops first, as `outdated` promises.
+			this.#stopConnection();
 			options.outdated();
 			return true;
 		}

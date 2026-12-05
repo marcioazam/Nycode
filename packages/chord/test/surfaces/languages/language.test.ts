@@ -2,6 +2,7 @@
 // direction and fallback chain; the locale resolved from the user's pick, the device's languages and the catalogs'
 // locales; the render scope, current only while a render runs and nested renders restoring the outer one.
 
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createLanguage } from "../../../src/index.ts";
 import { currentLanguage, inLanguage, matchLocale, resolveLocale } from "../../../src/surfaces/languages/language.ts";
@@ -53,6 +54,32 @@ describe("matching a locale", () => {
 
 	it("skips a device language that is no tag", () => {
 		expect(matchLocale(["not a tag", "de"], ["de"])).toBe("de");
+	});
+
+	it("properties: a match is always one of the offered; an offered exact tag matches itself", () => {
+		const tag = fc.constantFrom("de", "de-AT", "en", "en-US", "fr", "pt", "pt-BR", "zh-Hant-TW");
+		fc.assert(
+			fc.property(
+				fc.array(tag, { minLength: 1, maxLength: 5 }),
+				fc.array(tag, { maxLength: 4 }),
+				(offered, preferred) => {
+					const matched = matchLocale(preferred, offered);
+					if (matched !== undefined) expect(offered).toContain(matched);
+					for (const wanted of preferred) {
+						if (offered.includes(wanted) && matchLocale([wanted], offered) !== undefined) {
+							expect(matchLocale([wanted], offered)).toBe(wanted);
+						}
+					}
+					// No preference offered at all: only a same-language relative can match.
+					if (matched === undefined) {
+						for (const wanted of preferred) {
+							const language = wanted.split("-")[0];
+							expect(offered.some((each) => each.split("-")[0] === language)).toBe(false);
+						}
+					}
+				},
+			),
+		);
 	});
 
 	it("resolves the user's pick first, then the device's, then English, then the first offered", () => {
