@@ -7,7 +7,7 @@ import type { Context } from "@nycode/chord/context";
 import { defineExtension, defineTool, ToolResultEntry } from "@nycode/durable";
 import { obj, str } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
-import type { CodemodeToolDetails } from "../../../src/codemode/codemode.ts";
+import type { CodemodeToolDetails } from "../../../src/codemode/records.ts";
 import { NodeExecutionEnv } from "../../../src/env/node.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { createReadTool } from "../../../src/tools/read.ts";

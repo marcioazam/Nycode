@@ -4,13 +4,13 @@ import { CodemodeSandbox } from "@nycode/codemode";
 import { defineTool, ToolResultEntry, ToolTask, type ToolTaskInput } from "@nycode/durable";
 import { bool, num, obj, str } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
+import { createCodemodeTool } from "../../../src/codemode/codemode.ts";
 import {
 	type CodemodeGlobal,
 	CodemodeJournalDoc,
 	CodemodeRunDoc,
 	type CodemodeToolDetails,
-	createCodemodeTool,
-} from "../../../src/codemode/codemode.ts";
+} from "../../../src/codemode/records.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { allEntries, openChat } from "../../support/chat-support.ts";
 import { addHooks, addTool } from "../../support/harness-support.ts";

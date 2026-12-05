@@ -16,7 +16,8 @@ import {
 } from "@nycode/durable";
 import { num, obj, opt, str } from "@nycode/schema";
 import { afterEach, expect } from "vitest";
-import { type CodemodeGlobal, createCodemodeTool } from "../../../src/codemode/codemode.ts";
+import { createCodemodeTool } from "../../../src/codemode/codemode.ts";
+import type { CodemodeGlobal } from "../../../src/codemode/records.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat } from "../../support/chat-support.ts";
 import { addTool } from "../../support/harness-support.ts";
