@@ -8,7 +8,7 @@ import {
 	piToolFingerprint,
 	planToolProjection,
 } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const raw = (schema: unknown): Tool["parameters"] => schema as Tool["parameters"];
 const route: Tool = {

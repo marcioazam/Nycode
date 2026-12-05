@@ -24,7 +24,7 @@ import {
 	type WhereNode,
 } from "../../../src/store/expression/expression.ts";
 import { type Query, query } from "../../../src/store/queries/query.ts";
-import { PAIRED_ROWS, type Range, ReadPlan, type StoredRead } from "../../../src/store/reads/read-plan.ts";
+import { PAIRED_ROWS, type Range, ReadPlan, type StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";
 import { memoryStore, tableIn } from "../../support/stores.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sessionModels } from "../../../src/extensions/antigravity-acp/acp/protocol/session-state.ts";
 import { projectModels, resolveAcpModelId } from "../../../src/extensions/antigravity-acp/models.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 // Regression: agy 1.5.2 lists thought_level only for the current family, so Neon/Hydrogen xhigh vanished.
 const family = (id: string, levels: string[]) =>

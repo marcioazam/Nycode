@@ -7,8 +7,8 @@
 
 import type { Context } from "../../context/index.ts";
 import type { Batch } from "../../state/internal.ts";
+import { type Projection, ReadPlan, type ShapeSlot } from "../reads/plan/read-plan.ts";
 import { BETWEEN, Read, type ReadKind, type ReadRun, type ReadSink, type RunAt, type RunSink } from "../reads/read.ts";
-import { type Projection, ReadPlan, type ShapeSlot } from "../reads/read-plan.ts";
 import { setsOf } from "../reads/reads.ts";
 import type { ChordStore, QueuedWork } from "../store.ts";
 import type { Query } from "./query.ts";

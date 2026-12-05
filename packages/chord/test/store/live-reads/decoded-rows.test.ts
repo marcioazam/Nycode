@@ -9,7 +9,7 @@ import { int, str } from "../../../src/contracts/index.ts";
 import { DecodedRows } from "../../../src/store/live-reads/decoded-rows.ts";
 import type { LiveTarget } from "../../../src/store/live-reads/shared-read.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import type { StoredRead } from "../../../src/store/reads/read-plan.ts";
+import type { StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 
 describe("decoded rows", () => {

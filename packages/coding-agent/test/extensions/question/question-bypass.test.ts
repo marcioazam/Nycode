@@ -1,7 +1,7 @@
 // Under bypass the question tool asks nobody: every question is delegated back to the model.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 import { captureTool } from "./question-fixtures.ts";
 
 afterEach(() => vi.unstubAllEnvs());

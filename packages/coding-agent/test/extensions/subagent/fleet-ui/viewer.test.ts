@@ -6,7 +6,7 @@ import { test } from "vitest";
 import type { FleetSource, RunRecord } from "../../../../src/extensions/subagent/fleet/types.ts";
 import * as label from "../../../../src/extensions/subagent/fleet-ui/style/runtime-label.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
-import { must } from "./must.ts";
+import { must } from "../../must.ts";
 
 const NOW = 1_000_000;
 const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s };

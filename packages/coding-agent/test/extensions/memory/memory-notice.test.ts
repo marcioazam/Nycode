@@ -9,7 +9,7 @@ import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings
 import memoryExtension, { memoryDir } from "../../../src/extensions/memory/index.ts";
 import { memoryNotice } from "../../../src/extensions/memory/notice.ts";
 
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "memory-notice-test-"));
 afterAll(() => rmSync(tmp, { recursive: true }));

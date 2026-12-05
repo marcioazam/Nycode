@@ -7,7 +7,7 @@ import type { AntigravityQuotaSnapshot } from "../../../src/extensions/antigravi
 import { AntigravityAcpConnection } from "../../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
 import { AntigravityRuntime } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 import { drain, fakeAgent, model, roots, runtimes, setup, tools, turn, user } from "./safety-support.ts";
 
 describe("live quota", () => {

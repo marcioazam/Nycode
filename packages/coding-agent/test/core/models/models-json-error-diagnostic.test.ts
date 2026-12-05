@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { createAgentSessionServices } from "../../../src/core/agent-session/agent-session-services.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const cliPath = resolve(__dirname, "../../../src/cli.ts");
 // --import takes a module specifier, not a filesystem path.

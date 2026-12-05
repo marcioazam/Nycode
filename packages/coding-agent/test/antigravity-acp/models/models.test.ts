@@ -7,7 +7,7 @@ import {
 	splitEffortSuffix,
 } from "../../../src/extensions/antigravity-acp/models.ts";
 import { createAntigravityProvider } from "../../../src/extensions/antigravity-acp/provider.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 describe("projectModels", () => {
 	it("keeps Flash as the conservative offline default while allowing explicit Argon selection", () => {

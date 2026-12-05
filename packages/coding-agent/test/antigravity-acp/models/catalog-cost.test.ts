@@ -7,7 +7,7 @@ import {
 	splitEffortSuffix,
 } from "../../../src/extensions/antigravity-acp/models.ts";
 import { usageFromPrompt } from "../../../src/extensions/antigravity-acp/stream/usage.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 describe("costRatesFor", () => {
 	it("matches models.dev catalog rates for the flash family, including effort-qualified ids", () => {

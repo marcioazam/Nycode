@@ -5,9 +5,9 @@ import { visibleWidth } from "@nycode/tui";
 import { afterEach, test, vi } from "vitest";
 import type { RunRecord, TranscriptItem } from "../../../../src/extensions/subagent/fleet/types.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
+import { must } from "../../must.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import { fakeSource, K, NOW, rec, tagTheme, theme, tree3 } from "../fleet-fixtures/fleet-ui-fixtures.ts";
-import { must } from "./must.ts";
 
 fleetTestEnv("fleet-viewer-test-");
 afterEach(() => vi.useRealTimers());

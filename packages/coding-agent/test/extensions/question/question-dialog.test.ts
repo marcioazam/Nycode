@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines, questionGlyph } from "../../../src/extensions/question/view.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 import {
 	ansi,
 	asTheme,

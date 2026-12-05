@@ -3,7 +3,7 @@
 
 import type { Context } from "../../context/index.ts";
 import { invalid } from "../../data/internal.ts";
-import type { ReadPlan, StoredRead } from "../reads/read-plan.ts";
+import type { ReadPlan, StoredRead } from "../reads/plan/read-plan.ts";
 import type { ChordStore } from "../store.ts";
 import { decodeCursor, encodeCursor } from "./query.ts";
 

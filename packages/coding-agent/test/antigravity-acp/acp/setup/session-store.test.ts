@@ -6,7 +6,7 @@ import {
 	AcpSessionStore,
 	resolveSessionStorePath,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
-import { must } from "./must.ts";
+import { must } from "../../must.ts";
 
 const roots: string[] = [];
 const originalPiCodingAgentDir = process.env.NYCODE_CODING_AGENT_DIR;

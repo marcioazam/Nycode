@@ -7,7 +7,7 @@ import { at } from "./index-at.ts";
 import { segments } from "./lex/segments.ts";
 import { type Finding, type GuardRuleId, joinContinuations, tokenize } from "./lex/tokens.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
-import { checkPowerShell } from "./powershell.ts";
+import { checkPowerShell } from "./ps/powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkDirListing, checkGrep, checkRead, readDenied } from "./rules/read.ts";

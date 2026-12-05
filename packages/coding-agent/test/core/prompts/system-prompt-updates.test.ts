@@ -25,7 +25,7 @@ import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import type { ExtensionFactory } from "../../../src/index.ts";
 import { createHarness } from "../../suite/harness.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 describe("system prompt updates", () => {
 	test("declares the prompt and tools once and reuses them across resume", async () => {

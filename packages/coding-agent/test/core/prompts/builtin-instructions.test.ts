@@ -13,8 +13,8 @@ import { buildSystemPrompt } from "../../../src/core/prompts/system-prompt.ts";
 import { RESOURCES_MARKER } from "../../../src/core/resources/builtin-resources.ts";
 import claudeRulesExtension from "../../../src/extensions/claude-rules/index.ts";
 import headlessLean, { headlessFloor } from "../../../src/extensions/headless-lean/index.ts";
+import { must } from "../must.ts";
 import { createResourcesFixture, type ResourcesFixture } from "../resources/builtin-resources/package-root-fixture.ts";
-import { must } from "./must.ts";
 
 const CONTRACT = `# Working contract (nycode)\n\nRead ${RESOURCES_MARKER}/rules/ref/a.md before acting.\n`;
 const HEADLESS = "# Working contract (nycode, headless)\n\n- Act by default.\n";

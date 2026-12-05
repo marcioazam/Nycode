@@ -10,7 +10,7 @@ import type { Step } from "../commit-step/step.ts";
 import { Ranged, type ReadResult } from "../live-reads/ranged.ts";
 import type { KeyView } from "../live-reads/read-index.ts";
 import { Window, type WindowKind, type WindowRun } from "../windows/window.ts";
-import type { Range, ReadPlan } from "./read-plan.ts";
+import type { Range, ReadPlan } from "./plan/read-plan.ts";
 import type { RUN, UNCHANGED } from "./refresh.ts";
 import type { Change } from "./skip.ts";
 

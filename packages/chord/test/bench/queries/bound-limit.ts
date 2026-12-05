@@ -21,7 +21,7 @@ import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import { createDocument, listDocuments } from "../../../src/store/engine.ts";
 import { and, eq, exists, gte, or } from "../../../src/store/expression/expression.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import { ReadPlan } from "../../../src/store/reads/read-plan.ts";
+import { ReadPlan } from "../../../src/store/reads/plan/read-plan.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

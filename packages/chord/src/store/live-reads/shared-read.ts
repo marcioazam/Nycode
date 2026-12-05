@@ -9,8 +9,8 @@ import type { JsonValue } from "../../json.ts";
 import { SmallSet } from "../../small-set.ts";
 import { countingOnly } from "../../telemetry.ts";
 import { OpenQuery, type OpenRead, type QueryOwner, type QuerySpec, type ReadSite } from "../queries/open-query.ts";
+import type { Range, StoredRead } from "../reads/plan/read-plan.ts";
 import type { ReadRun, ReadSink } from "../reads/read.ts";
-import type { Range, StoredRead } from "../reads/read-plan.ts";
 import { DecodedRows } from "./decoded-rows.ts";
 
 /**

@@ -10,8 +10,8 @@ import type { StoreWrite } from "../commits/writes.ts";
 import { existsIn, type WhereNode } from "../expression/expression.ts";
 import { ReadIndex } from "../live-reads/read-index.ts";
 import type { Query } from "../queries/query.ts";
+import type { Bindings, Bound } from "./plan/read-plan.ts";
 import type { Read, ReadRun } from "./read.ts";
-import type { Bindings, Bound } from "./read-plan.ts";
 import type { Change, KeyedChange } from "./skip.ts";
 
 /** An open query as the index retires it: who offers it, and its close. */

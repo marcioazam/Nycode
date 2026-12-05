@@ -5,7 +5,7 @@ Status: draft, fifth revision, 2026-11-09. Nothing here is built. It extends
 decisions the owner made in review on 2026-11-09. The third and fourth
 revisions were reviewed adversarially by gpt-6-astra, gpt-6.1-sol, and
 claude-opus-5-5 against spec.md and the code; this revision folds in their
-confirmed findings (section 14). The explainer `book.md` (built as `index.html`) follows this
+confirmed findings (section 14). The explainer `book.md` (built as `index.html`, its appendices A-C as `appendices.html`) follows this
 file. How plugins compose hooks, order them, and build approvals, quotas, and
 similar policies on these primitives is the host's design (p2, p3), not
 Durable's (section 9).

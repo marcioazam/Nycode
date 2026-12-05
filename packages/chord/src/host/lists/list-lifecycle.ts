@@ -8,7 +8,7 @@ import { awaitWithContext, type Context } from "../../context/index.ts";
 import type { OrderedEnd } from "../../contracts/internal.ts";
 import type { JsonValue } from "../../json.ts";
 import { type Batch, type FramedOwner, FramedSource } from "../../state/internal.ts";
-import type { Position } from "../../store/reads/read-plan.ts";
+import type { Position } from "../../store/reads/plan/read-plan.ts";
 import type { WindowPages } from "../../store/windows/window.ts";
 import {
 	type KeptEnd,

@@ -361,7 +361,7 @@ host.serve(Transcript, (params, principal, { mode, granted }, self) => ({
   a watchable of `allow(value)` or `deny(reason, message?)`. It runs first in every attempt. The reason is English,
   for logs; the message is what the person sees, a message as data (`t.message("notShared", owner)`) their client
   renders in their language: it arrives as the `forbidden` error's `details.message` (example
-  `test/examples/78-denial-messages.ts`).
+  `test/examples/messages/78-denial-messages.ts`).
 - **The value is small and changes rarely** (a mode, a role, the ticks it grants). `granted` holds the granted ticks,
   the ticks they give and the members those give (`granted.has("export")`, `granted.has("say")`). Chord builds and
   sends only the granted given members; a call to one not granted fails `forbidden`. A tick renamed or split in a later

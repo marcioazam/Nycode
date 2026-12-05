@@ -6,7 +6,7 @@
 
 import { type OrderedData, type OrderedEnd, sameOrder } from "../../contracts/internal.ts";
 import type { Order } from "../../store/expression/sql.ts";
-import type { Position } from "../../store/reads/read-plan.ts";
+import type { Position } from "../../store/reads/plan/read-plan.ts";
 import type { NamedTarget, QueryIdentity } from "../queries/named-query.ts";
 
 /** What a list reads: a named query (`QueryRead`) or an ordered member (`OrderedRead`). */

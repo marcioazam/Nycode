@@ -5,7 +5,7 @@ import * as __typed_avisos_turno from "../../../src/extensions/notify/turn-outco
 import * as __typed_ui_terminal from "../../../src/extensions/ui/terminal.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");

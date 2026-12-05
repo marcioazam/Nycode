@@ -8,7 +8,7 @@ import { int } from "../../../src/contracts/index.ts";
 import { defineColumns } from "../../../src/store/columns/column-set.ts";
 import { exists } from "../../../src/store/expression/expression.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import { ReadPlan, type StoredRead } from "../../../src/store/reads/read-plan.ts";
+import { ReadPlan, type StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import {

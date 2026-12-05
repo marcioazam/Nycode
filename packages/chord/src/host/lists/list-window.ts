@@ -6,8 +6,8 @@
 
 import { type Context, withAbortSignal } from "../../context/index.ts";
 import { OpenQuery, type OpenRead, type ReadSite } from "../../store/queries/open-query.ts";
+import { identity, type Position, type StoredRead } from "../../store/reads/plan/read-plan.ts";
 import type { ReadRun } from "../../store/reads/read.ts";
-import { identity, type Position, type StoredRead } from "../../store/reads/read-plan.ts";
 import { outcomeOf, type WindowChange, type WindowFrom, type WindowPages } from "../../store/windows/window.ts";
 import { NO_ROWS, type WindowSplice } from "../../store/windows/window-rows.ts";
 import type { NamedTarget } from "../queries/named-query.ts";

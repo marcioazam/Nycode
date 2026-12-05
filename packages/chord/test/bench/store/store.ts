@@ -26,7 +26,7 @@ import { changeDocument, createDocument } from "../../../src/store/engine.ts";
 import { eq, inArray, lt } from "../../../src/store/expression/expression.ts";
 import { TableSql, tableSqlName } from "../../../src/store/expression/sql.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import { ReadPlan } from "../../../src/store/reads/read-plan.ts";
+import { ReadPlan } from "../../../src/store/reads/plan/read-plan.ts";
 import { openStore } from "../../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

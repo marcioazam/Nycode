@@ -19,7 +19,7 @@ import { type LiveTarget, SharedReads, type Sharing } from "../../store/live-rea
 import type { QuerySpec } from "../../store/queries/open-query.ts";
 import { readPage } from "../../store/queries/page.ts";
 import { Query } from "../../store/queries/query.ts";
-import { type Projection, ReadPlan, type ShapeSlot, type StoredRead } from "../../store/reads/read-plan.ts";
+import { type Projection, ReadPlan, type ShapeSlot, type StoredRead } from "../../store/reads/plan/read-plan.ts";
 import type { TableHandle } from "../../store/tables/table-handle.ts";
 import type { Binding } from "../reference/reference.ts";
 

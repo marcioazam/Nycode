@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Skill } from "../../../../src/core/prompts/skills.ts";
 import { createSyntheticSourceInfo } from "../../../../src/core/resources/source-info.ts";
 import { expandSkillTokens } from "../../../../src/core/skill-expansion.ts";
-import { must } from "../must.ts";
+import { must } from "../../must.ts";
 
 describe("expandSkillTokens", () => {
 	let dir: string;

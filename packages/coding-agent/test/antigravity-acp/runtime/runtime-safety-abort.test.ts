@@ -8,7 +8,7 @@ import {
 	PERMISSION_RESULT_KIND,
 	PERMISSION_TOOL_NAME,
 } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 import { drain, model, sessionInstructions, setup, tools, turn, user } from "./safety-support.ts";
 
 describe("abort cleanup", () => {

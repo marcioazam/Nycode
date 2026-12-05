@@ -11,7 +11,6 @@ import type { SqliteExecutor, SqliteValue } from "../../sqlite/index.ts";
 import { type ChordMetrics, chordMetrics } from "../../telemetry.ts";
 import type { Step } from "../commit-step/step.ts";
 import type { KeyView } from "../live-reads/read-index.ts";
-import type { Keeper, KeptFiling, ReadExecutor, ReadRun, Refreshed, RunAt } from "../reads/read.ts";
 import {
 	type Bounds,
 	identity,
@@ -22,7 +21,8 @@ import {
 	type ReadPlan,
 	type StoredRead,
 	type Use,
-} from "../reads/read-plan.ts";
+} from "../reads/plan/read-plan.ts";
+import type { Keeper, KeptFiling, ReadExecutor, ReadRun, Refreshed, RunAt } from "../reads/read.ts";
 import { RUN, UNCHANGED } from "../reads/refresh.ts";
 import type { Change } from "../reads/skip.ts";
 import {

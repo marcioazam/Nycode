@@ -16,7 +16,7 @@ import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/set
 import { projectModels, resolveAcpModelId } from "../../../src/extensions/antigravity-acp/models.ts";
 import { createAntigravityProvider } from "../../../src/extensions/antigravity-acp/provider.ts";
 import { AntigravityRuntime } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const fixture = fileURLToPath(new URL("../fixtures/model-selection-agent.mjs", import.meta.url));
 function connection(scenario: string, options: Partial<AntigravityConnectionOptions> = {}) {

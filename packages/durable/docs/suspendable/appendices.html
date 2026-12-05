@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appendices · Waiting for the World: suspendable work in nycode-durable</title>
+<link rel="stylesheet" href="book.css">
+
+
+</head>
+<body><div class="book"><div class="inner">
+<p><a href="index.html">← Waiting for the World</a></p>
+<section class="chapter appendix" id="examples-to-build"><header class="opener"><div class="numeral">A</div><h2>Examples to Build</h2></header>
+<p>The implementation adds one runnable example per concept to <code>packages/durable/test/examples/</code>, in the existing
+format (faux provider, memory storage, printed results), after <code>37-harness-registry.ts</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>38-signals.ts</code></td>
+<td>tokens, every <code>signal()</code> result, an early signal waking the sleep at once</td>
+</tr>
+<tr>
+<td><code>39-ask-a-person.ts</code></td>
+<td>a task sleeping on a signal with a deadline: answered once, expired once; <code>wake()</code> while it sleeps</td>
+</tr>
+<tr>
+<td><code>40-tool-waits-for-webhook.ts</code></td>
+<td><code>run_ci</code> parking on a signal; a crash before the park, Stop while parked (<code>cancel</code>)</td>
+</tr>
+<tr>
+<td><code>41-tool-polls.ts</code></td>
+<td>a tool parking on time and polling with backoff</td>
+</tr>
+<tr>
+<td><code>42-parallel-children.ts</code></td>
+<td><code>executeTool(..., { wait: false })</code> and <code>wait</code> with <code>policy: &quot;any&quot;</code></td>
+</tr>
+<tr>
+<td><code>43-subagent-waits.ts</code></td>
+<td>a subagent tool parked on <code>SubmissionSettled</code> while its child waits for a person</td>
+</tr>
+<tr>
+<td><code>44-approval-gate.ts</code></td>
+<td>an approval gate with a memoized deadline, and a quiet-hours gate asked again on every wake</td>
+</tr>
+<tr>
+<td><code>45-review-on-yield.ts</code></td>
+<td>a review task sending the agent back with <code>{ continue }</code>; a user message winning over it</td>
+</tr>
+<tr>
+<td><code>46-after-tools-terminate.ts</code></td>
+<td>an <code>afterTools</code> task that steers on &quot;go on&quot; and ends the run with <code>{ terminate: true }</code> on &quot;stop&quot;</td>
+</tr>
+</tbody></table>
+</section>
+
+<section class="chapter appendix" id="api-reference"><header class="opener"><div class="numeral">B</div><h2>API Reference</h2></header>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TaskState</code></td>
+<td><code>sleeping</code>: <code>until?</code>, <code>signals?</code>; <code>waiting</code>: <code>policy: &quot;any&quot;</code>; <code>pending</code>/<code>running</code>: <code>wake?</code></td>
+</tr>
+<tr>
+<td><code>WakeReason</code></td>
+<td><code>time</code> | <code>expired</code> | <code>signal</code> (name, key) | <code>tasks</code> (ended); the existing <code>Wake</code> is unchanged</td>
+</tr>
+<tr>
+<td>signals</td>
+<td><code>defineSignal({ name, version, schema, migrate? })</code> over a nycode-schema schema; <code>token.key(key)</code></td>
+</tr>
+<tr>
+<td>delivery</td>
+<td><code>harness.signal(taskId, token, key, value, context)</code>, <code>tx.signal(taskId, token, key, value)</code>: <code>delivered</code> | <code>duplicate</code> | <code>invalid</code> | <code>closed</code> | <code>not_found</code></td>
+</tr>
+<tr>
+<td>reading</td>
+<td><code>readSignal(token, key, context)</code> on <code>TaskRuntime</code>, <code>HookApi</code>, <code>ToolExecutionApi</code>: <code>{ value }</code> | <code>{ expired: true }</code> | undefined</td>
+</tr>
+<tr>
+<td>tools</td>
+<td><code>execute()</code> may return <code>{ sleep }</code> or <code>{ wait }</code>; <code>api.wake</code>, <code>api.checkpoint</code>; <code>cancel?(args, api, context)</code>; <code>defineTool&lt;TParameters, TDetails, C&gt;</code></td>
+</tr>
+<tr>
+<td>nested</td>
+<td><code>executeTool(..., { wait: false })</code> returns <code>{ taskId, result(context) }</code>; <code>createTask(..., { key })</code>; explicit keys after a wake</td>
+</tr>
+<tr>
+<td>submissions</td>
+<td><code>notify: { taskId, key }</code>; built-in <code>SubmissionSettled</code></td>
+</tr>
+<tr>
+<td>hooks</td>
+<td><code>beforeTool</code> may return <code>{ sleep }</code>; <code>afterTools</code> and <code>onYield</code> may return <code>{ tasks }</code>; <code>afterTools</code> tasks may end with <code>{ terminate: true }</code>; <code>RunEndTask</code>/<code>runEndTask</code> renamed <code>HookTask</code>/<code>hookTask</code></td>
+</tr>
+<tr>
+<td><code>HookApi</code></td>
+<td><code>readSignal()</code>, <code>now()</code></td>
+</tr>
+<tr>
+<td>tool task</td>
+<td><code>nycode.tool</code> 4: checkpoint <code>parked</code>; intent stores <code>wake</code> and <code>checkpoint</code>; <code>durationMs</code> is the whole span</td>
+</tr>
+<tr>
+<td>documents</td>
+<td><code>nycode.live</code>: slot status <code>sleeping</code>/<code>waiting</code>, <code>run.yield</code> (no version bump); <code>nycode.generation</code> 3: phases <code>afterTools</code>, <code>yield</code></td>
+</tr>
+<tr>
+<td>error codes</td>
+<td><code>invalid_park</code></td>
+</tr>
+<tr>
+<td>storage</td>
+<td>no schema change</td>
+</tr>
+</tbody></table>
+</section>
+
+<section class="chapter appendix" id="glossary"><header class="opener"><div class="numeral">C</div><h2>Glossary</h2></header>
+<p><strong>Checkpoint:</strong> a task&#39;s saved step; for a parked tool, what it returned in its park. <strong>Consumed:</strong> a key that has
+woken its task; it serves no second wait. <strong>Expired:</strong> a key closed by a sleep&#39;s deadline. <strong>Gate:</strong> a <code>beforeTool</code> hook
+that may block or sleep. <strong>Intent:</strong> the commit that records a tool call before its code runs. <strong>Invocation:</strong> one run
+of a task&#39;s code in memory. <strong>Key:</strong> names one wait for a signal. <strong>Memo:</strong> a small first-writer-wins value on a live
+task. <strong>Park:</strong> commit <code>waiting</code> or <code>sleeping</code> and end the invocation. <strong>Signal:</strong> a typed JSON value delivered to a
+live task. <strong>Token:</strong> a signal&#39;s name, version, and schema. <strong>Wake:</strong> why parked work runs again.</p>
+</section>
+
+<p class="colophon">Waiting for the World · fifth revision · 2026-11-09 · based on suspendable/spec.md and nycode-durable spec.md</p>
+</div></div>
+<script src="book.js" defer></script>
+</body></html>

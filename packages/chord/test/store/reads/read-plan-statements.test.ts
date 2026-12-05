@@ -21,8 +21,8 @@ import {
 } from "../../../src/store/expression/expression.ts";
 import { OpenQuery } from "../../../src/store/queries/open-query.ts";
 import { type Query, query } from "../../../src/store/queries/query.ts";
+import { ReadPlan, type ShapeSlot, type StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import type { ReadRun } from "../../../src/store/reads/read.ts";
-import { ReadPlan, type ShapeSlot, type StoredRead } from "../../../src/store/reads/read-plan.ts";
 import { ReadRefresh } from "../../../src/store/reads/reads.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

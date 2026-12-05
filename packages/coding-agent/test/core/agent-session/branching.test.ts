@@ -24,7 +24,7 @@ import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { API_KEY } from "../../session-builders/session-builders.ts";
 
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 describe.skipIf(!API_KEY)("AgentSession forking", () => {
 	let session: AgentSession;

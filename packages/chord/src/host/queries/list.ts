@@ -10,7 +10,7 @@ import type { Op } from "../../delta/index.ts";
 import type { FramedOwner } from "../../state/internal.ts";
 import { DecodedRows } from "../../store/live-reads/decoded-rows.ts";
 import type { ReadSite } from "../../store/queries/open-query.ts";
-import type { StoredRead } from "../../store/reads/read-plan.ts";
+import type { StoredRead } from "../../store/reads/plan/read-plan.ts";
 import type { WindowChange } from "../../store/windows/window.ts";
 import { spliced } from "../../store/windows/window-rows.ts";
 import { type ListKeeping, ListLifecycle, type ListValue } from "../lists/list-lifecycle.ts";

@@ -8,8 +8,8 @@
 import type { SqliteValue } from "../../sqlite/index.ts";
 import type { Step } from "../commit-step/step.ts";
 import { quote } from "../expression/sql.ts";
+import { identity, identityOf } from "../reads/plan/read-plan.ts";
 import type { KeptKeysWatcher, Read } from "../reads/read.ts";
-import { identity, identityOf } from "../reads/read-plan.ts";
 import type { KeyedChange } from "../reads/skip.ts";
 
 /**

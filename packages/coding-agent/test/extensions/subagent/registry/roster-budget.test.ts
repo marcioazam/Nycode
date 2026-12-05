@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatAgentRoster } from "../../../../src/extensions/subagent/registry/registry-text.ts";
-import { must } from "./must.ts";
+import { must } from "../../must.ts";
 
 const agents = (count: number, descriptionChars: number) =>
 	Array.from({ length: count }, (_, i) => ({

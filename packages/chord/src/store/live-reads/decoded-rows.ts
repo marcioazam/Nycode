@@ -5,7 +5,7 @@
 import type { Context } from "../../context/index.ts";
 import type { JsonValue } from "../../json.ts";
 import type { SqliteValue } from "../../sqlite/index.ts";
-import { identity, type StoredRead } from "../reads/read-plan.ts";
+import { identity, type StoredRead } from "../reads/plan/read-plan.ts";
 import type { WindowSplice } from "../windows/window-rows.ts";
 import type { LiveTarget } from "./shared-read.ts";
 

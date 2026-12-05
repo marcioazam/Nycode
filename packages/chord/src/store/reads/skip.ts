@@ -8,7 +8,7 @@ import type { SqliteValue } from "../../sqlite/index.ts";
 import { chordMetrics } from "../../telemetry.ts";
 import type { Step } from "../commit-step/step.ts";
 import type { KeptRows, Ranged } from "../live-reads/ranged.ts";
-import { identity, type Range, type Use } from "./read-plan.ts";
+import { identity, type Range, type Use } from "./plan/read-plan.ts";
 
 /**
  * One write of a transaction as the skip test reads it. A single-key write names its key and, for an `update`, the

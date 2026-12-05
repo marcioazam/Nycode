@@ -17,7 +17,7 @@ review of the uncommitted diff, commit. Deferred work goes into the section "Car
 that must do it, in the same change (owner, 2026-10-22; moved here from `carry-over.md` on 2026-10-24). Every slice that touches a hot path (links, the store, relays) also adds a light benchmark script
 (`packages/chord/test/bench/`, run by hand) for timing, memory and wire size of realistic payloads, with results
 in `benchmarks.md` (owner, 2026-10-22). Every slice adds one or more runnable
-examples (`packages/chord/test/examples/NN-topic.ts`, numbered across slices, in the format of Durable's
+examples (`packages/chord/test/examples/<concept>/NN-topic.ts`, numbered across slices and grouped by concept, in the format of Durable's
 `test/examples/`), each on one topic: for the owner to run and dig around in, and as references for Chord's users
 (owner, 2026-10-22). Implementers and reviewers read
 the slice spec, the feature map below and the whole of `design.md` in full, and check the work against all three; a

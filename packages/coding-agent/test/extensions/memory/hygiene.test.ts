@@ -12,7 +12,7 @@ import {
 } from "../../../src/extensions/memory/hygiene.ts";
 import memoryExtension, { memoryDir } from "../../../src/extensions/memory/index.ts";
 import { memoryNotice } from "../../../src/extensions/memory/notice.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 describe("WP-13 (#28, #95): memory lockfile, CRLF/nested notice, hygiene audit, and commands", () => {
 	const tmpDirs: string[] = [];

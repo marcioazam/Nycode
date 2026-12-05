@@ -7,7 +7,7 @@ import { defineColumns } from "../../../src/store/columns/column-set.ts";
 import { and, eq, inArray, prefix } from "../../../src/store/expression/expression.ts";
 import { readPage } from "../../../src/store/queries/page.ts";
 import { query } from "../../../src/store/queries/query.ts";
-import { ReadPlan, type StoredRead } from "../../../src/store/reads/read-plan.ts";
+import { ReadPlan, type StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import { defineTable } from "../../../src/store/tables/table.ts";
 import {
 	counting,

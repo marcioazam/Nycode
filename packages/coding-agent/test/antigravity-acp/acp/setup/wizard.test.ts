@@ -4,7 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../../../src/extensions/antigravity-acp/config.ts";
 import type { AntigravityRuntime } from "../../../../src/extensions/antigravity-acp/runtime/runtime.ts";
-import { must } from "./must.ts";
+import { must } from "../../must.ts";
 
 const setup = vi.hoisted(() => ({
 	ensureAntigravityAcpReady: vi.fn(async (onProgress?: (message: string) => void) => onProgress?.("installed")),

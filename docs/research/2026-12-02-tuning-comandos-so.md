@@ -301,7 +301,7 @@ verde; regra do dono de não rodar testes não se aplicou). Testes rodados com
   regra nem estourar 800 linhas; `extensions/_shared` seria o dono arquitetural ideal, mas ficou fora do escopo.
   `editorFileArgument` saiu porque só existia para o shell. Contrato velho → novo do teste removido:
   "Windows recebe o caminho entre aspas para o shell redividir" → "Windows recebe o caminho como um único argv, sem shell".
-  Testes novos: `test/modes/interactive/external-editor-windows-spawn.test.ts` (argv com espaço inteiro, sem `shell`,
+  Testes novos: `test/modes/interactive/external-editor/external-editor-windows-spawn.test.ts` (argv com espaço inteiro, sem `shell`,
   executável quoted continua uma palavra e backslashes não quoted sobrevivem) e
   `test/extensions/memory/memory-edit-windows-spawn.test.ts` (`/memory edit` passa `<agentDir com espaço>/AGENTS.md`
   inteiro por cross-spawn e preserva `C:\Tools\code.cmd`).

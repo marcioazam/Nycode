@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatSkillsForPrompt, loadSkills, loadSkillsFromDir, type Skill } from "../../../src/core/prompts/skills.ts";
 import type { ResourceDiagnostic } from "../../../src/core/resources/resource-diagnostics.ts";
 import { createSyntheticSourceInfo } from "../../../src/core/resources/source-info.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const fixturesDir = resolve(__dirname, "../../fixtures/skills");
 const collisionFixturesDir = resolve(__dirname, "../../fixtures/skills-collision");

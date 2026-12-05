@@ -46,7 +46,9 @@ impl State {
     pub fn new(dir: Option<&str>) -> State {
         let dir = match dir {
             Some(dir) => absolute(Path::new(dir)),
-            None => PathBuf::from(crate::sys::home()).join(".nycode").join("env"),
+            None => PathBuf::from(crate::sys::home())
+                .join(".nycode")
+                .join("env"),
         };
         State { dir }
     }

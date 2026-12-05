@@ -6,7 +6,7 @@ import { bool, int, opt, str } from "../../../src/contracts/index.ts";
 import { defineColumns } from "../../../src/store/columns/column-set.ts";
 import type { StagedWrite } from "../../../src/store/commit-step/step.ts";
 import type { Query } from "../../../src/store/queries/query.ts";
-import { ReadPlan, type ShapeSlot, type StoredRead } from "../../../src/store/reads/read-plan.ts";
+import { ReadPlan, type ShapeSlot, type StoredRead } from "../../../src/store/reads/plan/read-plan.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../../src/store/tables/table.ts";
 import { TableChanges } from "../../../src/store/tables/table-changes.ts";

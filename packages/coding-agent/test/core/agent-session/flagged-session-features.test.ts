@@ -15,7 +15,7 @@ import type { ResourceLoader } from "../../../src/index.ts";
 import { createTestResourceLoader } from "../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, getToolResult, type Harness } from "../../suite/harness.ts";
 
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const echo: AgentTool = {
 	name: "echo",

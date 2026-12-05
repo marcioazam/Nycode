@@ -7,7 +7,7 @@
 
 import type { Scalar } from "../columns/rows.ts";
 import { compareScalar } from "../expression/evaluate.ts";
-import { identity, type ReadPlan, type StoredRead, type Use } from "../reads/read-plan.ts";
+import { identity, type ReadPlan, type StoredRead, type Use } from "../reads/plan/read-plan.ts";
 
 /**
  * One change of a window's rows at `at` of the rows it was made on: the rows taken out there and the rows put in, with

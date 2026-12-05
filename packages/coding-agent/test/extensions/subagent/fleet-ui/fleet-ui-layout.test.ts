@@ -9,9 +9,9 @@ import * as panel from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
 import * as palette from "../../../../src/extensions/subagent/fleet-ui/style/palette.ts";
 import type { FleetRow } from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
+import { must } from "../../must.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import type { FakeSource } from "../fleet-fixtures/fleet-ui-fixtures.ts";
-import { must } from "./must.ts";
 
 fleetTestEnv("fleet-ui-layout-test-");
 

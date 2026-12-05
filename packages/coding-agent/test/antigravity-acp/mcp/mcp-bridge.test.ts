@@ -5,7 +5,7 @@ import type { Tool } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
 import { PiMcpBridge } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 
 const tools: Tool[] = [
 	{

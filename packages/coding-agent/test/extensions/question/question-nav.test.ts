@@ -14,7 +14,7 @@ import {
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
-import { must } from "./must.ts";
+import { must } from "../must.ts";
 import {
 	ansi,
 	asTheme,

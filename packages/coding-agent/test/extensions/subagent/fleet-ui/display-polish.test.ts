@@ -8,8 +8,8 @@ import * as panel from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
 import * as chrome from "../../../../src/extensions/subagent/fleet-ui/style/chrome.ts";
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
+import { must } from "../../must.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
-import { must } from "./must.ts";
 
 fleetTestEnv("interactive-display-");
 

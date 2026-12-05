@@ -6,8 +6,15 @@ import type { Context } from "../../context/index.ts";
 import type { SqliteExecutor } from "../../sqlite/index.ts";
 import type { ChordMetrics } from "../../telemetry.ts";
 import type { Step } from "../commit-step/step.ts";
+import {
+	identity,
+	type Position,
+	type Range,
+	type ReadPlan,
+	type StoredRead,
+	type Use,
+} from "../reads/plan/read-plan.ts";
 import type { Keeper, KeptFiling, ReadExecutor, ReadKind, ReadRun, Refreshed } from "../reads/read.ts";
-import { identity, type Position, type Range, type ReadPlan, type StoredRead, type Use } from "../reads/read-plan.ts";
 import { RUN, UNCHANGED } from "../reads/refresh.ts";
 import { type Change, skips } from "../reads/skip.ts";
 import type { WindowKind } from "../windows/window.ts";

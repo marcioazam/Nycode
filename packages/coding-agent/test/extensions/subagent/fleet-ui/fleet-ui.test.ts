@@ -11,10 +11,10 @@ import * as panel from "../../../../src/extensions/subagent/fleet-ui/panel.ts";
 import type { FleetRow } from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
+import { must } from "../../must.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import type { FakeComp, FakeSource } from "../fleet-fixtures/fleet-ui-fixtures.ts";
 import { fakeCtx, fakeSource, K, NOW, rec, tagTheme, theme, tree3 } from "../fleet-fixtures/fleet-ui-fixtures.ts";
-import { must } from "./must.ts";
 
 fleetTestEnv("fleet-ui-test-");
 const rowsOf = (records: RunRecord[], over: Record<string, unknown> = {}) =>

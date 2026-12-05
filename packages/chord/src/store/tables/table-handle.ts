@@ -11,7 +11,7 @@ import { listedValues } from "../expression/expression.ts";
 import { TableSql } from "../expression/sql.ts";
 import { readPage } from "../queries/page.ts";
 import type { Query } from "../queries/query.ts";
-import { ReadPlan } from "../reads/read-plan.ts";
+import { ReadPlan } from "../reads/plan/read-plan.ts";
 import type { ChordStore } from "../store.ts";
 import type { KeyOf, TableDefinition } from "./table.ts";
 

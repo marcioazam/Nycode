@@ -12,7 +12,7 @@ import {
 	platformKey,
 	updateAntigravityAcpRuntime,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/setup.ts";
-import { must } from "./must.ts";
+import { must } from "../../must.ts";
 
 const manifest = readBundledRuntimeManifest();
 const approved = latestManifestRelease(manifest);
