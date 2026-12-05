@@ -38,3 +38,19 @@ export async function closeServers(): Promise<void> {
 		),
 	);
 }
+
+/** One request the server got: its method, headers and parsed JSON-RPC body. */
+export interface RecordedRequest {
+	method: string;
+	headers: IncomingMessage["headers"];
+	message?: Record<string, unknown> | undefined;
+}
+
+/** Listen with `handler` at `<origin>/mcp`, recording each request into the returned list. */
+export async function startServer(
+	handler: (request: IncomingMessage, response: ServerResponse, requests: RecordedRequest[]) => Promise<void>,
+): Promise<{ url: string; requests: RecordedRequest[] }> {
+	const requests: RecordedRequest[] = [];
+	const origin = await listen((request, response) => handler(request, response, requests));
+	return { url: `${origin}/mcp`, requests };
+}
