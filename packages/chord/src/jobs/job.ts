@@ -9,8 +9,10 @@ import { ChordError, isChordError, PluginError, type Principal } from "../data/i
 import type { Draft } from "../delta/index.ts";
 import type { CommitPersistence, JsonObject, Tx } from "../documents/index.ts";
 import type { Documents, SealToken, Transaction } from "../documents/internal.ts";
-import { type Ctx, sleep } from "../host/index.ts";
-import { type AnyHost, CallContext, type Caller, nextDelay, SpanCtx } from "../host/internal.ts";
+import { CallContext, type Caller, type Ctx, SpanCtx } from "../host/call-context/ctx.ts";
+import type { AnyHost } from "../host/host.ts";
+import { nextDelay } from "../host/routines/backoff.ts";
+import { sleep } from "../host/routines/sleep.ts";
 import type { JsonValue } from "../json.ts";
 import { capped, chordSpans, ended, OpenSpan, parentOf, spanFailed, untraced } from "../telemetry.ts";
 import type { Watchable } from "../watch.ts";

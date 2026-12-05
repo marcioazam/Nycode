@@ -41,7 +41,6 @@ import {
 	wireError,
 } from "../../link/internal.ts";
 import { NO_ITEMS } from "../../lists.ts";
-import type { HostLink } from "../host-link.ts";
 import { Binding, type FollowedNames, followedNames, NO_NAMES } from "./binding.ts";
 import type { ProviderSide } from "./provider.ts";
 import { RelayedHold } from "./relay.ts";
@@ -655,17 +654,4 @@ export class Hold implements Holder, UnboundRequest {
 function owned(request: HoldRequest): HoldRequest {
 	const { params } = request;
 	return typeof params === "string" ? request : { ...request, params: (params as Uint8Array).slice() };
-}
-
-/** A `hold` message's fields naming whom it acts for. */
-type ActingFor = Pick<HoldMessage, "principal" | "incarnation">;
-
-const NOBODY: ActingFor = {};
-
-/**
- * The fields of a `hold` message naming whom it acts for (`caller`): sent only on a route link, whose child honours
- * them (§4); none elsewhere.
- */
-export function actingFor(link: HostLink, { principal, incarnation }: Caller): ActingFor {
-	return link.role === "route" && principal !== undefined ? { principal, incarnation } : NOBODY;
 }

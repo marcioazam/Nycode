@@ -5,14 +5,15 @@
 import { checkName } from "../../contracts/internal.ts";
 import { ColumnRef } from "../expression/expression.ts";
 import type { ColumnRefs } from "../queries/query.ts";
-import { indexColumns, orderColumns } from "../tables/table.ts";
 import {
 	type Column,
 	type Columns,
 	columnRecord,
 	describeColumns,
 	type IndexColumn,
+	indexColumns,
 	type OrderColumn,
+	orderColumns,
 } from "./columns.ts";
 
 /** What `defineColumns` takes. */

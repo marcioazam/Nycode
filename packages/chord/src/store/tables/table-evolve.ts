@@ -15,13 +15,14 @@ import {
 	columnRecord,
 	describeColumns,
 	type IndexColumn,
+	indexColumns,
 	type RowOf,
 	type ValueOf,
 } from "../columns/columns.ts";
 import type { HostColumnSchema } from "../columns/host-column.ts";
 import { type Condition, compileSet, compileWhere, type SetOf } from "../expression/expression.ts";
 import type { ColumnRefs } from "../queries/query.ts";
-import { INDEX_NAME, indexColumns, TableDefinition, type TableOptions } from "./table.ts";
+import { INDEX_NAME, TableDefinition, type TableOptions } from "./table.ts";
 import type { DataStep, TableEdit } from "./table-history.ts";
 
 /** The edits after the data step: `drop`, `index` and `dropIndex`; `C` and `K` are the columns and key so far. */

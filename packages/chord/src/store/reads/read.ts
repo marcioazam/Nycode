@@ -11,6 +11,7 @@ import { Ranged, type ReadResult } from "../live-reads/ranged.ts";
 import type { KeyView } from "../live-reads/read-index.ts";
 import { Window, type WindowKind, type WindowRun } from "../windows/window.ts";
 import type { Range, ReadPlan } from "./read-plan.ts";
+import type { RUN, UNCHANGED } from "./refresh.ts";
 import type { Change } from "./skip.ts";
 
 /** One run of a read: its result, the number of a count, a list window's rows (`window.ts`), or why it could not run. */
@@ -82,10 +83,6 @@ export const BETWEEN: RunAt = { kind: "between" };
  * (the changes cannot have changed it), or `run` (its read runs in the step).
  */
 export type Refreshed = ReadRun | typeof UNCHANGED | typeof RUN;
-
-/** A refresh's two results that are no run: the changes cannot have changed the read; its read must run. */
-export const UNCHANGED = { kind: "unchanged" } as const;
-export const RUN = { kind: "run" } as const;
 
 /** Who a keeper tells when the keys it keeps change: its read, which tells the commit index. */
 export type KeptFiling = {

@@ -14,7 +14,9 @@ import {
 	describeColumns,
 	type HostColumnOf,
 	type IndexColumn,
+	indexColumns,
 	type OrderColumn,
+	orderColumns,
 } from "../columns/columns.ts";
 import type { HostColumnSchema } from "../columns/host-column.ts";
 import { RowCodec } from "../columns/rows.ts";
@@ -161,52 +163,6 @@ function hostColumnOf(
 	}
 	if (index !== undefined) indexes.set(HOST_INDEX, index);
 	return column;
-}
-
-/**
- * Checks `names` as key or order columns of a table whose columns are `byName`: existing, non-`opt` `str` or `int`, no
- * column twice (declaration policy: JavaScript callers reach it); `what` names the use in errors.
- */
-export function orderColumns(
-	byName: ReadonlyMap<string, Column>,
-	names: readonly string[],
-	what: string,
-): readonly string[] {
-	return checkedColumns(byName, names, what, ORDER_TYPES, "a non-opt str() or int() column");
-}
-
-/**
- * Checks `names` as the columns of an index (ERNDL-1317): as `orderColumns`, and non-`opt` `bool` columns too (stored
- * as 0 and 1: an equality on one is as selective as the rows it splits).
- */
-export function indexColumns(
-	byName: ReadonlyMap<string, Column>,
-	names: readonly string[],
-	what: string,
-): readonly string[] {
-	return checkedColumns(byName, names, what, INDEX_TYPES, "a non-opt str(), int() or bool() column");
-}
-
-const ORDER_TYPES: ReadonlySet<string> = new Set(["str", "int"]);
-
-const INDEX_TYPES: ReadonlySet<string> = new Set(["str", "int", "bool"]);
-
-/** `names` checked as columns of `byName` of the `types` given (`allowed` names them in errors), none twice. */
-function checkedColumns(
-	byName: ReadonlyMap<string, Column>,
-	names: readonly string[],
-	what: string,
-	types: ReadonlySet<string>,
-	allowed: string,
-): readonly string[] {
-	if (!Array.isArray(names)) throw new Error(`${what}: expected an array of column names`);
-	if (new Set(names).size !== names.length) throw new Error(`${what}: a column occurs twice`);
-	for (const name of names) {
-		const column = byName.get(name);
-		if (column === undefined) throw new Error(`${what}: no column "${name}"`);
-		if (column.optional || !types.has(column.type)) throw new Error(`${what}: column "${name}" is not ${allowed}`);
-	}
-	return [...names];
 }
 
 /** The fingerprint of a table's columns, key and indexes; column and index names sorted (their order is no change). */

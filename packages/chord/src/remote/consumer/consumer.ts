@@ -27,9 +27,9 @@ import {
 } from "../../link/internal.ts";
 import { appended, NO_ITEMS } from "../../lists.ts";
 import { carrierOf } from "../../telemetry.ts";
+import { actingFor } from "../acting-for.ts";
 import { CallWindow, type QueuedCall } from "../call-window.ts";
 import type { HostLink } from "../host-link.ts";
-import { actingFor } from "../provider/hold.ts";
 import { type FreshIndex, freshIndex } from "./entries.ts";
 import type { RemoteObject } from "./remote-object.ts";
 
