@@ -103,6 +103,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | skill | ponytail-review | core | Revisão do ponytail (D-54); oculta |
 | skill | pr-review | core | Revisão de PR geral |
 | skill | security-audit | core | Auditoria de segurança geral |
+| skill | skill-creator | core | Criar e testar skills, meta como no Codex; oculta, custo zero por turno |
 | agent | Explore | core | Leitura de código, padrão do mercado |
 | agent | Plan | core | Planejamento, padrão do mercado |
 | agent | general-purpose | core | Agente geral, padrão do mercado |

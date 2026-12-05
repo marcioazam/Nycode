@@ -38,6 +38,8 @@ The description determines when the model considers loading the skill. State bot
 
 Use relative paths from the skill directory when referring to bundled files. Nycode tells the model where the skill lives so it can resolve those paths.
 
+For a guided workflow, run `/skill:skill-creator`: it checks that the skill is grounded in real project knowledge, writes and validates it, compares runs with and without it, and tunes the description on trigger evals.
+
 ## Understand how skills load
 
 At startup, Nycode scans configured skill locations and adds each skill’s name, description, and path to the system prompt. It does not add the full instructions.
