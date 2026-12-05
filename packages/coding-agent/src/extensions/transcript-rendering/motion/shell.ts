@@ -12,7 +12,7 @@ import { movimento, sanitizarExibicao, sanitizarTextoPlano } from "../../_shared
 import { bgOpen, keepBg } from "../diff.ts";
 import { icon, iconGap } from "../icons.ts";
 import { fitLine } from "./chrome.ts";
-import { type AnsiProbeTheme, anima, lerpRgb, respira, safeAnsi } from "./motion.ts";
+import { type AnsiProbeTheme, anima, easeOut as ease, lerpRgb, respira, safeAnsi } from "./motion.ts";
 import { barraAlfa, tintaAlfa } from "./streaming-text.ts";
 import { idadeFim, idadeInicio, rodando, tempoVivo, tocar } from "./tool-live-state.ts";
 
@@ -96,7 +96,6 @@ export const saidaShell = (text: string, isError: boolean): SaidaShell => {
 type Tipo = "prep" | "run" | "ok" | "aviso" | "erro";
 const COR: Record<Tipo, string> = { prep: "dim", run: "accent", ok: "success", aviso: "warning", erro: "error" };
 const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
-const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 const sgrFg = (c: Rgb, s: string) => `\x1b[38;2;${c.join(";")}m${s}\x1b[39m`;
 
 export function cartaoShell(theme: Theme, ctx: CtxShell, o: OpcoesShell): Component {

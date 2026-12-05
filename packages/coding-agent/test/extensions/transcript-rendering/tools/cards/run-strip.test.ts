@@ -118,3 +118,25 @@ test("refinada: comando longo cortado em 22 colunas; sem atalho à direita", () 
 	assert.match(p, / testes {2}concluído · 2:14 · shell · 148 linhas · npm test -- --covera … {2,}r7 · 15:59 $/);
 	assert.ok(!p.includes("alt+o") && l.includes("<dim>npm test -- --covera …</c>"), l);
 });
+
+// U02-EXT36-001: name and command come from the model's tool arguments; the strip draws them as plain text,
+// like the MCP, memory and question lines do.
+test("U02-EXT36-001: nome e comando do modelo saem sem sequências de terminal", () => {
+	const fg = { fg: (_c: string, t: string) => t, bold: (t: string) => t };
+	const l = bandaRun(
+		{
+			nome: "x\x1b]52;c;QQ==\x07\x1b[2Jy",
+			estado: "ok",
+			rotulo: "exit 0",
+			id: "r8",
+			cmd: __m1.cmdDe({ name: "n", command: "ls\x1b]8;;http://e\x07z\u202e" }),
+		},
+		fg,
+		{},
+		200,
+		{ hora: "", tecla: "alt+o" },
+	);
+	assert.ok(!/[\x00-\x08\x0b-\x1f\x7f\u202e]/.test(l), JSON.stringify(l));
+	assert.ok(!l.includes("QQ==") && !l.includes("http://e"), l);
+	assert.ok(l.includes("xy") && l.includes("lsz"), l);
+});

@@ -252,8 +252,10 @@ export const highlightPeak = (base: Rgb, fundo?: Rgb): Rgb3 => {
 	return [base[0]!, base[1]!, base[2]!];
 };
 
-const easeOut = (t: number): number => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
-const easeInOut = (t: number): number => {
+/** Cubic ease-out on [0, 1] (clamped): every "rise from the background" entry uses it. */
+export const easeOut = (t: number): number => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
+/** Cubic ease-in-out on [0, 1] (clamped). */
+export const easeInOut = (t: number): number => {
 	const x = Math.max(0, Math.min(1, t));
 	return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
 };

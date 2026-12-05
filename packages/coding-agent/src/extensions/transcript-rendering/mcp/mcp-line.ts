@@ -11,7 +11,7 @@ import { visibleWidth } from "@nycode/tui";
 import { sanitizarExibicao } from "../../_shared/ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { fitLine, LEAD } from "../motion/chrome.ts";
-import { anima, esmaecer, respira, safeAnsi } from "../motion/motion.ts";
+import { anima, easeOut, esmaecer, respira, safeAnsi } from "../motion/motion.ts";
 import { inicioDe, tocar } from "../motion/tool-live-state.ts";
 
 export type McpE = "run" | "ok" | "err" | "aviso";
@@ -35,7 +35,6 @@ type Bloco = { type?: string; text?: string };
 export const FLASH_MS = 500;
 export const ehMcp = (nome: string): boolean => /^mcp__.+?__.+/.test(nome);
 const COR: Record<McpE, string> = { run: "accent", ok: "success", err: "error", aviso: "warning" };
-const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 const mmss = (ms: number) =>
 	`${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const seg = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
@@ -93,18 +92,18 @@ export function linhaMcp(
 	const clk = o.agora ?? (() => performance.now());
 	const agora = clk();
 	const p = st.uiMcpVisto;
-	if (e === "run") st.uiMcpVisto = { e };
-	else if (p?.e === "run") st.uiMcpVisto = { e, fim: agora };
-	else if (!p || p.e !== e) st.uiMcpVisto = { e };
-	const fim = st.uiMcpVisto!.fim;
+	const visto: NonNullable<McpEstado["uiMcpVisto"]> =
+		e === "run" ? { e } : p?.e === "run" ? { e, fim: agora } : !p || p.e !== e ? { e } : p;
+	st.uiMcpVisto = visto;
+	const fim = visto.fim;
 	const anim = anima();
 	const flash = fim !== undefined && anim && agora - fim < FLASH_MS;
 	// Pede redesenho: contínuo enquanto roda (respiração, barra, tempo), curto durante o flash.
-	const now = e === "run" ? (o.agora ? agora : tocar(ctx)) : flash && !o.agora ? tocar(ctx, fim! + FLASH_MS) : agora;
+	const now = e === "run" ? (o.agora ? agora : tocar(ctx)) : flash && !o.agora ? tocar(ctx, fim + FLASH_MS) : agora;
 	const W = Math.max(1, w - LEAD.length);
 	const chave = nerdFont() ? "\uf0ad" : icon("tool");
 	const ic = e === "run" ? respira(t, now, chave, "accent") : t.fg(COR[e], chave);
-	const esq = ` ${ic} ${t.fg("syntaxType", servidor!)} ${t.fg("dim", "›")} ${t.bold(ferramenta!)}`;
+	const esq = ` ${ic} ${t.fg("syntaxType", servidor)} ${t.fg("dim", "›")} ${t.bold(ferramenta)}`;
 	const t0 = inicioDe(ctx.toolCallId);
 	const dur = ctx.durationMs !== undefined ? seg(ctx.durationMs) : "";
 	let dir =
@@ -125,7 +124,7 @@ export function linhaMcp(
 	if (flash) {
 		const f = safeAnsi(() => t.getBgAnsi?.("customMessageBg")),
 			x = safeAnsi(() => t.getFgAnsi?.("text"));
-		if (f && x) linha = esmaecer(linha, ease((agora - fim!) / FLASH_MS), f, x);
+		if (f && x) linha = esmaecer(linha, easeOut((agora - fim) / FLASH_MS), f, x);
 	}
 	if (e !== "run") return [LEAD + linha];
 	// Barra fina só executando: um trecho accent desliza sobre o trilho borderMuted.

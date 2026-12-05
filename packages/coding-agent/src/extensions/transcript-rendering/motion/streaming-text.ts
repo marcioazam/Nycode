@@ -9,7 +9,7 @@
  * code-blocks faz com o Markdown); qualquer erro cai no componente nativo. Só anima em `normal`, com cor e com foco.
  */
 import { icon, iconGap } from "../icons.ts";
-import { anima, assinarQuadro, lerpRgb, shimmerText } from "./motion.ts";
+import { anima, assinarQuadro, easeInOut, lerpRgb, shimmerText } from "./motion.ts";
 
 // ~15 % mais rápido: antes CPS 310 e TINTA_MS 320. Sem cursor na resposta e no raciocínio; barraAlfa segue no comando do Bash chegando (shell.ts).
 export const CPS = 360;
@@ -53,10 +53,7 @@ const corpo = (b: Bloco): string | undefined =>
 	b.type === "text" ? b.text : b.type === "thinking" ? b.thinking : undefined;
 const letras = (s: string): number => s.replace(/\s+/g, "").length;
 /** Quanto da cor uma letra com `idadeMs` de vida já tem (0 apagada, 1 seca): entrada e saída cúbicas em TINTA_MS. */
-export const tintaAlfa = (idadeMs: number): number => {
-	const x = Math.min(1, Math.max(0, idadeMs / TINTA_MS));
-	return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
-};
+export const tintaAlfa = (idadeMs: number): number => easeInOut(idadeMs / TINTA_MS);
 
 /** Ritmo suavizado: devolve a mensagem com o último bloco (texto ou raciocínio ainda chegando) cortado no que já "foi escrito". */
 export function suavizar(e: Estado, msg: Msg, now: number): { msg: Msg; falta: boolean } {
@@ -159,7 +156,7 @@ export function rotulo(
 		const plano = () => tema.fg("thinkingText", "pensando…");
 		return (
 			cabeca +
-			tema.italic(shimmerText("pensando…", o.cor as never, o.now, plano)) +
+			tema.italic(shimmerText("pensando…", o.cor, o.now, plano)) +
 			tema.fg("dim", `${o.ms === undefined ? "" : ` · ${dur(o.ms)}`} · ${n}${abre}`)
 		);
 	}

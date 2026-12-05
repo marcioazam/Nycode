@@ -82,6 +82,14 @@ describe("chrome", () => {
 		expect(todoLinha({}, undefined, theme).texto).toBe("Task");
 	});
 
+	it("U02-EXT36-002: todoLinha draws the model's action, id and text without terminal sequences", () => {
+		const evil = "a\x1b]52;c;QQ==\x07\x1b[31mb";
+		const t = todoLinha({ action: evil, id: evil, text: evil }, { todos: [] }, theme);
+		expect(t.texto).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f]/);
+		expect(t.texto).not.toContain("QQ==");
+		expect(t.texto).toContain("ab");
+	});
+
 	it("perguntaLinhas: header gets the clock and the hint, body keeps the rail", () => {
 		const rail = "│ ";
 		const lines = ["Pergunta?", `${rail}opção a`, `${rail}opção b · ctrl+o abre`];

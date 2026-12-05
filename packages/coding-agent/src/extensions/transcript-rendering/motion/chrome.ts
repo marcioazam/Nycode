@@ -3,6 +3,7 @@
  * cartão `Task` conectado ao `plano` e bloco `question`). Extraído para manter cada arquivo abaixo de 800 linhas.
  */
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { todoProgress } from "../../todo/status.ts";
 import { ascii, dicaTecla, iconGap } from "../icons.ts";
 import { type AnsiProbeTheme, barraOitavos, fracaoAnimada, pillChip, safeAnsi, tomAbaixo } from "./motion.ts";
@@ -90,13 +91,15 @@ export const todoLinha = (
 	bgName?: string,
 ): { texto: string; andamento: string } => {
 	const todos = d?.todos ?? [];
-	const acao = String(args.action ?? "");
+	// Arguments come from the model: drawn as one line of plain text (U02-EXT36-002).
+	const plano = (v: unknown): string => sanitizarTextoPlano(String(v)).replace(/\s+/g, " ");
+	const acao = plano(args.action ?? "");
 	const id = args.id ?? (d && acao === "add" ? Math.max(0, ...todos.map((t) => t.id)) || undefined : undefined);
-	const texto = (typeof args.text === "string" && args.text) || todos.find((t) => t.id === id)?.text || "";
+	const texto = plano((typeof args.text === "string" && args.text) || todos.find((t) => t.id === id)?.text || "");
 	const verboTxt = TODO_VERBO[acao]?.[d ? 1 : 0] ?? acao;
 	const verboCor = d && acao === "complete" ? "success" : d && acao === "start" ? "syntaxType" : "muted";
-	const verbo = verboTxt ? verboTxt[0]!.toUpperCase() + verboTxt.slice(1) : "Task";
-	const cabeca = `${theme.fg(verboCor, (theme.bold ?? ((x: string) => x))(verbo))}${id !== undefined ? ` ${theme.fg("dim", `#${id}`)}` : ""}`;
+	const verbo = verboTxt ? verboTxt.charAt(0).toUpperCase() + verboTxt.slice(1) : "Task";
+	const cabeca = `${theme.fg(verboCor, (theme.bold ?? ((x: string) => x))(verbo))}${id !== undefined ? ` ${theme.fg("dim", `#${plano(id)}`)}` : ""}`;
 	let andamento = "";
 	if (todos.length > 0) {
 		const { done, total } = todoProgress(todos);

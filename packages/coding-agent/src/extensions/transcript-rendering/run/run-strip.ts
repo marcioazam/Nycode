@@ -6,10 +6,12 @@
  * indeterminada do Bash anda; terminado (ou sem registro, ex. histórico), a faixa fica como o texto da tool a deixou.
  */
 import { visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
+import { esmaeceLinhas, progressoNasce } from "../frame/rise-in.ts";
 import { nerdFont } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
-import { anima, esmaecer, safeAnsi } from "../motion/motion.ts";
-import { idadeFim, tocar } from "../motion/tool-live-state.ts";
+import { anima } from "../motion/motion.ts";
+import { tocar } from "../motion/tool-live-state.ts";
 
 export type RunVisto = {
 	nome: string;
@@ -21,9 +23,11 @@ export type RunVisto = {
 	agente?: boolean;
 	cmd?: string;
 };
+/** Texto do modelo numa linha só, sem sequências de terminal (U02-EXT36-001). */
+const plano = (s: string): string => sanitizarTextoPlano(s).replace(/\s+/g, " ");
 /** Comando do run para a prévia, só quando o nome não é o próprio comando. */
 export const cmdDe = (a: Record<string, unknown>): string | undefined =>
-	typeof a.command === "string" && a.name && a.name !== a.command ? a.command.replace(/\s+/g, " ") : undefined;
+	typeof a.command === "string" && a.name && a.name !== a.command ? plano(a.command) : undefined;
 type Tema = {
 	fg: (c: string, t: string) => string;
 	bold: (t: string) => string;
@@ -34,8 +38,7 @@ type Tema = {
 type Registro = { get?: (id: string) => { state?: string; startedAt?: number } | undefined };
 
 const COR: Record<RunVisto["estado"], string> = { run: "syntaxType", ok: "success", err: "error", warn: "warning" };
-/** Entrada: a faixa sobe do fundo em NASCE_MS, uma vez por run. */
-export const NASCE_MS = 450;
+/** Entrada: a faixa sobe do fundo em NASCE_MS (frame/rise-in.ts), uma vez por run. */
 const nascidas = new Map<string, number>(); // run (ou chamada) -> instante em que a faixa nasceu; o histórico nunca entra
 /** Marcador da faixa: md-layers para todo run (antes md-cog_play no subagente e `▸`
  * no shell); sem Nerd Font, `▸`. */
@@ -58,9 +61,10 @@ export function bandaRun(
 ): string {
 	const reg = (globalThis as Record<symbol, unknown>)[Symbol.for("nycode.run.registry")] as Registro | undefined;
 	const rec = v.estado === "run" && v.id ? reg?.get?.(v.id) : undefined;
-	const vivo = rec?.state === "running" && typeof rec.startedAt === "number";
+	const inicio = rec?.state === "running" ? rec.startedAt : undefined;
+	const vivo = typeof inicio === "number";
 	const now = vivo ? tocar(ctx) : 0;
-	const tempo = vivo ? relogio(Date.now() - rec!.startedAt!) : v.tempo;
+	const tempo = vivo ? relogio(Date.now() - inicio) : v.tempo;
 	const pos = Math.floor(now / 70) % (BARRA + 3);
 	const barra =
 		vivo && anima()
@@ -71,7 +75,8 @@ export function bandaRun(
 	// Lab /runbanda desenho 19 "Refinada · md-layers" + "Barra varrendo" (antes `estado · tempo · linhas` e
 	// `id · tecla abre · hora`): `ícone nome  [barra] estado · tempo · tipo · exit N · N linhas · comando`; à direita `id · hora`.
 	const saida = v.estado !== "run" && /^(exit [1-9-]|sinal )/.test(v.rotulo) ? theme.fg(COR[v.estado], v.rotulo) : "";
-	const cmd = v.cmd ? (v.cmd.length > CMD_MAX ? `${v.cmd.slice(0, CMD_MAX - 2)} …` : v.cmd) : "";
+	const cmdLimpo = v.cmd ? plano(v.cmd) : "";
+	const cmd = cmdLimpo.length > CMD_MAX ? `${cmdLimpo.slice(0, CMD_MAX - 2)} …` : cmdLimpo;
 	const fatos = [
 		theme.fg(COR[v.estado], PALAVRA[v.estado]),
 		tempo && theme.fg("dim", tempo),
@@ -82,7 +87,7 @@ export function bandaRun(
 	]
 		.filter(Boolean)
 		.join(theme.fg("dim", " · "));
-	const esq = ` ${theme.fg(COR[v.estado], marca())} ${theme.fg("toolTitle", theme.bold(v.nome))}  ${barra}${fatos}`;
+	const esq = ` ${theme.fg(COR[v.estado], marca())} ${theme.fg("toolTitle", theme.bold(plano(v.nome)))}  ${barra}${fatos}`;
 	const dir = `${theme.fg("dim", [v.id, o.hora].filter(Boolean).join(" · "))} `;
 	const rw = visibleWidth(dir);
 	const e = fitLine(esq, Math.max(1, w - rw - 2));
@@ -91,17 +96,6 @@ export function bandaRun(
 	// Só uma chamada ao vivo (recém-terminada) nasce, e só na primeira vez do run; re-desenho e histórico já a mostram pronta.
 	const chave = v.id ?? ctx.toolCallId;
 	const agora = o.agora?.() ?? performance.now();
-	if (chave && anima()) {
-		const idade = nascidas.has(chave) ? undefined : idadeFim(ctx, NASCE_MS, agora);
-		if (idade !== undefined) {
-			if (nascidas.size > 300) nascidas.clear();
-			nascidas.set(chave, agora - idade);
-		}
-		const t0 = nascidas.get(chave);
-		const k = t0 === undefined ? 1 : (agora - t0) / NASCE_MS;
-		const fundo = safeAnsi(() => theme.getBgAnsi?.("customMessageBg")),
-			texto = safeAnsi(() => theme.getFgAnsi?.("text"));
-		if (k < 1 && fundo && texto) return esmaecer(pronta, 1 - (1 - Math.max(0, k)) ** 3, fundo, texto);
-	}
-	return pronta;
+	if (!chave || !anima()) return pronta;
+	return esmaeceLinhas([pronta], theme, progressoNasce(nascidas, chave, ctx, agora))[0] ?? pronta;
 }

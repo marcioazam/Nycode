@@ -40,8 +40,10 @@ export function cabecalhoCurvo(esq: string, lado: string, w: number, t: Tema, er
 }
 
 /** Linha de respiro `│ … │` na largura `w`, fundo neutro (mesma pintura de `quadro`). */
+/** customMessageBg under the frame; molduraOk already requires `bg`, so the fallback only keeps the types honest. */
+const fundoNeutro = (t: Tema, s: string): string => (t.bg ? t.bg("customMessageBg", s) : s);
 const linhaVazia = (w: number, t: Tema) =>
-	t.fg("borderMuted", "│") + t.bg!("customMessageBg", " ".repeat(Math.max(0, w - 2))) + t.fg("borderMuted", "│");
+	t.fg("borderMuted", "│") + fundoNeutro(t, " ".repeat(Math.max(0, w - 2))) + t.fg("borderMuted", "│");
 
 /** Corpo emoldurado: `│ linha │` sobre customMessageBg, uma linha de respiro e o fecho; nasce do fundo ao chegar (relógio `agora` injetável). */
 export function quadro(corpo: (iw: number) => string[], t: Tema, ctx: Ctx, erro: boolean, agora?: () => number): Comp {
@@ -55,9 +57,7 @@ export function quadro(corpo: (iw: number) => string[], t: Tema, ctx: Ctx, erro:
 			if (!molduraOk(t, w) || !open) return rows.map((r) => `  ${fitLine(r, Math.max(1, w - 2))}`);
 			const pinta = (r: string) => {
 				const c = keepBg(fitLine(r, iw), open);
-				return (
-					fr("│") + t.bg!("customMessageBg", ` ${c}${" ".repeat(Math.max(0, iw - visibleWidth(c)))} `) + fr("│")
-				);
+				return fr("│") + fundoNeutro(t, ` ${c}${" ".repeat(Math.max(0, iw - visibleWidth(c)))} `) + fr("│");
 			};
 			const out = [...rows.map(pinta), pinta(""), fr(`╰${"─".repeat(w - 2)}╯`)];
 			return nasce(out, t, anima() ? idadeFim(ctx, NASCE_MS, agora?.()) : undefined);
@@ -99,9 +99,10 @@ export function moldurado(e: Entrada): Comp | undefined {
 			},
 			true,
 		); // a chamada mantém os quadros da entrada
+	const { sintaxe, erro } = e;
 	const linhas: ((iw: number) => string[]) | undefined =
-		e.sintaxe && e.name === "write" && !e.expanded && !e.ctx.isError
-			? () => [e.sintaxe!]
+		sintaxe && e.name === "write" && !e.expanded && !e.ctx.isError
+			? () => [sintaxe]
 			: e.expanded
 				? (iw) => {
 						// Called on the component: native bodies are classes (Text) whose render reads `this`.
@@ -109,8 +110,8 @@ export function moldurado(e: Entrada): Comp | undefined {
 						const i = r.findIndex((l) => l.trim() !== "");
 						return i < 0 ? [] : r.slice(i);
 					}
-				: e.ctx.isError && e.erro
-					? () => [e.theme.fg("error", e.erro!)]
+				: e.ctx.isError && erro
+					? () => [e.theme.fg("error", erro)]
 					: undefined;
 	return linhas ? sai(quadro(linhas, e.theme, e.ctx, e.ctx.isError === true, e.agora), true) : undefined;
 }

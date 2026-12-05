@@ -9,12 +9,12 @@
  */
 import { visibleWidth } from "@nycode/tui";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
+import { esmaeceLinhas, progressoNasce } from "../frame/rise-in.ts";
 import { dicaTecla } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
-import { anima, esmaecer, respira, safeAnsi } from "../motion/motion.ts";
-import { idadeFim, tocar } from "../motion/tool-live-state.ts";
+import { anima, respira } from "../motion/motion.ts";
+import { tocar } from "../motion/tool-live-state.ts";
 
-export const NASCE_MS = 450;
 const plano = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 type Tema = {
 	fg: (c: string, t: string) => string;
@@ -38,7 +38,6 @@ export type Pergunta = {
 };
 const LABEL_TAG = /^(.*\S)\s*\(([^()]*)\)\s*$/;
 const nascidas = new Map<string, number>(); // chamada -> instante em que o bloco nasceu; o histórico nunca entra
-const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 /** As perguntas do resultado (lote em `questions`, ou a única no próprio `details`); undefined sem `details`. */
 export function perguntasDe(result: unknown): Pergunta[] | undefined {
@@ -83,10 +82,7 @@ export function perguntaBloco(
 		// Atalho e hora à direita, sem pílula, a hora terminando na margem direita (coluna da hora do Read).
 		const dir =
 			i === 0
-				? [
-						W >= 60 && o.dica ? dicaTecla(t as never, o.tecla || "ctrl+o", o.dica) : "",
-						o.hora ? t.fg("dim", o.hora) : "",
-					]
+				? [W >= 60 && o.dica ? dicaTecla(t, o.tecla || "ctrl+o", o.dica) : "", o.hora ? t.fg("dim", o.hora) : ""]
 						.filter(Boolean)
 						.join("  ")
 				: "";
@@ -115,16 +111,7 @@ export function perguntaBloco(
 function nasce(rows: string[], t: Tema, ctx: Ctx, agora: number): string[] {
 	const id = ctx.toolCallId;
 	if (!id || !anima()) return rows;
-	const idade = nascidas.has(id) ? undefined : idadeFim(ctx, NASCE_MS, agora);
-	if (idade !== undefined) {
-		if (nascidas.size > 300) nascidas.clear();
-		nascidas.set(id, agora - idade);
-	}
-	const t0 = nascidas.get(id);
-	const k = t0 === undefined ? 1 : (agora - t0) / NASCE_MS;
-	const fundo = safeAnsi(() => t.getBgAnsi?.("customMessageBg")),
-		texto = safeAnsi(() => t.getFgAnsi?.("text"));
-	return k < 1 && fundo && texto ? rows.map((r) => (r ? esmaecer(r, ease(k), fundo, texto) : r)) : rows;
+	return esmaeceLinhas(rows, t, progressoNasce(nascidas, id, ctx, agora));
 }
 
 /** Componente do resultado: `hora` e `tecla` são lidos a cada desenho; `agora` injeta o relógio nos testes. */

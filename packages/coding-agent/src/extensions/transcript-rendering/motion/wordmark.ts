@@ -8,7 +8,7 @@
 
 import type { TerminalColorMode } from "@nycode/tui";
 import { backgroundAnsi, foregroundAnsi, rgbColor } from "@nycode/tui";
-import { lerpRgb } from "./motion.ts";
+import { easeInOut as easeIO, lerpRgb } from "./motion.ts";
 
 type Rgb = readonly [number, number, number];
 const B = "..........",
@@ -79,10 +79,6 @@ const quique = (t: number) => {
 			: x < 2.5 / d
 				? n * (x - 2.25 / d) ** 2 + 0.9375
 				: n * (x - 2.625 / d) ** 2 + 0.984375;
-};
-const easeIO = (t: number) => {
-	const x = Math.min(1, Math.max(0, t));
-	return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
 };
 
 export type CoresMarca = { claro: boolean; destaque?: Rgb };
