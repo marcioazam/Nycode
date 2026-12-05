@@ -180,13 +180,13 @@ type UndefinedPartial<T> = { [K in keyof T]?: T[K] | undefined };
 export type HarnessSettings = {
 	/** Default extension selection; absent: every installed extension, in install order. */
 	readonly extensions?: readonly Extension[] | undefined;
-	readonly stream?: ConversationStreamOptions;
-	readonly retry?: Partial<ConversationRetryPolicy>;
-	readonly compaction?: CompactionSettings;
+	readonly stream?: ConversationStreamOptions | undefined;
+	readonly retry?: Partial<ConversationRetryPolicy> | undefined;
+	readonly compaction?: CompactionSettings | undefined;
 	readonly progress?: UndefinedPartial<ProgressPolicy>;
-	readonly toolExecution?: ToolExecutionMode;
-	readonly steeringMode?: QueueMode;
-	readonly followUpMode?: QueueMode;
+	readonly toolExecution?: ToolExecutionMode | undefined;
+	readonly steeringMode?: QueueMode | undefined;
+	readonly followUpMode?: QueueMode | undefined;
 	/**
 	 * How long an inactive conversation keeps its last context read in memory, so its next run reads only newer entries.
 	 * Inactive: idle, or with all its live work parked (sleeping, waiting, or holding an outcome). Active conversations
