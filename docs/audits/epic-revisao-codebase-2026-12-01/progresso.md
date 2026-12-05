@@ -143,7 +143,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `97923ea70` | revisões EXT43, EXT45 e EXT46 pelo orquestrador (varredura dirigida das fronteiras: compartilhamento de sessão, temas, RPC/ACP, `fs`, `process`); 1 achado baixo (U02-EXT45-001, `as never` do upstream) | só docs |
 | `7624ec52b` | revisões EXT41 e EXT44 pelo orquestrador (varredura dirigida; sem achados) | só docs |
 | `4da323e5d` | revisão EXT42 pelo orquestrador (varredura dirigida; sem achados) | só docs |
-| (este) | revisões EXT47, EXT48 e EXT49 pelo orquestrador; U02-EXT48-001 corrigido (`agent-session-prompt.test.ts` 819 linhas dividido em dois); 2 achados baixos de tempo de parede registrados | os dois arquivos: 24 passed |
+| `0639038e6` | revisões EXT47, EXT48 e EXT49 pelo orquestrador; U02-EXT48-001 corrigido (`agent-session-prompt.test.ts` 819 linhas dividido em dois); 2 achados baixos de tempo de parede registrados | os dois arquivos: 24 passed |
+| (este) | limite de 800 linhas no diff do épico: `tools.test.ts` (801, os testes da EXT37 vão para `tools-sanitize.test.ts`) e `settings-manager.test.ts` (816, as configurações de tela e shell vão para `settings-display.test.ts`, com diretório temporário próprio para rodar em paralelo). `structure_changed.py` sobre o diff do épico: 85 problemas (54 arquivos, 31 diretórios), fila em `progresso.md` | os dois diretórios: 28 e 144 passed |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 
