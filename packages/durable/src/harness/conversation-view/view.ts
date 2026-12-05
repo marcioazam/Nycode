@@ -2,6 +2,7 @@ import { type Context, withoutAbortSignal } from "@nycode/chord/context";
 import { applyImmutable, type NonEmptyPath, type Op, type Path } from "@nycode/chord/delta";
 import type { JsonValue } from "@nycode/chord/json";
 import { Watch, type WatchCall, type WatchEnd, type WatchHandle } from "@nycode/chord/watch";
+import type { ConversationDocToken } from "../../definitions/document-types.ts";
 import { idFromNumber } from "../../ids.ts";
 import type { ObservedCommit } from "../../session/publication/commit-publisher.ts";
 import {
@@ -12,20 +13,9 @@ import {
 	observation,
 } from "../../session/publication/observer-guards.ts";
 import type { SessionImpl } from "../../session/session.ts";
-import type {
-	ConversationDocToken,
-	ConversationId,
-	ConversationRecord,
-	Cursor,
-	DocumentId,
-	EntryId,
-	EntryQuery,
-	EntryRecord,
-	JsonObject,
-	Observation,
-	Observer,
-	Storage,
-} from "../../types.ts";
+import type { Observation, Observer } from "../../session-types.ts";
+import type { Cursor, EntryQuery, Storage } from "../../storage/types.ts";
+import type { ConversationId, ConversationRecord, DocumentId, EntryId, EntryRecord, JsonObject } from "../../types.ts";
 import { AgentDoc } from "../documents/agent.ts";
 import { InboxDoc } from "../documents/inbox.ts";
 import { LiveDoc } from "../documents/live.ts";

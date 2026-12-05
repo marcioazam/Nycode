@@ -19,16 +19,9 @@ import { describe, expect, it } from "vitest";
 import { idFromNumber } from "../../../src/ids.ts";
 import { StoreStorage } from "../../../src/storage/store/index.ts";
 import { SubmissionsV1, submissionRow, TasksV1, taskRow } from "../../../src/storage/store/tables.ts";
+import type { Storage } from "../../../src/storage/types.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import type {
-	DocumentId,
-	Seq,
-	Storage,
-	SubmissionId,
-	SubmissionRecord,
-	TaskId,
-	TaskRecord,
-} from "../../../src/types.ts";
+import type { DocumentId, Seq, SubmissionId, SubmissionRecord, TaskId, TaskRecord } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
 
 const context = BACKGROUND_CONTEXT;

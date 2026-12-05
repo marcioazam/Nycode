@@ -1,7 +1,7 @@
 // The guard every synchronous observer of the Session runs behind, and how a Session's close ends what follows it.
 import type { Context } from "@nycode/chord/context";
 import { Watch, type WatchEnd } from "@nycode/chord/watch";
-import type { Observation } from "../../types.ts";
+import type { Observation } from "../../session-types.ts";
 
 /**
  * Run a host callback that must not fail its caller: a throw, or a promise it returns that rejects, goes to `onError`,

@@ -2,7 +2,8 @@
 
 import type { Draft } from "@nycode/chord/delta";
 import type { TaskCreationOptions } from "../../../session/transaction.ts";
-import type { ConversationId, EntryId, SubmissionId, TaskId, Tx } from "../../../types.ts";
+import type { Tx } from "../../../session-types.ts";
+import type { ConversationId, EntryId, SubmissionId, TaskId } from "../../../types.ts";
 import type { LiveState } from "../../documents/live.ts";
 import { GenerationTask } from "../generation.ts";
 import type { GenerationResult } from "./types.ts";

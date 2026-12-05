@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { idFromNumber } from "../../src/ids.ts";
 import { CachedStorage } from "../../src/session/cached-storage.ts";
 import { MemoryStorage } from "../../src/storage/memory.ts";
+import type { StorageWrite } from "../../src/storage/types.ts";
 import { commitWrites } from "../../src/testing/storage/commit-writes.ts";
-import type { ConversationId, StorageWrite, TaskId, TaskRecord } from "../../src/types.ts";
+import type { ConversationId, TaskId, TaskRecord } from "../../src/types.ts";
 import { context } from "../support/session-support.ts";
 
 function task(id: number, status: "pending" | "running" = "pending"): TaskRecord<JsonValue, JsonValue, JsonValue> {

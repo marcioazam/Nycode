@@ -1,15 +1,8 @@
 import type { JsonValue } from "@nycode/chord/json";
 import type { Task } from "../../types.ts";
-import type {
-	AnyTask,
-	Extension,
-	HookRegistration,
-	HooksOf,
-	HookTask,
-	PromptSection,
-	ToolRegistration,
-	Wrap,
-} from "../types.ts";
+import type { HookTask } from "../model-requests/hooks.ts";
+import type { AnyTask, HooksOf, ToolRegistration } from "../types.ts";
+import type { Extension, HookRegistration, PromptSection, Wrap } from "./types.ts";
 
 /** Identity function that types an extension. */
 export function defineExtension<Tool extends ToolRegistration = ToolRegistration>(

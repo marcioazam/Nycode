@@ -1,7 +1,8 @@
 // What one Transaction stages, and the guards every operation of it goes through.
 import type { Context } from "@nycode/chord/context";
 import { ReadAfterWrite } from "../../errors.ts";
-import type { ConversationId, DocumentId, StorageWrite, SubmissionId, SubmissionRecord, TaskId } from "../../types.ts";
+import type { StorageWrite } from "../../storage/types.ts";
+import type { ConversationId, DocumentId, SubmissionId, SubmissionRecord, TaskId } from "../../types.ts";
 import type {
 	AnyTaskRecord,
 	DocumentEntry,

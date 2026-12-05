@@ -2,8 +2,9 @@
 
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
+import type { Storage } from "../../src/storage/types.ts";
 import { commitWrites } from "../../src/testing/storage/commit-writes.ts";
-import type { Seq, Storage, TaskId, TaskRecord } from "../../src/types.ts";
+import type { Seq, TaskId, TaskRecord } from "../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../src/types.ts";
 
 type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;

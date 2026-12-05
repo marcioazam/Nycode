@@ -1,6 +1,7 @@
 import { StorageRequestError } from "../errors.ts";
 import { idFromNumber } from "../ids.ts";
-import type { Cursor, Id, Page, ScanOrder } from "../types.ts";
+import type { Id } from "../types.ts";
+import type { Cursor, Page, ScanOrder } from "./types.ts";
 
 /** Where a built-in storage scan starts: its order and the last ID a previous page returned. */
 export type ScanStart = {

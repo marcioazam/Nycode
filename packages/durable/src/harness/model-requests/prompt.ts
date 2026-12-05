@@ -3,7 +3,8 @@ import { declarationsEqual, getCurrentTools, toToolDeclaration } from "@nycode/a
 import type { Context } from "@nycode/chord/context";
 import { SystemEntry } from "../../definitions/entries.ts";
 import type { ContextEdit, TypedEntryDraft } from "../../types.ts";
-import type { ContextView, PromptInput, PromptSection, ToolRegistration } from "../types.ts";
+import type { PromptInput, PromptSection } from "../extensions/types.ts";
+import type { ContextView, ToolRegistration } from "../types.ts";
 
 /** Sections in effect after replaying system messages in order: set in place, `null` deletes, re-adding appends. */
 export function replaySections(messages: readonly Message[]): Map<string, string> {

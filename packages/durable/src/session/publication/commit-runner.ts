@@ -2,7 +2,8 @@
 import type { Context } from "@nycode/chord/context";
 import { addressId } from "../../definitions/documents.ts";
 import { ReadOnlySession } from "../../errors.ts";
-import type { Seq, StorageWrite } from "../../types.ts";
+import type { StorageWrite } from "../../storage/types.ts";
+import type { Seq } from "../../types.ts";
 import type { DocumentCache } from "../cache/document-cache.ts";
 import type { HeldChanges } from "../cache/held-changes.ts";
 import type { Ran } from "../line/mutation-line.ts";

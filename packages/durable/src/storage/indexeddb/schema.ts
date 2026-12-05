@@ -3,7 +3,6 @@ import type { JsonValue } from "@nycode/chord/json";
 import type {
 	ConversationId,
 	ConversationRecord,
-	DocumentContent,
 	DocumentCreate,
 	DocumentId,
 	DocumentRecord,
@@ -11,12 +10,12 @@ import type {
 	EntryRecord,
 	JsonObject,
 	Seq,
-	StorageWrite,
 	SubmissionId,
 	SubmissionRecord,
 	TaskId,
 	TaskRecord,
 } from "../../types.ts";
+import type { DocumentContent, StorageWrite } from "../types.ts";
 
 // The IndexedDB layout of a Durable database: its version, object stores, indexes, row shapes, and how a new
 // database is created.

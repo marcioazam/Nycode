@@ -4,15 +4,8 @@
 // is a round trip while the write lock is held; a group of commits must not cost one round trip per write.
 
 import type { SqliteExecutor } from "@nycode/chord/sqlite";
-import type {
-	DocumentContent,
-	DocumentCreate,
-	DocumentId,
-	DocumentRecord,
-	Id,
-	Seq,
-	StorageWrite,
-} from "../../../types.ts";
+import type { DocumentCreate, DocumentId, DocumentRecord, Id, Seq } from "../../../types.ts";
+import type { DocumentContent, StorageWrite } from "../../types.ts";
 import {
 	addressColumnsKey,
 	addressKey,

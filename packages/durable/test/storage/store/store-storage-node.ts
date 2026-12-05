@@ -4,7 +4,7 @@
 
 import type { NodeSqliteDatabaseOptions } from "@nycode/chord/sqlite/node";
 import type { SqliteStorageOptions } from "../../../src/storage/sqlite/index.ts";
-import type { Storage } from "../../../src/types.ts";
+import type { Storage } from "../../../src/storage/types.ts";
 import { openStoreStorage } from "./store-storage-support.ts";
 
 export {

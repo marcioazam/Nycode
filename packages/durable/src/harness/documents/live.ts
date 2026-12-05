@@ -3,20 +3,13 @@ import type { Draft } from "@nycode/chord/delta";
 import type { JsonRepresentation, JsonValue } from "@nycode/chord/json";
 import { defineDoc } from "../../definitions/documents.ts";
 import type { Transaction } from "../../session/transaction.ts";
-import type {
-	CommitOptions,
-	EntryId,
-	JsonObject,
-	SubmissionId,
-	SubmissionSettlement,
-	TaskId,
-	TaskRecord,
-	Tx,
-} from "../../types.ts";
+import type { CommitOptions, Tx } from "../../session-types.ts";
+import type { EntryId, JsonObject, SubmissionId, SubmissionSettlement, TaskId, TaskRecord } from "../../types.ts";
 import { convertPartial } from "../model-requests/assistant-entries.ts";
 import type { SchedulerOutcome } from "../scheduling/model/types.ts";
+import type { CompactionReason, CompactionResult } from "../settings.ts";
 import { TOOL_TASK_NAME } from "../tool-calls/task-types.ts";
-import type { CompactionReason, CompactionResult, ToolDiagnostic } from "../types.ts";
+import type { ToolDiagnostic } from "../types.ts";
 
 /** What a running tool call publishes, shared by model-issued and nested calls. */
 type SlotProgress = {

@@ -1,5 +1,6 @@
 import type { Op } from "@nycode/chord/delta";
-import type { DocumentAddress, DocumentContent, DocumentCreate, DocumentId, DocumentRecord, Seq } from "../../types.ts";
+import type { DocumentCreate, DocumentId, DocumentRecord, Seq } from "../../types.ts";
+import type { DocumentAddress, DocumentContent } from "../types.ts";
 
 // MemoryStorage's document indexes: map keys for scopes and addresses, and the delta runs a read folds.
 

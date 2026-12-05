@@ -1,34 +1,27 @@
 import type { Op } from "@nycode/chord/delta";
 import { copyJson, type JsonValue } from "@nycode/chord/json";
 import { checkIdentity, idFromNumber } from "../ids.ts";
+import type { DocumentAddress, StoredDocument } from "../storage/types.ts";
+import type { ConversationId, DocumentCreate, DocumentId, DocumentRecord, Id, JsonObject, TaskId } from "../types.ts";
 import type {
 	CheckpointInfo,
 	CommonDocDefinition,
 	ConversationDocFamilyToken,
 	ConversationDocToken,
-	ConversationId,
 	DocDefinition,
 	DocFamilyDefinition,
 	DocFamilyToken,
 	DocToken,
-	DocumentAddress,
-	DocumentCreate,
-	DocumentId,
-	DocumentRecord,
 	DocumentSemantics,
-	Id,
-	JsonObject,
 	LatestConversationSemantics,
 	RewindableConversationDocFamilyToken,
 	RewindableConversationDocToken,
 	RewindableConversationSemantics,
 	SessionDocFamilyToken,
 	SessionDocToken,
-	StoredDocument,
 	TaskDocFamilyToken,
 	TaskDocToken,
-	TaskId,
-} from "../types.ts";
+} from "./document-types.ts";
 
 type FamilyInput<T extends JsonObject, I extends JsonValue> = Omit<CommonDocDefinition<T>, "initial"> & {
 	readonly family: true;

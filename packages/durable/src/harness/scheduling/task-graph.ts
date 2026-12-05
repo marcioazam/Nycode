@@ -11,16 +11,9 @@ import {
 	observation,
 } from "../../session/publication/observer-guards.ts";
 import type { SessionImpl } from "../../session/session.ts";
-import type {
-	ConversationId,
-	JoinPolicy,
-	Observation,
-	Observer,
-	Storage,
-	TaskId,
-	TaskOutcome,
-	TaskRecord,
-} from "../../types.ts";
+import type { Observation, Observer } from "../../session-types.ts";
+import type { Storage } from "../../storage/types.ts";
+import type { ConversationId, JoinPolicy, TaskId, TaskOutcome, TaskRecord } from "../../types.ts";
 import { closedError, scanAll } from "../util.ts";
 import { LIVE_STATUSES, SCAN_PAGE_SIZE } from "./model/constants.ts";
 import { blockedSubject } from "./model/task-records.ts";

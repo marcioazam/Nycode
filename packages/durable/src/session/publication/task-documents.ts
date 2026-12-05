@@ -1,5 +1,7 @@
 // The current documents of each live task this Session created, so the commit that ends a task retires them without a scan.
-import type { DocumentId, DocumentRecord, Seq, StorageWrite, TaskId } from "../../types.ts";
+
+import type { StorageWrite } from "../../storage/types.ts";
+import type { DocumentId, DocumentRecord, Seq, TaskId } from "../../types.ts";
 import type { AdoptedDocuments } from "../transaction/types.ts";
 import type { Transaction } from "../transaction.ts";
 

@@ -1,5 +1,6 @@
 import type { JsonValue } from "@nycode/chord/json";
-import type { CompactionReason, ToolDiagnostic } from "../harness/types.ts";
+import type { CompactionReason } from "../harness/settings.ts";
+import type { ToolDiagnostic } from "../harness/types.ts";
 import type { Entry, EntryRecord, TypedEntry } from "../types.ts";
 
 /** Define a typed entry kind whose `is()` guard narrows by `EntryRecord.kind`. */

@@ -1,6 +1,7 @@
 // The Session's reads of a conversation's newest entry and head marker, from its own commits when it owns its Storage.
 import type { Context } from "@nycode/chord/context";
-import type { ConversationId, EntryId, Storage } from "../../types.ts";
+import type { Storage } from "../../storage/types.ts";
+import type { ConversationId, EntryId } from "../../types.ts";
 import type { ConversationTails, HeadMarker } from "../conversation-tails.ts";
 import { appendKey, conversationKey } from "../keys.ts";
 

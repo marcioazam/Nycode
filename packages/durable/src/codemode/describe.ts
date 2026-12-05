@@ -8,7 +8,8 @@
  */
 import type { CodemodeJsonSchema } from "@nycode/codemode";
 import { renderToolSample, toCodemodeIdentifier } from "@nycode/codemode/declarations";
-import type { Extension, ToolNamespace, ToolRegistration } from "../harness/types.ts";
+import type { Extension, ToolNamespace } from "../harness/extensions/types.ts";
+import type { ToolRegistration } from "../harness/types.ts";
 import { MODELS_DESCRIPTION } from "./models.ts";
 
 /** Default token budget of the tool declarations in the `codemode` section, as in the coding agent. */

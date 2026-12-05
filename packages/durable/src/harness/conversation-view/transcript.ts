@@ -1,6 +1,7 @@
 import type { Context } from "@nycode/chord/context";
 import { idFromNumber } from "../../ids.ts";
-import type { Cursor, EntryId, EntryQuery, EntryRecord, Page } from "../../types.ts";
+import type { Cursor, EntryQuery, Page } from "../../storage/types.ts";
+import type { EntryId, EntryRecord } from "../../types.ts";
 import type { ConversationView, ConversationWindow } from "./view.ts";
 
 /** One row of a client's transcript. */

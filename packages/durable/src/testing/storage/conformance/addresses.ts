@@ -1,15 +1,8 @@
 // Logical addresses, document lifecycle failures and rollbacks (storage conformance cases, split from `storage-conformance.ts` for the 800-line limit).
 
 import type { JsonValue } from "@nycode/chord/json";
-import type {
-	DocumentCreate,
-	DocumentId,
-	EntryId,
-	StorageWrite,
-	SubmissionId,
-	SubmissionRecord,
-	TaskId,
-} from "../../../types.ts";
+import type { StorageWrite } from "../../../storage/types.ts";
+import type { DocumentCreate, DocumentId, EntryId, SubmissionId, SubmissionRecord, TaskId } from "../../../types.ts";
 import type { StorageConformanceCase, StorageConformanceOptions } from "../../types.ts";
 import { commitWrites } from "../commit-writes.ts";
 import { context, createCase, createRoot, type Expect, entry, pendingTask } from "./helpers.ts";

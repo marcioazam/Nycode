@@ -1,5 +1,7 @@
 /** Diagnostics: index sizes, kept-context state and the inspection of live tasks. */
-import type { HarnessInspection, RegistrySnapshot, TaskInspection } from "../../types.ts";
+
+import type { RegistrySnapshot } from "../../extensions/types.ts";
+import type { HarnessInspection, TaskInspection } from "../../types.ts";
 import { awaitPublished } from "../coordination/decision-region.ts";
 import { fitDefinition, waitingOn } from "../dispatch/resolution.ts";
 import { isAsleep } from "../dispatch/wake.ts";

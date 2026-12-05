@@ -1,4 +1,5 @@
-import type { DocumentAddress, DocumentCreate, DocumentRecord, Id, StorageWrite } from "../../types.ts";
+import type { DocumentCreate, DocumentRecord, Id } from "../../types.ts";
+import type { DocumentAddress, StorageWrite } from "../types.ts";
 import type { ScopeColumns } from "./schema.ts";
 
 // A document address as IndexedDB index columns, and the record ID a write claims.

@@ -1,8 +1,9 @@
 // Deferred commits (`CommitPersistence`): changes adopted in memory first, pinned in the cache, stored later in a batch.
 import { BACKGROUND_CONTEXT, type Context } from "@nycode/chord/context";
 import { PendingOps } from "@nycode/chord/delta";
+import type { DocumentCommitChange, StorageWrite } from "../../storage/types.ts";
 import type { Timers } from "../../timers.ts";
-import type { DocumentCommitChange, DocumentId, Seq, StorageWrite } from "../../types.ts";
+import type { DocumentId, Seq } from "../../types.ts";
 import { documentKey, incarnationKey } from "../keys.ts";
 import type { MutationLine } from "../line/mutation-line.ts";
 import type { CommitPublisher, ObservedCommit } from "../publication/commit-publisher.ts";

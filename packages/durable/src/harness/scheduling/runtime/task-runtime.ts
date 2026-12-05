@@ -16,7 +16,8 @@ import type {
 import { rangeEntry, readContextFrom } from "../../context.ts";
 import { agentHooks } from "../../documents/agent.ts";
 import { providerSessionsByRuntime } from "../../documents/provider.ts";
-import type { Agent, SettledTask } from "../../types.ts";
+import type { Agent } from "../../settings.ts";
+import type { SettledTask } from "../../types.ts";
 import { conversationEntries, optionalExtension } from "../../util.ts";
 import { markIdle, scheduleExpiry } from "../contexts/kept-contexts.ts";
 import { decisionRegion, readLiveRecord, recordRead } from "../coordination/decision-region.ts";

@@ -2,17 +2,15 @@
 import type { Context } from "@nycode/chord/context";
 import type { WatchEnd } from "@nycode/chord/watch";
 import type { SpanAttributes } from "@nycode/telemetry";
+import type { CommitObservation, CommitObserver } from "../../session-types.ts";
 import type {
 	CommitChange,
-	CommitObservation,
-	CommitObserver,
 	CommitPublication,
 	DocumentCommitChange,
-	ReportInfo,
-	Seq,
 	Storage,
 	StorageWrite,
-} from "../../types.ts";
+} from "../../storage/types.ts";
+import type { ReportInfo, Seq } from "../../types.ts";
 import type { AdoptedDocuments } from "../transaction/types.ts";
 import { type GuardedObserver, guardObserver } from "./observer-guards.ts";
 

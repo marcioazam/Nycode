@@ -7,8 +7,10 @@ import { sectionExtension } from "../documents/agent.ts";
 import { prepareBoundary } from "../documents/inbox.ts";
 import { cutOffTooOften, endRun, LiveDoc, PROGRESS_COMMIT } from "../documents/live.ts";
 import { ensureProviderSessionId } from "../documents/provider.ts";
+import type { PromptInput } from "../extensions/types.ts";
+import type { CompactionPolicy, CompactionResult } from "../settings.ts";
 import { appendToolResult, harnessError } from "../tool-calls/results.ts";
-import type { CompactionPolicy, CompactionResult, ContextView, GenerationHooks, PromptInput } from "../types.ts";
+import type { ContextView } from "../types.ts";
 import { optionalExtension } from "../util.ts";
 import { convertPartial } from "./assistant-entries.ts";
 import { compactionPolicy, createCompaction, estimateContext, selectCut } from "./compaction.ts";
@@ -39,6 +41,7 @@ import {
 	type GenerationResult,
 	type Next,
 } from "./generation/types.ts";
+import type { GenerationHooks } from "./hooks.ts";
 import { planSystemEntries, renderSections, replaySections } from "./prompt.ts";
 
 /**

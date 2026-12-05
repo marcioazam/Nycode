@@ -1,18 +1,8 @@
 import { apply, type Op } from "@nycode/chord/delta";
 import { StorageRequestError } from "../../errors.ts";
-import type {
-	DocumentAddress,
-	DocumentCreate,
-	DocumentId,
-	DocumentPoint,
-	DocumentRecord,
-	Id,
-	JsonObject,
-	Seq,
-	StorageWrite,
-	StoredDocument,
-} from "../../types.ts";
+import type { DocumentCreate, DocumentId, DocumentRecord, Id, JsonObject, Seq } from "../../types.ts";
 import { isAliveAt, isCurrentOnly } from "../document-rules.ts";
+import type { DocumentAddress, DocumentPoint, StorageWrite, StoredDocument } from "../types.ts";
 import { addressKey, addressParts, addressPrefix } from "./addresses.ts";
 import { compoundIdRange, cursorValues, firstCursorValue, keyRanges, requestResult } from "./requests.ts";
 import {

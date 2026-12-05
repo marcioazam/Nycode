@@ -6,6 +6,7 @@ import { registerStorageConformance } from "@nycode/durable/testing";
 import { IDBKeyRange as FakeIDBKeyRange, IDBObjectStore as FakeIDBObjectStore, IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import { IndexedDbStorage } from "../../src/storage/indexeddb.ts";
+import type { Storage, StorageWrite } from "../../src/storage/types.ts";
 import { commitWrites } from "../../src/testing/storage/commit-writes.ts";
 import type {
 	ConversationId,
@@ -13,8 +14,6 @@ import type {
 	DocumentId,
 	EntryId,
 	Seq,
-	Storage,
-	StorageWrite,
 	SubmissionId,
 	TaskId,
 } from "../../src/types.ts";

@@ -1,6 +1,7 @@
 // How Durable's records map to SQLite: JSON text, and a document's scope and address columns.
 
-import type { DocumentAddress, DocumentCreate, DocumentRecord } from "../../../types.ts";
+import type { DocumentCreate, DocumentRecord } from "../../../types.ts";
+import type { DocumentAddress } from "../../types.ts";
 
 /** A value of a stored cell, as Durable's rows hold them. */
 export type Cell = string | number | null;

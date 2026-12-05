@@ -1,15 +1,8 @@
 import type { JsonValue } from "@nycode/chord/json";
 import type { FileError } from "../../env/index.ts";
 import { seqFromNumber } from "../../ids.ts";
-import type {
-	DocumentContent,
-	DocumentCreate,
-	DocumentId,
-	Seq,
-	StorageWrite,
-	TaskId,
-	TaskRecord,
-} from "../../types.ts";
+import type { DocumentCreate, DocumentId, Seq, TaskId, TaskRecord } from "../../types.ts";
+import type { DocumentContent, StorageWrite } from "../types.ts";
 import { JsonlCorruptionError } from "./errors.ts";
 
 // The JSONL storage format: the main file's commit markers and the sidecar records, their lines, and how a line read

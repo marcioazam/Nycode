@@ -6,15 +6,14 @@ import type { TelemetryCarrier } from "@nycode/telemetry";
 import type { ExecutionEnv } from "../../../env/index.ts";
 import type { SessionImpl } from "../../../session/session.ts";
 import type { Transaction } from "../../../session/transaction.ts";
+import type { DocumentWatch } from "../../../session-types.ts";
+import type { Storage, StorageWrite } from "../../../storage/types.ts";
 import type { Timers } from "../../../timers.ts";
 import type {
 	ConversationId,
-	DocumentWatch,
 	JsonObject,
 	ReportInfo,
 	RunningTask,
-	Storage,
-	StorageWrite,
 	TaskDefinition,
 	TaskId,
 	TaskOutcome,
@@ -23,16 +22,9 @@ import type {
 	TaskState,
 	WakeReason,
 } from "../../../types.ts";
-import type {
-	Agent,
-	AnyTask,
-	ConversationHandle,
-	HarnessOptions,
-	RegistryReader,
-	RegistrySnapshot,
-	Settings,
-	Wake,
-} from "../../types.ts";
+import type { RegistryReader, RegistrySnapshot } from "../../extensions/types.ts";
+import type { Agent, Settings } from "../../settings.ts";
+import type { AnyTask, ConversationHandle, HarnessOptions, Wake } from "../../types.ts";
 
 export type AnyTaskRecord = TaskRecord<JsonValue, JsonValue, JsonValue>;
 /** A record that can still run code: pending, running, waiting, or sleeping. */

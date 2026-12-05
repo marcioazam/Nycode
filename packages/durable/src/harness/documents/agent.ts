@@ -2,8 +2,9 @@ import type { Draft } from "@nycode/chord/delta";
 import { copyJson } from "@nycode/chord/json";
 import { defineDoc } from "../../definitions/documents.ts";
 import { documentRetention, persistWithin } from "../../session/cache/retention.ts";
-import type { ConversationId, ConversationRecord, Tx } from "../../types.ts";
-import { wrapComposite } from "../tool-calls/parks.ts";
+import type { Tx } from "../../session-types.ts";
+import type { ConversationId, ConversationRecord } from "../../types.ts";
+import type { Extension, PromptSection, RegistrySnapshot } from "../extensions/types.ts";
 import type {
 	Agent,
 	AgentChange,
@@ -11,14 +12,12 @@ import type {
 	CompactionPolicy,
 	CompactionSettings,
 	ConversationRetryPolicy,
-	Extension,
 	HarnessSettings,
 	ProgressPolicy,
-	PromptSection,
-	RegistrySnapshot,
 	Settings,
-	ToolRegistration,
-} from "../types.ts";
+} from "../settings.ts";
+import { wrapComposite } from "../tool-calls/parks.ts";
+import type { ToolRegistration } from "../types.ts";
 
 export const DEFAULT_RETRY_POLICY: ConversationRetryPolicy = {
 	enabled: true,

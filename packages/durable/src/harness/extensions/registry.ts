@@ -2,7 +2,8 @@ import { INSTRUCTIONS_KEY } from "../documents/agent.ts";
 import { CompactionTask } from "../model-requests/compaction.ts";
 import { GenerationTask } from "../model-requests/generation.ts";
 import { ToolTask } from "../tool-calls/tool.ts";
-import type { AnyTask, Extension, PromptSection, Registry, RegistrySnapshot, ToolRegistration } from "../types.ts";
+import type { AnyTask, ToolRegistration } from "../types.ts";
+import type { Extension, PromptSection, Registry, RegistrySnapshot } from "./types.ts";
 
 const SECTION_KEY = /^[a-z][a-z0-9_-]*$/;
 

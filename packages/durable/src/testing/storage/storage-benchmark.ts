@@ -1,13 +1,12 @@
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
+import type { Storage, StorageWrite } from "../../storage/types.ts";
 import type {
 	ConversationId,
 	DocumentCreate,
 	DocumentId,
 	EntryId,
 	Seq,
-	Storage,
-	StorageWrite,
 	SubmissionId,
 	TaskId,
 	TaskRecord,

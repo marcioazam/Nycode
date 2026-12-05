@@ -2,7 +2,8 @@
 import { type Context, withoutAbortSignal } from "@nycode/chord/context";
 import { errorMessage } from "../../../errors.ts";
 import type { Transaction } from "../../../session/transaction.ts";
-import type { AnyTask, RegistrySnapshot } from "../../types.ts";
+import type { RegistrySnapshot } from "../../extensions/types.ts";
+import type { AnyTask } from "../../types.ts";
 import { decisionRegion, readLiveRecord } from "../coordination/decision-region.ts";
 import { failSession } from "../coordination/host-calls.ts";
 import { scheduleReconcile } from "../coordination/triggers.ts";

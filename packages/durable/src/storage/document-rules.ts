@@ -1,4 +1,5 @@
-import type { DocumentCreate, DocumentPoint, DocumentRecord } from "../types.ts";
+import type { DocumentCreate, DocumentRecord } from "../types.ts";
+import type { DocumentPoint } from "./types.ts";
 
 // Rules of the storage contract for document records, the same in every backend.
 

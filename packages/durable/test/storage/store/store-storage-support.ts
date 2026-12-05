@@ -5,7 +5,7 @@ import { openStore, sqliteBackend } from "@nycode/chord";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { type NodeSqliteDatabaseOptions, openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { StoreStorage } from "../../../src/storage/store/index.ts";
-import type { Storage } from "../../../src/types.ts";
+import type { Storage } from "../../../src/storage/types.ts";
 
 /** The owner name the test storages use. */
 export const TEST_OWNER = "durable.test";

@@ -17,18 +17,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { idFromNumber } from "../../../src/ids.ts";
 import { MemoryStorage } from "../../../src/index.ts";
 import { SessionImpl } from "../../../src/session/session.ts";
+import type { CommitResult } from "../../../src/session-types.ts";
 import { StoreStorage } from "../../../src/storage/store/index.ts";
+import type { Storage, StorageWrite } from "../../../src/storage/types.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import type {
-	CommitResult,
-	ConversationId,
-	DocumentCreate,
-	DocumentId,
-	EntryId,
-	Seq,
-	Storage,
-	StorageWrite,
-} from "../../../src/types.ts";
+import type { ConversationId, DocumentCreate, DocumentId, EntryId, Seq } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
 import { flush } from "../../support/session-support.ts";
 import { openStoreStorage } from "./store-storage-support.ts";

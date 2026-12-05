@@ -3,15 +3,8 @@ import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { addressId } from "../../definitions/documents.ts";
 import { deliverSignal, isSettled, SubmissionSettled } from "../../definitions/signals.ts";
 import type { SettledSubmissionRecord } from "../../harness/types.ts";
-import type {
-	Cursor,
-	DocumentId,
-	DocumentRecord,
-	StorageWrite,
-	SubmissionNotify,
-	SubmissionRecord,
-	TaskId,
-} from "../../types.ts";
+import type { Cursor, StorageWrite } from "../../storage/types.ts";
+import type { DocumentId, DocumentRecord, SubmissionNotify, SubmissionRecord, TaskId } from "../../types.ts";
 import { SCAN_PAGE_SIZE } from "../forks.ts";
 import { scopeKey } from "../keys.ts";
 import { planDocument, publishes } from "./document-plans.ts";

@@ -12,15 +12,13 @@ import { idFromNumber } from "../../../src/ids.ts";
 import { MemoryStorage } from "../../../src/storage/memory.ts";
 import { openNodeSqliteDatabase } from "../../../src/storage/sqlite/node.ts";
 import { SqliteStorage } from "../../../src/storage/sqlite/storage.ts";
+import type { DocumentContent, Storage, StorageWrite } from "../../../src/storage/types.ts";
 import type {
 	ConversationId,
-	DocumentContent,
 	DocumentCreate,
 	DocumentId,
 	EntryId,
 	Seq,
-	Storage,
-	StorageWrite,
 	SubmissionId,
 	TaskId,
 	TaskRecord,

@@ -2,8 +2,10 @@ import type { Draft } from "@nycode/chord/delta";
 import { copyJson, type JsonRepresentation } from "@nycode/chord/json";
 import { defineDoc } from "../../definitions/documents.ts";
 import { UserEntry } from "../../definitions/entries.ts";
-import type { ConversationId, EntryDraft, EntryId, EntryRecord, JsonObject, SubmissionId, Tx } from "../../types.ts";
-import type { InputEntry, QueueMode, Settings, UserInput } from "../types.ts";
+import type { Tx } from "../../session-types.ts";
+import type { ConversationId, EntryDraft, EntryId, EntryRecord, JsonObject, SubmissionId } from "../../types.ts";
+import type { Settings } from "../settings.ts";
+import type { InputEntry, QueueMode, UserInput } from "../types.ts";
 
 /** A queued submission: user input for a run, with the entry it is placed as when not `nycode.user`, or an entry write. */
 export type InboxItem =

@@ -15,12 +15,12 @@ import { utf8ByteLength } from "../../truncate.ts";
 import type { JsonObject, Task, TaskId, TaskOptions, WakeReason } from "../../types.ts";
 import { LiveDoc, PROGRESS_COMMIT, toolSlot } from "../documents/live.ts";
 import { assignJson } from "../model-requests/assign-json.ts";
+import type { ToolHookCall } from "../model-requests/hooks.ts";
 import type {
 	NestedToolCall,
 	NestedToolExecutionResult,
 	ToolDiagnostic,
 	ToolExecutionApi,
-	ToolHookCall,
 	ToolRegistration,
 } from "../types.ts";
 import { BASE_PARKS, type ParkCarrier } from "./parks.ts";

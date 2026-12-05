@@ -3,13 +3,13 @@
 
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
+import type { Storage } from "../../../storage/types.ts";
 import {
 	type ConversationId,
 	type EntryId,
 	type EntryRecord,
 	ROOT_CONVERSATION_ID,
 	type Seq,
-	type Storage,
 	type TaskId,
 	type TaskRecord,
 } from "../../../types.ts";

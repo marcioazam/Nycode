@@ -3,11 +3,13 @@ import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { createTypedMetrics, NOOP_TELEMETRY_CONTEXT, NOOP_TELEMETRY_METRICS } from "@nycode/telemetry";
 import type { SessionImpl } from "../../../session/session.ts";
+import type { Storage, StorageWrite } from "../../../storage/types.ts";
 import type { Timers } from "../../../timers.ts";
-import type { ConversationId, ReportInfo, Storage, StorageWrite, TaskId } from "../../../types.ts";
+import type { ConversationId, ReportInfo, TaskId } from "../../../types.ts";
 import type { ContextRange } from "../../context.ts";
+import type { RegistryReader } from "../../extensions/types.ts";
 import { DURABLE_TELEMETRY_SCHEMA } from "../../telemetry.ts";
-import type { AnyTask, HarnessOptions, RegistryReader, SettledTask, Wake } from "../../types.ts";
+import type { AnyTask, HarnessOptions, SettledTask, Wake } from "../../types.ts";
 import { Waiters } from "../../util.ts";
 import type { AnyTaskRecord, Invocation, Node, TaskNode, TaskSchedulerOptions } from "./types.ts";
 

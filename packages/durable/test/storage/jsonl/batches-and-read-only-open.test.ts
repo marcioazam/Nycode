@@ -8,8 +8,9 @@ import { describe, expect, it } from "vitest";
 import type { FileError, Result } from "../../../src/env/index.ts";
 import { NodeExecutionEnv } from "../../../src/env/node.ts";
 import { JsonlStorage, JsonlStorageReadOnlyError } from "../../../src/storage/jsonl/index.ts";
+import type { StorageWrite } from "../../../src/storage/types.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import type { DocumentId, EntryId, StorageWrite, TaskId } from "../../../src/types.ts";
+import type { DocumentId, EntryId, TaskId } from "../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
 import { createRoot, pendingTask, terminalTask } from "../storage-fixtures.ts";
 import {

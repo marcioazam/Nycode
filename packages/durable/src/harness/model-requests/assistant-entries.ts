@@ -4,7 +4,8 @@ import type { AssistantMessage } from "@nycode/ai";
 import type { Draft } from "@nycode/chord/delta";
 import { copyJson } from "@nycode/chord/json";
 import { AssistantEntry } from "../../definitions/entries.ts";
-import type { ConversationId, Tx, TypedEntry } from "../../types.ts";
+import type { Tx } from "../../session-types.ts";
+import type { ConversationId, TypedEntry } from "../../types.ts";
 import type { LiveState } from "../documents/live.ts";
 import { recordUsage } from "../documents/usage.ts";
 

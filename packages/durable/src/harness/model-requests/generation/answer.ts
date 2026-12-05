@@ -6,7 +6,8 @@ import { isRetryableAssistantError, retryDelayMs } from "@nycode/ai/utils/retry"
 import type { Context } from "@nycode/chord/context";
 import type { Draft } from "@nycode/chord/delta";
 import { UserEntry } from "../../../definitions/entries.ts";
-import type { EntryId, Tx } from "../../../types.ts";
+import type { Tx } from "../../../session-types.ts";
+import type { EntryId } from "../../../types.ts";
 import { applyBoundary, type Boundary, hasQueuedReset, prepareBoundary } from "../../documents/inbox.ts";
 import { cutOffCount, endRun, LiveDoc, type LiveState } from "../../documents/live.ts";
 import { endedByCrashes } from "../../scheduling/model/task-records.ts";

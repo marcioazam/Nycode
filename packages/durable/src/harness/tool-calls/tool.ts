@@ -19,8 +19,9 @@ import {
 	salvageable,
 	toolSlot,
 } from "../documents/live.ts";
+import type { GateSleep, ToolHookCall, ToolHooks } from "../model-requests/hooks.ts";
 import { closeSignal } from "../scheduling/runtime/task-runtime.ts";
-import type { GateSleep, ToolExecutionResult, ToolHookCall, ToolHooks, ToolRegistration } from "../types.ts";
+import type { ToolExecutionResult, ToolRegistration } from "../types.ts";
 import { jsonEqual } from "./attempt.ts";
 import { cancel, run } from "./execution.ts";
 import { COMPLETED, type Ending, fromSlot, harnessError, invalid } from "./results.ts";

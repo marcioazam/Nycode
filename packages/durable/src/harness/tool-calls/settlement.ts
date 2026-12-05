@@ -8,12 +8,12 @@ import { formats } from "@nycode/schema/formats";
 import { toolExtension } from "../documents/agent.ts";
 import { findSlot, finishSlot, LiveDoc, removeNestedSlots } from "../documents/live.ts";
 import { recordUsage } from "../documents/usage.ts";
+import type { ToolHookCall } from "../model-requests/hooks.ts";
 import type {
 	NestedToolExecutionResult,
 	ToolControl,
 	ToolDiagnostic,
 	ToolExecutionResult,
-	ToolHookCall,
 	ToolRegistration,
 } from "../types.ts";
 import { optionalExtension } from "../util.ts";

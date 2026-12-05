@@ -12,16 +12,9 @@ import {
 } from "@nycode/chord";
 import type { SqliteExecutor } from "@nycode/chord/sqlite";
 import { seqFromNumber } from "../../ids.ts";
-import type {
-	DocumentAddress,
-	DocumentCreate,
-	DocumentId,
-	DocumentPoint,
-	DocumentRecord,
-	JsonObject,
-	StoredDocument,
-} from "../../types.ts";
+import type { DocumentCreate, DocumentId, DocumentRecord, JsonObject } from "../../types.ts";
 import { isAliveAt, isCurrentOnly } from "../document-rules.ts";
+import type { DocumentAddress, DocumentPoint, StoredDocument } from "../types.ts";
 
 /** The namespaces a storage claims under its owner: Durable's scopes (Chord's namespaces never contain a `:`). */
 export const SCOPE_NAMESPACES = ["session", "conversation:", "task:"] as const;

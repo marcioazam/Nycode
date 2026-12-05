@@ -4,7 +4,8 @@ import type { ToolCall } from "@nycode/ai";
 import type { JsonRepresentation, JsonValue } from "@nycode/chord/json";
 import { defineDocFamily } from "../../definitions/documents.ts";
 import type { EntryId, JsonObject, TaskId, TaskRuntime, WakeReason } from "../../types.ts";
-import type { NestedToolExecutionResult, ToolControl, ToolHooks } from "../types.ts";
+import type { ToolHooks } from "../model-requests/hooks.ts";
+import type { NestedToolExecutionResult, ToolControl } from "../types.ts";
 
 /**
  * A model-issued call, read from its assistant entry, or a nested call a running tool made through `executeTool()`,

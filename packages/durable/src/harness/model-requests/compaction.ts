@@ -5,6 +5,7 @@ import type { Context } from "@nycode/chord/context";
 import type { Draft } from "@nycode/chord/delta";
 import { CompactionEntry } from "../../definitions/entries.ts";
 import { defineTask } from "../../definitions/tasks.ts";
+import type { Tx } from "../../session-types.ts";
 import type {
 	ConversationId,
 	EntryDraft,
@@ -13,7 +14,6 @@ import type {
 	RunningTask,
 	TaskId,
 	TaskRuntime,
-	Tx,
 } from "../../types.ts";
 import { orderToolResults } from "../context.ts";
 import {
@@ -28,18 +28,17 @@ import {
 } from "../documents/live.ts";
 import { ensureProviderSessionId } from "../documents/provider.ts";
 import { recordUsage } from "../documents/usage.ts";
-import { admitSubmission } from "../submissions.ts";
 import type {
-	CompactionHooks,
 	CompactionPolicy,
 	CompactionReason,
 	CompactionResult,
 	CompactionSettings,
-	ContextView,
 	ConversationStreamOptions,
-	ModelRef,
 	Settings,
-} from "../types.ts";
+} from "../settings.ts";
+import { admitSubmission } from "../submissions.ts";
+import type { ContextView, ModelRef } from "../types.ts";
+import type { CompactionHooks } from "./hooks.ts";
 
 export type CompactionInput = { reason: CompactionReason; instructions?: string };
 

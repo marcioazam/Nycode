@@ -1,5 +1,7 @@
 // What a staged document writes and publishes, decided before Storage admission, and its adoption after Storage.
-import type { DocumentCommitChange, DocumentRecord, Seq } from "../../types.ts";
+
+import type { DocumentCommitChange } from "../../storage/types.ts";
+import type { DocumentRecord, Seq } from "../../types.ts";
 import { NO_OPERATIONS } from "./held-commits.ts";
 import type { TransactionState } from "./state.ts";
 import type { AdoptedDocuments, DocumentEntry, DocumentPlan } from "./types.ts";

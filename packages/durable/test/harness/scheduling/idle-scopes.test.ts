@@ -18,8 +18,9 @@ import {
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { SCHEDULER_IDLE_STATE } from "../../../src/harness/harness.ts";
+import type { StorageWrite } from "../../../src/storage/types.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
-import { ROOT_CONVERSATION_ID, type StorageWrite } from "../../../src/types.ts";
+import { ROOT_CONVERSATION_ID } from "../../../src/types.ts";
 import { ControlledStorage, context, flush } from "../../support/session-support.ts";
 import { aborted, type Deferred, deferred, eventually, openTasks, settled } from "../../support/task-support.ts";
 

@@ -2,7 +2,8 @@
 import type { Context } from "@nycode/chord/context";
 import type { SessionImpl } from "../../../session/session.ts";
 import type { Transaction } from "../../../session/transaction.ts";
-import type { CommitOptions, DocumentWatch, JsonObject } from "../../../types.ts";
+import type { CommitOptions, DocumentWatch } from "../../../session-types.ts";
+import type { JsonObject } from "../../../types.ts";
 import { closedError } from "../../util.ts";
 import { decisionRegion, readLiveRecord } from "../coordination/decision-region.ts";
 import { endedError } from "../invocation/lifecycle.ts";

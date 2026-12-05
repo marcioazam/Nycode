@@ -3,7 +3,8 @@
 
 import type { RegistryValue } from "@nycode/chord";
 import type { Context } from "@nycode/chord/context";
-import type { RegistryReader, RegistrySnapshot, ToolRegistration } from "../types.ts";
+import type { ToolRegistration } from "../types.ts";
+import type { RegistryReader, RegistrySnapshot } from "./types.ts";
 
 /**
  * A `RegistryReader` over a Chord registry value whose composition is a registry snapshot: `snapshot()` reads the

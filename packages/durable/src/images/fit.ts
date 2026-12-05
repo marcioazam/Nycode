@@ -8,8 +8,10 @@ import type { Context } from "@nycode/chord/context";
 import { errorMessage } from "../errors.ts";
 import { AgentDoc } from "../harness/documents/agent.ts";
 import { defineExtension, hook } from "../harness/extensions/define.ts";
+import type { Extension } from "../harness/extensions/types.ts";
+import type { ToolHookCall } from "../harness/model-requests/hooks.ts";
 import { ToolTask } from "../harness/tool-calls/tool.ts";
-import type { Extension, HookApi, ToolExecutionResult, ToolHookCall } from "../harness/types.ts";
+import type { HookApi, ToolExecutionResult } from "../harness/types.ts";
 import { detectSupportedImageMimeType } from "../tools/image-input/image-format.ts";
 import {
 	fromBase64,

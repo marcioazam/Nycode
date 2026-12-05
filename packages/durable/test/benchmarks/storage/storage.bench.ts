@@ -13,7 +13,8 @@ import { afterAll, bench, describe } from "vitest";
 import { openNodeJsonlStorage } from "../../../src/storage/jsonl/node.ts";
 import { MemoryStorage } from "../../../src/storage/memory.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
-import type { EntryId, Storage } from "../../../src/types.ts";
+import type { Storage } from "../../../src/storage/types.ts";
+import type { EntryId } from "../../../src/types.ts";
 import { openStoreStorage } from "../../storage/store/store-storage-support.ts";
 
 const STORAGE_BENCHMARK_BACKENDS = ["memory", "sqlite", "store", "jsonl"] as const;

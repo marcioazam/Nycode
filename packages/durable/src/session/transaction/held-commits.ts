@@ -1,6 +1,7 @@
 // A Transaction's part in deferred commits (`CommitPersistence`): what it holds in memory, takes back, and writes.
 import type { Op } from "@nycode/chord/delta";
-import type { DocumentCommitChange, DocumentContent, DocumentId, JsonObject, StorageWrite } from "../../types.ts";
+import type { DocumentCommitChange, DocumentContent, StorageWrite } from "../../storage/types.ts";
+import type { DocumentId, JsonObject } from "../../types.ts";
 import { documentKey, incarnationKey, scopeKey, tableKeys } from "../keys.ts";
 import type { TransactionState } from "./state.ts";
 import type { HeldDocument, LoadedDocument } from "./types.ts";

@@ -7,8 +7,9 @@ import type { SqliteDatabase, SqliteValue } from "@nycode/chord/sqlite";
 import { describe, expect, it } from "vitest";
 import { SqliteStorage as SqliteStorageClass } from "../../../../src/storage/sqlite/index.ts";
 import { openNodeSqliteDatabase } from "../../../../src/storage/sqlite/node.ts";
+import type { StorageWrite } from "../../../../src/storage/types.ts";
 import { commitWrites } from "../../../../src/testing/storage/commit-writes.ts";
-import type { ConversationId, DocumentCreate, DocumentId, EntryId, StorageWrite } from "../../../../src/types.ts";
+import type { ConversationId, DocumentCreate, DocumentId, EntryId } from "../../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../../src/types.ts";
 import { context, openStorages, tempDirectories } from "./storage-test-support.ts";
 

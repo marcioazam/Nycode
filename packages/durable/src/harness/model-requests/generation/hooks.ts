@@ -3,10 +3,12 @@
 import type { Context } from "@nycode/chord/context";
 import type { Draft } from "@nycode/chord/delta";
 import { copyJson, type JsonValue } from "@nycode/chord/json";
-import type { Task, TaskId, TaskOutcome, Tx } from "../../../types.ts";
+import type { Tx } from "../../../session-types.ts";
+import type { Task, TaskId, TaskOutcome } from "../../../types.ts";
 import { agentHooks } from "../../documents/agent.ts";
 import type { LiveState } from "../../documents/live.ts";
-import type { AfterToolsDecision, GenerationHooks, HookTask, RunSummary, UserInput } from "../../types.ts";
+import type { UserInput } from "../../types.ts";
+import type { AfterToolsDecision, GenerationHooks, HookTask, RunSummary } from "../hooks.ts";
 import { GENERATION_TASK_NAME, type Next, type Runtime } from "./types.ts";
 
 /** The continuation an `onYield` task completed with (`YieldDecision`), when it holds a valid user input. */

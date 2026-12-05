@@ -4,19 +4,21 @@ import type { Change, Draft, Op, PendingOps, Prepared, Tracker } from "@nycode/c
 import type { JsonValue } from "@nycode/chord/json";
 import type { AnyDocDefinition } from "../../definitions/documents.ts";
 import type {
-	ConversationId,
-	ConversationRecord,
 	DocumentAddress,
 	DocumentCommitChange,
 	DocumentCopySource,
+	Storage,
+	StorageWrite,
+} from "../../storage/types.ts";
+import type {
+	ConversationId,
+	ConversationRecord,
 	DocumentCreate,
 	DocumentId,
 	DocumentRecord,
 	EntryId,
 	EntryRecord,
 	JsonObject,
-	Storage,
-	StorageWrite,
 	SubmissionId,
 	SubmissionSettlement,
 	TaskId,

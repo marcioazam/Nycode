@@ -2,7 +2,8 @@ import type { Usage } from "@nycode/ai";
 import type { Draft } from "@nycode/chord/delta";
 import { copyJson, type JsonRepresentation } from "@nycode/chord/json";
 import { defineDoc } from "../../definitions/documents.ts";
-import type { ConversationId, Tx } from "../../types.ts";
+import type { Tx } from "../../session-types.ts";
+import type { ConversationId } from "../../types.ts";
 
 /** Ledger of one conversation's own spend: its entries, and compaction summarization attempts, which have none. */
 export type UsageState = {

@@ -24,15 +24,8 @@ import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { StorageRequestError } from "../../errors.ts";
 import { idFromNumber } from "../../ids.ts";
-import type {
-	DocumentContent,
-	DocumentCopySource,
-	DocumentCreate,
-	DocumentId,
-	Id,
-	JsonObject,
-	StorageWrite,
-} from "../../types.ts";
+import type { DocumentCreate, DocumentId, Id, JsonObject } from "../../types.ts";
+import type { DocumentContent, DocumentCopySource, StorageWrite } from "../types.ts";
 import { addressOf, durableRecord, engineRecord, readAt } from "./documents.ts";
 import { conversationRow, entryRow, submissionRow, taskRow } from "./tables.ts";
 

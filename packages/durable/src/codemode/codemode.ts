@@ -53,9 +53,9 @@ import { defineDoc } from "../definitions/documents.ts";
 import type { ExecutionEnv } from "../env/index.ts";
 import { errorMessage } from "../errors.ts";
 import { defineExtension, defineTool, section } from "../harness/extensions/define.ts";
+import type { Extension } from "../harness/extensions/types.ts";
 import { NestedCallDoc, type ToolTaskInput } from "../harness/tool-calls/task-types.ts";
 import type {
-	Extension,
 	NestedToolExecutionResult,
 	ToolDiagnostic,
 	ToolExecutionApi,

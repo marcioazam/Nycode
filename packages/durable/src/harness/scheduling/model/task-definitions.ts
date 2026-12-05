@@ -2,7 +2,8 @@
 import type { JsonValue } from "@nycode/chord/json";
 import { checkSleep } from "../../../definitions/signals.ts";
 import type { TaskState } from "../../../types.ts";
-import type { AnyTask, RegistrySnapshot } from "../../types.ts";
+import type { RegistrySnapshot } from "../../extensions/types.ts";
+import type { AnyTask } from "../../types.ts";
 import type { AnyTaskRecord, BlockedReason, ErasedDefinition, Invocation } from "./types.ts";
 
 /** The extension that installed `task` in `snapshot`, the last one that lists it; none for a built-in task. */

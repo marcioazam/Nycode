@@ -1,6 +1,6 @@
 /** Reservation pass: reserve every eligible task in one commit. */
 import type { TaskId } from "../../../types.ts";
-import type { RegistrySnapshot } from "../../types.ts";
+import type { RegistrySnapshot } from "../../extensions/types.ts";
 import { decisionRegion, readLiveRecord } from "../coordination/decision-region.ts";
 import { aboutCurrentTask, restartLimit } from "../coordination/host-calls.ts";
 import { scheduleReconcile } from "../coordination/triggers.ts";

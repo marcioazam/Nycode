@@ -2,6 +2,7 @@
 
 import type { JsonValue } from "@nycode/chord/json";
 import { idFromNumber } from "../../../ids.ts";
+import type { Storage } from "../../../storage/types.ts";
 import {
 	type ConversationId,
 	type DocumentCreate,
@@ -9,7 +10,6 @@ import {
 	type EntryId,
 	ROOT_CONVERSATION_ID,
 	type Seq,
-	type Storage,
 	type TaskId,
 } from "../../../types.ts";
 import type { StorageConformanceCase, StorageConformanceOptions } from "../../types.ts";

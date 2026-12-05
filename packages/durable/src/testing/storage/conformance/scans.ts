@@ -2,17 +2,8 @@
 
 import type { JsonValue } from "@nycode/chord/json";
 import { idFromNumber } from "../../../ids.ts";
-import type {
-	ConversationId,
-	Cursor,
-	EntryId,
-	Page,
-	ScanOrder,
-	SubmissionId,
-	SubmissionQuery,
-	SubmissionRecord,
-	TaskId,
-} from "../../../types.ts";
+import type { Cursor, Page, ScanOrder, SubmissionQuery } from "../../../storage/types.ts";
+import type { ConversationId, EntryId, SubmissionId, SubmissionRecord, TaskId } from "../../../types.ts";
 import type { StorageConformanceCase, StorageConformanceOptions } from "../../types.ts";
 import { commitWrites } from "../commit-writes.ts";
 import {

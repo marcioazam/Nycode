@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { idFromNumber } from "../../src/ids.ts";
 import { ConversationTails, type HeadMarker } from "../../src/session/conversation-tails.ts";
-import type { ConversationId, EntryId, EntryRecord, StorageWrite } from "../../src/types.ts";
+import type { StorageWrite } from "../../src/storage/types.ts";
+import type { ConversationId, EntryId, EntryRecord } from "../../src/types.ts";
 
 const conversation = (id: number) => idFromNumber<ConversationId>(id);
 const entryId = (id: number) => idFromNumber<EntryId>(id);

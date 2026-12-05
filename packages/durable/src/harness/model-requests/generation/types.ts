@@ -2,14 +2,10 @@
 
 import type { DeferredHandle, Message, ModelThinkingLevel } from "@nycode/ai";
 import type { EntryId, NextTaskState, TaskId, TaskRuntime } from "../../../types.ts";
+import type { CompactionResult, ConversationStreamOptions } from "../../settings.ts";
 import type { ToolTaskResult } from "../../tool-calls/task-types.ts";
-import type {
-	CompactionResult,
-	ConversationStreamOptions,
-	GenerationHooks,
-	ModelRef,
-	RunSummary,
-} from "../../types.ts";
+import type { ModelRef } from "../../types.ts";
+import type { GenerationHooks, RunSummary } from "../hooks.ts";
 
 export const GENERATION_TASK_NAME = "nycode.generation";
 

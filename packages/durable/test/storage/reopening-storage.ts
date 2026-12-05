@@ -4,7 +4,9 @@
 import type { Context } from "@nycode/chord/context";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { idFromNumber } from "../../src/ids.ts";
-import type { CommitResult, ConversationId, EntryId, Id, Seq, Storage, StorageWrite } from "../../src/types.ts";
+import type { CommitResult } from "../../src/session-types.ts";
+import type { Storage, StorageWrite } from "../../src/storage/types.ts";
+import type { ConversationId, EntryId, Id, Seq } from "../../src/types.ts";
 
 export class ReopeningStorage implements Storage {
 	#current: Storage;

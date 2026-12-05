@@ -3,31 +3,33 @@ import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { SessionFailed, StorageRequestError } from "../../errors.ts";
 import { type Identity, identityProblem } from "../../ids.ts";
+import type { CommitResult } from "../../session-types.ts";
 import type {
-	CommitResult,
-	ConversationId,
 	ConversationQuery,
-	ConversationRecord,
 	Cursor,
 	DocumentAddress,
-	DocumentId,
 	DocumentPoint,
 	DocumentQuery,
-	DocumentRecord,
-	EntryId,
 	EntryQuery,
-	EntryRecord,
-	Id,
 	Page,
-	Seq,
 	Storage,
 	StorageWrite,
 	StoredDocument,
-	SubmissionId,
 	SubmissionQuery,
+	TaskQuery,
+} from "../../storage/types.ts";
+import type {
+	ConversationId,
+	ConversationRecord,
+	DocumentId,
+	DocumentRecord,
+	EntryId,
+	EntryRecord,
+	Id,
+	Seq,
+	SubmissionId,
 	SubmissionRecord,
 	TaskId,
-	TaskQuery,
 	TaskRecord,
 } from "../../types.ts";
 import { scopeOf } from "../cached-storage.ts";

@@ -22,26 +22,20 @@ import type { ExecutionEnv } from "../env/index.ts";
 import { contained } from "../session/publication/observer-guards.ts";
 import { SessionImpl } from "../session/session.ts";
 import type { Transaction } from "../session/transaction.ts";
+import type { CommitOptions, Observation, Observer, Tx } from "../session-types.ts";
+import type { Cursor, EntryQuery, Page, Storage } from "../storage/types.ts";
 import { hostTimers } from "../timers.ts";
 import type {
-	CommitOptions,
 	ConversationId,
 	ConversationOwnership,
 	ConversationRecord,
-	Cursor,
 	EntryId,
-	EntryQuery,
 	EntryRecord,
-	Observation,
-	Observer,
-	Page,
 	Report,
 	ReportInfo,
-	Storage,
 	SubmissionId,
 	TaskId,
 	TaskRecord,
-	Tx,
 } from "../types.ts";
 import { ROOT_CONVERSATION_ID } from "../types.ts";
 import { readContext } from "./context.ts";
@@ -52,29 +46,31 @@ import { LIMITS_RESTARTS, LiveDoc, settleSchedulerOutcome } from "./documents/li
 import { ProviderDoc } from "./documents/provider.ts";
 import { addUsageState, UsageDoc, type UsageState } from "./documents/usage.ts";
 import { BUILTIN_TASKS } from "./extensions/registry.ts";
+import type { RegistrySnapshot } from "./extensions/types.ts";
 import { createCompaction } from "./model-requests/compaction.ts";
 import type { InvocationBinding } from "./scheduling/model/types.ts";
 import { TaskScheduler } from "./scheduling/scheduler.ts";
 import { type TaskGraph, TaskGraphView, type TaskGraphWatch } from "./scheduling/task-graph.ts";
-import { Submissions } from "./submissions.ts";
-import { DURABLE_TELEMETRY_SCHEMA } from "./telemetry.ts";
-import { gatedCall, keepsChildren } from "./tool-calls/tool.ts";
 import type {
 	Agent,
 	AgentChange,
 	CompactionResult,
+	ConversationCreateOptions,
+	ConversationInit,
+	HarnessSettings,
+} from "./settings.ts";
+import { Submissions } from "./submissions.ts";
+import { DURABLE_TELEMETRY_SCHEMA } from "./telemetry.ts";
+import { gatedCall, keepsChildren } from "./tool-calls/tool.ts";
+import type {
 	ContextView,
 	Conversation,
 	ConversationAbortOptions,
-	ConversationCreateOptions,
 	ConversationHandle,
-	ConversationInit,
 	ConversationWatch,
 	HarnessInspection,
 	HarnessOptions,
-	HarnessSettings,
 	Harness as HarnessType,
-	RegistrySnapshot,
 	SettledTask,
 	Submission,
 	SubmissionDraft,

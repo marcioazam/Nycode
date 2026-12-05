@@ -9,17 +9,9 @@ import {
 	materializeDocument,
 	type ResolvedAddress,
 } from "../../definitions/documents.ts";
-import type {
-	ConversationId,
-	DocumentAddress,
-	DocumentId,
-	DocumentRecord,
-	EntryId,
-	JsonObject,
-	Observation,
-	Observer,
-	Storage,
-} from "../../types.ts";
+import type { Observation, Observer } from "../../session-types.ts";
+import type { DocumentAddress, Storage } from "../../storage/types.ts";
+import type { ConversationId, DocumentId, DocumentRecord, EntryId, JsonObject } from "../../types.ts";
 import { documentKey } from "../keys.ts";
 import type { MutationLine } from "../line/mutation-line.ts";
 import type { ObservedCommit } from "../publication/commit-publisher.ts";

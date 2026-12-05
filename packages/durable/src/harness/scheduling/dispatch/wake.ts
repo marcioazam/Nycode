@@ -1,7 +1,8 @@
 /** When the Session next needs a process: the wake, the sleep timer, due sleeps and gate wakes. */
 import type { JsonValue } from "@nycode/chord/json";
 import type { TaskState } from "../../../types.ts";
-import type { RegistrySnapshot, Wake } from "../../types.ts";
+import type { RegistrySnapshot } from "../../extensions/types.ts";
+import type { Wake } from "../../types.ts";
 import { kick } from "../coordination/triggers.ts";
 import { ON_WAKE, REGISTRY } from "../model/constants.ts";
 import type { SchedulerState } from "../model/state.ts";
