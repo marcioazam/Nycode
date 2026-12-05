@@ -67,13 +67,22 @@ describe("extensions/run stopRun platform branches (W2-U3)", () => {
 		expect(taskkill?.[1]).toEqual(["/F", "/T", "/PID", "4321"]);
 	});
 
-	it("win32: the SIGINT stage never signals a process group", () => {
+	it("win32: the SIGINT stage kills the tree with taskkill while the root is alive, never process.kill", () => {
+		// process.kill(pid, "SIGINT") is TerminateProcess on Windows: the root dies before the
+		// SIGTERM/SIGKILL stages run taskkill /F /T, and taskkill can no longer walk the tree from
+		// a dead root, so grandchildren survive. The SIGINT stage must kill the tree itself.
 		setPlatform("win32");
 		const reg = new RunRegistry();
 		const rec = reg.add({ name: "w", command: "x", cwd: "/tmp", pid: 4321, pgid: 4321 });
 
 		stopRun(reg, rec, { termMs: 10_000, killMs: 10_000 });
-		expect(vi.mocked(process.kill).mock.calls).toEqual([[4321, "SIGINT"]]);
+		// repeat stop takes the same SIGINT path and must not process.kill either
+		expect(stopRun(reg, rec, { termMs: 10_000, killMs: 10_000 })).toBe("stopping");
+		expect(vi.mocked(process.kill).mock.calls).toEqual([]);
+		const taskkill = spawnMock.mock.calls.find((call) => String(call[0]).toLowerCase().includes("taskkill.exe"));
+		expect(taskkill).toBeDefined();
+		expect(String(taskkill?.[0])).toMatch(/system32[\\/]taskkill\.exe$/i);
+		expect(taskkill?.[1]).toEqual(["/F", "/T", "/PID", "4321"]);
 		reg.finish(rec, {});
 	});
 

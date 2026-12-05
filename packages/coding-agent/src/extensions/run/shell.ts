@@ -190,12 +190,10 @@ function signal(rec: RunRecord, sig: NodeJS.Signals, known: Set<number> = new Se
 	};
 	if (process.platform === "win32") {
 		// process.kill of a process group throws on Windows, and every signal there is TerminateProcess:
-		// the SIGTERM/SIGKILL stages kill the tree with taskkill /F /T (by absolute path, in killProcessTree).
+		// killing the root with it at the SIGINT stage would leave taskkill /F /T (by absolute path, in
+		// killProcessTree) unable to walk the tree from a dead root, so every stage kills the tree instead.
 		const pids = rec.pgid && !rec.detected ? [rec.pgid] : rec.pid ? [...new Set([...known, ...tree(rec.pid)])] : [];
-		for (const pid of pids) {
-			if (sig === "SIGTERM" || sig === "SIGKILL") killProcessTree(pid);
-			else send(pid);
-		}
+		for (const pid of pids) killProcessTree(pid);
 		return;
 	}
 	if (rec.pgid && !rec.detected) {
