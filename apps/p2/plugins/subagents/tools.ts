@@ -159,7 +159,7 @@ type ReporterInput = {
 };
 /** `report`: what to tell the main agent. */
 type Report = { intent: "answered" | "failed"; text: string };
-type ReporterState = { phase: "deliver" } | { phase: "report"; report?: Report };
+type ReporterState = { phase: "deliver" } | { phase: "report"; report?: Report | undefined };
 const Reporter = defineTask<ReporterInput, ReporterState, null>({
 	name: "p2.subagent-reporter",
 	version: 1,

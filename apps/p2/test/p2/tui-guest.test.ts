@@ -98,8 +98,13 @@ test("remote guest: mixed prompt redeems a share link, restart reuses the cookie
 	const url = new URL("https://share.test");
 	const config: TuiConfig = { connections: {} };
 	let admitted = true;
-	const requests: { path: string; method: string; redirect?: string; cookie: string | null; origin: string | null }[] =
-		[];
+	const requests: {
+		path: string;
+		method: string;
+		redirect?: string | undefined;
+		cookie: string | null;
+		origin: string | null;
+	}[] = [];
 	t.mock.method(
 		globalThis,
 		"fetch",

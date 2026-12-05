@@ -24,7 +24,7 @@ const STATUS: Record<Instance["status"], string> = {
 	failed: "failed",
 };
 
-const COLOR: Record<Instance["status"], ListRow["color"]> = {
+const COLOR: Record<Instance["status"], NonNullable<ListRow["color"]>> = {
 	starting: "muted",
 	connected: "success",
 	"sign-in": "warning",

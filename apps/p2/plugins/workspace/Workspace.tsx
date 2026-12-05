@@ -52,7 +52,7 @@ const results = new QueryCache<unknown>(300);
 const expandedFolders = new Map<string, ReadonlySet<string>>();
 
 /** `text` with the matched ranges emphasized; ranges may run past its end. */
-function Highlight({ text, matches }: { text: string; matches?: FuzzyMatch[] }) {
+function Highlight({ text, matches }: { text: string; matches?: FuzzyMatch[] | undefined }) {
 	const parts: ReactNode[] = [];
 	let at = 0;
 	for (const match of matches ?? []) {
@@ -357,7 +357,12 @@ export function WorkspacePanel({
 	};
 	const [sending, setSending] = useState(false);
 	// Branch history, paged; a live refresh reloads as many commits as are shown.
-	const [log, setLog] = useState<{ commits: WorkspaceCommit[]; more: boolean; upstream?: string; error?: string }>({
+	const [log, setLog] = useState<{
+		commits: WorkspaceCommit[];
+		more: boolean;
+		upstream?: string | undefined;
+		error?: string | undefined;
+	}>({
 		commits: [],
 		more: false,
 	});

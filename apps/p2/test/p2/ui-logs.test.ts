@@ -121,10 +121,10 @@ test(
 			"[...document.querySelectorAll('.worker-start-error button')].find(e=>e.textContent==='Retry').click()",
 		);
 		await browser.wait(`!document.querySelector('.worker-start-error') && document.querySelector('${COMPOSER}')`);
-		await until(
-			status.statuses,
-			(value) => value?.[session.id]?.running === true && value[session.id].error === undefined,
-		);
+		await until(status.statuses, (value) => {
+			const entry = value?.[session.id];
+			return entry !== undefined && entry.running === true && entry.error === undefined;
+		});
 		await browser.wait(`!${failedDot}`);
 		assert(workers.generation(session.id) > generation);
 	},

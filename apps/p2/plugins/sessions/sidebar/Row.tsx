@@ -209,23 +209,23 @@ function AgentItem({
 }: {
 	status: ItemStatus;
 	name: ReactNode;
-	unread?: boolean;
+	unread?: boolean | undefined;
 	/** Before the detail: work the status does not show (a session's subagents running). */
-	background?: ReactNode;
+	background?: ReactNode | undefined;
 	detail: string;
-	action?: ItemAction;
+	action?: ItemAction | undefined;
 	selected: boolean;
 	/** Absent: the name is an action (restoring an archived session). */
-	href?: string;
-	title?: string;
+	href?: string | undefined;
+	title?: string | undefined;
 	onActivate: () => void;
-	className?: string;
-	linkClassName?: string;
+	className?: string | undefined;
+	linkClassName?: string | undefined;
 	/** A control right after the name (a session's chevron). */
-	after?: ReactNode;
-	menu?: CommandTarget;
+	after?: ReactNode | undefined;
+	menu?: CommandTarget | undefined;
 	/** Whether a long press opens `menu` (false: the owner's sidebar, where a long press drags, drag.ts). */
-	pressMenu?: boolean;
+	pressMenu?: boolean | undefined;
 }) {
 	const row: ComponentProps<typeof NavRow> = {
 		selected,
@@ -274,22 +274,22 @@ function MenuNavRow({ menu, ...row }: ComponentProps<typeof NavRow> & { menu: Co
 /** What a session's row needs to show and act: the shown conversation, the time, and the actions. */
 export type RowActions = {
 	/** A long press on a session drags it (the owner's sidebar, drag.ts) instead of opening its menu. */
-	dragging?: boolean;
-	activeId?: string;
+	dragging?: boolean | undefined;
+	activeId?: string | undefined;
 	/** The one place the open session is selected in (it may show in several); absent: everywhere it shows. */
-	activeScope?: string;
+	activeScope?: string | undefined;
 	conversationId: number;
 	now: number;
 	onOpen: (id: string, conversationId?: number) => void;
 	onRestore: (id: string, conversationId?: number) => void;
 	/** Whether the reader acts on a session's agents (Cancel, a subagent's Archive): the owner, a read/write guest. */
-	writable?: (id: string) => boolean;
+	writable?: ((id: string) => boolean) | undefined;
 	/** Stops the runs of these conversations of a session. */
-	onCancel?: (id: string, conversations: readonly number[]) => void;
+	onCancel?: ((id: string, conversations: readonly number[]) => void) | undefined;
 	/** Archives a session (the owner's). */
-	onArchive?: (id: string) => void;
+	onArchive?: ((id: string) => void) | undefined;
 	/** Archives one of a session's subagents. */
-	onArchiveAgent?: (id: string, conversation: number) => void;
+	onArchiveAgent?: ((id: string, conversation: number) => void) | undefined;
 };
 
 /**

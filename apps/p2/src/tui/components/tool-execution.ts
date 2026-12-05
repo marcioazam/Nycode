@@ -19,8 +19,8 @@ export type ToolCardContext = RenderContext & {
 export class ToolExecutionComponent extends Container {
 	private contentBox: Box;
 	private selfRenderContainer: Container;
-	private callRendererComponent?: Component;
-	private resultRendererComponent?: Component;
+	private callRendererComponent?: Component | undefined;
+	private resultRendererComponent?: Component | undefined;
 	private rendererState: Record<string, unknown> = {};
 	private tool: ToolView;
 	private argsComplete: boolean;

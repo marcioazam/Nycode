@@ -8,7 +8,7 @@ export function cost(value: number): string {
 }
 
 /** Cache hit share of the latest assistant response, independent of session-wide spend. */
-export function UsageLine({ usage }: { usage?: Usage }) {
+export function UsageLine({ usage }: { usage?: Usage | undefined }) {
 	const hit = usage ? cacheHitRate(usage) : undefined;
 	return (
 		<span
@@ -35,15 +35,15 @@ export function SessionStats({
 	onClients,
 	controls,
 }: {
-	usage?: Usage;
-	cacheUsage?: Usage;
+	usage?: Usage | undefined;
+	cacheUsage?: Usage | undefined;
 	clients: number;
 	/** The context bar's numbers; "pending" while they load (the bar's space stays), undefined for none. */
-	context?: { used: number; limit: number } | "pending";
-	onCost?: () => void;
+	context?: { used: number; limit: number } | "pending" | undefined;
+	onCost?: (() => void) | undefined;
 	/** Owner only: open the share sheet from the viewer count. */
-	onClients?: () => void;
-	controls?: ReactNode;
+	onClients?: (() => void) | undefined;
+	controls?: ReactNode | undefined;
 }) {
 	return (
 		<div className="session-usage">

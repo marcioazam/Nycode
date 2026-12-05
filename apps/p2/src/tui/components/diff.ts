@@ -9,7 +9,9 @@ import type { Theme } from "../theme/theme.ts";
 function parseDiffLine(line: string): { prefix: string; lineNum: string; content: string } | null {
 	const match = line.match(/^([+-\s])(\s*\d*)\s(.*)$/);
 	if (!match) return null;
-	return { prefix: match[1], lineNum: match[2], content: match[3] };
+	const [, prefix, lineNum, content] = match;
+	if (prefix === undefined || lineNum === undefined || content === undefined) return null;
+	return { prefix, lineNum, content };
 }
 
 /**
@@ -88,6 +90,7 @@ export function renderDiff(diffText: string, theme: Theme, _options: RenderDiffO
 	let i = 0;
 	while (i < lines.length) {
 		const line = lines[i];
+		if (line === undefined) break;
 		const parsed = parseDiffLine(line);
 
 		if (!parsed) {
@@ -100,7 +103,9 @@ export function renderDiff(diffText: string, theme: Theme, _options: RenderDiffO
 			// Collect consecutive removed lines
 			const removedLines: { lineNum: string; content: string }[] = [];
 			while (i < lines.length) {
-				const p = parseDiffLine(lines[i]);
+				const current = lines[i];
+				if (current === undefined) break;
+				const p = parseDiffLine(current);
 				if (!p || p.prefix !== "-") break;
 				removedLines.push({ lineNum: p.lineNum, content: p.content });
 				i++;
@@ -109,7 +114,9 @@ export function renderDiff(diffText: string, theme: Theme, _options: RenderDiffO
 			// Collect consecutive added lines
 			const addedLines: { lineNum: string; content: string }[] = [];
 			while (i < lines.length) {
-				const p = parseDiffLine(lines[i]);
+				const current = lines[i];
+				if (current === undefined) break;
+				const p = parseDiffLine(current);
 				if (!p || p.prefix !== "+") break;
 				addedLines.push({ lineNum: p.lineNum, content: p.content });
 				i++;
@@ -117,10 +124,9 @@ export function renderDiff(diffText: string, theme: Theme, _options: RenderDiffO
 
 			// Only do intra-line diffing when there's exactly one removed and one added line
 			// (indicating a single line modification). Otherwise, show lines as-is.
-			if (removedLines.length === 1 && addedLines.length === 1) {
-				const removed = removedLines[0];
-				const added = addedLines[0];
-
+			const removed = removedLines[0];
+			const added = addedLines[0];
+			if (removedLines.length === 1 && addedLines.length === 1 && removed !== undefined && added !== undefined) {
 				const { removedLine, addedLine } = renderIntraLineDiff(
 					theme,
 					replaceTabs(removed.content),

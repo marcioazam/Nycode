@@ -28,7 +28,7 @@ export type TerminalRequest =
 	| { type: "attach"; terminalId: string }
 	| { type: "resize"; cols: number; rows: number }
 	| { type: "ack"; bytes: number }
-	| { type: "close"; force?: boolean }
+	| { type: "close"; force?: boolean | undefined }
 	| { type: "shutdown" }
 	/** A request with a reply (`reply` with the same id): the agent's terminal tool and the server's own requests. */
 	| { type: "call"; id: number; call: HostCall }

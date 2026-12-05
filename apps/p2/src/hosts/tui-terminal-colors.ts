@@ -54,8 +54,8 @@ export class TerminalColorProbe {
 	constructor(options: {
 		write(data: string): void;
 		onUpdate(state: TerminalState): void;
-		scheme?: TerminalTheme;
-		timeoutMs?: number;
+		scheme?: TerminalTheme | undefined;
+		timeoutMs?: number | undefined;
 	}) {
 		this.write = options.write;
 		this.onUpdate = options.onUpdate;

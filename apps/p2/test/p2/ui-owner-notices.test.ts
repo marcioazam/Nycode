@@ -8,10 +8,11 @@ import { processLogs } from "../../src/runtime/logs.ts";
 import { Browser, browserTests, COMPOSER } from "./browser.ts";
 import { startFixture, until } from "./helpers.ts";
 
-for (const [width, height] of [
+const sizes: [number, number][] = [
 	[390, 844],
 	[1280, 900],
-])
+];
+for (const [width, height] of sizes)
 	test(
 		`one themed owner notice lane at ${width}×${height}: clear controls, details, auto-dismiss and persistent failures`,
 		{ skip: !browserTests },

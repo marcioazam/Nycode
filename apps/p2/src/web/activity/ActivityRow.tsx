@@ -17,7 +17,15 @@ import "./activity.css";
 type Face = { key: string; label: string; content: ReactNode; failed?: boolean };
 
 /** How long the run has taken: counting while the agent works, the total once it is done. */
-export function Elapsed({ startedAt, endedAt, working }: { startedAt?: number; endedAt?: number; working: boolean }) {
+export function Elapsed({
+	startedAt,
+	endedAt,
+	working,
+}: {
+	startedAt?: number | undefined;
+	endedAt?: number | undefined;
+	working: boolean;
+}) {
 	const time = useElapsed(startedAt, endedAt, working);
 	if (time === undefined) return null;
 	return (
@@ -44,8 +52,8 @@ export function ActivityRow({
 	/** Everything on the wheel in order: thinking and, at detail 1, texts among the calls. */
 	entries?: readonly WheelEntry[];
 	working: boolean;
-	startedAt?: number;
-	endedAt?: number;
+	startedAt?: number | undefined;
+	endedAt?: number | undefined;
 }) {
 	const tools = useContext(ToolActivityContext);
 	const route = useRoute();

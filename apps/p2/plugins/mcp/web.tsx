@@ -27,15 +27,17 @@ type InstanceGuess =
 	| { readonly kind: "signOut"; readonly server: string };
 
 function applyInstance(instances: readonly Instance[], guess: InstanceGuess): readonly Instance[] {
-	return instances.map((instance) =>
-		guess.kind === "restart"
-			? instance.id === guess.instance
-				? { ...instance, status: "starting", error: undefined }
-				: instance
-			: instance.server === guess.server && instance.auth === "oauth"
-				? { ...instance, status: "sign-in" }
-				: instance,
-	);
+	return instances.map((instance) => {
+		if (guess.kind === "restart") {
+			if (instance.id !== guess.instance) return instance;
+			const restarted: Instance = { ...instance, status: "starting" };
+			delete restarted.error;
+			return restarted;
+		}
+		return instance.server === guess.server && instance.auth === "oauth"
+			? { ...instance, status: "sign-in" }
+			: instance;
+	});
 }
 
 /** What a server's entry does; each shows its effect at once and rolls back with the error in the toast. */

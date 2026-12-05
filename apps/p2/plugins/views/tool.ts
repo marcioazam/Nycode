@@ -240,7 +240,7 @@ export function createViewsExtension() {
  * file; a missing title is the item's or the kind's.
  */
 async function openViewOf(
-	spec: { kind: string; item?: string; title?: string; id?: string },
+	spec: { kind: string; item?: string | undefined; title?: string | undefined; id?: string | undefined },
 	api: ToolExecutionApi,
 	context: Context,
 ): Promise<View> {

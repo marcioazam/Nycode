@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-function Icon({ children, size = 20 }: { children: ReactNode; size?: number }) {
+function Icon({ children, size = 20 }: { children: ReactNode; size?: number | undefined }) {
 	return (
 		<svg
 			width={size}
@@ -23,7 +23,7 @@ export const MenuIcon = () => (
 		<path d="M4 7h16M4 12h16M4 17h10" />
 	</Icon>
 );
-export const PlusIcon = ({ size }: { size?: number }) => (
+export const PlusIcon = ({ size }: { size?: number | undefined }) => (
 	<Icon size={size}>
 		<path d="M12 5v14M5 12h14" />
 	</Icon>

@@ -175,7 +175,10 @@ export async function verifyFiles(dataDir: string, id: string, files: Ref<typeof
 		const file =
 			old.key !== undefined
 				? await files.byKey({ space: old.space, key: old.key }, ctx)
-				: await files.get({ space: old.space, path: old.path, version: old.version }, ctx);
+				: await files.get(
+						{ space: old.space, path: old.path, ...(old.version === undefined ? {} : { version: old.version }) },
+						ctx,
+					);
 		const what = `${old.space}:${old.path}${old.version === undefined ? "" : ` v${old.version}`}`;
 		if (file === null || file.path !== old.path) throw new Error(`${what} is missing after the migration`);
 		if (JSON.stringify(file.meta) !== JSON.stringify(old.meta)) throw new Error(`${what}'s metadata differs`);

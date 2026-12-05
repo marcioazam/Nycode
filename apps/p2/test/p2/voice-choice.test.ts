@@ -5,6 +5,13 @@
 // temporarily absent stored the fallback engine/voice permanently.
 
 import assert from "node:assert/strict";
+
+/** Indexed access in these fixtures is in range by construction; `must` only narrows. */
+const must = <T>(value: T | undefined, what: string): T => {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+};
+
 import { describe, it } from "node:test";
 import { resolved, written } from "../../plugins/voice/choice.ts";
 import { VOICES } from "./voice-service.ts";
@@ -12,7 +19,7 @@ import { VOICES } from "./voice-service.ts";
 describe("voice choice written from the sheet", () => {
 	/** The offer while supertonic is temporarily absent (the service reconfigured or restarting): kokoro only. */
 	const degraded = {
-		engines: [VOICES.engines[1]],
+		engines: [must(VOICES.engines[1], "kokoro engine")],
 		default: { engine: "kokoro", voice: "kokoro-af_heart", language: "en" },
 	};
 
@@ -28,7 +35,13 @@ describe("voice choice written from the sheet", () => {
 		const chosen = { engine: "supertonic", voice: "supertonic-F2", speed: 1, language: "de" };
 		const withoutF2 = {
 			...VOICES,
-			engines: [{ ...VOICES.engines[0], voices: [VOICES.engines[0].voices[0]] }, VOICES.engines[1]],
+			engines: [
+				{
+					...must(VOICES.engines[0], "supertonic engine"),
+					voices: [must(must(VOICES.engines[0], "supertonic engine").voices[0], "voice")],
+				},
+				must(VOICES.engines[1], "kokoro engine"),
+			],
 		};
 		const writtenChoice = written(withoutF2, chosen, { speed: 1.2 });
 		assert.equal(writtenChoice.voice, "supertonic-F2");

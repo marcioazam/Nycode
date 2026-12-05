@@ -52,8 +52,8 @@ const INTERNAL = /^nycode\.codemode\./;
  */
 export function scriptCalls(tool: {
 	id: string;
-	details?: unknown;
-	calls?: readonly NestedCall[];
+	details?: unknown | undefined;
+	calls?: readonly NestedCall[] | undefined;
 }): readonly NestedCall[] | undefined {
 	const settled = settledCalls(tool.id, tool.details);
 	if (settled !== undefined) return settled ?? undefined;

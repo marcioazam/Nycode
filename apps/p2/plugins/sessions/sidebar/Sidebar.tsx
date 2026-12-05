@@ -56,17 +56,17 @@ type HeadingActions = {
 	page: string | undefined;
 	connected: boolean;
 	onPage: (key: string) => void;
-	onCollapse?: (key: string, collapsed: boolean) => void;
-	onOptions?: (key: string) => void;
-	onNewIn?: (target: NewTarget) => void;
+	onCollapse?: ((key: string, collapsed: boolean) => void) | undefined;
+	onOptions?: ((key: string) => void) | undefined;
+	onNewIn?: ((target: NewTarget) => void) | undefined;
 	/** Starts a new project (the Projects rollup's "+"; the owner's). */
-	onNewProject?: () => void;
+	onNewProject?: (() => void) | undefined;
 	/** Whether a project's row has its commands (⋯, a long press; the owner's). */
-	projectMenus?: boolean;
+	projectMenus?: boolean | undefined;
 	/** The projects' coordinators (the owner's): a project's name opens its coordinator. */
-	coordinators?: Coordinators;
+	coordinators?: Coordinators | undefined;
 	/** The open session. */
-	activeId?: string;
+	activeId?: string | undefined;
 };
 
 /** The projects' coordinator sessions in the sidebar: each project's row stands for its coordinator. */
@@ -391,41 +391,41 @@ export const SidebarView = memo(function SidebarView({
 	/** Whether the new-session screen is shown. */
 	newSession: boolean;
 	/** The owner's rows before "New session", each a list item (the `sidebar-start:<name>` slots: the Familiar's). */
-	startRows?: ReactNode;
-	guest?: Grant;
-	activeId?: string;
+	startRows?: ReactNode | undefined;
+	guest?: Grant | undefined;
+	activeId?: string | undefined;
 	conversationId: number;
 	connected: boolean;
 	onOpen: (id: string, conversationId?: number) => void;
 	onRestore: (id: string, conversationId?: number) => void;
 	/** Whether the reader acts on a session's agents (Cancel, a subagent's Archive). */
-	writable?: (id: string) => boolean;
+	writable?: ((id: string) => boolean) | undefined;
 	/** Stops runs of a session's conversations (its items' Cancel). */
-	onCancel?: (id: string, conversations: readonly number[]) => void;
+	onCancel?: ((id: string, conversations: readonly number[]) => void) | undefined;
 	/** Archives a session (its item's Archive; the owner's). */
-	onArchive?: (id: string) => void;
+	onArchive?: ((id: string) => void) | undefined;
 	/** Archives a subagent (its item's Archive). */
-	onArchiveAgent?: (id: string, conversation: number) => void;
+	onArchiveAgent?: ((id: string, conversation: number) => void) | undefined;
 	onNew: () => void;
 	/** Starts a new session in a group; absent: groups have no "+". */
-	onNewIn?: (target: NewTarget) => void;
+	onNewIn?: ((target: NewTarget) => void) | undefined;
 	/** Starts a new project (the Projects rollup's "+"; the owner's). */
-	onNewProject?: () => void;
+	onNewProject?: (() => void) | undefined;
 	/** Opens a rollup's options (its window and place). */
-	onOptions?: (key: string) => void;
+	onOptions?: ((key: string) => void) | undefined;
 	/** Shows or hides a rollup's or a group's sessions. */
-	onCollapse?: (key: string, collapsed: boolean) => void;
+	onCollapse?: ((key: string, collapsed: boolean) => void) | undefined;
 	/** Opens a rollup's or a group's list in the main area. */
 	onPage: (key: string) => void;
 	onCollapseSidebar: () => void;
 	/** Moving sessions and projects by drag and drop (the owner's): what a drop does. */
-	drop?: DropActions;
+	drop?: DropActions | undefined;
 	/** The projects' coordinators (the owner's): a project's name opens its coordinator. */
-	coordinators?: Coordinators;
+	coordinators?: Coordinators | undefined;
 	/** Icon buttons in the owner's header, before the collapse button (e.g. the scope prompt's). */
-	headerActions?: ReactNode;
+	headerActions?: ReactNode | undefined;
 	/** Icon buttons at the footer's end, before the theme switch (the owner's), e.g. the Settings gear. */
-	footerActions?: ReactNode;
+	footerActions?: ReactNode | undefined;
 }) {
 	const linkHref = useLinkHref();
 	// The open session is selected in one place only: where it was opened from, else the first place it shows.

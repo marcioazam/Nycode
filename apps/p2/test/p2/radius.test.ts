@@ -818,7 +818,9 @@ test("Radius brain replaces its lost host socket, and yields to another brain th
 			.slice(1)
 			.every((replace) => replace === null),
 	);
-	assert.match(errors()[0], /another p2/);
+	const firstError = errors()[0];
+	assert(firstError !== undefined);
+	assert.match(firstError, /another p2/);
 	assert.ok(
 		errors()
 			.slice(1)

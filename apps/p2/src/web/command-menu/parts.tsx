@@ -32,12 +32,12 @@ export function Row({
 	onSelect,
 }: {
 	title: string;
-	icon?: ComponentType;
-	suffix?: ReactNode;
+	icon?: ComponentType | undefined;
+	suffix?: ReactNode | undefined;
 	/** The current choice among the page's rows (a model, a thinking level); absent where rows are no choice. */
-	checked?: boolean;
+	checked?: boolean | undefined;
 	/** Highlighted before the reader moves or types, in place of the first row (one per page). */
-	preferred?: boolean;
+	preferred?: boolean | undefined;
 	onSelect: () => void;
 }) {
 	const id = useId();

@@ -81,7 +81,7 @@ export interface TuiCommandRunner {
 	palette(): void;
 	hotkeys(): void;
 	/** Registered commands (registration order), filtered to those applicable in `active` when given. */
-	list(active?: ReadonlySet<string>): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string }[];
+	list(active?: ReadonlySet<string>): { id: string; command: TuiCommand; keys: KeyId[]; slash?: string | undefined }[];
 	/** The active context set right now. */
 	contexts(): ReadonlySet<string>;
 	/** Conflicts, launcher-owned keys and preference problems for /hotkeys. */

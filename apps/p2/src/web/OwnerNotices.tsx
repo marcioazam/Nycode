@@ -26,11 +26,11 @@ export type OwnerNotice = {
 	id: string;
 	tone: "pending" | "success" | "error" | "info";
 	message: string;
-	details?: string;
-	actions?: readonly { label: string; disabled?: boolean; run: () => void }[];
-	onDismiss?: () => void;
+	details?: string | undefined;
+	actions?: readonly { label: string; disabled?: boolean | undefined; run: () => void }[] | undefined;
+	onDismiss?: (() => void) | undefined;
 	/** Equivalent native/dev event identities: dismissing a merged card records every identity. */
-	dismissIds?: readonly string[];
+	dismissIds?: readonly string[] | undefined;
 };
 
 function NoticeCard({

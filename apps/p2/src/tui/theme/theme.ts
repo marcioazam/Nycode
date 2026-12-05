@@ -173,10 +173,10 @@ export class Theme {
 		bgColors: Pick<ThemeColorValues<string | number>, ThemeBg>,
 		options: {
 			mode: TerminalColorMode;
-			terminal?: TerminalState;
-			name?: string;
-			appearance?: ThemeAppearance;
-			dim?: readonly ThemeColor[];
+			terminal?: TerminalState | undefined;
+			name?: string | undefined;
+			appearance?: ThemeAppearance | undefined;
+			dim?: readonly ThemeColor[] | undefined;
 		},
 	) {
 		this.name = options.name;

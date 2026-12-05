@@ -30,10 +30,10 @@ export function RollupSheet({
 }: {
 	section: Section;
 	/** Present for a rollup made from code. */
-	code?: CodeSource;
+	code?: CodeSource | undefined;
 	now: number;
 	/** Present for the projects rollup: picks a folder, then names the project. */
-	onNewProject?: () => void;
+	onNewProject?: (() => void) | undefined;
 	onWindow: (window: SidebarWindow) => void;
 	/** Moves the rollup up or down; absent: it cannot move that way. */
 	onMove: { up?: () => void; down?: () => void };

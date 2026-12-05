@@ -292,7 +292,7 @@ async function download(
 	);
 	if (begun.kind === "exists") return file.key;
 	try {
-		const response = await fetch(file.url, { signal: ctx.abortSignal });
+		const response = await fetch(file.url, ctx.abortSignal === undefined ? {} : { signal: ctx.abortSignal });
 		if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status}`);
 		let offset = 0;
 		// The parts of the next upload chunk, joined once it is full, so each byte is copied once.

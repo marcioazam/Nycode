@@ -7,7 +7,11 @@ import { type LongPressHandlers, useLongPress } from "../long-press.ts";
 import { pushMenu } from "./layers.ts";
 
 /** The candidates, written by target rows and the main area's view; read only when the menu opens. */
-export type TargetSources = { hovered?: CommandTarget; focused?: CommandTarget; route?: CommandTarget };
+export type TargetSources = {
+	hovered?: CommandTarget | undefined;
+	focused?: CommandTarget | undefined;
+	route?: CommandTarget | undefined;
+};
 
 /** Provided once by `CommandMenu.Provider`, around the whole layout; the value never changes. */
 export const CommandTargetsContext = createContext<TargetSources | undefined>(undefined);

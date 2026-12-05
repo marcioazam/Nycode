@@ -8,14 +8,14 @@ import type { OwnerNotice } from "../../web/OwnerNotices.tsx";
 export function useDevNotices(owner: boolean, connected: boolean): OwnerNotice[] {
 	const [status, setStatus] = useState<DevStatus>();
 	// Survives upstream reconnects but not a page load. Existing results are state, not new events.
-	const initial = useRef<{ id?: string; time: number } | undefined>(undefined);
+	const initial = useRef<{ id?: string | undefined; time: number } | undefined>(undefined);
 	const [busy, setBusy] = useState(false);
 	const [local, setLocal] = useState<{
 		id: string;
 		message: string;
 		ok: boolean;
-		previousNoticeId?: string;
-		plugins?: readonly string[];
+		previousNoticeId?: string | undefined;
+		plugins?: readonly string[] | undefined;
 	}>();
 	useEffect(() => {
 		if (!owner) return;

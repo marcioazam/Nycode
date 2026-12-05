@@ -280,7 +280,10 @@ export class Workspace {
 			STATUS_BYTES,
 			context,
 		);
-		if (run.exitCode !== 0) return { kind: "status", repo: false, reason: firstLine(run.stderr) };
+		if (run.exitCode !== 0) {
+			const reason = firstLine(run.stderr);
+			return { kind: "status", repo: false, ...(reason === undefined ? {} : { reason }) };
+		}
 		const records = run.stdout.split("\0");
 		const changes: WorkspaceChange[] = [];
 		let branch: string | undefined;
@@ -747,7 +750,7 @@ export class Workspace {
 		);
 	}
 
-	private filters?: Promise<string[]>;
+	private filters: Promise<string[]> | undefined;
 	/** Running watchers: while one runs, any change (or watch error) discards the cached filter overrides. */
 	private watchers = 0;
 	private filterOverrides(context: Context): Promise<string[]> {

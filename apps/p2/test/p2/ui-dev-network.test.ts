@@ -28,7 +28,8 @@ function localNetwork(url: string): boolean {
 	if (isIP(host) === 6)
 		return host === "::1" || host === "::" || /^f[cd]|^fe[89ab]/.test(host) || host.startsWith("::ffff:");
 	if (isIP(host) !== 4) return false;
-	const [a, b] = host.split(".").map(Number);
+	// split always has 4 parts for the IPv4 checked above; NaN defaults only narrow.
+	const [a = Number.NaN, b = Number.NaN] = host.split(".").map(Number);
 	return (
 		a === 0 ||
 		a === 10 ||
@@ -186,7 +187,9 @@ describe("clients through a public-origin proxy", { skip: !browserTests }, () =>
 			body: JSON.stringify({ token }),
 		});
 		assert.equal(signed.status, 200);
-		ownerCookie = String(signed.headers["set-cookie"]).split(";")[0];
+		const cookie = String(signed.headers["set-cookie"]).split(";")[0];
+		assert(cookie !== undefined);
+		ownerCookie = cookie;
 	});
 	after(async () => {
 		for (const browser of browsers) await browser.close();

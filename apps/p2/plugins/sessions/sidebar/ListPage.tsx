@@ -92,7 +92,15 @@ function useSearch(
 }
 
 /** The "+" that starts a session in a group (absent without `onNewIn`). */
-function NewIn({ name, target, onNewIn }: { name: string; target?: NewTarget; onNewIn?: (target: NewTarget) => void }) {
+function NewIn({
+	name,
+	target,
+	onNewIn,
+}: {
+	name: string;
+	target?: NewTarget | undefined;
+	onNewIn?: ((target: NewTarget) => void) | undefined;
+}) {
 	return target && onNewIn ? (
 		<button
 			type="button"
@@ -126,9 +134,9 @@ export function ListPage({
 	connected: boolean;
 	actions: RowActions;
 	/** Searches titles and messages within the given sessions (absent: no search). */
-	onSearch?: (query: string, archived: boolean, sessions: readonly string[]) => Promise<SearchResults>;
+	onSearch?: ((query: string, archived: boolean, sessions: readonly string[]) => Promise<SearchResults>) | undefined;
 	/** Starts a new session in a group (the owner's). */
-	onNewIn?: (target: NewTarget) => void;
+	onNewIn?: ((target: NewTarget) => void) | undefined;
 	/** The archived projects, shown on the archive's page (the owner's). */
 	archivedProjects?: readonly ArchivedProject[];
 }) {

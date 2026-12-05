@@ -141,11 +141,12 @@ export default defineFacet((host) => {
 					await markers.change((draft) => {
 						if (answer > (draft.answers[session] ?? 0)) draft.answers[session] = answer;
 					}, ctx);
+				const firstUserText = completed ? dbResource.value.firstUserText(session) : undefined;
 				await catalog.activity(
 					{
 						id: session,
 						timestamp: Math.max(activityAt, ...messages.map((message) => message.timestamp)),
-						firstUserText: completed ? dbResource.value.firstUserText(session) : undefined,
+						...(firstUserText === undefined ? {} : { firstUserText }),
 					},
 					ctx,
 				);

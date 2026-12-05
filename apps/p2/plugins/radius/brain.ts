@@ -452,7 +452,7 @@ export class RadiusBrain {
 		port: () => number;
 		relay: RelayAccess;
 		/** The server's name at the start; `rename` follows it. */
-		name?: string;
+		name?: string | undefined;
 		/** Port forwards; without them, forward channels answer as unknown forwards. */
 		forwards?: Forwards;
 		onStatus?: (status: RadiusStatus) => void;

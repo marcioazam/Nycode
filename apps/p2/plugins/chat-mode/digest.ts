@@ -149,11 +149,11 @@ export function composeMention(input: {
 	readonly author: Author;
 	readonly text: string;
 	readonly chat: readonly ChatEntry[];
-	readonly replyTo?: ReplyTo;
+	readonly replyTo?: ReplyTo | undefined;
 	readonly attachments: readonly { readonly id: string; readonly name: string }[];
 	readonly files: readonly Attachment[];
 	readonly requestId: string;
-	readonly whenBusy?: "steer" | "followUp";
+	readonly whenBusy?: "steer" | "followUp" | undefined;
 }): Submit {
 	const data: Mention = {
 		author: input.author,

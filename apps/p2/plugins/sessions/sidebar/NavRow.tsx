@@ -28,26 +28,26 @@ export function NavRow({
 	controls,
 	target,
 }: {
-	selected?: boolean;
-	className?: string;
-	linkClassName?: string;
+	selected?: boolean | undefined;
+	className?: string | undefined;
+	linkClassName?: string | undefined;
 	/** The marker column (absent: the row has none): a mark or an icon, or `null` for its empty space. */
-	marker?: ReactNode;
+	marker?: ReactNode | undefined;
 	/** The address the label links to; absent: the label is an action (restore, show or hide). */
-	href?: string;
-	title?: string;
+	href?: string | undefined;
+	title?: string | undefined;
 	/** Whether what the row shows or hides is shown; absent: the row does not show or hide anything. */
-	expanded?: boolean;
+	expanded?: boolean | undefined;
 	/** The element the row shows or hides. */
-	controlsId?: string;
+	controlsId?: string | undefined;
 	onActivate: () => void;
 	label: ReactNode;
-	after?: ReactNode;
+	after?: ReactNode | undefined;
 	/** Information after the label (an item's age, a heading's counts), not interactive. */
-	details?: ReactNode;
+	details?: ReactNode | undefined;
 	/** Buttons at the trailing end. */
-	controls?: ReactNode;
-	target?: CommandTargetRow;
+	controls?: ReactNode | undefined;
+	target?: CommandTargetRow | undefined;
 }) {
 	const link = `nav-link ${linkClassName} ${selected ? "active" : ""}`;
 	return (

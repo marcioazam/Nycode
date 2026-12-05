@@ -4,16 +4,20 @@ import { join } from "node:path";
 import { dataDirectory, localOwnerSignIn } from "../runtime/local-owner.ts";
 import { ownerLinkToken, ownerOrigin } from "../runtime/owner-link.ts";
 
-export type TuiCredentials = { cookie?: string };
+export type TuiCredentials = { cookie?: string | undefined };
 /** A share-link guest of one origin (section 4.1): its own cookie, separate from an owner cookie. */
-export type TuiGuest = { cookie: string; session?: string };
+export type TuiGuest = { cookie: string; session?: string | undefined };
 export type TuiConnection = TuiCredentials & { guest?: TuiGuest };
 export type TuiConfig = { connections: Record<string, TuiConnection> };
 /**
  * Who the launcher signed in as. Only `cookie` is ever sent, and only by the launcher. `local`: signed in with the data
  * directory's owner key (never saved; a new sign-in replaces it).
  */
-export type TuiAdmission = TuiCredentials & { role: "owner" | "guest"; session?: string; local?: true };
+export type TuiAdmission = TuiCredentials & {
+	role: "owner" | "guest";
+	session?: string | undefined;
+	local?: true | undefined;
+};
 export const configDirectory = (): string => process.env.P2_TUI_CONFIG_DIR ?? join(homedir(), ".nycode", "p2-tui");
 const COOKIE = /^[\x21-\x7e]{1,4096}$/;
 const SESSION = /^[\w-]{1,128}$/;
@@ -188,7 +192,7 @@ export type TuiPrompt = (kind: "link" | "name", reason?: string) => Promise<stri
  * it. Remote origins use a valid guest cookie next. Everyone else is asked for either link.
  */
 export async function authenticateTui(
-	options: { url: URL; ownerLink?: string; joinLink?: string; dataDir?: string },
+	options: { url: URL; ownerLink?: string | undefined; joinLink?: string | undefined; dataDir?: string | undefined },
 	config: TuiConfig,
 	prompt: TuiPrompt,
 ): Promise<TuiAdmission> {
@@ -300,13 +304,16 @@ export function parseTuiArgs(args: readonly string[], env: NodeJS.ProcessEnv = p
 	let joinLink: string | undefined;
 	let theme: string | undefined;
 	let noThemes = false;
-	let radius: { server?: string } | undefined;
+	let radius: { server?: string | undefined } | undefined;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i]!;
 		if (arg === "--radius") {
 			// Optionally followed by the server's ID; without it, the user's only online server.
 			const next = args[i + 1];
-			radius = next !== undefined && SERVER_ID.test(next) ? { server: args[++i] } : {};
+			if (next !== undefined && SERVER_ID.test(next)) {
+				i++;
+				radius = { server: next };
+			} else radius = {};
 		} else if (arg === "--owner-link") {
 			ownerLink = args[++i];
 			if (!ownerLink) throw new Error("--owner-link needs a value");

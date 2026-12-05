@@ -247,7 +247,11 @@ class Connection {
 			throw new Error(`MCP server "${server}" is not connected${why}`);
 		}
 		try {
-			return await state.client.callTool(tool, args, { signal, timeoutMs: this.#spec.timeoutMs });
+			const timeoutMs = this.#spec.timeoutMs;
+			return await state.client.callTool(tool, args, {
+				signal,
+				...(timeoutMs !== undefined ? { timeoutMs } : {}),
+			});
 		} catch (error) {
 			// A restart meanwhile (a sign-in that just finished) decides on its own.
 			if (!this.#needsSignIn(error) || this.#state !== state) throw error;

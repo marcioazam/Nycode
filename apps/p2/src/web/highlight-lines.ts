@@ -5,9 +5,9 @@ import type { CodeLine } from "./Code.tsx";
 /** A node of lowlight's (hast) tree: text, or an element with its classes and children. */
 export type HastNode = {
 	type: string;
-	value?: string;
-	properties?: { className?: unknown };
-	children?: HastNode[];
+	value?: string | undefined;
+	properties?: { className?: unknown } | undefined;
+	children?: HastNode[] | undefined;
 };
 
 /** Highlights one text as lowlight's tree; `undefined` when it cannot. */

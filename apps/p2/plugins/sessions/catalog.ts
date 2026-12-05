@@ -55,8 +55,14 @@ export const SessionRows = evolveTable(SessionRowsV1, (t) =>
 export type SessionTable = TableOf<typeof SessionRows>;
 export type SessionRow = SessionTable extends Table<infer C, readonly string[]> ? RowOf<C> : never;
 
+type SessionColumns = NonNullable<(typeof SessionRows)["~columns"]>;
+type SessionKey = NonNullable<(typeof SessionRows)["~key"]>;
+
 /** The sidebar's order: most recent activity first. */
-export const BY_ACTIVITY = query(SessionRows).orderBy((row) => row.updatedAt, "desc");
+export const BY_ACTIVITY: ReturnType<typeof query<SessionColumns, SessionKey>> = query(SessionRows).orderBy(
+	(row) => row.updatedAt,
+	"desc",
+);
 
 /**
  * The most rows the catalog keeps live (its `sessions` state): every session, archived ones included. A live query

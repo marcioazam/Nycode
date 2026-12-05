@@ -67,8 +67,9 @@ const DEFAULT_QUIET_MS = 500;
 /** Lines of scrollback `capture` returns at most. */
 const MAX_CAPTURE_SCROLLBACK = 5000;
 
-const directory = process.argv[2];
-if (!directory) throw new Error("usage: main.ts <data directory>");
+const directoryArgument = process.argv[2];
+if (!directoryArgument) throw new Error("usage: main.ts <data directory>");
+const directory = directoryArgument;
 const log = (message: string) => console.error(`${new Date().toISOString()} ${message}`);
 
 const addressForLock = await terminalHostAddress(directory);
@@ -101,7 +102,7 @@ const ghostty = await Ghostty.load(await readFile(new URL("vendor/ghostty/ghostt
  */
 type Client = {
 	socket: Socket;
-	attached?: Hosted;
+	attached?: Hosted | undefined;
 	theme: TerminalTheme;
 	sent: number;
 	acked: number;
@@ -333,7 +334,7 @@ function create(request: Opening, theme: TerminalTheme): { hosted: Hosted; start
 	};
 	terminals.set(id, hosted);
 	listed(request.sessionId);
-	const end = (exited: TerminalInfo["exited"]) => {
+	const end = (exited: NonNullable<TerminalInfo["exited"]>) => {
 		if (terminals.get(id) !== hosted) return;
 		info.exited = exited;
 		changed(hosted);

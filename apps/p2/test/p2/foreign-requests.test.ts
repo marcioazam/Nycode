@@ -169,7 +169,7 @@ describe("foreign browser requests", () => {
 			const ownerUi = `document.querySelector('.composer textarea') && !document.querySelector('nav[aria-label="Shared session"]') && !document.querySelector('.offline')`;
 			try {
 				// Every request the browser sends to p2: its URL, whether it carried the owner cookie, and p2's status.
-				const seen = new Map<string, { url: string; cookie?: boolean; status?: number }>();
+				const seen = new Map<string, { url: string; cookie?: boolean | undefined; status?: number | undefined }>();
 				owner.socket.on("message", (raw) => {
 					const message = JSON.parse(raw.toString()) as {
 						method?: string;

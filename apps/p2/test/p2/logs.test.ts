@@ -191,7 +191,9 @@ test("logs redact provider credentials, proxy secrets, cookies and Basic auth be
 	store.append("server", "stdout", "oversized".repeat(100));
 	assert(store.lines("server").at(-1)?.text.includes("omitted"));
 	const copy = store.lines("server");
-	copy[0].text = "mutated";
+	const firstLine = copy[0];
+	assert(firstLine !== undefined);
+	firstLine.text = "mutated";
 	assert(!store.lines("server").some((line) => line.text === "mutated"));
 	store.append("worker:a", "event", "one");
 	store.append("worker:b", "event", "two");

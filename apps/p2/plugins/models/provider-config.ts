@@ -59,48 +59,61 @@ function mergeInputLimits(
 	override: ModelsJsonModelOverride["inputLimits"],
 ): Model<Api>["inputLimits"] {
 	if (!override) return base;
-	return {
-		...base,
-		...override,
-		images: override.images
-			? {
-					...base?.images,
-					...override.images,
-					resize: override.images.resize
-						? { ...base?.images?.resize, ...override.images.resize }
-						: base?.images?.resize,
-				}
-			: base?.images,
-	};
+	const merged: NonNullable<Model<Api>["inputLimits"]> = { ...base, ...override };
+	if (override.images) {
+		const images: NonNullable<NonNullable<Model<Api>["inputLimits"]>["images"]> = {
+			...base?.images,
+			...override.images,
+		};
+		if (override.images.resize) images.resize = { ...base?.images?.resize, ...override.images.resize };
+		else if (base?.images?.resize !== undefined) images.resize = base.images.resize;
+		else delete images.resize;
+		merged.images = images;
+	} else if (base?.images !== undefined) merged.images = base.images;
+	else delete merged.images;
+	return merged;
 }
 
 function applyModelOverride(model: Model<Api>, override: ModelsJsonModelOverride): Model<Api> {
-	return {
+	const result: Model<Api> = {
 		...model,
 		name: override.name ?? model.name,
 		reasoning: override.reasoning ?? model.reasoning,
-		thinkingLevelMap: override.thinkingLevelMap
-			? { ...model.thinkingLevelMap, ...override.thinkingLevelMap }
-			: model.thinkingLevelMap,
 		input: (override.input as ("text" | "image")[] | undefined) ?? model.input,
-		inputLimits: mergeInputLimits(model.inputLimits, override.inputLimits),
-		cost: override.cost
-			? {
-					input: override.cost.input ?? model.cost.input,
-					output: override.cost.output ?? model.cost.output,
-					cacheRead: override.cost.cacheRead ?? model.cost.cacheRead,
-					cacheWrite: override.cost.cacheWrite ?? model.cost.cacheWrite,
-					tiers: override.cost.tiers ?? model.cost.tiers,
-				}
-			: model.cost,
-		promptCache: override.promptCache ? { ...model.promptCache, ...override.promptCache } : model.promptCache,
 		contextWindow: override.contextWindow ?? model.contextWindow,
 		maxTokens: override.maxTokens ?? model.maxTokens,
-		samplingParams: override.samplingParams
-			? { ...model.samplingParams, ...override.samplingParams }
-			: model.samplingParams,
-		compat: mergeCompat(model.compat, override.compat),
 	};
+	const thinkingLevelMap = override.thinkingLevelMap
+		? { ...model.thinkingLevelMap, ...override.thinkingLevelMap }
+		: model.thinkingLevelMap;
+	if (thinkingLevelMap !== undefined) result.thinkingLevelMap = thinkingLevelMap;
+	else delete result.thinkingLevelMap;
+	const inputLimits = mergeInputLimits(model.inputLimits, override.inputLimits);
+	if (inputLimits !== undefined) result.inputLimits = inputLimits;
+	else delete result.inputLimits;
+	if (override.cost) {
+		const cost: Model<Api>["cost"] = {
+			input: override.cost.input ?? model.cost.input,
+			output: override.cost.output ?? model.cost.output,
+			cacheRead: override.cost.cacheRead ?? model.cost.cacheRead,
+			cacheWrite: override.cost.cacheWrite ?? model.cost.cacheWrite,
+		};
+		const tiers = override.cost.tiers ?? model.cost.tiers;
+		if (tiers !== undefined) cost.tiers = tiers;
+		result.cost = cost;
+	}
+	const promptCache = override.promptCache ? { ...model.promptCache, ...override.promptCache } : model.promptCache;
+	if (promptCache !== undefined) result.promptCache = promptCache;
+	else delete result.promptCache;
+	const samplingParams = override.samplingParams
+		? { ...model.samplingParams, ...override.samplingParams }
+		: model.samplingParams;
+	if (samplingParams !== undefined) result.samplingParams = samplingParams;
+	else delete result.samplingParams;
+	const compat = mergeCompat(model.compat, override.compat);
+	if (compat !== undefined) result.compat = compat;
+	else delete result.compat;
+	return result;
 }
 
 function modelFromJson(
@@ -123,24 +136,25 @@ function modelFromJson(
 	if (definition.maxTokens !== undefined && definition.maxTokens <= 0) {
 		throw new Error(`Provider ${providerId}, model ${definition.id}: invalid maxTokens`);
 	}
-	return {
+	const result: Model<Api> = {
 		id: definition.id,
 		name: definition.name ?? definition.id,
 		api: api as Api,
 		provider: providerId,
 		baseUrl,
 		reasoning: definition.reasoning ?? false,
-		thinkingLevelMap: definition.thinkingLevelMap,
 		input: (definition.input ?? ["text"]) as ("text" | "image")[],
-		inputLimits: definition.inputLimits,
 		cost: definition.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		promptCache: definition.promptCache,
 		contextWindow: definition.contextWindow ?? 128000,
 		maxTokens: definition.maxTokens ?? 16384,
-		samplingParams: definition.samplingParams,
-		headers: undefined,
-		compat: mergeCompat(providerConfig.compat, definition.compat),
 	};
+	if (definition.thinkingLevelMap !== undefined) result.thinkingLevelMap = definition.thinkingLevelMap;
+	if (definition.inputLimits !== undefined) result.inputLimits = definition.inputLimits;
+	if (definition.promptCache !== undefined) result.promptCache = definition.promptCache;
+	if (definition.samplingParams !== undefined) result.samplingParams = definition.samplingParams;
+	const compat = mergeCompat(providerConfig.compat, definition.compat);
+	if (compat !== undefined) result.compat = compat;
+	return result;
 }
 
 function findModelDefaults(models: readonly AnyModel[], modelId: string, api?: Api): Model<Api> | undefined {
@@ -180,9 +194,12 @@ function applyModelsJson(
 
 	const models: AnyModel[] = baseModels.map((model) => {
 		const baseUrl = config.oauth === "radius" ? model.baseUrl : (config.baseUrl ?? model.baseUrl);
-		return isModelType(model, "chat")
-			? { ...model, baseUrl, compat: mergeCompat(model.compat, config.compat) }
-			: { ...model, baseUrl };
+		if (!isModelType(model, "chat")) return { ...model, baseUrl };
+		const merged = { ...model, baseUrl };
+		const compat = mergeCompat(model.compat, config.compat);
+		if (compat !== undefined) merged.compat = compat;
+		else delete merged.compat;
+		return merged;
 	});
 	for (const definition of config.models ?? []) {
 		const existingIndex = models.findIndex((model) => isModelType(model, "chat") && model.id === definition.id);
@@ -267,7 +284,7 @@ function composeProvider(id: string, base: Provider | undefined, config: ModelsJ
 								? await inherited.resolve(input)
 								: {
 										auth: { apiKey: input.credential.key },
-										env: input.credential.env,
+										...(input.credential.env !== undefined ? { env: input.credential.env } : {}),
 										source: "stored credential",
 									};
 						else if (config.apiKey !== undefined) {

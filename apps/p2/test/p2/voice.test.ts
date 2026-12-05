@@ -131,7 +131,7 @@ describe("voice transcripts waiting for the conversation", () => {
 			log: () => {},
 			onError: (message) => errors.push(message),
 			onChange: () => {},
-			limit: options.limit,
+			...(options.limit === undefined ? {} : { limit: options.limit }),
 			retryMs: 60_000,
 			slowMs: 60_000,
 		});
@@ -551,15 +551,15 @@ describe("voice room frames", () => {
 
 describe("voice in chat mode", () => {
 	it("turns the agent's name spoken anywhere into a mention in front, keeping what was said", () => {
-		for (const [spoken, written] of [
+		const mentions: [string, string][] = [
 			["Nycode, what time is it?", "@nycode Nycode, what time is it?"],
 			["Hey Nycode, are you there?", "@nycode Hey Nycode, are you there?"],
 			["can Nycode summarize this", "@nycode can Nycode summarize this"],
 			["what do you think, Nycode?", "@nycode what do you think, Nycode?"],
 			["  PI.", "@nycode PI."],
 			["Ask @nycode later", "Ask @nycode later"],
-		])
-			assert.equal(spokenMention(spoken), written, spoken);
+		];
+		for (const [spoken, written] of mentions) assert.equal(spokenMention(spoken), written, spoken);
 		// Whole words only; a possessive or contraction ("Nycode's") talks about the agent, not to it.
 		for (const text of [
 			"Pie is great.",

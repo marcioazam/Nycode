@@ -47,7 +47,7 @@ export type LauncherActionOptions = {
 	/** Download folder (launcher-only preference; default ~/Downloads/p2). */
 	downloads?: string;
 	/** External editor argv (launcher-only: Nycode's `externalEditor`, else $VISUAL/$EDITOR); never sent to the worker. */
-	editor?: readonly string[];
+	editor?: readonly string[] | undefined;
 	/** Injectable for tests. */
 	clipboard?: (text: string, writeTerminal: (data: string) => void) => Promise<void>;
 	openBrowser?: (url: string) => void;

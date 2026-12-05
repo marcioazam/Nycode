@@ -19,7 +19,7 @@ export class BashExecutionComponent extends Container {
 	private error: string | undefined;
 	private loader: Loader | undefined;
 	private truncated = false;
-	private fullOutputPath?: string;
+	private fullOutputPath?: string | undefined;
 	private expanded = false;
 	private contentContainer: Container;
 	/** `dim` marks `!!` commands, whose output is excluded from the model context. */
@@ -32,7 +32,7 @@ export class BashExecutionComponent extends Container {
 	constructor(
 		command: string,
 		ctx: RenderContext,
-		options: { excludeFromContext?: boolean; outputPad?: number; tui?: TUI; by?: string } = {},
+		options: { excludeFromContext?: boolean; outputPad?: number; tui?: TUI; by?: string | undefined } = {},
 	) {
 		super();
 		this.ctx = ctx;

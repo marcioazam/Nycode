@@ -126,7 +126,7 @@ function remember(set: Set<string>, key: string): void {
 }
 
 /** An agent answer; `entry` is its entry's ID once committed (the streaming one has none yet). */
-export type Answer = { key: string; text: string; done: boolean; closed: boolean; entry?: number };
+export type Answer = { key: string; text: string; done: boolean; closed: boolean; entry?: number | undefined };
 
 /**
  * The conversation's agent answers in the view: committed ones, then the one streaming. `closed`: its text so far is

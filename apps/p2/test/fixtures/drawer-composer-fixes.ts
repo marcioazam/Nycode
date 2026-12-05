@@ -122,7 +122,7 @@ if (mode === "drawer") {
 				revoked: string[];
 				pickImage(name: string): void;
 				clearFiles(): void;
-				files(): { key: string; name: string; preview?: string }[];
+				files(): { key: string; name: string; preview?: string | undefined }[];
 				sendThroughOutbox(refuse: boolean): void;
 				settleOutbox(): void;
 				unmount(): void;

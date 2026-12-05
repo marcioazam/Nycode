@@ -39,7 +39,15 @@ export function handoff(
 }
 
 /** The slot below a wheel: `thought` while it works (`wheelThought`), the handoff once it is done. */
-export function ThoughtSlot({ rowKey, thought, working }: { rowKey: string; thought?: Words; working: boolean }) {
+export function ThoughtSlot({
+	rowKey,
+	thought,
+	working,
+}: {
+	rowKey: string;
+	thought?: Words | undefined;
+	working: boolean;
+}) {
 	const shared = useContext(SlotHeightsContext);
 	const [own] = useState<SlotHeights>(() => new Map());
 	const heights = shared ?? own;

@@ -79,7 +79,11 @@ const viewOf = (entries: EntryRecord[] = [], docs: Record<string, unknown> = {})
 type Calls = Record<string, unknown[]>;
 
 /** Server and worker stubs that record every call; `sessions` is the catalog the owner sees. */
-function stubs(calls: Calls, sessions: Session[], options: { view?: ConversationView; owner?: boolean } = {}) {
+function stubs(
+	calls: Calls,
+	sessions: Session[],
+	options: { view?: ConversationView | undefined; owner?: boolean } = {},
+) {
 	const record = (name: string, args: unknown) => {
 		calls[name] = [...(calls[name] ?? []), args];
 	};

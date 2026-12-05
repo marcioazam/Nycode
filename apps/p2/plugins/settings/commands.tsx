@@ -60,9 +60,9 @@ function useEntries(): readonly Entry[] {
 			...sections.map(([name, { label, title, Shown }]) => ({
 				key: name,
 				label,
-				title,
+				...(title === undefined ? {} : { title }),
 				section: { kind: "plugin" as const, layer: { kind: "sheet" as const, name } },
-				Shown,
+				...(Shown === undefined ? {} : { Shown }),
 			})),
 		],
 		[sections],
@@ -102,7 +102,7 @@ function SectionRow({ entry, icon }: { entry: Entry; icon?: ComponentType }) {
 	const row = (
 		<CommandMenu.Row
 			title={entry.label}
-			icon={icon}
+			{...(icon === undefined ? {} : { icon })}
 			onSelect={async () => {
 				await close();
 				openSettings(entry.section);

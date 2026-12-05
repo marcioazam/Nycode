@@ -1044,7 +1044,7 @@ function SandboxRow({
 }
 
 /** The route's locator is the edited environment; an empty locator creates one. Form edits are not steps. */
-export function EnvsPanel({ env: screen, onClose }: { env?: string; onClose: () => void }) {
+export function EnvsPanel({ env: screen, onClose }: { env?: string | undefined; onClose: () => void }) {
 	const service = useObject(Envs, {});
 	const loadError = useReadable(service?.failure);
 	const nav = useNavigation();
