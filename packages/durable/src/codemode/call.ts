@@ -619,8 +619,8 @@ export class CodemodeCall {
 						? outcome.message
 						: result.diagnostics.map((d) => d.message).join("\n");
 			this.modelCalls.feedback(observedEpoch, errText);
-			if (this.options.stopOnModelAuthFailure === true && isModelCallAuthStop(errText)) {
-				this.stopOnProviderAuthFailure(errText!);
+			if (errText !== undefined && this.options.stopOnModelAuthFailure === true && isModelCallAuthStop(errText)) {
+				this.stopOnProviderAuthFailure(errText);
 			}
 		}
 		return outcome;

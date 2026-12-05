@@ -36,6 +36,7 @@ function tiffStart(bytes: Uint8Array): number {
 				offset++;
 				continue;
 			}
+			if (marker === 0xda) return -1; // Start of Scan: metadata segments end here.
 			if (marker === 0xe1 && isExifHeader(bytes, offset + 4)) return offset + 10;
 			offset += 2 + ((bytes[offset + 2]! << 8) | bytes[offset + 3]!);
 		}

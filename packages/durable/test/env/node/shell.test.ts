@@ -58,7 +58,7 @@ describe("NodeExecutionEnv shell", () => {
 		const collected = await collectShellOutput(
 			env,
 			`printf '%s:%s|%s|%s' "\${NYCODE_SESSION_FILE+x}" "\${NYCODE_SESSION_FILE-}" "$NYCODE_CODING_AGENT" "$NYCODE_NODE_ENV_PRESERVED_TEST"`,
-			{ env: overrides },
+			{ ...(overrides === undefined ? {} : { env: overrides }) },
 			BACKGROUND_CONTEXT,
 		);
 		getOrThrow(collected.result);

@@ -9,8 +9,28 @@ import {
 	mayReturnAsIs,
 	withinLimits,
 } from "../../src/images/policy/encode.ts";
+import { exifOrientation } from "../../src/images/policy/exif.ts";
 import { base64Length, DEFAULT_IMAGE_LIMITS, fromBase64 } from "../../src/tools/image-input/image-processor.ts";
-import { bmp, encode, gif, initPhoton, noisyPng, webpWithOrientation } from "../support/image-fixtures.ts";
+import {
+	bmp,
+	EXIF_HEADER,
+	encode,
+	gif,
+	initPhoton,
+	noisyPng,
+	tiff,
+	webpWithOrientation,
+} from "../support/image-fixtures.ts";
+
+describe("exifOrientation", () => {
+	it("reads EXIF before the scan, never bytes after its start", () => {
+		const exif = [...EXIF_HEADER, ...tiff(6, false)];
+		const app1 = [0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff, ...exif];
+		const scanStart = [0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0];
+		expect(exifOrientation(Uint8Array.from([0xff, 0xd8, ...app1, ...scanStart]))).toBe(6);
+		expect(exifOrientation(Uint8Array.from([0xff, 0xd8, ...scanStart, ...app1]))).toBe(1);
+	});
+});
 
 describe("returning an image as it is", () => {
 	const limits = { maxWidth: 100, maxHeight: 50, maxBytes: 4000 };

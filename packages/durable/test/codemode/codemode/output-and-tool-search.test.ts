@@ -3,6 +3,7 @@
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { ToolResultMessage } from "@nycode/ai";
 import type { Context } from "@nycode/chord/context";
 import { defineExtension, defineTool, ToolResultEntry } from "@nycode/durable";
 import { obj, str } from "@nycode/schema";
@@ -29,13 +30,14 @@ describe("durable code mode output and tool search", () => {
 		});
 		await (await root.submit({ type: "input", content: "go" }, context)).wait(context);
 		const entry = (await allEntries(root)).find((candidate) => ToolResultEntry.is(candidate))!;
-		const message = entry.model![0] as {
-			content: { type: string; text?: string }[];
-			isError: boolean;
-			details?: CodemodeToolDetails;
-		};
+		const candidate = entry.model![0];
+		if (candidate?.role !== "toolResult") throw new Error("The codemode result is not a tool result");
+		const message = candidate as ToolResultMessage<CodemodeToolDetails>;
 		await harness.close(context);
-		return { text: message.content.map((item) => item.text ?? `<${item.type}>`).join(""), message };
+		return {
+			text: message.content.map((item) => (item.type === "text" ? item.text : `<${item.type}>`)).join(""),
+			message,
+		};
 	}
 
 	// Regression for #12594: the VM gets only the retained text; the model gets the warning separately.

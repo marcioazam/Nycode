@@ -20,6 +20,8 @@
 - Summarization no longer cuts tool results inside a surrogate pair
 - A task definition whose `initial()` returns a checkpoint that is not an object (null, an array, a number) is refused when the task is created, with a message naming the task
 - A task whose `migrate()` returns a checkpoint that is not an object is blocked as `migration_failed` instead of looping through reservations
+- `SqliteStorage` rejects a document-copy commit when the copy's stored source is corrupt (for example its required base is missing) instead of refusing the batch and committing the batches before it
+- JPEG EXIF orientation parsing stops at the start of the image scan, so compressed image bytes can no longer be mistaken for EXIF metadata
 
 ## [2.0.3] - 2026-11-26
 
