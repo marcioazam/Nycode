@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,5 +48,14 @@ describe("HTML export embedded scripts", () => {
 		"vendor/highlight.min.js",
 	])("embeds %s unchanged", (path) => {
 		expect(html).toContain(readTemplateFile(path));
+	});
+
+	// The vendored highlight.js must stay byte-identical to the release it names: a fork-wide rename once turned the
+	// Lua/R builtin `pi` into another word inside it. Pin: git blob of
+	// https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js (`git hash-object`).
+	it("keeps vendor/highlight.min.js identical to highlight.js 11.9.0", () => {
+		const bytes = readFileSync(new URL("vendor/highlight.min.js", templateDir));
+		const blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+		expect(blob).toBe("5d699ae6a4cfc9544a22a9ac394b01db2e5abd4f");
 	});
 });

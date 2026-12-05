@@ -18,8 +18,9 @@ os.chdir(root)
 SKIP_NAMES = {"package-lock.json", "flake.lock", "LICENSE", "NOTICE"}
 SKIP_BASENAME_RE = re.compile(r"^CHANGELOG(\..*)?\.md$")
 # `/doom-overlay/doom/` is the vendored doom build: under examples/extensions/ upstream, under
-# examples/extensions/overlays/ here.
-SKIP_PATH_PARTS = ("/third-party/", "/doom-overlay/doom/")
+# examples/extensions/overlays/ here. `/vendor/` holds byte-identical third-party builds (export-html highlight.js once
+# had its Lua/R builtin `pi` renamed).
+SKIP_PATH_PARTS = ("/third-party/", "/doom-overlay/doom/", "/vendor/")
 # Only for the fork tree (--fork, D-45). Paths that name the pi on purpose:
 # the plan, the measured arms, the rename machinery, the migration from pi.
 # Each one is also covered by scripts/ci/lint/residuo/residuo-allow.txt or by the gate's fixed exemptions.

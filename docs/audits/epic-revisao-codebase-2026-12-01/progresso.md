@@ -209,7 +209,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `021879439` | fechamento TODO: 1 TODO formal (pi#10395), 2 notas de desenho, 8 motivos de skip xiaomi; vendorizado fora (closure-todo.md) |
 | `0daa21af6` | fechamento any: 445 -> 0 (any-scan.py); tipos reais, unknown, fakes parciais com motivo; tsc root/examples 0; vitest focado 197 arquivos verdes |
 | `ec77437bb` | erros-historico: H-022 corrigido (a20f81a86); H-063 parcial (trava órfã removida, TODO, any, knip, flags); depcruise packages 0, apps 126 (p4 100, p3 25, p2 1); entry graphs dentro do teto |
-| (este) | erros-historico wave 3: H-065/H-047/H-037/H-053/H-004/H-005/H-023 corrigidos, H-046 parcial, H-038/H-049 falsificados, H-034/H-052/H-040.3 decisão do dono; aberto só H-063 |
+| `77b2bc5c1` | erros-historico wave 3: H-065/H-047/H-037/H-053/H-004/H-005/H-023 corrigidos, H-046 parcial, H-038/H-049 falsificados, H-034/H-052/H-040.3 decisão do dono; aberto só H-063 |
+| (este) | export-html: highlight.min.js voltou ao blob da 11.9.0 (5d699ae), teste de pin vermelho->verde, rename.py pula /vendor/ |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 

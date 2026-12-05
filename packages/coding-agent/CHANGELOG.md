@@ -154,6 +154,7 @@
 
 ### Fixed
 
+- Fixed HTML export highlighting of the Lua/R builtin `pi`: the vendored highlight.js 11.9.0 is byte-identical to the release again, and the fork rename skips `/vendor/` paths.
 - Fixed Claude `type: "mcp_tool"` hooks always failing with "no MCP server connected" and the RPC `mcp_reconnect`/`mcp_toggle` commands having no live control: the mcp extension now registers the `mcp-call` seam and the `rpc-mcp-control` slot with its connection manager (H-065).
 - Fixed session loading: a line that parses but is not an entry (`123`, `[]`, an object without an id) no longer breaks the index or the leaf, and a cyclic `parentId` chain no longer hangs `evictColdPayloads` or `appendContextEdit`.
 - Fixed `SessionManager.open(..., { readOnly: true })` and `loadEntriesFromFile` writing to the file; a writable session ends an interrupted last line under its lock instead.
