@@ -289,7 +289,7 @@ describe("the turns of an activation", () => {
 	it("reject an activation whose own steps throw at the turn they did: before another rejection made later", () => {
 		const run = spawnSync(
 			process.execPath,
-			["--conditions=source", "--experimental-strip-types", "test/host/fixtures/rejection-order.ts"],
+			["--conditions=source", "--experimental-strip-types", "test/host/fixtures/spawned/rejection-order.ts"],
 			{ encoding: "utf8" },
 		);
 		const error = "TypeError: Cannot convert object to primitive value";

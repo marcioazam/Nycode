@@ -19,7 +19,7 @@ import { memoryLinkPair } from "../../../../src/link/index.ts";
 import { jsonPart, type Message } from "../../../../src/link/internal.ts";
 import { Hold } from "../../../../src/remote/provider/hold.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { Board, followedWorld, Store, serveFollowed } from "../../../host/fixtures/followed.ts";
+import { Board, followedWorld, Store, serveFollowed } from "../../../host/fixtures/worlds/followed.ts";
 import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { partValue, RawPeer, rawLinked, testCodec, transported } from "../../../support/links.ts";
 import { changesOf, delivered, flushed, until } from "../../../support/observation.ts";

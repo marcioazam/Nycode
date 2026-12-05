@@ -374,7 +374,7 @@ describe("over a changing source: its registry provider removed and served again
 // cancelled attach crashes nothing), and a detach that ends the attempt starts no successor.
 describe("over a changing source: the first attachment's calls and the attempt's seal", () => {
 	it("a synchronous failed call from an attach that honors cancellation cannot terminate the host", () => {
-		const entry = fileURLToPath(new URL("../../fixtures/follow-cancelled-attach.ts", import.meta.url));
+		const entry = fileURLToPath(new URL("../../fixtures/spawned/follow-cancelled-attach.ts", import.meta.url));
 		const child = spawnSync(process.execPath, ["--conditions=source", "--unhandled-rejections=strict", entry], {
 			encoding: "utf8",
 		});

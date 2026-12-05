@@ -18,7 +18,7 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../src/
 import { contentHash } from "../../../../src/node/plugins/scripts/base-inputs.ts";
 import { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
 import { changesOf, flushed, rejection } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { send } from "../../http/support.ts";
 import { jsLiteral } from "../../js-literal.ts";
 import { holdPipe, readerHolds, untilHeld } from "../../pipes.ts";

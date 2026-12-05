@@ -248,7 +248,7 @@ docs/harness/research/superpowers-2026-12-02-votos.md:marcio
 docs/harness/research/superpowers-2026-12-02.md:IA-Brain
 packages/ai/src/utils/identity.ts:marcio
 packages/chord/docs/benchmarks.md:/home/b
-packages/chord/test/bench/surfaces.ts:/home/u
+packages/chord/test/bench/surfaces/surfaces.ts:/home/u
 packages/coding-agent/README.md:marcio
 packages/coding-agent/docs/index.md:marcio
 packages/coding-agent/docs/json.md:marcio

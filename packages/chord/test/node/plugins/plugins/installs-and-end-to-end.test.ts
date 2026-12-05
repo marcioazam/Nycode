@@ -19,7 +19,7 @@ import {
 	settledHeap,
 	valuesOf,
 } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { jsLiteral } from "../../js-literal.ts";
 import {
 	gitRepository,

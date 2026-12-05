@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../src/context/index.ts";
 import { createPlugins, type RolloutStep } from "../../../../src/node/plugins/index.ts";
 import type { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { HOST_PACKAGES, kindsOf, settleFileEvents, tempRoot, writePlugin } from "../support.ts";
 import { component, itemPlugin, itemSource, noHosts, noPages, shows, webOf } from "./plugins-test-support.ts";
 

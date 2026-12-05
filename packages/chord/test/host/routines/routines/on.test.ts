@@ -12,7 +12,7 @@ import { NativeWatch, type NativeWatchable } from "../../../../src/watch.ts";
 import { loaded, Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { EDITOR, Notes, rawParent, serveNotes, transported } from "../../../support/links.ts";
 import { fakeTimers, flushed } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import {
 	bump,
 	Doc,

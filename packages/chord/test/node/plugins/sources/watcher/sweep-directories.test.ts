@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../../../src/context/index.ts";
 import { discoverPlugins } from "../../../../../src/node/plugins/index.ts";
 import { contentHash } from "../../../../../src/node/plugins/scripts/base-inputs.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 import { KINDS, tempRoot, writePlugin } from "../../support.ts";
 import { builtFrom, quiet, selfHolds } from "./helpers.ts";
 import type * as MockFs from "./mock-fs.ts";

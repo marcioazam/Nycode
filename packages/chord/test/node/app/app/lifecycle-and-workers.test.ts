@@ -8,7 +8,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../../src/context/index.ts"
 import { hostKind, remote, str, unknown } from "../../../../src/contracts/index.ts";
 import { AppInfo, type AppOptions } from "../../../../src/node/app/index.ts";
 import { changesOf, flushed, rejection } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { send } from "../../http/support.ts";
 import { writePlugin } from "../../plugins/support.ts";
 import {

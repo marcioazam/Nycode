@@ -18,7 +18,7 @@ import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { linked, statesOf } from "../../../support/links.ts";
 import { changesOf, delivered, expectCollected, rejection, valuesOf } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import {
 	Access,
 	accessFacet,

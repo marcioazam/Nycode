@@ -13,7 +13,7 @@ import { constant } from "../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../support/hosts.ts";
 import { tickLabel } from "../../../support/links.ts";
 import { delivered, expectCollected, rejection } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import {
 	Access,
 	Doc,

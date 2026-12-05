@@ -15,7 +15,6 @@ import { createHost, type Host, type HostError, type Reference } from "../../src
 import { type Link, memoryLinkPair } from "../../src/link/index.ts";
 import { binaryCodec, Channel, type Message, textCodec } from "../../src/link/internal.ts";
 import { chordMetrics } from "../../src/telemetry.ts";
-import { pendingWait } from "../pending.ts";
 import { SERVER_ADDRESS, Server } from "../support/hosts.ts";
 import {
 	bindNext,
@@ -30,6 +29,7 @@ import {
 	transported,
 } from "../support/links.ts";
 import { expectCollected, flushed, metered } from "../support/observation.ts";
+import { pendingWait } from "../waiting/pending.ts";
 import { socketLink } from "./fixtures/socket-link.ts";
 import { Counter } from "./fixtures/stall.ts";
 

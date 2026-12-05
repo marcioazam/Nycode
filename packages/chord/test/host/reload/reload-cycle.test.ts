@@ -11,7 +11,7 @@ import { createHost, defineFacet, type Self } from "../../../src/host/index.ts";
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { constant } from "../../../src/state/index.ts";
 import { expectCollected, flushed, instancesOf, rejection } from "../../support/observation.ts";
-import { waitFor } from "../../wait-for.ts";
+import { waitFor } from "../../waiting/wait-for.ts";
 
 const Provider = local("app.p", {
 	version: 1,

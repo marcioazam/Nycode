@@ -18,7 +18,7 @@ import { constant } from "../../../../../src/state/index.ts";
 import { Server, type TestPrincipal } from "../../../../support/hosts.ts";
 import { linked, statesOf, tickLabel } from "../../../../support/links.ts";
 import { delivered, flushed, instancesOf, rejection } from "../../../../support/observation.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 
 describe("versions and grants together (review round 2, granttest F3 and F5)", () => {
 	/** What the admission says, for every principal: denied, or allowed with `granted`. */

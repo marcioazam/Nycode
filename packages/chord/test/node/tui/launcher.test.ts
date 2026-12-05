@@ -16,8 +16,8 @@ import { SignIns } from "../../../src/node/app/index.ts";
 import { requireSandboxNode, terminalFile } from "../../../src/node/tui/index.ts";
 import { send } from "../http/support.ts";
 import { until } from "../workers/support.ts";
-import { HoldingProxy } from "./proxy.ts";
-import { Launched, linesPlugin, TUI_NODE, tuiApp } from "./support.ts";
+import { HoldingProxy } from "./harness/proxy.ts";
+import { Launched, linesPlugin, TUI_NODE, tuiApp } from "./harness/support.ts";
 
 /** The terminal's modes back to the shell's, the scroll region and autowrap included (Opus E11). */
 const RESET =

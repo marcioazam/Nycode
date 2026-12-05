@@ -365,7 +365,7 @@ describe("over a changing source: the cleanup of a failed first attachment", () 
 		"plain",
 		"over",
 	])("%s: a rejected first attachment cannot turn an exception from its cleanup into an uncaught host error", (form) => {
-		const entry = fileURLToPath(new URL("../../fixtures/follow-throwing-cleanup.ts", import.meta.url));
+		const entry = fileURLToPath(new URL("../../fixtures/spawned/follow-throwing-cleanup.ts", import.meta.url));
 		const proc = spawnSync(process.execPath, ["--conditions=source", entry, form], { encoding: "utf8" });
 		expect(proc.status, proc.stderr).toBe(0);
 		expect(proc.stdout).toContain("state=failed");
@@ -443,7 +443,7 @@ describe("over a changing source: a throwing detach on every path", () => {
 		"release",
 		"replace",
 	])("%s: cleanup is observed exactly once without ending the host process", (mode) => {
-		const entry = fileURLToPath(new URL("../../fixtures/follow-cleanup-paths.ts", import.meta.url));
+		const entry = fileURLToPath(new URL("../../fixtures/spawned/follow-cleanup-paths.ts", import.meta.url));
 		const proc = spawnSync(process.execPath, ["--conditions=source", entry, mode], { encoding: "utf8" });
 		expect(proc.status, proc.stderr).toBe(0);
 		expect(JSON.parse(proc.stdout)).toMatchObject({

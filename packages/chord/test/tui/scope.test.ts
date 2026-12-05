@@ -23,7 +23,7 @@ import { TuiScope } from "../../src/tui/scope.ts";
 import { transported } from "../support/links.ts";
 import { delivered, expectCollected, flushed } from "../support/observation.ts";
 import { Desk, desk } from "../support/test-contracts.ts";
-import { waitFor } from "../wait-for.ts";
+import { waitFor } from "../waiting/wait-for.ts";
 
 const Notes = local("test.notes", {
 	version: 1,

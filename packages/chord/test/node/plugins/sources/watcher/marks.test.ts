@@ -12,7 +12,7 @@ import { discoverPlugins } from "../../../../../src/node/plugins/index.ts";
 import { PluginWatcher } from "../../../../../src/node/plugins/sources/watcher.ts";
 import { Batch } from "../../../../../src/state/internal.ts";
 import { changesOf, delivered } from "../../../../support/observation.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 import { KINDS, tempRoot, writeFiles, writePlugin } from "../../support.ts";
 import { hashOf, inotifyWatches, watched } from "./helpers.ts";
 import type * as MockFs from "./mock-fs.ts";

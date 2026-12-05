@@ -14,7 +14,7 @@ import { createPlugins, type Plugins } from "../../../src/node/plugins/index.ts"
 import { WEB_PREFIX } from "../../../src/node/surfaces/index.ts";
 import { scriptsFacet } from "../../../src/node/surfaces/serving/current.ts";
 import { SurfaceBuild } from "../../../src/node/surfaces/surface-build.ts";
-import { waitFor } from "../../wait-for.ts";
+import { waitFor } from "../../waiting/wait-for.ts";
 import { tempDir } from "../app/support.ts";
 import { feedPipe, holdPipe, makePipe, readerHolds, untilHeld } from "../pipes.ts";
 import { writePlugin } from "../plugins/support.ts";

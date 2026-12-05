@@ -12,7 +12,7 @@ import { local, str } from "../../../../src/contracts/index.ts";
 import { createHost } from "../../../../src/host/index.ts";
 import type { RolloutStep } from "../../../../src/node/plugins/index.ts";
 import { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { HOST_PACKAGES, tempRoot, writeFiles, writePlugin } from "../support.ts";
 import {
 	component,

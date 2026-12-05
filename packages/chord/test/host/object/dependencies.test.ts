@@ -11,7 +11,7 @@ import { defineRegistry } from "../../../src/registries/index.ts";
 import { loaded, Server, Session, type TestPrincipal } from "../../support/hosts.ts";
 import { bindHold, Notes, rawParent, relayed, statesOf, transported } from "../../support/links.ts";
 import { failures, fakeTimers, flushed, rejection } from "../../support/observation.ts";
-import { waitFor } from "../../wait-for.ts";
+import { waitFor } from "../../waiting/wait-for.ts";
 
 const View = local("app.view", { version: 1, params: { id: int() }, members: { n: int() } });
 

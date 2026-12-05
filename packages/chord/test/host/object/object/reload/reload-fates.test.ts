@@ -26,7 +26,7 @@ import {
 	rejection,
 	valuesOf,
 } from "../../../../support/observation.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 import { COUNTER, Pure, reloadApp, servePure } from "../object-test-support.ts";
 
 describe('reload: fates (decision "Reload restarts every affected object")', () => {

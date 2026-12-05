@@ -40,7 +40,12 @@ import {
 	valuesOf,
 } from "../../../support/observation.ts";
 import { holdNextCommit, memoryStore } from "../../../support/stores.ts";
-import { Store as FollowedStore, followedWorld, serveFollowed, upstreamFailure } from "../../fixtures/followed.ts";
+import {
+	Store as FollowedStore,
+	followedWorld,
+	serveFollowed,
+	upstreamFailure,
+} from "../../fixtures/worlds/followed.ts";
 import { Access, accessFacet, Doc, docFacet, Journal, journalFacet, objects, told } from "./admission-test-support.ts";
 
 describe("an admission that reads a named query", () => {

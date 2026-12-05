@@ -32,7 +32,7 @@ import {
 	Store as FollowedStore,
 	followedWorld,
 	serveFollowed,
-} from "../../fixtures/followed.ts";
+} from "../../fixtures/worlds/followed.ts";
 import { hosted, ids, nextCommitQueued, type StoreProbe, storePlugin } from "./list-fixtures.ts";
 
 // Round 9 (Opus M1): a commit that runs the window (a gate write: the window runs at every write of its `exists` table

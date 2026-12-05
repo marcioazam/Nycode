@@ -17,7 +17,7 @@ import {
 } from "../../../../src/node/plugins/index.ts";
 import type * as Build from "../../../../src/node/plugins/scripts/build.ts";
 import type { PluginWatcher } from "../../../../src/node/plugins/sources/watcher.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { tempRoot, writePlugin } from "../support.ts";
 import { component, itemPlugin } from "./plugins-test-support.ts";
 

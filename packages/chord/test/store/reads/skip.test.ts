@@ -23,7 +23,7 @@ import {
 	Shares,
 	shown,
 	Teams,
-} from "../read-world.ts";
+} from "../live-reads/read-world.ts";
 
 afterEach(closeWorld);
 

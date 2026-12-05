@@ -829,7 +829,7 @@ host.serve(Notes, ({ session }, principal, admitted, self) => ({
   declarations, also where one alternative is assignable to another, or of whole tick tables: each alternative may
   give other members). A generic wrapper that declares contracts for its callers (p4's `defineThing`) passes their
   ticks through a `const` type parameter, so the literals reach `remote()`, and types that parameter as `remote`'s
-  checked input (`Parameters<typeof remote<…, { show: D }>>[1]["ticks"]`, example in `test/contracts/declare.test.ts`
+  checked input (`Parameters<typeof remote<…, { show: D }>>[1]["ticks"]`, example in `test/contracts/contract/declare.test.ts`
   "let a generic wrapper ..."), so the check reaches its callers.
 - **Followed state members** (ERNDL-1242; decisions 138, 141): `listOf(Row)` declares a list member (its value
   `{ rows: Row[], moreAfter: boolean }`; `moreAfter` stays false for a list read whole, section 11) and
@@ -2243,7 +2243,7 @@ members.index("underFor").get("nycode/family/", "person/ann");  // Ann's rows un
   holds it; keeping a value held once as its number alone was measured and not taken: it saves 48 B for such a value but
   makes a shared one two strings (a map gives no key back), and the values a cache interns are mostly shared (a
   workspace's id is its row's key and its children's parent).
-- **What a cached row and an update cost, part by part** (`test/bench/cache.ts`'s `parts` and `costs`, measured on a
+- **What a cached row and an update cost, part by part** (`test/bench/store/cache.ts`'s `parts` and `costs`, measured on a
   links row of two key columns, three more columns and four indexes; `benchmarks.md`, "Cached tables", ERNDL-1382).
   The targets are these parts, each with what it holds; one target per row (300 B) or per update row (5 µs) said
   nothing about a row whose shape and indexes vary:
@@ -2474,7 +2474,7 @@ range is in that commit's frame (no cap: what a commit reads follows what it wro
   - **The one O(n) term (D70).** Per list and committed batch the run's row array and the value's rows array are each
     one flat copy of the new array (never per row: one copy whatever the splices). The value is a JSON array its
     readers keep (immutable by convention: a watch's `before`, a reader holding the old value); removing the copy would
-    change the list's value type, an API change. Measured (`test/bench/list-heap.ts`, `benchmarks.md` "Lists through
+    change the list's value type, an API change. Measured (`test/bench/heap/list-heap.ts`, `benchmarks.md` "Lists through
     one end"): 3 to 4.5 µs per 1,000 loaded rows per list and commit (one list: 63 µs a message at 10,000 loaded rows,
     34 µs at 50; 35 lists of 10,000: 1.7 ms).
   - **Commit groups.** A later step of a group reads the window as the group's earlier steps left it: their changes

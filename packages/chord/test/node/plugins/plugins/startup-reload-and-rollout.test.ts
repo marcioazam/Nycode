@@ -10,7 +10,7 @@ import { createHost, defineFacet, type ReloadReport } from "../../../../src/host
 import type { RolloutHost, RolloutStep } from "../../../../src/node/plugins/index.ts";
 import { constant } from "../../../../src/state/index.ts";
 import { rejection } from "../../../support/observation.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { HOST_PACKAGES, settleFileEvents, tempRoot, writeFiles, writePlugin } from "../support.ts";
 import { component, failedNames, Item, itemPlugin, itemSource } from "./plugins-test-support.ts";
 

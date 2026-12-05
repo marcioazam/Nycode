@@ -6,7 +6,7 @@ import { type Context, BACKGROUND_CONTEXT as context } from "../../src/context/i
 import type { Reference } from "../../src/host/index.ts";
 import { liveGrant } from "../../src/surfaces/live.ts";
 import { Desk, desk } from "../support/test-contracts.ts";
-import { waitFor } from "../wait-for.ts";
+import { waitFor } from "../waiting/wait-for.ts";
 
 describe("liveGrant", () => {
 	it("is the reference's grant while it is live, nothing before it binds or for no reference", async () => {

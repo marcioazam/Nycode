@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { withAbortSignal } from "../../../../src/context/index.ts";
 import type { RolloutHost } from "../../../../src/node/plugins/index.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { Control } from "../../fixtures/workers/control.ts";
 import { context, fleet, Notes, until } from "../support.ts";
 import { applied, BROKEN, EXTRA, Extra, failedIn, listed, stateOf } from "./workers-test-support.ts";

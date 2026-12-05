@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { allow, deny } from "../../../../src/host/index.ts";
 import { constant } from "../../../../src/state/index.ts";
-import { waitFor } from "../../../wait-for.ts";
+import { waitFor } from "../../../waiting/wait-for.ts";
 import { Control } from "../../fixtures/workers/control.ts";
 import { context, ENTRY, fleet, Notes, Session, until } from "../support.ts";
 import { LOCK_MODULE, stateOf } from "./workers-test-support.ts";

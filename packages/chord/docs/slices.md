@@ -89,14 +89,14 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
 - **Slice 15, the commit index** (built 2026-11-25, `slice-15.md` §3): `store/live-reads/read-index.ts` (buckets by the
   equalities a read's plan fixes, `ReadPlan.equalities`; kept keys, kept current by the read, `Read.kept`), used by
   `Reads.candidates` in a commit's refresh; the oracle's world shared by `test/store/skip.test.ts` and
-  `read-index.test.ts` (`test/store/read-world.ts`); `test/bench/commit-index.ts`.
+  `read-index.test.ts` (`test/store/live-reads/read-world.ts`); `test/bench/store/commit-index.ts`.
 - **Slice 15, stale holders** (built 2026-11-25, `slice-15.md` §4, §8): reproduced across processes
   (`test/link/channel.test.ts`, fixtures `stall.ts`, `socket-link.ts`); no holder live and old; why a link closed
   (`LinkCloseReason` in `link/channel.ts`), `chord.links.closed { reason }` and the `link_closed` report of a heartbeat
   close (`remote/host-link.ts`).
 - **Slice 15, lazy named queries** (built 2026-11-25, `slice-15.md` §5): a reference's `queries` member makes its
   `ReferenceQuery`s on first use (`referenceQueries` in `host/named-query.ts`, a class per member and contract
-  version, cached weakly), labels built when asked; `test/bench/reference-heap.ts`.
+  version, cached weakly), labels built when asked; `test/bench/heap/reference-heap.ts`.
 - **Hold memory** (built 2026-11-25 on slice 15, no slice of its own; `benchmarks.md` "Hold memory"): what an object
   keeps while it is held, about halved with no change of behaviour. Maps, sets and lists of an attempt, an object,
   its documents, a decision and a reference are made by their first entry (`host/attempt.ts`, `object.ts`,
@@ -109,7 +109,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   `contracts/contract/contract.ts`); canonical JSON, labels and
   instance ids are flat strings (`data/principal.ts`, `host/object.ts`, `host/uuid.ts`); a read plan of an unjoined
   query shares its sides and keeps exact lists (`store/read-plan.ts`, `query.ts`, `read.ts`, `live-query.ts`).
-  `test/bench/hold-heap.ts`; cost guards in `test/lists.test.ts`, `test/state/dependents.test.ts`,
+  `test/bench/heap/hold-heap.ts`; cost guards in `test/lists.test.ts`, `test/state/dependents.test.ts`,
   `test/host/object.test.ts` and `test/host/admission.test.ts`.
 - **Hot paths** (built 2026-11-26 on the hold-memory pass, no slice of its own; `benchmarks.md` "Hot paths"): time,
   garbage and retained memory of admitted objects held over a link, of live queries and of the commit step, for plain
@@ -129,7 +129,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   reads of one named query share their plan's shape, each still compiled and checked in full (`PlanShape` in
   `store/read-plan.ts`); the commit index files a value's one read without a set and files a read run again by
   difference (`store/live-reads/read-index.ts`). What a host retains after work came and went: `test/host/retained.test.ts`
-  (every cache evicts; no growth round after round). Benches `test/bench/hot-paths.ts`, `list-heap.ts`,
+  (every cache evicts; no growth round after round). Benches `test/bench/admissions/hot-paths.ts`, `list-heap.ts`,
   `hold-heap.ts` (client heap, case 8), `commit-index.ts` (case 3).
 - **A follow over a changing source** (built 2026-11-27, no slice of its own; decision "A follow re-attaches over a
   changing source", ERNDL-1191): `self.follow(over, attach)` in `host/object/follow/follow-over.ts`, an attach for
@@ -154,7 +154,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   tagged changes readers are told (`QueriesChange`, `QueryFollower` in `host/named-query.ts`; `Binding.followQueries`,
   `Holder.queriesChanged`, `ChordObject.queriesChanged`), a facade's follows of its sources and its `gone` at its end
   (`host/queries/query-facade.ts`, `Attempt.#endFacade`), readers retiring (`Reading.retire`: `LiveQuery`, `List`); tests in
-  `test/host/named-query.test.ts` (the describes "a facade: …"); example 83; `test/bench/query-facade.ts`.
+  `test/host/named-query.test.ts` (the describes "a facade: …"); example 83; `test/bench/queries/query-facade.ts`.
 - **Ticks in remote contracts** (built 2026-11-29, no slice of its own; decisions "Ticks replace grantable members and
   flags", "Ticks across versions", ERNDL-1304, D149, D153): `ticks` in `remote(...)` replacing `grantable(...)` and
   `flags` (`contracts/contract/declare.ts`: `readTick`, `checkTickNames`; `contracts/ticks/ticks.ts`: closures and cycles
@@ -182,7 +182,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   missing static import gone, `editedSince`; exported from `chord/surfaces`); the surfaces' context and `close()` (the
   kit ends their context before the HTTP drain); the scripts objects' tagged state (`src/surfaces/scripts.ts` version
   2) followed by `self.follow` (`node/surfaces/current.ts`, `surface-build.ts`); `published.ts` encoding a plugin's
-  files once; example 86; `test/bench/surfaces.ts`.
+  files once; example 86; `test/bench/surfaces/surfaces.ts`.
 - **The plugins state names the changed base files** (built 2026-11-30, no slice of its own; decision "The plugins
   state names the changed base files", ERNDL-1315): `PluginsState.base` the list of the differing and new base files
   instead of a flag, kept from the comparisons (no sweep for a follower), one array shared with `changedBase`'s answer
@@ -196,7 +196,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   (`host/ordered/ordered-member.ts`), lists over it (`host/ordered/ordered-window.ts`, `host/ordered/ordered-list.ts`), `sortedSplices`
   (`host/ordered/sorted-splices.ts`), the splice ops shared with the SQL list (`host/lists/list-ops.ts`), the reader generalized
   (`host/query-reader.ts`), `bool` index columns (`store/table.ts`, `columns.ts`); example 87;
-  `test/bench/ordered-list.ts`.
+  `test/bench/queries/ordered-list.ts`.
 - **Ordered sources over the owner's values** (built 2026-12-01, no slice of its own; ERNDL-1381): `self.ordered(attach,
   { project })` (`host/ordered/ordered-source.ts`: its typed observer and calls, every call applied at once), each window
   projecting only the values it shows, the first past its end and a search's probes (`host/ordered/ordered-window.ts`), a
@@ -209,21 +209,21 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   commit with a change feed (`store/cache-commits/cache-step.ts`, `cache-overlay.ts`, `caches.ts`, `interner.ts`); step checks
   (`tx.check`, `store/cache-commits/cache-check.ts`); the index forms (`contracts/cached/cache-forms.ts`); `cached(cachedFacts(...))`
   members (`contracts/cached/cached.ts`, `host/cached/cached-member.ts`, `host/cached/cached-table.ts`); example 90;
-  `test/bench/cache.ts`.
+  `test/bench/store/cache.ts`.
 - **Cached records and one-row entries** (built 2026-12-01, no slice of its own; ERNDL-1380): `self.cache(table, {
   columns?, map, schema?, intern?, indexes?, ordered? })` keeps the owner's record of each row (`store/cache/cache.ts`: the
   routed-field check against the stored values, `FitsExactly` for a `cached` member's schema, records compared with
   `sameJson`), `intern` with or without `map`; an index entry of one row as a `OneRow` (`store/cache/cache-index.ts`); `put`
-  reads a row's own fields (`store/rows.ts`); example 91; `test/bench/cache.ts`'s entries, whole and records sections.
+  reads a row's own fields (`store/rows.ts`); example 91; `test/bench/store/cache.ts`'s entries, whole and records sections.
 - **Cached tables' costs per part** (built 2026-12-01, no slice of its own; ERNDL-1382): ordered moves by a loop
   (`store/cache/cache-ordered.ts`), the read-back one statement per table, the keys bound as one JSON array
-  (`store/cache-commits/cache-step.ts`, `TableSql.getManyColumns`), a change's key computed once; `test/bench/cache.ts`'s parts and
+  (`store/cache-commits/cache-step.ts`, `TableSql.getManyColumns`), a change's key computed once; `test/bench/store/cache.ts`'s parts and
   costs sections; the targets re-stated per part (`benchmarks.md`, design §10).
 - **A cache's rows kept by a `where`** (built 2026-12-02, no slice of its own; ERNDL-1390): `self.cache(table, {
   where })` keeps only the rows storing its values, its columns cached or not (`store/cache/cache.ts` `holds`, the load
   through the table index of its columns then the key, `cache-step.ts`'s read-back taking a row outside it as absent);
   `cachedFacts`' `where` (`contracts/cached/cached.ts`, compared in `host/cached/cached-member.ts`); index reads' `where` terms with
-  unary `+`; `test/bench/cache.ts`'s archive section; example 94.
+  unary `+`; `test/bench/store/cache.ts`'s archive section; example 94.
 - **The commit feed of an object's caches** (built 2026-12-02, no slice of its own; ERNDL-1389):
   `self.subscribeCommit(listener)`, one call per adopted commit that changed any of the object's caches, with
   `commit.changes(cache)` for each, after every cache adopted it and its per-table listeners ran
@@ -234,14 +234,14 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   cache holds, each once, in no stated order: the owner's handle its rows map's own iterator (`store/cache/cache.ts`), a step
   check's view the adopted rows with its group's overlay laid over them (`store/cache-commits/cache-overlay.ts`); an allocation test
   against a `Map`'s `values()`, through an overlay one result per key walked and row yielded
-  (`test/store/cache.worker.ts`); example 95.
+  (`test/store/cache/cache.worker.ts`); example 95.
 - **An ordered member over a changing input** (built 2026-12-02, no slice of its own; ERNDL-1399):
   `self.ordered(over, attach)` and `self.ordered(over, attach, { project })` over a writable (`orderedOver`, also in
   staging), the source a dependent of it that restarts for each new value (`host/ordered/ordered-source.ts`: `OrderedAttaching`,
   `#movedOn`, `#restart`, `reconcile`, a token per input `inputKey`), its windows started again as a first page
   (`host/ordered/ordered-window.ts`: `sourceRestarted`, `restart`, `opening`) and moved by their list to the read of the new
   input (`host/ordered/ordered-list.ts`, a `more` reconciling the input first; `OrderedRead.input` in `host/lists/list-requests.ts`,
-  dropped by a paused list); tests in `test/host/ordered-source.test.ts`, `ordered-window.test.ts` and
+  dropped by a paused list); tests in `test/host/ordered/source/ordered-source.test.ts`, `ordered-window.test.ts` and
   `ordered-list.test.ts` (each's describe of the new input); example 96.
 - **A read naming a list pages by the list** (built 2026-12-02, no slice of its own; ERNDL-1403): `rows()` (a table
   handle's and `tx.rows`, one generator `pagedRows`) reads pages of `max(100, listed)` rows (`rowsPage` in
@@ -258,7 +258,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   `ConditionSql.list`, `inlineList`, `listJson`, `listValue`); counted through a SQLite facade (`visitCounting` in
   `test/sqlite/helpers.ts`, tested in `test/sqlite/helpers.test.ts`) in `test/store/read-plan.test.ts` (every range,
   a joined read's too with its probes and keyed lookups, against the rows in order; an order of 32 columns; a lone
-  surrogate in a list), `test/store/table-handle.test.ts` and `test/store/window.test.ts`; `test/bench/store.ts`'s
+  surrogate in a list), `test/store/table-handle.test.ts` and `test/store/windows/window.test.ts`; `test/bench/store.ts`'s
   case of one key's 10,000 rows; example 98.
 - **Answers past the window** (built 2026-12-03, no slice of its own; decision "Answers go past the window",
   ERNDL-1477): a hold's first `bound` goes past the flow-control window after the origin's waiting state, the first
@@ -280,7 +280,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   (`surfaces/format.ts`), `FacetHost.principalKey` (`host/facet.ts`, `staging.ts`) and picks keyed by it, stored
   under a key that is never an array index (`surfaces/preference.ts`); tests in `test/surfaces/messages.test.ts`,
   `translations.test.ts`, `format.test.ts`, `preference.test.ts`, `test/host/facet.test.ts`; example 88;
-  `test/bench/messages.ts`.
+  `test/bench/surfaces/messages.ts`.
 - **A replacement gets the object's current members** (built 2026-12-01, no slice of its own; decision of the same
   name, ERNDL-1358): `call(args, ctx, current)` typed by the current version (`ReplacementMembers` in
   `contracts/accepts.ts`), `Provider.replaces` (`data/args.ts`), the exposed members kept for it in an attempt's extras
@@ -296,9 +296,9 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   `loadBehind`), made by `pagesOf` (`host/read-declarations.ts`, also in `host/staging.ts`), carried by
   `ListLifecycle.pages` (`host/lists/list-lifecycle.ts`), `ListWindow` and `OrderedWindow` (`pageRows`: every row of the
   source); its object keeps no end for it from its declaration (the `ListLifecycle` constructor, `keptFor`, `keep`): it
-  opens whole, a paged successor a first page; tests in `test/host/ordered-list.test.ts` and `list.test.ts` (the
+  opens whole, a paged successor a first page; tests in `test/host/ordered/list/ordered-list.test.ts` and `list.test.ts` (the
   describes "a whole list ..."), `ordered-window.test.ts`, `read-declarations.test.ts`, `staging.test.ts`,
-  `attempt.test.ts`, `test/store/window.test.ts`; `test/bench/ordered-list.ts`'s modes `whole` and `whole-sql`; example
+  `attempt.test.ts`, `test/store/windows/window.test.ts`; `test/bench/queries/ordered-list.ts`'s modes `whole` and `whole-sql`; example
   99.
 
 ## The slices
@@ -442,7 +442,7 @@ pattern, no code. Decided cuts are noted where they apply.
 | 20 | flows kept by their owner, the `steps` helper, the Questions service | doc (5); deferred decisions #9, #11 |
 | 21 | `host.reload`: staging, atomic commit, restarts with old work on old code, removal and re-serving | 7b, restart-only 2026-11-05 |
 | 21 | loading plugins (loader D), dev loop; the rollout across hosts is the app's (decision "Slice 7b's open points" (3)) | 7c |
-| 21, 23 | `PluginRuntime.runs`; a worker sends what it runs with `ready`, `reloaded`, `reload_failed`; the rollout decides at each worker's turn (a starting worker from its start message) and ships only a set it does not run; a start a rollout recovers loads that rollout's set, later rollouts ship to it once it started; the start timer covers the app's start hook; the crossing of reports and errors exported from `workers/child`; `test/bench/workers-rollout.ts` | after 15 (ERNDL-1296) |
+| 21, 23 | `PluginRuntime.runs`; a worker sends what it runs with `ready`, `reloaded`, `reload_failed`; the rollout decides at each worker's turn (a starting worker from its start message) and ships only a set it does not run; a start a rollout recovers loads that rollout's set, later rollouts ship to it once it started; the start timer covers the app's start hook; the crossing of reports and errors exported from `workers/child`; `test/bench/node/workers-rollout.ts` | after 15 (ERNDL-1296) |
 | 22 | message format, header schema, unknown ids, one message per commit per link, consumers apply ops, plugin errors | 3a |
 | 22 | relays, size limits per part, compression at the origin, adapted bindings get diffs | 4a (relays), 4b (limits, compression), 7b |
 | 22 | trace carriers (R5) | 9 |
@@ -515,7 +515,7 @@ deleted (the slice's spec and code are the record). Moved here from `carry-over.
 - **A list's window keeps the backend's rows** (`store/windows/window.ts`): node:sqlite returns a row as an object in
   dictionary mode, about 240 B more per row of two columns than an array of its values. Keeping the values, with one
   column list per statement as a live query's `DecodedRows` does, costs about 11 µs per 50 rows run. Undecided trade
-  (`test/bench/list-heap.ts`).
+  (`test/bench/heap/list-heap.ts`).
 - **node:sqlite's `setReturnArrays`** in the backend: a select of 100 rows 43 → 30 µs in a micro-bench and no
   dictionary rows at the source, but every row access of the store changes.
 - **`Binding.followInstance`** hands each reader of a named query a release closure (about 40 B per live query); a

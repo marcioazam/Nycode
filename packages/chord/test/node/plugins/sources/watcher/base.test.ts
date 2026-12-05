@@ -14,7 +14,7 @@ import { createPlugins, type PluginRoot } from "../../../../../src/node/plugins/
 import { type PluginsState, PluginWatcher } from "../../../../../src/node/plugins/sources/watcher.ts";
 import { Batch } from "../../../../../src/state/internal.ts";
 import { changesOf, delivered } from "../../../../support/observation.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 import { makePipe } from "../../../pipes.ts";
 import { KINDS, settleFileEvents, tempRoot, writeFiles, writePlugin } from "../../support.ts";
 import { hashOf, inotifyWatches, selfHolds, watched } from "./helpers.ts";

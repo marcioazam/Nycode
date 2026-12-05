@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../src/context/index.ts";
 import { ContentReads, identityOf } from "../../../src/node/plugins/content-reads.ts";
 import { contentHash } from "../../../src/node/plugins/scripts/base-inputs.ts";
-import { waitFor } from "../../wait-for.ts";
+import { waitFor } from "../../waiting/wait-for.ts";
 import { makePipe } from "../pipes.ts";
 import { tempRoot } from "./support.ts";
 

@@ -33,7 +33,7 @@ import { SERVER_ADDRESS, Server, type TestPrincipal } from "../../../../support/
 import { linked, RawPeer, statesOf, testCodec, tickLabel, transported } from "../../../../support/links.ts";
 import { delivered, expectCollected, flushed, instancesOf } from "../../../../support/observation.ts";
 import { memoryStore } from "../../../../support/stores.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 
 describe("a refused older consumer waits unbound as before slice 15 (review round 2, Opus)", () => {
 	it("is reported unbound_long, is no holder and keeps nothing lingering, on its host and over a link", async () => {

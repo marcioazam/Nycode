@@ -14,7 +14,7 @@ import { defineTable } from "../../../src/store/tables/table.ts";
 import type { TestPrincipal } from "../../support/hosts.ts";
 import { flushed, instancesOf } from "../../support/observation.ts";
 import { memoryStore } from "../../support/stores.ts";
-import { Store as FollowedStore, followedWorld, serveFollowed } from "../fixtures/followed.ts";
+import { Store as FollowedStore, followedWorld, serveFollowed } from "../fixtures/worlds/followed.ts";
 import { Note, serveTagged, serveTags, TaggedNotes, TagSet, TagStore } from "./query-reader-fixtures.ts";
 
 describe("a shared read's loads (review round 2, Astra)", () => {

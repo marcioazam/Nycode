@@ -26,8 +26,8 @@ import { loaded, Server, type TestPrincipal } from "../../support/hosts.ts";
 import { linked, tickLabel } from "../../support/links.ts";
 import { expectCollected, flushed, until } from "../../support/observation.ts";
 import { Desk, desk, waitLive } from "../../support/test-contracts.ts";
-import { waitFor } from "../../wait-for.ts";
-import { Store as FollowedStore, followedWorld, serveFollowed } from "../fixtures/followed.ts";
+import { waitFor } from "../../waiting/wait-for.ts";
+import { Store as FollowedStore, followedWorld, serveFollowed } from "../fixtures/worlds/followed.ts";
 
 describe("a binding released while it binds (fix round 5)", () => {
 	it("ends cleanly when its object's hold releases it at once, keeping nothing (Sol)", async () => {

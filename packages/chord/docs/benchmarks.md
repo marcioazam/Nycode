@@ -1187,7 +1187,7 @@ Before: the existing benches at the start of the build, on main (`b882d08f3`), b
 benches on `286d58e71` (before the commit index and lazy queries) from a temporary worktree. After: `ba0e18c89`. Same
 machine (slayer, 32 cores, Node 26.11.1), each bench run by hand from `packages/chord` as its header says.
 
-**New: the commit index** (`test/bench/commit-index.ts`; slice 15 §3). Reads tested = skips + runs.
+**New: the commit index** (`test/bench/store/commit-index.ts`; slice 15 §3). Reads tested = skips + runs.
 
 | Case | before | after |
 | --- | --- | --- |
@@ -1197,7 +1197,7 @@ machine (slayer, 32 cores, Node 26.11.1), each bench run by hand from `packages/
 The import's before: every read probed eight of the rows (none of its session) and then ran, as the probe limit
 demanded; after, only the session's read is a candidate (its probe limit counts its own candidate rows).
 
-**New: a reference's heap** (`test/bench/reference-heap.ts`; slice 15 §5), per reference to a store of 23 named
+**New: a reference's heap** (`test/bench/heap/reference-heap.ts`; slice 15 §5), per reference to a store of 23 named
 queries, 2,000 references to one object: none read 6.35 KiB before, 1.30 KiB after; one read 6.26 KiB before, 1.31
 KiB after.
 
@@ -1239,7 +1239,7 @@ query. Before: `23e5ad6c6` (slice 15 with its review fixes, merged). After: the 
 (`slices.md`, "Hold memory"), no behaviour changed: Chord's suite passes unchanged, with 28 tests added. Same
 machine (slayer, Node 26.11.1).
 
-**New: the heap per held object** (`test/bench/hold-heap.ts`: 1,000 objects per case after a warm-up of 1,000, each
+**New: the heap per held object** (`test/bench/heap/hold-heap.ts`: 1,000 objects per case after a warm-up of 1,000, each
 case in a server process of its own, the server's heap after collections; the client holding the remote ones is
 another process. Two runs of each tree agree to 0.01 KiB).
 
@@ -1321,7 +1321,7 @@ turns, telemetry counts and the wire's bytes are the ones before, with the diffe
 machine (slayer, Node 26.11.1), every bench pinned to one core, the two trees alternating; the machine was loaded all
 night, so times are medians of 3 to 7 runs and rough, heap numbers repeat exactly.
 
-**Admitted objects over a link** (`test/bench/hot-paths.ts`: 170 objects whose admissions derive from one source,
+**Admitted objects over a link** (`test/bench/admissions/hot-paths.ts`: 170 objects whose admissions derive from one source,
 server and client in one process over a memory link; time per object, and bytes allocated per object from the
 sampling heap profiler, garbage included; 5 runs):
 
@@ -1336,7 +1336,7 @@ indexes: no canonical text, no sort, no key. With 43 grants an equal re-read tak
 1.7 µs (6.4); a contract of 4,096 grants reading a new combination 0.41 ms (7.27). The rebuild's time, measured as
 mean CPU per round on its own (the rounds are bimodal, a median jumps between the modes): 46.6 µs before, 44.0 after.
 
-**Heap per held object** (`test/bench/hold-heap.ts`, as in "Hold memory"; the client's heap per held reference is
+**Heap per held object** (`test/bench/heap/hold-heap.ts`, as in "Hold memory"; the client's heap per held reference is
 new, as is case 8):
 
 | Case | before | after |
@@ -1449,7 +1449,7 @@ Lines: `packages/chord/src` +2,725 −929.
 
 ## Identical live reads (2026-11-26)
 
-Decision "Identical live reads share one source" (ERNDL-1176). `test/bench/identical-reads.ts`: N callers each hold
+Decision "Identical live reads share one source" (ERNDL-1176). `test/bench/queries/identical-reads.ts`: N callers each hold
 their own reader object with the same `self.liveQuery(named, args, { first })` or `self.list(...)`, one write, the
 time until the last caller's watch has it.
 
@@ -1500,7 +1500,7 @@ Each cell is before → after.
 - **At N = 100,** every reader of the window takes one run of 51 or 500 rows instead of 100 of them.
 - **What stays linear in N:** each object's frame and each hold's encode (100 encodes at N = 100).
 
-`test/bench/hold-heap.ts` (heap per object, 1,000 objects after a warm-up of 1,000; before is 9a4dcacb7):
+`test/bench/heap/hold-heap.ts` (heap per object, 1,000 objects after a warm-up of 1,000; before is 9a4dcacb7):
 
 | Case | before | after |
 | --- | --- | --- |
@@ -1544,7 +1544,7 @@ commit index's keys and the decoded rows, and its frame is the splices' ops (`de
 A and B over 5 rounds, each run its own process; the median of the rounds' medians (min-max over the rounds). slayer,
 Node 26.11.1, source layout, through `heavy.sh bench` (1-minute load 1.2 to 2.4 during the runs, peak 2.48).
 
-**`test/bench/list-heap.ts`** (Chord, no telemetry): a session's subagents by last touch, `first` 50, every list
+**`test/bench/heap/list-heap.ts`** (Chord, no telemetry): a session's subagents by last touch, `first` 50, every list
 loaded to `loaded` rows and watched by a listener that takes every frame; a message moves the middle loaded child to
 the top (the write's own time: the store refreshes every list before the commit returns).
 
@@ -1564,7 +1564,7 @@ per 1,000 loaded rows per list. A's message ran the pages a row left and entered
 A list's heap is about A's (lower from 1,000 rows on; 3.3 KiB more at 50 rows with 35 lists: the window's rows by key
 and the group views are maps of their own where a page kept a key set).
 
-**`test/bench/identical-reads.ts list local|remote <load> 100`**: 100 holders each with its own list, one write.
+**`test/bench/queries/identical-reads.ts list local|remote <load> 100`**: 100 holders each with its own list, one write.
 
 | load | write to the last delivery, A | B | rows read per write A / B | heap per extra holder A / B |
 | --- | --- | --- | --- | --- |
@@ -1600,7 +1600,7 @@ bind expires the prepared statement. Every Chord statement that binds a limit no
 other work on CPUs 8-31), A = origin/main 4a5b4a0f0, B = the change (review round 2), the sides alternating over
 three rounds; each cell is the median of the three rounds.
 
-**`test/bench/bound-limit.ts`** (new): one run of each kind of read through the store's guarded read on `:memory:`,
+**`test/bench/queries/bound-limit.ts`** (new): one run of each kind of read through the store's guarded read on `:memory:`,
 over 10,000 sessions of six columns (slice-14's sidebar condition for the `exists` case); µs per run, the median of
 seven bursts of 1,000 runs.
 
@@ -1633,7 +1633,7 @@ too), whatever the rows it reads. The two controls stay within their rounds' spr
   134 → 131 µs (A's rounds 133 to 181, B's 121 to 169: the first round of each side is the slow one), a migration of
   10,000 rows 55 → 51 ms with each 100-row chunk's commit 0.22 → 0.22 ms median (a chunk's read is one statement of
   its about 0.2 ms).
-- `test/bench/list-heap.ts` (35 lists of 1,000 rows, a message follows each by key, no run): 427 → 431 µs median,
+- `test/bench/heap/list-heap.ts` (35 lists of 1,000 rows, a message follows each by key, no run): 427 → 431 µs median,
   within the rounds' spread (A 416 to 434, B 422 to 439); it runs no statement this changes.
 - Durable's `test/storage.bench.ts` (one run each side, mean µs): `SqliteStorage`'s filtered task scan of 50 20.2 →
   14.8 and `StoreStorage`'s 20.5 → 14.8. The entry page of 100 (97.1 → 116.9, the store's 96.5 → 113.8) and the
@@ -1662,7 +1662,7 @@ of A), alternating A and B over 3 rounds, each case a process of its own started
 after repeated collections; the rounds agree to 0.01 KiB, one round shown. slayer, Node 24.4.1, source layout, through
 `heavy.sh bench` (1-minute load 5.6 to 6.3, peak 6.32).
 
-**`test/bench/follow-heap.ts`** (Chord): 1,000 followed sources, each value 4 KiB of its own (512 numbers), every value
+**`test/bench/heap/follow-heap.ts`** (Chord): 1,000 followed sources, each value 4 KiB of its own (512 numbers), every value
 replaced whole; heap per source over the heap once every source attached (holding its first value), KiB.
 
 | case | after 1, A / B | after 10, A / B | after 100, A / B |
@@ -1717,7 +1717,7 @@ dependency (case (a)'s path, a bare import from the plugin's `node_modules`); th
 
 ## A facade over named queries (2026-11-29; ERNDL-1290)
 
-Decision "A facade re-exposes a reference's named queries". `test/bench/query-facade.ts <via> 1000 21`: 1,000 reader
+Decision "A facade re-exposes a reference's named queries". `test/bench/queries/query-facade.ts <via> 1000 21`: 1,000 reader
 objects, each with `self.liveQuery` of its own arguments (one person's id, `first: 1`) over a store of 1,000 persons,
 reading the store's `ofIds` directly (`direct`), through a facade (`facade`: `People`, `persons: store.persons`) or
 through a facade over the facade (`chain`).
@@ -1806,7 +1806,7 @@ A holder that never reads the list now costs what no holder costs: the agent's l
 process grows by Ann's share alone. Watched, it costs what it did (0.2 MiB less heap: the test harness's own watches
 now take their frames).
 
-**An object without followed members pays nothing (D134)** (`test/bench/hot-paths.ts`, 170 admitted objects over an
+**An object without followed members pays nothing (D134)** (`test/bench/admissions/hot-paths.ts`, 170 admitted objects over an
 in-memory link, 60 rounds; three runs per side, A B A B A B):
 
 | case | A | B |
@@ -1846,7 +1846,7 @@ The per-function attribution shows no allocation of this item on the path, only 
 source's `start`; the given-up flag sits on the wait a reader step of a version with followed members already made),
 so it has no run.
 
-**The heap per held object** (`test/bench/hold-heap.ts`, as in "Hold memory"): +0 to +0.05 KiB per object, the
+**The heap per held object** (`test/bench/heap/hold-heap.ts`, as in "Hold memory"): +0 to +0.05 KiB per object, the
 follower count of every source (8 B, D135's one field per source) and one field per hold, remote object and reference
 member source.
 
@@ -1864,7 +1864,7 @@ member source.
 
 ## What a worker runs decides a rollout (2026-11-29; ERNDL-1296, D110, D144, D150)
 
-**`test/bench/workers-rollout.ts`** (new), one `heavy.sh bench` run (CPUs 0-7, peak 1-minute load 17.0), three
+**`test/bench/node/workers-rollout.ts`** (new), one `heavy.sh bench` run (CPUs 0-7, peak 1-minute load 17.0), three
 alternating rounds: A is origin/main `70cfa42bc`, B the branch (`2083ace05`, review round 2). 20 running fixture
 workers with 20 worker plugins each (the fixture's notes and 19 generated ones); 20 rollouts per case, the median
 (min-max) in ms to the microsecond; the heap after 80 rollouts and two GCs. Node 26.11.1. Values per round, A then B;
@@ -1968,7 +1968,7 @@ one hash per reader, contents read at most 8 at once, D154); a plugin's publishe
 the sets kept; the scan of the server's own code runs in the base child (`design.md` §21, §23; decision "A base change
 answers restart needed"). A = this change (`67f0b11e3`: every build discovering again, D191, each discovery call through
 the watcher's limiter, D207), B = origin/main
-`ec4f8c0e3`; the same `test/bench/surfaces.ts` on both sides (copied into a worktree of B; feature detection for the
+`ec4f8c0e3`; the same `test/bench/surfaces/surfaces.ts` on both sides (copied into a worktree of B; feature detection for the
 surface's signature and where `nodeBaseInputs` lives), alternating A and B over 4 rounds, each a process of its own with
 `--expose-gc --no-flush-bytecode`. A server host with the web surface over a root of 20 web plugins (each about 4 KB of
 script); the page base is example 56's page entry (React, react-dom, Chord's page), kept by using its `start`, its
@@ -2049,7 +2049,7 @@ far as the sorted rows can still reach it. slayer, Node 24.4.1, source layout, `
 1-minute load 14.19, other work on the test CPUs); log `/tmp/rework/ordered/r4/bench.log` (earlier rounds:
 `/tmp/rework/ordered/r3/bench.log`, `r2/bench.log`, `bench.log`, `bench-listheap.log`).
 
-**`test/bench/ordered-list.ts ordered|sql 2000 30`**: 2,000 rows by name, 30 lists (one object each) of a first page of
+**`test/bench/queries/ordered-list.ts ordered|sql 2000 30`**: 2,000 rows by name, 30 lists (one object each) of a first page of
 50 and two more pages (150 rows loaded), each watched by a listener that takes every frame, on one host (no link: the
 numbers are the list's own work and the frame's delivery to a same-host watch). `ordered`: the rows in an in-memory
 index that tells each change as one splice (its array copy included in the change); `sql`: the same rows in a SQLite
@@ -2086,7 +2086,7 @@ reads as before. A list's heap is its window's row array (references to the sour
 once for every list) and its end; the SQL list keeps its window's stored rows, their keys, decoded rows and the read's
 registration.
 
-**`test/bench/list-heap.ts 1000 1|35`** (the SQL list; A = origin/main `2786a5989`, B = this branch, the same file on
+**`test/bench/heap/list-heap.ts 1000 1|35`** (the SQL list; A = origin/main `2786a5989`, B = this branch, the same file on
 both sides, fixed here to watch a list before reading it: since ERNDL-1242 a list nobody follows has no value; three
 rounds alternating A and B):
 
@@ -2102,8 +2102,8 @@ sample per run with no warm-up list to subtract, too noisy to compare (990.7 to 
 
 ## Messages in a language (2026-11-30; ERNDL-1320, D281, D282, D286)
 
-Script: `test/bench/messages.ts`, run from `packages/chord` with
-`node --conditions=source --experimental-strip-types --expose-gc test/bench/messages.ts` through `heavy.sh bench`
+Script: `test/bench/surfaces/messages.ts`, run from `packages/chord` with
+`node --conditions=source --experimental-strip-types --expose-gc test/bench/surfaces/messages.ts` through `heavy.sh bench`
 (Node 24.4.1, Intel Core i9-13900, pinned to CPUs 0-7, peak 1-minute load 4.89). A German language over a host's
 composed catalogs (the plugin's own and a partial override pack); per case 2,000 warm runs, then 7 bursts of 10,000,
 the median µs per run (min-max). A = origin/main `de5344be5` (the same script; it has no `renderMessage`, so those rows
@@ -2135,7 +2135,7 @@ are skipped), B = rw-1320 `301c05f08` (review round 2).
 
 ## Cached tables (ERNDL-1354, ERNDL-1380, ERNDL-1382, ERNDL-1390)
 
-`test/bench/cache.ts`: a links table of the things layer's shape (UUID workspaces and things, a path, a sort), cached
+`test/bench/store/cache.ts`: a links table of the things layer's shape (UUID workspaces and things, a path, a sort), cached
 with the access model's indexes (by workspace, by thing, under a path, ordered by sort per workspace). Per run: the load
 of every row (ms) and the heap it holds per row; one `updateWhere` of a workspace's rows (the whole commit, µs per row);
 single keyed updates moving a row in its ordered index (µs per commit); the counters `chord.cache.read_back` and
@@ -2150,7 +2150,7 @@ ordered index's share amortized over this workload's moves, derived from the med
 commit measured. Run through `heavy.sh bench`:
 
 ```
-node --conditions=source --experimental-strip-types --expose-gc test/bench/cache.ts [rows] [batch] [extra]
+node --conditions=source --experimental-strip-types --expose-gc test/bench/store/cache.ts [rows] [batch] [extra]
 ```
 
 Targets, re-stated per part by ERNDL-1382 (they were one total each: at most 300 bytes per cached row of the things
@@ -2247,7 +2247,7 @@ once). One run each, slayer, Node 24.4.1, source layout, `heavy.sh bench` (CPUs 
   share times its run's median, derived).
 - **The load of 2,000,000 rows** (rw-1382 `e1c762262`, landed as `a4789d02d`; a load reads every row, 1,000 a
   statement, and no read-back, so D's read-back leaves it as it was; `heavy.sh bench`, peak 1-minute load 10.6;
-  `node --max-old-space-size=8192 … test/bench/cache.ts 2000000 1000 load`, the first three sections only; log
+  `node --max-old-space-size=8192 … test/bench/store/cache.ts 2000000 1000 load`, the first three sections only; log
   `/tmp/rework/1382/bench/final/rw-1382-e1c762262-2M.log`): 6,884 ms, 487 B a row (about 974 MB held).
 
 **Archived rows leaving a cache (ERNDL-1390)**, the `archive` section: the World's tables' shapes (workspaces with
@@ -2256,7 +2256,7 @@ only `archivedAt = 0` (the flag not cached). The proof's largest project, 10,188
 rows), is archived by one commit of a bulk `updateWhere` per table, beside 122,256 live rows of another project, and
 unarchived by the same update back to 0; 3 rounds. One run, slayer, Node 24.4.1, source layout, `heavy.sh bench`
 (CPUs 0-7, peak 1-minute load 13.8), rw-1390 `759795d23` (log `/tmp/rework/1390/bench/rw-1390-759795d23.log`, its
-first line naming the commit and Node; `test/bench/cache.ts 200000 1000 archive`).
+first line naming the commit and Node; `test/bench/store/cache.ts 200000 1000 archive`).
 
 | round | archive commit | a keyed write behind it waited | unarchive commit | a keyed write behind it waited |
 | --- | --- | --- | --- | --- |
@@ -2307,7 +2307,7 @@ three cases, re-reading every row of the key before the cursor on every page: an
 a range of the condition on the bound's column, and a list on it. Design §10 says how the statements are written now.
 Counted with a SQLite facade that calls a counting function first in the `WHERE` of each own-table select, for every
 row its loop reaches (`test/sqlite/helpers.ts`' `visitCounting`; the tests in `test/store/read-plan.test.ts`,
-`test/store/table-handle.test.ts` and `test/store/window.test.ts`). "Before" is main's statement (cdb4803db) for the
+`test/store/table-handle.test.ts` and `test/store/windows/window.test.ts`). "Before" is main's statement (cdb4803db) for the
 same rows and pages (100 rows a page, 101 fetched), counted the same way (`/tmp/rework/1406/main-shapes-probe.ts`,
 `main-list-probe.ts`, `through-probe.ts`):
 
@@ -2337,12 +2337,12 @@ reads every matching row and it keeps each one stored, keyed and decoded. Its co
 copy of its rows per change that reached it, the splices' rows; for a SQL list one keyed statement per written row),
 but over every row of the source.
 
-**`test/bench/ordered-list.ts whole 10000 30`** and **`whole-sql 10000 30`**: 10,000 rows by name, 30 lists (one
+**`test/bench/queries/ordered-list.ts whole 10000 30`** and **`whole-sql 10000 30`**: 10,000 rows by name, 30 lists (one
 object each) read whole, each watched by a listener that takes every frame, on one host. Measured: each screen's first
 value (from `host.get` to its watch's value), a row put in and taken out in front of every list per affected screen
 (frame delivered), a row put in and taken out after the last row (every list takes it: until the last screen's frame,
 all 30), and the heap one more list object adds. Run from `packages/chord` through `heavy.sh bench`:
-`node --conditions=source --experimental-strip-types --expose-gc test/bench/ordered-list.ts whole 10000 30` (and
+`node --conditions=source --experimental-strip-types --expose-gc test/bench/queries/ordered-list.ts whole 10000 30` (and
 `whole-sql`); its times come from the first daily run on main.
 
 ## Answers past the window (2026-12-03; ERNDL-1477)

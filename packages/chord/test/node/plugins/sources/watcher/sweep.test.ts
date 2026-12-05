@@ -13,7 +13,7 @@ import { discoverPlugins } from "../../../../../src/node/plugins/index.ts";
 import { contentHash } from "../../../../../src/node/plugins/scripts/base-inputs.ts";
 import { PluginWatcher } from "../../../../../src/node/plugins/sources/watcher.ts";
 import { Batch } from "../../../../../src/state/internal.ts";
-import { waitFor } from "../../../../wait-for.ts";
+import { waitFor } from "../../../../waiting/wait-for.ts";
 import { makePipe } from "../../../pipes.ts";
 import { KINDS, settleFileEvents, tempRoot, writeFiles, writePlugin } from "../../support.ts";
 import { builtFrom, quiet } from "./helpers.ts";

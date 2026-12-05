@@ -21,7 +21,7 @@ import {
 	followedWorld,
 	serveFollowed,
 	upstreamFailure,
-} from "../../fixtures/followed.ts";
+} from "../../fixtures/worlds/followed.ts";
 
 describe("what an attempt follows (ERNDL-1242)", () => {
 	/** Lets the queued pause checks run. */

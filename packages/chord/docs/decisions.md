@@ -3809,7 +3809,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   equal to a fresh run after every commit) with a mutation check.
 
 - **Identical live reads share one source (owner, 2026-11-26: "fix the mechanism, never work around it in plugins";
-  ERNDL-1176; bench `test/bench/identical-reads.ts`; review rounds 1 and 2 by Opus, Astra and Fable):** the problem: 100
+  ERNDL-1176; bench `test/bench/queries/identical-reads.ts`; review rounds 1 and 2 by Opus, Astra and Fable):** the problem: 100
   callers each with their own object reading the same named query, arguments and window made 100 `OpenQuery`s and
   `Read`s, and every write ran, decoded and diffed it 100 times (notes 8 ms, a 500-item checklist 45 ms per write),
   against 1.5 ms for one shared object. The rule: readers of the same provider instance's named query (its `OwnQuery`,
@@ -3853,7 +3853,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   by key (the query's statement restricted to what a written row pairs with; a write it cannot follow runs it through
   its end); other arguments open a first page; a restart with the same arguments, order and table opens through the kept
   end, exactly. Next, with ERNDL-1176: one window per target shared by readers' ends. Measured
-  (`test/host/list-cost.test.ts`): a write in front, a touch or a rename of a loaded row costs no run, one keyed lookup
+  (`test/host/lists/list-cost.test.ts`): a write in front, a touch or a rename of a loaded row costs no run, one keyed lookup
   and one row at 50, 500 and 1,000 loaded rows (the pages ran 52 to 502 rows); a delete or a row of another bucket
   nothing. Review round 2 (Opus, Astra, Fable) added, each with its reproduction as a test: a `more` waits for a run
   that takes its request (a commit's adoption overtaking the load, a held table, a binding change carry it on); a warm
@@ -4339,7 +4339,7 @@ From `research/chord-on-durable-objects.md`, adopted for the Chord v2 kernel bec
   `ChordObject.resolveQuery`, `Attempt.resolveQuery` through every facade), not by the thrown error's code: a provider
   that failed with Chord's own `not_ready` (a native read before it opened) fails a re-read; `page` and a first open
   still throw the same errors (`NamedQueryHandle.provided` unwraps the resolution). A list through a facade keeps its end by the
-  facade's path (provider, member, name). Bench `test/bench/query-facade.ts` (`benchmarks.md`, "A facade over named
+  facade's path (provider, member, name). Bench `test/bench/queries/query-facade.ts` (`benchmarks.md`, "A facade over named
   queries").
 
 - **A worker says what it runs; the rollout decides at its turn (ERNDL-1296, closes ERNDL-1196; decided by the main

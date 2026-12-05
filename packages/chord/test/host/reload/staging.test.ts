@@ -24,7 +24,7 @@ import { evolveTable } from "../../../src/store/tables/table-evolve.ts";
 import { Server } from "../../support/hosts.ts";
 import { flushed } from "../../support/observation.ts";
 import { memoryStore } from "../../support/stores.ts";
-import { Runtime, rowsOf, Screen, Source, sourcePlugin } from "../fixtures/ordered.ts";
+import { Runtime, rowsOf, Screen, Source, sourcePlugin } from "../fixtures/worlds/ordered.ts";
 
 const Store = local("app.store", { version: 1, params: {}, members: { label: str(), bump: method(undefined, int()) } });
 

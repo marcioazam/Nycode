@@ -133,6 +133,6 @@ histories and migrations (`table.ts`, `table-evolve.ts`, `table-history.ts`, `ta
 
 Tests: `test/store/` (one file per source; `store.ts`'s in `test/store/store/`, one file per mechanism; `cache-world.ts`
 is the cached tables' world and oracle, `cache.worker.ts` the allocation count of `rows()`); the benchmarks in
-`test/bench/store/store.ts`, `test/bench/store/live-query.ts` and `test/bench/cache.ts` (results in `docs/benchmarks.md`).
+`test/bench/store/store.ts`, `test/bench/store/live-query.ts` and `test/bench/store/cache.ts` (results in `docs/benchmarks.md`).
 Examples: `20-tables.ts`, `22-migrations.ts`, `25-export-import.ts`, `90-cached-tables.ts`, `91-cache-records.ts`,
 `93-commit-changes.ts`, `94-archived-rows.ts`, `95-cache-rows.ts`.

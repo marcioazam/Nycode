@@ -200,7 +200,7 @@ none read, keeps no `ReferenceQuery`.
 ## 6. Benchmarks
 
 Before and after on the same machine, recorded in `benchmarks.md` ("Slice 15"): `links`, `shared-holds`, `events`,
-`live-query`, `slice-14`, `calls`, `derives`, `state-binding`, `store`; new: `test/bench/commit-index.ts` (one write
+`live-query`, `slice-14`, `calls`, `derives`, `state-binding`, `store`; new: `test/bench/store/commit-index.ts` (one write
 to one session's row with 10,000 open reads of other sessions: candidates, skips, probes, runs, ms) and the heap of a
 store reference (§5).
 
@@ -253,7 +253,7 @@ and `78-denial-messages.ts`.
   nothing (tested with `close` 600 and a stall of 300 ms). Not changed: `close` keeps its meaning (silence, the
   handshake included).
 - **§3, no `everyRead` switch:** the differential check is the skip test's oracle (every read equal to a fresh run
-  after every commit), shared with `skip.test.ts` (`test/store/read-world.ts`), over commits of 1 to 5,000 writes, with
+  after every commit), shared with `skip.test.ts` (`test/store/live-reads/read-world.ts`), over commits of 1 to 5,000 writes, with
   a mutation check (an index without its bucket lookups leaves reads stale). The old path also ran reads whose probe
   limit ran out on rows that could not concern them; the index does not (`skip.test.ts`' cost case now writes rows of
   the read's bucket).
@@ -261,7 +261,7 @@ and `78-denial-messages.ts`.
   weakly by its `QueriesData`), a getter per name on its prototype; the first read makes the `ReferenceQuery` and
   keeps it as an own property. Before any read the object has no own property: `Object.keys` lists nothing (`in` and
   `for…in` see the names). Heap per reference to a store of 23 named queries, none read: 6.35 KiB before, 1.30 KiB
-  after (`test/bench/reference-heap.ts`).
+  after (`test/bench/heap/reference-heap.ts`).
 - **Refusals are static per provider and version (B, review rounds 2 and 3):** a provider refuses an older version if
   that version has any refused member, whatever the caller was granted (main's rule); a consumer refused for a
   grantable member waits for a publication even if not granted it. Two designs that let refusals follow the grant
